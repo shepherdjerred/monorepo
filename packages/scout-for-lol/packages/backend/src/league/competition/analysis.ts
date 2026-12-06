@@ -1,5 +1,4 @@
 import {
-  CompetitionAnalysisPresetSchema,
   VisualizationSnapshotSchema,
   rankToLeaguePoints,
   resolveTemporalBucket,
@@ -71,7 +70,7 @@ type AnalyzeCompetitionParams = {
 export async function analyzeCompetition(
   params: AnalyzeCompetitionParams,
 ): Promise<CompetitionAnalysisResult> {
-  const preset = CompetitionAnalysisPresetSchema.parse(params.preset);
+  const preset = params.preset;
   if (preset === "criterion_score" && params.mode === "official") {
     return {
       preset,

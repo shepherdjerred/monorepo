@@ -63,21 +63,21 @@ export function App() {
   );
 }
 
+function getInitialViewMode(): ViewMode {
+  const params = new URLSearchParams(globalThis.location.search);
+  const view = params.get("view");
+  const result = ViewModeSchema.safeParse(view);
+  return result.success ? result.data : "match-viewer";
+}
+
+function getInitialMatchType(): MatchType {
+  const params = new URLSearchParams(globalThis.location.search);
+  const queryType = params.get("type");
+  const result = MatchTypeSchema.safeParse(queryType);
+  return result.success ? result.data : "ranked";
+}
+
 function ReportApp() {
-  const getInitialViewMode = (): ViewMode => {
-    const params = new URLSearchParams(globalThis.location.search);
-    const view = params.get("view");
-    const result = ViewModeSchema.safeParse(view);
-    return result.success ? result.data : "match-viewer";
-  };
-
-  const getInitialMatchType = (): MatchType => {
-    const params = new URLSearchParams(globalThis.location.search);
-    const queryType = params.get("type");
-    const result = MatchTypeSchema.safeParse(queryType);
-    return result.success ? result.data : "ranked";
-  };
-
   const [viewMode, setViewMode] = useState<ViewMode>(getInitialViewMode());
   const [matchType, setMatchType] = useState<MatchType>(getInitialMatchType());
   const [matchId, setMatchId] = useState("");

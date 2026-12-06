@@ -69,20 +69,18 @@ export async function recordKarma(
       where: { receiverId: params.receiverId, guildId: params.guildId },
     });
 
-    if (params.sourceMessageId === undefined) {
-      await tx.karma.create({ data });
-    } else {
-      await tx.karma.upsert({
-        where: {
-          giverId_sourceMessageId: {
-            giverId: params.giverId,
-            sourceMessageId: params.sourceMessageId,
+    await (params.sourceMessageId === undefined
+      ? tx.karma.create({ data })
+      : tx.karma.upsert({
+          where: {
+            giverId_sourceMessageId: {
+              giverId: params.giverId,
+              sourceMessageId: params.sourceMessageId,
+            },
           },
-        },
-        create: data,
-        update: {},
-      });
-    }
+          create: data,
+          update: {},
+        }));
 
     const after = await tx.karma.aggregate({
       _sum: { amount: true },

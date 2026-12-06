@@ -251,17 +251,17 @@ describe("LiveMatchupPanel", () => {
   });
 });
 
+function lobby(body: React.ReactElement): string {
+  return render(
+    <LiveGameView game={liveGameFixture()} now={LIVE_NOW} matchup={body} />,
+  );
+}
+
 describe("a lobby whose tips did not arrive", () => {
   const matchup = liveMatchupOf(liveGameFixture());
   if (matchup === undefined) throw new Error("The fixture has a matchup");
   // What useChampionTips answers once the download failed (see its tests).
   const failed = { pending: false, files: [undefined] };
-
-  function lobby(body: React.ReactElement): string {
-    return render(
-      <LiveGameView game={liveGameFixture()} now={LIVE_NOW} matchup={body} />,
-    );
-  }
 
   test("still shows the lane's record in the panel", () => {
     const html = lobby(

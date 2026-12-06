@@ -66,9 +66,8 @@ export async function loadBrainConfig(
   const env = options.environment ?? Bun.env;
   const resolver = defineConfig({
     definition: ModelConfigDefinition,
-    sources: {
-      ...(options.flagSource === undefined ? {} : { flag: options.flagSource }),
-    },
+    sources:
+      options.flagSource === undefined ? {} : { flag: options.flagSource },
   });
   const config = ServiceConfigSchema.parse({
     bearerToken: required(env, "STORM_BRAIN_BEARER_TOKEN"),

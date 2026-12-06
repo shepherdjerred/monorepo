@@ -18,9 +18,9 @@ export function ChallengeCatalog() {
   const trpc = useTRPC();
   const [query, setQuery] = useState("");
   const catalog = useQuery(
-    trpc.challenge.catalogSearch.queryOptions({
-      ...(query.trim().length === 0 ? {} : { query: query.trim() }),
-    }),
+    trpc.challenge.catalogSearch.queryOptions(
+      query.trim().length === 0 ? {} : { query: query.trim() },
+    ),
   );
   const runs = useQuery(trpc.challenge.runHistory.queryOptions());
 

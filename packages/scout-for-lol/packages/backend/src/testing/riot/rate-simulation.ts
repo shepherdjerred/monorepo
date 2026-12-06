@@ -118,10 +118,10 @@ export class FakeRiot {
   private readonly methodState = new Map<string, Window>();
 
   constructor(
-    private readonly methodLimits: Map<
+    private readonly methodLimits = new Map<
       string,
       { seconds: number; limit: number }
-    > = new Map(),
+    >(),
   ) {}
 
   handle(source: string, method: string, now: number): RiotResponse {

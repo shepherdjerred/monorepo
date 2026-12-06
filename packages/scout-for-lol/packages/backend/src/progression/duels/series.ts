@@ -112,7 +112,7 @@ export async function createDirectDuel(
     throw new Error("Duel competitors must use accounts in one Riot region");
   }
   const ruleset = DuelRulesetV1Schema.parse(options.ruleset);
-  const bestOf = DuelBestOfSchema.parse(options.bestOf);
+  const bestOf = options.bestOf;
   const matchWindowHours = validateWindowHours(options.matchWindowHours);
   const now = new Date();
   const deadlineAt = new Date(

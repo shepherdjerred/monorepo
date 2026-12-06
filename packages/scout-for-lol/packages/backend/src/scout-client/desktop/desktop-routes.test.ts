@@ -812,6 +812,25 @@ describe("desktop Explore run routes", () => {
   });
 });
 
+/** The coach record the route handed the run manager, if any. */
+function handedCoach(): unknown {
+  const context = z
+    .tuple([z.unknown(), z.unknown(), z.unknown(), z.looseObject({})])
+    .parse(mocks.startRun.mock.calls[0]);
+  return context[3]["coach"];
+}
+
+function handed() {
+  return z
+    .tuple([
+      z.unknown(),
+      z.looseObject({ question: z.string() }),
+      z.unknown(),
+      z.looseObject({}),
+    ])
+    .parse(mocks.startRun.mock.calls[0]);
+}
+
 /** Answer the two coach flags as given, and every other flag on. */
 function coachFlags(values: {
   readonly coach: boolean;
@@ -834,14 +853,6 @@ describe("a game context on runs/start", () => {
     ...startFixture.request,
     gameContext: { live: complete["live"], postgame: complete["postgame"] },
   };
-
-  /** The coach record the route handed the run manager, if any. */
-  function handedCoach(): unknown {
-    const context = z
-      .tuple([z.unknown(), z.unknown(), z.unknown(), z.looseObject({})])
-      .parse(mocks.startRun.mock.calls[0]);
-    return context[3]["coach"];
-  }
 
   test("a typed question carries it to the run manager, beside the unchanged turn", async () => {
     mocks.startRun.mockResolvedValue(startFixture.response);
@@ -1356,17 +1367,6 @@ describe("runs/start-app", () => {
         .parse(coachFixtures.valid[0]?.body)["pregame"],
     },
   };
-
-  function handed() {
-    return z
-      .tuple([
-        z.unknown(),
-        z.looseObject({ question: z.string() }),
-        z.unknown(),
-        z.looseObject({}),
-      ])
-      .parse(mocks.startRun.mock.calls[0]);
-  }
 
   test("a champ-select turn starts with a question the server worded, and writes its game key", async () => {
     mocks.startRun.mockResolvedValue(appTurnFixture.response);

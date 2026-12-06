@@ -382,9 +382,14 @@ export function createEffectsController(
   function onPointerMove(event: PointerEvent) {
     if (!isActive || isPaused) return;
     if (pointer.active) {
-      const clamp = (v: number) => Math.max(-600, Math.min(600, v));
-      pointer.vx = clamp((event.clientX - pointer.x) * 14);
-      pointer.vy = clamp((event.clientY - pointer.y) * 14);
+      pointer.vx = Math.max(
+        -600,
+        Math.min(600, (event.clientX - pointer.x) * 14),
+      );
+      pointer.vy = Math.max(
+        -600,
+        Math.min(600, (event.clientY - pointer.y) * 14),
+      );
     }
     pointer.x = event.clientX;
     pointer.y = event.clientY;

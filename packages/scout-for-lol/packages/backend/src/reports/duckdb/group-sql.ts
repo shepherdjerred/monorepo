@@ -263,14 +263,16 @@ function containsNow(expr: ScoutQlScalarExpr): boolean {
  * structurally — no attempt to prove arbitrary determinism, just the closed
  * bucketing shapes plus a ban on `now`.
  */
+function isFloorCall(candidate: ScoutQlScalarExpr): boolean {
+  return candidate.kind === "scalar-call" && candidate.func === "floor";
+}
+
 function validateBucketExpression(expr: ScoutQlScalarExpr): void {
   if (containsNow(expr)) {
     throw new Error(
       "GROUP BY expressions must not reference the current time.",
     );
   }
-  const isFloorCall = (candidate: ScoutQlScalarExpr): boolean =>
-    candidate.kind === "scalar-call" && candidate.func === "floor";
   if (isFloorCall(expr)) {
     return;
   }

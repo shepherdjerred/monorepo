@@ -3,10 +3,7 @@ import {
   admitMatchEvidence,
   admittedDeliveryMode,
 } from "#src/evidence/admission.ts";
-import {
-  MatchDeliveryModeSchema,
-  type ReceiptKind,
-} from "@scout-for-lol/domain/match-processing/states.ts";
+import type { ReceiptKind } from "@scout-for-lol/domain/match-processing/states.ts";
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import {
   ScoutFanOutResultSchema,
@@ -97,9 +94,9 @@ export async function discoverPostMatchIds(options?: {
    */
   claimAt?: Date;
 }): Promise<ScoutPostMatchScanResult> {
-  const discovery = await discoverPostMatchIntents({
-    ...(options?.claimAt === undefined ? {} : { startedAt: options.claimAt }),
-  });
+  const discovery = await discoverPostMatchIntents(
+    options?.claimAt === undefined ? {} : { startedAt: options.claimAt },
+  );
   if (discovery.outcome === "skipped") {
     return ScoutPostMatchScanResultSchema.parse({ outcome: "skipped" });
   }
@@ -125,9 +122,7 @@ export async function discoverPostMatchIds(options?: {
         // The discovery pass's own per-match call, carried rather than
         // re-derived: a match it surfaced while filling a gap announces
         // nothing, and only this pass knows which kind of pass found it.
-        deliveryMode: MatchDeliveryModeSchema.parse(
-          admittedDeliveryMode(policy, intent.delivery),
-        ),
+        deliveryMode: admittedDeliveryMode(policy, intent.delivery),
         gameEndTimestamp: intent.gameEndTimestamp,
       };
     }),

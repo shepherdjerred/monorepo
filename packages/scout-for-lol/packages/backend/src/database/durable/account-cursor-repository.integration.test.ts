@@ -234,28 +234,28 @@ describe("a polling-activity refresh of an account with a cursor", () => {
   });
 });
 
+async function observe(
+  matchId: RiotMatchId,
+  gameCreatedAt: Date,
+): Promise<void> {
+  await prisma.matchObservation.create({
+    data: {
+      riotMatchId: matchId,
+      platformRoute: "NA1",
+      processingPolicy: "FULL",
+      deliveryMode: "live",
+      pipelineOwner: "TEMPORAL_V2",
+      gameCreatedAt,
+      observedAt: gameCreatedAt,
+    },
+  });
+}
+
 describe("the account cursor time repair migration", () => {
   const MIGRATION = `${import.meta.dir}/../../../prisma/migrations/20260924000000_account_cursor_time_repair/migration.sql`;
   const LATEST_AT = new Date("2026-09-12T13:00:00.000Z");
   const UNPROCESSED_MATCH = RiotMatchIdSchema.parse("NA1_8003");
   const MATCHES = [OLDER_MATCH, NEWER_MATCH, UNPROCESSED_MATCH];
-
-  async function observe(
-    matchId: RiotMatchId,
-    gameCreatedAt: Date,
-  ): Promise<void> {
-    await prisma.matchObservation.create({
-      data: {
-        riotMatchId: matchId,
-        platformRoute: "NA1",
-        processingPolicy: "FULL",
-        deliveryMode: "live",
-        pipelineOwner: "TEMPORAL_V2",
-        gameCreatedAt,
-        observedAt: gameCreatedAt,
-      },
-    });
-  }
 
   async function applyRepair(): Promise<void> {
     await prisma.$executeRawUnsafe(await Bun.file(MIGRATION).text());

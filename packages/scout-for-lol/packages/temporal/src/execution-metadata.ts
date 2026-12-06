@@ -61,33 +61,56 @@ function utf8Length(value: string): number {
   return new TextEncoder().encode(value).byteLength;
 }
 
-function safeTemporalUiTextSchema(maxBytes: number, field: string) {
-  return z
-    .string()
-    .trim()
-    .min(1)
-    .refine((value) => !value.includes("\n") || field !== "summary", {
-      error: "Temporal UI summary must be a single line",
-    })
-    .refine((value) => utf8Length(value) <= maxBytes, {
-      error: `Temporal UI ${field} exceeds ${String(maxBytes)} UTF-8 bytes`,
-    })
-    .refine(
-      (value) => FORBIDDEN_UI_CONTENT.every((pattern) => !pattern.test(value)),
-      {
-        error: `Temporal UI ${field} contains prohibited or sensitive content`,
-      },
-    );
+function validateTemporalUiText(
+  value: string,
+  maxBytes: number,
+  field: "summary" | "details",
+  ctx: z.RefinementCtx,
+): void {
+  if (field === "summary" && value.includes("\n")) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Temporal UI summary must be a single line",
+    });
+  }
+  if (utf8Length(value) > maxBytes) {
+    ctx.addIssue({
+      code: "custom",
+      message: `Temporal UI ${field} exceeds ${String(maxBytes)} UTF-8 bytes`,
+    });
+  }
+  if (!FORBIDDEN_UI_CONTENT.every((pattern) => !pattern.test(value))) {
+    ctx.addIssue({
+      code: "custom",
+      message: `Temporal UI ${field} contains prohibited or sensitive content`,
+    });
+  }
 }
 
-export const TemporalUiSummarySchema = safeTemporalUiTextSchema(
-  TEMPORAL_UI_SUMMARY_MAX_BYTES,
-  "summary",
-);
-export const TemporalUiDetailsSchema = safeTemporalUiTextSchema(
-  TEMPORAL_UI_DETAILS_MAX_BYTES,
-  "details",
-);
+export const TemporalUiSummarySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .superRefine((value, ctx) => {
+    validateTemporalUiText(
+      value,
+      TEMPORAL_UI_SUMMARY_MAX_BYTES,
+      "summary",
+      ctx,
+    );
+  });
+export const TemporalUiDetailsSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .superRefine((value, ctx) => {
+    validateTemporalUiText(
+      value,
+      TEMPORAL_UI_DETAILS_MAX_BYTES,
+      "details",
+      ctx,
+    );
+  });
 
 export const TEMPORAL_SEARCH_ATTRIBUTE_KEYS = {
   Environment: defineSearchAttributeKey(

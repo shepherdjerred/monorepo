@@ -67,7 +67,7 @@ describe("parseVoiceUtterance", () => {
     ],
     ["not a RIFF file", (bytes) => bytes.set([79, 103, 103, 83], 0)],
   ])("refuses %s", (_reason, corrupt) => {
-    const bytes = golden.slice();
+    const bytes = new Uint8Array(golden);
     corrupt(bytes, new DataView(bytes.buffer));
     expect(parseVoiceUtterance(bytes).ok).toBe(false);
   });

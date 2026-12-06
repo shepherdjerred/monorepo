@@ -52,7 +52,7 @@
     "test:ci": "bun ../../../../scripts/ci/run-ci-test.ts",
     "test:e2e": "bun --no-install --bun playwright test",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "bun x --no-install eslint src scripts e2e .storybook --max-warnings=0",
+    "lint": "oxlint-run -c ../../oxlint.config.ts src scripts e2e .storybook --max-warnings=0",
     "format": "bun x --no-install oxfmt --check ."
   },
   "dependencies": {
@@ -88,6 +88,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.64.0",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@storybook/addon-a11y": "^10.6.0",
     "@storybook/addon-docs": "^10.6.0",
     "@storybook/react-vite": "^10.6.0",
@@ -97,7 +98,6 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-istanbul": "5.1.2",
     "ajv": "^8.20.0",
-    "eslint": "^10.7.0",
     "oxfmt": "catalog:",
     "storybook": "^10.6.0",
     "typescript": "^6.0.3",

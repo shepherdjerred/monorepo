@@ -265,7 +265,7 @@ function uniqueAccounts(
     unique.push({
       puuid: LeaguePuuidSchema.parse(account.puuid),
       region,
-      platform: PlatformRouteSchema.parse(regionToPlatformRoute(region)),
+      platform: regionToPlatformRoute(region),
     });
   }
   return unique;

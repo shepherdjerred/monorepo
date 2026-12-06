@@ -122,8 +122,9 @@ export function ReportAiEditor(props: {
     validators: { onDynamic: ReportAiInstructionsFormSchema },
     onSubmit: async ({ value }) => {
       if (!canRun) return;
-      const parsed = ReportAiInstructionsFormSchema.parse(value);
-      await startEdit(parsed.instructions);
+      const parsed = ReportAiInstructionsFormSchema.safeParse(value);
+      if (!parsed.success) return;
+      await startEdit(parsed.data.instructions);
     },
     onSubmitInvalid: () => {
       focusFirstInvalid(formElement.current);

@@ -7,7 +7,7 @@
         "$TURBO_DEFAULT$",
         // ESLint resolves the parent Scout config; it is an input of these
         // lint tasks only, not a global dependency.
-        "$TURBO_ROOT$/packages/scout-for-lol/eslint.config.ts"
+        "$TURBO_ROOT$/packages/scout-for-lol/oxlint.config.ts"
       ]
     },
     "test:e2e": {

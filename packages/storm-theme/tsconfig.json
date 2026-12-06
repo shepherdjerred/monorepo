@@ -12,5 +12,5 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["bun"]
   },
-  "include": ["src", "scripts", "test", "eslint.config.ts"]
+  "include": ["src", "scripts", "test", "oxlint.config.ts"]
 }

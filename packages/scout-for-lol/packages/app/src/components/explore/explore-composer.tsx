@@ -69,13 +69,14 @@ export function ExploreComposer(props: {
     validators: { onDynamic: ExploreQuestionFormSchema },
     onSubmit: ({ value }) => {
       if (active || disabled || images.uploading || images.failed) return;
-      const parsed = ExploreQuestionFormSchema.parse(value);
+      const parsed = ExploreQuestionFormSchema.safeParse(value);
+      if (!parsed.success) return;
       const attachmentIds = images.readyIds;
       form.reset({ question: "" });
       // The images stay until the question is accepted: a refused start
       // (rate limit, busy conversation, outage) keeps them for the retry.
       void (async () => {
-        if (await onAsk(parsed.question, attachmentIds))
+        if (await onAsk(parsed.data.question, attachmentIds))
           images.release(attachmentIds);
       })();
     },

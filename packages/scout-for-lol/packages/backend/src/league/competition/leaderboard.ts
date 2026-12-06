@@ -14,7 +14,6 @@ import {
   RankSchema,
   RanksSchema,
   LeaguePuuidSchema,
-  ParticipantStatusSchema,
   RawSummonerLeagueSchema,
   rankForQueue,
 } from "@scout-for-lol/data/index.ts";
@@ -408,7 +407,7 @@ export async function calculateLeaderboard(
     id: participant.player.id,
     alias: participant.player.alias,
     discordId: participant.player.discordId,
-    participantStatus: ParticipantStatusSchema.parse(participant.status),
+    participantStatus: participant.status,
     leftAt: participant.leftAt,
     accounts: participant.player.accounts.map((account) => ({
       id: account.id,

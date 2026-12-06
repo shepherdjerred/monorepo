@@ -117,20 +117,13 @@ async function consumeIntent(
     }
   }
   if (outcome.kind === "published") {
-    if (deliveryFailed) {
-      await context.interaction.editReply({
-        content:
-          "The dare was published, but Scout could not post its public callout. Nothing was reversed.",
-        components: [],
-        embeds: [],
-      });
-    } else {
-      await context.interaction.editReply({
-        content: `✅ Dare published. The targets have until <t:${Math.floor(outcome.acceptDeadline.getTime() / 1000).toString()}:R> to accept.`,
-        components: [],
-        embeds: [],
-      });
-    }
+    await context.interaction.editReply({
+      content: deliveryFailed
+        ? "The dare was published, but Scout could not post its public callout. Nothing was reversed."
+        : `✅ Dare published. The targets have until <t:${Math.floor(outcome.acceptDeadline.getTime() / 1000).toString()}:R> to accept.`,
+      components: [],
+      embeds: [],
+    });
     return;
   }
   await context.interaction.editReply({

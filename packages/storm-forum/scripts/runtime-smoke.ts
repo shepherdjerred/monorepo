@@ -46,7 +46,7 @@ assert.deepEqual(
 const assetsRevisionOutput = await execute([
   "php",
   "-r",
-  "require '/opt/storm-forum/addon/Storm/Forum/Service/ThemeCatalog.php'; echo \\Storm\\Forum\\Service\\ThemeCatalog::assetsRevision();",
+  String.raw`require '/opt/storm-forum/addon/Storm/Forum/Service/ThemeCatalog.php'; echo \Storm\Forum\Service\ThemeCatalog::assetsRevision();`,
 ]);
 assert.match(
   assetsRevisionOutput.trim(),

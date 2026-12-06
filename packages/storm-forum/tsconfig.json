@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": ["bun"]
   },
-  "include": ["src", "test", "scripts", "eslint.config.ts"]
+  "include": ["src", "test", "scripts", "oxlint.config.ts"]
 }

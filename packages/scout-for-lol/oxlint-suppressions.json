@@ -10,7 +10,7 @@
     }
   },
   "packages/backend/scripts/backfill/backfill-overdue-season-comps.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
+    "typescript/prefer-optional-chain": {
       "count": 1
     }
   },
@@ -54,34 +54,31 @@
     }
   },
   "packages/backend/scripts/lane-priors/lane-prior-cli.ts": {
-    "@typescript-eslint/no-deprecated": {
+    "typescript/no-deprecated": {
       "count": 1
     }
   },
   "packages/backend/scripts/outreach.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-template-expression": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
     },
+    "typescript/array-type": {
+      "count": 1
+    },
+    "typescript/no-confusing-void-expression": {
+      "count": 1
+    },
+    "typescript/no-unnecessary-template-expression": {
+      "count": 1
+    },
     "unicorn/no-await-expression-member": {
       "count": 1
     },
     "unicorn/no-negated-condition": {
       "count": 2
-    },
-    "unicorn/prefer-simple-condition-first": {
-      "count": 1
     },
     "unicorn/prefer-string-slice": {
       "count": 1
@@ -98,16 +95,16 @@
     }
   },
   "packages/backend/scripts/update-queue-windows.ts": {
-    "@typescript-eslint/no-deprecated": {
+    "custom-rules/no-parent-imports": {
       "count": 1
     },
-    "custom-rules/no-parent-imports": {
+    "custom-rules/no-relative-packages": {
       "count": 1
     },
     "custom-rules/prefer-structured-logging": {
       "count": 6
     },
-    "import/no-relative-packages": {
+    "typescript/no-deprecated": {
       "count": 1
     }
   },
@@ -227,11 +224,11 @@
     }
   },
   "packages/data/scripts/generate-asset-manifest.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    },
     "custom-rules/zod-schema-naming": {
       "count": 1
+    },
+    "typescript/restrict-template-expressions": {
+      "count": 2
     },
     "unicorn/import-style": {
       "count": 1
@@ -256,7 +253,7 @@
     }
   },
   "packages/data/scripts/update-changelog.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
+    "typescript/restrict-template-expressions": {
       "count": 2
     }
   },
@@ -266,13 +263,13 @@
     }
   },
   "packages/data/scripts/update-data-dragon.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    },
     "max-lines": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "typescript/restrict-template-expressions": {
       "count": 2
     },
     "unicorn/no-useless-undefined": {
@@ -280,9 +277,6 @@
     },
     "unicorn/numeric-separators-style": {
       "count": 2
-    },
-    "unicorn/prefer-simple-condition-first": {
-      "count": 1
     }
   },
   "packages/data/src/lane-priors/eval.ts": {
@@ -320,11 +314,6 @@
       "count": 1
     }
   },
-  "packages/design-audit/playwright.config.ts": {
-    "unicorn/prefer-simple-condition-first": {
-      "count": 1
-    }
-  },
   "packages/design-audit/src/page-checks.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -341,14 +330,14 @@
     }
   },
   "packages/report/scripts/verify-visual-contract.ts": {
-    "@typescript-eslint/prefer-regexp-exec": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
-    },
     "regexp/no-contradiction-with-assertion": {
       "count": 1
+    },
+    "typescript/prefer-regexp-exec": {
+      "count": 1
+    },
+    "typescript/restrict-template-expressions": {
+      "count": 3
     },
     "unicorn/import-style": {
       "count": 1

@@ -277,7 +277,7 @@ async function loadSelfAccounts(
 
   return player.accounts.map((account) => ({
     puuid: LeaguePuuidSchema.parse(account.puuid),
-    region: RegionSchema.parse(account.region),
+    region: account.region,
   }));
 }
 

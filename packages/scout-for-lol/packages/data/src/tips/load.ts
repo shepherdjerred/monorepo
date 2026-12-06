@@ -72,6 +72,17 @@ function toConsumerTips(set: MatchupTipSet | GeneralTipSet): ConsumerTips {
  * the generator rewrites it; a file that fails its schema is a broken contract
  * and throws.
  */
+async function fresh(
+  set: MatchupTipSet | GeneralTipSet | undefined,
+): Promise<ConsumerTips | null> {
+  if (set === undefined || tooFewTips(set)) {
+    return null;
+  }
+  return (await isTipSetStaleAgainstCurrentFacts(set))
+    ? null
+    : toConsumerTips(set);
+}
+
 export function createTipReader(directory: string): TipReader {
   const files = new Map<string, Promise<unknown>>();
 
@@ -123,17 +134,6 @@ export function createTipReader(directory: string): TipReader {
       throw new Error(`${path} holds another lane`);
     }
     return file;
-  }
-
-  async function fresh(
-    set: MatchupTipSet | GeneralTipSet | undefined,
-  ): Promise<ConsumerTips | null> {
-    if (set === undefined || tooFewTips(set)) {
-      return null;
-    }
-    return (await isTipSetStaleAgainstCurrentFacts(set))
-      ? null
-      : toConsumerTips(set);
   }
 
   return {

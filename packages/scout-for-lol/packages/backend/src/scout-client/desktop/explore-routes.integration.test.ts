@@ -274,7 +274,7 @@ describe("desktop Explore against a real database", () => {
     expect(drawn.status).toBe(200);
     expect(drawn.headers.get("Content-Type")).toBe("image/png");
     const bytes = new Uint8Array(await drawn.arrayBuffer());
-    expect([...bytes.slice(0, PNG_SIGNATURE.length)]).toEqual(PNG_SIGNATURE);
+    expect([...bytes.subarray(0, PNG_SIGNATURE.length)]).toEqual(PNG_SIGNATURE);
 
     for (const body of [
       { conversationId: foreign.conversationId, messageId: foreign.answerId },
