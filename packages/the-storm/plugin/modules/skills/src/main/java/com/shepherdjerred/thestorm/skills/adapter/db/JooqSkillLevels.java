@@ -2,8 +2,12 @@ package com.shepherdjerred.thestorm.skills.adapter.db;
 
 import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_EXPERIENCE;
 import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_FALLING_BLOCK;
+import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_LOADOUT;
+import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_MILESTONE_CLAIM;
 import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_PLACED_BLOCK;
 import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_PLAYER;
+import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_PREFERENCES;
+import static java.util.Comparator.comparingInt;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.skills.app.BlockMove;
@@ -14,9 +18,12 @@ import com.shepherdjerred.thestorm.skills.app.SkillProgress;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +32,12 @@ import org.jooq.DSLContext;
 
 /** Serializes awards on the shared SQLite writer; no database work runs on Paper's main thread. */
 public final class JooqSkillLevels implements SkillLevels {
+
+  private static final Comparator<RankedSkillPlayer> RANK_ORDER =
+      comparingInt(RankedSkillPlayer::powerLevel)
+          .reversed()
+          .thenComparing(RankedSkillPlayer::name)
+          .thenComparing(RankedSkillPlayer::playerId);
 
   private final StormDatabase database;
 
@@ -35,6 +48,16 @@ public final class JooqSkillLevels implements SkillLevels {
   @Override
   public CompletableFuture<SkillProgress> progress(UUID playerId) {
     return database.read(dsl -> readProgress(dsl, playerId));
+  }
+
+  @Override
+  public CompletableFuture<Map<UUID, SkillProgress>> progressForAll(Collection<UUID> playerIds) {
+    if (playerIds.isEmpty()) {
+      return CompletableFuture.completedFuture(Map.of());
+    }
+    var requested = new LinkedHashSet<>(playerIds);
+    var idStrings = requested.stream().map(UUID::toString).toList();
+    return database.read(dsl -> readProgressForAll(dsl, requested, idStrings));
   }
 
   @Override
@@ -75,18 +98,16 @@ public final class JooqSkillLevels implements SkillLevels {
 
   @Override
   public CompletableFuture<List<RankedSkillPlayer>> top(int limit) {
-    if (limit < 1 || limit > 50) {
-      throw new IllegalArgumentException("limit must be between 1 and 50");
-    }
+    requireLimit(limit);
     return database.read(dsl -> {
       Map<UUID, RankedSkillPlayer> players = new HashMap<>();
-      dsl.select(SKILLS_PLAYER.PLAYER_ID, SKILLS_PLAYER.LAST_NAME, SKILLS_EXPERIENCE.LEVEL)
+      dsl.select(SKILLS_PLAYER.PLAYER_ID, SKILLS_PLAYER.LAST_NAME, SKILLS_EXPERIENCE.EXPERIENCE)
           .from(SKILLS_PLAYER)
           .leftJoin(SKILLS_EXPERIENCE)
           .on(SKILLS_PLAYER.PLAYER_ID.eq(SKILLS_EXPERIENCE.PLAYER_ID))
           .fetch(row -> {
             var id = UUID.fromString(row.value1());
-            int level = row.value3() == null ? 0 : row.value3();
+            int level = row.value3() == null ? 0 : Experience.level(row.value3());
             players.merge(
                 id,
                 new RankedSkillPlayer(id, row.value2(), level),
@@ -95,11 +116,28 @@ public final class JooqSkillLevels implements SkillLevels {
             return id;
           });
       var ranking = new ArrayList<>(players.values());
-      ranking.sort(
-          Comparator.comparingInt(RankedSkillPlayer::powerLevel)
-              .reversed()
-              .thenComparing(RankedSkillPlayer::name)
-              .thenComparing(RankedSkillPlayer::playerId));
+      ranking.sort(RANK_ORDER);
+      return List.copyOf(ranking.subList(0, Math.min(limit, ranking.size())));
+    });
+  }
+
+  @Override
+  public CompletableFuture<List<RankedSkillPlayer>> topBySkill(Skill skill, int limit) {
+    requireLimit(limit);
+    return database.read(dsl -> {
+      var ranking = new ArrayList<RankedSkillPlayer>();
+      dsl.select(SKILLS_PLAYER.PLAYER_ID, SKILLS_PLAYER.LAST_NAME, SKILLS_EXPERIENCE.EXPERIENCE)
+          .from(SKILLS_EXPERIENCE)
+          .join(SKILLS_PLAYER)
+          .on(SKILLS_PLAYER.PLAYER_ID.eq(SKILLS_EXPERIENCE.PLAYER_ID))
+          .where(SKILLS_EXPERIENCE.SKILL.eq(skill.name()))
+          .fetch(row -> {
+            var id = UUID.fromString(row.value1());
+            int level = Experience.level(row.value3());
+            ranking.add(new RankedSkillPlayer(id, row.value2(), level));
+            return id;
+          });
+      ranking.sort(RANK_ORDER);
       return List.copyOf(ranking.subList(0, Math.min(limit, ranking.size())));
     });
   }
@@ -109,6 +147,11 @@ public final class JooqSkillLevels implements SkillLevels {
     var id = player.toString();
     return database
         .write(dsl -> {
+          dsl.deleteFrom(SKILLS_MILESTONE_CLAIM)
+              .where(SKILLS_MILESTONE_CLAIM.PLAYER_ID.eq(id))
+              .execute();
+          dsl.deleteFrom(SKILLS_LOADOUT).where(SKILLS_LOADOUT.PLAYER_ID.eq(id)).execute();
+          dsl.deleteFrom(SKILLS_PREFERENCES).where(SKILLS_PREFERENCES.PLAYER_ID.eq(id)).execute();
           dsl.deleteFrom(SKILLS_EXPERIENCE).where(SKILLS_EXPERIENCE.PLAYER_ID.eq(id)).execute();
           dsl.deleteFrom(SKILLS_PLAYER).where(SKILLS_PLAYER.PLAYER_ID.eq(id)).execute();
           return true;
@@ -256,6 +299,20 @@ public final class JooqSkillLevels implements SkillLevels {
             > 0);
   }
 
+  static void ensurePlayerRow(DSLContext dsl, String playerId) {
+    dsl.insertInto(SKILLS_PLAYER)
+        .set(SKILLS_PLAYER.PLAYER_ID, playerId)
+        .set(SKILLS_PLAYER.LAST_NAME, "")
+        .onConflictDoNothing()
+        .execute();
+  }
+
+  private static void requireLimit(int limit) {
+    if (limit < 1 || limit > 50) {
+      throw new IllegalArgumentException("limit must be between 1 and 50");
+    }
+  }
+
   private static SkillProgress readProgress(DSLContext dsl, UUID playerId) {
     var experience = new EnumMap<Skill, Long>(Skill.class);
     dsl.select(SKILLS_EXPERIENCE.SKILL, SKILLS_EXPERIENCE.EXPERIENCE)
@@ -266,5 +323,26 @@ public final class JooqSkillLevels implements SkillLevels {
           return row.value1();
         });
     return new SkillProgress(experience);
+  }
+
+  private static Map<UUID, SkillProgress> readProgressForAll(
+      DSLContext dsl, Collection<UUID> requested, List<String> idStrings) {
+    Map<UUID, EnumMap<Skill, Long>> byPlayer = new HashMap<>();
+    dsl.select(SKILLS_EXPERIENCE.PLAYER_ID, SKILLS_EXPERIENCE.SKILL, SKILLS_EXPERIENCE.EXPERIENCE)
+        .from(SKILLS_EXPERIENCE)
+        .where(SKILLS_EXPERIENCE.PLAYER_ID.in(idStrings))
+        .fetch(row -> {
+          var id = UUID.fromString(row.value1());
+          byPlayer
+              .computeIfAbsent(id, ignored -> new EnumMap<>(Skill.class))
+              .put(Skill.valueOf(row.value2()), row.value3());
+          return id;
+        });
+    var result = new LinkedHashMap<UUID, SkillProgress>();
+    for (var id : requested) {
+      var map = byPlayer.get(id);
+      result.put(id, map == null ? new SkillProgress(Map.of()) : new SkillProgress(map));
+    }
+    return Map.copyOf(result);
   }
 }

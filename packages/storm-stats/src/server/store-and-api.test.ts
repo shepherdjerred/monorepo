@@ -45,7 +45,7 @@ test("shared Zod contract aligns field-for-field with contracts/ingest-v1.json",
   expect(Object.keys(PlayerGameplaySnapshotSchema.shape)).toEqual(
     INGEST_CONTRACT.playerSnapshotFields,
   );
-  expect(STORM_SKILLS).toHaveLength(11);
+  expect(STORM_SKILLS).toHaveLength(20);
 });
 
 test("public v1 endpoints validate strictly against contract Zod schemas on seeded data", async () => {
@@ -119,7 +119,7 @@ test("public v1 endpoints validate strictly against contract Zod schemas on seed
     );
     expect(profileByUuid.calendar365d).toHaveLength(365);
     expect(profileByUuid.gameplay).not.toBeNull();
-    expect(Object.keys(profileByUuid.gameplay?.skills ?? {})).toHaveLength(11);
+    expect(Object.keys(profileByUuid.gameplay?.skills ?? {})).toHaveLength(20);
 
     const profileByName = PlayerProfileResponseSchema.parse(
       await requestJson(publicApp, "/api/v1/players/jerred"),

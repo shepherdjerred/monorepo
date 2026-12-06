@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.advancements.domain;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -13,8 +14,9 @@ public final class Catalog {
 
   public static final String NAMESPACE = "thestorm";
 
-  // Assigned before ALL. Class init calls build(), and build() reads these numerals.
+  // Assigned before ALL. Class init calls build(), and build() reads these numerals and titles.
   private static final String[] ROMAN = {"I", "II", "III", "IV", "V"};
+  private static final Map<String, String[]> SKILL_TITLES = skillTitlesMap();
 
   private static final List<AdvancementDef> ALL = List.copyOf(validate(build()));
 
@@ -132,7 +134,7 @@ public final class Catalog {
     root(
         out,
         "c_skills",
-        new Copy("Skills", "The eleven skills.", "minecraft:iron_pickaxe"),
+        new Copy("Skills", "The twenty skills.", "minecraft:iron_pickaxe"),
         "minecraft:block/stone");
     skill(out, "mining", "Mining", "minecraft:iron_pickaxe");
     skill(out, "woodcutting", "Woodcutting", "minecraft:iron_axe");
@@ -145,6 +147,15 @@ public final class Catalog {
     skill(out, "unarmed", "Unarmed", "minecraft:leather");
     skill(out, "acrobatics", "Acrobatics", "minecraft:feather");
     skill(out, "repair", "Repair", "minecraft:anvil");
+    skill(out, "taming", "Taming", "minecraft:bone");
+    skill(out, "alchemy", "Alchemy", "minecraft:brewing_stand");
+    skill(out, "smelting", "Smelting", "minecraft:blast_furnace");
+    skill(out, "salvage", "Salvage", "minecraft:gold_block");
+    skill(out, "cooking", "Cooking", "minecraft:campfire");
+    skill(out, "arcana", "Arcana", "minecraft:enchanting_table");
+    skill(out, "exploration", "Exploration", "minecraft:compass");
+    skill(out, "seafaring", "Seafaring", "minecraft:trident");
+    skill(out, "trading", "Trading", "minecraft:emerald");
 
     root(
         out,
@@ -377,31 +388,73 @@ public final class Catalog {
   }
 
   private static String[] skillTitles(String id) {
-    return switch (id) {
-      case "mining" -> new String[] {"Time to Mine!", "Branch mining", "DIAMONDS!", "Ice Caves"};
-      case "woodcutting" ->
-          new String[] {"Getting Wood", "Punching trees", "Dark oak", "Treecapitator"};
-      case "excavation" ->
-          new String[] {"Straight down", "This is fine", "A mineshaft", "Chaos Cubed"};
-      case "herbalism" ->
-          new String[] {
-            "Blue mountain flower", "Wheat and a toe", "The White Phial", "Jarrin root"
-          };
-      case "fishing" -> new String[] {"Old Rod", "Good Rod", "Super Rod", "Gyarados"};
-      case "swords" ->
-          new String[] {"Iron dagger", "The Skyforge", "Dawnbreaker", "Mehrunes' Razor"};
-      case "axes" -> new String[] {"A woodcutter's axe", "Orcish", "Wuuthrad", "Daedric"};
-      case "archery" ->
-          new String[] {"Arrow in the knee", "The sneak archer", "Bound bow", "Auriel's Bow"};
-      case "unarmed" ->
-          new String[] {
-            "Gloves of the Pugilist", "Fists of Steel", "A Khajiit's claws", "Had enough?"
-          };
-      case "acrobatics" ->
-          new String[] {"A two-block jump", "Water bucket", "MLG clutch", "The Dropper"};
-      case "repair" -> new String[] {"The anvil", "Prior work", "Too Expensive", "Mending"};
-      default -> throw new IllegalStateException("skill titles: " + id);
-    };
+    var titles = SKILL_TITLES.get(id);
+    if (titles == null) {
+      throw new IllegalStateException("skill titles: " + id);
+    }
+    return titles;
+  }
+
+  private static Map<String, String[]> skillTitlesMap() {
+    return Map.ofEntries(
+        Map.entry(
+            "mining", new String[] {"Time to Mine!", "Branch mining", "DIAMONDS!", "Ice Caves"}),
+        Map.entry(
+            "woodcutting",
+            new String[] {"Getting Wood", "Punching trees", "Dark oak", "Treecapitator"}),
+        Map.entry(
+            "excavation",
+            new String[] {"Straight down", "This is fine", "A mineshaft", "Chaos Cubed"}),
+        Map.entry(
+            "herbalism",
+            new String[] {
+              "Blue mountain flower", "Wheat and a toe", "The White Phial", "Jarrin root"
+            }),
+        Map.entry("fishing", new String[] {"Old Rod", "Good Rod", "Super Rod", "Gyarados"}),
+        Map.entry(
+            "swords",
+            new String[] {"Iron dagger", "The Skyforge", "Dawnbreaker", "Mehrunes' Razor"}),
+        Map.entry("axes", new String[] {"A woodcutter's axe", "Orcish", "Wuuthrad", "Daedric"}),
+        Map.entry(
+            "archery",
+            new String[] {"Arrow in the knee", "The sneak archer", "Bound bow", "Auriel's Bow"}),
+        Map.entry(
+            "unarmed",
+            new String[] {
+              "Gloves of the Pugilist", "Fists of Steel", "A Khajiit's claws", "Had enough?"
+            }),
+        Map.entry(
+            "acrobatics",
+            new String[] {"A two-block jump", "Water bucket", "MLG clutch", "The Dropper"}),
+        Map.entry("repair", new String[] {"The anvil", "Prior work", "Too Expensive", "Mending"}),
+        Map.entry(
+            "taming", new String[] {"Good boy", "Sit, stay", "Leader of the Pack", "Shadowmere"}),
+        Map.entry(
+            "alchemy",
+            new String[] {
+              "Local Brewery", "Awkward potion", "A Furious Cocktail", "Philosopher's Stone"
+            }),
+        Map.entry(
+            "smelting",
+            new String[] {"Hot Topic", "Iron and coal", "Blast furnace", "Heart of the Forge"}),
+        Map.entry(
+            "salvage",
+            new String[] {"Spare parts", "One man's trash", "Melt it down", "Nothing wasted"}),
+        Map.entry("cooking", new String[] {"Porkchop", "Campfire stories", "The Lie", "Yes, Chef"}),
+        Map.entry(
+            "arcana",
+            new String[] {
+              "Lapis lazuli", "Bookshelf ring", "Level thirty", "The Arcane University"
+            }),
+        Map.entry(
+            "exploration",
+            new String[] {"Off the map", "Adventuring Time", "World's edge", "Far Lands"}),
+        Map.entry(
+            "seafaring",
+            new String[] {"Oak boat", "Dolphin's Grace", "Riptide", "Heart of the Sea"}),
+        Map.entry(
+            "trading",
+            new String[] {"Hrmm", "What a Deal!", "Hero of the Village", "Khajiit has wares"}));
   }
 
   private static void spell(List<AdvancementDef> out, String id, Copy copy) {
@@ -435,8 +488,8 @@ public final class Catalog {
   }
 
   private static List<AdvancementDef> validate(List<AdvancementDef> defs) {
-    if (defs.size() != 148) {
-      throw new IllegalStateException("expected 148 advancements, found " + defs.size());
+    if (defs.size() != 184) {
+      throw new IllegalStateException("expected 184 advancements, found " + defs.size());
     }
     var paths = uniquePaths(defs);
     sameTabParents(defs, paths);

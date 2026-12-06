@@ -3,14 +3,16 @@ import {
   CombatKindSchema,
   WorldBucketSchema,
   type ActivityGroup,
-  type CombatFeedRow,
   type Platform,
   type PlayerDirectoryRow,
   type PlayerSortField,
   type PlayersDirectoryResponse,
   type ViewerRole,
-  type WeaponStat,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type {
+  CombatFeedRow,
+  WeaponStat,
+} from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import type {
   PlayerCalendarDay,
   PlayerCombatSummary,

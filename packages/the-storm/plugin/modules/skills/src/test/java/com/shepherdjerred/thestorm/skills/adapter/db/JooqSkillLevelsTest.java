@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.db;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -7,11 +8,16 @@ import com.shepherdjerred.thestorm.skills.app.BlockMove;
 import com.shepherdjerred.thestorm.skills.app.BlockPosition;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
+import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
+import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,12 +28,21 @@ final class JooqSkillLevelsTest {
   @TempDir Path directory;
   private StormDatabase database;
   private JooqSkillLevels levels;
+  private JooqSkillPreferencesStore preferences;
+  private JooqSkillLoadoutStore loadouts;
+  private JooqMilestoneClaimStore milestones;
+  private AtomicReference<Instant> clock;
 
   @BeforeEach
   void open() {
     database = StormDatabase.open(directory.resolve("skills.db"));
     database.migrate("skills", getClass().getClassLoader());
+    clock = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
+    InstantSource time = clock::get;
     levels = new JooqSkillLevels(database);
+    preferences = new JooqSkillPreferencesStore(database);
+    loadouts = new JooqSkillLoadoutStore(database, time);
+    milestones = new JooqMilestoneClaimStore(database, time);
   }
 
   @AfterEach
@@ -49,21 +64,106 @@ final class JooqSkillLevelsTest {
     await(second);
     var state = await(levels.progress(player));
     assertThat(state.experience()).containsEntry(Skill.MINING, 120L);
-    assertThat(state.level(Skill.MINING)).isEqualTo(1);
-    assertThat(state.powerLevel()).isEqualTo(1);
+    assertThat(state.level(Skill.MINING)).isEqualTo(Experience.level(120L));
+    assertThat(state.powerLevel()).isEqualTo(Experience.level(120L));
   }
 
   @Test
-  void ranksTotalLevelsAndUsesLatestName() throws Exception {
+  void ranksTotalLevelsAndPerSkillAndUsesLatestName() throws Exception {
     var alice = new UUID(0, 1);
     var bob = new UUID(0, 2);
-    await(levels.award(alice, "OldName", Skill.MINING, 100));
-    await(levels.award(alice, "Alice", Skill.FISHING, 100));
-    await(levels.award(bob, "Bob", Skill.WOODCUTTING, 100));
-    var ranking = await(levels.top(1));
-    assertThat(ranking).hasSize(1);
-    assertThat(ranking.getFirst().name()).isEqualTo("Alice");
-    assertThat(ranking.getFirst().powerLevel()).isEqualTo(2);
+    int lv1 = (int) Experience.required(1);
+    int lv5 = (int) Experience.required(5);
+    await(levels.award(alice, "OldName", Skill.MINING, lv1));
+    await(levels.award(alice, "Alice", Skill.FISHING, lv1));
+    await(levels.award(bob, "Bob", Skill.MINING, lv5));
+    await(levels.award(bob, "Bob", Skill.WOODCUTTING, lv1));
+
+    var overall = await(levels.top(2));
+    assertThat(overall).hasSize(2);
+    assertThat(overall.getFirst().name()).isEqualTo("Bob");
+    assertThat(overall.getFirst().powerLevel()).isEqualTo(6);
+    assertThat(overall.get(1).name()).isEqualTo("Alice");
+    assertThat(overall.get(1).powerLevel()).isEqualTo(2);
+
+    var miningTop = await(levels.topBySkill(Skill.MINING, 2));
+    assertThat(miningTop).hasSize(2);
+    assertThat(miningTop.getFirst().name()).isEqualTo("Bob");
+    assertThat(miningTop.getFirst().powerLevel()).isEqualTo(5);
+    assertThat(miningTop.get(1).name()).isEqualTo("Alice");
+    assertThat(miningTop.get(1).powerLevel()).isEqualTo(1);
+
+    var fishingTop = await(levels.topBySkill(Skill.FISHING, 5));
+    assertThat(fishingTop).hasSize(1);
+    assertThat(fishingTop.getFirst().name()).isEqualTo("Alice");
+  }
+
+  @Test
+  void progressForAllBatchesRequestedPlayersIncludingUntrained() throws Exception {
+    var alice = new UUID(0, 10);
+    var bob = new UUID(0, 11);
+    var untrained = new UUID(0, 12);
+    await(levels.award(alice, "Alice", Skill.ARCANA, 250));
+    await(levels.award(bob, "Bob", Skill.COOKING, 500));
+
+    assertThat(await(levels.progressForAll(List.of()))).isEmpty();
+    var all = await(levels.progressForAll(List.of(alice, bob, untrained)));
+    assertThat(all).containsOnlyKeys(alice, bob, untrained);
+    assertThat(requireNonNull(all.get(alice)).experience()).containsEntry(Skill.ARCANA, 250L);
+    assertThat(requireNonNull(all.get(bob)).experience()).containsEntry(Skill.COOKING, 500L);
+    assertThat(requireNonNull(all.get(untrained)).powerLevel()).isZero();
+  }
+
+  @Test
+  void preferencesLoadoutsAndMilestonesPersistAndResetCleanly() throws Exception {
+    var player = new UUID(0, 20);
+    var other = new UUID(0, 21);
+
+    assertThat(await(preferences.get(player))).isEqualTo(SkillPreferences.defaults());
+    var customPrefs =
+        new SkillPreferences(
+            SkillPreferences.DefaultView.CHAT,
+            false,
+            true,
+            false,
+            SkillPreferences.AbilityTrigger.SNEAK_RIGHT_CLICK);
+    await(preferences.save(player, customPrefs));
+    assertThat(await(preferences.get(player))).isEqualTo(customPrefs);
+
+    assertThat(await(loadouts.get(player, Skill.MINING))).isEqualTo(SkillLoadout.empty());
+    var miningLoadout = new SkillLoadout("super_breaker", "vein_finder", null);
+    var arcanaLoadout = new SkillLoadout("arcane_surge", "mana_well", "spell_echo");
+    await(loadouts.save(player, Skill.MINING, miningLoadout));
+    await(loadouts.save(player, Skill.ARCANA, arcanaLoadout));
+    assertThat(await(loadouts.get(player, Skill.MINING))).isEqualTo(miningLoadout);
+    assertThat(await(loadouts.getAll(player)))
+        .containsEntry(Skill.MINING, miningLoadout)
+        .containsEntry(Skill.ARCANA, arcanaLoadout);
+
+    var awardedAt = Instant.parse("2026-01-01T00:00:00Z");
+    var claimedAt = Instant.parse("2026-01-01T01:00:00Z");
+    assertThat(await(milestones.award(player, "mining:100"))).isTrue();
+    assertThat(await(milestones.award(player, "mining:100"))).isFalse();
+    clock.set(claimedAt);
+    assertThat(await(milestones.markClaimed(player, "mining:100"))).isTrue();
+    assertThat(await(milestones.markClaimed(player, "mining:100"))).isFalse();
+    assertThat(await(milestones.markClaimed(player, "mining:250"))).isFalse();
+
+    var claim = await(milestones.get(player, "mining:100")).orElseThrow();
+    assertThat(claim.awardedAt()).isEqualTo(awardedAt);
+    assertThat(claim.claimedAt()).isEqualTo(claimedAt);
+    assertThat(claim.isClaimed()).isTrue();
+    assertThat(await(milestones.list(player))).containsExactly(claim);
+
+    await(levels.award(player, "Alice", Skill.MINING, 500));
+    await(levels.award(other, "Bob", Skill.MINING, 500));
+    await(levels.reset(player));
+
+    assertThat(await(levels.progress(player)).powerLevel()).isZero();
+    assertThat(await(preferences.get(player))).isEqualTo(SkillPreferences.defaults());
+    assertThat(await(loadouts.getAll(player))).isEmpty();
+    assertThat(await(milestones.list(player))).isEmpty();
+    assertThat(await(levels.progress(other)).experience()).containsEntry(Skill.MINING, 500L);
   }
 
   @Test

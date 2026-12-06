@@ -50,8 +50,17 @@ export const STORM_SKILLS = [
   "axes",
   "archery",
   "unarmed",
-  "acrobatics",
+  "taming",
   "repair",
+  "alchemy",
+  "smelting",
+  "salvage",
+  "cooking",
+  "acrobatics",
+  "arcana",
+  "exploration",
+  "seafaring",
+  "trading",
 ] as const;
 export type StormSkill = (typeof STORM_SKILLS)[number];
 export const STORM_TRACKS = [
@@ -475,22 +484,3 @@ export const PlayersDirectoryResponseSchema = z.strictObject({
 export type PlayersDirectoryResponse = z.infer<
   typeof PlayersDirectoryResponseSchema
 >;
-export const WeaponStatSchema = z.strictObject({
-  weapon: z.string(),
-  kills: NonNegIntSchema,
-  sharePercent: PercentSchema,
-});
-export type WeaponStat = z.infer<typeof WeaponStatSchema>;
-export const CombatFeedRowSchema = z.strictObject({
-  eventId: UuidSchema,
-  occurredAt: IsoTimestampSchema,
-  combatKind: CombatKindSchema,
-  killerUuid: PlayerUuidSchema.nullable(),
-  killerName: z.string().nullable(),
-  victimUuid: PlayerUuidSchema.nullable(),
-  victimName: z.string().nullable(),
-  mobType: z.string().nullable(),
-  weapon: z.string(),
-  world: WorldBucketSchema,
-});
-export type CombatFeedRow = z.infer<typeof CombatFeedRowSchema>;
