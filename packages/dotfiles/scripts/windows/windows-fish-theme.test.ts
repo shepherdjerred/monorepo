@@ -3,10 +3,10 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 
-const windowsRoot = path.join(import.meta.dirname, "../../dotfiles-windows");
+const windowsRoot = path.join(import.meta.dirname, "../../../dotfiles-windows");
 const themeScript = path.join(
   import.meta.dirname,
-  "../bin/executable_sync-theme.sh.tmpl",
+  "../../bin/executable_sync-theme.sh.tmpl",
 );
 const fishTheme = path.join(
   windowsRoot,
