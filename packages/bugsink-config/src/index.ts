@@ -1,9 +1,11 @@
-import type { DataCollection } from "@sentry/core";
+import type { DataCollection, Integration } from "@sentry/core";
 
 /**
  * Combine application identity with the shared browser privacy policy.
  * `attachStacktrace` is false, the SDK v10 default, so `captureMessage`
  * reports a plain message rather than a synthetic exception.
+ * `sendClientReports` is false and `BrowserSession` is filtered out because
+ * Bugsink/Errors only ingests error events, not client reports or sessions.
  */
 export function bugsinkBrowserOptions({
   dsn,
@@ -18,14 +20,19 @@ export function bugsinkBrowserOptions({
   environment: string;
   release: string | undefined;
   attachStacktrace: false;
+  sendClientReports: false;
   dataCollection: DataCollection;
+  integrations: (defaults: Integration[]) => Integration[];
 } {
   return {
     dsn,
     environment,
     release: typeof release === "string" ? release : undefined,
     attachStacktrace: false,
+    sendClientReports: false,
     dataCollection: bugsinkDataCollection(),
+    integrations: (defaults: Integration[]) =>
+      defaults.filter((integration) => integration.name !== "BrowserSession"),
   };
 }
 

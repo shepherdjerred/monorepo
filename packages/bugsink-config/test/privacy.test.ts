@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/bun";
-import type { Envelope, Event } from "@sentry/core";
+import type { Envelope, Event, Integration } from "@sentry/core";
 import { afterEach, expect, test } from "vitest";
 import {
   bugsinkBrowserOptions,
@@ -18,19 +18,28 @@ test.each([
 ])(
   "browser options retain application identity and validate release $release",
   ({ release, expected }) => {
-    expect(
-      bugsinkBrowserOptions({
-        dsn: "https://public@example.com/1",
-        environment: "production",
-        release,
-      }),
-    ).toEqual({
+    const options = bugsinkBrowserOptions({
+      dsn: "https://public@example.com/1",
+      environment: "production",
+      release,
+    });
+    expect(options).toEqual({
       dsn: "https://public@example.com/1",
       environment: "production",
       release: expected,
       attachStacktrace: false,
+      sendClientReports: false,
       dataCollection: bugsinkDataCollection(),
+      integrations: expect.any(Function) as unknown,
     });
+    const sampleIntegrations: Integration[] = [
+      { name: "Breadcrumbs" },
+      { name: "BrowserSession" },
+      { name: "GlobalHandlers" },
+    ];
+    expect(options.integrations(sampleIntegrations).map((i) => i.name)).toEqual(
+      ["Breadcrumbs", "GlobalHandlers"],
+    );
   },
 );
 

@@ -5,15 +5,13 @@ const dsn = Bun.env["BUGSINK_DSN"];
 const enabled = Bun.env["BUGSINK_ENABLED"] === "true";
 
 if (enabled && dsn !== undefined && dsn !== "") {
-  SentryLib.init({
-    ...bugsinkServerOptions({
+  SentryLib.init(
+    bugsinkServerOptions({
       dsn,
       environment: Bun.env["BUGSINK_ENVIRONMENT"] ?? "development",
       release: Bun.env["BUGSINK_RELEASE"],
     }),
-    // Disable tracing - Bugsink does not support performance monitoring
-    tracesSampleRate: 0,
-  });
+  );
   console.log("Bugsink initialized");
 
   // Graceful shutdown handler to flush pending events before exit

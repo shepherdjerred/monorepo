@@ -71,8 +71,6 @@ export function initializeBugsink(): BugsinkReporting | null {
     // Streambot owns the global OpenTelemetry providers so its manually bounded voice spans and
     // OTLP logs reach Tempo and Loki. The Sentry SDK remains the error-only Bugsink client.
     enableOpenTelemetrySetup: false,
-    // Bugsink does not support performance tracing.
-    tracesSampleRate: 0,
   });
 
   log.info("Bugsink initialized");

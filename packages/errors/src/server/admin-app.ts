@@ -124,7 +124,18 @@ function mountOperationalEndpoints(
     (await repo.ping()) ? c.text("ready", 200) : c.text("not ready", 503),
   );
   app.get("/metrics", async () => {
-    metrics.refreshFromSnapshot(await repo.getMetricsSnapshot());
+    try {
+      metrics.refreshFromSnapshot(await repo.getMetricsSnapshot());
+    } catch (error) {
+      metrics.metricsSnapshotRefreshErrorsTotal.inc();
+      metrics.metricsSnapshotStale.set(1);
+      console.warn(
+        JSON.stringify({
+          message: "errors_metrics_snapshot_refresh_failed",
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
     return new Response(await metrics.register.metrics(), {
       status: 200,
       headers: { "Content-Type": metrics.register.contentType },
@@ -176,7 +187,7 @@ export function createAdminApp(deps: AdminAppDeps): Hono {
   const handleIssuesSegment = async (rawSegment: string): Promise<Response> => {
     const numericId = parsePositiveIntId(rawSegment);
     if (numericId !== null) {
-      const project = await deps.repo.getProject(numericId);
+      const project = await deps.repo.getProjectAuth(numericId);
       const destination =
         project === null
           ? `/issues?project=${String(numericId)}`

@@ -31,9 +31,13 @@ const StacktraceJsonSchema = z.object({
 async function setupHarness(options?: {
   readonly machineToken?: string | undefined;
   readonly clientRoot?: string | undefined;
+  readonly wrapRepo?: (
+    base: ReturnType<typeof createInMemoryErrorsRepository>,
+  ) => ReturnType<typeof createInMemoryErrorsRepository>;
 }) {
-  const repo = createInMemoryErrorsRepository();
-  await repo.seedCanonicalProjects();
+  const baseRepo = createInMemoryErrorsRepository();
+  await baseRepo.seedCanonicalProjects();
+  const repo = options?.wrapRepo ? options.wrapRepo(baseRepo) : baseRepo;
   let ticketSeq = 700;
   const metrics = createErrorsMetrics();
 
@@ -181,6 +185,11 @@ describe("ingest-app and admin-app HTTP surfaces", () => {
       expect(metricsText).toContain(
         'bugsink_project_digested_events{project="scout-for-lol",service="errors"} 2',
       );
+      expect(metricsText).toContain(
+        'errors_ingest_events_total{status="accepted",service="errors"} 2',
+      );
+      expect(metricsText).not.toContain('status="ignored"');
+      expect(metricsText).not.toContain("errors_ingest_ignored_items_total{");
 
       const opsRes = await adminApp.request(
         "http://errors.local/api/v1/ops-summary",
@@ -190,6 +199,212 @@ describe("ingest-app and admin-app HTTP surfaces", () => {
     } finally {
       await server.stop();
     }
+  });
+});
+
+describe("ingest ignored-item telemetry and resilient /metrics", () => {
+  it("uses getProjectAuth on ignored envelopes, normalizes ignored item_type labels, and counts ingest 500 errors", async () => {
+    let getProjectCalls = 0;
+    let getProjectAuthCalls = 0;
+    let failIngest = false;
+
+    const { ingestApp, adminApp } = await setupHarness({
+      wrapRepo: (baseRepo) => ({
+        ...baseRepo,
+        getProject: (idOrSlug) => {
+          getProjectCalls += 1;
+          return baseRepo.getProject(idOrSlug);
+        },
+        getProjectAuth: (projectId) => {
+          getProjectAuthCalls += 1;
+          return baseRepo.getProjectAuth(projectId);
+        },
+        ingestEvent: (input) =>
+          failIngest
+            ? Promise.reject(new Error("simulated db failure"))
+            : baseRepo.ingestEvent(input),
+      }),
+    });
+    const scoutKey = CANONICAL_PROJECTS[0]?.publicKey ?? "";
+    const dsn = `https://${scoutKey}@logging.sjer.red/1`;
+
+    // 1. Known ignored item type (session)
+    const sessionRes = await ingestApp.request(
+      "http://ingest.local/api/1/envelope/",
+      {
+        method: "POST",
+        body: [
+          JSON.stringify({ dsn }),
+          JSON.stringify({ type: "session" }),
+          JSON.stringify({ sid: "s1", status: "ok" }),
+        ].join("\n"),
+      },
+    );
+    expect(sessionRes.status).toBe(200);
+
+    // 2. Multiple ignored items including an unknown unbounded item type -> mapped to "other"
+    const mixedRes = await ingestApp.request(
+      "http://ingest.local/api/1/envelope/",
+      {
+        method: "POST",
+        body: [
+          JSON.stringify({ dsn }),
+          JSON.stringify({ type: "client_report" }),
+          JSON.stringify({ discarded_events: [] }),
+          JSON.stringify({ type: "custom_unbounded_item_999" }),
+          JSON.stringify({ ok: true }),
+        ].join("\n"),
+      },
+    );
+    expect(mixedRes.status).toBe(200);
+
+    // 3. Empty envelope (header only, no items) -> recorded as "empty"
+    const emptyRes = await ingestApp.request(
+      "http://ingest.local/api/1/envelope/",
+      {
+        method: "POST",
+        body: JSON.stringify({ dsn }),
+      },
+    );
+    expect(emptyRes.status).toBe(200);
+
+    // 4. Unauthorized non-event envelope -> 401 and does not increment ignored items
+    const unauthRes = await ingestApp.request(
+      "http://ingest.local/api/1/envelope/",
+      {
+        method: "POST",
+        body: [
+          JSON.stringify({ dsn: "https://wrongkey@logging.sjer.red/1" }),
+          JSON.stringify({ type: "sessions" }),
+          JSON.stringify({ aggregates: [] }),
+        ].join("\n"),
+      },
+    );
+    expect(unauthRes.status).toBe(401);
+
+    // 5. Legacy 301 redirect uses getProjectAuth rather than getProject
+    const redirectRes = await adminApp.request("http://errors.local/issues/1/");
+    expect(redirectRes.status).toBe(301);
+    expect(redirectRes.headers.get("Location")).toBe("/projects/scout-for-lol");
+
+    expect(getProjectCalls).toBe(0);
+    expect(getProjectAuthCalls).toBe(5);
+
+    // 6. Unhandled ingest error increments errors_ingest_events_total{status="error"}
+    failIngest = true;
+    const errorRes = await ingestApp.request(
+      "http://ingest.local/api/1/envelope/",
+      {
+        method: "POST",
+        body: [
+          JSON.stringify({ dsn }),
+          JSON.stringify({ type: "event" }),
+          JSON.stringify({
+            event_id: "cccccccccccccccccccccccccccccccc",
+            message: "trigger-db-error",
+          }),
+        ].join("\n"),
+      },
+    );
+    expect(errorRes.status).toBe(500);
+
+    const metricsRes = await adminApp.request("http://errors.local/metrics");
+    expect(metricsRes.status).toBe(200);
+    const metricsText = await metricsRes.text();
+    expect(metricsText).toContain(
+      'errors_ingest_ignored_items_total{project="scout-for-lol",item_type="session",service="errors"} 1',
+    );
+    expect(metricsText).toContain(
+      'errors_ingest_ignored_items_total{project="scout-for-lol",item_type="client_report",service="errors"} 1',
+    );
+    expect(metricsText).toContain(
+      'errors_ingest_ignored_items_total{project="scout-for-lol",item_type="other",service="errors"} 1',
+    );
+    expect(metricsText).toContain(
+      'errors_ingest_ignored_items_total{project="scout-for-lol",item_type="empty",service="errors"} 1',
+    );
+    expect(metricsText).not.toContain("custom_unbounded_item_999");
+    expect(metricsText).not.toContain('item_type="sessions"');
+    expect(metricsText).toContain(
+      'errors_ingest_events_total{status="ignored",service="errors"} 3',
+    );
+    expect(metricsText).toContain(
+      'errors_ingest_events_total{status="unauthorized",service="errors"} 1',
+    );
+    expect(metricsText).toContain(
+      'errors_ingest_events_total{status="error",service="errors"} 1',
+    );
+  });
+
+  it("keeps GET /metrics returning 200 with stale indicator and preserved gauges when snapshot refresh fails", async () => {
+    let failSnapshot = false;
+    const { ingestApp, adminApp } = await setupHarness({
+      wrapRepo: (baseRepo) => ({
+        ...baseRepo,
+        getMetricsSnapshot: () =>
+          failSnapshot
+            ? Promise.reject(new Error("database unavailable"))
+            : baseRepo.getMetricsSnapshot(),
+      }),
+    });
+    const scoutKey = CANONICAL_PROJECTS[0]?.publicKey ?? "";
+
+    const ingestRes = await ingestApp.request(
+      "http://ingest.local/api/1/envelope/",
+      {
+        method: "POST",
+        body: [
+          JSON.stringify({ dsn: `https://${scoutKey}@logging.sjer.red/1` }),
+          JSON.stringify({ type: "event" }),
+          JSON.stringify({
+            event_id: "dddddddddddddddddddddddddddddddd",
+            exception: { values: [{ type: "Error", value: "Before outage" }] },
+          }),
+        ].join("\n"),
+      },
+    );
+    expect(ingestRes.status).toBe(200);
+
+    // Healthy scrape populates DB gauges and sets stale = 0
+    const healthyRes = await adminApp.request("http://errors.local/metrics");
+    expect(healthyRes.status).toBe(200);
+    const healthyText = await healthyRes.text();
+    expect(healthyText).toContain(
+      'bugsink_issues_unresolved{project="scout-for-lol",service="errors"} 1',
+    );
+    expect(healthyText).toContain(
+      'errors_metrics_snapshot_stale{service="errors"} 0',
+    );
+    expect(healthyText).toContain(
+      'errors_metrics_snapshot_refresh_errors_total{service="errors"} 0',
+    );
+
+    // Failed DB snapshot still returns 200, marks stale = 1, increments refresh errors, preserves gauges
+    failSnapshot = true;
+    const degradedRes = await adminApp.request("http://errors.local/metrics");
+    expect(degradedRes.status).toBe(200);
+    const degradedText = await degradedRes.text();
+    expect(degradedText).toContain(
+      'bugsink_issues_unresolved{project="scout-for-lol",service="errors"} 1',
+    );
+    expect(degradedText).toContain(
+      'errors_metrics_snapshot_stale{service="errors"} 1',
+    );
+    expect(degradedText).toContain(
+      'errors_metrics_snapshot_refresh_errors_total{service="errors"} 1',
+    );
+
+    // Recovery resets stale back to 0 while error counter stays incremented
+    failSnapshot = false;
+    const recoveredRes = await adminApp.request("http://errors.local/metrics");
+    expect(recoveredRes.status).toBe(200);
+    const recoveredText = await recoveredRes.text();
+    expect(recoveredText).toContain(
+      'errors_metrics_snapshot_stale{service="errors"} 0',
+    );
+    expect(recoveredText).toContain(
+      'errors_metrics_snapshot_refresh_errors_total{service="errors"} 1',
+    );
   });
 });
 
