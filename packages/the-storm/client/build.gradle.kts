@@ -34,6 +34,11 @@ configurations.configureEach {
       useVersion(libs.versions.security.lz4.get())
       because("CVE-2026-106451")
     }
+    if (requested.group == "com.google.guava" && requested.name == "guava" &&
+        requested.version == "33.6.0-jre") {
+      useVersion(libs.versions.security.guava.get())
+      because("CVE-2026-102554")
+    }
   }
 }
 

@@ -48,6 +48,7 @@ sourceSets.configureEach {
     add(targetConfiguration, lib("security-jackson2-databind")) {
       because("CVE-2026-91776 and CVE-2026-91777")
     }
+    add(targetConfiguration, lib("security-guava")) { because("CVE-2026-102554") }
   }
 }
 
