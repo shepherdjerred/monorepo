@@ -104,16 +104,33 @@ const STATUS_LABEL = Object.fromEntries(
 );
 const OVERRIDE_LABEL = "herdr.status-override";
 const OVERRIDE_PENDING_KEY = "agents.statusOverridesPending";
+let menuOverrideSeq = 0;
+
+function removePendingOverride(address, token) {
+  const all = shared(OVERRIDE_PENDING_KEY);
+  if (!all || typeof all !== "object") return;
+  const entry = all[address];
+  if (!entry || (token !== undefined && entry.token !== token)) return;
+  const rest = { ...all };
+  delete rest[address];
+  setShared(OVERRIDE_PENDING_KEY, rest);
+}
 
 function activeStatusOverride(address) {
   const term = terminals().find((k) => k.address === address);
   const agent = agents().find((a) => a.address === address);
   const labelVal = term?.labels?.[OVERRIDE_LABEL] || null;
-  const pending = shared(OVERRIDE_PENDING_KEY)?.[address];
-  const rawVal =
-    pending && Date.now() - pending.at < 8000 && pending.value !== labelVal
-      ? pending.value
-      : labelVal;
+  const allPending = shared(OVERRIDE_PENDING_KEY);
+  const pending =
+    allPending && typeof allPending === "object" ? allPending[address] : null;
+  let rawVal = labelVal;
+  if (pending) {
+    if (pending.value === labelVal || Date.now() - pending.at >= 8000) {
+      removePendingOverride(address, pending.token);
+    } else {
+      rawVal = pending.value;
+    }
+  }
   if (typeof rawVal !== "string" || !rawVal) return null;
   const parts = rawVal.split("|");
   if (parts.length !== 4) return null;
@@ -153,15 +170,23 @@ function writeStatusOverride(address, forced) {
           : "";
     encoded = `${forced}|${raw}|${turn}|${ms}`;
   }
+  const token = `menu-${Date.now()}-${++menuOverrideSeq}`;
   const pending = shared(OVERRIDE_PENDING_KEY);
   const next = pending && typeof pending === "object" ? { ...pending } : {};
-  next[address] = { value: encoded, at: Date.now() };
+  next[address] = { value: encoded, at: Date.now(), token };
   setShared(OVERRIDE_PENDING_KEY, next);
   const arg = encoded ? `${OVERRIDE_LABEL}=${encoded}` : `${OVERRIDE_LABEL}=`;
-  void hc(["label", address, arg]).then((r) => {
-    if (r.code !== 0)
+  void hc(["label", address, arg])
+    .then((r) => {
+      if (r.code !== 0) {
+        removePendingOverride(address, token);
+        notify({ title: "Could not save status override", level: "error" });
+      }
+    })
+    .catch(() => {
+      removePendingOverride(address, token);
       notify({ title: "Could not save status override", level: "error" });
-  });
+    });
 }
 
 const PRIORITIES = [

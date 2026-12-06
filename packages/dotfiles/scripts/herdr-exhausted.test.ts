@@ -557,6 +557,8 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
       [
         "const store = new Map();",
         "export const hcCalls = [];",
+        "let hcHandler = () => Promise.resolve({ code: 0, stdout: '', stderr: '' });",
+        "export const setHcHandler = (fn) => { hcHandler = fn; };",
         "export const agents = () => [];",
         "export const terminals = () => [];",
         "export const panes = () => [];",
@@ -575,7 +577,7 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
         "export const nextCommand = () => new Promise(() => {});",
         "export const checking = () => true;",
         "export const exec = () => Promise.resolve({ code: 1, stdout: '', stderr: '' });",
-        "export const hc = (args) => { hcCalls.push(args); return Promise.resolve({ code: 0, stdout: '', stderr: '' }); };",
+        "export const hc = (args) => { hcCalls.push(args); return hcHandler(args); };",
       ].join("\n"),
     );
     await Bun.write(path.join(tempDir, "main.js"), instrumented);
@@ -584,7 +586,7 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
     await Bun.write(
       runnerPath,
       [
-        "import { hcCalls } from './herdr.js';",
+        "import { hcCalls, setHcHandler } from './herdr.js';",
         "import { encodeStatusOverride, resolveStatusOverride, setStatusOverride } from './main.js';",
         "const agent = { address: 'karpathy/t67', status: 'blocked', since: 1000 };",
         "const term = { address: 'karpathy/t67', status: 'error', turn: 214, status_ms: 1000, labels: {} };",
@@ -593,10 +595,24 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
         "const encoded = encodeStatusOverride('idle', term, agent);",
         "const syncedTerm = { ...term, labels: { 'herdr.status-override': encoded } };",
         "export const synced = resolveStatusOverride(agent, syncedTerm);",
+        "export const afterRemoteReset = resolveStatusOverride(agent, term);",
         "export const afterTurn = resolveStatusOverride(agent, { ...syncedTerm, turn: 215 });",
         "export const afterRawChange = resolveStatusOverride({ ...agent, status: 'working' }, { ...syncedTerm, status: 'working' });",
         "await setStatusOverride(agent.address, null, syncedTerm, agent);",
         "export const afterReset = resolveStatusOverride(agent, syncedTerm);",
+        "setHcHandler(() => Promise.resolve({ code: 1, stdout: '', stderr: 'offline' }));",
+        "let failedMsg = '';",
+        "try { await setStatusOverride(agent.address, 'working', term, agent); } catch (e) { failedMsg = e.message; }",
+        "export const writeFailedMsg = failedMsg;",
+        "export const afterFailedWrite = resolveStatusOverride(agent, term);",
+        "let resolveFirst;",
+        "setHcHandler(() => new Promise((r) => { resolveFirst = r; }));",
+        "const firstWrite = setStatusOverride(agent.address, 'idle', term, agent).catch(() => 'failed');",
+        "setHcHandler(() => Promise.resolve({ code: 0, stdout: '', stderr: '' }));",
+        "await setStatusOverride(agent.address, 'done', term, agent);",
+        "resolveFirst({ code: 1, stdout: '', stderr: 'late failure' });",
+        "await firstWrite;",
+        "export const afterStaleFailure = resolveStatusOverride(agent, term);",
         "export const recordedHc = [...hcCalls];",
       ].join("\n"),
     );
@@ -611,9 +627,13 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
       .object({
         optimistic: ResolvedSchema,
         synced: ResolvedSchema,
+        afterRemoteReset: ResolvedSchema,
         afterTurn: ResolvedSchema,
         afterRawChange: ResolvedSchema,
         afterReset: ResolvedSchema,
+        writeFailedMsg: z.string(),
+        afterFailedWrite: ResolvedSchema,
+        afterStaleFailure: ResolvedSchema,
         recordedHc: z.array(z.array(z.string())),
       })
       .parse(mod);
@@ -626,6 +646,11 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
     expect(parsed.synced).toEqual({
       status: "idle",
       forced: true,
+      staleLabel: false,
+    });
+    expect(parsed.afterRemoteReset).toEqual({
+      status: "blocked",
+      forced: false,
       staleLabel: false,
     });
     expect(parsed.afterTurn).toEqual({
@@ -643,7 +668,18 @@ test("my-agents synced status overrides persist via hc label and auto-expire whe
       forced: false,
       staleLabel: false,
     });
-    expect(parsed.recordedHc).toEqual([
+    expect(parsed.writeFailedMsg).toBe("offline");
+    expect(parsed.afterFailedWrite).toEqual({
+      status: "blocked",
+      forced: false,
+      staleLabel: false,
+    });
+    expect(parsed.afterStaleFailure).toEqual({
+      status: "done",
+      forced: true,
+      staleLabel: false,
+    });
+    expect(parsed.recordedHc.slice(0, 2)).toEqual([
       ["label", "karpathy/t67", "herdr.status-override=idle|error|214|1000"],
       ["label", "karpathy/t67", "herdr.status-override="],
     ]);

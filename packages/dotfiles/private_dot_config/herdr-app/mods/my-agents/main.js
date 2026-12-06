@@ -284,15 +284,31 @@ function pendingOverrides() {
   return raw && typeof raw === "object" ? raw : {};
 }
 
+let pendingOverrideSeq = 0;
+
+function clearPendingOverride(address, token) {
+  const current = pendingOverrides();
+  const entry = current[address];
+  if (!entry) return;
+  if (token !== undefined && entry.token !== token) return;
+  const next = { ...current };
+  delete next[address];
+  setShared(OVERRIDE_PENDING_KEY, next);
+}
+
 function readOverrideRaw(address, term, now = Date.now()) {
   const labelVal = term?.labels?.[OVERRIDE_LABEL] || null;
   const pending = pendingOverrides()[address];
-  if (
-    pending &&
-    now - pending.at < OVERRIDE_PENDING_TTL_MS &&
-    pending.value !== labelVal
-  )
-    return { raw: pending.value, fromLabel: false, labelVal };
+  if (pending) {
+    if (
+      pending.value === labelVal ||
+      now - pending.at >= OVERRIDE_PENDING_TTL_MS
+    ) {
+      clearPendingOverride(address, pending.token);
+    } else {
+      return { raw: pending.value, fromLabel: false, labelVal };
+    }
+  }
   return { raw: labelVal, fromLabel: true, labelVal };
 }
 
@@ -333,20 +349,30 @@ function resolveStatusOverride(agent, term, now = Date.now()) {
 }
 
 function writePendingOverride(address, value) {
+  const token = `agents-${Date.now()}-${++pendingOverrideSeq}`;
   const next = { ...pendingOverrides() };
-  next[address] = { value, at: Date.now() };
+  next[address] = { value, at: Date.now(), token };
   setShared(OVERRIDE_PENDING_KEY, next);
+  return token;
 }
 
 async function setStatusOverride(address, forced, term, agent) {
   const encoded = encodeStatusOverride(forced, term, agent);
-  writePendingOverride(address, encoded);
+  const token = writePendingOverride(address, encoded);
   const arg = encoded ? `${OVERRIDE_LABEL}=${encoded}` : `${OVERRIDE_LABEL}=`;
-  const result = await hc(["label", address, arg]);
-  if (result.code !== 0)
+  let result;
+  try {
+    result = await hc(["label", address, arg]);
+  } catch (error) {
+    clearPendingOverride(address, token);
+    throw error;
+  }
+  if (result.code !== 0) {
+    clearPendingOverride(address, token);
     throw new Error(
       result.stderr.trim().split("\n")[0] || "Herdr could not update status.",
     );
+  }
 }
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
@@ -1399,7 +1425,13 @@ export default class Agents extends View {
         const key = `${a.address}\u0000${resolved.labelVal}`;
         if (!this.clearingOverrides.has(key)) {
           this.clearingOverrides.add(key);
-          hc(["label", a.address, `${OVERRIDE_LABEL}=`]).catch(() => {});
+          hc(["label", a.address, `${OVERRIDE_LABEL}=`])
+            .then((result) => {
+              if (result?.code !== 0) this.clearingOverrides.delete(key);
+            })
+            .catch(() => {
+              this.clearingOverrides.delete(key);
+            });
         }
       }
       if (resolved.forced) {
