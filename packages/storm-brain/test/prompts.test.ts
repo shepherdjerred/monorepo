@@ -77,18 +77,19 @@ describe("storm-brain prompts", () => {
     expect(prompt).toContain("currently banned: no");
   });
 
-  test("welcome prompt carries player, online context, and recent welcomes", () => {
+  test("welcome prompt omits usernames and carries rejoin, online count, and recent welcomes", () => {
     expect(WELCOME_SYSTEM).toContain("XiguaJerred");
-    expect(WELCOME_SYSTEM).toContain("bugs");
+    expect(WELCOME_SYSTEM).toContain("Never include any player's username");
     const prompt = welcomePrompt({
       player: { id: "f47ac10b-58cc-4372-a567-0e02b2c3d479", name: "Alice" },
       onlinePlayers: ["Bob"],
       isRejoin: true,
-      recentWelcomes: ["hey Charlie, welcome to the storm!"],
+      recentWelcomes: ["welcome! lmk if i can help"],
     });
-    expect(prompt).toContain("Alice");
-    expect(prompt).toContain("Bob");
-    expect(prompt).toContain("Rejoining during first session: yes");
-    expect(prompt).toContain("hey Charlie, welcome to the storm!");
+    expect(prompt).not.toContain("Alice");
+    expect(prompt).not.toContain("Bob");
+    expect(prompt).toContain("Rejoined: yes");
+    expect(prompt).toContain("Other players online: 1");
+    expect(prompt).toContain("welcome! lmk if i can help");
   });
 });
