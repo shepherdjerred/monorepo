@@ -3,3 +3,5 @@
 [user]
 	name = Jerred Shepherd
 	email = github@sjer.red
+[credential "https://codeberg.org"]
+	provider = generic

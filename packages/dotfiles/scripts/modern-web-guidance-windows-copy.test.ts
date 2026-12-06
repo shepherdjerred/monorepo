@@ -11,9 +11,9 @@ const skillsSyncTemplate = path.join(
   windowsRoot,
   "run_onchange_before_sync-agent-skills.ps1.tmpl",
 );
-const chezmoiShimTemplate = path.join(
+const wingetShimTemplate = path.join(
   windowsRoot,
-  "run_after_sync-chezmoi-shim.ps1.tmpl",
+  "run_after_sync-winget-shims.ps1.tmpl",
 );
 
 test("packages/dotfiles-windows has no duplicated git copies of personal skills", () => {
@@ -63,9 +63,23 @@ test("Windows dotfiles expose Claude and Gemini skill and guidance adapter symli
   }
 });
 
-test("Windows chezmoi shim script keeps ~/.local/bin before WinGet Links and mirrors chezmoi.exe", async () => {
-  const template = await Bun.file(chezmoiShimTemplate).text();
+test("Windows winget shim script keeps ~/.local/bin before WinGet Links and mirrors portable CLIs", async () => {
+  const template = await Bun.file(wingetShimTemplate).text();
   expect(template).toContain(String.raw`Microsoft\WinGet\Links`);
-  expect(template).toContain("twpayne.chezmoi_*");
-  expect(template).toContain("chezmoi.exe");
+  for (const snippet of [
+    "twpayne.chezmoi_*",
+    "chezmoi.exe",
+    "Anthropic.ClaudeCode_*",
+    "claude.exe",
+    "OpenAI.Codex_*",
+    "codex.exe",
+    "Oven-sh.Bun_*",
+    "bun.exe",
+    "Google.AntigravityCLI_*",
+    "agy.exe",
+    "Sidero.talosctl_*",
+    "talosctl.exe",
+  ]) {
+    expect(template).toContain(snippet);
+  }
 });

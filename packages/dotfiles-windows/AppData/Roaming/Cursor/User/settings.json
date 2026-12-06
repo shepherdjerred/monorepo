@@ -50,7 +50,9 @@
   "explorer.confirmDragAndDrop": false,
   "explorer.fileNesting.enabled": true,
   "files.associations": {
-    "*.mdx": "mdx"
+    "*.mdx": "mdx",
+    ".earthlyignore": "ignore",
+    "Earthfile": "earthfile"
   },
   "files.autoSave": "afterDelay",
   "files.insertFinalNewline": true,
@@ -74,7 +76,10 @@
     "coder-vscode.coder.tailnet-1a49.ts.net--shepherdjerred--homelab.main": "linux",
     "coder-vscode.coder.tailnet-1a49.ts.net--shepherdjerred--sjerred.main": "linux",
     "coder-vscode.coder.tailnet-1a49.ts.net--shepherdjerred--better-skill-capped.main": "linux",
-    "coder-vscode.coder.tailnet-1a49.ts.net--shepherdjerred--monorepo.main": "linux"
+    "coder-vscode.coder.tailnet-1a49.ts.net--shepherdjerred--monorepo.main": "linux",
+    "cs6035-apisec": "linux",
+    "cs6035-log4j": "linux",
+    "cs6035-dbsec": "linux"
   },
   "security.workspace.trust.untrustedFiles": "newWindow",
   "task.allowAutomaticTasks": "on",
