@@ -43,7 +43,8 @@ final class PlayerResetStoresTest {
               "skills",
               "world",
               "qol",
-              "mechanics")) {
+              "mechanics",
+              "titles")) {
         database.migrate(module, getClass().getClassLoader());
       }
       var player = UUID.randomUUID();
@@ -89,6 +90,8 @@ final class PlayerResetStoresTest {
       await(
           new com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillLevels(database)
               .reset(player));
+      await(
+          new com.shepherdjerred.thestorm.titles.adapter.db.JooqTitleStore(database).reset(player));
       await(
           new com.shepherdjerred.thestorm.discord.adapter.db.JooqLinkStore(database)
               .unlinkPlayer(player));
