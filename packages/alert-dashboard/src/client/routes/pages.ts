@@ -29,6 +29,10 @@ export const MonorepoPage = queryComponent("hub:MonorepoPage", async () => {
   const module = await import("#client/ops/pages/monorepo-page.tsx");
   return { default: module.MonorepoPage };
 });
+export const CodeReviewPage = queryComponent("hub:CodeReviewPage", async () => {
+  const module = await import("#client/ops/pages/code-review-page.tsx");
+  return { default: module.CodeReviewPage };
+});
 export const FlowPage = queryComponent("hub:FlowPage", async () => {
   const module = await import("#client/ops/section-page.tsx");
   return { default: module.FlowPage };

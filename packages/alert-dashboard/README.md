@@ -20,7 +20,7 @@ The core module has two halves in one process:
   `OpsFacet` row cached in memory, applies the freshness policy at read time (a
   stale snapshot is never green), and renders Home (`/`), Services
   (`/services`), Cluster (`/cluster`), Flow (`/flow`), Monorepo (`/monorepo`),
-  Renovate (`/renovate`), Product (`/product`), The Storm (`/the-storm`), AI
+  Code review (`/code-review`), Renovate (`/renovate`), Product (`/product`), The Storm (`/the-storm`), AI
   (`/ai`), Maintenance (`/maintenance`), Review (`/review`), and Reports
   (`/reports`) pages plus the daily and weekly digest email. Home is the one
   overview page. Its header bar holds the "Needs attention" filter as view
@@ -123,15 +123,16 @@ Beyond the snapshot section pages, Hub serves dedicated deep-dive explorers
 backed by latest-only `OpsFacets` (`@shepherdjerred/ops-model/facets.ts`) and
 shared visual primitives:
 
-| Route          | Client entry                              | Facets & data                                                                                                                                                                                                             |
-| -------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/cluster`     | `src/client/ops/pages/cluster-page.tsx`   | `cluster` facet + Prometheus presets across URL-synced `?tab=` views (`nodes`, `workloads` with `?retained=1` pool toggle and degraded-first sort, `databases`, and `storage` for ZFS pools, NVMe, SeaweedFS)             |
-| `/monorepo`    | `src/client/ops/pages/monorepo-page.tsx`  | `monorepo` facet + CI/Turborepo presets: 7d remote cache hit ratio and saved hours, audit strip, PR code-review provider pool (`#code-review`), expensive/cache-missing tasks, and filterable workspace package directory |
-| `/services/ci` | CI service view                           | Woodpecker queue counts, Kueue admission counts, monorepo workflows and recent runs, and finish estimates for running workflows and required PR CI                                                                        |
-| `/renovate`    | `src/client/ops/pages/renovate-page.tsx`  | `renovate` facet + velocity presets: ranked backlog with urgency, effort, bake date, evidence, and bundle PR status, plus tracker `?tab=` queues and `?expand=` version-delta drawers                                     |
-| `/product`     | `src/client/ops/pages/product-page.tsx`   | `product` snapshot section + `posthog` facet: 24h/7d traffic KPIs, conversion funnels with step retention, site traffic & Core Web Vitals (`p75` LCP/INP, exceptions, rageclicks), and top pages/referrers                |
-| `/the-storm`   | `src/client/ops/pages/the-storm-page.tsx` | `minecraft`, `storm-brain`, and `storm-forum` service health, `ts-mc.net` slice of the `posthog` facet, player, Storm Brain, and `target="minecraft"` namespace presets, filtered signals/changes, `/promotion` link      |
-| `/reports`     | `src/client/reports/reports-page.tsx`     | `ReportRun` + archived `DigestRun` + incident `EmailOutbox` ledger: 14-stream 30d Pacific schedule matrix, URL-synced unified feed, and `/reports/{runs/:id,digests/:kind/:periodKey,mail/:id}` inspectors                |
+| Route          | Client entry                                | Facets & data                                                                                                                                                                                                                                      |
+| -------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/cluster`     | `src/client/ops/pages/cluster-page.tsx`     | `cluster` facet + Prometheus presets across URL-synced `?tab=` views (`nodes`, `workloads` with `?retained=1` pool toggle and degraded-first sort, `databases`, and `storage` for ZFS pools, NVMe, SeaweedFS)                                      |
+| `/monorepo`    | `src/client/ops/pages/monorepo-page.tsx`    | `monorepo` facet + CI/Turborepo presets: 7d remote cache hit ratio and saved hours, audit strip, PR code-review pool summary linking to `/code-review`, expensive/cache-missing tasks, and filterable workspace package directory                  |
+| `/code-review` | `src/client/ops/pages/code-review-page.tsx` | `monorepo` facet `codeReview` + `pr-code-review-*` presets: pool health and coordinator figures, 7d gate-outcome breakdown, range-aware assignment/outcome charts, and expandable per-provider weight, share, attempt-outcome, and cooldown detail |
+| `/services/ci` | CI service view                             | Woodpecker queue counts, Kueue admission counts, monorepo workflows and recent runs, and finish estimates for running workflows and required PR CI                                                                                                 |
+| `/renovate`    | `src/client/ops/pages/renovate-page.tsx`    | `renovate` facet + velocity presets: ranked backlog with urgency, effort, bake date, evidence, and bundle PR status, plus tracker `?tab=` queues and `?expand=` version-delta drawers                                                              |
+| `/product`     | `src/client/ops/pages/product-page.tsx`     | `product` snapshot section + `posthog` facet: 24h/7d traffic KPIs, conversion funnels with step retention, site traffic & Core Web Vitals (`p75` LCP/INP, exceptions, rageclicks), and top pages/referrers                                         |
+| `/the-storm`   | `src/client/ops/pages/the-storm-page.tsx`   | `minecraft`, `storm-brain`, and `storm-forum` service health, `ts-mc.net` slice of the `posthog` facet, player, Storm Brain, and `target="minecraft"` namespace presets, filtered signals/changes, `/promotion` link                               |
+| `/reports`     | `src/client/reports/reports-page.tsx`       | `ReportRun` + archived `DigestRun` + incident `EmailOutbox` ledger: 14-stream 30d Pacific schedule matrix, URL-synced unified feed, and `/reports/{runs/:id,digests/:kind/:periodKey,mail/:id}` inspectors                                         |
 
 These pages share the **Visuals Kit** (`src/client/visuals/`), drawn on the
 shared console look:

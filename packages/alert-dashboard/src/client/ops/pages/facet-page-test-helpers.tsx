@@ -21,6 +21,57 @@ export function requireFixtureFacet<K extends FacetKey>(key: K): FacetByKey[K] {
   return facet;
 }
 
+/** Monorepo facet with every weighted provider in cooldown until 19:45 UTC. */
+export function cooldownMonorepoFacet(
+  monorepo: FacetByKey["monorepo"],
+): FacetByKey["monorepo"] {
+  const codeReview = monorepo.codeReview;
+  if (codeReview === undefined) {
+    throw new Error("fixture monorepo facet has no codeReview");
+  }
+  return {
+    ...monorepo,
+    codeReview: {
+      ...codeReview,
+      readyProvidersCount: 0,
+      coolingDownProvidersCount: 2,
+      providers: codeReview.providers.map((p) =>
+        p.configuredWeight > 0
+          ? {
+              ...p,
+              status: "cooldown",
+              cooldownUntil: "2026-11-26T19:45:00Z",
+            }
+          : p,
+      ),
+    },
+  };
+}
+
+/** Monorepo facet whose coordinator was never observed. */
+export function unavailableMonorepoFacet(
+  monorepo: FacetByKey["monorepo"],
+): FacetByKey["monorepo"] {
+  const codeReview = monorepo.codeReview;
+  if (codeReview === undefined) {
+    throw new Error("fixture monorepo facet has no codeReview");
+  }
+  return {
+    ...monorepo,
+    codeReview: {
+      ...codeReview,
+      coordinatorObserved: false,
+      coordinatorRunning: false,
+      coordinatorProcessedCount: 0,
+      readyProvidersCount: 0,
+      coolingDownProvidersCount: 0,
+      providers: codeReview.providers.map((p) =>
+        p.configuredWeight > 0 ? { ...p, status: "unknown" } : p,
+      ),
+    },
+  };
+}
+
 export function renderSeededFacetRoute<K extends FacetKey>(options: {
   readonly key: K;
   readonly url: string;

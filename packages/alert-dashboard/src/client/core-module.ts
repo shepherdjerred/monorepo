@@ -51,6 +51,12 @@ export const coreModule: ClientModule = {
     { label: "Cluster", icon: CpuIcon, path: "cluster" },
     { label: "Services", icon: BoxesIcon, path: "services" },
     { label: "Monorepo", icon: FolderGit2Icon, path: "monorepo" },
+    {
+      label: "Code review",
+      icon: GitPullRequestIcon,
+      path: "code-review",
+      keywords: ["code review", "providers", "coderabbit", "review pool"],
+    },
     // "Flow", not "Delivery": Delivery is the separate release app.
     { label: "Flow", icon: GitPullRequestIcon, path: "flow" },
     { label: "Renovate", icon: RefreshCwIcon, path: "renovate" },

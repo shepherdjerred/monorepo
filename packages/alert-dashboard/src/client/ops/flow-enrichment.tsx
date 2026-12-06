@@ -244,7 +244,7 @@ function GitHubStacksPanel({
             label="Re-reviews saved 7d"
             value={codeReview.outcomes7d.priorRound}
           />
-          <RouterLink className="eng-ext-link" href="/monorepo#code-review">
+          <RouterLink className="eng-ext-link" href="/code-review">
             Code review pool
           </RouterLink>
         </div>

@@ -30,7 +30,7 @@ import { formatValue, unitFormatter } from "#shared/ops-format";
 import type { SeriesRange } from "#shared/ops-schema";
 import "#styles/engineering.css";
 import { Identifier } from "#client/visuals/identifier.tsx";
-import { MonorepoCodeReviewSection } from "./monorepo-code-review-section.tsx";
+import { MonorepoCodeReviewSummary } from "./code-review-page.tsx";
 
 function hitRatioSeverity(ratio: number | null): Severity {
   if (ratio === null || !Number.isFinite(ratio)) {
@@ -396,10 +396,7 @@ function MonorepoBody({
       <AuditsStrip audits={monorepo.audits} />
 
       {monorepo.codeReview === undefined ? null : (
-        <MonorepoCodeReviewSection
-          codeReview={monorepo.codeReview}
-          range={range}
-        />
+        <MonorepoCodeReviewSummary codeReview={monorepo.codeReview} />
       )}
 
       <SectionBlock title="Expensive & cache-missing tasks">
