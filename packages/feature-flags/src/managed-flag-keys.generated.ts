@@ -134,7 +134,6 @@ export const WOODPECKER_BOOLEAN_FLAG_KEYS = [
   "woodpecker-maintenance-lanes-enabled",
   "woodpecker-source-incremental-enabled",
   "woodpecker-prepared-workspace-enabled",
-  "woodpecker-format-cache-enabled",
   "woodpecker-gradle-seed-enabled",
   "woodpecker-ram-scratch-enabled",
   "woodpecker-small-check-grouping-enabled",
