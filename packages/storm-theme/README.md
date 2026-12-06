@@ -30,8 +30,7 @@ shared header's sticky masthead, menus, and drawer. It publishes the sticky
 navigation height as `--storm-nav-height` on `<html>`, which `site.css` uses as
 scroll padding so focused and linked targets clear the header; `onResize` also
 reports that height for site-specific offsets. The forum allows theme API
-requests from `docs.ts-mc.net`, `stats.ts-mc.net`, `bluemap.ts-mc.net`, and
-`livemap.ts-mc.net`.
+requests from `docs.ts-mc.net`, `stats.ts-mc.net`, and `livemap.ts-mc.net`.
 
 `renderCard` produces deterministic 1200×630 PNGs using Satori, Resvg, local fonts,
 and owned artwork. The public forum endpoint chooses the operator's calendar

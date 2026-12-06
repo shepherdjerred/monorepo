@@ -82,7 +82,7 @@ function stormAssetsPlugin(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, "");
-  const upstream = env["LIVEMAP_UPSTREAM"] ?? "https://bluemap.ts-mc.net";
+  const upstream = env["LIVEMAP_UPSTREAM"] ?? "https://livemap.ts-mc.net";
   const port = Number(env["PORT"] ?? "7429");
 
   return {

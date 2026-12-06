@@ -11,7 +11,6 @@ const DEV_CORS_ORIGIN_PATTERN =
   /^http:\/\/(?:localhost|127\.0\.0\.1)(?::(\d{1,5}))?$/u;
 
 const ALLOWED_PROD_LIVEMAP_ORIGINS = new Set<string>([
-  "https://bluemap.ts-mc.net",
   "https://livemap.ts-mc.net",
 ]);
 

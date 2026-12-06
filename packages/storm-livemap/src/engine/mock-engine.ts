@@ -268,9 +268,9 @@ export class MockLiveMapEngine implements LiveMapEngine {
   readonly getPermalink = (): string => {
     const base =
       typeof window === "undefined"
-        ? "https://bluemap.ts-mc.net/"
+        ? "https://livemap.ts-mc.net/"
         : (globalThis.location.href.split("#", 1)[0] ??
-          "https://bluemap.ts-mc.net/");
+          "https://livemap.ts-mc.net/");
     return `${base}#${this.activeMapId}:${String(this.pose.x)}:${String(this.pose.y)}:${String(this.pose.z)}:${String(Math.round(this.pose.distance))}:${this.pose.rotation.toFixed(2)}:${this.pose.angle.toFixed(2)}:${this.pose.tilt.toFixed(2)}:0:${this.viewMode}`;
   };
 

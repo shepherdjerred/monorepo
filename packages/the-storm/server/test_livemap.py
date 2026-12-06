@@ -128,7 +128,7 @@ class LiveMapTests(unittest.TestCase):
         self.assertEqual(icon.read_bytes(), (SERVER / "livemap/favicon.svg").read_bytes())
 
         preview = next((self.output / "assets").glob("livemap-social-*.png"))
-        preview_url = f"https://bluemap.ts-mc.net/assets/{preview.name}"
+        preview_url = f"https://livemap.ts-mc.net/assets/{preview.name}"
         self.assertIn(f'property="og:image" content="{preview_url}"', html)
         self.assertIn(f'name="twitter:image" content="{preview_url}"', html)
         self.assertEqual(preview.read_bytes(), (SERVER / "livemap/social.png").read_bytes())

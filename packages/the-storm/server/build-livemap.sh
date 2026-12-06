@@ -51,7 +51,7 @@ install -m 0644 "$branding/favicon.svg" "$out/assets/$favicon_name"
 preview_hash=$(sha256sum "$branding/social.png" | cut -d ' ' -f 1)
 preview_name=livemap-social-${preview_hash:0:16}.png
 install -m 0644 "$branding/social.png" "$out/assets/$preview_name"
-preview_url="https://bluemap.ts-mc.net/assets/$preview_name"
+preview_url="https://livemap.ts-mc.net/assets/$preview_name"
 
 for size in 180 192 512; do
   icon_hash=$(sha256sum "$branding/icon-$size.png" | cut -d ' ' -f 1)

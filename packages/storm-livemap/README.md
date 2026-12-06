@@ -1,6 +1,6 @@
 # `@shepherdjerred/storm-livemap`
 
-First-party React + TypeScript LiveMap HUD for [The Storm](https://ts-mc.net) (`bluemap.ts-mc.net` / `livemap.ts-mc.net`), driving BlueMap 5.29's WebGL/Three.js `BlueMapApp` (`window.bluemap`) engine.
+First-party React + TypeScript LiveMap HUD for [The Storm](https://ts-mc.net) (`livemap.ts-mc.net`), driving BlueMap 5.29's WebGL/Three.js `BlueMapApp` (`window.bluemap`) engine.
 
 ## Architecture
 

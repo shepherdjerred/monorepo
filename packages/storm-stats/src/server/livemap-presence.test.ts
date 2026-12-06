@@ -256,11 +256,8 @@ test("Hono ingest PUT /api/v1/livemap-presence and public /api/v1/livemap/locate
     expect(okPut.status).toBe(200);
     expect(await okPut.json()).toEqual({ ok: true, count: 2 });
 
-    // CORS preflight: allowed prod origins
-    for (const origin of [
-      "https://bluemap.ts-mc.net",
-      "https://livemap.ts-mc.net",
-    ]) {
+    // CORS preflight: allowed prod origin
+    for (const origin of ["https://livemap.ts-mc.net"]) {
       const preflight = await publicApp.request("/api/v1/livemap/locate-me", {
         method: "OPTIONS",
         headers: { origin, host: "stats.ts-mc.net" },
@@ -274,7 +271,8 @@ test("Hono ingest PUT /api/v1/livemap-presence and public /api/v1/livemap/locate
     // CORS preflight: disallowed origins rejected
     for (const badOrigin of [
       "https://evil.example",
-      "https://bluemap.ts-mc.net.evil.example",
+      "https://bluemap.ts-mc.net",
+      "https://livemap.ts-mc.net.evil.example",
       "http://localhost:5173",
     ]) {
       const preflight = await publicApp.request("/api/v1/livemap/locate-me", {
@@ -304,14 +302,14 @@ test("Hono ingest PUT /api/v1/livemap-presence and public /api/v1/livemap/locate
     // GET locate-me with CF-Connecting-IP returns both household matches
     const locateRes = await publicApp.request("/api/v1/livemap/locate-me", {
       headers: {
-        origin: "https://bluemap.ts-mc.net",
+        origin: "https://livemap.ts-mc.net",
         host: "stats.ts-mc.net",
         "cf-connecting-ip": SHARED_VECTOR_IP,
       },
     });
     expect(locateRes.status).toBe(200);
     expect(locateRes.headers.get("access-control-allow-origin")).toBe(
-      "https://bluemap.ts-mc.net",
+      "https://livemap.ts-mc.net",
     );
     expect(locateRes.headers.get("vary")).toBe("Origin");
     expect(locateRes.headers.get("cache-control")).toBe("no-store");
@@ -336,7 +334,7 @@ test("Hono ingest PUT /api/v1/livemap-presence and public /api/v1/livemap/locate
     // X-Forwarded-For is NEVER trusted
     const xffOnlyRes = await publicApp.request("/api/v1/livemap/locate-me", {
       headers: {
-        origin: "https://bluemap.ts-mc.net",
+        origin: "https://livemap.ts-mc.net",
         "x-forwarded-for": SHARED_VECTOR_IP,
       },
     });

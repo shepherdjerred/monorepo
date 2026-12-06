@@ -18,11 +18,11 @@ final class LiveMapCommandsTest {
   @Test
   void buildsFollowUrlWithUrlEncodedPlayerNames() {
     assertThat(LiveMapUrl.followUrl("Jerred"))
-        .isEqualTo("https://bluemap.ts-mc.net/?follow=Jerred");
+        .isEqualTo("https://livemap.ts-mc.net/?follow=Jerred");
     assertThat(LiveMapUrl.followUrl(".Bedrock Player"))
-        .isEqualTo("https://bluemap.ts-mc.net/?follow=.Bedrock%20Player");
+        .isEqualTo("https://livemap.ts-mc.net/?follow=.Bedrock%20Player");
     assertThat(LiveMapUrl.followUrl("A&B=C"))
-        .isEqualTo("https://bluemap.ts-mc.net/?follow=A%26B%3DC");
+        .isEqualTo("https://livemap.ts-mc.net/?follow=A%26B%3DC");
   }
 
   @Test
@@ -33,20 +33,20 @@ final class LiveMapCommandsTest {
 
       assertThat(harness.server.dispatchCommand(player, "livemap")).isTrue();
       var fromPrimary = Objects.requireNonNull(player.nextComponentMessage());
-      assertThat(findOpenUrl(fromPrimary)).isEqualTo("https://bluemap.ts-mc.net/?follow=Jerred");
+      assertThat(findOpenUrl(fromPrimary)).isEqualTo("https://livemap.ts-mc.net/?follow=Jerred");
       assertThat(PlainTextComponentSerializer.plainText().serialize(fromPrimary))
           .contains("[LiveMap]:")
-          .contains("https://bluemap.ts-mc.net/?follow=Jerred");
+          .contains("https://livemap.ts-mc.net/?follow=Jerred");
 
       assertThat(harness.server.dispatchCommand(player, "map")).isTrue();
       var fromAlias = Objects.requireNonNull(player.nextComponentMessage());
-      assertThat(findOpenUrl(fromAlias)).isEqualTo("https://bluemap.ts-mc.net/?follow=Jerred");
+      assertThat(findOpenUrl(fromAlias)).isEqualTo("https://livemap.ts-mc.net/?follow=Jerred");
 
       var console = harness.server.getConsoleSender();
       assertThat(harness.server.dispatchCommand(console, "livemap")).isTrue();
       assertThat(
               PlainTextComponentSerializer.plainText().serialize(LiveMapCommands.consoleMessage()))
-          .contains("https://bluemap.ts-mc.net/");
+          .contains("https://livemap.ts-mc.net/");
     }
   }
 

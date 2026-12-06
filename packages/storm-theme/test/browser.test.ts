@@ -183,7 +183,7 @@ function installDom(options?: { dark?: boolean; reduced?: boolean }): {
   vi.stubGlobal("document", doc);
   vi.stubGlobal("window", win);
   vi.stubGlobal("location", {
-    href: "https://bluemap.ts-mc.net/",
+    href: "https://livemap.ts-mc.net/",
     protocol: "https:",
   });
   vi.stubGlobal("Element", StubElement);

@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets;
 /** Builds clickable BlueMap LiveMap URLs without blocking calls in Paper command adapters. */
 public final class LiveMapUrl {
 
-  public static final String BASE_URL = "https://bluemap.ts-mc.net/";
+  public static final String BASE_URL = "https://livemap.ts-mc.net/";
 
   private LiveMapUrl() {}
 
