@@ -12,7 +12,7 @@ import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
  * Rendered-manifest snapshots for one representative service of each shape:
- * first-party web services (tracker, trmnl-dashboard, alert-dashboard) and a
+ * first-party web services (tracker, alert-dashboard) and a
  * LinuxServer app inside a shared namespace chart (sonarr), each with its Argo
  * Application.
  *
@@ -44,11 +44,6 @@ type SnapshotTarget = {
 
 const TARGETS: readonly SnapshotTarget[] = [
   { name: "tracker", chart: "tracker", application: "tracker" },
-  {
-    name: "trmnl-dashboard",
-    chart: "trmnl-dashboard",
-    application: "trmnl-dashboard",
-  },
   {
     name: "alert-dashboard",
     chart: "alert-dashboard",

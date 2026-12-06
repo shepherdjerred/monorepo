@@ -15,7 +15,6 @@ import * as rollout from "./worker-rollout-contract.ts";
 import * as forum from "./forum-contract.ts";
 import * as platformRecovery from "./platform-recovery-contract.ts";
 import * as pipelines from "./pipeline-contract.ts";
-import * as trmnlRepair from "./trmnl-repair-contract.ts";
 import * as ownership from "./ownership-contract.ts";
 import { ApprovalV2Schema } from "./model/approval-contract.ts";
 import * as monitors from "./model/monitor-contract.ts";
@@ -58,10 +57,6 @@ export const OwnershipHandoverTargetSchema =
   ownership.OwnershipHandoverTargetSchema;
 export type OwnershipHandoverContext = ownership.OwnershipHandoverContext;
 export type OwnershipHandoverTarget = ownership.OwnershipHandoverTarget;
-export const RequestTrmnlRepairSchema = trmnlRepair.RequestTrmnlRepairSchema;
-export const TrmnlRepairClaimSchema = trmnlRepair.TrmnlRepairClaimSchema;
-export type RequestTrmnlRepair = trmnlRepair.RequestTrmnlRepair;
-export type TrmnlRepairClaim = trmnlRepair.TrmnlRepairClaim;
 export const RequestPlatformRecoverySchema =
   platformRecovery.RequestPlatformRecoverySchema;
 export const PlatformRecoveryIntentSchema =

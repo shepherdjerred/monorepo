@@ -21,7 +21,6 @@ import { createGolinkChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-chart
 import { createTemporalChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal.ts";
 import { createTrackerChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/tracker.ts";
 import { createWoodpeckerChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/woodpecker.ts";
-import { createTrmnlDashboardChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/trmnl-dashboard.ts";
 import { createAlertDashboardChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/alert-dashboard.ts";
 import { deliveryActivation } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/activation.ts";
 import { createMinecraftTsmcApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts";
@@ -139,12 +138,6 @@ describe("First-party Flags consumer deployments", () => {
       createChart: (app: App) => createMediaChart(app),
     },
     {
-      name: "TRMNL dashboard",
-      deployment: "trmnl-dashboard/prod",
-      count: 1,
-      createChart: (app: App) => createTrmnlDashboardChart(app),
-    },
-    {
       name: "Hub",
       deployment: "alert-dashboard/prod",
       count: 1,
@@ -198,7 +191,6 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createStarlightKarmaBotChart(app, "prod"),
       (app: App) =>
         createMediaChart(app, "docker.io/shepherdjerred/media:delivery-recipe"),
-      (app: App) => createTrmnlDashboardChart(app),
       (app: App) => createAlertDashboardChart(app),
       (app: App) => createTemporalChart(app),
       (app: App) => createArcadeChart(app),

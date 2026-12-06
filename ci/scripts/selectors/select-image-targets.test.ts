@@ -128,7 +128,6 @@ test("service catalog changes rebuild only the images that copy the catalog", as
     "mail",
     "temporal-worker",
     "tracker",
-    "trmnl-dashboard",
   ]);
   // Every image that installs ops-model's manifest also copies its source,
   // except Media: it installs ops-model only through @shepherdjerred/mail

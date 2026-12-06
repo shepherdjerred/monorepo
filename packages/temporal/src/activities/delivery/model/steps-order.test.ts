@@ -23,12 +23,6 @@ vi.mock("./static-site.ts", () => ({
     return Promise.resolve();
   },
 }));
-vi.mock("./archive.ts", () => ({
-  runArchiveStep: (_current: unknown, _component: unknown, key: string) => {
-    state.ran.push(key);
-    return Promise.resolve();
-  },
-}));
 vi.mock("./forum-bundle.ts", () => ({
   runForumBundleStep: (_current: unknown, _recipe: unknown, key: string) => {
     state.ran.push(key);
@@ -113,14 +107,6 @@ const dependents = [
     },
   },
   {
-    kind: "archive",
-    step: {
-      kind: "archive",
-      instance: "application:arcade",
-      archiveComponent: "archive:trmnl-plugins",
-    },
-  },
-  {
     kind: "forum-bundle",
     step: {
       kind: "forum-bundle",
@@ -194,10 +180,7 @@ describe.each(dependents)(
   },
 );
 
-// A plugin archive step's release deploys no other Application (the recipe
-// contract's ARCHIVE_ALONE), so only the site and forum steps share a
-// compound with another Application's sync.
-describe.each(dependents.filter(({ kind }) => kind !== "archive"))(
+describe.each(dependents)(
   "a compound's $kind step order (T3)",
   ({ kind, step }) => {
     test("a compound sub-recipe's step waits for that sub-recipe's own sync", async () => {

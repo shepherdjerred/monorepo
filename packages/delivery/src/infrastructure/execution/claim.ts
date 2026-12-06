@@ -4,7 +4,6 @@ import type {
   ExecutorIdentity,
   Principal,
   WorkerRetirementClaim,
-  TrmnlRepairClaim,
 } from "#shared/contract.ts";
 import { lock, required, audit } from "#infrastructure/delivery-records.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
@@ -20,7 +19,6 @@ import {
   requireControlPlaneQuiescence,
   admitControlPlaneUpgrade,
 } from "#infrastructure/control-plane/lifecycle.ts";
-import { claimTrmnlRepair } from "#infrastructure/trmnl-repair/claim.ts";
 import { readmitDeployment } from "#infrastructure/execution/readmission.ts";
 import { holdPlatformLock } from "#infrastructure/platform/lifecycle.ts";
 import {
@@ -42,25 +40,10 @@ import {
   type DeploymentRow,
 } from "#infrastructure/execution/ownership.ts";
 
-function repairClaimProof(
-  proof: WorkerRetirementClaim | TrmnlRepairClaim | undefined,
-) {
-  return proof !== undefined && "sourceWorkflow" in proof ? proof : undefined;
-}
-function retirementClaimProof(
-  proof: WorkerRetirementClaim | TrmnlRepairClaim | undefined,
-) {
-  if (proof === undefined) return;
-  if ("proofs" in proof) return proof;
-  throw new DeliveryError(
-    "INVALID",
-    "Repair proof belongs only to a TRMNL repair deployment",
-  );
-}
 type ClaimInput = {
   deploymentId: string;
   actor: Principal;
-  claimProof: WorkerRetirementClaim | TrmnlRepairClaim | undefined;
+  claimProof: WorkerRetirementClaim | undefined;
   executor: ExecutorIdentity | undefined;
   owned: { leaseExpiresAt: Date } & Partial<ExecutorIdentity>;
   concurrency: number;
@@ -95,7 +78,7 @@ async function admitRetirement(
   row: DeploymentRow,
   input: ClaimInput,
 ) {
-  const retirementProof = retirementClaimProof(input.claimProof);
+  const retirementProof = input.claimProof;
   if (row.kind !== "retire-host") {
     if (retirementProof !== undefined)
       throw new DeliveryError(
@@ -234,20 +217,11 @@ async function admitClaim(this: Delivery, tx: Transaction, input: ClaimInput) {
   // admission. Only the recorded executor renews the lease, so an anonymous
   // caller never extends or takes ownership.
   const fence = input.executor === undefined && row.workflowId !== null;
-  if (row.kind === "repair-trmnl") {
-    await claimTrmnlRepair(tx, row, repairClaimProof(input.claimProof), actor);
-    if (!fence)
-      await tx.deployment.update({
-        where: { id: deploymentId },
-        data: input.owned,
-      });
-    return { status: "claimed" } as const;
-  }
   if (row.status === "running") {
     // The same workflow resumes after a transient failure (D7).
     await readmitDeployment.call(this, tx, row, {
       actor,
-      retirementProof: retirementClaimProof(input.claimProof),
+      retirementProof: input.claimProof,
     });
     await recheckAdmission(tx, row);
     if (fence) return { status: "claimed" } as const;
@@ -271,7 +245,7 @@ export async function claim(
   ...args: [
     deploymentId: string,
     actor: Principal,
-    claimProof?: WorkerRetirementClaim | TrmnlRepairClaim,
+    claimProof?: WorkerRetirementClaim,
     executor?: ExecutorIdentity,
   ]
 ) {

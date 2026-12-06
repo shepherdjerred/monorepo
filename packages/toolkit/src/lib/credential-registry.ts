@@ -28,8 +28,6 @@ const BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID = "q3t3h5dkrqwtbllgybca7pjvke";
 const CLOUDFLARE_R2_ARCHIVES_ITEM_ID = "du6dxzjfiml7f7qnj2peyff3ba";
 const WOODPECKER_ITEM = "covttsojandjk7fx62a3dbk7em";
 const DELIVERY_SERVICE_ITEM_ID = "ahbp4izt7fibvwdjwd4ffhiime";
-const DELIVERY_TRMNL_READER_ITEM_ID = "542onhpijguqgaukmyvbujbu74";
-const DELIVERY_TRMNL_ACCOUNT_ITEM_ID = "p7th6tqeel7k2sm47mrrto7oca";
 const DELIVERY_SITE_ACTIVATOR_ITEM_ID = "l5c76kuxgqckt3xc7pmman6l4u";
 const DELIVERY_CACHE_PURGE_ITEM_ID = "la7gkfl5eqtxiiv2hq3qujx2gi";
 const SCOUT_BETA_ITEM_ID = "rtu44pohnp5ixdp2njuv5f6t2e";
@@ -60,27 +58,6 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     source: {
       kind: "op",
       ref: `${HOMELAB_VAULT_REF}/${DELIVERY_CACHE_PURGE_ITEM_ID}/credential`,
-    },
-  },
-  TRMNL_API_KEY: {
-    description: "Fixed TRMNL plugin configuration key (read/write authority)",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_TRMNL_ACCOUNT_ITEM_ID}/TRMNL_API_KEY`,
-    },
-  },
-  DELIVERY_TRMNL_S3_ACCESS_KEY_ID: {
-    description: "Read-only Delivery TRMNL archive access key",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_TRMNL_READER_ITEM_ID}/DELIVERY_TRMNL_S3_ACCESS_KEY_ID`,
-    },
-  },
-  DELIVERY_TRMNL_S3_SECRET_ACCESS_KEY: {
-    description: "Read-only Delivery TRMNL archive secret key",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${DELIVERY_TRMNL_READER_ITEM_ID}/DELIVERY_TRMNL_S3_SECRET_ACCESS_KEY`,
     },
   },
   DELIVERY_PUBLISHER_TOKEN: {

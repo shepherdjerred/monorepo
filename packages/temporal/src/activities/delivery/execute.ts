@@ -30,7 +30,6 @@ import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { workerSourceFingerprint } from "#lib/delivery/workers/worker-source.ts";
 import { workerRolloutTarget } from "#lib/delivery/workers/worker-pool.ts";
 import { prepareMinecraftDelivery } from "./minecraft.ts";
-import { trmnlRepairClaim } from "./trmnl-repair.ts";
 import { executorIdentity } from "./model/stages.ts";
 import { modelRecipe } from "#lib/delivery/model/recipe.ts";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
@@ -72,7 +71,6 @@ async function capturePriorWorkerSource(current: DeploymentDetail) {
 function adapterFlags(current: DeploymentDetail) {
   const pipeline = current.pipeline.definition;
   return {
-    trmnlRepair: current.deployment.kind === "repair-trmnl",
     controlPlane: current.deployment.controlPlaneSnapshot !== null,
     platform: current.deployment.platformSnapshot !== null,
     workerHosts: current.deployment.workerSnapshot !== null,
@@ -81,8 +79,6 @@ function adapterFlags(current: DeploymentDetail) {
       pipeline.kind === "argocd" &&
       pipeline.scoutSite !== undefined &&
       current.deployment.workerSnapshot?.workerOperation === "rollout",
-    trmnlPlugins:
-      pipeline.kind === "argocd" && pipeline.trmnlPlugins !== undefined,
     workerRollout:
       pipeline.kind === "argocd" &&
       pipeline.workerRollout !== undefined &&
@@ -99,8 +95,7 @@ export async function prepareDelivery(id: string) {
     // The executor names itself on claim so ownership is never transferred
     // silently (D7); specialized proofs ride in the same body.
     await deliveryRequest(`${path(id)}/claim`, DeploymentDetailSchema, {
-      ...((await trmnlRepairClaim(current)) ??
-        (await workerRetirementClaim(current))),
+      ...(await workerRetirementClaim(current)),
       executor: executorIdentity(),
     });
   } catch (error) {
@@ -296,11 +291,6 @@ export async function verifyDelivery(id: string): Promise<EvidenceInput[]> {
       operationId,
       evidence,
     });
-  if (pipeline.trmnlPlugins !== undefined)
-    await stage(current, "trmnl-backend", "succeeded", {
-      operationId,
-      evidence,
-    });
   return evidence;
 }
 
@@ -314,8 +304,7 @@ export async function finishDelivery(
   const current = await detail(id);
   const recoveryRequired =
     result.status !== "succeeded" &&
-    (current.deployment.kind === "repair-trmnl" ||
-      current.stages.some((item) => item.status === "running"));
+    current.stages.some((item) => item.status === "running");
   await deliveryRequest(`${path(id)}/finish`, z.unknown(), {
     ...result,
     status:
@@ -331,7 +320,6 @@ export async function finishDelivery(
     recoveryRequired,
     ...(result.status === "succeeded" &&
     current.deployment.kind !== "adopt-worker" &&
-    current.deployment.kind !== "repair-trmnl" &&
     current.deployment.platformSnapshot === null &&
     current.deployment.controlPlaneSnapshot === null
       ? { observedRevisionId: current.deployment.versionSetRevisionId }

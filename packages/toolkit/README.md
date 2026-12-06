@@ -101,13 +101,6 @@ remain automatic. `recovery-approve` rejects `--machine`, including admin tokens
 Control-plane upgrade requests are admin-only and always target the separately
 owned `delivery-control-plane/prod` environment.
 
-`deploy trmnl repair <failed-deployment> --machine --expected-generation <N>
---reason <explanation>` requests a fixed same-bundle dependency repair. It transfers
-the failed release's quarantine only after fresh executor proof that the source
-Workflow stopped; it cannot choose plugins, replace the bundle, mutate Argo, or
-accept an application release. Inspect it with the ordinary `deploy status` and
-`deploy wait` commands.
-
 Mutations use the currently read environment generation unless
 `--expected-generation` is supplied. Concurrent changes are rejected by the
 service. Use `--request-id` to repeat a request after a lost response; generated

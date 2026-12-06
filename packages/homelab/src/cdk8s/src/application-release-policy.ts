@@ -121,7 +121,7 @@ function applicationSyncWave(name: string): string {
   if (name === "prometheus") {
     return APPLICATION_SYNC_WAVES.prometheus;
   }
-  if (name === "alert-dashboard" || name === "trmnl-dashboard") {
+  if (name === "alert-dashboard") {
     return APPLICATION_SYNC_WAVES.opsSnapshotConsumer;
   }
   if (name === "temporal") {

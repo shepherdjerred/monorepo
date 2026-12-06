@@ -233,12 +233,12 @@ describe("service detail join", () => {
 
   it("filters the timeline by service and time", async () => {
     const { fixture } = await ingested();
-    const trmnl = await fixture.ops.changes({
-      service: "trmnl-dashboard",
+    const tracker = await fixture.ops.changes({
+      service: "tracker",
       limit: 10,
     });
-    expect(trmnl.map((change) => change.title)).toEqual([
-      "trmnl-dashboard deployed 2.14.0",
+    expect(tracker.map((change) => change.title)).toEqual([
+      "tracker deployed 2.14.0",
     ]);
     const recent = await fixture.ops.changes({
       since: InstantTextSchema.parse("2026-09-24T10:00:00Z"),

@@ -220,7 +220,6 @@ test("an activated service scopes network policy ingress and egress", () => {
             "scout-beta",
             "scout-prod",
             "temporal",
-            "trmnl-dashboard",
             "alert-dashboard",
             "media",
             "storm-brain",

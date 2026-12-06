@@ -368,7 +368,6 @@ describe("ManagedFlagInventorySchema", () => {
       "scout",
       "streambot",
       "starlight-karma-bot",
-      "trmnl-dashboard",
       "temporal",
       "alert-dashboard",
       "the-storm",

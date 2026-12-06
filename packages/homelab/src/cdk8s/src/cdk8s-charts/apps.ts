@@ -52,7 +52,6 @@ import { createKueueConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/k
 import { createTasknotesApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/tasknotes.ts";
 import { createTemporalApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/temporal.ts";
 import { createServiceProbesApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/service-probes.ts";
-import { createTrmnlDashboardApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/trmnl-dashboard.ts";
 import { createBuildkitdApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/buildkitd.ts";
 import { createAlertDashboardApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/alert-dashboard.ts";
 import { createStashApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/media/stash.ts";
@@ -169,7 +168,6 @@ export async function createAppsChart(app: App) {
   if (deliveryExecutorActivation() !== undefined)
     createDeliveryControlPlaneApp(chart);
   createServiceProbesApp(chart);
-  createTrmnlDashboardApp(chart);
   createBuildkitdApp(chart);
   createAlertDashboardApp(chart);
   createStashApp(chart);

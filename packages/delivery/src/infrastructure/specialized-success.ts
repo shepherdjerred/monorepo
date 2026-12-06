@@ -9,7 +9,6 @@ import { PipelineRevisionSchema } from "#shared/contract.ts";
 import { required, wire } from "./delivery-records.ts";
 import { version, type Transaction } from "./delivery-data.ts";
 import { recordedByStage } from "#shared/evidence/scope.ts";
-import { validateTrmnlSuccess } from "./trmnl-policy.ts";
 
 /** Same deterministic identity used by the source-owned execution adapters. */
 export function specializedOperationId(identity: string) {
@@ -55,7 +54,6 @@ export async function validateSpecializedSuccess(
       ),
     ),
   ).definition;
-  await validateTrmnlSuccess(tx, { ...deployment, pipeline });
   const site = siteReleaseOf(pipeline);
   if (site === undefined) return;
   const stages = await tx.stage.findMany({

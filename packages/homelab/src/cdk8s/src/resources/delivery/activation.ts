@@ -13,8 +13,6 @@ export const DELIVERY_CREDENTIAL_ITEMS: {
   platformArgocd: string | undefined;
   forumReader: string | undefined;
   forumObserver: string | undefined;
-  trmnlArchiveReader: string | undefined;
-  trmnlKey: string | undefined;
   /**
    * GitHub token (field GITHUB_DOWNLOAD_TOKEN) for hub commit context and the
    * independent source acquisition reads. Until a fine-grained public-read
@@ -40,8 +38,6 @@ export const DELIVERY_CREDENTIAL_ITEMS: {
   platformArgocd: "orpriiyv36sxmybxe3fg4szdxq",
   forumReader: "6x57e27b4jb7fxgyx2nmhhcldq",
   forumObserver: "es5ddbihz4qeylhjt2x2iemvzi",
-  trmnlArchiveReader: "542onhpijguqgaukmyvbujbu74",
-  trmnlKey: "p7th6tqeel7k2sm47mrrto7oca",
   githubReader: "34gzcrhwdm34lpadyly3rcsu44",
   npmChannel: "4fmd5otmvwcpsrxjaptrloppvu",
 };
@@ -69,8 +65,6 @@ export type DeliveryActivation = {
   observerItemId?: string;
   forumReaderItemId?: string;
   forumObserverItemId?: string;
-  trmnlArchiveReaderItemId?: string;
-  trmnlKeyItemId?: string;
   githubReaderItemId?: string;
 };
 export type DeliveryExecutorActivation = DeliveryActivation & {
@@ -87,13 +81,6 @@ export type DeliveryExecutorActivation = DeliveryActivation & {
 /** Publication alone cannot activate a service lacking its declared credentials. */
 export function deliveryActivation(): DeliveryActivation | undefined {
   const image = `${firstPartyImageRepository("delivery")}:delivery-recipe`;
-  if (
-    (DELIVERY_CREDENTIAL_ITEMS.trmnlArchiveReader === undefined) !==
-    (DELIVERY_CREDENTIAL_ITEMS.trmnlKey === undefined)
-  )
-    throw new Error(
-      "TRMNL capability requires its exact archive reader and plugin API key together",
-    );
   if (
     (DELIVERY_CREDENTIAL_ITEMS.forumReader === undefined) !==
     (DELIVERY_CREDENTIAL_ITEMS.forumObserver === undefined)
@@ -114,15 +101,6 @@ export function deliveryActivation(): DeliveryActivation | undefined {
         ...(DELIVERY_CREDENTIAL_ITEMS.forumObserver === undefined
           ? {}
           : { forumObserverItemId: DELIVERY_CREDENTIAL_ITEMS.forumObserver }),
-        ...(DELIVERY_CREDENTIAL_ITEMS.trmnlArchiveReader === undefined
-          ? {}
-          : {
-              trmnlArchiveReaderItemId:
-                DELIVERY_CREDENTIAL_ITEMS.trmnlArchiveReader,
-            }),
-        ...(DELIVERY_CREDENTIAL_ITEMS.trmnlKey === undefined
-          ? {}
-          : { trmnlKeyItemId: DELIVERY_CREDENTIAL_ITEMS.trmnlKey }),
         ...(DELIVERY_CREDENTIAL_ITEMS.githubReader === undefined
           ? {}
           : { githubReaderItemId: DELIVERY_CREDENTIAL_ITEMS.githubReader }),

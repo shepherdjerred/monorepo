@@ -107,18 +107,6 @@
       "value": "v0.32.0@sha256:1099ffd7cc53f165916a07644874448011308a46eadbcd4edd328786e59b5eb9"
     },
     {
-      "name": "trmnl/trmnlp",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "semver"
-      },
-      "value": "v0.34.1@sha256:11d5b54740daf399155d7c2dbbecc4085a021c818de5b677fcac5df2e60c6045"
-    },
-    {
       "name": "connect",
       "category": "upstream",
       "artifactType": "helm-chart",

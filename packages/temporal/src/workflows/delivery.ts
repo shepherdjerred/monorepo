@@ -110,9 +110,18 @@ type RetiredDeliveryActivities = {
     deploymentId: string,
     receipt: unknown,
   ) => Promise<void>;
+  applyDeliveryTrmnlPlugins: (
+    deploymentId: string,
+  ) => Promise<Awaited<ReturnType<DeliveryActivities["verifyDelivery"]>>>;
 };
 /** The retired backup worker's queue, as recorded histories name it. */
 const RETIRED_BACKUP_QUEUE = "backup";
+const retiredMutation = proxyActivities<RetiredDeliveryActivities>({
+  taskQueue: TASK_QUEUES.DELIVERY,
+  startToCloseTimeout: "25 minutes",
+  heartbeatTimeout: "5 minutes",
+  retry: { maximumAttempts: 1 },
+});
 const retiredMetadata = proxyActivities<RetiredDeliveryActivities>({
   taskQueue: TASK_QUEUES.DELIVERY,
   startToCloseTimeout: "2 minutes",
@@ -262,7 +271,11 @@ async function replicatePendingArtifacts(): Promise<unknown[]> {
 type Ready = Extract<
   Awaited<ReturnType<DeliveryActivities["prepareDelivery"]>>,
   { status: "ready" }
->;
+> & {
+  /** Replay-only flags recorded by pre-retirement TRMNL histories. */
+  readonly trmnlRepair?: boolean;
+  readonly trmnlPlugins?: boolean;
+};
 
 /**
  * Histories recorded before the preservation command was dropped still run it.
@@ -280,10 +293,10 @@ async function preservedMinecraftHistory(
   }
 }
 
-/** TRMNL repair, control-plane and platform releases run one Activity each. */
+/** Control-plane, platform, and replay-only retired TRMNL repair releases run one Activity each. */
 async function specializedRelease(deploymentId: string, ready: Ready) {
-  if (ready.trmnlRepair)
-    return await mutation.applyDeliveryTrmnlPlugins(deploymentId);
+  if (ready.trmnlRepair === true)
+    return await retiredMutation.applyDeliveryTrmnlPlugins(deploymentId);
   if (ready.controlPlane)
     return await controlPlane.executeDeliveryControlPlane(deploymentId);
   return ready.platform
@@ -305,8 +318,9 @@ export async function deliveryDeploymentWorkflow(input: {
       ready = await metadata.prepareDelivery(input.deploymentId);
     }
     if (ready.status === "terminal") return;
+    const readyState: Ready = ready;
     claimed = true;
-    if (ready.model && patched(DELIVERY_MODEL_EXECUTOR_PATCH)) {
+    if (readyState.model && patched(DELIVERY_MODEL_EXECUTOR_PATCH)) {
       const outcome = await runModelRecipe(input.deploymentId);
       // The result is recorded, or the successor owns it now (D8); nothing
       // after this may rewrite it.
@@ -314,7 +328,10 @@ export async function deliveryDeploymentWorkflow(input: {
       await settleModelAcceptance(input.deploymentId, outcome);
       return;
     }
-    const specialized = await specializedRelease(input.deploymentId, ready);
+    const specialized = await specializedRelease(
+      input.deploymentId,
+      readyState,
+    );
     if (specialized !== null) {
       await metadata.finishDelivery(input.deploymentId, {
         status: "succeeded",
@@ -322,23 +339,28 @@ export async function deliveryDeploymentWorkflow(input: {
       });
       return;
     }
-    if (ready.workerHosts)
+    if (readyState.workerHosts)
       await jobs.inspectDeliveryWorkerImages(input.deploymentId);
-    await preservedMinecraftHistory(input.deploymentId, ready.minecraftUpgrade);
+    await preservedMinecraftHistory(
+      input.deploymentId,
+      readyState.minecraftUpgrade,
+    );
     await mutation.applyDelivery(input.deploymentId);
-    if (ready.workerRollout) {
+    if (readyState.workerRollout) {
       const plan = await jobs.prepareDeliveryWorker(input.deploymentId);
       await jobs.stepDeliveryWorker(input.deploymentId, plan, "promote");
       await jobs.stepDeliveryWorker(input.deploymentId, plan, "verify");
     }
     const evidence = await observation.verifyDelivery(input.deploymentId);
-    if (ready.scoutSite)
+    if (readyState.scoutSite)
       evidence.push(
         ...(await mutation.applyDeliveryScoutSite(input.deploymentId)),
       );
-    if (ready.trmnlPlugins)
+    if (readyState.trmnlPlugins === true)
       evidence.push(
-        ...(await mutation.applyDeliveryTrmnlPlugins(input.deploymentId)),
+        ...(await retiredMutation.applyDeliveryTrmnlPlugins(
+          input.deploymentId,
+        )),
       );
     await metadata.finishDelivery(input.deploymentId, {
       status: "succeeded",
