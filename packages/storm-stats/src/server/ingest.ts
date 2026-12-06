@@ -7,6 +7,7 @@ import {
   type PlayerGameplaySnapshot,
   type ServerSnapshot,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { isCitizensNpcUuid } from "./hygiene.ts";
 import {
   applySessionEnded,
   applySessionInterval,
@@ -111,6 +112,12 @@ function applyCombatEvent(
   event: Extract<IngestEvent, { type: "combat_event" }>,
   touched: Set<string>,
 ): void {
+  if (
+    isCitizensNpcUuid(event.killerUuid) ||
+    isCitizensNpcUuid(event.victimUuid)
+  ) {
+    return;
+  }
   db.query(
     `INSERT INTO combat_events (
       event_id, occurred_at, session_id, combat_kind,
@@ -308,6 +315,37 @@ function applyServerSnapshot(db: Database, snap: ServerSnapshot): void {
   );
 }
 
+function applyIngestEvent(
+  db: Database,
+  event: IngestBatch["events"][number],
+  touchedPlayers: Set<string>,
+): void {
+  if (event.type === "combat_event") {
+    applyCombatEvent(db, event, touchedPlayers);
+    return;
+  }
+  if (isCitizensNpcUuid(event.playerUuid)) {
+    return;
+  }
+  switch (event.type) {
+    case "session_started":
+      touchedPlayers.add(event.playerUuid);
+      applySessionStarted(db, event);
+      break;
+    case "session_interval":
+      touchedPlayers.add(event.playerUuid);
+      applySessionInterval(db, event);
+      break;
+    case "session_ended":
+      touchedPlayers.add(event.playerUuid);
+      applySessionEnded(db, event);
+      break;
+    case "connection_bounce":
+      applyConnectionBounce(db, event, touchedPlayers);
+      break;
+  }
+}
+
 export function ingestBatchInTransaction(
   db: Database,
   rawBatch: IngestBatch,
@@ -343,29 +381,13 @@ export function ingestBatchInTransaction(
         continue;
       }
       acceptedEvents += 1;
-      switch (event.type) {
-        case "session_started":
-          touchedPlayers.add(event.playerUuid);
-          applySessionStarted(db, event);
-          break;
-        case "session_interval":
-          touchedPlayers.add(event.playerUuid);
-          applySessionInterval(db, event);
-          break;
-        case "session_ended":
-          touchedPlayers.add(event.playerUuid);
-          applySessionEnded(db, event);
-          break;
-        case "combat_event":
-          applyCombatEvent(db, event, touchedPlayers);
-          break;
-        case "connection_bounce":
-          applyConnectionBounce(db, event, touchedPlayers);
-          break;
-      }
+      applyIngestEvent(db, event, touchedPlayers);
     }
 
     for (const snap of b.playerSnapshots) {
+      if (isCitizensNpcUuid(snap.playerUuid)) {
+        continue;
+      }
       touchedPlayers.add(snap.playerUuid);
       applyPlayerSnapshot(db, snap);
     }

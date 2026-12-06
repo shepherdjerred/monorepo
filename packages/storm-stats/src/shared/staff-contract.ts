@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   BounceCategorySchema,
+  EndReasonSchema,
   IsoTimestampSchema,
   NonNegFloatSchema,
   NonNegIntSchema,
@@ -29,6 +30,23 @@ export const StaffNetworkResponseSchema = z.strictObject({
       players: NonNegIntSchema,
       sessions: NonNegIntSchema,
       lastSeenAt: IsoTimestampSchema,
+    }),
+  ),
+  clientVersions: z.array(
+    z.strictObject({
+      platform: PlatformSchema,
+      clientVersion: z.string(),
+      players: NonNegIntSchema,
+      sessions: NonNegIntSchema,
+      sharePercent: PercentSchema,
+      pingAvgMs: NullablePingSchema,
+    }),
+  ),
+  sessionEndReasons: z.array(
+    z.strictObject({
+      endReason: EndReasonSchema,
+      sessions: NonNegIntSchema,
+      sharePercent: PercentSchema,
     }),
   ),
 });

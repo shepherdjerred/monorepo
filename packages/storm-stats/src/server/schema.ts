@@ -375,8 +375,97 @@ function scrubLegacyServerStateTowns(db: Database): void {
   }
 }
 
+function purgeCitizensNpcRows(db: Database): void {
+  const npcPlayers = db
+    .query<{ c: number }, []>(
+      "SELECT COUNT(*) AS c FROM players WHERE substr(uuid, 15, 1) = '2'",
+    )
+    .get();
+  const npcCombat = db
+    .query<{ c: number }, []>(
+      `SELECT COUNT(*) AS c FROM combat_events
+       WHERE substr(killer_uuid, 15, 1) = '2' OR substr(victim_uuid, 15, 1) = '2'`,
+    )
+    .get();
+  if ((npcPlayers?.c ?? 0) === 0 && (npcCombat?.c ?? 0) === 0) {
+    return;
+  }
+  const runPurge = db.transaction(() => {
+    // Undo session death increments caused by Citizens NPC killers before removing their combat rows.
+    const npcKillerDeaths = db
+      .query<
+        {
+          session_id: string | null;
+          victim_uuid: string;
+          occurred_at: string;
+        },
+        []
+      >(
+        `SELECT session_id, victim_uuid, occurred_at
+         FROM combat_events
+         WHERE substr(killer_uuid, 15, 1) = '2'
+           AND victim_uuid IS NOT NULL
+           AND substr(victim_uuid, 15, 1) != '2'`,
+      )
+      .all();
+    for (const row of npcKillerDeaths) {
+      if (row.session_id !== null) {
+        const direct = db
+          .query(
+            `UPDATE sessions
+             SET deaths = MAX(0, deaths - 1)
+             WHERE session_id = ? AND player_uuid = ?`,
+          )
+          .run(row.session_id, row.victim_uuid);
+        if (direct.changes > 0) {
+          continue;
+        }
+      }
+      db.query(
+        `UPDATE sessions
+         SET deaths = MAX(0, deaths - 1)
+         WHERE session_id = (
+           SELECT session_id FROM sessions
+           WHERE player_uuid = ? AND deaths > 0
+             AND started_at <= ?
+             AND (ended_at IS NULL OR ended_at >= ?)
+           ORDER BY started_at DESC LIMIT 1
+         )`,
+      ).run(row.victim_uuid, row.occurred_at, row.occurred_at);
+    }
+
+    db.run(
+      `DELETE FROM combat_events
+       WHERE substr(killer_uuid, 15, 1) = '2' OR substr(victim_uuid, 15, 1) = '2'`,
+    );
+    db.run("DELETE FROM players WHERE substr(uuid, 15, 1) = '2'");
+    db.run(
+      `UPDATE players
+       SET pvp_kills = (
+         SELECT COUNT(*) FROM combat_events
+         WHERE combat_kind = 'pvp' AND killer_uuid = players.uuid
+       ),
+       pvp_deaths = (
+         SELECT COUNT(*) FROM combat_events
+         WHERE combat_kind = 'pvp' AND victim_uuid = players.uuid
+       )`,
+    );
+    db.run(
+      `UPDATE sessions
+       SET pvp_kills = (
+         SELECT COUNT(*) FROM combat_events
+         WHERE combat_kind = 'pvp'
+           AND session_id = sessions.session_id
+           AND killer_uuid = sessions.player_uuid
+       )`,
+    );
+  });
+  runPurge();
+}
+
 export function initializeSchema(db: Database): void {
   db.run(SCHEMA_DDL);
   migratePlayerGameplayColumns(db);
   scrubLegacyServerStateTowns(db);
+  purgeCitizensNpcRows(db);
 }

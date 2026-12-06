@@ -7,6 +7,7 @@ public enum BounceCategory {
   MAINTENANCE("maintenance"),
   FULL("full"),
   KICKED("kicked"),
+  CONFIG_DROP("config_drop"),
   OTHER("other");
 
   private final String wire;

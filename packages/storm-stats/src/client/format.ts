@@ -5,6 +5,7 @@ import {
   type ActivityGroup,
   type BounceCategory,
   type CombatKind,
+  type EndReason,
   type GameMode,
   type Platform,
   type WorldBucket,
@@ -255,8 +256,27 @@ export function formatBounceCategory(category: BounceCategory): string {
       return "Server Full";
     case "kicked":
       return "Kicked";
+    case "config_drop":
+      return "Config Drop";
     case "other":
       return "Other";
+  }
+}
+
+export function formatEndReason(reason: EndReason): string {
+  switch (reason) {
+    case "disconnect":
+      return "Disconnect";
+    case "kick":
+      return "Kicked";
+    case "timeout":
+      return "Timed Out";
+    case "erroneous_state":
+      return "Protocol Error";
+    case "shutdown":
+      return "Server Shutdown";
+    case "interrupted":
+      return "Interrupted";
   }
 }
 

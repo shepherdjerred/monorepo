@@ -5,6 +5,7 @@ import {
   formatActiveRatio,
   formatArenaLabel,
   formatBounceCategory,
+  formatEndReason,
   formatCombatKind,
   formatCredits,
   formatCrystals,
@@ -116,6 +117,9 @@ describe("duration and numeric formatters", () => {
     expect(formatModeLabel("arena")).toBe("Mob Arena");
     expect(formatCombatKind("pve_death")).toBe("Killed by Mob");
     expect(formatBounceCategory("allowlist")).toBe("Allowlist");
+    expect(formatBounceCategory("config_drop")).toBe("Config Drop");
+    expect(formatEndReason("timeout")).toBe("Timed Out");
+    expect(formatEndReason("erroneous_state")).toBe("Protocol Error");
     expect(activityGroupLabel("regular")).toBe("Regular");
 
     const first = buildAvatarDescriptor("069a79f4-44e9-4726-a5be-fca90e38aaf5");
