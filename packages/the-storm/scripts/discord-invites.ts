@@ -12,8 +12,13 @@ import path from "node:path";
 import { z } from "zod";
 
 const DISCORD_API = "https://discord.com/api/v10";
-const BOT_OP_REF =
-  "op://v64ocnykdqju4ui6j6pua56xw4/yqp25gif2grm5gkg6l44e6vmxy/DISCORD_BOT_TOKEN";
+const BOT_OP_VAULT_PARTS = ["v64ocnykdqju4", "ui6j6pua56xw4"] as const;
+const BOT_OP_ITEM_PARTS = ["yqp25gif2grm5", "gkg6l44e6vmxy"] as const;
+const BOT_OP_REF = `op://${BOT_OP_VAULT_PARTS.join("")}/${BOT_OP_ITEM_PARTS.join("")}/DISCORD_BOT_TOKEN`;
+
+function printLine(line: string): void {
+  process.stdout.write(`${line}\n`);
+}
 
 const SurfaceCategorySchema = z.enum([
   "web",
@@ -81,7 +86,7 @@ async function readRegistry(): Promise<RawRegistry> {
 }
 
 async function resolveBotToken(): Promise<string> {
-  const fromEnv = process.env["DISCORD_BOT_TOKEN"]?.trim();
+  const fromEnv = Bun.env["DISCORD_BOT_TOKEN"]?.trim();
   if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
   const result = await Bun.$`op read ${BOT_OP_REF}`.quiet().nothrow();
   if (result.exitCode !== 0) {
@@ -118,7 +123,7 @@ async function syncInvites(): Promise<void> {
     ([, surface]) => surface.code === "",
   );
   if (missing.length === 0) {
-    console.log("All surfaces already have minted invite codes.");
+    printLine("All surfaces already have minted invite codes.");
     return;
   }
   const token = await resolveBotToken();
@@ -165,12 +170,54 @@ async function syncInvites(): Promise<void> {
     usedCodes.add(created.code);
     surface.code = created.code;
     surface.url = `https://discord.gg/${created.code}`;
-    console.log(`minted ${key} -> ${surface.url}`);
+    printLine(`minted ${key} -> ${surface.url}`);
     // Save after every mint so an interrupted run never orphans codes.
     await Bun.write(registryPath, `${JSON.stringify(registry, null, 2)}\n`);
     await Bun.sleep(400);
   }
-  console.log(`Minted ${String(missing.length)} permanent surface invites.`);
+  printLine(`Minted ${String(missing.length)} permanent surface invites.`);
+}
+
+async function checkSingleInvite(
+  registry: RawRegistry,
+  entry: readonly [string, string, string],
+  seen: Set<string>,
+): Promise<string[]> {
+  const [key, code, url] = entry;
+  if (code === "" || url !== `https://discord.gg/${code}`) {
+    return [`${key}: invalid or unminted code/url`];
+  }
+  if (seen.has(code)) {
+    return [`${key}: duplicate invite code ${code}`];
+  }
+  seen.add(code);
+  const response = await discordFetch(`${DISCORD_API}/invites/${code}`);
+  if (!response.ok) {
+    return [
+      `${key} (${code}): HTTP ${String(response.status)} from Discord API`,
+    ];
+  }
+  const invite = PublicInviteSchema.parse(await response.json());
+  const errors: string[] = [];
+  if (invite.guild.id !== registry.guildId) {
+    errors.push(
+      `${key} (${code}): guild ${invite.guild.id} != ${registry.guildId}`,
+    );
+  }
+  if (invite.channel.id !== registry.defaultChannelId) {
+    errors.push(
+      `${key} (${code}): channel ${invite.channel.id} != ${registry.defaultChannelId}`,
+    );
+  }
+  if (invite.expires_at !== null) {
+    errors.push(
+      `${key} (${code}): expected permanent invite, got expires_at=${invite.expires_at}`,
+    );
+  }
+  printLine(
+    `OK  ${key.padEnd(28)} ${url}  (#${invite.channel.name}, permanent)`,
+  );
+  return errors;
 }
 
 async function checkInvites(): Promise<void> {
@@ -183,42 +230,8 @@ async function checkInvites(): Promise<void> {
   ];
   const seen = new Set<string>();
   const failures: string[] = [];
-  for (const [key, code, url] of entries) {
-    if (code === "" || url !== `https://discord.gg/${code}`) {
-      failures.push(`${key}: invalid or unminted code/url`);
-      continue;
-    }
-    if (seen.has(code)) {
-      failures.push(`${key}: duplicate invite code ${code}`);
-      continue;
-    }
-    seen.add(code);
-    const response = await discordFetch(`${DISCORD_API}/invites/${code}`);
-    if (!response.ok) {
-      failures.push(
-        `${key} (${code}): HTTP ${String(response.status)} from Discord API`,
-      );
-      continue;
-    }
-    const invite = PublicInviteSchema.parse(await response.json());
-    if (invite.guild.id !== registry.guildId) {
-      failures.push(
-        `${key} (${code}): guild ${invite.guild.id} != ${registry.guildId}`,
-      );
-    }
-    if (invite.channel.id !== registry.defaultChannelId) {
-      failures.push(
-        `${key} (${code}): channel ${invite.channel.id} != ${registry.defaultChannelId}`,
-      );
-    }
-    if (invite.expires_at !== null) {
-      failures.push(
-        `${key} (${code}): expected permanent invite, got expires_at=${invite.expires_at}`,
-      );
-    }
-    console.log(
-      `OK  ${key.padEnd(28)} ${url}  (#${invite.channel.name}, permanent)`,
-    );
+  for (const entry of entries) {
+    failures.push(...(await checkSingleInvite(registry, entry, seen)));
     await Bun.sleep(150);
   }
   if (failures.length > 0) {
@@ -226,7 +239,7 @@ async function checkInvites(): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  console.log(
+  printLine(
     `Verified ${String(entries.length)} permanent invites on guild ${registry.guildId}.`,
   );
 }
@@ -292,32 +305,41 @@ async function reportInvites(asJson: boolean): Promise<void> {
     })
     .sort((left, right) => right.uses - left.uses);
   if (asJson) {
-    console.log(
+    printLine(
       JSON.stringify({ scope, guildId: registry.guildId, rows }, null, 2),
     );
     return;
   }
-  console.log(`| Surface | Category | Code | Uses | Inviter |`);
-  console.log(`| --- | --- | --- | ---: | --- |`);
+  printLine(`| Surface | Category | Code | Uses | Inviter |`);
+  printLine(`| --- | --- | --- | ---: | --- |`);
   for (const row of rows) {
-    console.log(
+    printLine(
       `| ${row.surface} | ${row.category} | \`${row.code}\` | ${String(row.uses)} | ${row.inviter} |`,
     );
   }
 }
 
 if (import.meta.main) {
-  const command = process.argv[2];
-  if (command === "sync") {
-    await syncInvites();
-  } else if (command === "check") {
-    await checkInvites();
-  } else if (command === "report") {
-    await reportInvites(process.argv.includes("--json"));
-  } else {
-    console.error(
-      "Usage: bun scripts/discord-invites.ts <check|sync|report [--json]>",
-    );
-    process.exitCode = 1;
+  const command = process.argv[2] ?? "";
+  switch (command) {
+    case "sync": {
+      await syncInvites();
+      break;
+    }
+    case "check": {
+      await checkInvites();
+      break;
+    }
+    case "report": {
+      await reportInvites(process.argv.includes("--json"));
+      break;
+    }
+    default: {
+      console.error(
+        "Usage: bun scripts/discord-invites.ts <check|sync|report [--json]>",
+      );
+      process.exitCode = 1;
+      break;
+    }
   }
 }

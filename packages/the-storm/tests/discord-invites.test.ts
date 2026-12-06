@@ -1,12 +1,49 @@
 import path from "node:path";
 import { expect, it } from "vitest";
 import { z } from "zod";
-import discordInvites from "../promotion/discord-invites.json" with { type: "json" };
-import previewTargets from "../promotion/preview-targets.json" with { type: "json" };
-import targets from "../promotion/targets.json" with { type: "json" };
 
 const packageRoot = path.resolve(import.meta.dir, "..");
 const repoRoot = path.resolve(packageRoot, "../..");
+
+const TargetSummarySchema = z.object({
+  id: z.string(),
+  discordInviteSurface: z.string().optional(),
+  discord: z
+    .object({
+      slash: z.unknown().optional(),
+    })
+    .optional(),
+});
+
+const TargetManifestSchema = z.object({
+  targets: z.array(TargetSummarySchema),
+});
+
+async function readRegistry() {
+  return RegistrySchema.parse(
+    await Bun.file(
+      path.join(packageRoot, "promotion/discord-invites.json"),
+    ).json(),
+  );
+}
+
+function assertTargetDiscordSurface(
+  target: z.infer<typeof TargetSummarySchema>,
+  surfaces: Readonly<Record<string, z.infer<typeof SurfaceSchema>>>,
+): void {
+  if (target.discordInviteSurface !== undefined) {
+    expect(
+      surfaces[target.discordInviteSurface],
+      `${target.id} surface ${target.discordInviteSurface}`,
+    ).toBeDefined();
+  }
+  if (target.discord !== undefined && target.discord.slash === undefined) {
+    expect(
+      target.discordInviteSurface,
+      `${target.id} requires discordInviteSurface`,
+    ).toBeDefined();
+  }
+}
 
 const SurfaceSchema = z.strictObject({
   code: z.string().regex(/^[a-z0-9-]+$/i),
@@ -33,8 +70,8 @@ const RegistrySchema = z.strictObject({
   surfaces: z.record(z.string().regex(/^[a-z0-9-]+$/), SurfaceSchema),
 });
 
-it("stores distinct, valid permanent invite codes for every surface", () => {
-  const registry = RegistrySchema.parse(discordInvites);
+it("stores distinct, valid permanent invite codes for every surface", async () => {
+  const registry = await readRegistry();
   const seen = new Set<string>([registry.legacy.code]);
   for (const [key, surface] of Object.entries(registry.surfaces)) {
     expect(surface.url, `${key} url matches code`).toBe(
@@ -45,37 +82,25 @@ it("stores distinct, valid permanent invite codes for every surface", () => {
   }
 });
 
-it("validates every discordInviteSurface in targets.json and preview-targets.json", () => {
-  const registry = RegistrySchema.parse(discordInvites);
-  for (const manifest of [targets, previewTargets]) {
+it("validates every discordInviteSurface in targets.json and preview-targets.json", async () => {
+  const registry = await readRegistry();
+  const manifests = await Promise.all([
+    Bun.file(path.join(packageRoot, "promotion/targets.json"))
+      .json()
+      .then((raw) => TargetManifestSchema.parse(raw)),
+    Bun.file(path.join(packageRoot, "promotion/preview-targets.json"))
+      .json()
+      .then((raw) => TargetManifestSchema.parse(raw)),
+  ]);
+  for (const manifest of manifests) {
     for (const target of manifest.targets) {
-      if (
-        "discordInviteSurface" in target &&
-        target.discordInviteSurface !== undefined
-      ) {
-        expect(
-          registry.surfaces[target.discordInviteSurface],
-          `${target.id} surface ${target.discordInviteSurface}`,
-        ).toBeDefined();
-      }
-      if (
-        "discord" in target &&
-        target.discord !== undefined &&
-        !("slash" in target.discord && target.discord.slash !== undefined)
-      ) {
-        expect(
-          "discordInviteSurface" in target
-            ? target.discordInviteSurface
-            : undefined,
-          `${target.id} requires discordInviteSurface`,
-        ).toBeDefined();
-      }
+      assertTargetDiscordSurface(target, registry.surfaces);
     }
   }
 });
 
 it("keeps in-game, forum, docs, and PMC copy aligned with discord-invites.json", async () => {
-  const registry = RegistrySchema.parse(discordInvites);
+  const registry = await readRegistry();
   const inGameUrl = registry.surfaces["in-game"]?.url;
   const forumUrl = registry.surfaces["forum"]?.url;
   const docsUrl = registry.surfaces["docs"]?.url;
