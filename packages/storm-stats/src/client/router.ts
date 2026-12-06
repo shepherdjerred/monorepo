@@ -7,6 +7,7 @@ import {
   type Platform,
   type PlayerSortField,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { matchSpaPath } from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 export type SortDir = "asc" | "desc";
 
@@ -146,54 +147,15 @@ export function parseStaffQueryFilters(search: string): StaffQueryFilters {
   };
 }
 
-function decodeSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
 export function parseRoute(pathname: string, search = ""): AppRoute {
-  const parts = pathname.split("/").filter((part) => part.length > 0);
-  const first = parts[0];
-  if (first === undefined) {
-    return { kind: "overview" };
+  const matched = matchSpaPath(pathname);
+  if (matched.kind === "players") {
+    return { kind: "players", query: parsePlayersQuery(search) };
   }
-  if (parts.length === 1) {
-    switch (first) {
-      case "activity":
-        return { kind: "activity" };
-      case "players":
-        return { kind: "players", query: parsePlayersQuery(search) };
-      case "pvp":
-        return { kind: "pvp" };
-      case "gameplay":
-        return { kind: "gameplay" };
-      default:
-        return { kind: "not-found", pathname };
-    }
+  if (matched.kind === "staff-query") {
+    return { kind: "staff-query", filters: parseStaffQueryFilters(search) };
   }
-  const second = parts[1];
-  if (first === "player" && second !== undefined && parts.length === 2) {
-    const decoded = decodeSegment(second).trim();
-    if (decoded.length > 0) {
-      return { kind: "player", id: decoded };
-    }
-  }
-  if (first === "staff" && second !== undefined && parts.length === 2) {
-    switch (second) {
-      case "network":
-        return { kind: "staff-network" };
-      case "bounces":
-        return { kind: "staff-bounces" };
-      case "query":
-        return { kind: "staff-query", filters: parseStaffQueryFilters(search) };
-      default:
-        return { kind: "not-found", pathname };
-    }
-  }
-  return { kind: "not-found", pathname };
+  return matched;
 }
 
 export function buildPlayersSearchParams(
