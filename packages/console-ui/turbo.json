@@ -9,6 +9,36 @@
         "scripts/generate-tokens.ts"
       ],
       "outputs": ["src/styles/tokens.css"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/packages/*/packages/*/package.json",
+        "$TURBO_ROOT$/packages/*/client/conformance.test.ts",
+        "$TURBO_ROOT$/packages/*/client/conformance-allowlist.json",
+        "$TURBO_ROOT$/packages/*/src/client/conformance.test.ts",
+        "$TURBO_ROOT$/packages/*/src/client/conformance-allowlist.json",
+        "$TURBO_ROOT$/packages/*/packages/*/client/conformance.test.ts",
+        "$TURBO_ROOT$/packages/*/packages/*/client/conformance-allowlist.json",
+        "$TURBO_ROOT$/packages/*/packages/*/src/client/conformance.test.ts",
+        "$TURBO_ROOT$/packages/*/packages/*/src/client/conformance-allowlist.json"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/packages/*/packages/*/package.json",
+        "$TURBO_ROOT$/packages/*/client/conformance.test.ts",
+        "$TURBO_ROOT$/packages/*/client/conformance-allowlist.json",
+        "$TURBO_ROOT$/packages/*/src/client/conformance.test.ts",
+        "$TURBO_ROOT$/packages/*/src/client/conformance-allowlist.json",
+        "$TURBO_ROOT$/packages/*/packages/*/client/conformance.test.ts",
+        "$TURBO_ROOT$/packages/*/packages/*/client/conformance-allowlist.json",
+        "$TURBO_ROOT$/packages/*/packages/*/src/client/conformance.test.ts",
+        "$TURBO_ROOT$/packages/*/packages/*/src/client/conformance-allowlist.json"
+      ]
     }
   }
 }
