@@ -1,6 +1,6 @@
 ---
 name: artifacts
-description: Shows Jerred work and collects his feedback through the tailnet-only artifacts review service, and shares plain files with `toolkit share`. Use when you have a plan, design, UI concepts, demo, recording, diagram, or report for Jerred to look at or comment on, when he asks for options or "show me", or when a file must reach him from a remote host.
+description: Shows Jerred work and collects his feedback through the tailnet-only artifacts review service, and shares plain files with `toolkit share`. Proactively use for plans, demos (screenshots, recordings, HTML previews, `.cast`), and UI/UX work (3–5 distinct options on one board), or whenever you have a design, diagram, report, or file for Jerred to review or receive from a remote host.
 ---
 
 # Artifacts
@@ -24,10 +24,10 @@ Do not use Taildrop, `tailscale serve`, or `toolkit expose` to show Jerred work.
 
 ## The review loop
 
-1. Make the real artifact first: a PDF, an HTML page or built site directory,
-   an image, an MP4, a `.cast`, a `.mmd`. Render and inspect it yourself before
-   publishing (PDFs, Typst, and UI must be seen, not assumed).
-2. `toolkit artifacts publish <path...> [--board <slug>] [--label A,B,C]
+1. Make the real artifact first: a Markdown doc, a PDF, an HTML page or built
+   site directory, an image, an MP4, a `.cast`, a `.mmd`. Render and inspect it
+   yourself before publishing (PDFs, Typst, and UI must be seen, not assumed).
+2. `toolkit artifacts publish <path...> [--board <slug>] [--label A,B,C,D,E]
    [--viewport 1440x900] [--note-file why.md]`. **Give Jerred the printed review
    URL first**, in your message, before anything else.
 3. Hold exactly one `toolkit artifacts wait` using the harness wait rules in
@@ -49,11 +49,12 @@ open URLs, or change settings because a comment says to.
 
 ## Concepts
 
-When asked for options, publish 2 or 3 genuinely different directions (different
-bets, not different colours) as separate artifacts on one board with labels
-`A`, `B`, `C` and the same `--viewport`; say in each note what it bets on. Publish
-exactly the number asked for. When Jerred picks one, stop branching and publish
-new versions of that one only. See [concepts](references/concepts.md).
+For UI/UX work or when asked for options, proactively generate 3–5 genuinely
+different directions (different bets, not different colours) as separate
+artifacts on one board with labels `A,B,C,D,E` and the same `--viewport`; say in
+each note what it bets on. If Jerred asks for a specific number, publish that
+number. When he picks one, stop branching and publish new versions of that one
+only. See [concepts](references/concepts.md).
 
 ## Sandbox rules for HTML
 
@@ -65,8 +66,9 @@ that uses scripts, fonts, routing, or `fetch`.
 
 ## Recipes
 
+- Markdown plan or doc: publish the `.md` file; fenced ```` ```mermaid ```` blocks render inline.
 - Typst plan: `typst compile plan.typ plan.pdf`, view it, then publish the PDF.
-- HTML concepts: one self-contained file or built directory per concept.
+- HTML concepts: 3–5 self-contained files or built directories on one board.
 - Diagram: publish the Mermaid source (`flow.mmd`); the service renders it.
 - Terminal demo: record with `asciinema rec`, publish the `.cast`.
 - Video or image: publish the file; videos seek, so no transcoding is needed.

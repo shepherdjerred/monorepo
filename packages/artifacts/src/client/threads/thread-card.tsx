@@ -1,5 +1,13 @@
-import { CheckIcon, RotateCcwIcon, SendIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  RotateCcwIcon,
+  SendIcon,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { REPLY_EVENT } from "./reply-event.ts";
 import type {
   ThreadComment,
@@ -16,6 +24,23 @@ import { deliveryChip, isEditable } from "#client/lib/delivery.ts";
 import { formatAge } from "#client/lib/format.ts";
 import { anchorLabel, isOtherVersion } from "#client/lib/pins.ts";
 import { Composer } from "./composer.tsx";
+
+export type CollapseSignal = {
+  readonly collapsed: boolean;
+  readonly seq: number;
+};
+
+function safeExternalHref(href: string | undefined): string | null {
+  if (href === undefined) return null;
+  try {
+    const url = new URL(href);
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Re-renders each second while `until` is in the future, so edit windows close on screen. */
 function useNow(running: boolean): number {
@@ -80,7 +105,25 @@ function CommentRow({
           }}
         />
       ) : (
-        <p className="ar-comment-body">{comment.body}</p>
+        <div className="ar-comment-body">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              a: ({ href, children }) => {
+                const safe = safeExternalHref(href);
+                return safe === null ? (
+                  <span>{children}</span>
+                ) : (
+                  <a href={safe} target="_blank" rel="noreferrer noopener">
+                    {children}
+                  </a>
+                );
+              },
+            }}
+          >
+            {comment.body}
+          </ReactMarkdown>
+        </div>
       )}
       {chip === null && !editable ? null : (
         <div className="ar-comment-foot">
@@ -194,6 +237,55 @@ function ReplyBox({
   );
 }
 
+function ThreadVersionTag({
+  versionNumber,
+  stale,
+  onViewVersion,
+}: {
+  readonly versionNumber: number | null;
+  readonly stale: boolean;
+  readonly onViewVersion?: ((number: number) => void) | undefined;
+}): React.JSX.Element | null {
+  if (!stale || versionNumber === null) return null;
+  return (
+    <>
+      <span className="ar-tag" data-testid="on-version">
+        on v{versionNumber}
+      </span>
+      {onViewVersion === undefined ? null : (
+        <button
+          type="button"
+          className="ar-link-button"
+          onClick={() => {
+            onViewVersion(versionNumber);
+          }}
+        >
+          View on v{versionNumber}
+        </button>
+      )}
+    </>
+  );
+}
+
+function ThreadPreview({
+  comments,
+}: {
+  readonly comments: readonly ThreadComment[];
+}): React.JSX.Element {
+  const firstBody = comments[0]?.body.replaceAll(/\s+/gu, " ").trim() ?? "";
+  const replyCount = Math.max(0, comments.length - 1);
+  return (
+    <div className="ar-thread-preview">
+      <span className="ar-thread-preview-text">{firstBody}</span>
+      {replyCount > 0 ? (
+        <span className="ar-thread-preview-count">
+          {replyCount} {replyCount === 1 ? "reply" : "replies"}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /** One thread: its comments with delivery chips, a reply box, resolve and reopen. */
 export function ThreadCard({
   thread,
@@ -202,6 +294,7 @@ export function ThreadCard({
   currentVersion,
   viewedVersion = currentVersion,
   context = null,
+  collapseSignal,
   onSelect,
   onViewVersion,
 }: {
@@ -213,11 +306,29 @@ export function ThreadCard({
   readonly currentVersion: number | null;
   /** The version on screen; threads opened on another one say so. Defaults to `currentVersion`. */
   readonly viewedVersion?: number | null;
+  readonly collapseSignal?: CollapseSignal | undefined;
   readonly onSelect: (threadId: string) => void;
   readonly onViewVersion?: ((number: number) => void) | undefined;
 }): React.JSX.Element {
   const resolve = useSetResolved();
   const open = thread.state === "open";
+  const [collapsed, setCollapsed] = useState(thread.state === "resolved");
+  const lastSeq = useRef(collapseSignal?.seq ?? 0);
+
+  useEffect(() => {
+    if (selected) setCollapsed(false);
+  }, [selected]);
+
+  useEffect(() => {
+    if (
+      collapseSignal !== undefined &&
+      collapseSignal.seq !== lastSeq.current
+    ) {
+      lastSeq.current = collapseSignal.seq;
+      setCollapsed(collapseSignal.collapsed);
+    }
+  }, [collapseSignal]);
+
   const anyEditable = thread.comments.some(
     (comment) =>
       comment.editableUntil !== null && comment.delivery?.state === "queued",
@@ -231,9 +342,26 @@ export function ThreadCard({
       id={`thread-${thread.id}`}
       data-selected={selected}
       data-state={thread.state}
+      data-collapsed={collapsed}
       data-testid="thread"
     >
       <div className="ar-thread-head">
+        <button
+          type="button"
+          className="ar-thread-toggle"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand thread" : "Collapse thread"}
+          title={collapsed ? "Expand thread" : "Collapse thread"}
+          onClick={() => {
+            setCollapsed((value) => !value);
+          }}
+        >
+          {collapsed ? (
+            <ChevronRightIcon aria-hidden="true" size={14} />
+          ) : (
+            <ChevronDownIcon aria-hidden="true" size={14} />
+          )}
+        </button>
         <button
           type="button"
           className="ar-thread-title"
@@ -252,25 +380,11 @@ export function ThreadCard({
             {anchorLabel(thread.anchor)}
           </span>
         </button>
-        {stale && thread.versionNumber !== null ? (
-          <>
-            <span className="ar-tag" data-testid="on-version">
-              on v{thread.versionNumber}
-            </span>
-            {onViewVersion === undefined ? null : (
-              <button
-                type="button"
-                className="ar-link-button"
-                onClick={() => {
-                  if (thread.versionNumber !== null)
-                    onViewVersion(thread.versionNumber);
-                }}
-              >
-                View on v{thread.versionNumber}
-              </button>
-            )}
-          </>
-        ) : null}
+        <ThreadVersionTag
+          versionNumber={thread.versionNumber}
+          stale={stale}
+          onViewVersion={onViewVersion}
+        />
         {open ? null : <span className="ar-tag">resolved</span>}
         <span className="ar-grow" />
         <button
@@ -290,18 +404,24 @@ export function ThreadCard({
           {open ? "Resolve" : "Reopen"}
         </button>
       </div>
-      <ul className="ar-comments">
-        {thread.comments.map((comment) => (
-          <CommentRow
-            key={comment.id}
-            comment={comment}
-            thread={thread}
-            currentVersion={currentVersion}
-            now={now}
-          />
-        ))}
-      </ul>
-      {open ? <ReplyBox threadId={thread.id} selected={selected} /> : null}
+      {collapsed ? (
+        <ThreadPreview comments={thread.comments} />
+      ) : (
+        <>
+          <ul className="ar-comments">
+            {thread.comments.map((comment) => (
+              <CommentRow
+                key={comment.id}
+                comment={comment}
+                thread={thread}
+                currentVersion={currentVersion}
+                now={now}
+              />
+            ))}
+          </ul>
+          {open ? <ReplyBox threadId={thread.id} selected={selected} /> : null}
+        </>
+      )}
     </li>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
 import { useWaiters, usePending } from "#client/data/queries.ts";
 import { waitingLine } from "#client/lib/delivery.ts";
-import { ThreadCard } from "./thread-card.tsx";
+import { ThreadCard, type CollapseSignal } from "./thread-card.tsx";
 
 export type ThreadFilter = "open" | "resolved" | "all";
 
@@ -77,6 +77,10 @@ export function ThreadList({
   readonly contextOf?: ((thread: ThreadView) => string | null) | undefined;
   readonly empty: string;
 }): React.JSX.Element {
+  const [collapseSignal, setCollapseSignal] = useState<CollapseSignal>({
+    collapsed: false,
+    seq: 0,
+  });
   const shown = filterThreads(threads, filter);
   const [open, resolved] = [
     threads.filter((thread) => thread.state === "open").length,
@@ -84,16 +88,49 @@ export function ThreadList({
   ];
   return (
     <>
-      <Tabs
-        label="Threads"
-        value={filter}
-        onChange={onFilter}
-        options={[
-          { value: "open", label: "Open", count: open },
-          { value: "resolved", label: "Resolved", count: resolved },
-          { value: "all", label: "All", count: threads.length },
-        ]}
-      />
+      <div className="ar-threads-bar">
+        <Tabs
+          label="Threads"
+          value={filter}
+          onChange={onFilter}
+          options={[
+            { value: "open", label: "Open", count: open },
+            { value: "resolved", label: "Resolved", count: resolved },
+            { value: "all", label: "All", count: threads.length },
+          ]}
+        />
+        {shown.length >= 3 ? (
+          <div className="ar-threads-controls">
+            <button
+              type="button"
+              className="ar-link-button"
+              onClick={() => {
+                setCollapseSignal((prev) => ({
+                  collapsed: true,
+                  seq: prev.seq + 1,
+                }));
+              }}
+            >
+              Collapse all
+            </button>
+            <span className="ar-threads-controls-sep" aria-hidden="true">
+              ·
+            </span>
+            <button
+              type="button"
+              className="ar-link-button"
+              onClick={() => {
+                setCollapseSignal((prev) => ({
+                  collapsed: false,
+                  seq: prev.seq + 1,
+                }));
+              }}
+            >
+              Expand all
+            </button>
+          </div>
+        ) : null}
+      </div>
       {shown.length === 0 ? (
         <p className="ar-empty">{empty}</p>
       ) : (
@@ -107,6 +144,7 @@ export function ThreadList({
               currentVersion={currentVersion}
               viewedVersion={viewedVersion ?? currentVersion}
               context={contextOf?.(thread) ?? null}
+              collapseSignal={collapseSignal}
               onSelect={onSelect}
               onViewVersion={onViewVersion}
             />

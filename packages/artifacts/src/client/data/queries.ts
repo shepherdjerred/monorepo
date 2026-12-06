@@ -14,10 +14,11 @@ export function useInbox() {
   });
 }
 
-export function useBoard(slug: string) {
+export function useBoard(slug: string | undefined) {
   return useQuery({
-    queryKey: keys.board(slug),
-    queryFn: () => api.boards.get.query({ slug }),
+    queryKey: keys.board(slug ?? ""),
+    queryFn: () => api.boards.get.query({ slug: slug ?? "" }),
+    enabled: slug !== undefined && slug !== "",
   });
 }
 
