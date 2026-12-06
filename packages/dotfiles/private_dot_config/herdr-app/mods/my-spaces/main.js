@@ -265,6 +265,7 @@ export default class Spaces extends View {
     this.hostName = null;
     this.jobs = [];
     this.retrying = new Set();
+    this.confirmDismiss = null;
     this.awake = false;
     this.folded = new Set(
       JSON.parse(localStorage.getItem("machines.folded") ?? "[]"),
@@ -502,6 +503,19 @@ export default class Spaces extends View {
 
   dismissJob(job, cx) {
     if (!JOB_ID_PATTERN.test(job?.id ?? "")) return;
+    if (this.confirmDismiss !== job.id) {
+      const id = job.id;
+      this.confirmDismiss = id;
+      cx.notify();
+      cx.timer.after(4000, (cx) => {
+        if (this.confirmDismiss === id) {
+          this.confirmDismiss = null;
+          cx.notify();
+        }
+      });
+      return;
+    }
+    this.confirmDismiss = null;
     const file = `${activeDir()}/${job.id}.json`;
     this.retrying.delete(job.id);
     this.jobs = (this.jobs ?? []).filter((item) => item.id !== job.id);
@@ -942,22 +956,39 @@ export default class Spaces extends View {
           .child(
             div()
               .id(`dismiss-job-${job.id}`)
-              .size(20)
+              .when(this.confirmDismiss === job.id, (el) =>
+                el
+                  .h(20)
+                  .px(6)
+                  .rounded(4)
+                  .bg(t.blocked)
+                  .text_size(10.5)
+                  .font_semibold()
+                  .text_color(t.accent_foreground)
+                  .tooltip("Click again to delete saved prompt")
+                  .child("Dismiss?"),
+              )
+              .when(this.confirmDismiss !== job.id, (el) =>
+                el
+                  .size(20)
+                  .rounded(4)
+                  .hover((s) => s.bg(t.selected))
+                  .tooltip("Dismiss")
+                  .child(
+                    svg("mods/workspace-chrome/x.svg")
+                      .size(12)
+                      .text_color(t.dim),
+                  ),
+              )
               .flex_none()
-              .rounded(4)
               .flex()
               .items_center()
               .justify_center()
               .cursor_pointer()
-              .hover((s) => s.bg(t.selected))
-              .tooltip("Dismiss")
               .on_click((_e, cx) => {
                 cx.stop_propagation();
                 this.dismissJob(job, cx);
-              })
-              .child(
-                svg("mods/workspace-chrome/x.svg").size(12).text_color(t.dim),
-              ),
+              }),
           ),
       );
   }
@@ -1245,7 +1276,7 @@ export default class Spaces extends View {
                 .justify_center()
                 .text_size(10.5)
                 .font_bold()
-                .text_color("#ffffff")
+                .text_color(t.accent_foreground)
                 .child([...label][0]?.toUpperCase() ?? "?"),
             ),
           )

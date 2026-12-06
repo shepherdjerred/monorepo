@@ -403,9 +403,12 @@ export default class Worktree extends View {
     this.at = 0;
     this.inputFocused = true;
     this.input = this.messaging
-      ? this.makeTextarea("First message for the agent")
+      ? this.makeTextarea("First message for the agent…")
       : this.bindInput(
-          InputState.new({ value: this.text, placeholder: "filter worktrees" }),
+          InputState.new({
+            value: this.text,
+            placeholder: "Filter worktrees…",
+          }),
         );
     if (props()?.action !== "remove") {
       this.input.focus();
@@ -723,8 +726,8 @@ export default class Worktree extends View {
     if (!this.messaging || this.text !== "") return;
     const placeholder =
       this.sendMessage && this.hasAgentTarget()
-        ? "First message for the agent"
-        : "Describe the worktree (names the branch and space)";
+        ? "First message for the agent…"
+        : "Describe the worktree (names the branch and space)…";
     if (this.lastPlaceholder === placeholder) return;
     this.lastPlaceholder = placeholder;
     const focusedNow = this.inputFocused;
@@ -1728,7 +1731,7 @@ export default class Worktree extends View {
                     .bg(remove ? t.blocked : t.accent)
                     .text_size(12.5)
                     .font_semibold()
-                    .text_color(remove ? "#ffffff" : t.accent_foreground)
+                    .text_color(t.accent_foreground)
                     .cursor_pointer()
                     .flex()
                     .items_center()

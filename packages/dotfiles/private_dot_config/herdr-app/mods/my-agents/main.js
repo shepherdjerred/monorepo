@@ -563,8 +563,14 @@ export default class Agents extends View {
       props()?.priorityMenu ||
       props()?.filterMenu ||
       props()?.statusMenu
-    )
+    ) {
+      this.menuHandle = cx.focus_handle();
+      this.menuAt = -1;
+      this.statusError = null;
+      this.priorityError = null;
+      this.menuHandle.focus();
       return;
+    }
     this.folded = new Set();
     this.hostName = "";
     // Each agent's last state and when it changed (ms), kept across restarts.
@@ -915,9 +921,39 @@ export default class Agents extends View {
     return sawDone ? RANK.done : (RANK[a.status] ?? 0);
   }
 
+  menuKey(e, cx, count, onEnter) {
+    if (e.key === "escape") {
+      closeOverlay(props()?.overlay);
+      cx.stop_propagation();
+      return;
+    }
+    if (!count) return;
+    if (e.key === "down" || e.key === "up") {
+      this.menuAt =
+        this.menuAt < 0
+          ? e.key === "down"
+            ? 0
+            : count - 1
+          : (this.menuAt + (e.key === "down" ? 1 : count - 1)) % count;
+      cx.stop_propagation();
+      cx.notify();
+    } else if (e.key === "enter" && this.menuAt >= 0 && onEnter) {
+      onEnter(this.menuAt, cx);
+      cx.stop_propagation();
+    }
+  }
+
   sortMenu(t) {
     const on = sortOf().id;
+    const pick = (s) => {
+      setShared("agents.sort", s.id);
+      closeOverlay(props().overlay);
+    };
     return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) =>
+        this.menuKey(e, cx, SORTS.length, (i) => pick(SORTS[i])),
+      )
       .w_full()
       .p(5)
       .bg(t.popover)
@@ -932,7 +968,7 @@ export default class Agents extends View {
           .child("Sort agents"),
       )
       .children(
-        SORTS.map((s) =>
+        SORTS.map((s, i) =>
           h_flex()
             .id(`sort-${s.id}`)
             .h(31)
@@ -940,12 +976,11 @@ export default class Agents extends View {
             .gap(9)
             .rounded(7)
             .items_center()
+            .cursor_pointer()
             .text_color(t.foreground)
-            .hover((el) => el.bg(t.hover))
-            .on_click(() => {
-              setShared("agents.sort", s.id);
-              closeOverlay(props().overlay);
-            })
+            .when(i === this.menuAt, (el) => el.bg(t.selected))
+            .when(i !== this.menuAt, (el) => el.hover((el) => el.bg(t.hover)))
+            .on_click(() => pick(s))
             .child(svg(s.icon).size(14).flex_none().text_color(t.muted))
             .child(div().flex_1().child(s.label))
             .when(s.id === on, (el) =>
@@ -979,7 +1014,38 @@ export default class Agents extends View {
         ? [{ id: null, label: `Reset (${liveLabel})`, tone: "dim" }]
         : []),
     ];
+    const applyChoice = (s, cx) => {
+      const active =
+        s.id === null
+          ? !resolved.forced
+          : resolved.forced && resolved.status === s.id;
+      const overlay = props().overlay;
+      cx.spawn(async (cx) => {
+        try {
+          await setStatusOverride(
+            address,
+            active ? null : s.id,
+            term,
+            baseAgent,
+          );
+          this.statusError = null;
+          closeOverlay(overlay);
+        } catch (error) {
+          this.statusError =
+            error instanceof Error
+              ? error.message
+              : "Could not save status override.";
+        }
+        cx.notify();
+      });
+    };
     return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) =>
+        this.menuKey(e, cx, choices.length, (i, cx) =>
+          applyChoice(choices[i], cx),
+        ),
+      )
       .w_full()
       .p(5)
       .bg(t.popover)
@@ -1005,7 +1071,7 @@ export default class Agents extends View {
         ),
       )
       .children(
-        choices.map((s) => {
+        choices.map((s, i) => {
           const active =
             s.id === null
               ? !resolved.forced
@@ -1019,28 +1085,9 @@ export default class Agents extends View {
             .items_center()
             .cursor_pointer()
             .text_color(t[s.tone] ?? t.foreground)
-            .hover((el) => el.bg(t.hover))
-            .on_click((_event, cx) => {
-              const overlay = props().overlay;
-              cx.spawn(async (cx) => {
-                try {
-                  await setStatusOverride(
-                    address,
-                    active ? null : s.id,
-                    term,
-                    baseAgent,
-                  );
-                  this.statusError = null;
-                  closeOverlay(overlay);
-                } catch (error) {
-                  this.statusError =
-                    error instanceof Error
-                      ? error.message
-                      : "Could not save status override.";
-                }
-                cx.notify();
-              });
-            })
+            .when(i === this.menuAt, (el) => el.bg(t.selected))
+            .when(i !== this.menuAt, (el) => el.hover((el) => el.bg(t.hover)))
+            .on_click((_event, cx) => applyChoice(s, cx))
             .child(div().flex_1().child(s.label))
             .when(active, (el) =>
               el.child(
@@ -1059,7 +1106,26 @@ export default class Agents extends View {
     const address = props().address;
     const current = priorityOf(address);
     const choices = [...PRIORITIES, { id: null, label: "None", tone: "muted" }];
+    const applyPriority = (p, cx) => {
+      const overlay = props().overlay;
+      cx.spawn(async (cx) => {
+        try {
+          await this.savePriority(address, current === p.id ? null : p.id);
+          this.priorityError = null;
+          closeOverlay(overlay);
+        } catch {
+          this.priorityError = "Brim couldn’t save the priority. Try again.";
+        }
+        cx.notify();
+      });
+    };
     return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) =>
+        this.menuKey(e, cx, choices.length, (i, cx) =>
+          applyPriority(choices[i], cx),
+        ),
+      )
       .w_full()
       .p(5)
       .bg(t.popover)
@@ -1083,7 +1149,7 @@ export default class Agents extends View {
         ),
       )
       .children(
-        choices.map((p) =>
+        choices.map((p, i) =>
           h_flex()
             .id(`pri-${p.id ?? "none"}`)
             .h(31)
@@ -1091,25 +1157,11 @@ export default class Agents extends View {
             .gap(9)
             .rounded(7)
             .items_center()
+            .cursor_pointer()
             .text_color(t[p.tone] ?? t.foreground)
-            .hover((el) => el.bg(t.hover))
-            .on_click((_event, cx) => {
-              const overlay = props().overlay;
-              cx.spawn(async (cx) => {
-                try {
-                  await this.savePriority(
-                    address,
-                    current === p.id ? null : p.id,
-                  );
-                  this.priorityError = null;
-                  closeOverlay(overlay);
-                } catch {
-                  this.priorityError =
-                    "Brim couldn’t save the priority. Try again.";
-                }
-                cx.notify();
-              });
-            })
+            .when(i === this.menuAt, (el) => el.bg(t.selected))
+            .when(i !== this.menuAt, (el) => el.hover((el) => el.bg(t.hover)))
+            .on_click((_event, cx) => applyPriority(p, cx))
             .child(div().flex_1().child(p.label))
             .when(current === p.id, (el) =>
               el.child(
@@ -1137,6 +1189,8 @@ export default class Agents extends View {
       { id: "none", label: "No priority", tone: "muted" },
     ];
     return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) => this.menuKey(e, cx, 0, null))
       .w_full()
       .p(5)
       .bg(t.popover)

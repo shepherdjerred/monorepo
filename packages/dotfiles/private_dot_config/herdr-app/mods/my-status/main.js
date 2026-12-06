@@ -324,7 +324,13 @@ export default class WorkspaceStatus extends View {
       .child(
         div()
           .id("palette")
+          .px(6)
+          .py(2)
+          .rounded(4)
           .text_color(t.dim)
+          .cursor_pointer()
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .tooltip("Open command palette")
           .on_mouse_move(() => this.dismiss())
           .on_click(() => {
             this.dismiss();

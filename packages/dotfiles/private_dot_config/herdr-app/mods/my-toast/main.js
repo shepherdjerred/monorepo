@@ -82,6 +82,7 @@ export default class Toast extends View {
       .child(
         v_flex()
           .flex_1()
+          .min_w(0)
           .overflow_hidden()
           .child(
             div()
