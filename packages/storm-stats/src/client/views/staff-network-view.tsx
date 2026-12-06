@@ -7,9 +7,11 @@ import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatCount,
   formatDateTime,
+  formatEndReason,
   formatInt,
   formatPercent,
   formatPing,
+  formatPlatform,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
@@ -22,6 +24,8 @@ import {
 
 type CountryRow = StaffNetworkResponse["countries"][number];
 type JoinAddressRow = StaffNetworkResponse["joinAddresses"][number];
+type ClientVersionRow = StaffNetworkResponse["clientVersions"][number];
+type SessionEndReasonRow = StaffNetworkResponse["sessionEndReasons"][number];
 
 const COUNTRY_ACCESSORS: Readonly<
   Record<
@@ -94,6 +98,11 @@ export function StaffNetworkView() {
           <div className="grid-2">
             <CountriesTable rows={data.countries} />
             <JoinAddressesTable rows={data.joinAddresses} />
+          </div>
+
+          <div className="grid-2">
+            <ClientVersionsTable rows={data.clientVersions} />
+            <SessionEndReasonsTable rows={data.sessionEndReasons} />
           </div>
         </div>
       ))}
@@ -170,18 +179,35 @@ function CountriesTable({ rows }: { readonly rows: readonly CountryRow[] }) {
                 <td data-label="Players" className="num-col">
                   <strong>{formatInt(row.players)}</strong>
                 </td>
-                <td data-label="Share" className="num-col">
-                  {formatPercent(row.sharePercent, 1)}
-                </td>
-                <td data-label="Avg Ping" className="num-col mono">
-                  {formatPing(row.pingAvgMs)}
-                </td>
+                <ShareAndPingCells
+                  sharePercent={row.sharePercent}
+                  pingAvgMs={row.pingAvgMs}
+                />
               </tr>
             ))}
           </tbody>
         </ResponsiveTable>
       )}
     </div>
+  );
+}
+
+function ShareAndPingCells({
+  sharePercent,
+  pingAvgMs,
+}: {
+  readonly sharePercent: number;
+  readonly pingAvgMs: number | null;
+}) {
+  return (
+    <>
+      <td data-label="Share" className="num-col">
+        {formatPercent(sharePercent, 1)}
+      </td>
+      <td data-label="Avg Ping" className="num-col mono">
+        {formatPing(pingAvgMs)}
+      </td>
+    </>
   );
 }
 
@@ -258,6 +284,109 @@ function JoinAddressesTable({
                   <strong>{formatInt(row.sessions)}</strong>
                 </td>
                 <td data-label="Last Seen">{formatDateTime(row.lastSeenAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </ResponsiveTable>
+      )}
+    </div>
+  );
+}
+
+function ClientVersionsTable({
+  rows,
+}: {
+  readonly rows: readonly ClientVersionRow[];
+}) {
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <h2>Client Versions</h2>
+      </div>
+      {rows.length === 0 ? (
+        <p className="panel-subtitle">No client version data recorded yet.</p>
+      ) : (
+        <ResponsiveTable caption="Session breakdown by client version" compact>
+          <thead>
+            <tr>
+              <th scope="col">Client</th>
+              <th scope="col" className="num-col">
+                Players
+              </th>
+              <th scope="col" className="num-col">
+                Sessions
+              </th>
+              <th scope="col" className="num-col">
+                Share
+              </th>
+              <th scope="col" className="num-col">
+                Avg Ping
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={`${row.platform}:${row.clientVersion}`}>
+                <th scope="row" className="mono">
+                  {formatPlatform(row.platform, row.clientVersion)}
+                </th>
+                <td data-label="Players" className="num-col">
+                  {formatInt(row.players)}
+                </td>
+                <td data-label="Sessions" className="num-col">
+                  <strong>{formatInt(row.sessions)}</strong>
+                </td>
+                <ShareAndPingCells
+                  sharePercent={row.sharePercent}
+                  pingAvgMs={row.pingAvgMs}
+                />
+              </tr>
+            ))}
+          </tbody>
+        </ResponsiveTable>
+      )}
+    </div>
+  );
+}
+
+function SessionEndReasonsTable({
+  rows,
+}: {
+  readonly rows: readonly SessionEndReasonRow[];
+}) {
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <h2>Session End Reasons</h2>
+      </div>
+      {rows.length === 0 ? (
+        <p className="panel-subtitle">No completed sessions recorded yet.</p>
+      ) : (
+        <ResponsiveTable caption="Completed sessions by end reason" compact>
+          <thead>
+            <tr>
+              <th scope="col">End Reason</th>
+              <th scope="col" className="num-col">
+                Sessions
+              </th>
+              <th scope="col" className="num-col">
+                Share
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.endReason}>
+                <th scope="row">
+                  {formatEndReason(row.endReason)}{" "}
+                  <span className="mono panel-subtitle">({row.endReason})</span>
+                </th>
+                <td data-label="Sessions" className="num-col">
+                  <strong>{formatInt(row.sessions)}</strong>
+                </td>
+                <td data-label="Share" className="num-col">
+                  {formatPercent(row.sharePercent, 1)}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -4,6 +4,8 @@ package com.shepherdjerred.thestorm.stats.domain;
 public enum EndReason {
   DISCONNECT("disconnect"),
   KICK("kick"),
+  TIMEOUT("timeout"),
+  ERRONEOUS_STATE("erroneous_state"),
   SHUTDOWN("shutdown"),
   INTERRUPTED("interrupted");
 

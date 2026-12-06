@@ -43,6 +43,7 @@ function categoryPillClass(category: BounceCategory): string {
   switch (category) {
     case "banned":
     case "kicked":
+    case "config_drop":
       return "pill pill-danger";
     case "allowlist":
     case "maintenance":

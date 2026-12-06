@@ -89,6 +89,8 @@ export const CombatKindSchema = z.enum(COMBAT_KINDS);
 export const END_REASONS = [
   "disconnect",
   "kick",
+  "timeout",
+  "erroneous_state",
   "shutdown",
   "interrupted",
 ] as const;
@@ -100,6 +102,7 @@ export const BOUNCE_CATEGORIES = [
   "maintenance",
   "full",
   "kicked",
+  "config_drop",
   "other",
 ] as const;
 export type BounceCategory = (typeof BOUNCE_CATEGORIES)[number];

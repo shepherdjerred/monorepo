@@ -5,6 +5,7 @@ import type {
   PunchcardCell,
   RetentionCohortRow,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { MONITOR_BOT_UUIDS_SQL_LIST } from "./hygiene.ts";
 import {
   loadAllPlayerActivityScores,
   summarizePlayerbaseGroups,
@@ -39,6 +40,7 @@ function buildPunchcard(db: Database): PunchcardCell[] {
               COUNT(DISTINCT player_uuid) AS players,
               COUNT(DISTINCT session_id) AS sessions
        FROM session_intervals
+       WHERE player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
        GROUP BY pacific_dow, pacific_hour`,
     )
     .all();
@@ -106,7 +108,8 @@ function buildRetentionCohorts(
 
   const players = db
     .query<{ uuid: string; first_seen_at: string }, []>(
-      "SELECT uuid, first_seen_at FROM players",
+      `SELECT uuid, first_seen_at FROM players
+       WHERE uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
     )
     .all();
 
@@ -192,6 +195,7 @@ function buildFirstSessionEngagement(db: Database): FirstSessionEngagement {
                   ORDER BY started_at ASC, session_id ASC
                 ) AS rn
          FROM sessions
+         WHERE player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
        )
        WHERE rn = 1 AND ongoing = 0`,
     )
