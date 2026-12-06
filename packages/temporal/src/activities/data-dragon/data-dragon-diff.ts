@@ -1,14 +1,17 @@
+import { z } from "zod/v4";
 import type { DataDragonUpdateInput } from "#shared/data-dragon-types.ts";
 
 const SCOUT_ROOT = "packages/scout-for-lol";
 const DATA_PACKAGE_ROOT = `${SCOUT_ROOT}/packages/data`;
 const DATA_DRAGON_GENERATED_ROOT = `${DATA_PACKAGE_ROOT}/src/data-dragon`;
+const DATA_DRAGON_ASSETS_ROOT = `${DATA_DRAGON_GENERATED_ROOT}/assets`;
+export const DATA_DRAGON_ASSET_MANIFEST_PATH = `${DATA_DRAGON_ASSETS_ROOT}/manifest.json`;
 const PATCH_NOTES_ARCHIVE_ROOT = `${DATA_PACKAGE_ROOT}/patch-notes-archive`;
 const BACKEND_SNAPSHOT_ROOT = `${SCOUT_ROOT}/packages/backend/src/league/model/__tests__/__snapshots__`;
 const REPORT_DATA_DRAGON_SNAPSHOT_ROOT = `${SCOUT_ROOT}/packages/report/src/dataDragon/__snapshots__`;
 const REPORT_HTML_ROOT = `${SCOUT_ROOT}/packages/report/src/html`;
 const CHANGELOG_PATH = `${SCOUT_ROOT}/packages/frontend/src/data/changelog.tsx`;
-const DATA_DRAGON_IMAGE_ASSETS_ROOT = `${DATA_PACKAGE_ROOT}/src/data-dragon/assets/img/`;
+const DATA_DRAGON_IMAGE_ASSETS_ROOT = `${DATA_DRAGON_ASSETS_ROOT}/img/`;
 const RASTER_IMAGE_EXTENSIONS = new Set([
   ".gif",
   ".jpg",
@@ -158,12 +161,98 @@ export function dataDragonDisallowedChangePaths(
   return [...disallowedPaths].toSorted();
 }
 
-function isModifiedRasterImageAsset(change: GitStatusEntry): boolean {
+const AssetManifestEntrySchema = z.strictObject({
+  kind: z.string().min(1),
+  canonicalId: z.string().min(1),
+  mimeType: z.string().min(1),
+  width: z.number().int(),
+  height: z.number().int(),
+  relativePath: z.string().min(1),
+  sha256: z.string().min(1),
+});
+
+const AssetManifestSchema = z.strictObject({
+  version: z.number().int(),
+  sourceVersion: z.string().min(1),
+  assets: z.array(AssetManifestEntrySchema),
+});
+
+export type DataDragonPrDiffOptions = {
+  assetManifestSha256Only?: boolean;
+};
+
+export function isModifiedRasterImageAsset(change: GitStatusEntry): boolean {
   return (
     change.kind === "modified" &&
     change.path.startsWith(DATA_DRAGON_IMAGE_ASSETS_ROOT) &&
     RASTER_IMAGE_EXTENSIONS.has(fileExtension(change.path))
   );
+}
+
+/**
+ * True when `assets/manifest.json` only changed `sha256` digests for raster
+ * images that were themselves modified in the same refresh. Fails closed on
+ * schema mismatch, version/dimension/metadata changes, added/removed entries,
+ * or digest updates for images that were not modified (manifest drift repair).
+ */
+export function isAssetManifestSha256OnlyDiff(input: {
+  beforeText: string;
+  afterText: string;
+  modifiedRasterImagePaths: ReadonlySet<string>;
+}): boolean {
+  if (input.modifiedRasterImagePaths.size === 0) {
+    return false;
+  }
+
+  let beforeRaw: unknown;
+  let afterRaw: unknown;
+  try {
+    beforeRaw = JSON.parse(input.beforeText);
+    afterRaw = JSON.parse(input.afterText);
+  } catch {
+    return false;
+  }
+
+  const beforeParsed = AssetManifestSchema.safeParse(beforeRaw);
+  const afterParsed = AssetManifestSchema.safeParse(afterRaw);
+  if (!beforeParsed.success || !afterParsed.success) {
+    return false;
+  }
+
+  const before = beforeParsed.data;
+  const after = afterParsed.data;
+  if (
+    before.version !== after.version ||
+    before.sourceVersion !== after.sourceVersion ||
+    before.assets.length !== after.assets.length
+  ) {
+    return false;
+  }
+
+  for (const [index, beforeAsset] of before.assets.entries()) {
+    const afterAsset = after.assets[index];
+    if (afterAsset === undefined) {
+      return false;
+    }
+    if (
+      beforeAsset.kind !== afterAsset.kind ||
+      beforeAsset.canonicalId !== afterAsset.canonicalId ||
+      beforeAsset.mimeType !== afterAsset.mimeType ||
+      beforeAsset.width !== afterAsset.width ||
+      beforeAsset.height !== afterAsset.height ||
+      beforeAsset.relativePath !== afterAsset.relativePath
+    ) {
+      return false;
+    }
+    if (beforeAsset.sha256 !== afterAsset.sha256) {
+      const repoAssetPath = `${DATA_DRAGON_ASSETS_ROOT}/${afterAsset.relativePath}`;
+      if (!input.modifiedRasterImagePaths.has(repoAssetPath)) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 }
 
 function isModifiedReportVisualSnapshot(change: GitStatusEntry): boolean {
@@ -176,20 +265,31 @@ function isModifiedReportVisualSnapshot(change: GitStatusEntry): boolean {
 
 export function isSuppressibleDataDragonPrChange(
   change: GitStatusEntry,
+  options?: DataDragonPrDiffOptions,
 ): boolean {
   return (
-    isModifiedRasterImageAsset(change) || isModifiedReportVisualSnapshot(change)
+    isModifiedRasterImageAsset(change) ||
+    isModifiedReportVisualSnapshot(change) ||
+    (options?.assetManifestSha256Only === true &&
+      change.kind === "modified" &&
+      change.path === DATA_DRAGON_ASSET_MANIFEST_PATH)
   );
 }
 
 export function nonSuppressibleDataDragonPrChanges(
   changes: GitStatusEntry[],
+  options?: DataDragonPrDiffOptions,
 ): GitStatusEntry[] {
-  return changes.filter((change) => !isSuppressibleDataDragonPrChange(change));
+  return changes.filter(
+    (change) => !isSuppressibleDataDragonPrChange(change, options),
+  );
 }
 
-export function shouldCreateDataDragonPr(changes: GitStatusEntry[]): boolean {
-  return nonSuppressibleDataDragonPrChanges(changes).length > 0;
+export function shouldCreateDataDragonPr(
+  changes: GitStatusEntry[],
+  options?: DataDragonPrDiffOptions,
+): boolean {
+  return nonSuppressibleDataDragonPrChanges(changes, options).length > 0;
 }
 
 function escapeHtml(value: string): string {

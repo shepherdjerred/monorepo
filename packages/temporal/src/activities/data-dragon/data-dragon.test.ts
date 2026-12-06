@@ -1,11 +1,16 @@
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { describe, expect, test } from "vitest";
 import {
+  DATA_DRAGON_ASSET_MANIFEST_PATH,
   buildImageOnlySkipEmailContent,
   dataDragonDisallowedChangePaths,
+  isAssetManifestSha256OnlyDiff,
   parseGitStatusLine,
   shouldCreateDataDragonPr,
   type GitStatusEntry,
 } from "./data-dragon-diff.ts";
+import { isAssetManifestSha256OnlyInRepo } from "./data-dragon.ts";
 import { runCommand } from "./data-dragon-shell.ts";
 import type { DataDragonUpdateInput } from "#shared/data-dragon-types.ts";
 
@@ -194,6 +199,255 @@ describe("shouldCreateDataDragonPr", () => {
     ]);
 
     expect(shouldCreateDataDragonPr(changes)).toBe(true);
+  });
+
+  test("skips modified images plus sha256-only asset manifest and visual snapshots", () => {
+    const changes = parseStatusLines([
+      ` M ${IMAGE_PATH}`,
+      ` M ${JPG_IMAGE_PATH}`,
+      ` M ${DATA_DRAGON_ASSET_MANIFEST_PATH}`,
+      ` M ${ARENA_SVG_SNAPSHOT}`,
+    ]);
+
+    expect(
+      shouldCreateDataDragonPr(changes, { assetManifestSha256Only: true }),
+    ).toBe(false);
+  });
+
+  test("creates a PR for modified asset manifest when sha256-only is false or omitted", () => {
+    const changes = parseStatusLines([
+      ` M ${IMAGE_PATH}`,
+      ` M ${DATA_DRAGON_ASSET_MANIFEST_PATH}`,
+    ]);
+
+    expect(shouldCreateDataDragonPr(changes)).toBe(true);
+    expect(
+      shouldCreateDataDragonPr(changes, { assetManifestSha256Only: false }),
+    ).toBe(true);
+  });
+
+  test("creates a PR for mixed image, sha256-only manifest, and JSON data changes", () => {
+    const changes = parseStatusLines([
+      ` M ${IMAGE_PATH}`,
+      ` M ${DATA_DRAGON_ASSET_MANIFEST_PATH}`,
+      ` M ${DATA_JSON_PATH}`,
+    ]);
+
+    expect(
+      shouldCreateDataDragonPr(changes, { assetManifestSha256Only: true }),
+    ).toBe(true);
+  });
+});
+
+function manifestJson(
+  overrides: {
+    version?: number;
+    sourceVersion?: string;
+    augmentSha?: string;
+    augmentWidth?: number;
+    augmentHeight?: number;
+    augmentExtra?: string;
+    loadingSha?: string;
+    includeLoading?: boolean;
+  } = {},
+): string {
+  const augmentEntry: Record<string, unknown> = {
+    kind: "augment",
+    canonicalId: "acceleratingsorcery_large",
+    mimeType: "image/png",
+    width: overrides.augmentWidth ?? 64,
+    height: overrides.augmentHeight ?? 64,
+    relativePath: "img/augment/acceleratingsorcery_large.png",
+    sha256:
+      overrides.augmentSha ??
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  };
+  if (overrides.augmentExtra !== undefined) {
+    augmentEntry["extra"] = overrides.augmentExtra;
+  }
+  const assets: Record<string, unknown>[] = [augmentEntry];
+  if (overrides.includeLoading ?? true) {
+    assets.push({
+      kind: "champion-loading",
+      canonicalId: "Fiddlesticks_46",
+      mimeType: "image/jpeg",
+      width: 308,
+      height: 560,
+      relativePath: "img/champion-loading/Fiddlesticks_46.jpg",
+      sha256:
+        overrides.loadingSha ??
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    });
+  }
+  return JSON.stringify(
+    {
+      version: overrides.version ?? 1,
+      sourceVersion: overrides.sourceVersion ?? "16.23.1",
+      assets,
+    },
+    undefined,
+    2,
+  );
+}
+
+describe("isAssetManifestSha256OnlyDiff", () => {
+  const newAugmentSha =
+    "1111111111111111111111111111111111111111111111111111111111111111";
+  const newLoadingSha =
+    "2222222222222222222222222222222222222222222222222222222222222222";
+
+  test("returns true when only sha256 changes for modified raster images", () => {
+    expect(
+      isAssetManifestSha256OnlyDiff({
+        beforeText: manifestJson(),
+        afterText: manifestJson({ augmentSha: newAugmentSha }),
+        modifiedRasterImagePaths: new Set([IMAGE_PATH]),
+      }),
+    ).toBe(true);
+  });
+
+  test("returns false when a sha256 changes for an unmodified image", () => {
+    expect(
+      isAssetManifestSha256OnlyDiff({
+        beforeText: manifestJson(),
+        afterText: manifestJson({
+          augmentSha: newAugmentSha,
+          loadingSha: newLoadingSha,
+        }),
+        modifiedRasterImagePaths: new Set([IMAGE_PATH]),
+      }),
+    ).toBe(false);
+  });
+
+  test("returns false when dimensions, sourceVersion, asset count, or schema change", () => {
+    const beforeText = manifestJson();
+    const modifiedImages = new Set([IMAGE_PATH]);
+
+    expect(
+      isAssetManifestSha256OnlyDiff({
+        beforeText,
+        afterText: manifestJson({ sourceVersion: "16.24.1" }),
+        modifiedRasterImagePaths: modifiedImages,
+      }),
+    ).toBe(false);
+
+    expect(
+      isAssetManifestSha256OnlyDiff({
+        beforeText,
+        afterText: manifestJson({
+          augmentSha: newAugmentSha,
+          augmentWidth: 128,
+          augmentHeight: 128,
+        }),
+        modifiedRasterImagePaths: modifiedImages,
+      }),
+    ).toBe(false);
+
+    expect(
+      isAssetManifestSha256OnlyDiff({
+        beforeText,
+        afterText: manifestJson({
+          augmentSha: newAugmentSha,
+          augmentExtra: "new-field",
+        }),
+        modifiedRasterImagePaths: modifiedImages,
+      }),
+    ).toBe(false);
+
+    expect(
+      isAssetManifestSha256OnlyDiff({
+        beforeText,
+        afterText: manifestJson({
+          augmentSha: newAugmentSha,
+          includeLoading: false,
+        }),
+        modifiedRasterImagePaths: modifiedImages,
+      }),
+    ).toBe(false);
+
+    expect(
+      isAssetManifestSha256OnlyDiff({
+        beforeText,
+        afterText: "{not json",
+        modifiedRasterImagePaths: modifiedImages,
+      }),
+    ).toBe(false);
+
+    expect(
+      isAssetManifestSha256OnlyDiff({
+        beforeText,
+        afterText: beforeText,
+        modifiedRasterImagePaths: new Set(),
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("isAssetManifestSha256OnlyInRepo", () => {
+  test("detects sha256-only manifest updates against HEAD in a git worktree", async () => {
+    const repoDir = await mkdtemp(`${tmpdir()}/data-dragon-manifest-`);
+    try {
+      await runCommand(["git", "init"], { cwd: repoDir });
+      await runCommand(["git", "config", "user.email", "test@sjer.red"], {
+        cwd: repoDir,
+      });
+      await runCommand(["git", "config", "user.name", "Test"], {
+        cwd: repoDir,
+      });
+
+      const imageDir = `${repoDir}/packages/scout-for-lol/packages/data/src/data-dragon/assets/img/augment`;
+      await mkdir(imageDir, { recursive: true });
+      await Bun.write(`${repoDir}/${IMAGE_PATH}`, "png-v1");
+      await Bun.write(
+        `${repoDir}/${DATA_DRAGON_ASSET_MANIFEST_PATH}`,
+        manifestJson(),
+      );
+      await runCommand(["git", "add", "."], { cwd: repoDir });
+      await runCommand(["git", "commit", "-m", "initial"], { cwd: repoDir });
+
+      // Simulate CDN image-byte churn + manifest sha256 update
+      await Bun.write(`${repoDir}/${IMAGE_PATH}`, "png-v2");
+      await Bun.write(
+        `${repoDir}/${DATA_DRAGON_ASSET_MANIFEST_PATH}`,
+        manifestJson({
+          augmentSha:
+            "1111111111111111111111111111111111111111111111111111111111111111",
+        }),
+      );
+
+      const changes = parseStatusLines([
+        ` M ${IMAGE_PATH}`,
+        ` M ${DATA_DRAGON_ASSET_MANIFEST_PATH}`,
+      ]);
+      const sha256Only = await isAssetManifestSha256OnlyInRepo(
+        repoDir,
+        changes,
+      );
+      expect(sha256Only).toBe(true);
+      expect(
+        shouldCreateDataDragonPr(changes, {
+          assetManifestSha256Only: sha256Only,
+        }),
+      ).toBe(false);
+
+      // Now also bump sourceVersion: must fail closed and open a PR
+      await Bun.write(
+        `${repoDir}/${DATA_DRAGON_ASSET_MANIFEST_PATH}`,
+        manifestJson({ sourceVersion: "16.24.1" }),
+      );
+      const afterVersionBump = await isAssetManifestSha256OnlyInRepo(
+        repoDir,
+        changes,
+      );
+      expect(afterVersionBump).toBe(false);
+      expect(
+        shouldCreateDataDragonPr(changes, {
+          assetManifestSha256Only: afterVersionBump,
+        }),
+      ).toBe(true);
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
   });
 });
 

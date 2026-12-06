@@ -2,8 +2,11 @@ import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import {
+  DATA_DRAGON_ASSET_MANIFEST_PATH,
   DATA_DRAGON_GENERATED_PATHS,
   dataDragonDisallowedChangePaths,
+  isAssetManifestSha256OnlyDiff,
+  isModifiedRasterImageAsset,
   nonSuppressibleDataDragonPrChanges,
   parseGitStatusLine,
   shouldCreateDataDragonPr,
@@ -89,6 +92,40 @@ async function changedFiles(repoDir: string): Promise<GitStatusEntry[]> {
     );
   }
   return changes;
+}
+
+export async function isAssetManifestSha256OnlyInRepo(
+  repoDir: string,
+  changes: readonly GitStatusEntry[],
+): Promise<boolean> {
+  const manifestChange = changes.find(
+    (change) =>
+      change.kind === "modified" &&
+      change.path === DATA_DRAGON_ASSET_MANIFEST_PATH,
+  );
+  if (manifestChange === undefined) {
+    return false;
+  }
+
+  const modifiedRasterImagePaths = new Set(
+    changes.filter(isModifiedRasterImageAsset).map((change) => change.path),
+  );
+  if (modifiedRasterImagePaths.size === 0) {
+    return false;
+  }
+
+  const [beforeText, afterText] = await Promise.all([
+    runCommand(["git", "show", `HEAD:${DATA_DRAGON_ASSET_MANIFEST_PATH}`], {
+      cwd: repoDir,
+      trimStdout: false,
+    }),
+    Bun.file(`${repoDir}/${DATA_DRAGON_ASSET_MANIFEST_PATH}`).text(),
+  ]);
+  return isAssetManifestSha256OnlyDiff({
+    beforeText,
+    afterText,
+    modifiedRasterImagePaths,
+  });
 }
 
 export type DataDragonActivities = typeof dataDragonActivities;
@@ -331,24 +368,32 @@ export const dataDragonActivities = {
         );
       }
 
-      if (!shouldCreateDataDragonPr(changes)) {
+      const remainingFiles = changes.map((change) => change.path);
+      const assetManifestSha256Only = await isAssetManifestSha256OnlyInRepo(
+        repoDir,
+        changes,
+      );
+      const diffOptions = { assetManifestSha256Only };
+
+      if (!shouldCreateDataDragonPr(changes, diffOptions)) {
         recordRun({
           mode: input.mode,
           outcome: "success",
           reason: "image-only-diff",
           currentVersion: input.currentVersion,
           latestVersion: input.latestVersion,
-          changedFiles: files.length,
+          changedFiles: remainingFiles.length,
           durationSeconds,
         });
         jsonLog("info", "Data Dragon update skipped image-only diff", {
           ...input,
-          changedFiles: files.length,
+          changedFiles: remainingFiles.length,
+          assetManifestSha256Only,
           durationSeconds,
         });
         return {
           ...input,
-          changedFiles: files,
+          changedFiles: remainingFiles,
           branchName: undefined,
           commitHash: undefined,
           prUrl: undefined,
@@ -357,18 +402,20 @@ export const dataDragonActivities = {
         };
       }
 
-      const nonSuppressibleChanges =
-        nonSuppressibleDataDragonPrChanges(changes);
+      const nonSuppressibleChanges = nonSuppressibleDataDragonPrChanges(
+        changes,
+        diffOptions,
+      );
       jsonLog("info", "Data Dragon update includes non-image changes", {
         ...input,
-        changedFiles: files.length,
+        changedFiles: remainingFiles.length,
         nonSuppressibleFiles: nonSuppressibleChanges.length,
         nonSuppressibleExamples: nonSuppressibleChanges.slice(0, 20),
       });
 
       await runScoutGeneratedPreflight({
         repoDir,
-        changedFiles: files,
+        changedFiles: remainingFiles,
         runCommand,
       });
       changes = await changedFiles(repoDir);
