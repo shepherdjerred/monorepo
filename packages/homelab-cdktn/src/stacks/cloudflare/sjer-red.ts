@@ -56,6 +56,14 @@ export function sjerRed(stack: TerraformStack, zone: Zone): void {
     proxied: false,
   });
 
+  // IW4x dedicated server hosted on Jerred-Desktop (UDP/TCP 28961 forwarded
+  // by the Asus router; Cloudflare proxy cannot carry raw UDP game traffic).
+  cname(stack, "sjer_red_cname_iw4x", zone, {
+    name: "iw4x",
+    content: "ipv4.ddns.sjer.red",
+    proxied: false,
+  });
+
   // Cloudflare allows one zone ruleset per phase, so sjer.red's edge redirects
   // live together here:
   // - Overseerr was migrated to Seerr (users and request history imported into
