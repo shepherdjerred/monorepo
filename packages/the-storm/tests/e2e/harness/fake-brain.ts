@@ -53,7 +53,10 @@ export type FakeBrain = {
  * content screening still admits the ticket that triage then fails.
  */
 export type FakeBrainMode =
-  "ok" | "down" | "triage-down" | "screening-disabled";
+  | "ok"
+  | "down"
+  | "triage-down"
+  | "screening-disabled";
 
 type BrainState = {
   mode: FakeBrainMode;

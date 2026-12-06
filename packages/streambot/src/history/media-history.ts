@@ -32,7 +32,12 @@ const HistoryRowSchema = z.object({
 });
 
 export type QueueRequestStatus =
-  "queued" | "started" | "completed" | "failed" | "removed" | "skipped";
+  | "queued"
+  | "started"
+  | "completed"
+  | "failed"
+  | "removed"
+  | "skipped";
 
 /** Durable media request/history/favorites store. Raw audio and transcripts never enter this DB. */
 export class MediaHistoryStore {

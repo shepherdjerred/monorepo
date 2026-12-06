@@ -21,7 +21,8 @@ import type { ArgoStatus } from "./types.ts";
 const REVISION_BUILD_RE = /2\.0\.0-(\d+)/;
 
 export type ArgoResult =
-  { ok: true; status: ArgoStatus } | { ok: false; reason: string };
+  | { ok: true; status: ArgoStatus }
+  | { ok: false; reason: string };
 
 /**
  * `argocd app get` through the same broker and defaults as `toolkit argocd`:

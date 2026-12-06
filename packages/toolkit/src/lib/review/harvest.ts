@@ -179,7 +179,8 @@ export function harvestVerdict(input: {
 }
 
 export type CodeReviewHarvestVerdict =
-  { retryable: true } | { retryable: false; reason: string };
+  | { retryable: true }
+  | { retryable: false; reason: string };
 
 /**
  * Whether a failed `ci/code-review` status can be cleared by signaling

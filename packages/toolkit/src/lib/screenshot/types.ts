@@ -8,7 +8,11 @@ export type AuthFlow = "scout-dev-login" | "streambot-preview-login";
 
 /** How `ensureDevServer` passes an isolated bound port to `devCommand`. */
 export type DevRunner =
-  "astro" | "vite" | "port-env" | "hub-dev-fixture" | "scout-dev-web";
+  | "astro"
+  | "vite"
+  | "port-env"
+  | "hub-dev-fixture"
+  | "scout-dev-web";
 
 /** A screenshot-able package and how to boot/reach it. */
 export type PackageEntry = {

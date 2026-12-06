@@ -225,7 +225,7 @@ absent meaning the earlier ability facts, tags and Riot tips only):
   behaviors). A missile with a `DestroyOnHit` behavior ends at the first unit it
   hits; one without it keeps going. They land in each ability's `mechanics`
   field of `assets/ability-facts/{Key}.json` when `update-data-dragon
---ability-facts-only` runs. The `mAffectsTypeFlags` bitmasks are not decoded.
+  --ability-facts-only` runs. The `mAffectsTypeFlags` bitmasks are not decoded.
 - Recent patch changes. The `patch-changes` parser's output
   (`assets/patch-changes.generated.json`, see the patch-notes archive) gives
   each champion's lines from the newest three patches, so a tip never describes

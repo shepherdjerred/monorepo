@@ -6,7 +6,10 @@
 // carries the human-readable rule.
 
 export type ScoutQlFunctionKind =
-  "aggregate" | "scalar" | "macro" | "reference";
+  | "aggregate"
+  | "scalar"
+  | "macro"
+  | "reference";
 
 export type ScoutQlFunctionParam = { label: string; doc: string };
 

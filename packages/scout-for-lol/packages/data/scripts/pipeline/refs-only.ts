@@ -145,10 +145,7 @@ async function main(): Promise<void> {
     );
     const jobs = prepared.map(
       ({ unit, sets }): BatchJob<z.infer<typeof RefsAnswerSchema>> => {
-        const describe = (
-          side: (typeof sets)[number],
-          label: string,
-        ): string =>
+        const describe = (side: (typeof sets)[number], label: string): string =>
           side.combos.length === 0
             ? `${label}: ${side.subject.name} has no listed combos; return an empty list.`
             : [

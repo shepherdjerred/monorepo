@@ -90,7 +90,8 @@ type WorkflowWorkerDefinition = {
 };
 
 export type QueueWorkerDefinition =
-  ActivityWorkerDefinition | WorkflowWorkerDefinition;
+  | ActivityWorkerDefinition
+  | WorkflowWorkerDefinition;
 
 const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
   {

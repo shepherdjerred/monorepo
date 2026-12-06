@@ -9,6 +9,7 @@ export function setScoutTemporalSupervisor(
 }
 
 export function currentScoutTemporalSupervisor():
-  ScoutTemporalSupervisor | undefined {
+  | ScoutTemporalSupervisor
+  | undefined {
   return supervisor;
 }

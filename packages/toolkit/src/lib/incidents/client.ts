@@ -178,7 +178,8 @@ export type IncidentRefusal = {
   readonly code: string;
   readonly message: string;
   readonly conflict:
-    z.output<typeof IncidentErrorDataSchema>["incident"] | null;
+    | z.output<typeof IncidentErrorDataSchema>["incident"]
+    | null;
 };
 
 /** The server's typed refusal, or null for transport and contract failures. */

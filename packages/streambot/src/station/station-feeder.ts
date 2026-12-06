@@ -65,9 +65,11 @@ export type StationFeederDeps = {
   readonly history?: MediaHistoryStore | undefined;
   readonly featureGate?: MediaFeatureGate | undefined;
   readonly voiceRoomHumanIds?:
-    ((guildId: GuildId, channelId: ChannelId) => readonly UserId[]) | undefined;
+    | ((guildId: GuildId, channelId: ChannelId) => readonly UserId[])
+    | undefined;
   readonly saveSnapshot?:
-    ((session: StationSessionTarget) => Promise<void>) | undefined;
+    | ((session: StationSessionTarget) => Promise<void>)
+    | undefined;
 };
 
 type InFlightCuration = {

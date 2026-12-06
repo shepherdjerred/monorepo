@@ -148,7 +148,10 @@ export async function woodpeckerJson(
 }
 
 type PipelineEvent =
-  "pull_request" | "pull_request_metadata" | "push" | "manual";
+  | "pull_request"
+  | "pull_request_metadata"
+  | "push"
+  | "manual";
 
 /** Filter and paginate by event AND PR ref. */
 export async function listPipelines(

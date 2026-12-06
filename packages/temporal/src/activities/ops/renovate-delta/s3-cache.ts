@@ -32,7 +32,8 @@ export type S3ObjectSender = {
   readonly send: (command: GetObjectCommand | PutObjectCommand) => Promise<{
     readonly ETag?: string | undefined;
     readonly Body?:
-      { readonly transformToString: () => Promise<string> } | undefined;
+      | { readonly transformToString: () => Promise<string> }
+      | undefined;
   }>;
 };
 

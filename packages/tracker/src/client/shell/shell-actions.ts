@@ -49,7 +49,12 @@ export type Shell = {
 };
 
 type Property =
-  "state" | "priority" | "assignee" | "labels" | "project" | "due";
+  | "state"
+  | "priority"
+  | "assignee"
+  | "labels"
+  | "project"
+  | "due";
 
 /** What issue actions apply to, and where their controls are on screen. */
 export type Targets = {

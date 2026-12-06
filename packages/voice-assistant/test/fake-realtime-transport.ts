@@ -15,7 +15,10 @@ export type FakeRealtimeToolCall = {
 };
 
 type ConnectionStatus =
-  "connected" | "disconnected" | "connecting" | "disconnecting";
+  | "connected"
+  | "disconnected"
+  | "connecting"
+  | "disconnecting";
 
 const DeletePayloadSchema = z.object({
   type: z.literal("conversation.item.delete"),

@@ -271,7 +271,8 @@ export function invalidateIssue(client: QueryClient, identifier: string) {
 }
 
 export type Outcome<T = undefined> =
-  { ok: true; value: T } | { ok: false; error: unknown };
+  | { ok: true; value: T }
+  | { ok: false; error: unknown };
 
 /**
  * Show a change before the server confirms it. `apply` makes the change and

@@ -167,7 +167,9 @@ export function credentialError(
 
 export function resolveWindowsSecretStore(options: {
   readonly explicitStore?:
-    ReturnType<typeof createWindowsDpapiSecretStore> | null | undefined;
+    | ReturnType<typeof createWindowsDpapiSecretStore>
+    | null
+    | undefined;
   readonly explicitPlatform?: NodeJS.Platform | undefined;
   readonly platform: NodeJS.Platform;
   readonly liveSubprocesses: boolean;

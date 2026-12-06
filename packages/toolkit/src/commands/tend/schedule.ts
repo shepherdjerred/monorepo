@@ -107,7 +107,8 @@ export type TendScheduleDeps = {
   readonly fileExists?: ((filePath: string) => Promise<boolean>) | undefined;
   /** The installed plist's text, or `null` when there is none. */
   readonly readPlist?:
-    ((plistPath: string) => Promise<string | null>) | undefined;
+    | ((plistPath: string) => Promise<string | null>)
+    | undefined;
   readonly assertSupported?: ((action: string) => void) | undefined;
   readonly install?: ((spec: LaunchAgentSpec) => Promise<void>) | undefined;
   readonly uninstall?: ((spec: LaunchAgentSpec) => Promise<void>) | undefined;

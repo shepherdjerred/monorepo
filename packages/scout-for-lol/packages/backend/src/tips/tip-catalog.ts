@@ -83,7 +83,8 @@ const RETIRED_FEATURE_TIP_KEYS = [
 ] as const;
 
 export type PersistedFeatureTipKey =
-  FeatureTipKey | (typeof RETIRED_FEATURE_TIP_KEYS)[number];
+  | FeatureTipKey
+  | (typeof RETIRED_FEATURE_TIP_KEYS)[number];
 
 /**
  * Impression reads recognize explicitly retired keys as well as active tips.

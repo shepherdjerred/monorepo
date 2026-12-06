@@ -72,7 +72,8 @@ export type ScoutDiscoveredMatchRef = {
   readonly sourcePuuid?: ScoutDiscoveredMatch["sourcePuuid"] | undefined;
   readonly deliveryMode?: ScoutDiscoveredMatch["deliveryMode"] | undefined;
   readonly gameEndTimestamp?:
-    ScoutDiscoveredMatch["gameEndTimestamp"] | undefined;
+    | ScoutDiscoveredMatch["gameEndTimestamp"]
+    | undefined;
 };
 
 /**

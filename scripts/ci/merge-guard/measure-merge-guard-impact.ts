@@ -239,10 +239,12 @@ export async function buildImpactScorecard(options: {
   readonly untilIso: string;
   readonly receiptsPath: string;
   readonly environment?:
-    Readonly<Record<string, string | undefined>> | undefined;
+    | Readonly<Record<string, string | undefined>>
+    | undefined;
   readonly fetcher?: typeof fetch | undefined;
   readonly resolveMergeBase?:
-    ((commitSha: string) => Promise<string | null> | string | null) | undefined;
+    | ((commitSha: string) => Promise<string | null> | string | null)
+    | undefined;
 }): Promise<ImpactScorecard> {
   const sinceMs = Date.parse(options.sinceIso);
   const untilMs = Date.parse(options.untilIso);
@@ -361,7 +363,8 @@ export async function runMeasureMergeGuardCli(
   argv: readonly string[],
   options?: {
     readonly environment?:
-      Readonly<Record<string, string | undefined>> | undefined;
+      | Readonly<Record<string, string | undefined>>
+      | undefined;
     readonly fetcher?: typeof fetch | undefined;
     readonly now?: (() => Date) | undefined;
     readonly writeOut?: ((text: string) => void) | undefined;

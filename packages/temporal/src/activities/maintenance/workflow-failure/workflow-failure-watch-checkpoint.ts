@@ -95,7 +95,9 @@ export function parseWorkflowFailureWatchLookbackSince(
 
 function serializedCheckpoint(
   checkpoint:
-    WorkflowFailureWatchCheckpoint | WorkflowFailureWatchCursor | undefined,
+    | WorkflowFailureWatchCheckpoint
+    | WorkflowFailureWatchCursor
+    | undefined,
 ): Record<string, unknown> | null {
   if (checkpoint === undefined) return null;
   return "closeTime" in checkpoint

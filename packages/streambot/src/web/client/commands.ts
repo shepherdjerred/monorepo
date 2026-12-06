@@ -124,7 +124,11 @@ export type StationRequest =
       scope: "room" | "mine" | "server";
       seed?: string;
       tvPreset?:
-        "my-mix" | "continue-series" | "sitcoms" | "movies" | "youtube";
+        | "my-mix"
+        | "continue-series"
+        | "sitcoms"
+        | "movies"
+        | "youtube";
     }
   | { mode: "off"; slot: number };
 

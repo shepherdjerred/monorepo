@@ -68,7 +68,8 @@ type TrpcCaller = ReturnType<AppRouter["createCaller"]>;
  * per-permission gating.
  */
 type MembershipConfig =
-  "root" | { guildId: DiscordGuildId; asAdmin: boolean }[];
+  | "root"
+  | { guildId: DiscordGuildId; asAdmin: boolean }[];
 
 // test-ids requires a digits-only identifier (it builds a snowflake).
 const DEFAULT_ACTOR = testAccountId("900000001");

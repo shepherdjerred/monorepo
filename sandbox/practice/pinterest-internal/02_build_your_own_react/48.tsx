@@ -34,10 +34,14 @@ type ComponentElement = {
 }
 
 type DidactElement =
-  TextElement | HostElement | ComponentElement
+  | TextElement
+  | HostElement
+  | ComponentElement
 
 type ElementType =
-  HostElement["type"] | "TEXT_ELEMENT" | Component
+  | HostElement["type"]
+  | "TEXT_ELEMENT"
+  | Component
 
 type EffectTag = "PLACEMENT" | "UPDATE" | "DELETION"
 

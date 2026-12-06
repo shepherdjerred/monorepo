@@ -73,7 +73,8 @@ export class PromotionBrowser {
   private challengeState: PromotionChallenge | undefined;
   private readonly cloudflarePages = new Set<string>();
   private lastSnapshot:
-    { url: string; scope: SnapshotScope | undefined } | undefined;
+    | { url: string; scope: SnapshotScope | undefined }
+    | undefined;
   private readonly controls = new Map<string, AccessibleNode>();
 
   constructor(

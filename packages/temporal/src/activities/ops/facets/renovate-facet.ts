@@ -49,7 +49,8 @@ export type S3DeltaClient = {
     options?: { readonly abortSignal?: AbortSignal },
   ) => Promise<{
     readonly Body?:
-      { readonly transformToString: () => Promise<string> } | undefined;
+      | { readonly transformToString: () => Promise<string> }
+      | undefined;
   }>;
 };
 
@@ -283,7 +284,8 @@ export function buildRenovateFacet(input: {
   ranking?: RenovateRankedQueue | undefined;
   latestAttempt?: RenovateScanAttempt | undefined;
   enrichmentByCandidate?:
-    Record<string, RenovateCandidateEnrichment[]> | undefined;
+    | Record<string, RenovateCandidateEnrichment[]>
+    | undefined;
   now: Date;
 }): RenovateFacet {
   const parsed = parseDependencyDashboard(input.dashboard?.body ?? "");

@@ -5,7 +5,12 @@ import { hasChampions } from "#src/lib/champion-meta/snapshot-v2-load.ts";
 
 interface Props {
   activePage?:
-    "home" | "getting-started" | "docs" | "support" | "whatsnew" | "champions";
+    | "home"
+    | "getting-started"
+    | "docs"
+    | "support"
+    | "whatsnew"
+    | "champions";
 }
 
 const { activePage } = Astro.props;

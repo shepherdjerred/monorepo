@@ -15,7 +15,10 @@ import type { CodeReviewRuntimeConfig } from "#config/code-review.ts";
 import type { GitHubAppTokenResult } from "#lib/github-app-token.ts";
 
 export type CodeReviewCommitStatusState =
-  "pending" | "success" | "failure" | "error";
+  | "pending"
+  | "success"
+  | "failure"
+  | "error";
 
 export type CodeReviewOutcomeReason =
   | "clean"
@@ -29,7 +32,10 @@ export type CodeReviewOutcomeReason =
   | "review-withdrawn";
 
 export type InactivePrReason =
-  "closed" | "draft" | "base-not-main" | "head-changed";
+  | "closed"
+  | "draft"
+  | "base-not-main"
+  | "head-changed";
 
 export type PullRequestMetadata = {
   state: "open" | "closed";
@@ -117,7 +123,9 @@ export type VerifyAndCheckBlockingThreadsInput = {
 };
 
 export type VerifyFailureReason =
-  "p0-veto" | "blocking-findings" | "review-withdrawn";
+  | "p0-veto"
+  | "blocking-findings"
+  | "review-withdrawn";
 
 export type VerifyAndCheckBlockingThreadsResult =
   | { active: false; reason: InactivePrReason }

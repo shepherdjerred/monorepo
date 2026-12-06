@@ -83,7 +83,13 @@ const PATTERNS = {
 type PatternName = keyof typeof PATTERNS;
 
 type Headwear =
-  "none" | "hood" | "cap" | "bandana" | "goggles" | "helmet" | "headphones";
+  | "none"
+  | "hood"
+  | "cap"
+  | "bandana"
+  | "goggles"
+  | "helmet"
+  | "headphones";
 
 /** An archetype's outfit: what makes it recognisable across a lobby. */
 type Motif = {

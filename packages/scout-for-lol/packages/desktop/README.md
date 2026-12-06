@@ -794,7 +794,7 @@ pull request.
    verifies every signature it finds with the channel's public key and prints
    the manifest it would publish.
 4. Publish from each host: `bun run release:publish:stable -- --notes-file
-notes.md [--minimum-version X.Y.Z]`. The script publishes whichever
+   notes.md [--minimum-version X.Y.Z]`. The script publishes whichever
    platforms this host packaged for the workspace version. The first host
    publishes the new version with its platform; the second adds its platform
    to that same live version with the same notes file and minimum version,

@@ -82,7 +82,8 @@ export async function appendPrLandReceipt(options: {
   readonly secrets?: readonly string[] | undefined;
   readonly stateDir?: string | undefined;
   readonly environment?:
-    Readonly<Record<string, string | undefined>> | undefined;
+    | Readonly<Record<string, string | undefined>>
+    | undefined;
   readonly now?: (() => Date) | undefined;
 }): Promise<void> {
   const secrets = options.secrets ?? [];

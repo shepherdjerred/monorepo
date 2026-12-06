@@ -67,7 +67,8 @@ type TaskAccumulator = {
 
 const compactedRunByKey = new Map<string, CompactTaskRecord[]>();
 let cachedDiagnostics:
-  (DiagnosticsSummary & { expiresAtMs: number }) | undefined;
+  | (DiagnosticsSummary & { expiresAtMs: number })
+  | undefined;
 
 export function clearDiagnosticsCache(): void {
   compactedRunByKey.clear();

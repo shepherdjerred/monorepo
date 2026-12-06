@@ -154,7 +154,12 @@ export function FormChips(props: {
 }
 
 type SelectField =
-  "Team" | "Status" | "Priority" | "Urgency" | "Impact" | "Effort";
+  | "Team"
+  | "Status"
+  | "Priority"
+  | "Urgency"
+  | "Impact"
+  | "Effort";
 
 export function FormSelects(props: {
   teams: BootstrapData["teams"];

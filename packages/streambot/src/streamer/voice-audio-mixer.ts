@@ -44,7 +44,10 @@ type DropReason =
 
 /** Which path produced an emitted frame. Also a metric label, also deliberately finite. */
 type EmitPath =
-  "passthrough" | "mixed" | "assistant-solo" | "assistant-unmixed";
+  | "passthrough"
+  | "mixed"
+  | "assistant-solo"
+  | "assistant-unmixed";
 
 /** The fork's `DiscordOpusFrameDecoder`, narrowed to what the mixer uses so tests can fake it. */
 export type OpusFrameDecoder = {

@@ -101,7 +101,8 @@ export class PromotionDiscordPreview {
     z.infer<typeof Messages>["messages"][number]
   >();
   private receipt:
-    { url: string; text: string; screenshotKey: string } | undefined;
+    | { url: string; text: string; screenshotKey: string }
+    | undefined;
   private readonly assignment: NonNullable<PromotionTarget["discord"]>;
   constructor(
     private readonly input: {

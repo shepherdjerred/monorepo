@@ -103,7 +103,8 @@ function managerHarness(options?: {
     guildEnabled: boolean;
     guildEnabledQueue: (boolean | Error)[];
     connectionLost:
-      ((guildId: DiscordGuildId, mode: ConnectionMode) => void) | undefined;
+      | ((guildId: DiscordGuildId, mode: ConnectionMode) => void)
+      | undefined;
   } = {
     wakeAccepted: undefined,
     defaultHumanCount: 1,

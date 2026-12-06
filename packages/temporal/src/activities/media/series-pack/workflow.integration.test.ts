@@ -27,7 +27,8 @@ test("actual multi-season feed outbox reaches separate Node, Network and Files w
   );
   const environment = await createMovieRoleEnvironment(temporal);
   let fixture:
-    Awaited<ReturnType<typeof createMultiSeasonRoleFixtureV1>> | undefined;
+    | Awaited<ReturnType<typeof createMultiSeasonRoleFixtureV1>>
+    | undefined;
   let workflow: Bun.Subprocess | undefined;
   const workers: Worker[] = [];
   const running: Promise<void>[] = [];

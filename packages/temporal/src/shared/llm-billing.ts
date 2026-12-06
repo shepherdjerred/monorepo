@@ -202,7 +202,9 @@ function addCost(
 }
 
 export type OpenAiBillingPath =
-  "costs" | "usage/completions" | "usage/decisions";
+  | "costs"
+  | "usage/completions"
+  | "usage/decisions";
 
 /** Pure billing endpoint metadata; constructing a reviewed query performs no request. */
 export function openAiBillingUrl(

@@ -25,7 +25,8 @@ test("initial library outbox reaches the real Network Activity and retains repla
   const directory = await mkdtemp(path.join(tmpdir(), "media-library-worker-"));
   const environment = await createMovieRoleEnvironment(temporal);
   let fixture:
-    Awaited<ReturnType<typeof createLibraryBindingWorkerFixture>> | undefined;
+    | Awaited<ReturnType<typeof createLibraryBindingWorkerFixture>>
+    | undefined;
   let workflow: Bun.Subprocess | undefined;
   let network: Worker | undefined;
   let running: Promise<void> | undefined;

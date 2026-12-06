@@ -14,7 +14,9 @@ import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { metric, truncate, type OpsCollection } from "./ops-types.ts";
 
 export type RenovateGaugeState =
-  "awaiting-approval" | "pending-checks" | "open-pr";
+  | "awaiting-approval"
+  | "pending-checks"
+  | "open-pr";
 
 export type RenovateCollection = OpsCollection & {
   counts: Record<RenovateGaugeState, number>;

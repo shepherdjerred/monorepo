@@ -128,7 +128,8 @@ export type TendCandidate = {
   readonly reason: string;
   readonly ageSeconds?: number | undefined;
   readonly metadata?:
-    Readonly<Record<string, string | number | boolean>> | undefined;
+    | Readonly<Record<string, string | number | boolean>>
+    | undefined;
 };
 
 /**
@@ -136,7 +137,11 @@ export type TendCandidate = {
  * clones of identical content and nothing was removed.
  */
 export type TendActionStatus =
-  "planned" | "removed" | "deduped" | "failed" | "skipped";
+  | "planned"
+  | "removed"
+  | "deduped"
+  | "failed"
+  | "skipped";
 
 export type TendActionOutcome = {
   readonly candidate: TendCandidate;

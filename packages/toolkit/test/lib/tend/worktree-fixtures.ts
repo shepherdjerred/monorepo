@@ -217,7 +217,8 @@ export type MockRunnerOptions = {
   readonly hcTerminalCwds?: readonly string[] | null | undefined;
   /** Return a result to replace the default response for a command. */
   readonly override?:
-    ((command: RecordedCommand) => CommandExecResult | undefined) | undefined;
+    | ((command: RecordedCommand) => CommandExecResult | undefined)
+    | undefined;
   readonly recorded: RecordedCommand[];
 };
 

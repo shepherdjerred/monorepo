@@ -130,7 +130,9 @@ export type WorktreeFacts = {
 };
 
 export type WorktreePreserve =
-  "dirty-snapshot" | "detached-head-ref" | "branch-kept";
+  | "dirty-snapshot"
+  | "detached-head-ref"
+  | "branch-kept";
 
 export type WorktreeBranchDeletion = "none" | "delete" | "force-delete";
 

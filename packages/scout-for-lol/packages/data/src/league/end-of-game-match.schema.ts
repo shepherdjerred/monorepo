@@ -107,7 +107,9 @@ export type EndOfGameTeam = z.infer<typeof EndOfGameTeamSchema>;
 /** A stored match of any coverage. Consumers opt in to this union. */
 export type CanonicalMatch = RawMatch | EndOfGameMatch | HistoryMatch;
 export type CanonicalParticipant =
-  RawParticipant | EndOfGameParticipant | HistoryParticipant;
+  | RawParticipant
+  | EndOfGameParticipant
+  | HistoryParticipant;
 
 /**
  * A stored match with its coverage stated beside it, so a reader that needs

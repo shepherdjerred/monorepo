@@ -120,7 +120,8 @@ export function createMcserversFlairOpener(input: {
     hasFocusedMcserversFlair: () => Promise<boolean>;
     action: (
       operation:
-        { kind: "focus"; ref: string } | { kind: "press"; key: "Enter" },
+        | { kind: "focus"; ref: string }
+        | { kind: "press"; key: "Enter" },
     ) => Promise<unknown>;
   };
   targetId: string;
