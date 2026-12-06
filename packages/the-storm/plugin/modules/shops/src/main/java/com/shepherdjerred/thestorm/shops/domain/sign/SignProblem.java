@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.shops.domain.sign;
 
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.price.PriceProblem;
 import com.shepherdjerred.thestorm.shops.domain.trade.Direction;
 
@@ -51,33 +52,28 @@ public sealed interface SignProblem {
   /** A sentence for the player who wrote the sign. */
   default String describe() {
     return switch (this) {
-      case MissingQuantity() -> "Line 2 needs the quantity per trade, like 16.";
-      case NotAQuantity(var text) -> "Line 2 must be a whole number, not \"" + text + "\".";
-      case QuantityOutOfRange(var text, var max) ->
-          "Line 2 must be between 1 and " + max + ", not " + text + ".";
-      case MissingPrices() -> "Line 3 needs prices, like B 50:S 40.";
-      case NotAPrice(var text) ->
-          "\"" + text + "\" is not a price; write B 50 to sell to players, S 40 to buy from them.";
-      case ZeroPrice(var side) -> sideName(side) + " price must be at least 1 crystal.";
-      case PriceTooHigh(var side, var max) ->
-          sideName(side) + " price must be at most " + max + " crystals.";
+      case MissingQuantity() -> ShopsCopy.signMissingQuantity();
+      case NotAQuantity(var text) -> ShopsCopy.signNotAQuantity(text);
+      case QuantityOutOfRange(var text, var max) -> ShopsCopy.signQuantityOutOfRange(max, text);
+      case MissingPrices() -> ShopsCopy.signMissingPrices();
+      case NotAPrice(var text) -> ShopsCopy.signNotAPrice(text);
+      case ZeroPrice(var side) -> ShopsCopy.signZeroPrice(sideName(side));
+      case PriceTooHigh(var side, var max) -> ShopsCopy.signPriceTooHigh(sideName(side), max);
       case PriceOutOfBand(var side, var price, var min, var max) ->
-          sideName(side) + " price must be " + min + ".." + max + " crystals, not " + price + ".";
-      case SideTwice(var side) -> "Line 3 has two " + side.id() + " prices.";
-      case TooManyPrices(var count) ->
-          "Line 3 has " + count + " prices; write at most one B and one S.";
-      case BadPrices(var problem) -> capitalize(problem.describe()) + ".";
-      case MissingItem() -> "Line 4 needs an item name, or ? to set it by clicking.";
-      case UnknownItem(var text) -> "There is no item called \"" + text + "\".";
-      case BadOwner(var text) ->
-          "Line 1 must be a player or town name, or blank for your own shop, not \"" + text + "\".";
+          ShopsCopy.signPriceOutOfBand(sideName(side), min, max, price);
+      case SideTwice(var side) -> ShopsCopy.signSideTwice(side.id());
+      case TooManyPrices(var count) -> ShopsCopy.signTooManyPrices(count);
+      case BadPrices(var problem) -> ShopsCopy.signBadPrices(capitalize(problem.describe()));
+      case MissingItem() -> ShopsCopy.signMissingItem();
+      case UnknownItem(var text) -> ShopsCopy.signUnknownItem(text);
+      case BadOwner(var text) -> ShopsCopy.signBadOwner(text);
     };
   }
 
   private static String sideName(Direction side) {
     return switch (side) {
-      case BUY -> "The buy";
-      case SELL -> "The sell";
+      case BUY -> ShopsCopy.signSideBuy();
+      case SELL -> ShopsCopy.signSideSell();
     };
   }
 

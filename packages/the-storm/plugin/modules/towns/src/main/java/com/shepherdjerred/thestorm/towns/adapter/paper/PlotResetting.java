@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.towns.adapter.archive.AuxiliaryArchive;
 import com.shepherdjerred.thestorm.towns.adapter.archive.ItemsArchive;
 import com.shepherdjerred.thestorm.towns.adapter.archive.Schematics;
 import com.shepherdjerred.thestorm.towns.app.RecoveryStore;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.parcel.Blob;
 import com.shepherdjerred.thestorm.towns.domain.parcel.Lease;
 import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelDefinition;
@@ -272,7 +273,7 @@ final class PlotResetting {
                     new Mail.Message(
                         recovery.id(),
                         recovery.owner(),
-                        "Recovered shop: " + recovery.parcelId(),
+                        TownsCopy.plotMailRecoveredSubject(recovery.parcelId()),
                         Map.of(
                             "materials",
                             items,
@@ -289,7 +290,7 @@ final class PlotResetting {
         || parts.baselines().containsKey(id)
         || !parts.parcels().begin(id)) {
       return CompletableFuture.failedFuture(
-          new IllegalArgumentException("only an unleased, unprepared rental may get a baseline"));
+          new IllegalArgumentException(TownsCopy.adminPlotBaselineInvalidState()));
     }
     try {
       requireFoundation(def.area());
@@ -339,8 +340,7 @@ final class PlotResetting {
     for (var x = area.from().x(); x <= area.to().x(); x++) {
       for (var z = area.from().z(); z <= area.to().z(); z++) {
         if (!world.getBlockAt(x, area.from().y() - 1, z).getType().isSolid()) {
-          throw new IllegalArgumentException(
-              "prepare a solid server-owned foundation directly below the entire rental first");
+          throw new IllegalArgumentException(TownsCopy.adminPlotBaselineNoFoundation());
         }
       }
     }
@@ -350,7 +350,7 @@ final class PlotResetting {
     return parts
         .parcels()
         .byId(id)
-        .orElseThrow(() -> new IllegalArgumentException("no configured holding " + id));
+        .orElseThrow(() -> new IllegalArgumentException(TownsCopy.adminPlotUnknownHolding(id)));
   }
 
   private ShopRelocation.Area shopArea(Cuboid area) {

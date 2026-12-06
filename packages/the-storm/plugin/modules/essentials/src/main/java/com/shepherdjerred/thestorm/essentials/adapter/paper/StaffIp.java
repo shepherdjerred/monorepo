@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.essentials.app.StaffState;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.place.DurationText;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,7 +27,7 @@ final class StaffIp {
                     .find("ip-ban", address, StaffState.IpBan.class)
                     .filter(ban ->
                         ban.active() && tools.context.time().instant().isBefore(ban.expires()))
-                    .map(ban -> "IP banned: " + ban.reason()));
+                    .map(ban -> EssentialsCopy.adminIpBanned(ban.reason())));
   }
 
   void register() {
@@ -38,12 +39,13 @@ final class StaffIp {
         request -> {
           var address =
               ForwardedClients.publicAddress(request.word(0))
-                  .orElseThrow(() -> new IllegalArgumentException("Use a public IP address."));
+                  .orElseThrow(() ->
+                      new IllegalArgumentException(EssentialsCopy.adminIpPublicAddressRequired()));
           request.save(
               List.of(
                   tools.state.entry(
                       "ip-ban", address, new StaffState.IpBan(Instant.MAX, "unbanned", false))),
-              () -> request.say("IP ban removed."));
+              () -> request.say(EssentialsCopy.adminIpUnbanned()));
         });
   }
 
@@ -53,7 +55,7 @@ final class StaffIp {
         request.actor(),
         tools.context.services().require(ManagedGameplay.class).enabled(ManagedGameplay.IP, id),
         enabled -> {
-          if (!enabled) throw new IllegalArgumentException("IP moderation is not enabled.");
+          if (!enabled) throw new IllegalArgumentException(EssentialsCopy.adminIpNotEnabled());
           ban(request, temporary);
         });
   }
@@ -64,8 +66,8 @@ final class StaffIp {
         literal.orElseGet(() ->
             clients
                 .verified(tools.player(request.actor(), request.word(0)).getUniqueId())
-                .orElseThrow(() ->
-                    new IllegalArgumentException("That player has no verified public client IP.")));
+                .orElseThrow(
+                    () -> new IllegalArgumentException(EssentialsCopy.adminIpNoVerifiedIp())));
     var expires =
         temporary ? tools.context.time().instant().plus(duration(request.word(1))) : Instant.MAX;
     int reasonIndex = temporary ? 2 : 1;
@@ -76,8 +78,8 @@ final class StaffIp {
         () -> {
           for (var player : tools.context.plugin().getServer().getOnlinePlayers())
             if (clients.verified(player.getUniqueId()).filter(address::equals).isPresent())
-              player.kick(Component.text("IP banned: " + reason));
-          request.say("IP ban saved.");
+              player.kick(Component.text(EssentialsCopy.adminIpBanned(reason)));
+          request.say(EssentialsCopy.adminIpSaved());
         });
   }
 

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.qol.domain.QolConfig;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -34,7 +35,7 @@ final class ArrivalDialog {
       buttons.add(
           ActionButton.create(
               Component.text(label(biome)),
-              Component.text("Find a safe spot in " + label(biome)),
+              Component.text(QolCopy.arrivalBiomeTooltip(label(biome))),
               150,
               DialogAction.customClick(
                   (view, audience) -> {
@@ -50,18 +51,18 @@ final class ArrivalDialog {
             factory
                 .empty()
                 .base(
-                    DialogBase.builder(Component.text("Welcome to The Storm!"))
+                    DialogBase.builder(Component.text(QolCopy.arrivalTitle()))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .body(
-                            List.of(
-                                DialogBody.plainMessage(
-                                    Component.text("Choose a biome, or explore spawn."))))
+                            List.of(DialogBody.plainMessage(Component.text(QolCopy.arrivalBody()))))
                         .build())
                 .type(
                     DialogType.multiAction(buttons)
                         .columns(2)
-                        .exitAction(ActionButton.builder(Component.text("Explore Spawn")).build())
+                        .exitAction(
+                            ActionButton.builder(Component.text(QolCopy.arrivalExitButton()))
+                                .build())
                         .build()));
   }
 

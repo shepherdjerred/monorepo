@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.essentials.app.StaffState;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.place.DurationText;
 import com.shepherdjerred.thestorm.essentials.domain.place.Position;
 import java.time.Duration;
@@ -59,12 +60,12 @@ final class StaffJails implements Listener {
           var name = name(request.word(0));
           var location = Positions.current(request.self());
           if (!SafeLocations.isSafe(location))
-            throw new IllegalArgumentException("Stand in a safe jail cell.");
+            throw new IllegalArgumentException(EssentialsCopy.adminJailUnsafeCell());
           request.save(
               List.of(
                   tools.state.entry("jail-place", name, Positions.of(location)),
                   tools.state.entry("jail-deleted", name, false)),
-              () -> request.say("Jail set."));
+              () -> request.say(EssentialsCopy.adminJailSet()));
         });
     tools.add(
         "deljail <name>",
@@ -75,17 +76,17 @@ final class StaffJails implements Listener {
               .map(this::active)
               .flatMap(Optional::stream)
               .anyMatch(jail -> jail.name().equals(name)))
-            throw new IllegalArgumentException("Release all prisoners before deleting this jail.");
+            throw new IllegalArgumentException(EssentialsCopy.adminJailReleaseBeforeDelete());
           request.save(
               List.of(tools.state.entry("jail-deleted", name, true)),
-              () -> request.say("Jail removed."));
+              () -> request.say(EssentialsCopy.adminJailRemoved()));
         });
     tools.add(
         "jails",
         request ->
             request.say(
-                "Jails: "
-                    + String.join(
+                EssentialsCopy.adminJailList(
+                    String.join(
                         ", ",
                         tools.state.keys("jail-place").stream()
                             .filter(name ->
@@ -93,17 +94,17 @@ final class StaffJails implements Listener {
                                     .state
                                     .find("jail-deleted", name, Boolean.class)
                                     .orElse(false))
-                            .toList())));
+                            .toList()))));
     tools.add(
         "jailedplayers",
         request ->
             request.say(
-                "Prisoners: "
-                    + String.join(
+                EssentialsCopy.adminJailPrisoners(
+                    String.join(
                         ", ",
                         tools.state.keys("jail").stream()
                             .filter(id -> active(UUID.fromString(id)).isPresent())
-                            .toList())));
+                            .toList()))));
     tools.add("jail <player> <jail> [duration]", this::jail);
     tools.add("unjail <player>", this::release);
     tools.add(
@@ -114,7 +115,7 @@ final class StaffJails implements Listener {
           if (active(player.getUniqueId()).isPresent()) release(request);
           else {
             if (request.words().length < 2)
-              throw new IllegalArgumentException("Specify a jail when jailing a player.");
+              throw new IllegalArgumentException(EssentialsCopy.adminJailSpecifyJail());
             jail(request);
           }
         });
@@ -125,12 +126,12 @@ final class StaffJails implements Listener {
     request.others(player);
     var name = name(request.word(1));
     if (tools.state.find("jail-deleted", name, Boolean.class).orElse(false))
-      throw new IllegalArgumentException("Unknown jail.");
+      throw new IllegalArgumentException(EssentialsCopy.adminJailUnknown());
     var destination =
         tools
             .state
             .find("jail-place", name, Position.class)
-            .orElseThrow(() -> new IllegalArgumentException("Unknown jail."));
+            .orElseThrow(() -> new IllegalArgumentException(EssentialsCopy.adminJailUnknown()));
     var returning =
         active(player.getUniqueId())
             .map(StaffState.Jail::returning)
@@ -144,7 +145,7 @@ final class StaffJails implements Listener {
         List.of(tools.state.entry("jail", player.getUniqueId().toString(), sentence)),
         () -> {
           enforce(player);
-          request.say("Jailed " + player.getName() + ".");
+          request.say(EssentialsCopy.adminJailJailed(player.getName()));
         });
   }
 
@@ -153,7 +154,7 @@ final class StaffJails implements Listener {
     request.others(player);
     var jail =
         active(player.getUniqueId())
-            .orElseThrow(() -> new IllegalArgumentException("Player is not jailed."));
+            .orElseThrow(() -> new IllegalArgumentException(EssentialsCopy.adminJailNotJailed()));
     var released =
         new StaffState.Jail(
             jail.name(), jail.destination(), jail.returning(), jail.expires(), false);
@@ -161,7 +162,7 @@ final class StaffJails implements Listener {
         List.of(tools.state.entry("jail", player.getUniqueId().toString(), released)),
         () -> {
           returnTo(player, jail);
-          request.say("Released " + player.getName() + ".");
+          request.say(EssentialsCopy.adminJailReleased(player.getName()));
         });
   }
 
@@ -181,7 +182,7 @@ final class StaffJails implements Listener {
 
   private Location location(Position position) {
     return Positions.toLocation(tools.context.plugin().getServer(), position)
-        .orElseThrow(() -> new IllegalArgumentException("Jail world is not loaded."));
+        .orElseThrow(() -> new IllegalArgumentException(EssentialsCopy.adminJailWorldNotLoaded()));
   }
 
   private boolean inside(StaffState.Jail jail, Location destination) {
@@ -267,7 +268,7 @@ final class StaffJails implements Listener {
                   .contains(words[1].toLowerCase(java.util.Locale.ROOT));
     if (jailed(event.getPlayer()) && !allowed) {
       event.setCancelled(true);
-      event.getPlayer().sendMessage(Component.text("That command is unavailable while jailed."));
+      event.getPlayer().sendMessage(Component.text(EssentialsCopy.adminJailCommandUnavailable()));
     }
   }
 
@@ -323,8 +324,7 @@ final class StaffJails implements Listener {
 
   private static String name(String input) {
     if (!input.matches("[a-zA-Z0-9_-]{1,32}"))
-      throw new IllegalArgumentException(
-          "Use a jail name of 1–32 letters, digits, underscores or hyphens.");
+      throw new IllegalArgumentException(EssentialsCopy.adminJailInvalidName());
     return input.toLowerCase(java.util.Locale.ROOT);
   }
 
