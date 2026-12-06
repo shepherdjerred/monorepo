@@ -15,9 +15,11 @@ export type ReviewKeys = {
   readonly version: (direction: 1 | -1) => void;
   readonly replyTo: (threadId: string) => void;
   readonly toggleResolved: (thread: ThreadView) => void;
+  readonly sibling?: ((direction: 1 | -1) => void) | undefined;
+  readonly toggleDiff?: (() => void) | undefined;
 };
 
-/** C comment, Enter interact, Esc leave, J/K thread, R reply, E resolve, [ ] version. */
+/** C comment, Enter interact, Esc leave, J/K thread, R reply, E resolve, [ ] version, ,/. option, D diff. */
 export function useReviewKeys(keys: ReviewKeys): void {
   useShortcuts([
     { key: "c", run: keys.toggleCommentMode },
@@ -75,5 +77,31 @@ export function useReviewKeys(keys: ReviewKeys): void {
         keys.version(1);
       },
     },
+    ...(keys.sibling === undefined
+      ? []
+      : [
+          {
+            key: ",",
+            run: () => {
+              keys.sibling?.(-1);
+            },
+          },
+          {
+            key: ".",
+            run: () => {
+              keys.sibling?.(1);
+            },
+          },
+        ]),
+    ...(keys.toggleDiff === undefined
+      ? []
+      : [
+          {
+            key: "d",
+            run: () => {
+              keys.toggleDiff?.();
+            },
+          },
+        ]),
   ]);
 }

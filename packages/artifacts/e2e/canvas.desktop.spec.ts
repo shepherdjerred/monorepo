@@ -348,6 +348,8 @@ test.describe("canvas", () => {
     await composer.getByRole("textbox").fill("A board note");
     await composer.getByRole("button", { name: "Comment" }).click();
     await expect(page.getByTestId("pin").first()).toBeVisible();
+    // Comment mode stays active for consecutive pins; Escape exits it before activating a frame.
+    await page.keyboard.press("Escape");
     // A corner: an earlier spec's pin sits at the middle of this frame.
     await frame(page, seeded.concepts[0]?.artifactId ?? "").dblclick({
       position: { x: 12, y: 12 },

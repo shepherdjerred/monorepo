@@ -1,16 +1,18 @@
 # Concepts
 
-Use when Jerred asks for options, directions, or "a few takes" on a UI, a plan, a
-logo, a layout, or an architecture sketch.
+Proactively use for UI/UX work, or when Jerred asks for options, directions, or
+"a few takes" on a UI, a plan, a logo, a layout, or an architecture sketch.
 
 ## Rules
 
-- Publish exactly the number asked for. With no number, publish 2 or 3. Never 4+.
+- By default, generate 3–5 genuinely distinct options. If Jerred asks for a
+  specific number, publish that number.
 - The directions must differ in kind: a different layout model, information
   hierarchy, interaction pattern, or architecture bet. A palette swap is one
-  concept, not three.
-- Label them `A`, `B`, `C` with `--label A,B,C`, in one call to one board, with the
-  same `--viewport` so they compare fairly.
+  concept, not five.
+- Label them `A`, `B`, `C`, `D`, `E` with `--label A,B,C,D,E` (matching the
+  number of concepts), in one call to one board, with the same `--viewport` so
+  they compare fairly.
 - Write a `--note-file` per concept only if the concepts are published one at a
   time; otherwise put one line per concept in the message to Jerred: what it bets
   on and what it gives up.
@@ -20,8 +22,8 @@ logo, a layout, or an architecture sketch.
   breakage before publishing.
 
 ```bash
-toolkit artifacts publish a.html b.html c.html \
-  --board nav-redesign --label A,B,C --viewport 1440x900
+toolkit artifacts publish a.html b.html c.html d.html e.html \
+  --board nav-redesign --label A,B,C,D,E --viewport 1440x900
 ```
 
 ## After he chooses

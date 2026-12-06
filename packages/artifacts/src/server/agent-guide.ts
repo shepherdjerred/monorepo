@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ALLOWED_CDN_ORIGINS } from "#shared/contract.ts";
 
 /** Bumped whenever the guide changes in a way an agent must re-read. */
-export const GUIDE_VERSION = 1;
+export const GUIDE_VERSION = 2;
 
 export const GUIDE_REFERENCES = [
   "publishing",
@@ -28,13 +28,14 @@ const mib = (bytes: number) => `${String(Math.round(bytes / MIB))} MiB`;
 function skill(limits: GuideLimits): string {
   return `---
 name: artifacts
-description: Show Jerred work and get feedback on it. Use whenever you have something to review: a plan, a design, concepts, a demo, a recording, a diagram.
+description: Show Jerred work and get feedback on it. Proactively publish plans, demos (screenshots, recordings, HTML previews, .cast), and 3–5 UI/UX options on one board, or any design, diagram, or report to review.
 ---
 
 # Artifacts
 
-Publish real files to a review board, give Jerred the review URL, then wait for
-the comments he pins to them.
+Proactively publish plans, demos, and 3–5 UI/UX options as real files to a
+review board, give Jerred the review URL, then wait for the comments he pins
+to them.
 
 1. Publish: \`toolkit artifacts publish <path...>\`. Give the printed review URL to Jerred first.
 2. Wait, with exactly one command: \`toolkit artifacts wait\`. It prints comments as they arrive and exits.
@@ -44,7 +45,7 @@ the comments he pins to them.
 Read the references only when you need them:
 
 - \`/agent/reference/publishing.md\`: flags, kinds, boards, versions, limits.
-- \`/agent/reference/concepts.md\`: two or three labelled concepts side by side.
+- \`/agent/reference/concepts.md\`: 3–5 labelled concepts side by side.
 - \`/agent/reference/review-loop.md\`: wait, delivery, replies, resolving.
 - \`/agent/reference/sandbox.md\`: what a published page may and may not do.
 
@@ -59,11 +60,11 @@ function publishing(limits: GuideLimits): string {
 
 \`\`\`
 toolkit artifacts publish <path...> [--board <slug>] [--title T] [--note-file F]
-    [--label A|B|C] [--viewport 1440x900] [--version-of <id>] [--json]
+    [--label A|B|C|D|E] [--viewport 1440x900] [--version-of <id>] [--json]
 \`\`\`
 
-- Publish the real file: the HTML page, the built site directory, the PDF, the MP4, the \`.cast\`,
-  the \`.mmd\`. Do not paste content into a message instead.
+- Publish the real file: the Markdown plan, the HTML page, the built site directory, the PDF,
+  the MP4, the \`.cast\`, the \`.mmd\`. Do not paste content into a message instead.
 - One path publishes one artifact. A directory publishes one site; its entry is \`index.html\`.
 - A single-artifact publish prints a review URL (\`/a/<id>\`). Several artifacts or \`--board\` print a
   board URL (\`/b/<slug>\`). Give Jerred the URL first, before anything else.
@@ -72,8 +73,8 @@ toolkit artifacts publish <path...> [--board <slug>] [--title T] [--note-file F]
   stay on those versions and show as "on v1".
 - \`--note-file\` is a short markdown note shown with the version: what changed, what to look at.
 - \`--viewport WxH\` fixes the size an HTML page is shown at. Set it for every UI concept.
-- The kind follows the entry file: html, site, image, video, pdf, markdown, cast (\`.cast\`),
-  mermaid (\`.mmd\`), or file (a download).
+- The kind follows the entry file: html, site, image, video, pdf, markdown (renders fenced
+  \`\`\`mermaid blocks inline), cast (\`.cast\`), mermaid (\`.mmd\`), or file (a download).
 - Re-running the same publish resends only the missing files.
 
 Limits: ${mib(limits.maxFileBytes)} per file, ${mib(limits.maxVersionBytes)} per version, ${String(limits.maxFiles)} files per version.
@@ -84,14 +85,15 @@ Paths must be relative, with no \`..\`, no backslashes and no leading underscore
 function concepts(): string {
   return `# Concepts
 
-When asked for options, publish two or three concepts to one board, side by side.
+For UI/UX work or when asked for options, proactively publish 3–5 genuinely distinct concepts to
+one board, side by side. If Jerred asks for a specific number, publish that number.
 
-- Publish each as its own artifact on the same board: \`--board <slug> --label A\`, then B, then C.
+- Publish them on one board with labels matching the count: \`--board <slug> --label A,B,C,D,E\`.
 - Give every concept the same \`--viewport\` so they compare fairly (390x844 for mobile, 1440x900
   for desktop).
 - Keep concepts different in kind, not in colour. Say in the note what each one bets on.
 - Make each concept self-contained and viewable on its own: no shared state between them.
-- Do not publish a fourth. Jerred picks one; publish the next version of that one.
+- When Jerred picks one, stop branching and publish the next version of that one (\`--version-of <id>\`).
 `;
 }
 
@@ -135,8 +137,10 @@ a strict Content-Security-Policy.
   no beacons.
 - Bundle images, fonts and scripts into the artifact, or load them from the allowed CDNs: scripts,
   styles and fonts only from ${ALLOWED_CDN_ORIGINS.join(", ")}.
-- Mermaid diagrams are rendered by the service from the \`.mmd\` file; publish the source.
-- Markdown is shown as text and rendered by the viewer, so raw HTML in it does nothing.
+- Mermaid diagrams are rendered by the service from \`.mmd\` files and from fenced \`\`\`mermaid
+  blocks inside Markdown documents; publish the source.
+- Markdown is shown as text and rendered by the viewer (including inline Mermaid blocks), so raw
+  HTML in it does nothing.
 `;
 }
 
