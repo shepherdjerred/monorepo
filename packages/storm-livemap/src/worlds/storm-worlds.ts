@@ -1,5 +1,8 @@
 export type StormWorldGroup =
-  "Survival" | "Dimensions" | "Creative" | "Other Worlds";
+  | "Survival"
+  | "Dimensions"
+  | "Creative"
+  | "Other Worlds";
 
 export type StormWorldMeta = {
   readonly id: string;
