@@ -93,31 +93,54 @@ Call of Duty Modern Warfare 2/
 **Checkpoint:** reach the IW4x multiplayer menu. Use `iw4x-launcher.exe` each time
 you play so it can check for updates before starting the game.
 
-## 5. Join the same server
+## 5. Join the Glitter Boys server
 
-1. Open the in-game **server browser**.
-2. Have the group agree on a server name and game mode.
-3. Refresh the list, find that exact server, and join it.
-4. Wait for any server-provided content to finish loading.
-5. Confirm your friends appear in the same match before choosing a team.
+The Glitter Boys private server runs at **`iw4x.sjer.red:28961`**. You do not need a VPN or Tailscale, and mods or custom maps download automatically when you join.
+
+### Option A: Server browser (easiest)
+
+1. From the IW4x multiplayer menu, open the **Server Browser**.
+2. Make sure **Password Protected** servers are shown in your filter settings.
+3. Search for `[Private] IW4x` and refresh the list.
+4. Select the server, enter the server password when prompted (ask Jerred for it), and click **Join**.
+5. Right-click the server and choose **Add to Favorites** so it is one click away next time.
+
+### Option B: Direct connect via console
+
+If the server does not show up in the browser right away:
+
+1. Press **`~`** (tilde) from the main menu to open the in-game console.
+2. Set the server password and connect:
+
+```text
+password "<server-password>"
+connect iw4x.sjer.red:28961
+```
+
+Wait for any server mods or custom maps to finish downloading — the first join on a custom map takes a few extra seconds, and subsequent joins are instant. If the lobby has bots, bots automatically leave to make room as friends connect.
 
 This is the multiplayer guide. For co-op Zombies, return to the
 [game guides](/docs/) and choose World at War or a Black Ops game.
 
 ## Fix common problems
 
-| What you see                      | What to check                                                                                                   |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| A missing zone or base-game file  | Verify the **Multiplayer** installation in Steam, then run the launcher again.                                  |
-| The launcher cannot find the game | Move it into the actual game folder. Avoid a parent folder or an unopened ZIP.                                  |
-| The console stops with an error   | Read the last error line, check the game location, and consult the [IW4x documentation](https://docs.iw4x.io/). |
-| A different MW2 game opens        | Confirm you installed the original 2009 Multiplayer entry and launched IW4x's launcher.                         |
-| Friends appear on another server  | Compare the complete server name and current match; similarly named servers can be separate instances.          |
+| What you see                                  | What to check                                                                                                                 |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| A missing zone or base-game file              | Verify the **Multiplayer** installation in Steam, then run the launcher again.                                                |
+| The launcher cannot find the game             | Move it into the actual game folder. Avoid a parent folder or an unopened ZIP.                                                |
+| Launcher fails with a GitHub rate-limit error | Once IW4x is already updated, launch `iw4x.exe` directly from the game folder instead of `iw4x-launcher.exe`.                 |
+| The console stops with an error               | Read the last error line, check the game location, and consult the [IW4x documentation](https://docs.iw4x.io/).               |
+| A different MW2 game opens                    | Confirm you installed the original 2009 Multiplayer entry and launched IW4x's launcher.                                       |
+| Server is missing from the browser            | Enable **Password Protected** servers in the browser filter, or connect directly with `connect iw4x.sjer.red:28961`.          |
+| Invalid password error                        | Ask Jerred for the current server password and re-enter it without extra spaces.                                              |
+| Friends appear on another server              | Compare the complete server name (`[Private] IW4x ...`) and current match; similarly named servers can be separate instances. |
 
 ## Before the next session
 
-Run the launcher, finish any update, and confirm the server name with the group.
-Keep the installation in the same folder; you do not need to move or extract it again.
+Run `iw4x-launcher.exe` (or `iw4x.exe` directly if the updater is rate-limited),
+then join `[Private] IW4x` from your **Favorites** tab or with
+`connect iw4x.sjer.red:28961`. Keep the installation in the same folder; you do
+not need to move or extract it again.
 
 ## Sources and screenshots
 

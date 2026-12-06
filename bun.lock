@@ -1522,6 +1522,30 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/iw4x-glitter-bots": {
+      "name": "@shepherdjerred/iw4x-glitter-bots",
+      "version": "1.0.0",
+      "dependencies": {
+        "@shepherdjerred/glitter-context": "workspace:*",
+        "@shepherdjerred/llm-models": "workspace:*",
+        "@shepherdjerred/llm-runtime": "workspace:*",
+        "ai": "7.0.183",
+        "zod": "^4.4.3",
+      },
+      "devDependencies": {
+        "@shepherdjerred/eslint-config": "workspace:*",
+        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/recommended": "^1.0.13",
+        "@tsconfig/strictest": "^2.0.8",
+        "@types/bun": "1.4.5",
+        "@typescript/native": "npm:typescript@7.0.2",
+        "@vitest/coverage-istanbul": "5.1.2",
+        "eslint": "^10.7.0",
+        "jiti": "^2.7.0",
+        "typescript": "^6.0.3",
+        "vitest": "5.1.2",
+      },
+    },
     "packages/justin-principal-engineer": {
       "name": "@shepherdjerred/justin-principal-engineer",
       "version": "0.1.0",
@@ -4897,6 +4921,8 @@
     "@shepherdjerred/home-assistant": ["@shepherdjerred/home-assistant@workspace:packages/home-assistant"],
 
     "@shepherdjerred/incidents": ["@shepherdjerred/incidents@workspace:packages/incidents"],
+
+    "@shepherdjerred/iw4x-glitter-bots": ["@shepherdjerred/iw4x-glitter-bots@workspace:packages/iw4x-glitter-bots"],
 
     "@shepherdjerred/justin-principal-engineer": ["@shepherdjerred/justin-principal-engineer@workspace:packages/justin-principal-engineer"],
 
