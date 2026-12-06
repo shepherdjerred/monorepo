@@ -10,5 +10,6 @@ reviews:
   incremental_commits: false
   ignore:
     files:
+      - "sandbox/**"
       - "packages/dotfiles/dot_agents/skills/modern-web-guidance/**"
       - "packages/dotfiles-windows/dot_agents/skills/modern-web-guidance/**"

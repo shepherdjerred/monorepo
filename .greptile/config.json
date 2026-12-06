@@ -1,4 +1,5 @@
 {
   "statusCheck": true,
-  "autoReview": []
+  "autoReview": [],
+  "ignorePatterns": "sandbox/**\npackages/dotfiles/dot_agents/skills/modern-web-guidance/**\npackages/dotfiles-windows/dot_agents/skills/modern-web-guidance/**"
 }
