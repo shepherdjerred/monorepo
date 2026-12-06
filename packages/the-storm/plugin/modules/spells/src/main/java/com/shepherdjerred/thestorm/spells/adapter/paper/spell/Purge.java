@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Harm;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import org.bukkit.entity.Player;
 
@@ -28,7 +29,7 @@ final class Purge implements Spell {
   @Override
   public Result<Effect, CastProblem> prepare(Player caster) {
     var blow = Harm.Blow.none().withDamage(settings.damage());
-    return Aim.hostiles(tools, caster, settings.radius(), "monster nearby")
+    return Aim.hostiles(tools, caster, settings.radius(), SpellsCopy.targetMonsterNearby())
         .map(monsters ->
             () -> {
               for (var monster : monsters) {

@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Toolbox;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.spells.domain.Refusal;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastAttempt;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastMode;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastRules;
@@ -169,9 +170,7 @@ final class CastFlow {
                             .dropItem(cast.caster().getEyeLocation(), leftover)
                             .setOwner(cast.caster().getUniqueId()));
               }
-              tools
-                  .say()
-                  .error(cast.caster(), "The spell could not complete. Your payment was returned.");
+              tools.say().error(cast.caster(), SpellsCopy.castRefunded());
             });
   }
 

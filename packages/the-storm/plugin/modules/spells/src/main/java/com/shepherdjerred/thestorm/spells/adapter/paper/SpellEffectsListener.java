@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
 import java.time.InstantSource;
 import java.util.Optional;
@@ -47,7 +48,7 @@ final class SpellEffectsListener implements Listener {
         .filter(player -> state.stealth().stop(player.getUniqueId(), time.instant()))
         .ifPresent(player -> {
           player.removePotionEffect(PotionEffectType.INVISIBILITY);
-          player.sendActionBar(Component.text("Your stealth breaks."));
+          player.sendActionBar(Component.text(SpellsCopy.castStealthBreaks()));
         });
   }
 

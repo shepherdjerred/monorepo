@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
@@ -151,7 +152,7 @@ public final class Harm implements Listener {
   public void breakStealth(Player caster) {
     if (state.stealth().stop(caster.getUniqueId(), time.instant())) {
       caster.removePotionEffect(PotionEffectType.INVISIBILITY);
-      caster.sendActionBar(Component.text("Your stealth breaks."));
+      caster.sendActionBar(Component.text(SpellsCopy.castStealthBreaks()));
     }
   }
 

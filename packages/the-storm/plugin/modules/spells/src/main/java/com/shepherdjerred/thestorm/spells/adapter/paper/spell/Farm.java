@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Growth;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Shapes;
@@ -45,7 +46,7 @@ final class Farm implements Spell {
             .toList();
     var screened = tools.guard().blocks(caster, ProtectedAction.BUILD, crops);
     if (screened.isEmpty()) {
-      return Result.err(CastProblem.nothingAllowed(screened, "crop to grow"));
+      return Result.err(CastProblem.nothingAllowed(screened, SpellsCopy.targetCropToGrow()));
     }
     return Result.ok(() -> {
       for (var crop : screened.allowed()) {

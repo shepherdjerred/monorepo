@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import org.bukkit.entity.Player;
 
 /**
@@ -54,13 +55,7 @@ final class Mark implements Spell {
                 .say()
                 .success(
                     caster,
-                    "Marked "
-                        + here.getBlockX()
-                        + ", "
-                        + here.getBlockY()
-                        + ", "
-                        + here.getBlockZ()
-                        + ". Recall returns you here.");
+                    SpellsCopy.castMarked(here.getBlockX(), here.getBlockY(), here.getBlockZ()));
           }
         });
   }

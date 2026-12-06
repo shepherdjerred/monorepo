@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Harm;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.geometry.StormSky;
 import java.util.List;
@@ -37,7 +38,7 @@ final class StormCall implements Spell {
   public Result<Effect, CastProblem> prepare(Player caster) {
     var strike = aim(caster);
     if (strike.isEmpty()) {
-      return Result.err(CastProblem.noTarget("place in sight"));
+      return Result.err(CastProblem.noTarget(SpellsCopy.targetPlaceInSight()));
     }
     var where = strike.get();
     if (!raining(where)) {
