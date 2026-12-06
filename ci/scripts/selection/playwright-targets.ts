@@ -55,10 +55,12 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
   {
     package: "@scout-for-lol/app",
     reportDirectory: "scout-for-lol__app",
+    task: "test:browser",
   },
   {
     package: "@scout-for-lol/design-system",
     reportDirectory: "scout-for-lol__design-system",
+    task: "test:browser",
   },
   {
     package: "@shepherdjerred/console-ui",

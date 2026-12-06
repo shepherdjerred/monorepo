@@ -24,16 +24,13 @@
     "generate": {
       "outputs": ["src/generated/**", "styles/generated/**"]
     },
-    "test:e2e": {
-      "dependsOn": ["build"],
-      "cache": true,
-      "env": [
-        "CI",
-        "CI_PLAYWRIGHT_IMAGE",
-        "CI_REPORTING_BUILD_ID",
-        "PLAYWRIGHT_BRANDED_BROWSERS"
+    "test:browser": {
+      "dependsOn": ["generate", "^build"],
+      "passThroughEnv": [
+        "CI_BROWSER_TEST_JUNIT_DIR",
+        "PLAYWRIGHT_BROWSERS_PATH"
       ],
-      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH", "MISE_DATA_DIR"]
+      "cache": false
     }
   }
 }

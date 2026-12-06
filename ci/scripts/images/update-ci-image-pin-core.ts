@@ -41,7 +41,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS = [
   {
     path: "packages/scout-for-lol/packages/design-system/package.json",
     section: "devDependencies",
-    dependency: "@playwright/test",
+    dependency: "playwright",
   },
   {
     path: "packages/alert-dashboard/package.json",
@@ -55,7 +55,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS = [
   {
     path: "packages/scout-for-lol/packages/app/package.json",
     section: "devDependencies",
-    dependency: "@playwright/test",
+    dependency: "playwright",
   },
   {
     path: "packages/tracker/package.json",
