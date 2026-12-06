@@ -42,8 +42,10 @@ fish comes from MSYS2. Two settings make it behave like a native shell:
   `PATH` into fish, so native tools such as `claude`, `codex` and `op` resolve.
 
 `~/.local/bin/fish.cmd` puts `fish` on the Windows `PATH`, so it starts from
-PowerShell, cmd and other programs that search `PATH`. Herdr does not use it:
-herdr-core opens PowerShell for every terminal on Windows.
+PowerShell, cmd and other programs that search `PATH`. Herdr opens that same
+login fish: `%APPDATA%\herdr-core\config.toml` sets `shell` to
+`C:\msys64\usr\bin\fish.exe -l`. Windows Terminal's default profile is fish,
+and the user `SHELL` variable points at `fish.exe`. `COMSPEC` stays `cmd.exe`.
 
 The interactive prompt matches the Mac. Winget installs Starship, Atuin,
 Carapace, eza, bat, fd, vivid, Neovim, btop, gping, ov, and fzf (see
@@ -58,8 +60,7 @@ from [`../dotfiles`](../dotfiles/); chezmoi does not manage the copies, because
 the theme script rewrites them. That script also sets Starship
 `command_timeout` to 2000ms when the copied config omits it, because the
 500ms default hides git status in this repo on Windows. `EDITOR` stays
-Sublime. Atuin history is local
-until you log in on this PC.
+Sublime. Atuin logs in as `sjerred` and syncs with `https://api.atuin.sh/`.
 
 `run_after_sync-chezmoi-shim.ps1.tmpl` ensures `~/.local/bin` precedes
 `%LOCALAPPDATA%\Microsoft\WinGet\Links` in the user `PATH` and mirrors the real
@@ -75,8 +76,9 @@ are a copy of the shared fish config; update both when they change.
 ## Agent wrappers
 
 The PowerShell 7 profile's `Invoke-AgentCli` is the Windows counterpart of the
-macOS `agent-exec` wrappers. Herdr starts its terminals in PowerShell with the
-profile loaded, so agents started from its menus behave like typed ones. Each
+macOS `agent-exec` wrappers. Herdr's terminals are fish, so menu launches use
+the fish wrappers in `config.fish`. The PowerShell profile still applies when
+a terminal is PowerShell. Each
 of `claude`, `codex`, `agy`, `cursor-agent`, `grok`, `kimi` and `muse` becomes
 a wrapper when it is installed. The wrapper removes provider API keys and
 homelab tokens, adds the agent's approval and sandbox bypass flags (none with
