@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.SettledLand;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -11,8 +12,11 @@ import com.shepherdjerred.thestorm.qol.app.QolStore;
 import com.shepherdjerred.thestorm.qol.domain.QolConfig;
 import com.shepherdjerred.thestorm.qol.domain.rtp.BlockPoint;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
@@ -109,12 +113,14 @@ final class RtpFlow {
       return result;
     }
     player.sendMessage(Messages.info("Looking for a place..."));
+    var startedAt = context.time().instant();
     search.find(
         request(world, biome),
         context.random(),
         outcome -> {
           try {
-            completeSearch(new Attempt(player, world, fromCompass, result), outcome);
+            completeSearch(
+                new Attempt(player, world, biome, fromCompass, startedAt, result), outcome);
           } catch (RuntimeException failure) {
             result.completeExceptionally(failure);
           }
@@ -125,19 +131,63 @@ final class RtpFlow {
   private record Attempt(
       Player player,
       World world,
+      Optional<String> biome,
       boolean fromCompass,
+      Instant startedAt,
       CompletableFuture<Result<TeleportTravel.Landing, Component>> result) {}
 
   private void completeSearch(Attempt attempt, RtpSearch.Outcome outcome) {
     var player = attempt.player();
     var world = attempt.world();
     var result = attempt.result();
+    var durationMs =
+        Math.max(0L, Duration.between(attempt.startedAt(), context.time().instant()).toMillis());
+    var source = attempt.fromCompass() ? "compass" : "command";
+    var biomeName = attempt.biome().orElse("any");
     if (outcome.failure() != null) {
-      context.logger().error("Could not load chunks for random teleport", outcome.failure());
+      context
+          .logger()
+          .error(
+              "rtp-failed player={} world={} biome={} source={} reason={} passes={} fallback={} durationMs={}",
+              player.getName(),
+              world.getName(),
+              biomeName,
+              source,
+              RtpSearch.FailureReason.CHUNK_LOAD_ERROR,
+              outcome.passes(),
+              outcome.usedFallbackRing(),
+              durationMs,
+              outcome.failure());
+      recordRtpFailure(attempt, RtpSearch.FailureReason.CHUNK_LOAD_ERROR, outcome, durationMs);
       result.complete(
           Result.err(Component.text("Could not load the destination. Try again later.")));
     } else if (!player.isOnline() || outcome.spot().isEmpty()) {
-      result.complete(Result.err(Component.text("Couldn't find a safe spot. Try again.")));
+      var reason =
+          outcome.failureReason() != null
+              ? outcome.failureReason()
+              : RtpSearch.FailureReason.NO_SAFE_SPOT;
+      if (player.isOnline()) {
+        context
+            .logger()
+            .warn(
+                "rtp-failed player={} world={} biome={} source={} reason={} passes={} fallback={} durationMs={}",
+                player.getName(),
+                world.getName(),
+                biomeName,
+                source,
+                reason,
+                outcome.passes(),
+                outcome.usedFallbackRing(),
+                durationMs);
+        recordRtpFailure(attempt, reason, outcome, durationMs);
+      }
+      var message =
+          attempt.biome().isPresent()
+              ? "Couldn't find a safe "
+                  + ArrivalDialog.label(attempt.biome().orElseThrow())
+                  + " spot right now. Try another biome or run /rtp for any wilderness."
+              : "Couldn't find a safe spot. Try again.";
+      result.complete(Result.err(Component.text(message)));
     } else {
       var at = outcome.spot().orElseThrow();
       var destination = new Location(world, at.x() + 0.5, at.y(), at.z() + 0.5);
@@ -149,8 +199,25 @@ final class RtpFlow {
               new TeleportTravel.Landing(
                   destination,
                   () -> releaseLanding(attempt, world, chunkX, chunkZ),
-                  () -> arrive(attempt, destination))));
+                  () -> arrive(attempt, destination, outcome, durationMs))));
     }
+  }
+
+  private void recordRtpFailure(
+      Attempt attempt, RtpSearch.FailureReason reason, RtpSearch.Outcome outcome, long durationMs) {
+    context
+        .analytics()
+        .game(
+            attempt.player().getUniqueId(),
+            ProductAnalytics.GameEvent.RTP_FAILED,
+            Map.of(
+                "world", attempt.world().getName(),
+                "biome", attempt.biome().orElse("any"),
+                "source", attempt.fromCompass() ? "compass" : "command",
+                "reason", reason.name().toLowerCase(java.util.Locale.ROOT),
+                "passes", outcome.passes(),
+                "fallback", outcome.usedFallbackRing(),
+                "duration_ms", durationMs));
   }
 
   private void releaseLanding(Attempt attempt, World world, int chunkX, int chunkZ) {
@@ -158,7 +225,8 @@ final class RtpFlow {
     if (attempt.fromCompass()) compass.refund(attempt.player());
   }
 
-  private void arrive(Attempt attempt, Location destination) {
+  private void arrive(
+      Attempt attempt, Location destination, RtpSearch.Outcome outcome, long durationMs) {
     var player = attempt.player();
     memory.remember(
         attempt.world().getName(),
@@ -169,6 +237,40 @@ final class RtpFlow {
     else {
       var _ = store.setLastRtp(player.getUniqueId(), context.time().instant());
     }
+    var source = attempt.fromCompass() ? "compass" : "command";
+    var biomeName = attempt.biome().orElse("any");
+    context
+        .logger()
+        .info(
+            "rtp-completed player={} world={} biome={} source={} x={} y={} z={} passes={} fallback={} durationMs={}",
+            player.getName(),
+            attempt.world().getName(),
+            biomeName,
+            source,
+            destination.getBlockX(),
+            destination.getBlockY(),
+            destination.getBlockZ(),
+            outcome.passes(),
+            outcome.usedFallbackRing(),
+            durationMs);
+    context
+        .analytics()
+        .game(
+            player.getUniqueId(),
+            ProductAnalytics.GameEvent.RTP_COMPLETED,
+            Map.of(
+                "world",
+                attempt.world().getName(),
+                "biome",
+                biomeName,
+                "source",
+                source,
+                "passes",
+                outcome.passes(),
+                "fallback",
+                outcome.usedFallbackRing(),
+                "duration_ms",
+                durationMs));
     liveMap(player, destination);
   }
 

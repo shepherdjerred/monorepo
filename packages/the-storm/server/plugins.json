@@ -1,9 +1,9 @@
 {
   "paper": {
-    "version": "26.3-252",
-    "url": "https://fill-data.papermc.io/v1/objects/1331d9f32c8b605591e6ee0eb9c7e701d191cfae0db080ffc4a1f46d370c0bfd/paper-26.3-252.jar",
-    "sha256": "1331d9f32c8b605591e6ee0eb9c7e701d191cfae0db080ffc4a1f46d370c0bfd",
-    "file": "paper-26.3-252.jar"
+    "version": "26.3-273",
+    "url": "https://fill-data.papermc.io/v1/objects/2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364/paper-26.3-273.jar",
+    "sha256": "2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364",
+    "file": "paper-26.3-273.jar"
   },
   "paperDefaults": [
     {
@@ -30,10 +30,10 @@
   "plugins": [
     {
       "name": "GrimAC",
-      "version": "2.3.75-85d931f",
-      "url": "https://cdn.modrinth.com/data/LJNGWSvH/versions/j42l2u1k/grimac-bukkit-2.3.75-85d931f.jar",
-      "sha256": "48229d32fc65882a7a4573a63fbda9b175f7537ec79eddfd89d94cfc51fdcd15",
-      "file": "GrimAC-2.3.75-85d931f.jar"
+      "version": "2.3.75-76b0fb4",
+      "url": "https://cdn.modrinth.com/data/LJNGWSvH/versions/AVxCEvJq/grimac-bukkit-2.3.75-76b0fb4.jar",
+      "sha256": "d5a7404a49710976b089d8e71356aee8dedd9beb271b5fe70f07db85f16652ec",
+      "file": "GrimAC-2.3.75-76b0fb4.jar"
     },
     {
       "name": "Citizens",
@@ -72,10 +72,10 @@
     },
     {
       "name": "Geyser-Spigot",
-      "version": "2.12.1 build 1295",
-      "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1295/downloads/spigot",
-      "sha256": "b60ff8f9a007f30823cf40173532a0390e6150cdfc577551f6f37bdd5ccd1528",
-      "file": "Geyser-Spigot-2.12.1-b1295.jar"
+      "version": "2.12.1 build 1318",
+      "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1318/downloads/spigot",
+      "sha256": "665869e0b9d0a039a2610f5173b80a6ce44e4e1cf7277d9e90e083729d3dc7f8",
+      "file": "Geyser-Spigot-2.12.1-b1318.jar"
     },
     {
       "name": "BedrockSkinFixer",

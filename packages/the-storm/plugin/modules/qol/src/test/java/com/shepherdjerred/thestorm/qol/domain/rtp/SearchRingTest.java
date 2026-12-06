@@ -29,4 +29,21 @@ final class SearchRingTest {
     assertThat(room).isEqualTo(3372);
     assertThat(SearchRing.around(0, 512, 1500, room)).contains(new SearchRing(512, 2012));
   }
+
+  @Test
+  void aroundOrWithinFallsBackWhenClaimsSaturateBorder() {
+    // Reproduces frontier production state: diameter 14000, margin 128 -> room 6872, farthest 6770.
+    var room = BorderRoom.maxRadius(new BlockPoint(0, 0), new BlockPoint(0, 0), 14000, 128);
+    assertThat(room).isEqualTo(6872);
+    assertThat(SearchRing.around(6770, 512, 1500, room)).isEmpty();
+    assertThat(SearchRing.aroundOrWithin(6770, 512, 1500, room))
+        .contains(new SearchRing.Choice(new SearchRing(256, 6872), true));
+  }
+
+  @Test
+  void aroundOrWithinUsesOuterRingWhenRoomRemains() {
+    var room = BorderRoom.maxRadius(new BlockPoint(0, 0), new BlockPoint(0, 0), 14000, 128);
+    assertThat(SearchRing.aroundOrWithin(1000, 512, 1500, room))
+        .contains(new SearchRing.Choice(new SearchRing(1512, 3012), false));
+  }
 }

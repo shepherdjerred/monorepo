@@ -416,11 +416,11 @@ describe("minecraft-tsmc image configuration", () => {
       },
       {
         name: "Geyser-Spigot",
-        version: "2.12.1 build 1295",
-        url: "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1295/downloads/spigot",
+        version: "2.12.1 build 1318",
+        url: "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1318/downloads/spigot",
         sha256:
-          "b60ff8f9a007f30823cf40173532a0390e6150cdfc577551f6f37bdd5ccd1528",
-        file: "Geyser-Spigot-2.12.1-b1295.jar",
+          "665869e0b9d0a039a2610f5173b80a6ce44e4e1cf7277d9e90e083729d3dc7f8",
+        file: "Geyser-Spigot-2.12.1-b1318.jar",
       },
     ]);
   });

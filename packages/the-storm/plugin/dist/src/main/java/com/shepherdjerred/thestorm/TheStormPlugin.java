@@ -183,7 +183,11 @@ public final class TheStormPlugin extends JavaPlugin {
   @Override
   public void onDisable() {
     for (var module : enabled.reversed()) {
-      module.disable();
+      try {
+        module.disable();
+      } catch (RuntimeException | LinkageError e) {
+        getComponentLogger().error("Module {} failed to disable cleanly", module.id(), e);
+      }
     }
     enabled.clear();
     if (visibility != null) {

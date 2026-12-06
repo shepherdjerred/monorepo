@@ -1,0 +1,115 @@
+# Repository-owned ViaVersion 5.12.3 configuration for The Storm.
+# Synced into /data/plugins/ViaVersion/config.yml on every boot.
+# Keep block-versions open until real-version telemetry provides data;
+# enable diagnostic logging and suppress update checks.
+#
+#----------------------------------------------------------#
+#                     GLOBAL OPTIONS                       #
+#----------------------------------------------------------#
+#
+check-for-updates: false
+send-supported-versions: true
+block-versions: []
+block-protocols: []
+block-disconnect-msg: You are using an unsupported Minecraft version!
+reload-disconnect-msg: Server reload, please rejoin!
+logging:
+  log-blocked-joins: true
+  log-entity-data-errors: true
+  log-text-component-conversion-errors: true
+  log-other-conversion-warnings: false
+  max-error-length: 1500
+config-version: 1
+init-config-version: 1
+migrate-default-config-changes: true
+send-player-details: true
+send-server-details: true
+#
+#----------------------------------------------------------#
+#                  GLOBAL PACKET LIMITER                   #
+#----------------------------------------------------------#
+#
+packet-limiter:
+  enabled: true
+  max-per-second: 800
+  max-per-second-kick-message: You are sending too many packets!
+  sustained-max-per-second: 200
+  sustained-period-seconds: 7
+  sustained-threshold: 4
+  sustained-kick-message: You are sending too many packets, :(
+packet-size-limiter:
+  enabled: false
+  max-per-second: -1
+  max-per-second-kick-message: You are sending too large packets!
+  sustained-max-per-second: -1
+  sustained-period-seconds: 5
+  sustained-threshold: 3
+  sustained-kick-message: You are sending too large packets, :(
+#
+#----------------------------------------------------------#
+#                 MULTIPLE VERSIONS OPTIONS                #
+#----------------------------------------------------------#
+#
+hologram-patch: false
+hologram-y: -0.96
+register-userconnections-on-join: true
+piston-animation-patch: false
+quick-move-action-fix: false
+multi-reddust-color-fix: false
+team-colour-fix: true
+disable-1_13-auto-complete: false
+1_13-tab-complete-delay: 0
+fix-low-snow-collision: false
+fix-infested-block-breaking: true
+truncate-1_14-books: false
+change-1_9-hitbox: false
+change-1_14-hitbox: false
+fix-non-full-blocklight: true
+fix-1_14-health-nan: true
+use-1_15-instant-respawn: false
+serverside-blockconnections: true
+blockconnection-method: packet
+reduce-blockstorage-memory: false
+flowerstem-when-block-above: false
+vine-climb-fix: false
+ignore-long-1_16-channel-names: true
+forced-use-1_17-resource-pack: false
+resource-pack-1_17-prompt: ""
+cache-1_17-light: true
+armor-toggle-fix: true
+map-1_16-world-names:
+  overworld: minecraft:overworld
+  nether: minecraft:the_nether
+  end: minecraft:the_end
+translate-ocelot-to-cat: false
+enforce-secure-chat: false
+handle-invalid-item-count: false
+backup-nested-items: false
+hide-scoreboard-numbers: false
+fix-1_21-placement-rotation: true
+cancel-swing-in-inventory: true
+emulate-negative-jump-boost: true
+ignore-1_20_5-1_21_4-click-items: true
+#
+#----------------------------------------------------------#
+#             1.9+ CLIENTS ON 1.8 SERVERS OPTIONS          #
+#----------------------------------------------------------#
+#
+prevent-collision: true
+auto-team: true
+shield-blocking: true
+no-delay-shield-blocking: false
+show-shield-when-sword-in-hand: false
+simulate-pt: true
+nms-player-ticking: true
+bossbar-patch: true
+bossbar-anti-flicker: false
+use-new-effect-indicator: true
+use-new-deathmessages: true
+item-cache: true
+replace-pistons: false
+replacement-piston-id: 0
+chunk-border-fix: false
+left-handed-handling: true
+cancel-block-sounds: true
+use-1_8-hitbox-margin: true

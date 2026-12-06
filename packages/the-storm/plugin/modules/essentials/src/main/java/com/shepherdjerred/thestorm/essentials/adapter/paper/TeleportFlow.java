@@ -91,6 +91,7 @@ final class TeleportFlow implements TeleportTravel {
    * @param sealed worlds no teleport may leave or enter
    * @param arrivals world-spawn squares where warmup is skipped
    * @param spawn the essentials spawn; nearby departures also skip warmup
+   * @param newcomerSpawn the first-join arrival plaza; nearby departures also skip warmup
    * @param visits one accepted tpa landing, so the move is not refused at the claim
    */
   record Services(
@@ -101,6 +102,7 @@ final class TeleportFlow implements TeleportTravel {
       SealedWorlds sealed,
       SpawnArrivals arrivals,
       Position spawn,
+      Position newcomerSpawn,
       VisitPass visits) {}
 
   private record Pending(Ticket ticket, Position start, Cancellable task) {}
@@ -756,13 +758,17 @@ final class TeleportFlow implements TeleportTravel {
     if (services.arrivals().contains(here)) {
       return true;
     }
-    var spawn = services.spawn();
-    if (!here.getWorld().getName().equals(spawn.world())) {
+    var radius = services.arrivals().radius();
+    return withinRadius(here, services.spawn(), radius)
+        || withinRadius(here, services.newcomerSpawn(), radius);
+  }
+
+  private static boolean withinRadius(Location here, Position origin, int radius) {
+    if (!here.getWorld().getName().equals(origin.world())) {
       return false;
     }
-    var radius = services.arrivals().radius();
-    var east = here.getX() - spawn.x();
-    var south = here.getZ() - spawn.z();
+    var east = here.getX() - origin.x();
+    var south = here.getZ() - origin.z();
     return east * east + south * south <= (double) radius * radius;
   }
 

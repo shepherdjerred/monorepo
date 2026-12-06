@@ -95,6 +95,8 @@ final class AcceptedTpaProtectionTest {
                 nowhere(),
                 new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                     "unused", 0, 64, 0, 0, 0),
+                new com.shepherdjerred.thestorm.essentials.domain.place.Position(
+                    "unused", 0, 64, 0, 0, 0),
                 visits),
             Duration.ZERO,
             (player, destination) -> {

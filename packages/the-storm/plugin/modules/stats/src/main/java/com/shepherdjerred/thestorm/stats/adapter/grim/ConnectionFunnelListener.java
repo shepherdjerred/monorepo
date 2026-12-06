@@ -197,7 +197,7 @@ public final class ConnectionFunnelListener extends PacketListenerAbstract {
         new StatsService.BounceInput(
             drop.identity().playerUuid(),
             playerName,
-            BounceCategory.OTHER,
+            BounceCategory.CONFIG_DROP,
             ConnectionFunnel.formatConfigBounceReason(drop),
             drop.client().joinAddress()));
   }

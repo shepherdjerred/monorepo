@@ -108,6 +108,9 @@ boot() { # label [docker run args...]
   if grep -E 'Error occurred while enabling|Could not load plugin|Ambiguous plugin name' "$log"; then
     fail "$label: a plugin failed to load or enable"
   fi
+  if grep -E 'Error occurred while disabling TheStorm' "$log"; then
+    fail "$label: TheStorm threw an error while disabling"
+  fi
   # No plugin may disable itself before Done. The deliberately malformed test
   # Discord token leaves its external bridge offline, but its module stays on.
   if awk '/Done \(/ { exit } { print }' "$log" |
@@ -168,10 +171,30 @@ expect_bedrock() { # label: first-boot config and generated Floodgate key exist
     fail "$1: Floodgate did not create its runtime key"
 }
 
+expect_via() { # label: repository-owned ViaVersion and ViaBackwards configs are active
+  on_volume grep -qx 'check-for-updates: false' /data/plugins/ViaVersion/config.yml ||
+    fail "$1: ViaVersion update checks were not disabled"
+  on_volume grep -qx 'send-supported-versions: true' /data/plugins/ViaVersion/config.yml ||
+    fail "$1: ViaVersion is not sending supported versions in status responses"
+  on_volume grep -qx '  log-blocked-joins: true' /data/plugins/ViaVersion/config.yml ||
+    fail "$1: ViaVersion is not logging blocked joins"
+  on_volume grep -qx '  log-text-component-conversion-errors: true' /data/plugins/ViaVersion/config.yml ||
+    fail "$1: ViaVersion is not logging text component conversion errors"
+  on_volume grep -qx 'ignore-1_20_5-1_21_4-click-items: true' /data/plugins/ViaVersion/config.yml ||
+    fail "$1: ViaVersion is not ignoring 1.20.5-1.21.4 click items"
+  on_volume grep -qx 'dialogs-via-chests: true' /data/plugins/ViaBackwards/config.yml ||
+    fail "$1: ViaBackwards chest dialog fallback is not enabled"
+  on_volume grep -qx 'code-of-conduct-as-dialog: true' /data/plugins/ViaBackwards/config.yml ||
+    fail "$1: ViaBackwards code-of-conduct dialog is not enabled"
+  on_volume grep -qx 'suppress-emulation-warnings: false' /data/plugins/ViaBackwards/config.yml ||
+    fail "$1: ViaBackwards emulation warnings are suppressed"
+}
+
 # ── fresh ────────────────────────────────────────────────────────────────────
 new_volume
 boot fresh-first
 expect_bedrock fresh-first
+expect_via fresh-first
 
 on_volume python3 -c '
 import sqlite3
@@ -196,6 +219,7 @@ actual=$(on_volume find /data/plugins -maxdepth 1 -name '*.jar' -printf '%f\n' |
 [[ $expected == "$actual" ]] || fail "/data/plugins jars differ from the image: $(diff <(echo "$expected") <(echo "$actual"))"
 expect_patched fresh
 expect_bedrock fresh
+expect_via fresh
 
 # ── legacy ───────────────────────────────────────────────────────────────────
 old=packages/homelab/src/cdk8s/config/minecraft-tsmc
@@ -228,6 +252,7 @@ on_volume grep -q '^_version: 31$' /data/config/paper-global.yml ||
   fail "legacy: paper-global.yml was not regenerated from the 26.3 defaults"
 expect_patched legacy
 expect_bedrock legacy
+expect_via legacy
 
 # A later release appends to remove.list: only the new entry may run. The
 # spawn an admin set after the first release must survive.
