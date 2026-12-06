@@ -17,6 +17,7 @@ describe("promotion history and target boundaries", () => {
       hosts: ["discord.com"],
       action: "repost",
       content: "directory",
+      discordInviteSurface: "discord-fixture",
       minimumIntervalSeconds: 0,
       notes: "Caller assigned channel",
     };
@@ -33,6 +34,13 @@ describe("promotion history and target boundaries", () => {
         targets: [{ ...target, discord }],
       }).success,
     ).toBe(true);
+    const { discordInviteSurface: _omitted, ...targetWithoutSurface } = target;
+    expect(
+      PromotionManifestSchema.safeParse({
+        ...manifest,
+        targets: [{ ...targetWithoutSurface, discord }],
+      }).success,
+    ).toBe(false);
     expect(
       PromotionManifestSchema.safeParse({
         ...manifest,

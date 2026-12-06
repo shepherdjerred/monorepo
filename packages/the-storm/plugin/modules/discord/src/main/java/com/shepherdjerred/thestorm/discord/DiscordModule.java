@@ -150,7 +150,9 @@ public final class DiscordModule implements StormModule {
             .services()
             .require(TownMilestones.class)
             .subscribe(new TownMilestonePosts(relay, server, context.logger())::accept);
-    var linkCommands = new LinkCommands(links, context.scheduler().mainThread(), context.logger());
+    var linkCommands =
+        new LinkCommands(
+            links, config.inviteUrl(), context.scheduler().mainThread(), context.logger());
     context
         .lifecycle()
         .registerEventHandler(

@@ -1,10 +1,12 @@
 import forum from "../../../../storm-forum/config/forum.json";
+import discordInvites from "../../../../the-storm/promotion/discord-invites.json";
 
 const { java, bedrock } = forum.minecraft.connections;
 
-// Addresses come from the forum's canonical connection data. The server's Java
-// version and the Discord invite have no shared data file, so `astro.config.ts`
-// checks them against the server image and the docs at build time.
+// Addresses come from the forum's canonical connection data, and surface
+// Discord invites come from `the-storm/promotion/discord-invites.json`.
+// The server's Java version has no shared data file, so `astro.config.ts`
+// checks it against the server image at build time.
 export const server = {
   java: {
     address: java.address,
@@ -19,7 +21,10 @@ export const server = {
     port: String(bedrock.port),
     version: "latest version",
   },
-  discord: "https://discord.gg/TvTCcWnYUT",
+  discord: {
+    landing: discordInvites.surfaces["landing-paid"].url,
+    about: discordInvites.surfaces["join-page"].url,
+  },
   joinGuide: "https://docs.ts-mc.net/join/",
   // Consoles have no Add Server button; BedrockConnect's DNS method stands in.
   // The docs join page lists the same addresses, and the build checks they match.

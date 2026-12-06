@@ -121,9 +121,12 @@ it("allows new paid work when previous usage is unknown", async () => {
   ).resolves.toBeTypeOf("function");
 });
 it("loads full and short approved variants without shell processing", async () => {
-  const variants = await approvedDiscordCopy();
+  const variants = await approvedDiscordCopy(
+    promotionTarget("discord-mcadverts"),
+  );
   expect(variants).toHaveLength(5);
   const wire = JSON.stringify(variants);
   expect(JSON.parse(wire)).toEqual(variants);
   expect(variants[0]).toContain("we're");
+  expect(variants[0]).not.toContain("{{DISCORD_INVITE}}");
 });

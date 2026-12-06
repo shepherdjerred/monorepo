@@ -1,5 +1,14 @@
 import { expect, it } from "vitest";
-import { assertDiscordPayload } from "./approved-copy.ts";
+import {
+  promotionContent,
+  promotionTarget,
+} from "#activities/promotion/manifest.ts";
+import {
+  approvedDiscordCopy,
+  assertDiscordPayload,
+  resolveTargetDiscordInvite,
+  stormDiscordInvites,
+} from "./approved-copy.ts";
 
 it("preserves approved apostrophes, newlines and shell metacharacters before dispatch", async () => {
   const content = "A town's $HOME; $(whoami) `literal`\nsecond line";
@@ -20,4 +29,63 @@ it("preserves approved apostrophes, newlines and shell metacharacters before dis
       Promise.resolve([content]),
     ),
   ).rejects.toThrow("exactly match");
+});
+
+it("injects each Discord outreach target's own surface invite and rejects mismatched or legacy invites", async () => {
+  const mcadverts = promotionTarget("discord-mcadverts");
+  const lfg = promotionTarget("discord-lfg-6-hour");
+  const mcadvertsInvite = resolveTargetDiscordInvite(mcadverts);
+  const lfgInvite = resolveTargetDiscordInvite(lfg);
+  expect(mcadvertsInvite).not.toBe(lfgInvite);
+  expect(mcadvertsInvite).not.toBe(stormDiscordInvites.legacy.url);
+
+  const mcadvertsVariants = await approvedDiscordCopy(mcadverts);
+  const lfgVariants = await approvedDiscordCopy(lfg);
+  expect(mcadvertsVariants[0]).toContain(`Discord: ${mcadvertsInvite}`);
+  expect(mcadvertsVariants[0]).not.toContain("{{DISCORD_INVITE}}");
+  expect(lfgVariants[0]).toContain(`Discord: ${lfgInvite}`);
+
+  await expect(
+    assertDiscordPayload(
+      { endpoint: "discord-send", body: { content: mcadvertsVariants[0] } },
+      Promise.resolve(mcadvertsVariants),
+    ),
+  ).resolves.toBeUndefined();
+
+  await expect(
+    assertDiscordPayload(
+      { endpoint: "discord-send", body: { content: lfgVariants[0] } },
+      Promise.resolve(mcadvertsVariants),
+    ),
+  ).rejects.toThrow("exactly match");
+
+  await expect(
+    assertDiscordPayload(
+      {
+        endpoint: "discord-send",
+        body: {
+          content: mcadvertsVariants[0]?.replace(
+            mcadvertsInvite,
+            stormDiscordInvites.legacy.url,
+          ),
+        },
+      },
+      Promise.resolve(mcadvertsVariants),
+    ),
+  ).rejects.toThrow("exactly match");
+});
+
+it("renders target-specific invites in directory promotionContent and leaves Reddit on join.ts-mc.net", async () => {
+  const pmcTarget = promotionTarget("pmc");
+  const pmcContent = await promotionContent(pmcTarget);
+  expect(pmcContent).toContain(
+    `Discord: ${resolveTargetDiscordInvite(pmcTarget)}`,
+  );
+  expect(pmcContent).not.toContain("{{DISCORD_INVITE}}");
+
+  const redditContent = await promotionContent(
+    promotionTarget("reddit-mcservers"),
+  );
+  expect(redditContent).toContain("https://join.ts-mc.net/");
+  expect(redditContent).not.toContain("discord.gg/");
 });
