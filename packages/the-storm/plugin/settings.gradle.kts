@@ -109,6 +109,7 @@ val modules =
         "rwf",
         "rwfbots",
         "advancements",
+        "titles",
         "stats",
     )
 

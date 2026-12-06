@@ -196,6 +196,7 @@ export default defineConfig({
           items: [
             { label: "Tracks", link: "/progression/tracks/" },
             { label: "Skills", link: "/progression/skills/" },
+            { label: "Titles", link: "/progression/titles/" },
             { label: "Spells", link: "/progression/spells/" },
             { label: "Shards", link: "/progression/shards/" },
             { label: "Stargates", link: "/progression/stargates/" },

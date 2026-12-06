@@ -6,7 +6,7 @@ import { test } from "#e2e/fixtures.ts";
 import { serverLogs } from "#e2e/harness/external/files.ts";
 import { waitForMessage, waitUntil } from "#e2e/harness/bot.ts";
 
-/** The modules the shipped config enables: all 32 it registers. */
+/** The modules the shipped config enables: all 33 it registers. */
 const modules = [
   "advancements",
   "agent",
@@ -37,12 +37,13 @@ const modules = [
   "spells",
   "stats",
   "tickets",
+  "titles",
   "towns",
   "tracks",
   "world",
 ].toSorted();
 
-const registeredModules = 32;
+const registeredModules = 33;
 
 const OwnedConfigSchema = z
   .object({ modules: z.record(z.string(), z.boolean()) })
@@ -54,7 +55,7 @@ const ownedConfig = path.join(
 );
 
 describe("all modules together", () => {
-  test("boots all 32 shipped modules with the shipped content", async ({
+  test("boots all 33 shipped modules with the shipped content", async ({
     server,
     rcon,
   }) => {
