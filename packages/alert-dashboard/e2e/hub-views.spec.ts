@@ -92,7 +92,7 @@ test("/product renders the 14-site PostHog table with sparklines, funnels, and c
     page.getByRole("heading", { level: 1, name: "Product" }),
   ).toBeVisible();
 
-  await expect(page.locator(".chart-panel canvas")).toHaveCount(4);
+  await expect(page.locator(".chart-panel canvas")).toHaveCount(6);
   await expect(
     page.getByRole("article", { name: "Scout Discord onboarding" }),
   ).toBeVisible();
