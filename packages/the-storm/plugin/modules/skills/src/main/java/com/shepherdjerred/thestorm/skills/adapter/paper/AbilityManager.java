@@ -1,0 +1,420 @@
+package com.shepherdjerred.thestorm.skills.adapter.paper;
+
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
+import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
+import com.shepherdjerred.thestorm.skills.domain.Skill;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
+import org.bukkit.Tag;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Coordinates the Ready → Activate active ability flow, 3-second armed windows, level-scaled
+ * durations, shared per-skill cooldowns, BossBar countdowns, and clean teardown.
+ */
+public final class AbilityManager implements Listener {
+
+  static final int ARMED_WINDOW_SECONDS = 3;
+
+  private static final Set<Material> INTERACTIVE_BLOCKS =
+      Set.of(
+          Material.IRON_BLOCK,
+          Material.GOLD_BLOCK,
+          Material.CHEST,
+          Material.TRAPPED_CHEST,
+          Material.ENDER_CHEST,
+          Material.BARREL,
+          Material.FURNACE,
+          Material.BLAST_FURNACE,
+          Material.SMOKER,
+          Material.BREWING_STAND,
+          Material.ENCHANTING_TABLE,
+          Material.ANVIL,
+          Material.CHIPPED_ANVIL,
+          Material.DAMAGED_ANVIL,
+          Material.CRAFTING_TABLE,
+          Material.GRINDSTONE,
+          Material.SMITHING_TABLE,
+          Material.CAMPFIRE,
+          Material.SOUL_CAMPFIRE);
+
+  private record ArmedState(
+      Skill skill, ActiveAbility ability, Instant expiresAt, Cancellable timeout) {}
+
+  private record TimeSpan(Instant start, Instant end) {}
+
+  private record RunningAbility(
+      ActiveAbility ability, TimeSpan span, @Nullable BossBar bossBar, Cancellable ticker) {}
+
+  private final SkillRuntime runtime;
+  private final Map<UUID, ArmedState> armed = new HashMap<>();
+  private final Map<UUID, Map<Skill, RunningAbility>> active = new HashMap<>();
+  private final Map<UUID, Map<Skill, Instant>> cooldowns = new HashMap<>();
+
+  public AbilityManager(SkillRuntime runtime) {
+    this.runtime = runtime;
+    runtime.addQuitHook(this::teardown);
+  }
+
+  @EventHandler(priority = EventPriority.NORMAL)
+  void onInteract(PlayerInteractEvent event) {
+    if (event.getHand() != EquipmentSlot.HAND
+        || !isRightClick(event.getAction())
+        || !runtime.survival(event.getPlayer())) {
+      return;
+    }
+    var clicked = event.getClickedBlock();
+    if (clicked != null && INTERACTIVE_BLOCKS.contains(clicked.getType())) {
+      return;
+    }
+    var player = event.getPlayer();
+    if (!triggerMatches(player)) {
+      return;
+    }
+    skillForTool(player, player.getInventory().getItemInMainHand(), clicked)
+        .ifPresent(skill -> arm(player, skill));
+  }
+
+  @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+  void onInteractEntity(PlayerInteractEntityEvent event) {
+    if (event.getHand() != EquipmentSlot.HAND || !runtime.survival(event.getPlayer())) {
+      return;
+    }
+    var player = event.getPlayer();
+    if (!triggerMatches(player)) {
+      return;
+    }
+    var item = player.getInventory().getItemInMainHand();
+    if (item.getType().name().endsWith("_AXE")) {
+      arm(player, Skill.AXES);
+    }
+  }
+
+  @EventHandler
+  void onWorldChange(PlayerChangedWorldEvent event) {
+    teardown(event.getPlayer());
+  }
+
+  /** Arms {@code skill}'s effective active ability for a 3-second window. */
+  public boolean arm(Player player, Skill skill) {
+    if (!runtime.survival(player)) {
+      return false;
+    }
+    var id = player.getUniqueId();
+    var resolved = resolveAbility(id, skill);
+    if (resolved.isEmpty() || activeAbility(id, skill).isPresent()) {
+      return false;
+    }
+    long remainingCd = remainingCooldownSeconds(id, skill);
+    if (remainingCd > 0) {
+      player.sendMessage(
+          Component.text(skill.displayName() + " ability on cooldown (" + remainingCd + "s)."));
+      return false;
+    }
+    disarm(id);
+    var ability = resolved.orElseThrow();
+    var now = runtime.context().time().instant();
+    var expiresAt = now.plusSeconds(ARMED_WINDOW_SECONDS);
+    var timeout =
+        runtime
+            .context()
+            .scheduler()
+            .runOnMainThreadLater(
+                Duration.ofSeconds(ARMED_WINDOW_SECONDS),
+                () -> expireArmed(player, skill, expiresAt));
+    armed.put(id, new ArmedState(skill, ability, expiresAt, timeout));
+    player.sendMessage(
+        Component.text("Readied " + ability.name() + " (" + ARMED_WINDOW_SECONDS + "s)."));
+    return true;
+  }
+
+  /** Activates {@code skill} immediately if the player currently has it armed. */
+  public Optional<ActiveAbility> triggerIfArmed(Player player, Skill skill) {
+    var id = player.getUniqueId();
+    var state = armed.get(id);
+    if (state == null || state.skill() != skill) {
+      return Optional.empty();
+    }
+    var now = runtime.context().time().instant();
+    disarm(id);
+    if (now.isAfter(state.expiresAt())) {
+      return Optional.empty();
+    }
+    return activate(player, skill);
+  }
+
+  /**
+   * Directly activates {@code skill}'s effective active ability (used by triggers and commands).
+   */
+  public Optional<ActiveAbility> activate(Player player, Skill skill) {
+    if (!runtime.survival(player)) {
+      return Optional.empty();
+    }
+    var id = player.getUniqueId();
+    var resolved = resolveAbility(id, skill);
+    if (resolved.isEmpty() || activeAbility(id, skill).isPresent()) {
+      return Optional.empty();
+    }
+    long remainingCd = remainingCooldownSeconds(id, skill);
+    if (remainingCd > 0) {
+      player.sendMessage(
+          Component.text(skill.displayName() + " ability on cooldown (" + remainingCd + "s)."));
+      return Optional.empty();
+    }
+    disarm(id);
+    var ability = resolved.orElseThrow();
+    int level = runtime.level(id, skill);
+    int durationSeconds = AbilityRules.durationSeconds(level);
+    int cooldownSeconds = adjustedCooldownSeconds(id, level);
+    var now = runtime.context().time().instant();
+    var endsAt = now.plusSeconds(durationSeconds);
+    cooldowns
+        .computeIfAbsent(id, _ -> new EnumMap<>(Skill.class))
+        .put(skill, now.plusSeconds(cooldownSeconds));
+    var bossBar = createBossBar(player, ability, durationSeconds);
+    var ticker =
+        runtime
+            .context()
+            .scheduler()
+            .repeatOnMainThread(
+                Duration.ofSeconds(1), Duration.ofSeconds(1), () -> tickRunning(player, skill));
+    active
+        .computeIfAbsent(id, _ -> new EnumMap<>(Skill.class))
+        .put(skill, new RunningAbility(ability, new TimeSpan(now, endsAt), bossBar, ticker));
+    AbilityEffects.apply(player, ability, durationSeconds);
+    player.sendMessage(
+        Component.text("Activated " + ability.name() + " for " + durationSeconds + "s!"));
+    return Optional.of(ability);
+  }
+
+  /** Returns the currently active ability for {@code (playerId, skill)}, if any. */
+  public Optional<ActiveAbility> activeAbility(UUID playerId, Skill skill) {
+    var map = active.get(playerId);
+    if (map == null) {
+      return Optional.empty();
+    }
+    var running = map.get(skill);
+    if (running == null) {
+      return Optional.empty();
+    }
+    if (!runtime.context().time().instant().isBefore(running.span().end())) {
+      return Optional.empty();
+    }
+    return Optional.of(running.ability());
+  }
+
+  public boolean isArmed(UUID playerId, Skill skill) {
+    var state = armed.get(playerId);
+    return state != null
+        && state.skill() == skill
+        && !runtime.context().time().instant().isAfter(state.expiresAt());
+  }
+
+  public long remainingCooldownSeconds(UUID playerId, Skill skill) {
+    var map = cooldowns.get(playerId);
+    if (map == null) {
+      return 0;
+    }
+    var endsAt = map.get(skill);
+    if (endsAt == null) {
+      return 0;
+    }
+    var now = runtime.context().time().instant();
+    if (!now.isBefore(endsAt)) {
+      return 0;
+    }
+    return Math.max(1L, Duration.between(now, endsAt).toSeconds());
+  }
+
+  /** Cancels any armed window, running abilities, and BossBars for {@code player}. */
+  public void teardown(Player player) {
+    var id = player.getUniqueId();
+    disarm(id);
+    var runningMap = active.remove(id);
+    if (runningMap == null) {
+      return;
+    }
+    for (var running : runningMap.values()) {
+      running.ticker().cancel();
+      if (running.bossBar() != null) {
+        player.hideBossBar(running.bossBar());
+      }
+    }
+  }
+
+  Optional<Skill> skillForTool(Player player, ItemStack item, @Nullable Block clickedBlock) {
+    var material = item.getType();
+    if (material.isAir()) {
+      return Optional.of(Skill.UNARMED);
+    }
+    String name = material.name();
+    if (name.endsWith("_PICKAXE")) {
+      return Optional.of(Skill.MINING);
+    }
+    if (name.endsWith("_AXE")) {
+      return resolveAxeSkill(player, clickedBlock);
+    }
+    if (name.endsWith("_SHOVEL")) {
+      return Optional.of(Skill.EXCAVATION);
+    }
+    if (name.endsWith("_HOE")) {
+      return Optional.of(Skill.HERBALISM);
+    }
+    if (name.endsWith("_SWORD")) {
+      return Optional.of(Skill.SWORDS);
+    }
+    return specialToolSkill(material);
+  }
+
+  private Optional<Skill> resolveAxeSkill(Player player, @Nullable Block clickedBlock) {
+    if (clickedBlock != null
+        && (Tag.LOGS.isTagged(clickedBlock.getType())
+            || Tag.LEAVES.isTagged(clickedBlock.getType()))) {
+      return Optional.of(Skill.WOODCUTTING);
+    }
+    var id = player.getUniqueId();
+    if (resolveAbility(id, Skill.WOODCUTTING).isEmpty()
+        && resolveAbility(id, Skill.AXES).isPresent()) {
+      return Optional.of(Skill.AXES);
+    }
+    return Optional.of(Skill.WOODCUTTING);
+  }
+
+  private static Optional<Skill> specialToolSkill(Material material) {
+    return switch (material) {
+      case FISHING_ROD -> Optional.of(Skill.FISHING);
+      case BOW, CROSSBOW -> Optional.of(Skill.ARCHERY);
+      case MACE -> Optional.of(Skill.AXES);
+      case BONE, LEAD -> Optional.of(Skill.TAMING);
+      case TRIDENT -> Optional.of(Skill.SEAFARING);
+      default -> Optional.empty();
+    };
+  }
+
+  private Optional<ActiveAbility> resolveAbility(UUID playerId, Skill skill) {
+    return AbilityRules.effectiveActive(
+        skill, runtime.level(playerId, skill), runtime.loadout(playerId, skill));
+  }
+
+  private int adjustedCooldownSeconds(UUID playerId, int skillLevel) {
+    int base = AbilityRules.cooldownSeconds(skillLevel);
+    if (runtime.isPerkActive(playerId, Skill.ARCANA, "arcana_spec2_leyline")) {
+      int arcanaLevel = runtime.level(playerId, Skill.ARCANA);
+      double reduction = 0.08 + arcanaLevel / 10_000.0;
+      return Math.max(30, (int) Math.round(base * (1.0 - reduction)));
+    }
+    return base;
+  }
+
+  private @Nullable BossBar createBossBar(
+      Player player, ActiveAbility ability, int durationSeconds) {
+    if (!runtime.preferences(player.getUniqueId()).bossBarEnabled()) {
+      return null;
+    }
+    var bar =
+        BossBar.bossBar(
+            Component.text(ability.name() + " (" + durationSeconds + "s)"),
+            1.0f,
+            BossBar.Color.BLUE,
+            BossBar.Overlay.PROGRESS);
+    player.showBossBar(bar);
+    return bar;
+  }
+
+  private void tickRunning(Player player, Skill skill) {
+    var id = player.getUniqueId();
+    var map = active.get(id);
+    var running = map == null ? null : map.get(skill);
+    if (running == null) {
+      return;
+    }
+    if (!player.isOnline() || !runtime.survival(player)) {
+      stopRunning(player, skill, running);
+      return;
+    }
+    var now = runtime.context().time().instant();
+    if (!now.isBefore(running.span().end())) {
+      stopRunning(player, skill, running);
+      player.sendMessage(Component.text(running.ability().name() + " wore off."));
+      return;
+    }
+    updateBossBar(running, now);
+  }
+
+  private static void updateBossBar(RunningAbility running, Instant now) {
+    var bar = running.bossBar();
+    if (bar == null) {
+      return;
+    }
+    long totalMs =
+        Math.max(1L, Duration.between(running.span().start(), running.span().end()).toMillis());
+    long leftMs = Math.max(0L, Duration.between(now, running.span().end()).toMillis());
+    float progress = Math.clamp((float) leftMs / (float) totalMs, 0.0f, 1.0f);
+    long leftSeconds = Math.max(1L, (leftMs + 999L) / 1000L);
+    bar.progress(progress);
+    bar.name(Component.text(running.ability().name() + " (" + leftSeconds + "s)"));
+  }
+
+  private void stopRunning(Player player, Skill skill, RunningAbility running) {
+    running.ticker().cancel();
+    if (running.bossBar() != null) {
+      player.hideBossBar(running.bossBar());
+    }
+    var map = active.get(player.getUniqueId());
+    if (map != null) {
+      map.remove(skill);
+    }
+  }
+
+  private void expireArmed(Player player, Skill skill, Instant expectedExpiry) {
+    var id = player.getUniqueId();
+    var state = armed.get(id);
+    if (state != null && state.skill() == skill && state.expiresAt().equals(expectedExpiry)) {
+      armed.remove(id);
+      if (player.isOnline()) {
+        player.sendMessage(Component.text(state.ability().name() + " lowered."));
+      }
+    }
+  }
+
+  private void disarm(UUID playerId) {
+    var prior = armed.remove(playerId);
+    if (prior != null) {
+      prior.timeout().cancel();
+    }
+  }
+
+  private boolean triggerMatches(Player player) {
+    var trigger = runtime.preferences(player.getUniqueId()).abilityTrigger();
+    return switch (trigger) {
+      case DISABLED -> false;
+      case RIGHT_CLICK -> true;
+      case SNEAK_RIGHT_CLICK -> player.isSneaking();
+    };
+  }
+
+  private static boolean isRightClick(Action action) {
+    return action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK;
+  }
+}
