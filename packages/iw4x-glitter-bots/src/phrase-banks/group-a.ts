@@ -103,7 +103,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
       skillBase: 5,
     },
     loadout: {
-      primaries: ["m4_mp", "acr_mp", "famas_mp"],
+      primaries: ["m4_mp", "masada_mp", "famas_mp"],
       secondaries: ["usp_mp", "spas12_mp"],
       offhands: ["frag_grenade_mp"],
       perks: [],
@@ -185,7 +185,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
       skillBase: 4,
     },
     loadout: {
-      primaries: ["p90_mp", "ump45_mp", "mp5k_mp", "tar21_mp"],
+      primaries: ["p90_mp", "ump45_mp", "mp5k_mp", "tavor_mp"],
       secondaries: ["beretta_mp", "glock_mp"],
       offhands: ["semtex_mp"],
       perks: [],
@@ -267,7 +267,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
       skillBase: 5,
     },
     loadout: {
-      primaries: ["acr_mp", "scar_mp", "m16_mp", "famas_mp"],
+      primaries: ["masada_mp", "scar_mp", "m16_mp", "famas_mp"],
       secondaries: ["deserteagle_mp", "spas12_mp"],
       offhands: ["frag_grenade_mp"],
       perks: [],

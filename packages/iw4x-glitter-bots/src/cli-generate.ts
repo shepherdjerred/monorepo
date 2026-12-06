@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { generateModArtifacts } from "./generate-gsc.ts";
@@ -28,6 +28,7 @@ async function main(): Promise<void> {
 
   const artifacts = generateModArtifacts(ALL_PERSONAS, PAIR_BANTER);
 
+  await rm(chatDir, { recursive: true, force: true });
   await mkdir(chatDir, { recursive: true });
   await mkdir(scriptsDir, { recursive: true });
 
@@ -43,8 +44,8 @@ async function main(): Promise<void> {
   for (const [filename, content] of Object.entries(artifacts.chatFiles)) {
     await Bun.write(path.join(chatDir, filename), content);
     const lineCount = countNonEmptyLines(content);
-    if (filename === "pairs.txt") {
-      totalPairLines = lineCount;
+    if (filename.startsWith("pair__")) {
+      totalPairLines += lineCount;
     } else {
       totalPersonaPhrases += lineCount;
     }

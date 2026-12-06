@@ -69,20 +69,23 @@ function buildBotsTxt(personas: readonly SanitizedPersona[]): string {
   return lines.length > 0 ? `${lines.join("\n")}\n` : "";
 }
 
-function buildPersonaChatFile(persona: GlitterBotPersona): string {
-  const lines: string[] = [];
+function populatePersonaChatFiles(
+  entry: SanitizedPersona,
+  chatFiles: Record<string, string>,
+): void {
   for (const category of SITUATION_CATEGORIES) {
-    const deduped = dedupePhrases(persona.phrases[category]);
-    for (const phrase of deduped) {
-      lines.push(`${category}|${phrase}`);
+    const deduped = dedupePhrases(entry.persona.phrases[category]);
+    if (deduped.length > 0) {
+      chatFiles[`${entry.id}__${category}.txt`] = `${deduped.join("\n")}\n`;
     }
   }
-  return lines.length > 0 ? `${lines.join("\n")}\n` : "";
 }
 
-function buildPairsChatFile(pairBanter: readonly PairBanter[]): string {
-  const seen = new Set<string>();
-  const lines: string[] = [];
+function populatePairChatFiles(
+  pairBanter: readonly PairBanter[],
+  chatFiles: Record<string, string>,
+): void {
+  const grouped = new Map<string, string[]>();
 
   for (const entry of pairBanter) {
     const speakerId = sanitizeIw4xChatLine(entry.speakerId).toLocaleLowerCase();
@@ -90,34 +93,30 @@ function buildPairsChatFile(pairBanter: readonly PairBanter[]): string {
     if (speakerId.length === 0 || targetId.length === 0) {
       continue;
     }
-    const deduped = dedupePhrases(entry.lines);
-    for (const phrase of deduped) {
-      const dedupeKey = `${speakerId}|${targetId}|${entry.event}|${phrase.toLocaleLowerCase()}`;
-      if (seen.has(dedupeKey)) {
-        continue;
-      }
-      seen.add(dedupeKey);
-      lines.push(`${speakerId}|${targetId}|${entry.event}|${phrase}`);
+    const filename = `pair__${speakerId}__${targetId}__${entry.event}.txt`;
+    const bucket = grouped.get(filename) ?? [];
+    bucket.push(...entry.lines);
+    grouped.set(filename, bucket);
+  }
+
+  for (const [filename, rawLines] of grouped.entries()) {
+    const deduped = dedupePhrases(rawLines);
+    if (deduped.length > 0) {
+      chatFiles[filename] = `${deduped.join("\n")}\n`;
     }
   }
-
-  return lines.length > 0 ? `${lines.join("\n")}\n` : "";
-}
-
-function emitGscStringArray(
-  varExpr: string,
-  values: readonly string[],
-): string[] {
-  const out: string[] = [`\t${varExpr} = [];`];
-  for (const [idx, val] of values.entries()) {
-    out.push(`\t${varExpr}[${String(idx)}] = "${escapeGscString(val)}";`);
-  }
-  return out;
 }
 
 function emitPersonaRegistrationBlock(entry: SanitizedPersona): string {
   const { id, botName, botNameLower, clanTag, persona } = entry;
   const b = persona.behavior;
+  const primaries = persona.loadout?.primaries.join(",") ?? "";
+  const secondaries = persona.loadout?.secondaries.join(",") ?? "";
+  const offhands = persona.loadout?.offhands.join(",") ?? "";
+  const hasLoadout = persona.loadout !== undefined && primaries.length > 0;
+
+  // Keep per-persona state flat (scalar fields only) so GSC child script variable
+  // usage stays tiny alongside Bot Warfare waypoints and custom maps.
   const lines: string[] = [
     `\tp = spawnStruct();`,
     `\tp.id = "${escapeGscString(id)}";`,
@@ -134,32 +133,13 @@ function emitPersonaRegistrationBlock(entry: SanitizedPersona): string {
     `\tp.switchWeapon = ${String(b.switchWeapon)};`,
     `\tp.quickscope = ${b.quickscope ? "true" : "false"};`,
     `\tp.skillBase = ${String(b.skillBase)};`,
-  ];
-
-  if (persona.loadout === undefined) {
-    lines.push(
-      `\tp.hasLoadout = false;`,
-      `\tp.primaries = [];`,
-      `\tp.secondaries = [];`,
-      `\tp.offhands = [];`,
-      `\tp.perks = [];`,
-    );
-  } else {
-    lines.push(
-      `\tp.hasLoadout = true;`,
-      ...emitGscStringArray("p.primaries", persona.loadout.primaries),
-      ...emitGscStringArray("p.secondaries", persona.loadout.secondaries),
-      ...emitGscStringArray("p.offhands", persona.loadout.offhands),
-      ...emitGscStringArray("p.perks", persona.loadout.perks),
-    );
-  }
-
-  lines.push(
-    `\tp.phrases = glitterLoadPersonaPhrases(p.id);`,
+    `\tp.hasLoadout = ${hasLoadout ? "true" : "false"};`,
+    `\tp.primaries = "${escapeGscString(primaries)}";`,
+    `\tp.secondaries = "${escapeGscString(secondaries)}";`,
+    `\tp.offhands = "${escapeGscString(offhands)}";`,
     `\tlevel.glitterPersonas[p.botNameLower] = p;`,
-    `\tlevel.glitterPersonasById[p.id] = p;`,
-    `\tlevel.glitterPersonaIds[level.glitterPersonaIds.size] = p.id;`,
-  );
+    `\tlevel.glitterPersonaCount++;`,
+  ];
 
   return lines.join("\n");
 }
@@ -194,16 +174,13 @@ init()
 \t}
 
 \tlevel.glitterPersonas = [];
-\tlevel.glitterPersonasById = [];
-\tlevel.glitterPersonaIds = [];
-\tlevel.glitterPairs = [];
+\tlevel.glitterPersonaCount = 0;
 \tlevel.glitterFirstBloodDone = false;
 \tlevel.glitterLastGlobalChat = 0;
 \tlevel.glitterGlobalCooldownMs = 3500;
 \tlevel.glitterBotCooldownMs = 6000;
 
 \tglitterRegisterPersonas();
-\tglitterLoadPairBanter();
 
 \tlevel thread glitterOnBotConnected();
 \tlevel thread glitterWatchPrematch();
@@ -211,7 +188,7 @@ init()
 \tlevel thread glitterWatchNuke();
 \tlevel thread glitterWatchRconSay();
 
-\tprintconsole("GlitterBot: initialized " + level.glitterPersonaIds.size + " personas\\n");
+\tprintconsole("GlitterBot: initialized " + level.glitterPersonaCount + " personas (lazy chat)\\n");
 }
 
 glitterRegisterPersonas()
@@ -240,9 +217,9 @@ export function generateModArtifacts(
   const chatFiles: Record<string, string> = {};
 
   for (const entry of prepared) {
-    chatFiles[`${entry.id}.txt`] = buildPersonaChatFile(entry.persona);
+    populatePersonaChatFiles(entry, chatFiles);
   }
-  chatFiles["pairs.txt"] = buildPairsChatFile(pairBanter);
+  populatePairChatFiles(pairBanter, chatFiles);
 
   const gscSource = buildGscSource(prepared);
 

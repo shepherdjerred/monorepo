@@ -6,7 +6,6 @@ export const GSC_RUNTIME_CORE = `glitterSplitLines(raw)
 \t\treturn lines;
 \t}
 
-\t// Scan with getSubStr to avoid MW2 strTok's 1024-byte buffer truncation on multi-KB files.
 \tlineStart = 0;
 \tlineLen = 0;
 \tfor (i = 0; i < raw.size; i++)
@@ -35,81 +34,33 @@ export const GSC_RUNTIME_CORE = `glitterSplitLines(raw)
 \treturn lines;
 }
 
-glitterLoadPersonaPhrases(id)
+glitterPickLineFromFile(path)
 {
-\tphrases = [];
-\tpath = "scriptdata/glitter_chat/" + id + ".txt";
 \tif (!fileexists(path))
 \t{
-\t\tprintconsole("GlitterBot: missing phrase file " + path + "\\n");
-\t\treturn phrases;
+\t\treturn "";
 \t}
 
 \traw = fileread(path);
 \tif (!isDefined(raw) || raw == "")
 \t{
-\t\treturn phrases;
+\t\treturn "";
 \t}
 
 \tlines = glitterSplitLines(raw);
-\tfor (i = 0; i < lines.size; i++)
+\tif (lines.size == 0)
 \t{
-\t\tline = lines[i];
-\t\tparts = strTok(line, "|");
-\t\tif (parts.size < 2)
-\t\t{
-\t\t\tcontinue;
-\t\t}
-\t\tcat = parts[0];
-\t\tmsg = parts[1];
-\t\tfor (j = 2; j < parts.size; j++)
-\t\t{
-\t\t\tmsg = msg + "|" + parts[j];
-\t\t}
-\t\tif (!isDefined(phrases[cat]))
-\t\t{
-\t\t\tphrases[cat] = [];
-\t\t}
-\t\tphrases[cat][phrases[cat].size] = msg;
-\t}
-\treturn phrases;
-}
-
-glitterLoadPairBanter()
-{
-\tpath = "scriptdata/glitter_chat/pairs.txt";
-\tif (!fileexists(path))
-\t{
-\t\treturn;
+\t\treturn "";
 \t}
 
-\traw = fileread(path);
-\tif (!isDefined(raw) || raw == "")
+\tidx = randomInt(lines.size);
+\tchosen = lines[idx];
+\tif (lines.size > 1 && isDefined(self.glitterLastLine) && chosen == self.glitterLastLine)
 \t{
-\t\treturn;
+\t\tchosen = lines[(idx + 1) % lines.size];
 \t}
-
-\tlines = glitterSplitLines(raw);
-\tfor (i = 0; i < lines.size; i++)
-\t{
-\t\tline = lines[i];
-\t\tparts = strTok(line, "|");
-\t\tif (parts.size < 4)
-\t\t{
-\t\t\tcontinue;
-\t\t}
-\t\tkey = tolower(parts[0]) + "|" + tolower(parts[1]) + "|" + tolower(parts[2]);
-\t\tmsg = parts[3];
-\t\tfor (j = 4; j < parts.size; j++)
-\t\t{
-\t\t\tmsg = msg + "|" + parts[j];
-\t\t}
-\t\tif (!isDefined(level.glitterPairs[key]))
-\t\t{
-\t\t\tlevel.glitterPairs[key] = [];
-\t\t}
-\t\tlevel.glitterPairs[key][level.glitterPairs[key].size] = msg;
-\t}
+\tself.glitterLastLine = chosen;
+\treturn chosen;
 }
 
 glitterStripColors(str)
@@ -186,6 +137,10 @@ glitterInitBot()
 {
 \tself endon("disconnect");
 
+\tif (isDefined(self.glitterInitialized))
+\t{
+\t\treturn;
+\t}
 \tif (!isDefined(self.name))
 \t{
 \t\treturn;
@@ -197,6 +152,7 @@ glitterInitBot()
 \t\treturn;
 \t}
 
+\tself.glitterInitialized = true;
 \tpersona = level.glitterPersonas[nameKey];
 \tself.glitterPersona = persona;
 \tself.glitterPersonaId = persona.id;
@@ -242,8 +198,7 @@ glitterInitBot()
 \tself.glitterLastKillTime = 0;
 \tself.glitterRapidKills = 0;
 \tself.glitterLastChatTime = 0;
-\tself.glitterUsedIndices = [];
-\tself.glitterUsedCount = [];
+\tself.glitterLastLine = "";
 
 \tself thread glitterWatchSpawnLoadout();
 \tself thread glitterWatchKills();
@@ -258,7 +213,7 @@ glitterWatchSpawnLoadout()
 \tlevel endon("game_ended");
 
 \tpersona = self.glitterPersona;
-\tif (!isDefined(persona) || !persona.hasLoadout)
+\tif (!isDefined(persona) || !persona.hasLoadout || persona.primaries == "")
 \t{
 \t\treturn;
 \t}
@@ -286,27 +241,37 @@ glitterWatchSpawnLoadout()
 \t\t{
 \t\t\tcontinue;
 \t\t}
-\t\tif (persona.primaries.size == 0)
+
+\t\tprimList = strTok(persona.primaries, ",");
+\t\tif (primList.size == 0)
 \t\t{
 \t\t\tcontinue;
 \t\t}
 
-\t\tprimary = persona.primaries[randomInt(persona.primaries.size)];
+\t\tprimary = primList[randomInt(primList.size)];
 \t\tself takeAllWeapons();
 \t\tself giveWeapon(primary);
 \t\tself giveMaxAmmo(primary);
 
-\t\tif (persona.secondaries.size > 0)
+\t\tif (persona.secondaries != "")
 \t\t{
-\t\t\tsecondary = persona.secondaries[randomInt(persona.secondaries.size)];
-\t\t\tself giveWeapon(secondary);
-\t\t\tself giveMaxAmmo(secondary);
+\t\t\tsecList = strTok(persona.secondaries, ",");
+\t\t\tif (secList.size > 0)
+\t\t\t{
+\t\t\t\tsecondary = secList[randomInt(secList.size)];
+\t\t\t\tself giveWeapon(secondary);
+\t\t\t\tself giveMaxAmmo(secondary);
+\t\t\t}
 \t\t}
-\t\tif (persona.offhands.size > 0)
+\t\tif (persona.offhands != "")
 \t\t{
-\t\t\toffhand = persona.offhands[randomInt(persona.offhands.size)];
-\t\t\tself giveWeapon(offhand);
-\t\t\tself giveMaxAmmo(offhand);
+\t\t\toffList = strTok(persona.offhands, ",");
+\t\t\tif (offList.size > 0)
+\t\t\t{
+\t\t\t\toffhand = offList[randomInt(offList.size)];
+\t\t\t\tself giveWeapon(offhand);
+\t\t\t\tself giveMaxAmmo(offhand);
+\t\t\t}
 \t\t}
 
 \t\tself switchToWeapon(primary);

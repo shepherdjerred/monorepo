@@ -58,89 +58,61 @@ export const GSC_RUNTIME_COMBAT = `glitterWatchKills()
 \t\t}
 
 \t\t// 1. Pair banter (45% chance when pair exists)
-\t\tif (victimId != "" && randomInt(100) < 45)
+\t\tif (victimId != "" && self glitterSayPair(victimId, "kill", 45, victimName, streak))
 \t\t{
-\t\t\tpairMsg = self glitterPickPairLine(victimId, "kill");
-\t\t\tif (pairMsg != "")
-\t\t\t{
-\t\t\t\tpairMsg = glitterFormatTokens(pairMsg, victimName, streak);
-\t\t\t\tif (self glitterTrySay(pairMsg, 100, false, true))
-\t\t\t\t{
-\t\t\t\t\tcontinue;
-\t\t\t\t}
-\t\t\t}
+\t\t\tcontinue;
 \t\t}
 
 \t\t// 2. First blood
 \t\tif (!level.glitterFirstBloodDone)
 \t\t{
 \t\t\tlevel.glitterFirstBloodDone = true;
-\t\t\tfbMsg = self glitterPickLine("first_blood");
-\t\t\tfbMsg = glitterFormatTokens(fbMsg, victimName, streak);
-\t\t\tif (self glitterTrySay(fbMsg, 85, true, true))
+\t\t\tif (self glitterSayCategory("first_blood", 85, true, true, victimName, streak))
 \t\t\t{
 \t\t\t\tcontinue;
 \t\t\t}
 \t\t}
 
 \t\t// 3. Shutdown (victim had streak >= 4)
-\t\tif (victimStreak >= 4)
+\t\tif (victimStreak >= 4 && self glitterSayCategory("shutdown", 70, false, true, victimName, victimStreak))
 \t\t{
-\t\t\tsdMsg = self glitterPickLine("shutdown");
-\t\t\tsdMsg = glitterFormatTokens(sdMsg, victimName, victimStreak);
-\t\t\tif (self glitterTrySay(sdMsg, 70, false, true))
-\t\t\t{
-\t\t\t\tcontinue;
-\t\t\t}
+\t\t\tcontinue;
 \t\t}
 
 \t\t// 4. Revenge
 \t\tif (isDefined(victim) && isDefined(self.glitterLastKiller) && victim == self.glitterLastKiller)
 \t\t{
 \t\t\tself.glitterLastKiller = undefined;
-\t\t\trevMsg = self glitterPickLine("revenge");
-\t\t\trevMsg = glitterFormatTokens(revMsg, victimName, streak);
-\t\t\tif (self glitterTrySay(revMsg, 65, false, true))
+\t\t\tif (self glitterSayCategory("revenge", 65, false, true, victimName, streak))
 \t\t\t{
 \t\t\t\tcontinue;
 \t\t\t}
 \t\t}
 
 \t\t// 5. Multikill (2+ kills within 4s)
-\t\tif (self.glitterRapidKills >= 2)
+\t\tif (self.glitterRapidKills >= 2 && self glitterSayCategory("multikill", 70, false, true, victimName, self.glitterRapidKills))
 \t\t{
-\t\t\tmkMsg = self glitterPickLine("multikill");
-\t\t\tmkMsg = glitterFormatTokens(mkMsg, victimName, self.glitterRapidKills);
-\t\t\tif (self glitterTrySay(mkMsg, 70, false, true))
-\t\t\t{
-\t\t\t\tcontinue;
-\t\t\t}
+\t\t\tcontinue;
 \t\t}
 
 \t\t// 6. Kill streaks
 \t\tif (streak >= 10)
 \t\t{
-\t\t\tksMsg = self glitterPickLine("streak_godlike");
-\t\t\tksMsg = glitterFormatTokens(ksMsg, victimName, streak);
-\t\t\tif (self glitterTrySay(ksMsg, 75, false, true))
+\t\t\tif (self glitterSayCategory("streak_godlike", 75, false, true, victimName, streak))
 \t\t\t{
 \t\t\t\tcontinue;
 \t\t\t}
 \t\t}
 \t\telse if (streak >= 5 && (streak == 5 || streak == 7 || streak == 9))
 \t\t{
-\t\t\tksMsg = self glitterPickLine("streak_high");
-\t\t\tksMsg = glitterFormatTokens(ksMsg, victimName, streak);
-\t\t\tif (self glitterTrySay(ksMsg, 65, false, true))
+\t\t\tif (self glitterSayCategory("streak_high", 65, false, true, victimName, streak))
 \t\t\t{
 \t\t\t\tcontinue;
 \t\t\t}
 \t\t}
 \t\telse if (streak == 3 || streak == 4)
 \t\t{
-\t\t\tksMsg = self glitterPickLine("streak_low");
-\t\t\tksMsg = glitterFormatTokens(ksMsg, victimName, streak);
-\t\t\tif (self glitterTrySay(ksMsg, 50, false, true))
+\t\t\tif (self glitterSayCategory("streak_low", 50, false, true, victimName, streak))
 \t\t\t{
 \t\t\t\tcontinue;
 \t\t\t}
@@ -154,13 +126,10 @@ export const GSC_RUNTIME_COMBAT = `glitterWatchKills()
 \t\t{
 \t\t\tkillChance = 45;
 \t\t}
-\t\tmsg = self glitterPickLine(cat);
-\t\tif (msg == "")
+\t\tif (!self glitterSayCategory(cat, killChance, false, true, victimName, streak) && cat != "kill_generic")
 \t\t{
-\t\t\tmsg = self glitterPickLine("kill_generic");
+\t\t\tself glitterSayCategory("kill_generic", killChance, false, true, victimName, streak);
 \t\t}
-\t\tmsg = glitterFormatTokens(msg, victimName, streak);
-\t\tself glitterTrySay(msg, killChance, false, true);
 \t}
 }
 
@@ -190,9 +159,7 @@ glitterWatchDeaths()
 \t\t// 1. Suicide / fall / world death
 \t\tif (!isDefined(attacker) || attacker == self || !isPlayer(attacker))
 \t\t{
-\t\t\tsMsg = self glitterPickLine("suicide_fall");
-\t\t\tsMsg = glitterFormatTokens(sMsg, "", self.glitterDeathStreak);
-\t\t\tself glitterTrySay(sMsg, 65, false, true);
+\t\t\tself glitterSayCategory("suicide_fall", 65, false, true, "", self.glitterDeathStreak);
 \t\t\tcontinue;
 \t\t}
 
@@ -207,28 +174,15 @@ glitterWatchDeaths()
 \t\t}
 
 \t\t// 2. Tilt (deathStreak >= 3)
-\t\tif (self.glitterDeathStreak >= 3)
+\t\tif (self.glitterDeathStreak >= 3 && self glitterSayCategory("tilt", 60, false, true, attackerName, self.glitterDeathStreak))
 \t\t{
-\t\t\ttiltMsg = self glitterPickLine("tilt");
-\t\t\ttiltMsg = glitterFormatTokens(tiltMsg, attackerName, self.glitterDeathStreak);
-\t\t\tif (self glitterTrySay(tiltMsg, 60, false, true))
-\t\t\t{
-\t\t\t\tcontinue;
-\t\t\t}
+\t\t\tcontinue;
 \t\t}
 
 \t\t// 3. Pair banter (45% chance when pair exists)
-\t\tif (attackerId != "" && randomInt(100) < 45)
+\t\tif (attackerId != "" && self glitterSayPair(attackerId, "death", 45, attackerName, self.glitterDeathStreak))
 \t\t{
-\t\t\tpairMsg = self glitterPickPairLine(attackerId, "death");
-\t\t\tif (pairMsg != "")
-\t\t\t{
-\t\t\t\tpairMsg = glitterFormatTokens(pairMsg, attackerName, self.glitterDeathStreak);
-\t\t\t\tif (self glitterTrySay(pairMsg, 100, false, true))
-\t\t\t\t{
-\t\t\t\t\tcontinue;
-\t\t\t\t}
-\t\t\t}
+\t\t\tcontinue;
 \t\t}
 
 \t\t// 4. Method-specific or generic death
@@ -238,13 +192,10 @@ glitterWatchDeaths()
 \t\t{
 \t\t\tdeathChance = 40;
 \t\t}
-\t\tmsg = self glitterPickLine(cat);
-\t\tif (msg == "")
+\t\tif (!self glitterSayCategory(cat, deathChance, false, true, attackerName, self.glitterDeathStreak) && cat != "death_generic")
 \t\t{
-\t\t\tmsg = self glitterPickLine("death_generic");
+\t\t\tself glitterSayCategory("death_generic", deathChance, false, true, attackerName, self.glitterDeathStreak);
 \t\t}
-\t\tmsg = glitterFormatTokens(msg, attackerName, self.glitterDeathStreak);
-\t\tself glitterTrySay(msg, deathChance, false, true);
 \t}
 }
 
@@ -258,9 +209,7 @@ glitterWatchBotEvents()
 \t\tself waittill("bot_event", msg, a, b, c, d, e, f, g);
 \t\tif (isDefined(msg) && msg == "killstreak")
 \t\t{
-\t\t\tksLine = self glitterPickLine("killstreak_called");
-\t\t\tksLine = glitterFormatTokens(ksLine, "", self.glitterKillStreak);
-\t\t\tself glitterTrySay(ksLine, 70, false, true);
+\t\t\tself glitterSayCategory("killstreak_called", 70, false, true, "", self.glitterKillStreak);
 \t\t}
 \t}
 }
@@ -279,8 +228,6 @@ glitterAmbientLoop()
 \t\t{
 \t\t\tcontinue;
 \t\t}
-\t\tline = self glitterPickLine("ambient");
-\t\tline = glitterFormatTokens(line, "", self.glitterKillStreak);
-\t\tself glitterTrySay(line, 18, false, true);
+\t\tself glitterSayCategory("ambient", 18, false, true, "", self.glitterKillStreak);
 \t}
 }`;

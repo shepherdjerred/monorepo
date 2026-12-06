@@ -34,6 +34,57 @@ import {
   SITUATION_CATEGORIES,
 } from "#src/schema.ts";
 
+const VALID_MW2_BASE_WEAPONS = new Set([
+  "aa12_mp",
+  "ak47_mp",
+  "at4_mp",
+  "aug_mp",
+  "barrett_mp",
+  "beretta393_mp",
+  "beretta_mp",
+  "c4_mp",
+  "cheytac_mp",
+  "claymore_mp",
+  "coltanaconda_mp",
+  "deserteagle_mp",
+  "fal_mp",
+  "famas_mp",
+  "fn2000_mp",
+  "frag_grenade_mp",
+  "glock_mp",
+  "javelin_mp",
+  "kriss_mp",
+  "m1014_mp",
+  "m16_mp",
+  "m21_mp",
+  "m240_mp",
+  "m4_mp",
+  "m79_mp",
+  "masada_mp",
+  "mg4_mp",
+  "model1887_mp",
+  "mp5k_mp",
+  "p90_mp",
+  "pp2000_mp",
+  "ranger_mp",
+  "riotshield_mp",
+  "rpd_mp",
+  "rpg_mp",
+  "sa80_mp",
+  "scar_mp",
+  "semtex_mp",
+  "spas12_mp",
+  "stinger_mp",
+  "striker_mp",
+  "tavor_mp",
+  "throwingknife_mp",
+  "tmp_mp",
+  "ump45_mp",
+  "usp_mp",
+  "uzi_mp",
+  "wa2000_mp",
+]);
+
 describe("glitter bot personas and phrase banks", () => {
   test("covers every style card in @shepherdjerred/glitter-context", () => {
     const styleCardIds = listStyleCardNames();
@@ -90,10 +141,25 @@ describe("glitter bot personas and phrase banks", () => {
     }
     expect(pairLineCount).toBeGreaterThanOrEqual(70);
   });
+
+  test("every persona loadout references valid MW2 base weapon names", () => {
+    for (const persona of ALL_PERSONAS) {
+      if (persona.loadout === undefined) {
+        continue;
+      }
+      for (const weapon of [
+        ...persona.loadout.primaries,
+        ...persona.loadout.secondaries,
+        ...persona.loadout.offhands,
+      ]) {
+        expect(VALID_MW2_BASE_WEAPONS.has(weapon)).toBe(true);
+      }
+    }
+  });
 });
 
 describe("GSC and bots.txt generator", () => {
-  test("generates deterministic bots.txt, chat files, and GSC source", () => {
+  test("generates deterministic bots.txt, lazy per-category chat files, and GSC source", () => {
     const first = buildGlitterMod();
     const second = generateModArtifacts(ALL_PERSONAS, PAIR_BANTER);
     expect(first).toEqual(second);
@@ -105,15 +171,21 @@ describe("GSC and bots.txt generator", () => {
     expect(botLines).toContain("NekoRyan,GLTR");
 
     for (const persona of ALL_PERSONAS) {
-      const chatFile = first.chatFiles[`${persona.id}.txt`];
-      expect(chatFile).toBeDefined();
-      expect(chatFile?.split("\n").length).toBeGreaterThanOrEqual(95);
+      for (const category of SITUATION_CATEGORIES) {
+        const chatFile = first.chatFiles[`${persona.id}__${category}.txt`];
+        expect(chatFile).toBeDefined();
+        expect(chatFile?.trim().split("\n").length).toBeGreaterThanOrEqual(3);
+      }
     }
-    expect(first.chatFiles["pairs.txt"]).toBeDefined();
+    const pairFiles = Object.keys(first.chatFiles).filter((name) =>
+      name.startsWith("pair__"),
+    );
+    expect(pairFiles.length).toBeGreaterThanOrEqual(24);
     expect(first.gscSource).toContain("init()");
     expect(first.gscSource).toContain("glitter_say");
     expect(first.gscSource).toContain("scriptdata/glitter_chat/");
     expect(first.gscSource).toContain("fileexists(path)");
+    expect(first.gscSource).not.toContain("glitterUsedIndices");
   });
 });
 

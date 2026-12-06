@@ -1,83 +1,5 @@
-export const GSC_RUNTIME_CHAT = `glitterPickFromBag(bagKey, lines)
+export const GSC_RUNTIME_CHAT = `glitterCanSay(chance, bypassCooldown)
 {
-\tif (!isDefined(lines) || lines.size == 0)
-\t{
-\t\treturn "";
-\t}
-\tif (!isDefined(self.glitterUsedIndices))
-\t{
-\t\tself.glitterUsedIndices = [];
-\t}
-\tif (!isDefined(self.glitterUsedCount))
-\t{
-\t\tself.glitterUsedCount = [];
-\t}
-\tif (!isDefined(self.glitterUsedIndices[bagKey]) || !isDefined(self.glitterUsedCount[bagKey]) || self.glitterUsedCount[bagKey] >= lines.size)
-\t{
-\t\tself.glitterUsedIndices[bagKey] = [];
-\t\tself.glitterUsedCount[bagKey] = 0;
-\t}
-
-\tavailable = [];
-\tfor (i = 0; i < lines.size; i++)
-\t{
-\t\tif (!isDefined(self.glitterUsedIndices[bagKey][i]))
-\t\t{
-\t\t\tavailable[available.size] = i;
-\t\t}
-\t}
-
-\tif (available.size == 0)
-\t{
-\t\tself.glitterUsedIndices[bagKey] = [];
-\t\tself.glitterUsedCount[bagKey] = 0;
-\t\tchosenIdx = randomInt(lines.size);
-\t}
-\telse
-\t{
-\t\tchosenIdx = available[randomInt(available.size)];
-\t}
-
-\tself.glitterUsedIndices[bagKey][chosenIdx] = true;
-\tself.glitterUsedCount[bagKey] = self.glitterUsedCount[bagKey] + 1;
-\treturn lines[chosenIdx];
-}
-
-glitterPickLine(cat)
-{
-\tif (!isDefined(self.glitterPersona))
-\t{
-\t\treturn "";
-\t}
-\tphrases = self.glitterPersona.phrases;
-\tif (!isDefined(phrases) || !isDefined(phrases[cat]))
-\t{
-\t\treturn "";
-\t}
-\treturn self glitterPickFromBag("cat_" + cat, phrases[cat]);
-}
-
-glitterPickPairLine(targetId, ev)
-{
-\tif (!isDefined(self.glitterPersonaId) || !isDefined(targetId) || targetId == "")
-\t{
-\t\treturn "";
-\t}
-\tkey = self.glitterPersonaId + "|" + targetId + "|" + ev;
-\tif (!isDefined(level.glitterPairs[key]))
-\t{
-\t\treturn "";
-\t}
-\treturn self glitterPickFromBag("pair_" + key, level.glitterPairs[key]);
-}
-
-glitterTrySay(msg, chance, bypassCooldown, allowBuddy)
-{
-\tif (!isDefined(msg) || msg == "")
-\t{
-\t\treturn false;
-\t}
-
 \tchatMod = getDvarFloat("glitter_chat_rate");
 \tif (chatMod <= 0.0)
 \t{
@@ -103,6 +25,17 @@ glitterTrySay(msg, chance, bypassCooldown, allowBuddy)
 \t\treturn false;
 \t}
 
+\treturn true;
+}
+
+glitterCommitSay(msg, allowBuddy)
+{
+\tif (!isDefined(msg) || msg == "")
+\t{
+\t\treturn false;
+\t}
+
+\tnow = getTime();
 \tself.glitterLastChatTime = now;
 \tlevel.glitterLastGlobalChat = now;
 \tself sayall(msg);
@@ -112,6 +45,55 @@ glitterTrySay(msg, chance, bypassCooldown, allowBuddy)
 \t\tlevel thread glitterMaybeBuddyReply(self);
 \t}
 \treturn true;
+}
+
+glitterSayCategory(cat, chance, bypassCooldown, allowBuddy, targetName, streakVal)
+{
+\tif (!isDefined(self.glitterPersonaId))
+\t{
+\t\treturn false;
+\t}
+\tif (!self glitterCanSay(chance, bypassCooldown))
+\t{
+\t\treturn false;
+\t}
+
+\tpath = "scriptdata/glitter_chat/" + self.glitterPersonaId + "__" + cat + ".txt";
+\tline = self glitterPickLineFromFile(path);
+\tif (line == "")
+\t{
+\t\treturn false;
+\t}
+
+\tline = glitterFormatTokens(line, targetName, streakVal);
+\treturn self glitterCommitSay(line, allowBuddy);
+}
+
+glitterSayPair(targetId, ev, chance, targetName, streakVal)
+{
+\tif (!isDefined(self.glitterPersonaId) || !isDefined(targetId) || targetId == "")
+\t{
+\t\treturn false;
+\t}
+
+\tpath = "scriptdata/glitter_chat/pair__" + self.glitterPersonaId + "__" + targetId + "__" + ev + ".txt";
+\tif (!fileexists(path))
+\t{
+\t\treturn false;
+\t}
+\tif (!self glitterCanSay(chance, false))
+\t{
+\t\treturn false;
+\t}
+
+\tline = self glitterPickLineFromFile(path);
+\tif (line == "")
+\t{
+\t\treturn false;
+\t}
+
+\tline = glitterFormatTokens(line, targetName, streakVal);
+\treturn self glitterCommitSay(line, true);
 }
 
 glitterMaybeBuddyReply(speaker)
@@ -147,13 +129,7 @@ glitterMaybeBuddyReply(speaker)
 \t}
 
 \tbuddy = buddies[randomInt(buddies.size)];
-\tline = buddy glitterPickLine("reply_buddy");
-\tif (line == "")
-\t{
-\t\treturn;
-\t}
-\tline = glitterFormatTokens(line, speakerName, 0);
-\tbuddy glitterTrySay(line, 100, false, false);
+\tbuddy glitterSayCategory("reply_buddy", 100, false, false, speakerName, 0);
 }
 
 glitterIsExplosiveWeapon(weap)

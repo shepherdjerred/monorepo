@@ -62,14 +62,13 @@ glitterWatchPrematch()
 \t\t}
 \t\tused[idx] = true;
 \t\tbot = bots[idx];
-\t\tline = bot glitterPickLine(cat);
-\t\tif (line == "" && cat == "game_start_winter")
+\t\tsaid = bot glitterSayCategory(cat, 100, true, false, "", 0);
+\t\tif (!said && cat == "game_start_winter")
 \t\t{
-\t\t\tline = bot glitterPickLine("game_start");
+\t\t\tsaid = bot glitterSayCategory("game_start", 100, true, false, "", 0);
 \t\t}
-\t\tif (line != "")
+\t\tif (said)
 \t\t{
-\t\t\tbot glitterTrySay(line, 100, true, false);
 \t\t\tspoken++;
 \t\t\twait 1.5 + (randomInt(15) * 0.1);
 \t\t}
@@ -160,10 +159,8 @@ glitterWatchGameEnd()
 \t\t\tcat = "game_end_win";
 \t\t}
 
-\t\tline = bot glitterPickLine(cat);
-\t\tif (line != "")
+\t\tif (bot glitterSayCategory(cat, 100, true, false, "", 0))
 \t\t{
-\t\t\tbot glitterTrySay(line, 100, true, false);
 \t\t\tspoken++;
 \t\t\twait 1.0 + (randomInt(12) * 0.1);
 \t\t}
@@ -186,10 +183,8 @@ glitterWatchNuke()
 \t\tfor (i = 0; i < bots.size && spoken < 3; i++)
 \t\t{
 \t\t\tbot = bots[i];
-\t\t\tline = bot glitterPickLine("nuke_incoming");
-\t\t\tif (line != "")
+\t\t\tif (bot glitterSayCategory("nuke_incoming", 100, true, false, "", 0))
 \t\t\t{
-\t\t\t\tbot glitterTrySay(line, 100, true, false);
 \t\t\t\tspoken++;
 \t\t\t\twait 0.8 + (randomInt(10) * 0.1);
 \t\t\t}
