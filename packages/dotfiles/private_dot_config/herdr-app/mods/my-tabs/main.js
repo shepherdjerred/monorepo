@@ -153,6 +153,20 @@ export default class Tabs extends View {
         .on_mouse_down("left", stop)
         .on_click(action)
         .child(label);
+    const statusOverrides = shared("agents.effectiveStatus") ?? {};
+    const statusRank = { blocked: 4, done: 3, working: 2, idle: 1 };
+    const tabStatus = (c) => {
+      const tabPanes = panes().filter((p) => p.tab === c.id);
+      if (!tabPanes.some((p) => p.terminal && p.terminal in statusOverrides))
+        return c.status;
+      let best = null;
+      for (const p of tabPanes) {
+        const st =
+          (p.terminal && statusOverrides[p.terminal]) ?? p.status ?? null;
+        if (st && (statusRank[st] ?? 0) > (statusRank[best] ?? 0)) best = st;
+      }
+      return best;
+    };
     const item = (c, i) => {
       const program =
         panes().find((p) => p.tab === c.id && p.program?.agent)?.program ??
@@ -160,6 +174,7 @@ export default class Tabs extends View {
       const name = /^tb\d+$/.test(c.name)
         ? (program?.name ?? "Terminal")
         : c.name;
+      const status = tabStatus(c);
       return h_flex()
         .id(`tab-${c.id}`)
         .h(29)
@@ -212,7 +227,7 @@ export default class Tabs extends View {
             .truncate()
             .child(c.zoomed ? `${name} Z` : name),
         )
-        .when(c.status === "working", (el) =>
+        .when(status === "working", (el) =>
           el.child(
             svg("mods/workspace-chrome/spinner.svg")
               .size(12)
@@ -221,8 +236,8 @@ export default class Tabs extends View {
               .spin(900),
           ),
         )
-        .when(c.status === "blocked" || c.status === "done", (el) =>
-          el.child(div().size(6).rounded(3).bg(t[c.status])),
+        .when(status === "blocked" || status === "done", (el) =>
+          el.child(div().size(6).rounded(3).bg(t[status])),
         )
         .when(c.active, (el) =>
           el.child(

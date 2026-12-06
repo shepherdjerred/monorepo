@@ -529,3 +529,125 @@ test("my-takeover on Windows includes all installed providers and preserves Brim
     await rm(tempDir, { recursive: true, force: true });
   }
 });
+
+test("my-agents synced status overrides persist via hc label and auto-expire when raw status or turn changes", async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "status-override-"));
+  try {
+    const rawMain = await Bun.file(
+      path.join(modsDir, "my-agents/main.js"),
+    ).text();
+    const instrumented = `${rawMain
+      .replace('from "gpui-kit"', 'from "./gpui-kit.js"')
+      .replace('from "gpui-base"', 'from "./gpui-base.js"')
+      .replace(
+        'from "herdr"',
+        'from "./herdr.js"',
+      )}\nexport { encodeStatusOverride, parseStatusOverride, resolveStatusOverride, setStatusOverride };\n`;
+
+    await Bun.write(
+      path.join(tempDir, "gpui-kit.js"),
+      "export class View {} export const div = () => ({}); export const image = () => ({}); export const svg = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "gpui-base.js"),
+      "export const v_flex = () => ({}); export const h_flex = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "herdr.js"),
+      [
+        "const store = new Map();",
+        "export const hcCalls = [];",
+        "export const agents = () => [];",
+        "export const terminals = () => [];",
+        "export const panes = () => [];",
+        "export const focused = () => null;",
+        "export const spaces = () => [];",
+        "export const run = () => null;",
+        "export const theme = () => ({});",
+        "export const shared = (k) => store.get(k);",
+        "export const setShared = (k, v) => store.set(k, v);",
+        "export const setAgentOrder = () => null;",
+        "export const openOverlay = () => null;",
+        "export const closeOverlay = () => null;",
+        "export const props = () => ({});",
+        "export const window = () => ({ platform: 'windows' });",
+        "export const layout = () => ({});",
+        "export const nextCommand = () => new Promise(() => {});",
+        "export const checking = () => true;",
+        "export const exec = () => Promise.resolve({ code: 1, stdout: '', stderr: '' });",
+        "export const hc = (args) => { hcCalls.push(args); return Promise.resolve({ code: 0, stdout: '', stderr: '' }); };",
+      ].join("\n"),
+    );
+    await Bun.write(path.join(tempDir, "main.js"), instrumented);
+
+    const runnerPath = path.join(tempDir, "runner.js");
+    await Bun.write(
+      runnerPath,
+      [
+        "import { hcCalls } from './herdr.js';",
+        "import { encodeStatusOverride, resolveStatusOverride, setStatusOverride } from './main.js';",
+        "const agent = { address: 'karpathy/t67', status: 'blocked', since: 1000 };",
+        "const term = { address: 'karpathy/t67', status: 'error', turn: 214, status_ms: 1000, labels: {} };",
+        "await setStatusOverride(agent.address, 'idle', term, agent);",
+        "export const optimistic = resolveStatusOverride(agent, term);",
+        "const encoded = encodeStatusOverride('idle', term, agent);",
+        "const syncedTerm = { ...term, labels: { 'herdr.status-override': encoded } };",
+        "export const synced = resolveStatusOverride(agent, syncedTerm);",
+        "export const afterTurn = resolveStatusOverride(agent, { ...syncedTerm, turn: 215 });",
+        "export const afterRawChange = resolveStatusOverride({ ...agent, status: 'working' }, { ...syncedTerm, status: 'working' });",
+        "await setStatusOverride(agent.address, null, syncedTerm, agent);",
+        "export const afterReset = resolveStatusOverride(agent, syncedTerm);",
+        "export const recordedHc = [...hcCalls];",
+      ].join("\n"),
+    );
+
+    const mod: unknown = await import(pathToFileURL(runnerPath).href);
+    const ResolvedSchema = z.object({
+      status: z.string().nullable(),
+      forced: z.boolean(),
+      staleLabel: z.boolean(),
+    });
+    const parsed = z
+      .object({
+        optimistic: ResolvedSchema,
+        synced: ResolvedSchema,
+        afterTurn: ResolvedSchema,
+        afterRawChange: ResolvedSchema,
+        afterReset: ResolvedSchema,
+        recordedHc: z.array(z.array(z.string())),
+      })
+      .parse(mod);
+
+    expect(parsed.optimistic).toEqual({
+      status: "idle",
+      forced: true,
+      staleLabel: false,
+    });
+    expect(parsed.synced).toEqual({
+      status: "idle",
+      forced: true,
+      staleLabel: false,
+    });
+    expect(parsed.afterTurn).toEqual({
+      status: "blocked",
+      forced: false,
+      staleLabel: true,
+    });
+    expect(parsed.afterRawChange).toEqual({
+      status: "working",
+      forced: false,
+      staleLabel: true,
+    });
+    expect(parsed.afterReset).toEqual({
+      status: "blocked",
+      forced: false,
+      staleLabel: false,
+    });
+    expect(parsed.recordedHc).toEqual([
+      ["label", "karpathy/t67", "herdr.status-override=idle|error|214|1000"],
+      ["label", "karpathy/t67", "herdr.status-override="],
+    ]);
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+});

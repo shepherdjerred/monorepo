@@ -93,6 +93,77 @@ function findAgentPane(tabId, all = terminals(), ps = panes()) {
   );
 }
 
+const STATUS_CHOICES = [
+  { id: "blocked", label: "Needs you", tone: "blocked" },
+  { id: "done", label: "Done", tone: "done" },
+  { id: "working", label: "Working", tone: "working" },
+  { id: "idle", label: "Idle", tone: "muted" },
+];
+const STATUS_LABEL = Object.fromEntries(
+  STATUS_CHOICES.map((s) => [s.id, s.label]),
+);
+const OVERRIDE_LABEL = "herdr.status-override";
+const OVERRIDE_PENDING_KEY = "agents.statusOverridesPending";
+
+function activeStatusOverride(address) {
+  const term = terminals().find((k) => k.address === address);
+  const agent = agents().find((a) => a.address === address);
+  const labelVal = term?.labels?.[OVERRIDE_LABEL] || null;
+  const pending = shared(OVERRIDE_PENDING_KEY)?.[address];
+  const rawVal =
+    pending && Date.now() - pending.at < 8000 && pending.value !== labelVal
+      ? pending.value
+      : labelVal;
+  if (typeof rawVal !== "string" || !rawVal) return null;
+  const parts = rawVal.split("|");
+  if (parts.length !== 4) return null;
+  const [status, fromRaw, fromTurn, fromMs] = parts;
+  if (!(status in STATUS_LABEL)) return null;
+  const curRaw =
+    typeof term?.status === "string"
+      ? term.status
+      : (term?.status?.state ?? agent?.status ?? "");
+  const curTurn = term?.turn == null ? "" : String(term.turn);
+  const curMs =
+    term?.status_ms != null
+      ? String(term.status_ms)
+      : agent?.since != null
+        ? String(agent.since)
+        : "";
+  return curRaw === fromRaw && curTurn === fromTurn && curMs === fromMs
+    ? status
+    : null;
+}
+
+function writeStatusOverride(address, forced) {
+  const term = terminals().find((k) => k.address === address);
+  const agent = agents().find((a) => a.address === address);
+  let encoded = null;
+  if (forced && forced in STATUS_LABEL) {
+    const raw =
+      typeof term?.status === "string"
+        ? term.status
+        : (term?.status?.state ?? agent?.status ?? "");
+    const turn = term?.turn == null ? "" : String(term.turn);
+    const ms =
+      term?.status_ms != null
+        ? String(term.status_ms)
+        : agent?.since != null
+          ? String(agent.since)
+          : "";
+    encoded = `${forced}|${raw}|${turn}|${ms}`;
+  }
+  const pending = shared(OVERRIDE_PENDING_KEY);
+  const next = pending && typeof pending === "object" ? { ...pending } : {};
+  next[address] = { value: encoded, at: Date.now() };
+  setShared(OVERRIDE_PENDING_KEY, next);
+  const arg = encoded ? `${OVERRIDE_LABEL}=${encoded}` : `${OVERRIDE_LABEL}=`;
+  void hc(["label", address, arg]).then((r) => {
+    if (r.code !== 0)
+      notify({ title: "Could not save status override", level: "error" });
+  });
+}
+
 const PRIORITIES = [
   { id: "p0", label: "P0", tone: "blocked" },
   { id: "p1", label: "P1", tone: "working" },
@@ -308,6 +379,7 @@ function items(p, git) {
     case "agent": {
       const pinned = isPinned(tg.address);
       const pri = PRIORITIES.find((k) => k.id === priorityOf(tg.address));
+      const forced = activeStatusOverride(tg.address);
       const allPanes = panes();
       const tabPanes = tg.tab
         ? allPanes.filter((k) => k.tab === tg.tab).length
@@ -338,6 +410,11 @@ function items(p, git) {
         [
           pri ? `Priority: ${pri.label}…` : "Set priority…",
           "priority",
+          { address: tg.address },
+        ],
+        [
+          forced ? `Status: ${STATUS_LABEL[forced]}…` : "Set status…",
+          "status",
           { address: tg.address },
         ],
         ...(git && tg.space
@@ -403,6 +480,7 @@ function menuIcon(command, args) {
   if (command === "takeover") return "mods/my-takeover/takeover.svg";
   if (command === "migrate") return "mods/workspace-chrome/server.svg";
   if (command === "priority") return "mods/my-agents/flag.svg";
+  if (command === "status") return "mods/workspace-chrome/circle-check.svg";
   if (command === "terminal.pin")
     return `mods/workspace-chrome/${args?.pinned === false ? "pin-off" : "pin"}.svg`;
   const name =
@@ -500,6 +578,7 @@ export default class Menu extends View {
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
     this.priorityScroll = ScrollHandle.new();
+    this.statusScroll = ScrollHandle.new();
     this.action = null;
     this.busy = false;
     this.error = null;
@@ -540,6 +619,23 @@ export default class Menu extends View {
     closeOverlay(props()?.overlay);
   }
 
+  statusChoices(address) {
+    const forced = activeStatusOverride(address);
+    return [
+      ...STATUS_CHOICES,
+      ...(forced ? [{ id: null, label: "Reset to live", tone: "dim" }] : []),
+    ];
+  }
+
+  chooseStatus(i) {
+    const address = props()?.target?.address;
+    const pick = this.statusChoices(address)[i];
+    if (!address || !pick) return;
+    const current = activeStatusOverride(address);
+    writeStatusOverride(address, current === pick.id ? null : pick.id);
+    closeOverlay(props()?.overlay);
+  }
+
   choose(it, cx) {
     const p = props();
     if (!it) return;
@@ -549,6 +645,16 @@ export default class Menu extends View {
       this.sub = "priority";
       this.at = Math.max(0, idx);
       this.priorityScroll.scroll_to_item(this.at + 1);
+      cx.notify();
+      return;
+    }
+    if (it[1] === "status") {
+      const current = activeStatusOverride(it[2].address);
+      const choices = this.statusChoices(it[2].address);
+      const idx = choices.findIndex((s) => s.id === current);
+      this.sub = "status";
+      this.at = Math.max(0, idx);
+      this.statusScroll.scroll_to_item(this.at + 1);
       cx.notify();
       return;
     }
@@ -906,12 +1012,88 @@ export default class Menu extends View {
       );
   }
 
+  renderStatus(t) {
+    const address = props()?.target?.address;
+    const current = activeStatusOverride(address);
+    const choices = this.statusChoices(address);
+    return v_flex()
+      .id("menu")
+      .track_focus(this.handle)
+      .w_full()
+      .h(Math.min(menuHeight(props()), choices.length * 30 + 36))
+      .min_h(0)
+      .overflow_y_scrollbar()
+      .track_scroll(this.statusScroll)
+      .p(5)
+      .bg(t.popover)
+      .text_size(12.8)
+      .on_key_down((e, cx) => {
+        if (e.key === "down") this.at = (this.at + 1) % choices.length;
+        else if (e.key === "up")
+          this.at = (this.at + choices.length - 1) % choices.length;
+        else if (e.key === "enter") return this.chooseStatus(this.at);
+        else if (e.key === "escape" || e.key === "left") {
+          this.sub = null;
+          this.at = 0;
+        } else return;
+        this.statusScroll.scroll_to_item(this.at + 1);
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .child(
+        h_flex()
+          .id("status-back")
+          .px(8)
+          .pt(4)
+          .pb(6)
+          .gap(5)
+          .items_center()
+          .text_size(11)
+          .text_color(t.dim)
+          .cursor_pointer()
+          .hover((s) => s.text_color(t.foreground))
+          .on_click((_e, cx) => {
+            this.sub = null;
+            this.at = 0;
+            cx.notify();
+          })
+          .child(svg("mods/workspace-chrome/chevron-left.svg").size(11))
+          .child("Status"),
+      )
+      .children(
+        choices.map((s, i) =>
+          h_flex()
+            .id(`st-${s.id ?? "reset"}`)
+            .h(30)
+            .flex_none()
+            .px(8)
+            .gap(9)
+            .rounded(7)
+            .items_center()
+            .text_color(t[s.tone] ?? t.foreground)
+            .when(i === this.at, (el) => el.bg(t.selected))
+            .hover((el) => el.bg(t.hover))
+            .on_click(() => this.chooseStatus(i))
+            .child(div().flex_1().child(s.label))
+            .when(current === s.id, (el) =>
+              el.child(
+                svg("mods/workspace-chrome/check.svg")
+                  .size(14)
+                  .flex_none()
+                  .text_color(t.foreground),
+              ),
+            ),
+        ),
+      );
+  }
+
   render() {
     const t = theme();
     const p = props();
     if (p?.tab === "rename-agent" || p?.tab === "restart-agent")
       return this.renderAgentAction(t, p);
     if (this.sub === "priority") return this.renderPriority(t);
+    if (this.sub === "status") return this.renderStatus(t);
     const list = items(p, this.git);
     const separators = list.filter((_item, i) => separates(list, i)).length;
     return v_flex()
