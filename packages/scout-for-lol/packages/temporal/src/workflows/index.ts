@@ -1,7 +1,7 @@
 import type {
   InteractiveOutcome,
   ScoutBackgroundJobInput,
-  ScoutDetachedWorkInput,
+  ScoutChampionMasteryRefreshInput,
   ScoutIngestionReconciliationInput,
   ScoutInitialHistoryInput,
   ScoutExploreHistoryInput,
@@ -49,7 +49,7 @@ import { scoutExploreHistoryWorkflow as exploreHistory } from "./background.ts";
 import { scoutExploreTimelineWorkflow as exploreTimeline } from "./background.ts";
 import { scoutIngestionReconciliationWorkflow as ingestionReconciliation } from "./background.ts";
 import { scoutBackgroundJobWorkflow as backgroundJob } from "./background.ts";
-import { scoutDetachedWorkWorkflow as detachedWork } from "./background.ts";
+import { scoutChampionMasteryRefreshWorkflow as championMasteryRefresh } from "./background.ts";
 import { scoutReportLakeWorkflow as reportLake } from "./reports.ts";
 import { scoutReportRunWorkflow as reportRun } from "./reports.ts";
 import { scoutReportScheduleReconcilerWorkflow as reportScheduleReconciler } from "./reports.ts";
@@ -92,14 +92,6 @@ import type {
   ScoutRankRefreshResult,
 } from "#src/rank-refresh-contracts.ts";
 import { scoutSilentPostmatchBackfillWorkflow as silentPostmatchBackfill } from "./silent-postmatch-backfill.ts";
-import {
-  scoutCustomOperationWorkflow as customOperation,
-  scoutCustomPublicationWorkflow as customPublication,
-} from "./customs.ts";
-import type {
-  ScoutCustomOperationInput,
-  ScoutCustomPublicationInput,
-} from "#src/customs-contracts.ts";
 
 export async function scoutInitialHistoryWorkflow(
   input: ScoutInitialHistoryInput,
@@ -149,10 +141,10 @@ export async function scoutBackgroundJobWorkflow(
   return await backgroundJob(input);
 }
 
-export async function scoutDetachedWorkWorkflow(
-  input: ScoutDetachedWorkInput,
+export async function scoutChampionMasteryRefreshWorkflow(
+  input: ScoutChampionMasteryRefreshInput,
 ): Promise<ScoutWorkflowStatus> {
-  return await detachedWork(input);
+  return await championMasteryRefresh(input);
 }
 
 export async function scoutReportLakeWorkflow(
@@ -267,16 +259,4 @@ export async function scoutSilentPostmatchBackfillWorkflow(
   input: ScoutSilentPostmatchBackfillInputEnvelope,
 ): Promise<ScoutSilentPostmatchBackfillResultEnvelope> {
   return await silentPostmatchBackfill(input);
-}
-
-export async function scoutCustomOperationWorkflow(
-  input: ScoutCustomOperationInput,
-): Promise<void> {
-  await customOperation(input);
-}
-
-export async function scoutCustomPublicationWorkflow(
-  input: ScoutCustomPublicationInput,
-): Promise<void> {
-  await customPublication(input);
 }

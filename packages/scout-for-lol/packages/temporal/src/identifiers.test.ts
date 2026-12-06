@@ -15,6 +15,7 @@ import {
   scoutRenamedWorkflowType,
   scoutPreRenameActivityType,
   scoutChallengeRunRecomputeWorkflowId,
+  scoutChampionMasteryRefreshWorkflowId,
   scoutDuelSeriesWorkflowId,
   scoutCoachReviewWorkflowId,
   scoutHallBaselineWorkflowId,
@@ -109,6 +110,12 @@ describe("Scout Temporal identifiers", () => {
     expect(scoutDuelSeriesWorkflowId("dev", "series_123")).toBe(
       "scout-dev-duel-series-series_123",
     );
+    expect(
+      scoutChampionMasteryRefreshWorkflowId("prod", "puuid_123", 1_700_000_000),
+    ).toBe("scout-prod-champion-mastery:puuid_123:1700000000");
+    expect(
+      scoutChampionMasteryRefreshWorkflowId("beta", "puuid_123", undefined),
+    ).toBe("scout-beta-champion-mastery:puuid_123:missing");
   });
 });
 

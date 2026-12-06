@@ -492,16 +492,15 @@ unless a tool explicitly selects or summarizes them.
 
 `src/durable/match/` holds the typed services the per-match pipeline shares:
 the receipt evidence vocabulary (`receipt-evidence.ts`), the notification
-intent keys (`delivery-intents.ts`), the
-`ScoutWorkflowStart` request record (`workflow-start-facts.ts`), intent expiry
+intent keys (`delivery-intents.ts`), intent expiry
 and audience retirement, and the tracked-account association builder
 (`archive-facts.ts`). The durable tables they write are `MatchObservation`,
 `MatchTrackedAccount`, `MatchProcessingReceipt`, `MatchNotificationIntent` and
 `ScoutWorkflowStart`.
 
 Writes that RECORD an effect decided elsewhere go through the fail-open
-boundary in `durable-facts.ts`: the `ScoutWorkflowStart` request rows and the
-receipted lake staging. A recorder outage
+boundary in `durable-facts.ts` (`raw-archive` and `lake-staging` receipted
+projection). A recorder outage
 can never throw into the effect it describes. Writes the pipeline decides from
 are strict instead; see [The per-match core](#the-per-match-core).
 An effect's at-most-once guard is its own durable record: a guarded match
@@ -724,17 +723,13 @@ call site and only the new branch remains. There is no waiting period. The depre
 gate stood, so a rollback to the previous bundle replays histories the new one
 records. A later release removes the `deprecatePatch` call.
 
-The deprecated gates are the post-match ownership retirement marker
-(`workflows/retired-ownership.ts` in the Scout Temporal package), the
-generation rename, the prematch delivery and maintenance tails, the post-match
-intent mint, chunked discovery dispatch, the dispatcher's Riot watermark
-bypass, the initial-history pending-request fix, the Workflow UI
-current-details marker, and explicit dispatch ordering. Four beta-only gates
-are deprecated in beta and never reached in prod: background history dispatch,
-the discovered-history anchor, match evidence preparation, and archive-only
-matches without tournament effects. `match-replay.test.ts`,
-`evidence-recovery.test.ts` and the dispatcher tests record each one and
-replay it both as recorded and as the gated release recorded it.
+The remaining deprecated gates cover the generation rename, the dispatcher's
+Riot watermark bypass, the initial-history pending-request fix, the Workflow UI
+current-details marker, and the four beta-only evidence-recovery gates
+(background history dispatch, the discovered-history anchor, match evidence
+preparation, and archive-only matches without tournament effects).
+`match-replay.test.ts`, `evidence-recovery.test.ts` and the dispatcher tests
+record and replay active histories.
 
 ### The effect fence
 
@@ -2337,9 +2332,7 @@ binding still project a result onto a custom game that was already bound, but
 no snapshot is broadcast anywhere.
 
 The `scoutCustomOperationWorkflow` and `scoutCustomPublicationWorkflow` types
-stay registered because the ingestion-reconciliation Workflow still references
-them. The backend no longer produces either child or registers their
-Activities, so neither can start.
+and their reconciliation loops have been removed.
 
 The scoped privacy command refuses an active night or pending voice work:
 

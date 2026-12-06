@@ -30,10 +30,6 @@ import {
 } from "./index.ts";
 import { SCOUT_DISPATCH_RIOT_BYPASSES_WATERMARK_PATCH } from "./client-match-dispatch.ts";
 import {
-  SCOUT_DISCOVERY_BATCHED_DISPATCH_PATCH,
-  SCOUT_DISPATCH_EXPLICIT_ORDERING_PATCH,
-} from "./shared-match-dispatch.ts";
-import {
   SCOUT_DISCOVERED_HISTORY_ANCHOR_PATCH,
   SCOUT_HISTORY_DISPATCH_BACKGROUND_PATCH,
 } from "./evidence/dispatch.ts";
@@ -940,14 +936,9 @@ test("chunks a 108-match discovery and waits for every acknowledgement before ma
     ]),
   ).toEqual({});
 
-  // The retired gates' markers are still recorded, deprecated, and a history
-  // the gated release recorded replays through them.
-  await expectRetiredGatesReplay(
+  await Worker.runReplayHistory(
+    { workflowsPath: new URL("index.ts", import.meta.url).pathname },
     discoveryHistory,
-    [
-      SCOUT_DISPATCH_EXPLICIT_ORDERING_PATCH,
-      SCOUT_DISCOVERY_BATCHED_DISPATCH_PATCH,
-    ],
     discoveryId,
   );
 }, 120_000);

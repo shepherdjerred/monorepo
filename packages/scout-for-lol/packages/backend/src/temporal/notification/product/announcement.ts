@@ -48,11 +48,6 @@ export const ProductAnnouncementEffectSchema = z.discriminatedUnion("kind", [
     occurredAt: IsoInstantSchema,
   }),
   z.strictObject({
-    kind: z.literal("customs-recruitment"),
-    nightId: z.uuid(),
-    generation: z.int().nonnegative(),
-  }),
-  z.strictObject({
     kind: z.literal("outreach"),
     auditId: z.int().positive(),
     installedAt: IsoInstantSchema,

@@ -40,23 +40,6 @@ export async function afterProductAnnouncementDelivered(
             },
           });
         break;
-      case "customs-recruitment":
-        if (stored.messageId === null)
-          throw new Error(
-            "A delivered recruitment announcement needs its message ID",
-          );
-        await db.customNight.updateMany({
-          where: {
-            id: effect.nightId,
-            recruitmentGeneration: effect.generation,
-            recruitmentMessageId: null,
-          },
-          data: {
-            recruitmentMessageId: stored.messageId,
-            revision: { increment: 1 },
-          },
-        });
-        break;
       case "outreach":
         await db.dmAuditLog.update({
           where: { id: effect.auditId },

@@ -167,7 +167,7 @@ type BackgroundActivities = Pick<
   | "importExploreTimelines"
   | "reconcileIngestion"
   | "runBackgroundJob"
-  | "runDetachedBackgroundWork"
+  | "refreshChampionMastery"
   | "drainReportScheduleOutbox"
   | "runReport"
   | "refreshDuelSeries"
@@ -181,7 +181,6 @@ type BackgroundActivities = Pick<
 type LakeActivities = Pick<
   ScoutTemporalActivities,
   | "runReportLakeJob"
-  | "runDetachedLakeWork"
   | "runHallBaseline"
   | "recomputeChallengeRunPage"
   | "markChallengeRunRecomputeFailure"

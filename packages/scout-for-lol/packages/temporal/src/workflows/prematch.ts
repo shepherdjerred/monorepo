@@ -1,10 +1,4 @@
-import {
-  deprecatePatch,
-  patched,
-  isCancellation,
-  log,
-  startChild,
-} from "@temporalio/workflow";
+import { patched, isCancellation, log, startChild } from "@temporalio/workflow";
 import {
   ApplicationFailure,
   WorkflowExecutionAlreadyStartedError,
@@ -90,10 +84,6 @@ export async function scoutPrematchDiscoveryWorkflow(
     }
   }
 
-  // The maintenance tail's retired gate: every retained poll recorded it.
-  // `deprecatePatch` keeps the marker here so a rollback to a bundle that
-  // still gates on it replays this history.
-  deprecatePatch(SCOUT_PREMATCH_MAINTENANCE_PATCH);
   setWorkflowPhase("**Phase:** running prematch maintenance");
   await realtimePipelineActivities(input.stage).runPrematchMaintenance({
     stage: input.stage,
@@ -210,15 +200,6 @@ export async function scoutPrematchGameWorkflow(
   const observedSomething =
     archive.artifacts.length > 0 || plan.notificationIntentKeys.length > 0;
 
-  // The delivery block's retired gate: every retained game recorded it.
-  // `deprecatePatch` keeps the marker here so a rollback to a bundle that
-  // still gates on it replays this history.
-  deprecatePatch(SCOUT_PREMATCH_DELIVERY_PATCH);
-  // The free-Dares patch retired the market-opening step; every retained
-  // history recorded this marker, so `deprecatePatch` preserves replay.
-  if (observedSomething) {
-    deprecatePatch("scout-free-dares-v1");
-  }
   const { notifications } = await startMatchFanOutChildren(
     input.stage,
     children,
@@ -243,20 +224,6 @@ export async function scoutPrematchGameWorkflow(
     childrenStarted: { notifications },
   });
 }
-
-/**
- * The retired patch that gave the per-game core its markets and its
- * notification children. Recorded histories name this id; never rename it.
- * Remove the `deprecatePatch` call in a release after this one.
- */
-export const SCOUT_PREMATCH_DELIVERY_PATCH = "scout-v2-prematch-delivery";
-
-/**
- * The retired patch that gave discovery its maintenance tail. Recorded
- * histories name this id; never rename it. Remove the `deprecatePatch` call
- * in a release after this one.
- */
-export const SCOUT_PREMATCH_MAINTENANCE_PATCH = "scout-v2-prematch-maintenance";
 
 /**
  * The patch that gave the per-game core its live-roster recent-form step.

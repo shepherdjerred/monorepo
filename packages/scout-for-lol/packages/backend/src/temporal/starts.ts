@@ -3,18 +3,19 @@ import {
   WorkflowIdConflictPolicy,
   WorkflowIdReusePolicy,
   type WorkflowHandle,
-  type WorkflowHandleWithFirstExecutionRunId,
   type WorkflowStartOptions,
 } from "@temporalio/client";
 import type { Client } from "@temporalio/client";
+import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import type { scoutExploreHistoryWorkflow } from "@scout-for-lol/temporal/workflows";
 import type { scoutExploreTimelineWorkflow } from "@scout-for-lol/temporal/workflows";
 import {
   SCOUT_WORKFLOW_NAMES,
+  ScoutChampionMasteryRefreshInputSchema,
+  scoutChampionMasteryRefreshWorkflowId,
   scoutIngestionReconciliationGatewayReadyWorkflowId,
   scoutExploreHistoryWorkflowId,
   scoutExploreTimelineWorkflowId,
-  scoutDetachedWorkWorkflowId,
   scoutInteractiveWorkflowId,
   scoutReportScheduleReconcilerWorkflowId,
   scoutHallBaselineWorkflowId,
@@ -22,10 +23,10 @@ import {
   scoutDuelSeriesWorkflowId,
   scoutCoachReviewWorkflowId,
   scoutTaskQueues,
+  type ScoutChampionMasteryRefreshInput,
   type ScoutIngestionReconciliationInput,
   type ScoutExploreHistoryInput,
   type ScoutExploreTimelineInput,
-  type ScoutDetachedWorkInput,
   type ScoutInteractiveRunInput,
   type ScoutReportRunInput,
   type ScoutStage,
@@ -43,6 +44,7 @@ import {
 } from "@scout-for-lol/temporal/execution-metadata";
 import configuration from "#src/configuration.ts";
 import { createLogger } from "#src/logger.ts";
+import { currentScoutTemporalSupervisor } from "./runtime.ts";
 
 const logger = createLogger("temporal-starts");
 
@@ -161,30 +163,72 @@ export async function startScoutExploreTimeline(
 }
 
 /**
- * Returns the narrower handle the client actually produces: `start` carries
- * the first execution's run id, which the durable workflow-start record stores
- * as its acceptance evidence.
+ * Start a deduplicated background refresh of a stale or missing champion
+ * mastery snapshot. Keying the Workflow ID by the observed `fetchedAt`
+ * timestamp means a later stale version gets a new ID once refreshed, while
+ * `ALLOW_DUPLICATE_FAILED_ONLY` retries a failed refresh on the next visit.
  */
-export async function startScoutDetachedWork(
-  client: Client,
-  input: ScoutDetachedWorkInput,
-): Promise<WorkflowHandleWithFirstExecutionRunId> {
-  return await client.workflow.start(SCOUT_WORKFLOW_NAMES.detachedWork, {
-    ...IDEMPOTENT_START_POLICIES,
-    workflowId: scoutDetachedWorkWorkflowId(
-      input.stage,
-      input.kind,
-      input.workId,
-    ),
-    taskQueue: scoutTaskQueues(input.stage).workflow,
-    args: [input],
-    ...startMetadata(
-      input.stage,
-      "workflow",
-      "Run detached Scout work",
-      "Runs one durable Scout background or report-lake operation.",
-    ),
+export async function startScoutChampionMasteryRefresh(
+  client: ScoutWorkflowStarter,
+  input: ScoutChampionMasteryRefreshInput,
+  fetchedAt: Date | undefined,
+): Promise<void> {
+  const workflowId = scoutChampionMasteryRefreshWorkflowId(
+    input.stage,
+    input.puuid,
+    fetchedAt?.getTime(),
+  );
+  try {
+    await client.workflow.start(SCOUT_WORKFLOW_NAMES.championMasteryRefresh, {
+      ...RESTART_FAILED_START_POLICIES,
+      workflowId,
+      taskQueue: scoutTaskQueues(input.stage).workflow,
+      args: [input],
+      ...startMetadata(
+        input.stage,
+        "api",
+        "Refresh champion mastery snapshot",
+        "Refreshes one stale or missing champion mastery snapshot from Riot.",
+      ),
+    });
+  } catch (error: unknown) {
+    if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
+    logger.debug("Champion mastery refresh already exists for snapshot", {
+      workflowId,
+    });
+  }
+}
+
+export async function enqueueChampionMasteryRefresh(input: {
+  puuid: LeaguePuuid;
+  region: string;
+  fetchedAt: Date | undefined;
+}): Promise<void> {
+  const parsed = ScoutChampionMasteryRefreshInputSchema.parse({
+    stage: configuration.environment,
+    puuid: input.puuid,
+    region: input.region,
   });
+  const supervisor = currentScoutTemporalSupervisor();
+  if (supervisor === undefined) {
+    logger.warn(
+      "Skipping champion mastery refresh while Temporal supervisor is unavailable",
+      { puuid: parsed.puuid },
+    );
+    return;
+  }
+  try {
+    await startScoutChampionMasteryRefresh(
+      supervisor.client(),
+      parsed,
+      input.fetchedAt,
+    );
+  } catch (error) {
+    logger.warn("Champion mastery refresh start was not accepted", {
+      puuid: parsed.puuid,
+      error,
+    });
+  }
 }
 
 /**

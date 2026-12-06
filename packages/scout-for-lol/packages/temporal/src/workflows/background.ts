@@ -13,13 +13,13 @@ import {
 import { WorkflowExecutionAlreadyStartedError } from "@temporalio/common";
 import {
   ScoutBackgroundJobInputSchema,
-  ScoutDetachedWorkInputSchema,
+  ScoutChampionMasteryRefreshInputSchema,
   ScoutIngestionReconciliationInputSchema,
   ScoutInitialHistoryInputSchema,
   ScoutExploreHistoryInputSchema,
   ScoutExploreTimelineInputSchema,
   type ScoutBackgroundJobInput,
-  type ScoutDetachedWorkInput,
+  type ScoutChampionMasteryRefreshInput,
   type ScoutIngestionReconciliationInput,
   type ScoutInitialHistoryInput,
   type ScoutExploreHistoryInput,
@@ -32,7 +32,6 @@ import { backgroundActivities } from "./activity-options.ts";
 import { lakeActivities } from "./activity-options.ts";
 import {
   scoutInitialHistoryWorkflowId,
-  scoutDetachedWorkWorkflowId,
   scoutInteractiveWorkflowId,
   scoutTaskQueues,
 } from "#src/identifiers.ts";
@@ -204,41 +203,7 @@ export async function scoutIngestionReconciliationWorkflow(
     input.stage,
     reconciliation.initialHistoryPuuids,
   );
-  await startDetachedChildren(input.stage, reconciliation.detachedWorks);
   await startInteractiveChildren(input.stage, reconciliation.interactiveRuns);
-  // Old Activity results contain neither field, so replay issues no new
-  // commands. New producers remain disabled until every routed bundle knows
-  // these types and the gateway Activity queue is ready.
-  for (const operationId of reconciliation.customOperations ?? []) {
-    try {
-      await startChild(scoutCustomOperationWorkflow, {
-        workflowId: scoutCustomOperationWorkflowId(input.stage, operationId),
-        workflowIdReusePolicy: "ALLOW_DUPLICATE_FAILED_ONLY",
-        taskQueue: scoutTaskQueues(input.stage).workflow,
-        parentClosePolicy: "ABANDON",
-        args: [{ stage: input.stage, operationId }],
-      });
-    } catch (error) {
-      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
-    }
-  }
-  for (const publication of reconciliation.customPublications ?? []) {
-    try {
-      await startChild(scoutCustomPublicationWorkflow, {
-        workflowId: scoutCustomPublicationWorkflowId(
-          input.stage,
-          publication.nightId,
-          publication.revision,
-        ),
-        workflowIdReusePolicy: "ALLOW_DUPLICATE_FAILED_ONLY",
-        taskQueue: scoutTaskQueues(input.stage).workflow,
-        parentClosePolicy: "ABANDON",
-        args: [{ stage: input.stage, ...publication }],
-      });
-    } catch (error) {
-      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
-    }
-  }
   // A command added after the existing ones: an execution that began before
   // this deploy replays without it.
   if (patched("scout-coach-review-reconcile-v1")) {
@@ -266,25 +231,6 @@ async function startInitialHistoryChildren(
       await getExternalWorkflowHandle(
         scoutInitialHistoryWorkflowId(stage, puuid),
       ).signal(requestInitialHistoryRunSignal);
-    }
-  }
-}
-
-async function startDetachedChildren(
-  stage: ScoutDetachedWorkInput["stage"],
-  works: readonly DetachedWork[],
-): Promise<void> {
-  for (const work of works) {
-    try {
-      await startChild(scoutDetachedWorkWorkflow, {
-        workflowId: scoutDetachedWorkWorkflowId(stage, work.kind, work.workId),
-        workflowIdReusePolicy: "ALLOW_DUPLICATE_FAILED_ONLY",
-        taskQueue: scoutTaskQueues(stage).workflow,
-        parentClosePolicy: "ABANDON",
-        args: [{ stage, kind: work.kind, workId: work.workId }],
-      });
-    } catch (error) {
-      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
     }
   }
 }
@@ -317,11 +263,6 @@ type InteractiveRun = {
   readonly databaseRunId: string;
 };
 
-type DetachedWork = {
-  readonly kind: ScoutDetachedWorkInput["kind"];
-  readonly workId: string;
-};
-
 export async function scoutBackgroundJobWorkflow(
   rawInput: ScoutBackgroundJobInput,
 ): Promise<ScoutWorkflowStatus> {
@@ -332,20 +273,12 @@ export async function scoutBackgroundJobWorkflow(
   return "completed";
 }
 
-export async function scoutDetachedWorkWorkflow(
-  rawInput: ScoutDetachedWorkInput,
+export async function scoutChampionMasteryRefreshWorkflow(
+  rawInput: ScoutChampionMasteryRefreshInput,
 ): Promise<ScoutWorkflowStatus> {
   const raw: unknown = rawInput;
-  const input = ScoutDetachedWorkInputSchema.parse(raw);
-  setWorkflowPhase("**Phase:** running detached work");
-  await backgroundActivities(input.stage).runDetachedBackgroundWork(input);
+  const input = ScoutChampionMasteryRefreshInputSchema.parse(raw);
+  setWorkflowPhase("**Phase:** refreshing champion mastery snapshot");
+  await backgroundActivities(input.stage).refreshChampionMastery(input);
   return "completed";
 }
-import {
-  scoutCustomOperationWorkflow,
-  scoutCustomPublicationWorkflow,
-} from "./customs.ts";
-import {
-  scoutCustomOperationWorkflowId,
-  scoutCustomPublicationWorkflowId,
-} from "#src/customs-contracts.ts";

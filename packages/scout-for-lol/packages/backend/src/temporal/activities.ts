@@ -1,8 +1,3 @@
-import {
-  classifyLlmProviderIssue,
-  providerForError,
-  recordProviderIssue,
-} from "#src/alerts/provider-metrics.ts";
 import { PermanentImportError } from "#src/league/initial-history/errors.ts";
 import { createScoutBackgroundActivities } from "#src/temporal/background-activities.ts";
 import { runBackgroundJobByKind } from "#src/temporal/background-jobs.ts";
@@ -18,9 +13,6 @@ import {
   scheduleReconciliationEnabled,
 } from "./activity-runtime.ts";
 import type { ScoutTemporalActivityGroups } from "./connected-runtime.ts";
-type DetachedWorkInput = Parameters<
-  ScoutTemporalActivityGroups["background"]["runDetachedBackgroundWork"]
->[0];
 async function drainScoutSupportJobs(): Promise<void> {
   const { drainSupportJobs } = await import("#src/support/jobs.ts");
   const { collectUnsentExploreAttachments } =
@@ -29,46 +21,6 @@ async function drainScoutSupportJobs(): Promise<void> {
   // Abandoned Explore uploads queue DELETE_OBJECT jobs the drain then runs.
   await collectUnsentExploreAttachments(prisma);
   await drainSupportJobs();
-}
-
-export function providerQuotaApplicationFailure(
-  error: unknown,
-): ApplicationFailure | null {
-  if (classifyLlmProviderIssue(error) !== "quota") return null;
-  return ApplicationFailure.nonRetryable(
-    error instanceof Error ? error.message : String(error),
-    "ProviderQuotaExhausted",
-  );
-}
-
-async function runDetachedWork(input: DetachedWorkInput): Promise<void> {
-  try {
-    await heartbeatWhile(
-      { kind: input.kind, workId: input.workId, phase: "running" },
-      async () => {
-        const { executeScoutTemporalWork } =
-          await import("#src/temporal/work-store.ts");
-        await executeScoutTemporalWork(input, Context.current().info.attempt);
-      },
-    );
-  } catch (error) {
-    const quotaFailure = providerQuotaApplicationFailure(error);
-    if (quotaFailure !== null) {
-      recordProviderIssue({
-        app: "scout-for-lol",
-        provider: providerForError(error),
-        kind: "quota",
-        source: "detached_work",
-      });
-      throw quotaFailure;
-    }
-    throw error;
-  }
-  Context.current().heartbeat({
-    kind: input.kind,
-    workId: input.workId,
-    phase: "complete",
-  });
 }
 
 function createInteractiveActivities(): ScoutTemporalActivityGroups["interactive"] {
@@ -170,8 +122,6 @@ function createBackgroundActivities(): ScoutTemporalActivityGroups["background"]
             await import("#src/reports/discord-dispatcher.ts");
           await reconcileReportDeliveries();
           const { prisma } = await import("#src/database/index.ts");
-          const { findQueuedScoutTemporalWork } =
-            await import("#src/temporal/work-store.ts");
           const jobs = await prisma.initialMatchHistoryImport.findMany({
             where: {
               phase: { in: ["queued", "matches", "rank", "publish"] },
@@ -180,7 +130,6 @@ function createBackgroundActivities(): ScoutTemporalActivityGroups["background"]
             orderBy: { requestedAt: "asc" },
             take: 100,
           });
-          const detachedWorks = await findQueuedScoutTemporalWork();
           const interactiveRuns = await prisma.scoutInteractiveRun.findMany({
             where: {
               state: "PENDING",
@@ -189,16 +138,6 @@ function createBackgroundActivities(): ScoutTemporalActivityGroups["background"]
             select: { id: true, kind: true },
             orderBy: { createdAt: "asc" },
             take: 100,
-          });
-          const parsedDetachedWorks = detachedWorks.map((work) => {
-            if (work.kind !== "champion-mastery-refresh") {
-              throw ApplicationFailure.nonRetryable(
-                `Unknown Scout Temporal work kind ${work.kind}`,
-                "InvalidTemporalWorkKind",
-              );
-            }
-            const kind: "champion-mastery-refresh" = work.kind;
-            return { kind, workId: work.id };
           });
           const parsedInteractiveRuns = interactiveRuns.map((run) => {
             if (run.kind !== "explore" && run.kind !== "report-ai") {
@@ -212,13 +151,28 @@ function createBackgroundActivities(): ScoutTemporalActivityGroups["background"]
           });
           return {
             initialHistoryPuuids: jobs.map((job) => job.puuid),
-            detachedWorks: parsedDetachedWorks,
             interactiveRuns: parsedInteractiveRuns,
           };
         },
       );
     },
-    runDetachedBackgroundWork: runDetachedWork,
+    refreshChampionMastery: async (input) => {
+      await heartbeatWhile(
+        { puuid: input.puuid, phase: "refreshing-champion-mastery" },
+        async () => {
+          const { refreshChampionMasterySnapshot } =
+            await import("#src/league/champion-mastery/snapshots.ts");
+          await refreshChampionMasterySnapshot({
+            puuid: input.puuid,
+            region: input.region,
+          });
+        },
+      );
+      Context.current().heartbeat({
+        puuid: input.puuid,
+        phase: "complete",
+      });
+    },
     runBackgroundJob: async (input) => {
       if (temporalWorkRetired(input.kind)) return;
       if (input.kind === "support-inbox") {
@@ -315,7 +269,6 @@ function createLakeActivities(): ScoutTemporalActivityGroups["lake"] {
   return {
     ...createScoutLakeActivities(),
     probeQueue,
-    runDetachedLakeWork: runDetachedWork,
     runReportLakeJob: async (input) => {
       await heartbeatWhile({ kind: input.kind, phase: "running" }, async () => {
         const { runReportLakeFold, runReportLakeRebuild } =

@@ -69,14 +69,8 @@ export const ScoutDiscoveredMatchSchema = z.strictObject({
    * back what was decided rather than guessing.
    */
   deliveryMode: MatchDeliveryModeSchema,
-  /**
-   * Completion time used by the shared post-match serializer.
-   *
-   * Optional only for replay: histories recorded before the shared
-   * dispatcher existed do not contain it and keep their original direct-child
-   * path. Every newly produced discovery result carries it.
-   */
-  gameEndTimestamp: z.int().nonnegative().optional(),
+  /** Completion time used by the shared post-match serializer. */
+  gameEndTimestamp: z.int().nonnegative(),
 });
 export type ScoutDiscoveredMatch = z.infer<typeof ScoutDiscoveredMatchSchema>;
 
