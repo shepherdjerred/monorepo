@@ -6,6 +6,7 @@ import { sanitizeHttpCredentialBreadcrumb } from "./observability/http-credentia
 import { DefaultLogger, NativeConnection, Runtime } from "@temporalio/worker";
 import type { Worker } from "@temporalio/worker";
 import { registerSchedules } from "./schedules/register-schedules.ts";
+import { reconcileSchedulesWhenReady } from "./schedules/reconciliation/retry-schedule-startup.ts";
 import {
   startHttpServers,
   type EventBridgeHandle,
@@ -216,11 +217,15 @@ async function registerGatewaySchedules(
         ],
       },
     });
-    await registerSchedules(scheduleClient, {
-      bootstrap: options.bootstrapMetadata,
+    await reconcileSchedulesWhenReady({
       namespace: scheduleNamespace,
-      validateLocalEnvironment:
-        options.roleContract.validatesScheduleEnvironmentLocally,
+      reconcile: () =>
+        registerSchedules(scheduleClient, {
+          bootstrap: options.bootstrapMetadata,
+          namespace: scheduleNamespace,
+          validateLocalEnvironment:
+            options.roleContract.validatesScheduleEnvironmentLocally,
+        }),
     });
     jsonLog("info", "Schedules registered", {
       namespace: scheduleNamespace,

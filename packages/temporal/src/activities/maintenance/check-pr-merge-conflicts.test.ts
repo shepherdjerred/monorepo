@@ -1,8 +1,19 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import type * as SentryModule from "@sentry/bun";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
+
+const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
+vi.mock("@sentry/bun", async (importOriginal) => ({
+  ...(await importOriginal<typeof SentryModule>()),
+  captureException: sentry.captureException,
+}));
+
+beforeEach(() => {
+  sentry.captureException.mockClear();
+});
 import {
   parseConflictPaths,
   runCheckPrMergeConflictsImpl,
@@ -208,6 +219,7 @@ describe("runCheckPrMergeConflictsImpl (all-prs)", () => {
     expect(result.prsChecked).toBe(2);
     expect(result.clean).toBe(1);
     expect(result.errored).toBe(1);
+    expect(sentry.captureException).toHaveBeenCalledOnce();
     // Only the good PR got a status posted; the errored one is skipped.
     expect(statusCalls).toHaveLength(1);
     expect(statusCalls[0]?.sha).toBe(okSha);
@@ -424,17 +436,31 @@ describe("runCheckPrMergeConflictsImpl single-PR ref guards", () => {
       );
       const { client, statusCalls } = makeClient([]);
       const readCommitStatus = vi.fn(async () => null);
+      const createCommitStatus = vi.fn<
+        ConflictCheckClient["createCommitStatus"]
+      >(client.createCommitStatus);
       const runMergeTree = vi.fn(singlePrDeps.runMergeTree);
       const result = await runCheckPrMergeConflictsImpl(SINGLE_PR_INPUT, {
         createInstallationToken: singlePrDeps.createInstallationToken,
-        createClient: () => ({ ...client, readCommitStatus }),
+        createClient: () => ({
+          ...client,
+          readCommitStatus,
+          createCommitStatus,
+        }),
         prepareWorkDir: async () => ({ workDir, cleanup: noopCleanup }),
         runMergeTree,
       });
 
-      expect(result).toMatchObject({ clean: 0, errored: 1 });
+      expect(result).toMatchObject({
+        clean: 0,
+        conflicts: 0,
+        errored: 0,
+        skipped: 1,
+      });
+      expect(sentry.captureException).not.toHaveBeenCalled();
       expect(runMergeTree).not.toHaveBeenCalled();
       expect(readCommitStatus).not.toHaveBeenCalled();
+      expect(createCommitStatus).not.toHaveBeenCalled();
       expect(statusCalls).toHaveLength(0);
     } finally {
       await rm(workDir, { recursive: true, force: true });
