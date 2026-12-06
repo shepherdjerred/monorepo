@@ -75,3 +75,27 @@ messages:
   questMilestone: "**{player}** completed **{quest}**"
   skillMilestone: "**{player}** reached {skill} level {level}"
   seasonalActive: "**{event}** is on until {until}. Join ts-mc.net to take part"
+
+# Waking-hours host presence, casual LLM first-session Global welcomes, and
+# 2-way Discord DM relay for the server host. The storm-brain bearer token
+# comes from the environment variable named below.
+hostPresence:
+  enabled: true
+  playerUuid: "455dad50-64e1-45ce-a45e-550b90c1d7b0"
+  playerName: "XiguaJerred"
+  ownerSnowflake: "160509172704739328"
+  timezone: "America/Los_Angeles"
+  startTime: "10:00"
+  endTime: "23:00"
+  includeInServerListPing: true
+  latencyMs: 32
+  welcomeDelayMinSeconds: 4
+  welcomeDelayMaxSeconds: 8
+  watchWindowMinutes: 120
+  watchExtendMinutes: 30
+  unwelcomedRejoinWindowHours: 24
+  unwelcomedMaxPlaytimeMinutes: 15
+  mentionKeywords: [xiguajerred, xigua, jerred]
+  brainBaseUrl: "http://storm-brain-storm-brain-service.storm-brain.svc.cluster.local:3000"
+  brainBearerTokenEnv: "STORM_BRAIN_BEARER_TOKEN"
+  brainTimeoutMs: 15000

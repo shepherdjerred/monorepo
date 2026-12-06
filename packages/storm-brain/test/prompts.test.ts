@@ -2,8 +2,10 @@ import { describe, expect, test } from "vitest";
 import {
   CLASSIFY_SYSTEM,
   TRIAGE_SYSTEM,
+  WELCOME_SYSTEM,
   classifyPrompt,
   triagePrompt,
+  welcomePrompt,
 } from "#src/prompts.ts";
 
 describe("storm-brain prompts", () => {
@@ -73,5 +75,20 @@ describe("storm-brain prompts", () => {
     expect(prompt).toContain("checked the logs");
     expect(prompt).toContain("kick by Console");
     expect(prompt).toContain("currently banned: no");
+  });
+
+  test("welcome prompt carries player, online context, and recent welcomes", () => {
+    expect(WELCOME_SYSTEM).toContain("XiguaJerred");
+    expect(WELCOME_SYSTEM).toContain("bugs");
+    const prompt = welcomePrompt({
+      player: { id: "f47ac10b-58cc-4372-a567-0e02b2c3d479", name: "Alice" },
+      onlinePlayers: ["Bob"],
+      isRejoin: true,
+      recentWelcomes: ["hey Charlie, welcome to the storm!"],
+    });
+    expect(prompt).toContain("Alice");
+    expect(prompt).toContain("Bob");
+    expect(prompt).toContain("Rejoining during first session: yes");
+    expect(prompt).toContain("hey Charlie, welcome to the storm!");
   });
 });

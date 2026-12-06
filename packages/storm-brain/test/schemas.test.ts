@@ -6,6 +6,9 @@ import {
   TriageDraftSchema,
   TriageRequestSchema,
   TriageResponseSchema,
+  WelcomeDraftSchema,
+  WelcomeRequestSchema,
+  WelcomeResponseSchema,
 } from "#src/schemas.ts";
 import { triageRequestBody } from "./fixtures.ts";
 
@@ -78,5 +81,35 @@ describe("storm-brain schemas", () => {
       }),
     ).toThrow();
     expect(TriageRequestSchema.parse(triageRequestBody()).ticket.id).toBe(1);
+  });
+
+  test("welcome validates request and response strictly", () => {
+    const req = WelcomeRequestSchema.parse({
+      player: {
+        id: "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+        name: ".BedrockPlayer",
+      },
+      onlinePlayers: [],
+      isRejoin: true,
+      recentWelcomes: [],
+    });
+    expect(req.player.name).toBe(".BedrockPlayer");
+    expect(() =>
+      WelcomeRequestSchema.parse({
+        player: { id: "f47ac10b-58cc-4372-a567-0e02b2c3d479", name: "Alice" },
+        onlinePlayers: [],
+        isRejoin: false,
+        recentWelcomes: [],
+        bogus: 1,
+      }),
+    ).toThrow();
+    expect(() => WelcomeDraftSchema.parse({ message: "" })).toThrow();
+    expect(
+      WelcomeResponseSchema.parse({
+        message: "hey Alice, welcome to the storm!",
+        model: "gpt-6-luna",
+        costMicros: 5,
+      }).costMicros,
+    ).toBe(5);
   });
 });

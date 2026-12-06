@@ -138,7 +138,12 @@ public final class ChatModule implements StormModule {
                     server.getOnlinePlayers().forEach(identityCommands::apply);
                 });
     var chatCommands = new ChatCommands(service, hub, output);
-    var privateCommands = new PrivateCommands(service, output, server);
+    var hostPresence =
+        context
+            .services()
+            .find(com.shepherdjerred.thestorm.core.players.HostPresence.class)
+            .orElseGet(com.shepherdjerred.thestorm.core.players.HostPresence::new);
+    var privateCommands = new PrivateCommands(service, output, server, hostPresence);
     var muteCommands = new MuteCommands(service, server);
     context
         .lifecycle()

@@ -19,16 +19,21 @@ import { createModeration, type Moderate } from "./moderation.ts";
 import {
   CLASSIFY_SYSTEM,
   TRIAGE_SYSTEM,
+  WELCOME_SYSTEM,
   classifyPrompt,
   triagePrompt,
+  welcomePrompt,
 } from "./prompts.ts";
 import {
   OffenseSchema,
   TriageDraftSchema,
+  WelcomeDraftSchema,
   type ClassifyRequest,
   type ClassifyResponse,
   type TriageRequest,
   type TriageResponse,
+  type WelcomeRequest,
+  type WelcomeResponse,
 } from "./schemas.ts";
 
 /**
@@ -58,10 +63,15 @@ export type BrainTriage = (
   request: TriageRequest,
 ) => Promise<BrainDecision<TriageResponse>>;
 
+export type BrainWelcome = (
+  request: WelcomeRequest,
+) => Promise<BrainDecision<WelcomeResponse>>;
+
 export type BrainDependencies = {
   moderate: Moderate;
   classify: BrainClassify;
   triage: BrainTriage;
+  welcome: BrainWelcome;
 };
 
 export type CreateBrainOptions = {
@@ -347,6 +357,31 @@ export function createBrain(options: CreateBrainOptions): BrainDependencies {
     };
   };
 
+  const welcome: BrainWelcome = async (request) => {
+    const draft = await validated(
+      runtime,
+      {
+        model: options.model,
+        schema: WelcomeDraftSchema,
+        schemaName: "storm_welcome_draft",
+        system: WELCOME_SYSTEM,
+        prompt: welcomePrompt(request),
+        workload: "storm-brain-welcome",
+        maxOutputTokens: 256,
+        reasoningEffort: "low",
+      },
+      options.timeoutMs,
+    );
+    return {
+      response: {
+        message: draft.object.message.trim(),
+        model: options.model,
+        costMicros: costMicros(draft.usage),
+      },
+      usage: draft.usage,
+    };
+  };
+
   const openai = credentials.openai;
   if (openai === undefined)
     throw new Error("Content moderation requires OpenAI credentials");
@@ -357,7 +392,7 @@ export function createBrain(options: CreateBrainOptions): BrainDependencies {
     timeoutMs: Math.min(options.timeoutMs, 5000),
     ...(fetcher === undefined ? {} : { fetcher }),
   });
-  return { classify, triage, moderate };
+  return { classify, triage, moderate, welcome };
 }
 
 async function validated<SCHEMA extends z.ZodType>(

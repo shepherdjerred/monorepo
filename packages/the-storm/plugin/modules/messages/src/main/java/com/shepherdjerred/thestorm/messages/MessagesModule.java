@@ -2,12 +2,15 @@ package com.shepherdjerred.thestorm.messages;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.messages.adapter.grim.HostTabList;
 import com.shepherdjerred.thestorm.messages.adapter.grim.SystemChatListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.Announcer;
 import com.shepherdjerred.thestorm.messages.adapter.paper.CommandBlocklistListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.DeathMessageListener;
+import com.shepherdjerred.thestorm.messages.adapter.paper.ListCommand;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MiniText;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdCommand;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdListener;
@@ -62,6 +65,7 @@ public final class MessagesModule implements StormModule {
         MiniText.parseAll(config.joinMotd(), "joinMotd").stream()
             .map(line -> HouseStyle.info("The Storm", line))
             .toList();
+    var hostPresence = context.services().find(HostPresence.class).orElseGet(HostPresence::new);
     register(
         context,
         new PublicQueryListener(
@@ -69,7 +73,8 @@ public final class MessagesModule implements StormModule {
             context.plugin().getServer().getOnlinePlayers(),
             context
                 .services()
-                .require(com.shepherdjerred.thestorm.core.status.PublicGameDirectory.class)),
+                .require(com.shepherdjerred.thestorm.core.status.PublicGameDirectory.class),
+            hostPresence),
         new DeathMessageListener(
             deaths.catalog(),
             Component.text(deaths.unarmed()),
@@ -81,7 +86,8 @@ public final class MessagesModule implements StormModule {
                     MiniText.parse(motd.top(), "motd top")
                         .append(Component.newline())
                         .append(MiniText.parse(motd.bottom(), "motd bottom")))
-                .toList()),
+                .toList(),
+            hostPresence),
         new PlayerPresentation(
             MiniText.parse(config.tab().header(), "tab.header"),
             MiniText.parse(config.tab().footer(), "tab.footer"),
@@ -96,6 +102,7 @@ public final class MessagesModule implements StormModule {
     var preferences = new PreferenceStore(context.plugin());
     if (context.plugin().getServer().getPluginManager().isPluginEnabled("GrimAC")) {
       subscriptions.add(SystemChatListener.register());
+      subscriptions.add(HostTabList.register(context.plugin(), context.scheduler(), hostPresence));
     }
     var audience =
         new Announcer.Audience(context.plugin().getServer(), preferences, context.random());
@@ -122,6 +129,7 @@ public final class MessagesModule implements StormModule {
     var announced = ads.messages().isEmpty() ? Set.of(Channel.TIPS) : Set.of(Channel.values());
     var toggles = new ToggleCommands(preferences, announced);
     var motdCommand = new MotdCommand(joinMotd);
+    var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
     context
         .lifecycle()
         .registerEventHandler(
@@ -129,6 +137,7 @@ public final class MessagesModule implements StormModule {
             event -> {
               toggles.register(event.registrar());
               motdCommand.register(event.registrar());
+              listCommand.register(event.registrar());
             });
   }
 

@@ -66,7 +66,27 @@ final class DiscordRelayTest {
               "**{player}** {skill} {level}",
               "{event} until {until}"),
           new LobbyPing(List.of("123456789012345678"), 30),
-          new Milestones(List.of(25, 50), 100));
+          new Milestones(List.of(25, 50), 100),
+          new HostPresenceConfig(
+              false,
+              "455dad50-64e1-45ce-a45e-550b90c1d7b0",
+              "XiguaJerred",
+              "160509172704739328",
+              "America/Los_Angeles",
+              "10:00",
+              "23:00",
+              true,
+              32,
+              4,
+              8,
+              120,
+              30,
+              24,
+              15,
+              List.of("xiguajerred", "xigua", "jerred"),
+              "http://localhost:3000",
+              "STORM_BRAIN_BEARER_TOKEN",
+              15000));
 
   private static final String ZWSP = String.valueOf((char) 0x200B);
 

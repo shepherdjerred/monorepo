@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.discord.app.DiscordConfig;
 import com.shepherdjerred.thestorm.discord.app.DiscordMessages;
+import com.shepherdjerred.thestorm.discord.app.HostPresenceConfig;
 import com.shepherdjerred.thestorm.discord.app.LobbyPing;
 import com.shepherdjerred.thestorm.discord.app.Milestones;
 import java.util.List;
@@ -60,7 +61,27 @@ final class DiscordModuleTest {
               "**{player}** {skill} {level}",
               "{event} until {until}"),
           new LobbyPing(List.of(), 30),
-          new Milestones(List.of(25, 50), 100));
+          new Milestones(List.of(25, 50), 100),
+          new HostPresenceConfig(
+              false,
+              "455dad50-64e1-45ce-a45e-550b90c1d7b0",
+              "XiguaJerred",
+              "160509172704739328",
+              "America/Los_Angeles",
+              "10:00",
+              "23:00",
+              true,
+              32,
+              4,
+              8,
+              120,
+              30,
+              24,
+              15,
+              List.of("xiguajerred", "xigua", "jerred"),
+              "http://localhost:3000",
+              "STORM_BRAIN_BEARER_TOKEN",
+              15000));
 
   @Test
   void refusesToStartWithoutSecrets() {

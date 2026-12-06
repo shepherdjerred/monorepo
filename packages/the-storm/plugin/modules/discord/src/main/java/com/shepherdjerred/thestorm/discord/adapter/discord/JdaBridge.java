@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.discord.app.DiscordCommand;
 import com.shepherdjerred.thestorm.discord.app.DiscordGateway;
 import com.shepherdjerred.thestorm.discord.app.DiscordReadCommands;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
+import com.shepherdjerred.thestorm.discord.app.HostPresenceService;
 import com.shepherdjerred.thestorm.discord.app.Links;
 import com.shepherdjerred.thestorm.discord.domain.DiscordCredentials;
 import java.time.Duration;
@@ -22,6 +23,8 @@ import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.Activity;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
+import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
@@ -157,12 +160,12 @@ public final class JdaBridge implements DiscordGateway {
     this.transport = transport;
   }
 
+  /** Command, link, and optional host-DM handlers wired into the JDA listener. */
+  public record Handlers(
+      DiscordReadCommands commands, Links links, @Nullable HostPresenceService hostPresence) {}
+
   /** Logs in on a virtual thread so the server never waits on Discord. */
-  public void start(
-      DiscordCredentials credentials,
-      DiscordRelay relay,
-      DiscordReadCommands commands,
-      Links links) {
+  public void start(DiscordCredentials credentials, DiscordRelay relay, Handlers handlers) {
     Thread.ofVirtual()
         .name("storm-discord-login")
         .start(() -> {
@@ -171,13 +174,15 @@ public final class JdaBridge implements DiscordGateway {
                 JDABuilder.createLight(
                         credentials.token(),
                         GatewayIntent.GUILD_MESSAGES,
+                        GatewayIntent.DIRECT_MESSAGES,
                         GatewayIntent.MESSAGE_CONTENT)
                     .setActivity(Activity.customStatus(relay.status()))
                     .addEventListeners(
                         new JdaListener(
                             this,
                             relay,
-                            new JdaListener.Handlers(commands, links),
+                            new JdaListener.Handlers(
+                                handlers.commands(), handlers.links(), handlers.hostPresence()),
                             credentials.channelId()))
                     .build();
             jda.set(client);
@@ -338,6 +343,35 @@ public final class JdaBridge implements DiscordGateway {
   }
 
   @Override
+  public void dmNotify(long discordUser, String text) {
+    var client = jda.get();
+    if (client == null || channel == null) {
+      logger.debug("Discord is not connected; dropped a notifying direct message");
+      return;
+    }
+    client
+        .openPrivateChannelById(discordUser)
+        .flatMap(dms -> notifyingMessage(dms.sendMessage(text)))
+        .queue(
+            sent -> {}, error -> logger.warn("A notifying Discord direct message failed", error));
+  }
+
+  @Override
+  public void react(long channelId, long messageId, String unicodeEmoji) {
+    var client = jda.get();
+    if (client == null) {
+      return;
+    }
+    var target = client.getChannelById(MessageChannel.class, channelId);
+    if (target == null) {
+      return;
+    }
+    target
+        .addReactionById(messageId, Emoji.fromUnicode(unicodeEmoji))
+        .queue(ignored -> {}, error -> logger.debug("Reacting to a Discord message failed", error));
+  }
+
+  @Override
   public void presence(String text) {
     var client = jda.get();
     if (client != null) {
@@ -393,6 +427,13 @@ public final class JdaBridge implements DiscordGateway {
     return request
         .setAllowedMentions(EnumSet.noneOf(Message.MentionType.class))
         .setSuppressedNotifications(true);
+  }
+
+  /** Sends a DM with push/desktop notifications enabled while keeping mentions disabled. */
+  static <R extends MessageCreateRequest<R>> R notifyingMessage(R request) {
+    return request
+        .setAllowedMentions(EnumSet.noneOf(Message.MentionType.class))
+        .setSuppressedNotifications(false);
   }
 
   /** Edits an ephemeral slash-command reply without resolving mentions. */

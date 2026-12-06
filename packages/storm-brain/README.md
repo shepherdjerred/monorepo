@@ -30,6 +30,9 @@ confidence, label, reasoning, model, costMicros }`
 - `POST /v1/triage` — `{ ticket, comments, reporterHistory, reporterBanned,
 reporterRecentChat }` → `{ priorityId, confidence, duplicates, evidence,
 draftReply, resolve, resolutionNote, model, costMicros }`
+- `POST /v1/welcome` — `{ player, onlinePlayers, isRejoin, recentWelcomes }` →
+  `{ message, model, costMicros }` (casual Global welcome for new players during
+  waking-hours host presence)
 
 Errors are plain-text bodies with bounded outcomes:
 

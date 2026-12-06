@@ -8,7 +8,11 @@ import {
 } from "./brain.ts";
 import type { BrainConfig } from "./config.ts";
 import type { BrainMetrics } from "./metrics.ts";
-import { ClassifyRequestSchema, TriageRequestSchema } from "./schemas.ts";
+import {
+  ClassifyRequestSchema,
+  TriageRequestSchema,
+  WelcomeRequestSchema,
+} from "./schemas.ts";
 import type { AggregateLlmUsage } from "@shepherdjerred/llm-runtime";
 import { ModerationRequestSchema } from "./moderation-schema.ts";
 
@@ -24,7 +28,7 @@ export type BrainAppDependencies = {
   metrics: BrainMetrics;
 };
 
-type Flow = "classify" | "triage" | "moderate";
+type Flow = "classify" | "triage" | "moderate" | "welcome";
 
 class PayloadTooLargeError extends Error {}
 class InvalidJsonError extends Error {}
@@ -162,6 +166,14 @@ export function createBrainApp(
     "/v1/triage",
     flowRoute("triage", TriageRequestSchema, {
       decide: dependencies.brain.triage,
+      config,
+      dependencies,
+    }),
+  );
+  app.post(
+    "/v1/welcome",
+    flowRoute("welcome", WelcomeRequestSchema, {
+      decide: dependencies.brain.welcome,
       config,
       dependencies,
     }),

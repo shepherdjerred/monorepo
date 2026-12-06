@@ -192,4 +192,43 @@ final class GlobalChatHubTest {
     assertThat(lines).hasSize(1);
     assertThat(failures).singleElement().extracting(Throwable::getMessage).isEqualTo("bridge down");
   }
+
+  @Test
+  void broadcastsAsPlayerWithGlobalFormatAndScreenedInGameAuthor() {
+    service.load().join();
+    var playerLines = new ArrayList<OutgoingLine>();
+    var customHub =
+        new GlobalChatHub(
+            service,
+            new ChatOutput() {
+              @Override
+              public void deliverExternal(String miniMessage) {
+                delivered.add(miniMessage);
+              }
+
+              @Override
+              public void deliverPlayerLine(OutgoingLine line) {
+                playerLines.add(line);
+              }
+            },
+            clock,
+            failures::add);
+    var lines = new ArrayList<ChatLine>();
+    customHub.subscribe(lines::add);
+
+    customHub.broadcastAsPlayer(ALICE, "XiguaJerred", "hey welcome to the storm!");
+
+    assertThat(playerLines).hasSize(1);
+    assertThat(service.render(playerLines.getFirst()))
+        .isEqualTo("[G][XiguaJerred]: hey welcome to the storm!");
+    assertThat(lines)
+        .containsExactly(
+            new ChatLine(
+                clock.instant(),
+                new ChatAuthor.InGame(ALICE, "XiguaJerred"),
+                "hey welcome to the storm!",
+                true,
+                java.util.Optional.empty(),
+                ChatChannel.GLOBAL));
+  }
 }

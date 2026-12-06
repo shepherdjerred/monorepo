@@ -45,6 +45,11 @@ public final class PaperChatOutput implements ChatOutput {
     server.getConsoleSender().sendMessage(component);
   }
 
+  @Override
+  public void deliverPlayerLine(OutgoingLine line) {
+    deliver(line);
+  }
+
   /** Sends a player's line to everyone who receives it, and to the console. */
   void deliver(OutgoingLine line) {
     deliver(line, player -> true);
@@ -76,6 +81,21 @@ public final class PaperChatOutput implements ChatOutput {
     var channel = HouseStyle.channel(component);
     sender.sendMessage(channel);
     recipient.sendMessage(channel);
+    deliverSocialSpy(component, sender, recipient);
+  }
+
+  /**
+   * Shows a private message addressed to the virtually present host to the sender and SocialSpy.
+   */
+  void deliverPrivateToVirtualHost(PrivateLine line, Player sender) {
+    requireMainThread();
+    var component = MiniMessage.miniMessage().deserialize(service.renderPrivate(line));
+    sender.sendMessage(HouseStyle.channel(component));
+    deliverSocialSpy(component, sender, null);
+  }
+
+  private void deliverSocialSpy(
+      Component component, Player sender, @org.jspecify.annotations.Nullable Player recipient) {
     var runtime = context;
     if (runtime == null) return;
     for (var viewer : server.getOnlinePlayers()) {
