@@ -11,6 +11,7 @@ import {
 } from "#observability/metrics.ts";
 import type { CheckPrMergeConflictsInput } from "#shared/schemas.ts";
 import {
+  PrHeadMovedError,
   defaultPrepareWorkDir,
   defaultRunMergeBase,
   defaultRunMergeTree,
@@ -108,7 +109,7 @@ type PrToCheck = {
   baseRef: string;
 };
 
-type CheckOutcome = "success" | "failure" | "errored";
+type CheckOutcome = "success" | "failure" | "errored" | "skipped";
 
 type CheckResult = {
   prNumber: number;
@@ -124,6 +125,7 @@ export type CheckPrMergeConflictsResult = {
   conflicts: number;
   clean: number;
   errored: number;
+  skipped: number;
   durationSeconds: number;
 };
 
@@ -316,6 +318,24 @@ async function processPr(args: ProcessPrArgs): Promise<CheckResult> {
       conflictPaths,
     };
   } catch (error) {
+    if (error instanceof PrHeadMovedError) {
+      prMergeConflictCheckTotal.inc({ trigger, result: "skipped" });
+      jsonLog(
+        "info",
+        "PR head moved before merge-conflict check; skipping stale SHA",
+        {
+          prNumber: pr.number,
+          expectedHeadSha: error.expectedHeadSha,
+          fetchedHeadSha: error.fetchedHeadSha,
+        },
+      );
+      return {
+        prNumber: pr.number,
+        headSha: pr.headSha,
+        outcome: "skipped",
+        conflictPaths: [],
+      };
+    }
     const message = error instanceof Error ? error.message : String(error);
     Sentry.withScope((scope) => {
       scope.setTag("component", COMPONENT);
@@ -353,6 +373,7 @@ function emptyResult(
     conflicts: 0,
     clean: 0,
     errored: 0,
+    skipped: 0,
     durationSeconds: (Date.now() - start) / 1000,
   };
 }
@@ -440,6 +461,7 @@ export async function runCheckPrMergeConflictsImpl(
     const conflicts = results.filter((r) => r.outcome === "failure").length;
     const clean = results.filter((r) => r.outcome === "success").length;
     const errored = results.filter((r) => r.outcome === "errored").length;
+    const skipped = results.filter((r) => r.outcome === "skipped").length;
     const durationSeconds = (Date.now() - start) / 1000;
     prMergeConflictCheckDurationSeconds.observe({ trigger }, durationSeconds);
 
@@ -450,6 +472,7 @@ export async function runCheckPrMergeConflictsImpl(
       conflicts,
       clean,
       errored,
+      skipped,
       durationSeconds,
     });
 
@@ -459,6 +482,7 @@ export async function runCheckPrMergeConflictsImpl(
       conflicts,
       clean,
       errored,
+      skipped,
       durationSeconds,
     };
   } finally {

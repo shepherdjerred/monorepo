@@ -86,6 +86,26 @@ export async function defaultPrepareWorkDir(input: {
   };
 }
 
+export class PrHeadMovedError extends Error {
+  readonly prNumber: number;
+  readonly expectedHeadSha: string;
+  readonly fetchedHeadSha: string;
+
+  constructor(
+    prNumber: number,
+    expectedHeadSha: string,
+    fetchedHeadSha: string,
+  ) {
+    super(
+      `PR #${String(prNumber)} head moved before merge-conflict check (expected ${expectedHeadSha}, fetched ${fetchedHeadSha})`,
+    );
+    this.name = "PrHeadMovedError";
+    this.prNumber = prNumber;
+    this.expectedHeadSha = expectedHeadSha;
+    this.fetchedHeadSha = fetchedHeadSha;
+  }
+}
+
 export async function defaultRunMergeBase(
   workDir: string,
   prNumber: number,
@@ -97,9 +117,7 @@ export async function defaultRunMergeBase(
     { cwd: workDir },
   );
   if (fetchedHeadSha !== expectedHeadSha) {
-    throw new Error(
-      `PR #${String(prNumber)} head moved before merge-conflict check (expected ${expectedHeadSha}, fetched ${fetchedHeadSha})`,
-    );
+    throw new PrHeadMovedError(prNumber, expectedHeadSha, fetchedHeadSha);
   }
   return runCommand(["git", "merge-base", "refs/heads/main", prHead], {
     cwd: workDir,

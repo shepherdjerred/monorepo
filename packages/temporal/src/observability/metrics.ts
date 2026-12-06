@@ -391,7 +391,7 @@ export const workflowOutcomeLastTimestampSeconds = new Gauge({
 
 export const prMergeConflictCheckTotal = new Counter({
   name: "pr_merge_conflict_check_total",
-  help: "Pull requests evaluated by the merge-conflict checker, by trigger (main push / per-PR event) and result (success=clean | failure=conflict | errored=per-PR exception)",
+  help: "Pull requests evaluated by the merge-conflict checker, by trigger (main push / per-PR event) and result (success=clean | failure=conflict | errored=per-PR exception | skipped=head moved)",
   labelNames: ["trigger", "result"] as const,
   registers: [register],
 });
