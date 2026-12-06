@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { App, Chart } from "cdk8s";
+import { App, Chart, type ApiObject } from "cdk8s";
 import { z } from "zod";
 import { Application } from "@shepherdjerred/homelab/cdk8s/generated/imports/argoproj.io.ts";
 import {
@@ -7,6 +7,8 @@ import {
   ClusterIssuer,
   Issuer,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/cert-manager.io.ts";
+import { Bundle } from "@shepherdjerred/homelab/cdk8s/generated/imports/trust.cert-manager.io.ts";
+import { HOMELAB_PKI_TIER_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import {
   ARGOCD_SYNC_OPTIONS_ANNOTATION,
   ARGOCD_SYNC_WAVE_ANNOTATION,
@@ -191,24 +193,44 @@ describe("applyApplicationReleasePolicy", () => {
     }
   });
 
-  test("orders the cluster CA before ClusterIssuer and leaves it signs", () => {
+  test("orders the cluster PKI chain from bootstrap Issuer to leaves and bundle", () => {
     const app = new App();
     const chart = new Chart(app, "apps");
     const selfSigned = new Issuer(chart, "self-signed", {
       metadata: { name: "cert-manager-self-signed", namespace: "cert-manager" },
       spec: { selfSigned: {} },
     });
-    const ca = new Certificate(chart, "cluster-ca", {
-      metadata: { name: "homelab-cluster-ca", namespace: "cert-manager" },
+    const root = new Certificate(chart, "root-ca", {
+      metadata: {
+        name: "homelab-root-ca-2026-12",
+        namespace: "cert-manager",
+        labels: tier("root"),
+      },
       spec: {
-        secretName: "homelab-cluster-ca",
+        secretName: "homelab-root-ca-2026-12",
         isCa: true,
         issuerRef: { name: "cert-manager-self-signed", kind: "Issuer" },
       },
     });
+    const rootIssuer = new ClusterIssuer(chart, "root-issuer", {
+      metadata: { name: "homelab-root-ca-2026-12", labels: tier("root") },
+      spec: { ca: { secretName: "homelab-root-ca-2026-12" } },
+    });
+    const issuing = new Certificate(chart, "issuing-ca", {
+      metadata: {
+        name: "homelab-issuing-ca",
+        namespace: "cert-manager",
+        labels: tier("issuing"),
+      },
+      spec: {
+        secretName: "homelab-issuing-ca",
+        isCa: true,
+        issuerRef: { name: "homelab-root-ca-2026-12", kind: "ClusterIssuer" },
+      },
+    });
     const clusterIssuer = new ClusterIssuer(chart, "cluster-issuer", {
-      metadata: { name: "homelab-ca-issuer" },
-      spec: { ca: { secretName: "homelab-cluster-ca" } },
+      metadata: { name: "homelab-ca-issuer", labels: tier("issuing") },
+      spec: { ca: { secretName: "homelab-issuing-ca" } },
     });
     const leaf = new Certificate(chart, "leaf", {
       metadata: { name: "mail-smtp-tls", namespace: "mail" },
@@ -217,31 +239,35 @@ describe("applyApplicationReleasePolicy", () => {
         issuerRef: { name: "homelab-ca-issuer", kind: "ClusterIssuer" },
       },
     });
+    const bundle = new Bundle(chart, "bundle", {
+      metadata: { name: "homelab-ca-bundle" },
+      spec: {
+        sources: [
+          { secret: { name: "homelab-root-ca-2026-12", key: "tls.crt" } },
+        ],
+        target: { configMap: { key: "ca.crt" } },
+      },
+    });
 
     applyApplicationReleasePolicy(app);
 
     expect(
-      WaveAnnotationSchema.parse(selfSigned.toJson()).metadata.annotations[
-        ARGOCD_SYNC_WAVE_ANNOTATION
-      ],
-    ).toBe("-5");
-    expect(
-      WaveAnnotationSchema.parse(ca.toJson()).metadata.annotations[
-        ARGOCD_SYNC_WAVE_ANNOTATION
-      ],
-    ).toBe("-4");
-    expect(
-      WaveAnnotationSchema.parse(clusterIssuer.toJson()).metadata.annotations[
-        ARGOCD_SYNC_WAVE_ANNOTATION
-      ],
-    ).toBe("-3");
-    expect(
-      WaveAnnotationSchema.parse(leaf.toJson()).metadata.annotations[
-        ARGOCD_SYNC_WAVE_ANNOTATION
-      ],
-    ).toBe("-2");
+      [selfSigned, root, rootIssuer, issuing, clusterIssuer, leaf, bundle].map(
+        (resource) => syncWave(resource),
+      ),
+    ).toEqual(["-7", "-6", "-5", "-4", "-3", "-2", "-2"]);
   });
 });
+
+function tier(value: "root" | "issuing"): Record<string, string> {
+  return { [HOMELAB_PKI_TIER_LABEL]: value };
+}
+
+function syncWave(resource: ApiObject): string | undefined {
+  return WaveAnnotationSchema.parse(resource.toJson()).metadata.annotations[
+    ARGOCD_SYNC_WAVE_ANNOTATION
+  ];
+}
 
 describe("transition rendering", () => {
   test("retains root children with Prune=false and no finalizer", () => {

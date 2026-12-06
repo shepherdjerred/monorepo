@@ -5,6 +5,7 @@ import {
   transitionRendering,
 } from "./release-configuration.ts";
 import { BURST_SERVICE_PRIORITY } from "./misc/priority-classes.ts";
+import { HOMELAB_PKI_TIER_LABEL } from "./resources/argo-applications/platform/cluster-pki.ts";
 import {
   BASELINE_CHARTS,
   ROOT_CHART,
@@ -37,8 +38,13 @@ export const APPLICATION_SYNC_WAVES = {
   onePassword: "-20",
   onePasswordItem: "-19",
   provider: "-18",
-  certificateIssuer: "-5",
-  certificateAuthority: "-4",
+  // Cluster PKI: bootstrap Issuer, root CAs, their ClusterIssuers, the
+  // issuing intermediate, homelab-ca-issuer, then leaves and the trust
+  // bundle. Each wave waits for the previous one to be Ready.
+  certificateIssuer: "-7",
+  certificateAuthority: "-6",
+  rootClusterIssuer: "-5",
+  issuingCertificateAuthority: "-4",
   clusterIssuer: "-3",
   certificate: "-2",
   // After the cluster CA so Alertmanager can require alertmanager-mail-smtp-ca.
@@ -100,6 +106,25 @@ function certificateIsCa(resource: ApiObject): boolean {
     );
   }
   return parsed.data.spec?.isCA === true;
+}
+
+function pkiTier(resource: ApiObject): string | undefined {
+  return resource.metadata.getLabel(HOMELAB_PKI_TIER_LABEL);
+}
+
+function certManagerSyncWave(resource: ApiObject): string {
+  if (resource.kind === "ClusterIssuer") {
+    return pkiTier(resource) === "root"
+      ? APPLICATION_SYNC_WAVES.rootClusterIssuer
+      : APPLICATION_SYNC_WAVES.clusterIssuer;
+  }
+  if (resource.kind === "Certificate") {
+    if (!certificateIsCa(resource)) return APPLICATION_SYNC_WAVES.certificate;
+    return pkiTier(resource) === "issuing"
+      ? APPLICATION_SYNC_WAVES.issuingCertificateAuthority
+      : APPLICATION_SYNC_WAVES.certificateAuthority;
+  }
+  return APPLICATION_SYNC_WAVES.certificateIssuer;
 }
 
 function applicationSyncWave(name: string): string {
@@ -173,15 +198,11 @@ function rootResourceSyncWave(resource: ApiObject): string {
     return APPLICATION_SYNC_WAVES.onePasswordItem;
   }
   if (resource.apiGroup === "cert-manager.io") {
-    if (resource.kind === "ClusterIssuer") {
-      return APPLICATION_SYNC_WAVES.clusterIssuer;
-    }
-    if (resource.kind === "Certificate") {
-      return certificateIsCa(resource)
-        ? APPLICATION_SYNC_WAVES.certificateAuthority
-        : APPLICATION_SYNC_WAVES.certificate;
-    }
-    return APPLICATION_SYNC_WAVES.certificateIssuer;
+    return certManagerSyncWave(resource);
+  }
+  if (resource.apiGroup === "trust.cert-manager.io") {
+    // The trust bundle, before Alertmanager (prometheus, -1) mounts it.
+    return APPLICATION_SYNC_WAVES.certificate;
   }
   return resource.apiGroup === "kueue.x-k8s.io" ||
     resource.apiGroup === "monitoring.coreos.com" ||
