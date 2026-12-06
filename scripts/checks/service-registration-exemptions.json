@@ -7,7 +7,8 @@
     "windows-cross-compiler-winui": "public toolchain image, built by the CI-image pipeline"
   },
   "pendingPrivateImages": {
-    "agents": "Pre-provisioning private Docker Hub repository before adding the agents build target"
+    "agents": "Pre-provisioning private Docker Hub repository before adding the agents build target",
+    "test-engine": "Pre-provisioning private Docker Hub repository before adding the test-engine build target"
   },
   "chartsWithoutRecipe": {
     "storm-forum-beta": "inactive chart: the catalog has no storm-forum/beta environment yet, so no recipe exists",
