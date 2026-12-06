@@ -109,6 +109,15 @@ type RawResolution = {
   readonly isDefault: boolean;
 };
 
+function cacheKeyFor(
+  resolved: ResolvedKey,
+  overrides: EvaluationOverrides | undefined,
+): string {
+  return resolved.targeted
+    ? `${resolved.names.key}\u{0}${overrides?.targetingKey ?? ""}`
+    : resolved.names.key;
+}
+
 export function createResolver<D extends Record<string, ConfigKeyDefinition>>(
   options: ResolverOptions<D>,
 ): Resolver<D> {
@@ -125,15 +134,6 @@ export function createResolver<D extends Record<string, ConfigKeyDefinition>>(
 
   const lastValues = new Map<string, unknown>();
   const limit = options.changeCacheLimit ?? DEFAULT_CHANGE_CACHE_LIMIT;
-
-  function cacheKeyFor(
-    resolved: ResolvedKey,
-    overrides: EvaluationOverrides | undefined,
-  ): string {
-    return resolved.targeted
-      ? `${resolved.names.key}\u{0}${overrides?.targetingKey ?? ""}`
-      : resolved.names.key;
-  }
 
   function recordChange(
     key: string,
@@ -243,7 +243,8 @@ export function createResolver<D extends Record<string, ConfigKeyDefinition>>(
   // `z.ZodType` the constraint declares — that is what carries the value type
   // through to the caller without an assertion.
   function schemaFor<K extends keyof D & string>(key: K): D[K]["schema"] {
-    const definition = options.definition[key];
+    const record: Partial<D> = options.definition;
+    const definition = record[key];
     if (definition === undefined) {
       throw new Error(`unknown config key "${key}"`);
     }

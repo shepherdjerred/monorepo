@@ -1,0 +1,25 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!ci-tests.json",
+        "!oxlint.config.ts",
+        "!oxlint-suppressions.json"
+      ]
+    },
+    "generate": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!ci-tests.json",
+        "!oxlint.config.ts",
+        "!oxlint-suppressions.json"
+      ]
+    },
+    "lint": {
+      "dependsOn": ["build"]
+    }
+  }
+}

@@ -1,6 +1,5 @@
 import type { z } from "zod";
 import {
-  ConfigSourceNameSchema,
   deriveKeyNames,
   type ConfigKeyNameOverrides,
   type ConfigKeyNames,
@@ -76,9 +75,6 @@ export function prepareDefinition(
     throw new Error(
       `config key "${key}" declares no sources. A key nothing can supply is always its default; remove it or give it at least one source.`,
     );
-  }
-  for (const source of definition.sources) {
-    ConfigSourceNameSchema.parse(source);
   }
   if (new Set(definition.sources).size !== definition.sources.length) {
     throw new Error(

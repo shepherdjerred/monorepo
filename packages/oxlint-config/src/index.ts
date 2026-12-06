@@ -1,0 +1,294 @@
+/**
+ * @shepherdjerred/oxlint-config
+ *
+ * Shared Oxlint configuration for TypeScript, React, accessibility, and custom
+ * repository rules across the monorepo.
+ */
+import { createRequire } from "node:module";
+import {
+  defineConfig,
+  type DummyRuleMap,
+  type ExternalPluginEntry,
+  type OxlintConfig,
+  type OxlintEnv,
+  type OxlintGlobals,
+  type OxlintOverride,
+} from "oxlint";
+import { coreRules, jsPluginBaseRules } from "./configs/base-rules.js";
+import { unicornRules } from "./configs/unicorn-rules.js";
+import {
+  typescriptFileDisabledCoreRules,
+  typescriptRules,
+} from "./configs/typescript-rules.js";
+import { reactOverride } from "./configs/react.js";
+import { accessibilityOverride } from "./configs/accessibility.js";
+
+const localRequire = createRequire(import.meta.url);
+
+function resolvePlugin(specifier: string): string {
+  return localRequire.resolve(specifier);
+}
+
+export const defaultIgnorePatterns: readonly string[] = [
+  "**/architecture-fixtures/**/*",
+  "**/generated/**/*",
+  "**/dist/**/*",
+  "**/build/**/*",
+  "**/.cache/**/*",
+  "**/node_modules/**/*",
+  "**/.astro/**/*",
+  "**/*.astro",
+  "**/*.md",
+  "**/*.mdx",
+  "**/*.mjs",
+  "**/*.js",
+  "**/*.cjs",
+];
+
+export type CustomRulesOptions = {
+  /** Enable React-specific rules (`no-use-effect`) when `react: true` (default: true) */
+  reactRules?: boolean;
+  /** Enable Raw* naming rule (no `*Dto` suffix) */
+  noDtoNaming?: boolean;
+  /** Enable structured logging rule */
+  structuredLogging?: boolean;
+  /** Enable shadcn token restriction rule */
+  noShadcnThemeTokens?: boolean;
+};
+
+export type RecommendedOptions = {
+  /** Include React and React Hooks rules */
+  react?: boolean;
+  /** Include accessibility (jsx-a11y) rules */
+  accessibility?: boolean;
+  /** Replace default ignore patterns (prefer `extraIgnores` to keep standard ignores) */
+  ignores?: string[];
+  /** Additional ignore patterns appended to the default ignore patterns */
+  extraIgnores?: string[];
+  /** Custom rule toggles */
+  customRules?: CustomRulesOptions;
+  /** Additional top-level rules merged on top of the preset */
+  rules?: DummyRuleMap;
+  /** Additional overrides appended after preset overrides */
+  overrides?: OxlintOverride[];
+  /** Additional JS plugins appended to the preset's JS plugins */
+  jsPlugins?: ExternalPluginEntry[];
+  /** Additional environment globals */
+  env?: OxlintEnv;
+  /** Additional explicit globals */
+  globals?: OxlintGlobals;
+  /** Enable type-aware linting via tsgolint (default: true) */
+  typeAware?: boolean;
+};
+
+export function baseJsPlugins(): ExternalPluginEntry[] {
+  return [
+    { name: "regexp", specifier: resolvePlugin("eslint-plugin-regexp") },
+    {
+      name: "eslint-comments",
+      specifier: resolvePlugin(
+        "@eslint-community/eslint-plugin-eslint-comments",
+      ),
+    },
+    {
+      name: "no-secrets",
+      specifier: resolvePlugin("eslint-plugin-no-secrets"),
+    },
+    {
+      name: "sonarjs",
+      specifier: resolvePlugin("./plugins/sonarjs-cognitive.js"),
+    },
+    {
+      name: "custom-rules",
+      specifier: resolvePlugin("./rules/plugin.js"),
+    },
+  ];
+}
+
+function buildCustomRuleSettings(
+  react: boolean,
+  customRules: CustomRulesOptions,
+): DummyRuleMap {
+  const settings: DummyRuleMap = {
+    // Always on — type safety
+    "custom-rules/no-type-assertions": "error",
+    "custom-rules/no-type-guards": "error",
+    "custom-rules/no-function-overloads": "error",
+    // Always on — code organization & naming
+    "custom-rules/no-re-exports": "error",
+    "custom-rules/no-parent-imports": "error",
+    "custom-rules/no-relative-packages": "error",
+    "custom-rules/naming-convention": "error",
+    // Always on — async style
+    "custom-rules/prefer-async-await": "error",
+    // Bun-specific
+    "custom-rules/prefer-bun-apis": "error",
+    "custom-rules/require-ts-extensions": "error",
+    // Always on — Zod (note: `no-redundant-zod-parse` is checked by `oxlint-run`)
+    "custom-rules/zod-schema-naming": "error",
+    "custom-rules/prefer-zod-validation": "error",
+  };
+
+  if (react && (customRules.reactRules ?? true)) {
+    settings["custom-rules/no-use-effect"] = "warn";
+  }
+  if (customRules.noDtoNaming === true) {
+    settings["custom-rules/no-dto-naming"] = "error";
+  }
+  if (customRules.structuredLogging === true) {
+    settings["custom-rules/prefer-structured-logging"] = "error";
+  }
+  if (customRules.noShadcnThemeTokens === true) {
+    settings["custom-rules/no-shadcn-theme-tokens"] = "error";
+  }
+
+  return settings;
+}
+
+/**
+ * Pre-composed Oxlint configuration matching the monorepo's quality policy.
+ */
+export function recommended(options: RecommendedOptions = {}): OxlintConfig {
+  const {
+    react = false,
+    accessibility = false,
+    ignores,
+    extraIgnores = [],
+    customRules = {
+      reactRules: true,
+      noDtoNaming: false,
+      structuredLogging: false,
+      noShadcnThemeTokens: false,
+    },
+    rules: extraRules = {},
+    overrides: extraOverrides = [],
+    jsPlugins: extraJsPlugins = [],
+    env = {},
+    globals,
+    typeAware = true,
+  } = options;
+
+  const ignorePatterns =
+    ignores === undefined
+      ? [...defaultIgnorePatterns, ...extraIgnores]
+      : [...ignores, ...extraIgnores];
+
+  const customRuleSettings = buildCustomRuleSettings(react, customRules);
+
+  const overrides: OxlintOverride[] = [
+    {
+      files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
+      rules: typescriptFileDisabledCoreRules,
+    },
+  ];
+
+  if (react) {
+    overrides.push(reactOverride());
+  }
+
+  if (accessibility) {
+    overrides.push(accessibilityOverride());
+  }
+
+  overrides.push(
+    {
+      files: ["**/*.test.ts", "**/*.test.tsx", "**/*.integration.test.ts"],
+      rules: {
+        "max-lines": [
+          "error",
+          { max: 1500, skipBlankLines: false, skipComments: false },
+        ],
+        "max-lines-per-function": [
+          "error",
+          { max: 200, skipBlankLines: true, skipComments: true },
+        ],
+        "typescript/no-explicit-any": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/require-await": "off",
+        "typescript/await-thenable": "off",
+        "typescript/no-confusing-void-expression": "off",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-unnecessary-condition": "off",
+        "typescript/strict-boolean-expressions": "off",
+        "custom-rules/no-type-assertions": "error",
+        "custom-rules/prefer-zod-validation": "off",
+      },
+    },
+    {
+      files: ["**/*.integration.test.ts"],
+      rules: {
+        "custom-rules/prisma-client-disconnect": "error",
+      },
+    },
+    {
+      files: [
+        "oxlint.config.ts",
+        "**/oxlint.config.ts",
+        "eslint.config.ts",
+        "eslint.config.astro.ts",
+        "**/eslint.config.ts",
+        "**/eslint.config.astro.ts",
+      ],
+      rules: {
+        "custom-rules/no-parent-imports": "off",
+        "custom-rules/no-relative-packages": "off",
+        "custom-rules/prefer-bun-apis": "off",
+        "no-restricted-imports": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+      },
+    },
+    ...extraOverrides,
+  );
+
+  const config: OxlintConfig = {
+    plugins: ["typescript", "unicorn"],
+    jsPlugins: [...baseJsPlugins(), ...extraJsPlugins],
+    categories: {
+      correctness: "off",
+    },
+    options: {
+      typeAware,
+      reportUnusedDisableDirectives: "error",
+      respectEslintDisableDirectives: true,
+    },
+    env: {
+      builtin: true,
+      es2026: true,
+      ...env,
+    },
+    ignorePatterns,
+    rules: {
+      ...coreRules,
+      ...unicornRules,
+      ...jsPluginBaseRules,
+      ...typescriptRules,
+      ...customRuleSettings,
+      ...extraRules,
+    },
+    overrides,
+  };
+
+  if (globals !== undefined) {
+    config.globals = globals;
+  }
+
+  return defineConfig(config);
+}
+
+export { defineConfig };
+export type {
+  DummyRuleMap,
+  ExternalPluginEntry,
+  OxlintConfig,
+  OxlintEnv,
+  OxlintGlobals,
+  OxlintOverride,
+};
+export default recommended;
