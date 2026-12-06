@@ -9,6 +9,9 @@ import type {
   ExploreTraceEntry,
   ReportAiPreviewSummary,
 } from "@scout-for-lol/data";
+import type { CoachTurnRecord } from "#src/coach/audit.ts";
+import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import type { startReservedDurableExploreRun } from "#src/explore/runs/durable-runs.ts";
 import type { ExploreSurface } from "#src/explore/surface.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import type { ExploreAgentResult } from "#src/explore/agent.ts";
@@ -88,4 +91,32 @@ export type TerminalRun = {
   userId: DiscordAccountId;
   outcome: "succeeded" | "stopped" | "interrupted" | "failed";
   completedAt: number;
+};
+
+export type ExploreRunManagerDependencies = {
+  client?: ExtendedPrismaClient;
+  runAgent?: ExploreAgentRunner;
+  timeoutMs?: number;
+  inlineExecutionForTests?: boolean;
+  startDurableRun?: typeof startReservedDurableExploreRun;
+};
+
+export type ExploreStartContext = {
+  surface: ExploreSurface;
+  originChannelId?: DiscordChannelId | undefined;
+  /**
+   * A coach turn's audit record. Its projected context reaches the agent,
+   * and its row is written in the transaction that reserves the run.
+   */
+  coach?: CoachTurnRecord | undefined;
+};
+
+export type RehydrateTemporalRunInput = {
+  summary: ExploreActiveRun;
+  identity: ExploreRateLimitIdentity;
+  guildIds: DiscordGuildId[];
+  started: StartedTurn;
+  surface: ExploreSurface;
+  originChannelId: DiscordChannelId | null;
+  coach: CoachGameContext | null;
 };

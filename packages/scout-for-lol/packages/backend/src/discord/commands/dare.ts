@@ -15,11 +15,13 @@ import {
   truncateEmbedFieldValue,
 } from "#src/discord/utils/message.ts";
 import { isExploreGuildAllowed } from "#src/explore/access.ts";
-import { tryStartExploreTurn } from "#src/explore/rate-limit.ts";
-import { runDurableDiscordExploreTurn } from "#src/explore/runs/discord/turn.ts";
+import { ExploreConversationBusyError } from "#src/explore/rate-limit.ts";
+import {
+  runDurableDiscordExploreTurn,
+  type DiscordExploreTurnInput,
+  type DiscordExploreTurnResult,
+} from "#src/explore/runs/discord/turn.ts";
 import { ExploreRunRateLimitedError } from "#src/explore/runs/run-manager.ts";
-import type { runPersistedExploreTurn } from "#src/explore/runs/run-turn.ts";
-import { loadExploreTranscript, startExploreTurn } from "#src/explore/store.ts";
 import {
   DareDeadlineSpecSchema,
   DareSqlCompilationSchema,
@@ -27,6 +29,7 @@ import {
   DiscordAccountIdSchema,
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
+  ExploreTurnRequestSchema,
   type DiscordAccountId,
   type DiscordChannelId,
   type DiscordGuildId,
@@ -47,7 +50,9 @@ const DARE_COLOR = 0x2e_cc_71;
 
 export type DareExploreDependencies = {
   client?: ExtendedPrismaClient;
-  runTurn?: typeof runPersistedExploreTurn;
+  runTurn?: (
+    input: DiscordExploreTurnInput,
+  ) => Promise<DiscordExploreTurnResult>;
   createIntent?: typeof createDareConfirmationIntent;
   isPolicyEnabled?: typeof isPolicyEnabled;
   isExploreGuildAllowed?: typeof isExploreGuildAllowed;
@@ -140,7 +145,7 @@ async function loadCreatedDraft(
 async function replyWithoutDraft(
   interaction: DareCommandInteraction,
   conversationId: string,
-  terminal: Awaited<ReturnType<typeof runPersistedExploreTurn>>,
+  terminal: DiscordExploreTurnResult,
 ): Promise<void> {
   const answerChunks =
     terminal.type === "final"
@@ -180,6 +185,13 @@ async function replyExploreFailure(
     await interaction.editReply({ content: error.rejection.reason });
     return;
   }
+  if (error instanceof ExploreConversationBusyError) {
+    await interaction.editReply({
+      content:
+        "Scout is still answering in this conversation. Try again when it finishes.",
+    });
+    return;
+  }
   throw error;
 }
 
@@ -204,18 +216,7 @@ async function draftDareInExplore(
   const client = dependencies.client ?? prisma;
   const runTurn = dependencies.runTurn ?? runDurableDiscordExploreTurn;
   const identity = { userId: input.challengerDiscordId };
-  const ticket = tryStartExploreTurn(identity, Date.now());
-  if (!ticket.allowed) {
-    await interaction.editReply({ content: ticket.reason });
-    return;
-  }
-
-  const conversationId = globalThis.crypto.randomUUID();
-  let runnerOwnsTicket = false;
   try {
-    if (!ticket.claimConversation(conversationId)) {
-      throw new Error("New Dare Explore conversation is already active.");
-    }
     await client.user.upsert({
       where: { discordId: input.challengerDiscordId },
       create: {
@@ -225,36 +226,17 @@ async function draftDareInExplore(
       update: {},
     });
     const question = questionForDare(input.text);
-    const created = await startExploreTurn(client, {
-      conversationId: null,
-      newId: conversationId,
-      userId: input.challengerDiscordId,
-      question,
-      attach: { kind: "leaf" },
-    });
-    const transcript = await loadExploreTranscript(
-      client,
-      conversationId,
-      input.challengerDiscordId,
-      created.messageId,
-    );
-    if (transcript === null) {
-      throw new Error("Dare Explore conversation could not be loaded.");
-    }
-    runnerOwnsTicket = true;
     const terminal = await runTurn({
-      ticket,
       identity,
+      request: ExploreTurnRequestSchema.parse({
+        conversationId: null,
+        question,
+        attach: { kind: "leaf" },
+      }),
       guildIds: [input.serverId],
-      // `/dare` is a Discord command, and the user upserted above carries no
-      // OAuth token — so no creation tools, for the same reason `/scout ask`
-      // gets none.
-      surface: "discord",
       originChannelId: input.channelId,
-      started: { ...created, question },
-      history: transcript.messages,
-      emit: () => Promise.resolve(),
     });
+    const { conversationId } = terminal;
     const draft = await loadCreatedDraft(
       client,
       conversationId,
@@ -318,10 +300,7 @@ async function draftDareInExplore(
       allowedMentions: { parse: [] },
     });
   } catch (error) {
-    ticket.finish();
     await replyExploreFailure(error, interaction);
-  } finally {
-    if (!runnerOwnsTicket) ticket.finish();
   }
 }
 

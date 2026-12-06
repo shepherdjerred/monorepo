@@ -329,7 +329,6 @@
         "!src/progression/postmatch.test.ts",
         "!src/report-lake/**/*.test.ts",
         "!src/report-store/**/*.test.ts",
-        "!src/reports/ai/rate-limit.test.ts",
         "!src/reports/ai/report-query-final-schema.test.ts",
         "!src/reports/ai/report-query-finalizer.test.ts",
         "!src/reports/ai/report-query-preview-summary.test.ts",

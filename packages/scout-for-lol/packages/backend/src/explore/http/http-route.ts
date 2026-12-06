@@ -15,11 +15,15 @@ import { authenticateExploreRequest } from "#src/explore/http/http-auth.ts";
 import { exploreRunManager } from "#src/explore/runs/run-manager.ts";
 import { loadSharedExploreTranscript } from "#src/explore/store.ts";
 import { redactSharedExploreTranscript } from "#src/explore/trace.ts";
+import {
+  createSseStream,
+  createSseWriter as createSharedSseWriter,
+  type SseController,
+} from "#src/http/sse.ts";
 import { readBodyWithinLimit } from "#src/utils/bounded-request-body.ts";
 
 export const EXPLORE_STREAM_PATH = "/api/explore/stream";
 const SHARED_PREFIX = "/api/explore/shared/";
-const encoder = new TextEncoder();
 
 /**
  * Explore's HTTP surface.
@@ -99,10 +103,14 @@ export async function observeExploreRun(input: {
     input.onDetach?.();
   };
   let disconnect = noop;
-  const observerBody = createObserverBody(() => {
-    disconnect();
+  const sse = createSseStream<ExploreStreamEvent>({
+    headers: input.headers,
+    parse: (event) => ExploreStreamEventSchema.parse(event),
+    onCancel: () => {
+      disconnect();
+    },
   });
-  const writer = createSseWriter(observerBody.controller);
+  const { writer } = sse;
   let unsubscribe = noop;
   const detach = (): void => {
     request.signal.removeEventListener("abort", detach);
@@ -132,8 +140,7 @@ export async function observeExploreRun(input: {
     throw error;
   }
   if (subscription === null) {
-    writer.disconnected();
-    observerBody.controller.close();
+    writer.finish();
     release();
     return null;
   }
@@ -142,36 +149,7 @@ export async function observeExploreRun(input: {
   request.signal.addEventListener("abort", detach, { once: true });
   if (request.signal.aborted) detach();
 
-  return new Response(observerBody.stream, {
-    status: 200,
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-      "X-Accel-Buffering": "no",
-      ...input.headers,
-    },
-  });
-}
-
-function createObserverBody(onCancel: () => void): {
-  stream: ReadableStream<Uint8Array>;
-  controller: ReadableStreamDefaultController<Uint8Array>;
-} {
-  const controllers: ReadableStreamDefaultController<Uint8Array>[] = [];
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controllers.push(controller);
-    },
-    cancel() {
-      onCancel();
-    },
-  });
-  const controller = controllers[0];
-  if (controller === undefined) {
-    throw new Error("Explore observer stream did not initialize.");
-  }
-  return { stream, controller };
+  return sse.response();
 }
 
 function noop(): void {
@@ -179,41 +157,14 @@ function noop(): void {
 }
 
 /** A guarded SSE writer that tolerates a browser disappearing mid-event. */
-export function createSseWriter(
-  controller: Pick<
-    ReadableStreamDefaultController<Uint8Array>,
-    "enqueue" | "close"
-  >,
-): {
+export function createSseWriter(controller: SseController): {
   emit: (event: ExploreStreamEvent) => void;
   disconnected: () => void;
   finish: (event: ExploreStreamEvent) => void;
 } {
-  let closed = false;
-  const isClosed = (): boolean => closed;
-  const enqueue = (event: ExploreStreamEvent): void => {
-    const parsed = ExploreStreamEventSchema.parse(event);
-    controller.enqueue(
-      encoder.encode(
-        `event: ${parsed.type}\ndata: ${JSON.stringify(parsed)}\n\n`,
-      ),
-    );
-  };
-
-  return {
-    emit: (event): void => {
-      if (!isClosed()) enqueue(event);
-    },
-    disconnected: (): void => {
-      closed = true;
-    },
-    finish: (event): void => {
-      if (isClosed()) return;
-      enqueue(event);
-      closed = true;
-      controller.close();
-    },
-  };
+  return createSharedSseWriter<ExploreStreamEvent>(controller, (event) =>
+    ExploreStreamEventSchema.parse(event),
+  );
 }
 
 async function handleSharedTranscript(

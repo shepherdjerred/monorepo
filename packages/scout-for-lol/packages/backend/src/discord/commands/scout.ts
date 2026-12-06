@@ -13,17 +13,19 @@ import {
   type DiscordAccountId,
   EXPLORE_QUESTION_MAX_LENGTH,
   ExploreQuestionSchema,
+  ExploreTurnRequestSchema,
   type ExploreAttachPoint,
 } from "@scout-for-lol/data";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import { isExploreGuildAllowed } from "#src/explore/access.ts";
-import { resolveExploreModel } from "#src/config/dynamic.ts";
-import { tryStartExploreTurn } from "#src/explore/rate-limit.ts";
-import type { runPersistedExploreTurn } from "#src/explore/runs/run-turn.ts";
-import { runDurableDiscordExploreTurn } from "#src/explore/runs/discord/turn.ts";
+import { ExploreConversationBusyError } from "#src/explore/rate-limit.ts";
+import {
+  runDurableDiscordExploreTurn,
+  type DiscordExploreTurnInput,
+  type DiscordExploreTurnResult,
+} from "#src/explore/runs/discord/turn.ts";
 import { ExploreRunRateLimitedError } from "#src/explore/runs/run-manager.ts";
-import { loadExploreTranscript, startExploreTurn } from "#src/explore/store.ts";
-import { rollbackUnstartedExploreTurn } from "#src/explore/rollback.ts";
+import { loadExploreTranscript } from "#src/explore/store.ts";
 import {
   exploreActionRow,
   exploreAnswerChunks,
@@ -35,10 +37,7 @@ import {
 import { parseScoutFollowUpCustomId } from "#src/discord/scout/custom-id.ts";
 import { exploreAnswerAttachments } from "#src/discord/scout/cards.ts";
 import { scoutExploreTurnsTotal } from "#src/metrics/explore.ts";
-import {
-  claimExploreAttachments,
-  discardExploreAttachment,
-} from "#src/explore/attachments/storage.ts";
+import { discardExploreAttachment } from "#src/explore/attachments/storage.ts";
 import {
   ASK_IMAGE_REFUSAL,
   acceptableAskImage,
@@ -62,7 +61,9 @@ export type ScoutAskInteraction = {
 
 type ScoutCommandDependencies = {
   client: ExtendedPrismaClient;
-  runTurn: typeof runPersistedExploreTurn;
+  runTurn: (
+    input: DiscordExploreTurnInput,
+  ) => Promise<DiscordExploreTurnResult>;
 };
 
 const defaultDependencies: ScoutCommandDependencies = {
@@ -153,8 +154,8 @@ type DiscordTurnInteraction = Pick<
  *
  * Shared by `/scout ask` (a new conversation) and the follow-up buttons under
  * an answer (the same conversation, branching from that answer), so both
- * apply the same rate limit, run the same durable turn and render the same
- * reply. The interaction must already be deferred.
+ * reserve through the shared durable run manager and render the same reply.
+ * The interaction must already be deferred.
  */
 async function answerOnDiscord(input: {
   interaction: DiscordTurnInteraction;
@@ -170,34 +171,8 @@ async function answerOnDiscord(input: {
   const identity = {
     userId: DiscordAccountIdSchema.parse(interaction.user.id),
   };
-  const ticket = tryStartExploreTurn(identity, Date.now());
-  if (!ticket.allowed) {
-    scoutExploreTurnsTotal.inc({ status: "rate_limited" });
-    await discardUnsentImages(
-      dependencies.client,
-      identity.userId,
-      input.attachmentIds,
-    );
-    await interaction.editReply({ content: ticket.reason });
-    return;
-  }
-
   let runnerOwnsMetrics = false;
-  let created: Awaited<ReturnType<typeof startExploreTurn>> | undefined;
   try {
-    const conversationId =
-      input.conversationId ?? globalThis.crypto.randomUUID();
-    if (!ticket.claimConversation(conversationId)) {
-      if (input.conversationId === null) {
-        throw new Error("New Explore conversation id is already active.");
-      }
-      ticket.finish();
-      await interaction.editReply({
-        content:
-          "Scout is still answering in this conversation. Try again when it finishes.",
-      });
-      return;
-    }
     await dependencies.client.user.upsert({
       where: { discordId: identity.userId },
       create: {
@@ -212,51 +187,21 @@ async function answerOnDiscord(input: {
         discordAvatar: interaction.user.avatar,
       },
     });
-    created = await startExploreTurn(dependencies.client, {
+    const request = ExploreTurnRequestSchema.parse({
       conversationId: input.conversationId,
-      newId: conversationId,
-      userId: identity.userId,
       question: input.question,
       attach: input.attach,
-      origin: "discord",
+      ...(input.attachmentIds !== undefined && input.attachmentIds.length > 0
+        ? { attachmentIds: [...input.attachmentIds] }
+        : {}),
     });
-    // Just stored by this command for this user, so a refused claim is a
-    // broken contract rather than a stale client.
-    if (
-      !(await claimExploreAttachments(dependencies.client, {
-        ids: input.attachmentIds ?? [],
-        ownerId: identity.userId,
-        questionId: created.messageId,
-      }))
-    ) {
-      throw new Error("A just-stored /scout ask image could not be claimed.");
-    }
-    const started = {
-      ...created,
-      question: input.question,
-      model: resolveExploreModel(),
-    };
-    const transcript = await loadExploreTranscript(
-      dependencies.client,
-      started.conversationId,
-      identity.userId,
-      started.messageId,
-    );
-    if (transcript === null) {
-      throw new Error("Explore conversation could not be loaded.");
-    }
-
     runnerOwnsMetrics = true;
     const terminal = await dependencies.runTurn({
-      ticket,
       identity,
+      request,
       // Discord turns always carry a guild context (global in production,
       // guild-scoped in beta), so the invoking server is the whole alias scope.
       guildIds: [input.guildId],
-      surface: "discord",
-      started,
-      history: transcript.messages,
-      emit: () => Promise.resolve(),
     });
     if (terminal.type === "error") {
       await interaction.editReply({
@@ -267,16 +212,14 @@ async function answerOnDiscord(input: {
     }
     await sendPrivateAnswer(
       interaction,
-      started.conversationId,
+      terminal.conversationId,
       terminal.message,
     );
   } catch (error) {
-    ticket.finish();
     await failAsk(error, {
       interaction,
       client: dependencies.client,
       userId: identity.userId,
-      created,
       attachmentIds: input.attachmentIds,
       countError: !runnerOwnsMetrics,
     });
@@ -284,7 +227,7 @@ async function answerOnDiscord(input: {
 }
 
 /**
- * Finish an ask that threw: undo what it saved, then answer a refusal or
+ * Finish an ask that threw: free any unsent images, then answer a refusal or
  * rethrow anything else.
  */
 async function failAsk(
@@ -293,60 +236,35 @@ async function failAsk(
     interaction: DiscordTurnInteraction;
     client: ExtendedPrismaClient;
     userId: DiscordAccountId;
-    created: Awaited<ReturnType<typeof startExploreTurn>> | undefined;
     attachmentIds: readonly string[] | undefined;
     /** False once the runner has counted the turn itself. */
     countError: boolean;
   },
 ): Promise<void> {
-  const refused = error instanceof ExploreRunRateLimitedError;
-  if (!refused && context.countError) {
+  const refusalMessage =
+    error instanceof ExploreRunRateLimitedError
+      ? error.rejection.reason
+      : error instanceof ExploreConversationBusyError
+        ? "Scout is still answering in this conversation. Try again when it finishes."
+        : null;
+  if (refusalMessage === null && context.countError) {
     scoutExploreTurnsTotal.inc({ status: "error" });
   }
   try {
-    await undoUnstartedAsk(context.client, context.userId, {
-      // Refused after the question was saved and selected: take it back, so
-      // an unanswered question does not become the current branch and hide
-      // an answer still running elsewhere. Other failures roll back where
-      // they happen.
-      created: refused ? context.created : undefined,
-      attachmentIds: context.attachmentIds,
-    });
+    await discardUnsentImages(
+      context.client,
+      context.userId,
+      context.attachmentIds,
+    );
   } catch (cleanupError) {
     throw new AggregateError(
       [error, cleanupError],
-      "Scout ask failed, and undoing its question failed too",
+      "Scout ask failed, and discarding its images failed too",
       { cause: cleanupError },
     );
   }
-  if (!refused) throw error;
-  await context.interaction.editReply({ content: error.rejection.reason });
-}
-
-/**
- * Undo an ask that did not start: roll back its saved question when given,
- * then free its images' upload slots. A failed start returns images to the
- * unsent pool, and unlike the web composer nothing here sends them again.
- */
-async function undoUnstartedAsk(
-  client: ExtendedPrismaClient,
-  userId: DiscordAccountId,
-  input: {
-    created: Awaited<ReturnType<typeof startExploreTurn>> | undefined;
-    attachmentIds: readonly string[] | undefined;
-  },
-): Promise<void> {
-  const { created } = input;
-  if (created !== undefined)
-    await rollbackUnstartedExploreTurn(client, {
-      conversationId: created.conversationId,
-      messageId: created.messageId,
-      userId,
-      previousCurrentLeafId: created.previousCurrentLeafId,
-      createdConversation: created.createdConversation,
-      createdQuestion: created.createdQuestion,
-    });
-  await discardUnsentImages(client, userId, input.attachmentIds);
+  if (refusalMessage === null) throw error;
+  await context.interaction.editReply({ content: refusalMessage });
 }
 
 /**
@@ -429,10 +347,7 @@ export async function executeScoutFollowUp(
 async function sendPrivateAnswer(
   interaction: DiscordTurnInteraction,
   conversationId: string,
-  answer: Extract<
-    Awaited<ReturnType<typeof runPersistedExploreTurn>>,
-    { type: "final" }
-  >["message"],
+  answer: Extract<DiscordExploreTurnResult, { type: "final" }>["message"],
 ): Promise<void> {
   const chunks = exploreAnswerChunks(answer);
   const first = chunks[0];

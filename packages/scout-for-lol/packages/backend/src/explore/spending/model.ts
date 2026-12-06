@@ -5,14 +5,11 @@ import {
 } from "#src/explore/spending/ledger.ts";
 import { exploreSpendPolicy } from "#src/config/dynamic.ts";
 import { prisma } from "#src/database/index.ts";
-import { supportsOpenAiUltrafast } from "#src/lib/openai-service-tier.ts";
+import {
+  openAiServiceTierOptions,
+  type OpenAiProviderOptions,
+} from "#src/lib/llm-runtime.ts";
 import { exploreProviderInputBound } from "./input-bound.ts";
-
-type ExploreProviderOptions = NonNullable<
-  Parameters<
-    NonNullable<LanguageModelMiddleware["wrapGenerate"]>
-  >[0]["params"]["providerOptions"]
->;
 
 /**
  * Options every Explore provider call sends. Sol uses Ultrafast; Luna stays
@@ -21,17 +18,17 @@ type ExploreProviderOptions = NonNullable<
  */
 export function exploreOpenAiProviderOptions(
   model: string,
-  providerOptions: ExploreProviderOptions | undefined,
+  providerOptions: OpenAiProviderOptions | undefined,
   reasoningEffort: "low" | "medium" | "high" = "high",
-): ExploreProviderOptions {
-  return {
-    ...providerOptions,
-    openai: {
-      ...providerOptions?.["openai"],
+): OpenAiProviderOptions {
+  return (
+    openAiServiceTierOptions({
+      model,
+      providerOptions,
+      fallbackTier: "fast",
       reasoningEffort,
-      serviceTier: supportsOpenAiUltrafast(model) ? "ultrafast" : "fast",
-    },
-  };
+    }) ?? {}
+  );
 }
 
 /** Wrap the lowest provider boundary: every step and repair passes here. */
