@@ -153,7 +153,6 @@ describe("CI step pod network boundary", () => {
       "helm-push",
       "images",
       "scout-site-archives",
-      "trmnl-plugin-archives",
     ]);
     const api = new Chart(new App(), "delivery-network", {
       namespace: "delivery",
