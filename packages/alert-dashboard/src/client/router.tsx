@@ -153,6 +153,11 @@ const monorepoRoute = createRoute({
   validateSearch: rangeSearch,
   component: routePage(Page.MonorepoPage),
 });
+const codeReviewRoute = createRoute({
+  ...route("/code-review"),
+  validateSearch: rangeSearch,
+  component: routePage(Page.CodeReviewPage),
+});
 const flowRoute = createRoute({
   ...route("/flow"),
   validateSearch: rangeSearch,
@@ -373,6 +378,7 @@ export const routeTree = rootRoute.addChildren([
   servicesRoute,
   serviceRoute,
   monorepoRoute,
+  codeReviewRoute,
   flowRoute,
   deliveryRoute,
   renovateRoute,

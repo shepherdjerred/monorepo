@@ -6,8 +6,12 @@ vi.mock("#client/theme.ts", () => ({
 }));
 
 const { MonorepoPage } = await import("./monorepo-page.tsx");
-const { renderSeededFacetRoute, requireFixtureFacet } =
-  await import("./facet-page-test-helpers.tsx");
+const {
+  cooldownMonorepoFacet,
+  renderSeededFacetRoute,
+  requireFixtureFacet,
+  unavailableMonorepoFacet,
+} = await import("./facet-page-test-helpers.tsx");
 
 function renderMonorepoPage(url: string, data: MonorepoFacet | null): string {
   return renderSeededFacetRoute({
@@ -49,15 +53,15 @@ describe("MonorepoPage", () => {
     expect(html).toContain("Architecture boundaries");
     expect(html).toContain("Main dependency vulnerability scan");
 
-    // PR code-review pool section
+    // PR code-review pool summary links to the standalone page; the full
+    // provider table and charts live on /code-review.
     expect(html).toContain("PR code review pool");
-    expect(html).toContain('aria-label="7d ci/code-review gate outcomes"');
-    expect(html).toContain("Code review assignments by provider");
-    expect(html).toContain("Code review gate outcomes");
-    expect(html).toContain("CodeRabbit");
-    expect(html).toContain("$0 free");
-    expect(html).toContain("Paid exception");
-    expect(html).toContain("22 ok · 2 timeout · 5 limited");
+    expect(html).toContain('href="/code-review"');
+    expect(html).toContain("Open Code review");
+    expect(html).toContain("Active review pool");
+    expect(html).not.toContain('aria-label="7d ci/code-review gate outcomes"');
+    expect(html).not.toContain("Code review assignments by provider");
+    expect(html).not.toContain("22 ok · 2 timeout · 5 limited");
 
     // Expensive tasks sorted by totalMissMinutes descending
     // Task ids may wrap only after "/" or "#": no-wrap segments with a
@@ -93,42 +97,20 @@ describe("MonorepoPage", () => {
     if (baseCodeReview === undefined) {
       return;
     }
-    const cooldownHtml = renderMonorepoPage("/monorepo", {
-      ...monorepo,
-      codeReview: {
-        ...baseCodeReview,
-        readyProvidersCount: 0,
-        coolingDownProvidersCount: 2,
-        providers: baseCodeReview.providers.map((p) =>
-          p.configuredWeight > 0
-            ? {
-                ...p,
-                status: "cooldown",
-                cooldownUntil: "2026-11-26T19:45:00Z",
-              }
-            : p,
-        ),
-      },
-    });
-    expect(cooldownHtml).toContain("Cooldown · 19:45 UTC");
+    const cooldownHtml = renderMonorepoPage(
+      "/monorepo",
+      cooldownMonorepoFacet(monorepo),
+    );
+    // The summary surfaces the pool hint; per-provider cooldown labels
+    // live on /code-review.
     expect(cooldownHtml).toContain("2 provider(s) cooling down");
+    expect(cooldownHtml).not.toContain("Cooldown · 19:45 UTC");
 
-    const unavailableHtml = renderMonorepoPage("/monorepo", {
-      ...monorepo,
-      codeReview: {
-        ...baseCodeReview,
-        coordinatorObserved: false,
-        coordinatorRunning: false,
-        coordinatorProcessedCount: 0,
-        readyProvidersCount: 0,
-        coolingDownProvidersCount: 0,
-        providers: baseCodeReview.providers.map((p) =>
-          p.configuredWeight > 0 ? { ...p, status: "unknown" } : p,
-        ),
-      },
-    });
+    const unavailableHtml = renderMonorepoPage(
+      "/monorepo",
+      unavailableMonorepoFacet(monorepo),
+    );
     expect(unavailableHtml).toContain("— / 2");
     expect(unavailableHtml).toContain("Coordinator state unavailable");
-    expect(unavailableHtml).toContain("Unknown");
   });
 });

@@ -414,6 +414,30 @@
   white-space: nowrap;
 }
 
+.eng-code-review-note {
+  margin: 12px 0 0;
+  font-size: 0.85rem;
+  color: var(--ui-text-muted, inherit);
+}
+
+.eng-code-review-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 18px;
+  margin: 0;
+  padding: 12px 4px;
+}
+
+.eng-code-review-term {
+  font-size: 0.75rem;
+  color: var(--ui-text-muted, inherit);
+}
+
+.eng-code-review-def {
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .eng-service-view {
   display: grid;
   gap: 16px;
