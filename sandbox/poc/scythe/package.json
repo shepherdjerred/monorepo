@@ -13,6 +13,7 @@
   "scripts": {
     "generate": "prisma generate",
     "build": "vite build",
+    "build:standalone": "bun scripts/build-standalone.ts",
     "dev": "bun src/dev.ts",
     "start": "bun src/server/index.ts",
     "migrate:deploy": "prisma migrate deploy",
