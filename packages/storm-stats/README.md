@@ -39,8 +39,13 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 - `GET /api/v1/activity` — `OnlineActivityResponse` (180-day series, 168-cell Pacific punchcard, 730-day calendar, Monday retention cohorts `week1`/`week2`/`week4`, first-session engagement)
 - `GET /api/v1/players` — `PlayersDirectoryResponse` (`search`/`q`, `sort`, `order`, `activityGroup`/`group`, `platform`, `online`, `town`, `page`, `pageSize`)
 - `GET /api/v1/players/:id` — `PlayerProfileResponse` by UUID or case-insensitive player name
-- `GET /api/v1/pvp` — `PvpOverviewResponse`
-- `GET /api/v1/gameplay` — `GameplayOverviewResponse`
+- `GET /api/v1/pvp` — `PvpOverviewResponse` (PvP/PvE combat, levelled mob slayers, boss slayers, survival streaks)
+- `GET /api/v1/gameplay` — `GameplayOverviewResponse` (legacy overview)
+- `GET /api/v1/progression` — `ProgressionOverviewResponse` (148 custom + vanilla advancements, 11 skills, 5 tracks, Storm Shards forge hall of fame, 32 spells, quests/collections/reputations, vanilla milestones)
+- `GET /api/v1/economy` — `EconomyOverviewResponse` (crystal supply, daily ledger faucets/sinks, `/baltop`, Chest Shop 30d market pulse, towns/camps/heritage with LiveMap coords, Stargate networks, Creative plots & star ratings)
+- `GET /api/v1/minigames` — `MinigamesOverviewResponse` (Search & Destroy career/24 kits/31 maps/recent matches/TrueSkill bots, Mob Arena & Survival Arenas)
+- `GET /api/v1/minigames/rwf/matches/:id` — `RwfMatchDetailResponse` (per-match full player scoreboard)
+- `GET /api/v1/server-health` — `ServerHealthResponse` (`?window=24h|7d|30d`: TPS, MSPT, chunks, entities, JVM heap, Windmill Altar weather, per-world live table)
 
 ### Staff-Only Diagnostics (`/api/staff/*`, `:7421` only)
 

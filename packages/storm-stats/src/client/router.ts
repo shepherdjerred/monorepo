@@ -7,6 +7,10 @@ import {
   type Platform,
   type PlayerSortField,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import {
+  ServerHealthWindowSchema,
+  type ServerHealthWindow,
+} from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import { matchSpaPath } from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 export type SortDir = "asc" | "desc";
@@ -67,23 +71,48 @@ export type AppRoute =
   | { readonly kind: "overview" }
   | { readonly kind: "activity" }
   | { readonly kind: "players"; readonly query: PlayersRouteQuery }
-  | { readonly kind: "player"; readonly id: string }
+  | { readonly kind: "player"; readonly id: string; readonly tab: string }
   | { readonly kind: "pvp" }
-  | { readonly kind: "gameplay" }
+  | { readonly kind: "progression"; readonly tab: string }
+  | { readonly kind: "economy"; readonly tab: string }
+  | { readonly kind: "minigames"; readonly tab: string }
+  | { readonly kind: "server"; readonly window: ServerHealthWindow }
   | { readonly kind: "staff-network" }
   | { readonly kind: "staff-bounces" }
   | { readonly kind: "staff-query"; readonly filters: StaffQueryFilters }
   | { readonly kind: "not-found"; readonly pathname: string };
 
-function parsePositiveInt(
-  raw: string | null,
-  fallback: number,
-  max: number,
-): number {
-  if (raw === null || raw.length === 0) {
-    return fallback;
-  }
-  const parsed = Number.parseInt(raw, 10);
+const TAB_ROUTES = {
+  progression: [
+    "/progression",
+    "advancements",
+    new Set(["advancements", "skills", "shards", "quests"]),
+  ],
+  economy: ["/economy", "market", new Set(["market", "towns", "creative"])],
+  minigames: ["/minigames", "rwf", new Set(["rwf", "bots", "arena"])],
+} as const;
+const PLAYER_TABS = new Set([
+  "overview",
+  "progression",
+  "survival",
+  "combat",
+  "economy",
+  "minigames",
+  "staff",
+]);
+
+function parseTabParam(
+  search: string,
+  allowed: ReadonlySet<string>,
+  fallback: string,
+): string {
+  const raw = new URLSearchParams(search).get("tab")?.trim();
+  return raw !== undefined && allowed.has(raw) ? raw : fallback;
+}
+
+function parsePositiveInt(raw: string | null, fallback: number, max: number) {
+  const parsed =
+    raw === null || raw.length === 0 ? Number.NaN : Number.parseInt(raw, 10);
   return !Number.isFinite(parsed) || parsed < 1
     ? fallback
     : Math.min(parsed, max);
@@ -91,30 +120,23 @@ function parsePositiveInt(
 
 export function parsePlayersQuery(search: string): PlayersRouteQuery {
   const params = new URLSearchParams(search);
-  const q = (params.get("q") ?? "").trim();
   const groupParsed = ActivityGroupSchema.safeParse(params.get("group"));
   const platformParsed = PlatformSchema.safeParse(params.get("platform"));
   const sortParsed = PlayerSortFieldSchema.safeParse(params.get("sort"));
-  const rawDir = params.get("dir");
-  const dir: SortDir = rawDir === "asc" ? "asc" : "desc";
-  const page = parsePositiveInt(params.get("page"), 1, 10_000);
-  const pageSize = parsePositiveInt(params.get("pageSize"), 25, 100);
-
   return {
-    q,
+    q: (params.get("q") ?? "").trim(),
     group: groupParsed.success ? groupParsed.data : "all",
     platform: platformParsed.success ? platformParsed.data : "all",
     sort: sortParsed.success ? sortParsed.data : "activePlaytime",
-    dir,
-    page,
-    pageSize,
+    dir: params.get("dir") === "asc" ? "asc" : "desc",
+    page: parsePositiveInt(params.get("page"), 1, 10_000),
+    pageSize: parsePositiveInt(params.get("pageSize"), 25, 100),
   };
 }
 
 function parseActivityGroupsParam(params: URLSearchParams): ActivityGroup[] {
-  const rawValues = params.getAll("activityGroups");
   const seen = new Set<ActivityGroup>();
-  for (const raw of rawValues) {
+  for (const raw of params.getAll("activityGroups")) {
     for (const token of raw.split(",")) {
       const parsed = ActivityGroupSchema.safeParse(token.trim());
       if (parsed.success) {
@@ -127,35 +149,69 @@ function parseActivityGroupsParam(params: URLSearchParams): ActivityGroup[] {
 
 export function parseStaffQueryFilters(search: string): StaffQueryFilters {
   const params = new URLSearchParams(search);
+  const get = (key: string): string => (params.get(key) ?? "").trim();
   const platformParsed = PlatformSchema.safeParse(params.get("platform"));
   const hasBounceRaw = params.get("hasBounce");
-
   return {
-    registeredAfter: (params.get("registeredAfter") ?? "").trim(),
-    registeredBefore: (params.get("registeredBefore") ?? "").trim(),
-    lastSeenAfter: (params.get("lastSeenAfter") ?? "").trim(),
-    lastSeenBefore: (params.get("lastSeenBefore") ?? "").trim(),
-    minPlaytimeHours: (params.get("minPlaytimeHours") ?? "").trim(),
-    maxPlaytimeHours: (params.get("maxPlaytimeHours") ?? "").trim(),
+    registeredAfter: get("registeredAfter"),
+    registeredBefore: get("registeredBefore"),
+    lastSeenAfter: get("lastSeenAfter"),
+    lastSeenBefore: get("lastSeenBefore"),
+    minPlaytimeHours: get("minPlaytimeHours"),
+    maxPlaytimeHours: get("maxPlaytimeHours"),
     activityGroups: parseActivityGroupsParam(params),
     platform: platformParsed.success ? platformParsed.data : "all",
-    primaryGroup: (params.get("primaryGroup") ?? "").trim(),
-    town: (params.get("town") ?? "").trim(),
-    joinAddress: (params.get("joinAddress") ?? "").trim(),
-    countryCode: (params.get("countryCode") ?? "").trim().toUpperCase(),
+    primaryGroup: get("primaryGroup"),
+    town: get("town"),
+    joinAddress: get("joinAddress"),
+    countryCode: get("countryCode").toUpperCase(),
     hasBounce: hasBounceRaw === "true" || hasBounceRaw === "1",
   };
 }
 
 export function parseRoute(pathname: string, search = ""): AppRoute {
   const matched = matchSpaPath(pathname);
-  if (matched.kind === "players") {
-    return { kind: "players", query: parsePlayersQuery(search) };
+  switch (matched.kind) {
+    case "players":
+      return { kind: "players", query: parsePlayersQuery(search) };
+    case "player":
+      return {
+        kind: "player",
+        id: matched.id,
+        tab: parseTabParam(search, PLAYER_TABS, "overview"),
+      };
+    case "progression":
+    case "economy":
+    case "minigames": {
+      const [, fallback, allowed] = TAB_ROUTES[matched.kind];
+      return {
+        kind: matched.kind,
+        tab: parseTabParam(search, allowed, fallback),
+      };
+    }
+    case "gameplay": {
+      const [, fallback, allowed] = TAB_ROUTES.minigames;
+      return {
+        kind: "minigames",
+        tab: parseTabParam(search, allowed, fallback),
+      };
+    }
+    case "server": {
+      const parsed = ServerHealthWindowSchema.safeParse(
+        new URLSearchParams(search).get("window"),
+      );
+      return { kind: "server", window: parsed.success ? parsed.data : "24h" };
+    }
+    case "staff-query":
+      return { kind: "staff-query", filters: parseStaffQueryFilters(search) };
+    case "overview":
+    case "activity":
+    case "pvp":
+    case "staff-network":
+    case "staff-bounces":
+    case "not-found":
+      return matched;
   }
-  if (matched.kind === "staff-query") {
-    return { kind: "staff-query", filters: parseStaffQueryFilters(search) };
-  }
-  return matched;
 }
 
 export function buildPlayersSearchParams(
@@ -163,69 +219,93 @@ export function buildPlayersSearchParams(
   omitDefaults: boolean,
 ): URLSearchParams {
   const params = new URLSearchParams();
-  if (query.q.length > 0) {
-    params.set("q", query.q);
-  }
-  if (query.group !== "all") {
-    params.set("group", query.group);
-  }
-  if (query.platform !== "all") {
-    params.set("platform", query.platform);
-  }
-  if (!omitDefaults || query.sort !== "activePlaytime") {
-    params.set("sort", query.sort);
-  }
-  if (!omitDefaults || query.dir !== "desc") {
-    params.set("dir", query.dir);
-  }
-  if (!omitDefaults || query.page > 1) {
-    params.set("page", String(query.page));
-  }
-  if (!omitDefaults || query.pageSize !== 25) {
-    params.set("pageSize", String(query.pageSize));
+  const entries: readonly (readonly [boolean, string, string])[] = [
+    [query.q.length > 0, "q", query.q],
+    [query.group !== "all", "group", query.group],
+    [query.platform !== "all", "platform", query.platform],
+    [!omitDefaults || query.sort !== "activePlaytime", "sort", query.sort],
+    [!omitDefaults || query.dir !== "desc", "dir", query.dir],
+    [!omitDefaults || query.page > 1, "page", String(query.page)],
+    [
+      !omitDefaults || query.pageSize !== 25,
+      "pageSize",
+      String(query.pageSize),
+    ],
+  ];
+  for (const [include, key, value] of entries) {
+    if (include) {
+      params.set(key, value);
+    }
   }
   return params;
 }
 
 export function buildPlayersSearch(query: PlayersRouteQuery): string {
-  const serialized = buildPlayersSearchParams(query, true).toString();
-  return serialized.length === 0 ? "" : `?${serialized}`;
+  const s = buildPlayersSearchParams(query, true).toString();
+  return s.length === 0 ? "" : `?${s}`;
 }
+
+const STAFF_STRING_FILTER_KEYS = [
+  "registeredAfter",
+  "registeredBefore",
+  "lastSeenAfter",
+  "lastSeenBefore",
+  "minPlaytimeHours",
+  "maxPlaytimeHours",
+  "primaryGroup",
+  "town",
+  "joinAddress",
+] as const;
 
 export function buildStaffQuerySearch(filters: StaffQueryFilters): string {
   const params = new URLSearchParams();
-  const pairs: readonly (readonly [string, string])[] = [
-    ["registeredAfter", filters.registeredAfter],
-    ["registeredBefore", filters.registeredBefore],
-    ["lastSeenAfter", filters.lastSeenAfter],
-    ["lastSeenBefore", filters.lastSeenBefore],
-    ["minPlaytimeHours", filters.minPlaytimeHours],
-    ["maxPlaytimeHours", filters.maxPlaytimeHours],
-    ["primaryGroup", filters.primaryGroup],
-    ["town", filters.town],
-    ["joinAddress", filters.joinAddress],
-    ["countryCode", filters.countryCode.toUpperCase()],
-  ];
-  for (const [key, val] of pairs) {
-    if (val.trim().length > 0) {
-      params.set(key, val.trim());
+  for (const key of STAFF_STRING_FILTER_KEYS) {
+    const val = filters[key].trim();
+    if (val.length > 0) {
+      params.set(key, val);
     }
   }
-  if (filters.activityGroups.length > 0) {
-    params.set("activityGroups", filters.activityGroups.join(","));
+  const extra: readonly (readonly [boolean, string, string])[] = [
+    [
+      filters.countryCode.trim().length > 0,
+      "countryCode",
+      filters.countryCode.trim().toUpperCase(),
+    ],
+    [
+      filters.activityGroups.length > 0,
+      "activityGroups",
+      filters.activityGroups.join(","),
+    ],
+    [filters.platform !== "all", "platform", filters.platform],
+    [filters.hasBounce, "hasBounce", "true"],
+  ];
+  for (const [include, key, value] of extra) {
+    if (include) {
+      params.set(key, value);
+    }
   }
-  if (filters.platform !== "all") {
-    params.set("platform", filters.platform);
-  }
-  if (filters.hasBounce) {
-    params.set("hasBounce", "true");
-  }
-  const serialized = params.toString();
-  return serialized.length === 0 ? "" : `?${serialized}`;
+  const s = params.toString();
+  return s.length === 0 ? "" : `?${s}`;
 }
 
-export function playerProfilePath(idOrName: string): string {
-  return `/player/${encodeURIComponent(idOrName)}`;
+function buildTabHref(
+  basePath: string,
+  tab: string | undefined,
+  defaultTab: string,
+  allowed: ReadonlySet<string>,
+): string {
+  return tab === undefined || tab === defaultTab || !allowed.has(tab)
+    ? basePath
+    : `${basePath}?tab=${encodeURIComponent(tab)}`;
+}
+
+export function playerProfilePath(idOrName: string, tab?: string): string {
+  return buildTabHref(
+    `/player/${encodeURIComponent(idOrName)}`,
+    tab,
+    "overview",
+    PLAYER_TABS,
+  );
 }
 
 export function buildRouteHref(route: AppRoute): string {
@@ -234,18 +314,26 @@ export function buildRouteHref(route: AppRoute): string {
       return "/";
     case "activity":
       return "/activity";
-    case "players":
-      return `/players${buildPlayersSearch(route.query)}`;
-    case "player":
-      return playerProfilePath(route.id);
     case "pvp":
       return "/pvp";
-    case "gameplay":
-      return "/gameplay";
     case "staff-network":
       return "/staff/network";
     case "staff-bounces":
       return "/staff/bounces";
+    case "players":
+      return `/players${buildPlayersSearch(route.query)}`;
+    case "player":
+      return playerProfilePath(route.id, route.tab);
+    case "progression":
+    case "economy":
+    case "minigames": {
+      const [path, fallback, allowed] = TAB_ROUTES[route.kind];
+      return buildTabHref(path, route.tab, fallback, allowed);
+    }
+    case "server":
+      return route.window === "24h"
+        ? "/server"
+        : `/server?window=${encodeURIComponent(route.window)}`;
     case "staff-query":
       return `/staff/query${buildStaffQuerySearch(route.filters)}`;
     case "not-found":
@@ -253,29 +341,27 @@ export function buildRouteHref(route: AppRoute): string {
   }
 }
 
+const STATIC_ROUTE_TITLES: Readonly<
+  Record<Exclude<AppRoute["kind"], "player">, string>
+> = {
+  overview: "Server Overview",
+  activity: "Online Activity & Retention",
+  players: "Players Directory",
+  pvp: "PvP & PvE Combat",
+  progression: "Progression & Skills",
+  economy: "Economy & Towns",
+  minigames: "Minigames",
+  server: "Server Health",
+  "staff-network": "Network & Geolocation (Staff)",
+  "staff-bounces": "Joins & Bounces (Staff)",
+  "staff-query": "Player Query Builder (Staff)",
+  "not-found": "Page Not Found",
+};
+
 export function getRoutePageTitle(route: AppRoute): string {
-  switch (route.kind) {
-    case "overview":
-      return "Server Overview";
-    case "activity":
-      return "Online Activity & Retention";
-    case "players":
-      return "Players Directory";
-    case "player":
-      return `${route.id} · Player Profile`;
-    case "pvp":
-      return "PvP & PvE Combat";
-    case "gameplay":
-      return "Storm Gameplay";
-    case "staff-network":
-      return "Network & Geolocation (Staff)";
-    case "staff-bounces":
-      return "Joins & Bounces (Staff)";
-    case "staff-query":
-      return "Player Query Builder (Staff)";
-    case "not-found":
-      return "Page Not Found";
-  }
+  return route.kind === "player"
+    ? `${route.id} · Player Profile`
+    : STATIC_ROUTE_TITLES[route.kind];
 }
 
 export function formatDocumentTitle(pageTitle: string): string {
@@ -283,29 +369,27 @@ export function formatDocumentTitle(pageTitle: string): string {
 }
 
 const HAS_BROWSER_LOCATION = "location" in globalThis;
-const HAS_BROWSER_DOCUMENT = "document" in globalThis;
-const HAS_BROWSER_HISTORY = "history" in globalThis;
-
 const routeListeners = new Set<() => void>();
 let routerInitialized = false;
 let currentHref = "/";
 let cachedRoute: AppRoute = { kind: "overview" };
 
 export function setPageDocumentTitle(pageTitle: string): void {
-  if (HAS_BROWSER_DOCUMENT) {
+  if ("document" in globalThis) {
     document.title = formatDocumentTitle(pageTitle);
   }
+}
+
+function readLocationSnapshot() {
+  const { pathname, search } = globalThis.location;
+  return { href: `${pathname}${search}`, route: parseRoute(pathname, search) };
 }
 
 function syncFromLocation(): void {
   if (!HAS_BROWSER_LOCATION) {
     return;
   }
-  const nextHref = `${globalThis.location.pathname}${globalThis.location.search}`;
-  const nextRoute = parseRoute(
-    globalThis.location.pathname,
-    globalThis.location.search,
-  );
+  const { href: nextHref, route: nextRoute } = readLocationSnapshot();
   setPageDocumentTitle(getRoutePageTitle(nextRoute));
   if (nextHref === currentHref) {
     return;
@@ -322,46 +406,26 @@ function ensureRouterInitialized(): void {
     return;
   }
   routerInitialized = true;
-  currentHref = `${globalThis.location.pathname}${globalThis.location.search}`;
-  cachedRoute = parseRoute(
-    globalThis.location.pathname,
-    globalThis.location.search,
-  );
+  const snapshot = readLocationSnapshot();
+  currentHref = snapshot.href;
+  cachedRoute = snapshot.route;
   setPageDocumentTitle(getRoutePageTitle(cachedRoute));
   if ("addEventListener" in globalThis) {
-    globalThis.addEventListener("popstate", () => {
-      syncFromLocation();
-    });
+    globalThis.addEventListener("popstate", syncFromLocation);
   }
 }
 
-function subscribeRoute(listener: () => void): () => void {
-  ensureRouterInitialized();
-  routeListeners.add(listener);
-  return () => {
-    routeListeners.delete(listener);
-  };
-}
-
-function getRouteSnapshot(): AppRoute {
-  ensureRouterInitialized();
-  return cachedRoute;
-}
-
 const SERVER_ROUTE: AppRoute = { kind: "overview" };
-function getServerRouteSnapshot(): AppRoute {
-  return SERVER_ROUTE;
-}
 
 export function navigate(
   href: string,
   options?: { readonly replace?: boolean; readonly preserveScroll?: boolean },
 ): void {
-  if (!HAS_BROWSER_HISTORY || !HAS_BROWSER_LOCATION) {
+  if (!HAS_BROWSER_LOCATION || !("history" in globalThis)) {
     return;
   }
   ensureRouterInitialized();
-  const previousPathname = globalThis.location.pathname;
+  const prevPath = globalThis.location.pathname;
   if (options?.replace === true) {
     globalThis.history.replaceState(null, "", href);
   } else {
@@ -370,7 +434,7 @@ export function navigate(
   syncFromLocation();
   if (
     options?.preserveScroll !== true &&
-    globalThis.location.pathname !== previousPathname &&
+    globalThis.location.pathname !== prevPath &&
     "scrollTo" in globalThis
   ) {
     globalThis.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -379,8 +443,17 @@ export function navigate(
 
 export function useRoute(): AppRoute {
   return useSyncExternalStore(
-    subscribeRoute,
-    getRouteSnapshot,
-    getServerRouteSnapshot,
+    (listener) => {
+      ensureRouterInitialized();
+      routeListeners.add(listener);
+      return () => {
+        routeListeners.delete(listener);
+      };
+    },
+    () => {
+      ensureRouterInitialized();
+      return cachedRoute;
+    },
+    () => SERVER_ROUTE,
   );
 }

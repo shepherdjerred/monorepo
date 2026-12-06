@@ -64,8 +64,20 @@ function rowToHealthDetail(row: ServerHealthSampleRow): ServerHealthDetail {
   };
 }
 
+export const LIVE_HEALTH_MAX_AGE_MS = 15 * 60 * 1000;
+
+function isFreshHealthSample(capturedAt: string, nowIso: string): boolean {
+  const capturedMs = Date.parse(capturedAt);
+  const nowMs = Date.parse(nowIso);
+  if (Number.isNaN(capturedMs) || Number.isNaN(nowMs)) {
+    return false;
+  }
+  return nowMs - capturedMs <= LIVE_HEALTH_MAX_AGE_MS;
+}
+
 export function loadLatestServerHealthSummary(
   db: Database,
+  nowIso: string,
 ): ServerHealthLatest | null {
   const row = db
     .query<ServerHealthSampleRow, []>(
@@ -75,6 +87,9 @@ export function loadLatestServerHealthSummary(
     )
     .get();
   if (row !== null) {
+    if (!isFreshHealthSample(row.captured_at, nowIso)) {
+      return null;
+    }
     return {
       tps1m: row.tps_1m,
       tps5m: row.tps_5m,
@@ -98,7 +113,7 @@ export function loadLatestServerHealthSummary(
 
   const { row: state } = loadServerState(db);
   const stored = parseStoredHealthJson(state.health_json);
-  if (stored === null) {
+  if (stored === null || !isFreshHealthSample(stored.capturedAt, nowIso)) {
     return null;
   }
   const loadedChunks = stored.worlds.reduce((s, w) => s + w.loadedChunks, 0);

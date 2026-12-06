@@ -28,7 +28,7 @@ const SERIES_SECONDARY = "var(--text-emphasized)";
 
 const Y_GRID_RATIOS = [0, 0.5, 1] as const;
 
-function useChartWidth(): readonly [
+export function useChartWidth(): readonly [
   (node: HTMLDivElement | null) => void,
   number,
 ] {
@@ -49,7 +49,10 @@ function useChartWidth(): readonly [
   return [ref, width] as const;
 }
 
-function tickAnchor(index: number, count: number): "start" | "middle" | "end" {
+export function tickAnchor(
+  index: number,
+  count: number,
+): "start" | "middle" | "end" {
   if (index === 0) {
     return "start";
   }

@@ -35,6 +35,7 @@ export const PlayerCombatSummarySchema = z.strictObject({
   mobKills: NonNegIntSchema,
   mobDeaths: NonNegIntSchema,
   envDeaths: NonNegIntSchema,
+  highestMobLevelSlain: NonNegIntSchema,
   favoriteWeapons: z.array(WeaponStatSchema),
   recentCombat: z.array(CombatFeedRowSchema),
 });

@@ -264,6 +264,7 @@ export function toCombatFeedRow(row: RawCombatRow): CombatFeedRow {
 function buildPlayerCombatSummary(
   db: Database,
   player: PlayerRow,
+  progressionHighestMobLevel: number,
 ): PlayerCombatSummary {
   const weaponRows = db
     .query<{ weapon: string; kills: number }, [string]>(
@@ -294,6 +295,15 @@ function buildPlayerCombatSummary(
     )
     .all(player.uuid, player.uuid);
 
+  const eventMaxMobLevel =
+    db
+      .query<{ max_level: number | null }, [string]>(
+        `SELECT MAX(mob_level) AS max_level
+         FROM combat_events
+         WHERE killer_uuid = ? AND combat_kind = 'pve_kill' AND mob_level IS NOT NULL`,
+      )
+      .get(player.uuid)?.max_level ?? 0;
+
   return {
     pvpKills: player.pvp_kills,
     pvpDeaths: player.pvp_deaths,
@@ -301,6 +311,10 @@ function buildPlayerCombatSummary(
     mobKills: player.mob_kills,
     mobDeaths: player.mob_deaths,
     envDeaths: player.env_deaths,
+    highestMobLevelSlain: Math.max(
+      progressionHighestMobLevel,
+      eventMaxMobLevel,
+    ),
     favoriteWeapons,
     recentCombat: recentRows.map((row) => toCombatFeedRow(row)),
   };
@@ -377,6 +391,8 @@ export function queryPlayerProfile(
       ? Math.round(player.connected_ms / player.sessions_count)
       : 0;
 
+  const progression = buildPlayerProgressionCard(db, player.uuid);
+
   return {
     generatedAt: nowIso,
     player: {
@@ -412,9 +428,13 @@ export function queryPlayerProfile(
       toPacificDay(nowIso),
     ),
     recentSessions: toSessionSummaries(db, sessionRows),
-    combat: buildPlayerCombatSummary(db, player),
+    combat: buildPlayerCombatSummary(
+      db,
+      player,
+      progression?.highestMobLevelSlain ?? 0,
+    ),
     gameplay: toGameplayCard(gameplayRow),
-    progression: buildPlayerProgressionCard(db, player.uuid),
+    progression,
     vanilla: buildPlayerVanillaStats(db, player.uuid),
     economy: buildPlayerEconomyCard(db, player.uuid),
     minigames: buildPlayerMinigamesCard(db, player.uuid),

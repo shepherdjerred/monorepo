@@ -1,18 +1,36 @@
-import { Activity, Clock, Flame, Users, Zap } from "lucide-react";
+import {
+  Activity,
+  Award,
+  Clock,
+  CloudLightning,
+  Flame,
+  Gem,
+  Moon,
+  Server,
+  Store,
+  Swords,
+  Users,
+  Zap,
+} from "lucide-react";
 import {
   ServerOverviewResponseSchema,
   type OnlinePlayerSummary,
+  type ServerHealthLatest,
+  type ServerOverviewHighlights,
   type ServerOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatActiveRatio,
+  formatCompact,
   formatCount,
   formatDateTime,
+  formatDecimal,
   formatDurationMs,
   formatHours,
   formatInt,
   formatMinutes,
+  formatMoonPhase,
   formatPercent,
   formatPing,
   formatRelativeTime,
@@ -83,6 +101,10 @@ function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
         players={data.onlinePlayers}
         referenceNowMs={refNowMs}
       />
+
+      {data.liveHealth === null ? null : (
+        <LiveStatusStrip health={data.liveHealth} referenceNowMs={refNowMs} />
+      )}
 
       <section aria-label="Key server metrics" className="kpi-grid">
         <div className="kpi-card">
@@ -158,6 +180,8 @@ function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
         </div>
       </section>
 
+      <ServerHighlightsGrid highlights={data.highlights} />
+
       <div className="grid-2">
         <div className="panel">
           <div className="panel-header">
@@ -218,6 +242,150 @@ function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
         <SessionsAccordion sessions={data.recentSessions} />
       </div>
     </div>
+  );
+}
+
+const LIVE_STATUS_MAX_AGE_MS = 15 * 60 * 1000;
+
+function LiveStatusStrip({
+  health,
+  referenceNowMs,
+}: {
+  readonly health: ServerHealthLatest;
+  readonly referenceNowMs: number;
+}) {
+  const capturedMs = Date.parse(health.capturedAt);
+  const isFresh =
+    !Number.isNaN(capturedMs) &&
+    referenceNowMs - capturedMs <= LIVE_STATUS_MAX_AGE_MS;
+  const altarBadge = health.windmillThundering
+    ? {
+        label: "Thunderstorm — Altar Active",
+        className: "pill pill-group pill-active",
+      }
+    : health.windmillRaining
+      ? {
+          label: "Raining — Altar Active",
+          className: "pill pill-group pill-regular",
+        }
+      : { label: "Clear", className: "pill" };
+
+  return (
+    <section
+      aria-label={
+        isFresh
+          ? "Live world and server status"
+          : "Last recorded world and server status"
+      }
+      className="panel live-status-strip"
+    >
+      <div className="live-status-metrics">
+        <span className="live-status-item">
+          <Server size={15} aria-hidden="true" />
+          <span className="live-status-label">TPS (1m)</span>
+          <strong className="mono">{formatDecimal(health.tps1m, 1)}</strong>
+        </span>
+
+        <span className="live-status-item">
+          <span className="live-status-label">MSPT</span>
+          <strong className="mono">
+            {formatDecimal(health.msptAvg, 1)} ms
+          </strong>
+        </span>
+
+        <span className="live-status-item">
+          <CloudLightning size={15} aria-hidden="true" />
+          <span className="live-status-label">Windmill Altar</span>
+          <span className={altarBadge.className}>{altarBadge.label}</span>
+        </span>
+
+        <span className="live-status-item">
+          <Moon size={15} aria-hidden="true" />
+          <span className="live-status-label">Moon</span>
+          <strong>{formatMoonPhase(health.moonPhase)}</strong>
+        </span>
+
+        <span className="live-status-item">
+          <Swords size={15} aria-hidden="true" />
+          <span className="live-status-label">Active Matches</span>
+          <strong className="mono">
+            RWF {formatInt(health.activeRwfMatches)} · Arena{" "}
+            {formatInt(health.activeArenaRuns)}
+          </strong>
+        </span>
+
+        <span className="live-status-item">
+          <span className="live-status-label">
+            {isFresh ? "Sampled" : "Stale sample"}
+          </span>
+          <span className="panel-subtitle">
+            {formatRelativeTime(health.capturedAt)}
+          </span>
+        </span>
+      </div>
+
+      <SpaLink href="/server" className="btn">
+        Server Health
+      </SpaLink>
+    </section>
+  );
+}
+
+function ServerHighlightsGrid({
+  highlights,
+}: {
+  readonly highlights: ServerOverviewHighlights;
+}) {
+  return (
+    <section aria-label="Server highlights" className="kpi-grid">
+      <SpaLink href="/economy" className="kpi-card kpi-card-link">
+        <div className="kpi-label">
+          <span>Crystals in Circulation</span>
+          <Gem size={16} aria-hidden="true" />
+        </div>
+        <div className="kpi-value">
+          {formatCompact(highlights.totalCrystalsInCirculation)}
+        </div>
+        <div className="kpi-detail">
+          {formatInt(highlights.totalCrystalsInCirculation)} total · Economy
+          &amp; Towns
+        </div>
+      </SpaLink>
+
+      <SpaLink href="/economy?tab=market" className="kpi-card kpi-card-link">
+        <div className="kpi-label">
+          <span>Active Chest Shops</span>
+          <Store size={16} aria-hidden="true" />
+        </div>
+        <div className="kpi-value">
+          {formatInt(highlights.activeChestShops)}
+        </div>
+        <div className="kpi-detail">Live storefronts · Browse Market</div>
+      </SpaLink>
+
+      <SpaLink href="/minigames" className="kpi-card kpi-card-link">
+        <div className="kpi-label">
+          <span>Search &amp; Destroy Matches</span>
+          <Swords size={16} aria-hidden="true" />
+        </div>
+        <div className="kpi-value">{formatInt(highlights.totalRwfMatches)}</div>
+        <div className="kpi-detail">Recorded matches · Minigames</div>
+      </SpaLink>
+
+      <SpaLink href="/progression" className="kpi-card kpi-card-link">
+        <div className="kpi-label">
+          <span>Advancements Unlocked</span>
+          <Award size={16} aria-hidden="true" />
+        </div>
+        <div className="kpi-value">
+          {formatInt(highlights.totalAdvancementsUnlocked)}
+        </div>
+        <div className="kpi-detail">
+          <strong>{formatInt(highlights.totalStormShardsUpgraded)}</strong>{" "}
+          Storm Shards forged · Progression
+        </div>
+      </SpaLink>
+    </section>
   );
 }
 
