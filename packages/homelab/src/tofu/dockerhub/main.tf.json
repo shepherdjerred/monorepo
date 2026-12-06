@@ -42,6 +42,7 @@
     "registry": {
       "$schema": "./image-registry.schema.json",
       "images": [
+        { "name": "agents", "visibility": "private" },
         { "name": "arcade", "visibility": "private" },
         { "name": "alert-dashboard", "visibility": "private" },
         { "name": "analytics", "visibility": "private" },
