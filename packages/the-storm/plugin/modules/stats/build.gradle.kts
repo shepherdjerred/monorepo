@@ -12,7 +12,9 @@ dependencies {
   implementation(project(":rwf"))
   implementation(project(":essentials"))
   compileOnly(libs.findLibrary("luckperms-api").get())
+  compileOnly(libs.findLibrary("grim").get()) { isTransitive = false }
   testImplementation(libs.findLibrary("luckperms-api").get())
+  testImplementation(libs.findLibrary("grim").get()) { isTransitive = false }
   testImplementation(libs.findLibrary("mockito").get())
 }
 
