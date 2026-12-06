@@ -318,12 +318,19 @@ export function toSessionSummaries(
   }));
 }
 
+export type DirectoryRowDomainStats = {
+  readonly advancementsCount: number;
+  readonly questPoints: number;
+  readonly blocksMined: number;
+};
+
 export type DirectoryRowBuildContext = {
   readonly onlineByUuid: ReadonlyMap<string, OnlinePlayerSummary>;
   readonly activityByUuid: ReadonlyMap<string, PlayerActivityScore>;
   readonly primaryWorldByUuid: ReadonlyMap<string, WorldBucket>;
   readonly primaryModeByUuid: ReadonlyMap<string, GameMode>;
   readonly gameplayByUuid: ReadonlyMap<string, PlayerGameplayRow>;
+  readonly domainStatsByUuid: ReadonlyMap<string, DirectoryRowDomainStats>;
   readonly viewer: ViewerRole;
 };
 
@@ -337,6 +344,51 @@ export function parsePlayerHomeKind(
   return parsed.success ? parsed.data : null;
 }
 
+const ZERO_DOMAIN_STATS: DirectoryRowDomainStats = {
+  advancementsCount: 0,
+  questPoints: 0,
+  blocksMined: 0,
+};
+
+function resolveDirectoryGameplayStats(
+  gameplay: PlayerGameplayRow | undefined,
+  domainStats: DirectoryRowDomainStats | undefined,
+): Pick<
+  PlayerDirectoryRow,
+  | "crystals"
+  | "townName"
+  | "townKind"
+  | "powerLevel"
+  | "advancementsCount"
+  | "rwfWins"
+  | "questPoints"
+  | "blocksMined"
+> {
+  const domain = domainStats ?? ZERO_DOMAIN_STATS;
+  if (gameplay === undefined) {
+    return {
+      crystals: 0,
+      townName: null,
+      townKind: null,
+      powerLevel: 0,
+      advancementsCount: domain.advancementsCount,
+      rwfWins: 0,
+      questPoints: domain.questPoints,
+      blocksMined: domain.blocksMined,
+    };
+  }
+  return {
+    crystals: gameplay.crystals,
+    townName: gameplay.town_name,
+    townKind: parsePlayerHomeKind(gameplay.town_kind),
+    powerLevel: gameplay.power_level,
+    advancementsCount: domain.advancementsCount,
+    rwfWins: gameplay.rwf_wins,
+    questPoints: domain.questPoints,
+    blocksMined: domain.blocksMined,
+  };
+}
+
 export function buildPlayerDirectoryRow(
   row: PlayerRow,
   ctx: DirectoryRowBuildContext,
@@ -346,9 +398,12 @@ export function buildPlayerDirectoryRow(
     activityIndex: 0,
     activityGroup: "inactive" as const,
   };
-  const gameplay = ctx.gameplayByUuid.get(row.uuid);
   const pingAvgMs =
     row.ping_count > 0 ? Math.round(row.ping_sum_ms / row.ping_count) : null;
+  const gp = resolveDirectoryGameplayStats(
+    ctx.gameplayByUuid.get(row.uuid),
+    ctx.domainStatsByUuid.get(row.uuid),
+  );
 
   const base: PlayerDirectoryRow = {
     uuid: row.uuid,
@@ -369,10 +424,7 @@ export function buildPlayerDirectoryRow(
       ctx.primaryWorldByUuid.get(row.uuid) ?? onlineEntry?.world ?? "world",
     primaryMode:
       ctx.primaryModeByUuid.get(row.uuid) ?? onlineEntry?.mode ?? "survival",
-    crystals: gameplay?.crystals ?? 0,
-    townName: gameplay?.town_name ?? null,
-    townKind: parsePlayerHomeKind(gameplay?.town_kind),
-    powerLevel: gameplay?.power_level ?? 0,
+    ...gp,
     pvpKills: row.pvp_kills,
     pvpDeaths: row.pvp_deaths,
     pingAvgMs,

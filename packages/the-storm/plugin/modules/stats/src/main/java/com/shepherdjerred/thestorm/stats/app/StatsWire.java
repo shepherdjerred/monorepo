@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StatsWire {
 
-  public static final int SCHEMA_VERSION = 2;
+  public static final int SCHEMA_VERSION = 3;
   public static final int MAX_EVENTS_PER_BATCH = 200;
   public static final int MAX_PLAYER_SNAPSHOTS_PER_BATCH = 100;
 
@@ -23,7 +23,8 @@ public final class StatsWire {
       String sentAt,
       List<Object> events,
       List<PlayerGameplaySnapshot> playerSnapshots,
-      @Nullable ServerSnapshot serverSnapshot) {
+      @Nullable ServerSnapshot serverSnapshot,
+      @Nullable DomainSnapshots domainSnapshots) {
     public IngestBatch {
       events = List.copyOf(events);
       playerSnapshots = List.copyOf(playerSnapshots);
@@ -31,11 +32,15 @@ public final class StatsWire {
   }
 
   public sealed interface IngestEvent
-      permits CombatWireEvent,
+      permits AdvancementUnlockedEvent,
+          ArenaRunCompletedEvent,
+          CombatWireEvent,
           ConnectionBounceEvent,
+          RwfMatchCompletedEvent,
           SessionEndedEvent,
           SessionIntervalEvent,
-          SessionStartedEvent {
+          SessionStartedEvent,
+          ShardUpgradeEvent {
     String type();
 
     String eventId();
@@ -102,7 +107,8 @@ public final class StatsWire {
       @Nullable String victimName,
       @Nullable String mobType,
       String weapon,
-      String world)
+      String world,
+      @Nullable Integer mobLevel)
       implements IngestEvent {}
 
   public record ConnectionBounceEvent(
@@ -115,6 +121,222 @@ public final class StatsWire {
       String reason,
       @Nullable String joinAddress)
       implements IngestEvent {}
+
+  public record RwfMatchPlayer(
+      String uuid,
+      String name,
+      String team,
+      String kit,
+      String outcome,
+      int kills,
+      int deaths,
+      int assists,
+      int damageDealt,
+      int damageTaken,
+      int arms,
+      int defuses,
+      int explosions,
+      int streaksEarned,
+      int abilityUses,
+      int shotsFired,
+      int shotsHit,
+      int steaks,
+      long timeAliveMs,
+      long creditsPaid) {}
+
+  public record RwfMatchCompletedEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      String matchId,
+      String mapId,
+      String startedAt,
+      String endedAt,
+      long durationMs,
+      @Nullable String winnerTeam,
+      @Nullable String endReason,
+      int humansCount,
+      int botsCount,
+      List<RwfMatchPlayer> players)
+      implements IngestEvent {
+    public RwfMatchCompletedEvent {
+      players = List.copyOf(players);
+    }
+  }
+
+  public record ArenaRunPlayer(
+      String uuid,
+      String name,
+      @Nullable String arenaClass,
+      int kills,
+      int deaths,
+      long crystalsEarned,
+      int vaultsClaimed,
+      long survivalXp) {}
+
+  public record ArenaRunCompletedEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      String runId,
+      String arenaId,
+      String mode,
+      String startedAt,
+      String endedAt,
+      int wavesCleared,
+      boolean victory,
+      @Nullable Integer ominousTier,
+      List<ArenaRunPlayer> players)
+      implements IngestEvent {
+    public ArenaRunCompletedEvent {
+      players = List.copyOf(players);
+    }
+  }
+
+  public record ShardUpgradeEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      String playerUuid,
+      String playerName,
+      String itemMaterial,
+      int fromTier,
+      int toTier,
+      String outcome,
+      int shardsSpent,
+      String world)
+      implements IngestEvent {}
+
+  public record AdvancementUnlockedEvent(
+      String type,
+      String eventId,
+      String occurredAt,
+      String playerUuid,
+      String playerName,
+      String advancementKey,
+      String namespace,
+      String tab,
+      String title)
+      implements IngestEvent {}
+
+  public record PlayerProgressionSnapshot(
+      Map<String, Long> skillXp,
+      @Nullable String primaryTrack,
+      int highestStormTier,
+      boolean discordLinked,
+      @Nullable Boolean pvpOptIn,
+      long questPoints,
+      List<String> questCollections,
+      Map<String, Long> questReputations,
+      int dailyBountiesCompleted,
+      int weeklyBountiesCompleted,
+      int spellCastsTotal,
+      int spellsUnlocked,
+      int spellFociCount,
+      Map<String, Integer> spellCastBreakdown,
+      int advancementsStormCount,
+      int advancementsVanillaCount,
+      Map<String, Integer> advancementsByTab,
+      int highestMobLevelSlain) {
+    public PlayerProgressionSnapshot {
+      skillXp = Map.copyOf(skillXp);
+      questCollections = List.copyOf(questCollections);
+      questReputations = Map.copyOf(questReputations);
+      spellCastBreakdown = Map.copyOf(spellCastBreakdown);
+      advancementsByTab = Map.copyOf(advancementsByTab);
+    }
+  }
+
+  public record PlayerRwfKit(
+      String kit,
+      int matches,
+      int wins,
+      int losses,
+      int kills,
+      int assists,
+      int deaths,
+      int bestStreak,
+      long timeMs) {}
+
+  public record PlayerBotBond(
+      String personalityId,
+      String botName,
+      int level,
+      int points,
+      int matchesTogether,
+      int winsTogether,
+      int matchesAgainst,
+      int clutchSaves,
+      int coObjectives) {}
+
+  public record PlayerRwfDetailSnapshot(
+      int assists,
+      int suicides,
+      int winStreak,
+      int bestWinStreak,
+      int bestKillstreak,
+      long timeMs,
+      int steaks,
+      int arms,
+      int defuses,
+      int explosions,
+      long damageDealt,
+      int shotsFired,
+      int shotsHit,
+      int kitsOwned,
+      List<PlayerRwfKit> kitStats,
+      List<PlayerBotBond> topBonds) {
+    public PlayerRwfDetailSnapshot {
+      kitStats = List.copyOf(kitStats);
+      topBonds = List.copyOf(topBonds);
+    }
+  }
+
+  public record SurvivalArenaProgress(String arenaId, int runs, long xp, int bestEvent) {}
+
+  public record PlayerArenaDetailSnapshot(
+      int runs,
+      int victories,
+      int vaultsClaimed,
+      @Nullable String favoriteClass,
+      List<SurvivalArenaProgress> survivalProgress) {
+    public PlayerArenaDetailSnapshot {
+      survivalProgress = List.copyOf(survivalProgress);
+    }
+  }
+
+  public record PlayerVanillaStatsSnapshot(
+      long blocksMined,
+      long oresMined,
+      long blocksPlaced,
+      long itemsCrafted,
+      long distanceWalkCm,
+      long distanceSprintCm,
+      long distanceBoatCm,
+      long distanceElytraCm,
+      long distanceHorseCm,
+      long damageDealt,
+      long damageTaken,
+      long damageBlocked,
+      long timeSinceDeathTicks,
+      long mobKillsVanilla,
+      long bossesSlain,
+      long raidsWon,
+      long fishCaught,
+      long animalsBred,
+      long villagerTrades,
+      long chestsOpened,
+      long playTicks) {}
+
+  public record PlayerWorldExtrasSnapshot(
+      int homesCount,
+      int gravesCreated,
+      int gravesRecovered,
+      int gravesExpired,
+      int depositBanksCount,
+      int chestShopsOwned,
+      int marketParcelsOwned,
+      int stargateCount) {}
 
   public record PlayerGameplaySnapshot(
       String playerUuid,
@@ -139,7 +361,12 @@ public final class StatsWire {
       int rwfWins,
       int rwfLosses,
       int rwfKills,
-      int rwfDeaths) {
+      int rwfDeaths,
+      @Nullable PlayerProgressionSnapshot progression,
+      @Nullable PlayerRwfDetailSnapshot rwfDetail,
+      @Nullable PlayerArenaDetailSnapshot arenaDetail,
+      @Nullable PlayerVanillaStatsSnapshot vanillaStats,
+      @Nullable PlayerWorldExtrasSnapshot worldExtras) {
     public PlayerGameplaySnapshot {
       skills = Map.copyOf(skills);
       tracks = tracks == null ? null : Map.copyOf(tracks);
@@ -156,17 +383,159 @@ public final class StatsWire {
       @Nullable Integer pingMs,
       String sessionStartedAt) {}
 
-  public record TownSummarySnapshot(String name, int members, int claims, String kind) {}
+  public record TownSummarySnapshot(
+      String name,
+      int members,
+      int claims,
+      String kind,
+      int governorLevel,
+      long treasury,
+      @Nullable String createdAt,
+      @Nullable String ownerName,
+      @Nullable String homeWorld,
+      @Nullable Integer homeX,
+      @Nullable Integer homeZ,
+      int activeLeases,
+      int stargates) {}
+
+  public record WorldHealthSnapshot(
+      String world,
+      int players,
+      int loadedChunks,
+      int entities,
+      long dayTime,
+      boolean raining,
+      boolean thundering) {}
+
+  public record ServerHealthSnapshot(
+      double tps1m,
+      double tps5m,
+      double tps15m,
+      double msptAvg,
+      double msptP95,
+      double msptMax,
+      int heapUsedMb,
+      int heapMaxMb,
+      int activeBots,
+      int activeRwfMatches,
+      int activeArenaRuns,
+      boolean windmillRaining,
+      boolean windmillThundering,
+      int moonPhase,
+      List<WorldHealthSnapshot> worlds) {
+    public ServerHealthSnapshot {
+      worlds = List.copyOf(worlds);
+    }
+  }
+
+  public record EconomyFlowSnapshot(
+      String day, String reason, long inflows, long outflows, long net) {}
+
+  public record EconomySummarySnapshot(
+      long totalPlayerCrystals,
+      long totalTownCrystals,
+      long totalRwfCredits,
+      int activeChestShops,
+      List<EconomyFlowSnapshot> dailyFlows) {
+    public EconomySummarySnapshot {
+      dailyFlows = List.copyOf(dailyFlows);
+    }
+  }
 
   public record ServerSnapshot(
       String capturedAt,
       List<OnlinePlayerSummary> onlinePlayers,
       int maxPlayers,
       int townsCount,
-      List<TownSummarySnapshot> towns) {
+      List<TownSummarySnapshot> towns,
+      @Nullable ServerHealthSnapshot health,
+      @Nullable EconomySummarySnapshot economy) {
     public ServerSnapshot {
       onlinePlayers = List.copyOf(onlinePlayers);
       towns = List.copyOf(towns);
+    }
+  }
+
+  public record ShopMarketItem(
+      String material,
+      int trades,
+      long quantity,
+      long volume,
+      long avgPrice,
+      int buyCount,
+      int sellCount) {}
+
+  public record ShopMerchant(String uuid, String name, int shopsCount, int trades, long revenue) {}
+
+  public record ShopMarketSnapshot(
+      int windowDays,
+      int activeChestShops,
+      int totalTrades,
+      long totalVolume,
+      List<ShopMarketItem> topItems,
+      List<ShopMerchant> topMerchants) {
+    public ShopMarketSnapshot {
+      topItems = List.copyOf(topItems);
+      topMerchants = List.copyOf(topMerchants);
+    }
+  }
+
+  public record CreativePlotSnapshot(
+      int plotX,
+      int plotZ,
+      String ownerUuid,
+      String ownerName,
+      @Nullable String name,
+      @Nullable String description,
+      @Nullable String biome,
+      int worldX,
+      int worldZ,
+      double avgRating,
+      int ratingCount,
+      int trustedCount) {}
+
+  public record StargateNetworkSnapshot(
+      String name,
+      String kind,
+      @Nullable String ownerName,
+      @Nullable String townName,
+      int gateCount) {}
+
+  public record RwfBotSnapshot(
+      String personalityId,
+      String displayName,
+      int matches,
+      int wins,
+      int kills,
+      int deaths,
+      int plants,
+      int defuses,
+      double mu,
+      double sigma) {}
+
+  public record RwfMapSnapshot(
+      String mapId,
+      int matches,
+      int redWins,
+      int blueWins,
+      int draws,
+      long avgDurationMs,
+      int totalKills,
+      int totalArms,
+      int totalDefuses) {}
+
+  public record DomainSnapshots(
+      String capturedAt,
+      @Nullable ShopMarketSnapshot shopMarket,
+      List<CreativePlotSnapshot> creativePlots,
+      List<StargateNetworkSnapshot> stargateNetworks,
+      List<RwfBotSnapshot> rwfBots,
+      List<RwfMapSnapshot> rwfMaps) {
+    public DomainSnapshots {
+      creativePlots = List.copyOf(creativePlots);
+      stargateNetworks = List.copyOf(stargateNetworks);
+      rwfBots = List.copyOf(rwfBots);
+      rwfMaps = List.copyOf(rwfMaps);
     }
   }
 }

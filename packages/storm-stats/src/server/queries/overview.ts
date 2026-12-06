@@ -1,18 +1,24 @@
 import type { Database } from "bun:sqlite";
 import type {
   DailyActivityPoint,
+  ServerOverviewHighlights,
   ServerOverviewKpis,
   ServerOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { MONITOR_BOT_UUIDS_SQL_LIST, filterHumanEntries } from "./hygiene.ts";
+import {
+  MONITOR_BOT_UUIDS_SQL_LIST,
+  filterHumanEntries,
+} from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import {
   loadAllPlayerActivityScores,
   loadServerState,
   summarizePlayerbaseGroups,
   toSessionSummaries,
-} from "./player-activity.ts";
-import { buildModeShares, buildWorldShares } from "./queries-shares.ts";
-import type { SessionRow } from "./schema.ts";
+} from "@shepherdjerred/storm-stats/server/player-activity.ts";
+import { loadLatestServerHealthSummary } from "./server-health.ts";
+import { buildModeShares, buildWorldShares } from "./shares.ts";
+import type { SessionRow } from "@shepherdjerred/storm-stats/server/schema.ts";
+import { parseStoredEconomyJson } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
 import {
   DAY_MS,
   addCalendarDays,
@@ -20,7 +26,7 @@ import {
   msToHours,
   msToMinutes,
   toPacificDay,
-} from "./time.ts";
+} from "@shepherdjerred/storm-stats/server/time.ts";
 
 type DayBucket = {
   connectedMs: number;
@@ -296,6 +302,75 @@ function buildOverviewKpis(
   };
 }
 
+function buildOverviewHighlights(
+  db: Database,
+  economyJson: string | null,
+): ServerOverviewHighlights {
+  const econ = parseStoredEconomyJson(economyJson);
+  const playerCrystals =
+    db
+      .query<{ s: number | null }, []>(
+        "SELECT SUM(crystals) AS s FROM player_gameplay",
+      )
+      .get()?.s ?? 0;
+  const townTreasury =
+    db
+      .query<{ s: number | null }, []>(
+        "SELECT SUM(treasury) AS s FROM towns_directory",
+      )
+      .get()?.s ?? 0;
+  const totalCrystalsInCirculation =
+    econ === null
+      ? playerCrystals + townTreasury
+      : econ.totalPlayerCrystals + econ.totalTownCrystals;
+
+  const shopState = db
+    .query<{ active_chest_shops: number }, []>(
+      "SELECT active_chest_shops FROM shop_market_state WHERE id = 1",
+    )
+    .get();
+  const activeChestShops =
+    shopState !== null && shopState.active_chest_shops > 0
+      ? shopState.active_chest_shops
+      : (econ?.activeChestShops ?? 0);
+
+  const matchCount =
+    db.query<{ c: number }, []>("SELECT COUNT(*) AS c FROM rwf_matches").get()
+      ?.c ?? 0;
+  const mapMatches =
+    db
+      .query<{ s: number | null }, []>(
+        "SELECT SUM(matches) AS s FROM rwf_map_stats",
+      )
+      .get()?.s ?? 0;
+
+  const shardsUpgraded =
+    db
+      .query<{ c: number }, []>(
+        "SELECT COUNT(*) AS c FROM shard_events WHERE outcome = 'upgraded'",
+      )
+      .get()?.c ?? 0;
+
+  const advFromProg =
+    db
+      .query<{ s: number | null }, []>(
+        "SELECT SUM(advancements_storm_count + advancements_vanilla_count) AS s FROM player_progression",
+      )
+      .get()?.s ?? 0;
+  const advFromEvents =
+    db
+      .query<{ c: number }, []>("SELECT COUNT(*) AS c FROM advancement_events")
+      .get()?.c ?? 0;
+
+  return {
+    totalCrystalsInCirculation,
+    activeChestShops,
+    totalRwfMatches: Math.max(matchCount, mapMatches),
+    totalStormShardsUpgraded: shardsUpgraded,
+    totalAdvancementsUnlocked: Math.max(advFromProg, advFromEvents),
+  };
+}
+
 export function queryServerOverview(
   db: Database,
   nowIso: string,
@@ -326,6 +401,8 @@ export function queryServerOverview(
       peak: state.peak_online_all_time,
       peakAt: state.peak_online_at,
     }),
+    liveHealth: loadLatestServerHealthSummary(db),
+    highlights: buildOverviewHighlights(db, state.economy_json),
     dailyActivity30d: buildDailyActivitySeries(db, todayPacific, 30),
     playerbaseGroups,
     worldBreakdown: buildWorldShares(db),

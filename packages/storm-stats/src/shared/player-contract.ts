@@ -12,10 +12,21 @@ import {
   PlayerHomeKindSchema,
   PlayerUuidSchema,
   SessionSummarySchema,
+  UuidSchema,
   WorldBucketSchema,
   WorldShareSchema,
 } from "./contract.ts";
 import { CombatFeedRowSchema, WeaponStatSchema } from "./gameplay-contract.ts";
+import {
+  AdvancementNamespaceSchema,
+  AdvancementTabSchema,
+  ArenaRunModeSchema,
+  CreativePlotSchema,
+  PlayerArenaDetailSchema,
+  PlayerRwfDetailSchema,
+  PlayerVanillaStatsSchema,
+  ShardOutcomeSchema,
+} from "./ingest-domain-schemas.ts";
 
 export const PlayerCombatSummarySchema = z.strictObject({
   pvpKills: NonNegIntSchema,
@@ -51,6 +62,116 @@ export const PlayerGameplayCardSchema = z.strictObject({
   rwfDeaths: NonNegIntSchema,
 });
 export type PlayerGameplayCard = z.infer<typeof PlayerGameplayCardSchema>;
+
+export const AdvancementFeedItemSchema = z.strictObject({
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+  playerName: z.string(),
+  advancementKey: z.string(),
+  namespace: AdvancementNamespaceSchema,
+  tab: AdvancementTabSchema,
+  title: z.string(),
+});
+export type AdvancementFeedItem = z.infer<typeof AdvancementFeedItemSchema>;
+
+export const ShardUpgradeFeedItemSchema = z.strictObject({
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  playerUuid: PlayerUuidSchema,
+  playerName: z.string(),
+  itemMaterial: z.string(),
+  fromTier: NonNegIntSchema,
+  toTier: NonNegIntSchema,
+  outcome: ShardOutcomeSchema,
+  shardsSpent: NonNegIntSchema,
+});
+export type ShardUpgradeFeedItem = z.infer<typeof ShardUpgradeFeedItemSchema>;
+
+export const PlayerProgressionCardSchema = z.strictObject({
+  skillXp: z.record(z.string(), NonNegIntSchema),
+  primaryTrack: z.string().nullable(),
+  highestStormTier: NonNegIntSchema,
+  discordLinked: z.boolean(),
+  pvpOptIn: z.boolean(),
+  questPoints: NonNegIntSchema,
+  questCollections: NonNegIntSchema,
+  questReputations: z.record(z.string(), z.number().int()),
+  dailyBountiesCompleted: NonNegIntSchema,
+  weeklyBountiesCompleted: NonNegIntSchema,
+  spellCastsTotal: NonNegIntSchema,
+  spellsUnlocked: NonNegIntSchema,
+  spellFociCount: NonNegIntSchema,
+  spellCastBreakdown: z.record(z.string(), NonNegIntSchema),
+  advancementsStormCount: NonNegIntSchema,
+  advancementsVanillaCount: NonNegIntSchema,
+  advancementsByTab: z.record(z.string(), NonNegIntSchema),
+  highestMobLevelSlain: NonNegIntSchema,
+  recentAdvancements: z.array(AdvancementFeedItemSchema),
+  recentShardUpgrades: z.array(ShardUpgradeFeedItemSchema),
+});
+export type PlayerProgressionCard = z.infer<typeof PlayerProgressionCardSchema>;
+
+export const PlayerEconomyCardSchema = z.strictObject({
+  chestShopsOwned: NonNegIntSchema,
+  marketParcelsOwned: NonNegIntSchema,
+  homesCount: NonNegIntSchema,
+  gravesCreated: NonNegIntSchema,
+  gravesRecovered: NonNegIntSchema,
+  gravesExpired: NonNegIntSchema,
+  depositBanksCount: NonNegIntSchema,
+  stargateCount: NonNegIntSchema,
+  merchantTrades: NonNegIntSchema,
+  merchantRevenue: NonNegIntSchema,
+  creativePlots: z.array(CreativePlotSchema),
+});
+export type PlayerEconomyCard = z.infer<typeof PlayerEconomyCardSchema>;
+
+export const RwfMatchPlayerHistorySchema = z.strictObject({
+  matchId: z.string(),
+  mapId: z.string(),
+  startedAt: IsoTimestampSchema,
+  endedAt: IsoTimestampSchema,
+  durationMs: NonNegIntSchema,
+  winnerTeam: z.string().nullable(),
+  team: z.string(),
+  kit: z.string().nullable(),
+  outcome: z.string(),
+  kills: NonNegIntSchema,
+  deaths: NonNegIntSchema,
+  assists: NonNegIntSchema,
+  damageDealt: NonNegFloatSchema,
+  arms: NonNegIntSchema,
+  defuses: NonNegIntSchema,
+  creditsPaid: NonNegIntSchema,
+});
+export type RwfMatchPlayerHistory = z.infer<typeof RwfMatchPlayerHistorySchema>;
+
+export const ArenaRunSummarySchema = z.strictObject({
+  runId: z.string(),
+  arenaId: z.string(),
+  mode: ArenaRunModeSchema,
+  startedAt: IsoTimestampSchema,
+  endedAt: IsoTimestampSchema,
+  wavesCleared: NonNegIntSchema,
+  victory: z.boolean(),
+  ominousTier: NonNegIntSchema,
+  arenaClass: z.string().nullable(),
+  kills: NonNegIntSchema,
+  deaths: NonNegIntSchema,
+  crystalsEarned: NonNegIntSchema,
+  vaultsClaimed: NonNegIntSchema,
+  survivalXp: NonNegIntSchema,
+});
+export type ArenaRunSummary = z.infer<typeof ArenaRunSummarySchema>;
+
+export const PlayerMinigamesCardSchema = z.strictObject({
+  rwfDetail: PlayerRwfDetailSchema.nullable(),
+  recentRwfMatches: z.array(RwfMatchPlayerHistorySchema),
+  arenaDetail: PlayerArenaDetailSchema.nullable(),
+  recentArenaRuns: z.array(ArenaRunSummarySchema),
+});
+export type PlayerMinigamesCard = z.infer<typeof PlayerMinigamesCardSchema>;
 
 export const PlayerCalendarDaySchema = z.strictObject({
   day: DayStringSchema,
@@ -96,5 +217,9 @@ export const PlayerProfileResponseSchema = z.strictObject({
   recentSessions: z.array(SessionSummarySchema),
   combat: PlayerCombatSummarySchema,
   gameplay: PlayerGameplayCardSchema.nullable(),
+  progression: PlayerProgressionCardSchema.nullable(),
+  vanilla: PlayerVanillaStatsSchema.nullable(),
+  economy: PlayerEconomyCardSchema,
+  minigames: PlayerMinigamesCardSchema,
 });
 export type PlayerProfileResponse = z.infer<typeof PlayerProfileResponseSchema>;

@@ -14,7 +14,6 @@ import type {
   WeaponStat,
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import type {
-  PlayerCalendarDay,
   PlayerCombatSummary,
   PlayerGameplayCard,
   PlayerProfileResponse,
@@ -26,21 +25,27 @@ import {
   loadServerState,
   parsePlayerHomeKind,
   toSessionSummaries,
-} from "./player-activity.ts";
-import { buildModeShares, buildWorldShares } from "./queries-shares.ts";
+} from "@shepherdjerred/storm-stats/server/player-activity.ts";
+import { buildPlayerCalendar365d } from "./activity.ts";
+import {
+  buildPlayerEconomyCard,
+  buildPlayerMinigamesCard,
+  buildPlayerProgressionCard,
+  buildPlayerVanillaStats,
+  loadDirectoryDomainStatsMap,
+} from "./player-domains.ts";
+import { buildModeShares, buildWorldShares } from "./shares.ts";
 import {
   parseNumberRecordJson,
   type PlayerGameplayRow,
   type PlayerRow,
   type SessionRow,
-} from "./schema.ts";
+} from "@shepherdjerred/storm-stats/server/schema.ts";
 import {
-  buildCalendarDaySeries,
   computeKdr,
-  msToHours,
   safePercent,
   toPacificDay,
-} from "./time.ts";
+} from "@shepherdjerred/storm-stats/server/time.ts";
 
 export type PlayersQueryOptions = {
   readonly search?: string;
@@ -116,6 +121,18 @@ export function compareDirectoryRows(
     case "pvpKills":
       diff = left.pvpKills - right.pvpKills;
       break;
+    case "advancements":
+      diff = left.advancementsCount - right.advancementsCount;
+      break;
+    case "rwfWins":
+      diff = left.rwfWins - right.rwfWins;
+      break;
+    case "questPoints":
+      diff = left.questPoints - right.questPoints;
+      break;
+    case "blocksMined":
+      diff = left.blocksMined - right.blocksMined;
+      break;
     case "name":
       diff = left.name.localeCompare(right.name, "en", {
         sensitivity: "base",
@@ -173,6 +190,7 @@ export function loadAllDirectoryRows(
   const activityByUuid = loadAllPlayerActivityScores(db, nowIso);
   const { primaryWorld, primaryMode } = loadPrimaryWorldAndModeByPlayer(db);
   const gameplayByUuid = loadGameplayMap(db);
+  const domainStatsByUuid = loadDirectoryDomainStatsMap(db);
   const playerRows = db.query<PlayerRow, []>("SELECT * FROM players").all();
 
   const ctx = {
@@ -181,6 +199,7 @@ export function loadAllDirectoryRows(
     primaryWorldByUuid: primaryWorld,
     primaryModeByUuid: primaryMode,
     gameplayByUuid,
+    domainStatsByUuid,
     viewer,
   };
   return playerRows.map((row) => buildPlayerDirectoryRow(row, ctx));
@@ -221,6 +240,7 @@ export type RawCombatRow = {
   readonly mob_type: string | null;
   readonly weapon: string;
   readonly world: string;
+  readonly mob_level: number | null;
 };
 
 export function toCombatFeedRow(row: RawCombatRow): CombatFeedRow {
@@ -237,93 +257,8 @@ export function toCombatFeedRow(row: RawCombatRow): CombatFeedRow {
     mobType: row.mob_type,
     weapon: row.weapon,
     world: worldParsed.success ? worldParsed.data : "world",
+    mobLevel: row.mob_level,
   };
-}
-
-function buildPlayerCalendar365d(
-  db: Database,
-  playerUuid: string,
-  todayPacific: string,
-): PlayerCalendarDay[] {
-  const days = buildCalendarDaySeries(todayPacific, 365);
-  const startDay = days[0] ?? todayPacific;
-
-  const byDay = new Map<
-    string,
-    { connectedMs: number; activeMs: number; sessions: Set<string> }
-  >();
-
-  const intervals = db
-    .query<
-      {
-        pacific_day: string;
-        session_id: string;
-        connected_ms: number;
-        active_ms: number;
-      },
-      [string, string, string]
-    >(
-      `SELECT pacific_day, session_id, connected_ms, active_ms
-       FROM session_intervals
-       WHERE player_uuid = ? AND pacific_day >= ? AND pacific_day <= ?`,
-    )
-    .all(playerUuid, startDay, todayPacific);
-
-  for (const row of intervals) {
-    let entry = byDay.get(row.pacific_day);
-    if (entry === undefined) {
-      entry = { connectedMs: 0, activeMs: 0, sessions: new Set<string>() };
-      byDay.set(row.pacific_day, entry);
-    }
-    entry.connectedMs += row.connected_ms;
-    entry.activeMs += row.active_ms;
-    entry.sessions.add(row.session_id);
-  }
-
-  const remainders = db
-    .query<
-      {
-        session_id: string;
-        ref_at: string;
-        rem_c: number;
-        rem_a: number;
-      },
-      [string]
-    >(
-      `SELECT session_id,
-              COALESCE(ended_at, started_at) AS ref_at,
-              MAX(0, connected_ms - interval_connected_ms) AS rem_c,
-              MAX(0, active_ms - interval_active_ms) AS rem_a
-       FROM sessions
-       WHERE player_uuid = ?
-         AND (connected_ms > interval_connected_ms OR interval_connected_ms = 0)`,
-    )
-    .all(playerUuid);
-
-  for (const s of remainders) {
-    const day = toPacificDay(s.ref_at);
-    if (day < startDay || day > todayPacific) {
-      continue;
-    }
-    let entry = byDay.get(day);
-    if (entry === undefined) {
-      entry = { connectedMs: 0, activeMs: 0, sessions: new Set<string>() };
-      byDay.set(day, entry);
-    }
-    entry.connectedMs += s.rem_c;
-    entry.activeMs += s.rem_a;
-    entry.sessions.add(s.session_id);
-  }
-
-  return days.map((day) => {
-    const entry = byDay.get(day);
-    return {
-      day,
-      connectedHours: msToHours(entry?.connectedMs ?? 0),
-      activeHours: msToHours(entry?.activeMs ?? 0),
-      sessions: entry?.sessions.size ?? 0,
-    };
-  });
 }
 
 function buildPlayerCombatSummary(
@@ -351,7 +286,7 @@ function buildPlayerCombatSummary(
   const recentRows = db
     .query<RawCombatRow, [string, string]>(
       `SELECT event_id, occurred_at, combat_kind, killer_uuid, killer_name,
-              victim_uuid, victim_name, mob_type, weapon, world
+              victim_uuid, victim_name, mob_type, weapon, world, mob_level
        FROM combat_events
        WHERE killer_uuid = ? OR victim_uuid = ?
        ORDER BY occurred_at DESC
@@ -479,5 +414,9 @@ export function queryPlayerProfile(
     recentSessions: toSessionSummaries(db, sessionRows),
     combat: buildPlayerCombatSummary(db, player),
     gameplay: toGameplayCard(gameplayRow),
+    progression: buildPlayerProgressionCard(db, player.uuid),
+    vanilla: buildPlayerVanillaStats(db, player.uuid),
+    economy: buildPlayerEconomyCard(db, player.uuid),
+    minigames: buildPlayerMinigamesCard(db, player.uuid),
   };
 }

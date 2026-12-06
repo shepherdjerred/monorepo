@@ -1,0 +1,294 @@
+package com.shepherdjerred.thestorm.stats.adapter.files;
+
+import com.shepherdjerred.thestorm.core.compute.ComputePool;
+import com.shepherdjerred.thestorm.stats.app.StatsWire;
+import com.shepherdjerred.thestorm.stats.app.VanillaPlayerData;
+import com.shepherdjerred.thestorm.stats.domain.AdvancementClassifier;
+import com.shepherdjerred.thestorm.stats.domain.AdvancementNamespace;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.bukkit.Material;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Reads vanilla Minecraft 26.3 saved player JSON files ({@code stats/<uuid>.json} and {@code
+ * advancements/<uuid>.json}) on {@link ComputePool} with bounded file sizes.
+ */
+public final class VanillaPlayerDataReader implements VanillaPlayerData {
+
+  public static final long MAX_FILE_BYTES = 4L * 1024L * 1024L;
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final String MINECRAFT_PREFIX = "minecraft:";
+
+  private static final Set<String> ORE_KEYS =
+      Set.of(
+          "minecraft:coal_ore",
+          "minecraft:deepslate_coal_ore",
+          "minecraft:iron_ore",
+          "minecraft:deepslate_iron_ore",
+          "minecraft:copper_ore",
+          "minecraft:deepslate_copper_ore",
+          "minecraft:gold_ore",
+          "minecraft:deepslate_gold_ore",
+          "minecraft:redstone_ore",
+          "minecraft:deepslate_redstone_ore",
+          "minecraft:emerald_ore",
+          "minecraft:deepslate_emerald_ore",
+          "minecraft:lapis_ore",
+          "minecraft:deepslate_lapis_ore",
+          "minecraft:diamond_ore",
+          "minecraft:deepslate_diamond_ore",
+          "minecraft:nether_gold_ore",
+          "minecraft:nether_quartz_ore",
+          "minecraft:ancient_debris");
+
+  private static final Set<String> BOSS_KEYS =
+      Set.of(
+          "minecraft:ender_dragon",
+          "minecraft:wither",
+          "minecraft:warden",
+          "minecraft:elder_guardian");
+
+  private final Path worldDir;
+  private final ComputePool compute;
+  private final Logger logger;
+
+  public VanillaPlayerDataReader(Path worldDir, ComputePool compute, Logger logger) {
+    this.worldDir = worldDir;
+    this.compute = compute;
+    this.logger = logger;
+  }
+
+  @Override
+  public CompletableFuture<Set<UUID>> discoverPlayerUuids() {
+    return compute.submit(this::scanStatsUuids);
+  }
+
+  @Override
+  public CompletableFuture<SavedPlayerData> readPlayer(UUID playerUuid) {
+    return compute.submit(() -> readPlayerSync(playerUuid));
+  }
+
+  private Set<UUID> scanStatsUuids() {
+    var statsDir = resolveSubdir("stats");
+    if (statsDir == null) {
+      return Set.of();
+    }
+    var found = new LinkedHashSet<UUID>();
+    try (var stream = Files.newDirectoryStream(statsDir, "*.json")) {
+      for (var file : stream) {
+        parseUuidFromFilename(file).ifPresent(found::add);
+      }
+    } catch (IOException e) {
+      logger.warn("Could not list vanilla stats directory {}: {}", statsDir, e.getMessage());
+    }
+    return Set.copyOf(found);
+  }
+
+  private SavedPlayerData readPlayerSync(UUID playerUuid) {
+    var stats = readVanillaStats(playerUuid);
+    var advancements = readAdvancements(playerUuid);
+    return new SavedPlayerData(stats, advancements);
+  }
+
+  private StatsWire.@Nullable PlayerVanillaStatsSnapshot readVanillaStats(UUID playerUuid) {
+    var statsDir = resolveSubdir("stats");
+    if (statsDir == null) {
+      return null;
+    }
+    var file = statsDir.resolve(playerUuid + ".json");
+    var root = readBoundedJson(file, "vanilla stats");
+    if (root == null) {
+      return null;
+    }
+    var statsNode = root.get("stats");
+    if (statsNode == null || !statsNode.isObject()) {
+      return null;
+    }
+    var mined = statsNode.get("minecraft:mined");
+    var used = statsNode.get("minecraft:used");
+    var crafted = statsNode.get("minecraft:crafted");
+    var killed = statsNode.get("minecraft:killed");
+    var custom = statsNode.get("minecraft:custom");
+
+    long blocksMined = sumAll(mined);
+    long oresMined = sumMatching(mined, ORE_KEYS);
+    long blocksPlaced = sumBlocksUsed(used);
+    long itemsCrafted = sumAll(crafted);
+    long bossesSlain = sumMatching(killed, BOSS_KEYS);
+    long playTicks =
+        customLong(
+            custom, "minecraft:play_time", customLong(custom, "minecraft:play_one_minute", 0L));
+
+    return new StatsWire.PlayerVanillaStatsSnapshot(
+        blocksMined,
+        oresMined,
+        blocksPlaced,
+        itemsCrafted,
+        customLong(custom, "minecraft:walk_one_cm", 0L),
+        customLong(custom, "minecraft:sprint_one_cm", 0L),
+        customLong(custom, "minecraft:boat_one_cm", 0L),
+        customLong(custom, "minecraft:aviate_one_cm", 0L),
+        customLong(custom, "minecraft:horse_one_cm", 0L),
+        customLong(custom, "minecraft:damage_dealt", 0L),
+        customLong(custom, "minecraft:damage_taken", 0L),
+        customLong(custom, "minecraft:damage_blocked_by_shield", 0L),
+        customLong(custom, "minecraft:time_since_death", 0L),
+        customLong(custom, "minecraft:mob_kills", 0L),
+        bossesSlain,
+        customLong(custom, "minecraft:raid_win", 0L),
+        customLong(custom, "minecraft:fish_caught", 0L),
+        customLong(custom, "minecraft:animals_bred", 0L),
+        customLong(custom, "minecraft:traded_with_villager", 0L),
+        customLong(custom, "minecraft:open_chest", 0L),
+        playTicks);
+  }
+
+  private AdvancementCounts readAdvancements(UUID playerUuid) {
+    var advDir = resolveSubdir("advancements");
+    if (advDir == null) {
+      return AdvancementCounts.EMPTY;
+    }
+    var file = advDir.resolve(playerUuid + ".json");
+    var root = readBoundedJson(file, "vanilla advancements");
+    if (root == null || !root.isObject()) {
+      return AdvancementCounts.EMPTY;
+    }
+    int stormCount = 0;
+    int vanillaCount = 0;
+    var byTab = new LinkedHashMap<String, Integer>();
+    for (var entry : root.properties()) {
+      var node = entry.getValue();
+      if (!node.isObject() || !node.path("done").asBoolean(false)) {
+        continue;
+      }
+      var classified = AdvancementClassifier.classifyKey(entry.getKey());
+      if (classified.isEmpty()) {
+        continue;
+      }
+      var match = classified.orElseThrow();
+      if (match.namespace() == AdvancementNamespace.THESTORM) {
+        stormCount++;
+      } else {
+        vanillaCount++;
+      }
+      byTab.merge(match.tab().wire(), 1, Integer::sum);
+    }
+    return new AdvancementCounts(stormCount, vanillaCount, byTab);
+  }
+
+  private @Nullable JsonNode readBoundedJson(Path file, String label) {
+    if (!Files.isRegularFile(file)) {
+      return null;
+    }
+    try {
+      long size = Files.size(file);
+      if (size > MAX_FILE_BYTES) {
+        logger.warn("Skipping oversized {} file {} ({} bytes)", label, file.getFileName(), size);
+        return null;
+      }
+      return JSON.readTree(Files.readString(file));
+    } catch (IOException | JacksonException e) {
+      logger.warn("Skipping unreadable {} file {}: {}", label, file.getFileName(), e.getMessage());
+      return null;
+    }
+  }
+
+  private @Nullable Path resolveSubdir(String leaf) {
+    var direct = worldDir.resolve(leaf);
+    if (Files.isDirectory(direct)) {
+      return direct;
+    }
+    var nested = worldDir.resolve(Path.of("players", leaf));
+    return Files.isDirectory(nested) ? nested : null;
+  }
+
+  private static java.util.Optional<UUID> parseUuidFromFilename(Path file) {
+    var name = file.getFileName().toString();
+    if (!name.endsWith(".json")) {
+      return java.util.Optional.empty();
+    }
+    try {
+      return java.util.Optional.of(UUID.fromString(name.substring(0, name.length() - 5)));
+    } catch (IllegalArgumentException ignored) {
+      return java.util.Optional.empty();
+    }
+  }
+
+  private static long sumAll(@Nullable JsonNode objectNode) {
+    if (objectNode == null || !objectNode.isObject()) {
+      return 0L;
+    }
+    long sum = 0L;
+    for (var entry : objectNode.properties()) {
+      long value = entry.getValue().asLong(0L);
+      if (value > 0L) {
+        sum += value;
+      }
+    }
+    return sum;
+  }
+
+  private static long sumMatching(@Nullable JsonNode objectNode, Set<String> keys) {
+    if (objectNode == null || !objectNode.isObject()) {
+      return 0L;
+    }
+    long sum = 0L;
+    for (var key : keys) {
+      var node = objectNode.get(key);
+      if (node != null) {
+        long value = node.asLong(0L);
+        if (value > 0L) {
+          sum += value;
+        }
+      }
+    }
+    return sum;
+  }
+
+  private static long sumBlocksUsed(@Nullable JsonNode usedNode) {
+    if (usedNode == null || !usedNode.isObject()) {
+      return 0L;
+    }
+    long sum = 0L;
+    for (var entry : usedNode.properties()) {
+      long value = entry.getValue().asLong(0L);
+      if (value > 0L && isBlockKey(entry.getKey())) {
+        sum += value;
+      }
+    }
+    return sum;
+  }
+
+  private static boolean isBlockKey(String namespacedKey) {
+    var raw =
+        namespacedKey.startsWith(MINECRAFT_PREFIX)
+            ? namespacedKey.substring(MINECRAFT_PREFIX.length())
+            : namespacedKey;
+    var material = Material.getMaterial(raw.toUpperCase(Locale.ROOT));
+    return material != null && !material.isLegacy() && material.isBlock();
+  }
+
+  private static long customLong(@Nullable JsonNode customNode, String key, long fallback) {
+    if (customNode == null || !customNode.isObject()) {
+      return fallback;
+    }
+    var node = customNode.get(key);
+    if (node == null) {
+      return fallback;
+    }
+    return Math.max(0L, node.asLong(fallback));
+  }
+}

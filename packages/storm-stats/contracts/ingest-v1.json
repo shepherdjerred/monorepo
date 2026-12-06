@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "maxEventsPerBatch": 200,
   "maxPlayerSnapshotsPerBatch": 100,
   "platforms": ["java", "bedrock"],
@@ -34,12 +34,29 @@
     "config_drop",
     "other"
   ],
+  "townKinds": ["town", "camp", "heritage"],
+  "shardOutcomes": ["upgraded", "failed", "shattered"],
+  "arenaRunModes": ["classic", "survival"],
+  "advancementNamespaces": ["thestorm", "minecraft"],
+  "advancementTabs": [
+    "a_survival",
+    "b_tracks",
+    "c_skills",
+    "d_spells",
+    "e_arena",
+    "f_search",
+    "vanilla"
+  ],
   "eventTypes": [
     "session_started",
     "session_interval",
     "session_ended",
     "combat_event",
-    "connection_bounce"
+    "connection_bounce",
+    "rwf_match_completed",
+    "arena_run_completed",
+    "shard_upgrade",
+    "advancement_unlocked"
   ],
   "batchFields": [
     "schemaVersion",
@@ -48,7 +65,8 @@
     "sentAt",
     "events",
     "playerSnapshots",
-    "serverSnapshot"
+    "serverSnapshot",
+    "domainSnapshots"
   ],
   "eventFields": {
     "session_started": [
@@ -107,7 +125,8 @@
       "victimName",
       "mobType",
       "weapon",
-      "world"
+      "world",
+      "mobLevel"
     ],
     "connection_bounce": [
       "type",
@@ -118,8 +137,93 @@
       "category",
       "reason",
       "joinAddress"
+    ],
+    "rwf_match_completed": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "matchId",
+      "mapId",
+      "startedAt",
+      "endedAt",
+      "durationMs",
+      "winnerTeam",
+      "endReason",
+      "humansCount",
+      "botsCount",
+      "players"
+    ],
+    "arena_run_completed": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "runId",
+      "arenaId",
+      "mode",
+      "startedAt",
+      "endedAt",
+      "wavesCleared",
+      "victory",
+      "ominousTier",
+      "players"
+    ],
+    "shard_upgrade": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "playerUuid",
+      "playerName",
+      "itemMaterial",
+      "fromTier",
+      "toTier",
+      "outcome",
+      "shardsSpent",
+      "world"
+    ],
+    "advancement_unlocked": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "playerUuid",
+      "playerName",
+      "advancementKey",
+      "namespace",
+      "tab",
+      "title"
     ]
   },
+  "rwfMatchPlayerFields": [
+    "uuid",
+    "name",
+    "team",
+    "kit",
+    "outcome",
+    "kills",
+    "deaths",
+    "assists",
+    "damageDealt",
+    "damageTaken",
+    "arms",
+    "defuses",
+    "explosions",
+    "streaksEarned",
+    "abilityUses",
+    "shotsFired",
+    "shotsHit",
+    "steaks",
+    "timeAliveMs",
+    "creditsPaid"
+  ],
+  "arenaRunPlayerFields": [
+    "uuid",
+    "name",
+    "arenaClass",
+    "kills",
+    "deaths",
+    "crystalsEarned",
+    "vaultsClaimed",
+    "survivalXp"
+  ],
   "playerSnapshotFields": [
     "playerUuid",
     "playerName",
@@ -143,14 +247,122 @@
     "rwfWins",
     "rwfLosses",
     "rwfKills",
-    "rwfDeaths"
+    "rwfDeaths",
+    "progression",
+    "rwfDetail",
+    "arenaDetail",
+    "vanillaStats",
+    "worldExtras"
+  ],
+  "playerProgressionFields": [
+    "skillXp",
+    "primaryTrack",
+    "highestStormTier",
+    "discordLinked",
+    "pvpOptIn",
+    "questPoints",
+    "questCollections",
+    "questReputations",
+    "dailyBountiesCompleted",
+    "weeklyBountiesCompleted",
+    "spellCastsTotal",
+    "spellsUnlocked",
+    "spellFociCount",
+    "spellCastBreakdown",
+    "advancementsStormCount",
+    "advancementsVanillaCount",
+    "advancementsByTab",
+    "highestMobLevelSlain"
+  ],
+  "playerRwfDetailFields": [
+    "assists",
+    "suicides",
+    "winStreak",
+    "bestWinStreak",
+    "bestKillstreak",
+    "timeMs",
+    "steaks",
+    "arms",
+    "defuses",
+    "explosions",
+    "damageDealt",
+    "shotsFired",
+    "shotsHit",
+    "kitsOwned",
+    "kitStats",
+    "topBonds"
+  ],
+  "playerRwfKitFields": [
+    "kit",
+    "matches",
+    "wins",
+    "losses",
+    "kills",
+    "assists",
+    "deaths",
+    "bestStreak",
+    "timeMs"
+  ],
+  "playerBotBondFields": [
+    "personalityId",
+    "botName",
+    "level",
+    "points",
+    "matchesTogether",
+    "winsTogether",
+    "matchesAgainst",
+    "clutchSaves",
+    "coObjectives"
+  ],
+  "playerArenaDetailFields": [
+    "runs",
+    "victories",
+    "vaultsClaimed",
+    "favoriteClass",
+    "survivalProgress"
+  ],
+  "survivalArenaProgressFields": ["arenaId", "runs", "xp", "bestEvent"],
+  "playerVanillaStatsFields": [
+    "blocksMined",
+    "oresMined",
+    "blocksPlaced",
+    "itemsCrafted",
+    "distanceWalkCm",
+    "distanceSprintCm",
+    "distanceBoatCm",
+    "distanceElytraCm",
+    "distanceHorseCm",
+    "damageDealt",
+    "damageTaken",
+    "damageBlocked",
+    "timeSinceDeathTicks",
+    "mobKillsVanilla",
+    "bossesSlain",
+    "raidsWon",
+    "fishCaught",
+    "animalsBred",
+    "villagerTrades",
+    "chestsOpened",
+    "playTicks"
+  ],
+  "playerWorldExtrasFields": [
+    "homesCount",
+    "gravesCreated",
+    "gravesRecovered",
+    "gravesExpired",
+    "depositBanksCount",
+    "chestShopsOwned",
+    "marketParcelsOwned",
+    "stargateCount"
   ],
   "serverSnapshotFields": [
     "capturedAt",
     "onlinePlayers",
     "maxPlayers",
     "townsCount",
-    "towns"
+    "towns",
+    "health",
+    "economy"
   ],
   "onlinePlayerFields": [
     "uuid",
@@ -161,5 +373,123 @@
     "pingMs",
     "sessionStartedAt"
   ],
-  "townSummaryFields": ["name", "members", "claims", "kind"]
+  "townSummaryFields": [
+    "name",
+    "members",
+    "claims",
+    "kind",
+    "governorLevel",
+    "treasury",
+    "createdAt",
+    "ownerName",
+    "homeWorld",
+    "homeX",
+    "homeZ",
+    "activeLeases",
+    "stargates"
+  ],
+  "serverHealthFields": [
+    "tps1m",
+    "tps5m",
+    "tps15m",
+    "msptAvg",
+    "msptP95",
+    "msptMax",
+    "heapUsedMb",
+    "heapMaxMb",
+    "activeBots",
+    "activeRwfMatches",
+    "activeArenaRuns",
+    "windmillRaining",
+    "windmillThundering",
+    "moonPhase",
+    "worlds"
+  ],
+  "worldHealthFields": [
+    "world",
+    "players",
+    "loadedChunks",
+    "entities",
+    "dayTime",
+    "raining",
+    "thundering"
+  ],
+  "economySummaryFields": [
+    "totalPlayerCrystals",
+    "totalTownCrystals",
+    "totalRwfCredits",
+    "activeChestShops",
+    "dailyFlows"
+  ],
+  "economyFlowFields": ["day", "reason", "inflows", "outflows", "net"],
+  "domainSnapshotsFields": [
+    "capturedAt",
+    "shopMarket",
+    "creativePlots",
+    "stargateNetworks",
+    "rwfBots",
+    "rwfMaps"
+  ],
+  "shopMarketFields": [
+    "windowDays",
+    "activeChestShops",
+    "totalTrades",
+    "totalVolume",
+    "topItems",
+    "topMerchants"
+  ],
+  "shopMarketItemFields": [
+    "material",
+    "trades",
+    "quantity",
+    "volume",
+    "avgPrice",
+    "buyCount",
+    "sellCount"
+  ],
+  "shopMerchantFields": ["uuid", "name", "shopsCount", "trades", "revenue"],
+  "creativePlotFields": [
+    "plotX",
+    "plotZ",
+    "ownerUuid",
+    "ownerName",
+    "name",
+    "description",
+    "biome",
+    "worldX",
+    "worldZ",
+    "avgRating",
+    "ratingCount",
+    "trustedCount"
+  ],
+  "stargateNetworkFields": [
+    "name",
+    "kind",
+    "ownerName",
+    "townName",
+    "gateCount"
+  ],
+  "rwfBotFields": [
+    "personalityId",
+    "displayName",
+    "matches",
+    "wins",
+    "kills",
+    "deaths",
+    "plants",
+    "defuses",
+    "mu",
+    "sigma"
+  ],
+  "rwfMapFields": [
+    "mapId",
+    "matches",
+    "redWins",
+    "blueWins",
+    "draws",
+    "avgDurationMs",
+    "totalKills",
+    "totalArms",
+    "totalDefuses"
+  ]
 }

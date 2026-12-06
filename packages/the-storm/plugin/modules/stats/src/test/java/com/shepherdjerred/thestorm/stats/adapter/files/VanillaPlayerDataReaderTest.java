@@ -1,0 +1,153 @@
+package com.shepherdjerred.thestorm.stats.adapter.files;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Objects;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+final class VanillaPlayerDataReaderTest {
+
+  private static final Logger LOG = LoggerFactory.getLogger(VanillaPlayerDataReaderTest.class);
+  private static final UUID ALICE = UUID.fromString("11111111-1111-4111-8111-111111111111");
+  private static final UUID CORRUPT = UUID.fromString("22222222-2222-4222-8222-222222222222");
+  private static final UUID OVERSIZED = UUID.fromString("33333333-3333-4333-8333-333333333333");
+
+  @TempDir Path tempDir;
+
+  @Test
+  void readsMinecraft263StatsAndAdvancementsAndSkipsRecipesCorruptAndOversizedFiles()
+      throws Exception {
+    var statsDir = tempDir.resolve("stats");
+    var advDir = tempDir.resolve("advancements");
+    Files.createDirectories(statsDir);
+    Files.createDirectories(advDir);
+
+    // Real Minecraft 26.3 stats JSON structure
+    var statsJson =
+        """
+        {
+          "DataVersion": 4784,
+          "stats": {
+            "minecraft:mined": {
+              "minecraft:stone": 400,
+              "minecraft:deepslate_diamond_ore": 14,
+              "minecraft:iron_ore": 26,
+              "minecraft:ancient_debris": 5,
+              "minecraft:oak_log": 60
+            },
+            "minecraft:used": {
+              "minecraft:cobblestone": 250,
+              "minecraft:oak_planks": 100,
+              "minecraft:diamond_pickaxe": 999,
+              "minecraft:cooked_beef": 42
+            },
+            "minecraft:crafted": {
+              "minecraft:torch": 128,
+              "minecraft:iron_ingot": 64
+            },
+            "minecraft:killed": {
+              "minecraft:zombie": 80,
+              "minecraft:ender_dragon": 1,
+              "minecraft:wither": 2,
+              "minecraft:warden": 1
+            },
+            "minecraft:custom": {
+              "minecraft:walk_one_cm": 120000,
+              "minecraft:sprint_one_cm": 54000,
+              "minecraft:boat_one_cm": 15000,
+              "minecraft:aviate_one_cm": 85000,
+              "minecraft:horse_one_cm": 9000,
+              "minecraft:damage_dealt": 4500,
+              "minecraft:damage_taken": 2100,
+              "minecraft:damage_blocked_by_shield": 600,
+              "minecraft:time_since_death": 36000,
+              "minecraft:mob_kills": 135,
+              "minecraft:raid_win": 3,
+              "minecraft:fish_caught": 22,
+              "minecraft:animals_bred": 19,
+              "minecraft:traded_with_villager": 47,
+              "minecraft:open_chest": 88,
+              "minecraft:play_time": 144000
+            }
+          }
+        }
+        """;
+    Files.writeString(statsDir.resolve(ALICE + ".json"), statsJson);
+    Files.writeString(statsDir.resolve("not-a-uuid.json"), "{}");
+    Files.writeString(statsDir.resolve(CORRUPT + ".json"), "{ invalid json");
+    Files.write(
+        statsDir.resolve(OVERSIZED + ".json"),
+        new byte[(int) VanillaPlayerDataReader.MAX_FILE_BYTES + 16]);
+
+    var advJson =
+        """
+        {
+          "DataVersion": 4784,
+          "thestorm:a_survival/home": {"done": true},
+          "thestorm:a_survival/quest/1": {"done": true},
+          "thestorm:b_tracks/governor/1": {"done": true},
+          "thestorm:c_skills/mining/100": {"done": false},
+          "thestorm:f_search/matches/1": {"done": true},
+          "minecraft:story/mine_stone": {"done": true},
+          "minecraft:nether/root": {"done": true},
+          "minecraft:recipes/tools/stone_pickaxe": {"done": true},
+          "otherplugin:custom/ignored": {"done": true}
+        }
+        """;
+    Files.writeString(advDir.resolve(ALICE + ".json"), advJson);
+    Files.writeString(advDir.resolve(CORRUPT + ".json"), "broken");
+
+    var reader = new VanillaPlayerDataReader(tempDir, new DirectComputePool(), LOG);
+
+    var discovered = reader.discoverPlayerUuids().get();
+    assertThat(discovered).containsExactlyInAnyOrder(ALICE, CORRUPT, OVERSIZED);
+
+    var aliceData = reader.readPlayer(ALICE).get();
+    var stats = Objects.requireNonNull(aliceData.vanillaStats());
+    assertThat(stats.blocksMined()).isEqualTo(505L);
+    assertThat(stats.oresMined()).isEqualTo(45L);
+    assertThat(stats.blocksPlaced()).isEqualTo(350L);
+    assertThat(stats.itemsCrafted()).isEqualTo(192L);
+    assertThat(stats.distanceWalkCm()).isEqualTo(120_000L);
+    assertThat(stats.distanceSprintCm()).isEqualTo(54_000L);
+    assertThat(stats.distanceBoatCm()).isEqualTo(15_000L);
+    assertThat(stats.distanceElytraCm()).isEqualTo(85_000L);
+    assertThat(stats.distanceHorseCm()).isEqualTo(9_000L);
+    assertThat(stats.damageDealt()).isEqualTo(4_500L);
+    assertThat(stats.damageTaken()).isEqualTo(2_100L);
+    assertThat(stats.damageBlocked()).isEqualTo(600L);
+    assertThat(stats.timeSinceDeathTicks()).isEqualTo(36_000L);
+    assertThat(stats.mobKillsVanilla()).isEqualTo(135L);
+    assertThat(stats.bossesSlain()).isEqualTo(4L);
+    assertThat(stats.raidsWon()).isEqualTo(3L);
+    assertThat(stats.fishCaught()).isEqualTo(22L);
+    assertThat(stats.animalsBred()).isEqualTo(19L);
+    assertThat(stats.villagerTrades()).isEqualTo(47L);
+    assertThat(stats.chestsOpened()).isEqualTo(88L);
+    assertThat(stats.playTicks()).isEqualTo(144_000L);
+
+    var adv = aliceData.advancements();
+    assertThat(adv.stormCount()).isEqualTo(4);
+    assertThat(adv.vanillaCount()).isEqualTo(2);
+    assertThat(adv.byTab())
+        .containsEntry("a_survival", 2)
+        .containsEntry("b_tracks", 1)
+        .containsEntry("f_search", 1)
+        .containsEntry("vanilla", 2)
+        .doesNotContainKey("c_skills");
+
+    var corruptData = reader.readPlayer(CORRUPT).get();
+    assertThat(corruptData.vanillaStats()).isNull();
+    assertThat(corruptData.advancements().stormCount()).isZero();
+
+    var oversizedData = reader.readPlayer(OVERSIZED).get();
+    assertThat(oversizedData.vanillaStats()).isNull();
+  }
+}
