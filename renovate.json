@@ -320,12 +320,6 @@
       "allowedVersions": "<4"
     },
     {
-      "description": "Hold paper-api on 26.3 at build 252 (MockBukkit#1684: MockBukkit 4.126 fails against paper-api 26.3 builds 253 and later). Only paper-api builds past 252 on the 26.3 line are blocked, so newer lines and MockBukkit updates that fix the failure still arrive; lift the hold once the pinned MockBukkit passes on a newer build.",
-      "matchManagers": ["gradle"],
-      "matchPackageNames": ["io.papermc.paper:paper-api"],
-      "allowedVersions": "!/^26\\.3\\.build\\.(2(5[3-9]|[6-9][0-9])|[3-9][0-9]{2}|[0-9]{4,})-stable$/"
-    },
-    {
       "description": "Group @types/node with Node.js major updates",
       "groupName": "Node.js",
       "matchPackageNames": ["@types/node", "node"],
