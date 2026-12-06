@@ -450,12 +450,6 @@ describe("reads", () => {
     }
   });
 
-  test("report deliveries list unresolved chunks", async () => {
-    const response = await call("/api/operations/v1/report-deliveries");
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ chunks: [] });
-  });
-
   test("another operator's or a missing intent reads as absent", async () => {
     const response = await call(
       `/api/operations/v1/intents/${crypto.randomUUID()}`,

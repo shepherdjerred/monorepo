@@ -5,7 +5,7 @@ import { ChannelSendError } from "#src/league/discord/channel.ts";
 import {
   classifyChannelSendFailure,
   classifyDmSendStatus,
-} from "#src/temporal/notification-lane/notification-delivery.ts";
+} from "#src/temporal/notification-lane/notification-transport.ts";
 
 /**
  * The decision table that decides whether a user can be told the same thing

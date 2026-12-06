@@ -6,7 +6,6 @@ import {
   OperationsMachineSubmitRequestSchema,
   OperationsMachineSubmitResponseSchema,
   OperationsQueuesSchema,
-  OperationsReportDeliveriesSchema,
   type OperationsMachineError,
   type OperationsQueueName,
 } from "@scout-for-lol/data";
@@ -20,7 +19,6 @@ import {
 import {
   confirmOperationsIntent,
   findOperationsIntent,
-  listUnresolvedReportDeliveries,
   operationsConsoleEnabled,
   operationsIntentStatus,
   prepareOperationsIntent,
@@ -206,27 +204,6 @@ async function handleQueues(url: URL): Promise<Response> {
   return json(OperationsQueuesSchema.parse(queues));
 }
 
-async function handleReportDeliveries(): Promise<Response> {
-  const rows = await listUnresolvedReportDeliveries();
-  return json(
-    OperationsReportDeliveriesSchema.parse({
-      chunks: rows.map((row) => ({
-        runId: row.reportRunId,
-        channelId: row.channelId,
-        chunkIndex: row.chunkIndex,
-        serverId: row.serverId,
-        state: row.state,
-        nonce: row.nonce,
-        messageId: row.messageId,
-        sendStartedAt: row.sendStartedAt?.toISOString() ?? null,
-        lastError: row.lastError,
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt.toISOString(),
-      })),
-    }),
-  );
-}
-
 async function handleIntentStatus(
   intentId: string,
   authorized: Authorized,
@@ -316,11 +293,6 @@ async function route(url: URL, authorized: Authorized): Promise<Response> {
 
   if (path === `${OPERATIONS_MACHINE_API_PREFIX}/queues`) {
     return method === "GET" ? await handleQueues(url) : methodNotAllowed("GET");
-  }
-  if (path === `${OPERATIONS_MACHINE_API_PREFIX}/report-deliveries`) {
-    return method === "GET"
-      ? await handleReportDeliveries()
-      : methodNotAllowed("GET");
   }
   if (path === `${OPERATIONS_MACHINE_API_PREFIX}/intents`) {
     return method === "POST"
