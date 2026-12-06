@@ -115,7 +115,10 @@ final class RwfCommands {
   }
 
   void register(Commands commands) {
-    commands.register(tree(), "Red Warfare Search and Destroy: /rwf join");
+    commands.register(
+        tree(),
+        "Red Warfare Search and Destroy: /rwf join",
+        List.of("snd", "sd", "searchanddestroy", "redwarfare"));
     commands.register(suicide(), "Give up your life in a Search and Destroy match");
   }
 
@@ -177,20 +180,32 @@ final class RwfCommands {
   LiteralCommandNode<CommandSourceStack> tree() {
     var root = Commands.literal("rwf");
     stats.addTo(root);
-    return root.executes(ctx -> usage(ctx.getSource().getSender()))
-        .then(
-            Commands.literal("join")
-                .requires(permission(RwfPermissions.PLAY))
-                .executes(ctx -> asPlayer(ctx, this::join)))
-        .then(
-            Commands.literal("leave")
-                .requires(permission(RwfPermissions.PLAY).or(permission(RwfPermissions.SPECTATE)))
-                .executes(ctx -> asPlayer(ctx, this::leave)))
-        .then(
+    root.executes(ctx -> usage(ctx.getSource().getSender()));
+    for (var alias : List.of("join", "j")) {
+      root.then(
+          Commands.literal(alias)
+              .requires(permission(RwfPermissions.PLAY))
+              .executes(ctx -> asPlayer(ctx, this::join)));
+    }
+    for (var alias : List.of("leave", "l")) {
+      root.then(
+          Commands.literal(alias)
+              .requires(permission(RwfPermissions.PLAY).or(permission(RwfPermissions.SPECTATE)))
+              .executes(ctx -> asPlayer(ctx, this::leave)));
+    }
+    for (var alias : List.of("spectate", "spec", "s")) {
+      root.then(spectate(alias));
+    }
+    for (var alias : List.of("teamchat", "tc")) {
+      root.then(
+          Commands.literal(alias)
+              .requires(permission(RwfPermissions.PLAY))
+              .executes(ctx -> asPlayer(ctx, teamChat::toggle)));
+    }
+    return root.then(
             Commands.literal("recording")
                 .requires(permission(RwfPermissions.PLAY))
                 .executes(ctx -> asPlayer(ctx, this::recordingStatus)))
-        .then(spectate())
         .then(killstreaks())
         .then(bonds())
         .then(
@@ -283,10 +298,6 @@ final class RwfCommands {
             Commands.literal("time")
                 .requires(permission(RwfPermissions.PLAY).or(permission(RwfPermissions.SPECTATE)))
                 .executes(ctx -> time(ctx.getSource().getSender())))
-        .then(
-            Commands.literal("teamchat")
-                .requires(permission(RwfPermissions.PLAY))
-                .executes(ctx -> asPlayer(ctx, teamChat::toggle)))
         .then(
             Commands.literal("who")
                 .requires(permission(RwfPermissions.PLAY))
@@ -464,8 +475,8 @@ final class RwfCommands {
     return "- [" + date + mapPart + " | " + memory.kind() + "] " + memory.description();
   }
 
-  private LiteralArgumentBuilder<CommandSourceStack> spectate() {
-    return Commands.literal("spectate")
+  private LiteralArgumentBuilder<CommandSourceStack> spectate(String literal) {
+    return Commands.literal(literal)
         .requires(permission(RwfPermissions.SPECTATE))
         .executes(ctx -> asPlayer(ctx, this::spectate))
         .then(

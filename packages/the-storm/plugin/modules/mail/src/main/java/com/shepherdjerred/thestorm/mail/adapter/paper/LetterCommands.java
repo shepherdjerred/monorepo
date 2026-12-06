@@ -44,6 +44,15 @@ public final class LetterCommands {
         literal("send")
             .then(
                 argument("player", word())
+                    .suggests((command, builder) -> {
+                      var prefix = builder.getRemainingLowerCase();
+                      context.plugin().getServer().getOnlinePlayers().stream()
+                          .map(Player::getName)
+                          .filter(
+                              name -> name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix))
+                          .forEach(builder::suggest);
+                      return builder.buildFuture();
+                    })
                     .then(
                         argument("text", greedyString())
                             .executes(command -> {

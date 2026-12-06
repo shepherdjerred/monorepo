@@ -68,7 +68,7 @@ final class QuestCommands {
   }
 
   void register(Commands commands) {
-    commands.register(node(), "Your quest journal", List.of("q"));
+    commands.register(node(), "Your quest journal", List.of("q", "quest", "journal"));
   }
 
   LiteralCommandNode<CommandSourceStack> node() {

@@ -11,6 +11,8 @@ import com.shepherdjerred.thestorm.qol.domain.QolConfig;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.entity.Player;
@@ -39,7 +41,8 @@ final class RtpCommands {
                     .executes(this::one)
                     .then(biome.executes(this::two)))
             .build(),
-        "Teleport far from claims");
+        "Teleport far from claims",
+        List.of("wild", "wilderness", "randomtp", "tpr"));
   }
 
   private int plain(CommandContext<CommandSourceStack> context) {
@@ -73,21 +76,27 @@ final class RtpCommands {
 
   private CompletableFuture<Suggestions> targets(
       CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    var prefix = builder.getRemainingLowerCase();
     for (var world : worlds.worlds()) {
-      if (world.rtp()) {
+      if (world.rtp() && world.name().toLowerCase(Locale.ROOT).startsWith(prefix)) {
         builder.suggest(world.name());
       }
     }
     for (var biome : config.biomes()) {
-      builder.suggest(biome);
+      if (biome.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+        builder.suggest(biome);
+      }
     }
     return builder.buildFuture();
   }
 
   private CompletableFuture<Suggestions> biomes(
       CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    var prefix = builder.getRemainingLowerCase();
     for (var biome : config.biomes()) {
-      builder.suggest(biome);
+      if (biome.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+        builder.suggest(biome);
+      }
     }
     return builder.buildFuture();
   }

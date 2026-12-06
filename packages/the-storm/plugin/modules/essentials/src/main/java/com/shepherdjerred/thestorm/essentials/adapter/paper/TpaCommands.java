@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.essentials.domain.tpa.TpaSelector;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -67,18 +68,22 @@ final class TpaCommands {
 
   void register(Commands commands) {
     commands.register(
-        request("tpa", TpaRequest.Direction.TO_TARGET).build(), "Ask to teleport to a player");
+        request("tpa", TpaRequest.Direction.TO_TARGET).build(),
+        "Ask to teleport to a player",
+        List.of("call", "tpask"));
     commands.register(
         request("tpahere", TpaRequest.Direction.TO_REQUESTER).build(),
         "Ask a player to teleport to you");
-    commands.register(answer("tpaccept", true).build(), "Accept a teleport request");
-    commands.register(answer("tpdeny", false).build(), "Deny a teleport request");
+    commands.register(
+        answer("tpaccept", true).build(), "Accept a teleport request", List.of("tpyes"));
+    commands.register(answer("tpdeny", false).build(), "Deny a teleport request", List.of("tpno"));
     commands.register(
         literal("tptoggle")
             .requires(Cmd.permission(EssentialsPermissions.TPA))
             .executes(context -> Cmd.asPlayer(context, this::toggle))
             .build(),
-        "Turn teleport requests to you on or off");
+        "Turn teleport requests to you on or off",
+        List.of("tpatoggle"));
   }
 
   /** Tells both players about requests that lapsed. Runs periodically on the main thread. */

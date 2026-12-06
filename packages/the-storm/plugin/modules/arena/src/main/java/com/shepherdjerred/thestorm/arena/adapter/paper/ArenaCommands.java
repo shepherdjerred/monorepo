@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -12,7 +13,9 @@ import com.shepherdjerred.thestorm.arena.domain.kit.ClassBook;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -29,6 +32,8 @@ final class ArenaCommands {
   private static final int OK = Command.SINGLE_SUCCESS;
   private static final int TOP_ROWS = 10;
   private static final int TARGET_REACH = 6;
+  private static final String DEFAULT_ARENA = "colosseum";
+  private static final List<String> ALIASES = List.of("ma", "mobarena");
 
   private final PaperContext context;
   private final Arenas arenas;
@@ -44,99 +49,158 @@ final class ArenaCommands {
   }
 
   void register(Commands commands) {
-    commands.register(tree(), "Mob Arena: /arena join <arena>");
+    commands.register(tree(), "Mob Arena: /arena join <arena>", ALIASES);
   }
 
   LiteralCommandNode<CommandSourceStack> tree() {
-    return Commands.literal("arena")
-        .executes(context -> usage(context.getSource().getSender()))
+    var root =
+        Commands.literal("arena").executes(context -> usage(context.getSource().getSender()));
+    for (var alias : List.of("join", "j")) {
+      root.then(joinCommand(alias));
+    }
+    for (var alias : List.of("spec", "s", "spectate")) {
+      root.then(specCommand(alias));
+    }
+    for (var alias : List.of("leave", "l")) {
+      root.then(leaveCommand(alias));
+    }
+    for (var alias : List.of("class", "c", "kit")) {
+      root.then(classCommand(alias));
+    }
+    for (var alias : List.of("ready", "r")) {
+      root.then(readyCommand(alias));
+    }
+    for (var alias : List.of("list", "arenas")) {
+      root.then(listCommand(alias));
+    }
+    for (var alias : List.of("top", "lb", "leaderboard")) {
+      root.then(topCommand(alias));
+    }
+    root.then(
+        Commands.literal("here")
+            .requires(permission(ArenaPermissions.ADMIN))
+            .executes(context -> asPlayer(context, ArenaCommands::here)));
+    for (var alias : List.of("start", "forcestart")) {
+      root.then(
+          Commands.literal(alias)
+              .requires(permission(ArenaPermissions.ADMIN))
+              .then(adminArenaArgument(this::start)));
+    }
+    for (var alias : List.of("stop", "forceend", "end")) {
+      root.then(
+          Commands.literal(alias)
+              .requires(permission(ArenaPermissions.ADMIN))
+              .then(adminArenaArgument(this::stop)));
+    }
+    return root.build();
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> joinCommand(String literal) {
+    return Commands.literal(literal)
+        .requires(permission(ArenaPermissions.PLAY))
+        .executes(context -> asPlayer(context, this::joinDefault))
         .then(
-            Commands.literal("join")
-                .requires(permission(ArenaPermissions.PLAY))
+            arenaArgument(this::join)
                 .then(
-                    arenaArgument(this::join)
-                        .then(
-                            Commands.argument(
-                                    "round",
-                                    com.mojang.brigadier.arguments.IntegerArgumentType.integer(
-                                        1, 1000))
-                                .requires(permission(ArenaPermissions.DEBUG))
-                                .executes(command ->
-                                    asPlayer(
-                                        command,
-                                        player ->
-                                            arenas
-                                                .byId(
-                                                    StringArgumentType.getString(command, "arena"))
-                                                .ifPresentOrElse(
-                                                    runner ->
-                                                        arenas.joinDebug(
-                                                            player,
-                                                            runner,
-                                                            com.mojang.brigadier.arguments
-                                                                .IntegerArgumentType.getInteger(
-                                                                command, "round")),
-                                                    () ->
-                                                        Texts.error(player, "Unknown arena.")))))))
-        .then(
-            Commands.literal("spec")
-                .requires(permission(ArenaPermissions.SPECTATE))
-                .then(arenaArgument(this::spectate)))
-        .then(
-            Commands.literal("leave")
-                .requires(permission(ArenaPermissions.PLAY))
-                .executes(context -> asPlayer(context, this::leave)))
-        .then(
-            Commands.literal("class")
-                .requires(permission(ArenaPermissions.PLAY))
-                .then(
-                    Commands.argument("class", StringArgumentType.word())
-                        .suggests(
-                            suggest(() ->
-                                java.util.stream.Stream.concat(
-                                        classes.classes().keySet().stream(),
-                                        java.util.Arrays.stream(
-                                                com.shepherdjerred.thestorm.arena.domain.survival
-                                                    .SurvivalClass.values())
-                                            .map(c -> c.name().toLowerCase(Locale.ROOT)))
-                                    .toList()))
-                        .executes(context ->
+                    Commands.argument(
+                            "round",
+                            com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 1000))
+                        .requires(permission(ArenaPermissions.DEBUG))
+                        .executes(command ->
                             asPlayer(
-                                context,
+                                command,
                                 player ->
-                                    pickClass(
-                                        player, StringArgumentType.getString(context, "class"))))))
+                                    arenas
+                                        .byId(StringArgumentType.getString(command, "arena"))
+                                        .ifPresentOrElse(
+                                            runner ->
+                                                arenas.joinDebug(
+                                                    player,
+                                                    runner,
+                                                    com.mojang.brigadier.arguments
+                                                        .IntegerArgumentType.getInteger(
+                                                        command, "round")),
+                                            () -> Texts.error(player, "Unknown arena."))))));
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> specCommand(String literal) {
+    return Commands.literal(literal)
+        .requires(permission(ArenaPermissions.SPECTATE))
+        .executes(context -> asPlayer(context, this::spectateDefault))
+        .then(arenaArgument(this::spectate));
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> leaveCommand(String literal) {
+    return Commands.literal(literal)
+        .requires(permission(ArenaPermissions.PLAY))
+        .executes(context -> asPlayer(context, this::leave));
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> classCommand(String literal) {
+    return Commands.literal(literal)
+        .requires(permission(ArenaPermissions.PLAY))
         .then(
-            Commands.literal("ready")
-                .requires(permission(ArenaPermissions.PLAY))
-                .executes(context -> asPlayer(context, this::ready)))
+            Commands.argument("class", StringArgumentType.word())
+                .suggests(
+                    suggest(() ->
+                        java.util.stream.Stream.concat(
+                                classes.classes().keySet().stream(),
+                                java.util.Arrays.stream(
+                                        com.shepherdjerred.thestorm.arena.domain.survival
+                                            .SurvivalClass.values())
+                                    .map(c -> c.name().toLowerCase(Locale.ROOT)))
+                            .toList()))
+                .executes(context ->
+                    asPlayer(
+                        context,
+                        player ->
+                            pickClass(player, StringArgumentType.getString(context, "class")))));
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> readyCommand(String literal) {
+    return Commands.literal(literal)
+        .requires(permission(ArenaPermissions.PLAY))
+        .executes(context -> asPlayer(context, this::ready));
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> listCommand(String literal) {
+    return Commands.literal(literal)
+        .requires(permission(ArenaPermissions.PLAY))
+        .executes(context -> list(context.getSource().getSender()));
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> topCommand(String literal) {
+    return Commands.literal(literal)
+        .requires(permission(ArenaPermissions.TOP))
+        .executes(context -> topDefault(context.getSource().getSender()))
         .then(
-            Commands.literal("list")
-                .requires(permission(ArenaPermissions.PLAY))
-                .executes(context -> list(context.getSource().getSender())))
-        .then(
-            Commands.literal("top")
-                .requires(permission(ArenaPermissions.TOP))
-                .then(
-                    Commands.argument("arena", StringArgumentType.word())
-                        .suggests(suggest(arenas::ids))
-                        .executes(context ->
-                            top(
-                                context.getSource().getSender(),
-                                StringArgumentType.getString(context, "arena")))))
-        .then(
-            Commands.literal("here")
-                .requires(permission(ArenaPermissions.ADMIN))
-                .executes(context -> asPlayer(context, ArenaCommands::here)))
-        .then(
-            Commands.literal("start")
-                .requires(permission(ArenaPermissions.ADMIN))
-                .then(adminArenaArgument(this::start)))
-        .then(
-            Commands.literal("stop")
-                .requires(permission(ArenaPermissions.ADMIN))
-                .then(adminArenaArgument(this::stop)))
-        .build();
+            Commands.argument("arena", StringArgumentType.word())
+                .suggests(suggest(arenas::ids))
+                .executes(context ->
+                    top(
+                        context.getSource().getSender(),
+                        StringArgumentType.getString(context, "arena"))));
+  }
+
+  private Optional<ArenaRunner> defaultArena() {
+    var colosseum = arenas.byId(DEFAULT_ARENA);
+    if (colosseum.isPresent()) {
+      return colosseum;
+    }
+    var all = arenas.all();
+    return all.size() == 1 ? Optional.of(all.iterator().next()) : Optional.empty();
+  }
+
+  private void joinDefault(Player player) {
+    defaultArena().ifPresentOrElse(runner -> join(player, runner), () -> list(player));
+  }
+
+  private void spectateDefault(Player player) {
+    defaultArena().ifPresentOrElse(runner -> spectate(player, runner), () -> list(player));
+  }
+
+  private int topDefault(CommandSender sender) {
+    return defaultArena().map(runner -> top(sender, runner.id())).orElseGet(() -> list(sender));
   }
 
   private RequiredArgumentBuilder<CommandSourceStack, String> arenaArgument(

@@ -27,7 +27,8 @@ import org.bukkit.entity.Player;
 public final class PrivateCommands {
 
   /** The labels of the message command; each replaces the vanilla command of that name. */
-  static final List<String> MESSAGE_LABELS = List.of("msg", "tell", "whisper", "w");
+  static final List<String> MESSAGE_LABELS =
+      List.of("msg", "tell", "whisper", "w", "m", "pm", "dm", "message");
 
   private static final String PLAYER = "player";
   private static final String MESSAGE = "message";
@@ -55,7 +56,7 @@ public final class PrivateCommands {
       // Separate commands, not aliases: Paper lets a label replace a vanilla command, not an alias.
       commands.register(messageCommand(label), "Send a player a private message");
     }
-    commands.register(replyCommand(), "Reply to your last private message");
+    commands.register(replyCommand(), "Reply to your last private message", List.of("reply"));
   }
 
   private LiteralCommandNode<CommandSourceStack> messageCommand(String label) {

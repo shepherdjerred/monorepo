@@ -84,10 +84,14 @@ final class EconomyCommands {
   }
 
   void register(Commands commands) {
-    commands.register(balance(), "Shows every balance", List.of("bal"));
+    commands.register(
+        balance(), "Shows every balance", List.of("bal", "money", "wallet", "crystals"));
     commands.register(pay(), "Pays crystals to another player");
-    commands.register(baltop(), "Lists the richest players in a currency");
-    commands.register(eco(), "Gives, takes or sets a player's money");
+    commands.register(
+        baltop(),
+        "Lists the richest players in a currency",
+        List.of("balancetop", "moneytop", "richest", "btop"));
+    commands.register(eco(), "Gives, takes or sets a player's money", List.of("economy"));
   }
 
   private LiteralCommandNode<CommandSourceStack> balance() {

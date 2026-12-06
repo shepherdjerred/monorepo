@@ -28,6 +28,7 @@ final class StaffTravel {
     for (var name : List.of("tphere", "tpohere"))
       tools.add(
           name + " <player>",
+          "tphere".equals(name) ? List.of("s") : List.of(),
           request -> {
             var target = tools.player(request.actor(), request.word(0));
             request.others(target);

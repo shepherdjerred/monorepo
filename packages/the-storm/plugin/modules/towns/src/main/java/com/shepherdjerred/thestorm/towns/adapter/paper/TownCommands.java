@@ -134,30 +134,34 @@ final class TownCommands {
   }
 
   void register(Commands commands) {
-    commands.register(town(), "Founds, runs, shows or deletes your town");
-    commands.register(claim(), "Claims the chunk you stand in for your town");
-    commands.register(unclaim(), "Gives up the chunk you stand in");
+    commands.register(
+        town(), "Founds, runs, shows or deletes your town", List.of("towns", "towny"));
+    commands.register(
+        claim(), "Claims the chunk you stand in for your town", List.of("claimchunk"));
+    commands.register(
+        unclaim(), "Gives up the chunk you stand in", List.of("abandonclaim", "unclaimchunk"));
   }
 
   private LiteralCommandNode<CommandSourceStack> town() {
     LiteralArgumentBuilder<CommandSourceStack> town =
-        Commands.literal("town")
-            .executes(context -> asPlayer(context, this::showTown))
-            .then(
-                Commands.literal("create")
-                    .then(
-                        Commands.argument(NAME, word())
-                            .executes(context ->
-                                asPlayer(
-                                    context, player -> found(player, getString(context, NAME))))))
-            .then(
-                Commands.literal("delete")
-                    .executes(context -> asPlayer(context, player -> delete(player, "")))
-                    .then(
-                        Commands.argument(NAME, word())
-                            .executes(context ->
-                                asPlayer(
-                                    context, player -> delete(player, getString(context, NAME))))));
+        Commands.literal("town").executes(context -> asPlayer(context, this::showTown));
+    for (var alias : List.of("create", "new")) {
+      town.then(
+          Commands.literal(alias)
+              .then(
+                  Commands.argument(NAME, word())
+                      .executes(context ->
+                          asPlayer(context, player -> found(player, getString(context, NAME))))));
+    }
+    for (var alias : List.of("delete", "disband")) {
+      town.then(
+          Commands.literal(alias)
+              .executes(context -> asPlayer(context, player -> delete(player, "")))
+              .then(
+                  Commands.argument(NAME, word())
+                      .executes(context ->
+                          asPlayer(context, player -> delete(player, getString(context, NAME))))));
+    }
     parts.members().attach(town);
     parts.treasuryCommands().attach(town);
     town.then(

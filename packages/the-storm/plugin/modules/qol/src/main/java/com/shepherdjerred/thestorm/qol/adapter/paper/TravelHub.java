@@ -1,6 +1,11 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
@@ -10,6 +15,7 @@ import com.shepherdjerred.thestorm.qol.domain.travel.HubPoint;
 import com.shepherdjerred.thestorm.qol.domain.travel.TravelConfig;
 import com.shepherdjerred.thestorm.qol.domain.travel.TravelDestination;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -21,14 +27,17 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -55,6 +64,14 @@ final class TravelHub implements Listener {
   private final Map<UUID, String> inside = new HashMap<>();
 
   TravelHub(ModuleContext context, TravelConfig config, RtpFlow flow) {
+    this(context, config, flow, null);
+  }
+
+  TravelHub(
+      ModuleContext context,
+      TravelConfig config,
+      RtpFlow flow,
+      @org.jspecify.annotations.Nullable Dialog customDialog) {
     this.context = context;
     this.config = config;
     this.flow = flow;
@@ -62,25 +79,194 @@ final class TravelHub implements Listener {
     this.tickets = context.services().require(ChunkTickets.class);
     this.sealed = context.services().require(SealedWorlds.class);
     validate(context, config);
-    this.dialog = dialog(config);
+    this.dialog = customDialog != null ? customDialog : dialog(config);
   }
 
   void register(Commands commands) {
     commands.register(
         Commands.literal("worlds")
-            .executes(command -> {
-              if (command.getSource().getSender() instanceof Player player) {
-                player.showDialog(dialog);
-              } else {
-                command
-                    .getSource()
-                    .getSender()
-                    .sendMessage(Messages.error("Only players can do that."));
-              }
-              return Command.SINGLE_SUCCESS;
-            })
+            .executes(command -> showTravel(command.getSource().getSender()))
+            .then(
+                Commands.argument("world", StringArgumentType.greedyString())
+                    .suggests(this::suggestDestinations)
+                    .executes(command ->
+                        travelTo(
+                            command.getSource().getSender(),
+                            StringArgumentType.getString(command, "world"))))
             .build(),
-        "Travel to another world");
+        "Travel to another world",
+        List.of("travel", "worldlist"));
+    commands.register(mvCommand().build(), "Travel to another world");
+    commands.register(mvtpCommand().build(), "Travel to another world");
+    for (var label : List.of("mvl", "mvlist")) {
+      commands.register(mvListAlias(label).build(), "Travel to another world");
+    }
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> mvCommand() {
+    var root =
+        Commands.literal("mv")
+            .executes(command -> mvOpen(command.getSource().getSender(), "mv", ""));
+    for (var listLabel : List.of("list", "l")) {
+      root.then(
+          Commands.literal(listLabel)
+              .executes(command -> mvOpen(command.getSource().getSender(), "mv", listLabel))
+              .then(
+                  Commands.argument("arguments", StringArgumentType.greedyString())
+                      .requires(source -> isMultiverseAdmin(source.getSender()))
+                      .executes(command ->
+                          forwardToMultiverse(
+                              command.getSource().getSender(),
+                              "mv",
+                              listLabel
+                                  + " "
+                                  + StringArgumentType.getString(command, "arguments")))));
+    }
+    root.then(
+        Commands.literal("tp")
+            .executes(command -> mvOpen(command.getSource().getSender(), "mv", "tp"))
+            .then(
+                Commands.argument("world", StringArgumentType.greedyString())
+                    .suggests(this::suggestDestinations)
+                    .executes(command ->
+                        mvTeleport(
+                            command.getSource().getSender(),
+                            "mv",
+                            "tp ",
+                            StringArgumentType.getString(command, "world")))));
+    root.then(
+        Commands.argument("arguments", StringArgumentType.greedyString())
+            .requires(source -> isMultiverseAdmin(source.getSender()))
+            .executes(command ->
+                forwardToMultiverse(
+                    command.getSource().getSender(),
+                    "mv",
+                    StringArgumentType.getString(command, "arguments"))));
+    return root;
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> mvtpCommand() {
+    return Commands.literal("mvtp")
+        .executes(command -> mvOpen(command.getSource().getSender(), "mvtp", ""))
+        .then(
+            Commands.argument("world", StringArgumentType.greedyString())
+                .suggests(this::suggestDestinations)
+                .executes(command ->
+                    mvTeleport(
+                        command.getSource().getSender(),
+                        "mvtp",
+                        "",
+                        StringArgumentType.getString(command, "world"))));
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> mvListAlias(String label) {
+    return Commands.literal(label)
+        .executes(command -> mvOpen(command.getSource().getSender(), label, ""))
+        .then(
+            Commands.argument("arguments", StringArgumentType.greedyString())
+                .requires(source -> isMultiverseAdmin(source.getSender()))
+                .executes(command ->
+                    forwardToMultiverse(
+                        command.getSource().getSender(),
+                        label,
+                        StringArgumentType.getString(command, "arguments"))));
+  }
+
+  private int mvOpen(CommandSender sender, String label, String arguments) {
+    if (isMultiverseAdmin(sender)) {
+      return forwardToMultiverse(sender, label, arguments);
+    }
+    return showTravel(sender);
+  }
+
+  private int mvTeleport(CommandSender sender, String label, String prefix, String target) {
+    if (isMultiverseAdmin(sender)) {
+      return forwardToMultiverse(sender, label, prefix + target);
+    }
+    return travelTo(sender, target);
+  }
+
+  private int forwardToMultiverse(CommandSender sender, String label, String arguments) {
+    var server = context.plugin().getServer();
+    var target = "multiverse-core:" + label;
+    if (server.getCommandMap().getCommand(target) == null) {
+      sender.sendMessage(Messages.error("Multiverse-Core is not available."));
+      return 0;
+    }
+    var line = arguments.isBlank() ? target : target + " " + arguments;
+    return server.dispatchCommand(sender, line) ? Command.SINGLE_SUCCESS : 0;
+  }
+
+  static boolean isMultiverseAdmin(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      return true;
+    }
+    return player.isOp()
+        || player.hasPermission("multiverse.*")
+        || player.hasPermission("multiverse.core.*")
+        || player.hasPermission("multiverse.core.list.worlds")
+        || player.hasPermission("multiverse.teleport.self.*");
+  }
+
+  private int showTravel(CommandSender sender) {
+    if (sender instanceof Player player) {
+      player.showDialog(dialog);
+    } else {
+      sender.sendMessage(Messages.error("Only players can do that."));
+    }
+    return Command.SINGLE_SUCCESS;
+  }
+
+  private int travelTo(CommandSender sender, String rawTarget) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(Messages.error("Only players can do that."));
+      return Command.SINGLE_SUCCESS;
+    }
+    var trimmed = rawTarget.strip();
+    if (trimmed.equalsIgnoreCase("spawn") || trimmed.equalsIgnoreCase(config.hubWorld())) {
+      player.performCommand("spawn");
+      return Command.SINGLE_SUCCESS;
+    }
+    var destination = resolveDestination(trimmed);
+    if (destination.isPresent()) {
+      go(player, destination.get());
+      return Command.SINGLE_SUCCESS;
+    }
+    var available =
+        config.destinations().stream().map(TravelDestination::id).collect(Collectors.joining(", "));
+    player.sendMessage(
+        Messages.error(
+            "Unknown world \""
+                + trimmed
+                + "\". Available worlds: "
+                + available
+                + " (or /spawn for Spawn Town)."));
+    return Command.SINGLE_SUCCESS;
+  }
+
+  private Optional<TravelDestination> resolveDestination(String input) {
+    for (var destination : config.destinations()) {
+      if (destination.id().equalsIgnoreCase(input)
+          || destination.world().equalsIgnoreCase(input)
+          || destination.label().equalsIgnoreCase(input)) {
+        return Optional.of(destination);
+      }
+    }
+    return Optional.empty();
+  }
+
+  private CompletableFuture<Suggestions> suggestDestinations(
+      CommandContext<CommandSourceStack> command, SuggestionsBuilder builder) {
+    var prefix = builder.getRemainingLowerCase();
+    for (var destination : config.destinations()) {
+      if (destination.id().toLowerCase(Locale.ROOT).startsWith(prefix)) {
+        builder.suggest(destination.id());
+      }
+    }
+    if ("spawn".startsWith(prefix)) {
+      builder.suggest("spawn");
+    }
+    return builder.buildFuture();
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
