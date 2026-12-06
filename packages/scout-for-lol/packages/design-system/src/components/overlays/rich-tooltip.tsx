@@ -235,6 +235,17 @@ function RichTooltipPopover(props: TooltipProps) {
       },
       keyDown: (event, element) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === "Tab" && controller.isOpen()) {
+          // Tab leaves the trigger rather than stepping into its portaled layer
+          // (Enter, Space or ArrowRight enter the layer). Mark the closing
+          // content inert synchronously so the browser's Tab target lookup
+          // skips it even when this trigger is the last focusable element.
+          if (contentRef.current !== null) {
+            contentRef.current.inert = true;
+          }
+          controller.close();
+          return;
+        }
         const isLink = element instanceof HTMLAnchorElement;
         const enters =
           event.key === "ArrowRight" ||

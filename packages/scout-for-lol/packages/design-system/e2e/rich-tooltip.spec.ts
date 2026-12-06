@@ -10,17 +10,25 @@ const delegated =
 
 const OPEN_DELAY = 350;
 const CLOSE_DELAY = 150;
+const CLOCK_PAUSE_AT = Date.UTC(2026, 0, 1, 12, 0, 0);
 
 const layer = (page: Page, name: string) =>
   page.getByRole("dialog", { name, exact: true });
+
+async function openInteractiveWithPausedClock(page: Page) {
+  await page.clock.install({ time: CLOCK_PAUSE_AT - 60_000 });
+  await page.goto(interactive);
+  const trigger = page.getByRole("button", { name: "Ahri", exact: true });
+  await expect(trigger).toBeVisible();
+  await page.clock.pauseAt(CLOCK_PAUSE_AT);
+  await trigger.hover();
+}
 
 test.describe("pointer", () => {
   test("hover opens a layer after the open delay, not before", async ({
     page,
   }) => {
-    await page.clock.install();
-    await page.goto(interactive);
-    await page.getByRole("button", { name: "Ahri", exact: true }).hover();
+    await openInteractiveWithPausedClock(page);
 
     await page.clock.runFor(OPEN_DELAY - 50);
     await expect(layer(page, "Ahri")).toHaveCount(0);
@@ -34,9 +42,7 @@ test.describe("pointer", () => {
   });
 
   test("leaving before the delay never opens it", async ({ page }) => {
-    await page.clock.install();
-    await page.goto(interactive);
-    await page.getByRole("button", { name: "Ahri", exact: true }).hover();
+    await openInteractiveWithPausedClock(page);
     await page.clock.runFor(OPEN_DELAY - 100);
     await page.mouse.move(700, 600);
     await page.clock.runFor(1000);
@@ -46,9 +52,7 @@ test.describe("pointer", () => {
   test("moving into a child keeps the parent open, and leaving closes both after the grace period", async ({
     page,
   }) => {
-    await page.clock.install();
-    await page.goto(interactive);
-    await page.getByRole("button", { name: "Ahri", exact: true }).hover();
+    await openInteractiveWithPausedClock(page);
     await page.clock.runFor(OPEN_DELAY + 50);
     await expect(layer(page, "Ahri")).toBeVisible();
 
@@ -165,7 +169,7 @@ test.describe("delegated", () => {
   test("one listener opens the tooltip of whichever marked element the pointer settles on", async ({
     page,
   }) => {
-    await page.clock.install();
+    await page.clock.install({ time: CLOCK_PAUSE_AT - 60_000 });
     await page.goto(delegated);
     const item = page.locator('[data-game-fact="item/3118"]');
     const champion = page.locator('[data-game-fact="champion/Ahri"]');
@@ -176,6 +180,7 @@ test.describe("delegated", () => {
       /.*/,
     );
 
+    await page.clock.pauseAt(CLOCK_PAUSE_AT);
     await item.hover();
     await page.clock.runFor(OPEN_DELAY - 50);
     await expect(layer(page, "Malignance")).toHaveCount(0);
@@ -224,6 +229,11 @@ test.describe("delegated", () => {
     await page.keyboard.press("Tab");
     await expect(layer(page, "Malignance")).toHaveCount(0);
     await expect(layer(page, "Ahri")).toBeVisible();
+    // Wait for Ahri's ability parts to load inside the portaled layer so Tab
+    // off the last trigger on the page proves it does not step into the layer.
+    await expect(
+      layer(page, "Ahri").getByRole("button", { name: "Essence Theft" }),
+    ).toBeVisible();
     await page.keyboard.press("Tab");
     await expect(layer(page, "Ahri")).toHaveCount(0);
   });
