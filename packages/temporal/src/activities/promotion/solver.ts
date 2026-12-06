@@ -1,5 +1,11 @@
 import { z } from "zod/v4";
 import {
+  anticaptchaMonthlyAllowanceUsd,
+  anticaptchaMonthlyReservedUsd,
+  anticaptchaSolveAttemptsTotal,
+  anticaptchaSolveCostUsdTotal,
+} from "#observability/metrics.ts";
+import {
   solverReservedMicrousd,
   updateSolverBudget,
   type PromotionStore,
@@ -59,31 +65,47 @@ export async function solvePromotionChallenge(input: {
   // $0.01 covers supported task types at the configured provider bid. Unknown
   // task-creation outcomes retain their reservation, including across restarts.
   const reservation = 10_000;
-  await updateSolverBudget(input.store, month, (budget) => {
-    if (
-      Object.values(budget.charges).filter(
-        (charge) => charge.occurrenceId === input.occurrenceId,
-      ).length >= 2
-    )
-      throw new Error(
-        "Two CAPTCHA attempts already reserved for this occurrence",
-      );
-    if (solverReservedMicrousd(budget) + reservation > input.allowanceMicrousd)
-      throw new Error("Monthly Anti-Captcha allowance exhausted");
-    return {
-      ...budget,
-      charges: {
-        ...budget.charges,
-        [reservationId]: {
-          createdAt: new Date().toISOString(),
-          occurrenceId: input.occurrenceId,
-          taskId: null,
-          reservedMicrousd: reservation,
-          chargedMicrousd: null,
+  anticaptchaMonthlyAllowanceUsd.set(input.allowanceMicrousd / 1_000_000);
+  const reservedBudget = await updateSolverBudget(
+    input.store,
+    month,
+    (budget) => {
+      if (
+        Object.values(budget.charges).filter(
+          (charge) => charge.occurrenceId === input.occurrenceId,
+        ).length >= 2
+      )
+        throw new Error(
+          "Two CAPTCHA attempts already reserved for this occurrence",
+        );
+      if (
+        solverReservedMicrousd(budget) + reservation >
+        input.allowanceMicrousd
+      ) {
+        anticaptchaMonthlyReservedUsd.set(
+          solverReservedMicrousd(budget) / 1_000_000,
+        );
+        anticaptchaSolveAttemptsTotal.inc({ outcome: "allowance_exhausted" });
+        throw new Error("Monthly Anti-Captcha allowance exhausted");
+      }
+      return {
+        ...budget,
+        charges: {
+          ...budget.charges,
+          [reservationId]: {
+            createdAt: new Date().toISOString(),
+            occurrenceId: input.occurrenceId,
+            taskId: null,
+            reservedMicrousd: reservation,
+            chargedMicrousd: null,
+          },
         },
-      },
-    };
-  });
+      };
+    },
+  );
+  anticaptchaMonthlyReservedUsd.set(
+    solverReservedMicrousd(reservedBudget) / 1_000_000,
+  );
   const post = async (method: string, parameters: Record<string, unknown>) => {
     const response = await request(`https://api.anti-captcha.com/${method}`, {
       method: "POST",
@@ -91,18 +113,22 @@ export async function solvePromotionChallenge(input: {
       body: JSON.stringify({ clientKey: input.apiKey, ...parameters }),
       signal: AbortSignal.any([input.signal, AbortSignal.timeout(30_000)]),
     });
-    if (!response.ok)
+    if (!response.ok) {
+      anticaptchaSolveAttemptsTotal.inc({ outcome: "http_error" });
       throw new Error(`Anti-Captcha HTTP ${String(response.status)}`);
+    }
     const data: unknown = await response.json();
     return data;
   };
   const task = TaskResponseSchema.parse(
     await post("createTask", { task: input.challenge }),
   );
-  if (task.errorId !== 0 || task.taskId === undefined)
+  if (task.errorId !== 0 || task.taskId === undefined) {
+    anticaptchaSolveAttemptsTotal.inc({ outcome: "create_failed" });
     throw new Error(
       `Anti-Captcha creation failed: ${task.errorCode ?? "missing task ID"}`,
     );
+  }
   const taskId = task.taskId;
   await updateSolverBudget(input.store, month, (budget) => {
     const charge = budget.charges[reservationId];
@@ -127,27 +153,40 @@ export async function solvePromotionChallenge(input: {
     });
     input.heartbeat();
     const result = ResultSchema.parse(await post("getTaskResult", { taskId }));
-    if (result.errorId !== 0)
+    if (result.errorId !== 0) {
+      anticaptchaSolveAttemptsTotal.inc({ outcome: "solve_failed" });
       throw new Error(
         `Anti-Captcha solve failed: ${result.errorCode ?? "unknown"}`,
       );
+    }
     if (result.status !== "ready") continue;
     const token = result.solution?.gRecaptchaResponse ?? result.solution?.token;
-    if (token === undefined || result.cost === undefined)
+    if (token === undefined || result.cost === undefined) {
+      anticaptchaSolveAttemptsTotal.inc({ outcome: "solve_failed" });
       throw new Error("Anti-Captcha result omitted solution or cost");
+    }
     const costMicrousd = Math.ceil(result.cost * 1_000_000);
-    await updateSolverBudget(input.store, month, (budget) => {
-      const charge = budget.charges[reservationId];
-      if (charge === undefined)
-        throw new Error("Solver reservation disappeared");
-      return {
-        ...budget,
-        charges: {
-          ...budget.charges,
-          [reservationId]: { ...charge, chargedMicrousd: costMicrousd },
-        },
-      };
-    });
+    const settledBudget = await updateSolverBudget(
+      input.store,
+      month,
+      (budget) => {
+        const charge = budget.charges[reservationId];
+        if (charge === undefined)
+          throw new Error("Solver reservation disappeared");
+        return {
+          ...budget,
+          charges: {
+            ...budget.charges,
+            [reservationId]: { ...charge, chargedMicrousd: costMicrousd },
+          },
+        };
+      },
+    );
+    anticaptchaSolveAttemptsTotal.inc({ outcome: "success" });
+    anticaptchaSolveCostUsdTotal.inc(costMicrousd / 1_000_000);
+    anticaptchaMonthlyReservedUsd.set(
+      solverReservedMicrousd(settledBudget) / 1_000_000,
+    );
     input.registerSecret?.(token);
     input.onSolved?.({
       token,
@@ -157,6 +196,7 @@ export async function solvePromotionChallenge(input: {
     await input.apply(token, result.solution?.userAgent);
     return { taskId, costMicrousd };
   }
+  anticaptchaSolveAttemptsTotal.inc({ outcome: "timeout" });
   throw new Error(
     "Anti-Captcha task did not settle within two minutes; reservation retained",
   );

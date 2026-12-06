@@ -19,7 +19,9 @@ describe("Temporal LLM billing boundary", () => {
     );
     expect(pod.metadata.labels["component"]).toBe("billing-worker");
     expect(container.env.map((entry) => entry.name).sort()).toEqual([
+      "AIRVPN_API_KEY",
       "ANTHROPIC_ADMIN_API_KEY",
+      "ANTI_CAPTCHA_API_KEY",
       "ENVIRONMENT",
       "FEATURE_FLAGS_MODE",
       "OPENAI_ADMIN_KEY",
@@ -32,6 +34,24 @@ describe("Temporal LLM billing boundary", () => {
       "TEMPORAL_WORKER_ROLE",
       "TZ",
     ]);
+    expect(container.env).toContainEqual({
+      name: "ANTI_CAPTCHA_API_KEY",
+      valueFrom: {
+        secretKeyRef: {
+          key: "credential",
+          name: "temporal-billing-anti-captcha",
+        },
+      },
+    });
+    expect(container.env).toContainEqual({
+      name: "AIRVPN_API_KEY",
+      valueFrom: {
+        secretKeyRef: {
+          key: "API_KEY",
+          name: "temporal-billing-airvpn",
+        },
+      },
+    });
     expect(container.env).toContainEqual({
       name: "OPENAI_ADMIN_KEY",
       valueFrom: {

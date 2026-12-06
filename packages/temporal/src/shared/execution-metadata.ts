@@ -143,6 +143,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runFeedsRefreshWorkflow: "repo",
   runFlagInventorySync: "repo",
   runLlmBilledCostReconciliation: "platform",
+  runExternalAccountMonitoring: "platform",
   generateDependencySummary: "repo",
   runDailyRenovateRanking: "repo",
   runRenovateBundleDispatch: "repo",

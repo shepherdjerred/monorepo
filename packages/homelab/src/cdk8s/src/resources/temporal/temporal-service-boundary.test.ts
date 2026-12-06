@@ -45,6 +45,8 @@ test("only the Temporal infra worker gets Agents archive and sync access when en
       gitBackupTokenVolume: volume("fixture-git-backup"),
       gitMirrorCacheVolume: volume("fixture-mirror"),
       billingSecret: secret,
+      billingAntiCaptchaSecret: secret,
+      billingAirVpnSecret: secret,
     },
     true,
   );

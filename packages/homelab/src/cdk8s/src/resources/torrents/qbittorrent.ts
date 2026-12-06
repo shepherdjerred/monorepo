@@ -191,6 +191,11 @@ export function createQBitTorrentDeployment(
         timeoutSeconds: Duration.seconds(3),
         failureThreshold: 24,
       }),
+      readiness: Probe.fromCommand(["/gluetun-entrypoint", "healthcheck"], {
+        periodSeconds: Duration.seconds(30),
+        timeoutSeconds: Duration.seconds(5),
+        failureThreshold: 3,
+      }),
       // TODO: replace this with capability to run as non-root
       // this is mostly required right now to setup the VPN
       securityContext: {

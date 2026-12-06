@@ -1,4 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  anticaptchaMonthlyAllowanceUsd,
+  anticaptchaMonthlyReservedUsd,
+  anticaptchaSolveAttemptsTotal,
+  anticaptchaSolveCostUsdTotal,
+} from "#observability/metrics.ts";
 import { memoryPromotionStore } from "./test-support.ts";
 import {
   SolverBudgetSchema,
@@ -13,6 +19,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  anticaptchaSolveAttemptsTotal.reset();
+  anticaptchaSolveCostUsdTotal.reset();
+  anticaptchaMonthlyReservedUsd.reset();
+  anticaptchaMonthlyAllowanceUsd.reset();
 });
 
 function fixture() {
@@ -63,6 +73,17 @@ describe("Anti-Captcha accounting", () => {
     expect(
       solverReservedMicrousd(SolverBudgetSchema.parse(budget?.value)),
     ).toBe(2000);
+    const attempts = await anticaptchaSolveAttemptsTotal.get();
+    expect(
+      attempts.values.find((entry) => entry.labels.outcome === "success")
+        ?.value,
+    ).toBe(1);
+    const cost = await anticaptchaSolveCostUsdTotal.get();
+    expect(cost.values[0]?.value).toBeCloseTo(0.002, 6);
+    const reserved = await anticaptchaMonthlyReservedUsd.get();
+    expect(reserved.values[0]?.value).toBeCloseTo(0.002, 6);
+    const allowance = await anticaptchaMonthlyAllowanceUsd.get();
+    expect(allowance.values[0]?.value).toBe(10);
   });
   it("refuses a reservation that would exceed the monthly allowance", async () => {
     const test = fixture();
@@ -81,6 +102,12 @@ describe("Anti-Captcha accounting", () => {
       "allowance exhausted",
     );
     expect(test.request).not.toHaveBeenCalled();
+    const attempts = await anticaptchaSolveAttemptsTotal.get();
+    expect(
+      attempts.values.find(
+        (entry) => entry.labels.outcome === "allowance_exhausted",
+      )?.value,
+    ).toBe(1);
   });
   it("retains ambiguous paid creations and permits at most two attempts", async () => {
     const test = fixture();

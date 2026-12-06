@@ -151,6 +151,7 @@ import {
   type WorkerDeploymentCanaryInput,
 } from "./worker-deployment-canary.ts";
 import { runLlmBilledCostReconciliation as _runLlmBilledCostReconciliation } from "./llm-billed-cost.ts";
+import { runExternalAccountMonitoring as _runExternalAccountMonitoring } from "./billing/external-account-monitoring.ts";
 import * as opsSnapshot from "./ops-snapshot.ts";
 import * as brim from "./ops/brim-archive.ts";
 import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
@@ -385,6 +386,8 @@ export const runGlitterCorpusDaily = () =>
 
 export const runLlmBilledCostReconciliation = () =>
   _runLlmBilledCostReconciliation();
+export const runExternalAccountMonitoring = () =>
+  _runExternalAccountMonitoring();
 export const runOpsSnapshot = opsSnapshot.runOpsSnapshot;
 export const runBrimArchiveRefresh = () => brim.runBrimArchiveRefresh();
 export const runAgentDeliverySync = () =>

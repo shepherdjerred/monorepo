@@ -44,6 +44,49 @@ export type CreateTemporalWorkerDeploymentProps = {
   serverServiceName: string;
 };
 
+function createBillingWorkerSecrets(chart: Chart) {
+  const openAiUsageMonitorItem = new OnePasswordItem(
+    chart,
+    "temporal-openai-usage-monitor-1p",
+    {
+      metadata: { name: "temporal-openai-usage-monitor" },
+      spec: { itemPath: vaultItemPath("openai-usage-monitor") },
+    },
+  );
+  const openAiUsageMonitorSecret = Secret.fromSecretName(
+    chart,
+    "temporal-openai-usage-monitor-secret",
+    openAiUsageMonitorItem.name,
+  );
+  const billingAntiCaptchaItem = onePasswordSecret(
+    chart,
+    "temporal-billing-anti-captcha-1p",
+    "xopb2rmxjbgsxcl6vbq6yu2e24",
+    { name: "temporal-billing-anti-captcha" },
+  );
+  const billingAntiCaptchaSecret = Secret.fromSecretName(
+    chart,
+    "temporal-billing-anti-captcha-secret",
+    billingAntiCaptchaItem.name,
+  );
+  const billingAirVpnItem = onePasswordSecret(
+    chart,
+    "temporal-billing-airvpn-1p",
+    "74rqjncejp7rpgelymnmul5ssm",
+    { name: "temporal-billing-airvpn" },
+  );
+  const billingAirVpnSecret = Secret.fromSecretName(
+    chart,
+    "temporal-billing-airvpn-secret",
+    billingAirVpnItem.name,
+  );
+  return {
+    openAiUsageMonitorSecret,
+    billingAntiCaptchaSecret,
+    billingAirVpnSecret,
+  };
+}
+
 export function createTemporalWorkerDeployment(
   chart: Chart,
   props: CreateTemporalWorkerDeploymentProps,
@@ -187,19 +230,11 @@ export function createTemporalWorkerDeployment(
     "temporal-agent-codex-secret",
     agentCodexCredentialItem.name,
   );
-  const openAiUsageMonitorItem = new OnePasswordItem(
-    chart,
-    "temporal-openai-usage-monitor-1p",
-    {
-      metadata: { name: "temporal-openai-usage-monitor" },
-      spec: { itemPath: vaultItemPath("openai-usage-monitor") },
-    },
-  );
-  const openAiUsageMonitorSecret = Secret.fromSecretName(
-    chart,
-    "temporal-openai-usage-monitor-secret",
-    openAiUsageMonitorItem.name,
-  );
+  const {
+    openAiUsageMonitorSecret,
+    billingAntiCaptchaSecret,
+    billingAirVpnSecret,
+  } = createBillingWorkerSecrets(chart);
 
   const infraServiceAccount = createTemporalWorkerServiceAccount(chart, {
     constructId: "temporal-infra-worker-sa",
@@ -437,6 +472,8 @@ export function createTemporalWorkerDeployment(
     gitBackupTokenVolume,
     gitMirrorCacheVolume,
     billingSecret: openAiUsageMonitorSecret,
+    billingAntiCaptchaSecret,
+    billingAirVpnSecret,
   });
 
   return {
