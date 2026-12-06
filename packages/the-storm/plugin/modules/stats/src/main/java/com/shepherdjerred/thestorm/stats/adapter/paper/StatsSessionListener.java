@@ -46,6 +46,7 @@ public final class StatsSessionListener implements Listener {
   private final Function<Player, Runnable> quitSnapshotPreparer;
   private final InstantSource time;
   private final Logger logger;
+  private final boolean recordConfigDrops;
   private final Map<UUID, PendingLogin> pendingLogins = new ConcurrentHashMap<>();
   private final Map<UUID, JoinSummary> activeJoins = new HashMap<>();
   private final Map<UUID, Runnable> pendingQuitEnrichments = new HashMap<>();
@@ -75,11 +76,29 @@ public final class StatsSessionListener implements Listener {
       PlayerStateReader stateReader,
       Function<Player, Runnable> quitSnapshotPreparer,
       Logger logger) {
+    this(service, stateReader, quitSnapshotPreparer, logger, true);
+  }
+
+  public static StatsSessionListener withoutConfigDropCapture(
+      StatsService service,
+      PlayerStateReader stateReader,
+      Function<Player, Runnable> quitSnapshotPreparer,
+      Logger logger) {
+    return new StatsSessionListener(service, stateReader, quitSnapshotPreparer, logger, false);
+  }
+
+  private StatsSessionListener(
+      StatsService service,
+      PlayerStateReader stateReader,
+      Function<Player, Runnable> quitSnapshotPreparer,
+      Logger logger,
+      boolean recordConfigDrops) {
     this.service = service;
     this.stateReader = stateReader;
     this.quitSnapshotPreparer = quitSnapshotPreparer;
     this.time = stateReader.time();
     this.logger = logger;
+    this.recordConfigDrops = recordConfigDrops;
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -104,7 +123,7 @@ public final class StatsSessionListener implements Listener {
   @EventHandler(priority = EventPriority.MONITOR)
   public void onConnectionClose(PlayerConnectionCloseEvent event) {
     var pending = pendingLogins.remove(event.getPlayerUniqueId());
-    if (pending == null) {
+    if (pending == null || !recordConfigDrops) {
       return;
     }
     var durationMs = Math.max(0L, Duration.between(pending.allowedAt(), time.instant()).toMillis());

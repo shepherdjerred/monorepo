@@ -168,9 +168,13 @@ public final class StatsModule implements StormModule {
             new StatsSampler.Context(server, service, ports, stateReader),
             context.time(),
             context.logger());
+    boolean packetFunnelEnabled = server.getPluginManager().isPluginEnabled("GrimAC");
     var sessionListener =
-        new StatsSessionListener(
-            service, stateReader, sampler::prepareQuitSnapshot, context.logger());
+        packetFunnelEnabled
+            ? StatsSessionListener.withoutConfigDropCapture(
+                service, stateReader, sampler::prepareQuitSnapshot, context.logger())
+            : new StatsSessionListener(
+                service, stateReader, sampler::prepareQuitSnapshot, context.logger());
     var combatListener = new StatsCombatListener(service, stateReader);
     server.getPluginManager().registerEvents(sessionListener, context.plugin());
     server.getPluginManager().registerEvents(combatListener, context.plugin());
@@ -180,7 +184,7 @@ public final class StatsModule implements StormModule {
             .map(feed -> feed.observe((playerUuid, active) -> service.syncAfk(playerUuid, !active)))
             .orElse(() -> {});
     Runnable funnelUnsubscribe =
-        server.getPluginManager().isPluginEnabled("GrimAC")
+        packetFunnelEnabled
             ? ConnectionFunnelListener.register(
                 new ConnectionFunnel(context.time()), service, context.logger())
             : () -> {};
