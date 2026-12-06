@@ -10,6 +10,7 @@ import { verifySignedRequest } from "#src/signature.ts";
 import { emitWorkflows } from "#src/pipeline/emit.ts";
 import { isWorkEvent, selectSteps } from "#src/pipeline/select.ts";
 import { buildPipelineSteps } from "#src/pipeline/steps.ts";
+import { verifyResourceTier } from "#src/pipeline/tiers.ts";
 import { completionStep } from "#src/pipeline/completion.ts";
 import { resolveCiImages, type ImageFetcher } from "#src/images.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
@@ -487,6 +488,10 @@ export function createApp(options: AppOptions): Hono {
       verifyBase,
       imageReleaseBase: imageReleaseBase?.commit,
       imageReleasePipeline: imageReleaseBase?.pipelineNumber,
+      verifyResources: verifyResourceTier(
+        selectionContext.event,
+        changedFiles ?? [],
+      ),
     }).map((step) => ({
       ...step,
       environment: { ...step.environment, CI_REPO_ID: String(repo.id) },
