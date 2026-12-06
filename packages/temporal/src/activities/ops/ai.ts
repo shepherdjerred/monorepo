@@ -26,6 +26,10 @@ export function aiQueries(window: string) {
     clusterMtd: clusterCostQuery(window),
     /** Current UTC-day cost the providers report billing (a daily-reset gauge). */
     billedToday: 'sum(llm_billed_cost_usd{window="today"})',
+    /** Month-to-date billed cost per provider/account from provider cost reports. */
+    billedMtd: 'sum by (provider, account) (llm_billed_cost_usd{window="mtd"})',
+    /** Trailing 7-day billed cost per provider/account from provider cost reports. */
+    billed7d: 'sum by (provider, account) (llm_billed_cost_usd{window="7d"})',
     /** Mac-side usage priced at API rates, by tool; mostly subscription use. */
     macCostMtd: `sum by (source) (increase(ai_usage_cost_usd_total[${window}]))`,
     macTokens24h: "sum(increase(ai_usage_tokens_total[24h]))",
@@ -40,6 +44,8 @@ export function aiQueries(window: string) {
 export type AiSamples = {
   clusterMtd: readonly PrometheusSample[];
   billedToday: readonly PrometheusSample[];
+  billedMtd?: readonly PrometheusSample[] | undefined;
+  billed7d?: readonly PrometheusSample[] | undefined;
   macCostMtd: readonly PrometheusSample[];
   macTokens24h: readonly PrometheusSample[];
   clusterTokens24h: readonly PrometheusSample[];
@@ -212,6 +218,35 @@ function providerCostSignals(samples: AiSamples): SignalInput[] {
       ],
     });
   }
+  for (const sample of samples.billed7d ?? []) {
+    const provider = sample.metric["provider"];
+    const account = sample.metric["account"];
+    if (
+      provider === undefined ||
+      account === undefined ||
+      !Number.isFinite(sample.value) ||
+      sample.value <= 0
+    ) {
+      continue;
+    }
+    signals.push({
+      id: `ai:provider-billed-7d:${provider}:${account}`,
+      source: "ai",
+      section: "ai",
+      kind: "provider-cost",
+      severity: "info",
+      needsMe: false,
+      title: `${provider}/${account} billed (7d): $${sample.value.toFixed(2)}`,
+      attributes: { provider, account, trailingSevenDaysUsd: sample.value },
+      links: [
+        metricsLink(
+          "Billed cost by API key (7d)",
+          `sum by (api_key, model) (llm_billed_key_cost_usd{provider="${provider}",account="${account}",window="7d"})`,
+          "now-7d",
+        ),
+      ],
+    });
+  }
   for (const sample of samples.macCostMtd) {
     const source = sample.metric["source"];
     if (source === undefined || !Number.isFinite(sample.value)) {
@@ -232,7 +267,12 @@ function providerCostSignals(samples: AiSamples): SignalInput[] {
 }
 
 export function mapAi(samples: AiSamples, now: Date): OpsCollection {
-  const mtd = total(samples.clusterMtd) ?? 0;
+  const clusterMtd = total(samples.clusterMtd) ?? 0;
+  const billedMtd = total(samples.billedMtd ?? []) ?? 0;
+  // Take the larger of live catalog spend and provider-billed MTD so external
+  // API callers (e.g. Hermes or local batch scripts) count against the monthly
+  // pay-as-you-go budget without double-counting in-cluster workloads.
+  const mtd = Math.max(clusterMtd, billedMtd);
   const { elapsed } = monthProgress(now);
   const projected = elapsed > 0 ? mtd / elapsed : mtd;
   const budget = OPS_POLICY.monthlyApiBudgetUsd;

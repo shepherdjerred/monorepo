@@ -1,7 +1,11 @@
 {
   "$schema": "../platform-desired-state.schema.json",
   "platform": "anthropic",
-  "anthropic_workspaces": {},
+  "anthropic_workspaces": {
+    "hermes": {
+      "name": "hermes"
+    }
+  },
   "anthropic_api_keys": {
     "macbook": {
       "api_key_id": "apikey_01Km97w7NfrpW9skzN9dvo5V",

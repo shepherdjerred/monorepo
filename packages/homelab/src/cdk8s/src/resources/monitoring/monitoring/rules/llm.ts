@@ -25,6 +25,30 @@ export const LLM_DAILY_SPEND_WARNING_USD = 40;
 export const LLM_DAILY_SPEND_CRITICAL_USD = 75;
 
 /**
+ * Rolling 7-day provider-billed spend ceilings, in USD.
+ *
+ * Daily ceilings ($40/$75) catch acute spikes, while a steady $10-$14/day
+ * background bleed ($300+/month) stays under $40/day indefinitely. These
+ * weekly ceilings bound sustained burn across both in-cluster and external
+ * API keys.
+ */
+export const LLM_WEEKLY_SPEND_WARNING_USD = 50;
+export const LLM_WEEKLY_SPEND_CRITICAL_USD = 100;
+
+/**
+ * Maximum 7-day gap between provider-billed spend and instrumented spend
+ * (`llm_cost_usd_total` + `llm_external_cost_usd_total`) before alerting on
+ * unattributed external usage (e.g., an uninstrumented script or rogue key).
+ */
+export const LLM_UNATTRIBUTED_WEEKLY_GAP_USD = 25;
+
+/**
+ * Daily spend ceiling for Anthropic 200k-1M long-context usage per API key and
+ * model, catching sessions whose context grows past 200k tokens.
+ */
+export const LLM_LONG_CONTEXT_DAILY_WARNING_USD = 5;
+
+/**
  * A workload must both spike relative to its own daily rate AND clear this
  * hourly floor before it alerts. Without the floor, a workload that normally
  * costs fractions of a cent trips the ratio on any burst of ordinary traffic.
@@ -66,6 +90,9 @@ function liveCostByWorkload(window: string): string {
  * complimentary data-sharing tokens, so it can sit well below the live series.
  */
 const BILLED_COST_TODAY = 'sum(llm_billed_cost_usd{window="today"})';
+const BILLED_COST_7D = 'sum(llm_billed_cost_usd{window="7d"})';
+const LIVE_COST_7D = `sum(${liveCost({ aggregation: "increase", window: "7d" })})`;
+const EXTERNAL_COST_7D = "sum(increase(llm_external_cost_usd_total[7d]))";
 
 const BILLING_WORKER =
   'namespace="temporal",container="temporal-billing-worker"';
@@ -191,6 +218,64 @@ export function getLlmRuleGroups(): PrometheusRuleSpecGroups[] {
             summary: `Provider-billed LLM spend today exceeded $${LLM_DAILY_SPEND_CRITICAL_USD.toString()} critical ceiling`,
             description: escapePrometheusTemplate(
               `OpenAI and Anthropic report \${{ $value | humanize }} in billed spend for the current UTC day, exceeding the $${LLM_DAILY_SPEND_CRITICAL_USD.toString()} critical threshold and risking hard provider spend-cap failures. Identify the responsible account or workload on the AI Provider dashboard and throttle or disable it before requests start failing.`,
+            ),
+          },
+        },
+        {
+          alert: "LlmBilledWeeklySpendHigh",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `${BILLED_COST_7D} > ${LLM_WEEKLY_SPEND_WARNING_USD.toString()}`,
+          ),
+          for: "30m",
+          labels: { severity: "warning", category: "llm" },
+          annotations: {
+            summary: `Trailing 7-day provider-billed LLM spend exceeded $${LLM_WEEKLY_SPEND_WARNING_USD.toString()} warning ceiling`,
+            description: escapePrometheusTemplate(
+              `OpenAI and Anthropic report \${{ $value | humanize }} in trailing 7-day billed spend, exceeding the $${LLM_WEEKLY_SPEND_WARNING_USD.toString()} weekly warning threshold. Check the Billed Cost by API Key and Model panel on the AI Provider dashboard to inspect sustained background burn.`,
+            ),
+          },
+        },
+        {
+          alert: "LlmBilledWeeklySpendCritical",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `${BILLED_COST_7D} > ${LLM_WEEKLY_SPEND_CRITICAL_USD.toString()}`,
+          ),
+          for: "30m",
+          labels: { severity: "critical", category: "llm" },
+          annotations: {
+            summary: `Trailing 7-day provider-billed LLM spend exceeded $${LLM_WEEKLY_SPEND_CRITICAL_USD.toString()} critical ceiling`,
+            description: escapePrometheusTemplate(
+              `OpenAI and Anthropic report \${{ $value | humanize }} in trailing 7-day billed spend, exceeding the $${LLM_WEEKLY_SPEND_CRITICAL_USD.toString()} weekly critical ceiling. Inspect the Billed Cost by API Key and Model panel on the AI Provider dashboard and pause or cap the offending key immediately.`,
+            ),
+          },
+        },
+        {
+          alert: "LlmUnattributedBilledSpendHigh",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `(${BILLED_COST_7D} - ((${LIVE_COST_7D} or vector(0)) + (${EXTERNAL_COST_7D} or vector(0)))) > ${LLM_UNATTRIBUTED_WEEKLY_GAP_USD.toString()}`,
+          ),
+          for: "30m",
+          labels: { severity: "warning", category: "llm" },
+          annotations: {
+            summary: `Unattributed 7-day provider-billed LLM spend exceeded $${LLM_UNATTRIBUTED_WEEKLY_GAP_USD.toString()}`,
+            description: escapePrometheusTemplate(
+              `Provider-billed 7-day LLM spend exceeds instrumented cluster and external-tool telemetry by \${{ $value | humanize }}. Inspect the Billed Cost by API Key and Model panel on the AI Provider dashboard to identify the uninstrumented key or script.`,
+            ),
+          },
+        },
+        {
+          alert: "LlmLongContextSpendHigh",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `sum by (provider, account, api_key, model) (llm_billed_key_cost_usd{context_window="200k-1M",window="today"}) > ${LLM_LONG_CONTEXT_DAILY_WARNING_USD.toString()}`,
+          ),
+          for: "30m",
+          labels: { severity: "warning", category: "llm" },
+          annotations: {
+            summary: escapePrometheusTemplate(
+              "LLM key {{ $labels.api_key }} exceeded daily 200k-1M long-context spend threshold",
+            ),
+            description: escapePrometheusTemplate(
+              `API key {{ $labels.api_key }} in {{ $labels.account }} spent \${{ $value | humanize }} today in the 200k-1M context tier on {{ $labels.model }}. Check for a long-running session failing to compact below 200k tokens.`,
             ),
           },
         },

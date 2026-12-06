@@ -159,7 +159,7 @@ export function addLlmPanels(
     createTimeseriesPanel({
       title: "Billed Cost by Account",
       description:
-        "Current UTC-day and trailing 7-day cost per OpenAI project and Anthropic workspace, as the providers bill it. Each account has its own provider-side hard cap; this is how close it is.",
+        "Current UTC-day, trailing 7-day, and month-to-date cost per OpenAI project and Anthropic workspace, as the providers bill it. Each account has its own provider-side hard cap; this is how close it is.",
       targets: [
         {
           query: `sum by (provider, account, window) (llm_billed_cost_usd) or on() vector(0)`,
@@ -168,6 +168,71 @@ export function addLlmPanels(
       ],
       gridPos: { x: 12, y: 66, w: 12, h: 8 },
       unit: "currencyUSD",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Billed Cost by API Key & Model (7d)",
+      description:
+        "Trailing 7-day catalog-priced usage reconciled from Anthropic's organization usage report per API key, workspace, and model. Even uninstrumented external keys appear here within an hour.",
+      targets: [
+        {
+          query: `sum by (provider, account, api_key, model) (llm_billed_key_cost_usd{window="7d"}) or on() vector(0)`,
+          legend: "{{account}} / {{api_key}} ({{model}})",
+        },
+      ],
+      gridPos: { x: 0, y: 74, w: 12, h: 8 },
+      unit: "currencyUSD",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "External Attributed Spend by Tool & Workload (7d)",
+      description:
+        "Out-of-cluster paid API spend pushed over tailnet otlp-metrics (Hermes sessions by source on jobs, local monorepo batch/CLI scripts like scout.tips).",
+      targets: [
+        {
+          query: `sum by (tool, workload, provider, model) (increase(llm_external_cost_usd_total[7d])) or on() vector(0)`,
+          legend: "{{tool}} / {{workload}} ({{model}})",
+        },
+      ],
+      gridPos: { x: 12, y: 74, w: 12, h: 8 },
+      unit: "currencyUSD",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Anthropic Long-Context (>200k) vs Standard Spend (7d)",
+      description:
+        "Trailing 7-day Anthropic usage cost split by context window tier (0-200k vs 200k-1M) per API key, highlighting sessions that fail to compact before 200k tokens.",
+      targets: [
+        {
+          query: `sum by (api_key, context_window) (llm_billed_key_cost_usd{provider="anthropic",window="7d"}) or on() vector(0)`,
+          legend: "{{api_key}} [{{context_window}}]",
+        },
+      ],
+      gridPos: { x: 0, y: 82, w: 12, h: 8 },
+      unit: "currencyUSD",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Anthropic Billed Tokens by Key & Cache Type (Today)",
+      description:
+        "Current UTC-day Anthropic token usage per API key, model, and token type (input, cache_read, cache_write_5m, cache_write_1h, output).",
+      targets: [
+        {
+          query:
+            'sum by (api_key, model, type) (llm_billed_key_tokens{provider="anthropic"}) or on() vector(0)',
+          legend: "{{api_key}} {{model}} {{type}}",
+        },
+      ],
+      gridPos: { x: 12, y: 82, w: 12, h: 8 },
+      unit: "short",
     }),
   );
 
@@ -183,7 +248,7 @@ export function addLlmPanels(
           legend: "{{account}} {{model}} {{service_tier}} {{type}}",
         },
       ],
-      gridPos: { x: 0, y: 74, w: 12, h: 8 },
+      gridPos: { x: 0, y: 90, w: 12, h: 8 },
       unit: "short",
     }),
   );
@@ -200,7 +265,7 @@ export function addLlmPanels(
           legend: "{{provider}} last success age",
         },
       ],
-      gridPos: { x: 12, y: 74, w: 12, h: 8 },
+      gridPos: { x: 12, y: 90, w: 12, h: 8 },
       unit: "s",
     }),
   );
@@ -208,7 +273,7 @@ export function addLlmPanels(
   builder.withRow(
     new dashboard.RowBuilder("Attribution").gridPos({
       x: 0,
-      y: 82,
+      y: 98,
       w: 24,
       h: 1,
     }),
@@ -252,7 +317,7 @@ function createSubjectTokenPanel() {
     .unit("short")
     .lineWidth(2)
     .fillOpacity(10)
-    .gridPos({ x: 0, y: 83, w: 12, h: 8 });
+    .gridPos({ x: 0, y: 99, w: 12, h: 8 });
 }
 
 function createSubjectCallPanel() {
@@ -273,5 +338,5 @@ function createSubjectCallPanel() {
     .unit("short")
     .lineWidth(2)
     .fillOpacity(10)
-    .gridPos({ x: 12, y: 83, w: 12, h: 8 });
+    .gridPos({ x: 12, y: 99, w: 12, h: 8 });
 }

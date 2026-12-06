@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   llmBilledCostUsd,
+  llmBilledKeyCostUsd,
+  llmBilledKeyTokens,
   llmBilledReconciliationLastSuccessTimestampSeconds,
   llmBilledTokens,
 } from "#observability/metrics.ts";
@@ -15,8 +17,11 @@ vi.mock("@temporalio/activity", () => ({
   Context: { current: () => ({ cancellationSignal: undefined }) },
 }));
 
-vi.mock("#shared/llm-billing.ts", () => ({
+vi.mock("#shared/llm-billing/openai.ts", () => ({
   fetchOpenAiBilling: billingMocks.fetchOpenAiBilling,
+}));
+
+vi.mock("#shared/llm-billing/anthropic.ts", () => ({
   fetchAnthropicBilling: billingMocks.fetchAnthropicBilling,
 }));
 
@@ -35,11 +40,36 @@ describe("reconcileLlmBilledCost", () => {
       account: "partial-anthropic-test",
       todayUsd: 2.5,
       trailingSevenDaysUsd: 10,
+      monthToDateUsd: 42,
+    };
+    const anthropicKeyCost = {
+      provider: "anthropic" as const,
+      account: "partial-anthropic-test",
+      apiKey: "hermes",
+      model: "claude-opus-5-5",
+      serviceTier: "standard",
+      contextWindow: "200k-1M",
+      todayUsd: 2.5,
+      trailingSevenDaysUsd: 10,
+    };
+    const anthropicKeyToken = {
+      provider: "anthropic" as const,
+      account: "partial-anthropic-test",
+      apiKey: "hermes",
+      model: "claude-opus-5-5",
+      serviceTier: "standard",
+      contextWindow: "200k-1M",
+      type: "cache_read" as const,
+      tokens: 1_000_000,
     };
     billingMocks.fetchOpenAiBilling.mockRejectedValueOnce(
       new Error("OpenAI billing unavailable"),
     );
-    billingMocks.fetchAnthropicBilling.mockResolvedValueOnce([anthropicCost]);
+    billingMocks.fetchAnthropicBilling.mockResolvedValueOnce({
+      costs: [anthropicCost],
+      keyCosts: [anthropicKeyCost],
+      keyTokens: [anthropicKeyToken],
+    });
 
     await expect(
       llmBilledCostActivities.reconcileLlmBilledCost(),
@@ -51,12 +81,31 @@ describe("reconcileLlmBilledCost", () => {
     expect(await costValue("anthropic", anthropicCost.account, "today")).toBe(
       anthropicCost.todayUsd,
     );
+    expect(await costValue("anthropic", anthropicCost.account, "mtd")).toBe(
+      anthropicCost.monthToDateUsd,
+    );
+    const keyCostMetric = await llmBilledKeyCostUsd.get();
+    expect(
+      keyCostMetric.values.find(
+        (v) =>
+          v.labels.api_key === "hermes" &&
+          v.labels.context_window === "200k-1M" &&
+          v.labels.window === "7d",
+      )?.value,
+    ).toBe(10);
+    const keyTokenMetric = await llmBilledKeyTokens.get();
+    expect(
+      keyTokenMetric.values.find(
+        (v) => v.labels.api_key === "hermes" && v.labels.type === "cache_read",
+      )?.value,
+    ).toBe(1_000_000);
 
     const openAiCost = {
       provider: "openai" as const,
       account: "partial-openai-test",
       todayUsd: 3.75,
       trailingSevenDaysUsd: 15,
+      monthToDateUsd: 25,
     };
     const openAiToken = {
       provider: "openai" as const,
@@ -103,7 +152,7 @@ async function providerLastSuccess(
 async function costValue(
   provider: "openai" | "anthropic",
   account: string,
-  window: "today" | "7d",
+  window: "today" | "7d" | "mtd",
 ): Promise<number | undefined> {
   const metric = await llmBilledCostUsd.get();
   return metric.values.find(

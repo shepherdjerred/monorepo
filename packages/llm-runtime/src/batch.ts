@@ -15,6 +15,10 @@
 import { costForTextUsage, type CacheTtl } from "@shepherdjerred/llm-models";
 import { z } from "zod";
 import { createFederatedAnthropicFetch } from "./anthropic-federation.ts";
+import {
+  pushExternalLlmMetrics,
+  summarizeBatchExternalUsage,
+} from "./external-metrics.ts";
 import type { AnthropicCredentials, RuntimeFetch } from "./types.ts";
 
 const API_BASE = "https://api.anthropic.com";
@@ -371,6 +375,13 @@ export type BatchClientOptions = {
   fetch?: RuntimeFetch | undefined;
   baseUrl?: string | undefined;
   sleep?: ((milliseconds: number) => Promise<void>) | undefined;
+  /** Calling tool/service name for out-of-cluster `llm_external_*` attribution. */
+  service?: string | undefined;
+  /** Workload name (e.g., `scout.tips`) for `llm_external_*` attribution. */
+  workload?: string | undefined;
+  /** Override OTLP/HTTP metrics endpoint; empty string disables pushing. */
+  externalMetricsUrl?: string | undefined;
+  externalMetricsFetch?: RuntimeFetch | undefined;
 };
 
 export type BatchClient = {
@@ -471,7 +482,7 @@ export function createAnthropicBatchClient(
     });
     const body = await response.text();
     const lines = body.split("\n").filter((line) => line.trim() !== "");
-    return lines.map((line) => {
+    const outcomes = lines.map((line) => {
       const outcome = outcomeOf(ResultLineSchema.parse(JSON.parse(line)));
       if (outcome.status !== "succeeded") {
         return outcome;
@@ -482,6 +493,23 @@ export function createAnthropicBatchClient(
       }
       return { ...outcome, costUsd: batchCostUsd(model, outcome.usage) };
     });
+
+    if (options.service !== undefined && options.workload !== undefined) {
+      await pushExternalLlmMetrics(
+        summarizeBatchExternalUsage({
+          service: options.service,
+          workload: options.workload,
+          models,
+          outcomes,
+        }),
+        {
+          url: options.externalMetricsUrl,
+          fetch: options.externalMetricsFetch,
+        },
+      );
+    }
+
+    return outcomes;
   }
 
   async function submit(requests: readonly BatchRequest[]): Promise<string> {

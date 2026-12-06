@@ -415,6 +415,8 @@ export async function collectAi(
   const [
     clusterMtd,
     billedToday,
+    billedMtd,
+    billed7d,
     macCostMtd,
     macTokens24h,
     clusterTokens24h,
@@ -423,6 +425,8 @@ export async function collectAi(
   ] = await Promise.all([
     run("clusterMtd"),
     run("billedToday"),
+    run("billedMtd"),
+    run("billed7d"),
     run("macCostMtd"),
     run("macTokens24h"),
     run("clusterTokens24h"),
@@ -433,6 +437,8 @@ export async function collectAi(
     {
       clusterMtd,
       billedToday,
+      billedMtd,
+      billed7d,
       macCostMtd,
       macTokens24h,
       clusterTokens24h,

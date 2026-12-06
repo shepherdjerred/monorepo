@@ -553,6 +553,8 @@ export function createTipBatchClient(): BatchClient {
   return createAnthropicBatchClient({
     credentials,
     fetch: retryingFetch,
+    service: "scout-data",
+    workload: "scout.tips",
   });
 }
 

@@ -1,0 +1,257 @@
+/**
+ * Billed LLM spend, read from each provider's own cost report.
+ *
+ * This is the other half of cost accounting. The runtime prices every call from
+ * the catalog as it happens, which is attributed and immediate but only as
+ * right as the catalog and blind to anything that never passes through it —
+ * the Codex runner, voice, the Whisper bridge, and external API keys. The
+ * provider's cost report is what was actually charged, including every discount
+ * the catalog cannot know about, of which OpenAI's data-sharing complimentary
+ * tokens are the large one.
+ *
+ * Google is absent on purpose: Cloud Billing has no API for spend to date, only
+ * a daily export to BigQuery, which is a separate piece of work.
+ */
+import { z } from "zod";
+import {
+  accountName,
+  accountNames,
+  addCost,
+  DAY_SECONDS,
+  getJson,
+  nextCursor,
+  utcMidnightSeconds,
+  utcMonthStartSeconds,
+  type AccountTotals,
+  type BilledAccountCost,
+  type BilledTokenRow,
+  type BillingFetch,
+} from "./shared.ts";
+
+// ---------------------------------------------------------------- OpenAI ----
+
+const openAiPageSchema = <RESULT extends z.ZodType>(result: RESULT) =>
+  z
+    .object({
+      data: z.array(
+        z
+          .object({
+            start_time: z.number().int().nonnegative(),
+            results: z.array(result),
+          })
+          .loose(),
+      ),
+      has_more: z.boolean(),
+      next_page: z.string().min(1).nullable(),
+    })
+    .loose();
+
+const OpenAiCostResultSchema = z
+  .object({
+    amount: z.object({ value: z.number(), currency: z.string() }),
+    project_id: z.string().min(1).nullable(),
+  })
+  .loose();
+
+const OpenAiCompletionResultSchema = z
+  .object({
+    project_id: z.string().min(1).nullable(),
+    model: z.string().min(1),
+    service_tier: z.string().min(1),
+    input_tokens: z.number().int().nonnegative(),
+    output_tokens: z.number().int().nonnegative(),
+  })
+  .loose();
+
+const OpenAiDecisionResultSchema = z
+  .object({
+    project_id: z.string().min(1).nullable(),
+    model: z.string().min(1),
+    service_tier: z.string().min(1).nullish(),
+    input_tokens: z.number().int().nonnegative(),
+    output_tokens: z.number().int().nonnegative().nullish(),
+  })
+  .loose();
+
+export type OpenAiBillingPath =
+  | "costs"
+  | "usage/completions"
+  | "usage/decisions";
+
+/** Pure billing endpoint metadata; constructing a reviewed query performs no request. */
+export function openAiBillingUrl(
+  path: OpenAiBillingPath,
+  params: Record<string, string | readonly string[]>,
+  cursor?: string,
+): URL {
+  const url = new URL(`https://api.openai.com/v1/organization/${path}`);
+  for (const [name, value] of Object.entries(params)) {
+    if (typeof value === "string") url.searchParams.set(name, value);
+    else for (const item of value) url.searchParams.append(name, item);
+  }
+  if (cursor !== undefined) url.searchParams.set("page", cursor);
+  return url;
+}
+
+async function openAiPages<RESULT extends z.ZodType>(input: {
+  readonly path: OpenAiBillingPath;
+  readonly params: Record<string, string | readonly string[]>;
+  readonly schema: RESULT;
+  readonly adminKey: string;
+  readonly fetcher: BillingFetch;
+  readonly cancellationSignal: AbortSignal | undefined;
+}): Promise<{ startTime: number; result: z.infer<RESULT> }[]> {
+  const rows: { startTime: number; result: z.infer<RESULT> }[] = [];
+  const PageSchema = openAiPageSchema(input.schema);
+  let cursor: string | undefined;
+  do {
+    const page = PageSchema.parse(
+      await getJson({
+        url: openAiBillingUrl(input.path, input.params, cursor),
+        headers: { authorization: `Bearer ${input.adminKey}` },
+        fetcher: input.fetcher,
+        cancellationSignal: input.cancellationSignal,
+        provider: "OpenAI",
+      }),
+    );
+    rows.push(
+      ...page.data.flatMap((bucket) =>
+        bucket.results.map((result) => ({
+          startTime: bucket.start_time,
+          result,
+        })),
+      ),
+    );
+    cursor = nextCursor("OpenAI", page.has_more, page.next_page);
+  } while (cursor !== undefined);
+  return rows;
+}
+
+function openAiProjectNames(input: {
+  readonly adminKey: string;
+  readonly fetcher: BillingFetch;
+  readonly cancellationSignal: AbortSignal | undefined;
+}): Promise<ReadonlyMap<string, string>> {
+  return accountNames({
+    url: "https://api.openai.com/v1/organization/projects",
+    cursorParam: "after",
+    headers: { authorization: `Bearer ${input.adminKey}` },
+    provider: "OpenAI",
+    fetcher: input.fetcher,
+    cancellationSignal: input.cancellationSignal,
+  });
+}
+
+function addUsageRow(
+  bySeries: Map<string, BilledTokenRow>,
+  names: ReadonlyMap<string, string>,
+  result: {
+    readonly project_id: string | null;
+    readonly model: string;
+    readonly service_tier?: string | null | undefined;
+    readonly input_tokens: number;
+    readonly output_tokens?: number | null | undefined;
+  },
+): void {
+  const account = accountName(names, result.project_id);
+  const serviceTier = result.service_tier ?? "default";
+  for (const [type, count] of [
+    ["input", result.input_tokens],
+    ["output", result.output_tokens ?? 0],
+  ] as const) {
+    const key = JSON.stringify([account, result.model, serviceTier, type]);
+    const existing = bySeries.get(key);
+    bySeries.set(key, {
+      provider: "openai",
+      account,
+      model: result.model,
+      serviceTier,
+      type,
+      tokens: (existing?.tokens ?? 0) + count,
+    });
+  }
+}
+
+export async function fetchOpenAiBilling(input: {
+  readonly adminKey: string;
+  readonly now: Date;
+  readonly fetcher?: BillingFetch;
+  readonly cancellationSignal?: AbortSignal;
+}): Promise<{ costs: BilledAccountCost[]; tokens: BilledTokenRow[] }> {
+  const fetcher = input.fetcher ?? fetch;
+  const today = utcMidnightSeconds(input.now);
+  const weekStart = today - 6 * DAY_SECONDS;
+  const monthStart = utcMonthStartSeconds(input.now);
+  const costWindowStart = Math.min(weekStart, monthStart);
+  const end = Math.floor(input.now.getTime() / 1000);
+  const common = {
+    adminKey: input.adminKey,
+    fetcher,
+    cancellationSignal: input.cancellationSignal,
+  };
+  const usageParams = {
+    start_time: String(today),
+    end_time: String(end),
+    bucket_width: "1d",
+    limit: "1",
+    group_by: ["project_id", "model", "service_tier"],
+  };
+  const [names, costRows, completionUsageRows, decisionUsageRows] =
+    await Promise.all([
+      openAiProjectNames(common),
+      openAiPages({
+        ...common,
+        path: "costs",
+        params: {
+          start_time: String(costWindowStart),
+          end_time: String(end),
+          bucket_width: "1d",
+          limit: "31",
+          group_by: ["project_id"],
+        },
+        schema: OpenAiCostResultSchema,
+      }),
+      openAiPages({
+        ...common,
+        path: "usage/completions",
+        params: usageParams,
+        schema: OpenAiCompletionResultSchema,
+      }),
+      openAiPages({
+        ...common,
+        path: "usage/decisions",
+        params: usageParams,
+        schema: OpenAiDecisionResultSchema,
+      }),
+    ]);
+
+  const byAccount: AccountTotals = new Map();
+  for (const { startTime, result } of costRows) {
+    addCost(
+      byAccount,
+      accountName(names, result.project_id),
+      result.amount.value,
+      {
+        isToday: startTime >= today,
+        isWeek: startTime >= weekStart,
+        isMtd: startTime >= monthStart,
+      },
+    );
+  }
+
+  const tokensBySeries = new Map<string, BilledTokenRow>();
+  for (const { result } of [...completionUsageRows, ...decisionUsageRows]) {
+    addUsageRow(tokensBySeries, names, result);
+  }
+
+  return {
+    costs: [...byAccount].map(([account, totals]) => ({
+      provider: "openai",
+      account,
+      todayUsd: totals.today,
+      trailingSevenDaysUsd: totals.week,
+      monthToDateUsd: totals.mtd,
+    })),
+    tokens: [...tokensBySeries.values()],
+  };
+}

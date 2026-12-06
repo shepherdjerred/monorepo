@@ -1,14 +1,14 @@
 import { Context } from "@temporalio/activity";
 import {
   llmBilledCostUsd,
+  llmBilledKeyCostUsd,
+  llmBilledKeyTokens,
   llmBilledReconciliationLastSuccessTimestampSeconds,
   llmBilledTokens,
 } from "#observability/metrics.ts";
-import {
-  fetchAnthropicBilling,
-  fetchOpenAiBilling,
-  type LlmBillingSnapshot,
-} from "#shared/llm-billing.ts";
+import { fetchOpenAiBilling } from "#shared/llm-billing/openai.ts";
+import { fetchAnthropicBilling } from "#shared/llm-billing/anthropic.ts";
+import type { LlmBillingSnapshot } from "#shared/llm-billing/shared.ts";
 
 function requiredEnvironment(name: string): string {
   const value = Bun.env[name];
@@ -29,6 +29,7 @@ function publishCosts(
   for (const account of billedCostAccounts.get(provider) ?? []) {
     llmBilledCostUsd.remove({ provider, account, window: "today" });
     llmBilledCostUsd.remove({ provider, account, window: "7d" });
+    llmBilledCostUsd.remove({ provider, account, window: "mtd" });
   }
 
   const accounts = new Set<string>();
@@ -40,6 +41,7 @@ function publishCosts(
       { ...labels, window: "7d" },
       cost.trailingSevenDaysUsd,
     );
+    llmBilledCostUsd.set({ ...labels, window: "mtd" }, cost.monthToDateUsd);
   }
   billedCostAccounts.set(provider, accounts);
 }
@@ -86,6 +88,8 @@ export const llmBilledCostActivities = {
     const errors: Error[] = [];
     const costs: LlmBillingSnapshot["costs"][number][] = [];
     let tokens: LlmBillingSnapshot["tokens"] = [];
+    let keyCosts: LlmBillingSnapshot["keyCosts"] = [];
+    let keyTokens: LlmBillingSnapshot["keyTokens"] = [];
 
     if (openAiResult.status === "fulfilled") {
       const openAi = openAiResult.value;
@@ -114,8 +118,42 @@ export const llmBilledCostActivities = {
     }
 
     if (anthropicResult.status === "fulfilled") {
-      publishCosts("anthropic", anthropicResult.value);
-      costs.push(...anthropicResult.value);
+      const anthropic = anthropicResult.value;
+      publishCosts("anthropic", anthropic.costs);
+      costs.push(...anthropic.costs);
+      keyCosts = anthropic.keyCosts;
+      keyTokens = anthropic.keyTokens;
+      llmBilledKeyCostUsd.reset();
+      for (const row of anthropic.keyCosts) {
+        const labels = {
+          provider: row.provider,
+          account: row.account,
+          api_key: row.apiKey,
+          model: row.model,
+          service_tier: row.serviceTier,
+          context_window: row.contextWindow,
+        };
+        llmBilledKeyCostUsd.set({ ...labels, window: "today" }, row.todayUsd);
+        llmBilledKeyCostUsd.set(
+          { ...labels, window: "7d" },
+          row.trailingSevenDaysUsd,
+        );
+      }
+      llmBilledKeyTokens.reset();
+      for (const row of anthropic.keyTokens) {
+        llmBilledKeyTokens.set(
+          {
+            provider: row.provider,
+            account: row.account,
+            api_key: row.apiKey,
+            model: row.model,
+            service_tier: row.serviceTier,
+            context_window: row.contextWindow,
+            type: row.type,
+          },
+          row.tokens,
+        );
+      }
       llmBilledReconciliationLastSuccessTimestampSeconds.set(
         { provider: "anthropic" },
         observed,
@@ -128,6 +166,12 @@ export const llmBilledCostActivities = {
       throw new AggregateError(errors, "LLM billing reconciliation incomplete");
     }
 
-    return { observedAt: now.toISOString(), costs, tokens };
+    return {
+      observedAt: now.toISOString(),
+      costs,
+      tokens,
+      keyCosts,
+      keyTokens,
+    };
   },
 };

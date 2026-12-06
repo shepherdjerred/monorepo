@@ -3,6 +3,10 @@ import {
   getLlmRuleGroups,
   LLM_DAILY_SPEND_CRITICAL_USD,
   LLM_DAILY_SPEND_WARNING_USD,
+  LLM_LONG_CONTEXT_DAILY_WARNING_USD,
+  LLM_UNATTRIBUTED_WEEKLY_GAP_USD,
+  LLM_WEEKLY_SPEND_CRITICAL_USD,
+  LLM_WEEKLY_SPEND_WARNING_USD,
   LLM_WORKLOAD_SPIKE_FLOOR_USD_PER_HOUR,
   LLM_WORKLOAD_SPIKE_RATIO,
 } from "./llm.ts";
@@ -41,6 +45,10 @@ test("alerts on live and provider-billed LLM spend", () => {
     ["LlmDailySpendCritical", "critical"],
     ["LlmBilledSpendHigh", "warning"],
     ["LlmBilledSpendCritical", "critical"],
+    ["LlmBilledWeeklySpendHigh", "warning"],
+    ["LlmBilledWeeklySpendCritical", "critical"],
+    ["LlmUnattributedBilledSpendHigh", "warning"],
+    ["LlmLongContextSpendHigh", "warning"],
     ["LlmWorkloadCostSpike", "warning"],
     ["LlmBilledReconciliationStale", "warning"],
   ] as const) {
@@ -52,11 +60,18 @@ test("alerts on live and provider-billed LLM spend", () => {
   expect(LLM_DAILY_SPEND_CRITICAL_USD).toBeGreaterThan(
     LLM_DAILY_SPEND_WARNING_USD,
   );
+  expect(LLM_WEEKLY_SPEND_CRITICAL_USD).toBeGreaterThan(
+    LLM_WEEKLY_SPEND_WARNING_USD,
+  );
   for (const [name, ceiling] of [
     ["LlmDailySpendHigh", LLM_DAILY_SPEND_WARNING_USD],
     ["LlmBilledSpendHigh", LLM_DAILY_SPEND_WARNING_USD],
     ["LlmDailySpendCritical", LLM_DAILY_SPEND_CRITICAL_USD],
     ["LlmBilledSpendCritical", LLM_DAILY_SPEND_CRITICAL_USD],
+    ["LlmBilledWeeklySpendHigh", LLM_WEEKLY_SPEND_WARNING_USD],
+    ["LlmBilledWeeklySpendCritical", LLM_WEEKLY_SPEND_CRITICAL_USD],
+    ["LlmUnattributedBilledSpendHigh", LLM_UNATTRIBUTED_WEEKLY_GAP_USD],
+    ["LlmLongContextSpendHigh", LLM_LONG_CONTEXT_DAILY_WARNING_USD],
   ] as const) {
     expect(alertNamed(name)?.expr?.value).toContain(`> ${ceiling.toString()}`);
   }
