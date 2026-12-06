@@ -4203,3 +4203,10 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   exported in bounded HTTP batches (`../storm-stats/contracts/ingest-v1.json`) on virtual threads.
   When both variables are unset, `stats` runs cleanly in local-only mode with a bounded 5,000-event
   SQLite outbox.
+- When `GrimAC` is enabled, `ConnectionFunnelListener` observes pre-play handshake, login, and
+  configuration packets through GrimAC's shaded PacketEvents (ignoring `STATUS` pings) and logs a
+  structured `conn-drop` line for every pre-play disconnect (exact stage, client protocol/version,
+  claimed UUID kind, target host, last configuration packet, and sanitized disconnect reason).
+  Authenticated configuration-phase drops (`CONFIGURATION_DROP`) are also recorded as
+  `connection_bounce` events (`other` category) without duplicating `AsyncPlayerPreLoginEvent`
+  bounces.

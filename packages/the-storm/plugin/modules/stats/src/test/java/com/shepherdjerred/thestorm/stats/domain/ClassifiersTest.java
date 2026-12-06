@@ -20,8 +20,10 @@ final class ClassifiersTest {
     assertThat(Platform.detect(ALICE_ID, "vanilla")).isEqualTo(Platform.JAVA);
     assertThat(Platform.detect(ALICE_ID, null)).isEqualTo(Platform.JAVA);
 
-    assertThat(ProtocolVersions.clientVersion(Platform.JAVA, 775)).isEqualTo("26.3");
-    assertThat(ProtocolVersions.clientVersion(Platform.JAVA, 780)).isEqualTo("26.3");
+    assertThat(ProtocolVersions.clientVersion(Platform.JAVA, 777)).isEqualTo("26.3");
+    assertThat(ProtocolVersions.clientVersion(Platform.JAVA, 776)).isEqualTo("26.2");
+    assertThat(ProtocolVersions.clientVersion(Platform.JAVA, 775)).isEqualTo("26.1");
+    assertThat(ProtocolVersions.clientVersion(Platform.JAVA, 780)).isEqualTo("protocol-780");
     assertThat(ProtocolVersions.clientVersion(Platform.JAVA, 770)).isEqualTo("1.21.5");
     assertThat(ProtocolVersions.clientVersion(Platform.JAVA, 769)).isEqualTo("1.21.4");
     assertThat(ProtocolVersions.clientVersion(Platform.JAVA, 768)).isEqualTo("1.21.2");

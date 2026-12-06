@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
+import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
@@ -18,6 +19,7 @@ import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSessionListener;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
+import com.shepherdjerred.thestorm.stats.domain.ConnectionFunnel;
 import com.shepherdjerred.thestorm.stats.domain.GeoIpDatabase;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
@@ -127,6 +129,7 @@ public final class StatsModule implements StormModule {
       current.samplerTask().cancel();
       current.flushTask().cancel();
       current.afkUnsubscribe().run();
+      current.funnelUnsubscribe().run();
       HandlerList.unregisterAll(current.sessionListener());
       HandlerList.unregisterAll(current.combatListener());
     }
@@ -175,6 +178,11 @@ public final class StatsModule implements StormModule {
             .activityFeed()
             .map(feed -> feed.observe((playerUuid, active) -> service.syncAfk(playerUuid, !active)))
             .orElse(() -> {});
+    Runnable funnelUnsubscribe =
+        server.getPluginManager().isPluginEnabled("GrimAC")
+            ? ConnectionFunnelListener.register(
+                new ConnectionFunnel(context.time()), service, context.logger())
+            : () -> {};
 
     for (var online : server.getOnlinePlayers()) {
       if (Humans.isHuman(online)) {
@@ -186,7 +194,8 @@ public final class StatsModule implements StormModule {
     var samplerTask =
         context.scheduler().repeatOnMainThread(snapshotPeriod, snapshotPeriod, sampler::sample);
     var flushTask = scheduleFlushTask(bootstrap);
-    return new Running(sessionListener, combatListener, afkUnsubscribe, samplerTask, flushTask);
+    return new Running(
+        sessionListener, combatListener, afkUnsubscribe, funnelUnsubscribe, samplerTask, flushTask);
   }
 
   private static Cancellable scheduleFlushTask(Bootstrap bootstrap) {
@@ -256,6 +265,7 @@ public final class StatsModule implements StormModule {
       StatsSessionListener sessionListener,
       StatsCombatListener combatListener,
       Runnable afkUnsubscribe,
+      Runnable funnelUnsubscribe,
       Cancellable samplerTask,
       Cancellable flushTask) {}
 }
