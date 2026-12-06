@@ -80,7 +80,6 @@ function render(): string {
         source={{ kind: "explore" }}
         matchId={RiotMatchIdSchema.parse("NA1_5663121007")}
         match={classicMatch}
-        tally={null}
       />
     </MemoryRouter>,
   );

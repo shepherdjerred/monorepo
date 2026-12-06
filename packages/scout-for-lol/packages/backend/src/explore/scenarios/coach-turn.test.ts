@@ -194,7 +194,6 @@ describe("a coach turn through the replay runner", () => {
           challenges: false,
           creation: false,
           riotHistory: false,
-          mvpVotes: false,
           clash: false,
           hallOfFame: false,
         }),

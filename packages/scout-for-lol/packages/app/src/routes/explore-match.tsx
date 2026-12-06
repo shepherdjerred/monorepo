@@ -23,13 +23,7 @@ export function ExploreMatch() {
   const { matchId } = useExploreMatchParams();
   const trpc = useTRPC();
   const detail = useQuery(trpc.exploreMatch.detail.queryOptions({ matchId }));
-  const tally = useQuery(trpc.mvpVotes.matchTally.queryOptions({ matchId }));
   const value = Loaded.strict(Loaded.fromQuery(detail, ["explore.match"]));
-  // Same 403/refetch rule as the detail query: a failed reauthorization must
-  // not keep rendering guild aliases and justifications from the last success.
-  const tallyValue = Loaded.strict(
-    Loaded.fromQuery(tally, ["mvpVotes.matchTally"]),
-  );
 
   if (value.status === "loading") {
     return <PageShell>Loading match details…</PageShell>;
@@ -65,7 +59,6 @@ export function ExploreMatch() {
         source={{ kind: "explore" }}
         matchId={matchId}
         match={match}
-        tally={tallyValue.status === "done" ? tallyValue.data : null}
       />
     </PageShell>
   );

@@ -25,10 +25,6 @@ export function ExploreSuggestionChips(props: {
     ...trpc.challenge.status.queryOptions(),
     enabled,
   });
-  const mvpVotesQuery = useQuery({
-    ...trpc.mvpVotes.status.queryOptions(),
-    enabled,
-  });
   const guildsQuery = useQuery({
     ...trpc.guild.listManageable.queryOptions(),
     enabled,
@@ -36,7 +32,6 @@ export function ExploreSuggestionChips(props: {
 
   const featureContext = useMemo<ExploreFeatureContext>(
     () => ({
-      mvpVotesEnabled: mvpVotesQuery.data?.state === "available",
       daresEnabled:
         daresQuery.data?.state === "available" &&
         daresQuery.data.guilds.some((g) => g.daresAvailable),
@@ -48,12 +43,7 @@ export function ExploreSuggestionChips(props: {
       hallOfFameEnabled:
         guildsQuery.data?.some((g) => g.hallOfFameEnabled) ?? false,
     }),
-    [
-      daresQuery.data,
-      challengesQuery.data,
-      guildsQuery.data,
-      mvpVotesQuery.data,
-    ],
+    [daresQuery.data, challengesQuery.data, guildsQuery.data],
   );
 
   const [suggestionChips, setSuggestionChips] = useState<string[]>(() =>

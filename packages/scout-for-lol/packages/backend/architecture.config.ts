@@ -72,7 +72,6 @@ export const layers = [
   "live-roster",
   "meta",
   "metrics",
-  "mvp-votes",
   "observability",
   "operations",
   "progression",

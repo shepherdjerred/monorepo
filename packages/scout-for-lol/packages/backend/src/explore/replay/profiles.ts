@@ -25,7 +25,6 @@ export const EXPLORE_REPLAY_CAPABILITIES = [
   "challenges",
   "creation",
   "riotHistory",
-  "mvpVotes",
   "clash",
   "hallOfFame",
 ] as const;
@@ -39,7 +38,6 @@ export const ExploreCapabilitySetSchema = z
     challenges: z.boolean(),
     creation: z.boolean(),
     riotHistory: z.boolean(),
-    mvpVotes: z.boolean(),
     clash: z.boolean(),
     hallOfFame: z.boolean(),
   })
@@ -102,7 +100,6 @@ const CONDITION_CAPABILITY: Readonly<
   challenges: "challenges",
   competitions: null,
   competition_creation: "creation",
-  mvp_votes: "mvpVotes",
   reports: null,
 };
 
@@ -143,7 +140,6 @@ export function flagOverridesFor(
   return [
     { flag: "dares_enabled", value: capabilities.dares },
     { flag: "challenge_runs_enabled", value: capabilities.challenges },
-    { flag: "mvp_votes_enabled", value: capabilities.mvpVotes },
     { flag: "clash_surface", value: capabilities.clash },
     { flag: "hall_of_fame_enabled", value: capabilities.hallOfFame },
     { flag: "explore_creation_enabled", value: capabilities.creation },

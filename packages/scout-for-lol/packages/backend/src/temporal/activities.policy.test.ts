@@ -14,12 +14,13 @@ describe("Scout Temporal production policy", () => {
   });
 });
 
-test.each(["bucks-reconciliation", "weekly-bucks-leaderboard"])(
-  "retired %s completes without effects in every stage",
-  (kind) => {
-    expect(temporalWorkRetired(kind)).toBe(true);
-  },
-);
+test.each([
+  "bucks-reconciliation",
+  "weekly-bucks-leaderboard",
+  "mvp-tally-refresh",
+])("retired %s completes without effects in every stage", (kind) => {
+  expect(temporalWorkRetired(kind)).toBe(true);
+});
 
 describe("Scout detached-work provider failures", () => {
   test("turns provider spend-cap failures into non-retryable activity failures", () => {

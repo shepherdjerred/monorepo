@@ -3,6 +3,7 @@ import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { NotificationIntentKindSchema } from "@scout-for-lol/domain/notifications/intent.ts";
 import {
   SCOUT_NOTIFICATION_RENDER_RECEIPT_KINDS,
+  ScoutReportComponentsSchema,
   scoutNotificationRenderReceiptKind,
   scoutNotificationRenderEvidenceCodec,
 } from "#src/temporal/notification-lane/notification-receipts.ts";
@@ -67,6 +68,37 @@ describe("review retirement evidence compatibility", () => {
       ).toThrow();
     }
   });
+
+  test.each([
+    ["inline-match-link-mvp-vote", "inline-match-link"],
+    ["match-link-mvp-vote", "match-link"],
+  ] as const)(
+    "normalizes retired %s report components to %s while rejecting them in the live schema",
+    (retired, normalized) => {
+      expect(ScoutReportComponentsSchema.safeParse(retired).success).toBe(
+        false,
+      );
+      const parsed = scoutNotificationRenderEvidenceCodec.parse({
+        ...legacy,
+        data: {
+          artifact: "report",
+          riotMatchId: "NA1_9301",
+          image: object,
+          content: "jerred finished a flex game",
+          components: retired,
+        },
+      });
+      expect(parsed).toMatchObject({
+        artifact: "report",
+        components: normalized,
+      });
+      const serialized = scoutNotificationRenderEvidenceCodec.serialize(parsed);
+      expect(serialized.version).toBe(2);
+      expect(scoutNotificationRenderEvidenceCodec.parse(serialized)).toEqual(
+        parsed,
+      );
+    },
+  );
 });
 
 describe("unsupported-queue evidence", () => {

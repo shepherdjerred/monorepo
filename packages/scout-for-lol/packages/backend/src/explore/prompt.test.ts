@@ -73,14 +73,13 @@ describe("exploreAgentInstructions", () => {
   test("lists capability skills only when the capability exists", () => {
     const plain = exploreAgentInstructions({});
     const everything = exploreAgentInstructions({
-      mvpVotes: { currentTime: "2026-08-29T00:00:00.000Z" },
       dares: true,
       challenges: true,
       creation: true,
       surface: "web",
     });
 
-    for (const name of ["dares", "challenges", "creation", "mvp-votes"]) {
+    for (const name of ["dares", "challenges", "creation"]) {
       expect(plain).not.toContain(`- ${name}:`);
       expect(everything).toContain(`- ${name}:`);
     }
@@ -88,7 +87,6 @@ describe("exploreAgentInstructions", () => {
 
   test("carries tripwires but not skill bodies", () => {
     const everything = exploreAgentInstructions({
-      mvpVotes: { currentTime: "2026-08-29T00:00:00.000Z" },
       dares: true,
       challenges: true,
       creation: true,
@@ -98,8 +96,6 @@ describe("exploreAgentInstructions", () => {
     // Tripwires: the rules that must hold even if a skill is never loaded.
     expect(everything).toContain("a proposal, not an entity");
     expect(everything).toContain("Never publish a challenge from Explore");
-    expect(everything).toContain("queryText to null");
-    expect(everything).toContain("ScoutQL cannot answer Discord MVP ballots");
     expect(everything).toContain("an exact (match_id, puuid) pair");
 
     // Bodies stay out: one marker line per moved section.
@@ -108,8 +104,6 @@ describe("exploreAgentInstructions", () => {
     expect(everything).not.toContain("NOTHING HAS BEEN CREATED YET");
     expect(everything).not.toContain("RENDER kpi_card");
     expect(everything).not.toContain("six item slots into one row per item");
-    // The shared prompt stays byte-stable across turns for the provider cache.
-    expect(everything).not.toContain("2026-08-29T00:00:00.000Z");
   });
 
   test("Discord offers the same card and loadout skills as the web", () => {
@@ -237,7 +231,6 @@ describe("gated-off capabilities", () => {
     // A guild without the feature used to get silence: the tool vanished, the
     // skill was filtered out, and the model invented a data reason.
     const off = exploreAgentInstructions({
-      mvpVotes: null,
       dares: false,
       challenges: false,
       clash: false,
@@ -245,7 +238,6 @@ describe("gated-off capabilities", () => {
     });
 
     for (const phrase of [
-      "MVP votes are not switched on",
       "Dares",
       "challenges",
       "Clash tools are not switched on",
@@ -264,7 +256,6 @@ describe("gated-off capabilities", () => {
 
   test("keeps the enabled wording when a capability is on", () => {
     const on = exploreAgentInstructions({
-      mvpVotes: { currentTime: "now" },
       dares: true,
       challenges: true,
       clash: true,

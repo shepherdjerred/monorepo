@@ -30,10 +30,8 @@ afterAll(async () => {
 async function fullPromptBound() {
   const ownerId = DiscordAccountIdSchema.parse("900000000000009002");
   const serverId = DiscordGuildIdSchema.parse("900000000000009003");
-  const clock = { currentTime: "2026-10-03T00:00:00Z" };
   const skillOptions: ExploreSkillOptions = {
     analysis: true,
-    mvpVotes: clock,
     dares: true,
     challenges: true,
     creation: true,
@@ -72,7 +70,6 @@ async function fullPromptBound() {
       state,
       skillOptions,
       dareCapability: { serverId },
-      mvpVotesCapability: { serverId },
       daresEnabled: true,
       challengesEnabled: true,
       creationCapability: { guildIds: [serverId], surface: "web" },

@@ -96,17 +96,14 @@ export const ScoutAttestedObjectSchema = z.strictObject({
 /**
  * Which message furniture v1's generator attached beside the report image.
  * `inline-match-link` attests a link in the content and no components;
- * `inline-match-link-mvp-vote` adds community-MVP controls and the tally embed.
- * `match-link` and `match-link-mvp-vote` preserve the legacy button layouts.
- * Arena and Classic reports attach nothing. Recorded as a closed name rather
- * than as the component JSON so the receipt stays readable and a component v1
- * grows later cannot be attested under a name that misdescribes it.
+ * `match-link` preserves the legacy button layout. Arena and Classic reports
+ * attach nothing. Recorded as a closed name rather than as the component JSON
+ * so the receipt stays readable and a component v1 grows later cannot be
+ * attested under a name that misdescribes it.
  */
 export const ScoutReportComponentsSchema = z.enum([
   "inline-match-link",
-  "inline-match-link-mvp-vote",
   "match-link",
-  "match-link-mvp-vote",
   "none",
 ]);
 
@@ -155,10 +152,35 @@ export const ScoutNotificationRenderEvidenceSchema = z.discriminatedUnion(
 /** Omitting the optional attachment is compatible with existing version-2 readers. */
 export const SCOUT_NOTIFICATION_RENDER_EVIDENCE_VERSION = 2;
 
-// Validate the exact historical contract before discarding its retired field.
-// Persisted receipts and their original text remain unchanged in the database.
+const LegacyScoutReportComponentsSchema = z.enum([
+  "inline-match-link",
+  "inline-match-link-mvp-vote",
+  "match-link",
+  "match-link-mvp-vote",
+  "none",
+]);
+
+function normalizeLegacyReportComponents(
+  components: z.infer<typeof LegacyScoutReportComponentsSchema>,
+): z.infer<typeof ScoutReportComponentsSchema> {
+  switch (components) {
+    case "inline-match-link-mvp-vote":
+      return "inline-match-link";
+    case "match-link-mvp-vote":
+      return "match-link";
+    case "inline-match-link":
+    case "match-link":
+    case "none":
+      return components;
+  }
+}
+
+// Validate the exact historical contract before discarding its retired field
+// and normalizing retired component variants. Persisted receipts and their
+// original text remain unchanged in the database.
 const Version2RenderEvidenceSchema = z.discriminatedUnion("artifact", [
   ScoutNotificationRenderEvidenceSchema.options[0].extend({
+    components: LegacyScoutReportComponentsSchema,
     review: ScoutAttestedObjectSchema.optional(),
   }),
   ScoutNotificationRenderEvidenceSchema.options[1],
@@ -169,11 +191,16 @@ const Version2RenderEvidenceSchema = z.discriminatedUnion("artifact", [
 export const scoutNotificationRenderEvidenceCodec = defineVersionedCodec({
   kind: "scout-v2-notification-render-evidence",
   version: SCOUT_NOTIFICATION_RENDER_EVIDENCE_VERSION,
-  schema: Version2RenderEvidenceSchema.transform((evidence) => {
-    if (evidence.artifact !== "report") return evidence;
-    const { review: _retiredReview, ...report } = evidence;
-    return report;
-  }),
+  schema: Version2RenderEvidenceSchema.transform(
+    (evidence): ScoutNotificationRenderEvidence => {
+      if (evidence.artifact !== "report") return evidence;
+      const { review: _retiredReview, components, ...report } = evidence;
+      return {
+        ...report,
+        components: normalizeLegacyReportComponents(components),
+      };
+    },
+  ),
 });
 
 /**

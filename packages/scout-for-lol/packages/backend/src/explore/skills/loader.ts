@@ -18,7 +18,6 @@ export const EXPLORE_SKILL_CAPABILITIES = [
   "challenges",
   "creation",
   "riot-history",
-  "mvp-votes",
   "clash",
   "live-game",
   "proactive-coach",

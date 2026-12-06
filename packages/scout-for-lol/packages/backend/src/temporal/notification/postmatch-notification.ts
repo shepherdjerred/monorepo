@@ -17,8 +17,6 @@ import {
   reportImageAttachmentName,
 } from "#src/league/tasks/postmatch/match-report-image.ts";
 import { buildScoreboardReport } from "#src/league/tasks/postmatch/scoreboard-report.ts";
-import { withMvpVoteFurniture } from "#src/mvp-votes/components.ts";
-import { emptyMvpTallyEmbed } from "#src/mvp-votes/tally.ts";
 import { resolveScoutObservedMatchContext } from "#src/temporal/match/match-context.ts";
 import type { ScoutReportComponentsSchema } from "#src/temporal/notification-lane/notification-receipts.ts";
 import type {
@@ -70,13 +68,6 @@ export type ScoutPostmatchRender = {
  * the changes already recorded for the match and never captures one. A
  * player with no recorded row is rendered without a rank change rather than
  * with an invented one.
- *
- * A historical render also omits the community-MVP vote controls, and with
- * them the `MatchMvpContest` row they vote into: the report is never posted,
- * so a contest would have no message to be voted from and would sit in the
- * table as an orphan that anything counting contests reads as real. The
- * receipt then truthfully attests `inline-match-link` rather than
- * `inline-match-link-mvp-vote`.
  */
 export type ScoutPostmatchRenderMode =
   | { readonly kind: "live" }
@@ -124,26 +115,8 @@ function classifyComponents(
   ) {
     return "match-link";
   }
-  const legacyVoteFurniture = withMvpVoteFurniture(
-    { components: matchLinkComponents(matchId) },
-    matchId,
-  );
-  if (
-    JSON.stringify(components) ===
-    JSON.stringify(legacyVoteFurniture.components)
-  ) {
-    return "match-link-mvp-vote";
-  }
-  const inlineVoteFurniture = withMvpVoteFurniture({ components: [] }, matchId);
-  if (
-    hasInlineLink &&
-    JSON.stringify(components) ===
-      JSON.stringify(inlineVoteFurniture.components)
-  ) {
-    return "inline-match-link-mvp-vote";
-  }
   throw new Error(
-    `The report message for ${matchId} carries unsupported match-link or MVP components, which the render receipt cannot describe`,
+    `The report message for ${matchId} carries unsupported match-link components, which the render receipt cannot describe`,
   );
 }
 
@@ -177,11 +150,7 @@ function disassembleReport(
   }
   const components = classifyComponents(message, matchId);
   const [, expectedEmbed] = attachReportImage(image, matchId);
-  const expectedEmbeds =
-    components === "inline-match-link-mvp-vote" ||
-    components === "match-link-mvp-vote"
-      ? [expectedEmbed, emptyMvpTallyEmbed()]
-      : [expectedEmbed];
+  const expectedEmbeds = [expectedEmbed];
   if (JSON.stringify(message.embeds ?? []) !== JSON.stringify(expectedEmbeds)) {
     throw new Error(
       `The report message for ${matchId} carries embeds other than the report image's, which the delivery would not rebuild`,
@@ -261,7 +230,7 @@ export async function renderPostmatchNotification(
     {
       targetGuildIds: audience.guildIds,
       ...(mode.kind === "historical"
-        ? { prefetchedRankChanges: mode.rankChanges, omitMvpVotes: true }
+        ? { prefetchedRankChanges: mode.rankChanges }
         : {}),
     },
   );
@@ -300,15 +269,8 @@ export function buildPostmatchNotificationMessage(
   switch (artifact.evidence.components) {
     case "inline-match-link":
       return message;
-    case "inline-match-link-mvp-vote":
-      return withMvpVoteFurniture(message, matchId);
     case "match-link":
       return { ...message, components: matchLinkComponents(matchId) };
-    case "match-link-mvp-vote":
-      return withMvpVoteFurniture(
-        { ...message, components: matchLinkComponents(matchId) },
-        matchId,
-      );
     case "none":
       return message;
   }

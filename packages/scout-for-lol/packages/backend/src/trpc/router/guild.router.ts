@@ -86,16 +86,15 @@ export const guildRouter = router({
       await Promise.all(
         present.map(async (guild) => {
           const guildId = DiscordGuildIdSchema.parse(guild.id);
-          const [hallOfFameEnabled, mvpVotesEnabled] = await Promise.all([
-            isPolicyEnabled("hall_of_fame_enabled", { server: guildId }),
-            isPolicyEnabled("mvp_votes_enabled", { server: guildId }),
-          ]);
+          const hallOfFameEnabled = await isPolicyEnabled(
+            "hall_of_fame_enabled",
+            { server: guildId },
+          );
           return [
             guildId,
             {
               customsHistoryAvailable: customsHistoryGuildIds.has(guildId),
               hallOfFameEnabled,
-              mvpVotesEnabled,
             },
           ] as const;
         }),

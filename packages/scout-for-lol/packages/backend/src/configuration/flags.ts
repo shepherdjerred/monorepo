@@ -159,7 +159,6 @@ export type FlagName =
   | "explore_on_demand_riot_enabled"
   | "feature_tips_enabled"
   | "hall_of_fame_enabled"
-  | "mvp_votes_enabled"
   | "initial_match_history_import_enabled"
   | "scout_client_ingestion"
   | "scout_client_result_recovery"
@@ -223,12 +222,6 @@ function applicableOverrides(config: FlagConfig): FlagOverride[] {
 const FLAG_REGISTRY: Record<FlagName, FlagConfig> = {
   riot_account_linking_enabled: { default: true, overrides: [] },
   hall_of_fame_enabled: {
-    default: false,
-    overrides: [
-      { value: true, attributes: { server: MY_SERVER }, betaOnly: true },
-    ],
-  },
-  mvp_votes_enabled: {
     default: false,
     overrides: [
       { value: true, attributes: { server: MY_SERVER }, betaOnly: true },
