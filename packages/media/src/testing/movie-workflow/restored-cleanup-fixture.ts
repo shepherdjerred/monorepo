@@ -49,10 +49,9 @@ export async function createRestoredMovieCleanupFixture(
       create: { userId: user.id, emailEnabled: true },
       update: { emailEnabled: true },
     });
-    const policyNow = () => new Date(Date.now() + 8 * 86_400_000);
     const context: MediaAutomationContext = {
       ...f.context,
-      now: policyNow,
+      now: futurePolicyNow,
       publicOrigin: page.url.origin,
       ...fixtureNotificationReceipts("synthetic-restored-cleanup"),
     };
@@ -125,7 +124,7 @@ export async function createRestoredMovieCleanupFixture(
       const execution = testPublicationExecution();
       return {
         ...f.files,
-        now: policyNow,
+        now: futurePolicyNow,
         publicationExecution: () => execution,
         movieManagement: {
           execution,
@@ -180,4 +179,8 @@ export async function createRestoredMovieCleanupFixture(
     }
     throw error;
   }
+}
+
+function futurePolicyNow(): Date {
+  return new Date(Date.now() + 8 * 86_400_000);
 }

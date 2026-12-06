@@ -159,7 +159,7 @@ export async function nativeStorageFixture(
     where: { id: z.string().parse(asset.torrentId) },
     data: {
       state: sourceState,
-      infoHash: z.string().parse(observation.infohash_v1),
+      infoHash: observation.infohash_v1,
       qbittorrentId: observation.hash,
       observation: { torrent: observation },
     },

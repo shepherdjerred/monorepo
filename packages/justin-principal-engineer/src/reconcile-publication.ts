@@ -157,19 +157,17 @@ export async function publishTask(input: {
       ),
     };
     if (pr === null) {
-      if (changed.length > 0) {
-        await input.git.commitAndSubmit({
-          state,
-          output: safeOutput,
-          githubEnv: env,
-        });
-      } else {
-        await input.git.submitExisting({
-          state,
-          output: safeOutput,
-          githubEnv: env,
-        });
-      }
+      await (changed.length > 0
+        ? input.git.commitAndSubmit({
+            state,
+            output: safeOutput,
+            githubEnv: env,
+          })
+        : input.git.submitExisting({
+            state,
+            output: safeOutput,
+            githubEnv: env,
+          }));
     } else if (changed.length > 0) {
       await input.git.publishChanges({
         state,

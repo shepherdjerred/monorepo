@@ -102,7 +102,7 @@ export async function applyPreparedHandoff(
           ...input,
           ...(finished.schemaVersion === 3 ? { protocol: 3 as const } : {}),
         },
-        z.string().parse(plan.planHash),
+        plan.planHash,
       );
       await assertLatestLease(tx, network);
       await assertPassiveNetwork(tx, prepared.scope, network);
@@ -112,7 +112,7 @@ export async function applyPreparedHandoff(
           ...input,
           finished,
           stable,
-          planHash: z.string().parse(plan.planHash),
+          planHash: plan.planHash,
           recoveryEpoch: runtime.recoveryEpoch,
         },
         budget,

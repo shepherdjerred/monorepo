@@ -218,11 +218,11 @@ test.each([false, true])(
         compensationInvocation(context, execution),
         activity,
       );
-      if (delay)
-        await expect(running).rejects.toThrow(
-          "Plex authority deadline missing or expired",
-        );
-      else await running;
+      await (delay
+        ? expect(running).rejects.toThrow(
+            "Plex authority deadline missing or expired",
+          )
+        : running);
       expect(beforeCommit).toBe(true);
       // A sequence is nontransactional: this proves the actual deferred event ran
       // after the final JavaScript checks, even though its transaction rolled back.

@@ -641,16 +641,15 @@ test.each(["obsolete_version", "unverified_quality"])(
     const subtitle = await database().notificationDelivery.findFirstOrThrow({
       where: { userId: data.user.id, event: { kind: "subtitles_ready" } },
     });
-    if (reason === "unverified_quality")
-      await database().subtitleAsset.update({
-        where: { id: installed.id },
-        data: { qualityStatus: "unverified" },
-      });
-    else
-      await database().libraryAsset.update({
-        where: { id: data.asset.id },
-        data: { version: { increment: 1 } },
-      });
+    await (reason === "unverified_quality"
+      ? database().subtitleAsset.update({
+          where: { id: installed.id },
+          data: { qualityStatus: "unverified" },
+        })
+      : database().libraryAsset.update({
+          where: { id: data.asset.id },
+          data: { version: { increment: 1 } },
+        }));
     expect(
       await activity.deliverMediaNotification({
         operationId: data.input.operationId,

@@ -51,12 +51,12 @@ test.each([
     await renderer.hero(grid);
     expect(renderer.missingTextures).toEqual([]);
     const file = path.join(dir, base, relative);
-    if (failure === "malformed") await Bun.write(file, "{");
-    else await rm(file);
+    await (failure === "malformed" ? Bun.write(file, "{") : rm(file));
     expect(await assetCacheReady(dir)).toBe(true);
     const render = new Renderer(dir).hero(grid);
-    if (failure === "malformed") await expect(render).rejects.toThrow();
-    else await expect(render).rejects.toThrow(/ENOENT/u);
+    await (failure === "malformed"
+      ? expect(render).rejects.toThrow()
+      : expect(render).rejects.toThrow(/ENOENT/u));
     expect(await Bun.file(path.join(dir, ".complete")).text()).toBe(
       `${"a".repeat(40)}\n`,
     );

@@ -20,6 +20,10 @@ const stable = (capture: Captured) => ({
   paths: capture.paths,
 });
 
+function canonicalRaw(value: unknown): string {
+  return canonicalJson(z.json().parse(value));
+}
+
 export async function commitMovieRollbackRetryPlaybackV1(
   tx: Prisma.TransactionClient,
   input: {
@@ -42,7 +46,6 @@ export async function commitMovieRollbackRetryPlaybackV1(
     prepared.freshness.expiresAtMs,
     current.freshness.expiresAtMs,
   );
-  const raw = (value: unknown) => canonicalJson(z.json().parse(value));
   const guard = MovieRollbackRetryPlaybackV1Schema.parse({
     schemaVersion: 1,
     id: crypto.randomUUID(),
@@ -52,11 +55,11 @@ export async function commitMovieRollbackRetryPlaybackV1(
     intentHash: current.parent.intentHash,
     input: current.handoff.handoff.input,
     handoff: current.handoff.reference,
-    commandRaw: raw(current.handoff.command.operation.payload),
+    commandRaw: canonicalRaw(current.handoff.command.operation.payload),
     commandHash: identityHash(current.handoff.command.operation.payload),
     originalAssociation: current.originalAssociation,
     paths: current.paths,
-    pathsRaw: raw(current.paths),
+    pathsRaw: canonicalRaw(current.paths),
     pathsHash: identityHash(current.paths),
     sessions: {
       state: "clear",
@@ -92,7 +95,11 @@ export async function commitMovieRollbackRetryPlaybackV1(
       actorId: current.handoff.command.operation.userId,
       dedupeKey: `movie-rollback-retry-playback-v1:${guard.id}`,
       createdAt: new Date(),
-      payload: { guard: z.json().parse(guard), guardHash, raw: raw(guard) },
+      payload: {
+        guard: z.json().parse(guard),
+        guardHash,
+        raw: canonicalRaw(guard),
+      },
     },
   });
   const changed =

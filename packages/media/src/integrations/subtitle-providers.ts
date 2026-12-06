@@ -38,6 +38,10 @@ const OpenSubtitleSchema = z.object({
   }),
 });
 
+function signalInit(signal?: AbortSignal): { signal?: AbortSignal } {
+  return signal === undefined ? {} : { signal };
+}
+
 export class OpenSubtitlesProvider {
   private session: z.infer<typeof OpenSubtitlesSessionSchema> | undefined;
   constructor(
@@ -174,9 +178,8 @@ export class OpenSubtitlesProvider {
       "dl.opensubtitles.com",
       "www.opensubtitles.com",
     ]);
-    const response = await request(this.transport, "opensubtitles", url, {
-      ...(signal === undefined ? {} : { signal }),
-    });
+    const init = signalInit(signal);
+    const response = await request(this.transport, "opensubtitles", url, init);
     return {
       filename: result.file_name,
       bytes: await boundedBytes(response, 8 * 1024 * 1024, "opensubtitles"),
@@ -423,9 +426,8 @@ export class AssrtProvider {
       ]);
       if (this.lookupExpired(lookupSignal))
         throw new IntegrationError("assrt", "outcome-unknown");
-      const response = await request(this.transport, "assrt", url, {
-        ...(lookupSignal === undefined ? {} : { signal: lookupSignal }),
-      });
+      const init = signalInit(lookupSignal);
+      const response = await request(this.transport, "assrt", url, init);
       const bytes = await boundedBytes(response, 8 * 1024 * 1024, "assrt");
       if (this.lookupExpired(lookupSignal))
         throw new IntegrationError("assrt", "outcome-unknown");

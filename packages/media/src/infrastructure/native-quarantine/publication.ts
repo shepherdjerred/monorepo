@@ -5,6 +5,13 @@ import { snapshotHash } from "#migration/profile-import.ts";
 import { validateNativePlexReceipt } from "#infrastructure/plex-binding/native/native-version.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
+function stableRestoration({
+  generations: _generations,
+  ...rest
+}: z.infer<typeof NativeQuarantineRestorationSchema>) {
+  return rest;
+}
+
 export async function nativeRestorePublication(
   tx: Prisma.TransactionClient,
   operationId: string,
@@ -19,10 +26,6 @@ export async function nativeRestorePublication(
   budget.consume(2);
   const original = NativeQuarantineRestorationSchema.parse(row.restoration);
   await validateNativePlexReceipt(tx, row.receipt, budget);
-  const stable = ({
-    generations: _generations,
-    ...rest
-  }: z.infer<typeof NativeQuarantineRestorationSchema>) => rest;
   if (
     row.state !== "restored" ||
     row.recoveryEpoch !== receipt.recoveryEpoch ||
@@ -33,8 +36,8 @@ export async function nativeRestorePublication(
     row.receipt.plan.plan === null ||
     snapshotHash(z.json().parse(row.receipt.plan.plan)) !==
       row.receipt.planHash ||
-    snapshotHash(z.json().parse(stable(original))) !==
-      snapshotHash(z.json().parse(stable(receipt))) ||
+    snapshotHash(z.json().parse(stableRestoration(original))) !==
+      snapshotHash(z.json().parse(stableRestoration(receipt))) ||
     receipt.mediaIds.some(
       (id) =>
         original.generations[id] === undefined ||

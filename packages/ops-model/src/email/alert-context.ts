@@ -301,9 +301,7 @@ function groupToItemCard(group: GroupedAlert, hubBase: string): EmailItemCard {
     title: group.cleanSummary,
     ...(group.impact === undefined ? {} : { body: group.impact }),
     ...(group.nextStep === undefined ? {} : { nextStep: group.nextStep }),
-    details: extractAlertDetails(rep, {
-      ...(targets === undefined ? {} : { targets }),
-    }),
+    details: extractAlertDetails(rep, targets === undefined ? {} : { targets }),
     links: groupLinks(group, hubBase, true),
   };
 }

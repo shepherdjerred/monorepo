@@ -169,16 +169,15 @@ test.each(["version", "subtitle"] as const)(
   "pending native receipt rejects changed %s on repeated restore",
   async (change) => {
     const f = await fixture();
-    if (change === "version")
-      await f.db.libraryAsset.update({
-        where: { id: f.asset.id },
-        data: { version: { increment: 1 } },
-      });
-    else
-      await f.db.subtitleAsset.update({
-        where: { id: f.subtitle.id },
-        data: { provenance: { unreviewed: true } },
-      });
+    await (change === "version"
+      ? f.db.libraryAsset.update({
+          where: { id: f.asset.id },
+          data: { version: { increment: 1 } },
+        })
+      : f.db.subtitleAsset.update({
+          where: { id: f.subtitle.id },
+          data: { provenance: { unreviewed: true } },
+        }));
     const input = await secondRestore(f);
     await expect(
       f.service.prepare(f.prior.actor, crypto.randomUUID(), {

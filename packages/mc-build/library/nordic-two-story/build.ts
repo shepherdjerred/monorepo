@@ -1,7 +1,7 @@
 import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
 
 /** A two-story nordic house: jettied upper floor, hip roof, porch, chimney. */
-export default ((ctx) => {
+const build = ((ctx) => {
   const { craft, mat } = ctx;
   const t = mat.theme("nordic");
   const fp = { x: 3, z: 3, w: 11, d: 9 };
@@ -108,3 +108,5 @@ export default ((ctx) => {
     ],
   });
 }) satisfies BuildProgram;
+
+export default build;

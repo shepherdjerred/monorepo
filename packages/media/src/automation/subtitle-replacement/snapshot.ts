@@ -92,7 +92,7 @@ export async function captureReplacementSnapshot(
   });
   if (
     destination !== old.path ||
-    path.extname(z.string().parse(old.path)) !== `.${content.format}` ||
+    path.extname(old.path) !== `.${content.format}` ||
     old.checksum === content.checksum
   )
     throw new FileGuardError(

@@ -125,7 +125,7 @@ export async function persistLegacyClaimProtection(
     const hold = await tx.recoveryHold.findUnique({
       where: targetWhere(defaultScope(mediaId)),
     });
-    if (hold !== null && hold.releasedAt === null) continue;
+    if (hold?.releasedAt === null) continue;
     await tx.recoveryHold.upsert({
       where: targetWhere(defaultScope(mediaId)),
       create: {

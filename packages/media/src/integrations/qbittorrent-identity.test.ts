@@ -215,12 +215,11 @@ test("accepts pinned JSON add response and protects ambiguous/pending/legacy rep
       savePath,
       magnet: `magnet:?xt=urn:btih:${"a".repeat(40)}`,
     });
-    if (response === fixture.add)
-      await expect(submission).resolves.toBe("accepted");
-    else
-      await expect(submission).rejects.toMatchObject({
-        kind: "outcome-unknown",
-      });
+    await (response === fixture.add
+      ? expect(submission).resolves.toBe("accepted")
+      : expect(submission).rejects.toMatchObject({
+          kind: "outcome-unknown",
+        }));
     expect(posts).toBe(1);
   }
 });

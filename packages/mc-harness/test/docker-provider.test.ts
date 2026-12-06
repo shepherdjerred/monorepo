@@ -454,12 +454,6 @@ describe("docker restart port reconciliation", () => {
       await store.write(
         baseRecord("sbx-bb0002", "222222222222bbbb", "real-map"),
       );
-      const rowLine = (row: {
-        cid: string;
-        id: string;
-        ports: readonly [number, number, number];
-      }) =>
-        `${row.cid}\t${row.id}\t1791079200000\ttrue\trunning\t127.0.0.1:${row.ports[0].toString()}->25565/tcp, 127.0.0.1:${row.ports[1].toString()}->25575/tcp, 127.0.0.1:${row.ports[2].toString()}->25580/tcp\tme@host\t${process.pid.toString()}`;
 
       await Bun.write(
         stateFile,
@@ -512,3 +506,11 @@ describe("docker restart port reconciliation", () => {
     }
   });
 });
+
+function rowLine(row: {
+  cid: string;
+  id: string;
+  ports: readonly [number, number, number];
+}): string {
+  return `${row.cid}\t${row.id}\t1791079200000\ttrue\trunning\t127.0.0.1:${row.ports[0].toString()}->25565/tcp, 127.0.0.1:${row.ports[1].toString()}->25575/tcp, 127.0.0.1:${row.ports[2].toString()}->25580/tcp\tme@host\t${process.pid.toString()}`;
+}

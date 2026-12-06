@@ -112,16 +112,15 @@ describe(
           {
             requests,
             beforeRefresh: async () => {
-              if (changed === "owner")
-                await db.mediaUser.update({
-                  where: { id: fixture.prior.actor.id },
-                  data: { restricted: true, version: { increment: 1 } },
-                });
-              else
-                await db.assetCoverage.update({
-                  where: coverage,
-                  data: { current: false },
-                });
+              await (changed === "owner"
+                ? db.mediaUser.update({
+                    where: { id: fixture.prior.actor.id },
+                    data: { restricted: true, version: { increment: 1 } },
+                  })
+                : db.assetCoverage.update({
+                    where: coverage,
+                    data: { current: false },
+                  }));
               injected = true;
             },
           },
@@ -153,16 +152,15 @@ describe(
           expect(media.availability).toBe("importing");
         } finally {
           // Disposable concurrent-change injection; no publication succeeds on this state.
-          if (changed === "owner")
-            await db.mediaUser.update({
-              where: { id: fixture.prior.actor.id },
-              data: { restricted: false, version: { increment: 1 } },
-            });
-          else
-            await db.assetCoverage.update({
-              where: coverage,
-              data: { current: true },
-            });
+          await (changed === "owner"
+            ? db.mediaUser.update({
+                where: { id: fixture.prior.actor.id },
+                data: { restricted: false, version: { increment: 1 } },
+              })
+            : db.assetCoverage.update({
+                where: coverage,
+                data: { current: true },
+              }));
         }
       },
     );

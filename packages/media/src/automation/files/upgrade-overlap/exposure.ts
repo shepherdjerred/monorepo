@@ -490,12 +490,12 @@ async function lockUpgradeRuntime(
   input: MediaUpgradeAttemptV1,
   plan: Plan,
 ) {
-  if (input.kind === "movie") await lockMovieCommand(tx, input.scope);
-  else
-    await lockAcquisitionMedia(
-      tx,
-      plan.scopes.map((scope) => scope.mediaId),
-    );
+  await (input.kind === "movie"
+    ? lockMovieCommand(tx, input.scope)
+    : lockAcquisitionMedia(
+        tx,
+        plan.scopes.map((scope) => scope.mediaId),
+      ));
   if (!(await lockRuntimeAuthority(tx, plan.scope.recoveryEpoch)))
     throw new UpgradeOverlapObsolete("upgrade_runtime_changed");
 }

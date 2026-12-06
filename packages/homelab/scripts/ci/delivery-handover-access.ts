@@ -12,30 +12,31 @@ type Transport = (
 ) => Promise<Response>;
 type Credentials = { workload: string; platform: string };
 
+async function readHandoverToken(id: string): Promise<string> {
+  const result = await run(
+    [
+      new URL(
+        "../../../../scripts/onepassword/with-service-account.sh",
+        import.meta.url,
+      ).pathname,
+      "op",
+      "read",
+      `op://v64ocnykdqju4ui6j6pua56xw4/${id}/ARGOCD_TOKEN`,
+    ],
+    { capture: true, echoCapturedStdout: false },
+  );
+  return z.string().min(1).parse(result.stdout.trim());
+}
+
 /** Only issued, source-registered scoped credentials. No ambient operator/admin token fallback. */
 export async function loadHandoverCredentials() {
   const item = z.string().regex(/^[a-z0-9]{26}$/u);
   const workload = item.parse(DELIVERY_CREDENTIAL_ITEMS.argocd);
   const platform = item.parse(DELIVERY_CREDENTIAL_ITEMS.platformArgocd);
-  const read = async (id: string) => {
-    const result = await run(
-      [
-        new URL(
-          "../../../../scripts/onepassword/with-service-account.sh",
-          import.meta.url,
-        ).pathname,
-        "op",
-        "read",
-        `op://v64ocnykdqju4ui6j6pua56xw4/${id}/ARGOCD_TOKEN`,
-      ],
-      { capture: true, echoCapturedStdout: false },
-    );
-    return z.string().min(1).parse(result.stdout.trim());
-  };
   return {
     credentials: {
-      workload: await read(workload),
-      platform: await read(platform),
+      workload: await readHandoverToken(workload),
+      platform: await readHandoverToken(platform),
     },
     references: { workloadItemId: workload, platformItemId: platform },
   };

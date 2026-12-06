@@ -235,22 +235,22 @@ export async function acquisitionIdentity(
     coverage: [...input.mediaIds].sort(),
     birthEpoch: input.epoch,
   };
-  const PersonalSchema =
+  const personalParser =
     pack === undefined
       ? AcquisitionIdentitySnapshotSchema
       : SeriesPackPersonalIdentityV1Schema;
-  const ManagedSchema =
+  const managedParser =
     pack === undefined
       ? ManagedSeriesAcquisitionIdentitySchema
       : SeriesPackManagedIdentityV1Schema;
   return input.management === undefined
-    ? PersonalSchema.parse({
+    ? personalParser.parse({
         schemaVersion: 1,
         ...common,
         sponsorRequestId: input.sponsorRequestId,
         sponsorAuthority,
       })
-    : ManagedSchema.parse({
+    : managedParser.parse({
         schemaVersion: 4,
         ...common,
         management: input.management,

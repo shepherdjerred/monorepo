@@ -197,12 +197,12 @@ test("020 preserves populated history and admits only exact archive observation/
             selection,
           },
         });
-      if (selection === valid)
-        await expect(create()).resolves.toMatchObject({
-          runtimeVersion: 3,
-          previousRuntimeVersion: 3,
-        });
-      else await expect(create()).rejects.toThrow();
+      await (selection === valid
+        ? expect(create()).resolves.toMatchObject({
+            runtimeVersion: 3,
+            previousRuntimeVersion: 3,
+          })
+        : expect(create()).rejects.toThrow());
     }
   } finally {
     await cluster.close();

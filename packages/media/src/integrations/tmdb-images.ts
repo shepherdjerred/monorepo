@@ -1,6 +1,5 @@
 import {
   ArtworkFileSchema,
-  ArtworkSizeSchema,
   artworkContentType,
   hasArtworkSignature,
   type ArtworkContentType,
@@ -48,7 +47,7 @@ export class TmdbImageClient {
   constructor(private readonly transport: FetchTransport = fetch) {}
 
   async image(size: ArtworkSize, file: string): Promise<TmdbImage> {
-    const path = `${ArtworkSizeSchema.parse(size)}/${ArtworkFileSchema.parse(file)}`;
+    const path = `${size}/${ArtworkFileSchema.parse(file)}`;
     const expected = artworkContentType(file);
     const response = await request(
       this.transport,

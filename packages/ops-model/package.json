@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build": "bun build ./src/assemble.ts ./src/catalog.ts ./src/facets/index.ts --target bun --outdir dist",
-    "lint": "bunx --no-install eslint --cache .",
+    "lint": "oxlint-run .",
     "preview:emails": "bun run scripts/preview-ops-emails.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
@@ -13,15 +13,13 @@
   },
   "devDependencies": {
     "@shepherdjerred/console-ui": "workspace:*",
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.1",
     "@tsconfig/recommended": "^1.0.13",
     "@tsconfig/strictest": "^2.0.8",
     "@types/bun": "^1.4.5",
     "@typescript/native": "npm:typescript@7.0.2",
     "ajv": "^8.20.0",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@vitest/coverage-istanbul": "catalog:"

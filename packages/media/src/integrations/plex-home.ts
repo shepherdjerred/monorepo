@@ -23,8 +23,8 @@ export class PlexHomeClient {
       new URL("https://plex.tv/api/home/users"),
       "GET",
     );
-    const $ = load(document, { xml: true });
-    const root = $("MediaContainer");
+    const doc = load(document, { xml: true });
+    const root = doc("MediaContainer");
     const expected = z.coerce
       .number()
       .int()
@@ -34,7 +34,7 @@ export class PlexHomeClient {
     const users = root
       .children("User")
       .toArray()
-      .map((element) => HomeUserSchema.parse($(element).attr()));
+      .map((element) => HomeUserSchema.parse(doc(element).attr()));
     if (
       users.length !== expected ||
       new Set(users.map((user) => user.id)).size !== users.length
@@ -57,8 +57,8 @@ export class PlexHomeClient {
           .parse(pin),
       );
     const document = await this.xml(url, "POST");
-    const $ = load(document, { xml: true });
-    const user = $("user");
+    const doc = load(document, { xml: true });
+    const user = doc("user");
     const identity = user.attr("id");
     const token = user.attr("authenticationToken");
     if (identity !== id || token === undefined || token.length === 0)

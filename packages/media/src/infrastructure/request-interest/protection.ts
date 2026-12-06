@@ -87,7 +87,9 @@ export async function householdRetentionState(
     reason === null &&
     (await hasPendingInterestProgress(
       tx,
-      roots.filter(automaticallyExpired).map((request) => request.id),
+      roots
+        .filter((request) => automaticallyExpired(request))
+        .map((request) => request.id),
       new Date(),
     ))
   )

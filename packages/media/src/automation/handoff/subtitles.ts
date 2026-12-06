@@ -42,6 +42,15 @@ export async function captureHandoffSubtitles(input: {
   return codecs;
 }
 
+function matchesSubtitleFlag(
+  expected: boolean | null,
+  actual: number | undefined,
+): boolean {
+  return (
+    expected === null || (actual !== undefined && Boolean(actual) === expected)
+  );
+}
+
 function embeddedCodec(
   probe: MediaProbe,
   subtitle: HandoffScope["subtitles"][number],
@@ -57,13 +66,14 @@ function embeddedCodec(
       : ["zho", "chi"].includes(language ?? "")
         ? "zh"
         : language;
-  const matchesFlag = (expected: boolean | null, actual: number | undefined) =>
-    expected === null || (actual !== undefined && Boolean(actual) === expected);
   if (
     stream?.codec_name === undefined ||
     normalized !== subtitle.language ||
-    !matchesFlag(subtitle.forced, stream.disposition?.forced) ||
-    !matchesFlag(subtitle.hearingImpaired, stream.disposition?.hearing_impaired)
+    !matchesSubtitleFlag(subtitle.forced, stream.disposition?.forced) ||
+    !matchesSubtitleFlag(
+      subtitle.hearingImpaired,
+      stream.disposition?.hearing_impaired,
+    )
   )
     throw new Error(
       "Embedded subtitle stream identity disagrees with exact video inspection",

@@ -7,7 +7,7 @@ const Applied = z.strictObject({
   generation: z.int().nonnegative(),
   recoveryEpoch: z.int().nonnegative(),
 });
-const Source = z.strictObject({
+const SourceSchema = z.strictObject({
   schemaVersion: z.literal(1),
   actorId: z.uuid(),
   request: MovieLifecycleCommandV4Schema,
@@ -15,11 +15,11 @@ const Source = z.strictObject({
 });
 
 /** Distinct explicit owner decisions; neither supplies personal watch consent. */
-export const MovieOwnerRemovalV1Schema = Source.refine(
+export const MovieOwnerRemovalV1Schema = SourceSchema.refine(
   (source) => source.request.command.action === "remove",
   "Owner removal must retain its actual reviewed removal command",
 );
-export const MovieOwnerRestoreV1Schema = Source.refine(
+export const MovieOwnerRestoreV1Schema = SourceSchema.refine(
   (source) => source.request.command.action === "restore",
   "Owner restoration must retain its actual restoration command",
 );

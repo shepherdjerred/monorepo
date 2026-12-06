@@ -1,21 +1,6 @@
-import { z } from "zod";
 import { log } from "../logger.ts";
 import { parseCsvRow } from "../csv/rows.ts";
 import type { VenmoTransaction } from "./types.ts";
-
-const VenmoTransactionSchema = z.object({
-  id: z.string(),
-  datetime: z.string(),
-  type: z.string(),
-  status: z.string(),
-  note: z.string(),
-  from: z.string(),
-  to: z.string(),
-  amount: z.number(),
-  tip: z.number(),
-  tax: z.number(),
-  fee: z.number(),
-});
 
 function parseAmount(raw: string): number {
   const cleaned = raw
@@ -51,7 +36,7 @@ export async function parseVenmoCSV(
     const type = fields[3] ?? "";
     if (type !== "Payment") continue;
 
-    const transaction = VenmoTransactionSchema.parse({
+    const transaction: VenmoTransaction = {
       id: fields[1] ?? "",
       datetime: fields[2] ?? "",
       type,
@@ -63,7 +48,7 @@ export async function parseVenmoCSV(
       tip: parseAmount(fields[9] ?? "0"),
       tax: parseAmount(fields[10] ?? "0"),
       fee: parseAmount(fields[11] ?? "0"),
-    });
+    };
 
     transactions.push(transaction);
   }

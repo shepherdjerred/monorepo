@@ -204,16 +204,15 @@ test.each(["recipient", "version"] as const)(
       where: { id: delivery.id },
       data: { providerStatus: "delivered" },
     });
-    if (change === "recipient")
-      await f.db.mediaUser.update({
-        where: { id: f.user.id },
-        data: { email: "new@example.test" },
-      });
-    else
-      await f.db.mediaRuntimeState.update({
-        where: { id: "singleton" },
-        data: { version: { increment: 1 } },
-      });
+    await (change === "recipient"
+      ? f.db.mediaUser.update({
+          where: { id: f.user.id },
+          data: { email: "new@example.test" },
+        })
+      : f.db.mediaRuntimeState.update({
+          where: { id: "singleton" },
+          data: { version: { increment: 1 } },
+        }));
     const receipt = vi.fn(async () => ({
       status: "delivered" as const,
       recipient: f.user.email,

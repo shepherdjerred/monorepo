@@ -108,7 +108,7 @@ export async function measureCompensationExecution(
           maxRecords,
           maxRecordBytes,
           checkpoint,
-          allowAbsent: ancestor !== null && ancestor.execution === null,
+          allowAbsent: ancestor?.execution === null,
         })),
       });
       assertActive();

@@ -27,43 +27,47 @@ const traversalBytes = Buffer.from(
   "base64",
 );
 
+const runMockFfprobe: RunMediaTool = async (tool, args) => {
+  expect(tool).toBe("ffprobe");
+  expect(args).toContain("file,pipe");
+  return new TextEncoder().encode(
+    JSON.stringify({
+      format: {
+        size: "1000",
+        duration: "12.5",
+        format_name: "matroska,webm",
+      },
+      streams: [
+        {
+          index: 0,
+          codec_type: "video",
+          codec_name: "h264",
+          width: 1920,
+          height: 1080,
+        },
+      ],
+    }),
+  );
+};
+
+const runMockFfmpeg: RunMediaTool = async (tool, args) => {
+  expect(tool).toBe("ffmpeg");
+  expect(args).toContain("0:3");
+  return new TextEncoder().encode("subtitle");
+};
+
 describe("media inspection", () => {
   it("validates actual video streams and disallows network protocols", async () => {
-    const run: RunMediaTool = async (tool, args) => {
-      expect(tool).toBe("ffprobe");
-      expect(args).toContain("file,pipe");
-      return new TextEncoder().encode(
-        JSON.stringify({
-          format: {
-            size: "1000",
-            duration: "12.5",
-            format_name: "matroska,webm",
-          },
-          streams: [
-            {
-              index: 0,
-              codec_type: "video",
-              codec_name: "h264",
-              width: 1920,
-              height: 1080,
-            },
-          ],
-        }),
-      );
-    };
-    const media = await inspectMedia("/fixture/video.mkv", { run });
+    const media = await inspectMedia("/fixture/video.mkv", {
+      run: runMockFfprobe,
+    });
     expect(media.streams[0]?.height).toBe(1080);
   });
   it("extracts only an explicitly mapped text subtitle stream", async () => {
-    const run: RunMediaTool = async (tool, args) => {
-      expect(tool).toBe("ffmpeg");
-      expect(args).toContain("0:3");
-      return new TextEncoder().encode("subtitle");
-    };
     await expect(
       extractEmbeddedSubtitle(
         { path: "/fixture/video.mkv", streamIndex: 3, codec: "ass" },
-        { run },
+        { run: runMockFfmpeg },
       ),
     ).resolves.toMatchObject({ format: "ass" });
     await expect(
@@ -73,7 +77,7 @@ describe("media inspection", () => {
           streamIndex: 3,
           codec: "hdmv_pgs_subtitle",
         },
-        { run },
+        { run: runMockFfmpeg },
       ),
     ).rejects.toThrow("bitmap");
   });

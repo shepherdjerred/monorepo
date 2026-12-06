@@ -155,14 +155,19 @@ test("list refuses a page TMDB cannot serve before any request is made", async (
   expect(requests).toEqual([]);
 });
 
-test("list failures keep the typed integration error without the provider's body", async () => {
-  const failing = (response: () => Response) =>
-    new TmdbClient({ kind: "api-key", apiKey: "fixture-secret" }, (url) => {
+function failingTmdbClient(response: () => Response): TmdbClient {
+  return new TmdbClient(
+    { kind: "api-key", apiKey: "fixture-secret" },
+    (url) => {
       expect(url.searchParams.get("api_key")).toBe("fixture-secret");
       return Promise.resolve(response());
-    });
+    },
+  );
+}
+
+test("list failures keep the typed integration error without the provider's body", async () => {
   await expect(
-    failing(
+    failingTmdbClient(
       () =>
         new Response("sensitive provider body", {
           status: 429,
@@ -175,7 +180,7 @@ test("list failures keep the typed integration error without the provider's body
     message: "tmdb: rate-limited",
   });
   await expect(
-    failing(
+    failingTmdbClient(
       () => new Response("sensitive provider body", { status: 503 }),
     ).list("popular_series"),
   ).rejects.toMatchObject({
@@ -183,11 +188,11 @@ test("list failures keep the typed integration error without the provider's body
     message: "tmdb: unavailable",
   });
   await expect(
-    failing(
+    failingTmdbClient(
       () => new Response("sensitive provider body", { status: 401 }),
     ).list("on_the_air"),
   ).rejects.toMatchObject({ kind: "authentication" });
   await expect(
-    failing(() => new Response("<html>")).list("upcoming_movies"),
+    failingTmdbClient(() => new Response("<html>")).list("upcoming_movies"),
   ).rejects.toMatchObject({ message: "tmdb: invalid-response" });
 });

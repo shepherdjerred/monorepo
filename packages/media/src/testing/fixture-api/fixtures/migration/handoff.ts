@@ -76,20 +76,13 @@ const HANDOFFS: Readonly<Record<string, HandoffSeed>> = {
   },
 };
 
-function handoffScope(): HandoffScope {
-  const movie = titleNamed("Dune");
-  const series = titleNamed("The Bear");
-  const movieEntry = movieEntries()[1];
-  const episodeEntry = seriesEntries(2)[3];
-  if (movieEntry === undefined || episodeEntry === undefined) {
-    throw new Error("The migration fixtures lost a record");
-  }
-  const file = (
-    sequence: number,
-    mediaId: string,
-    path: string,
-    libraryKind: "movies" | "tv",
-  ) => ({
+function makeHandoffFile(
+  sequence: number,
+  mediaId: string,
+  path: string,
+  libraryKind: "movies" | "tv",
+) {
+  return {
     provenanceKey: sha256(`handoff-file-${String(sequence)}`),
     captureId: CAPTURES.radarr.captureId,
     mediaIds: [mediaId],
@@ -104,14 +97,24 @@ function handoffScope(): HandoffScope {
     existingAssetId: null,
     existingAssetVersion: null,
     assetId: fixtureId(32, 100 + sequence),
-  });
-  const movieFile = file(
+  };
+}
+
+function handoffScope(): HandoffScope {
+  const movie = titleNamed("Dune");
+  const series = titleNamed("The Bear");
+  const movieEntry = movieEntries()[1];
+  const episodeEntry = seriesEntries(2)[3];
+  if (movieEntry === undefined || episodeEntry === undefined) {
+    throw new Error("The migration fixtures lost a record");
+  }
+  const movieFile = makeHandoffFile(
     1,
     movie.id,
     "/movies/Dune (2021)/Dune (2021) Bluray-1080p.mkv",
     "movies",
   );
-  const tvFile = file(
+  const tvFile = makeHandoffFile(
     2,
     series.id,
     "/tv/The Bear/Season 01/The Bear - S01E01 - WEBDL-1080p.mkv",

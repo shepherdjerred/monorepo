@@ -12,7 +12,7 @@
     "synth": "bun run scripts/synth.ts",
     "providers:refresh": "bun run scripts/refresh-providers.ts",
     "build": "bun run scripts/synth.ts --check",
-    "lint": "bunx --no-install eslint .",
+    "lint": "oxlint-run .",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
@@ -26,11 +26,9 @@
     "oxfmt": "catalog:"
   },
   "devDependencies": {
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@typescript/native": "npm:typescript@7.0.2",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "vitest": "5.1.2",
     "zod": "^4.4.3"
   }

@@ -37,6 +37,10 @@ function optional(attribute: string) {
   return ref(`try(each.value.${attribute}, null)`);
 }
 
+function each(variable: TerraformVariable) {
+  return TerraformIterator.fromMap(Token.asAnyMap(variable.value));
+}
+
 const PROJECT_ID = "${openai_project.managed[each.value.project_key].id}";
 const GROUP_ID = "${openai_group.managed[each.value.group_key].id}";
 
@@ -65,8 +69,6 @@ export class OpenaiStack extends HomelabStack {
         type: `map(object({ ${type} }))`,
         default: {},
       });
-    const each = (variable: TerraformVariable) =>
-      TerraformIterator.fromMap(Token.asAnyMap(variable.value));
 
     const projects = map(
       "openai_projects",

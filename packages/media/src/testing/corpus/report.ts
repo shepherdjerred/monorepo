@@ -92,23 +92,24 @@ function identityDifferences(
     differences.push("protected_ambiguity");
   return differences;
 }
+function sortCorpusPlans(plans: z.infer<typeof CorpusPlanSchema>[]) {
+  return plans
+    .map((plan) => ({ ...plan, coverage: plan.coverage.toSorted() }))
+    .sort((a, b) => a.sourceName.localeCompare(b.sourceName));
+}
+
 function planDifferences(planning: PlanningResult, label: CandidateLabel) {
   const differences: z.infer<typeof CorpusDifferenceSchema>[] = [];
   if (label.disposition === "unsupported" || planning.status === "not_provided")
     differences.push("unsupported");
-  if (label.plan !== null) {
-    const sorted = (plans: z.infer<typeof CorpusPlanSchema>[]) =>
-      plans
-        .map((plan) => ({ ...plan, coverage: plan.coverage.toSorted() }))
-        .sort((a, b) => a.sourceName.localeCompare(b.sourceName));
-    if (
-      planning.status !== "planned" ||
-      identityHash(sorted(planning.entries)) !==
-        identityHash(sorted(label.plan))
-    ) {
-      differences.push("import_plan_difference");
-      if (planning.status === "planned") differences.push("unsafe_import_plan");
-    }
+  if (
+    label.plan !== null &&
+    (planning.status !== "planned" ||
+      identityHash(sortCorpusPlans(planning.entries)) !==
+        identityHash(sortCorpusPlans(label.plan)))
+  ) {
+    differences.push("import_plan_difference");
+    if (planning.status === "planned") differences.push("unsafe_import_plan");
   }
   if (
     planning.status === "planned" &&

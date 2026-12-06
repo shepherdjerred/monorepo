@@ -266,20 +266,19 @@ test.each(["owner_missing", "member_named"])(
       ...user,
       role: kind === "owner_missing" ? ("owner" as const) : ("member" as const),
     };
-    if (kind === "owner_missing")
-      await f.app.createRequest(actor, crypto.randomUUID(), {
-        mediaId: f.media.id,
-        keepingPolicy: "temporary",
-        subtitleLanguages: [],
-        includeSpecials: false,
-      });
-    else
-      await chooseTestMovieEdition(db, {
-        actor,
-        mediaId: f.media.id,
-        edition: "extended_cut",
-        access,
-      });
+    await (kind === "owner_missing"
+      ? f.app.createRequest(actor, crypto.randomUUID(), {
+          mediaId: f.media.id,
+          keepingPolicy: "temporary",
+          subtitleLanguages: [],
+          includeSpecials: false,
+        })
+      : chooseTestMovieEdition(db, {
+          actor,
+          mediaId: f.media.id,
+          edition: "extended_cut",
+          access,
+        }));
     const target = await db.mediaIntent.findUniqueOrThrow({
       where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
     });

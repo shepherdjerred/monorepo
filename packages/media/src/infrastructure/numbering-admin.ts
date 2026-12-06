@@ -4,7 +4,6 @@ import { MediaError, requireOwner } from "#application/errors.ts";
 import {
   EpisodeNumberingSchema,
   NumberingEpisodeListSchema,
-  NumberingSeriesListSchema,
   type SaveEpisodeNumbering,
 } from "#shared/numbering.ts";
 import type { Database } from "./database.ts";
@@ -34,17 +33,15 @@ export class PrismaNumberingAdministration extends MediaCommandBase {
   }
   async series(actor: MediaActor, query: string) {
     requireOwner(actor);
-    return NumberingSeriesListSchema.parse(
-      await this.db.mediaItem.findMany({
-        where: {
-          kind: "series",
-          title: { contains: query, mode: "insensitive" },
-        },
-        orderBy: { title: "asc" },
-        take: 100,
-        select: { id: true, title: true, year: true },
-      }),
-    );
+    return await this.db.mediaItem.findMany({
+      where: {
+        kind: "series",
+        title: { contains: query, mode: "insensitive" },
+      },
+      orderBy: { title: "asc" },
+      take: 100,
+      select: { id: true, title: true, year: true },
+    });
   }
   async episodes(actor: MediaActor, seriesId: string, offset = 0) {
     requireOwner(actor);

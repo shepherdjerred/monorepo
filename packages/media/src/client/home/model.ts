@@ -397,8 +397,11 @@ export function dayHeading(
     : { name: full, date: null };
 }
 
+function formatMinutes(ms: number): string {
+  return String(Math.round(ms / 60_000));
+}
+
 /** "31 of 51 min", for a stream that has played 31 minutes of 51. */
 export function playedOf(progressMs: number, durationMs: number): string {
-  const minutes = (ms: number) => String(Math.round(ms / 60_000));
-  return `${minutes(Math.min(progressMs, durationMs))} of ${minutes(durationMs)} min`;
+  return `${formatMinutes(Math.min(progressMs, durationMs))} of ${formatMinutes(durationMs)} min`;
 }

@@ -67,7 +67,7 @@ export function stableCompensationNetwork(raw: unknown) {
 }
 
 /** Exact fields emitted by the existing stableNativeNetwork projection. */
-const Network = z.strictObject({
+const NetworkSchema = z.strictObject({
   planId: z.uuid(),
   recoveryEpoch: z.int().nonnegative(),
   configurationDigest:
@@ -80,12 +80,12 @@ const Network = z.strictObject({
   plex: NativeRecoveryNetworkEvidenceSchema.shape.plex,
   torrents: NativeRecoveryNetworkEvidenceSchema.shape.torrents,
 });
-export const PublishedPlexStableNetworkSchema = Network;
-export const QuarantinePlexStableNetworkSchema = Network.extend({
+export const PublishedPlexStableNetworkSchema = NetworkSchema;
+export const QuarantinePlexStableNetworkSchema = NetworkSchema.extend({
   plex: NativeQuarantineNetworkEvidenceSchema.shape.plex,
 });
 const Archive = NativeArchiveNetworkEvidenceSchema.shape;
-export const ArchivePlexStableNetworkSchema = Network.extend({
+export const ArchivePlexStableNetworkSchema = NetworkSchema.extend({
   schemaVersion: z.literal(2),
   lifecycleKind: z.literal("superseded_archive"),
   supersededCoordinators: z

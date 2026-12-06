@@ -10,7 +10,7 @@
     "build:db": "bun run src/build-db.ts",
     "build:search": "bun run src/build-search-index.ts",
     "search": "bun run src/search.ts",
-    "lint": "bunx eslint --cache .",
+    "lint": "oxlint-run .",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
@@ -19,10 +19,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "^6.0.3",
     "@typescript/native": "npm:typescript@7.0.2",
     "vitest": "5.1.2",

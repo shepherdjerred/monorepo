@@ -95,6 +95,9 @@ export function parseObj(text: string): ParsedObj {
       return;
     }
     const [keyword, ...tokens] = content.split(/\s+/u);
+    if (keyword === undefined) {
+      return;
+    }
     switch (keyword) {
       case "v": {
         const [x = 0, y = 0, z = 0] = numbers(tokens, 3, line);
@@ -133,7 +136,6 @@ export function parseObj(text: string): ParsedObj {
         mtllibs.push(tokens.join(" "));
         break;
       }
-      case undefined:
       default:
         // Normals, groups, smoothing and other statements do not affect voxels.
         break;
@@ -285,16 +287,19 @@ export async function loadMesh(objPath: string): Promise<Mesh> {
   return { triangles };
 }
 
+function wrapUnit(value: number): number {
+  return value - Math.floor(value);
+}
+
 /** Linear-ish sample (nearest texel) of a material at UV, as 0–1 RGB. */
 export function sampleMaterial(material: ObjMaterial, uv: Vec2f | null): Rgb {
   if (uv === null || material.texture === null) {
     return material.color;
   }
   const { width, height, pixels } = material.texture;
-  const wrap = (value: number): number => value - Math.floor(value);
-  const x = Math.min(width - 1, Math.floor(wrap(uv.u) * width));
+  const x = Math.min(width - 1, Math.floor(wrapUnit(uv.u) * width));
   // OBJ v grows upward; image rows grow downward.
-  const y = Math.min(height - 1, Math.floor((1 - wrap(uv.v)) * height));
+  const y = Math.min(height - 1, Math.floor((1 - wrapUnit(uv.v)) * height));
   const offset = (y * width + x) * 4;
   return {
     r: (pixels[offset] ?? 0) / 255,

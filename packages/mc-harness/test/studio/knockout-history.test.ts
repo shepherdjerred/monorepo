@@ -402,8 +402,7 @@ describe("distinct critiqued builds", () => {
       const { workspace } = await twoVersions(`damaged-save-${failure}`);
       const dir = workspace.file("candidates/v2");
       const info = path.join(dir, "candidate.json");
-      if (failure === "missing") await rm(info);
-      else await Bun.write(info, "{}");
+      await (failure === "missing" ? rm(info) : Bun.write(info, "{"));
       const names = await readdir(dir);
       const bytes = await Promise.all(
         names.map((name) => Bun.file(path.join(dir, name)).bytes()),

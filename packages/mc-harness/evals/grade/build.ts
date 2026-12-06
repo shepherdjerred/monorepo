@@ -250,13 +250,11 @@ async function deliveredSection(
   if (options.expect === undefined) return [];
   const captured = await capturedSite(buildDir, grid);
   const copy = path.join(options.taskDir, "captured-site.schem");
-  if (captured.site === null) {
-    // A copy left by an earlier grade of this task directory would let the
-    // bench measure against a site this build was not promoted over.
-    await rm(copy, { force: true });
-  } else {
-    await cp(path.join(buildDir, "site", "site.schem"), copy);
-  }
+  // A copy left by an earlier grade of this task directory would let the
+  // bench measure against a site this build was not promoted over.
+  await (captured.site === null
+    ? rm(copy, { force: true })
+    : cp(path.join(buildDir, "site", "site.schem"), copy));
   return [
     captured.check,
     ...deliveredChecks(

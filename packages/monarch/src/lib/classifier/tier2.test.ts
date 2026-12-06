@@ -67,9 +67,6 @@ describe("classifyTier2 checkpoint recovery", () => {
       expect(firstRun).toHaveLength(2);
       expect(calls).toBe(2);
 
-      const throwingClassifier: Tier2Classifier = async () => {
-        throw new Error("classifier should not be called");
-      };
       const secondRun = await classifyTier2({
         definitions,
         transactions,
@@ -197,7 +194,7 @@ describe("classifyTier2 checkpoint recovery", () => {
       }
 
       if (!(thrown instanceof Error)) {
-        throw new Error("Expected classifyTier2 to throw an Error");
+        throw new TypeError("Expected classifyTier2 to throw an Error");
       }
       expect(thrown.message).toContain(
         "Tier 2 classification failed for 3 batches",
@@ -210,6 +207,10 @@ describe("classifyTier2 checkpoint recovery", () => {
     }
   });
 });
+
+const throwingClassifier: Tier2Classifier = async () => {
+  throw new Error("classifier should not be called");
+};
 
 function softwareClassification(): ReturnType<Tier2Classifier> {
   return Promise.resolve({

@@ -225,7 +225,10 @@ function sameValue(left: unknown, right: unknown): boolean {
 }
 
 function keep<T>(value: T | undefined, current: T): T {
-  return value === undefined ? current : value;
+  if (value === undefined) {
+    return current;
+  }
+  return value;
 }
 
 function uniqueOr<T>(

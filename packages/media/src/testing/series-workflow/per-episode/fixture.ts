@@ -33,6 +33,10 @@ import {
   verifyImportedEpisodes,
 } from "./import-wire.ts";
 
+function seasonEpisodeLabel(season: number, episode: number): string {
+  return `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
+}
+
 /** Two genuine12-file approvals; only remote service transport and local test authority are synthetic. */
 export async function createPerEpisodeMultiSeasonFixture(
   db: Database,
@@ -83,10 +87,8 @@ export async function createPerEpisodeMultiSeasonFixture(
   }
   const first = episodes[0];
   if (first === undefined) throw new Error("Actual fixture catalog is empty");
-  const label = (season: number, episode: number) =>
-    `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
   const basename = (season: number, episode: number) =>
-    `${series.title}.${label(season, episode)}.mkv`;
+    `${series.title}.${seasonEpisodeLabel(season, episode)}.mkv`;
   // This utility prepares an unused baseline migration plan. It is never applied,
   // never supplies an ownership receipt and never inserts an AcquisitionAttempt.
   const f = await handoffFixture(db, {
@@ -214,7 +216,7 @@ export async function createPerEpisodeMultiSeasonFixture(
         })),
       ],
       files: selected.map(({ episode, filename }) => ({
-        sourceId: `file:${label(season, z.number().parse(episode.episodeNumber))}`,
+        sourceId: `file:${seasonEpisodeLabel(season, z.number().parse(episode.episodeNumber))}`,
         targetPath: storedWorkerPath(f.context.files, "tv", filename),
         mediaSourceIds: [
           `s${String(season)}episode:${String(episode.episodeNumber)}`,

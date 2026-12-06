@@ -16,7 +16,7 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "bunx eslint --cache . --max-warnings=0"
+    "lint": "oxlint-run . --max-warnings=0"
   },
   "dependencies": {
     "@shepherdjerred/console-server": "workspace:*",
@@ -38,7 +38,7 @@
   "devDependencies": {
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@tanstack/react-router": "catalog:",
     "@trpc/tanstack-react-query": "catalog:",
     "@types/bun": "1.4.5",
@@ -48,7 +48,6 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
-    "eslint": "^10.7.0",
     "jsdom": "^31.0.1",
     "typescript": "catalog:",
     "vite": "catalog:",

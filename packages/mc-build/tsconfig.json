@@ -10,7 +10,7 @@
     "scripts/**/*",
     "library/**/*",
     "components/**/*",
-    "eslint.config.ts"
+    "oxlint.config.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

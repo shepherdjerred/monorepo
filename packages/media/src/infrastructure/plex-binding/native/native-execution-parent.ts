@@ -146,9 +146,9 @@ export async function assertNativePlexExecutionSnapshot(
   );
   if (identityHash(current.proofParent) !== identityHash(input.parent))
     throw new PlexBindingProtection("scope_changed");
-  if (snapshot.kind === "archive")
-    await assertArchivePhaseCurrent(tx, snapshot.phase);
-  else await assertCompensationPhaseCurrent(tx, snapshot.phase);
+  await (snapshot.kind === "archive"
+    ? assertArchivePhaseCurrent(tx, snapshot.phase)
+    : assertCompensationPhaseCurrent(tx, snapshot.phase));
   executionSnapshotParent(tx, snapshot, input.budget, input.operation);
   return current;
 }

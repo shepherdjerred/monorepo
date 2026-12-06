@@ -178,7 +178,7 @@ it("rechecks a staged movie after owned Plex exposure and blocks changed bytes",
   const prepared = await files.prepareMovieImport(input);
   const staged = await files.commitPreparedImport(prepared, f.authority);
   const raw = await readFile(f.journal, "utf8");
-  expect(raw).toBe(JSON.stringify(ManifestSchema.parse(staged)));
+  expect(raw).toBe(JSON.stringify(staged));
 
   const readback = new FileOperations(f.roots, f.options);
   const initiallyChecked = await readback.prepareMovieImport(input);

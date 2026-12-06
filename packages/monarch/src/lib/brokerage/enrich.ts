@@ -26,6 +26,10 @@ const TRANSACTIONS_HEADER = "Fees & Comm";
 
 type Exports = { events: CashEvent[]; sales: ShareSale[] };
 
+function csvHeaderWindow(text: string): string {
+  return text.slice(0, 2048);
+}
+
 async function readExports(): Promise<Exports> {
   const files = allVaultFiles(BROKERAGE_DIR, "*.csv");
   const events: CashEvent[] = [];
@@ -33,7 +37,7 @@ async function readExports(): Promise<Exports> {
 
   for (const file of files) {
     const text = await Bun.file(file).text();
-    const head = text.slice(0, 2048);
+    const head = csvHeaderWindow(text);
     if (head.includes(REALIZED_HEADER)) {
       sales.push(...parseRealizedGainLossCsv(text));
     } else if (head.includes(TRANSACTIONS_HEADER)) {

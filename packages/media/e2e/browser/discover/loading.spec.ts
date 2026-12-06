@@ -58,19 +58,17 @@ test.describe("Discover loading and recovery", () => {
       /\/api\/v1\/catalog\/search\?q=the&page=2$/u,
       async (route) => {
         nextPageReads += 1;
-        if (nextPageReads === 1) {
-          await route.fulfill({
-            status: 502,
-            json: {
-              error: {
-                code: "catalog_unavailable",
-                message: "Catalog unavailable",
+        await (nextPageReads === 1
+          ? route.fulfill({
+              status: 502,
+              json: {
+                error: {
+                  code: "catalog_unavailable",
+                  message: "Catalog unavailable",
+                },
               },
-            },
-          });
-        } else {
-          await route.fallback();
-        }
+            })
+          : route.fallback());
       },
     );
     await openAs(page, "member", "/discover?q=the");

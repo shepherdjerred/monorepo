@@ -115,38 +115,35 @@ test.each(["writer_revocation", "storage_revocation", "changed_root"] as const)(
     f.observerContext.plex = f.wire.create(async (url) => {
       if (url.pathname !== "/status/sessions") return;
       reached = true;
-      if (change === "writer_revocation") {
-        await db.legacyWriterLease.update({
-          where: { id: "singleton" },
-          data: {
-            recoveryEpoch: f.runtime.recoveryEpoch,
-            observedAt: new Date(),
-            revokedAt: new Date(),
-          },
-        });
-      } else {
-        await db.mediaStorageAuthority.update({
-          where: { rootPath: "/data/movies" },
-          data:
-            change === "storage_revocation"
-              ? {
-                  recoveryEpoch: f.runtime.recoveryEpoch,
-                  observedAt: new Date(),
-                  revokedAt: new Date(),
-                }
-              : { volumePath: "/changed-storage-identity" },
-        });
-      }
+      await (change === "writer_revocation"
+        ? db.legacyWriterLease.update({
+            where: { id: "singleton" },
+            data: {
+              recoveryEpoch: f.runtime.recoveryEpoch,
+              observedAt: new Date(),
+              revokedAt: new Date(),
+            },
+          })
+        : db.mediaStorageAuthority.update({
+            where: { rootPath: "/data/movies" },
+            data:
+              change === "storage_revocation"
+                ? {
+                    recoveryEpoch: f.runtime.recoveryEpoch,
+                    observedAt: new Date(),
+                    revokedAt: new Date(),
+                  }
+                : { volumePath: "/changed-storage-identity" },
+          }));
       return;
     });
-    if (change === "changed_root")
-      await expect(f.observe()).rejects.toThrow(
-        "Native storage prior authority evidence disagrees with stored identity",
-      );
-    else
-      await expect(f.observe()).rejects.toMatchObject({
-        reason: "ownership_changed",
-      });
+    await (change === "changed_root"
+      ? expect(f.observe()).rejects.toThrow(
+          "Native storage prior authority evidence disagrees with stored identity",
+        )
+      : expect(f.observe()).rejects.toMatchObject({
+          reason: "ownership_changed",
+        }));
     expect(reached).toBe(true);
     expect(
       await db.nativePlexProofBatch.count({

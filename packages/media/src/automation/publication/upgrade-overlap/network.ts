@@ -114,9 +114,9 @@ export async function verifyMediaUpgradeInPlexV1(
       budget,
     );
     const invocation = { input, plan, access, budget };
-    if (phase === "canonical")
-      await verifyCanonical(context, observer, invocation);
-    else await verifyOverlap(context, observer, invocation);
+    await (phase === "canonical"
+      ? verifyCanonical(context, observer, invocation)
+      : verifyOverlap(context, observer, invocation));
     assertAssociationActive(observer);
     return { status: "verified" };
   } catch (error) {
@@ -468,12 +468,12 @@ async function withLockedUpgradePlan(
   await serializable(context.db, async (tx) => {
     assertAssociationActive(observer);
     const prior = await readMediaUpgradePlanV1(tx, input, budget);
-    if (input.kind === "movie") await lockMovieCommand(tx, input.scope);
-    else
-      await lockAcquisitionMedia(
-        tx,
-        prior.scopes.map(({ mediaId }) => mediaId),
-      );
+    await (input.kind === "movie"
+      ? lockMovieCommand(tx, input.scope)
+      : lockAcquisitionMedia(
+          tx,
+          prior.scopes.map(({ mediaId }) => mediaId),
+        ));
     if (
       !(await context.gates.acquisition()) ||
       !(await lockRuntimeAuthority(tx, scope.recoveryEpoch, budget))

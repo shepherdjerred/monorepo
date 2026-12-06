@@ -5,7 +5,7 @@ import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
  * a battlemented square tower, a mansard house with dormers, a porch, a
  * furnished interior, a path and landscaping.
  */
-export default ((ctx) => {
+const build = ((ctx) => {
   const { craft, mat } = ctx;
   const stone = mat.noise([
     ["stone_bricks", 5],
@@ -133,3 +133,5 @@ export default ((ctx) => {
     ],
   });
 }) satisfies BuildProgram;
+
+export default build;

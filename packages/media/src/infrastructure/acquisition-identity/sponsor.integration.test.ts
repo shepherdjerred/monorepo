@@ -63,15 +63,14 @@ test.each(["stage", "promote", "missing_history"])(
         expect(await activities.inspectAndStageMedia(acquired.input)).toEqual({
           status: "staged",
         });
-      if (phase === "missing_history")
-        await db.operation.delete({
-          where: { id: acquired.attempt.operationId },
-        });
-      else
-        await db.plexIdentityMapping.update({
-          where: { userId: f.user.id },
-          data: { permittedMediaKinds: [], permittedSectionIds: [] },
-        });
+      await (phase === "missing_history"
+        ? db.operation.delete({
+            where: { id: acquired.attempt.operationId },
+          })
+        : db.plexIdentityMapping.update({
+            where: { userId: f.user.id },
+            data: { permittedMediaKinds: [], permittedSectionIds: [] },
+          }));
       const result =
         phase === "promote"
           ? await activities.promoteMediaFiles(acquired.input)

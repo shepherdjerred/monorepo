@@ -275,7 +275,7 @@ async function scoreEntries(
       judge: scoreFingerprint(options.rubric),
     };
     const existing = scoreBy(entry.scores, scorerId);
-    if (existing !== null && existing.sheetSha256 === sheetSha256) {
+    if (existing?.sheetSha256 === sheetSha256) {
       continue;
     }
     scorer ??= llmScorer(options.model, options.rubric);

@@ -199,7 +199,8 @@ export class CandidateSearchProgress<Candidate extends RankedCandidate> {
       source.providerReleaseId,
     );
     const previous = this.listings.get(digest);
-    if (previous === undefined || previous.sourceDigest === null) return;
+    if (previous === undefined) return;
+    if (previous.sourceDigest === null) return;
     const sourceDigest = cipher.fingerprint(
       candidateSourceIdentity(source),
       "movie-discovery-source",

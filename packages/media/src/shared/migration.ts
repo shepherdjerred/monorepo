@@ -41,8 +41,8 @@ const ExternalIds = z.strictObject({
     .regex(/^tt\d+$/u)
     .optional(),
 });
-const Base = z.strictObject({ sourceId: SourceId });
-const Media = Base.extend({
+const BaseSchema = z.strictObject({ sourceId: SourceId });
+const Media = BaseSchema.extend({
   kind: z.literal("media"),
   mediaKind: z.enum(["movie", "series", "season", "episode"]),
   externalIds: ExternalIds,
@@ -52,7 +52,7 @@ const Media = Base.extend({
   profileSourceId: SourceId.nullable(),
   monitored: z.boolean(),
 });
-const File = Base.extend({
+const File = BaseSchema.extend({
   kind: z.literal("file"),
   mediaSourceIds: z.array(SourceId).min(1).max(1000),
   path: Path,
@@ -64,7 +64,7 @@ const File = Base.extend({
     .nullable(),
   qualitySourceId: SourceId.nullable(),
 });
-const Request = Base.extend({
+const Request = BaseSchema.extend({
   kind: z.literal("request"),
   requesterSourceId: SourceId,
   plexAccountId: z.string().regex(/^\d+$/u).nullable(),
@@ -88,7 +88,7 @@ const Request = Base.extend({
     .max(1000)
     .optional(),
 });
-const Preference = Base.extend({
+const Preference = BaseSchema.extend({
   kind: z.literal("subtitle_preference"),
   mediaSourceId: SourceId,
   languages: z
@@ -99,7 +99,7 @@ const Preference = Base.extend({
   sourceProfile: SubtitleSourceProfileSchema.nullable().optional(),
   managerReference: SubtitleManagerReferenceSchema.optional(),
 });
-const Subtitle = Base.extend({
+const Subtitle = BaseSchema.extend({
   kind: z.literal("subtitle"),
   mediaSourceId: SourceId,
   path: Path.nullable(),
@@ -112,7 +112,7 @@ const Subtitle = Base.extend({
   checksum: EvidenceHashSchema.nullable(),
   provenance: z.enum(["embedded", "provider", "unknown"]),
 });
-export const MigrationTorrentSchema = Base.extend({
+export const MigrationTorrentSchema = BaseSchema.extend({
   kind: z.literal("torrent"),
   infoHash: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u),
   wireId: z.string().regex(/^[a-f0-9]{40}$/u),

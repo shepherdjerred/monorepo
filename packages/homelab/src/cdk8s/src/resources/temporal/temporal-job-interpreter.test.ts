@@ -49,7 +49,7 @@ describe("Temporal job shell scripts", () => {
     const offenders = scripts.flatMap((script) =>
       script
         .split("\n")
-        .filter((line) => /\\\\$/.test(line))
+        .filter((line) => line.endsWith(String.raw`\\`))
         .map((line) => line.trim()),
     );
     expect(offenders).toStrictEqual([]);

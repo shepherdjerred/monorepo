@@ -371,13 +371,12 @@ export class FileOperations {
           const staged = await this.controlPath(
             `staging/${input.rollbackOperationId}`,
           );
-          if (await exists(staged))
-            await this.requireDigest(staged, input.previousSha256);
-          else
-            await this.content.link(source, staged, {
-              manifest,
-              step: "rollback_stage_link",
-            });
+          await ((await exists(staged))
+            ? this.requireDigest(staged, input.previousSha256)
+            : this.content.link(source, staged, {
+                manifest,
+                step: "rollback_stage_link",
+              }));
           await this.authorize(manifest);
           await this.requireDigest(target, input.sha256);
           await this.authorize(manifest);

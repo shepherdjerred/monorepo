@@ -10,7 +10,7 @@ const decimalId = z.string().regex(/^-?(0|[1-9]\d{0,18})$/u);
 const date = z.iso.datetime();
 const text = z.string().max(1024);
 
-const PlexHistoricalViewFields = z.strictObject({
+const PlexHistoricalViewFieldsSchema = z.strictObject({
   source,
   sourceViewId,
   serverAccountId: decimalId,
@@ -28,13 +28,14 @@ const PlexHistoricalViewFields = z.strictObject({
   viewCount: z.int32().positive().nullable(),
 });
 
-export const PlexHistoricalViewRowSchema = PlexHistoricalViewFields.refine(
-  (row) =>
-    row.source === "last_watched"
-      ? row.viewType === null && row.viewCount !== null
-      : row.viewCount === null,
-  "Plex view metadata must match its source",
-);
+export const PlexHistoricalViewRowSchema =
+  PlexHistoricalViewFieldsSchema.refine(
+    (row) =>
+      row.source === "last_watched"
+        ? row.viewType === null && row.viewCount !== null
+        : row.viewCount === null,
+    "Plex view metadata must match its source",
+  );
 
 export const PlexHistoricalViewImportSchema = z.strictObject({
   serverMachineId: z.string().min(1).max(128),
@@ -57,7 +58,7 @@ export const PlexHistoricalViewQuerySchema = z.object({
   cursor: viewCursor.optional(),
 });
 
-const PlexHistoricalViewItemSchema = PlexHistoricalViewFields.pick({
+const PlexHistoricalViewItemSchema = PlexHistoricalViewFieldsSchema.pick({
   source: true,
   sourceViewId: true,
   kind: true,

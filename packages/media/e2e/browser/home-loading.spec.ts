@@ -38,9 +38,7 @@ test.describe("while it loads", () => {
     page,
   }) => {
     // The library's answer is held back until the test lets it go.
-    let release: () => void = () => {
-      throw new Error("The library was never asked");
-    };
+    let release: () => void = uninitializedLibraryRelease;
     await page.route(/\/api\/v1\/library\?/u, async (route) => {
       await new Promise<void>((resolve) => {
         release = resolve;
@@ -192,3 +190,7 @@ test.describe("while it loads", () => {
     await expect(main(page).getByText("Welcome,")).toHaveCount(0);
   });
 });
+
+function uninitializedLibraryRelease(): void {
+  throw new Error("The library was never asked");
+}

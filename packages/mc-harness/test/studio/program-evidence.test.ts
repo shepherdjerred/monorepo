@@ -45,18 +45,18 @@ describe("compile-bound producing programs", () => {
     async (failure) => {
       const { workspace, file } = await fixture(failure);
       const record = file.replace(/\.build\.ts$/u, ".json");
-      if (failure === "missing-record") await rm(workspace.file(record));
-      else
-        await Bun.write(
-          workspace.file(
-            failure === "program"
-              ? file
-              : failure === "output"
-                ? file.replace(/\.build\.ts$/u, ".schem")
-                : record,
-          ),
-          "corrupted",
-        );
+      await (failure === "missing-record"
+        ? rm(workspace.file(record))
+        : Bun.write(
+            workspace.file(
+              failure === "program"
+                ? file
+                : failure === "output"
+                  ? file.replace(/\.build\.ts$/u, ".schem")
+                  : record,
+            ),
+            "corrupted",
+          ));
       await expect(readProgramSnapshot(workspace, file)).rejects.toThrow();
       const manifest = await workspace.manifest();
       await workspace.writeManifest({ ...manifest, canvas: "sbx-000001" });

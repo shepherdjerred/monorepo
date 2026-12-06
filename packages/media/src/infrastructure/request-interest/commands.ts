@@ -34,18 +34,17 @@ export class RequestInterestCommands extends MediaCommandBase {
         decode: (value) => LibraryKeepingResultSchema.parse(value),
       },
       async (tx) => {
-        if (input.edition === "default")
-          await lockDefaultScopes(
-            tx,
-            [{ mediaId: input.mediaId, edition: "default" }],
-            { createMissing: false },
-          );
-        else
-          await lockMovieCommand(tx, {
-            rootMediaId: input.mediaId,
-            mediaId: input.mediaId,
-            edition: input.edition,
-          });
+        await (input.edition === "default"
+          ? lockDefaultScopes(
+              tx,
+              [{ mediaId: input.mediaId, edition: "default" }],
+              { createMissing: false },
+            )
+          : lockMovieCommand(tx, {
+              rootMediaId: input.mediaId,
+              mediaId: input.mediaId,
+              edition: input.edition,
+            }));
         const currentActor = await lockCommandActor(tx, actor);
         if (currentActor.role !== "owner" || currentActor.restricted)
           throw new MediaError(
@@ -137,18 +136,17 @@ export class RequestInterestCommands extends MediaCommandBase {
             "Request does not exist",
             404,
           );
-        if (initial.media.kind === "movie")
-          await lockMovieCommand(tx, {
-            rootMediaId: initial.mediaId,
-            mediaId: initial.mediaId,
-            edition: MovieEditionKeySchema.parse(initial.edition),
-          });
-        else
-          await lockDefaultScopes(
-            tx,
-            [{ mediaId: initial.mediaId, edition: "default" }],
-            { createMissing: false },
-          );
+        await (initial.media.kind === "movie"
+          ? lockMovieCommand(tx, {
+              rootMediaId: initial.mediaId,
+              mediaId: initial.mediaId,
+              edition: MovieEditionKeySchema.parse(initial.edition),
+            })
+          : lockDefaultScopes(
+              tx,
+              [{ mediaId: initial.mediaId, edition: "default" }],
+              { createMissing: false },
+            ));
         const currentActor = await lockCommandActor(tx, actor);
         await tx.$queryRaw`SELECT id FROM "MediaRequest" WHERE id=${initial.id} FOR UPDATE`;
         const request = await tx.mediaRequest.findUniqueOrThrow({
@@ -156,22 +154,20 @@ export class RequestInterestCommands extends MediaCommandBase {
         });
         validateInterestCommand(request, currentActor, input);
         const now = new Date();
-        if (input.action === "notice_viewed") {
-          await markInterestNoticeViewed(tx, {
-            request,
-            actor: currentActor,
-            input,
-            now,
-          });
-        } else {
-          await this.changeInterest(tx, {
-            actor: currentActor,
-            request,
-            kind: initial.media.kind,
-            input,
-            now,
-          });
-        }
+        await (input.action === "notice_viewed"
+          ? markInterestNoticeViewed(tx, {
+              request,
+              actor: currentActor,
+              input,
+              now,
+            })
+          : this.changeInterest(tx, {
+              actor: currentActor,
+              request,
+              kind: initial.media.kind,
+              input,
+              now,
+            }));
         const changed = await tx.mediaRequest.findUniqueOrThrow({
           where: { id: request.id },
         });
@@ -257,17 +253,16 @@ export class RequestInterestCommands extends MediaCommandBase {
       where: { id: request.mediaId },
       data: { version: { increment: 1 } },
     });
-    if (request.edition === "default")
-      await invalidateRetention(tx, request.mediaId);
-    else
-      await tx.retentionDecision.updateMany({
-        where: {
-          mediaId: request.mediaId,
-          edition: request.edition,
-          state: { in: ["eligible", "warning_pending", "grace_period"] },
-        },
-        data: { state: "cancelled", version: { increment: 1 } },
-      });
+    await (request.edition === "default"
+      ? invalidateRetention(tx, request.mediaId)
+      : tx.retentionDecision.updateMany({
+          where: {
+            mediaId: request.mediaId,
+            edition: request.edition,
+            state: { in: ["eligible", "warning_pending", "grace_period"] },
+          },
+          data: { state: "cancelled", version: { increment: 1 } },
+        }));
     if (restore !== null)
       await this.enqueue(tx, actor, {
         kind: restore.kind,

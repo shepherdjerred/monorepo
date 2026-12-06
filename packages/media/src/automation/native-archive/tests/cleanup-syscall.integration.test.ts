@@ -100,8 +100,9 @@ test.each(["invocation", "lease", "storage", "network"] as const)(
       };
     });
     const result = activities.cleanupNativeArchiveFiles(f.input);
-    if (kind === "invocation") await expect(result).rejects.toBe(cancellation);
-    else await expect(result).resolves.toMatchObject({ status: "protected" });
+    await (kind === "invocation"
+      ? expect(result).rejects.toBe(cancellation)
+      : expect(result).resolves.toMatchObject({ status: "protected" }));
     expect(reached).toBe(true);
     expect(await readFile(filename)).toEqual(bytes);
     expect(

@@ -40,24 +40,28 @@ export type InterestEvaluation =
       stateAfter: "finished" | "expired";
     };
 
+function protectInterest(
+  reason: string,
+  resetUsableClock = false,
+): InterestEvaluation {
+  return { state: "protected", reason, resetUsableClock };
+}
+
 /** Current playback truth and usable-content proof are supplied by the native collector.
  * Imported historical sessions and reconciler timestamps are never inputs to progress. */
 export function evaluateRequestInterest(
   input: InterestFacts,
 ): InterestEvaluation {
-  const protect = (
-    reason: string,
-    resetUsableClock = false,
-  ): InterestEvaluation => ({ state: "protected", reason, resetUsableClock });
-  if (input.policy === "keep") return protect("keep_indefinitely");
-  if (input.state !== "following") return protect("interest_already_released");
+  if (input.policy === "keep") return protectInterest("keep_indefinitely");
+  if (input.state !== "following")
+    return protectInterest("interest_already_released");
   if (
     input.renewedAt > input.now ||
     (input.lastProgressAt !== null && input.lastProgressAt > input.now)
   )
-    return protect("interest_clock_invalid");
+    return protectInterest("interest_clock_invalid");
   if (input.watchedComplete === null || input.usableUnwatched === null)
-    return protect("playback_or_access_unknown", true);
+    return protectInterest("playback_or_access_unknown", true);
   if (
     input.watchedComplete &&
     input.requestedCoverageComplete &&
@@ -65,11 +69,11 @@ export function evaluateRequestInterest(
   )
     return completedInterest(input);
   if (!input.usableUnwatched)
-    return protect("no_usable_unwatched_content", true);
+    return protectInterest("no_usable_unwatched_content", true);
   if (!input.requestedCoverageComplete)
-    return protect("requested_coverage_incomplete", true);
+    return protectInterest("requested_coverage_incomplete", true);
   const usableSince = input.usableUnwatchedSince ?? input.now;
-  if (usableSince > input.now) return protect("interest_clock_invalid");
+  if (usableSince > input.now) return protectInterest("interest_clock_invalid");
   const baseline = Math.max(
     usableSince,
     input.renewedAt,

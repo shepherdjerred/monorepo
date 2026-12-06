@@ -1,7 +1,7 @@
 import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
 
 /** A medieval timber cottage: gable roof with eaves, side chimney, garden. */
-export default ((ctx) => {
+const build = ((ctx) => {
   const { craft, mat } = ctx;
   const t = mat.theme("medieval");
   const fp = { x: 3, z: 3, w: 9, d: 7 };
@@ -72,3 +72,5 @@ export default ((ctx) => {
     ],
   });
 }) satisfies BuildProgram;
+
+export default build;

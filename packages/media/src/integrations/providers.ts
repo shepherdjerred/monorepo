@@ -86,6 +86,10 @@ const KnabenResponseSchema = z.object({
 });
 
 /** Protocol: https://knaben.org/api/v2/ */
+function signalInit(signal?: AbortSignal): { signal?: AbortSignal } {
+  return signal === undefined ? {} : { signal };
+}
+
 export class KnabenProvider {
   constructor(private readonly transport: FetchTransport = fetch) {}
   async search(
@@ -144,9 +148,7 @@ export class KnabenProvider {
   private async readPage(url: URL, signal?: AbortSignal) {
     const response = KnabenResponseSchema.safeParse(
       await json(
-        await request(this.transport, "knaben", url, {
-          ...(signal === undefined ? {} : { signal }),
-        }),
+        await request(this.transport, "knaben", url, signalInit(signal)),
         "knaben",
       ),
     );
@@ -212,9 +214,7 @@ export class PirateBayProvider {
     url.search = new URLSearchParams({ q: query.query, cat: "200" }).toString();
     const results = PirateBayResponseSchema.parse(
       await json(
-        await request(this.transport, "thepiratebay", url, {
-          ...(signal === undefined ? {} : { signal }),
-        }),
+        await request(this.transport, "thepiratebay", url, signalInit(signal)),
         "thepiratebay",
       ),
     );

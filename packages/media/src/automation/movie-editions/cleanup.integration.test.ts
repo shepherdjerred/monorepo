@@ -309,25 +309,24 @@ test.each(["pin", "generation"] as const)(
         testPlexBindingExecution(),
       ),
     ).toEqual({ status: "observed" });
-    if (change === "pin")
-      await f.db.retentionHold.create({
-        data: {
-          userId: f.network.actor.id,
-          mediaId: f.scope.mediaId,
-          edition: f.scope.edition,
-          isPin: true,
-        },
-      });
-    else
-      await f.db.mediaIntent.update({
-        where: {
-          mediaId_edition: {
+    await (change === "pin"
+      ? f.db.retentionHold.create({
+          data: {
+            userId: f.network.actor.id,
             mediaId: f.scope.mediaId,
             edition: f.scope.edition,
+            isPin: true,
           },
-        },
-        data: { generation: { increment: 1 } },
-      });
+        })
+      : f.db.mediaIntent.update({
+          where: {
+            mediaId_edition: {
+              mediaId: f.scope.mediaId,
+              edition: f.scope.edition,
+            },
+          },
+          data: { generation: { increment: 1 } },
+        }));
     expect(await f.physical.cleanupSupersededMediaFile(f.cleanupInput)).toEqual(
       {
         status: "protected",

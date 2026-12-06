@@ -6,7 +6,7 @@ import { snapshotHash } from "#migration/profile-import.ts";
 import { mergeCatalogIdentity } from "./catalog.ts";
 import {
   MovieReleaseDateSchema,
-  SeriesStatusSchema,
+  type SeriesStatusSchema,
   type MovieReleaseDate,
 } from "#shared/household/calendar.ts";
 
@@ -106,7 +106,7 @@ async function persistVersionedCatalog(
     ),
     ...(input.seriesStatus === undefined
       ? {}
-      : { seriesStatus: SeriesStatusSchema.parse(input.seriesStatus) }),
+      : { seriesStatus: input.seriesStatus }),
   };
   const item =
     current ??

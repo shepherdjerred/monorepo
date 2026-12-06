@@ -173,15 +173,6 @@ export async function archiveCaptionFixture(
       planId: z.uuid().parse(command.nativeRecoveryId),
       operationId: z.uuid().parse(command.operationId),
     };
-    const execution = () => {
-      const observed = { wall: Date.now(), monotonic: performance.now() };
-      const current = testCompensationExecution();
-      return {
-        ...current,
-        observed,
-        checkpoint: () => current.checkpoint("archive-caption"),
-      };
-    };
     const preparedPlan = await db.nativeRecoveryPlan.findUniqueOrThrow({
       where: { id: input.planId },
     });
@@ -190,7 +181,10 @@ export async function archiveCaptionFixture(
       NativeStoredScopeSchema.parse(preparedPlan.scope),
     );
     const observer = paired.observe;
-    const files = createNativeArchiveFileActivities(f.context, execution);
+    const files = createNativeArchiveFileActivities(
+      f.context,
+      archiveCaptionExecution,
+    );
     await observer(input);
     await files.prepareNativeArchiveFiles(input);
     const plan = await db.nativeRecoveryPlan.findUniqueOrThrow({
@@ -228,4 +222,14 @@ export async function archiveCaptionFixture(
     await rm(caption.f.file.directory, { recursive: true, force: true });
     throw error;
   }
+}
+
+function archiveCaptionExecution() {
+  const observed = { wall: Date.now(), monotonic: performance.now() };
+  const current = testCompensationExecution();
+  return {
+    ...current,
+    observed,
+    checkpoint: () => current.checkpoint("archive-caption"),
+  };
 }

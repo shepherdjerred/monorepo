@@ -139,11 +139,9 @@ export class BuildWorkspace {
       this.file(path.join(files.parts, "parts.json")),
       `${JSON.stringify(index)}\n`,
     );
-    if (merged === undefined) {
-      await rm(this.file(files.single), { force: true });
-    } else {
-      await Bun.write(this.file(files.single), merged);
-    }
+    await (merged === undefined
+      ? rm(this.file(files.single), { force: true })
+      : Bun.write(this.file(files.single), merged));
   }
 
   /** The frozen box as pasteable parts (tiles when it was snapshotted in tiles). */

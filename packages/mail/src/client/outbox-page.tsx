@@ -167,8 +167,9 @@ export function OutboxPage({
   const messagesQuery = useAdminMessages(filter);
   const overview = Loaded.fromQuery(overviewQuery);
   const messages = Loaded.fromQuery(messagesQuery);
+  const { map: mapLoaded } = Loaded;
   const figures = Loaded.getOrElse(
-    Loaded.map(overview, buildOutboxFigures),
+    mapLoaded(overview, buildOutboxFigures),
     null,
   );
   function retry() {
@@ -187,7 +188,7 @@ export function OutboxPage({
   });
 
   const totalCount = Loaded.getOrElse(
-    Loaded.map(messages, (data) => data.total),
+    mapLoaded(messages, (data) => data.total),
     undefined,
   );
   const countLabel =

@@ -335,10 +335,12 @@ export function regionInSite(
   return { world: site.world, min, max };
 }
 
+function fmtPos(p: BlockPos): string {
+  return `${p.x.toString()},${p.y.toString()},${p.z.toString()}`;
+}
+
 function fmtBox(box: { min: BlockPos; max: BlockPos }): string {
-  const pos = (p: BlockPos): string =>
-    `${p.x.toString()},${p.y.toString()},${p.z.toString()}`;
-  return `${pos(box.min)} → ${pos(box.max)}`;
+  return `${fmtPos(box.min)} → ${fmtPos(box.max)}`;
 }
 
 /** True when nothing beyond the default contact sheet (and hero) was asked for. */

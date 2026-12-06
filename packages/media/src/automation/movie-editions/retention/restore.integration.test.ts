@@ -471,9 +471,9 @@ test.each(["sdk", "generation", "bytes"] as const)(
             },
           }
         : context;
-    if (change === "sdk")
-      await expect(restoreMovieFilesV4(active, input)).rejects.toBe(expiry);
-    else await expect(restoreMovieFilesV4(active, input)).rejects.toThrow();
+    await (change === "sdk"
+      ? expect(restoreMovieFilesV4(active, input)).rejects.toBe(expiry)
+      : expect(restoreMovieFilesV4(active, input)).rejects.toThrow());
     expect(expired).toBe(change === "sdk");
     expect(await state(f, decisionId)).toEqual(before);
     expect(await quarantinedFiles(f, decisionId)).toEqual(retained);

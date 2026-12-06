@@ -314,13 +314,12 @@ test.each(["missing_archive", "corrupt_playback"] as const)(
   "cleanup protects %s evidence without claiming a successful deletion",
   async (condition) => {
     const f = await fixture();
-    if (condition === "missing_archive")
-      await rm(workerFilePath(f.context, f.old.path));
-    else
-      await writeFile(
-        nodePath.join(f.roots.library, f.entry.libraryPath),
-        "Unexpected current file",
-      );
+    await (condition === "missing_archive"
+      ? rm(workerFilePath(f.context, f.old.path))
+      : writeFile(
+          nodePath.join(f.roots.library, f.entry.libraryPath),
+          "Unexpected current file",
+        ));
     expect(await f.activities.cleanupSupersededMediaFile(f.input)).toEqual({
       status: "protected",
       reason:

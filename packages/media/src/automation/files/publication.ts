@@ -377,15 +377,14 @@ export async function commitPublication(input: {
       version: { increment: 1 },
     },
   });
-  if (scope === undefined)
-    await mirrorDefaultAvailability(tx, entry.mediaIds, "importing");
-  else
-    await tx.mediaIntent.update({
-      where: {
-        mediaId_edition: { mediaId: scope.mediaId, edition: scope.edition },
-      },
-      data: { availability: "importing" },
-    });
+  await (scope === undefined
+    ? mirrorDefaultAvailability(tx, entry.mediaIds, "importing")
+    : tx.mediaIntent.update({
+        where: {
+          mediaId_edition: { mediaId: scope.mediaId, edition: scope.edition },
+        },
+        data: { availability: "importing" },
+      }));
   await tx.applicationEvent.createMany({
     data: entry.mediaIds.map((mediaId) => ({
       mediaId,

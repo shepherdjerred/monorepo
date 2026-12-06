@@ -5,34 +5,13 @@
     }
   },
   "scripts/argocd/argocd.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
-    "@typescript-eslint/no-deprecated": {
-      "count": 5
-    },
-    "@typescript-eslint/no-shadow": {
-      "count": 4
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-template-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
-    "@typescript-eslint/switch-exhaustiveness-check": {
-      "count": 1
-    },
     "complexity": {
       "count": 6
     },
     "custom-rules/no-parent-imports": {
+      "count": 5
+    },
+    "custom-rules/no-relative-packages": {
       "count": 5
     },
     "custom-rules/no-type-guards": {
@@ -40,9 +19,6 @@
     },
     "custom-rules/prefer-zod-validation": {
       "count": 1
-    },
-    "import/no-relative-packages": {
-      "count": 5
     },
     "max-depth": {
       "count": 1
@@ -53,17 +29,38 @@
     "max-params": {
       "count": 11
     },
+    "no-shadow": {
+      "count": 4
+    },
     "sonarjs/cognitive-complexity": {
       "count": 7
+    },
+    "typescript/no-base-to-string": {
+      "count": 1
+    },
+    "typescript/no-deprecated": {
+      "count": 5
+    },
+    "typescript/no-unnecessary-condition": {
+      "count": 1
+    },
+    "typescript/no-unnecessary-template-expression": {
+      "count": 1
+    },
+    "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    },
+    "typescript/restrict-template-expressions": {
+      "count": 1
+    },
+    "typescript/switch-exhaustiveness-check": {
+      "count": 1
     },
     "unicorn/no-array-callback-reference": {
       "count": 1
     },
     "unicorn/no-await-expression-member": {
       "count": 10
-    },
-    "unicorn/prefer-simple-condition-first": {
-      "count": 8
     },
     "unicorn/prefer-type-error": {
       "count": 1

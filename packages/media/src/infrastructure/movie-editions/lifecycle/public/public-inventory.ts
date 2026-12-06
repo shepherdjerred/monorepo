@@ -29,7 +29,7 @@ export async function movieOperationalAdmissionV4(
   });
   budget.consume(personal);
   const facts = {
-    recoveryHeld: hold !== null && hold.releasedAt === null,
+    recoveryHeld: hold?.releasedAt === null,
     personalDemand: personal > 0,
   };
   const reservation = await tx.acquisitionReservation.findUnique({

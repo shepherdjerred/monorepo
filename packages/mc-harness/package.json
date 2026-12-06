@@ -32,7 +32,7 @@
     "build": "bun build src/daemon/main.ts src/build/cli.ts --target=bun --outdir=dist --external=sharp",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test evals/test",
-    "lint": "bunx eslint --cache . && check-architecture",
+    "lint": "oxlint-run . && check-architecture",
     "daemon": "bun run src/daemon/main.ts",
     "gen-registry": "bun run scripts/gen-registry.ts",
     "evals": "bun evals/run.ts",
@@ -51,11 +51,9 @@
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@typescript/native": "npm:typescript@7.0.2",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"
   }

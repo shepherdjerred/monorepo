@@ -385,21 +385,20 @@ export async function executePublicationInverse(
 ): Promise<void> {
   const { entry, descriptor } = action;
   if (descriptor.subtitleId === null) {
-    if (entry.previousChecksum === null)
-      await files.quarantine({
-        operationId: descriptor.operationId,
-        quarantineId: entry.assetId,
-        libraryPath: entry.libraryPath,
-        sha256: entry.checksum,
-      });
-    else
-      await files.rollbackImport({
-        operationId: entry.operationId,
-        rollbackOperationId: descriptor.operationId,
-        libraryPath: entry.libraryPath,
-        sha256: entry.checksum,
-        previousSha256: entry.previousChecksum,
-      });
+    await (entry.previousChecksum === null
+      ? files.quarantine({
+          operationId: descriptor.operationId,
+          quarantineId: entry.assetId,
+          libraryPath: entry.libraryPath,
+          sha256: entry.checksum,
+        })
+      : files.rollbackImport({
+          operationId: entry.operationId,
+          rollbackOperationId: descriptor.operationId,
+          libraryPath: entry.libraryPath,
+          sha256: entry.checksum,
+          previousSha256: entry.previousChecksum,
+        }));
   } else {
     const sidecar = entry.previousSidecars.find(
       (item) => item.subtitleId === descriptor.subtitleId,

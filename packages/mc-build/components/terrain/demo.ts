@@ -7,7 +7,7 @@ import {
 } from "@shepherdjerred/mc-build/components/terrain/index.ts";
 
 /** A 64×64 valley: noise hills, a ridged peak, a river to the sea, a path. */
-export default ((ctx) => {
+const build = ((ctx) => {
   const SEA = 4;
   const field = heightfield({
     x: 0,
@@ -49,3 +49,5 @@ export default ((ctx) => {
     width: 3,
   });
 }) satisfies BuildProgram;
+
+export default build;

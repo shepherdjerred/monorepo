@@ -68,11 +68,11 @@ export function movieLibraryParentV2FromReceipt(
     request: scope.request,
   });
   const association = plexAssociation(selection.networkEvidence, asset);
-  const ReferenceSchema =
+  const referenceParser =
     passiveRegistrationApproval(scope.request, file) === undefined
       ? MovieLibraryReferenceV2Schema
       : MoviePassiveLibraryReferenceV1Schema;
-  const reference = ReferenceSchema.parse({
+  const reference = referenceParser.parse({
     kind: "movie_library_adoption_v2",
     scope: asset.scope,
     receiptId: receipt.id,

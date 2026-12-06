@@ -2,7 +2,7 @@ import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
 import { house } from "@shepherdjerred/mc-build/components/house/index.ts";
 
 /** Six seeded houses on one street: no two share massing, roof or palette. */
-export default ((ctx) => {
+const build = ((ctx) => {
   ctx.fill({ x: 0, y: 0, z: 0, w: 72, h: 1, d: 44 }, "grass_block");
   const styles = [
     "medieval",
@@ -22,3 +22,5 @@ export default ((ctx) => {
     });
   });
 }) satisfies BuildProgram;
+
+export default build;

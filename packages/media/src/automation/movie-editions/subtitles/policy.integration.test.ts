@@ -474,14 +474,13 @@ test.each(["policy", "requester"] as const)(
       },
     });
     const lookup = findMovieSubtitlesV4(f.context, target, p.sources);
-    if (change === "policy")
-      await expect(lookup).rejects.toMatchObject({
-        reason: "subtitle_target_changed",
-      });
-    else
-      await expect(lookup).rejects.toMatchObject({
-        code: "movie_edition_choice_changed",
-      });
+    await (change === "policy"
+      ? expect(lookup).rejects.toMatchObject({
+          reason: "subtitle_target_changed",
+        })
+      : expect(lookup).rejects.toMatchObject({
+          code: "movie_edition_choice_changed",
+        }));
     expect(p.calls.some((url) => url.pathname.endsWith("/download"))).toBe(
       false,
     );

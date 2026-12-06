@@ -381,7 +381,8 @@ export async function removeEntry(
       libraryPath: file.libraryPath,
       sha256: file.checksum,
     };
-    if (purge) await operations.purge(descriptor);
-    else await operations.quarantine(descriptor);
+    await (purge
+      ? operations.purge(descriptor)
+      : operations.quarantine(descriptor));
   }
 }

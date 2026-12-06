@@ -1,6 +1,5 @@
 import {
   CATALOG_MAX_PAGE,
-  CatalogFeedSchema,
   type CatalogFeed,
 } from "#shared/catalog/contract.ts";
 
@@ -31,7 +30,6 @@ export class CatalogFeedCache<Page> {
   ) {}
 
   async get(feed: CatalogFeed, page: number): Promise<Page> {
-    CatalogFeedSchema.parse(feed);
     if (!Number.isInteger(page) || page < 1 || page > CATALOG_MAX_PAGE)
       throw new Error("Catalog feed page is outside the cached range");
     const key = `${feed}:${String(page)}`;
