@@ -88,47 +88,43 @@ for (const entrypoint of [
 }
 
 const docsHtml = await Bun.file(`${docsTarget}/index.html`).text();
-if (!docsHtml.includes('src="/docs/posthog-bootstrap.js"')) {
+if (!docsHtml.includes('src="/docs/analytics-bootstrap.js"')) {
   throw new Error(
-    `${docsTarget}/index.html does not load the shared PostHog bootstrap`,
+    `${docsTarget}/index.html does not load the shared first-party analytics bootstrap`,
   );
 }
 
-function docsPosthogAttr(attribute: string): string | undefined {
+function docsAnalyticsAttr(attribute: string): string | undefined {
   return new RegExp(`${attribute}="([^"]*)"`).exec(docsHtml)?.[1];
 }
 
-// posthog-bootstrap.js silently no-ops on an invalid dataset value (see
-// packages/scout-for-lol/packages/frontend/public/posthog-bootstrap.js), so
+// analytics-bootstrap.js silently no-ops on an invalid dataset value (see
+// packages/scout-for-lol/packages/frontend/public/analytics-bootstrap.js), so
 // checking attribute *names* alone would let a broken env value ship a build
 // that passes verification but never actually captures analytics.
-const docsApiHost = docsPosthogAttr("data-posthog-api-host");
-if (docsApiHost !== "https://j.sjer.red") {
+const docsIngestHost = docsAnalyticsAttr("data-analytics-ingest-host");
+if (docsIngestHost !== "https://t.sjer.red") {
   throw new Error(
-    `${docsTarget}/index.html must set data-posthog-api-host to the managed PostHog proxy host, got ${String(docsApiHost)}`,
+    `${docsTarget}/index.html must set data-analytics-ingest-host to the first-party ingest host, got ${String(docsIngestHost)}`,
   );
 }
-const docsAssetHost = docsPosthogAttr("data-posthog-asset-host");
-if (docsAssetHost !== "https://j.sjer.red") {
+const docsCaptureFriction = docsAnalyticsAttr(
+  "data-analytics-capture-friction",
+);
+if (docsCaptureFriction !== "true" && docsCaptureFriction !== "false") {
   throw new Error(
-    `${docsTarget}/index.html must set data-posthog-asset-host to the managed PostHog proxy host, got ${String(docsAssetHost)}`,
-  );
-}
-const docsSessionReplay = docsPosthogAttr("data-posthog-session-replay");
-if (docsSessionReplay !== "true" && docsSessionReplay !== "false") {
-  throw new Error(
-    `${docsTarget}/index.html must set data-posthog-session-replay to "true" or "false", got ${String(docsSessionReplay)}`,
+    `${docsTarget}/index.html must set data-analytics-capture-friction to "true" or "false", got ${String(docsCaptureFriction)}`,
   );
 }
 for (const attribute of [
-  "data-posthog-project-token",
-  "data-posthog-site-key",
-  "data-posthog-site-domain",
+  "data-analytics-project-token",
+  "data-analytics-site-key",
+  "data-analytics-site-domain",
 ]) {
-  const value = docsPosthogAttr(attribute);
+  const value = docsAnalyticsAttr(attribute);
   if (value === undefined || value.length === 0) {
     throw new Error(
-      `${docsTarget}/index.html must set a non-empty ${attribute} for PostHog`,
+      `${docsTarget}/index.html must set a non-empty ${attribute} for analytics`,
     );
   }
 }

@@ -1,4 +1,8 @@
 import type { Link } from "@shepherdjerred/ops-model/snapshot.ts";
+import {
+  analyticsSiteUrl,
+  analyticsUrl,
+} from "@shepherdjerred/ops-model/tool-links.ts";
 import { errorLogQuery } from "@shepherdjerred/ops-clients/loki.ts";
 
 /** Tailnet hosts of the drill-down tools (see the homelab TailscaleIngress hosts). */
@@ -117,6 +121,14 @@ export function alertmanagerLink(alertname: string): Link {
     kind: "native",
     label: "Alertmanager",
     url: `${ALERTMANAGER_URL}/#/alerts?filter=${filter}`,
+  };
+}
+
+export function analyticsWebLink(siteKey?: string): Link {
+  return {
+    kind: "posthog",
+    label: "Web analytics",
+    url: siteKey === undefined ? analyticsUrl() : analyticsSiteUrl(siteKey),
   };
 }
 

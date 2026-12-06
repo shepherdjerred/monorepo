@@ -22,6 +22,7 @@ import {
 import { SCOUT_GATEWAY_APP_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/gateway.ts";
 import { SCOUT_ACTIVITY_WORKER_APP_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/activity-worker.ts";
 import { SCOUT_TEMPORAL_METRICS_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/temporal-metrics.ts";
+import { ANALYTICS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 export type Stage = "prod" | "beta";
 
@@ -47,6 +48,11 @@ function scoutRuntimeEgressRules(stage: Stage) {
     seaweedfsEgress(),
     // First-party Flags evaluation (flags.flags.svc.cluster.local:7361)
     flagsEgress(),
+    // First-party analytics ingest (analytics-ingest.analytics.svc.cluster.local:7461)
+    {
+      to: [ANALYTICS_INGEST_ENDPOINT.peer()],
+      ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],
+    },
     // In-namespace PostgreSQL (scout-<stage>-postgresql:5432)
     postgresEgress(`scout-${stage}-postgresql`),
     // Temporal gRPC for the stage-local competition dispatcher and the

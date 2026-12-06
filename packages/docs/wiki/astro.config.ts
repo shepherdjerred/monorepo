@@ -1,13 +1,26 @@
+import { readFileSync } from "node:fs";
 import { satteri } from "@astrojs/markdown-satteri";
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import { z } from "astro/zod";
 import mermaid from "astro-mermaid";
 
 import { wikiLinksPlugin } from "./src/lib/wiki-links.ts";
 import { wikiRedirects } from "./src/lib/wiki-redirects.ts";
 
 const wikiRoot = new URL("./", import.meta.url).pathname;
+const analyticsRegistry = z
+  .object({ projectToken: z.string().min(1) })
+  .parse(
+    JSON.parse(
+      readFileSync(
+        new URL("../../../config/analytics-sites.json", import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
+const analyticsProjectToken = analyticsRegistry.projectToken;
 
 export default defineConfig({
   // Starlight 0.43 stopped forcing `:where()` scoping; keep the specificity
@@ -57,7 +70,14 @@ export default defineConfig({
         },
         {
           tag: "script",
-          attrs: { src: "/posthog.js", defer: true },
+          attrs: {
+            defer: true,
+            src: "https://t.sjer.red/t.js",
+            "data-site": "wiki",
+            "data-token": analyticsProjectToken,
+            "data-ingest": "https://t.sjer.red",
+            "data-allowed-hosts": "wiki.sjer.red",
+          },
         },
       ],
       editLink: {

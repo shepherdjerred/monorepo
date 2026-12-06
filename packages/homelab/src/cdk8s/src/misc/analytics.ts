@@ -2,18 +2,24 @@ import { z } from "zod";
 import analyticsRegistryJson from "@shepherdjerred/monorepo/config/analytics-sites.json" with { type: "json" };
 
 const AnalyticsRegistrySchema = z.object({
-  provider: z.literal("posthog"),
+  provider: z.literal("first-party"),
   projectToken: z.string().min(1),
-  apiHost: z.url(),
+  ingestHost: z.url(),
+  internalIngestUrl: z.url(),
   sites: z.array(
     z.object({ key: z.string().min(1), hostname: z.string().min(1) }),
   ),
 });
 
-/** The shared PostHog capture destination for server-side events that belong to no site. */
+/** The shared first-party analytics capture destination for in-cluster server-side events. */
 export function analyticsCaptureDestination() {
   const registry = AnalyticsRegistrySchema.parse(analyticsRegistryJson);
-  return { projectToken: registry.projectToken, apiHost: registry.apiHost };
+  return {
+    projectToken: registry.projectToken,
+    apiHost: registry.internalIngestUrl,
+    ingestHost: registry.ingestHost,
+    internalIngestUrl: registry.internalIngestUrl,
+  };
 }
 
 /** Public capture bootstrap shared by hosted applications; never an operator API key. */
@@ -25,7 +31,9 @@ export function siteAnalyticsConfiguration(siteKey: string) {
   }
   return {
     projectToken: registry.projectToken,
-    apiHost: registry.apiHost,
+    apiHost: registry.internalIngestUrl,
+    ingestHost: registry.ingestHost,
+    internalIngestUrl: registry.internalIngestUrl,
     siteKey: site.key,
     siteHostname: site.hostname,
   };

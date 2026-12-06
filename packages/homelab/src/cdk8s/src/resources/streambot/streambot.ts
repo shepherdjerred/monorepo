@@ -228,13 +228,13 @@ export function createStreambotDeployment(
             ),
             VIDEOS_DIR: EnvValue.fromValue("/data/videos"),
             MEDIA_DIRS: EnvValue.fromValue("/media/movies,/media/tv"),
-            // Public PostHog capture destination for pseudonymous usage events; whether events are
-            // sent is the feature flag `streambot-usage-analytics-enabled`.
+            // In-cluster first-party analytics capture destination for pseudonymous usage events;
+            // whether events are sent is the feature flag `streambot-usage-analytics-enabled`.
             POSTHOG_PROJECT_TOKEN: EnvValue.fromValue(
               analyticsCaptureDestination().projectToken,
             ),
             POSTHOG_API_HOST: EnvValue.fromValue(
-              analyticsCaptureDestination().apiHost,
+              analyticsCaptureDestination().internalIngestUrl,
             ),
             // Resume state and durable media history live on the persistent volume mounted at /state.
             STATE_DIR: EnvValue.fromValue("/state"),

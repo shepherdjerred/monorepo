@@ -13,10 +13,10 @@ public record AnalyticsBootstrap(URI host, String projectToken, String stage) {
         || host.getQuery() != null
         || host.getFragment() != null
         || !"".equals(host.getPath())) {
-      throw new IllegalArgumentException("Invalid PostHog ingestion host");
+      throw new IllegalArgumentException("Invalid analytics ingestion host");
     }
     if (!projectToken.matches("phc_[A-Za-z0-9]+"))
-      throw new IllegalArgumentException("Invalid PostHog project token");
+      throw new IllegalArgumentException("Invalid analytics project token");
     if (!"prod".equals(stage) && !"beta".equals(stage))
       throw new IllegalArgumentException("Invalid analytics deployment stage");
   }

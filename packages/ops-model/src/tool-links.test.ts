@@ -3,6 +3,11 @@ import {
   APP_HOSTS,
   CONSOLE_LINKS,
   TOOL_HOSTS,
+  analyticsDashboardUrl,
+  analyticsEventsUrl,
+  analyticsLink,
+  analyticsSiteUrl,
+  analyticsUrl,
   argocdApplicationLink,
   chartmuseumChartLink,
   githubCommitLink,
@@ -51,6 +56,27 @@ describe("tool links", () => {
     expect(CONSOLE_LINKS.find((link) => link.id === "posthog")?.url).toBe(
       "https://us.posthog.com/project/549883",
     );
+    expect(CONSOLE_LINKS.find((link) => link.id === "analytics")).toEqual({
+      id: "analytics",
+      label: "Analytics",
+      url: "https://analytics.tailnet-1a49.ts.net",
+      group: "Apps",
+    });
+    expect(analyticsUrl()).toBe("https://analytics.tailnet-1a49.ts.net/");
+    expect(analyticsDashboardUrl("storm-product")).toBe(
+      "https://analytics.tailnet-1a49.ts.net/dashboards/storm-product",
+    );
+    expect(analyticsSiteUrl("scout-prod")).toBe(
+      "https://analytics.tailnet-1a49.ts.net/dashboards/website-metrics?siteKey=scout-prod",
+    );
+    expect(analyticsEventsUrl("ts-mc")).toBe(
+      "https://analytics.tailnet-1a49.ts.net/events?siteKey=ts-mc",
+    );
+    expect(analyticsLink("Web analytics", "events")).toEqual({
+      kind: "posthog",
+      label: "Web analytics",
+      url: "https://analytics.tailnet-1a49.ts.net/events",
+    });
     expect(CONSOLE_LINKS.find((link) => link.id === "mail")).toEqual({
       id: "mail",
       label: "Mail",
@@ -94,6 +120,7 @@ describe("tool links", () => {
   it("produces schema-valid links", () => {
     for (const link of [
       githubCommitLink("a".repeat(40)),
+      analyticsLink(),
       argocdApplicationLink("scout-prod"),
       chartmuseumChartLink("arcade", "1.0.0+abc"),
       hubReportsLink(),

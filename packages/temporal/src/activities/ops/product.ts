@@ -3,9 +3,14 @@ import type {
   TopPage,
 } from "@shepherdjerred/ops-clients/posthog.ts";
 import type { PrometheusSample } from "@shepherdjerred/ops-clients/prometheus.ts";
+import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
-import { metricsLink, POSTHOG_PROJECT_URL } from "./ops-links.ts";
+import {
+  analyticsWebLink,
+  metricsLink,
+  POSTHOG_PROJECT_URL,
+} from "./ops-links.ts";
 import {
   metric,
   serviceForNamespace,
@@ -95,20 +100,32 @@ export function mapPostHog(
   sites: readonly SitePageviews[],
   topPages: readonly TopPage[],
   context: OpsContext,
+  options?: { firstPartyAnalytics?: boolean },
 ): OpsCollection {
-  const bySite = new Map<string, { pageviews: number; hosts: Set<string> }>();
+  const firstPartyAnalytics = options?.firstPartyAnalytics ?? true;
+  const bySite = new Map<
+    string,
+    { pageviews: number; hosts: Set<string>; hasSiteKey: boolean }
+  >();
   for (const row of sites) {
     const key = row.siteKey ?? row.host;
-    const entry = bySite.get(key) ?? { pageviews: 0, hosts: new Set<string>() };
+    const entry = bySite.get(key) ?? {
+      pageviews: 0,
+      hosts: new Set<string>(),
+      hasSiteKey: row.siteKey !== undefined,
+    };
     entry.pageviews += row.pageviews;
     entry.hosts.add(row.host);
+    if (row.siteKey !== undefined) {
+      entry.hasSiteKey = true;
+    }
     bySite.set(key, entry);
   }
   // Every catalogued site gets a signal, so a site with no traffic shows up.
   for (const service of context.services.services) {
     for (const site of service.analyticsSites) {
       if (!bySite.has(site)) {
-        bySite.set(site, { pageviews: 0, hosts: new Set() });
+        bySite.set(site, { pageviews: 0, hosts: new Set(), hasSiteKey: true });
       }
     }
   }
@@ -138,11 +155,13 @@ export function mapPostHog(
           ...(hosts.length === 0 ? {} : { hosts: hosts.join(", ") }),
         },
         links: [
-          {
-            kind: "posthog",
-            label: "Web analytics",
-            url: `${POSTHOG_PROJECT_URL}/web`,
-          },
+          firstPartyAnalytics
+            ? analyticsWebLink(entry.hasSiteKey ? site : undefined)
+            : {
+                kind: "posthog",
+                label: "Web analytics",
+                url: `${POSTHOG_PROJECT_URL}/web`,
+              },
         ],
       };
     });
@@ -160,4 +179,24 @@ export function mapPostHog(
     ],
     changes: [],
   };
+}
+
+/** Map a first-party `opsFacet` response into ops signals and headline metrics. */
+export function mapAnalyticsFacet(
+  facet: PostHogFacet,
+  context: OpsContext,
+): OpsCollection {
+  const sitePageviews: SitePageviews[] = facet.sites.map((site) => ({
+    siteKey: site.siteKey ?? undefined,
+    host: site.host,
+    pageviews: site.pageviews24h,
+  }));
+  const topPages: TopPage[] = facet.topPages.map((page) => ({
+    host: page.host,
+    path: page.path,
+    pageviews: page.pageviews24h,
+  }));
+  return mapPostHog(sitePageviews, topPages, context, {
+    firstPartyAnalytics: true,
+  });
 }

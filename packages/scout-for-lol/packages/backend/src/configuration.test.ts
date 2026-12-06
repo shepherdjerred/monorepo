@@ -111,7 +111,7 @@ describe("resolveEnvironment", () => {
 describe("parseProductAnalyticsConfiguration", () => {
   const complete = {
     projectToken: "phc_test",
-    apiHost: "https://us.i.posthog.com",
+    apiHost: "http://analytics-ingest.analytics.svc.cluster.local:7461",
     siteKey: "scout-beta",
     siteHostname: "beta.scout-for-lol.com",
   };
@@ -128,7 +128,7 @@ describe("parseProductAnalyticsConfiguration", () => {
           ...complete,
           projectToken: undefined,
         }),
-      ).toThrow(/Complete PostHog configuration/);
+      ).toThrow(/Complete analytics configuration/);
     },
   );
 

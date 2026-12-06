@@ -89,10 +89,13 @@ test("The Storm stays continuously available as the default router backend", () 
   );
 });
 
-test("Storm analytics uses the shared direct capture bootstrap and production stage", () => {
+test("Storm analytics uses the shared in-cluster capture bootstrap and production stage", () => {
   const env = z.record(z.string(), z.unknown()).parse(tsmcValues()["extraEnv"]);
   const analytics = siteAnalyticsConfiguration("ts-mc");
-  expect(env["POSTHOG_API_HOST"]).toBe(analytics.apiHost);
+  expect(env["POSTHOG_API_HOST"]).toBe(
+    "http://analytics-ingest.analytics.svc.cluster.local:7461",
+  );
+  expect(env["POSTHOG_API_HOST"]).toBe(analytics.internalIngestUrl);
   expect(env["POSTHOG_PROJECT_TOKEN"] === analytics.projectToken).toBe(true);
   expect(env["FLAGS_URL"]).toBe("http://flags.flags.svc.cluster.local:7361");
   expect(env["FLAGS_DEPLOYMENT"]).toBe("minecraft/tsmc");

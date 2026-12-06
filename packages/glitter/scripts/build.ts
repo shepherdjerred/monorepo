@@ -19,10 +19,6 @@ await Bun.write(
   await Bun.file(new URL("index.html", publicRoot)).text(),
 );
 await Bun.write(
-  new URL("posthog.js", distRoot),
-  await Bun.file(new URL("posthog.js", publicRoot)).text(),
-);
-await Bun.write(
   new URL("link-layout.js", distRoot),
   await Bun.file(new URL("link-layout.js", publicRoot)).text(),
 );

@@ -3,6 +3,7 @@ import type {
   ChangeEventInput,
   SignalInput,
 } from "@shepherdjerred/ops-model/snapshot.ts";
+import { analyticsSiteUrl } from "@shepherdjerred/ops-model/tool-links.ts";
 
 import { ago } from "#test-fixtures/ops-snapshot";
 import {
@@ -194,7 +195,7 @@ export function productSignals(): SignalInput[] {
         {
           kind: "posthog",
           label: "Web analytics",
-          url: "https://us.posthog.com/project/549883/web",
+          url: analyticsSiteUrl(site),
         },
       ],
     };

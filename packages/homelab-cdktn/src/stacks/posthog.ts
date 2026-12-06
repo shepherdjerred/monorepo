@@ -38,7 +38,7 @@ const AnalyticsRegistrySchema = z.looseObject({
     z.looseObject({
       hostname: z.string(),
       aliases: z.array(z.string()).optional(),
-      sessionReplay: z.boolean(),
+      sessionReplay: z.boolean().optional(),
     }),
   ),
 });
@@ -240,7 +240,7 @@ export class PosthogStack extends HomelabStack {
       heatmapsOptIn: true,
       projectId: PROJECT_ID,
       recordingDomains: ANALYTICS_SITES.filter(
-        (site) => site.sessionReplay,
+        (site) => site.sessionReplay ?? true,
       ).flatMap((site) => origins(site)),
       sessionRecordingOptIn: true,
       testAccountFilters: Fn.jsonencode([

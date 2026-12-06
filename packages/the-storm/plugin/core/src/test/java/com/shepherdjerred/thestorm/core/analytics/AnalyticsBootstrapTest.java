@@ -13,7 +13,7 @@ final class AnalyticsBootstrapTest {
             AnalyticsBootstrap.fromEnvironment(
                     Map.of(
                         "POSTHOG_API_HOST",
-                        "https://posthog.example.com",
+                        "http://analytics-ingest.analytics.svc.cluster.local:7461",
                         "POSTHOG_PROJECT_TOKEN",
                         "phc_test123",
                         "FLAGS_DEPLOYMENT",
@@ -24,7 +24,7 @@ final class AnalyticsBootstrapTest {
             AnalyticsBootstrap.fromEnvironment(
                     Map.of(
                         "POSTHOG_API_HOST",
-                        "https://posthog.example.com",
+                        "http://analytics-ingest.analytics.svc.cluster.local:7461",
                         "POSTHOG_PROJECT_TOKEN",
                         "phc_test123",
                         "FLAGS_DEPLOYMENT",
@@ -35,7 +35,7 @@ final class AnalyticsBootstrapTest {
             AnalyticsBootstrap.fromEnvironment(
                     Map.of(
                         "POSTHOG_API_HOST",
-                        "https://posthog.example.com",
+                        "http://analytics-ingest.analytics.svc.cluster.local:7461",
                         "POSTHOG_PROJECT_TOKEN",
                         "phc_test123",
                         "FLAGS_DEPLOYMENT",
@@ -46,7 +46,7 @@ final class AnalyticsBootstrapTest {
             AnalyticsBootstrap.fromEnvironment(
                     Map.of(
                         "POSTHOG_API_HOST",
-                        "https://posthog.example.com",
+                        "http://analytics-ingest.analytics.svc.cluster.local:7461",
                         "POSTHOG_PROJECT_TOKEN",
                         "phc_test123",
                         "FLAGS_DEPLOYMENT",

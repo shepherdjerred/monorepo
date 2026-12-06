@@ -6,6 +6,7 @@ import {
 import {
   ActivityIcon,
   AlertOctagonIcon,
+  BarChart3Icon,
   BellRingIcon,
   ChartLineIcon,
   ClapperboardIcon,
@@ -42,6 +43,7 @@ export type ExternalEntry = {
  * `CONSOLE_LINKS` cannot appear without one.
  */
 const ICONS: Readonly<Record<string, LucideIcon>> = {
+  analytics: BarChart3Icon,
   artifacts: PresentationIcon,
   delivery: RocketIcon,
   errors: AlertOctagonIcon,

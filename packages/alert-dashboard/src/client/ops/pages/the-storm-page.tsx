@@ -19,6 +19,7 @@ import type {
   Signal,
   SnapshotResponse,
 } from "@shepherdjerred/ops-model/snapshot.ts";
+import { analyticsDashboardUrl } from "@shepherdjerred/ops-model/tool-links.ts";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { RouterLink } from "@shepherdjerred/console-client";
 
@@ -298,6 +299,13 @@ export function TheStormPageView({
             kind: "native",
             label: "ts-mc.net",
             url: "https://ts-mc.net",
+          }}
+        />
+        <ExternalLinkButton
+          link={{
+            kind: "posthog",
+            label: "Storm analytics",
+            url: analyticsDashboardUrl("storm-product"),
           }}
         />
       </nav>

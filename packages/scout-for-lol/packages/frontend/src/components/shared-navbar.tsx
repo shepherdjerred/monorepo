@@ -11,11 +11,11 @@ import { GET_STARTED_CLICK_EVENT } from "#src/lib/marketing-constants.ts";
 import { APP_ORIGIN, DOCS_ORIGIN } from "#src/lib/marketing-constants.ts";
 
 function captureThemeChange(payload: ScoutThemeChangedPayload): void {
-  const posthog: unknown = Reflect.get(globalThis, "posthog");
-  if (typeof posthog !== "object" || posthog === null) return;
-  const capture: unknown = Reflect.get(posthog, "capture");
+  const analytics: unknown = Reflect.get(globalThis, "sjAnalytics");
+  if (typeof analytics !== "object" || analytics === null) return;
+  const capture: unknown = Reflect.get(analytics, "capture");
   if (typeof capture === "function") {
-    Reflect.apply(capture, posthog, ["theme_changed", payload]);
+    Reflect.apply(capture, analytics, ["theme_changed", payload]);
   }
 }
 

@@ -11,29 +11,25 @@ interface Props {
 }
 
 const { title, description, image, noindex } = Astro.props;
-const posthogProjectToken =
-  typeof import.meta.env["PUBLIC_POSTHOG_PROJECT_TOKEN"] === "string"
-    ? import.meta.env["PUBLIC_POSTHOG_PROJECT_TOKEN"]
+const analyticsProjectToken =
+  typeof import.meta.env["PUBLIC_ANALYTICS_PROJECT_TOKEN"] === "string"
+    ? import.meta.env["PUBLIC_ANALYTICS_PROJECT_TOKEN"]
     : undefined;
-const posthogApiHost =
-  typeof import.meta.env["PUBLIC_POSTHOG_API_HOST"] === "string"
-    ? import.meta.env["PUBLIC_POSTHOG_API_HOST"]
+const analyticsIngestHost =
+  typeof import.meta.env["PUBLIC_ANALYTICS_INGEST_HOST"] === "string"
+    ? import.meta.env["PUBLIC_ANALYTICS_INGEST_HOST"]
     : undefined;
-const posthogAssetHost =
-  typeof import.meta.env["PUBLIC_POSTHOG_ASSET_HOST"] === "string"
-    ? import.meta.env["PUBLIC_POSTHOG_ASSET_HOST"]
+const analyticsSiteKey =
+  typeof import.meta.env["PUBLIC_ANALYTICS_SITE_KEY"] === "string"
+    ? import.meta.env["PUBLIC_ANALYTICS_SITE_KEY"]
     : undefined;
-const posthogSiteKey =
-  typeof import.meta.env["PUBLIC_POSTHOG_SITE_KEY"] === "string"
-    ? import.meta.env["PUBLIC_POSTHOG_SITE_KEY"]
+const analyticsSiteDomain =
+  typeof import.meta.env["PUBLIC_ANALYTICS_SITE_DOMAIN"] === "string"
+    ? import.meta.env["PUBLIC_ANALYTICS_SITE_DOMAIN"]
     : undefined;
-const posthogSiteDomain =
-  typeof import.meta.env["PUBLIC_POSTHOG_SITE_DOMAIN"] === "string"
-    ? import.meta.env["PUBLIC_POSTHOG_SITE_DOMAIN"]
-    : undefined;
-const posthogSessionReplay =
-  typeof import.meta.env["PUBLIC_POSTHOG_SESSION_REPLAY"] === "string"
-    ? import.meta.env["PUBLIC_POSTHOG_SESSION_REPLAY"]
+const analyticsCaptureFriction =
+  typeof import.meta.env["PUBLIC_ANALYTICS_CAPTURE_FRICTION"] === "string"
+    ? import.meta.env["PUBLIC_ANALYTICS_CAPTURE_FRICTION"]
     : undefined;
 ---
 
@@ -50,13 +46,12 @@ const posthogSessionReplay =
     <script
       is:inline
       defer
-      src="/posthog-bootstrap.js"
-      data-posthog-project-token={posthogProjectToken}
-      data-posthog-api-host={posthogApiHost}
-      data-posthog-asset-host={posthogAssetHost}
-      data-posthog-site-key={posthogSiteKey}
-      data-posthog-site-domain={posthogSiteDomain}
-      data-posthog-session-replay={posthogSessionReplay}
+      src="/analytics-bootstrap.js"
+      data-analytics-project-token={analyticsProjectToken}
+      data-analytics-ingest-host={analyticsIngestHost}
+      data-analytics-site-key={analyticsSiteKey}
+      data-analytics-site-domain={analyticsSiteDomain}
+      data-analytics-capture-friction={analyticsCaptureFriction}
     ></script>
     <script>
       import { initializeBugsink } from "../lib/bugsink";

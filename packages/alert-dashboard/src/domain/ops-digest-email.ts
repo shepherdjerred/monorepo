@@ -70,7 +70,7 @@ const SOURCE_LABELS: Record<SourceId, string> = {
   tracker: "Tracker",
   experiments: "Experiments",
   bugsink: "Bugsink",
-  posthog: "PostHog",
+  posthog: "Analytics",
   probes: "Probes",
   logs: "Logs",
   traces: "Traces",

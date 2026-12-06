@@ -8,10 +8,10 @@ import {
   productAnalyticsFailuresTotal,
 } from "#src/metrics/product-analytics.ts";
 import { getErrorMessage } from "#src/utils/errors.ts";
+import { createAnalyticsNodeClient } from "@shepherdjerred/analytics-client/node";
 import type { ScoutDesktopEvent } from "@scout-for-lol/data";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { createHash } from "node:crypto";
-import { PostHog } from "posthog-node";
 
 const logger = createLogger("product-analytics");
 
@@ -218,30 +218,37 @@ function omitUndefinedProperties(
   return result;
 }
 
-function createPostHogTransport(
+function createAnalyticsTransport(
   analyticsConfiguration: ProductAnalyticsConfiguration,
 ): ProductAnalyticsTransport {
-  const client = new PostHog(analyticsConfiguration.projectToken, {
-    host: analyticsConfiguration.apiHost,
+  const client = createAnalyticsNodeClient({
+    ingestUrl: analyticsConfiguration.apiHost,
+    siteKey: analyticsConfiguration.siteKey,
+    writeToken: analyticsConfiguration.projectToken,
     // These captures originate from Discord gateway events and background
     // database/delivery workflows, never from an end-user request, and the
     // transport supplies no `$ip`. GeoIP would therefore describe this
     // backend's own egress location — one datacenter, identical on every
     // event — and label it as the guild's, which is worse than no geography.
     disableGeoip: true,
-    enableExceptionAutocapture: false,
     flushAt: 20,
-    flushInterval: 10_000,
-  });
-
-  client.on("error", (error: unknown) => {
-    productAnalyticsFailuresTotal.inc({ operation: "sdk" });
-    logger.error("PostHog SDK delivery error", getErrorMessage(error));
+    flushIntervalMs: 10_000,
+    onError: (error: unknown) => {
+      productAnalyticsFailuresTotal.inc({ operation: "sdk" });
+      logger.error("Analytics SDK delivery error", getErrorMessage(error));
+    },
   });
 
   return {
     capture(message) {
-      client.capture(message);
+      client.capture({
+        distinctId: message.distinctId,
+        event: message.event,
+        properties: message.properties,
+        disableGeoip: message.disableGeoip,
+        timestamp: message.timestamp,
+        insertId: message.uuid,
+      });
     },
     flush() {
       return client.flush();
@@ -274,7 +281,7 @@ export function createProductAnalytics(options: {
 
   const analyticsConfiguration = options.analyticsConfiguration;
   const transport =
-    options.transport ?? createPostHogTransport(analyticsConfiguration);
+    options.transport ?? createAnalyticsTransport(analyticsConfiguration);
 
   const capture = ({
     distinctId,
@@ -388,7 +395,7 @@ export function createProductAnalytics(options: {
       } catch (error) {
         productAnalyticsFailuresTotal.inc({ operation: "shutdown" });
         logger.error(
-          "Failed to flush PostHog product analytics during shutdown",
+          "Failed to flush product analytics during shutdown",
           getErrorMessage(error),
         );
       }
@@ -409,7 +416,7 @@ export function getProductAnalytics(): ProductAnalytics {
     } catch (error) {
       productAnalyticsFailuresTotal.inc({ operation: "initialize" });
       logger.error(
-        "Failed to initialize PostHog product analytics; analytics disabled",
+        "Failed to initialize product analytics; analytics disabled",
         getErrorMessage(error),
       );
       sharedProductAnalytics = createProductAnalytics({

@@ -7,6 +7,7 @@ import type {
   Metric,
   SnapshotResponse,
 } from "@shepherdjerred/ops-model/snapshot.ts";
+import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
 
 import { SeriesChart } from "#client/charts/series-chart.tsx";
@@ -17,6 +18,7 @@ import {
   snapshotQuery,
 } from "#client/ops/ops-api.ts";
 import {
+  ExternalLinkButton,
   MetricStrip,
   PageHeading,
   RangePicker,
@@ -123,6 +125,13 @@ export function ProductPageView({
   return (
     <>
       <PageHeading title="Product" meta="Web analytics & vitals">
+        <ExternalLinkButton
+          link={{
+            kind: "posthog",
+            label: "Analytics",
+            url: APP_HOSTS.analytics,
+          }}
+        />
         {productSection === null ? null : (
           <StatusGlyph severity={productSection.severity} />
         )}
@@ -171,9 +180,7 @@ export function ProductPageView({
         </div>
       </Section>
       {posthog === null ? (
-        <State kind="empty">
-          No PostHog analytics facet has been ingested yet.
-        </State>
+        <State kind="empty">No analytics facet has been ingested yet.</State>
       ) : (
         <ProductPostHogSections
           posthog={posthog}

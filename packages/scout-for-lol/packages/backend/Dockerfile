@@ -147,6 +147,7 @@ COPY --parents \
   packages/scout-for-lol/packages/domain \
   packages/scout-for-lol/packages/report \
   packages/scout-for-lol/packages/temporal \
+  packages/analytics-client \
   packages/config \
   packages/bugsink-config \
   packages/text \
