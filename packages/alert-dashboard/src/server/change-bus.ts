@@ -21,7 +21,7 @@ export class ChangeBus {
 
   publish(reason: Change["reason"]): void {
     this.#sequence += 1;
-    const change = ChangeSchema.parse({ sequence: this.#sequence, reason });
+    const change: Change = { sequence: this.#sequence, reason };
     for (const listener of this.#listeners) listener(change);
   }
 

@@ -144,6 +144,7 @@ export function App({
     }
   };
 
+  const { map: mapLoaded } = Loaded;
   return (
     <GolinkShell
       theme={theme}
@@ -221,7 +222,7 @@ export function App({
         />
 
         <LinksSection
-          directory={Loaded.map(directoryState, ({ links: all }) => ({
+          directory={mapLoaded(directoryState, ({ links: all }) => ({
             items: filteredLinks,
             totalCount: all.length,
           }))}

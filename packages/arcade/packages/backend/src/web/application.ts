@@ -202,8 +202,9 @@ export function createApplication(options: {
     request: RoomRequest,
   ): Promise<void> {
     try {
-      if (request.kind === "subscribe") await subscribe(socket, request);
-      else await control(socket, request);
+      await (request.kind === "subscribe"
+        ? subscribe(socket, request)
+        : control(socket, request));
     } catch (error) {
       if (!(error instanceof UserError))
         options.logger.error("arcade control failed", error);
@@ -365,7 +366,9 @@ export function createApplication(options: {
   });
   app.delete("/api/sessions/:id", async (request, response) => {
     const user = await requireMutation(request);
-    const id = z.uuid().parse(request.params.id);
+    const parsedId = z.uuid().safeParse(request.params.id);
+    if (!parsedId.success) throw parsedId.error;
+    const id = parsedId.data;
     const active = manager.session(id);
     if (active === undefined)
       throw new UserError(404, "This game has already ended.");
@@ -392,7 +395,9 @@ export function createApplication(options: {
   });
   app.post("/api/sessions/:id/goal", async (request, response) => {
     const user = await requireMutation(request);
-    const active = manager.session(z.uuid().parse(request.params.id));
+    const parsedId = z.uuid().safeParse(request.params.id);
+    if (!parsedId.success) throw parsedId.error;
+    const active = manager.session(parsedId.data);
     if (active === undefined) throw new UserError(404, "This game has ended.");
     if (active.view.startedByUserId !== user.discordId)
       throw new UserError(403, "Only this session’s host can set a goal.");

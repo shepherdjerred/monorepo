@@ -45,6 +45,8 @@ export type ActiveSessionRuntime = {
   getBroadcast: () => () => Promise<void>;
 };
 
+const noopBroadcast = (): Promise<void> => Promise.resolve();
+
 function fallbackScreenMode(seats: number): ScreenMode {
   if (seats <= 1) return "1p";
   return seats === 2 ? "2p-horizontal" : "quad";
@@ -206,7 +208,7 @@ export class MarioKartGameDriver implements GameDriver<SelfbotPooledUserbot> {
 
     // Broadcast hook is wired later (when the web server attaches); use a swap-able
     // closure so the RaceTracker can pick up the real broadcast once it's set.
-    let broadcast: () => Promise<void> = () => Promise.resolve();
+    let broadcast: () => Promise<void> = noopBroadcast;
     const raceTracker = new RaceTracker({
       seatPlayers:
         this.seatPlayers ??

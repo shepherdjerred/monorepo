@@ -154,16 +154,20 @@ export function isWorkloadDegraded(workload: ClusterWorkload): boolean {
   );
 }
 
+function workloadScore(w: ClusterWorkload): number {
+  return (
+    Math.max(0, w.desiredReplicas - w.readyReplicas) * 1_000_000 +
+    w.oomKills24h * 10_000 +
+    w.restarts24h
+  );
+}
+
 /** Degraded workloads (unready replicas, OOM kills, or 24h restarts) always sort first. */
 export function sortClusterWorkloads(
   workloads: readonly ClusterWorkload[],
 ): ClusterWorkload[] {
-  const score = (w: ClusterWorkload) =>
-    Math.max(0, w.desiredReplicas - w.readyReplicas) * 1_000_000 +
-    w.oomKills24h * 10_000 +
-    w.restarts24h;
   return [...workloads].sort((left, right) => {
-    const diff = score(right) - score(left);
+    const diff = workloadScore(right) - workloadScore(left);
     return diff === 0
       ? `${left.namespace}/${left.name}`.localeCompare(
           `${right.namespace}/${right.name}`,

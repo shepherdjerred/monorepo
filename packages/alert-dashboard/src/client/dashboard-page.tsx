@@ -347,12 +347,10 @@ export function ScopedAlertPage(
   const alertsValue = Loaded.fromQuery(alerts, ["alerts"]);
   const page = Loaded.all({ summary: summaryValue, alerts: alertsValue });
   const summaryData = Loaded.getOrElse(summaryValue, undefined);
-  const items = Loaded.getOrElse(
-    Loaded.map(alertsValue, (data) =>
-      data.pages.flatMap((entry) => entry.items),
-    ),
-    [],
-  );
+  const items =
+    Loaded.getOrElse(alertsValue, undefined)?.pages.flatMap(
+      (entry) => entry.items,
+    ) ?? [];
   const update = (key: keyof AlertsSearch, value: string): void => {
     updateSearch({ [key]: value === "" ? undefined : value });
   };

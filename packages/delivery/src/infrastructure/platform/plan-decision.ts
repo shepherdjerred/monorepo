@@ -88,7 +88,7 @@ function undecided(row: DecisionRow, approval: DecidedApproval | null) {
       "CONFLICT",
       "Only a running deployment's approve step takes a plan decision",
     );
-  if (approval !== null && approval.overrideDecidedAt === null)
+  if (approval?.overrideDecidedAt === null)
     throw new DeliveryError(
       "CONFLICT",
       "A running deployment's pending approval must have its override cleared",

@@ -36,10 +36,8 @@ import {
   ChangeListInputSchema,
   CursorInputSchema,
   CursorResponseSchema,
-  OpsFacetsResponseSchema,
   SeriesInputSchema,
   SeriesResponseSchema,
-  ServiceDetailSchema,
   type ChangeListInput,
   type ChangeView,
   type CursorConsumer,
@@ -172,7 +170,7 @@ export class OpsService {
 
   async facets(): Promise<OpsFacetsResponse> {
     const stored = await this.#repository.getAllFacets();
-    return OpsFacetsResponseSchema.parse({
+    return {
       generatedAt:
         stored.generatedAtNs === null
           ? null
@@ -184,7 +182,7 @@ export class OpsService {
       stale:
         stored.generatedAtNs !== null && this.#isStale(stored.generatedAtNs),
       facets: stored.facets,
-    });
+    };
   }
 
   async facet<K extends FacetKey>(key: K): Promise<OpsFacetResponse<K>> {
@@ -208,7 +206,9 @@ export class OpsService {
   }
 
   async changes(input: ChangeListInput): Promise<ChangeView[]> {
-    const parsed = ChangeListInputSchema.parse(input);
+    const result = ChangeListInputSchema.safeParse(input);
+    if (!result.success) throw result.error;
+    const parsed = result.data;
     const service =
       parsed.service === undefined ? undefined : this.#service(parsed.service);
     const sinceNs =
@@ -258,7 +258,7 @@ export class OpsService {
         limit: SERVICE_DETAIL_CHANGE_LIMIT,
       }),
     ]);
-    return ServiceDetailSchema.parse({
+    return {
       service,
       snapshotGeneratedAt:
         stored === null
@@ -272,7 +272,7 @@ export class OpsService {
             ),
       changes,
       links: serviceLinks(service, this.#grafanaUids),
-    });
+    };
   }
 
   async series(

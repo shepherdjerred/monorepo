@@ -21,7 +21,7 @@ describe("Emulator input lease", () => {
     }
     expect(conflict).toBeInstanceOf(InputLeaseConflictError);
     if (!(conflict instanceof InputLeaseConflictError)) {
-      throw new Error("expected typed input lease conflict");
+      throw new TypeError("expected typed input lease conflict");
     }
     expect(conflict.owner).toBe("goal");
     expect(() => {

@@ -180,7 +180,7 @@ export function AnchoredCombobox(
     </ComboboxPrimitive.Portal>
   );
 
-  const selected = values.map((value) => state.find(value));
+  const selected = values.map((value) => state.findOption(value));
   if (multiple) {
     return (
       <ComboboxPrimitive.Root

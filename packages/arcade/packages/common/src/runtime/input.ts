@@ -23,7 +23,8 @@ export function encodeInput(
 ): Uint8Array {
   if (!Number.isInteger(seat) || seat < 0 || seat > 3)
     throw new Error("Invalid controller port");
-  ControllerSchema.parse(state);
+  const parsed = ControllerSchema.safeParse(state);
+  if (!parsed.success) throw parsed.error;
   const held = new Set<string>(state.buttons);
   if (state.independentTriggers !== true) {
     if (state.triggerL >= 0.95) held.add("l");

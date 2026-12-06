@@ -23,7 +23,7 @@
     }
   },
   "exclude": [
-    "eslint.config.ts",
+    "oxlint.config.ts",
     "generated",
     "src/config/index.test.ts",
     "src/emulator/constants.test.ts",

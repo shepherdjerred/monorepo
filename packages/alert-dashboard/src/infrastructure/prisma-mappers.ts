@@ -6,7 +6,6 @@ import {
   observedLastSeenAtNs,
   type AlertOccurrenceRecord,
 } from "#domain/alert";
-import { AlertEventIdSchema } from "#shared/schema";
 import { epochNanosecondsToInstantText } from "#shared/time";
 
 const JsonObjectSchema = z.record(z.string(), z.unknown());
@@ -85,7 +84,7 @@ export function toEventView(row: {
     detail: row.detail === null ? null : JsonObjectSchema.parse(row.detail),
   });
   return {
-    id: AlertEventIdSchema.parse(event.id),
+    id: event.id,
     occurrenceId: event.occurrenceId,
     type: event.type,
     occurredAt: epochNanosecondsToInstantText(event.occurredAtNs),

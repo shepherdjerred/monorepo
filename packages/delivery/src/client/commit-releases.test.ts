@@ -252,6 +252,10 @@ describe("a partially carried commit says what it built itself", () => {
   });
 });
 
+function onlyReleases(...releases: CarriedRelease[]) {
+  return releasesNote(releases);
+}
+
 describe("releases a failed pipeline's carrier shipped", () => {
   it("counts and names each release by its own outcome, never flattened to superseded", () => {
     // /commits/f545a3b-carried: 6 failed then superseded, 2 canceled, 8 plainly superseded, 1 live.
@@ -278,19 +282,20 @@ describe("releases a failed pipeline's carrier shipped", () => {
   });
 
   it("words a single release by its own outcome and treats a still-live one as live", () => {
-    const only = (...releases: CarriedRelease[]) => releasesNote(releases);
-    expect(only(release("Streambot & media", 346, "superseded"))).toBe(
+    expect(onlyReleases(release("Streambot & media", 346, "superseded"))).toBe(
       "Releases in f545a3b: Streambot & media r346 was superseded by a newer release, which is deployed",
     );
-    expect(only(release("Golink", 12, "superseded", "failed"))).toBe(
+    expect(onlyReleases(release("Golink", 12, "superseded", "failed"))).toBe(
       "Releases in f545a3b: Golink r12 failed and was superseded by a newer release, which is deployed",
     );
-    expect(only(release("Delivery", 324, "superseded", "canceled"))).toBe(
+    expect(
+      onlyReleases(release("Delivery", 324, "superseded", "canceled")),
+    ).toBe(
       "Releases in f545a3b: Delivery r324 was canceled and superseded by a newer release, which is deployed",
     );
     // /commits/bdf6689: one release is still live, the rest superseded.
     expect(
-      only(
+      onlyReleases(
         release("Starlight Karma Bot", 224, "live"),
         release("Hub", 287, "superseded"),
         release("Golink", 22, "superseded"),

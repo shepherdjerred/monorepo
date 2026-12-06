@@ -9,17 +9,19 @@ import {
   type ManagedFlagInventory,
 } from "./managed-flag-inventory.ts";
 import { projectDeploymentFlags } from "./project-deployment.ts";
-import * as wire from "./flags-wire.ts";
+import * as wireSchema from "./flags-wire.ts";
 
 // The wire schemas live in the Zod-only `flags-wire.ts` so the Flags browser
 // client can share them; existing server-side importers keep these names.
-export const FlagsValueSchema = wire.FlagsValueSchema;
-export const FlagsDeploymentDocumentSchema = wire.FlagsDeploymentDocumentSchema;
-export const FlagsDeploymentSnapshotSchema = wire.FlagsDeploymentSnapshotSchema;
-export const FlagsDiffResponseSchema = wire.FlagsDiffResponseSchema;
-export type FlagsDeploymentDocument = wire.FlagsDeploymentDocument;
-export type FlagsDeploymentSnapshot = wire.FlagsDeploymentSnapshot;
-export type FlagsDiffResponse = wire.FlagsDiffResponse;
+export const FlagsValueSchema = wireSchema.FlagsValueSchema;
+export const FlagsDeploymentDocumentSchema =
+  wireSchema.FlagsDeploymentDocumentSchema;
+export const FlagsDeploymentSnapshotSchema =
+  wireSchema.FlagsDeploymentSnapshotSchema;
+export const FlagsDiffResponseSchema = wireSchema.FlagsDiffResponseSchema;
+export type FlagsDeploymentDocument = wireSchema.FlagsDeploymentDocument;
+export type FlagsDeploymentSnapshot = wireSchema.FlagsDeploymentSnapshot;
+export type FlagsDiffResponse = wireSchema.FlagsDiffResponse;
 
 export type FlagsHttpFetcher = (
   input: string | Request | URL,

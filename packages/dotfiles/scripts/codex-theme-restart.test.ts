@@ -283,7 +283,7 @@ function fixture(scenario: Scenario = {}) {
     },
     hc: async (args) => {
       calls.push([...args]);
-      switch (args[0]) {
+      switch (args[0] ?? "") {
         case "ls":
           return JSON.stringify({
             terminals: [
@@ -312,7 +312,6 @@ function fixture(scenario: Scenario = {}) {
           if (scenario.launchError)
             throw new Error("Acknowledgement unavailable");
           return "{}";
-        case undefined:
         default:
           throw new Error("Unexpected command");
       }

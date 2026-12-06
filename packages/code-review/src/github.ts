@@ -513,7 +513,7 @@ async function resolveReviewAtHeadState(input: {
     headPushedAt,
   });
   const priorRound = reviewedEarlierCommit || cleanComment.earlierHead;
-  if (review !== null && review.commitId === head) {
+  if (review?.commitId === head) {
     return {
       state: "reviewed",
       completionSignal: "review-at-head",

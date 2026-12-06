@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
 import { computeFingerprint } from "#domain/fingerprint.ts";
 import { renderStacktraceMarkdown } from "#domain/stacktrace-markdown.ts";
@@ -34,7 +34,7 @@ function normalizeBugsinkBaseUrl(rawUrl: string): {
   readonly apiBase: string;
   readonly origin: string;
 } {
-  const parsed = new URL(z.url().parse(rawUrl));
+  const parsed = new URL(rawUrl);
   const stripped = parsed
     .toString()
     .replace(/\/+$/u, "")

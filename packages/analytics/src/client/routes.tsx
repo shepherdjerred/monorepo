@@ -18,7 +18,7 @@ import {
 import {
   RouterLink,
   focusOnNavigate,
-  searchText,
+  searchText as SearchTextSchema,
   useRouteSearch,
   zodSearch,
 } from "@shepherdjerred/console-client";
@@ -57,9 +57,9 @@ const LongWindowSchema = z
 
 const ExploreTabSchema = z.enum(["trends", "funnel", "retention"]);
 
-const NonEmptyTextSchema = searchText
-  .transform((value) => value.trim())
-  .refine((value) => value.length > 0 && value.length <= 256);
+const NonEmptyTextSchema = SearchTextSchema.transform((value) =>
+  value.trim(),
+).refine((value) => value.length > 0 && value.length <= 256);
 
 const DashboardParamsSchema = z.object({ dashboardId: z.string() });
 const SessionParamsSchema = z.object({ sessionId: z.string() });

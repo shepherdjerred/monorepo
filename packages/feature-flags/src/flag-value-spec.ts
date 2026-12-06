@@ -263,7 +263,7 @@ export type ModelRoute = z.infer<typeof ModelRouteSchema>;
  */
 export function modelIdFor(route: ModelRoute) {
   return ModelIdSchema.meta({
-    [MODEL_ROUTE_KEYWORD]: ModelRouteSchema.parse(route),
+    [MODEL_ROUTE_KEYWORD]: route,
   });
 }
 

@@ -361,9 +361,8 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
     const timeline = await r.getSessionTimeline({ sessionId: "sess_pg_1" });
     expect(timeline?.events).toHaveLength(4);
 
-    const facet = PostHogFacetSchema.parse(
-      await r.getOpsFacet(undefined, FIXED_NOW),
-    );
+    const facet = await r.getOpsFacet(undefined, FIXED_NOW);
+    expect(PostHogFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.totalPageviews24h).toBe(1);
 
     expect(await r.refreshDailyRollups(7, FIXED_NOW)).toBeGreaterThanOrEqual(1);

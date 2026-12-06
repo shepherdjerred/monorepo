@@ -2,12 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
 
 import type { PreviewPort } from "#application/ports";
-import {
-  PreviewsSchema,
-  type AlertDetail,
-  type PreviewInput,
-  type Previews,
-} from "#shared/schema";
+import type { AlertDetail, PreviewInput, Previews } from "#shared/schema";
 
 const GrafanaDataSchema = z.json();
 const TraceIdSchema = z.string().regex(/^(?:[0-9a-f]{16}|[0-9a-f]{32})$/iu);
@@ -32,9 +27,11 @@ export class GrafanaPreviewClient implements PreviewPort {
   readonly #options: GrafanaPreviewOptions;
 
   constructor(options: GrafanaPreviewOptions) {
+    const parsedUrl = z.url().safeParse(options.baseUrl);
+    if (!parsedUrl.success) throw parsedUrl.error;
     this.#options = {
       ...options,
-      baseUrl: z.url().parse(options.baseUrl).replace(/\/$/u, ""),
+      baseUrl: parsedUrl.data.replace(/\/$/u, ""),
     };
   }
 
@@ -58,7 +55,7 @@ export class GrafanaPreviewClient implements PreviewPort {
       this.#capture(() => this.#loki(alert, from, to)),
       this.#capture(() => this.#tempo(alert)),
     ]);
-    return PreviewsSchema.parse({ prometheus, loki, tempo });
+    return { prometheus, loki, tempo };
   }
 
   async #capture(load: () => Promise<PreviewResult>): Promise<PreviewResult> {
@@ -114,12 +111,14 @@ export class GrafanaPreviewClient implements PreviewPort {
       return parsed.success ? [`${key}="${parsed.data}"`] : [];
     });
     const override = alert.annotations["alert_dashboard_logql"];
-    const query =
-      override === undefined
-        ? matchers.length === 0
-          ? null
-          : `{${matchers.join(",")}}`
-        : QuerySchema.parse(override);
+    let query: string | null;
+    if (override === undefined) {
+      query = matchers.length === 0 ? null : `{${matchers.join(",")}}`;
+    } else {
+      const parsedOverride = QuerySchema.safeParse(override);
+      if (!parsedOverride.success) throw parsedOverride.error;
+      query = parsedOverride.data;
+    }
     if (query === null)
       return { status: "unavailable", reason: "No safe Loki label matchers" };
     const url = this.#datasourceUrl(
@@ -155,7 +154,11 @@ export class GrafanaPreviewClient implements PreviewPort {
 
   #prometheusQuery(alert: AlertDetail): string | null {
     const override = alert.annotations["alert_dashboard_promql"];
-    if (override !== undefined) return QuerySchema.parse(override);
+    if (override !== undefined) {
+      const parsedOverride = QuerySchema.safeParse(override);
+      if (!parsedOverride.success) throw parsedOverride.error;
+      return parsedOverride.data;
+    }
     if (alert.generatorUrl === null) return null;
     const generator = new URL(alert.generatorUrl);
     if (generator.protocol !== "https:" && generator.protocol !== "http:")
@@ -165,7 +168,10 @@ export class GrafanaPreviewClient implements PreviewPort {
     const expression =
       generator.searchParams.get("g0.expr") ??
       generator.searchParams.get("expr");
-    return expression === null ? null : QuerySchema.parse(expression);
+    if (expression === null) return null;
+    const parsedExpression = QuerySchema.safeParse(expression);
+    if (!parsedExpression.success) throw parsedExpression.error;
+    return parsedExpression.data;
   }
 
   #datasourceUrl(uid: string, path: string): URL {

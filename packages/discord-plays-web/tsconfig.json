@@ -3,8 +3,9 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
+    "noEmit": true,
     "types": ["dom-webcodecs", "vite/client"]
   },
-  "include": ["src/**/*", "test/**/*", "eslint.config.ts"],
+  "include": ["src/**/*", "test/**/*", "oxlint.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

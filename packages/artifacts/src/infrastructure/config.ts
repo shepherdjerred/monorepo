@@ -87,22 +87,25 @@ export type BehaviorOptions = {
   flagValues?: Readonly<Record<string, unknown>>;
 };
 
+function flag<S extends z.ZodType>(
+  key: string,
+  defaultValue: unknown,
+  schema: S,
+) {
+  return {
+    schema,
+    sources: ["flag", "default"] as const,
+    default: defaultValue,
+    names: { flag: key },
+  };
+}
+
 /**
  * Typed behavior configuration. `operatorLogins` is bootstrap (env only);
  * everything else resolves `flag -> default`. The `artifacts-enabled` flag
  * pauses writes.
  */
 export function behaviorConfig(stage: string, options: BehaviorOptions = {}) {
-  const flag = <S extends z.ZodType>(
-    key: string,
-    defaultValue: unknown,
-    schema: S,
-  ) => ({
-    schema,
-    sources: ["flag", "default"] as const,
-    default: defaultValue,
-    names: { flag: key },
-  });
   const flagSource =
     options.flagValues === undefined
       ? options.flagsDisabled === true

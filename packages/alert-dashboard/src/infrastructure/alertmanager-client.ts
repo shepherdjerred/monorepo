@@ -11,7 +11,9 @@ export class AlertmanagerClient implements AlertmanagerPort {
   readonly #baseUrl: string;
 
   constructor(baseUrl: string) {
-    this.#baseUrl = z.url().parse(baseUrl).replace(/\/$/u, "");
+    const parsedUrl = z.url().safeParse(baseUrl);
+    if (!parsedUrl.success) throw parsedUrl.error;
+    this.#baseUrl = parsedUrl.data.replace(/\/$/u, "");
   }
 
   async activeAlerts(): Promise<

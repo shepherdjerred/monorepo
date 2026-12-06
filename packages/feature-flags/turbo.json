@@ -15,7 +15,7 @@
         "!CLAUDE.md",
         "!FLAG-INVENTORY.md",
         "!ci-tests.json",
-        "!eslint.config.ts"
+        "!oxlint.config.ts"
       ]
     },
     "generate": {

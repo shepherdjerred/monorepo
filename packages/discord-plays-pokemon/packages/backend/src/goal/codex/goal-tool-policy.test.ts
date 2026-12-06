@@ -14,6 +14,10 @@ function responseEvent(type: string, data: Record<string, unknown>) {
   return `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 }
 
+function patch(file: string) {
+  return `text(await tools.apply_patch(${JSON.stringify(`*** Begin Patch\n*** Update File: ${file}\n@@\n+probe\n*** End Patch`)}));`;
+}
+
 it("allows semantic controls while denying shell execution and credential reads in the real Codex runtime", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "pokemon-tool-boundary-"));
   roots.push(root);
@@ -37,8 +41,6 @@ it("allows semantic controls while denying shell execution and credential reads 
       return Response.json({ status: "SEMANTIC_CONTROL_READY" });
     },
   });
-  const patch = (file: string) =>
-    `text(await tools.apply_patch(${JSON.stringify(`*** Begin Patch\n*** Update File: ${file}\n@@\n+probe\n*** End Patch`)}));`;
   const scripts = [
     'text(await tools.mcp__pokemon__pokemonctl({args:["status"]}));',
     'text(await tools.exec_command({cmd:"printenv"}));',
@@ -97,7 +99,7 @@ it("allows semantic controls while denying shell execution and credential reads 
   });
   try {
     const environment = {
-      PATH: Bun.env["PATH"] ?? "",
+      PATH: Bun.env.PATH ?? "",
       HOME: root,
       CODEX_HOME: home,
       POKEMONCTL_URL: `http://127.0.0.1:${String(control.port)}`,

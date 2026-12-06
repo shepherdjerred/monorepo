@@ -45,10 +45,11 @@ test("regenerates chezmoi config during update without a redundant apply", async
   });
 });
 
-test("exports the Brewfile on workstations only", async () => {
-  const isBrewfileExport = (command: Command) =>
-    command.args.some((arg) => arg.endsWith("/bin/write_brewfile.sh"));
+function isBrewfileExport(command: Command): boolean {
+  return command.args.some((arg) => arg.endsWith("/bin/write_brewfile.sh"));
+}
 
+test("exports the Brewfile on workstations only", async () => {
   const workstationCommands: Command[] = [];
   await main(async (command) => {
     workstationCommands.push(command);

@@ -299,13 +299,12 @@ try {
   const paintsPerControl =
     controls.reduce((sum, trial) => sum + trial.paints.length, 0) /
     Math.max(1, controls.length);
-  const fmt = (ms: number) => ms.toFixed(1);
   process.stdout.write(
     [
       "",
       `output:          ${String(format.fps)} fps`,
       `presses:         ${String(latencies.length)} seen, ${String(missed)} missed`,
-      `press -> paint:  p50 ${fmt(percentile(latencies, 0.5))} ms  p95 ${fmt(percentile(latencies, 0.95))} ms  min ${fmt(percentile(latencies, 0))} ms  max ${fmt(percentile(latencies, 1))} ms`,
+      `press -> paint:  p50 ${percentile(latencies, 0.5).toFixed(1)} ms  p95 ${percentile(latencies, 0.95).toFixed(1)} ms  min ${percentile(latencies, 0).toFixed(1)} ms  max ${percentile(latencies, 1).toFixed(1)} ms`,
       `detection:       control p90 ${String(noiseP90)} changed blocks, threshold ${String(threshold)}, signal at detection p50 ${String(percentile(signals, 0.5))}`,
       `false positives: ${String(falsePositives)} of ${String(controls.length)} control windows`,
       `paints/window:   ${paintsPerControl.toFixed(1)} in ${String(WINDOW_MS)} ms`,

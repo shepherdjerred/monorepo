@@ -108,7 +108,7 @@ export function useComboboxState(props: ComboboxSourceProps) {
     ...flattenOptions(fixed),
     ...groups.flatMap((group) => group.items),
   ];
-  const find = (value: string): Row =>
+  const findOption = (value: string): Row =>
     asRow(
       known.find((option) => option.value === value) ?? {
         value,
@@ -160,7 +160,7 @@ export function useComboboxState(props: ComboboxSourceProps) {
       props.loadOptions !== undefined && query.trim() === ""
         ? "Type to search"
         : (props.emptyText ?? "No matches"),
-    find,
+    findOption,
     remember,
     typed,
     opened,

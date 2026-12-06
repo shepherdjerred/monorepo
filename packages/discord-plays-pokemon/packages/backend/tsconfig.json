@@ -24,5 +24,5 @@
   },
   // architecture-fixtures holds deliberate layer violations. They exist to be
   // rejected by `check-architecture`, not to compile.
-  "exclude": ["**/*.test.ts", "eslint.config.ts", "architecture-fixtures"]
+  "exclude": ["**/*.test.ts", "oxlint.config.ts", "architecture-fixtures"]
 }

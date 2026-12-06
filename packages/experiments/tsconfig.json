@@ -6,5 +6,5 @@
     "types": ["bun", "vite/client"],
     "noEmit": true
   },
-  "include": ["src", "eslint.config.ts", "prisma.config.ts", "vite.config.ts"]
+  "include": ["src", "oxlint.config.ts", "prisma.config.ts", "vite.config.ts"]
 }

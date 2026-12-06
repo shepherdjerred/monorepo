@@ -73,9 +73,9 @@ describe("in-memory analytics repository & fixture seed", () => {
     expect(sites).toHaveLength(14);
 
     const facet = await repo.getOpsFacet(undefined, now);
-    expect(PostHogFacetSchema.parse(facet).sites.length).toBeGreaterThanOrEqual(
-      14,
-    );
+    const parsedFacet = PostHogFacetSchema.safeParse(facet);
+    expect(parsedFacet.success).toBe(true);
+    expect(facet.sites.length).toBeGreaterThanOrEqual(14);
     expect(facet.totalPageviews24h).toBeGreaterThan(0);
     expect(facet.funnels.map((f) => f.id)).toEqual([
       "scout",

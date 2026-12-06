@@ -277,7 +277,8 @@ describe("flagValueSchema", () => {
     const schema = flagValueSchema("delivery-enabled-environments");
     expect(schema.parse("[]")).toEqual([]);
     expect(schema.parse('["delivery/prod"]')).toEqual(["delivery/prod"]);
-    expect(schema.parse(["delivery/prod"])).toEqual(["delivery/prod"]);
+    const decodedList: unknown = ["delivery/prod"];
+    expect(schema.parse(decodedList)).toEqual(["delivery/prod"]);
     expect(schema.safeParse("not json").success).toBe(false);
     expect(schema.safeParse('[""]').success).toBe(false);
   });

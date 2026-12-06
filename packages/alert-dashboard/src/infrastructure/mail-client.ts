@@ -21,11 +21,19 @@ export class MailClient implements MailPort {
   readonly #options: MailClientOptions;
 
   constructor(options: MailClientOptions) {
+    const parsedBaseUrl = z.url().safeParse(options.baseUrl);
+    if (!parsedBaseUrl.success) throw parsedBaseUrl.error;
+    const parsedToken = z.string().min(1).safeParse(options.token);
+    if (!parsedToken.success) throw parsedToken.error;
+    const parsedFrom = MailboxAddressSchema.safeParse(options.from);
+    if (!parsedFrom.success) throw parsedFrom.error;
+    const parsedTo = z.email().safeParse(options.to);
+    if (!parsedTo.success) throw parsedTo.error;
     this.#options = {
-      baseUrl: z.url().parse(options.baseUrl).replace(/\/+$/u, ""),
-      token: z.string().min(1).parse(options.token),
-      from: MailboxAddressSchema.parse(options.from),
-      to: z.email().parse(options.to),
+      baseUrl: parsedBaseUrl.data.replace(/\/+$/u, ""),
+      token: parsedToken.data,
+      from: parsedFrom.data,
+      to: parsedTo.data,
     };
   }
 

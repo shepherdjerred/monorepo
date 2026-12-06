@@ -167,7 +167,7 @@ test("my-agents hides exhausted chats across local and remote machines and match
         "export const exhausted = spent(brim);",
         "setShared('brim.exhausted', exhausted);",
         "const argvOf = new Map([",
-        "  ['t-win-codex', ['C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe', '-Command', \"& 'C:\\\\Users\\\\Jerred\\\\AppData\\\\Local\\\\Programs\\\\codex-cli\\\\bin\\\\codex.exe'\"]],",
+        String.raw`  ['t-win-codex', ['C:\\Program Files\\PowerShell\\7\\pwsh.exe', '-Command', "& 'C:\\Users\\Jerred\\AppData\\Local\\Programs\\codex-cli\\bin\\codex.exe'"]],`,
         "  ['macbook/t9c', ['codex']],",
         "]);",
         "export const winCodexProvider = providerOf({ address: 't-win-codex', app: null, program: { key: 'pwsh' } }, argvOf);",

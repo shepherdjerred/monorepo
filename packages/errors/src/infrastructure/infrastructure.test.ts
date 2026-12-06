@@ -60,6 +60,10 @@ const SHARED_IMPORTER_EVENT_DATA = {
   },
 };
 
+function okJsonResponse(body: unknown): Promise<Response> {
+  return Promise.resolve(Response.json(body, { status: 200 }));
+}
+
 function createImporterMockFetch(ids: {
   readonly issueOpenId: string;
   readonly issueResolvedId: string;
@@ -68,10 +72,8 @@ function createImporterMockFetch(ids: {
 }) {
   return (input: string | URL): Promise<Response> => {
     const url = typeof input === "string" ? input : input.toString();
-    const jsonResponse = (body: unknown) =>
-      Promise.resolve(Response.json(body, { status: 200 }));
     if (url === "https://bugsink.sjer.red/api/canonical/0/projects/") {
-      return jsonResponse({
+      return okJsonResponse({
         next: null,
         results: [
           {
@@ -90,7 +92,7 @@ function createImporterMockFetch(ids: {
     if (
       url === "https://bugsink.sjer.red/api/canonical/0/releases/?project=1"
     ) {
-      return jsonResponse({
+      return okJsonResponse({
         next: null,
         results: [
           {
@@ -109,7 +111,7 @@ function createImporterMockFetch(ids: {
       });
     }
     if (url === "https://bugsink.sjer.red/api/canonical/0/issues/?project=1") {
-      return jsonResponse({
+      return okJsonResponse({
         next: null,
         results: [
           {
@@ -147,7 +149,7 @@ function createImporterMockFetch(ids: {
       url ===
       `https://bugsink.sjer.red/api/canonical/0/events/?issue=${ids.issueResolvedId}`
     ) {
-      return jsonResponse({
+      return okJsonResponse({
         next: null,
         results: [
           {
@@ -164,7 +166,7 @@ function createImporterMockFetch(ids: {
       url ===
       `https://bugsink.sjer.red/api/canonical/0/events/?issue=${ids.issueOpenId}`
     ) {
-      return jsonResponse({
+      return okJsonResponse({
         next: null,
         results: [
           {
@@ -181,7 +183,7 @@ function createImporterMockFetch(ids: {
       url ===
       `https://bugsink.sjer.red/api/canonical/0/events/${ids.event1Uuid}/`
     ) {
-      return jsonResponse({
+      return okJsonResponse({
         id: ids.event1Uuid,
         event_id: "evt_resolved_1",
         issue: ids.issueResolvedId,
@@ -195,7 +197,7 @@ function createImporterMockFetch(ids: {
       url ===
       `https://bugsink.sjer.red/api/canonical/0/events/${ids.event2Uuid}/`
     ) {
-      return jsonResponse({
+      return okJsonResponse({
         id: ids.event2Uuid,
         event_id: "evt_open_2",
         issue: ids.issueOpenId,

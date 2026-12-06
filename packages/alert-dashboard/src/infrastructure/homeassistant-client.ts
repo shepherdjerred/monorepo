@@ -24,8 +24,12 @@ export class HomeAssistantClient implements HomeAssistantPort {
   readonly #fetch: HomeAssistantFetch;
 
   constructor(options: HomeAssistantClientOptions) {
-    this.#baseUrl = z.url().parse(options.baseUrl).replace(/\/$/u, "");
-    this.#token = z.string().min(1).parse(options.token);
+    const parsedUrl = z.url().safeParse(options.baseUrl);
+    if (!parsedUrl.success) throw parsedUrl.error;
+    const parsedToken = z.string().min(1).safeParse(options.token);
+    if (!parsedToken.success) throw parsedToken.error;
+    this.#baseUrl = parsedUrl.data.replace(/\/$/u, "");
+    this.#token = parsedToken.data;
     this.#fetch = options.fetch ?? fetch;
   }
 

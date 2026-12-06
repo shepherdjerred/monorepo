@@ -97,7 +97,7 @@ async function withConflicts(
   const headers = new Headers(response.headers);
   headers.delete("content-length");
   return Response.json(
-    Array.isArray(parsed) ? parsed.map(patch) : patch(parsed),
+    Array.isArray(parsed) ? parsed.map((entry) => patch(entry)) : patch(parsed),
     {
       status: response.status,
       headers,

@@ -19,7 +19,7 @@
     "import:bugsink": "bun src/server/import-bugsink-cli.ts",
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "eslint . --max-warnings=0 && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/shared src/domain src/infrastructure src/client src/server/app.test.ts src/architecture-boundaries.test.ts --testTimeout 30000 --hookTimeout 30000",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
@@ -54,7 +54,7 @@
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/react": "catalog:",
@@ -62,8 +62,6 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

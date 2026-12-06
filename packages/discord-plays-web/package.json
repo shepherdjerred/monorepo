@@ -16,7 +16,7 @@
   "scripts": {
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc -p tsconfig.build.json",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "oxlint-run .",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
@@ -38,13 +38,11 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/dom-webcodecs": "^0.1.18",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "^6.0.3",
     "vitest": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2"

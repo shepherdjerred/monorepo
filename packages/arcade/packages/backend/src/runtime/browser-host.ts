@@ -126,13 +126,11 @@ export class BrowserHost {
     const origin = `http://127.0.0.1:${String(this.options.port)}`;
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
-      if (
-        url.origin === origin ||
-        url.protocol === "blob:" ||
-        url.protocol === "data:"
-      )
-        await route.continue();
-      else await route.abort();
+      await (url.origin === origin ||
+      url.protocol === "blob:" ||
+      url.protocol === "data:"
+        ? route.continue()
+        : route.abort());
     });
     if (this.options.config.gameId === "mkwii") {
       await page.goto(`${origin}/?res=480`);

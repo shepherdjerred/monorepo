@@ -66,8 +66,7 @@ export function createObjectStore(config: Bootstrap): ObjectStore {
           await sink.write(chunk);
         },
         end: async () => {
-          if (sink === undefined) await file.write("");
-          else await sink.end();
+          await (sink === undefined ? file.write("") : sink.end());
         },
       };
     },

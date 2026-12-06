@@ -371,6 +371,7 @@
       ]
     },
     "//#check-script-migrations": {
+      "dependsOn": ["@shepherdjerred/oxlint-config#build"],
       "inputs": [
         "scripts/script-migrations.json",
         "scripts/script-migrations.schema.json",

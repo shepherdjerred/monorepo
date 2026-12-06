@@ -108,20 +108,32 @@ async function log(message: string): Promise<void> {
   );
 }
 
+async function triggerRefill(): Promise<void> {
+  try {
+    await refillInBackground();
+  } catch (error: unknown) {
+    const message = `Could not start background refill: ${error instanceof Error ? error.message : String(error)}`;
+    try {
+      await log(message);
+    } catch {
+      console.error(message);
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const [action, encoded] = process.argv.slice(2);
   if (action === "--claim") {
     const input = request(encoded);
     const enabled = pooled(input);
-    const result = await allocate(input, enabled, toolkit).finally(async () => {
-      if (enabled)
-        await refillInBackground().catch(async (error: unknown) => {
-          const message = `Could not start background refill: ${error instanceof Error ? error.message : String(error)}`;
-          await log(message).catch(() => {
-            console.error(message);
-          });
-        });
-    });
+    let result: unknown;
+    try {
+      result = await allocate(input, enabled, toolkit);
+    } finally {
+      if (enabled) {
+        await triggerRefill();
+      }
+    }
     console.log(JSON.stringify(result));
     return;
   }

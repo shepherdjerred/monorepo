@@ -92,16 +92,82 @@ function collectCandidateFiles(
   return [...new Set(candidates)];
 }
 
-function isZodSchemaType(
+const RUNTIME_CONSTRAINT_TYPE_MARKERS = [
+  "$strict",
+  "ZodISODateTime",
+  "ZodISODate",
+  "ZodISOTime",
+  "ZodISODuration",
+  "ZodUUID",
+  "ZodEmail",
+  "ZodURL",
+  "ZodIPv4",
+  "ZodIPv6",
+  "ZodCIDRv4",
+  "ZodCIDRv6",
+  "ZodBase64",
+  "ZodJWT",
+  "ZodE164",
+  "ZodCUID",
+  "ZodCUID2",
+  "ZodULID",
+  "ZodNanoID",
+  "ZodPipe",
+  "ZodTransform",
+];
+
+const RUNTIME_CONSTRAINT_CALL_PATTERN =
+  /\.(?:refine|superRefine|check|min|max|length|regex|nonempty|int|positive|nonnegative|negative|nonpositive|finite|multipleOf|startsWith|endsWith|includes|trim|toLowerCase|toUpperCase|strict|strictObject|transform|pipe|email|url|uuid|datetime|date|time|duration|ip|cidr|base64|jwt|e164|cuid|cuid2|ulid|nanoid)\s*\(/;
+
+function hasRuntimeConstraints(
+  ts: typeof tsTypes,
+  checker: tsTypes.TypeChecker,
+  schemaNode: tsTypes.Expression,
+  schemaTypeString: string,
+  sourceFile: tsTypes.SourceFile,
+): boolean {
+  if (
+    RUNTIME_CONSTRAINT_TYPE_MARKERS.some((marker) =>
+      schemaTypeString.includes(marker),
+    )
+  ) {
+    return true;
+  }
+
+  if (RUNTIME_CONSTRAINT_CALL_PATTERN.test(schemaNode.getText(sourceFile))) {
+    return true;
+  }
+
+  // Follow symbol (and import alias) to the schema's declaration initializer.
+  try {
+    let symbol = checker.getSymbolAtLocation(schemaNode);
+    if (symbol && (symbol.flags & ts.SymbolFlags.Alias) !== 0) {
+      symbol = checker.getAliasedSymbol(symbol);
+    }
+    const decl = symbol?.valueDeclaration;
+    if (decl && ts.isVariableDeclaration(decl) && decl.initializer) {
+      const declText = decl.initializer.getText(decl.getSourceFile());
+      if (RUNTIME_CONSTRAINT_CALL_PATTERN.test(declText)) {
+        return true;
+      }
+    }
+  } catch {
+    // Fall back to type-only check if symbol cannot be resolved
+  }
+
+  return false;
+}
+
+function getZodSchemaTypeString(
   checker: tsTypes.TypeChecker,
   node: tsTypes.Node,
-): boolean {
+): string | null {
   try {
     const type = checker.getTypeAtLocation(node);
     const typeString = checker.typeToString(type);
-    return typeString.includes("Zod");
+    return typeString.includes("Zod") ? typeString : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -248,7 +314,21 @@ export async function checkZodTypes(
       ) {
         const schemaNode = node.expression.expression;
         const argument = node.arguments[0];
-        if (argument !== undefined && isZodSchemaType(checker, schemaNode)) {
+        const schemaTypeString =
+          argument === undefined
+            ? null
+            : getZodSchemaTypeString(checker, schemaNode);
+        if (
+          argument !== undefined &&
+          schemaTypeString !== null &&
+          !hasRuntimeConstraints(
+            ts,
+            checker,
+            schemaNode,
+            schemaTypeString,
+            sourceFile,
+          )
+        ) {
           try {
             const argType = checker.getTypeAtLocation(argument);
             const argTypeString = checker.typeToString(argType);

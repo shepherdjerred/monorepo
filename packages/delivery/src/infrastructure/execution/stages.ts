@@ -363,25 +363,24 @@ export async function finish(
     // approval whose saved plan expired undecided: the approval expires. A
     // succeeded zero-change tofu deploy whose override was cleared settles its
     // pending approval row cleanly.
-    if (input.status === "succeeded")
-      await tx.approval.updateMany({
-        where: {
-          deploymentId,
-          status: "pending",
-          overrideDecidedAt: { not: null },
-        },
-        data: {
-          status: "granted",
-          actor: "delivery/zero-change-plan",
-          reason: "Saved plan proposed zero changes",
-          decidedAt: now,
-        },
-      });
-    else
-      await tx.approval.updateMany({
-        where: { deploymentId, status: "pending" },
-        data: { status: "expired", decidedAt: now },
-      });
+    await (input.status === "succeeded"
+      ? tx.approval.updateMany({
+          where: {
+            deploymentId,
+            status: "pending",
+            overrideDecidedAt: { not: null },
+          },
+          data: {
+            status: "granted",
+            actor: "delivery/zero-change-plan",
+            reason: "Saved plan proposed zero changes",
+            decidedAt: now,
+          },
+        })
+      : tx.approval.updateMany({
+          where: { deploymentId, status: "pending" },
+          data: { status: "expired", decidedAt: now },
+        }));
     if (!input.recoveryRequired)
       await releaseTerminalOwnership(tx, deploymentId);
     await audit(tx, actor, {

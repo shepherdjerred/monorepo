@@ -100,7 +100,7 @@ describe("emulator game symbols (real wasm)", () => {
   }, 30_000);
 
   test("refuses to boot over a wrong-size save and never overwrites it", async () => {
-    const savePath = `${Bun.env.TMPDIR ?? "/tmp"}/pokemon-truncated-${crypto.randomUUID()}.sav`;
+    const savePath = `${String(Bun.env.TMPDIR ?? "/tmp")}/pokemon-truncated-${crypto.randomUUID()}.sav`;
     const truncated = new Uint8Array(FLASH_SAVE_BYTES / 2).fill(0x5a);
     await Bun.write(savePath, truncated);
     try {
@@ -120,7 +120,7 @@ describe("emulator game symbols (real wasm)", () => {
       CHECKPOINT_SOURCE_SAVE_PATH === undefined
         ? new Uint8Array(FLASH_SAVE_BYTES).fill(0xff)
         : await Bun.file(CHECKPOINT_SOURCE_SAVE_PATH).bytes();
-    const checkpointPath = `${Bun.env.TMPDIR ?? "/tmp"}/pokemon-checkpoint-${crypto.randomUUID()}.sav`;
+    const checkpointPath = `${String(Bun.env.TMPDIR ?? "/tmp")}/pokemon-checkpoint-${crypto.randomUUID()}.sav`;
     await Bun.write(checkpointPath, sourceSave);
     try {
       const emulator = new Emulator({

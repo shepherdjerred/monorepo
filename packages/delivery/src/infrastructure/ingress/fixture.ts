@@ -1,26 +1,29 @@
 import { DELIVERY_TAILSCALE_INGRESS as target } from "@shepherdjerred/ops-model/delivery-ingress.ts";
 
-export function ingressFixture() {
-  const metadata = (
-    name: string,
-    namespace: string,
-    uid: string,
-    labels: Record<string, string>,
-  ): {
-    name: string;
-    namespace: string;
-    uid: string;
-    resourceVersion: string;
-    labels: Record<string, string>;
-    deletionTimestamp: string | null;
-  } => ({
+function metadata(
+  name: string,
+  namespace: string,
+  uid: string,
+  labels: Record<string, string>,
+): {
+  name: string;
+  namespace: string;
+  uid: string;
+  resourceVersion: string;
+  labels: Record<string, string>;
+  deletionTimestamp: string | null;
+} {
+  return {
     name,
     namespace,
     uid,
     resourceVersion: "1",
     labels,
     deletionTimestamp: null,
-  });
+  };
+}
+
+export function ingressFixture() {
   const labels = { ...target.parentLabels, app: "ingress-uid" };
   const annotations: Record<string, string> = {};
   const ingress = {

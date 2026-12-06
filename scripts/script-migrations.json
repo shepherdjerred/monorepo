@@ -160,7 +160,7 @@
       "owner": {
         "packageJson": "packages/discord-plays-pokemon/package.json",
         "tsconfig": "packages/discord-plays-pokemon/tsconfig.json",
-        "eslintConfig": "packages/discord-plays-pokemon/eslint.config.ts"
+        "oxlintConfig": "packages/discord-plays-pokemon/oxlint.config.ts"
       },
       "tests": [
         "packages/discord-plays-pokemon/scripts/build-wasm.test.ts",
@@ -185,7 +185,7 @@
       "owner": {
         "packageJson": "packages/dotfiles/package.json",
         "tsconfig": "packages/dotfiles/tsconfig.json",
-        "eslintConfig": "packages/dotfiles/eslint.config.ts"
+        "oxlintConfig": "packages/dotfiles/oxlint.config.ts"
       },
       "tests": [
         "packages/dotfiles/scripts/git-cleanup.test.ts",

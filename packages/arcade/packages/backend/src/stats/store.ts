@@ -132,7 +132,7 @@ export class StatsStore {
   }
 
   async progress(guildId: string, state: PokemonState): Promise<void> {
-    const stateJson = JSON.stringify(PokemonStateSchema.parse(state));
+    const stateJson = JSON.stringify(state);
     await this.db.pokemonProgress.upsert({
       where: { guildId },
       update: { stateJson },
