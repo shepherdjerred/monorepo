@@ -42,7 +42,6 @@ const CONSUMER_NAMESPACES = [
   "scout-beta",
   "scout-prod",
   "temporal",
-  "trmnl-dashboard",
   "alert-dashboard",
   // streambot is deployed inside the `media` chart, alongside media-api/workers.
   "media",

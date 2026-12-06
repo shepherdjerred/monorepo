@@ -65,22 +65,22 @@ describe("Home Assistant rules", () => {
     expect(
       litterRules.find((rule) => rule.alert === "LitterRobotLitterLow")?.expr
         .value,
-    ).toBe("max by (namespace) (trmnl_petcare_litter_percent) < 60");
+    ).toBe("max by (namespace) (petcare_litter_percent) < 60");
     expect(
       litterRules.find((rule) => rule.alert === "LitterRobotWasteHigh")?.expr
         .value,
     ).toBe(
-      "max by (namespace) (trmnl_petcare_litter_waste_percent) > 60 and max by (namespace) (trmnl_petcare_litter_waste_percent) <= 80",
+      "max by (namespace) (petcare_litter_waste_percent) > 60 and max by (namespace) (petcare_litter_waste_percent) <= 80",
     );
     expect(
       litterRules.find((rule) => rule.alert === "LitterRobotWasteCritical")
         ?.expr.value,
-    ).toBe("max by (namespace) (trmnl_petcare_litter_waste_percent) > 80");
+    ).toBe("max by (namespace) (petcare_litter_waste_percent) > 80");
     expect(
       litterRules.find((rule) => rule.alert === "LitterRobotFilterOverdue")
         ?.expr.value,
     ).toBe(
-      "time() > max by (namespace) (trmnl_petcare_litter_filter_due_timestamp_seconds)",
+      "time() > max by (namespace) (petcare_litter_filter_due_timestamp_seconds)",
     );
 
     const feederRules = groups.find(
@@ -124,7 +124,7 @@ describe("Home Assistant rules", () => {
         litterRules.find((rule) => rule.alert === alert)?.expr.value,
         alert,
       ).toContain(
-        "and on (namespace) max by (namespace) (trmnl_petcare_litter_source_fresh) == 1",
+        "and on (namespace) max by (namespace) (petcare_litter_source_fresh) == 1",
       );
     }
 
@@ -132,7 +132,7 @@ describe("Home Assistant rules", () => {
       (rule) => rule.alert === "LitterRobotFault",
     );
     expect(litterFault?.expr.value).toBe(
-      'max by (namespace) (trmnl_petcare_litter_fault == 1 or trmnl_petcare_litter_online == 0 or trmnl_petcare_litter_hopper_installed == 0 or trmnl_petcare_litter_hopper_enabled == 0) and on (namespace) max by (namespace) (trmnl_petcare_litter_source_fresh) == 1 unless on () (max(homeassistant_binary_sensor_state{entity="binary_sensor.litter_robot_problem"}) == 1)',
+      'max by (namespace) (petcare_litter_fault == 1 or petcare_litter_online == 0 or petcare_litter_hopper_installed == 0 or petcare_litter_hopper_enabled == 0) and on (namespace) max by (namespace) (petcare_litter_source_fresh) == 1 unless on () (max(homeassistant_binary_sensor_state{entity="binary_sensor.litter_robot_problem"}) == 1)',
     );
     expect(litterFault?.for).toBe("15m");
 
@@ -143,10 +143,21 @@ describe("Home Assistant rules", () => {
 
     // Staleness stays the business of the rule that owns it, so the same
     // condition is not reported twice.
-    expect(
-      litterRules.find((rule) => rule.alert === "LitterRobotDiagnosticsStale")
-        ?.expr.value,
-    ).toContain("trmnl_petcare_litter_source_fresh == 0");
+    const diagnosticsStale = litterRules.find(
+      (rule) => rule.alert === "LitterRobotDiagnosticsStale",
+    );
+    expect(diagnosticsStale?.expr.value).toContain(
+      "max(petcare_litter_source_fresh) == 0",
+    );
+    expect(diagnosticsStale?.annotations?.["description"]).toContain(
+      "temporal-home-worker",
+    );
+    expect(diagnosticsStale?.annotations?.["description"]).toContain(
+      "litter-robot-metrics",
+    );
+    expect(diagnosticsStale?.annotations?.["description"]).not.toContain(
+      "trmnl-dashboard",
+    );
   });
 
   test("monitors both PetLibro feeders and all three Roborocks for missing entities", () => {
@@ -186,8 +197,9 @@ describe("Home Assistant rules", () => {
   test("uses diagnostics metrics for LR5 and never retains LR4 or PetKit rules", () => {
     const serialized = JSON.stringify(getHomeAssistantRuleGroups());
 
-    expect(serialized).toContain("trmnl_petcare_litter_hopper_status");
-    expect(serialized).toContain("trmnl_petcare_litter_ha_mismatch");
+    expect(serialized).toContain("petcare_litter_hopper_status");
+    expect(serialized).toContain("petcare_litter_ha_mismatch");
+    expect(serialized).not.toContain("trmnl_petcare_");
     expect(serialized).not.toContain("litter_robot_4");
     expect(serialized).not.toContain("Eversweet");
   });
@@ -558,7 +570,7 @@ describe("Home Assistant pet-care fan-out and feeder battery rules", () => {
 });
 
 describe("Home Assistant LR5 pod rollout and fault deduplication", () => {
-  test("collapses LR5 pod rollouts by namespace and suppresses LitterRobotFault when HA problem is active", async () => {
+  test("collapses LR5 pod rollouts by namespace, suppresses LitterRobotFault when HA problem is active, and gates stale diagnostics", async () => {
     const litterRules =
       getHomeAssistantRuleGroups().find(
         (group) => group.name === "homeassistant-litter-robot",
@@ -569,6 +581,12 @@ describe("Home Assistant LR5 pod rollout and fault deduplication", () => {
     const wasteExpr = litterRules.find(
       (rule) => rule.alert === "LitterRobotWasteCritical",
     )?.expr.value;
+    const hopperFaultExpr = litterRules.find(
+      (rule) => rule.alert === "LitterRobotHopperFault",
+    )?.expr.value;
+    const diagnosticsStaleExpr = litterRules.find(
+      (rule) => rule.alert === "LitterRobotDiagnosticsStale",
+    )?.expr.value;
 
     await runPromtoolFixture({
       evaluation_interval: "1m",
@@ -578,27 +596,27 @@ describe("Home Assistant LR5 pod rollout and fault deduplication", () => {
           input_series: [
             {
               series:
-                'trmnl_petcare_litter_fault{namespace="trmnl-dashboard",pod="pod-a"}',
+                'petcare_litter_fault{namespace="temporal",pod="pod-a",device="storage"}',
               values: "1x20",
             },
             {
               series:
-                'trmnl_petcare_litter_fault{namespace="trmnl-dashboard",pod="pod-b"}',
+                'petcare_litter_fault{namespace="temporal",pod="pod-b",device="storage"}',
               values: "1x20",
             },
             {
               series:
-                'trmnl_petcare_litter_source_fresh{namespace="trmnl-dashboard",pod="pod-a"}',
+                'petcare_litter_source_fresh{namespace="temporal",pod="pod-a",device="storage"}',
               values: "1x20",
             },
             {
               series:
-                'trmnl_petcare_litter_waste_percent{namespace="trmnl-dashboard",pod="pod-a"}',
+                'petcare_litter_waste_percent{namespace="temporal",pod="pod-a",device="storage"}',
               values: "90x20",
             },
             {
               series:
-                'trmnl_petcare_litter_waste_percent{namespace="trmnl-dashboard",pod="pod-b"}',
+                'petcare_litter_waste_percent{namespace="temporal",pod="pod-b",device="storage"}',
               values: "90x20",
             },
             {
@@ -612,9 +630,7 @@ describe("Home Assistant LR5 pod rollout and fault deduplication", () => {
             {
               expr: wasteExpr,
               eval_time: "20m",
-              exp_samples: [
-                { labels: '{namespace="trmnl-dashboard"}', value: 90 },
-              ],
+              exp_samples: [{ labels: '{namespace="temporal"}', value: 90 }],
             },
           ],
         },
@@ -623,12 +639,12 @@ describe("Home Assistant LR5 pod rollout and fault deduplication", () => {
           input_series: [
             {
               series:
-                'trmnl_petcare_litter_hopper_enabled{namespace="trmnl-dashboard",pod="pod-a"}',
+                'petcare_litter_hopper_enabled{namespace="temporal",pod="pod-a",device="storage"}',
               values: "0x20",
             },
             {
               series:
-                'trmnl_petcare_litter_source_fresh{namespace="trmnl-dashboard",pod="pod-a"}',
+                'petcare_litter_source_fresh{namespace="temporal",pod="pod-a",device="storage"}',
               values: "1x20",
             },
             {
@@ -641,9 +657,98 @@ describe("Home Assistant LR5 pod rollout and fault deduplication", () => {
             {
               expr: faultExpr,
               eval_time: "20m",
-              exp_samples: [
-                { labels: '{namespace="trmnl-dashboard"}', value: 0 },
-              ],
+              exp_samples: [{ labels: '{namespace="temporal"}', value: 0 }],
+            },
+          ],
+        },
+        {
+          interval: "1m",
+          input_series: [
+            {
+              series:
+                'petcare_source_up{namespace="temporal",pod="pod-a",source="whisker"}',
+              values: "0x20",
+            },
+            {
+              series:
+                'petcare_source_up{namespace="temporal",pod="pod-b",source="whisker"}',
+              values: "1x20",
+            },
+            {
+              series:
+                'petcare_litter_source_fresh{namespace="temporal",pod="pod-b",device="storage"}',
+              values: "1x20",
+            },
+            {
+              series:
+                'petcare_whisker_last_success_timestamp_seconds{namespace="temporal",pod="pod-b",device="storage"}',
+              values: "1200x20",
+            },
+          ],
+          promql_expr_test: [
+            {
+              expr: diagnosticsStaleExpr,
+              eval_time: "20m",
+              exp_samples: [],
+            },
+          ],
+        },
+        {
+          interval: "1m",
+          input_series: [
+            {
+              series:
+                'petcare_source_up{namespace="temporal",pod="pod-a",source="whisker"}',
+              values: "0x20",
+            },
+            {
+              series:
+                'petcare_whisker_last_success_timestamp_seconds{namespace="temporal",pod="pod-a",device="storage"}',
+              values: "0x20",
+            },
+            {
+              series:
+                'petcare_litter_hopper_status{namespace="temporal",pod="pod-a",device="storage",status="jammed"}',
+              values: "1x20",
+            },
+            {
+              series:
+                'petcare_litter_source_fresh{namespace="temporal",pod="pod-a",device="storage"}',
+              values: "0x20",
+            },
+          ],
+          promql_expr_test: [
+            {
+              expr: hopperFaultExpr,
+              eval_time: "20m",
+              exp_samples: [],
+            },
+            {
+              expr: diagnosticsStaleExpr,
+              eval_time: "20m",
+              exp_samples: [{ labels: "{}", value: 0 }],
+            },
+          ],
+        },
+        {
+          interval: "1m",
+          input_series: [
+            {
+              series:
+                'petcare_source_up{namespace="temporal",pod="pod-a",source="whisker"}',
+              values: "0x20",
+            },
+            {
+              series:
+                'petcare_whisker_last_success_timestamp_seconds{namespace="temporal",pod="pod-a",device="storage"}',
+              values: "1200x20",
+            },
+          ],
+          promql_expr_test: [
+            {
+              expr: diagnosticsStaleExpr,
+              eval_time: "20m",
+              exp_samples: [{ labels: "{}", value: 0 }],
             },
           ],
         },

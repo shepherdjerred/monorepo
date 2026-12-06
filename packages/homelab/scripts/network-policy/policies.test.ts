@@ -15,8 +15,8 @@ describe("namespace names", () => {
   });
 
   test("accepts a namespace name", () => {
-    expect(NamespaceNameSchema.parse("trmnl-dashboard")).toBe(
-      "trmnl-dashboard",
+    expect(NamespaceNameSchema.parse("alert-dashboard")).toBe(
+      "alert-dashboard",
     );
   });
 });

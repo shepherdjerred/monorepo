@@ -75,19 +75,6 @@ const SemanticVersionSchema = z
   );
 
 /**
- * Home Assistant `domain.object_id`, optionally `:Label`, comma-separated
- * (trmnl `parseEntities`). The empty string is an explicit empty selection
- * that hides the tile.
- */
-const HomeAssistantEntitiesSchema = z.union([
-  z.literal(""),
-  commaListSchema(
-    String.raw`[a-z0-9_]+\.[a-z0-9_]+(?::[^,:\s](?:[^,:]*[^,:\s])?)?`,
-    "Expected comma-separated `domain.object_id[:Label]` entries, or empty to hide the tile",
-  ),
-]);
-
-/**
  * Photon owner handles: the literal `[]` (none) or up to 20 comma-separated
  * handles of at most 200 characters (temporal `ImessageOwnersSchema`).
  */
@@ -284,11 +271,6 @@ export const flagValueSchemas = {
   // temporal reports (`temporal/src/config/mail.ts`)
   "temporal-email-recipient": variantString(EmailSchema),
   "temporal-email-sender": variantString(MailboxSchema),
-
-  // trmnl-dashboard (`trmnl-dashboard/src/dynamic-config.ts`)
-  "trmnl-ha-presence-entities": variantString(HomeAssistantEntitiesSchema),
-  "trmnl-ha-security-entities": variantString(HomeAssistantEntitiesSchema),
-  "trmnl-ha-climate-entities": variantString(HomeAssistantEntitiesSchema),
 
   // storm brain (`storm-brain/src/config.ts`)
   "storm-brain-decisions-model": variantString(DECISIONS_MODEL),

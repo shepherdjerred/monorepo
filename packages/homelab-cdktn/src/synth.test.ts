@@ -176,6 +176,10 @@ describe("dockerhub", () => {
         from: 'docker_hub_repository.image["birmel"]',
         to: "docker_hub_repository.retired_birmel",
       },
+      {
+        from: 'docker_hub_repository.image["trmnl-dashboard"]',
+        to: "docker_hub_repository.retired_trmnl_dashboard",
+      },
     ]);
     expect(dockerhub.removed).toEqual([
       {
@@ -192,6 +196,10 @@ describe("dockerhub", () => {
       },
       {
         from: "docker_hub_repository.retired_birmel",
+        lifecycle: { destroy: false },
+      },
+      {
+        from: "docker_hub_repository.retired_trmnl_dashboard",
         lifecycle: { destroy: false },
       },
     ]);

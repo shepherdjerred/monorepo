@@ -351,32 +351,6 @@ const commands: Record<string, SmokeCommand> = {
       FEATURE_FLAGS_MODE: "disabled",
     },
   },
-  "trmnl-dashboard": {
-    command: [
-      "set -eu",
-      "cd /app/packages/trmnl-dashboard",
-      // BuildKit can reuse a smoke network namespace while another image is
-      // probing its worker. PORT=0 makes Bun bind an OS-assigned port in the
-      // server process itself, avoiding the reserve-then-release race.
-      "bun src/index.ts >/tmp/trmnl-smoke.log 2>&1 &",
-      "pid=$!",
-      "trap 'if kill -0 $pid; then kill $pid; if wait $pid; then :; else cleanup_status=$?; [ $cleanup_status -eq 143 ] || exit $cleanup_status; fi; fi' EXIT",
-      "for _ in $(seq 1 30); do",
-      '  if grep -Eq "trmnl-dashboard listening on :[1-9][0-9]*$" /tmp/trmnl-smoke.log; then exit 0; fi',
-      "  if ! kill -0 $pid; then cat /tmp/trmnl-smoke.log; exit 1; fi",
-      "  sleep 1",
-      "done",
-      "cat /tmp/trmnl-smoke.log",
-      "exit 1",
-    ].join("\n"),
-    env: {
-      TRMNL_API_KEY: "smoke-test-dummy",
-      HA_TOKEN: "smoke-test-dummy",
-      HA_URL: "http://127.0.0.1:9999",
-      FEATURE_FLAGS_MODE: "disabled",
-      PORT: "0",
-    },
-  },
   "scout-for-lol": {
     command: [
       "set -eu",

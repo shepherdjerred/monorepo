@@ -27,11 +27,6 @@ const REPOSITORY_CHART_URLS = new Set([
 // and retirement gate prerequisites only after a zero-replica retiring release
 // has removed the worker pod. Exact-revision release-root preflight still
 // reviews every prune candidate before an application sync.
-// trmnl-dashboard is here because #3093 moved its homelab screen onto the ops
-// snapshot, retiring its Kubernetes read access. The ServiceAccount,
-// ClusterRole and ClusterRoleBinding are stateless retired resources; leaving
-// them live keeps trmnl-dashboard OutOfSync and failed the build 17262 release
-// health wait.
 // s3-static-sites retires hostname bindings and probes when ownership moves to
 // an application such as the forum. Its bindings disable DNS updates; static
 // buckets and DNS records are owned outside this chart.
@@ -51,7 +46,6 @@ const PRUNED_RELEASE_CHARTS = new Set([
   "service-probes",
   "storm-forum",
   "temporal",
-  "trmnl-dashboard",
   "woodpecker",
 ]);
 

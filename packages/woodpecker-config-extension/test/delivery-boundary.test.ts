@@ -38,7 +38,6 @@ const deploymentSecrets = [
   "SONARR_API_KEY",
   "PROWLARR_API_KEY",
   "QBITTORRENT_PASSWORD",
-  "TRMNL_API_KEY",
 ];
 
 test.each([false, true])(

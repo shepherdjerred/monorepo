@@ -1,6 +1,6 @@
 /**
  * Headline metric ids. The collector emits them and renderers (web tiles,
- * TRMNL, digest, CLI) read them, so both sides share these constants.
+ * digest, CLI) read them, so both sides share these constants.
  */
 export const METRIC_IDS = {
   alertsFiring: "alerts.firing",

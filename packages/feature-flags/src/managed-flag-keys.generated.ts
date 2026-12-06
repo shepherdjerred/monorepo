@@ -12,7 +12,6 @@ export const MANAGED_NAMESPACES = [
   "scout",
   "streambot",
   "starlight-karma-bot",
-  "trmnl-dashboard",
   "temporal",
   "alert-dashboard",
   "the-storm",
@@ -312,27 +311,6 @@ export const STARLIGHT_KARMA_BOT_FLAG_KEYS = [
 export type StarlightKarmaBotFlagKey =
   (typeof STARLIGHT_KARMA_BOT_FLAG_KEYS)[number];
 
-export const TRMNL_DASHBOARD_BOOLEAN_FLAG_KEYS = [] as const;
-
-export type TrmnlDashboardBooleanFlagKey =
-  (typeof TRMNL_DASHBOARD_BOOLEAN_FLAG_KEYS)[number];
-
-export const TRMNL_DASHBOARD_VARIANT_FLAG_KEYS = [
-  "trmnl-ha-presence-entities",
-  "trmnl-ha-security-entities",
-  "trmnl-ha-climate-entities",
-] as const;
-
-export type TrmnlDashboardVariantFlagKey =
-  (typeof TRMNL_DASHBOARD_VARIANT_FLAG_KEYS)[number];
-
-export const TRMNL_DASHBOARD_FLAG_KEYS = [
-  ...TRMNL_DASHBOARD_BOOLEAN_FLAG_KEYS,
-  ...TRMNL_DASHBOARD_VARIANT_FLAG_KEYS,
-] as const;
-
-export type TrmnlDashboardFlagKey = (typeof TRMNL_DASHBOARD_FLAG_KEYS)[number];
-
 export const TEMPORAL_BOOLEAN_FLAG_KEYS = [
   "ci-maintenance-dispatch-enabled",
   "ci-extended-verify-dispatch-enabled",
@@ -595,7 +573,6 @@ export const MANAGED_FLAG_KEYS = [
   ...SCOUT_FLAG_KEYS,
   ...STREAMBOT_FLAG_KEYS,
   ...STARLIGHT_KARMA_BOT_FLAG_KEYS,
-  ...TRMNL_DASHBOARD_FLAG_KEYS,
   ...TEMPORAL_FLAG_KEYS,
   ...ALERT_DASHBOARD_FLAG_KEYS,
   ...THE_STORM_FLAG_KEYS,
@@ -619,7 +596,6 @@ export const MANAGED_BOOLEAN_FLAG_KEYS = [
   ...SCOUT_BOOLEAN_FLAG_KEYS,
   ...STREAMBOT_BOOLEAN_FLAG_KEYS,
   ...STARLIGHT_KARMA_BOT_BOOLEAN_FLAG_KEYS,
-  ...TRMNL_DASHBOARD_BOOLEAN_FLAG_KEYS,
   ...TEMPORAL_BOOLEAN_FLAG_KEYS,
   ...ALERT_DASHBOARD_BOOLEAN_FLAG_KEYS,
   ...THE_STORM_BOOLEAN_FLAG_KEYS,
@@ -643,7 +619,6 @@ export const MANAGED_VARIANT_FLAG_KEYS = [
   ...SCOUT_VARIANT_FLAG_KEYS,
   ...STREAMBOT_VARIANT_FLAG_KEYS,
   ...STARLIGHT_KARMA_BOT_VARIANT_FLAG_KEYS,
-  ...TRMNL_DASHBOARD_VARIANT_FLAG_KEYS,
   ...TEMPORAL_VARIANT_FLAG_KEYS,
   ...ALERT_DASHBOARD_VARIANT_FLAG_KEYS,
   ...THE_STORM_VARIANT_FLAG_KEYS,

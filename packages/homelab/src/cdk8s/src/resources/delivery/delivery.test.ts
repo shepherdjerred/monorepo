@@ -485,8 +485,6 @@ describe("Delivery execution and service bootstrap", () => {
       platformRegistryItemId: "ngzmppq52zm7sii6ato2mv3sbi",
       forumReaderItemId: "6x57e27b4jb7fxgyx2nmhhcldq",
       forumObserverItemId: "es5ddbihz4qeylhjt2x2iemvzi",
-      trmnlArchiveReaderItemId: "542onhpijguqgaukmyvbujbu74",
-      trmnlKeyItemId: "p7th6tqeel7k2sm47mrrto7oca",
       npmChannelItemId: CI_NPM_CREDENTIALS_ITEM,
     });
     expect(createDeliveryChart(new App(), undefined).toJson()).toMatchObject([

@@ -125,11 +125,6 @@ export const retiredFlagDeclarations = [
   },
   {
     environment: "prod",
-    namespace: "trmnl-dashboard",
-    key: "pet-dashboard-enabled",
-  },
-  {
-    environment: "prod",
     namespace: "alert-dashboard",
     key: "ops-digest-email-enabled",
   },

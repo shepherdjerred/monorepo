@@ -2501,48 +2501,6 @@
         "count": 1
       }
     ],
-    "trmnl-ha-climate-entities": [
-      {
-        "package": "@shepherdjerred/trmnl-dashboard",
-        "file": "packages/trmnl-dashboard/src/dynamic-config.ts",
-        "kind": "call-argument",
-        "count": 2
-      },
-      {
-        "package": "@shepherdjerred/trmnl-dashboard",
-        "file": "packages/trmnl-dashboard/src/dynamic-config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
-    "trmnl-ha-presence-entities": [
-      {
-        "package": "@shepherdjerred/trmnl-dashboard",
-        "file": "packages/trmnl-dashboard/src/dynamic-config.ts",
-        "kind": "call-argument",
-        "count": 2
-      },
-      {
-        "package": "@shepherdjerred/trmnl-dashboard",
-        "file": "packages/trmnl-dashboard/src/dynamic-config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
-    "trmnl-ha-security-entities": [
-      {
-        "package": "@shepherdjerred/trmnl-dashboard",
-        "file": "packages/trmnl-dashboard/src/dynamic-config.ts",
-        "kind": "call-argument",
-        "count": 2
-      },
-      {
-        "package": "@shepherdjerred/trmnl-dashboard",
-        "file": "packages/trmnl-dashboard/src/dynamic-config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
     "voice_assistant_enabled": [
       {
         "package": "@scout-for-lol/backend",

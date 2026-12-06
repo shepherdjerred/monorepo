@@ -65,7 +65,7 @@ describe("static site handoff ownership", () => {
     expect(() =>
       siteArchivePublications(
         [],
-        [siteArchive("trmnl", { component: "archive:trmnl-plugins" })],
+        [siteArchive("other", { component: "archive:other-bundle" })],
         catalog,
       ),
     ).toThrow("requires a site archive");

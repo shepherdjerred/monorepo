@@ -3,7 +3,6 @@ import { z } from "zod";
 import {
   ExecutorIdentitySchema,
   WorkerRetirementClaimSchema,
-  TrmnlRepairClaimSchema,
   type Principal,
 } from "#shared/contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
@@ -29,23 +28,14 @@ export function registerClaimRoute(
       raw.trim() === "" ? {} : JSON.parse(raw),
     );
     const parsed = z
-      .union([
-        z.object({}).strict(),
-        WorkerRetirementClaimSchema,
-        TrmnlRepairClaimSchema,
-      ])
+      .union([z.object({}).strict(), WorkerRetirementClaimSchema])
       .parse(proof);
     const retirement = WorkerRetirementClaimSchema.safeParse(parsed);
-    const repair = TrmnlRepairClaimSchema.safeParse(parsed);
     return c.json(
       await delivery.claim(
         detail.deployment.id,
         c.get("principal"),
-        retirement.success
-          ? retirement.data
-          : repair.success
-            ? repair.data
-            : undefined,
+        retirement.success ? retirement.data : undefined,
         executor,
       ),
     );

@@ -111,11 +111,6 @@ export const flagDeployments = [
     stage: "prod",
   },
   {
-    id: "trmnl-dashboard/prod",
-    catalog: "trmnl-dashboard",
-    stage: "prod",
-  },
-  {
     id: "woodpecker/prod",
     catalog: "woodpecker",
     stage: "prod",

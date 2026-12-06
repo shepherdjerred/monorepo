@@ -251,7 +251,7 @@ describe("5-tier golink resolver", () => {
   it("generates Tier 4 suffix-stripped aliases and drops colliding candidates", () => {
     const ingressHosts = [
       "temporal-ui",
-      "trmnl-dashboard",
+      "status-dashboard",
       "storm-forum-admin",
       "artifact-build-cache",
       // Collision pair: both strip to "billing" with different targets
@@ -277,8 +277,8 @@ describe("5-tier golink resolver", () => {
       kind: "alias",
       detail: "Alias for temporal-ui",
     });
-    expect(byShort.get("trmnl")?.targetUrl).toBe(
-      "https://trmnl-dashboard.tailnet-1a49.ts.net/",
+    expect(byShort.get("status")?.targetUrl).toBe(
+      "https://status-dashboard.tailnet-1a49.ts.net/",
     );
     expect(byShort.get("storm-forum")?.targetUrl).toBe(
       "https://storm-forum-admin.tailnet-1a49.ts.net/",

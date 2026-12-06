@@ -117,11 +117,6 @@
       "service": "temporal-worker-sleep-webhook"
     },
     {
-      "hostname": "trmnl.sjer.red",
-      "namespace": "trmnl-dashboard",
-      "service": "trmnl-dashboard-trmnl-dashboard-service"
-    },
-    {
       "hostname": "ts-mc.net",
       "namespace": "storm-forum",
       "service": "storm-forum"

@@ -119,17 +119,6 @@ describe("flagValueSchemas", () => {
     ).not.toEqualTypeOf<string>();
   });
 
-  test("accepts an explicit empty Home Assistant selection", () => {
-    for (const key of [
-      "trmnl-ha-presence-entities",
-      "trmnl-ha-security-entities",
-      "trmnl-ha-climate-entities",
-    ] as const) {
-      expect(validateVariantValue(key, "")).toEqual({ ok: true });
-      expect(decodeVariantValue(key, "")).toBe("");
-    }
-  });
-
   test("accepts empty values that mean none for allowlists and admins", () => {
     expect(validateVariantValue("explore-guild-allowlist", "")).toEqual({
       ok: true,
@@ -188,7 +177,6 @@ describe("flagValueSchemas", () => {
     ["scout-participant-crawl-utilisation-target", "half", ""],
     ["scout-client-minimum-version", "1.0", ""],
     ["temporal-email-sender", "Deps <deps@>", ""],
-    ["trmnl-ha-presence-entities", "person.jerred:Jerred,", ""],
     ["explore-guild-allowlist", "123,abc", ""],
     ["temporal-agent-chat-photon-owners", "a,,b", ""],
     ["seaweedfs-lifecycle-enforcer-mode", "purge", ""],

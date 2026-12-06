@@ -69,18 +69,18 @@ const held = (
 
 describe("carrying commits as a list", () => {
   it("writes each carrying commit with its own parenthesis, never a run-on clause", () => {
-    // db787eb: Scout carried by 8ebf9e8, TRMNL dashboard by bdf6689.
+    // db787eb: Scout carried by 8ebf9e8, Tracker by bdf6689.
     expect(
       rowNotes({
         ...row,
         failedBuildCount: 2,
         carriedFailures: [
           carried("Scout for LoL", "8ebf9e8"),
-          carried("TRMNL dashboard", "bdf6689"),
+          carried("Tracker", "bdf6689"),
         ],
       }),
     ).toEqual([
-      "Not built on its own; included in 8ebf9e8 (whose build of Scout for LoL passed) and bdf6689 (whose build of TRMNL dashboard passed)",
+      "Not built on its own; included in 8ebf9e8 (whose build of Scout for LoL passed) and bdf6689 (whose build of Tracker passed)",
     ]);
     // Three commits read as a proper series.
     expect(
@@ -104,26 +104,26 @@ describe("carrying commits as a list", () => {
       rowNotes({
         ...row,
         carriedFailures: [
-          carried("TRMNL dashboard", "bdf6689", {
+          carried("Tracker", "bdf6689", {
             includedInVerdict: "awaiting_approval",
           }),
         ],
       }),
     ).toEqual([
-      "Not built on its own; included in bdf6689 (whose build of TRMNL dashboard passed; bdf6689 itself awaits approval)",
+      "Not built on its own; included in bdf6689 (whose build of Tracker passed; bdf6689 itself awaits approval)",
     ]);
     // A deployed or idle carrier adds nothing.
     expect(
       rowNotes({
         ...row,
         carriedFailures: [
-          carried("TRMNL dashboard", "bdf6689", {
+          carried("Tracker", "bdf6689", {
             includedInVerdict: "deployed",
           }),
         ],
       }),
     ).toEqual([
-      "Not built on its own; included in bdf6689 (whose build of TRMNL dashboard passed)",
+      "Not built on its own; included in bdf6689 (whose build of Tracker passed)",
     ]);
   });
 });
@@ -151,27 +151,27 @@ const carriedOf = (titles: string[]) =>
   titles.map((title) => carried(title, "bdf6689"));
 
 describe("a partially carried commit says what it built itself", () => {
-  const trmnl = carried("TRMNL dashboard", "bdf6689");
+  const tracker = carried("Tracker", "bdf6689");
 
   it("keeps Not built on its own for a commit with no build of its own", () => {
     // Wholly carried: every service went through the carrier.
     expect(
-      rowNotes({ ...row, carriedFailures: [trmnl], built: builtOf(0, 0) }),
+      rowNotes({ ...row, carriedFailures: [tracker], built: builtOf(0, 0) }),
     ).toEqual([
-      "Not built on its own; included in bdf6689 (whose build of TRMNL dashboard passed)",
+      "Not built on its own; included in bdf6689 (whose build of Tracker passed)",
     ]);
     // A server that predates `built` says what it always said.
-    expect(rowNotes({ ...row, carriedFailures: [trmnl] })).toEqual([
-      "Not built on its own; included in bdf6689 (whose build of TRMNL dashboard passed)",
+    expect(rowNotes({ ...row, carriedFailures: [tracker] })).toEqual([
+      "Not built on its own; included in bdf6689 (whose build of Tracker passed)",
     ]);
   });
 
   it("says which services the commit built itself and which a later commit built", () => {
-    // /commits/8ebf9e8: 25 built on its own, 7 of them changed, TRMNL through bdf6689.
+    // /commits/8ebf9e8: 25 built on its own, 7 of them changed, Tracker through bdf6689.
     expect(
-      rowNotes({ ...row, carriedFailures: [trmnl], built: builtOf(25, 7) }),
+      rowNotes({ ...row, carriedFailures: [tracker], built: builtOf(25, 7) }),
     ).toEqual([
-      "Built on its own for 25 services (7 changed); 1 service (TRMNL dashboard) was built by a later commit: included in bdf6689 (whose build of TRMNL dashboard passed)",
+      "Built on its own for 25 services (7 changed); 1 service (Tracker) was built by a later commit: included in bdf6689 (whose build of Tracker passed)",
     ]);
     // /commits/db787eb: two services through two carriers.
     expect(
@@ -181,14 +181,14 @@ describe("a partially carried commit says what it built itself", () => {
         built: builtOf(13, 13),
         carriedFailures: [
           carried("Scout for LoL", "8ebf9e8"),
-          carried("TRMNL dashboard", "bdf6689"),
+          carried("Tracker", "bdf6689"),
         ],
       }),
     ).toEqual([
-      "Built on its own for 13 services (13 changed); 2 services (Scout for LoL and TRMNL dashboard) were built by a later commit: included in 8ebf9e8 (whose build of Scout for LoL passed) and bdf6689 (whose build of TRMNL dashboard passed)",
+      "Built on its own for 13 services (13 changed); 2 services (Scout for LoL and Tracker) were built by a later commit: included in 8ebf9e8 (whose build of Scout for LoL passed) and bdf6689 (whose build of Tracker passed)",
     ]);
     expect(
-      rowNotes({ ...row, carriedFailures: [trmnl], built: builtOf(1, 0) })[0],
+      rowNotes({ ...row, carriedFailures: [tracker], built: builtOf(1, 0) })[0],
     ).toMatch(/^Built on its own for 1 service \(0 changed\); 1 service \(/u);
   });
 
@@ -217,30 +217,27 @@ describe("a partially carried commit says what it built itself", () => {
 
   it("says the same in the headline", () => {
     expect(
-      commitStatement(status({ services: 0, changed: 0 }, ["TRMNL"])),
+      commitStatement(status({ services: 0, changed: 0 }, ["Tracker"])),
     ).toBe(
-      "Not built on its own; included in bdf6689 (whose build of TRMNL passed).",
+      "Not built on its own; included in bdf6689 (whose build of Tracker passed).",
     );
     expect(
-      commitStatement(status({ services: 25, changed: 7 }, ["TRMNL"])),
+      commitStatement(status({ services: 25, changed: 7 }, ["Tracker"])),
     ).toBe(
-      "Built on its own for 25 services (7 changed); 1 service (TRMNL) was built by a later commit: included in bdf6689 (whose build of TRMNL passed).",
+      "Built on its own for 25 services (7 changed); 1 service (Tracker) was built by a later commit: included in bdf6689 (whose build of Tracker passed).",
     );
   });
 
   it("scopes the detail section to the services CI failed for, and agrees with the header", () => {
     // Partly carried: the failed service was built by a later commit, so the
     // section never says the commit was not built on its own.
-    expect(includedIntro(carriedOf(["TRMNL dashboard"]), builtOf(25, 7))).toBe(
-      "CI failed for TRMNL dashboard on this commit, so it was built by a later commit. A newer commit includes this one, and its build of the same service passed and published the change; that commit's releases, shown below, decide whether it is live.",
+    expect(includedIntro(carriedOf(["Tracker"]), builtOf(25, 7))).toBe(
+      "CI failed for Tracker on this commit, so it was built by a later commit. A newer commit includes this one, and its build of the same service passed and published the change; that commit's releases, shown below, decide whether it is live.",
     );
     expect(
-      includedIntro(
-        carriedOf(["Scout for LoL", "TRMNL dashboard"]),
-        builtOf(13, 13),
-      ),
+      includedIntro(carriedOf(["Scout for LoL", "Tracker"]), builtOf(13, 13)),
     ).toBe(
-      "CI failed for Scout for LoL and TRMNL dashboard on this commit, so they were built by a later commit. A newer commit includes this one, and its build of each of them passed and published the change; that commit's releases, shown below, decide whether they are live.",
+      "CI failed for Scout for LoL and Tracker on this commit, so they were built by a later commit. A newer commit includes this one, and its build of each of them passed and published the change; that commit's releases, shown below, decide whether they are live.",
     );
     // Wholly carried: nothing was built here.
     expect(includedIntro(carriedOf(["CI (Woodpecker)"]), builtOf(0, 0))).toBe(

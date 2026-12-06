@@ -2,7 +2,7 @@
 
 The contract behind the ops overview. The Temporal `ops-snapshot` collector
 produces an `OpsIngest` payload. Hub (`packages/alert-dashboard`)
-stores it. The web UI, the TRMNL screen, the email digest, and
+stores it. The web UI, the email digest, and
 `toolkit ops summary` all render it.
 
 | Module                                                                              | What it owns                                                                                                                                               |

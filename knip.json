@@ -29,7 +29,6 @@
         "checks/**/*.ts",
         "generate/*.ts",
         "ci/*.ts",
-        "ci/trmnl/publish-plugins.ts",
         "release/*.ts",
         "tools/*.ts",
         "review/*.ts",
@@ -516,10 +515,6 @@
       ],
       "project": ["src/**/*.ts", "scripts/**/*.ts"],
       "ignoreBinaries": ["op"]
-    },
-    "packages/trmnl-dashboard": {
-      "entry": ["src/__tests__/**/*.ts"],
-      "project": ["src/**/*.ts"]
     },
     "packages/leetcode": {
       "entry": ["src/**/*.test.ts"],

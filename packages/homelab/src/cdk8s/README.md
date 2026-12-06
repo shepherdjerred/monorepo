@@ -138,7 +138,7 @@ given, so moving an existing service onto it renames nothing, and
 remain reachable for anything it does not model. A service may also state
 sidecar containers, a separate `metrics` port for Prometheus, its own pod
 metadata, and `tmp: false` when its root filesystem is writable.
-`trmnl-dashboard`, `tracker`, `alert-dashboard`, `tasknotes`, `media-api` and
+`tracker`, `alert-dashboard`, `tasknotes`, `media-api` and
 `storm-brain` use it. `glitter-boys-launcher` does not: its Deployment,
 Services and NetworkPolicy carry chart-derived names the construct does not
 produce, and it scrapes a second, separately labelled metrics Service.

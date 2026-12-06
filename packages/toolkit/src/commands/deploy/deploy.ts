@@ -4,7 +4,6 @@ import { runWorkerCommand, validateWorkerCommand } from "./workers.ts";
 import { runMinecraftCommand, validateMinecraftCommand } from "./minecraft.ts";
 import { runForumCommand, validateForumCommand } from "./forum.ts";
 import { runPlatformCommand, validatePlatformCommand } from "./platform.ts";
-import { runTrmnlCommand, validateTrmnlCommand } from "./trmnl.ts";
 import { runCatalogCommand, validateCatalogCommand } from "./catalog.ts";
 import {
   MODEL_COMMANDS,
@@ -51,7 +50,6 @@ forum recover <DEPLOYMENT_ID>          Request exact native repair under the ret
 forum recovery <INTENT_ID>             Inspect frozen forum recovery and native evidence
 sites recover <DEPLOYMENT_ID>          Request exact archive repair under the retained site lock
 sites recovery <INTENT_ID>             Inspect frozen site recovery and native evidence
-trmnl repair <DEPLOYMENT_ID> --machine Repair the same frozen plugin bundle under held quarantine
 platform request --file <PATH>         Request exact root inventory, read-only plan, or saved-plan apply
 platform control-plane --file <PATH> --machine  Request isolated explicit controller upgrade
 platform recover <DEPLOYMENT_ID>       Request bounded infrastructure quarantine recovery
@@ -125,7 +123,6 @@ const specializedCommands: Record<
   minecraft: runMinecraftCommand,
   forum: runForumCommand,
   sites: runContentRecovery,
-  trmnl: runTrmnlCommand,
   artifact: (client, positionals, options) =>
     runCatalogCommand(client, "artifact", positionals, options),
   qualify: (client, positionals, options) =>
@@ -175,7 +172,6 @@ const COMMAND_ARITY: Record<string, number | readonly number[]> = {
   minecraft: 2,
   forum: [1, 2],
   sites: 2,
-  trmnl: 2,
   platform: [1, 2],
 };
 
@@ -210,7 +206,6 @@ export function validateDeployCommand(
   if (command === "forum") validateForumCommand(positionals, options);
   if (command === "sites")
     validateContentRecovery("sites", positionals, options);
-  if (command === "trmnl") validateTrmnlCommand(positionals, options);
   if (command === "platform") validatePlatformCommand(positionals, options);
   validateModelCommand(command, positionals, options);
 }

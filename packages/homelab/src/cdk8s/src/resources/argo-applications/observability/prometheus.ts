@@ -98,7 +98,7 @@ function alertmanagerReceivers(alertDashboardSecretName: string) {
     },
     {
       // Routine household warnings (vacuums, litter, feeders, batteries) enter
-      // the Alerts ledger for the House tab and TRMNL display without sending
+      // the Alerts ledger for the House tab without sending
       // email; critical household faults fall through to `alerts` above.
       name: "alerts-ledger-only",
       webhook_configs: alertmanagerWebhookConfigs(alertDashboardSecretName),

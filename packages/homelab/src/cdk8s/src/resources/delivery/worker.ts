@@ -20,7 +20,6 @@ import type { DeliveryExecutorActivation } from "./activation.ts";
 import { createDeliveryJobs } from "./jobs.ts";
 import { createDeliveryPlatformWorker } from "./platform-worker.ts";
 import { createPlayersOfflineGrant } from "./players-offline-grant.ts";
-import { deliveryTrmnlEnvironment } from "./trmnl-bootstrap.ts";
 import {
   temporalTelemetryEnvironment,
   temporalTelemetryEgressRules,
@@ -156,7 +155,6 @@ export function createDeliveryWorker(
       : { serviceAccount: account, automountServiceAccountToken: true }),
     envVariables: {
       ...temporalTelemetryEnvironment("temporal-delivery-worker"),
-      ...deliveryTrmnlEnvironment(chart, activation),
       ...staticStorageEnvironment,
       ...channelEnvironment,
       ...registryEnvironment,
