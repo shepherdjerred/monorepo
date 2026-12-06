@@ -2,6 +2,7 @@ import type { Database } from "bun:sqlite";
 import {
   BOUNCE_CATEGORIES,
   BounceCategorySchema,
+  EndReasonSchema,
   PlatformSchema,
   type BounceCategory,
   type Platform,
@@ -82,6 +83,75 @@ export function queryStaffNetwork(
     )
     .all();
 
+  const versionRows = db
+    .query<
+      {
+        platform: string;
+        client_version: string;
+        players: number;
+        sessions: number;
+        ping_sum: number;
+        ping_count: number;
+      },
+      []
+    >(
+      `SELECT platform,
+              client_version,
+              COUNT(DISTINCT player_uuid) AS players,
+              COUNT(*) AS sessions,
+              SUM(
+                CASE
+                  WHEN interval_ping_count > 0 THEN interval_ping_sum_ms
+                  WHEN ping_avg_ms IS NOT NULL THEN ping_avg_ms
+                  ELSE 0
+                END
+              ) AS ping_sum,
+              SUM(
+                CASE
+                  WHEN interval_ping_count > 0 THEN interval_ping_count
+                  WHEN ping_avg_ms IS NOT NULL THEN 1
+                  ELSE 0
+                END
+              ) AS ping_count
+       FROM sessions
+       GROUP BY platform, client_version
+       ORDER BY sessions DESC, platform ASC, client_version ASC`,
+    )
+    .all();
+
+  const totalVersionSessions = versionRows.reduce(
+    (acc, r) => acc + r.sessions,
+    0,
+  );
+  const clientVersions = versionRows.map((r) => ({
+    platform: PlatformSchema.parse(r.platform),
+    clientVersion: r.client_version,
+    players: r.players,
+    sessions: r.sessions,
+    sharePercent: safePercent(r.sessions, totalVersionSessions),
+    pingAvgMs: r.ping_count > 0 ? Math.round(r.ping_sum / r.ping_count) : null,
+  }));
+
+  const endReasonRows = db
+    .query<{ end_reason: string; sessions: number }, []>(
+      `SELECT end_reason, COUNT(*) AS sessions
+       FROM sessions
+       WHERE ongoing = 0 AND end_reason IS NOT NULL
+       GROUP BY end_reason
+       ORDER BY sessions DESC, end_reason ASC`,
+    )
+    .all();
+
+  const totalEndedSessions = endReasonRows.reduce(
+    (acc, r) => acc + r.sessions,
+    0,
+  );
+  const sessionEndReasons = endReasonRows.map((row) => ({
+    endReason: EndReasonSchema.parse(row.end_reason),
+    sessions: row.sessions,
+    sharePercent: safePercent(row.sessions, totalEndedSessions),
+  }));
+
   return {
     generatedAt: nowIso,
     countries,
@@ -91,6 +161,8 @@ export function queryStaffNetwork(
       sessions: r.sessions,
       lastSeenAt: r.last_seen_at,
     })),
+    clientVersions,
+    sessionEndReasons,
   };
 }
 

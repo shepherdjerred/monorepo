@@ -201,7 +201,7 @@ test("staff endpoints & publicEnabled gate validate cleanly against contract sch
     const staffBounces = StaffBouncesResponseSchema.parse(
       await requestJson(staffApp, "/api/staff/bounces"),
     );
-    expect(staffBounces.byCategory).toHaveLength(6);
+    expect(staffBounces.byCategory).toHaveLength(7);
     expect(staffBounces.recentBounces.length).toBeGreaterThan(0);
 
     const staffQuery = StaffQueryResponseSchema.parse(
@@ -1092,6 +1092,205 @@ test("populates economyTop townKind and falls back PvP weapons to PvE kills unti
         topWeapon: "IRON_SWORD",
       },
     ]);
+  } finally {
+    store.close();
+  }
+});
+
+test("hygiene: skips v2-UUID Citizens NPC ingest, purges legacy NPC rows on open, excludes MCList bot from KPIs, and exposes version/endReason diagnostics", async () => {
+  const tmpDir = os.tmpdir();
+  const dbPath = path.join(
+    tmpDir,
+    `storm-stats-hygiene-${Date.now().toString(36)}.sqlite`,
+  );
+  const humanUuid = "11111111-1111-4111-8111-111111111111";
+  const npcUuid = "8333abf4-1245-2569-97ce-d61aa1b8dece";
+  const mcListUuid = "807ed616-a77d-4a4a-9a0f-b3932ed1bbee";
+
+  // Seed a pre-existing database with a leaked Citizens v2-UUID NPC row and fake PvP kill.
+  const firstOpen = StormStatsStore.open(dbPath);
+  firstOpen.close();
+  const rawDb = new Database(dbPath);
+  rawDb
+    .query(
+      `INSERT INTO players (uuid, name, name_lower, first_seen_at, last_seen_at, pvp_kills)
+       VALUES (?, 'Vaopol', 'vaopol', '2026-11-22T18:00:00Z', '2026-11-22T18:05:00Z', 1)`,
+    )
+    .run(humanUuid);
+  rawDb
+    .query(
+      `INSERT INTO players (uuid, name, name_lower, first_seen_at, last_seen_at, pvp_deaths)
+       VALUES (?, 'Bridge Hobo', 'bridge hobo', '2026-11-22T18:01:00Z', '2026-11-22T18:01:00Z', 1)`,
+    )
+    .run(npcUuid);
+  rawDb
+    .query(
+      `INSERT INTO combat_events (event_id, occurred_at, session_id, combat_kind, killer_uuid, killer_name, victim_uuid, victim_name, mob_type, weapon, world)
+       VALUES ('eeeeeeee-eeee-4000-8000-000000000001', '2026-11-22T18:01:00Z', NULL, 'pvp', ?, 'Vaopol', ?, 'Bridge Hobo', NULL, 'IRON_SWORD', 'world')`,
+    )
+    .run(humanUuid, npcUuid);
+  rawDb.close();
+
+  const store = StormStatsStore.open(dbPath);
+  try {
+    // Startup migration purged the v2-UUID NPC row and reset Vaopol's synthetic PvP kill.
+    expect(store.playerCount()).toBe(1);
+    const vaopolProfile = store.getPlayerProfile(humanUuid, FIXED_NOW);
+    expect(vaopolProfile?.combat.pvpKills).toBe(0);
+
+    // Ingest new NPC combat event (must be skipped), human timeout session, config_drop bounce, and MCList bot probe.
+    store.ingestBatch({
+      schemaVersion: 2,
+      batchId: "eeeeeeee-eeee-4000-8000-000000000010",
+      serverName: "The Storm",
+      sentAt: "2026-11-22T19:00:00Z",
+      events: [
+        {
+          type: "combat_event",
+          eventId: "eeeeeeee-eeee-4000-8000-000000000011",
+          occurredAt: "2026-11-22T18:10:00Z",
+          sessionId: null,
+          combatKind: "pvp",
+          killerUuid: humanUuid,
+          killerName: "Vaopol",
+          victimUuid: npcUuid,
+          victimName: "Bridge Hobo",
+          mobType: null,
+          weapon: "IRON_SWORD",
+          world: "world",
+        },
+        {
+          type: "session_started",
+          eventId: "eeeeeeee-eeee-4000-8000-000000000012",
+          occurredAt: "2026-11-22T18:20:00Z",
+          sessionId: "eeeeeeee-eeee-4000-8000-000000000101",
+          playerUuid: humanUuid,
+          playerName: "Vaopol",
+          firstSeenAt: "2026-11-22T18:00:00Z",
+          platform: "java",
+          clientVersion: "1.21.9",
+          clientBrand: "fabric",
+          joinAddress: "mc.ts-mc.net",
+          countryCode: "US",
+          countryName: "United States",
+        },
+        {
+          type: "session_ended",
+          eventId: "eeeeeeee-eeee-4000-8000-000000000013",
+          occurredAt: "2026-11-22T18:22:00Z",
+          sessionId: "eeeeeeee-eeee-4000-8000-000000000101",
+          playerUuid: humanUuid,
+          playerName: "Vaopol",
+          startedAt: "2026-11-22T18:20:00Z",
+          connectedMs: 120_000,
+          activeMs: 120_000,
+          endReason: "timeout",
+          pingMinMs: 70,
+          pingAvgMs: 85,
+          pingMaxMs: 110,
+        },
+        {
+          type: "session_started",
+          eventId: "eeeeeeee-eeee-4000-8000-000000000014",
+          occurredAt: "2026-11-22T18:30:00Z",
+          sessionId: "eeeeeeee-eeee-4000-8000-000000000102",
+          playerUuid: mcListUuid,
+          playerName: "MCList",
+          firstSeenAt: "2026-11-22T18:30:00Z",
+          platform: "java",
+          clientVersion: "26.3",
+          clientBrand: "vanilla",
+          joinAddress: "mc.ts-mc.net",
+          countryCode: "DE",
+          countryName: "Germany",
+        },
+        {
+          type: "session_ended",
+          eventId: "eeeeeeee-eeee-4000-8000-000000000015",
+          occurredAt: "2026-11-22T18:30:34Z",
+          sessionId: "eeeeeeee-eeee-4000-8000-000000000102",
+          playerUuid: mcListUuid,
+          playerName: "MCList",
+          startedAt: "2026-11-22T18:30:00Z",
+          connectedMs: 34_000,
+          activeMs: 34_000,
+          endReason: "disconnect",
+          pingMinMs: 160,
+          pingAvgMs: 160,
+          pingMaxMs: 160,
+        },
+        {
+          type: "connection_bounce",
+          eventId: "eeeeeeee-eeee-4000-8000-000000000016",
+          occurredAt: "2026-11-22T18:40:00Z",
+          playerUuid: "f8630187-4b40-4cdd-a976-8406676a56d4",
+          playerName: "squigglyjbird",
+          category: "config_drop",
+          reason: "Disconnected before join",
+          joinAddress: "mc.ts-mc.net",
+        },
+      ],
+      playerSnapshots: [],
+      serverSnapshot: null,
+    });
+
+    // NPC still absent; MCList exists in raw players table but is excluded from human KPIs.
+    expect(store.getPlayerProfile(npcUuid, FIXED_NOW)).toBeNull();
+    const publicApp = createPublicApp({
+      store,
+      publicEnabled: async () => true,
+      now: () => FIXED_NOW,
+    });
+    const staffApp = createStaffApp({
+      store,
+      publicEnabled: async () => true,
+      now: () => FIXED_NOW,
+    });
+
+    const overview = ServerOverviewResponseSchema.parse(
+      await requestJson(publicApp, "/api/v1/overview"),
+    );
+    expect(overview.kpis.totalPlayers).toBe(1);
+    expect(overview.kpis.completedSessions30d).toBe(1);
+    expect(overview.kpis.meanSessionMinutes30d).toBe(2);
+    expect(
+      overview.playerbaseGroups.regular +
+        overview.playerbaseGroups.active +
+        overview.playerbaseGroups.irregular +
+        overview.playerbaseGroups.inactive,
+    ).toBe(1);
+
+    const activity = OnlineActivityResponseSchema.parse(
+      await requestJson(publicApp, "/api/v1/activity"),
+    );
+    expect(activity.firstSessionEngagement.completedFirstSessions).toBe(1);
+    expect(
+      activity.playerbaseGroups.regular +
+        activity.playerbaseGroups.active +
+        activity.playerbaseGroups.irregular +
+        activity.playerbaseGroups.inactive,
+    ).toBe(1);
+
+    const staffNetwork = StaffNetworkResponseSchema.parse(
+      await requestJson(staffApp, "/api/staff/network"),
+    );
+    const via1219 = staffNetwork.clientVersions.find(
+      (v) => v.platform === "java" && v.clientVersion === "1.21.9",
+    );
+    expect(via1219).toBeDefined();
+    expect(via1219?.pingAvgMs).toBe(85);
+    expect(
+      staffNetwork.sessionEndReasons.some(
+        (r) => r.endReason === "timeout" && r.sessions === 1,
+      ),
+    ).toBe(true);
+
+    const staffBounces = StaffBouncesResponseSchema.parse(
+      await requestJson(staffApp, "/api/staff/bounces"),
+    );
+    expect(
+      staffBounces.byCategory.find((c) => c.category === "config_drop")?.count,
+    ).toBe(1);
   } finally {
     store.close();
   }

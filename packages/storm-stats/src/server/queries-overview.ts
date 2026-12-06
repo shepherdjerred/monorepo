@@ -4,6 +4,7 @@ import type {
   ServerOverviewKpis,
   ServerOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { MONITOR_BOT_UUIDS_SQL_LIST, filterHumanEntries } from "./hygiene.ts";
 import {
   loadAllPlayerActivityScores,
   loadServerState,
@@ -55,7 +56,8 @@ export function buildDailyActivitySeries(
 
   const firstSeenRows = db
     .query<{ uuid: string; first_seen_at: string }, []>(
-      "SELECT uuid, first_seen_at FROM players",
+      `SELECT uuid, first_seen_at FROM players
+       WHERE uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
     )
     .all();
   const firstSeenDayByUuid = new Map<string, string>();
@@ -85,7 +87,8 @@ export function buildDailyActivitySeries(
     >(
       `SELECT pacific_day, player_uuid, session_id, connected_ms, active_ms
        FROM session_intervals
-       WHERE pacific_day >= ? AND pacific_day <= ?`,
+       WHERE pacific_day >= ? AND pacific_day <= ?
+         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
     )
     .all(startDay, endPacificDay);
 
@@ -114,7 +117,8 @@ export function buildDailyActivitySeries(
               MAX(0, connected_ms - interval_connected_ms) AS rem_connected,
               MAX(0, active_ms - interval_active_ms) AS rem_active
        FROM sessions
-       WHERE connected_ms > interval_connected_ms OR interval_connected_ms = 0`,
+       WHERE (connected_ms > interval_connected_ms OR interval_connected_ms = 0)
+         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
     )
     .all();
 
@@ -167,23 +171,31 @@ function queryRollingWindowStats(
   const uniqueRow = db
     .query<{ c: number }, [string, string, string, string]>(
       `SELECT COUNT(*) AS c FROM (
-         SELECT player_uuid FROM session_intervals WHERE started_at >= ? AND started_at <= ?
+         SELECT player_uuid FROM session_intervals
+         WHERE started_at >= ? AND started_at <= ?
+           AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
          UNION
-         SELECT player_uuid FROM sessions WHERE COALESCE(ended_at, started_at) >= ? AND started_at <= ?
+         SELECT player_uuid FROM sessions
+         WHERE COALESCE(ended_at, started_at) >= ? AND started_at <= ?
+           AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
        )`,
     )
     .get(sinceIso, nowIso, sinceIso, nowIso);
 
   const newRow = db
     .query<{ c: number }, [string, string]>(
-      "SELECT COUNT(*) AS c FROM players WHERE first_seen_at >= ? AND first_seen_at <= ?",
+      `SELECT COUNT(*) AS c FROM players
+       WHERE first_seen_at >= ? AND first_seen_at <= ?
+         AND uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
     )
     .get(sinceIso, nowIso);
 
   const intervalSums = db
     .query<{ c_ms: number | null; a_ms: number | null }, [string, string]>(
       `SELECT SUM(connected_ms) AS c_ms, SUM(active_ms) AS a_ms
-       FROM session_intervals WHERE started_at >= ? AND started_at <= ?`,
+       FROM session_intervals
+       WHERE started_at >= ? AND started_at <= ?
+         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
     )
     .get(sinceIso, nowIso);
 
@@ -192,7 +204,8 @@ function queryRollingWindowStats(
       `SELECT SUM(MAX(0, connected_ms - interval_connected_ms)) AS c_ms,
               SUM(MAX(0, active_ms - interval_active_ms)) AS a_ms
        FROM sessions
-       WHERE COALESCE(ended_at, started_at) >= ? AND COALESCE(ended_at, started_at) <= ?`,
+       WHERE COALESCE(ended_at, started_at) >= ? AND COALESCE(ended_at, started_at) <= ?
+         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
     )
     .get(sinceIso, nowIso);
 
@@ -229,7 +242,8 @@ function buildOverviewKpis(
       []
     >(
       `SELECT COUNT(*) AS players, SUM(connected_ms) AS connected_ms, SUM(active_ms) AS active_ms
-       FROM players`,
+       FROM players
+       WHERE uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})`,
     )
     .get();
 
@@ -241,6 +255,7 @@ function buildOverviewKpis(
       `SELECT COUNT(*) AS completed, AVG(connected_ms) AS avg_c, AVG(active_ms) AS avg_a
        FROM sessions
        WHERE ongoing = 0
+         AND player_uuid NOT IN (${MONITOR_BOT_UUIDS_SQL_LIST})
          AND COALESCE(ended_at, started_at) >= ?
          AND COALESCE(ended_at, started_at) <= ?`,
     )
@@ -288,7 +303,9 @@ export function queryServerOverview(
   const { row: state, onlinePlayers } = loadServerState(db, nowIso);
   const todayPacific = toPacificDay(nowIso);
   const activityScores = loadAllPlayerActivityScores(db, nowIso);
-  const playerbaseGroups = summarizePlayerbaseGroups(activityScores.values());
+  const playerbaseGroups = summarizePlayerbaseGroups(
+    filterHumanEntries(activityScores),
+  );
 
   const recentSessionRows = db
     .query<SessionRow, []>(
