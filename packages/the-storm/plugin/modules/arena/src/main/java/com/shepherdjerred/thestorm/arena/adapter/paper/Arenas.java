@@ -70,6 +70,11 @@ public final class Arenas implements ArenaPresence {
     return runningAt(location).isPresent();
   }
 
+  @Override
+  public int activeArenaCount() {
+    return (int) runners.values().stream().filter(ArenaRunner::running).count();
+  }
+
   /** The arena whose region contains {@code location}. */
   Optional<ArenaRunner> at(Location location) {
     return runners.values().stream()

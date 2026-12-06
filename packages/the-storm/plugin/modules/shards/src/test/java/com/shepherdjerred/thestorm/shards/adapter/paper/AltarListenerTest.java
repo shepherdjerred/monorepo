@@ -2,12 +2,16 @@ package com.shepherdjerred.thestorm.shards.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.domain.AltarLocation;
 import com.shepherdjerred.thestorm.shards.domain.AltarSky;
 import com.shepherdjerred.thestorm.shards.domain.Altars;
 import com.shepherdjerred.thestorm.shards.domain.StormTier;
+import com.shepherdjerred.thestorm.shards.domain.TierRule;
+import com.shepherdjerred.thestorm.shards.domain.UpgradeConfig;
 import com.shepherdjerred.thestorm.shards.domain.Upgrades;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -200,5 +204,71 @@ final class AltarListenerTest {
 
     assertThat(event.useInteractedBlock()).isNotEqualTo(Event.Result.DENY);
     assertThat(shards()).isEqualTo(10);
+  }
+
+  @Test
+  void recordsAttemptsForUpgradedFailedAndShatteredOutcomes() {
+    var bus = new ShardUpgrades();
+    var upgrades = new ArrayList<ShardUpgrades.Upgrade>();
+    var attempts = new ArrayList<ShardUpgrades.Attempt>();
+    bus.subscribe(upgrades::add);
+    bus.subscribeAttempts(attempts::add);
+
+    var location =
+        new AltarLocation(harness.world.getKey().asString(), 10, 64, 10, "EMERALD_BLOCK");
+    var config =
+        new UpgradeConfig(
+            List.of(
+                new TierRule(1, 0.0, 0.0),
+                new TierRule(2, 0.5, 0.25),
+                new TierRule(4, 0.1, 0.0),
+                new TierRule(6, 0.2, 0.0),
+                new TierRule(10, 0.3, 0.0)),
+            3,
+            "<dark_aqua>Storm <tier>",
+            1000);
+    var setup =
+        new AltarSetup(
+            new Altars(List.of(location), Duration.ofSeconds(1)),
+            new Upgrades(config),
+            harness.scheduler,
+            block -> RAIN);
+
+    // 0 -> 1 succeeds.
+    new AltarListener(setup, harness.kit(0.99), bus).onInteract(clickAltar());
+    harness.clock.advance(Duration.ofSeconds(1));
+    // 1 -> 2 fails (roll 0.5 in [0.25, 0.75)).
+    new AltarListener(setup, harness.kit(0.5), bus).onInteract(clickAltar());
+    harness.clock.advance(Duration.ofSeconds(1));
+    // 1 -> 2 shatters (roll 0.1 < 0.25).
+    new AltarListener(setup, harness.kit(0.1), bus).onInteract(clickAltar());
+
+    assertThat(upgrades).containsExactly(new ShardUpgrades.Upgrade(player.getUniqueId(), 1));
+    assertThat(attempts)
+        .containsExactly(
+            new ShardUpgrades.Attempt(
+                player.getUniqueId(),
+                "DIAMOND_SWORD",
+                0,
+                1,
+                ShardUpgrades.Outcome.UPGRADED,
+                1,
+                "world"),
+            new ShardUpgrades.Attempt(
+                player.getUniqueId(),
+                "DIAMOND_SWORD",
+                1,
+                2,
+                ShardUpgrades.Outcome.FAILED,
+                2,
+                "world"),
+            new ShardUpgrades.Attempt(
+                player.getUniqueId(),
+                "DIAMOND_SWORD",
+                1,
+                2,
+                ShardUpgrades.Outcome.SHATTERED,
+                2,
+                "world"));
   }
 }

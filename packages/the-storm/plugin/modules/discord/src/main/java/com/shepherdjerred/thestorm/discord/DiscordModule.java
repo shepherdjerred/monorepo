@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.discord.adapter.db.JooqDiscordLinkRead;
 import com.shepherdjerred.thestorm.discord.adapter.db.JooqHostWelcomeStore;
 import com.shepherdjerred.thestorm.discord.adapter.db.JooqLinkStore;
 import com.shepherdjerred.thestorm.discord.adapter.discord.JdaBridge;
@@ -28,6 +29,7 @@ import com.shepherdjerred.thestorm.discord.adapter.paper.ServerEventsListener;
 import com.shepherdjerred.thestorm.discord.adapter.paper.TownMilestonePosts;
 import com.shepherdjerred.thestorm.discord.adapter.paper.VanillaPlainText;
 import com.shepherdjerred.thestorm.discord.app.DiscordConfig;
+import com.shepherdjerred.thestorm.discord.app.DiscordLinkRead;
 import com.shepherdjerred.thestorm.discord.app.DiscordReadCommands;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.HostPresenceConfig;
@@ -123,6 +125,7 @@ public final class DiscordModule implements StormModule {
             new DiscordRelay.Game(chat, context.scheduler(), onlinePlayers, context.time()),
             links);
     context.services().provide(DiscordRelay.class, relay);
+    context.services().provide(DiscordLinkRead.class, new JooqDiscordLinkRead(context.database()));
     context
         .services()
         .find(com.shepherdjerred.thestorm.core.safety.ContentSafety.class)

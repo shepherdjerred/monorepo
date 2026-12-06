@@ -3,10 +3,12 @@ package com.shepherdjerred.thestorm.shops;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.shops.adapter.content.CatalogDirectory;
+import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStatsRead;
 import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStore;
 import com.shepherdjerred.thestorm.shops.adapter.paper.ShopsPaper;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
+import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import com.shepherdjerred.thestorm.shops.app.ShutdownDrain;
 import com.shepherdjerred.thestorm.shops.domain.config.ShopsConfig;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
@@ -64,6 +66,7 @@ public final class ShopsModule implements StormModule {
     var installed =
         ShopsPaper.install(context, config, new ShopsPaper.State(registry, store, catalogs));
     context.services().provide(ServerShops.class, installed.serverShops());
+    context.services().provide(ShopStatsRead.class, new JooqShopStatsRead(context.database()));
     com.shepherdjerred.thestorm.shops.adapter.paper.HistoricalShopOperations.install(
         context,
         config,
