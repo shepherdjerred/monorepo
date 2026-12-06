@@ -73,6 +73,11 @@ final class CompetitiveBridgeTest {
           public boolean isGameRunningAt(Location location) {
             return inArena[0];
           }
+
+          @Override
+          public int activeArenaCount() {
+            return inArena[0] ? 1 : 0;
+          }
         };
     var rwfCareers = new RwfCareers();
 
