@@ -33,8 +33,7 @@ public record ProtectedParcel(
       return phase == Phase.ACTIVE
           || (phase == Phase.GRACE && act.action() == Action.OPEN_CONTAINER);
     }
-    return !definition.kind().isShop()
-        && phase != Phase.RESETTING
+    return phase != Phase.RESETTING
         && act.action() == Action.INTERACT
         && Set.of(
                 Subject.DOOR,
@@ -43,6 +42,7 @@ public record ProtectedParcel(
                 Subject.BUTTON,
                 Subject.LEVER,
                 Subject.PRESSURE_PLATE,
+                Subject.TRIPWIRE,
                 Subject.BELL)
             .contains(act.subject());
   }

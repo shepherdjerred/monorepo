@@ -55,7 +55,8 @@ final class PvpCommands {
                     + Explanations.wait(Duration.between(pvp.now(), at))
                     + ".")
             .orElseGet(() -> "You can change it now with /pvp " + (on ? "off" : "on") + ".");
-    player.sendMessage(Notices.info("Your PvP is " + (on ? "on" : "off") + ". " + when));
+    player.sendMessage(
+        Notices.info(Notices.PVP, "Your PvP is " + (on ? "on" : "off") + ". " + when));
   }
 
   void set(Player player, boolean on) {
@@ -66,11 +67,12 @@ final class PvpCommands {
               player,
               change.saved(),
               Notices.success(
+                  Notices.PVP,
                   on
                       ? "Your PvP is on: you can fight other players where PvP is allowed."
                       : "Your PvP is off: no player can hurt you, and you can't hurt them."));
       case Result.Err<Change<PvpSetting>, PvpProblem>(var problem) ->
-          player.sendMessage(Notices.error(Explanations.explain(problem, pvp.now())));
+          player.sendMessage(Notices.error(Notices.PVP, Explanations.explain(problem, pvp.now())));
     }
   }
 }

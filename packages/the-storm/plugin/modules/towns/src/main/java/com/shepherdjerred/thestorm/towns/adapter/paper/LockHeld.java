@@ -184,7 +184,8 @@ final class LockHeld implements Listener {
         && !host.locks().knowsPassword(player.getUniqueId(), lock)) {
       host.locks().expectPassword(player.getUniqueId(), lock);
       player.sendMessage(
-          Notices.info("Type this lock's password in chat. It lasts until you log out."));
+          Notices.info(
+              Notices.LOCKS, "Type this lock's password in chat. It lasts until you log out."));
     }
   }
 

@@ -288,6 +288,7 @@ final class LockCommands {
           if (block == null || !parts.kinds().isLockable(block.getType())) {
             player.sendMessage(
                 Notices.error(
+                    Notices.LOCKS,
                     "Look at a chest, barrel, shulker box, copper chest, furnace, smoker, blast"
                         + " furnace, brewing stand, hopper, shelf, crafter, dispenser, dropper,"
                         + " door, trapdoor, fence gate, sign, item frame or armor stand."));
@@ -318,6 +319,7 @@ final class LockCommands {
           service.type(player.getUniqueId(), lockedPart(block), type, password),
           lock ->
               Notices.success(
+                  Notices.LOCKS,
                   "This lock is now " + type.name().toLowerCase(java.util.Locale.ROOT) + "."));
       return;
     }
@@ -357,6 +359,7 @@ final class LockCommands {
         created,
         lock ->
             Notices.success(
+                Notices.LOCKS,
                 "Locked as "
                     + type.name().toLowerCase(java.util.Locale.ROOT)
                     + ". You can grant use or manage access with /lock trust."));
@@ -371,6 +374,7 @@ final class LockCommands {
         service.flag(player.getUniqueId(), lockedPart(block), flag, on),
         lock ->
             Notices.success(
+                Notices.LOCKS,
                 flag.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')
                     + " is "
                     + (on ? "on" : "off")
@@ -385,7 +389,7 @@ final class LockCommands {
     report(
         player,
         service.unlock(lockedPart(block), locks.mayUnlock(player, lockedPart(block))),
-        lock -> Notices.success("Unlocked. Anyone can open it now."));
+        lock -> Notices.success(Notices.LOCKS, "Unlocked. Anyone can open it now."));
   }
 
   private void trust(Player player, Block block, String name, Optional<LockGrant> grant) {
@@ -399,7 +403,7 @@ final class LockCommands {
     var person = name.startsWith("@") ? name.substring(1) : name;
     var level = name.startsWith("@") && grant.isPresent() ? Optional.of(LockGrant.ADMIN) : grant;
     if (person.isEmpty()) {
-      player.sendMessage(Notices.error("Name the player, group or town."));
+      player.sendMessage(Notices.error(Notices.LOCKS, "Name the player, group or town."));
       return;
     }
     parts
@@ -416,6 +420,7 @@ final class LockCommands {
                   service.trust(player.getUniqueId(), at, target, level),
                   lock ->
                       Notices.success(
+                          Notices.LOCKS,
                           level
                               .map(value ->
                                   target.name()
@@ -439,6 +444,7 @@ final class LockCommands {
         service.group(player.getUniqueId(), at, name.substring(2), on),
         lock ->
             Notices.success(
+                Notices.LOCKS,
                 "Group "
                     + name.substring(2).toLowerCase(java.util.Locale.ROOT)
                     + (on ? " can open it." : " was removed.")));
@@ -452,14 +458,15 @@ final class LockCommands {
     var townName = name.substring(5);
     var town = locks.townNamed(townName).orElse(null);
     if (town == null) {
-      player.sendMessage(Notices.error("No town is named " + townName + "."));
+      player.sendMessage(Notices.error(Notices.LOCKS, "No town is named " + townName + "."));
       return true;
     }
     var on = grant.isPresent();
     report(
         player,
         service.town(player.getUniqueId(), at, town, on),
-        lock -> Notices.success(townName + (on ? " can open it." : " was removed.")));
+        lock ->
+            Notices.success(Notices.LOCKS, townName + (on ? " can open it." : " was removed.")));
     return true;
   }
 
@@ -470,7 +477,9 @@ final class LockCommands {
     report(
         player,
         service.shareWithTown(player.getUniqueId(), lockedPart(block), on),
-        lock -> Notices.success(on ? "Your town can now open it." : "Town sharing is off."));
+        lock ->
+            Notices.success(
+                Notices.LOCKS, on ? "Your town can now open it." : "Town sharing is off."));
   }
 
   private void redstone(Player player, Block block, boolean on) {
@@ -480,7 +489,8 @@ final class LockCommands {
     report(
         player,
         service.redstone(player.getUniqueId(), lockedPart(block), on),
-        lock -> Notices.success(on ? "Redstone is allowed." : "Redstone is blocked."));
+        lock ->
+            Notices.success(Notices.LOCKS, on ? "Redstone is allowed." : "Redstone is blocked."));
   }
 
   /**
@@ -491,7 +501,7 @@ final class LockCommands {
     var partner = Chests.partner(block).map(locks::lockOf).orElse(null);
     var found = lock != null ? lock : partner;
     if (found == null) {
-      player.sendMessage(Notices.info("That is not locked; anyone may open it."));
+      player.sendMessage(Notices.info(Notices.LOCKS, "That is not locked; anyone may open it."));
       return;
     }
     // Judged here, on the main thread, before the name lookup completes elsewhere.
@@ -508,12 +518,14 @@ final class LockCommands {
             .namesOf(people)
             .whenComplete((names, failure) -> {
               if (failure != null) {
-                player.sendMessage(Notices.error("Could not look up the lock; try again."));
+                player.sendMessage(
+                    Notices.error(Notices.LOCKS, "Could not look up the lock; try again."));
                 return;
               }
               var resolved = new java.util.HashMap<>(found.restoration().owners());
               resolved.putAll(names);
-              player.sendMessage(Notices.info(describe(found, resolved, privateClaim)));
+              player.sendMessage(
+                  Notices.info(Notices.LOCKS, describe(found, resolved, privateClaim)));
             });
   }
 
@@ -577,6 +589,7 @@ final class LockCommands {
                       .ACTIVE)) {
         player.sendMessage(
             Notices.error(
+                Notices.LOCKS,
                 "This holding is frozen; its recovery archive retains the container locks."));
         return true;
       }
@@ -623,7 +636,8 @@ final class LockCommands {
           case DROP_TRANSFER -> "droptransfer";
           case QUIET -> "quiet";
         };
-    player.sendMessage(Notices.success(label + " is " + (next.on(mode) ? "on" : "off") + "."));
+    player.sendMessage(
+        Notices.success(Notices.LOCKS, label + " is " + (next.on(mode) ? "on" : "off") + "."));
   }
 
   private Optional<UUID> lookedAtLock(Player player) {
@@ -698,7 +712,7 @@ final class LockCommands {
     }
     var lock = covered(block);
     if (lock == null) {
-      player.sendMessage(Notices.error("That is not locked."));
+      player.sendMessage(Notices.error(Notices.LOCKS, "That is not locked."));
       return;
     }
     var found = lock;
@@ -726,7 +740,9 @@ final class LockCommands {
                         report(
                             player,
                             service.forceOwner(at, target.id()),
-                            lock -> Notices.success(target.name() + " now owns this lock."))));
+                            lock ->
+                                Notices.success(
+                                    Notices.LOCKS, target.name() + " now owns this lock."))));
   }
 
   private void find(Player player, String name) {
@@ -747,6 +763,7 @@ final class LockCommands {
               }
               player.sendMessage(
                   Notices.info(
+                      Notices.LOCKS,
                       lines.isEmpty()
                           ? target.name() + " has no locks."
                           : target.name() + " has " + lines.size() + " locks: " + lines));
@@ -756,7 +773,7 @@ final class LockCommands {
   private void confirm(Player player) {
     var pending = confirming.remove(player.getUniqueId());
     if (pending == null || service.now().isAfter(pending.until())) {
-      player.sendMessage(Notices.error("Nothing is waiting to be confirmed."));
+      player.sendMessage(Notices.error(Notices.LOCKS, "Nothing is waiting to be confirmed."));
       return;
     }
     pending.action().run();
@@ -764,18 +781,18 @@ final class LockCommands {
 
   private void ask(Player player, String what, Runnable action) {
     confirming.put(player.getUniqueId(), new Pending(service.now().plusSeconds(30), action));
-    player.sendMessage(Notices.info(what + " Run /lock admin confirm."));
+    player.sendMessage(Notices.info(Notices.LOCKS, what + " Run /lock admin confirm."));
   }
 
   private void finishRemoval(Player player, List<Change<Lock>> removed, String verb) {
-    player.sendMessage(Notices.success(verb + " " + removed.size() + " locks."));
+    player.sendMessage(Notices.success(Notices.LOCKS, verb + " " + removed.size() + " locks."));
   }
 
   private boolean admin(Player player) {
     if (player.hasPermission(TownsPermissions.ADMIN) || Guard.actor(player).bypass()) {
       return true;
     }
-    player.sendMessage(Notices.error("You cannot administer locks."));
+    player.sendMessage(Notices.error(Notices.LOCKS, "You cannot administer locks."));
     return false;
   }
 
@@ -794,6 +811,7 @@ final class LockCommands {
                         if (failure != null) {
                           player.sendMessage(
                               Notices.error(
+                                  Notices.LOCKS,
                                   "That could not be saved, so it was undone. Try again."));
                         }
                       },
@@ -803,8 +821,8 @@ final class LockCommands {
         }
       }
       case Result.Err<Change<Lock>, List<LockProblem>>(var problems) ->
-          problems.forEach(
-              problem -> player.sendMessage(Notices.error(Explanations.explain(problem))));
+          problems.forEach(problem ->
+              player.sendMessage(Notices.error(Notices.LOCKS, Explanations.explain(problem))));
     }
   }
 }

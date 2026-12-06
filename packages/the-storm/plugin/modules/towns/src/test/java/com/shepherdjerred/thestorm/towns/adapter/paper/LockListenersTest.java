@@ -549,7 +549,7 @@ final class LockListenersTest extends AegisServer {
 
     var denied = protection.check(bob.getUniqueId(), ProtectedAction.OPEN_CONTAINER, at);
     assertThat(denied).isInstanceOf(Decision.Denied.class);
-    assertThat(plain(((Decision.Denied) denied).reason())).isEqualTo("[Towns]: That is locked.");
+    assertThat(plain(((Decision.Denied) denied).reason())).isEqualTo("[Locks]: That is locked.");
     assertThat(protection.check(bob.getUniqueId(), ProtectedAction.BREAK, at).isAllowed())
         .isFalse();
     assertThat(protection.check(CAROL, ProtectedAction.OPEN_CONTAINER, at).isAllowed()).isTrue();

@@ -56,6 +56,7 @@ final class LockFee {
     bill.player()
         .sendMessage(
             Notices.error(
+                Notices.LOCKS,
                 "You cannot afford the "
                     + outcome.cost()
                     + " crystal lock cost, so the lock was removed."));

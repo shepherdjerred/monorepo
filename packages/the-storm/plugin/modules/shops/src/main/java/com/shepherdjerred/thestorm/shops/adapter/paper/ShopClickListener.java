@@ -249,7 +249,7 @@ final class ShopClickListener implements Listener {
       case ShopOwner.Player(_, var name) -> name + "'s shop";
       case ShopOwner.Town(_, var name) -> name + "'s shop";
       case ShopOwner.Admin(var finite) ->
-          finite ? "a shop in staff custody" : "the " + settings.adminShopLabel();
+          finite ? "a historic shop" : "the " + settings.adminShopLabel();
     };
   }
 
