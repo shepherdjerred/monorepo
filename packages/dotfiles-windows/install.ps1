@@ -27,6 +27,8 @@ $nsswitch = "$msys\etc\nsswitch.conf"
 (Get-Content $nsswitch) -replace '^db_home:.*$', 'db_home: windows' | Set-Content $nsswitch
 [Environment]::SetEnvironmentVariable('MSYS2_PATH_TYPE', 'inherit', 'User')
 $env:MSYS2_PATH_TYPE = 'inherit'
+[Environment]::SetEnvironmentVariable('SHELL', "$msys\usr\bin\fish.exe", 'User')
+$env:SHELL = "$msys\usr\bin\fish.exe"
 
 # chezmoi creates symlinks (~/.claude/CLAUDE.md, ~/.codex/AGENTS.md), which
 # non-elevated processes may only do with Developer Mode on.

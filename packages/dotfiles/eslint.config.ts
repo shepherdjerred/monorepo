@@ -3,7 +3,7 @@ import { recommended } from "@shepherdjerred/eslint-config";
 export default [
   ...recommended({ tsconfigRootDir: import.meta.dirname }),
   {
-    files: ["bin/*.ts", "scripts/*.ts"],
+    files: ["bin/*.ts", "scripts/**/*.ts"],
     rules: {
       "no-console": "off",
       "custom-rules/no-parent-imports": "off",

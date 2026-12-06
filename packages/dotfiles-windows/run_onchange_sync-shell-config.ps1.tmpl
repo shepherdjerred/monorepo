@@ -1,0 +1,52 @@
+# Copies the Mac shell configs Windows fish shares, then applies the light/dark
+# theme. Hashes below re-run this when those files change. chezmoi does not
+# manage the copies, so 01-theme.fish can rewrite palette lines.
+{{- $dotfiles := joinPath (dir .chezmoi.sourceDir) "dotfiles" "private_dot_config" }}
+{{- $dest := .chezmoi.destDir }}
+{{- $pairs := list }}
+{{- $pairs = append $pairs (dict "src" (joinPath $dotfiles "create_starship.toml") "dst" (joinPath $dest ".config" "starship.toml")) }}
+{{- $pairs = append $pairs (dict "src" (joinPath $dotfiles "private_atuin" "create_private_config.toml") "dst" (joinPath $dest ".config" "atuin" "config.toml")) }}
+{{- $pairs = append $pairs (dict "src" (joinPath $dotfiles "bat" "config") "dst" (joinPath $dest ".config" "bat" "config")) }}
+{{- $pairs = append $pairs (dict "src" (joinPath $dotfiles "ov" "config-latte.yaml") "dst" (joinPath $dest ".config" "ov" "config-latte.yaml")) }}
+{{- $pairs = append $pairs (dict "src" (joinPath $dotfiles "ov" "config-mocha.yaml") "dst" (joinPath $dest ".config" "ov" "config-mocha.yaml")) }}
+{{- $pairs = append $pairs (dict "src" (joinPath $dotfiles "ripgrep" "ripgreprc") "dst" (joinPath $dest ".config" "ripgrep" "ripgreprc")) }}
+{{- range (glob (joinPath $dotfiles "private_atuin" "themes" "*")) }}
+{{-   $pairs = append $pairs (dict "src" . "dst" (joinPath $dest ".config" "atuin" "themes" (base .))) }}
+{{- end }}
+{{- range (glob (joinPath $dotfiles "btop" "themes" "*")) }}
+{{-   $pairs = append $pairs (dict "src" . "dst" (joinPath $dest ".config" "btop" "themes" (base .))) }}
+{{- end }}
+{{- $hashLines := list }}
+{{- range $pairs }}
+{{-   $hashLines = append $hashLines (printf "# %s %s" .src (include .src | sha256sum)) }}
+{{- end }}
+{{- range ($hashLines | sortAlpha) }}
+{{ . }}
+{{- end }}
+$ErrorActionPreference = 'Stop'
+
+$copies = @(
+{{- range $pairs }}
+    @{ Src = '{{ .src }}'; Dst = '{{ .dst }}' }
+{{- end }}
+)
+
+foreach ($copy in $copies) {
+    if (-not (Test-Path -LiteralPath $copy.Src -PathType Leaf)) {
+        throw "Canonical shell config not found: $($copy.Src)"
+    }
+    $parent = Split-Path -Parent $copy.Dst
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    Copy-Item -LiteralPath $copy.Src -Destination $copy.Dst -Force
+}
+
+# winget updates the user PATH in the registry. This process was started before
+# that, so read it again before fish looks up vivid.
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+$env:MSYS2_PATH_TYPE = 'inherit'
+& 'C:\msys64\usr\bin\fish.exe' --no-config -c 'source ~/.config/fish/conf.d/01-theme.fish'
+if ($LASTEXITCODE -ne 0) {
+    throw "Applying the fish theme failed with exit code $LASTEXITCODE"
+}
