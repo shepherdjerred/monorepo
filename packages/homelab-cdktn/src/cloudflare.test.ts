@@ -59,8 +59,8 @@ describe("cloudflare stack", () => {
       ),
     ).toEqual({
       cloudflare_ct_alerting: 10,
-      // 87 application records and 208 of the ten baselines.
-      cloudflare_dns_record: 295,
+      // 86 application records and 208 of the ten baselines.
+      cloudflare_dns_record: 294,
       cloudflare_managed_transforms: 1,
       cloudflare_r2_bucket: 4,
       cloudflare_r2_bucket_lifecycle: 4,
@@ -296,8 +296,8 @@ describe("cloudflare records and redirects", () => {
     const tunnel = Object.entries(records ?? {}).filter(
       ([, record]) => record["content"] === TUNNEL,
     );
-    // 40 application hostnames and each zone's MTA-STS policy host.
-    expect(tunnel).toHaveLength(50);
+    // 39 application hostnames and each zone's MTA-STS policy host.
+    expect(tunnel).toHaveLength(49);
     for (const [name, record] of tunnel)
       expect(record, name).toMatchObject({
         type: "CNAME",

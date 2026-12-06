@@ -574,8 +574,7 @@ image keeps the original build's `VERSION` and `GIT_SHA`. That `GIT_SHA` is the
 artifact's `sourceRevision`, and the worker pool stamps
 `TEMPORAL_WORKER_BUILD_ID` from the same value, never from the pipeline number.
 
-The publisher requires the TRMNL archive producer's handoff even when it is
-empty. Its `--static-archives` option also requires the sites aggregate and
+The publisher's `--static-archives` option requires the sites aggregate and
 Scout producer receipts, including exact agreement on Scout artifacts. CI always produces immutable archives; API
 registration waits only for the catalog endpoint's bootstrap.
 
@@ -1160,22 +1159,6 @@ unchanged component selection creates no new version or redeployment. Manual
 compositions remain separate from the automatic composition base.
 
 ## Operations
-
-TRMNL dashboard releases activate their exact original qualified plugin archive
-after backend runtime verification. The fixed three plugin targets must all read
-back correctly before application acceptance. An ambiguous update keeps ownership.
-An admin can request `toolkit deploy trmnl repair <failed-deployment> --machine
---expected-generation <N> --reason <explanation>`; this creates a new immutable
-`repair-trmnl` Deployment with the same bundle, pipeline and configuration. Fresh
-executor observations must prove the original Workflow closed before transferring
-quarantine and before each plugin write. Repair changes no Argo source or accepted
-application pointer, preserves the original failed result, and releases ownership
-only after exact remote readback. The same bounded runner supports executor outages.
-
-The optional API TRMNL capability projects its dedicated archive reader and plugin
-key together. The reader grants only `Read:delivery-artifacts/trmnl-plugins/*`;
-API recovery code uses GET, but the upstream plugin key itself permits writes.
-Source activation remains disabled until the scoped credentials are materialized.
 
 Woodpecker mirrors only the dedicated `delivery-ci-publisher` item (publisher token)
 and `ci-build-handoff` item (handoff access/secret key pair), alongside its separate

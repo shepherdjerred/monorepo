@@ -23,9 +23,6 @@ export const IMAGE_TARGET_REGISTRY: Readonly<
   "temporal-worker": {
     owner: "@shepherdjerred/temporal",
   },
-  "trmnl-dashboard": {
-    owner: "@shepherdjerred/trmnl-dashboard",
-  },
   "scout-for-lol": {
     owner: "@scout-for-lol/backend",
   },

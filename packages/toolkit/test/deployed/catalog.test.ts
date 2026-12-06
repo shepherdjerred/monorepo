@@ -36,8 +36,6 @@ const LEGACY_SELECTORS: Record<string, readonly string[]> = {
   "temporal-worker": ["shepherdjerred/temporal-worker"],
   temporal: ["shepherdjerred/temporal-worker"],
   worker: ["shepherdjerred/temporal-worker"],
-  "trmnl-dashboard": ["shepherdjerred/trmnl-dashboard"],
-  trmnl: ["shepherdjerred/trmnl-dashboard"],
   "caddy-s3proxy": ["shepherdjerred/caddy-s3proxy"],
   // Package-name fallback: the first homelab service.
   homelab: ["shepherdjerred/caddy-s3proxy"],
@@ -98,7 +96,6 @@ describe("deployed registry derived from the service catalog", () => {
         "the-storm tsmc shepherdjerred/the-storm-server minecraft-tsmc",
         "temporal default shepherdjerred/temporal-worker temporal",
         "tracker default shepherdjerred/tracker tracker",
-        "trmnl-dashboard default shepherdjerred/trmnl-dashboard trmnl-dashboard",
       ].toSorted(),
     );
   });

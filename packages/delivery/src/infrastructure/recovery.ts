@@ -296,7 +296,6 @@ export function createRecoveryInspector(options: {
   readApplication: ApplicationReader;
   readFirstReleaseNamespace?: FirstReleaseNamespaceReader;
   readWorkerJobs?: KubernetesRead;
-  inspectTrmnl?: (detail: DeploymentDetail) => Promise<EvidenceInput[]>;
 }) {
   return async (
     detail: DeploymentDetail,
@@ -312,18 +311,13 @@ export function createRecoveryInspector(options: {
       targets === null ||
       definition.kind === "static-site" ||
       workerRolloutOf(definition) !== undefined ||
-      siteReleaseOf(definition) !== undefined
+      siteReleaseOf(definition) !== undefined ||
+      trmnlPluginsOf(definition) !== undefined
     )
       throw specialized;
     // A Forum release's Job runs only inside its Argo operation: readback
     // settles it only when that operation provably never started (AI-884).
     const neverRequestedOnly = forumReleaseOf(definition) !== undefined;
-    const plugins = trmnlPluginsOf(definition);
-    if (plugins !== undefined && options.inspectTrmnl === undefined)
-      throw new DeliveryError(
-        "PAUSED",
-        "TRMNL recovery requires independent exact plugin-bundle readback; native Argo settlement alone is insufficient",
-      );
     requireKnownModelStages(detail, targets);
     const testEvidence = await inspectRecordedTestStageJobs(
       detail,
@@ -365,14 +359,6 @@ export function createRecoveryInspector(options: {
         "CONFLICT",
         "Readback does not match the supplied external operation identity",
       );
-    const pluginEvidence =
-      plugins === undefined || options.inspectTrmnl === undefined
-        ? []
-        : await options.inspectTrmnl(detail);
-    return [
-      ...settled.map((entry) => entry.evidence),
-      ...testEvidence,
-      ...pluginEvidence,
-    ];
+    return [...settled.map((entry) => entry.evidence), ...testEvidence];
   };
 }

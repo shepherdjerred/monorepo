@@ -213,11 +213,6 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
     ...deployScripts,
   ],
   resume: ["packages/resume", ...deployScripts],
-  trmnl: [
-    "packages/trmnl-dashboard",
-    "packages/version-catalog",
-    "packages/ops-model/src/trmnl",
-  ],
   "docker-e2e": [
     ...workspacePaths,
     "packages/llm-observability",

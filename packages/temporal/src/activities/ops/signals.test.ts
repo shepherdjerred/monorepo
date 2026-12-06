@@ -52,7 +52,7 @@ describe("bugsink", () => {
   test("new issues warn, old ones inform, muted and long-quiet ones are skipped", () => {
     const projects = [
       {
-        project: { id: 1, name: "TRMNL Dashboard", slug: "trmnl-dashboard" },
+        project: { id: 1, name: "Streambot", slug: "streambot" },
         issues: [
           issue("new", { firstSeen: hoursAgo(2) }),
           issue("old", {}),
@@ -63,14 +63,14 @@ describe("bugsink", () => {
     ];
     const result = mapBugsink(projects, context);
     expect(result.signals.map((s) => [s.id, s.severity, s.service])).toEqual([
-      ["bugsink:issue:new", "warning", "trmnl-dashboard"],
-      ["bugsink:issue:old", "info", "trmnl-dashboard"],
+      ["bugsink:issue:new", "warning", "streambot"],
+      ["bugsink:issue:old", "info", "streambot"],
     ]);
     expect(result.signals[0]?.links?.[0]?.url).toBe(
       "https://errors.tailnet-1a49.ts.net/issues/new",
     );
     expect(result.metrics[0]?.value).toBe(3);
-    expect(unresolvedByProject(projects).get("trmnl-dashboard")).toBe(3);
+    expect(unresolvedByProject(projects).get("streambot")).toBe(3);
   });
 });
 
@@ -79,15 +79,15 @@ describe("product", () => {
     const result = mapProbes(
       [
         sample(1, {
-          job: "probe-trmnl-dashboard-internal",
-          namespace: "trmnl-dashboard",
-          service: "trmnl-dashboard",
+          job: "probe-tracker-internal",
+          namespace: "tracker",
+          service: "tracker",
           path: "internal",
         }),
         sample(0, {
-          job: "probe-trmnl-dashboard-public",
-          namespace: "trmnl-dashboard",
-          service: "trmnl-dashboard",
+          job: "probe-tracker-public",
+          namespace: "tracker",
+          service: "tracker",
           path: "public",
           instance: "x",
         }),
@@ -107,7 +107,7 @@ describe("product", () => {
       context,
     );
     expect(result.signals.map((s) => [s.title, s.service])).toEqual([
-      ["trmnl-dashboard/trmnl-dashboard (public) is down", "trmnl-dashboard"],
+      ["tracker/tracker (public) is down", "tracker"],
       // Each site is its own service (X4); this catalog aliases no hostname.
       ["sjer.red is down", undefined],
       ["s3-static-sites (/app/) is down", "static-sites"],
@@ -234,13 +234,13 @@ describe("logs", () => {
   test("lists the noisiest namespaces as info and totals every line", () => {
     const result = mapLogs(
       [
-        { namespace: "trmnl-dashboard", lines: 12 },
+        { namespace: "tracker", lines: 12 },
         { namespace: "quiet", lines: 0 },
       ],
       context,
     );
     expect(result.signals.map((s) => [s.id, s.severity, s.service])).toEqual([
-      ["logs:errors:trmnl-dashboard", "info", "trmnl-dashboard"],
+      ["logs:errors:tracker", "info", "tracker"],
     ]);
     expect(result.metrics[0]?.value).toBe(12);
   });

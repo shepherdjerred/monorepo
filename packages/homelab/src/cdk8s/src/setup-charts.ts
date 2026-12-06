@@ -16,7 +16,6 @@ import { createS3StaticSitesChart } from "./cdk8s-charts/s3-static-sites.ts";
 import { createWoodpeckerChart } from "./cdk8s-charts/platform/woodpecker.ts";
 import { createTasknotesChart } from "./cdk8s-charts/tasknotes.ts";
 import { createTemporalChart } from "./cdk8s-charts/platform/temporal.ts";
-import { createTrmnlDashboardChart } from "./cdk8s-charts/trmnl-dashboard.ts";
 import { createBuildkitdChart } from "./cdk8s-charts/platform/buildkitd.ts";
 import { createAlertDashboardChart } from "./cdk8s-charts/platform/alert-dashboard.ts";
 import { createStashChart } from "./cdk8s-charts/media/stash.ts";
@@ -115,7 +114,6 @@ export async function setupCharts(app: App): Promise<void> {
   createAlertDashboardChart(app);
   createTemporalChart(app);
   createDeliveryControlPlaneChart(app);
-  createTrmnlDashboardChart(app);
   createBuildkitdChart(app);
   createStashChart(app);
   createStormBrainChart(app);

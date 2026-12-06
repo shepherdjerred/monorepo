@@ -72,7 +72,6 @@ import type {
   RecordPlatformRecoveryPlan,
   ApprovePlatformRecoveryPlan,
   AdmitPlatformRecoveryApply,
-  RequestTrmnlRepair,
   RequestContentRecovery,
   ContentRecoveryNativeReceipt,
   ContentRecoveryOwnership,
@@ -266,12 +265,6 @@ export function createDeliveryClient(options: RequestOptions) {
         `/forum/baselines/${encodeURIComponent(id)}/fail`,
         ForumBaselineIntentSchema,
         { message },
-      ),
-    requestTrmnlRepair: (id: string, input: RequestTrmnlRepair) =>
-      request(
-        `/deployments/${encodeURIComponent(id)}/trmnl-repair`,
-        DeploymentSchema,
-        input,
       ),
     requestControlPlaneUpgrade: (
       id: string,

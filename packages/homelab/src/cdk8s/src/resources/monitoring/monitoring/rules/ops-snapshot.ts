@@ -47,7 +47,7 @@ export function getOpsSnapshotRuleGroups(): PrometheusRuleSpecGroups[] {
           alert: "OpsSnapshotStale",
           annotations: {
             summary: `Ops snapshot has not published in ${String(OPS_SNAPSHOT_STALE_SECONDS / 60)} minutes`,
-            description: `No ops snapshot has been published to Hub for more than ${String(OPS_SNAPSHOT_STALE_SECONDS / 60)} minutes, causing the ops overview, TRMNL screen, and digests to show unknown state. Check the ops-snapshot schedule in the Temporal UI, the infra worker logs, and the Hub ingest endpoint.`,
+            description: `No ops snapshot has been published to Hub for more than ${String(OPS_SNAPSHOT_STALE_SECONDS / 60)} minutes, causing the ops overview and digests to show unknown state. Check the ops-snapshot schedule in the Temporal UI, the infra worker logs, and the Hub ingest endpoint.`,
           },
           // `absent` covers a collector that never published since the worker
           // started; `for` absorbs the first run after a worker restart.

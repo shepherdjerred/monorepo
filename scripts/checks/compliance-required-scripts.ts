@@ -64,7 +64,6 @@ packages/resume:typecheck
 packages/monarch:build
 packages/llm-observability:build
 packages/discord-plays-core:build
-packages/trmnl-dashboard:build
 packages/tasks-for-obsidian:build
 packages/starlight-karma-bot:build
 packages/facet-protocol:build

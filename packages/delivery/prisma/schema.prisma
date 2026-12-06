@@ -204,9 +204,6 @@ model Deployment {
   service                              Service                     @relation(fields: [serviceId], references: [id])
   versionSetRevisionId                 String
   sourceEnvironmentId                  String?
-  repairOfDeploymentId                 String?
-  repairOfDeployment                   Deployment?                 @relation("TrmnlRepairSource", fields: [repairOfDeploymentId], references: [id], onDelete: Restrict)
-  trmnlRepairs                         Deployment[]                @relation("TrmnlRepairSource")
   previousAcceptedVersionSetRevisionId String?
   previousAcceptedDeploymentId         String?
   previousAcceptedDeployment           Deployment?                 @relation("PreviousAcceptedSelection", fields: [previousAcceptedDeploymentId], references: [id], onDelete: Restrict)

@@ -35,7 +35,6 @@
     { "name": "temporal-worker", "visibility": "private" },
     { "name": "the-storm-server", "visibility": "private" },
     { "name": "tracker", "visibility": "private" },
-    { "name": "trmnl-dashboard", "visibility": "private" },
     { "name": "velero-plugin", "visibility": "private" },
     { "name": "windows-cross-compiler", "visibility": "public" },
     { "name": "windows-cross-compiler-winui", "visibility": "public" },

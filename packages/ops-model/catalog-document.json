@@ -122,13 +122,6 @@
       "package": "temporal"
     },
     {
-      "id": "trmnl-dashboard",
-      "title": "TRMNL dashboard",
-      "kind": "workload",
-      "package": "trmnl-dashboard",
-      "aliases": ["trmnl"]
-    },
-    {
       "id": "ops-dashboard",
       "title": "Hub",
       "kind": "workload",
@@ -1151,43 +1144,6 @@
           "delivery-control-plane": "inactive"
         },
         "bootstrapImages": ["temporal-worker"]
-      }
-    },
-    {
-      "id": "trmnl-dashboard",
-      "title": "TRMNL dashboard",
-      "package": "trmnl-dashboard",
-      "lifecycle": "active",
-      "selfHosted": false,
-      "group": "trmnl-dashboard",
-      "components": [
-        {
-          "name": "image:trmnl-dashboard",
-          "producer": "first-party"
-        },
-        {
-          "name": "chart:trmnl-dashboard",
-          "producer": "first-party"
-        },
-        {
-          "name": "archive:trmnl-plugins",
-          "producer": "first-party"
-        }
-      ],
-      "ops": {
-        "kind": "workload",
-        "namespaces": ["trmnl-dashboard"],
-        "argoApps": ["trmnl-dashboard"],
-        "bugsinkProjects": ["trmnl-dashboard"]
-      },
-      "legacy": {
-        "deploy": [
-          {
-            "name": "default",
-            "versionKey": "shepherdjerred/trmnl-dashboard",
-            "argoApp": "trmnl-dashboard"
-          }
-        ]
       }
     },
     {
@@ -3177,14 +3133,6 @@
       "configurationRevisionId": "delivery-control-plane/1"
     },
     {
-      "id": "trmnl-dashboard/prod",
-      "role": "durable",
-      "approvalPolicy": "none",
-      "automatic": true,
-      "recipeRevisionId": "trmnl-dashboard/prod/3",
-      "configurationRevisionId": "trmnl-dashboard/prod/1"
-    },
-    {
       "id": "glitter-boys-launcher/prod",
       "role": "durable",
       "approvalPolicy": "none",
@@ -3286,7 +3234,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/28"
+      "configurationRevisionId": "argocd/prod/29"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -5392,11 +5340,6 @@
     },
     {
       "dependent": "tofu-cloudflare/prod",
-      "prerequisite": "trmnl-dashboard/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "tofu-cloudflare/prod",
       "prerequisite": "woodpecker/prod",
       "rule": "any-accepted"
     },
@@ -5443,31 +5386,6 @@
     {
       "dependent": "tracker/prod",
       "prerequisite": "tofu-seaweedfs/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "trmnl-dashboard/prod",
-      "prerequisite": "1password/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "trmnl-dashboard/prod",
-      "prerequisite": "argocd/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "trmnl-dashboard/prod",
-      "prerequisite": "cloudflare-operator/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "trmnl-dashboard/prod",
-      "prerequisite": "cluster-admission/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "trmnl-dashboard/prod",
-      "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },
     {
@@ -5554,7 +5472,6 @@
       "experiments": "experiments/prod",
       "analytics": "analytics/prod",
       "delivery": "delivery/prod",
-      "trmnl-dashboard": "trmnl-dashboard/prod",
       "alert-dashboard": "ops-dashboard/prod",
       "storm-brain": "storm-brain/prod",
       "starlight-karma-bot-beta": "starlight-karma-bot/beta",

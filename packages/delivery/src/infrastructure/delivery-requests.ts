@@ -49,7 +49,6 @@ import {
 import { requireScope } from "./auth.ts";
 import { approvesAtPlan, recipeDefinition } from "./platform/plan-decision.ts";
 import { validateScoutSiteSelection } from "./scout-site-policy.ts";
-import { validateTrmnlSelection } from "./trmnl-policy.ts";
 import { verifyForumCandidateSource } from "./forum/source-policy.ts";
 import {
   freezeForumBaseline,
@@ -174,7 +173,6 @@ export async function createDeployment(
         "Version set belongs to another service",
       );
     validateScoutSiteSelection(pipeline.definition, selected);
-    validateTrmnlSelection(pipeline.definition, selected);
     await requireWorkerAdmission(tx, env, pipeline.definition, input.kind);
     await supersedeAutomaticRetirement(tx, {
       replacement,

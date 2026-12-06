@@ -112,7 +112,7 @@ cp "$FIXTURE_REMOTE" "$4"
       file: source,
       readback: path.join(root, "readback.json"),
       digest: `sha256:${createHash("sha256").update("reviewed bytes").digest("hex")}`,
-      uri: `s3://delivery-artifacts/trmnl-plugins/${createHash("sha256").update("reviewed bytes").digest("hex")}.json`,
+      uri: `s3://delivery-artifacts/example/${createHash("sha256").update("reviewed bytes").digest("hex")}.json`,
     };
     const child = Bun.spawn(
       [

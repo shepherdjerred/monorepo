@@ -10,7 +10,6 @@
     "errors": "errors/prod",
     "artifacts": "artifacts/prod",
     "delivery": "delivery/prod",
-    "trmnl-dashboard": "trmnl-dashboard/prod",
     "alert-dashboard": "ops-dashboard/prod",
     "storm-brain": "storm-brain/prod",
     "starlight-karma-bot-beta": "starlight-karma-bot/beta",
@@ -440,28 +439,6 @@
       "analyticsSites": [],
       "grafanaDashboards": [],
       "deploy": []
-    },
-    {
-      "id": "trmnl-dashboard",
-      "title": "TRMNL dashboard",
-      "kind": "workload",
-      "package": "trmnl-dashboard",
-      "aliases": ["trmnl"],
-      "namespaces": ["trmnl-dashboard"],
-      "argoApps": ["trmnl-dashboard"],
-      "charts": [],
-      "images": ["trmnl-dashboard"],
-      "bootstrapImages": [],
-      "bugsinkProjects": ["trmnl-dashboard"],
-      "analyticsSites": [],
-      "grafanaDashboards": [],
-      "deploy": [
-        {
-          "name": "default",
-          "versionKey": "shepherdjerred/trmnl-dashboard",
-          "argoApp": "trmnl-dashboard"
-        }
-      ]
     },
     {
       "id": "ops-dashboard",

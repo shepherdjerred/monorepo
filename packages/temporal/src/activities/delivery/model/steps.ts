@@ -24,7 +24,6 @@ import { runPlayersOfflineStep } from "./players-offline.ts";
 import { runChannelStep } from "./channel.ts";
 import { stepLease, withLeaseRenewal } from "./lease.ts";
 import { runStaticSiteStep } from "./static-site.ts";
-import { runArchiveStep } from "./archive.ts";
 import { requireSyncedBefore } from "./step-order.ts";
 import { runForumBundleStep } from "./forum-bundle.ts";
 import {
@@ -101,10 +100,7 @@ async function runKubernetesStep(
       await runStaticSiteStep(current, step.policy, key);
       return { waiting: false };
     case "archive":
-      requireSyncedBefore(steps, key, step.kind);
-      requireSettledBefore(steps, current.stages, key);
-      await runArchiveStep(current, step.archiveComponent, key);
-      return { waiting: false };
+      return missingAdapter("archive");
     case "forum-bundle":
       requireSyncedBefore(steps, key, step.kind);
       requireSettledBefore(steps, current.stages, key);

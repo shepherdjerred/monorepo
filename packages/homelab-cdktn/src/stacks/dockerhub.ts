@@ -157,5 +157,12 @@ export class DockerhubStack extends HomelabStack {
       from: 'docker_hub_repository.image["birmel"]',
       as: "docker_hub_repository.retired_birmel",
     });
+
+    // TRMNL dashboard was retired; OpenTofu forgets the repository instead of
+    // planning a destroy that `prevent_destroy` would refuse.
+    retire(this, {
+      from: 'docker_hub_repository.image["trmnl-dashboard"]',
+      as: "docker_hub_repository.retired_trmnl_dashboard",
+    });
   }
 }

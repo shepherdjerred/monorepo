@@ -47,11 +47,6 @@
       "description": "Starlight Karma Bot feature flags."
     },
     {
-      "key": "trmnl-dashboard",
-      "name": "TRMNL Dashboard",
-      "description": "TRMNL dashboard feature flags."
-    },
-    {
       "key": "temporal",
       "name": "Temporal",
       "description": "Shared Temporal platform feature flags."
@@ -2143,42 +2138,6 @@
       "purpose": "Archive daily audit reports and email changed findings, recoveries, or seven-day actionable reminders; enable prod after acceptance.",
       "type": "boolean",
       "default": false,
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "trmnl-ha-presence-entities",
-      "owner": "trmnl-dashboard",
-      "namespace": "trmnl-dashboard",
-      "source": "trmnl-dashboard",
-      "purpose": "Presence tiles as entity_id:label pairs, resolved per home payload.",
-      "type": "variant",
-      "default": "person.jerred:Jerred,person.shuxin:Shuxin,person.fengyu:Fengyu",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "trmnl-ha-security-entities",
-      "owner": "trmnl-dashboard",
-      "namespace": "trmnl-dashboard",
-      "source": "trmnl-dashboard",
-      "purpose": "Security tiles as entity_id:label pairs, resolved per home payload.",
-      "type": "variant",
-      "default": "lock.front_door:Front Door,binary_sensor.sensor_motion_detection:Sensor Motion detection,binary_sensor.sensor_motion_detection_2:Sensor Motion detection,binary_sensor.front_door_motion:Front Door Motion",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "trmnl-ha-climate-entities",
-      "owner": "trmnl-dashboard",
-      "namespace": "trmnl-dashboard",
-      "source": "trmnl-dashboard",
-      "purpose": "Climate tiles as entity_id:label pairs, resolved per home payload.",
-      "type": "variant",
-      "default": "climate.bedroom:Bedroom,climate.living_room:Living Room,climate.master_bathroom:Master Bathroom,climate.guest_bathroom:Guest Bathroom,climate.office:Office,climate.guest_room:Guest Room",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
@@ -4441,7 +4400,7 @@
         {
           "key": "delivery-enabled-environments",
           "type": "variant",
-          "default": "[\"arcade/prod\",\"delivery-control-plane/prod\",\"delivery/prod\",\"gitops/root\",\"gitops/tofu:anthropic\",\"gitops/tofu:arr\",\"gitops/tofu:cloudflare\",\"gitops/tofu:cloudflare-tokens\",\"gitops/tofu:discord\",\"gitops/tofu:github\",\"gitops/tofu:openai\",\"gitops/tofu:posthog\",\"gitops/tofu:seaweedfs\",\"gitops/tofu:tailscale\",\"minecraft/tsmc\",\"ops-dashboard/prod\",\"scout-for-lol/beta\",\"scout-for-lol/prod\",\"self-hosted-apps/redlib\",\"starlight-karma-bot/beta\",\"starlight-karma-bot/prod\",\"static-sites/better-skill-capped\",\"static-sites/cook\",\"static-sites/cross-compilers\",\"static-sites/glitter-boys\",\"static-sites/glitter-boys-ppl\",\"static-sites/proxy\",\"static-sites/resume\",\"static-sites/scout-design-system\",\"static-sites/sjer-red\",\"static-sites/statically-typed\",\"static-sites/stocks-sjer-red\",\"static-sites/ts-mc-docs\",\"static-sites/webring\",\"static-sites/wiki-sjer-red\",\"storm-brain/prod\",\"storm-forum/prod\",\"streambot/prod\",\"tasknotes-server/prod\",\"temporal/prod\",\"tracker/prod\",\"trmnl-dashboard/prod\"]",
+          "default": "[\"arcade/prod\",\"delivery-control-plane/prod\",\"delivery/prod\",\"gitops/root\",\"gitops/tofu:anthropic\",\"gitops/tofu:arr\",\"gitops/tofu:cloudflare\",\"gitops/tofu:cloudflare-tokens\",\"gitops/tofu:discord\",\"gitops/tofu:github\",\"gitops/tofu:openai\",\"gitops/tofu:posthog\",\"gitops/tofu:seaweedfs\",\"gitops/tofu:tailscale\",\"minecraft/tsmc\",\"ops-dashboard/prod\",\"scout-for-lol/beta\",\"scout-for-lol/prod\",\"self-hosted-apps/redlib\",\"starlight-karma-bot/beta\",\"starlight-karma-bot/prod\",\"static-sites/better-skill-capped\",\"static-sites/cook\",\"static-sites/cross-compilers\",\"static-sites/glitter-boys\",\"static-sites/glitter-boys-ppl\",\"static-sites/proxy\",\"static-sites/resume\",\"static-sites/scout-design-system\",\"static-sites/sjer-red\",\"static-sites/statically-typed\",\"static-sites/stocks-sjer-red\",\"static-sites/ts-mc-docs\",\"static-sites/webring\",\"static-sites/wiki-sjer-red\",\"storm-brain/prod\",\"storm-forum/prod\",\"streambot/prod\",\"tasknotes-server/prod\",\"temporal/prod\",\"tracker/prod\"]",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []

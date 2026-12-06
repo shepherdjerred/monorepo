@@ -5,7 +5,6 @@ import { z } from "zod";
 import { applyApplicationReleasePolicy } from "@shepherdjerred/homelab/cdk8s/src/application-release-policy.ts";
 import { createFlagsApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/flags.ts";
 import { createTemporalApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/temporal.ts";
-import { createTrmnlDashboardApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/trmnl-dashboard.ts";
 import { createAlertDashboardApp } from "./alert-dashboard.ts";
 
 const ApplicationSchema = z.object({
@@ -22,7 +21,6 @@ test("both ops snapshot consumers reconcile before Temporal emits new source con
   // Construct the producer first: compatibility must follow declarative waves,
   // independently of resource creation order or alphabetical names.
   createTemporalApp(chart);
-  createTrmnlDashboardApp(chart);
   createAlertDashboardApp(chart);
   createFlagsApp(chart);
   // Exercise the final root policy, which is authoritative over annotations
@@ -41,8 +39,8 @@ test("both ops snapshot consumers reconcile before Temporal emits new source con
       application.metadata.annotations?.["argocd.argoproj.io/sync-wave"] ?? "0";
     return z.coerce.number().int().parse(declared);
   };
-  expect(applications).toHaveLength(4);
-  for (const consumer of ["alert-dashboard", "trmnl-dashboard"]) {
+  expect(applications).toHaveLength(3);
+  for (const consumer of ["alert-dashboard"]) {
     expect(wave(consumer)).toBeLessThan(wave("temporal"));
     // The shared flag service precedes consumers; neither consumer requires
     // Temporal or upstream observations to become ready.

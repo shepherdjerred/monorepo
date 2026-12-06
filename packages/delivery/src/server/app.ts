@@ -39,7 +39,6 @@ import { registerPlatformRoutes } from "./platform-routes.ts";
 import { registerPlatformRecoveryRoutes } from "./platform-recovery-routes.ts";
 import { registerContentRecoveryRoutes } from "./content-recovery-routes.ts";
 import { registerClaimRoute } from "./claim-route.ts";
-import { registerTrmnlRepairRoute } from "./trmnl-repair-route.ts";
 import { registerControlPlaneRoutes } from "./control-plane-routes.ts";
 import { registerForumRoutes } from "./forum-routes.ts";
 import { registerDefinitionRoutes } from "./registration-routes.ts";
@@ -288,7 +287,6 @@ export function createApp(options: Options) {
     options.config.writesEnabled,
     options.inspectRecovery,
   );
-  registerTrmnlRepairRoute(app, delivery, enabled);
   registerControlPlaneRoutes(app, delivery, enabled);
   registerForumRoutes(app, delivery, {
     ...(options.verifyForumBundle === undefined

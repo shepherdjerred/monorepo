@@ -6,7 +6,6 @@ import { createAlertDashboardChart } from "@shepherdjerred/homelab/cdk8s/src/cdk
 import { createMailChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/mail.ts";
 import { createAppsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/apps.ts";
 import { createFlagsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/flags.ts";
-import { createTrmnlDashboardChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/trmnl-dashboard.ts";
 import { PROD_NODE_INTERNAL_IP } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { createAlertDashboardApp } from "./alert-dashboard.ts";
 import {
@@ -176,9 +175,6 @@ describe("alert dashboard network paths", () => {
     );
 
     expect(allowsIngress(dashboard.spec.ingress, "temporal", 7341)).toBe(true);
-    expect(allowsIngress(dashboard.spec.ingress, "trmnl-dashboard", 7341)).toBe(
-      true,
-    );
   });
 
   it("reaches Grafana, Prometheus and Alertmanager on their pod ports", () => {
@@ -246,18 +242,6 @@ describe("alert dashboard network paths", () => {
     expect(allowsIngress(flags.spec.ingress, "alert-dashboard", 7361)).toBe(
       true,
     );
-  });
-
-  it("opens the ops snapshot path to TRMNL", () => {
-    const trmnl = findPolicy(
-      synthesize(
-        createTrmnlDashboardChart,
-        ".test-synth-alert-dashboard-trmnl",
-      ),
-      "trmnl-dashboard-egress-netpol",
-    );
-
-    expect(allowsEgress(trmnl.spec.egress, "alert-dashboard", 7341)).toBe(true);
   });
 
   it("registers a service probe after activation", () => {

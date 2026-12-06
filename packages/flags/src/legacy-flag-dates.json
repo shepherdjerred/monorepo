@@ -742,18 +742,6 @@
       "date": "2026-10-13T01:18:24.000Z",
       "onOrBefore": false
     },
-    "trmnl-ha-climate-entities": {
-      "date": "2026-10-07T21:46:01.000Z",
-      "onOrBefore": false
-    },
-    "trmnl-ha-presence-entities": {
-      "date": "2026-10-07T21:46:01.000Z",
-      "onOrBefore": false
-    },
-    "trmnl-ha-security-entities": {
-      "date": "2026-10-07T21:46:01.000Z",
-      "onOrBefore": false
-    },
     "voice_assistant_enabled": {
       "date": "2026-09-07T04:26:51.000Z",
       "onOrBefore": false

@@ -1,12 +1,12 @@
 ---
 title: Operations overview
-description: One Temporal-collected snapshot answers "is anything wrong, and what is waiting on me" for Hub, TRMNL, email digest, and agents.
+description: One Temporal-collected snapshot answers "is anything wrong, and what is waiting on me" for Hub, email digest, and agents.
 ---
 
 The operations overview gives one answer to "is anything wrong, and what is
 waiting on me?". Every surface reads the same collected state, while Hub pairs
-that snapshot with latest-only facets for deep-dive inventories. Hub, the TRMNL
-screen, the email digest, and `toolkit ops summary` never query external
+that snapshot with latest-only facets for deep-dive inventories. Hub, the email
+digest, and `toolkit ops summary` never query external
 upstreams themselves.
 
 ## The questions it answers
@@ -41,7 +41,7 @@ dashboards.
 ```mermaid
 flowchart LR
   accTitle: Operations overview data flow
-  accDescr: Temporal schedules enrich Renovate version deltas in SeaweedFS S3 llm-archive and collect every upstream plus ci-handoff Turborepo diagnostics into one OpsIngest posted to Hub. Hub stores hourly snapshots, latest-only facets, changes, and alerts in SQLite and serves named Prometheus series presets to the web UI, including /cluster, /monorepo, /renovate, and /product, alongside TRMNL, the email digest, and the toolkit CLI.
+  accDescr: Temporal schedules enrich Renovate version deltas in SeaweedFS S3 llm-archive and collect every upstream plus ci-handoff Turborepo diagnostics into one OpsIngest posted to Hub. Hub stores hourly snapshots, latest-only facets, changes, and alerts in SQLite and serves named Prometheus series presets to the web UI, including /cluster, /monorepo, /renovate, and /product, alongside the email digest and the toolkit CLI.
 
   SRC["Upstreams\nAlertmanager, Kubernetes, Argo CD, Talos,\nGitHub, Renovate, Tracker, Bugsink, PostHog,\nCloudflare, Tailscale, Flags, Golink, Loki, Tempo"]
   DELTA["Temporal renovate-delta-enrichment\nevery 30 minutes"]
@@ -53,7 +53,6 @@ flowchart LR
   MAC["Mac toolkit history daemon"]
   ALLOY["Alloy gateway\nmetrics-only receiver"]
   WEB["Hub web & phone\n/, /cluster, /monorepo,\n/renovate, /product"]
-  TRMNL[TRMNL]
   MAIL["Email digest"]
   CLI["toolkit ops summary"]
 
@@ -68,7 +67,6 @@ flowchart LR
   MAC -->|"OTLP metrics"| ALLOY --> PROM
   PROM --> TEMPORAL
   DB --> WEB
-  DB --> TRMNL
   DB --> MAIL
   DB --> CLI
 ```
@@ -139,7 +137,7 @@ The core [`Snapshot`](packages/ops-model/src/snapshot.ts) stays under 160 KiB
 because every consumer reads the whole document and SQLite retains hourly copies
 for 90 days per [`OPS_POLICY`](packages/ops-model/src/policy.ts). Embedding full
 workload tables, package directories, and PostHog site rows in `Snapshot` would
-bloat 90-day retention and strain TRMNL and digest consumers.
+bloat 90-day retention and strain digest consumers.
 
 Rich inventories travel instead as
 [`OpsFacets`](packages/ops-model/src/facets/index.ts) on the same five-minute
