@@ -306,7 +306,7 @@ test("pool CAS and immutable recovery failures keep original quarantine intact",
     orderBy: { instance: "asc" },
   });
   expect(held.map((lock) => lock.instance)).toEqual([
-    "application:temporal",
+    "application:temporal-workers",
     "worker-pool:central",
   ]);
   const quarantined =
@@ -344,12 +344,12 @@ test("the API observes a pending worker recovery with its own readers, never an 
   const response = await observe();
   expect(response.status).toBe(200);
   expect(WorkerRecoveryObservationSchema.parse(await response.json())).toEqual({
-    application: { metadata: { name: "temporal" } },
+    application: { metadata: { name: "temporal-workers" } },
     deployments: [{ metadata: { name: "deployments" } }],
     pods: [{ metadata: { name: "pods" } }],
   });
   expect(reads).toEqual([
-    "application:temporal",
+    "application:temporal-workers",
     "/apis/apps/v1/namespaces/temporal/deployments?limit=20",
     "/api/v1/namespaces/temporal/pods?labelSelector=worker-family&limit=20",
   ]);
@@ -406,7 +406,7 @@ test("a namespace with hundreds of retained hosts is observed whole, each read i
   const response = await observe();
   expect(response.status).toBe(200);
   expect(WorkerRecoveryObservationSchema.parse(await response.json())).toEqual({
-    application: { metadata: { name: "temporal" } },
+    application: { metadata: { name: "temporal-workers" } },
     deployments: hosts,
     pods: workerPods,
   });
@@ -455,7 +455,7 @@ test("every worker host namespace has the declared recovery reader grant", () =>
  */
 function compoundWorkerRecipe(
   workers: Awaited<ReturnType<typeof failedWorker>>["workers"],
-  worker: "temporal" | "temporal-ui",
+  worker: "temporal-workers" | "temporal-ui",
 ) {
   const temporal = recipeFromPipeline(
     PipelineDefinitionSchema.parse(workers.workerPipeline.definition),
@@ -483,8 +483,11 @@ function compoundWorkerRecipe(
           definition: application("temporal-ui", worker === "temporal-ui"),
         },
         {
-          instance: "application:temporal",
-          definition: application("temporal", worker === "temporal"),
+          instance: "application:temporal-workers",
+          definition: application(
+            "temporal-workers",
+            worker === "temporal-workers",
+          ),
         },
       ],
     }),
@@ -492,7 +495,7 @@ function compoundWorkerRecipe(
 }
 
 /** A pending recovery of a deployment that froze `recipe`, its environment bound to `temporal-ui`. */
-async function compoundRecovery(worker: "temporal" | "temporal-ui") {
+async function compoundRecovery(worker: "temporal-workers" | "temporal-ui") {
   const { workers, deployment, pool } = await failedWorker();
   await workers.frozenRecipe(
     deployment.id,
@@ -523,9 +526,9 @@ async function compoundRecovery(worker: "temporal" | "temporal-ui") {
 }
 
 test("a compound recipe's worker Application is observed although the environment binds its first Application (D5)", async () => {
-  const { response, reads } = await compoundRecovery("temporal");
+  const { response, reads } = await compoundRecovery("temporal-workers");
   expect(response.status).toBe(200);
-  expect(reads).toEqual(["application:temporal"]);
+  expect(reads).toEqual(["application:temporal-workers"]);
 });
 
 test("a frozen recipe that rolls the pool from another Application is refused before any read", async () => {

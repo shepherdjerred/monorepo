@@ -90,13 +90,17 @@ export function validateWorkerPipeline(definition: PipelineDefinition) {
     return;
   const policy = definition.workerRollout;
   const host = workerHostSpecification(policy.target);
+  const allowedApplications =
+    policy.target === "central"
+      ? ["temporal", "temporal-workers"]
+      : [host.application];
   const image =
     policy.target === "central" ? "temporal-worker" : "scout-for-lol";
   if (
-    definition.application !== host.application ||
+    !allowedApplications.includes(definition.application) ||
     definition.namespace !== host.kubernetesNamespace ||
-    definition.chartName !== host.application ||
-    definition.chartComponent !== `chart:${host.application}` ||
+    definition.chartName !== definition.application ||
+    definition.chartComponent !== `chart:${definition.application}` ||
     policy.imageComponent !== `image:${image}` ||
     definition.artifactParameters[`delivery.images.${image}`] !==
       policy.imageComponent ||

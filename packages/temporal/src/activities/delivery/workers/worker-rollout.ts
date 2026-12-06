@@ -181,7 +181,7 @@ export async function inspectDeliveryWorkerImages(id: string): Promise<void> {
   // that fails here leaves no stage behind, so it is never mistaken for an
   // unsettled native effect.
   const centralApplication =
-    workerRolloutTarget(detail)?.application ?? "temporal";
+    workerRolloutTarget(detail)?.application ?? "temporal-workers";
   const central =
     detail.deployment.workerSnapshot?.target === "central"
       ? await Promise.all([

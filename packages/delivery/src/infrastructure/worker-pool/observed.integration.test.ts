@@ -27,7 +27,7 @@ async function prepare(status: "failed" | "pending") {
       id: environment.id,
       serviceId: environment.serviceId,
       name: environment.name,
-      application: "temporal",
+      application: fixture.host.application,
       pipelineRevisionId: fixture.workerPipeline.id,
       configurationRevision: environment.declaredConfigurationId,
       configuration: {},

@@ -232,12 +232,12 @@ describe("Delivery fixed worker host rendering", () => {
       path.join(tmpdir(), "native-worker-chart-"),
     );
     try {
-      const source = synth("temporal");
-      const native = path.join(directory, "dist/temporal.k8s.yaml");
+      const source = synth("temporal-workers");
+      const native = path.join(directory, "dist/temporal-workers.k8s.yaml");
       await Bun.write(native, source.manifest);
       await cp(
-        new URL("../../helm/temporal", import.meta.url).pathname,
-        path.join(directory, "helm/temporal"),
+        new URL("../../helm/temporal-workers", import.meta.url).pathname,
+        path.join(directory, "helm/temporal-workers"),
         { recursive: true },
       );
       const [input] = await discoverChartInputs(
@@ -256,23 +256,26 @@ describe("Delivery fixed worker host rendering", () => {
       ).toBe(true);
       const stagedTemplate = path.join(
         stage,
-        "temporal/templates/temporal.k8s.yaml",
+        "temporal-workers/templates/temporal-workers.k8s.yaml",
       );
       expect(await Bun.file(stagedTemplate).text()).toContain(
         "replicas: {{ $worker.replicas }}",
       );
       expect(
-        await fingerprintChart(path.join(stage, "temporal"), stagedTemplate),
+        await fingerprintChart(
+          path.join(stage, "temporal-workers"),
+          stagedTemplate,
+        ),
       ).toBe(input.fingerprint);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
   });
-  it.each(["temporal", "scout-beta", "scout-prod"])(
+  it.each(["temporal-workers", "scout-beta", "scout-prod"])(
     "refuses %s without a frozen pool",
     async (name) => {
       const stage =
-        name === "temporal"
+        name === "temporal-workers"
           ? undefined
           : name === "scout-beta"
             ? "beta"
@@ -283,10 +286,10 @@ describe("Delivery fixed worker host rendering", () => {
       );
     },
   );
-  it.each(["temporal", "scout-beta", "scout-prod"])(
+  it.each(["temporal-workers", "scout-beta", "scout-prod"])(
     "renders immutable retained hosts and zero replicas before pruning for %s",
     async (name) => {
-      const central = name === "temporal";
+      const central = name === "temporal-workers";
       const repository = central ? "temporal-worker" : "scout-for-lol";
       const stage = central
         ? undefined
@@ -369,18 +372,18 @@ describe("Delivery fixed worker host rendering", () => {
     },
   );
   it("rejects malformed hosts and colliding build prefixes", async () => {
-    const source = synth("temporal");
+    const source = synth("temporal-workers");
     const selected = pool("central", "temporal-worker");
     const second = selected.versions[1];
     if (second === undefined) throw new Error("Missing fixture host");
     second.buildId = `${FIRST.slice(0, 12)}${"d".repeat(28)}`;
-    await expect(render("temporal", source.manifest, selected)).rejects.toThrow(
-      "collision",
-    );
+    await expect(
+      render("temporal-workers", source.manifest, selected),
+    ).rejects.toThrow("collision");
     second.buildId = SECOND;
     second.image = "docker.io/arbitrary/privileged@sha256:" + "d".repeat(64);
-    await expect(render("temporal", source.manifest, selected)).rejects.toThrow(
-      "input invalid",
-    );
+    await expect(
+      render("temporal-workers", source.manifest, selected),
+    ).rejects.toThrow("input invalid");
   });
 });

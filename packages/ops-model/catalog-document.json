@@ -479,10 +479,10 @@
           "name": "image:temporal-worker",
           "producer": "reference",
           "source": {
-            "service": "temporal",
+            "service": "temporal-workers",
             "component": "image:temporal-worker",
             "mode": "tracking",
-            "environment": "temporal/prod"
+            "environment": "temporal-workers/prod"
           }
         },
         {
@@ -960,10 +960,6 @@
       "group": "temporal",
       "components": [
         {
-          "name": "image:temporal-worker",
-          "producer": "first-party"
-        },
-        {
           "name": "chart:temporal",
           "producer": "first-party"
         },
@@ -983,13 +979,35 @@
         "argoApps": ["temporal"],
         "bugsinkProjects": ["temporal"],
         "grafanaDashboards": ["temporal-dashboard"]
+      }
+    },
+    {
+      "id": "temporal-workers",
+      "title": "Temporal workers",
+      "package": "temporal",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "temporal",
+      "components": [
+        {
+          "name": "image:temporal-worker",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:temporal-workers",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "workload",
+        "argoApps": ["temporal-workers"]
       },
       "legacy": {
         "deploy": [
           {
             "name": "default",
             "versionKey": "shepherdjerred/temporal-worker",
-            "argoApp": "temporal"
+            "argoApp": "temporal-workers"
           }
         ]
       }
@@ -1122,10 +1140,10 @@
           "name": "image:temporal-worker",
           "producer": "reference",
           "source": {
-            "service": "temporal",
+            "service": "temporal-workers",
             "component": "image:temporal-worker",
             "mode": "tracking",
-            "environment": "temporal/prod"
+            "environment": "temporal-workers/prod"
           }
         }
       ],
@@ -1348,10 +1366,10 @@
           "name": "image:temporal-worker",
           "producer": "reference",
           "source": {
-            "service": "temporal",
+            "service": "temporal-workers",
             "component": "image:temporal-worker",
             "mode": "tracking",
-            "environment": "temporal/prod"
+            "environment": "temporal-workers/prod"
           }
         }
       ],
@@ -1996,7 +2014,7 @@
           "name": "image:temporal-worker",
           "producer": "reference",
           "source": {
-            "service": "temporal",
+            "service": "temporal-workers",
             "component": "image:temporal-worker",
             "mode": "pinned"
           }
@@ -3073,8 +3091,16 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "temporal/4",
+      "recipeRevisionId": "temporal/5",
       "configurationRevisionId": "temporal/1"
+    },
+    {
+      "id": "temporal-workers/prod",
+      "role": "durable",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "temporal-workers/2",
+      "configurationRevisionId": "temporal-workers/1"
     },
     {
       "id": "cluster-admission/prod",
@@ -3234,7 +3260,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/29"
+      "configurationRevisionId": "argocd/prod/30"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -3985,7 +4011,7 @@
     },
     {
       "dependent": "delivery-control-plane/prod",
-      "prerequisite": "temporal/prod",
+      "prerequisite": "temporal-workers/prod",
       "rule": "any-accepted"
     },
     {
@@ -4565,7 +4591,7 @@
     },
     {
       "dependent": "pinchtab/prod",
-      "prerequisite": "temporal/prod",
+      "prerequisite": "temporal-workers/prod",
       "rule": "any-accepted"
     },
     {
@@ -5075,7 +5101,7 @@
     },
     {
       "dependent": "streambot/prod",
-      "prerequisite": "temporal/prod",
+      "prerequisite": "temporal-workers/prod",
       "rule": "any-accepted"
     },
     {
@@ -5214,6 +5240,51 @@
       "rule": "any-accepted"
     },
     {
+      "dependent": "temporal-workers/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "temporal-workers/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "temporal-workers/prod",
+      "prerequisite": "cloudflare-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "temporal-workers/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "temporal-workers/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "temporal-workers/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "temporal-workers/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "temporal-workers/prod",
+      "prerequisite": "temporal/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "temporal-workers/prod",
+      "prerequisite": "tofu-seaweedfs/prod",
+      "rule": "any-accepted"
+    },
+    {
       "dependent": "temporal/prod",
       "prerequisite": "1password/prod",
       "rule": "any-accepted"
@@ -5225,22 +5296,7 @@
     },
     {
       "dependent": "temporal/prod",
-      "prerequisite": "cloudflare-operator/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "temporal/prod",
       "prerequisite": "cluster-admission/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "temporal/prod",
-      "prerequisite": "cluster-platform/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "temporal/prod",
-      "prerequisite": "openebs/prod",
       "rule": "any-accepted"
     },
     {
@@ -5251,11 +5307,6 @@
     {
       "dependent": "temporal/prod",
       "prerequisite": "temporal-data/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "temporal/prod",
-      "prerequisite": "tofu-seaweedfs/prod",
       "rule": "any-accepted"
     },
     {
@@ -5335,7 +5386,7 @@
     },
     {
       "dependent": "tofu-cloudflare/prod",
-      "prerequisite": "temporal/prod",
+      "prerequisite": "temporal-workers/prod",
       "rule": "any-accepted"
     },
     {
@@ -5480,6 +5531,7 @@
       "media": "streambot/prod",
       "s3-static-sites": "static-sites/proxy",
       "temporal": "temporal/prod",
+      "temporal-workers": "temporal-workers/prod",
       "delivery-control-plane": "delivery-control-plane/prod",
       "scout-beta": "scout-for-lol/beta",
       "scout-prod": "scout-for-lol/prod",

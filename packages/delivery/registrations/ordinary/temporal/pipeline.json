@@ -1,0 +1,10 @@
+{
+  "kind": "argocd",
+  "application": "temporal",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "temporal",
+  "chartComponent": "chart:temporal",
+  "namespace": "temporal",
+  "parameters": {},
+  "artifactParameters": {}
+}

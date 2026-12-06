@@ -165,7 +165,7 @@ function stripDeliveryImageBindings(line: string, chart: string): string {
     ORDINARY_DELIVERY_ENVIRONMENTS[chart] !== undefined ||
     [
       "charts-bootstrap",
-      "temporal",
+      "temporal-workers",
       "scout-beta",
       "scout-prod",
       "delivery-control-plane",

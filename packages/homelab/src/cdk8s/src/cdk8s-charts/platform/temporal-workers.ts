@@ -1,0 +1,24 @@
+import type { App } from "cdk8s";
+import { Chart } from "cdk8s";
+import { createTemporalWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker.ts";
+import { createStreambotWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/streambot-worker.ts";
+import { createTemporalAgentWorkerNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/agent-worker-network-policy.ts";
+import { createTemporalWorkerNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker-network-policies.ts";
+
+const TEMPORAL_SERVER_SERVICE_NAME = "temporal-temporal-server-service";
+
+export function createTemporalWorkersChart(app: App): Chart {
+  const chart = new Chart(app, "temporal-workers", {
+    namespace: "temporal",
+    disableResourceNameHashes: true,
+  });
+
+  createTemporalWorkerDeployment(chart, {
+    serverServiceName: TEMPORAL_SERVER_SERVICE_NAME,
+  });
+  createTemporalAgentWorkerNetworkPolicy(chart);
+  createStreambotWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);
+  createTemporalWorkerNetworkPolicies(chart);
+
+  return chart;
+}

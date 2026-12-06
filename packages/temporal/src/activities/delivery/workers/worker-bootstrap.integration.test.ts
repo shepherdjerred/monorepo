@@ -77,7 +77,7 @@ async function captureBaselineSource(
       key: "worker-prior-source",
       status: "succeeded",
       operationId: workerSourceFingerprint(
-        await effects.application("temporal"),
+        await effects.application("temporal-workers"),
       ),
       message: "Captured original source identity before readonly observation",
       evidence: [],
@@ -351,7 +351,7 @@ test("independent original-A hosts and captured older chart leave qualified app-
       id: fixture.environmentId,
       serviceId: "temporal",
       name: "prod",
-      application: "temporal",
+      application: fixture.host.application,
       pipelineRevisionId: fixture.workerPipeline.id,
       configurationRevision: "baseline/1",
       configuration: {},
@@ -406,7 +406,7 @@ test("independent original-A hosts and captured older chart leave qualified app-
         spec: {
           source: {
             repoURL: "https://chartmuseum.tailnet-1a49.ts.net",
-            chart: "temporal",
+            chart: "temporal-workers",
             targetRevision: "1.0.1",
           },
         },

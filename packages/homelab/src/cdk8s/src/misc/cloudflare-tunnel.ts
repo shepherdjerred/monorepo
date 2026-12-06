@@ -36,6 +36,8 @@ export function createCloudflareTunnelBinding(
      * that serves several hostnames; otherwise it is looked up by Service.
      */
     hostname?: PublicHostname;
+    /** Explicit metadata.name override to preserve live TunnelBinding identity across chart moves. */
+    name?: string;
     namespace?: string;
     annotations?: Record<string, string>;
     disableDnsUpdates?: boolean;
@@ -91,6 +93,7 @@ export function createCloudflareTunnelBinding(
 
   const binding = new TunnelBinding(scope, id, {
     metadata: {
+      ...(props.name === undefined ? {} : { name: props.name }),
       ...(props.namespace === undefined ? {} : { namespace: props.namespace }),
       ...(props.annotations === undefined
         ? {}

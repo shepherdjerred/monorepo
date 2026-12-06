@@ -182,23 +182,28 @@ export async function observeDeliveryPods(
     },
   );
   const workerFamily = detail.deployment.workerSnapshot?.target;
-  if (workerFamily === "central" && pipeline.application === "temporal") {
+  if (
+    (workerFamily === "central" || workerFamily === undefined) &&
+    pipeline.application === "temporal"
+  ) {
     const desired = z
       .object({ manifests: z.array(z.string()) })
       .parse(await readArgo(`${application}/manifests`));
     verifyCentralChartDependencies(pods, desired.manifests);
   }
   if (workerFamily === undefined) {
-    const references =
-      pipeline.minecraftUpgrade === undefined
-        ? new Map<string, string>()
-        : new Map(
-            artifacts.map((artifact) => [
-              artifact.id,
-              minecraftRuntimeImage(detail),
-            ]),
-          );
-    await verifyDeliveryPods(pods, artifacts, references);
+    if (artifacts.length > 0 || pipeline.application !== "temporal") {
+      const references =
+        pipeline.minecraftUpgrade === undefined
+          ? new Map<string, string>()
+          : new Map(
+              artifacts.map((artifact) => [
+                artifact.id,
+                minecraftRuntimeImage(detail),
+              ]),
+            );
+      await verifyDeliveryPods(pods, artifacts, references);
+    }
   } else if (artifacts.length > 0) {
     const family =
       workerFamily === "central"

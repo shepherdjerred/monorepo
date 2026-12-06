@@ -5,8 +5,10 @@ import {
 } from "./worker-contract.ts";
 
 describe("WorkerHostSpecificationSchema central dual-acceptance", () => {
-  test("workerHostSpecification('central') stays on application 'temporal' in Phase 3a", () => {
-    expect(workerHostSpecification("central").application).toBe("temporal");
+  test("workerHostSpecification('central') targets application 'temporal-workers' after split", () => {
+    expect(workerHostSpecification("central").application).toBe(
+      "temporal-workers",
+    );
   });
 
   test.each(["temporal", "temporal-workers"] as const)(

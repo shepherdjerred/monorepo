@@ -16,8 +16,9 @@
 export const TEMPORAL_SCHEMA_MIGRATION_ACTIVE_DEADLINE_SECONDS = 900;
 
 /**
- * Minimum Argo sync wait budget for the temporal child in `release-root` and
- * Delivery's `temporal/prod` readback waiter. The waiter must outlast both:
+ * Minimum Argo sync wait budget for the temporal and temporal-workers children
+ * in `release-root` and Delivery's `temporal/prod` and `temporal-workers/prod`
+ * readback waiters. The waiter must outlast both:
  * - the 900 s `schema-migration` Sync hook (builds 16963 and 16977 timed out
  *   at 300 s while the v1.14 DDL migration was still running), and
  * - `temporal-temporal-promotion-worker`'s 1080 s `Recreate` pod drain

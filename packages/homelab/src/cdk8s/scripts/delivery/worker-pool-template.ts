@@ -6,7 +6,7 @@ const Resource = z.looseObject({
   metadata: z.looseObject({ name: z.string() }),
 });
 const PROFILES = {
-  temporal: {
+  "temporal-workers": {
     target: "central",
     prefix: "temporal-workflows-",
     repository: "temporal-worker",
@@ -42,7 +42,7 @@ function poolValidation(profile: (typeof PROFILES)[keyof typeof PROFILES]) {
 /** Exact expressions emitted by the fixed worker template; unknown consumer syntax remains forbidden. */
 export function workerPoolExpressions(chart: string): string[] {
   const parsed = z
-    .enum(["temporal", "scout-beta", "scout-prod"])
+    .enum(["temporal-workers", "scout-beta", "scout-prod"])
     .safeParse(chart);
   if (!parsed.success) return [];
   return [
@@ -171,7 +171,9 @@ function prototypeManifest(
 export function workerPoolTemplate(manifest: string, chart: string): string {
   if (!(chart in PROFILES)) return manifest;
   const profile =
-    PROFILES[z.enum(["temporal", "scout-beta", "scout-prod"]).parse(chart)];
+    PROFILES[
+      z.enum(["temporal-workers", "scout-beta", "scout-prod"]).parse(chart)
+    ];
   const documents = parseAllDocuments(manifest).map((document) => {
     if (document.errors.length > 0)
       throw new Error("Invalid worker chart YAML");

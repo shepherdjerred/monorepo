@@ -49,6 +49,7 @@ export function createTemporalWorkerDeployment(
   props: CreateTemporalWorkerDeploymentProps,
 ) {
   const onePasswordItem = new OnePasswordItem(chart, "temporal-worker-1p", {
+    metadata: { name: "temporal-temporal-worker-1p" },
     spec: {
       itemPath: vaultItemPath("mjgnqqh37jxyzseqrddde2jgaq"),
     },
@@ -132,6 +133,7 @@ export function createTemporalWorkerDeployment(
   // the argocd OpenTofu stack (homelab-cdktn/src/stacks/argocd.ts). The
   // construct id keeps the generated item and Secret names stable.
   const argocdItem = new OnePasswordItem(chart, "temporal-argocd-admin-1p", {
+    metadata: { name: "temporal-temporal-argocd-admin-1p" },
     spec: { itemPath: vaultItemPath("4ohxvipg3qrpaetx4jycekjavi") },
   });
   const argocdSecret = Secret.fromSecretName(
@@ -140,6 +142,7 @@ export function createTemporalWorkerDeployment(
     argocdItem.name,
   );
   const photonItem = new OnePasswordItem(chart, "temporal-photon-1p", {
+    metadata: { name: "temporal-temporal-photon-1p" },
     spec: { itemPath: vaultItemPath("f67iy2i34gonqynkm2vtsvnueu") },
   });
   const photonSecret = Secret.fromSecretName(
@@ -151,6 +154,7 @@ export function createTemporalWorkerDeployment(
     chart,
     "temporal-starlight-bot-1p",
     {
+      metadata: { name: "temporal-temporal-starlight-bot-1p" },
       spec: {
         itemPath: vaultItemPath("cmp6si6n5syhr4smxew3qfcmfi"),
       },

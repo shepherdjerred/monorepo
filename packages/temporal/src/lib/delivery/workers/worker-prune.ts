@@ -144,7 +144,18 @@ export async function workerSyncPrunes(
 ): Promise<boolean> {
   const pool = deliveryWorkerPool(detail);
   const host = pool?.versions[0]?.host;
-  if (pool === undefined || host?.application !== rendered.name) return false;
+  const allowedApplications =
+    pool?.target === "central"
+      ? ["temporal", "temporal-workers"]
+      : host === undefined
+        ? []
+        : [host.application];
+  if (
+    pool === undefined ||
+    host === undefined ||
+    !allowedApplications.includes(rendered.name)
+  )
+    return false;
   const kept = new Set(
     renderedWorkerPool(pool).versions.map((worker) => worker.buildId),
   );

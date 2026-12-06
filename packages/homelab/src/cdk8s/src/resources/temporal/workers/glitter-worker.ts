@@ -43,6 +43,9 @@ function createGlitterWorker(
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
     metadata: {
+      ...(chart.node.id === "temporal-workers"
+        ? { name: `temporal-${definition.name}` }
+        : {}),
       annotations: { "argocd.argoproj.io/sync-wave": "3" },
     },
     serviceAccount,
@@ -100,7 +103,12 @@ function createGlitterWorker(
   const sdkMetricsComponent = `${definition.component}-sdk-metrics`;
   new Service(chart, `${definition.name}-metrics-service`, {
     selector,
-    metadata: { labels: { component: sdkMetricsComponent } },
+    metadata: {
+      ...(chart.node.id === "temporal-workers"
+        ? { name: `temporal-${definition.name}-metrics-service` }
+        : {}),
+      labels: { component: sdkMetricsComponent },
+    },
     ports: [{ port: 9464, name: "metrics" }],
   });
   createServiceMonitor(chart, {

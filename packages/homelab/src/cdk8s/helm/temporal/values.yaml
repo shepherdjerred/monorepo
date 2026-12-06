@@ -1,3 +1,1 @@
 # Default values for temporal chart
-delivery:
-  workerPool: ""

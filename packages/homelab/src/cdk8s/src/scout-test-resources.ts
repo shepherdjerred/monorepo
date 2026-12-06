@@ -3,6 +3,7 @@ import { parseAllDocuments } from "yaml";
 import { z } from "zod";
 import { createScoutChart } from "./cdk8s-charts/scout.ts";
 import { createTemporalChart } from "./cdk8s-charts/platform/temporal.ts";
+import { createTemporalWorkersChart } from "./cdk8s-charts/platform/temporal-workers.ts";
 
 export const ScoutTestResourceSchema = z
   .object({
@@ -46,12 +47,14 @@ export function scoutResources(stage: "beta" | "prod"): ScoutTestResource[] {
 export function temporalResources(): ScoutTestResource[] {
   const app = new App();
   createTemporalChart(app);
+  createTemporalWorkersChart(app);
   return resourcesFor(app);
 }
 
 export function allScoutTemporalResources(): ScoutTestResource[] {
   const app = new App({ outdir: ".test-synth-scout-temporal" });
   createTemporalChart(app);
+  createTemporalWorkersChart(app);
   createScoutChart(app, "beta");
   createScoutChart(app, "prod");
   return resourcesFor(app);

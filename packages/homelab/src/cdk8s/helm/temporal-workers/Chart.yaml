@@ -1,0 +1,6 @@
+apiVersion: v2
+name: temporal-workers
+description: Temporal Workers - Workflow and activity worker pool
+type: application
+version: "$version"
+appVersion: "$appVersion"

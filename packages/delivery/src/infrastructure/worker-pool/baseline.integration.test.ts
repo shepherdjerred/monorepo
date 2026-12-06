@@ -27,7 +27,7 @@ async function prepare() {
       id: fixture.environmentId,
       serviceId: "temporal",
       name: "prod",
-      application: "temporal",
+      application: fixture.host.application,
       pipelineRevisionId: fixture.workerPipeline.id,
       configurationRevision: "baseline-reviewed/1",
       configuration: {

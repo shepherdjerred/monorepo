@@ -1,5 +1,5 @@
 {
-  "id": "temporal/4",
+  "id": "temporal/5",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -31,10 +31,6 @@
       "delivery.dependencies.caddy-s3proxy": {
         "component": "image:caddy-s3proxy",
         "format": "reference"
-      },
-      "delivery.images.temporal-worker": {
-        "component": "image:temporal-worker",
-        "format": "reference"
       }
     },
     "runner": { "service": "ci", "component": "image:ci-base" },
@@ -48,13 +44,6 @@
         "kind": "sync",
         "instance": "application:temporal",
         "pointOfNoReturn": false
-      },
-      {
-        "kind": "worker-rollout",
-        "instance": "worker-pool:central",
-        "pointOfNoReturn": false,
-        "target": "central",
-        "imageComponent": "image:temporal-worker"
       }
     ],
     "oracle": { "probes": [], "tests": [] }

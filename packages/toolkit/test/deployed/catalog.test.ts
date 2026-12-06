@@ -94,7 +94,7 @@ describe("deployed registry derived from the service catalog", () => {
         "streambot default shepherdjerred/streambot media",
         "tasknotes-server default shepherdjerred/tasknotes-server tasknotes",
         "the-storm tsmc shepherdjerred/the-storm-server minecraft-tsmc",
-        "temporal default shepherdjerred/temporal-worker temporal",
+        "temporal default shepherdjerred/temporal-worker temporal-workers",
         "tracker default shepherdjerred/tracker tracker",
       ].toSorted(),
     );

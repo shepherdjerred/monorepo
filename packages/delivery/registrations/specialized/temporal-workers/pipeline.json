@@ -1,9 +1,9 @@
 {
   "kind": "argocd",
-  "application": "temporal",
+  "application": "temporal-workers",
   "chartRepository": "https://charts.tailnet-1a49.ts.net",
-  "chartName": "temporal",
-  "chartComponent": "chart:temporal",
+  "chartName": "temporal-workers",
+  "chartComponent": "chart:temporal-workers",
   "namespace": "temporal",
   "parameters": {},
   "artifactParameters": {

@@ -92,6 +92,7 @@ export function createTemporalOperationsWorkers(
   // kubectl does not discover in-cluster credentials automatically. This is
   // bootstrap configuration only; the projected token remains on the pod.
   const kubeconfig = new ConfigMap(chart, "infra-worker-kubeconfig", {
+    metadata: { name: "temporal-infra-worker-kubeconfig" },
     data: {
       config: JSON.stringify({
         apiVersion: "v1",

@@ -2,7 +2,7 @@ import { App } from "cdk8s";
 import { beforeEach, describe, expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { z } from "zod";
-import { createTemporalChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal.ts";
+import { createTemporalWorkersChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal-workers.ts";
 import { createFlagsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/flags.ts";
 import {
   FLAGS_EVALUATION_URL,
@@ -43,7 +43,7 @@ const NetworkPolicySchema = z.object({
 
 function synthesizeTemporal(): unknown[] {
   const app = new App({ outdir: ".test-synth-temporal-feature-flags" });
-  createTemporalChart(app);
+  createTemporalWorkersChart(app);
   return parseAllDocuments(app.synthYaml()).map((document) =>
     document.toJSON(),
   );

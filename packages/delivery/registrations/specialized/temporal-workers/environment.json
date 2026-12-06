@@ -1,0 +1,10 @@
+{
+  "id": "temporal-workers/prod",
+  "serviceId": "temporal",
+  "name": "prod",
+  "application": "temporal-workers",
+  "pipelineRevisionId": "temporal-workers/1",
+  "configurationRevision": "temporal-workers/1",
+  "configuration": {},
+  "automatic": true
+}

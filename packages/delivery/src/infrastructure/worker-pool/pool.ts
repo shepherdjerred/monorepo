@@ -73,8 +73,13 @@ export function workerArtifactIdentity(input: {
   const repository = target === "central" ? "temporal-worker" : "scout-for-lol";
   const validOwnership =
     target === "central"
-      ? environment.serviceId === environment.application &&
+      ? environment.application !== null &&
+        isCentralService(environment.application) &&
         isCentralService(environment.serviceId) &&
+        !(
+          environment.serviceId === "temporal-workers" &&
+          environment.application === "temporal"
+        ) &&
         isCentralService(selected.serviceId)
       : environment.application === host.application &&
         environment.serviceId === "scout-for-lol" &&
@@ -88,6 +93,15 @@ export function workerArtifactIdentity(input: {
       "INVALID",
       "Worker image, fixed host profile and environment ownership differ",
     );
+  const resolvedHost =
+    target === "central" &&
+    (environment.application === "temporal" ||
+      environment.application === "temporal-workers")
+      ? WorkerHostSpecificationSchema.parse({
+          ...host,
+          application: environment.application,
+        })
+      : host;
   return {
     environmentId: environment.id,
     buildId: selected.sourceRevision,
@@ -97,7 +111,7 @@ export function workerArtifactIdentity(input: {
     image: `${selected.uri}@${selected.digest}`,
     digest: selected.digest,
     runtimeDigests: selected.runtimeDigests,
-    host,
+    host: resolvedHost,
   };
 }
 
