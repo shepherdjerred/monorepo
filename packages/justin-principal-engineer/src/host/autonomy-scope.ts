@@ -27,7 +27,7 @@ const PROTECTED_WORKSPACES = new Set([
   "packages/feature-flags",
   "packages/homelab",
   "packages/woodpecker-config-extension",
-  "packages/eslint-config",
+  "packages/oxlint-config",
   "packages/pr-fleet-controller",
   "packages/version-catalog",
   "packages/temporal",

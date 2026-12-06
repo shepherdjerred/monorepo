@@ -33,7 +33,7 @@ RUN bun install --frozen-lockfile --filter '@arcade/*'
 
 FROM deps AS build
 COPY --parents tsconfig.base.json \
-  packages/arcade/packages packages/config packages/feature-flags packages/eslint-config packages/oxlint-config packages/loaded \
+  packages/arcade/packages packages/config packages/feature-flags packages/oxlint-config packages/loaded \
   packages/discord-plays-core packages/discord-plays-web \
   packages/discord-plays-mario-kart/packages/backend \
   packages/discord-plays-mario-kart/packages/common \
@@ -47,7 +47,6 @@ RUN cd packages/llm-models && bun run build
 RUN cd packages/discord-plays-mario-kart/packages/common && bun run build
 RUN cd packages/discord-plays-mario-kart/packages/backend && bunx --trust prisma generate
 RUN cd packages/arcade/packages/common && bun run build
-RUN cd packages/eslint-config && bun run build
 RUN cd packages/oxlint-config && bun run build
 RUN cd packages/arcade/packages/frontend && bun run build
 

@@ -2,7 +2,7 @@
 <!--
   Curated PMD rules. Error Prone, NullAway and google-java-format already cover
   correctness, nullness and style; PMD only adds the size and complexity limits
-  that mirror the repository's ESLint config (packages/eslint-config/src/configs/base.ts):
+  that mirror the repository's Oxlint config (packages/oxlint-config/src/configs/base-rules.ts):
   cognitive complexity 15, cyclomatic 20, max depth 4, max params 4.
 -->
 <ruleset name="the-storm"

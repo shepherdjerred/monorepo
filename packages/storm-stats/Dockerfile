@@ -30,7 +30,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-stats'
 # them, and runtime dependencies to the runtime stage's as well. The build-only
 # storm-theme is bundled into dist/client, assets included.
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/feature-flags packages/eslint-config packages/loaded ./
+COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
 RUN cd packages/storm-stats && bun run build
 
 FROM base AS prod-deps

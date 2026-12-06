@@ -98,9 +98,9 @@ ruleTester.run("no-parent-imports", noParentImports, {
     },
     {
       // ./foo/../bar normalizes to ./bar within the same directory
-      filename: "/projects/packages/eslint-config/src/rules/test.ts",
+      filename: "/projects/packages/oxlint-config/src/rules/test.ts",
       code: `import { a } from "./foo/../bar";`,
-      output: `import { a } from "@shepherdjerred/eslint-config/rules/bar";`,
+      output: `import { a } from "@shepherdjerred/oxlint-config/rules/bar";`,
       errors: [{ messageId: "noParentImports" }],
     },
     {

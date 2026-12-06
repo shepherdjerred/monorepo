@@ -111,8 +111,8 @@ second writer would corrupt both, and neither writer would see an error.
 
 So a single mixer owns every outbound frame. It forwards Opus untouched while nothing is
 attenuating, and only decodes, applies gain and re-encodes while the assistant is speaking over a
-track. An ESLint rule in
-[`eslint.config.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/eslint.config.ts)
+track. An Oxlint rule in
+[`oxlint.config.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/oxlint.config.ts)
 rejects any other reference to `sendAudioFrame`, because the failure it prevents is silent.
 
 ## The failure mode worth knowing

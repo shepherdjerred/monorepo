@@ -164,11 +164,11 @@ without evidence that it bites fails the suite.
 Fixtures are deliberately broken code, so three things have to know to leave
 them alone. The first is already done for you:
 
-| Concern    | What is needed                                                                                                                                                                                  |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ESLint     | Nothing — `@shepherdjerred/eslint-config` ignores `**/architecture-fixtures/**/*` by default. **But `ignores` replaces that default**, so a package passing its own list must repeat the entry. |
-| TypeScript | The fixture directory must not be compiled. Packages with an explicit `include` already exclude it; a package without one needs `"exclude": ["architecture-fixtures"]`.                         |
-| Meta-test  | Put it where the package's `test` script **and** its `ci-tests.json` steps actually look, and reach the config through `#architecture`. **Verify, do not assume** — see below.                  |
+| Concern    | What is needed                                                                                                                                                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Oxlint     | Nothing — `@shepherdjerred/oxlint-config` ignores `**/architecture-fixtures/**/*` by default. **But `ignores` replaces that default** (prefer `extraIgnores`), so a package passing its own `ignores` list must repeat the entry. |
+| TypeScript | The fixture directory must not be compiled. Packages with an explicit `include` already exclude it; a package without one needs `"exclude": ["architecture-fixtures"]`.                                                           |
+| Meta-test  | Put it where the package's `test` script **and** its `ci-tests.json` steps actually look, and reach the config through `#architecture`. **Verify, do not assume** — see below.                                                    |
 
 A meta-test that is never discovered is the same failure this harness exists to
 prevent, one level up: the suite stays green while proving nothing. Several

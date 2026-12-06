@@ -33,7 +33,7 @@ export const commonProps: Partial<ContainerProps> = {
  * Merge common container props with caller-supplied props.
  *
  * NOTE: This function name (`withCommonProps`) is registered in the
- * `PROPS_WRAPPERS` set in `packages/eslint-config/src/rules/require-container-resources.ts`.
+ * `PROPS_WRAPPERS` set in `packages/oxlint-config/src/rules/require-container-resources.ts`.
  * If you rename this function or add a new wrapper, update that set too so the
  * ESLint rule can look through the wrapper to find the props literal.
  */

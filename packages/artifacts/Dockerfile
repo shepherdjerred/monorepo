@@ -31,7 +31,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/artifacts'
 FROM deps AS build
 # console-ui and ops-model export the TypeScript source and stylesheet the
 # client build bundles.
-COPY --parents tsconfig.base.json packages/artifacts packages/console-ui packages/ops-model packages/config packages/feature-flags packages/eslint-config packages/loaded ./
+COPY --parents tsconfig.base.json packages/artifacts packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
 RUN cd packages/artifacts && bun run generate && bun run build
 
 FROM base AS prod-deps

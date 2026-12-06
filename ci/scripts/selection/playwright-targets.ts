@@ -96,7 +96,7 @@ const ALL_TARGET_INPUTS = [
 ] as const;
 
 const SCOUT_TARGET_INPUTS = [
-  "packages/scout-for-lol/eslint.config.ts",
+  "packages/scout-for-lol/oxlint.config.ts",
   "packages/scout-for-lol/package.json",
   "packages/scout-for-lol/scripts/dev/dev-web.ts",
   "packages/scout-for-lol/tsconfig.base.json",

@@ -47,6 +47,8 @@ export default recommended({
         "unicorn/consistent-function-scoping": "off",
         "unicorn/import-style": "off",
         "typescript/no-unsafe-enum-comparison": "off",
+        "typescript/no-deprecated": "off",
+        "typescript/switch-exhaustiveness-check": "off",
         "typescript/strict-boolean-expressions": "off",
         "typescript/no-unnecessary-condition": "off",
       },

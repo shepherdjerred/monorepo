@@ -42,7 +42,7 @@ export function alertDashboardSteps(images: CiImages): CiStep[] {
           "bunfig.toml",
           "package.json",
           "packages/alert-dashboard/**",
-          "packages/eslint-config/**",
+          "packages/oxlint-config/**",
         ],
       },
     },

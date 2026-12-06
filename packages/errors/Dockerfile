@@ -28,7 +28,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/errors'
 
 FROM deps AS build
 # The client build bundles console-ui. The server renders email with ops-model.
-COPY --parents tsconfig.base.json packages/errors packages/console-ui packages/ops-model packages/config packages/feature-flags packages/eslint-config packages/loaded ./
+COPY --parents tsconfig.base.json packages/errors packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
 RUN cd packages/errors && bun run generate && bun run build
 
 FROM base AS prod-deps
