@@ -14,12 +14,20 @@ const mocks = vi.hoisted(() => {
       calls.push("prepare");
       return [{ runId: "run-id", revision: 2, timelineRequired: true }];
     }),
-    fetchTimelineForProgression: vi.fn(async () => {
-      calls.push("fetch-required-timeline");
-    }),
-    fetchTimelineForDuelProgression: vi.fn(async () => {
-      calls.push("fetch-duel-timeline");
-    }),
+    fetchPostmatchTimeline: vi.fn(
+      async (
+        _match: unknown,
+        _matchId: unknown,
+        _players: unknown,
+        persistence = "required",
+      ) => {
+        calls.push(
+          persistence === "required"
+            ? "fetch-required-timeline"
+            : "fetch-duel-timeline",
+        );
+      },
+    ),
     launchPreparedChallengeRuns: vi.fn(async () => {
       calls.push("launch");
     }),
@@ -45,8 +53,7 @@ vi.mock("#src/progression/challenges/postmatch.ts", () => ({
   queuePreparedChallengeRuns: mocks.queuePreparedChallengeRuns,
 }));
 vi.mock("#src/league/tasks/postmatch/match-report-standard.ts", () => ({
-  fetchTimelineForDuelProgression: mocks.fetchTimelineForDuelProgression,
-  fetchTimelineForProgression: mocks.fetchTimelineForProgression,
+  fetchPostmatchTimeline: mocks.fetchPostmatchTimeline,
   persistTimelineForProgression: vi.fn(),
 }));
 vi.mock("#src/progression/duels/results.ts", () => ({
@@ -125,22 +132,7 @@ describe("competitive progression post-match ordering", () => {
       trackedPlayers: [],
     });
 
-    expect(mocks.calls).toEqual([
-      "prepare",
-      "fetch-duel-timeline",
-      "prepare",
-      "duel",
-      "hall",
-      "prepare",
-      "queue",
-      "launch",
-    ]);
-    expect(mocks.fetchTimelineForProgression).not.toHaveBeenCalled();
-    expect(mocks.processDuelResult).toHaveBeenCalledWith(
-      expect.any(Object),
-      undefined,
-      "beta",
-    );
+    expectSingleDuelTimelineFetch();
   });
 
   test("reads a local match's timeline once and sends a miss to review", async () => {
@@ -155,22 +147,31 @@ describe("competitive progression post-match ordering", () => {
 
     // The fetch reads the client's own timeline; this client sent none, which
     // is final, so no later pass asks again.
-    expect(mocks.calls).toEqual([
-      "prepare",
-      "fetch-duel-timeline",
-      "prepare",
-      "duel",
-      "hall",
-      "prepare",
-      "queue",
-      "launch",
-    ]);
-    expect(mocks.fetchTimelineForProgression).not.toHaveBeenCalled();
-    expect(mocks.fetchTimelineForDuelProgression).toHaveBeenCalledTimes(1);
-    expect(mocks.processDuelResult).toHaveBeenCalledWith(
-      expect.any(Object),
-      undefined,
-      "beta",
-    );
+    expectSingleDuelTimelineFetch();
   });
 });
+
+function expectSingleDuelTimelineFetch(): void {
+  expect(mocks.calls).toEqual([
+    "prepare",
+    "fetch-duel-timeline",
+    "prepare",
+    "duel",
+    "hall",
+    "prepare",
+    "queue",
+    "launch",
+  ]);
+  expect(mocks.fetchPostmatchTimeline).toHaveBeenCalledTimes(1);
+  expect(mocks.fetchPostmatchTimeline).toHaveBeenCalledWith(
+    expect.any(Object),
+    expect.any(String),
+    [],
+    "required_if_available",
+  );
+  expect(mocks.processDuelResult).toHaveBeenCalledWith(
+    expect.any(Object),
+    undefined,
+    "beta",
+  );
+}

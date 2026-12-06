@@ -24,6 +24,7 @@ import {
 } from "@scout-for-lol/data";
 import type { EvidenceResolution } from "#src/evidence/source-read.ts";
 import { gameResultFromMatch } from "#src/scout-client/canonical/riot-result.ts";
+import { runBoundedClaimBatch } from "#src/lib/bounded-claim-batch.ts";
 import type { RiotSourceAbsence } from "#src/league/api/client/errors.ts";
 
 /** Give-up bound separating Riot's "not yet published" 404 from "never published". */
@@ -264,23 +265,25 @@ export async function reconcileMatchHistory(now = new Date()): Promise<number> {
         (EXISTS (SELECT 1 FROM "MatchResultEvidence" e WHERE e."riotMatchId" = a."riotMatchId") OR
          EXISTS (SELECT 1 FROM "MatchReportSnapshot" s WHERE s."riotMatchId" = a."riotMatchId"))))
     ORDER BY a."recoveryNextAttemptAt", a."riotMatchId" LIMIT 2`;
-  const failures: unknown[] = [];
-  for (const item of rows) {
-    const claim = crypto.randomUUID();
-    const claimed = await prisma.matchEvidenceAdmission.updateMany({
-      where: {
-        riotMatchId: item.riotMatchId,
-        recoveryNextAttemptAt: { lte: now },
-      },
-      data: {
-        recoveryClaimId: claim,
-        recoveryNextAttemptAt: new Date(Date.now() + 5 * 60_000),
-      },
-    });
-    if (claimed.count === 0) continue;
-    // Taken before any evidence read so uploads arriving mid-attempt reopen.
-    const clock = { now, evidenceReadAt: new Date() };
-    try {
+  return await runBoundedClaimBatch({
+    items: rows,
+    concurrency: 1,
+    claim: async (item, claimId) => {
+      const claimed = await prisma.matchEvidenceAdmission.updateMany({
+        where: {
+          riotMatchId: item.riotMatchId,
+          recoveryNextAttemptAt: { lte: now },
+        },
+        data: {
+          recoveryClaimId: claimId,
+          recoveryNextAttemptAt: new Date(Date.now() + 5 * 60_000),
+        },
+      });
+      return claimed.count > 0;
+    },
+    process: async (item, claimId) => {
+      // Taken before any evidence read so uploads arriving mid-attempt reopen.
+      const clock = { now, evidenceReadAt: new Date() };
       const matchId = RiotMatchIdSchema.parse(item.riotMatchId);
       const admission = await prisma.matchEvidenceAdmission.findUniqueOrThrow({
         where: { riotMatchId: matchId },
@@ -300,7 +303,7 @@ export async function reconcileMatchHistory(now = new Date()): Promise<number> {
         // roster. Recover its report without entering observed-only readers.
         const reportComplete = await recoverReportOnly(matchId, match);
         await prisma.matchEvidenceAdmission.updateMany({
-          where: { riotMatchId: matchId, recoveryClaimId: claim },
+          where: { riotMatchId: matchId, recoveryClaimId: claimId },
           data: {
             recoveryClaimId: null,
             historyReportComplete: reportComplete,
@@ -308,7 +311,7 @@ export async function reconcileMatchHistory(now = new Date()): Promise<number> {
             ...matchAbandonment(admission, match, clock),
           },
         });
-        continue;
+        return 1;
       }
       await prisma.matchEvidenceAdmission.updateMany({
         where: { riotMatchId: matchId, completedAt: null },
@@ -334,7 +337,7 @@ export async function reconcileMatchHistory(now = new Date()): Promise<number> {
         context,
       );
       await prisma.matchEvidenceAdmission.updateMany({
-        where: { riotMatchId: matchId, recoveryClaimId: claim },
+        where: { riotMatchId: matchId, recoveryClaimId: claimId },
         data: {
           historyReportComplete: reportComplete,
           recoveryClaimId: null,
@@ -346,19 +349,18 @@ export async function reconcileMatchHistory(now = new Date()): Promise<number> {
           ),
         },
       });
-    } catch (error) {
-      failures.push(error);
+      return 1;
+    },
+    onError: async (item, claimId) => {
       await prisma.matchEvidenceAdmission.updateMany({
-        where: { riotMatchId: item.riotMatchId, recoveryClaimId: claim },
+        where: { riotMatchId: item.riotMatchId, recoveryClaimId: claimId },
         data: {
           recoveryClaimId: null,
           recoveryError:
             "History recovery failed; durable work remains pending",
         },
       });
-    }
-  }
-  if (failures.length > 0)
-    throw new AggregateError(failures, "Historical evidence remains retryable");
-  return rows.length;
+    },
+    failureMessage: "Historical evidence remains retryable",
+  });
 }

@@ -1,5 +1,12 @@
-import type { DiscordAccountId, DiscordGuildId } from "@scout-for-lol/data";
-import { ExploreQuotaSnapshotSchema } from "@scout-for-lol/data";
+import type {
+  DiscordAccountId,
+  DiscordGuildId,
+  ReportAiQuotaSnapshot,
+} from "@scout-for-lol/data";
+import {
+  ExploreQuotaSnapshotSchema,
+  ReportAiQuotaSnapshotSchema,
+} from "@scout-for-lol/data";
 import { IN_GAME_SECTIONS } from "#src/coach/execution-profile.ts";
 import { exploreQuotaLimits } from "#src/config/dynamic.ts";
 import {
@@ -197,8 +204,80 @@ export async function durableExploreQuotaStatus(
   return { quota };
 }
 
+export type ReportAiRateLimitIdentity = {
+  userId: DiscordAccountId;
+  guildId: DiscordGuildId;
+};
+
+type ReportAiQuotaStatus = {
+  quota: ReportAiQuotaSnapshot[];
+  activeRun: boolean;
+};
+
+async function countReportAiRuleUsage(
+  database: QuotaClient,
+  identity: ReportAiRateLimitIdentity,
+  rule: (typeof REPORT_AI_QUOTA_RULES)[number],
+  now: number,
+): Promise<{ durationMs: number; start: Date; used: number }> {
+  const durationMs = QUOTA_WINDOW_MS[rule.window];
+  const start = startOfWindow(now, durationMs);
+  const used = await countSince({
+    database,
+    kind: "report-ai",
+    since: start,
+    ...(rule.scope === "global" ? {} : { guildId: identity.guildId }),
+    ...(rule.scope === "user_guild" ? { ownerId: identity.userId } : {}),
+  });
+  return { durationMs, start, used };
+}
+
+/** The UI and Report-AI stream read the same persistent counters as reservation. */
+export async function durableReportAiQuotaStatus(
+  identity: ReportAiRateLimitIdentity,
+  options: {
+    exempt?: boolean;
+    now?: number;
+    database?: QuotaClient;
+  } = {},
+): Promise<ReportAiQuotaStatus> {
+  const now = options.now ?? Date.now();
+  const database = options.database ?? prisma;
+  const [activeCount, quota] = await Promise.all([
+    database.scoutInteractiveRun.count({
+      where: {
+        kind: "report-ai",
+        ownerId: identity.userId,
+        guildId: identity.guildId,
+        state: { in: ACTIVE_STATUSES },
+      },
+    }),
+    options.exempt === true
+      ? Promise.resolve<ReportAiQuotaSnapshot[]>([])
+      : Promise.all(
+          REPORT_AI_QUOTA_RULES.map(async (rule) => {
+            const { durationMs, start, used } = await countReportAiRuleUsage(
+              database,
+              identity,
+              rule,
+              now,
+            );
+            return ReportAiQuotaSnapshotSchema.parse({
+              scope: rule.scope,
+              window: rule.window,
+              used,
+              limit: rule.limit,
+              remaining: Math.max(0, rule.limit - used),
+              resetsAt: new Date(start.getTime() + durationMs).toISOString(),
+            });
+          }),
+        ),
+  ]);
+  return { quota, activeRun: activeCount > 0 };
+}
+
 export async function durableReportAiQuotaRejection(
-  identity: { userId: DiscordAccountId; guildId: DiscordGuildId },
+  identity: ReportAiRateLimitIdentity,
   exempt: boolean,
   now = Date.now(),
   database: QuotaClient = prisma,
@@ -232,15 +311,12 @@ export async function durableReportAiQuotaRejection(
   if (exempt) return null;
 
   for (const rule of REPORT_AI_QUOTA_RULES) {
-    const durationMs = QUOTA_WINDOW_MS[rule.window];
-    const start = startOfWindow(now, durationMs);
-    const used = await countSince({
+    const { durationMs, start, used } = await countReportAiRuleUsage(
       database,
-      kind: "report-ai",
-      since: start,
-      ...(rule.scope === "global" ? {} : { guildId: identity.guildId }),
-      ...(rule.scope === "user_guild" ? { ownerId: identity.userId } : {}),
-    });
+      identity,
+      rule,
+      now,
+    );
     if (used >= rule.limit) {
       return {
         reason: "AI report editing quota is exhausted for this time window.",
@@ -353,7 +429,7 @@ export async function reserveDurableExploreRun(input: {
 
 export async function reserveDurableReportAiRun(input: {
   id: string;
-  identity: { userId: DiscordAccountId; guildId: DiscordGuildId };
+  identity: ReportAiRateLimitIdentity;
   exempt: boolean;
   payload: string;
   now?: number;

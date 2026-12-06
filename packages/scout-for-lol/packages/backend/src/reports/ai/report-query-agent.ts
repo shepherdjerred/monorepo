@@ -1,4 +1,3 @@
-import { getModel } from "@shepherdjerred/llm-models";
 import { stepCountIs, tool, ToolLoopAgent } from "ai";
 import * as Sentry from "@sentry/bun";
 import { z } from "zod";
@@ -27,8 +26,12 @@ import { scoutQlFieldGuideSection } from "#src/reports/ai/scoutql-field-guide.ts
 import { finalizeReportDraft } from "#src/reports/ai/report-query-finalizer.ts";
 import { reportQueryPreviewSummary } from "#src/reports/ai/report-query-preview-summary.ts";
 import { executeReportQuery } from "#src/reports/query/query-engine.ts";
-import { getLlmRuntime } from "#src/lib/llm-runtime.ts";
-import { supportsOpenAiUltrafast } from "#src/lib/openai-service-tier.ts";
+import {
+  createTrackedToolRunner,
+  getLlmRuntime,
+  openAiServiceTierOptions,
+  optionalTemperature,
+} from "#src/lib/llm-runtime.ts";
 import { guildScope } from "#src/reports/duckdb/scope.ts";
 import {
   createFormatTool,
@@ -57,11 +60,6 @@ export type ReportQueryAgentParams = {
   emit: (event: ReportAiStreamEvent) => void | Promise<void>;
 };
 
-type RunState = {
-  toolCalls: number;
-  previewCalls: number;
-};
-
 function reportAiCallOptions(
   runtime: NonNullable<ReturnType<typeof getLlmRuntime>>,
   model: string,
@@ -72,17 +70,13 @@ function reportAiCallOptions(
     model,
     sessionId,
   });
-  if (!supportsOpenAiUltrafast(model)) return options;
-  return {
-    ...options,
-    providerOptions: {
-      ...options.providerOptions,
-      openai: {
-        ...options.providerOptions?.openai,
-        serviceTier: "ultrafast" as const,
-      },
-    },
-  };
+  const providerOptions = openAiServiceTierOptions({
+    model,
+    providerOptions: options.providerOptions,
+  });
+  return providerOptions === undefined
+    ? options
+    : { ...options, providerOptions };
 }
 
 export async function streamReportQueryAgent(
@@ -113,12 +107,7 @@ async function streamReportQueryAgentInternal(
       stepNumber >= REPORT_AI_MAX_STEPS - 1
         ? { activeTools: [], toolChoice: "none" }
         : undefined,
-    // See explore/agent.ts: most current models declare
-    // supportsTemperature: false, and the provider rejects temperature for
-    // such a model with a 400 that fails the whole run.
-    ...(getModel(model)?.capabilities.supportsTemperature === true
-      ? { temperature: 0.2 }
-      : {}),
+    ...optionalTemperature(model, 0.2),
     maxOutputTokens: REPORT_AI_MAX_OUTPUT_TOKENS,
     ...reportAiCallOptions(runtime, model, params.runId),
   });
@@ -188,9 +177,12 @@ async function streamReportQueryAgentInternal(
 }
 
 function createReportQueryTools(params: ReportQueryAgentParams) {
-  const state: RunState = { toolCalls: 0, previewCalls: 0 };
-  const track: ToolTracker = (toolName, work) =>
-    trackToolCall(state, toolName, work);
+  let previewCalls = 0;
+  const track: ToolTracker = createTrackedToolRunner({
+    maxCalls: REPORT_AI_MAX_TOOL_CALLS,
+    limitMessage: "The report AI tool-call limit was reached.",
+    metric: scoutReportAiToolCallsTotal,
+  });
 
   const getReportLanguage = createLanguageTool(track);
 
@@ -207,9 +199,9 @@ function createReportQueryTools(params: ReportQueryAgentParams) {
       .strict(),
     outputSchema: QueryResultToolOutputSchema,
     execute: (inputData) =>
-      trackToolCall(state, "preview_report_query", async () => {
-        state.previewCalls++;
-        if (state.previewCalls > REPORT_AI_MAX_PREVIEW_CALLS) {
+      track("preview_report_query", async () => {
+        previewCalls++;
+        if (previewCalls > REPORT_AI_MAX_PREVIEW_CALLS) {
           throw new Error("The report AI preview limit was reached.");
         }
         const validation = validateQuery(inputData.queryText);
@@ -250,26 +242,6 @@ function createReportQueryTools(params: ReportQueryAgentParams) {
     preview_report_query: previewReportQuery,
     format_report_query: formatReportQueryTool,
   };
-}
-
-async function trackToolCall<T>(
-  state: RunState,
-  toolName: string,
-  work: () => T | Promise<T>,
-): Promise<T> {
-  state.toolCalls++;
-  if (state.toolCalls > REPORT_AI_MAX_TOOL_CALLS) {
-    scoutReportAiToolCallsTotal.inc({ tool_name: toolName, status: "limited" });
-    throw new Error("The report AI tool-call limit was reached.");
-  }
-  try {
-    const result = await work();
-    scoutReportAiToolCallsTotal.inc({ tool_name: toolName, status: "success" });
-    return result;
-  } catch (error) {
-    scoutReportAiToolCallsTotal.inc({ tool_name: toolName, status: "error" });
-    throw error;
-  }
 }
 
 function buildUserPrompt(input: ReportAiEditRequest): string {

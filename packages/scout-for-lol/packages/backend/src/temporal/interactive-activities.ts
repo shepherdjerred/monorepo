@@ -8,9 +8,7 @@ import {
   ExploreRunOutcomeSchema,
   ExploreTraceEntrySchema,
   ReportAiEditRequestSchema,
-  ReportAiStreamEventSchema,
   type ExploreRunOutcome,
-  type ReportAiStreamEvent,
 } from "@scout-for-lol/data";
 import type {
   InteractiveOutcome,
@@ -24,8 +22,12 @@ import {
 import { persistPartialAnswer } from "#src/explore/partial-answer.ts";
 import { ExploreNotFoundError } from "#src/explore/store.ts";
 import { ExploreDurablePayloadSchema } from "#src/explore/runs/durable-payload.ts";
+import {
+  createReportAiProgressBuffer,
+  type ReportAiProgressBuffer,
+} from "#src/reports/ai/progress-buffer.ts";
 import { streamReportQueryAgent } from "#src/reports/ai/report-query-agent.ts";
-import { getReportAiQuotaStatus } from "#src/reports/ai/rate-limit.ts";
+import { durableReportAiQuotaStatus } from "#src/temporal/durable-quota.ts";
 import { scoutTemporalInterruptedProviderAttempts } from "#src/metrics/platform/temporal.ts";
 import type { ScoutInteractiveRun } from "#generated/prisma/client/index.js";
 
@@ -144,47 +146,49 @@ export async function executeRecoveredReportAi(
   run: ScoutInteractiveRun,
   abortSignal: AbortSignal,
   database: ExtendedPrismaClient,
+  suppliedProgress?: ReportAiProgressBuffer,
 ): Promise<InteractiveOutcome> {
   const payload = ReportAiPayloadSchema.parse(JSON.parse(run.payload));
+  const ownerId = DiscordAccountIdSchema.parse(run.ownerId);
   const guildId = DiscordGuildIdSchema.parse(run.guildId);
-  const events: ReportAiStreamEvent[] = [];
-  let partial = "";
-  const emit = async (rawEvent: ReportAiStreamEvent): Promise<void> => {
-    const event = ReportAiStreamEventSchema.parse(rawEvent);
-    events.push(event);
-    if (event.type === "draft_delta") partial += event.text;
-    await database.scoutInteractiveRun.update({
-      where: { id: run.id },
-      data: {
-        partialOutput: partial.length === 0 ? null : partial,
-        trace: JSON.stringify(events),
+  const progress =
+    suppliedProgress ?? createReportAiProgressBuffer(run.id, database);
+  try {
+    const draft = await streamReportQueryAgent({
+      runId: run.id,
+      subject: {
+        kind: "discord_user",
+        id: ownerId,
+      },
+      input: payload.edit,
+      abortSignal,
+      emit: (rawEvent) => {
+        progress.record(rawEvent);
       },
     });
-  };
-  const draft = await streamReportQueryAgent({
-    runId: run.id,
-    subject: {
-      kind: "discord_user",
-      id: DiscordAccountIdSchema.parse(run.ownerId),
-    },
-    input: payload.edit,
-    abortSignal,
-    emit,
-  });
-  await emit({
-    type: "final",
-    draft,
-    formattedQueryText: draft.queryText,
-    quota: getReportAiQuotaStatus(
-      { userId: run.ownerId, guildId },
-      Date.now(),
-      { exempt: payload.exempt },
-    ).quota,
-  });
-  return {
-    status: "completed",
-    partialOutputAvailable: partial.length > 0,
-  };
+    const { quota } = await durableReportAiQuotaStatus(
+      { userId: ownerId, guildId },
+      { exempt: payload.exempt, database },
+    );
+    progress.record({
+      type: "final",
+      draft,
+      formattedQueryText: draft.queryText,
+      quota,
+    });
+    await progress.flush();
+    return {
+      status: "completed",
+      partialOutputAvailable: progress.partialLength() > 0,
+    };
+  } catch (error) {
+    try {
+      await progress.flush();
+    } catch {
+      // Preserve the primary execution error if flushing partial progress fails.
+    }
+    throw error;
+  }
 }
 
 async function runReportAiActivity(
@@ -194,6 +198,10 @@ async function runReportAiActivity(
   const { reportAiRuntime } =
     await import("#src/reports/ai/temporal-runtime.ts");
   const runtime = reportAiRuntime(run.id);
+  const recoveredProgress =
+    runtime === undefined
+      ? createReportAiProgressBuffer(run.id, database)
+      : undefined;
   const abortController = runtime?.abortController ?? new AbortController();
   const cancellationSignal = Context.current().cancellationSignal;
   const cancel = (): void => {
@@ -205,18 +213,29 @@ async function runReportAiActivity(
     return await runUntilSettled({
       execution:
         runtime === undefined
-          ? executeRecoveredReportAi(run, abortController.signal, database)
+          ? executeRecoveredReportAi(
+              run,
+              abortController.signal,
+              database,
+              recoveredProgress,
+            )
           : runtime.execute(),
       intervalMs: 5000,
       heartbeat: async () => {
         const snapshot = await database.scoutInteractiveRun.findUniqueOrThrow({
           where: { id: run.id },
-          select: { partialOutput: true, stopRequestedAt: true },
+          select: { stopRequestedAt: true },
         });
         if (snapshot.stopRequestedAt !== null) cancel();
+        if (runtime !== undefined) {
+          await runtime.flush(database);
+        } else if (recoveredProgress !== undefined) {
+          await recoveredProgress.flush();
+        }
         Context.current().heartbeat({
           runId: run.id,
-          partialCharacters: snapshot.partialOutput?.length ?? 0,
+          partialCharacters:
+            runtime?.partialLength() ?? recoveredProgress?.partialLength() ?? 0,
         });
       },
     });

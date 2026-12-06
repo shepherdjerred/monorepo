@@ -147,15 +147,10 @@ const hasWebSession = middleware(async ({ ctx, next }) => {
  * AND a same-origin Origin header. Use webMutationProcedure for any
  * state-changing endpoint.
  */
-export function requireWebMutationSession(ctx: Context) {
-  if (ctx.webSession === null || ctx.user === null) {
-    throw new TRPCError({
-      code: "UNAUTHORIZED",
-      message: "Web session required — sign in at /app/login",
-    });
-  }
-
-  const { csrfToken, csrfHeader, origin } = ctx.webSession;
+export function assertWebCsrf(
+  webSession: NonNullable<Context["webSession"]>,
+): void {
+  const { csrfToken, csrfHeader, origin } = webSession;
 
   if (
     csrfToken === null ||
@@ -177,6 +172,17 @@ export function requireWebMutationSession(ctx: Context) {
       message: "Cross-origin request rejected",
     });
   }
+}
+
+export function requireWebMutationSession(ctx: Context) {
+  if (ctx.webSession === null || ctx.user === null) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Web session required — sign in at /app/login",
+    });
+  }
+
+  assertWebCsrf(ctx.webSession);
 
   return { ...ctx, webSession: ctx.webSession, user: ctx.user };
 }

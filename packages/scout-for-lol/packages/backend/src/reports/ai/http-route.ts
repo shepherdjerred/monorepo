@@ -7,14 +7,19 @@ import {
   type ReportAiEditRequest,
   type ReportAiQuotaSnapshot,
 } from "@scout-for-lol/data";
-import configuration from "#src/configuration.ts";
 import { isFeatureHardDisabled } from "#src/configuration/flags.ts";
-import { createContext, type Context } from "#src/trpc/context.ts";
+import {
+  assertWebCsrf,
+  readWebCsrfContext,
+  statusForTrpcError,
+} from "#src/http/web-auth.ts";
+import { createContext } from "#src/trpc/context.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
 import {
-  tryStartReportAiRun,
+  durableReportAiQuotaStatus,
+  reserveDurableReportAiRun,
   type ReportAiRateLimitIdentity,
-} from "#src/reports/ai/rate-limit.ts";
+} from "#src/temporal/durable-quota.ts";
 import { getReportAiEditStatus } from "#src/reports/ai/status.ts";
 import { readBodyWithinLimit } from "#src/utils/bounded-request-body.ts";
 import { scoutReportAiRunsTotal } from "#src/metrics/reports/report-ai.ts";
@@ -73,48 +78,31 @@ export async function handleReportAiRoute(
     );
   }
 
-  const ticket = tryStartReportAiRun(authResult.identity, Date.now(), {
+  const runId = globalThis.crypto.randomUUID();
+  const durableRejection = await reserveDurableReportAiRun({
+    id: runId,
+    identity: authResult.identity,
     exempt: status.exempt,
+    payload: JSON.stringify({
+      edit: parsedBody.input,
+      exempt: status.exempt,
+    }),
   });
-  if (!ticket.allowed) {
-    scoutReportAiRunsTotal.inc({ status: "rate_limited" });
-    return jsonError(ticket.reason, 429, corsHeaders, {
-      quota: ticket.quota,
-      retryAfterSeconds: ticket.retryAfterSeconds,
-    });
-  }
-
-  const { reserveDurableReportAiRun } =
-    await import("#src/temporal/durable-quota.ts");
-  const durableRejection = await (async () => {
-    try {
-      return await reserveDurableReportAiRun({
-        id: ticket.runId,
-        identity: authResult.identity,
-        exempt: status.exempt,
-        payload: JSON.stringify({
-          edit: parsedBody.input,
-          exempt: status.exempt,
-        }),
-      });
-    } catch (error) {
-      ticket.finish();
-      throw error;
-    }
-  })();
   if (durableRejection !== null) {
-    ticket.finish();
     scoutReportAiRunsTotal.inc({ status: "rate_limited" });
+    const freshQuota = await durableReportAiQuotaStatus(authResult.identity, {
+      exempt: status.exempt,
+    });
     return jsonError(durableRejection.reason, 429, corsHeaders, {
-      quota: status.quota,
+      quota: freshQuota.quota,
       retryAfterSeconds: durableRejection.retryAfterSeconds,
     });
   }
   return createTemporalReportAiResponse({
     request,
+    runId,
     edit: parsedBody.input,
     identity: authResult.identity,
-    ticket,
     exempt: status.exempt,
     corsHeaders,
   });
@@ -185,59 +173,6 @@ async function authenticateReportAiRequest(
     }
     return { ok: false, status: 500, message: errorMessage(error) };
   }
-}
-
-function readWebCsrfContext(ctx: Context): {
-  user: NonNullable<Context["user"]>;
-  webSession: NonNullable<Context["webSession"]>;
-} {
-  if (ctx.webSession === null || ctx.user === null) {
-    throw new TRPCError({
-      code: "UNAUTHORIZED",
-      message: "Web session required — sign in at /app/login",
-    });
-  }
-  return { user: ctx.user, webSession: ctx.webSession };
-}
-
-function assertWebCsrf(webSession: NonNullable<Context["webSession"]>): void {
-  const { csrfToken, csrfHeader, origin } = webSession;
-  if (
-    csrfToken === null ||
-    csrfHeader === null ||
-    csrfToken !== csrfHeader ||
-    csrfToken.length === 0 ||
-    csrfHeader.length === 0
-  ) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "CSRF token missing or mismatched",
-    });
-  }
-
-  const expectedOrigin = configuration.webAppOrigin;
-  if (expectedOrigin !== undefined && origin !== expectedOrigin) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "Cross-origin request rejected",
-    });
-  }
-}
-
-function statusForTrpcError(error: TRPCError): number {
-  if (error.code === "UNAUTHORIZED") {
-    return 401;
-  }
-  if (error.code === "FORBIDDEN") {
-    return 403;
-  }
-  if (error.code === "NOT_FOUND") {
-    return 404;
-  }
-  if (error.code === "BAD_REQUEST") {
-    return 400;
-  }
-  return error.code === "TOO_MANY_REQUESTS" ? 429 : 500;
 }
 
 function jsonError(
