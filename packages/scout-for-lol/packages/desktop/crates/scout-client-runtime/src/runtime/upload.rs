@@ -18,42 +18,45 @@ use serde_json::Value;
 use std::collections::HashMap;
 use uuid::Uuid;
 
+use super::collector::UploadBackoff;
 use super::paths::data_directory;
 use super::replay::record_backend_outcome;
 use super::state::{StateHub, clear_runtime_error, observe_upgrade_requirement, update_state};
 use super::usage::UsageQueue;
 
+pub(super) struct UploadContext<'a> {
+    pub state: &'a StateHub,
+    pub backend: &'a ScoutBackendClient,
+    pub outbox: &'a ObservationOutbox,
+    pub credential: &'a DeviceCredential,
+    pub upload_backoff: &'a mut UploadBackoff,
+    pub diagnostics: &'a Diagnostics,
+    pub usage: &'a UsageQueue,
+}
+
 pub(super) async fn upload_pending(
-    state: &StateHub,
-    backend: &ScoutBackendClient,
-    outbox: &ObservationOutbox,
-    credential: &DeviceCredential,
-    diagnostics: &Diagnostics,
-    usage: &UsageQueue,
+    context: UploadContext<'_>,
+    override_now: Option<tokio::time::Instant>,
 ) -> Result<(), String> {
     let recordings = data_directory().map(|directory| directory.join(RECORDINGS_FILE));
-    upload_pending_with(
-        state,
-        backend,
-        outbox,
-        credential,
-        diagnostics,
-        usage,
-        recordings.as_deref(),
-    )
-    .await
+    upload_pending_with(context, recordings.as_deref(), override_now).await
 }
 
 async fn upload_pending_with(
-    state: &StateHub,
-    backend: &ScoutBackendClient,
-    outbox: &ObservationOutbox,
-    credential: &DeviceCredential,
-    diagnostics: &Diagnostics,
-    usage: &UsageQueue,
+    context: UploadContext<'_>,
     recordings: Option<&std::path::Path>,
+    override_now: Option<tokio::time::Instant>,
 ) -> Result<(), String> {
-    let pending = outbox.pending(100).map_err(|error| error.to_string())?;
+    if !context
+        .upload_backoff
+        .is_ready(override_now.unwrap_or_else(tokio::time::Instant::now))
+    {
+        return Ok(());
+    }
+    let pending = context
+        .outbox
+        .pending(100)
+        .map_err(|error| error.to_string())?;
     if pending.is_empty() {
         return Ok(());
     }
@@ -75,32 +78,47 @@ async fn upload_pending_with(
         .collect();
     let submitted_count = submitted.len() as u64;
     let started = std::time::Instant::now();
-    let outcome = backend.upload_observations(credential, &batch).await;
+    let outcome = context
+        .backend
+        .upload_observations(context.credential, &batch)
+        .await;
     if let Err(BackendError::RecordingRefused(refusal)) = &outcome {
-        drop_refused_recording(outbox, refusal, diagnostics, recordings)?;
+        context.upload_backoff.reset();
+        drop_refused_recording(context.outbox, refusal, context.diagnostics, recordings)?;
         return Ok(());
     }
-    observe_upgrade_requirement(state, &outcome);
+    observe_upgrade_requirement(context.state, &outcome);
+    let escalate_transient = context.upload_backoff.observe(
+        &outcome,
+        override_now.unwrap_or_else(tokio::time::Instant::now),
+    );
     let receipt = record_backend_outcome(
-        diagnostics,
+        context.diagnostics,
         "upload_observations",
         started,
         outcome,
         Some(submitted_count),
+        escalate_transient,
     )?;
-    diagnostics.counters().observation_uploaded(submitted_count);
+    context
+        .diagnostics
+        .counters()
+        .observation_uploaded(submitted_count);
     for item in receipt.receipts {
         if let Some(observation) = submitted.get(&item.observation_id) {
             if observation.kind == ObservationKind::PostGame
                 && item.outcome == ObservationOutcome::Accepted
             {
-                usage.push(UsageEvent::PostGameReported);
+                context.usage.push(UsageEvent::PostGameReported);
             }
-            apply_observation_receipt(outbox, observation, &item, &receipt.server_time)?;
+            apply_observation_receipt(context.outbox, observation, &item, &receipt.server_time)?;
         }
     }
-    let remaining = outbox.pending(100).map_err(|error| error.to_string())?;
-    update_state(state, |snapshot| {
+    let remaining = context
+        .outbox
+        .pending(100)
+        .map_err(|error| error.to_string())?;
+    update_state(context.state, |snapshot| {
         snapshot.pending_observations = remaining.len();
         snapshot.last_upload_at = Some(chrono::Utc::now().to_rfc3339());
         clear_runtime_error(snapshot);
@@ -341,17 +359,22 @@ mod tests {
         let state = StateHub::default();
         let diagnostics = Diagnostics::in_memory();
         let usage = UsageQueue::default();
+        let mut upload_backoff = UploadBackoff::default();
 
         // First pass: the server refuses the recording. The pass is not an
         // error, the recording is gone from the queue, the bundle is not.
         upload_pending_with(
-            &state,
-            &backend,
-            &outbox,
-            &credential,
-            &diagnostics,
-            &usage,
+            UploadContext {
+                state: &state,
+                backend: &backend,
+                outbox: &outbox,
+                credential: &credential,
+                upload_backoff: &mut upload_backoff,
+                diagnostics: &diagnostics,
+                usage: &usage,
+            },
             Some(&recordings),
+            None,
         )
         .await?;
         let pending = outbox.pending(10)?;
@@ -366,13 +389,17 @@ mod tests {
 
         // Second pass: the bundle uploads.
         upload_pending_with(
-            &state,
-            &backend,
-            &outbox,
-            &credential,
-            &diagnostics,
-            &usage,
+            UploadContext {
+                state: &state,
+                backend: &backend,
+                outbox: &outbox,
+                credential: &credential,
+                upload_backoff: &mut upload_backoff,
+                diagnostics: &diagnostics,
+                usage: &usage,
+            },
             Some(&recordings),
+            None,
         )
         .await?;
         assert_eq!(outbox.pending(10)?.len(), 0);
@@ -438,6 +465,139 @@ mod tests {
 
         drop(outbox);
         std::fs::remove_file(path)?;
+        Ok(())
+    }
+
+    struct BackoffTestHarness {
+        state: StateHub,
+        backend: ScoutBackendClient,
+        outbox: ObservationOutbox,
+        credential: DeviceCredential,
+        upload_backoff: UploadBackoff,
+        diagnostics: Diagnostics,
+        usage: UsageQueue,
+    }
+
+    impl BackoffTestHarness {
+        async fn upload_at(&mut self, now: tokio::time::Instant) -> Result<(), String> {
+            upload_pending_with(
+                UploadContext {
+                    state: &self.state,
+                    backend: &self.backend,
+                    outbox: &self.outbox,
+                    credential: &self.credential,
+                    upload_backoff: &mut self.upload_backoff,
+                    diagnostics: &self.diagnostics,
+                    usage: &self.usage,
+                },
+                None,
+                Some(now),
+            )
+            .await
+        }
+    }
+
+    #[tokio::test]
+    async fn transient_502_backs_off_escalates_once_after_five_minutes_and_resets_on_success()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::time::Duration;
+
+        let directory = std::env::temp_dir().join(format!("scout-backoff-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&directory)?;
+        let outbox = ObservationOutbox::open(directory.join("outbox.db"))?;
+        let observation = ObservationEnvelope::new(
+            outbox.next_sequence()?,
+            ObservationKind::PostGame,
+            "test",
+            json!({ "resource": "post_game", "data": {} }),
+        )?;
+        outbox.enqueue(&observation)?;
+
+        let receipts = json!({
+            "receipts": [{ "observationId": observation.observation_id, "outcome": "accepted" }],
+            "serverTime": "2026-11-14T12:00:00Z",
+        })
+        .to_string();
+
+        // 10 transient 502s (spanning > 5 minutes across exponential backoff)
+        // followed by 1 success.
+        let mut answers = vec![(502, "error code: 502".to_owned()); 10];
+        answers.push((200, receipts));
+        let (origin, server) = serve(answers).await?;
+        let mut harness = BackoffTestHarness {
+            state: StateHub::default(),
+            backend: ScoutBackendClient::new(&origin)?,
+            outbox,
+            credential: DeviceCredential {
+                device_id: Uuid::new_v4(),
+                token: "token".to_owned(),
+            },
+            upload_backoff: UploadBackoff::default(),
+            diagnostics: Diagnostics::in_memory(),
+            usage: UsageQueue::default(),
+        };
+
+        let base = tokio::time::Instant::now();
+        // Attempt timestamps follow 5s -> 10s -> 20s -> 40s -> 60s -> 60s...
+        for (index, offset) in [0_u64, 5, 15, 35, 75, 135, 195, 255, 315, 375]
+            .into_iter()
+            .enumerate()
+        {
+            let now = base + Duration::from_secs(offset);
+            if index > 0 {
+                // One second before backoff expires: skipped without touching backend.
+                let before = now.checked_sub(Duration::from_secs(1)).unwrap_or(base);
+                harness.upload_at(before).await?;
+            }
+            assert!(
+                harness.upload_at(now).await.is_err(),
+                "expected 502 failure at t=+{offset}s"
+            );
+        }
+
+        // Attempts 0..8 (< 5 min): Warn/Deferred.
+        // Attempt 8 (t=+315s, >= 5 min): escalated once to Error/Failed.
+        // Attempt 9 (t=+375s, same outage episode): back to Warn/Deferred.
+        let recorded: Vec<_> = harness
+            .diagnostics
+            .events()
+            .into_iter()
+            .map(|event| (event.level, event.outcome, event.status))
+            .collect();
+        assert_eq!(recorded.len(), 10);
+        for (idx, entry) in recorded.iter().enumerate() {
+            let expected = if idx == 8 {
+                (DiagnosticLevel::Error, DiagnosticOutcome::Failed, Some(502))
+            } else {
+                (
+                    DiagnosticLevel::Warn,
+                    DiagnosticOutcome::Deferred,
+                    Some(502),
+                )
+            };
+            assert_eq!(
+                *entry, expected,
+                "unexpected classification at attempt {idx}"
+            );
+        }
+
+        // At t=+435s the backend recovers: upload succeeds and resets backoff.
+        let recovered = base + Duration::from_secs(435);
+        harness.upload_at(recovered).await?;
+        assert!(harness.upload_backoff.is_ready(recovered));
+        assert_eq!(harness.outbox.pending(10)?.len(), 0);
+        assert_eq!(server.await?.len(), 11);
+        let readings: HashMap<&'static str, u64> = harness
+            .diagnostics
+            .counters()
+            .readings()
+            .into_iter()
+            .collect();
+        assert_eq!(readings.get("http_5xx"), Some(&10));
+        assert_eq!(readings.get("http_2xx"), Some(&1));
+
+        drop(harness);
+        std::fs::remove_dir_all(directory)?;
         Ok(())
     }
 }
