@@ -201,10 +201,10 @@ export function HistoryPage(): React.JSX.Element {
     ),
   );
   const eventsValue = Loaded.fromQuery(events, ["events"]);
-  const eventItems = Loaded.getOrElse(
-    Loaded.map(eventsValue, (data) => data.pages.flatMap((page) => page.items)),
-    [],
-  );
+  const eventItems =
+    Loaded.getOrElse(eventsValue, undefined)?.pages.flatMap(
+      (page) => page.items,
+    ) ?? [];
   const update = (key: keyof HistorySearch, value: string): void => {
     updateSearch({ [key]: value === "" ? undefined : value });
   };

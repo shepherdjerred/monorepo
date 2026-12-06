@@ -227,6 +227,10 @@ async function verifyNextReleaseRegression(
   expect(regressedIssue?.regressedCount).toBe(1);
 }
 
+function okJsonResponse(body: unknown): Promise<Response> {
+  return Promise.resolve(Response.json(body, { status: 200 }));
+}
+
 function createPgBugsinkMockFetch(options: {
   readonly scoutKey: string;
   readonly importedIssueUuid: string;
@@ -235,10 +239,8 @@ function createPgBugsinkMockFetch(options: {
   const { scoutKey, importedIssueUuid, importedEventUuid } = options;
   return (input) => {
     const url = typeof input === "string" ? input : input.toString();
-    const ok = (body: unknown) =>
-      Promise.resolve(Response.json(body, { status: 200 }));
     if (url.endsWith("/projects/")) {
-      return ok({
+      return okJsonResponse({
         next: null,
         results: [
           {
@@ -253,10 +255,10 @@ function createPgBugsinkMockFetch(options: {
       });
     }
     if (url.includes("/releases/?project=1")) {
-      return ok({ next: null, results: [] });
+      return okJsonResponse({ next: null, results: [] });
     }
     if (url.includes("/issues/?project=1")) {
-      return ok({
+      return okJsonResponse({
         next: null,
         results: [
           {
@@ -277,7 +279,7 @@ function createPgBugsinkMockFetch(options: {
       });
     }
     if (url.includes(`/events/?issue=${importedIssueUuid}`)) {
-      return ok({
+      return okJsonResponse({
         next: null,
         results: [
           {
@@ -291,7 +293,7 @@ function createPgBugsinkMockFetch(options: {
       });
     }
     if (url.endsWith(`/events/${importedEventUuid}/`)) {
-      return ok({
+      return okJsonResponse({
         id: importedEventUuid,
         event_id: "imported_evt_pg_1",
         issue: importedIssueUuid,

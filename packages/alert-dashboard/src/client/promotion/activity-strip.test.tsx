@@ -1,10 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import {
-  PromotionSourceActivitySchema,
-  type PromotionSourceActivity,
-} from "@shepherdjerred/ops-model/promotion/model.ts";
+import type { PromotionSourceActivity } from "@shepherdjerred/ops-model/promotion/model.ts";
 import { ActivityLegend, ActivityStrip } from "./activity-strip.tsx";
 
 type Day = PromotionSourceActivity["days"][number];
@@ -15,7 +12,7 @@ function strip(
 ) {
   return renderToStaticMarkup(
     createElement(ActivityStrip, {
-      activity: PromotionSourceActivitySchema.parse({
+      activity: {
         startDay: "2026-11-01",
         runDetailFrom,
         days: days.map((day) => ({
@@ -24,7 +21,7 @@ function strip(
           noAction: 0,
           ...day,
         })),
-      }),
+      },
       name: "Planet Minecraft",
       onHistory: vi.fn(),
     }),

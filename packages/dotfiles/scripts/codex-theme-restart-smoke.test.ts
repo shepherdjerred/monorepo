@@ -42,6 +42,15 @@ import { appendFileSync } from 'node:fs';
 appendFileSync(process.env.HOME + '/logger-calls', JSON.stringify(process.argv.slice(2)) + '\n');
 `;
 
+async function lines(file: string): Promise<unknown[]> {
+  if (!(await Bun.file(file).exists())) return [];
+  const contents = await readFile(file, "utf8");
+  return contents
+    .trim()
+    .split("\n")
+    .map((line): unknown => JSON.parse(line));
+}
+
 async function fixture() {
   const directory = await mkdtemp("/tmp/codex-theme-smoke-");
   directories.push(directory);
@@ -120,14 +129,6 @@ async function fixture() {
   async function calls(): Promise<unknown[]> {
     if (!(await Bun.file(path.join(directory, "calls")).exists())) return [];
     const contents = await readFile(path.join(directory, "calls"), "utf8");
-    return contents
-      .trim()
-      .split("\n")
-      .map((line): unknown => JSON.parse(line));
-  }
-  async function lines(file: string): Promise<unknown[]> {
-    if (!(await Bun.file(file).exists())) return [];
-    const contents = await readFile(file, "utf8");
     return contents
       .trim()
       .split("\n")

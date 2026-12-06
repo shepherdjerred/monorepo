@@ -12,6 +12,15 @@ const READY_POD_CONDITIONS = [
   { type: "ContainersReady", status: "True" },
 ];
 
+function makeOperatorGet(): Request {
+  return new Request("https://feeds.tailnet-1a49.ts.net/api/v1/summary", {
+    headers: {
+      origin: "https://feeds.tailnet-1a49.ts.net",
+      "tailscale-user-login": "shepherdjerred@gmail.com",
+    },
+  });
+}
+
 function makeRunningPod(options: {
   readonly name: string;
   readonly uid: string;
@@ -189,14 +198,6 @@ describe("FEEDS_TAILSCALE_INGRESS verification", () => {
       }),
       publicOrigin: "https://feeds.tailnet-1a49.ts.net",
     };
-
-    const makeOperatorGet = () =>
-      new Request("https://feeds.tailnet-1a49.ts.net/api/v1/summary", {
-        headers: {
-          origin: "https://feeds.tailnet-1a49.ts.net",
-          "tailscale-user-login": "shepherdjerred@gmail.com",
-        },
-      });
 
     for (const untrustedIp of [
       world.prometheusScraperIp,

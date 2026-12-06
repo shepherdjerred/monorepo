@@ -1,5 +1,4 @@
 import { stepApplicationOf } from "#shared/model/recipe-view.ts";
-import { ForumBaselineContextSchema } from "#shared/contract.ts";
 import type { Principal, ForumBaselineContext } from "#shared/contract.ts";
 import {
   CompleteForumBaselineSchema,
@@ -74,9 +73,7 @@ export async function completeForumBaseline(
   const [intentId, rawInput, actor, inspect] = args;
   requireScope(actor, "execute");
   const input = CompleteForumBaselineSchema.parse(rawInput),
-    context = ForumBaselineContextSchema.parse(
-      await forumBaseline.call(this, intentId, actor),
-    ),
+    context = await forumBaseline.call(this, intentId, actor),
     resultFingerprint = fingerprint(input);
   if (context.intent.status !== "pending") {
     const terminal = required(

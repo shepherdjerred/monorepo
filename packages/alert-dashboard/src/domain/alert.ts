@@ -202,8 +202,12 @@ export function normalizeGeneratorUrl(
   value: string | undefined,
 ): string | null {
   if (value === undefined || value.length === 0) return null;
-  AlertmanagerGeneratorUrlSchema.parse(value);
-  return value.startsWith("/") ? null : z.url().parse(value);
+  const parsedGenerator = AlertmanagerGeneratorUrlSchema.safeParse(value);
+  if (!parsedGenerator.success) throw parsedGenerator.error;
+  if (value.startsWith("/")) return null;
+  const parsedUrl = z.url().safeParse(value);
+  if (!parsedUrl.success) throw parsedUrl.error;
+  return parsedUrl.data;
 }
 
 export function openingEmail(

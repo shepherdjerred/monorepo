@@ -416,11 +416,11 @@ export async function approve(
         ...(input.decision === "reject" ? { finishedAt: now } : {}),
       },
     });
-    if (input.decision === "approve")
-      await tx.outbox.create({
-        data: { deploymentId, workflowId: deliveryWorkflowId(deploymentId) },
-      });
-    else await releaseTerminalOwnership(tx, deploymentId);
+    await (input.decision === "approve"
+      ? tx.outbox.create({
+          data: { deploymentId, workflowId: deliveryWorkflowId(deploymentId) },
+        })
+      : releaseTerminalOwnership(tx, deploymentId));
     await audit(tx, actor, {
       action: `deployment.${input.decision}`,
       entityId: deploymentId,

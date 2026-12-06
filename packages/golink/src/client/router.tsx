@@ -22,12 +22,12 @@ import { App } from "./app.tsx";
  * `?missing=<slug>`: a go/ name that did not resolve, offered for creation.
  * `searchText` keeps a numeric name such as `go/123` as text.
  */
-const MissingSlugSchema = searchText
+const missingSlugParam = searchText
   .transform((value) => normalizeShortSlug(value))
   .refine((value) => value.length > 0 && !RESERVED_SLUGS.has(value));
 
 /** The one route's search: `?missing=` when valid, nothing otherwise. */
-const directorySearch = zodSearch({ missing: MissingSlugSchema });
+const directorySearch = zodSearch({ missing: missingSlugParam });
 const SearchParamsSchema = z.record(z.string(), z.unknown());
 
 function DirectoryPage({ theme }: { readonly theme: ThemeStore }) {

@@ -46,11 +46,7 @@ const repo = useFixture
       consolePublicOrigin,
     });
 
-if (useFixture) {
-  await seedRichDemoFixture(repo);
-} else {
-  await repo.seedCanonicalProjects();
-}
+await (useFixture ? seedRichDemoFixture(repo) : repo.seedCanonicalProjects());
 
 let fixtureTicketCounter = 600;
 const trackerClient = useFixture

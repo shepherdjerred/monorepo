@@ -242,7 +242,7 @@ test("a chart's legend shows the latest values until a point is hovered", async 
   await expect(legend.locator(".u-series")).toHaveCount(3);
   for (const value of await legend.locator(".u-value").allTextContents())
     expect(value).toMatch(/\d/u);
-  const atRest = await legend.innerText();
+  const atRest = (await legend.textContent()) ?? "";
 
   const plot = chart.locator(".u-over");
   const box = await plot.boundingBox();

@@ -1,8 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "noEmit": true,
     "types": ["@types/bun", "@types/node"]
   },
-  "include": ["src/**/*", "test/**/*", "eslint.config.ts"],
+  "include": ["src/**/*", "test/**/*", "oxlint.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

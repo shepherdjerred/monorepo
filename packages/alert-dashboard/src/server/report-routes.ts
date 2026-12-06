@@ -74,25 +74,39 @@ export function registerReportRoutes(
   });
 
   app.get("/api/v1/reports/runs/:id", async (context) => {
-    const id = z.string().min(1).max(256).parse(context.req.param("id"));
-    const detail = await options.reports.runDetail(id);
+    const parsedId = z
+      .string()
+      .min(1)
+      .max(256)
+      .safeParse(context.req.param("id"));
+    if (!parsedId.success) throw parsedId.error;
+    const detail = await options.reports.runDetail(parsedId.data);
     return detail === null ? notFound(context) : context.json(detail);
   });
 
   app.get("/api/v1/reports/digests/:kind/:periodKey", async (context) => {
     const kind = DigestKindSchema.parse(context.req.param("kind"));
-    const periodKey = z
+    const parsedPeriodKey = z
       .string()
       .min(1)
       .max(64)
-      .parse(context.req.param("periodKey"));
-    const detail = await options.reports.digestDetail(kind, periodKey);
+      .safeParse(context.req.param("periodKey"));
+    if (!parsedPeriodKey.success) throw parsedPeriodKey.error;
+    const detail = await options.reports.digestDetail(
+      kind,
+      parsedPeriodKey.data,
+    );
     return detail === null ? notFound(context) : context.json(detail);
   });
 
   app.get("/api/v1/reports/incidents/:id", async (context) => {
-    const id = z.string().min(1).max(128).parse(context.req.param("id"));
-    const detail = await options.reports.incidentDetail(id);
+    const parsedId = z
+      .string()
+      .min(1)
+      .max(128)
+      .safeParse(context.req.param("id"));
+    if (!parsedId.success) throw parsedId.error;
+    const detail = await options.reports.incidentDetail(parsedId.data);
     return detail === null ? notFound(context) : context.json(detail);
   });
 }

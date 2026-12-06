@@ -1,10 +1,6 @@
 import { findSection } from "@shepherdjerred/ops-model/assemble.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
-import {
-  SnapshotSchema,
-  type Section,
-  type Signal,
-} from "@shepherdjerred/ops-model/snapshot.ts";
+import type { Section, Signal } from "@shepherdjerred/ops-model/snapshot.ts";
 import { describe, expect, it, test } from "vitest";
 
 import {
@@ -23,7 +19,7 @@ const NOW = "2026-08-08T12:00:00Z";
 
 function fixtureAlerts(): { alerts: Section; alert: Signal } {
   const { snapshot } = fixtureOpsIngest(NOW);
-  const alerts = findSection(SnapshotSchema.parse(snapshot), "alerts");
+  const alerts = findSection(snapshot, "alerts");
   const [alert] = alerts.signals;
   if (alert === undefined) throw new Error("fixture has no alert signal");
   return { alerts, alert };

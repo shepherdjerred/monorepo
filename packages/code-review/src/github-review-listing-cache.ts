@@ -148,8 +148,7 @@ export class ReviewListingCache {
     const now = this.#now();
     const held = this.#held;
     if (
-      held !== null &&
-      held.key === key &&
+      held?.key === key &&
       held.signal === signal &&
       now - held.fetchedAt < this.#maxAgeMs
     ) {

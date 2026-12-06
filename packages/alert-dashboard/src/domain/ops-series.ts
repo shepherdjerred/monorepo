@@ -314,9 +314,10 @@ export type PlannedRangeQuery = {
 };
 
 function sanitizeTargetPattern(target: string | undefined): string {
-  return target === undefined
-    ? ".+"
-    : SeriesTargetSchema.parse(target).replaceAll(".", String.raw`\.`);
+  if (target === undefined) return ".+";
+  const parsed = SeriesTargetSchema.safeParse(target);
+  if (!parsed.success) throw parsed.error;
+  return parsed.data.replaceAll(".", String.raw`\.`);
 }
 
 /**

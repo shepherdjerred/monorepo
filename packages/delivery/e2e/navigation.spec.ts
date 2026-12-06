@@ -255,13 +255,9 @@ test("keyboard activation of a navigation link moves focus to the page heading l
   const sameNav = await mainNav(page);
   await sameNav.getByRole("link", { name: "Pipelines" }).focus();
   await page.keyboard.press("Enter");
-  if (usesNavDrawer(page)) {
-    await expect(page.locator("#main-heading")).not.toBeFocused();
-  } else {
-    await expect(
-      sameNav.getByRole("link", { name: "Pipelines" }),
-    ).toBeFocused();
-  }
+  await (usesNavDrawer(page)
+    ? expect(page.locator("#main-heading")).not.toBeFocused()
+    : expect(sameNav.getByRole("link", { name: "Pipelines" })).toBeFocused());
 });
 
 for (const activation of ["keyboard", "click"] as const)

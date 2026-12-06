@@ -94,10 +94,9 @@ export async function registerCommands(options: {
             ? error.message
             : "Arcade could not complete that request.";
         try {
-          if (interaction.deferred || interaction.replied)
-            await interaction.editReply({ content });
-          else
-            await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+          await (interaction.deferred || interaction.replied
+            ? interaction.editReply({ content })
+            : interaction.reply({ content, flags: MessageFlags.Ephemeral }));
         } catch (replyError) {
           options.logger.error("could not report command failure", replyError);
         }
@@ -117,8 +116,9 @@ export async function registerCommands(options: {
       return;
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    if (command === "play") await playReply(interaction, guildId);
-    else await activeReply(interaction, guildId, command);
+    await (command === "play"
+      ? playReply(interaction, guildId)
+      : activeReply(interaction, guildId, command));
   }
 
   async function statusReply(

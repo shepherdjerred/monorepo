@@ -117,13 +117,11 @@ export async function createTestDatabase(options: { through?: string } = {}) {
   };
 
   try {
-    if (options.through === undefined) {
-      // A fully migrated database starts with the catalog's services registered,
-      // as after a reconcile; a partial one is a migration test's v1 record.
-      await registerTestServices(database);
-    } else {
-      await migrate(options.through);
-    }
+    // A fully migrated database starts with the catalog's services registered,
+    // as after a reconcile; a partial one is a migration test's v1 record.
+    await (options.through === undefined
+      ? registerTestServices(database)
+      : migrate(options.through));
   } catch (error) {
     await close();
     throw error;

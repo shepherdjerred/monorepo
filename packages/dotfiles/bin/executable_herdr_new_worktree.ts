@@ -60,6 +60,7 @@ const namingPath = path.join(
 const eventsPath = path.join(home, ".local/state/herdr-worktree/events.jsonl");
 const activeDir = path.join(home, ".local/state/herdr-worktree/active");
 const logTag = "herdr-worktree";
+const defaultKeyService = "monorepo-workstation-herdr-naming-openai-key";
 
 function alive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -108,8 +109,6 @@ async function publishActive(file: string, body: unknown): Promise<void> {
   await chmod(tmp, 0o600);
   await rename(tmp, file);
 }
-
-const defaultKeyService = "monorepo-workstation-herdr-naming-openai-key";
 
 type Naming = {
   readonly keyService: string;

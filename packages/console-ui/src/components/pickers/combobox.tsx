@@ -58,7 +58,7 @@ export type ComboboxProps =
 
 function SingleCombobox(props: ComboboxSingleProps): React.JSX.Element {
   const state = useComboboxState(props);
-  const selected = props.value === null ? null : state.find(props.value);
+  const selected = props.value === null ? null : state.findOption(props.value);
   // A "more" row unfolds its group; the press that chose it does not close.
   const unfolding = useRef(false);
   async function choose(row: Row | null): Promise<void> {
@@ -132,7 +132,7 @@ function SingleCombobox(props: ComboboxSingleProps): React.JSX.Element {
 
 function MultipleCombobox(props: ComboboxMultipleProps): React.JSX.Element {
   const state = useComboboxState(props);
-  const selected = props.value.map((value) => state.find(value));
+  const selected = props.value.map((value) => state.findOption(value));
   // Creation is async and the picker stays usable meanwhile: add the new
   // value to the selection as it is when creation finishes, not as it was.
   const latest = useRef(props);

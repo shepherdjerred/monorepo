@@ -22,7 +22,7 @@ const noop = (): void => {
 
 const browserEnvironment: NowStoreEnvironment = {
   clock: () => Date.now(),
-  hidden: () => typeof document !== "undefined" && document.hidden,
+  hidden: () => (typeof document === "undefined" ? false : document.hidden),
   onVisibilityChange: (callback) => {
     if (typeof document === "undefined") return noop;
     document.addEventListener("visibilitychange", callback);

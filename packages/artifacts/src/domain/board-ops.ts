@@ -1,9 +1,4 @@
-import {
-  BoardIndexSchema,
-  type BoardIndex,
-  type BoardOp,
-  type Frame,
-} from "#shared/contract.ts";
+import type { BoardIndex, BoardOp, Frame } from "#shared/contract.ts";
 
 /** Space between a placed frame and its neighbour, in board units. */
 export const FRAME_GAP = 40;
@@ -137,5 +132,5 @@ function applyOne(index: BoardIndex, op: BoardOp): BoardIndex {
 export function applyBoardOps(index: BoardIndex, ops: BoardOp[]): BoardIndex {
   let next = index;
   for (const op of ops) next = applyOne(next, op);
-  return BoardIndexSchema.parse(next);
+  return next;
 }

@@ -354,14 +354,16 @@ type FlagValueSchemas = typeof flagValueSchemas;
 /** The decoded value type of a managed variant flag. */
 export type FlagValueOf<K extends ManagedVariantFlagKey> =
   K extends ManagedVariantFlagKey
-    ? FlagValueSchemas[K] extends VariantValueSpec<infer O, infer _I>
+    ? FlagValueSchemas[K] extends VariantValueSpec<infer O>
       ? O
       : never
     : never;
 /** What `encodeVariantValue` accepts for a key (object defaults may be omitted). */
 export type FlagValueInputOf<K extends ManagedVariantFlagKey> =
   K extends ManagedVariantFlagKey
-    ? FlagValueSchemas[K] extends VariantValueSpec<infer _O, infer I>
+    ? FlagValueSchemas[K] extends {
+        readonly encode: (value: infer I) => unknown;
+      }
       ? I
       : never
     : never;

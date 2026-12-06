@@ -24,8 +24,8 @@ import {
  * `packages/temporal/src/activities/ops/`; the values are invented.
  */
 
-export function platformSignals(now: Temporal.Instant): SignalInput[] {
-  const argo = (app: string, namespace: string): SignalInput["links"] => [
+function argo(app: string, namespace: string): SignalInput["links"] {
+  return [
     {
       kind: "argocd",
       label: `Argo CD: ${app}`,
@@ -33,6 +33,9 @@ export function platformSignals(now: Temporal.Instant): SignalInput[] {
     },
     logsLink(namespace),
   ];
+}
+
+export function platformSignals(now: Temporal.Instant): SignalInput[] {
   const pod = (
     name: string,
     problem: string,

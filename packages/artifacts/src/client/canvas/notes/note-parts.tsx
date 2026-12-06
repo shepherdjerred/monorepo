@@ -8,6 +8,16 @@ import { PalettePill } from "./palette-pill.tsx";
 import { noteBounds, type Note, type NoteModel } from "./shapes.ts";
 import type { Editing } from "./use-notes.ts";
 
+function transientNote(id: string, note: Note): NoteModel {
+  return {
+    id,
+    note,
+    // Above everything while it is being made.
+    z: Number.MAX_SAFE_INTEGER / 2,
+    rect: noteBounds(note),
+  };
+}
+
 /** Every annotation in the world layer, the shape being drawn, and a new one being typed. */
 export function NoteWorld({
   notes,
@@ -18,13 +28,6 @@ export function NoteWorld({
   readonly preview: Note | null;
   readonly editing: Editing | null;
 }): React.JSX.Element {
-  const transient = (id: string, note: Note): NoteModel => ({
-    id,
-    note,
-    // Above everything while it is being made.
-    z: Number.MAX_SAFE_INTEGER / 2,
-    rect: noteBounds(note),
-  });
   return (
     <>
       {notes.map((model) => (
@@ -35,10 +38,10 @@ export function NoteWorld({
         />
       ))}
       {preview === null ? null : (
-        <NoteView model={transient("preview", preview)} editing={false} />
+        <NoteView model={transientNote("preview", preview)} editing={false} />
       )}
       {editing?.isNew === true ? (
-        <NoteView model={transient(editing.id, editing.note)} editing />
+        <NoteView model={transientNote(editing.id, editing.note)} editing />
       ) : null}
     </>
   );

@@ -1,16 +1,14 @@
 /** `POST /api/uploads`, `PUT /api/uploads/:id/blobs/:sha256`, `POST /api/uploads/:id/commit`. */
 import type { z } from "zod";
 import {
-  CommitUploadResponseSchema,
   CreateUploadRequestSchema,
-  CreateUploadResponseSchema,
   Sha256Schema,
   type Actor,
   type ArtifactKind,
   type CommitUploadResponse,
   type CreateUploadRequest,
 } from "#shared/contract.ts";
-import { CommitConflictSchema } from "#shared/procedures.ts";
+import type { CommitConflictSchema } from "#shared/procedures.ts";
 import {
   applyOps,
   bumpActivity,
@@ -115,14 +113,12 @@ function createUpload(store: Store, request: CreateUploadRequest): Response {
   } satisfies UploadRec;
   store.uploads.set(upload.id, upload);
   store.uploadKeys.set(request.idempotencyKey, upload.id);
-  return json(
-    CreateUploadResponseSchema.parse({
-      uploadId: upload.id,
-      missing: missingDigests(store, request),
-      expiresAt: iso(upload.expiresAt),
-      deduplicated: upload.committed !== null,
-    }),
-  );
+  return json({
+    uploadId: upload.id,
+    missing: missingDigests(store, request),
+    expiresAt: iso(upload.expiresAt),
+    deduplicated: upload.committed !== null,
+  });
 }
 
 function liveUpload(store: Store, id: string): UploadRec | Response {
@@ -159,7 +155,7 @@ async function putBlob(
 }
 
 function conflict(body: z.infer<typeof CommitConflictSchema>): Response {
-  return json(CommitConflictSchema.parse(body), 409);
+  return json(body, 409);
 }
 
 function newVersion(
@@ -242,14 +238,14 @@ function commitUpload(store: Store, id: string, actor: Actor): Response {
   bumpActivity(store, board);
   emitChange(store, board.id, "version.published", version.id);
   const { app } = origins(store);
-  const committed: CommitUploadResponse = CommitUploadResponseSchema.parse({
+  const committed: CommitUploadResponse = {
     artifactId: artifact.id,
     versionId: version.id,
     number: version.number,
     reviewUrl: `${app}/a/${artifact.id}?v=${String(version.number)}`,
     boardUrl: `${app}/b/${board.slug}`,
     deduplicated: false,
-  });
+  };
   upload.committed = committed;
   return json(committed);
 }

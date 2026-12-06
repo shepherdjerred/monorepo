@@ -465,7 +465,7 @@ describe("GoalManager final report", () => {
       },
       controlToken: "token",
       spawner: (_args, options) => {
-        spawnedPath = options.env["PATH"];
+        spawnedPath = options.env.PATH;
         return process;
       },
       sendMessage: noopSendMessage,

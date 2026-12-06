@@ -100,7 +100,9 @@ async function request(
       "x-pokemon-goal-id": goalId,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    ...(method === "GET" || body === undefined
+      ? {}
+      : { body: JSON.stringify(body) }),
   });
 
   const text = await response.text();
@@ -288,9 +290,11 @@ async function handleInteract(args: string[]): Promise<void> {
       ? undefined
       : normalizeDirection(rawDirection);
   printActionText(
-    await request("POST", "/interact", {
-      ...(direction === undefined ? {} : { direction }),
-    }),
+    await request(
+      "POST",
+      "/interact",
+      direction === undefined ? {} : { direction },
+    ),
     args,
   );
 }
@@ -434,6 +438,15 @@ async function handleWrite(args: string[]): Promise<void> {
   printJsonText(await request("POST", "/write", { path: target, content }));
 }
 
+function simpleRequest(
+  method: "GET" | "POST",
+  endpoint: string,
+): () => Promise<void> {
+  return async () => {
+    printJsonText(await request(method, endpoint));
+  };
+}
+
 const HANDLERS = new Map<string, (args: string[]) => Promise<void>>([
   ["observe", handleObserve],
   ["tap", handleTap],
@@ -443,24 +456,9 @@ const HANDLERS = new Map<string, (args: string[]) => Promise<void>>([
   ["battle", handleBattle],
   ["interact", handleInteract],
   ["advance", handleAdvance],
-  [
-    "screenshot",
-    async () => {
-      printJsonText(await request("POST", "/screenshot"));
-    },
-  ],
-  [
-    "status",
-    async () => {
-      printJsonText(await request("GET", "/status"));
-    },
-  ],
-  [
-    "state",
-    async () => {
-      printJsonText(await request("GET", "/state"));
-    },
-  ],
+  ["screenshot", simpleRequest("POST", "/screenshot")],
+  ["status", simpleRequest("GET", "/status")],
+  ["state", simpleRequest("GET", "/state")],
   ["history", handleHistory],
   ["knowledge", handleKnowledge],
   ["press", handlePress],

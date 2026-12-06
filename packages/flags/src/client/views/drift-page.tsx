@@ -230,8 +230,9 @@ export function DriftPage(): React.JSX.Element {
   const drift = useDrift();
   const state = Loaded.fromQuery(drift);
   const scrollToHash = useHashScroll();
+  const { map: mapLoaded } = Loaded;
   const totals = Loaded.getOrElse(
-    Loaded.map(state, (report) => totalCounts(report.deployments)),
+    mapLoaded(state, (report) => totalCounts(report.deployments)),
     undefined,
   );
   function refresh() {

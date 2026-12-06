@@ -59,9 +59,13 @@ function labels(values: readonly string[]): Record<string, string> | undefined {
   if (values.length === 0) return undefined;
   return Object.fromEntries(
     values.map((value) => {
-      const parsed = LabelFilterSchema.parse(value);
-      const separator = parsed.indexOf(":");
-      return [parsed.slice(0, separator), parsed.slice(separator + 1)];
+      const parsed = LabelFilterSchema.safeParse(value);
+      if (!parsed.success) throw parsed.error;
+      const separator = parsed.data.indexOf(":");
+      return [
+        parsed.data.slice(0, separator),
+        parsed.data.slice(separator + 1),
+      ];
     }),
   );
 }

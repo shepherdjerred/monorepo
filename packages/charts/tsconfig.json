@@ -6,6 +6,6 @@
     "jsx": "react-jsx",
     "noEmit": true
   },
-  "include": ["client", "eslint.config.ts", "vite.config.ts"],
+  "include": ["client", "oxlint.config.ts", "vite.config.ts"],
   "exclude": ["dist", "target", "node_modules"]
 }

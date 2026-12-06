@@ -22,7 +22,7 @@
     "#src/*": "./src/*"
   },
   "scripts": {
-    "lint": "eslint src --cache",
+    "lint": "oxlint-run src",
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
     "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc -w",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
@@ -68,7 +68,7 @@
   },
   "devDependencies": {
     "@fontsource/roboto": "^5.2.10",
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node24": "^24.0.4",
     "@tsconfig/strictest": "^2.0.8",
     "@types/bun": "1.4.5",
@@ -77,8 +77,6 @@
     "@types/react": "^19.3.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "astro": "^7.3.3",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "^6.0.3",
     "vitest": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2"

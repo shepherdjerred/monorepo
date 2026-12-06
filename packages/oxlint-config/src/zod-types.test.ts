@@ -30,9 +30,13 @@ describe("checkZodTypes (custom-rules/no-redundant-zod-parse)", () => {
       `export type ZodType<T> = {
   parse: (input: unknown) => T;
   safeParse: (input: unknown) => { success: boolean; data?: T };
+  min: (n: number) => ZodType<T>;
 };
 export declare const StringSchema: ZodType<string>;
 export declare const BrandedIdSchema: ZodType<string & { readonly __brand: "Id" }>;
+export declare const StrictObjectSchema: {
+  parse: (input: unknown) => { id: string };
+} & { readonly _marker: "ZodObject<..., $strict>" };
 `,
     );
     for (const [relPath, content] of Object.entries(files)) {
@@ -111,6 +115,22 @@ export function run(value: string): string {
   ${eslintDirective}
   const b = StringSchema.parse(a);
   return b;
+}
+`,
+    });
+
+    const diagnostics = await checkZodTypes({ cwd: dir });
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("allows parsing typed values against schemas with runtime constraints (.min/.refine/$strict)", async () => {
+    const dir = createFixtureProject({
+      "src/constrained.ts": `import { StringSchema, StrictObjectSchema } from "./zod-stub.ts";
+const NonEmptySchema = StringSchema.min(1);
+export function validate(value: string, obj: { id: string }) {
+  const a = NonEmptySchema.parse(value);
+  const b = StrictObjectSchema.parse(obj);
+  return { a, b };
 }
 `,
     });

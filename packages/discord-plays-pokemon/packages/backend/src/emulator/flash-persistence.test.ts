@@ -6,7 +6,7 @@ import {
 
 describe("AtomicFlashPersistence", () => {
   test("serializes writes so the latest queued image wins", async () => {
-    const path = `${Bun.env.TMPDIR ?? "/tmp"}/pokemon-flash-${crypto.randomUUID()}.sav`;
+    const path = `${String(Bun.env.TMPDIR ?? "/tmp")}/pokemon-flash-${crypto.randomUUID()}.sav`;
     const persistence = new AtomicFlashPersistence();
     try {
       await Promise.all([

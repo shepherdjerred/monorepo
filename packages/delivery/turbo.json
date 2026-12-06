@@ -17,7 +17,7 @@
         "!AGENTS.md",
         "!CLAUDE.md",
         "!ci-tests.json",
-        "!eslint.config.ts"
+        "!oxlint.config.ts"
       ]
     },
     "generate": {
@@ -28,7 +28,7 @@
         "!AGENTS.md",
         "!CLAUDE.md",
         "!ci-tests.json",
-        "!eslint.config.ts"
+        "!oxlint.config.ts"
       ]
     },
     "test:e2e": {

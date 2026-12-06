@@ -88,7 +88,8 @@ export class SessionManager<T extends PooledUserbot> {
   }
 
   room(guildId: string, gameId: GameId): Room {
-    DiscordIdSchema.parse(guildId);
+    const parsedGuildId = DiscordIdSchema.safeParse(guildId);
+    if (!parsedGuildId.success) throw parsedGuildId.error;
     const key = `${guildId}:${gameId}`;
     let room = this.rooms.get(key);
     if (room === undefined) {
@@ -117,8 +118,10 @@ export class SessionManager<T extends PooledUserbot> {
       request.voiceChannelId,
       request.textChannelId,
       request.startedByUserId,
-    ])
-      DiscordIdSchema.parse(id);
+    ]) {
+      const parsedId = DiscordIdSchema.safeParse(id);
+      if (!parsedId.success) throw parsedId.error;
+    }
     const module = this.options.modules.get(request.gameId);
     if (module === undefined || this.closing) return { kind: "disabled" };
     const conflict = this.reservationConflict(request, module.definition.heavy);

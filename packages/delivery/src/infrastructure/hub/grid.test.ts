@@ -149,7 +149,10 @@ describe("overview grid layout", () => {
       ["Argo CD", "OpenTofu cloudflare stack"],
       ["1Password Connect", "Node feature discovery"],
     ]);
-    expect(HubGridSchema.parse(grid)).toEqual(grid);
+    expect(HubGridSchema.safeParse(grid)).toEqual({
+      success: true,
+      data: grid,
+    });
   });
 
   it("includes a service only the v2 catalog declares", () => {
@@ -513,7 +516,10 @@ describe("overview grid maintenance of the accepted release", () => {
         deploymentId: "retire",
       },
     });
-    expect(HubGridSchema.parse(grid)).toEqual(grid);
+    expect(HubGridSchema.safeParse(grid)).toEqual({
+      success: true,
+      data: grid,
+    });
   });
 
   it("reports a running or approval-gated retirement as it is", () => {

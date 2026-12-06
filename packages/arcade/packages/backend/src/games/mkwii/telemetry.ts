@@ -67,7 +67,7 @@ export class MkwTelemetry {
       racer.timeMs = current.timeMs;
       racer.finished = current.finished;
     }
-    return RaceStateSchema.parse(original);
+    return structuredClone(original);
   }
 
   private begin(probe: Probe): void {

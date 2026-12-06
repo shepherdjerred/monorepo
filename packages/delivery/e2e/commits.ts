@@ -466,17 +466,17 @@ export async function seedCommitHistory(delivery: Delivery) {
       testExecutor,
     );
     await publishOthers(delivery, position);
-    if (commit.title === null) await storePipeline(delivery, pipelineNumber);
-    else
-      await delivery.recordSourceCommit({
-        sourceRevision,
-        message: `${commit.title}\n\nSeeded by the browser harness.`,
-        author: commit.author,
-        pipelineNumber,
-        buildId: build.buildId,
-        actor: testExecutor,
-        requestId: `history/${tag}/source`,
-      });
+    await (commit.title === null
+      ? storePipeline(delivery, pipelineNumber)
+      : delivery.recordSourceCommit({
+          sourceRevision,
+          message: `${commit.title}\n\nSeeded by the browser harness.`,
+          author: commit.author,
+          pipelineNumber,
+          buildId: build.buildId,
+          actor: testExecutor,
+          requestId: `history/${tag}/source`,
+        }));
   }
 }
 

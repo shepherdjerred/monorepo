@@ -9,9 +9,17 @@ const OwnerSchema = z
   .object({
     packageJson: z.string().min(1),
     tsconfig: z.string().min(1),
-    eslintConfig: z.string().min(1),
+    eslintConfig: z.string().min(1).optional(),
+    oxlintConfig: z.string().min(1).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (owner) =>
+      (owner.eslintConfig !== undefined) !== (owner.oxlintConfig !== undefined),
+    {
+      error: "owner must define exactly one of eslintConfig or oxlintConfig",
+    },
+  );
 
 const ScriptMigrationSchema = z
   .object({
@@ -129,8 +137,103 @@ function eslintForConfig(overrideConfigFile: string): ESLint {
   return eslint;
 }
 
+const OXLINT_RUN_BIN = path.resolve(
+  REPOSITORY_ROOT,
+  "packages/oxlint-config/bin/oxlint-run.mjs",
+);
+
+async function lintedFilesForOxlintConfig(
+  oxlintConfigPath: string,
+  targetFiles: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const result = await run(
+    [
+      "node",
+      OXLINT_RUN_BIN,
+      "--debug=files",
+      "--disable-nested-config",
+      "--no-error-on-unmatched-pattern",
+      "-c",
+      oxlintConfigPath,
+      ...targetFiles,
+    ],
+    {
+      capture: true,
+      echoCapturedStdout: false,
+      cwd: REPOSITORY_ROOT,
+    },
+  );
+  return new Set(
+    result.stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "")
+      .map((line) => path.resolve(REPOSITORY_ROOT, line)),
+  );
+}
+
+async function collectOxlintFilesByConfig(
+  completedPorts: readonly ScriptMigration[],
+): Promise<Map<string, ReadonlySet<string>>> {
+  const targetsByConfig = new Map<string, Set<string>>();
+  for (const entry of completedPorts) {
+    if (
+      entry.replacement === undefined ||
+      entry.owner?.oxlintConfig === undefined
+    ) {
+      continue;
+    }
+    const replacementPath = path.resolve(REPOSITORY_ROOT, entry.replacement);
+    if (!(await Bun.file(replacementPath).exists())) {
+      continue;
+    }
+    const configPath = path.resolve(REPOSITORY_ROOT, entry.owner.oxlintConfig);
+    const bucket = targetsByConfig.get(configPath) ?? new Set<string>();
+    bucket.add(entry.replacement);
+    targetsByConfig.set(configPath, bucket);
+  }
+  const entries = await Promise.all(
+    [...targetsByConfig.entries()].map(
+      async ([configPath, targets]) =>
+        [
+          configPath,
+          await lintedFilesForOxlintConfig(configPath, [...targets]),
+        ] as const,
+    ),
+  );
+  return new Map(entries);
+}
+
+async function validateLintConfig(
+  owner: NonNullable<ScriptMigration["owner"]>,
+  replacement: string,
+  oxlintFilesByConfig: ReadonlyMap<string, ReadonlySet<string>>,
+): Promise<string[]> {
+  if (owner.oxlintConfig !== undefined) {
+    const oxlintConfigPath = path.resolve(REPOSITORY_ROOT, owner.oxlintConfig);
+    const lintedFiles = oxlintFilesByConfig.get(oxlintConfigPath);
+    return lintedFiles?.has(path.resolve(REPOSITORY_ROOT, replacement)) === true
+      ? []
+      : [`${replacement} is ignored by ${owner.oxlintConfig}`];
+  }
+  if (owner.eslintConfig !== undefined) {
+    const eslint = eslintForConfig(
+      path.resolve(REPOSITORY_ROOT, owner.eslintConfig),
+    );
+    if (
+      (await eslint.calculateConfigForFile(
+        path.resolve(REPOSITORY_ROOT, replacement),
+      )) === undefined
+    ) {
+      return [`${replacement} is ignored by ${owner.eslintConfig}`];
+    }
+  }
+  return [];
+}
+
 async function validateCompletedPort(
   entry: ScriptMigration,
+  oxlintFilesByConfig: ReadonlyMap<string, ReadonlySet<string>>,
 ): Promise<string[]> {
   if (
     entry.replacement === undefined ||
@@ -190,18 +293,13 @@ async function validateCompletedPort(
     );
   }
 
-  const eslint = eslintForConfig(
-    path.resolve(REPOSITORY_ROOT, entry.owner.eslintConfig),
+  errors.push(
+    ...(await validateLintConfig(
+      entry.owner,
+      entry.replacement,
+      oxlintFilesByConfig,
+    )),
   );
-  if (
-    (await eslint.calculateConfigForFile(
-      path.resolve(REPOSITORY_ROOT, entry.replacement),
-    )) === undefined
-  ) {
-    errors.push(
-      `${entry.replacement} is ignored by ${entry.owner.eslintConfig}`,
-    );
-  }
   return errors;
 }
 
@@ -217,6 +315,7 @@ export async function checkScriptMigrations(): Promise<void> {
     }
   }
 
+  const completedPorts: ScriptMigration[] = [];
   for (const entry of manifest.scripts) {
     const sourceExists = await Bun.file(
       path.resolve(REPOSITORY_ROOT, entry.source),
@@ -225,8 +324,13 @@ export async function checkScriptMigrations(): Promise<void> {
       errors.push(`retained shell script is missing: ${entry.source}`);
     }
     if (!sourceExists && entry.disposition === "port") {
-      errors.push(...(await validateCompletedPort(entry)));
+      completedPorts.push(entry);
     }
+  }
+
+  const oxlintFilesByConfig = await collectOxlintFilesByConfig(completedPorts);
+  for (const entry of completedPorts) {
+    errors.push(...(await validateCompletedPort(entry, oxlintFilesByConfig)));
   }
 
   if (errors.length > 0) {

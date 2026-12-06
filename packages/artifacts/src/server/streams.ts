@@ -156,13 +156,17 @@ async function streamScope(
   const artifact = c.req.query("artifact");
   const { db } = services.deps;
   if (board !== undefined) {
-    const slug = BoardSlugSchema.parse(board);
+    const parsedSlug = BoardSlugSchema.safeParse(board);
+    if (!parsedSlug.success) throw parsedSlug.error;
+    const slug = parsedSlug.data;
     const row = await db.board.findUnique({ where: { slug } });
     if (row === null) throw new ArtifactsError("NOT_FOUND", "Board not found");
     return { scope: { type: "board", board: slug }, boardId: row.id };
   }
   if (artifact !== undefined) {
-    const id = z.uuid().parse(artifact);
+    const parsedId = z.uuid().safeParse(artifact);
+    if (!parsedId.success) throw parsedId.error;
+    const id = parsedId.data;
     const row = await db.artifact.findFirst({ where: { id, deletedAt: null } });
     if (row === null)
       throw new ArtifactsError("NOT_FOUND", "Artifact not found");
@@ -347,8 +351,10 @@ function registerEventsStream(
     const slug = c.req.query("board");
     let boardId: string | null = null;
     if (slug !== undefined) {
+      const parsedSlug = BoardSlugSchema.safeParse(slug);
+      if (!parsedSlug.success) throw parsedSlug.error;
       const board = await services.deps.db.board.findUnique({
-        where: { slug: BoardSlugSchema.parse(slug) },
+        where: { slug: parsedSlug.data },
       });
       if (board === null)
         throw new ArtifactsError("NOT_FOUND", "Board not found");

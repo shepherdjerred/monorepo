@@ -92,17 +92,23 @@ export function workerArtifactIdentity(input: {
   };
 }
 
+function immutableWorkerIdentity({
+  replicas: _replicas,
+  generation: _generation,
+  retiredAt: _retiredAt,
+  ...identity
+}: WorkerVersion) {
+  return identity;
+}
+
 export function requireSameWorkerIdentity(
   before: WorkerVersion,
   after: WorkerVersion,
 ) {
-  const immutable = ({
-    replicas: _replicas,
-    generation: _generation,
-    retiredAt: _retiredAt,
-    ...identity
-  }: WorkerVersion) => identity;
-  if (fingerprint(immutable(before)) !== fingerprint(immutable(after)))
+  if (
+    fingerprint(immutableWorkerIdentity(before)) !==
+    fingerprint(immutableWorkerIdentity(after))
+  )
     throw new DeliveryError(
       "CONFLICT",
       "Environment worker build identity and host specification are immutable",

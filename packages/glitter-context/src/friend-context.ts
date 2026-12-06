@@ -6,7 +6,6 @@ import {
 } from "./friend-context-lore.ts";
 import {
   FriendContextInputSchema,
-  FriendContextResultSchema,
   FriendContextSourceSchema,
   PersonReferenceResolutionSchema,
   type FriendContextLoreSection,
@@ -461,7 +460,7 @@ export function createFriendContextResolver(
       .map((candidate) => candidate.text)
       .join("\n\n");
 
-    return FriendContextResultSchema.parse({
+    return {
       resolutions,
       people: resolvedPeople,
       relationships,
@@ -469,7 +468,7 @@ export function createFriendContextResolver(
       contextText,
       characterCount,
       truncated,
-    });
+    };
   }
 
   return { resolvePersonReference, getFriendContext };

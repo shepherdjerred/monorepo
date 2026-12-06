@@ -23,7 +23,7 @@
     "build": "bun --no-install run build:runtime && PATH=node_modules/@typescript/native/bin:$PATH tsc -p tsconfig.build.json",
     "build:runtime": "bun --no-install run scripts/generate.ts && bun --no-install build src/index.ts src/schema.ts --outdir dist --target browser --external zod",
     "typecheck": "bun run scripts/generate.ts && PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "bun run scripts/generate.ts && bunx eslint --cache .",
+    "lint": "bun run scripts/generate.ts && oxlint-run .",
     "test": "bun run scripts/generate.ts && bun --no-install --bun vitest --config ../../vitest.config.ts run test && uv run python/validate_context.py",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
@@ -31,13 +31,11 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",
     "@tsconfig/strictest": "^2.0.8",
     "@types/bun": "1.4.5",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "^6.0.3",
     "@typescript/native": "npm:typescript@7.0.2",
     "vitest": "5.1.2",

@@ -364,8 +364,7 @@ export class GameController {
       if (
         stepDistance === 0 &&
         movementReady(after) &&
-        after.world !== null &&
-        after.world.facing === direction &&
+        after.world?.facing === direction &&
         !collisionProvesBlocked(direction, stepBefore, after)
       ) {
         await this.port.press({

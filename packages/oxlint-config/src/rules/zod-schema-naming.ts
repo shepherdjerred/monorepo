@@ -44,7 +44,10 @@ function isZodTypeNode(typeNode: TSESTree.TypeNode): boolean {
   return false;
 }
 
-function isZodExpression(node: TSESTree.Expression): boolean {
+function isZodExpression(
+  node: TSESTree.Expression,
+  schemaHelperImports: ReadonlySet<string>,
+): boolean {
   if (
     node.type === AST_NODE_TYPES.TSSatisfiesExpression ||
     node.type === AST_NODE_TYPES.TSAsExpression
@@ -52,14 +55,17 @@ function isZodExpression(node: TSESTree.Expression): boolean {
     if (isZodTypeNode(node.typeAnnotation)) {
       return true;
     }
-    return isZodExpression(node.expression);
+    return isZodExpression(node.expression, schemaHelperImports);
   }
 
   const expr = unwrapExpression(node);
 
   if (expr.type === AST_NODE_TYPES.Identifier) {
     return (
-      expr.name === "z" || expr.name === "zod" || expr.name.endsWith("Schema")
+      expr.name === "z" ||
+      expr.name === "zod" ||
+      expr.name.endsWith("Schema") ||
+      schemaHelperImports.has(expr.name)
     );
   }
 
@@ -70,23 +76,35 @@ function isZodExpression(node: TSESTree.Expression): boolean {
     ) {
       return true;
     }
-    return isZodExpression(expr.object);
+    if (
+      !expr.computed &&
+      expr.property.type === AST_NODE_TYPES.Identifier &&
+      expr.property.name.endsWith("Schema")
+    ) {
+      return true;
+    }
+    return isZodExpression(expr.object, schemaHelperImports);
   }
 
   if (expr.type === AST_NODE_TYPES.CallExpression) {
     if (expr.callee.type === AST_NODE_TYPES.Identifier) {
       const lower = expr.callee.name.toLowerCase();
-      if (lower.includes("zod") || expr.callee.name.endsWith("Schema")) {
+      if (
+        lower.includes("zod") ||
+        expr.callee.name.endsWith("Schema") ||
+        schemaHelperImports.has(expr.callee.name)
+      ) {
         return true;
       }
       // Schema combinator helpers like `listOf(z.enum(KINDS))` or `wrap(BaseSchema)`
       return expr.arguments.some(
         (arg) =>
-          arg.type !== AST_NODE_TYPES.SpreadElement && isZodExpression(arg),
+          arg.type !== AST_NODE_TYPES.SpreadElement &&
+          isZodExpression(arg, schemaHelperImports),
       );
     }
     if (expr.callee.type === AST_NODE_TYPES.MemberExpression) {
-      return isZodExpression(expr.callee.object);
+      return isZodExpression(expr.callee.object, schemaHelperImports);
     }
   }
 
@@ -109,7 +127,18 @@ export const zodSchemaNaming = createRule({
     schema: [],
   },
   create(context) {
+    const schemaHelperImports = new Set<string>();
+
     return {
+      ImportDeclaration(node) {
+        const source = node.source.value.toLowerCase();
+        if (!source.includes("schema") && !source.includes("zod")) {
+          return;
+        }
+        for (const specifier of node.specifiers) {
+          schemaHelperImports.add(specifier.local.name);
+        }
+      },
       VariableDeclarator(node) {
         if (
           node.id.type !== AST_NODE_TYPES.Identifier ||
@@ -127,7 +156,8 @@ export const zodSchemaNaming = createRule({
         const annotatedZod =
           node.id.typeAnnotation != null &&
           isZodTypeNode(node.id.typeAnnotation.typeAnnotation);
-        const isZod = annotatedZod || isZodExpression(node.init);
+        const isZod =
+          annotatedZod || isZodExpression(node.init, schemaHelperImports);
 
         if (isZod && !isPascalCase(varName)) {
           context.report({

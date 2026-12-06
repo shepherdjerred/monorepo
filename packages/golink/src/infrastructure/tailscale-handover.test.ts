@@ -1,19 +1,19 @@
 import { describe, expect, test } from "vitest";
 import {
   reconcileTailscaleHostnameHandover,
-  TailscaleHandoverBootstrapSchema,
   type HandoverFetch,
+  type TailscaleHandoverBootstrap,
   type TailscaleHandoverResult,
 } from "./tailscale-handover.ts";
 
-const TEST_CONFIG = TailscaleHandoverBootstrapSchema.parse({
+const TEST_CONFIG: TailscaleHandoverBootstrap = {
   TS_OAUTH_CLIENT_ID: "oauth-client-id",
   TS_OAUTH_CLIENT_SECRET: "oauth-client-secret",
   TS_STATE_SECRET_NAME: "golink-tailscale-state",
   TS_EXPECTED_HOSTNAME: "go",
   TS_EXPECTED_FQDN: "go.tailnet-1a49.ts.net",
   TAILSCALE_API_BASE_URL: "https://tailscale.example.test",
-});
+};
 
 function b64(value: string): string {
   return Buffer.from(value, "utf8").toString("base64");

@@ -414,18 +414,16 @@ test("one oldest submitted ordinary request claims between each pair of successf
     await succeedNamed(current);
     await expect(claimNamed(next)).rejects.toMatchObject(reservedForOrdinary);
     const younger = ordinary[index + 1];
-    if (younger === undefined) {
-      await claimNamed(oldest);
-    } else {
-      // The election and ownership use the same lock. A younger request
-      // racing the selected request still cannot claim.
-      await Promise.all([
-        expect(claimNamed(younger)).rejects.toMatchObject({ code: "BUSY" }),
-        expect(claimNamed(oldest)).resolves.toMatchObject({
-          deployment: { id: oldest.id, status: "running" },
-        }),
-      ]);
-    }
+    // The election and ownership use the same lock. A younger request
+    // racing the selected request still cannot claim.
+    await (younger === undefined
+      ? claimNamed(oldest)
+      : Promise.all([
+          expect(claimNamed(younger)).rejects.toMatchObject({ code: "BUSY" }),
+          expect(claimNamed(oldest)).resolves.toMatchObject({
+            deployment: { id: oldest.id, status: "running" },
+          }),
+        ]));
     await expect(claimNamed(next)).rejects.toMatchObject({
       code: "BUSY",
       message: expect.stringContaining(oldest.id),

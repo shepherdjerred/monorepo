@@ -49,14 +49,16 @@ describe.each(VARIANTS)("the %s volume fixture", (variant) => {
   const snapshot = snapshotOf(variant);
 
   test("parses as an ingest body and as a snapshot response", () => {
-    expect(() =>
-      OpsIngestSchema.parse(volumeOpsIngest(NOW, variant)),
-    ).not.toThrow();
-    const response = SnapshotResponseSchema.parse(
+    expect(
+      OpsIngestSchema.safeParse(volumeOpsIngest(NOW, variant)).success,
+    ).toBe(true);
+    const parsedResponse = SnapshotResponseSchema.safeParse(
       volumeSnapshotResponse(NOW, variant),
     );
-    expect(response.stale).toBe(false);
-    expect(response.sections).toEqual(snapshot.sections);
+    expect(parsedResponse.success).toBe(true);
+    if (!parsedResponse.success) return;
+    expect(parsedResponse.data.stale).toBe(false);
+    expect(parsedResponse.data.sections).toEqual(snapshot.sections);
   });
 
   test("populates all nine sections from healthy sources", () => {

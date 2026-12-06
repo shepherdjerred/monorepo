@@ -123,7 +123,8 @@ it("atomically persists concurrent retries, retires stale revisions, and queries
   expect(results.find((item) => item.status === "rejected")).toMatchObject({
     reason: { code: "revision_conflict" },
   });
-  expect(await repo.find(running.id, "2026-11-27")).toMatchObject({
+  const findExperiment = repo.find;
+  expect(await findExperiment(running.id, "2026-11-27")).toMatchObject({
     revision: 3,
     timeline: expect.arrayContaining([
       expect.objectContaining({ kind: "evidence" }),

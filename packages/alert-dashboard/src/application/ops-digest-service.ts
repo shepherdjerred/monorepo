@@ -8,10 +8,9 @@ import {
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import type { Signal, Snapshot } from "@shepherdjerred/ops-model/snapshot.ts";
 import { Temporal } from "@js-temporal/polyfill";
-import {
-  DigestRunResponseSchema,
-  type DigestKind,
-  type DigestRunResponse,
+import type {
+  DigestKind,
+  DigestRunResponse,
 } from "@shepherdjerred/ops-model/digest.ts";
 
 import type {
@@ -106,8 +105,7 @@ function isPreviousDailyDigestClear(
   previous: CompletedDailyDigestSummary | null,
 ): boolean {
   return (
-    previous !== null &&
-    previous.severity === "ok" &&
+    previous?.severity === "ok" &&
     (previous.needsMeCount ?? 0) === 0 &&
     (previous.attentionCount ?? 0) === 0
   );
@@ -147,13 +145,15 @@ export class DigestService {
       periodKey: period.key,
       messageId: digestMessageId(kind, period.key),
     };
-    const response = (status: "sent" | "skipped", duplicate: boolean) =>
-      DigestRunResponseSchema.parse({
-        kind,
-        periodKey: period.key,
-        status,
-        duplicate,
-      });
+    const response = (
+      status: "sent" | "skipped",
+      duplicate: boolean,
+    ): DigestRunResponse => ({
+      kind,
+      periodKey: period.key,
+      status,
+      duplicate,
+    });
 
     const mailer = this.#mailer;
     if (mailer === null) throw new DigestMailerUnconfiguredError();

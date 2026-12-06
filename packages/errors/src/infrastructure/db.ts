@@ -200,11 +200,11 @@ export function createPrismaErrorsRepository(
       }
       const [projects, issues] = await Promise.all([
         prisma.project.findMany(),
-        prisma.issue.findMany({
-          ...(projectIdFilter === undefined
-            ? {}
-            : { where: { projectId: projectIdFilter } }),
-        }),
+        prisma.issue.findMany(
+          projectIdFilter === undefined
+            ? undefined
+            : { where: { projectId: projectIdFilter } },
+        ),
       ]);
       const projectMap = new Map(projects.map((p) => [p.id, p]));
       const filtered = issues

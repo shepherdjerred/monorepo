@@ -60,8 +60,9 @@ function needsCatalog(search: Search) {
 
 function useCatalog(search: Search = {}) {
   const state = Loaded.fromQuery(useQuery(queries.grid()));
+  const grid = Loaded.getOrElse(state, undefined);
   return {
-    services: Loaded.getOrElse(Loaded.map(state, catalogServices), []),
+    services: grid === undefined ? [] : catalogServices(grid),
     loading: needsCatalog(search) && state.status === "loading",
   };
 }

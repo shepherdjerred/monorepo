@@ -184,13 +184,11 @@ function createFakeBuild(
     }
     if (captured.includes("wasm")) {
       const artifact = `${fixture.workDirectory}/build/wasm/pokeemerald.wasm`;
-      if (options.validArtifact === false) {
-        await Bun.write(artifact, new Uint8Array(1024 * 1024), {
-          createPath: true,
-        });
-      } else {
-        await writeValidWasm(artifact);
-      }
+      await (options.validArtifact === false
+        ? Bun.write(artifact, new Uint8Array(1024 * 1024), {
+            createPath: true,
+          })
+        : writeValidWasm(artifact));
     }
     return 0;
   };

@@ -35,8 +35,8 @@ export function createTrackerIssueClient(options: {
   readonly publicUrl: string;
   readonly fetchFn?: FetchLike | undefined;
 }): TrackerIssueClient {
-  const apiBase = z.url().parse(options.apiUrl).replace(/\/+$/u, "");
-  const publicBase = z.url().parse(options.publicUrl).replace(/\/+$/u, "");
+  const apiBase = new URL(options.apiUrl).toString().replace(/\/+$/u, "");
+  const publicBase = new URL(options.publicUrl).toString().replace(/\/+$/u, "");
   const fetchFn = options.fetchFn ?? globalThis.fetch;
 
   const issueUrlForIdentifier = (identifier: string): string =>

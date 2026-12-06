@@ -1,9 +1,5 @@
 /** The live streams of the fake: UI change events and the agent feedback wake-ups. */
-import {
-  LiveMessageSchema,
-  type FeedbackScope,
-  type LiveMessage,
-} from "#shared/contract.ts";
+import type { FeedbackScope, LiveMessage } from "#shared/contract.ts";
 import {
   iso,
   type CommentRec,
@@ -107,9 +103,8 @@ export function sseResponse(
         controller.close();
       };
       cleanup = setup((message) => {
-        const checked = LiveMessageSchema.parse(message);
-        write(`event: ${checked.type}\ndata: ${JSON.stringify(checked)}\n\n`);
-        if (checked.type === "gone") close();
+        write(`event: ${message.type}\ndata: ${JSON.stringify(message)}\n\n`);
+        if (message.type === "gone") close();
       });
       if (closed) {
         cleanup();

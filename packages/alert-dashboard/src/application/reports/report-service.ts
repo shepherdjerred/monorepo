@@ -42,10 +42,7 @@ import {
   DigestRunDetailSchema,
   IncidentMailDetailSchema,
   ReportRunDetailSchema,
-  ReportRunIngestResponseSchema,
   ReportsFeedQuerySchema,
-  ReportsFeedResponseSchema,
-  ReportsOverviewResponseSchema,
   type DigestRunDetail,
   type IncidentMailDetail,
   type ReportRunDetail,
@@ -88,7 +85,7 @@ export class ReportService {
       batch.items,
       this.#clock.now().epochNanoseconds,
     );
-    return ReportRunIngestResponseSchema.parse(result);
+    return result;
   }
 
   async overview(): Promise<ReportsOverviewResponse> {
@@ -207,7 +204,7 @@ export class ReportService {
           digest.status === "skipped",
       ).length;
 
-    return ReportsOverviewResponseSchema.parse({
+    return {
       kpis: {
         needsReviewCount: scheduleReviewCount + recentAgentTaskReviewCount,
         autoPrCount7d,
@@ -218,7 +215,7 @@ export class ReportService {
         failedIncidentEmails: outboxCounts.failed,
       },
       schedules,
-    });
+    };
   }
 
   async feed(rawQuery: ReportsFeedQueryInput): Promise<ReportsFeedResponse> {
@@ -368,12 +365,12 @@ export class ReportService {
         : Promise.resolve([]),
     ]);
 
-    return ReportsFeedResponseSchema.parse({
+    return {
       items: filterAndSortFeedItems(
         [...reportMatches, ...digestMatches, ...incidentMatches],
         query,
       ),
-    });
+    };
   }
 
   async runDetail(id: string): Promise<ReportRunDetail | null> {

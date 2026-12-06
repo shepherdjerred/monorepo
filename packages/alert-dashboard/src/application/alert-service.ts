@@ -156,21 +156,28 @@ export class AlertService {
   }
 
   listAlerts(input: AlertListInput): Promise<AlertListResponse> {
-    return this.#repository.listAlerts(AlertListInputSchema.parse(input));
+    const parsed = AlertListInputSchema.safeParse(input);
+    if (!parsed.success) throw parsed.error;
+    return this.#repository.listAlerts(parsed.data);
   }
 
   getAlert(input: AlertDetailInput): Promise<AlertDetail | null> {
-    return this.#repository.getAlert(AlertDetailInputSchema.parse(input));
+    const parsed = AlertDetailInputSchema.safeParse(input);
+    if (!parsed.success) throw parsed.error;
+    return this.#repository.getAlert(parsed.data);
   }
 
   listEvents(input: EventListInput): Promise<EventListResponse> {
-    return this.#repository.listEvents(EventListInputSchema.parse(input));
+    const parsed = EventListInputSchema.safeParse(input);
+    if (!parsed.success) throw parsed.error;
+    return this.#repository.listEvents(parsed.data);
   }
 
   summary(input?: SummaryInput): Promise<Summary> {
-    return this.#repository.summary(
-      input === undefined ? undefined : SummaryInputSchema.parse(input),
-    );
+    if (input === undefined) return this.#repository.summary(undefined);
+    const parsed = SummaryInputSchema.safeParse(input);
+    if (!parsed.success) throw parsed.error;
+    return this.#repository.summary(parsed.data);
   }
 
   async databaseReady(): Promise<boolean> {
@@ -192,10 +199,14 @@ export class AlertService {
   }
 
   async previews(input: PreviewInput): Promise<Previews> {
-    const parsed = PreviewInputSchema.parse(input);
-    const alert = await this.#repository.getAlert({ id: parsed.id, limit: 1 });
-    if (alert === null) throw new AlertNotFoundError(parsed.id);
-    return this.#previews.previews(parsed, alert);
+    const parsed = PreviewInputSchema.safeParse(input);
+    if (!parsed.success) throw parsed.error;
+    const alert = await this.#repository.getAlert({
+      id: parsed.data.id,
+      limit: 1,
+    });
+    if (alert === null) throw new AlertNotFoundError(parsed.data.id);
+    return this.#previews.previews(parsed.data, alert);
   }
 
   async drainEmailOutbox(limit = 10): Promise<number> {

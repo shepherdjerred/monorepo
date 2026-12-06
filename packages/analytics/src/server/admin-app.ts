@@ -15,9 +15,7 @@ import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import {
   DEFAULT_ADMIN_PORT,
   MaintenanceRequestSchema,
-  MaintenanceResultSchema,
   PinterestSyncPayloadSchema,
-  PinterestSyncResultSchema,
 } from "#shared/ingest-contract.ts";
 import { appRouter } from "./router.ts";
 
@@ -118,7 +116,7 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
           { kind: "metrics" },
           result.metricsUpserted,
         );
-        return c.json(PinterestSyncResultSchema.parse(result), 200);
+        return c.json(result, 200);
       });
 
       app.post("/api/v1/internal/maintenance", async (c) => {
@@ -157,11 +155,11 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
         );
 
         return c.json(
-          MaintenanceResultSchema.parse({
+          {
             partitionsCreated,
             partitionsDropped,
             rollupsRefreshed,
-          }),
+          },
           200,
         );
       });

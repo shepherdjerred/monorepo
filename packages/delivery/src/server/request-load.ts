@@ -103,8 +103,9 @@ export async function trackRequest(
   path: string,
   next: () => Promise<void>,
 ) {
-  if (load === undefined || path === "/api/v1/events") await next();
-  else await load.track(method, path, next);
+  await (load === undefined || path === "/api/v1/events"
+    ? next()
+    : load.track(method, path, next));
 }
 
 function total(map: ReadonlyMap<string, number>) {

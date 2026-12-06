@@ -14,6 +14,8 @@ ruleTester.run("zod-schema-naming", zodSchemaNaming, {
     "const ItemSchema = z.string().min(1).describe('item');",
     "const ExtendedUserSchema = UserSchema.extend({ age: z.number() });",
     "const KindsSchema = listOf(z.enum(KINDS));",
+    "const CatalogDocumentSchema = catalog.CatalogDocumentSchema;",
+    'import { caseInsensitiveEnum } from "./schema-helpers.ts"; const DirectionSchema = caseInsensitiveEnum(["north"]);',
     "const LazySchema: z.ZodType<string> = makeValue();",
     "const jsonSchema = { type: 'object', properties: {} };",
     "const prismaSchema = 'model User {}';",

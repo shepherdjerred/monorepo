@@ -201,9 +201,10 @@ function strokePoints(count: number) {
 describe("BoardIndexSchema", () => {
   it("accepts a full index and the empty index", () => {
     expect(BoardIndexSchema.parse(board).frames[ID]).toEqual(frame);
-    expect(BoardIndexSchema.parse(EMPTY_BOARD_INDEX)).toEqual(
-      EMPTY_BOARD_INDEX,
-    );
+    expect(BoardIndexSchema.safeParse(EMPTY_BOARD_INDEX)).toEqual({
+      success: true,
+      data: EMPTY_BOARD_INDEX,
+    });
   });
 
   it("accepts each note type", () => {
@@ -477,21 +478,22 @@ describe("CreateUploadRequestSchema", () => {
 
 describe("upload responses", () => {
   it("accepts a create response", () => {
-    const parsed = CreateUploadResponseSchema.parse({
+    const parsed = CreateUploadResponseSchema.safeParse({
       uploadId: ID,
       missing: [SHA],
       expiresAt: NOW,
       deduplicated: false,
     });
-    expect(parsed.missing).toEqual([SHA]);
-    expect(
-      CreateUploadResponseSchema.parse({
-        uploadId: ID,
-        missing: [],
-        expiresAt: NOW,
-        deduplicated: true,
-      }).missing,
-    ).toEqual([]);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.missing).toEqual([SHA]);
+    const deduplicated = CreateUploadResponseSchema.safeParse({
+      uploadId: ID,
+      missing: [],
+      expiresAt: NOW,
+      deduplicated: true,
+    });
+    expect(deduplicated.success).toBe(true);
+    if (deduplicated.success) expect(deduplicated.data.missing).toEqual([]);
   });
 
   it("rejects a create response with a bad digest, id, or date", () => {
@@ -527,7 +529,10 @@ describe("upload responses", () => {
       boardUrl: "https://artifacts.tailnet-1a49.ts.net/b/concepts",
       deduplicated: false,
     };
-    expect(CommitUploadResponseSchema.parse(commit)).toEqual(commit);
+    expect(CommitUploadResponseSchema.safeParse(commit)).toEqual({
+      success: true,
+      data: commit,
+    });
     const { deduplicated: _omitted, ...without } = commit;
     expect(() => CommitUploadResponseSchema.parse(without)).toThrow();
     expect(() =>

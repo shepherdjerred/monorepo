@@ -312,6 +312,16 @@ async function expectTables(db: Database) {
     expect(names).toContain(created);
 }
 
+// v1 keyed an upstream origin without its acquiring service.
+function v1Key(origin: Record<string, string>) {
+  return fingerprint({
+    kind: origin["kind"],
+    repository: origin["repository"],
+    name: origin["name"],
+    version: origin["version"],
+  });
+}
+
 describe("model_v2 migration", () => {
   test("backfills services, configurations, selections, approvals, locks and intents from a v1 record", async () => {
     const cluster = await v1Cluster();
@@ -335,14 +345,6 @@ describe("model_v2 migration", () => {
   test("moves upstream origin keys to the per-service form and leaves bundle keys alone", async () => {
     const cluster = await v1Cluster();
     await seedV1(cluster);
-    // v1 keyed an upstream origin without its acquiring service.
-    const v1Key = (origin: Record<string, string>) =>
-      fingerprint({
-        kind: origin["kind"],
-        repository: origin["repository"],
-        name: origin["name"],
-        version: origin["version"],
-      });
     const upstream = await cluster.database.$queryRawUnsafe<
       { id: string; origin: Record<string, string> }[]
     >(

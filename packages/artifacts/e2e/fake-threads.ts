@@ -339,6 +339,15 @@ function nextSettle(
   return times.length === 0 ? null : iso(Math.min(...times));
 }
 
+function commentView(source: CommentRec): FeedbackItem["comment"] {
+  return {
+    id: source.id,
+    body: source.body,
+    author: source.author,
+    createdAt: iso(source.createdAt),
+  };
+}
+
 function feedbackItem(
   store: Store,
   entry: Candidate,
@@ -356,18 +365,12 @@ function feedbackItem(
     thread.versionId === null
       ? null
       : (store.versions.get(thread.versionId)?.number ?? null);
-  const view = (source: CommentRec): FeedbackItem["comment"] => ({
-    id: source.id,
-    body: source.body,
-    author: source.author,
-    createdAt: iso(source.createdAt),
-  });
   const reviewUrl =
     artifact === undefined
       ? `${origins(store).app}/b/${board?.slug ?? ""}`
       : `${origins(store).app}/a/${artifact.id}${commentedOn === null ? "" : `?v=${String(commentedOn)}`}`;
   return {
-    comment: view(comment),
+    comment: commentView(comment),
     attempt,
     thread: {
       id: thread.id,
@@ -375,7 +378,7 @@ function feedbackItem(
       state: thread.state,
       priorComments: thread.comments
         .slice(0, thread.comments.indexOf(comment))
-        .map((prior) => view(prior)),
+        .map((prior) => commentView(prior)),
     },
     artifact:
       artifact === undefined || current === null

@@ -1,8 +1,5 @@
-import {
-  ForumBaselineContextSchema,
-  PipelineRevisionSchema,
-} from "#shared/contract.ts";
-import type { Principal } from "#shared/contract.ts";
+import { PipelineRevisionSchema } from "#shared/contract.ts";
+import type { ForumBaselineContext, Principal } from "#shared/contract.ts";
 import {
   ForumBaselineIntentSchema,
   RequestForumBaselineSchema,
@@ -106,7 +103,7 @@ export async function forumBaseline(
       ),
     ),
   );
-  return ForumBaselineContextSchema.parse({
+  const result: ForumBaselineContext = {
     intent,
     environment: await environment(this.database, intent.environmentId),
     pipeline: PipelineRevisionSchema.parse(
@@ -121,7 +118,8 @@ export async function forumBaseline(
     ),
     image: await artifact(this.database, intent.imageArtifactId),
     bundle: await artifact(this.database, intent.bundleArtifactId),
-  });
+  };
+  return result;
 }
 
 export async function pendingForumBaselines(this: Delivery, actor: Principal) {

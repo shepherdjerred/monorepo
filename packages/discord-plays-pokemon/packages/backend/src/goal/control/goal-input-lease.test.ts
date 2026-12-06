@@ -248,8 +248,8 @@ describe("GoalManager input lease", () => {
       },
       controlToken: "token",
       spawner: (_args, options) => {
-        controlToken = options.env["POKEMONCTL_TOKEN"];
-        goalId = options.env["POKEMONCTL_GOAL_ID"];
+        controlToken = options.env.POKEMONCTL_TOKEN;
+        goalId = options.env.POKEMONCTL_GOAL_ID;
         const process = processes.shift();
         if (process === undefined) throw new Error("missing process fixture");
         return process;
