@@ -8,7 +8,8 @@ import {
   preferenceCookie,
   type StormPreferences,
 } from "./preferences.ts";
-import { applySurface, renderEffects, syncControls } from "./surface.ts";
+import { createEffectsController } from "./effects.ts";
+import { applySurface, syncControls } from "./surface.ts";
 import { startViewer } from "./viewer.ts";
 
 const StateSchema = z.object({ themeId: ThemeIdSchema, revision: z.string() });
@@ -85,6 +86,11 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
   layer.className = "stormEffects";
   layer.setAttribute("aria-hidden", "true");
   document.body.prepend(layer);
+  const ledgeLayer = document.createElement("div");
+  ledgeLayer.className = "stormEffectsLedges";
+  ledgeLayer.setAttribute("aria-hidden", "true");
+  document.body.append(ledgeLayer);
+  const effects = createEffectsController(layer, ledgeLayer);
   const controls = docs ? document : root;
   const status = controls.querySelector<HTMLElement>("[data-storm-status]");
 
@@ -101,10 +107,7 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
     document.documentElement.dataset["stormAppearance"] =
       preferences.appearance;
     applySurface(theme, mode, docs, assetBase);
-    renderEffects(layer, theme, {
-      enabled: preferences.effects,
-      reduced: reduced.matches,
-    });
+    effects.update(theme.effect, mode, preferences.effects && !reduced.matches);
     syncControls(controls, preferences);
   }
   async function request(url: URL, options?: RequestInit): Promise<unknown> {
@@ -206,7 +209,7 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
   });
   reduced.addEventListener("change", apply);
   document.addEventListener("visibilitychange", () => {
-    layer.style.animationPlayState = document.hidden ? "paused" : "running";
+    effects.setPaused(document.hidden);
     if (!document.hidden) void run(refresh);
   });
   document.addEventListener("xf:variation-change", () => {

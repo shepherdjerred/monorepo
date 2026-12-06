@@ -3,6 +3,8 @@ namespace Storm\Forum\Service;
 
 final class ThemeCatalog
 {
+    private static ?string $cachedAssetsRevision = null;
+
     public static function brandRevision(): string
     {
         $revision = file_get_contents('/opt/storm-theme/assets/brand/revision.txt');
@@ -10,6 +12,23 @@ final class ThemeCatalog
             throw new \RuntimeException('Missing or invalid Storm artwork revision');
         }
         return trim($revision);
+    }
+
+    public static function assetsRevision(): string
+    {
+        if (self::$cachedAssetsRevision !== null) {
+            return self::$cachedAssetsRevision;
+        }
+        $files = ['/opt/storm-theme/assets/effects.css', '/opt/storm-theme/dist/browser.js'];
+        $context = hash_init('sha256');
+        foreach ($files as $file) {
+            if (!is_file($file)) {
+                throw new \RuntimeException('Missing Storm theme runtime asset: ' . $file);
+            }
+            hash_update_file($context, $file);
+        }
+        self::$cachedAssetsRevision = substr(hash_final($context), 0, 12);
+        return self::$cachedAssetsRevision;
     }
 
     public static function load(bool $validateAssets = false): array

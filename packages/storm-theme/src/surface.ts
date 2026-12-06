@@ -2,15 +2,6 @@ import { themeCatalog } from "./catalog.ts";
 import type { StormPreferences } from "./preferences.ts";
 
 type Theme = (typeof themeCatalog.themes)[number];
-const symbols = {
-  snow: "❄",
-  hearts: "♥",
-  petals: "✿",
-  sparks: "•",
-  leaves: "",
-  ghosts: "",
-  confetti: "■",
-};
 
 export function applySurface(
   theme: Theme,
@@ -66,33 +57,6 @@ function applyDocs(theme: Theme, mode: "light" | "dark", base: URL) {
     "[data-storm-logo]",
   ))
     img.src = new URL(theme.logos[mode], base).href;
-}
-
-export function renderEffects(
-  layer: HTMLElement,
-  theme: Theme,
-  settings: { enabled: boolean; reduced: boolean },
-): void {
-  layer.replaceChildren();
-  const animated =
-    settings.enabled && !settings.reduced && theme.effect !== null;
-  if (!animated || theme.effect === null) return;
-  const mobile = matchMedia("(max-width: 800px)").matches;
-  const count =
-    theme.effect === "ghosts" ? (mobile ? 5 : 12) : mobile ? 12 : 28;
-  for (let index = 0; index < count; index++) {
-    const particle = document.createElement("span");
-    particle.textContent = symbols[theme.effect];
-    particle.style.left = `${String((index * 137.508) % 100)}%`;
-    particle.style.setProperty(
-      "--fall-duration",
-      `${String(22 + (index % 13))}s`,
-    );
-    particle.style.setProperty("--fall-delay", `${String(-index * 1.7)}s`);
-    particle.style.fontSize = `${String(10 + (index % 7))}px`;
-    particle.dataset["effect"] = theme.effect;
-    layer.append(particle);
-  }
 }
 
 export function syncControls(
