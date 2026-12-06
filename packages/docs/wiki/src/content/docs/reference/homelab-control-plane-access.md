@@ -43,14 +43,14 @@ command arguments.
 assigns each CI build one domain from the forge-reported author, sender, and
 fork flag. [Why owner pull requests are trusted, and the accepted risk](/explanation/ci-pipeline-shape/#owner-pull-requests-share-mains-build-cache).
 
-| Build                                                                                                                   | Domain                         | Formatter results        | Source cache             |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------ | ------------------------ |
-| Push or manual run on `main`                                                                                            | Trusted                        | `woodpecker-format-main` | `woodpecker-source-main` |
-| Same-repository pull request or canary benchmark; author and sender each `shepherdjerred` or `derrej`                   | Trusted                        | None                     | `woodpecker-source-main` |
-| Pull request with `renovate[bot]` as author or sender                                                                   | Pull-request                   | `woodpecker-format-pr`   | `woodpecker-source-pr`   |
-| Pull request or canary benchmark with `long-summer-intern[bot]` or `justin-principal-engineer[bot]` as author or sender | Pull-request                   | `woodpecker-format-pr`   | `woodpecker-source-pr`   |
-| Credentialless hosted automation (Renovate before exact-head approval)                                                  | Pull-request; no cache grant   | None                     | None                     |
-| Fork pull request, or any account outside the CI allowlist                                                              | Refused before any step exists | None                     | None                     |
+| Build                                                                                                                   | Domain                         | Source cache             |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------ |
+| Push or manual run on `main`                                                                                            | Trusted                        | `woodpecker-source-main` |
+| Same-repository pull request or canary benchmark; author and sender each `shepherdjerred` or `derrej`                   | Trusted                        | `woodpecker-source-main` |
+| Pull request with `renovate[bot]` as author or sender                                                                   | Pull-request                   | `woodpecker-source-pr`   |
+| Pull request or canary benchmark with `long-summer-intern[bot]` or `justin-principal-engineer[bot]` as author or sender | Pull-request                   | `woodpecker-source-pr`   |
+| Credentialless hosted automation (Renovate before exact-head approval)                                                  | Pull-request; no cache grant   | None                     |
+| Fork pull request, or any account outside the CI allowlist                                                              | Refused before any step exists | None                     |
 
 - The trusted accounts are `CACHE_TRUSTED_ACTORS`, a list separate from the CI
   allowlist (`OWNER_CONTROLLED_ACTORS`).
@@ -61,10 +61,7 @@ fork flag. [Why owner pull requests are trusted, and the accepted risk](/explana
 - Every step of a trusted build that uses the remote cache holds `TURBO_TOKEN`,
   `TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED`, and, for Gradle and `sccache`,
   the `ci-main` write password.
-- `ci-pod-guard` admits `woodpecker-format-main` only for `verify` pods on a
-  `main` push or manual run.
-- Formatter results and the source cache mount only when their performance
-  flags are on.
+- The source cache mounts only when its performance flag is on.
 
 ## Related
 
