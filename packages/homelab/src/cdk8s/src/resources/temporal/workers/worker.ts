@@ -84,6 +84,17 @@ export function createTemporalWorkerDeployment(
     "temporal-feeds-auth-secret",
     feedsAuthItem.name,
   );
+  const analyticsAuthItem = onePasswordSecret(
+    chart,
+    "temporal-analytics-internal-auth-1p",
+    "analytics-internal-auth",
+    { name: "analytics-internal-auth" },
+  );
+  const analyticsAuthSecret = Secret.fromSecretName(
+    chart,
+    "temporal-analytics-internal-auth-secret",
+    analyticsAuthItem.name,
+  );
   const ciGithubItem = onePasswordSecret(
     chart,
     "temporal-ci-github-credentials-1p",
@@ -377,6 +388,7 @@ export function createTemporalWorkerDeployment(
     secret,
     flagsAuthSecret,
     feedsAuthSecret,
+    analyticsAuthSecret,
     ciGithubSecret,
     infraServiceAccount,
     homelabAuditEnvironment: homelabAuditEnv(secret, argocdSecret),

@@ -71,6 +71,7 @@ export type TemporalOperationsWorkerProps = {
   secret: ISecret;
   flagsAuthSecret: ISecret;
   feedsAuthSecret: ISecret;
+  analyticsAuthSecret: ISecret;
   ciGithubSecret: ISecret;
   infraServiceAccount: ServiceAccount;
   homelabAuditEnvironment: Record<string, EnvValue>;
@@ -151,7 +152,7 @@ export function createTemporalOperationsWorkers(
       ...s3Env(props.secret),
       ...githubEnv(props.secret),
       ...props.homelabAuditEnvironment,
-      ...opsSnapshotEnv(props.secret),
+      ...opsSnapshotEnv(props.secret, props.analyticsAuthSecret),
       ...(brimEnabled
         ? {
             BRIM_API_URL: EnvValue.fromValue(BRIM_ENDPOINT.url),

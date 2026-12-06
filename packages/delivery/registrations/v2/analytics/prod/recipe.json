@@ -1,0 +1,59 @@
+{
+  "id": "analytics/prod/2",
+  "definition": {
+    "kind": "kubernetes-application",
+    "application": {
+      "name": "analytics",
+      "metadata": {
+        "labels": { "ci.sjer.red/managed-application": "true" },
+        "annotations": {
+          "argocd.argoproj.io/sync-options": "Prune=false",
+          "ci.sjer.red/application-lifecycle": "retain"
+        },
+        "finalizers": []
+      },
+      "project": "workloads",
+      "destination": {
+        "server": "https://kubernetes.default.svc",
+        "namespace": "analytics"
+      },
+      "source": {
+        "repoURL": "https://charts.tailnet-1a49.ts.net",
+        "chart": "analytics"
+      },
+      "syncOptions": ["CreateNamespace=true"],
+      "ignoreDifferences": [],
+      "revisionHistoryLimit": 5,
+      "lifecycle": "retain"
+    },
+    "chartComponent": "chart:analytics",
+    "artifactParameters": {
+      "delivery.images.analytics": {
+        "component": "image:analytics",
+        "format": "reference"
+      }
+    },
+    "runner": { "service": "ci", "component": "image:ci-base" },
+    "steps": [
+      {
+        "kind": "apply-safety",
+        "instance": "application:analytics",
+        "pointOfNoReturn": false
+      },
+      {
+        "kind": "sync",
+        "instance": "application:analytics",
+        "pointOfNoReturn": false
+      }
+    ],
+    "oracle": {
+      "probes": [
+        {
+          "url": "https://analytics.tailnet-1a49.ts.net/readyz",
+          "expectedStatus": 200
+        }
+      ],
+      "tests": []
+    }
+  }
+}

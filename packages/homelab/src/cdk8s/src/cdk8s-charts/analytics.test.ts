@@ -33,6 +33,8 @@ test("an activated service renders its dual-listener workload and PostgreSQL clu
       "NetworkPolicy",
       "Service",
       "Ingress",
+      "OnePasswordItem",
+      "TunnelBinding",
     ]),
   );
   const serviceNames = manifests

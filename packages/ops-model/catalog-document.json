@@ -2814,13 +2814,17 @@
       ],
       "ops": {
         "kind": "product",
-        "namespaces": ["analytics"]
+        "namespaces": ["analytics"],
+        "argoApps": ["analytics"]
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "analytics": "inactive"
-        },
-        "charts": ["analytics"]
+        "deploy": [
+          {
+            "name": "default",
+            "versionKey": "shepherdjerred/analytics",
+            "argoApp": "analytics"
+          }
+        ]
       }
     }
   ],
@@ -3069,6 +3073,14 @@
       "configurationRevisionId": "experiments/prod/1"
     },
     {
+      "id": "analytics/prod",
+      "role": "durable",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "analytics/prod/2",
+      "configurationRevisionId": "analytics/prod/1"
+    },
+    {
       "id": "storm-stats/prod",
       "role": "durable",
       "approvalPolicy": "none",
@@ -3274,7 +3286,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/27"
+      "configurationRevisionId": "argocd/prod/28"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -3671,6 +3683,46 @@
     {
       "dependent": "alloy/prod",
       "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "analytics/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "analytics/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "analytics/prod",
+      "prerequisite": "cloudflare-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "analytics/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "analytics/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "analytics/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "analytics/prod",
+      "prerequisite": "postgres-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "analytics/prod",
+      "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },
     {
@@ -5270,6 +5322,11 @@
     },
     {
       "dependent": "tofu-cloudflare/prod",
+      "prerequisite": "analytics/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "tofu-cloudflare/prod",
       "prerequisite": "arcade/prod",
       "rule": "any-accepted"
     },
@@ -5495,6 +5552,7 @@
       "tasknotes": "tasknotes-server/prod",
       "tracker": "tracker/prod",
       "experiments": "experiments/prod",
+      "analytics": "analytics/prod",
       "delivery": "delivery/prod",
       "trmnl-dashboard": "trmnl-dashboard/prod",
       "alert-dashboard": "ops-dashboard/prod",

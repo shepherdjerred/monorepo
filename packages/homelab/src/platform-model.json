@@ -102,6 +102,11 @@
       "service": "streambot-web"
     },
     {
+      "hostname": "t.sjer.red",
+      "namespace": "analytics",
+      "service": "analytics-ingest"
+    },
+    {
       "hostname": "temporal-agent-tasks.sjer.red",
       "namespace": "temporal",
       "service": "temporal-worker-agent-tasks"
@@ -234,6 +239,11 @@
     {
       "host": "alertmanager",
       "namespace": "prometheus",
+      "exposure": "ingress"
+    },
+    {
+      "host": "analytics",
+      "namespace": "analytics",
       "exposure": "ingress"
     },
     {

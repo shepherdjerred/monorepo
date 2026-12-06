@@ -65,6 +65,28 @@ describe("Temporal ops snapshot collector", () => {
       value: "https://tracker.tailnet-1a49.ts.net",
     });
     expect(env).toContainEqual({
+      name: "ANALYTICS_URL",
+      value: "http://analytics.analytics.svc.cluster.local:7460",
+    });
+    const analyticsAuthItem = synthesized.find(
+      (resource) =>
+        resource.kind === "OnePasswordItem" &&
+        JSON.stringify(resource.spec).includes("analytics-internal-auth"),
+    );
+    if (analyticsAuthItem === undefined) {
+      throw new Error("Missing Temporal analytics auth 1Password item");
+    }
+    expect(analyticsAuthItem.metadata.name).toBe("analytics-internal-auth");
+    expect(env).toContainEqual({
+      name: "ANALYTICS_INTERNAL_TOKEN",
+      valueFrom: {
+        secretKeyRef: {
+          key: "ANALYTICS_INTERNAL_TOKEN",
+          name: "analytics-internal-auth",
+        },
+      },
+    });
+    expect(env).toContainEqual({
       name: "OPS_DASHBOARD_URL",
       value:
         "http://alert-dashboard-alert-dashboard-service.alert-dashboard:7341",
@@ -106,6 +128,8 @@ describe("Temporal ops snapshot collector", () => {
         expect(names).not.toContain(key);
       }
       expect(names).not.toContain("EXPERIMENTS_INTERNAL_URL");
+      expect(names).not.toContain("ANALYTICS_URL");
+      expect(names).not.toContain("ANALYTICS_INTERNAL_TOKEN");
     }
   });
 
@@ -154,6 +178,7 @@ describe("Temporal ops snapshot collector", () => {
     expect(byPort.get(3100)).toBe("loki");
     expect(byPort.get(3200)).toBe("tempo");
     expect(byPort.get(7351)).toBe("tracker");
+    expect(byPort.get(7460)).toBe("analytics");
     expect(byPort.get(7352)).toBe("golink");
     expect(byPort.get(7408)).toBe("experiments");
     expect(byPort.get("grafana")).toBe("prometheus");
