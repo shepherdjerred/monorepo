@@ -1,9 +1,47 @@
 import { PrismaClient } from "#generated/prisma/client/index.js";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { z } from "zod";
 import { createLogger } from "#src/logger.ts";
 import { databaseQueriesTotal } from "#src/metrics/platform/database-metrics.ts";
 
 const logger = createLogger("database");
+
+const TransientDatabaseErrorCodeSchema = z.object({
+  code: z.enum([
+    "EAI_AGAIN",
+    "ENOTFOUND",
+    "ECONNREFUSED",
+    "ECONNRESET",
+    "ETIMEDOUT",
+    "P1001",
+    "P1002",
+    "P2024",
+  ]),
+});
+
+const ErrorWithCauseSchema = z.object({
+  cause: z.unknown(),
+});
+
+/**
+ * Identifies transient PostgreSQL / DNS connectivity failures that Temporal
+ * activity retries should absorb without paging error tracking on the first
+ * attempt.
+ */
+export function isTransientDatabaseError(error: unknown, depth = 0): boolean {
+  if (error === null || error === undefined || depth > 3) {
+    return false;
+  }
+  if (TransientDatabaseErrorCodeSchema.safeParse(error).success) {
+    return true;
+  }
+  const withCause = ErrorWithCauseSchema.safeParse(error);
+  return (
+    withCause.success &&
+    withCause.data.cause !== undefined &&
+    isTransientDatabaseError(withCause.data.cause, depth + 1)
+  );
+}
 
 logger.info("🗄️  Initializing Prisma database client");
 
@@ -15,6 +53,9 @@ const basePrisma = new PrismaClient({
     connectionString:
       Bun.env["DATABASE_URL"] ??
       `postgres://scout@127.0.0.1:${Bun.env["SCOUT_PG_PORT"] ?? "5472"}/scout_dev_3000`,
+    idleTimeoutMillis: 120_000,
+    connectionTimeoutMillis: 10_000,
+    keepAlive: true,
   }),
 });
 

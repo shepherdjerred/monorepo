@@ -101,3 +101,14 @@ test("only beta tells the Riot caller that a 403 is expected", () => {
   io.recovery.mockReturnValue(false);
   expect(expectedRiotAbsenceStatuses()).toEqual([]);
 });
+
+test.each(["EAI_AGAIN", "ENOTFOUND"] as const)(
+  "treats DNS error %s as an expected operational source read failure",
+  async (code) => {
+    const error = Object.assign(new Error(`getaddrinfo ${code} db`), { code });
+    await expect(
+      readSource("SCOUT_CLIENT", () => Promise.reject(error)),
+    ).resolves.toEqual({ kind: "failed" });
+    expect(io.capture).toHaveBeenCalledOnce();
+  },
+);

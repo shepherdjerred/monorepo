@@ -31,6 +31,25 @@ export type ReplayClaimIdentity = {
   readonly platformId: string | null;
 };
 
+export type ReplayProvenanceResolution =
+  | {
+      readonly kind: "provenance";
+      readonly provenance: QualifiedReplayProvenance;
+    }
+  | { readonly kind: "aborted"; readonly reason: string }
+  | { readonly kind: "pending" };
+
+type AbortedReplayEvidence = {
+  readonly platformId: string;
+  readonly authority: "archived" | "observed";
+  readonly reason: string;
+};
+
+type SourceReplayEvidence = {
+  readonly evidence: readonly ReplayEvidence[];
+  readonly aborted: readonly AbortedReplayEvidence[];
+};
+
 type OwnerAccount = {
   readonly puuid: LeaguePuuid;
   readonly region: string;
@@ -61,7 +80,7 @@ async function observedProvenance(
   claim: ReplayClaimIdentity,
   device: AuthenticatedScoutClient,
   accounts: readonly OwnerAccount[],
-): Promise<ReplayEvidence[]> {
+): Promise<SourceReplayEvidence> {
   const observedMatches = await prisma.scoutClientObservation.findMany({
     where: {
       device: { ownerId: device.ownerId },
@@ -87,10 +106,11 @@ async function observedProvenance(
     orderBy: [{ capturedAt: "desc" }, { observationId: "asc" }],
   });
   const evidence: ReplayEvidence[] = [];
+  const aborted: AbortedReplayEvidence[] = [];
   for (const observedMatch of observedMatches) {
     if (observedMatch.localPuuid === null || observedMatch.platformId === null)
       continue;
-    const provenance = parseObservedReplayProvenance({
+    const outcome = parseObservedReplayProvenance({
       // The stored payload names players by League-client UUID; the observer
       // column already holds the translated Riot PUUID.
       payload: await withRiotIdentities(observedMatch.payload),
@@ -99,14 +119,22 @@ async function observedProvenance(
       requestedGameId: claim.gameId,
       requestedPlatformId: observedMatch.platformId,
     });
-    if (provenance !== null)
+    const platformId = observedMatch.platformId.toUpperCase();
+    if (outcome.kind === "provenance") {
       evidence.push({
-        platformId: observedMatch.platformId.toUpperCase(),
+        platformId,
         authority: "observed",
-        provenance,
+        provenance: outcome.provenance,
       });
+    } else if (outcome.kind === "aborted") {
+      aborted.push({
+        platformId,
+        authority: "observed",
+        reason: outcome.reason,
+      });
+    }
   }
-  return evidence;
+  return { evidence, aborted };
 }
 
 /**
@@ -137,7 +165,7 @@ async function readArchivedMatch(
 async function archivedProvenance(
   claim: ReplayClaimIdentity,
   accounts: readonly OwnerAccount[],
-): Promise<ReplayEvidence[]> {
+): Promise<SourceReplayEvidence> {
   const platforms = new Set<string>();
   if (claim.platformId !== null) {
     platforms.add(claim.platformId.toUpperCase());
@@ -148,6 +176,7 @@ async function archivedProvenance(
   }
   const puuids = accounts.map((account) => account.puuid);
   const evidence: ReplayEvidence[] = [];
+  const aborted: AbortedReplayEvidence[] = [];
   for (const platform of platforms) {
     const riotMatchId = RiotMatchIdSchema.safeParse(
       `${platform}_${claim.gameId}`,
@@ -157,15 +186,23 @@ async function archivedProvenance(
     const match =
       archived ?? (await readSelectedLocalCanonicalMatch(riotMatchId.data));
     if (match === null) continue;
-    const provenance = replayProvenanceFromMatch(match, puuids);
-    if (provenance !== null)
+    const authority = archived === null ? "observed" : "archived";
+    const outcome = replayProvenanceFromMatch(match, puuids);
+    if (outcome.kind === "provenance") {
       evidence.push({
         platformId: platform,
-        authority: archived === null ? "observed" : "archived",
-        provenance,
+        authority,
+        provenance: outcome.provenance,
       });
+    } else if (outcome.kind === "aborted") {
+      aborted.push({
+        platformId: platform,
+        authority,
+        reason: outcome.reason,
+      });
+    }
   }
-  return evidence;
+  return { evidence, aborted };
 }
 
 /**
@@ -178,16 +215,45 @@ async function archivedProvenance(
  * Requiring the uploading device to have witnessed the game refuses replays
  * for every game played before that device was paired, which is most of them.
  *
- * `null` means evidence is absent or ambiguous and remains retryable.
+ * `pending` means evidence is absent or ambiguous and remains retryable.
+ * `aborted` means the match ended abnormally (`endOfGameResult !== "GameComplete"`)
+ * and will never produce a valid replay container.
  */
 export async function resolveReplayProvenance(
   claim: ReplayClaimIdentity,
   device: AuthenticatedScoutClient,
-): Promise<QualifiedReplayProvenance | null> {
+): Promise<ReplayProvenanceResolution> {
   const accounts = await ownerAccounts(device);
   const [observed, archived] = await Promise.all([
     observedProvenance(claim, device, accounts),
     archivedProvenance(claim, accounts),
   ]);
-  return selectReplayEvidence([...observed, ...archived], claim.platformId);
+  const allEvidence = [...observed.evidence, ...archived.evidence];
+  const allAborted = [...observed.aborted, ...archived.aborted];
+  const platformFilter = claim.platformId?.toUpperCase() ?? null;
+  const matchingAborted = allAborted.filter(
+    (entry) => platformFilter === null || entry.platformId === platformFilter,
+  );
+  const matchingEvidence = allEvidence.filter(
+    (entry) => platformFilter === null || entry.platformId === platformFilter,
+  );
+  const selected = selectReplayEvidence(allEvidence, claim.platformId);
+  if (selected !== null) {
+    const archivedAborted = matchingAborted.find(
+      (entry) =>
+        entry.authority === "archived" &&
+        entry.platformId === selected.platformId,
+    );
+    return archivedAborted === undefined
+      ? { kind: "provenance", provenance: selected }
+      : { kind: "aborted", reason: archivedAborted.reason };
+  }
+  const candidatePlatforms = new Set([
+    ...matchingAborted.map((entry) => entry.platformId),
+    ...matchingEvidence.map((entry) => entry.platformId),
+  ]);
+  const firstAborted = matchingAborted[0];
+  return firstAborted !== undefined && candidatePlatforms.size === 1
+    ? { kind: "aborted", reason: firstAborted.reason }
+    : { kind: "pending" };
 }

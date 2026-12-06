@@ -1,5 +1,6 @@
 import { prisma } from "#src/database/index.ts";
 import { isScoutClientEvidenceLive } from "#src/scout-client/access/policy.ts";
+import { createPendingArchiveError } from "#src/storage/raw-json.ts";
 import { persistRawObservation } from "./object-store.ts";
 import { observationArchiveEnvelope } from "./envelope.ts";
 import type { Prisma } from "#generated/prisma/client/index.js";
@@ -25,26 +26,36 @@ export async function reconcileRawClientObservations(
       { observationId: "asc" },
     ],
     take: PAGE_SIZE,
-    select: { observationId: true },
+    select: { observationId: true, receivedAt: true },
   });
-  const failures: unknown[] = [];
+  const failures: { readonly error: unknown; readonly ageMs: number }[] = [];
   let archived = 0;
   for (let offset = 0; offset < rows.length; offset += CONCURRENCY) {
+    const batch = rows.slice(offset, offset + CONCURRENCY);
     const results = await Promise.allSettled(
-      rows
-        .slice(offset, offset + CONCURRENCY)
-        .map((row) => archiveRow(row.observationId, due)),
+      batch.map((row) => archiveRow(row.observationId, due)),
     );
-    for (const result of results) {
-      if (result.status === "fulfilled") archived += result.value;
-      else failures.push(result.reason);
+    for (const [index, result] of results.entries()) {
+      if (result.status === "fulfilled") {
+        archived += result.value;
+      } else {
+        const failedRow = batch[index];
+        failures.push({
+          error: result.reason,
+          ageMs:
+            failedRow === undefined
+              ? 0
+              : now.getTime() - failedRow.receivedAt.getTime(),
+        });
+      }
     }
   }
-  if (failures.length > 0)
-    throw new AggregateError(
-      failures,
+  if (failures.length > 0) {
+    throw createPendingArchiveError(
       "Raw client observation archival failed; durable jobs remain pending",
+      failures,
     );
+  }
   return archived;
 }
 

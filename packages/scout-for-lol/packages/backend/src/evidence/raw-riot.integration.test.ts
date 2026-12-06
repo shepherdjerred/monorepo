@@ -13,6 +13,8 @@ const { prisma } = createTestDatabase("raw-riot-evidence-outbox");
 const io = vi.hoisted(() => ({
   production: false,
   failAfterWrite: false,
+  destroyS3Client: vi.fn(),
+  createS3Client: vi.fn(),
   put: vi.fn(
     async (
       _client: unknown,
@@ -22,6 +24,9 @@ const io = vi.hoisted(() => ({
       if (object.bytes.length === 0) throw new Error("No raw bytes");
     },
   ),
+}));
+io.createS3Client.mockImplementation(() => ({
+  destroy: io.destroyS3Client,
 }));
 vi.mock("#src/database/index.ts", async () => await testDatabaseModule(prisma));
 vi.mock("#src/configuration/flags.ts", async (original) => ({
@@ -40,9 +45,14 @@ vi.mock("#src/configuration.ts", async (original) => {
   };
 });
 vi.mock("#src/storage/s3-client.ts", () => ({
-  createS3Client: () => ({ destroy: vi.fn() }),
+  createS3Client: io.createS3Client,
 }));
-vi.mock("#src/storage/raw-json.ts", () => ({ putImmutableRawJson: io.put }));
+vi.mock("#src/storage/raw-json.ts", async (original) => ({
+  ...(await original()),
+  putImmutableRawJson: io.put,
+}));
+const { PendingArchiveError, STALE_ARCHIVE_THRESHOLD_MS } =
+  await import("#src/storage/raw-json.ts");
 const { captureRiotPayload, captureRiotResponse, reconcileRawRiotPayloads } =
   await import("./raw-riot.ts");
 const { callRiotOrUndefined } = await import("#src/league/api/riot-call.ts");
@@ -54,6 +64,8 @@ beforeEach(async () => {
   io.production = false;
   io.failAfterWrite = false;
   io.put.mockClear();
+  io.createS3Client.mockClear();
+  io.destroyS3Client.mockClear();
   await prisma.riotPayloadCapture.deleteMany();
 });
 afterAll(async () => {
@@ -192,4 +204,50 @@ test("unselected Riot captures resolve conflicting client scoreboards without in
     value: { source: "RIOT", participants: base.participants },
   });
   expect(await prisma.matchObservation.count()).toBe(0);
+});
+
+test("reuses one S3Client across all batches and creates none when idle", async () => {
+  expect(await reconcileRawRiotPayloads()).toBe(0);
+  expect(io.createS3Client).not.toHaveBeenCalled();
+
+  for (let i = 0; i < 6; i++) {
+    await captureRiotPayload("match", { gameId: i + 1 }, {});
+  }
+  expect(await reconcileRawRiotPayloads()).toBe(6);
+  expect(io.createS3Client).toHaveBeenCalledTimes(1);
+  expect(io.destroyS3Client).toHaveBeenCalledTimes(1);
+});
+
+test("classifies transient fresh vs stale and non-transient failures on PendingArchiveError", async () => {
+  await captureRiotPayload("match", { gameId: 10 }, {});
+  io.put.mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
+
+  const freshErr = await reconcileRawRiotPayloads().catch(
+    (error: unknown) => error,
+  );
+  expect(freshErr).toBeInstanceOf(PendingArchiveError);
+  expect(freshErr).toMatchObject({
+    hasStaleRows: false,
+    hasNonTransientErrors: false,
+    shouldEscalate: false,
+  });
+
+  const row = await prisma.riotPayloadCapture.findFirstOrThrow();
+  await prisma.riotPayloadCapture.update({
+    where: { id: row.id },
+    data: {
+      capturedAt: new Date(Date.now() - STALE_ARCHIVE_THRESHOLD_MS - 60_000),
+      nextAttemptAt: new Date(0),
+    },
+  });
+  io.put.mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
+  const staleErr = await reconcileRawRiotPayloads().catch(
+    (error: unknown) => error,
+  );
+  expect(staleErr).toBeInstanceOf(PendingArchiveError);
+  expect(staleErr).toMatchObject({
+    hasStaleRows: true,
+    hasNonTransientErrors: false,
+    shouldEscalate: true,
+  });
 });

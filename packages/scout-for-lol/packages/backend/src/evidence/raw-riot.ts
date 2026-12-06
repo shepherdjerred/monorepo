@@ -4,7 +4,10 @@ import { prisma } from "#src/database/index.ts";
 import configuration from "#src/configuration.ts";
 import { createS3Client } from "#src/storage/s3-client.ts";
 import { computeSha256Digest } from "#src/storage/object-integrity.ts";
-import { putImmutableRawJson } from "#src/storage/raw-json.ts";
+import {
+  createPendingArchiveError,
+  putImmutableRawJson,
+} from "#src/storage/raw-json.ts";
 import { evidenceRecoveryEnabled } from "./recovery-gate.ts";
 import { RawMatchSchema } from "@scout-for-lol/data";
 import { parseResultFromMatch } from "#src/scout-client/canonical/riot-result.ts";
@@ -60,91 +63,111 @@ export async function reconcileRawRiotPayloads(
     where: { archivedAt: null, nextAttemptAt: { lte: now } },
     take: 100,
     orderBy: [{ nextAttemptAt: "asc" }, { capturedAt: "asc" }, { id: "asc" }],
-    select: { id: true },
+    select: { id: true, capturedAt: true },
   });
-  const failures: unknown[] = [];
+  if (rows.length === 0) return 0;
+
+  const failures: { readonly error: unknown; readonly ageMs: number }[] = [];
   let count = 0;
-  for (let offset = 0; offset < rows.length; offset += 4) {
-    const results = await Promise.allSettled(
-      rows.slice(offset, offset + 4).map(async ({ id }) => {
-        const claim = crypto.randomUUID();
-        const leased = await prisma.riotPayloadCapture.updateMany({
-          where: { id, archivedAt: null, nextAttemptAt: { lte: now } },
-          data: {
-            claimId: claim,
-            nextAttemptAt: new Date(Date.now() + 60_000),
-          },
-        });
-        if (leased.count === 0) return 0;
-        const client = createS3Client();
-        try {
-          if (configuration.s3BucketName === undefined)
-            throw new Error("Raw evidence requires an object-store bucket");
-          const row = await prisma.riotPayloadCapture.findUniqueOrThrow({
-            where: { id },
+  const client = createS3Client();
+  try {
+    for (let offset = 0; offset < rows.length; offset += 4) {
+      const batch = rows.slice(offset, offset + 4);
+      const results = await Promise.allSettled(
+        batch.map(async ({ id }) => {
+          const claim = crypto.randomUUID();
+          const leased = await prisma.riotPayloadCapture.updateMany({
+            where: { id, archivedAt: null, nextAttemptAt: { lte: now } },
+            data: {
+              claimId: claim,
+              nextAttemptAt: new Date(Date.now() + 60_000),
+            },
           });
-          const bytes = new TextEncoder().encode(
-            JSON.stringify(orderedJson(z.json().parse(row.document))),
-          );
-          const digest = computeSha256Digest(bytes);
-          const date = row.capturedAt
-            .toISOString()
-            .slice(0, 10)
-            .replaceAll("-", "/");
-          const key = `riot/observations/${date}/${id}/${digest}.json`;
-          await putImmutableRawJson(
-            client,
-            configuration.s3BucketName,
-            { key, bytes, digest },
-            "riot",
-          );
-          if (row.source === "match-data") {
-            const raw = z
-              .object({
-                payload: RawMatchSchema,
-                context: z.object({ matchId: z.string() }),
-              })
-              .safeParse(row.document);
-            const result =
-              raw.success &&
-              raw.data.context.matchId === raw.data.payload.metadata.matchId
-                ? parseResultFromMatch(raw.data.payload, row.id)
-                : null;
-            if (result !== null)
-              await projectResultEvidence(result, row.capturedAt);
+          if (leased.count === 0) return 0;
+          try {
+            if (configuration.s3BucketName === undefined)
+              throw new Error("Raw evidence requires an object-store bucket");
+            const row = await prisma.riotPayloadCapture.findUniqueOrThrow({
+              where: { id },
+            });
+            const bytes = new TextEncoder().encode(
+              JSON.stringify(orderedJson(z.json().parse(row.document))),
+            );
+            const digest = computeSha256Digest(bytes);
+            const date = row.capturedAt
+              .toISOString()
+              .slice(0, 10)
+              .replaceAll("-", "/");
+            const key = `riot/observations/${date}/${id}/${digest}.json`;
+            await putImmutableRawJson(
+              client,
+              configuration.s3BucketName,
+              { key, bytes, digest },
+              "riot",
+            );
+            if (row.source === "match-data") {
+              const raw = z
+                .object({
+                  payload: RawMatchSchema,
+                  context: z.object({ matchId: z.string() }),
+                })
+                .safeParse(row.document);
+              const result =
+                raw.success &&
+                raw.data.context.matchId === raw.data.payload.metadata.matchId
+                  ? parseResultFromMatch(raw.data.payload, row.id)
+                  : null;
+              if (result !== null)
+                await projectResultEvidence(result, row.capturedAt);
+            }
+            const checkpoint = await prisma.riotPayloadCapture.updateMany({
+              where: { id, claimId: claim, archivedAt: null },
+              data: {
+                archiveKey: key,
+                archiveDigest: digest,
+                archiveBytes: BigInt(bytes.length),
+                archivedAt: new Date(),
+                claimId: null,
+                lastError: null,
+              },
+            });
+            return checkpoint.count;
+          } catch (error) {
+            await prisma.riotPayloadCapture.updateMany({
+              where: { id, claimId: claim, archivedAt: null },
+              data: {
+                claimId: null,
+                lastError: "Raw archival failed; retry remains pending",
+              },
+            });
+            throw error;
           }
-          const checkpoint = await prisma.riotPayloadCapture.updateMany({
-            where: { id, claimId: claim, archivedAt: null },
-            data: {
-              archiveKey: key,
-              archiveDigest: digest,
-              archiveBytes: BigInt(bytes.length),
-              archivedAt: new Date(),
-              claimId: null,
-              lastError: null,
-            },
+        }),
+      );
+      for (const [index, result] of results.entries()) {
+        if (result.status === "fulfilled") {
+          count += result.value;
+        } else {
+          const failedRow = batch[index];
+          failures.push({
+            error: result.reason,
+            ageMs:
+              failedRow === undefined
+                ? 0
+                : now.getTime() - failedRow.capturedAt.getTime(),
           });
-          return checkpoint.count;
-        } catch (error) {
-          await prisma.riotPayloadCapture.updateMany({
-            where: { id, claimId: claim, archivedAt: null },
-            data: {
-              claimId: null,
-              lastError: "Raw archival failed; retry remains pending",
-            },
-          });
-          throw error;
-        } finally {
-          client.destroy();
         }
-      }),
-    );
-    for (const result of results)
-      if (result.status === "fulfilled") count += result.value;
-      else failures.push(result.reason);
+      }
+    }
+  } finally {
+    client.destroy();
   }
-  if (failures.length > 0)
-    throw new AggregateError(failures, "Raw Riot archives remain pending");
+  if (failures.length > 0) {
+    throw createPendingArchiveError(
+      "Raw Riot archives remain pending",
+      failures,
+    );
+  }
   return count;
 }
 

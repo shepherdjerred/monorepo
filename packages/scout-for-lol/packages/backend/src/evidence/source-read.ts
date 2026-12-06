@@ -17,6 +17,8 @@ const OperationalErrorSchema = z.object({
     "ECONNREFUSED",
     "ECONNRESET",
     "ETIMEDOUT",
+    "EAI_AGAIN",
+    "ENOTFOUND",
     "P1001",
     "P1002",
     "P2024",

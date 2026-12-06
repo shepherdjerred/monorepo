@@ -769,3 +769,50 @@ test("reserves replay volume under a per-owner daily quota", async () => {
   expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.send).not.toHaveBeenCalled();
 });
+
+test("rejects direct PUT for an observed Abort_TooFewPlayers game with 400 before claiming or streaming", async () => {
+  mocks.findMany.mockResolvedValue([
+    {
+      localPuuid: LOCAL_PUUID,
+      platformId: "NA1",
+      leaguePatch: LEAGUE_PATCH,
+      payload: {
+        resource: "match_history_game:123",
+        data: { ...MATCH_HISTORY, endOfGameResult: "Abort_TooFewPlayers" },
+      },
+    },
+  ]);
+  const request = replayRequest(replayFixture());
+
+  await expect(uploadReplay(request, "123", DEVICE)).rejects.toMatchObject({
+    status: 400,
+    message: "Aborted games do not produce complete replay metadata",
+  });
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(mocks.send).not.toHaveBeenCalled();
+  expect(request.bodyUsed).toBe(true);
+});
+
+test("rejects direct PUT for an archived Abort_TooFewPlayers match with 400 before claiming", async () => {
+  mocks.findMany.mockResolvedValue([]);
+  mocks.archiveDescriptor.mockResolvedValue({ key: "raw/NA1_123.json" });
+  const abortedDoc = archivedMatchDocument(
+    LeaguePuuidSchema.parse(LOCAL_PUUID),
+  );
+  mocks.archivedMatch.mockResolvedValue({
+    coverage: "complete",
+    match: {
+      ...abortedDoc,
+      info: { ...abortedDoc.info, endOfGameResult: "Abort_TooFewPlayers" },
+    },
+  });
+
+  await expect(
+    uploadReplay(replayRequest(replayFixture()), "123", DEVICE),
+  ).rejects.toMatchObject({
+    status: 400,
+    message: "Aborted games do not produce complete replay metadata",
+  });
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(mocks.send).not.toHaveBeenCalled();
+});

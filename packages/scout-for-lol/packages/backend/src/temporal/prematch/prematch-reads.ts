@@ -91,7 +91,7 @@ async function probeAccount(config: PlayerConfigEntry): Promise<PrematchProbe> {
     if (spectator.kind === "unavailable") {
       if (spectator.upstream) {
         spectatorCircuit.recordFailure(
-          new Error(`Spectator API upstream error for ${puuid}`),
+          new Error(`Spectator API upstream error (${spectator.reason})`),
           { source: "spectator-v2", puuid, region },
         );
       } else {

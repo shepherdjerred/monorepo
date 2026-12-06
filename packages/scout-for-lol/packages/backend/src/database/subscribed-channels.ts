@@ -8,7 +8,11 @@ import {
 } from "@scout-for-lol/data";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  isTransientDatabaseError,
+  prisma,
+  type ExtendedPrismaClient,
+} from "#src/database/index.ts";
 import { notificationOptOuts } from "#src/database/riot-accounts.ts";
 
 const logger = createLogger("database");
@@ -124,9 +128,11 @@ export async function getChannelsSubscribedToPlayers(
     return result;
   } catch (error) {
     logger.error("❌ Error fetching subscribed channels:", error);
-    Sentry.captureException(error, {
-      tags: { source: "db-get-subscribed-channels" },
-    });
+    if (!isTransientDatabaseError(error)) {
+      Sentry.captureException(error, {
+        tags: { source: "db-get-subscribed-channels" },
+      });
+    }
     throw error;
   }
 }

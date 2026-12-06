@@ -17,8 +17,13 @@ import { reconcileAcceptedClientEvidence } from "#src/scout-client/reconciliatio
 import { reconcileRawClientObservations } from "#src/scout-client/archive/reconciliation.ts";
 import { reconcileMatchHistory } from "#src/temporal/match/history-recovery.ts";
 import { reconcileRawRiotPayloads } from "#src/evidence/raw-riot.ts";
+import { PendingArchiveError } from "#src/storage/raw-json.ts";
 
 const logger = createLogger("ingestion-reconciliation");
+const DURABLE_OUTBOX_PHASES = new Set<string>([
+  "raw-client-archive",
+  "raw-riot-archive",
+]);
 
 let isReconciliationInProgress = false;
 let reconciliationStartTime: number | undefined;
@@ -136,6 +141,17 @@ async function reconcileIngestion(): Promise<void> {
     try {
       await reconcile();
     } catch (error) {
+      if (
+        DURABLE_OUTBOX_PHASES.has(phase) &&
+        error instanceof PendingArchiveError &&
+        !error.shouldEscalate
+      ) {
+        logger.warn(
+          `Reconciliation deferred for ${phase} on transient storage error; durable work remains retryable`,
+          error,
+        );
+        continue;
+      }
       logger.error(
         `Reconciliation failed for ${phase}; durable client work remains retryable`,
         error,

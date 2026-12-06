@@ -1,7 +1,11 @@
 import { type LeaguePuuid, type RiotMatchId } from "@scout-for-lol/data";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  isTransientDatabaseError,
+  prisma,
+  type ExtendedPrismaClient,
+} from "#src/database/index.ts";
 
 const logger = createLogger("database");
 
@@ -34,9 +38,11 @@ export async function getLastProcessedMatch(
     return account?.lastProcessedMatchId ?? null;
   } catch (error) {
     logger.error("❌ Error getting lastProcessedMatchId:", error);
-    Sentry.captureException(error, {
-      tags: { source: "db-get-last-processed-match", puuid },
-    });
+    if (!isTransientDatabaseError(error)) {
+      Sentry.captureException(error, {
+        tags: { source: "db-get-last-processed-match", puuid },
+      });
+    }
     throw error;
   }
 }
@@ -78,9 +84,11 @@ export async function updateLastMatchTime(
     });
   } catch (error) {
     logger.error("❌ Error updating lastMatchTime:", error);
-    Sentry.captureException(error, {
-      tags: { source: "db-update-last-match-time", puuid },
-    });
+    if (!isTransientDatabaseError(error)) {
+      Sentry.captureException(error, {
+        tags: { source: "db-update-last-match-time", puuid },
+      });
+    }
     throw error;
   }
 }
@@ -113,9 +121,11 @@ export async function updateLastCheckedAt(
     });
   } catch (error) {
     logger.error("❌ Error updating lastCheckedAt:", error);
-    Sentry.captureException(error, {
-      tags: { source: "db-update-last-checked-at", puuid },
-    });
+    if (!isTransientDatabaseError(error)) {
+      Sentry.captureException(error, {
+        tags: { source: "db-update-last-checked-at", puuid },
+      });
+    }
     throw error;
   }
 }

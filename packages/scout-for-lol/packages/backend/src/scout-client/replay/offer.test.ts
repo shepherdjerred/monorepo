@@ -26,10 +26,14 @@ const DEVICE: AuthenticatedScoutClient = {
 };
 const OFFER = { digest: "a".repeat(64), bytes: 20_000_000 } as const;
 const PROVENANCE = {
-  localPuuid: "p".repeat(78),
-  leaguePatch: "16.18.817.5716",
-  gameDurationSeconds: 60,
-  participant: {},
+  kind: "provenance",
+  provenance: {
+    platformId: "NA1",
+    localPuuid: "p".repeat(78),
+    leaguePatch: "16.18.817.5716",
+    gameDurationSeconds: 60,
+    participant: {},
+  },
 };
 
 beforeEach(() => {
@@ -96,10 +100,22 @@ test("never wants a digest already stored against another game", async () => {
 test("asks again later when nothing can vouch for the game yet", async () => {
   // Not "never": Riot may still archive the match, and another of this
   // owner's clients may still report it. The client bounds its own retries.
-  mocks.resolveProvenance.mockResolvedValue(null);
+  mocks.resolveProvenance.mockResolvedValue({ kind: "pending" });
 
   await expect(decideReplayOffer("123", OFFER, DEVICE)).resolves.toMatchObject({
     decision: "later",
+  });
+});
+
+test("permanently refuses replays from aborted games", async () => {
+  mocks.resolveProvenance.mockResolvedValue({
+    kind: "aborted",
+    reason: "Aborted games do not produce complete replay metadata",
+  });
+
+  await expect(decideReplayOffer("123", OFFER, DEVICE)).resolves.toEqual({
+    decision: "never",
+    reason: "Aborted games do not produce complete replay metadata",
   });
 });
 

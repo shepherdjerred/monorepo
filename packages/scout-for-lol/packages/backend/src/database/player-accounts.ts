@@ -4,7 +4,6 @@ import {
   LeagueAccountSchema,
   DiscordAccountIdSchema,
 } from "@scout-for-lol/data";
-import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 
@@ -135,9 +134,6 @@ export async function getAccountsWithState(
     return result;
   } catch (error) {
     logger.error("❌ Error fetching player accounts with state:", error);
-    Sentry.captureException(error, {
-      tags: { source: "db-get-accounts-with-state" },
-    });
     throw error;
   }
 }
