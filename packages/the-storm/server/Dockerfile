@@ -40,10 +40,14 @@ COPY server/plugins.json server/fetch.sh /build/
 RUN bash /build/fetch.sh plugins /build/plugins.json /out
 COPY server/build-livemap.sh /build/
 COPY server/livemap/ /build/livemap/
-# Use the verified jar's matching frontend without changing the plugin artifact.
+# `livemap-ui` is a BuildKit named context supplied by Bake (`target:_storm-livemap-ui`).
+# hadolint ignore=DL3022
+COPY --from=livemap-ui / /build/livemap-ui/
+# Merge BlueMap's verified WebGL engine with The Storm's first-party storm-livemap UI.
 RUN bash /build/build-livemap.sh \
   "/out/plugins/$(jq -r '.plugins[] | select(.name == "BlueMap") | .file' /build/plugins.json)" \
-  /out/livemap
+  /out/livemap \
+  /build/livemap-ui
 # Pre-extract Paperclip (Mojang server jar download, patch, libraries) at build
 # time so a wake needs no network. Paper reads it back via -DbundlerRepoDir.
 WORKDIR /out/paper
@@ -160,6 +164,9 @@ RUN set -eu; \
   [ "$expected_meshes" = "$needed_meshes" ] \
     || { echo "nav-manifest.json does not name one mesh for the lobby and each map"; diff <(echo "$expected_meshes") <(echo "$needed_meshes"); exit 1; }; \
   grep -q '<title>LiveMap</title>' /opt/the-storm/livemap/index.html; \
+  grep -q 'assets/bluemap-engine-' /opt/the-storm/livemap/index.html; \
+  grep -q 'assets/storm-livemap-' /opt/the-storm/livemap/index.html; \
+  test -f /opt/the-storm/livemap/storm/brand/mark.svg; \
   for patch in /bundle/patches/*.json; do \
     jq -e '(.file | startswith("/data/")) and (.ops | length > 0) and all(.ops[]; keys == ["$put"])' \
       "$patch" > /dev/null || { echo "patch $patch must be /data-targeted \$put ops only"; exit 1; }; \

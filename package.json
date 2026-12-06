@@ -191,6 +191,7 @@
     "packages/stocks-sjer-red",
     "packages/storm-brain",
     "packages/storm-forum",
+    "packages/storm-livemap",
     "packages/storm-stats",
     "packages/storm-theme",
     "packages/streambot",

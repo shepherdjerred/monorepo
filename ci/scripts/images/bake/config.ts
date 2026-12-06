@@ -49,6 +49,7 @@ const infrastructureOverrides: Readonly<Record<string, BakeTarget>> = {
       "managed-flags": "packages/feature-flags/src",
       "storm-brain-contracts": "packages/storm-brain/contracts",
       "mc-harness-contracts": "packages/mc-harness/src/protocol",
+      "livemap-ui": "target:_storm-livemap-ui",
     },
   },
 };
@@ -105,6 +106,11 @@ export function renderBakeConfig(
       context: ".",
       dockerfile: "packages/arcade/runtimes/brawl/Dockerfile",
       target: "dolphin",
+    },
+    "_storm-livemap-ui": {
+      context: ".",
+      dockerfile: "packages/storm-livemap/Dockerfile",
+      target: "dist",
     },
   };
   for (const name of app) {

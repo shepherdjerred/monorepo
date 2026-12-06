@@ -8,8 +8,7 @@ triage record and analytics wiring.
 - World border figures must match the native borders in
   `packages/the-storm/server/owned/plugins/TheStorm/world.yml` (sizes are
   diameters); recheck them when the docs change.
-- Live map links go to `bluemap.ts-mc.net`; there is no
-  `livemap.ts-mc.net` hostname.
+- Live map links go to `livemap.ts-mc.net`.
 - Keep the `world_downloads.md` filename: it preserves the old MkDocs URL.
 - `public/posthog.js` must keep the managed snippet shape verified by
   `scripts/checks/check-analytics-sites.ts`.

@@ -320,16 +320,12 @@ describe("selectImageTargets", () => {
     ).toEqual(["temporal-worker"]);
   });
 
-  test("selects only applications for shared application image inputs", async () => {
+  test("selects only applications for shared application-only image inputs", async () => {
     for (const path of [
       "ci/application-image-smoke.Dockerfile",
       "ci/scripts/images/application-image-runtime.ts",
       "ci/scripts/images/smoke-app-in-image.ts",
       "ci/scripts/images/complete-bin-links.ts",
-      "ci/scripts/images/workspace-manifests.ts",
-      ".dockerignore",
-      "bunfig.toml",
-      "tsconfig.base.json",
     ]) {
       const result = await selectWithReasons([path]);
       expect(result.targets).toEqual(APPLICATION_IMAGE_TARGETS);
@@ -402,6 +398,24 @@ describe("selectImageTargets", () => {
 });
 
 describe("inputs outside workspace closures", () => {
+  test("selects applications and infra for root workspace inputs shared with storm-livemap", async () => {
+    for (const path of [
+      "ci/scripts/images/workspace-manifests.ts",
+      ".dockerignore",
+      "bunfig.toml",
+      "tsconfig.base.json",
+    ]) {
+      const result = await selectWithReasons([path]);
+      expect(result.targets).toEqual(ALL_IMAGE_TARGETS);
+      expect(result.report.targets["streambot"]).toEqual([
+        `shared application image input: ${path} (matches ${path})`,
+      ]);
+      expect(result.report.targets["infra"]).toEqual([
+        `configured extra input: ${path} (matches ${path})`,
+      ]);
+    }
+  });
+
   test("rebuilds infra when a contract The Storm's plugin compiles against changes", async () => {
     for (const path of [
       "packages/storm-brain/contracts/content-moderation.json",

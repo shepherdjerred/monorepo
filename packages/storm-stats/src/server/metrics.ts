@@ -29,6 +29,8 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/api/v1/pvp",
   "/api/v1/gameplay",
   "/api/v1/ingest",
+  "/api/v1/livemap-presence",
+  "/api/v1/livemap/locate-me",
   "/api/staff/network",
   "/api/staff/bounces",
   "/api/staff/query",

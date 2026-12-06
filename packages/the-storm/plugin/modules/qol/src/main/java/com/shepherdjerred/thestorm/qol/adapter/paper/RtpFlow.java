@@ -175,7 +175,7 @@ final class RtpFlow {
   private static void liveMap(Player player, Location destination) {
     if (!player.isOnline() || destination.getWorld() == null) return;
     var url =
-        "https://bluemap.ts-mc.net/#"
+        "https://livemap.ts-mc.net/#"
             + destination.getWorld().getName()
             + ":"
             + destination.getBlockX()

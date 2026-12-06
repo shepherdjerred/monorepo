@@ -12,18 +12,25 @@ handler. The shared cookie uses the apex domain in production. Reduced motion
 disables effects; seasonal themes have no falling particles.
 
 `#storm-theme-root` names its surface with `data-storm-surface`: `forum`
-(the default) keeps XenForo's native chrome, while `docs` and `stats` are
-standalone sites. A standalone root is the site's own `.stormSiteHeader`; it may
-sync locally, shows the forum account when it syncs with the forum, and receives
-scenery, logos, and `theme-color` from the adapter. Standalone sites load
-`styles.css` then `site.css`, which owns the shared `.stormSite*` page frame,
-masthead, navigation, sidebar blocks, footer, compact drawer, and the
-`.stormSkipLink` skip link. `startSiteHeader` from `./site-header` wires that
-header's sticky masthead, menus, and drawer. It publishes the sticky navigation
-height as `--storm-nav-height` on `<html>`, which `site.css` uses as scroll
-padding so focused and linked targets clear the header; `onResize` also reports
-that height for site-specific offsets. The forum allows theme API requests from
-both standalone origins.
+(the default) keeps XenForo's native chrome, while `docs`, `stats`, and
+`livemap` are standalone sites. A standalone root may sync locally or with the
+forum, shows the forum account when it syncs with the forum (dispatching a
+`storm:viewer-loaded` `CustomEvent` with `{ viewer, links }` on `document` on
+each load), and receives `data-theme`, `color-scheme`, scenery variables,
+logos, `theme-color`, and `--storm-*` palette tokens from the adapter. Setting
+`data-storm-effects="off"` on `#storm-theme-root` suppresses falling festival
+particles while still syncing palettes, logos, and preferences.
+
+`docs` and `stats` load `styles.css` then `site.css`, which owns the shared
+`.stormSite*` page frame, fixed scenery backdrop (`body::before`), masthead,
+navigation, sidebar blocks, footer, compact drawer, and the `.stormSkipLink`
+skip link. `livemap` is a full-bleed WebGL canvas and stays out of `site.css`'s
+scenery and page-frame rules. `startSiteHeader` from `./site-header` wires the
+shared header's sticky masthead, menus, and drawer. It publishes the sticky
+navigation height as `--storm-nav-height` on `<html>`, which `site.css` uses as
+scroll padding so focused and linked targets clear the header; `onResize` also
+reports that height for site-specific offsets. The forum allows theme API
+requests from `docs.ts-mc.net`, `stats.ts-mc.net`, and `livemap.ts-mc.net`.
 
 `renderCard` produces deterministic 1200×630 PNGs using Satori, Resvg, local fonts,
 and owned artwork. The public forum endpoint chooses the operator's calendar

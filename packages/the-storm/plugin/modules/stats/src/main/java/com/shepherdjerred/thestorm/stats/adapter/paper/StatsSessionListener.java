@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -36,21 +37,31 @@ public final class StatsSessionListener implements Listener {
   private final StatsService service;
   private final PlayerStateReader stateReader;
   private final Function<Player, Runnable> quitSnapshotPreparer;
+  private final Consumer<@Nullable UUID> presenceChanged;
   private final Map<UUID, String> pendingJoinAddresses = new ConcurrentHashMap<>();
   private final Map<UUID, Runnable> pendingQuitEnrichments = new HashMap<>();
   private final Set<UUID> kickedPlayers = new HashSet<>();
 
   public StatsSessionListener(StatsService service, PlayerStateReader stateReader) {
-    this(service, stateReader, ignored -> () -> {});
+    this(service, stateReader, ignored -> () -> {}, ignored -> {});
   }
 
   public StatsSessionListener(
       StatsService service,
       PlayerStateReader stateReader,
       Function<Player, Runnable> quitSnapshotPreparer) {
+    this(service, stateReader, quitSnapshotPreparer, ignored -> {});
+  }
+
+  public StatsSessionListener(
+      StatsService service,
+      PlayerStateReader stateReader,
+      Function<Player, Runnable> quitSnapshotPreparer,
+      Consumer<@Nullable UUID> presenceChanged) {
     this.service = service;
     this.stateReader = stateReader;
     this.quitSnapshotPreparer = quitSnapshotPreparer;
+    this.presenceChanged = presenceChanged;
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -81,6 +92,7 @@ public final class StatsSessionListener implements Listener {
     kickedPlayers.remove(player.getUniqueId());
     var host = pendingJoinAddresses.remove(player.getUniqueId());
     service.playerJoined(stateReader.joinInput(player, host));
+    presenceChanged.accept(null);
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -145,6 +157,7 @@ public final class StatsSessionListener implements Listener {
         kickedPlayers.remove(uuid) || event.getReason() == PlayerQuitEvent.QuitReason.KICKED;
     service.playerLeft(
         uuid, kicked ? EndReason.KICK : EndReason.DISCONNECT, stateReader.pingOf(player));
+    presenceChanged.accept(uuid);
   }
 
   private void rememberHost(UUID playerUuid, @Nullable String host) {

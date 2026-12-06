@@ -2540,6 +2540,35 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/storm-livemap": {
+      "name": "@shepherdjerred/storm-livemap",
+      "version": "0.1.0",
+      "dependencies": {
+        "@base-ui/react": "catalog:",
+        "@shepherdjerred/loaded": "workspace:*",
+        "@shepherdjerred/storm-theme": "workspace:*",
+        "@tanstack/react-query": "catalog:",
+        "lucide-react": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@shepherdjerred/eslint-config": "workspace:*",
+        "@types/bun": "1.4.5",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@typescript/native": "npm:typescript@7.0.2",
+        "@vitejs/plugin-react": "catalog:",
+        "@vitest/coverage-istanbul": "catalog:",
+        "eslint": "^10.7.0",
+        "jiti": "^2.7.0",
+        "jsdom": "^31.0.1",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/storm-stats": {
       "name": "@shepherdjerred/storm-stats",
       "version": "0.1.0",
@@ -5002,6 +5031,8 @@
     "@shepherdjerred/storm-brain": ["@shepherdjerred/storm-brain@workspace:packages/storm-brain"],
 
     "@shepherdjerred/storm-forum": ["@shepherdjerred/storm-forum@workspace:packages/storm-forum"],
+
+    "@shepherdjerred/storm-livemap": ["@shepherdjerred/storm-livemap@workspace:packages/storm-livemap"],
 
     "@shepherdjerred/storm-stats": ["@shepherdjerred/storm-stats@workspace:packages/storm-stats"],
 

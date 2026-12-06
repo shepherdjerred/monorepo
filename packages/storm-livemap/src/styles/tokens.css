@@ -1,0 +1,65 @@
+:root {
+  /* Immediate Storm Classic Light defaults before storm-theme hydrates */
+  --storm-chrome-bg: #087b68;
+  --storm-chrome-text-color: #ffffff;
+  --storm-chrome-hover-color: #e7f1ef;
+  --storm-accent: #087361;
+  --storm-link-color: #087361;
+  --storm-link-hover-color: #034635;
+  --storm-content-bg: #ffffff;
+  --storm-content-alt-bg: #f4f3f0;
+  --storm-content-highlight-bg: #f0f7f6;
+  --storm-page-bg: #f4f3f0;
+  --storm-text-color: #333333;
+  --storm-text-color-muted: #595959;
+  --storm-text-color-dimmed: #666666;
+  --storm-text-color-emphasized: #1f1f1f;
+  --storm-border-color: #bdbdbd;
+  --storm-border-color-light: #dedede;
+  --storm-border-color-heavy: #757575;
+  --storm-input-bg-color: #ffffff;
+  --storm-input-text-color: #333333;
+  --storm-input-border-color: #757575;
+  --storm-control-color: #087361;
+  --storm-focus-color: #087361;
+  --storm-button-primary-bg: #087361;
+  --storm-button-primary-color: #ffffff;
+  --storm-button-primary-hover-bg: #076555;
+  --storm-selected-item-bg-color: #e4f0ee;
+  --storm-selected-item-color: #087361;
+
+  /* HUD surface & elevation tokens */
+  --hud-radius: 13px;
+  --hud-shadow: 0 10px 30px rgb(0 0 0 / 0.28), 0 1px 3px rgb(0 0 0 / 0.18);
+  --hud-glass-bg: color-mix(in srgb, var(--storm-content-bg) 90%, transparent);
+  --hud-glass-border: color-mix(
+    in srgb,
+    var(--storm-border-color) 72%,
+    transparent
+  );
+  --hud-live-green: #22c55e;
+  --hud-live-fg: #15803d;
+  --hud-live-bg: rgb(34 197 94 / 0.16);
+  --hud-font-sans:
+    "Trebuchet MS", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica,
+    Arial, sans-serif;
+  --hud-font-mono:
+    ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
+  /* Map BlueMap 5.29 built-in CSS theme vars to Storm tokens */
+  --theme-bg: var(--storm-content-bg);
+  --theme-bg-light: var(--storm-content-alt-bg);
+  --theme-bg-hover: var(--storm-selected-item-bg-color);
+  --theme-fg: var(--storm-text-color-emphasized);
+  --theme-fg-light: var(--storm-text-color-muted);
+}
+
+html[data-storm-mode="dark"] {
+  --hud-live-fg: #86efac;
+  --hud-live-bg: rgb(34 197 94 / 0.2);
+}
+
+/* Keep falling seasonal particles off the 3D WebGL canvas on LiveMap */
+html[data-storm-surface="livemap"] .stormEffects {
+  display: none !important;
+}

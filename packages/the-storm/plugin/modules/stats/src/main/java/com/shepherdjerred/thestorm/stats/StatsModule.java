@@ -8,8 +8,10 @@ import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
 import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
+import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublisher;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
+import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCombatListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCommand;
@@ -27,6 +29,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.bukkit.event.HandlerList;
@@ -40,6 +43,7 @@ import org.jspecify.annotations.Nullable;
 public final class StatsModule implements StormModule {
 
   private static final UUID SYSTEM_ACTOR = new UUID(0L, 0L);
+  private static final Duration LIVEMAP_PRESENCE_PERIOD = Duration.ofSeconds(30);
 
   private final Function<String, Optional<String>> environment;
   private final Supplier<GeoIpDatabase> geoIpSupplier;
@@ -128,6 +132,8 @@ public final class StatsModule implements StormModule {
     if (current != null) {
       current.samplerTask().cancel();
       current.flushTask().cancel();
+      current.presenceTask().cancel();
+      current.presenceClose().run();
       current.afkUnsubscribe().run();
       current.funnelUnsubscribe().run();
       HandlerList.unregisterAll(current.sessionListener());
@@ -168,8 +174,10 @@ public final class StatsModule implements StormModule {
             new StatsSampler.Context(server, service, ports, stateReader),
             context.time(),
             context.logger());
+    var presence = startLiveMapPresence(bootstrap);
     var sessionListener =
-        new StatsSessionListener(service, stateReader, sampler::prepareQuitSnapshot);
+        new StatsSessionListener(
+            service, stateReader, sampler::prepareQuitSnapshot, presence.publish());
     var combatListener = new StatsCombatListener(service, stateReader);
     server.getPluginManager().registerEvents(sessionListener, context.plugin());
     server.getPluginManager().registerEvents(combatListener, context.plugin());
@@ -189,13 +197,47 @@ public final class StatsModule implements StormModule {
         service.playerJoined(stateReader.joinInput(online, null));
       }
     }
+    presence.publish().accept(null);
 
     var snapshotPeriod = Duration.ofSeconds(config.snapshotIntervalSeconds());
     var samplerTask =
         context.scheduler().repeatOnMainThread(snapshotPeriod, snapshotPeriod, sampler::sample);
     var flushTask = scheduleFlushTask(bootstrap);
     return new Running(
-        sessionListener, combatListener, afkUnsubscribe, funnelUnsubscribe, samplerTask, flushTask);
+        sessionListener,
+        combatListener,
+        afkUnsubscribe,
+        funnelUnsubscribe,
+        samplerTask,
+        flushTask,
+        presence.task(),
+        presence.close());
+  }
+
+  private static LiveMapPresenceHandle startLiveMapPresence(Bootstrap bootstrap) {
+    if (bootstrap.endpoint().isEmpty()) {
+      return new LiveMapPresenceHandle(ignored -> {}, () -> {}, () -> {});
+    }
+    var context = bootstrap.context();
+    var server = context.plugin().getServer();
+    var endpoint = bootstrap.endpoint().orElseThrow();
+    var publisher = new HttpLiveMapPresencePublisher(endpoint, context.logger());
+    Consumer<@Nullable UUID> publish =
+        excludeUuid -> {
+          var payload =
+              LiveMapPresence.snapshot(
+                  server.getOnlinePlayers(),
+                  excludeUuid,
+                  endpoint.bearerToken(),
+                  context.time().instant());
+          var _ = publisher.publish(payload);
+        };
+    var task =
+        context
+            .scheduler()
+            .repeatOnMainThread(
+                LIVEMAP_PRESENCE_PERIOD, LIVEMAP_PRESENCE_PERIOD, () -> publish.accept(null));
+    return new LiveMapPresenceHandle(publish, task, publisher::close);
   }
 
   private static Cancellable scheduleFlushTask(Bootstrap bootstrap) {
@@ -261,11 +303,16 @@ public final class StatsModule implements StormModule {
       Optional<StatsEndpoint> endpoint,
       StatsService service) {}
 
+  private record LiveMapPresenceHandle(
+      Consumer<@Nullable UUID> publish, Cancellable task, Runnable close) {}
+
   private record Running(
       StatsSessionListener sessionListener,
       StatsCombatListener combatListener,
       Runnable afkUnsubscribe,
       Runnable funnelUnsubscribe,
       Cancellable samplerTask,
-      Cancellable flushTask) {}
+      Cancellable flushTask,
+      Cancellable presenceTask,
+      Runnable presenceClose) {}
 }

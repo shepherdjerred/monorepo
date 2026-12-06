@@ -16,7 +16,7 @@ final class Theme extends \XF\Pub\Controller\AbstractController
         $origin = $this->request->getServer('HTTP_ORIGIN');
         if (!$origin) { return; }
         $host = parse_url($this->options()->boardUrl, PHP_URL_HOST);
-        $allowed = ['https://docs.ts-mc.net', 'https://stats.ts-mc.net', rtrim($this->options()->boardUrl, '/')];
+        $allowed = ['https://docs.ts-mc.net', 'https://stats.ts-mc.net', 'https://livemap.ts-mc.net', rtrim($this->options()->boardUrl, '/')];
         if (in_array($host, ['localhost','127.0.0.1'], true)) {
             $allowed[] = 'http://127.0.0.1:18797';
             $allowed[] = 'http://localhost:18797';
