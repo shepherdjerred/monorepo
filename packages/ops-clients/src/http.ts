@@ -88,7 +88,9 @@ export function serviceBaseUrl(serviceName: string, value: string): string {
     url.username !== "" ||
     url.password !== "" ||
     url.search !== "" ||
-    url.hash !== ""
+    url.hash !== "" ||
+    value.includes("?") ||
+    value.includes("#")
   ) {
     throw new Error(
       `${serviceName} requires an HTTP(S) base URL without credentials, query or fragment`,
@@ -111,9 +113,14 @@ export function createTrpcFetch(
   timeoutMs = 20_000,
 ) {
   return async (input: string | URL, init?: TrpcRequestInit) => {
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal =
+      init?.signal === undefined || init.signal === null
+        ? timeoutSignal
+        : AbortSignal.any([init.signal, timeoutSignal]);
     const response = await fetchImpl(input, {
       ...init,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
     if (!response.ok) {
       await response.body?.cancel();

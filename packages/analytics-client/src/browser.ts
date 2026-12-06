@@ -249,6 +249,7 @@ export function createAnalyticsBrowserClient(
   const transport = createClientTransport(nav, now, options);
 
   let optedOut = optOutDefault;
+  let pendingIdentify: { anonDistinctId: string | undefined } | undefined;
   let destroyed = false;
   let superProperties: AnalyticsProperties = {
     site_key: options.siteKey,
@@ -377,17 +378,28 @@ export function createAnalyticsBrowserClient(
         store.resetSession();
         sessionProperties = {};
         store.setIdentity(distinctId, true);
-        enqueueEvent("$identify");
+        if (optedOut) {
+          pendingIdentify = { anonDistinctId: undefined };
+        } else {
+          pendingIdentify = undefined;
+          enqueueEvent("$identify");
+        }
         return;
       }
       const anonId = store.getDistinctId();
       store.setIdentity(distinctId, true);
-      enqueueEvent("$identify", undefined, undefined, anonId);
+      if (optedOut) {
+        pendingIdentify = { anonDistinctId: anonId };
+      } else {
+        pendingIdentify = undefined;
+        enqueueEvent("$identify", undefined, undefined, anonId);
+      }
     },
     reset: () => {
       if (destroyed) {
         return;
       }
+      pendingIdentify = undefined;
       store.resetIdentity();
       sessionProperties = {};
       if (optOutDefault) {
@@ -399,6 +411,11 @@ export function createAnalyticsBrowserClient(
     getSessionId: () => store.getSessionId(),
     optInCapturing: () => {
       optedOut = false;
+      if (pendingIdentify !== undefined) {
+        const pending = pendingIdentify;
+        pendingIdentify = undefined;
+        enqueueEvent("$identify", undefined, undefined, pending.anonDistinctId);
+      }
     },
     optOutCapturing: () => {
       optedOut = true;

@@ -194,10 +194,10 @@ function buildEventsPageQuery(options: {
 }): string {
   const whereClause =
     options.cursorTs === null
-      ? `timestamp >= parseDateTimeBestEffort('${options.startIso}')`
+      ? `timestamp >= parseDateTime64BestEffort('${options.startIso}', 6)`
       : options.cursorUuid === null
-        ? `timestamp > parseDateTimeBestEffort('${options.cursorTs}')`
-        : `(timestamp > parseDateTimeBestEffort('${options.cursorTs}') OR (timestamp = parseDateTimeBestEffort('${options.cursorTs}') AND toString(uuid) > '${options.cursorUuid}'))`;
+        ? `timestamp > parseDateTime64BestEffort('${options.cursorTs}', 6)`
+        : `(timestamp > parseDateTime64BestEffort('${options.cursorTs}', 6) OR (timestamp = parseDateTime64BestEffort('${options.cursorTs}', 6) AND toString(uuid) > '${options.cursorUuid}'))`;
   return `
       SELECT uuid, event, distinct_id, timestamp, properties
       FROM events
@@ -313,7 +313,7 @@ async function importPinterestWarehouse(options: {
         fetchFn: options.fetchFn,
         apiKey: options.apiKey,
         projectId: options.projectId,
-        query: `SELECT date, campaign_id, impression_1, clickthrough_1, outbound_click_1, spend_in_micro_dollar, total_conversions FROM pinterestads.campaign_analytics ORDER BY date ASC LIMIT 10000`,
+        query: `SELECT date, campaign_id, impression_1, clickthrough_1, outbound_click_1, spend_in_micro_dollar, total_conversions FROM pinterestads.campaign_analytics WHERE date >= toDate(parseDateTimeBestEffort('${options.startIso}')) ORDER BY date DESC LIMIT 10000`,
       }),
     ]);
 

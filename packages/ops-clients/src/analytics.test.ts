@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { AnalyticsClient } from "./analytics.ts";
+import { UpstreamError } from "./http.ts";
 import { fakeFetch, sequence } from "./test-support/fake-fetch.ts";
 
 const SAMPLE_FACET: PostHogFacet = {
@@ -98,9 +99,13 @@ describe("AnalyticsClient", () => {
       fetch,
     });
 
-    await expect(client.opsFacet()).rejects.toThrow(
-      "analytics: response did not match opsFacet schema",
-    );
+    const caught = await client.opsFacet().catch((error: unknown) => error);
+    expect(caught).toBeInstanceOf(UpstreamError);
+    if (caught instanceof UpstreamError) {
+      expect(caught.message).toContain(
+        "analytics: response did not match opsFacet schema",
+      );
+    }
   });
 
   test("surfaces non-2xx responses as body-free UpstreamError", async () => {
@@ -113,14 +118,14 @@ describe("AnalyticsClient", () => {
     });
 
     const caught = await client.opsFacet().catch((error: unknown) => error);
-    expect(caught).toBeInstanceOf(Error);
-    if (caught instanceof Error) {
+    expect(caught).toBeInstanceOf(UpstreamError);
+    if (caught instanceof UpstreamError) {
       expect(caught.message).toContain("analytics: HTTP 503");
       expect(caught.message).not.toContain("sensitive-stack-trace");
     }
   });
 
-  test("rejects baseUrl with credentials or query string", () => {
+  test("rejects baseUrl with credentials, query string, or bare ?/# delimiters", () => {
     expect(
       () =>
         new AnalyticsClient({
@@ -131,6 +136,18 @@ describe("AnalyticsClient", () => {
       () =>
         new AnalyticsClient({
           baseUrl: "http://analytics.internal:7460?foo=bar",
+        }),
+    ).toThrow(/HTTP\(S\) base URL/u);
+    expect(
+      () =>
+        new AnalyticsClient({
+          baseUrl: "http://analytics.internal:7460?",
+        }),
+    ).toThrow(/HTTP\(S\) base URL/u);
+    expect(
+      () =>
+        new AnalyticsClient({
+          baseUrl: "http://analytics.internal:7460#",
         }),
     ).toThrow(/HTTP\(S\) base URL/u);
   });

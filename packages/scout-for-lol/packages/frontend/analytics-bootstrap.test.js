@@ -27,6 +27,7 @@ async function runBootstrap({
   localStorageInitial = {},
   sessionStorageInitial = {},
   cookie = "",
+  navigator = {},
 }) {
   const source = await readFile(
     new URL("public/analytics-bootstrap.js", import.meta.url),
@@ -96,10 +97,12 @@ async function runBootstrap({
 
   vm.runInNewContext(source, {
     Array,
+    Boolean,
     HTMLScriptElement,
     JSON,
     Object,
     document,
+    navigator,
     window,
     decodeURIComponent,
   });
@@ -259,4 +262,41 @@ test("identifies signed-in user after resetting a different persisted account", 
   };
   ctx.insertedScripts[0].onload();
   expect(identified).toEqual(["user-b"]);
+});
+
+test("skips fetching session and loading t.js when DNT or GPC is enabled", async () => {
+  const dntCtx = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: { result: { data: { user: null } } },
+    navigator: { doNotTrack: "1" },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(dntCtx.fetchCalls).toHaveLength(0);
+  expect(dntCtx.insertedScripts).toHaveLength(0);
+
+  const gpcCtx = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: { result: { data: { user: null } } },
+    navigator: { globalPrivacyControl: true },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(gpcCtx.fetchCalls).toHaveLength(0);
+  expect(gpcCtx.insertedScripts).toHaveLength(0);
+});
+
+test("clears ambiguous cookie-only _sj_aid before identifying a signed-in user", async () => {
+  const ctx = await runBootstrap({
+    dataset: DEFAULT_DATASET,
+    sessionPayload: {
+      result: { data: { user: { analyticsUserId: "user-b" } } },
+    },
+    localStorageInitial: {},
+    cookie: "_sj_aid=user-a",
+  });
+
+  await ctx.fetchDone;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(ctx.document.cookie).toContain("_sj_aid=;");
+  expect(ctx.insertedScripts).toHaveLength(1);
 });

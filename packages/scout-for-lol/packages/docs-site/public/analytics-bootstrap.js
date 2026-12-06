@@ -1,4 +1,14 @@
 (function () {
+  var nav = typeof navigator !== "undefined" ? navigator : undefined;
+  var dnt = (nav && nav.doNotTrack) || window.doNotTrack;
+  if (
+    dnt === "1" ||
+    dnt === "yes" ||
+    (nav && nav.globalPrivacyControl === true)
+  ) {
+    return;
+  }
+
   var currentScript = document.currentScript;
   if (!(currentScript instanceof HTMLScriptElement)) return;
 
@@ -127,14 +137,29 @@
     clearGuildSessionProperty();
     var localStorageRef = safeStorage("localStorage");
     var isIdentified = false;
-    var storedId = readCookieValue(ANON_ID_KEY);
+    var cookieId = readCookieValue(ANON_ID_KEY);
+    var localId = null;
     if (localStorageRef) {
       try {
         isIdentified = localStorageRef.getItem(IDENTIFIED_KEY) === "1";
-        if (!storedId) storedId = localStorageRef.getItem(ANON_ID_KEY);
+        localId = localStorageRef.getItem(ANON_ID_KEY);
       } catch {
         isIdentified = false;
       }
+    }
+    var storedId = cookieId || localId;
+    // If the _sj_aid cookie survived without a matching localStorage entry or
+    // identified marker, its provenance is ambiguous and could belong to a
+    // prior signed-in account. Clear before identifying or reusing it.
+    var ambiguousCookieOnly = !isIdentified && Boolean(cookieId) && !localId;
+    if (ambiguousCookieOnly) {
+      if (
+        session.analyticsUserId === null ||
+        cookieId !== session.analyticsUserId
+      ) {
+        clearPersistedIdentity();
+      }
+      return;
     }
     if (!isIdentified) return;
     if (

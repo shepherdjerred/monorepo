@@ -189,7 +189,7 @@ export function createAnalyticsTransport(destination: {
       client.capture({
         distinctId: message.distinctId,
         event: message.event,
-        properties: message.properties,
+        properties: { source: "backend", ...message.properties },
         disableGeoip: message.disableGeoip,
       });
     },

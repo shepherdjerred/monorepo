@@ -10,6 +10,7 @@ const RETIRED_POSTHOG_MARKERS = [
   "j.sjer.red",
   "posthog-js",
   "posthog-node",
+  "window.posthog",
   "/static/array.js",
 ] as const;
 
@@ -426,16 +427,22 @@ if (
 }
 
 // Ensure retired posthog-js / posthog-node packages are removed from Scout and Streambot manifests.
+const PackageManifestSchema = z.looseObject({
+  dependencies: z.record(z.string(), z.string()).optional(),
+});
 for (const manifestPath of [
   "packages/scout-for-lol/packages/app/package.json",
   "packages/scout-for-lol/packages/backend/package.json",
   "packages/streambot/package.json",
 ]) {
-  const manifest = await Bun.file(`${root}/${manifestPath}`).text();
-  assertNoRetiredPostHogMarkers(manifestPath, manifest);
-  if (!manifest.includes('"@shepherdjerred/analytics-client"')) {
+  const manifestText = await Bun.file(`${root}/${manifestPath}`).text();
+  assertNoRetiredPostHogMarkers(manifestPath, manifestText);
+  const manifest = PackageManifestSchema.parse(JSON.parse(manifestText));
+  if (
+    manifest.dependencies?.["@shepherdjerred/analytics-client"] === undefined
+  ) {
     throw new Error(
-      `${manifestPath} must depend on @shepherdjerred/analytics-client`,
+      `${manifestPath} must list @shepherdjerred/analytics-client under dependencies`,
     );
   }
 }

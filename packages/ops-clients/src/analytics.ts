@@ -41,7 +41,15 @@ export class AnalyticsClient {
 
   /** Fetch the full product analytics ops facet in a single in-cluster call. */
   async opsFacet(input?: OpsFacetRequest): Promise<PostHogFacet> {
-    const raw: unknown = await this.#client.opsFacet.query(input);
+    let raw: unknown;
+    try {
+      raw = await this.#client.opsFacet.query(input);
+    } catch (error: unknown) {
+      if (error instanceof Error && error.cause instanceof UpstreamError) {
+        throw error.cause;
+      }
+      throw error;
+    }
     const parsed = PostHogFacetSchema.safeParse(raw);
     if (!parsed.success) {
       throw new UpstreamError(
