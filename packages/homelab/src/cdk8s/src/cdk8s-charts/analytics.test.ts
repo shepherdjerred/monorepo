@@ -43,4 +43,12 @@ test("an activated service renders its dual-listener workload and PostgreSQL clu
   expect(serviceNames).toEqual(
     expect.arrayContaining(["analytics", "analytics-ingest"]),
   );
+  const postgres = manifests.find((manifest) => manifest.kind === "postgresql");
+  expect(postgres).toMatchObject({
+    spec: {
+      users: {
+        analytics: expect.arrayContaining(["createdb", "createrole"]),
+      },
+    },
+  });
 });
