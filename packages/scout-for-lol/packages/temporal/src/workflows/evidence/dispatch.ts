@@ -34,7 +34,10 @@ export async function acknowledgeClientDispatch(
   match: ScoutClientMatchDispatchItem,
   result: {
     readonly outcome:
-      "processed" | "history-queued" | "already-complete" | "terminal-failure";
+      | "processed"
+      | "history-queued"
+      | "already-complete"
+      | "terminal-failure";
     readonly failureType?: string;
   },
 ): Promise<void> {

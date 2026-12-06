@@ -54,7 +54,8 @@ export const ScoutQlSourceSchema = z.enum([
  * index so the engine reads the value from the grouping key it already emits.
  */
 export type ScoutQlOutputExpr =
-  ScoutQlAggregateExpr | { kind: "grouping-ref"; index: number };
+  | ScoutQlAggregateExpr
+  | { kind: "grouping-ref"; index: number };
 
 export const ScoutQlOutputExprSchema: z.ZodType<ScoutQlOutputExpr> = z.union([
   z.object({

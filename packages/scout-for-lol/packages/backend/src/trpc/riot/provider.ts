@@ -23,7 +23,9 @@ export type RiotRsoCredentials = { clientId: string; clientSecret: string };
 export class RiotSignOnError extends Error {
   constructor(
     public readonly reason:
-      "provider-unavailable" | "invalid-proof" | "project-mismatch",
+      | "provider-unavailable"
+      | "invalid-proof"
+      | "project-mismatch",
   ) {
     super(`Riot account linking failed: ${reason}`);
     this.name = "RiotSignOnError";

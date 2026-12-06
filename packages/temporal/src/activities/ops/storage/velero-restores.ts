@@ -9,7 +9,8 @@ const FAILED_RESTORE_PHASES = new Set([
 ]);
 
 type RestoreAssessment =
-  { accepted: true; detail: string } | { accepted: false; detail: string };
+  | { accepted: true; detail: string }
+  | { accepted: false; detail: string };
 
 function supersessionRejection(
   restore: VeleroRestoreStatus,

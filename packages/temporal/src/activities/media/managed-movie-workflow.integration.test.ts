@@ -33,7 +33,8 @@ test.each([
     );
     const environment = await createMovieRoleEnvironment(temporal);
     let fixture:
-      Awaited<ReturnType<typeof createManagedMovieWorkflowFixture>> | undefined;
+      | Awaited<ReturnType<typeof createManagedMovieWorkflowFixture>>
+      | undefined;
     let workflow: Bun.Subprocess | undefined;
     const workers: Worker[] = [];
     const running: Promise<void>[] = [];

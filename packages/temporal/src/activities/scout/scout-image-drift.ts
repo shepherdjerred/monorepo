@@ -391,7 +391,8 @@ export type DiscardShowcaseImageNoiseInput = {
   targetAssetKinds?: readonly string[] | undefined;
   runCommand?: RunCommand | undefined;
   readBaselineBytes?:
-    ((repoDir: string, gitPath: string) => Promise<Uint8Array>) | undefined;
+    | ((repoDir: string, gitPath: string) => Promise<Uint8Array>)
+    | undefined;
 };
 
 type RestoreOptions = ComparePngOptions & {

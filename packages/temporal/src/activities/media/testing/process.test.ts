@@ -132,9 +132,11 @@ test("spawned workflow-worker exits within seconds when its parent stdin pipe cl
   Bun.env["TOOLKIT_TEND_DIR"] = tendDir;
 
   let environment:
-    Awaited<ReturnType<typeof createMovieRoleEnvironment>> | undefined;
+    | Awaited<ReturnType<typeof createMovieRoleEnvironment>>
+    | undefined;
   let workflow:
-    Awaited<ReturnType<typeof startMovieWorkflowWorker>> | undefined;
+    | Awaited<ReturnType<typeof startMovieWorkflowWorker>>
+    | undefined;
 
   try {
     environment = await createMovieRoleEnvironment(temporal);

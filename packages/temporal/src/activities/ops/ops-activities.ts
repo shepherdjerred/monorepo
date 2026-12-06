@@ -184,7 +184,8 @@ function optionalLoki(): LokiClient | undefined {
 }
 
 let cachedOpenPrs:
-  { expiresAtMs: number; promise: Promise<OpenPullRequest[]> } | undefined;
+  | { expiresAtMs: number; promise: Promise<OpenPullRequest[]> }
+  | undefined;
 let cachedMergedPrs30d:
   | {
       bucketKey: number;

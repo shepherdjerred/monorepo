@@ -5,7 +5,8 @@ import { isNoopScript } from "../misc/migration-core.ts";
 export function requiredScriptName(
   script: "build" | "test" | "lint" | "typecheck",
   localNames:
-    { build?: string | undefined; test?: string | undefined } | undefined,
+    | { build?: string | undefined; test?: string | undefined }
+    | undefined,
 ): string {
   return script === "build" || script === "test"
     ? (localNames?.[script] ?? script)

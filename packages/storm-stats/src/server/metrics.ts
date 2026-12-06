@@ -12,7 +12,11 @@ import {
 
 export type ListenerLabel = "public" | "staff" | "ingest";
 export type IngestBatchOutcome =
-  "accepted" | "unauthorized" | "disabled" | "invalid" | "too_large";
+  | "accepted"
+  | "unauthorized"
+  | "disabled"
+  | "invalid"
+  | "too_large";
 
 const KNOWN_EXACT_ROUTES = new Set([
   "/healthz",

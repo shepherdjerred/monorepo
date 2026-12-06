@@ -3,7 +3,13 @@
  */
 
 export type ColorVariant =
-  "green" | "blue" | "purple" | "indigo" | "yellow" | "red" | "gray";
+  | "green"
+  | "blue"
+  | "purple"
+  | "indigo"
+  | "yellow"
+  | "red"
+  | "gray";
 /**
  * Icon/badge background colors with dark mode support
  */

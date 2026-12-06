@@ -136,7 +136,11 @@ export type PendingReplacement = {
  * `failed` are outcomes; in a dry run `refreshed` means it would be.
  */
 export type DedupeRefresh =
-  "not-needed" | "refreshed" | "live" | "disabled" | "failed";
+  | "not-needed"
+  | "refreshed"
+  | "live"
+  | "disabled"
+  | "failed";
 
 export type DedupePassResult = {
   /**

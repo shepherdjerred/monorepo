@@ -16,16 +16,19 @@ export const DOWNLOAD_CONCURRENCY = 8;
 
 export type S3ListOutput = {
   readonly CommonPrefixes?:
-    readonly { readonly Prefix?: string | undefined }[] | undefined;
+    | readonly { readonly Prefix?: string | undefined }[]
+    | undefined;
   readonly Contents?:
-    readonly { readonly Key?: string | undefined }[] | undefined;
+    | readonly { readonly Key?: string | undefined }[]
+    | undefined;
   readonly IsTruncated?: boolean | undefined;
   readonly NextContinuationToken?: string | undefined;
 };
 
 export type S3GetOutput = {
   readonly Body?:
-    { readonly transformToByteArray: () => Promise<Uint8Array> } | undefined;
+    | { readonly transformToByteArray: () => Promise<Uint8Array> }
+    | undefined;
 };
 
 export type LlmArchiveS3Sender = {

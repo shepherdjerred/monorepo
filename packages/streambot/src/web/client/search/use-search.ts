@@ -27,7 +27,12 @@ import {
 type Capabilities = WebRoom["capabilities"];
 
 export type GroupKey =
-  "library" | "songs" | "albums" | "videos" | "live" | "history";
+  | "library"
+  | "songs"
+  | "albums"
+  | "videos"
+  | "live"
+  | "history";
 
 type GroupSpec = {
   readonly key: GroupKey;

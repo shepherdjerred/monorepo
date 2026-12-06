@@ -101,8 +101,8 @@ zero-fills every buffer it consumes.
    pass `{ logger, stagePrefix: "<bot>.voice" }`.
 6. **Session wiring**: construct `VoiceAudioLifecycle` with a rate limiter and
    an `onTurn` that calls `runRealtimeCommandTurn(options, { pcm16k,
-activatedAtMs, assistantAudio: new PacedAssistantSender(transport, …),
-feedbackClips })`, where `options.tools` returns the bot's read-only or
+   activatedAtMs, assistantAudio: new PacedAssistantSender(transport, …),
+   feedbackClips })`, where `options.tools` returns the bot's read-only or
    gated tools and `options.wakePrefixes` matches the trained phrase.
 
 Streambot's production binding is the worked example:

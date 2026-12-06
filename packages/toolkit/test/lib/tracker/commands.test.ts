@@ -769,8 +769,10 @@ test("issue create/update alias --body and --body-file and reject ambiguous or b
 
 test("tRPC client surfaces HTTP status, content-type, sanitized snippet, and mutation read-back warning on non-JSON or non-tRPC responses (AI-630)", async () => {
   let responseMode:
-    "html-502" | "empty-503" | "proxy-json-502" | "truncated-json-502" =
-    "html-502";
+    | "html-502"
+    | "empty-503"
+    | "proxy-json-502"
+    | "truncated-json-502" = "html-502";
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,

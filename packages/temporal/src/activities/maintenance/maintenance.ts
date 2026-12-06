@@ -72,7 +72,9 @@ export type MaintenanceKind =
  * exhaustive `buildMaintenanceCommand` switch.
  */
 export type MaintenanceSubprocessKind =
-  MaintenanceKind | "main-vuln-scan" | "link-rot-scan";
+  | MaintenanceKind
+  | "main-vuln-scan"
+  | "link-rot-scan";
 
 export type MaintenanceCommand = {
   kind: MaintenanceSubprocessKind;

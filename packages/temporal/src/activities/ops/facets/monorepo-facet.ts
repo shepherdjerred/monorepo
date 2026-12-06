@@ -70,7 +70,8 @@ type PackageInventoryItem = {
 };
 
 let cachedWorkspaceInventory:
-  { packages: PackageInventoryItem[]; catalogPinsCount: number } | undefined;
+  | { packages: PackageInventoryItem[]; catalogPinsCount: number }
+  | undefined;
 
 export function clearMonorepoCacheForTests(): void {
   clearDiagnosticsCache();

@@ -18,7 +18,7 @@ Schemas live in [`src/schemas.ts`](src/schemas.ts) and mirror the plugin's
 unknown keys fail with 400 so plugin/brain version skew surfaces loudly.
 
 - `POST /v1/classify` — `{ player, lines }` → `{ offense | null,
-confidence, label, reasoning, model, costMicros }`
+  confidence, label, reasoning, model, costMicros }`
 - `POST /v1/moderate` — the versioned
   [content contract](contracts/content-moderation.json). Every text window is
   screened with its visible author name, including ordinary messages without caps
@@ -28,8 +28,8 @@ confidence, label, reasoning, model, costMicros }`
   cost. Provider errors never become approvals. Native gameplay violence is judged
   in context, and a link alone is not advertising. Raw prompts are not logged.
 - `POST /v1/triage` — `{ ticket, comments, reporterHistory, reporterBanned,
-reporterRecentChat }` → `{ priorityId, confidence, duplicates, evidence,
-draftReply, resolve, resolutionNote, model, costMicros }`
+  reporterRecentChat }` → `{ priorityId, confidence, duplicates, evidence,
+  draftReply, resolve, resolutionNote, model, costMicros }`
 - `POST /v1/welcome` — `{ player, onlinePlayers, isRejoin, recentWelcomes }` →
   `{ message, model, costMicros }` (casual Global welcome for new players during
   waking-hours host presence)

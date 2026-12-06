@@ -286,7 +286,8 @@ async function renderByKind(
   options: {
     postmatchMode: ScoutPostmatchRenderMode;
     presentation:
-      { guildId: DiscordGuildId; clashEnabled: boolean } | undefined;
+      | { guildId: DiscordGuildId; clashEnabled: boolean }
+      | undefined;
   },
 ): Promise<ScoutNotificationRenderEvidence> {
   switch (kind) {

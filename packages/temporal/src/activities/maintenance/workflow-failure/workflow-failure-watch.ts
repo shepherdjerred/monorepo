@@ -166,7 +166,8 @@ type CheckpointProgressOptions = {
   lookbackSince: Date;
   detailedAlertsConsumed: number;
   onCheckpoint:
-    ((checkpoint: WorkflowFailureWatchCheckpoint) => void) | undefined;
+    | ((checkpoint: WorkflowFailureWatchCheckpoint) => void)
+    | undefined;
 };
 
 type PostFailureBatchOptions = {
@@ -312,7 +313,8 @@ type AdvanceRecoveryCheckpointInput = {
   checkpointBlocked: boolean;
   checkpoint: WorkflowFailureWatchCheckpoint | undefined;
   onCheckpoint:
-    ((checkpoint: WorkflowFailureWatchCheckpoint) => void) | undefined;
+    | ((checkpoint: WorkflowFailureWatchCheckpoint) => void)
+    | undefined;
   lookbackSince: Date;
   detailedAlertsConsumed: number;
   overflow?: WorkflowFailureOverflowSummary;

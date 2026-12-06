@@ -23,7 +23,8 @@ test("native source outbox executes matching on the real Network worker and repl
   const directory = await mkdtemp(path.join(tmpdir(), "media-feed-worker-"));
   const environment = await createMovieRoleEnvironment(temporal);
   let fixture:
-    Awaited<ReturnType<typeof createProviderFeedWorkerFixture>> | undefined;
+    | Awaited<ReturnType<typeof createProviderFeedWorkerFixture>>
+    | undefined;
   let workflow: Bun.Subprocess | undefined;
   let network: Worker | undefined;
   let running: Promise<void> | undefined;

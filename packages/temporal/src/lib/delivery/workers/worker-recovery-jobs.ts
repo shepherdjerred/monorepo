@@ -42,7 +42,8 @@ export type RecoveryJobReader = {
 export function recoveryJobReader(
   config: KubeConfig,
   namespace:
-    "delivery-worker-jobs" | "delivery-platform-jobs" = "delivery-worker-jobs",
+    | "delivery-worker-jobs"
+    | "delivery-platform-jobs" = "delivery-worker-jobs",
 ): RecoveryJobReader {
   const batch = config.makeApiClient(BatchV1Api),
     core = config.makeApiClient(CoreV1Api);

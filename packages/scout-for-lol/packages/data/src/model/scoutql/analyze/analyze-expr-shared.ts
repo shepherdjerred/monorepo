@@ -37,7 +37,11 @@ export type ScoutQlExprType =
   | "unknown";
 
 export type ScoutQlExprClause =
-  "select" | "where" | "filter" | "group" | "having";
+  | "select"
+  | "where"
+  | "filter"
+  | "group"
+  | "having";
 
 export type ExprTypingContext = {
   catalog: SourceCatalog | undefined;

@@ -19,7 +19,13 @@ const DEPENDENCY_FIELDS = new Set([
 ]);
 
 export type BundleLane =
-  "bun" | "report" | "cargo" | "go" | "python" | "dotnet" | "repo";
+  | "bun"
+  | "report"
+  | "cargo"
+  | "go"
+  | "python"
+  | "dotnet"
+  | "repo";
 
 export function isSafeBundlePath(file: string): boolean {
   return (

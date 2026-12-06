@@ -56,7 +56,11 @@ export type SerializedLogError = {
 };
 
 type SerializedLogErrorCause =
-  SerializedLogError | string | number | boolean | null;
+  | SerializedLogError
+  | string
+  | number
+  | boolean
+  | null;
 
 const PrimitiveCauseSchema = z.union([
   z.string(),

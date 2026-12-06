@@ -243,7 +243,10 @@ async function runCodexSdk(
 
 function packageChangelog(
   packageName:
-    "astro-opengraph-images" | "webring" | "helm-types" | "home-assistant",
+    | "astro-opengraph-images"
+    | "webring"
+    | "helm-types"
+    | "home-assistant",
 ): string {
   switch (packageName) {
     case "astro-opengraph-images":

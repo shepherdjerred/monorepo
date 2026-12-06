@@ -43,7 +43,11 @@ export type MaintenanceCandidate = {
  * ahead of it, `failed` means the check could not run.
  */
 export type QueueCheck =
-  "waiting" | "not-queued" | "canceled" | "uncertain" | "failed";
+  | "waiting"
+  | "not-queued"
+  | "canceled"
+  | "uncertain"
+  | "failed";
 export type MaintenanceRequest = MaintenanceCandidate & {
   requestId: string;
   pipeline: number | null;

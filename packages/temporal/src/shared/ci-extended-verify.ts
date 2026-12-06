@@ -44,7 +44,10 @@ export type ExtendedVerifySubmission =
   | { kind: "skipped"; reason: "disabled" };
 
 export type CiExtendedVerifySkipReason =
-  "disabled" | "no-verified-source" | "deferred" | "superseded";
+  | "disabled"
+  | "no-verified-source"
+  | "deferred"
+  | "superseded";
 
 export type CiExtendedVerifyResult =
   | {

@@ -7,7 +7,8 @@ import {
 import { z } from "zod/v4";
 
 type PromotionSettingsFlag =
-  "the-storm-promotion-settings" | "the-storm-reddit-outreach-settings";
+  | "the-storm-promotion-settings"
+  | "the-storm-reddit-outreach-settings";
 
 export function promotionFlagSource(
   targetingKey: string,

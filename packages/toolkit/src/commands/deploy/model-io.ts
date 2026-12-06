@@ -28,11 +28,14 @@ export type RetireMainGuardDeps = {
   readonly findRepoRoot?: (() => Promise<string | null>) | undefined;
   readonly fetchOriginMain?: (() => Promise<boolean>) | undefined;
   readonly readGitObject?:
-    ((spec: string, cwd: string) => Promise<string | null>) | undefined;
+    | ((spec: string, cwd: string) => Promise<string | null>)
+    | undefined;
   readonly latestCatalogCommitOnMain?:
-    ((cwd: string) => Promise<string | null>) | undefined;
+    | ((cwd: string) => Promise<string | null>)
+    | undefined;
   readonly isCommitAncestor?:
-    ((ancestor: string, descendant: string) => Promise<boolean>) | undefined;
+    | ((ancestor: string, descendant: string) => Promise<boolean>)
+    | undefined;
   readonly listMainPipelines?:
     | ((
         removalCommit: string,

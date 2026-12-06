@@ -11,7 +11,12 @@ import type {
  */
 
 export type ScoutQlColumnType =
-  "varchar" | "integer" | "bigint" | "double" | "boolean" | "timestamp";
+  | "varchar"
+  | "integer"
+  | "bigint"
+  | "double"
+  | "boolean"
+  | "timestamp";
 
 export type ScoutQlColumnContexts = {
   /** Usable inside SELECT expressions (aggregate arguments, echoes). */

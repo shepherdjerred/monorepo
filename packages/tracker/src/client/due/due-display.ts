@@ -77,7 +77,12 @@ export const dueFullLabel = (due: CalendarDay) =>
   fullDate.format(displayDate(due));
 
 export type DueBucket =
-  "overdue" | "today" | "week" | "later" | "none" | "past";
+  | "overdue"
+  | "today"
+  | "week"
+  | "later"
+  | "none"
+  | "past";
 
 export const dueBucketLabels: Record<DueBucket, string> = {
   past: "Earlier",

@@ -44,7 +44,8 @@ const RedditPostsQuery = z.strictObject({
 export function startPromotionStatusServer(token: string) {
   const store = promotionStore();
   let cached:
-    Awaited<ReturnType<typeof readProductionPromotionStatus>> | undefined;
+    | Awaited<ReturnType<typeof readProductionPromotionStatus>>
+    | undefined;
   let readAt = 0;
   let pending:
     | Promise<Awaited<ReturnType<typeof readProductionPromotionStatus>>>

@@ -54,7 +54,8 @@ type OwnerRead = (
   closedAt: string | null;
 }>;
 type ResolutionEvidence =
-  PromotionAbsenceEvidence | PromotionBumpReceiptEvidence;
+  | PromotionAbsenceEvidence
+  | PromotionBumpReceiptEvidence;
 type ResolutionInput = {
   request: unknown;
   namespace: string;

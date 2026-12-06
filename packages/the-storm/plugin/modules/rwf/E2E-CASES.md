@@ -76,7 +76,7 @@ of the two; the rest still wait for a suite.
    blocks back; the restart path is not.
 3. `/rwf admin repair` between matches reports an intact map and lobby, or
    re-pastes a damaged one. **Proven**: on the intact yard it reports `Map training-yard
-is intact.` with no paste logged, and after the edits above it pastes once
+   is intact.` with no paste logged, and after the edits above it pastes once
    and reports intact again, with the lobby still ready.
 4. Game rules hold: no mob spawning, no fire spread, time and weather frozen,
    no death messages, immediate respawn, no advancement messages, TNT does not
@@ -175,7 +175,7 @@ is intact.` with no paste logged, and after the edits above it pastes once
     head is paid in full again (`WIN` 3 or `LOSE` 1, `PAID` the same), while
     the first match's loser never turns theirs: their row is `AFK`, owes -2 and
     is `PAID` -1 (all they held), they are told `2 credits were taken for being
-AFK.` and earn nothing; every player's credits end at the sum of both
+    AFK.` and earn nothing; every player's credits end at the sum of both
     matches and their crystals at the starting balance.
 18. `plugins/TheStorm/rwf-recordings/yyyy/MM/dd/<matchId>.rwfrec.gz` decodes
     with `RecordCodec`, names nobody, and holds human frames and input rows
@@ -220,7 +220,7 @@ AFK.` and earn nothing; every player's credits end at the sum of both
     following each fighter; it pays nobody, writes a recording and bot stats,
     and the next lobby fills bots only once a human joins. **Proven** with
     `/rwf admin showcase 8`: one watcher follows a bot with `/rwf spectate
-next`, the bots-only match outlives the no-humans abort and ends with a
+    next`, the bots-only match outlives the no-humans abort and ends with a
     winner, `rwf_match` records 0 humans and 8 bots with no player rows, the
     recording's roster is all bots, all eight personalities are rated, the
     next lobby has no bots, and `/rwf leave` restores the watcher; following
@@ -317,7 +317,7 @@ join, and gives Red Warfare credits with `/eco give <player> <n> rwf_credits`.
 37. This week's free kits are listed and credits buy a kit for good.
     **Proven**: `/rwf rotation` names four kits; `/rwf credits` reads 0, then
     400 after the grant; `/rwf buy explosive` answers `Purchased kit Explosive
-for 150 credits!` and `/rwf credits` reads 250; `rwf_kit_owned` holds one
+    for 150 credits!` and `/rwf credits` reads 250; `rwf_kit_owned` holds one
     `explosive` row with source `PURCHASE`; and `/rwf kit explosive` hands out
     the RPGs in slot 2 and the grenades in slot 3.
 38. One kit ability from each batch works in a live match. **Proven** over two

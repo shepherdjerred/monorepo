@@ -43,7 +43,8 @@ test("native failed movie root and child resume through a real same-choice retry
   );
   const environment = await createMovieRoleEnvironment(temporal);
   let fixture:
-    Awaited<ReturnType<typeof createMovieRetryWorkflowFixture>> | undefined;
+    | Awaited<ReturnType<typeof createMovieRetryWorkflowFixture>>
+    | undefined;
   let workflow: Bun.Subprocess | undefined;
   const workers: Worker[] = [];
   const running: Promise<void>[] = [];

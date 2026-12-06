@@ -198,7 +198,10 @@ export function currentDatabaseOwner(now = Date.now()): DatabaseOwner {
 }
 
 export type OwnerProcessState =
-  "foreign-host" | "alive" | "start-unknown" | "gone";
+  | "foreign-host"
+  | "alive"
+  | "start-unknown"
+  | "gone";
 
 /**
  * Whether the recorded owner process has provably exited: same host, and the

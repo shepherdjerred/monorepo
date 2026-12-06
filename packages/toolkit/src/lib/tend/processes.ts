@@ -143,7 +143,8 @@ async function classifyOrphanProcess(options: {
   readonly mcDaemonLive: boolean;
   readonly probePort: TcpPortProbe;
   readonly sessionCheck?:
-    ((sessionPath: string) => Promise<boolean>) | undefined;
+    | ((sessionPath: string) => Promise<boolean>)
+    | undefined;
 }): Promise<{ readonly kind: string; readonly reason: string } | null> {
   const { proc } = options;
   const hay = `${proc.command} ${proc.args}`;

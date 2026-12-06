@@ -63,7 +63,7 @@ live provider + S3 credentials, so it must never be reachable off-host. Typechec
    `http://127.0.0.1:8787/webhook?secret=<SPIKE_WEBHOOK_SECRET>`, event
    "new-message". (BlueBubbles runs on this same Mac, so loopback reaches it.)
 3. `SPIKE_BB_URL=… SPIKE_BB_PASSWORD=… SPIKE_BB_ALLOW=<your imessage handle> \
- SPIKE_WEBHOOK_SECRET=… SPIKE_PROVIDER=claude <spike-a env> bun src/spike-b-daemon.ts`
+    SPIKE_WEBHOOK_SECRET=… SPIKE_PROVIDER=claude <spike-a env> bun src/spike-b-daemon.ts`
 4. Text yourself from another device; expect an agent reply, and a second text
    should resume the same session (codeword recall).
 

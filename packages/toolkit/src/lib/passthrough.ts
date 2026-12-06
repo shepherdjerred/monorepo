@@ -28,7 +28,8 @@ type DefaultArgument = {
   readonly overrideEnvironment?: readonly string[] | undefined;
   readonly skipWhenFirstArgumentIs?: readonly string[] | undefined;
   readonly whenEnvironment?:
-    ((env: Record<string, string | undefined>) => boolean) | undefined;
+    | ((env: Record<string, string | undefined>) => boolean)
+    | undefined;
   readonly position?: "prepend" | "append" | undefined;
 };
 

@@ -236,7 +236,8 @@ export async function sweepLeases(options: {
   readonly apply: boolean;
   readonly pinchtab?: PinchtabClientOptions | undefined;
   readonly reapPinchtab?:
-    ((target: string) => Promise<PinchtabLeaseTeardownResult>) | undefined;
+    | ((target: string) => Promise<PinchtabLeaseTeardownResult>)
+    | undefined;
 }): Promise<{
   readonly sweep: SurfaceSweepResult;
   readonly classified: readonly ClassifiedLease[];

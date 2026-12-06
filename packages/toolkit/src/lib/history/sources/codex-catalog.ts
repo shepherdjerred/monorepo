@@ -18,7 +18,8 @@ import type { HistoryDocument, HistoryMessage } from "#lib/history/types.ts";
  */
 export function codexCatalogMessages(
   document:
-    Pick<HistoryDocument, "title" | "toolOutputText" | "updatedAt"> | undefined,
+    | Pick<HistoryDocument, "title" | "toolOutputText" | "updatedAt">
+    | undefined,
 ): readonly HistoryMessage[] {
   if (document === undefined) {
     return [];

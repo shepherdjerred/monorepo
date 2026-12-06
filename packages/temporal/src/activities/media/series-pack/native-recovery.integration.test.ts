@@ -25,13 +25,16 @@ type Fixture = Awaited<
 let fixture: Fixture | undefined;
 let fixtureClose: (() => Promise<void>) | undefined;
 let prerequisite:
-  ReturnType<typeof createNativeRecoveryPrerequisiteV1> | undefined;
+  | ReturnType<typeof createNativeRecoveryPrerequisiteV1>
+  | undefined;
 let baseline: Awaited<ReturnType<Fixture["evidence"]>> | undefined;
 let interrupted: Awaited<Fixture["interrupted"]> | undefined;
 let recovered:
-  Awaited<ReturnType<typeof runNativeSeriesPackRecoveryV1>> | undefined;
+  | Awaited<ReturnType<typeof runNativeSeriesPackRecoveryV1>>
+  | undefined;
 let sourceRole:
-  ReturnType<typeof createNativeSeriesPackSourceRoleV1> | undefined;
+  | ReturnType<typeof createNativeSeriesPackSourceRoleV1>
+  | undefined;
 const recoveryRoles: ReturnType<typeof createNativeSeriesPackRecoveryRoleV1>[] =
   [];
 const totalStartedAt = performance.now();

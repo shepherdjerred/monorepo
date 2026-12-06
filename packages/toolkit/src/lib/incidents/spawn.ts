@@ -33,7 +33,8 @@ export type RepoLocation = {
 };
 
 export type SpawnOutcome =
-  { readonly ok: true } | { readonly ok: false; readonly error: string };
+  | { readonly ok: true }
+  | { readonly ok: false; readonly error: string };
 
 export type Spawner = (request: SpawnRequest) => Promise<SpawnOutcome>;
 

@@ -5,7 +5,11 @@ import {
 } from "@shepherdjerred/console-ui";
 
 export type ShortcutGroup =
-  "General" | "Navigation" | "Issue" | "Selection" | "Editor";
+  | "General"
+  | "Navigation"
+  | "Issue"
+  | "Selection"
+  | "Editor";
 
 export type Shortcut = {
   /** The shell action it runs; its name is also its palette hint lookup. */

@@ -5,7 +5,8 @@ import { PersonInitial } from "#src/domain/profile/person-initial.tsx";
 import { Spark } from "./spark.tsx";
 
 export type StickerWho =
-  { person: string; you?: boolean } | { champion: string | number };
+  | { person: string; you?: boolean }
+  | { champion: string | number };
 
 export type StickerProps = {
   /** The award: "Biggest climb". */

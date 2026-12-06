@@ -130,7 +130,8 @@ export type ScoutAttestedUnsupportedQueueNotice = {
 
 /** A post-match intent delivers a report, or the notice for an unsupported queue. */
 export type ScoutAttestedPostmatchArtifact =
-  ScoutAttestedReportArtifact | ScoutAttestedUnsupportedQueueNotice;
+  | ScoutAttestedReportArtifact
+  | ScoutAttestedUnsupportedQueueNotice;
 
 /** The post-match report the render attested, bytes verified. */
 export type ScoutAttestedReportArtifact = {

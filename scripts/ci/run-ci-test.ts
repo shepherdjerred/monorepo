@@ -239,8 +239,7 @@ export async function runSelectedTestSteps(options: {
   readonly tier: TestTier;
   readonly steps: readonly SelectedStep[];
   readonly executeStep: (entry: SelectedStep) => Promise<StepResult>;
-  readonly logError?:
-    ((message: string, ...args: unknown[]) => void) | undefined;
+  readonly logError?: (message: string, ...args: unknown[]) => void;
 }): Promise<number> {
   const logError = options.logError ?? console.error;
   const failedSteps: { readonly name: string; readonly exitCode: number }[] =

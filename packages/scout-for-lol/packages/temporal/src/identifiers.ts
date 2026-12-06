@@ -199,7 +199,8 @@ export function scoutPreRenameActivityType(name: string): string {
  * id (SJ-205); that limitation is gone, and so is the one-shot behaviour.
  */
 export type ScoutReusePolicy =
-  "ALLOW_DUPLICATE" | "ALLOW_DUPLICATE_FAILED_ONLY";
+  | "ALLOW_DUPLICATE"
+  | "ALLOW_DUPLICATE_FAILED_ONLY";
 
 export const SCOUT_REDRIVABLE_WORKFLOW_NAMES = [
   SCOUT_WORKFLOW_NAMES.matchProcessing,

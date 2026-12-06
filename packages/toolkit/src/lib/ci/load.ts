@@ -52,7 +52,8 @@ const MetricsSchema = z.object({
 });
 export type Metric = z.infer<typeof MetricsSchema>["data"]["result"][number];
 export type LoadSection<T> =
-  { available: true; data: T } | { available: false; error: string };
+  | { available: true; data: T }
+  | { available: false; error: string };
 
 export async function section<T>(
   read: () => Promise<T>,

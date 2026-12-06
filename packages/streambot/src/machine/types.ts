@@ -42,7 +42,10 @@ export type PipelineMode = "hw" | "hw-upload" | "sw";
 
 /** Why a crash-recovery retry (or give-up) happened — drives the user-facing announcement. */
 export type CrashReason =
-  "crash" | "ended-short" | "stall" | "provider-session";
+  | "crash"
+  | "ended-short"
+  | "stall"
+  | "provider-session";
 
 /**
  * One-shot notice that a stream segment died and what the machine did about it. The status

@@ -68,7 +68,8 @@ test.each([
     const directory = await mkdtemp(path.join(tmpdir(), "media-movie-role-"));
     const environment = await createMovieRoleEnvironment(temporal);
     let fixture:
-      Awaited<ReturnType<typeof createMovieWorkflowFixture>> | undefined;
+      | Awaited<ReturnType<typeof createMovieWorkflowFixture>>
+      | undefined;
     let workflow: Bun.Subprocess | undefined;
     const workers: Worker[] = [];
     const running: Promise<void>[] = [];

@@ -95,7 +95,8 @@ export async function* parseSse(
 }
 
 export type LiveEvent =
-  { type: "open" } | { type: "message"; message: LiveMessage };
+  | { type: "open" }
+  | { type: "message"; message: LiveMessage };
 
 export type LiveScope = { board?: string; artifact?: string };
 

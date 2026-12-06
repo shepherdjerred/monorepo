@@ -125,13 +125,15 @@ export type ReadThroughQuotaCallbacks =
   | ((error: GitHubRateLimitError, resumeAt: number) => void)
   | {
       rateLimited?:
-        ((error: GitHubRateLimitError, resumeAt: number) => void) | undefined;
+        | ((error: GitHubRateLimitError, resumeAt: number) => void)
+        | undefined;
       transientError?: ((error: unknown, attempt: number) => void) | undefined;
     };
 
 function normalizeQuotaCallbacks(callbacks?: ReadThroughQuotaCallbacks): {
   rateLimited?:
-    ((error: GitHubRateLimitError, resumeAt: number) => void) | undefined;
+    | ((error: GitHubRateLimitError, resumeAt: number) => void)
+    | undefined;
   transientError?: ((error: unknown, attempt: number) => void) | undefined;
 } {
   if (callbacks === undefined) {
@@ -182,7 +184,8 @@ async function handleQuotaReadError(options: {
   signal: AbortSignal;
   deadline: number | null;
   rateLimited?:
-    ((error: GitHubRateLimitError, resumeAt: number) => void) | undefined;
+    | ((error: GitHubRateLimitError, resumeAt: number) => void)
+    | undefined;
   transientError?: ((error: unknown, attempt: number) => void) | undefined;
 }): Promise<{ step: "retry" | "timeout"; transientAttempts: number }> {
   const { error, transientAttempts, signal, deadline } = options;

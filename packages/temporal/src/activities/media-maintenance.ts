@@ -10,7 +10,8 @@ import {
 } from "@shepherdjerred/media/automation/plex-exclusion";
 
 let networkRuntime:
-  ReturnType<typeof createPlexExclusionNetworkRuntime> | undefined;
+  | ReturnType<typeof createPlexExclusionNetworkRuntime>
+  | undefined;
 let fileRuntime: ReturnType<typeof createPlexExclusionFileRuntime> | undefined;
 function checkpoint(): Promise<void> {
   if (Context.current().cancellationSignal.aborted)

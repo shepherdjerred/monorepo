@@ -5,7 +5,8 @@ import { z } from "zod";
 export const TemporalReplayNamespaceSchema = z.enum(["dev", "beta", "prod"]);
 
 export type TemporalReplayTarget =
-  string | { readonly workflowId: string; readonly runId: string };
+  | string
+  | { readonly workflowId: string; readonly runId: string };
 
 /** Keep distinct executions of a continued Workflow; never collapse by ID. */
 export function parseTemporalReplayTargets(

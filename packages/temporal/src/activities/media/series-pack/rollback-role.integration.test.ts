@@ -26,7 +26,8 @@ type Fixture = Awaited<
   ReturnType<typeof createPerEpisodeRollbackRoleFixtureV1>
 >;
 let ownedEnvironment:
-  Awaited<ReturnType<typeof createMovieRoleEnvironment>> | undefined;
+  | Awaited<ReturnType<typeof createMovieRoleEnvironment>>
+  | undefined;
 let ownedDirectory: string | undefined;
 let fixture: Fixture | undefined;
 let workflow: Bun.Subprocess | undefined;

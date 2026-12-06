@@ -23,7 +23,8 @@ export type ResolveLefthookOptions = {
   readonly platform?: NodeJS.Platform | undefined;
   readonly resolveToplevel?: ((cwd: string) => string | undefined) | undefined;
   readonly fileExists?:
-    ((candidate: string) => Promise<boolean> | boolean) | undefined;
+    | ((candidate: string) => Promise<boolean> | boolean)
+    | undefined;
   readonly which?: ((binary: string) => string | null) | undefined;
 };
 
@@ -61,7 +62,8 @@ export async function resolveWorktreeLefthookBinary(
 export type RunLefthookOptions = ResolveLefthookOptions & {
   readonly writeStderr?: ((message: string) => void) | undefined;
   readonly spawnBinary?:
-    ((binary: string, args: readonly string[]) => Promise<number>) | undefined;
+    | ((binary: string, args: readonly string[]) => Promise<number>)
+    | undefined;
 };
 
 async function defaultSpawnBinary(

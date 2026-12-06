@@ -34,7 +34,8 @@ export async function acquireTendRunLock(options: {
   readonly platform?: NodeJS.Platform | undefined;
   readonly isPidAlive?: ((pid: number) => boolean) | undefined;
   readonly readPidStart?:
-    ((pid: number) => Promise<string | undefined>) | undefined;
+    | ((pid: number) => Promise<string | undefined>)
+    | undefined;
 }): Promise<() => Promise<void>> {
   const paths = options.paths ?? resolveTendPaths();
   const ownerPid = options.ownerPid ?? process.pid;

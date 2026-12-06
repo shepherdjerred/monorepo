@@ -37,7 +37,8 @@ const voteKeys = new Set(["actor-votes"]);
 type LiveFrame = { event: string; data: unknown };
 
 type ParsedFrame =
-  { ok: true; message: LiveMessage } | { ok: false; reason: string };
+  | { ok: true; message: LiveMessage }
+  | { ok: false; reason: string };
 
 /** Read one frame against the wire contract. */
 export function parseFrame(frame: LiveFrame): ParsedFrame {

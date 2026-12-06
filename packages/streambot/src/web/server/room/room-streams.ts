@@ -31,7 +31,10 @@ export const MAX_STREAMS_PER_SESSION = 4;
 export const MAX_STREAMS_TOTAL = 200;
 
 type TerminalCode =
-  "unauthorized" | "guild_denied" | "feature_disabled" | "unavailable";
+  | "unauthorized"
+  | "guild_denied"
+  | "feature_disabled"
+  | "unavailable";
 
 /** The closed `error` event code and metric reason for a failed re-check or build. */
 function terminalFor(error: unknown): {

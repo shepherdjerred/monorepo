@@ -75,7 +75,8 @@ export type TvCuratorDeps = {
   readonly plexMetadata?: LibraryMetadataProvider | undefined;
   readonly searchYoutube?: SearchFn | undefined;
   readonly discovery?:
-    { readonly searchYoutube?: SearchFn | undefined } | undefined;
+    | { readonly searchYoutube?: SearchFn | undefined }
+    | undefined;
   readonly ytDlpPath?: string | undefined;
   readonly fetchMix?: ((i: MixArg) => Promise<YtList>) | undefined;
   readonly openAiApiKey?: string | undefined;

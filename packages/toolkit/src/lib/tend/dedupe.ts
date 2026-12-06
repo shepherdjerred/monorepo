@@ -81,7 +81,8 @@ export type SweepDedupeOptions = {
   readonly probes?: FileProbes | undefined;
   /** Device a directory is on; replaced in tests to stand in for a volume. */
   readonly deviceOf?:
-    ((directory: string) => Promise<number | null>) | undefined;
+    | ((directory: string) => Promise<number | null>)
+    | undefined;
   readonly selfCwd?: string | undefined;
   readonly nowMs?: number | undefined;
 };

@@ -80,7 +80,11 @@ type GoalComplexityInput =
     }
   | {
       readonly kind:
-        "count" | "sum" | "maximum" | "consecutive_streak" | "distinct";
+        | "count"
+        | "sum"
+        | "maximum"
+        | "consecutive_streak"
+        | "distinct";
     };
 
 export function predicateComplexity(

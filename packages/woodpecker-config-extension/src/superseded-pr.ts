@@ -149,7 +149,8 @@ export async function cancelSupersededPr(
 
 export async function cleanupSupersededPr(
   cancel:
-    ((repoId: number, pipeline: Pipeline) => Promise<unknown>) | undefined,
+    | ((repoId: number, pipeline: Pipeline) => Promise<unknown>)
+    | undefined,
   repoId: number,
   pipeline: Pipeline,
   credentialless = false,

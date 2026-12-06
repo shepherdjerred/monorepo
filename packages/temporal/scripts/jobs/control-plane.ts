@@ -109,7 +109,8 @@ export async function run(request: DeliveryJobRequest) {
   );
   let journal: DispatchBarrier | undefined;
   let replay:
-    Awaited<ReturnType<typeof replayControlPlaneCandidate>> | undefined;
+    | Awaited<ReturnType<typeof replayControlPlaneCandidate>>
+    | undefined;
   try {
     return await runControlPlaneUpgrade(
       frozen,

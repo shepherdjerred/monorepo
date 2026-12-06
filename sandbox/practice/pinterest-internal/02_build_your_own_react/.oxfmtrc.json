@@ -16,20 +16,5 @@
         "printWidth": 80
       }
     }
-  ],
-  "ignorePatterns": [
-    "38.tsx",
-    "39.tsx",
-    "40.tsx",
-    "41.tsx",
-    "42.tsx",
-    "43.tsx",
-    "44.tsx",
-    "45.tsx",
-    "46.tsx",
-    "47.tsx",
-    "48.tsx",
-    "49.tsx",
-    "50.tsx"
   ]
 }
