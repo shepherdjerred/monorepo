@@ -6,7 +6,7 @@
   },
   "scripts": {
     "build:storybook-site": "bun run scripts/build-storybook-site.ts",
-    "format": "cd ../.. && prettier --check packages/scout-for-lol",
+    "format": "cd ../.. && oxfmt --check packages/scout-for-lol",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run ./scripts/**/*.test.ts ./src/**/*.test.ts",
     "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage --coverage.exclude='packages/**' scripts/dev/dev-lake-seed.test.ts scripts/dev/dev-web.test.ts scripts/install-pkgs.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
     "lint": "eslint scripts src --max-warnings=0",
@@ -36,7 +36,7 @@
     "bun-types": "1.4.5",
     "eslint": "^10.7.0",
     "jiti": "^2.7.0",
-    "prettier": "^3.9.9",
+    "oxfmt": "catalog:",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"
   },

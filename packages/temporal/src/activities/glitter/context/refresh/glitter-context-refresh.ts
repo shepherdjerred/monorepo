@@ -148,7 +148,7 @@ async function validateRefreshClone(repoDir: string): Promise<void> {
   const packageDir = `${repoDir}/${PACKAGE_PATH}`;
   await runCommand(["bun", "run", "scripts/generate.ts"], { cwd: packageDir });
   await runCommand(
-    ["bunx", "prettier", "--write", "data", "src/generated-data.ts"],
+    ["bunx", "oxfmt", "--write", "data", "src/generated-data.ts"],
     {
       cwd: packageDir,
     },

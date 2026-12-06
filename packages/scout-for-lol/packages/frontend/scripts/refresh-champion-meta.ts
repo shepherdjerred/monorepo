@@ -19,7 +19,7 @@ import {
  *   bun run scripts/refresh-champion-meta.ts --origin ... --output <path> --snapshot-dir <absolute .../champion-meta>
  *
  * `--output` is the single-file snapshot `meta/v1` consumers read, formatted
- * with the repository's pinned Prettier so a re-run over unchanged API data is
+ * with the repository's pinned oxfmt so a re-run over unchanged API data is
  * byte-identical. `--snapshot-dir` also writes the split snapshot v2 (an index,
  * one file per champion and one per matchup) in place of that directory, after
  * checking it against its size budget; without it only `--output` is written.
@@ -54,12 +54,12 @@ if (snapshotDir !== undefined && split !== undefined) {
 }
 
 await Bun.write(output, `${JSON.stringify(single, null, 2)}\n`);
-const format = Bun.spawn(["bunx", "prettier", "--write", output], {
+const format = Bun.spawn(["bunx", "oxfmt", "--write", output], {
   stdout: "inherit",
   stderr: "inherit",
 });
 if ((await format.exited) !== 0) {
-  throw new Error(`prettier failed to format ${output}`);
+  throw new Error(`oxfmt failed to format ${output}`);
 }
 console.warn(
   `champion-meta snapshot: ${single.champions.length.toString()} champions from ${origin}`,

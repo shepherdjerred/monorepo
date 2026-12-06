@@ -15,6 +15,7 @@ const SUPPRESSION_PATTERNS = [
   /@ts-nocheck/i,
   /@ts-expect-error/i,
   /prettier-ignore/i,
+  /oxfmt-ignore/i,
   // Add more patterns as needed
 ];
 

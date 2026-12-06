@@ -47,7 +47,7 @@ const CHANGELOG_FILE = `${import.meta.dir}/../../frontend/src/data/changelog.tsx
 // Structured patch changeset consumed by Explore (bundled asset).
 const PATCH_NOTES_ASSET = `${ASSETS_DIR}/patch-notes.json`;
 const PATCH_NOTES_HISTORY_ASSET = `${ASSETS_DIR}/patch-notes-history.json`;
-// scout-for-lol/packages/data/scripts → monorepo root (for resolving prettier).
+// scout-for-lol/packages/data/scripts → monorepo root (for resolving oxfmt).
 const MONOREPO_ROOT = `${import.meta.dir}/../../../../..`;
 const BASE_URL = "https://ddragon.leagueoflegends.com";
 const BYTES_PER_MIB = 1024 * 1024;
@@ -782,7 +782,8 @@ async function downloadClassicChampionAssets(
 type LoadingScreenSource = "ddragon" | "cdragon";
 
 type LoadingScreenDownloadResult =
-  { status: "success"; source: LoadingScreenSource } | { status: "failed" };
+  | { status: "success"; source: LoadingScreenSource }
+  | { status: "failed" };
 
 /**
  * Download a single loading-screen image.
@@ -1037,7 +1038,8 @@ async function downloadChampionLoadingImages(
 type SplashSource = "cdragon" | "ddragon";
 
 type SplashDownloadResult =
-  { status: "success"; source: SplashSource } | { status: "failed" };
+  | { status: "success"; source: SplashSource }
+  | { status: "failed" };
 
 /**
  * Download a single champion splash-art image (base skin 0 in practice).
@@ -1514,11 +1516,11 @@ async function savePatchChangeset(changeset: PatchChangeset): Promise<void> {
       `${JSON.stringify(merged, null, 2)}\n`,
     ),
   ]);
-  const prettierResult =
-    await $`cd ${MONOREPO_ROOT} && bunx prettier --write ${PATCH_NOTES_ASSET} ${PATCH_NOTES_HISTORY_ASSET}`.quiet();
-  if (prettierResult.exitCode !== 0) {
+  const formatResult =
+    await $`cd ${MONOREPO_ROOT} && bunx oxfmt --write ${PATCH_NOTES_ASSET} ${PATCH_NOTES_HISTORY_ASSET}`.quiet();
+  if (formatResult.exitCode !== 0) {
     throw new Error(
-      `prettier failed to format patch changesets (exit ${String(prettierResult.exitCode)}): ${prettierResult.stderr.toString()}`,
+      `oxfmt failed to format patch changesets (exit ${String(formatResult.exitCode)}): ${formatResult.stderr.toString()}`,
     );
   }
 }
@@ -1603,13 +1605,13 @@ async function maybeAppendChangelogEntry(
   );
   await Bun.write(CHANGELOG_FILE, updated);
 
-  // The prettier gate covers changelog.tsx, so format the edit before commit or
-  // the auto-merged PR fails CI. Resolve prettier from the monorepo root.
+  // The oxfmt gate covers changelog.tsx, so format the edit before commit or
+  // the auto-merged PR fails CI. Resolve oxfmt from the monorepo root.
   const result =
-    await $`cd ${MONOREPO_ROOT} && bunx prettier --write ${CHANGELOG_FILE}`.quiet();
+    await $`cd ${MONOREPO_ROOT} && bunx oxfmt --write ${CHANGELOG_FILE}`.quiet();
   if (result.exitCode !== 0) {
     throw new Error(
-      `prettier failed to format changelog.tsx (exit ${String(result.exitCode)}): ${result.stderr.toString()}`,
+      `oxfmt failed to format changelog.tsx (exit ${String(result.exitCode)}): ${result.stderr.toString()}`,
     );
   }
   console.log(`✓ Added changelog entry for League patch ${patch.patch}`);

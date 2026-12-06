@@ -16,6 +16,7 @@
  */
 
 // Using string concatenation instead of node:path
+import { format } from "oxfmt";
 import {
   convertToTypeScriptInterface,
   fetchHelmChart,
@@ -32,13 +33,11 @@ import {
 const VERSION_CATALOG_FILE = "../../../version-catalog/src/catalog.json";
 const OUTPUT_DIR = "generated/helm";
 // Throwaway dir used by --check so the committed tree is never mutated. Kept as
-// a sibling of OUTPUT_DIR under `generated/` so prettier resolves the SAME
-// config and formats it identically to the committed tree. Deliberately NOT
-// gitignored: prettier 3.x honors `.gitignore` by default, so a gitignored
-// check dir would be left unformatted and every file would falsely read as
-// drifted. It is wiped before and after each run (CI runs it in an ephemeral
-// container, so a leftover dir is only ever a transient local artifact).
+// a sibling of OUTPUT_DIR under `generated/` and wiped before and after each
+// run (CI runs it in an ephemeral container, so a leftover dir is only ever a
+// transient local artifact).
 const CHECK_DIR = "generated/helm-types-check";
+const OXFMT_OPTIONS = { printWidth: 80, sortPackageJson: false } as const;
 
 async function main() {
   const checkMode = Bun.argv.includes("--check");
@@ -198,34 +197,15 @@ async function generateHelmTypes(outputDir: string) {
   }
 
   if (indexFiles.length > 0) {
-    // Format with the package-owned pinned Prettier. The root config only adds
-    // Astro parsing, so TypeScript output is intentionally formatted with
-    // --no-config and remains identical to the repository formatting gate.
+    // Format programmatically with oxfmt using the repository's formatting
+    // options (printWidth: 80, sortPackageJson: false). The CLI skips
+    // `**/generated/**` via root `.oxfmtrc.json`, while the programmatic API
+    // formats generated files directly and stays identical to the repo gate.
     // This MUST succeed: leaving the raw interface generator output (which
-    // wraps differently) would commit files that fail the prettier gate and
-    // churn against the committed tree.
-    console.log("\n🎨 Running prettier on generated files...");
-    const prettierProc = Bun.spawn(
-      [
-        "bun",
-        "--no-install",
-        "run",
-        "format:generated-helm",
-        "--",
-        "--write",
-        outputDir,
-      ],
-      {
-        stdio: ["inherit", "inherit", "inherit"],
-      },
-    );
-    const prettierExitCode = await prettierProc.exited;
-    if (prettierExitCode !== 0) {
-      throw new Error(
-        `prettier failed (exit ${prettierExitCode.toString()}) — generated types would not match the repo's formatting`,
-      );
-    }
-    console.log("✅ Prettier formatting completed");
+    // wraps differently) would commit files that drift against the committed tree.
+    console.log("\n🎨 Running oxfmt on generated files...");
+    await formatGeneratedTypeFiles(outputDir);
+    console.log("✅ oxfmt formatting completed");
 
     // Sanity-check that the generated type files are valid standalone
     // TypeScript. `--ignoreConfig` is required: passing files on the command
@@ -258,7 +238,7 @@ async function generateHelmTypes(outputDir: string) {
     console.log(
       `📁 ${indexFiles.length.toString()} type files in ${outputDir}`,
     );
-    console.log(`🔍 Files validated with prettier, tsc`);
+    console.log(`🔍 Files validated with oxfmt, tsc`);
   }
 
   // Fail loudly if any chart could not be generated. The committed files for
@@ -320,6 +300,22 @@ async function listTypeFiles(dir: string): Promise<string[]> {
     files.push(file);
   }
   return files.toSorted();
+}
+
+/** Format every generated `.ts` file in `outputDir` with oxfmt. */
+async function formatGeneratedTypeFiles(outputDir: string): Promise<void> {
+  const files = await listTypeFiles(outputDir);
+  for (const file of files) {
+    const filePath = `${outputDir}/${file}`;
+    const source = await Bun.file(filePath).text();
+    const result = await format(filePath, source, OXFMT_OPTIONS);
+    if (result.errors.length > 0) {
+      throw new Error(
+        `oxfmt failed for ${filePath}: ${result.errors.map((error) => error.message).join("; ")} — generated types would not match the repo's formatting`,
+      );
+    }
+    await Bun.write(filePath, result.code);
+  }
 }
 
 /**

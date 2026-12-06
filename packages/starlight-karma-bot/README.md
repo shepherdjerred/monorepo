@@ -48,8 +48,8 @@ bun run migrate    # deploy database migrations (scripts/migrate.ts)
 bun run typecheck  # tsc --noEmit
 bun run lint
 bun run test
-bun run format     # prettier --check
-bun run prettier   # prettier --write
+bun run format     # oxfmt --check
+bun run format:fix # oxfmt --write
 ```
 
 ## Running

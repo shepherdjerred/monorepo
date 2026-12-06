@@ -50,7 +50,10 @@ export type OtherLogEvent = {
 };
 
 export type ParsedLogEvent =
-  ChatLogEvent | KillLogEvent | JoinLogEvent | OtherLogEvent;
+  | ChatLogEvent
+  | KillLogEvent
+  | JoinLogEvent
+  | OtherLogEvent;
 
 export function stripIw4xColors(text: string): string {
   return text

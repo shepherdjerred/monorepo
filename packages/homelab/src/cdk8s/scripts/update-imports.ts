@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
 
+import { format } from "oxfmt";
+
 // Regenerates generated/imports/ from the live cluster's CRDs + cdk8s-cli's
 // pinned k8s schema. Needs a working kubecontext (locally) or the in-cluster
 // service account (the homelab-crd-imports-daily Temporal schedule runs this
@@ -77,7 +79,18 @@ for (const file of files) {
   await Bun.write(filePath, content);
 }
 
-// run prettier
-console.log(
-  await runCommand("bunx", ["prettier", "--write", "generated/imports"]),
-);
+// format generated files with oxfmt
+for (const file of files) {
+  const filePath = `generated/imports/${file}`;
+  const content = await Bun.file(filePath).text();
+  const result = await format(filePath, content, {
+    printWidth: 80,
+    sortPackageJson: false,
+  });
+  if (result.errors.length > 0) {
+    throw new Error(
+      `oxfmt failed for ${filePath}: ${result.errors.map((error) => error.message).join("; ")}`,
+    );
+  }
+  await Bun.write(filePath, result.code);
+}

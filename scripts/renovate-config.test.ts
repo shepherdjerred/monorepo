@@ -477,18 +477,22 @@ test("extracts identical Swift base image digest pins from both sources", async 
   expect(pins[0]).toEqual(pins[1]);
 });
 
-test("groups eslint and prettier bumps across the workspace into single PRs", async () => {
+test("groups eslint and oxc bumps across the workspace into single PRs", async () => {
   const config = RenovateConfigSchema.parse(
     await Bun.file(`${root}/renovate.json`).json(),
   );
   const eslintRule = config.packageRules.find(
     (candidate) => candidate.groupName === "eslint",
   );
-  const prettierRule = config.packageRules.find(
-    (candidate) => candidate.groupName === "prettier",
+  const oxcRule = config.packageRules.find(
+    (candidate) => candidate.groupName === "oxc",
   );
   expect(eslintRule?.matchDepNames).toEqual(["eslint"]);
-  expect(prettierRule?.matchDepNames).toEqual(["prettier"]);
+  expect(oxcRule?.matchDepNames).toEqual([
+    "oxfmt",
+    "oxlint",
+    "oxlint-tsgolint",
+  ]);
 });
 
 test("extracts every OpenTofu provider pin with its registry", async () => {

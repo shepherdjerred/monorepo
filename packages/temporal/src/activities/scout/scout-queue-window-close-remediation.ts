@@ -150,7 +150,7 @@ export async function validateScoutQueueWindowsInRepo(
     [
       "bunx",
       "--no-install",
-      "prettier",
+      "oxfmt",
       "--write",
       "--",
       QUEUE_WINDOWS_RELATIVE_PATH,

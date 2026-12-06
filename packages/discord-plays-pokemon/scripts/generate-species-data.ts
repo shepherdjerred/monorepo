@@ -122,14 +122,13 @@ const outPath = new URL(
 ).pathname;
 await Bun.write(outPath, header);
 
-// Format with Prettier so the checked-in file always passes the art-prettier CI job.
-const fmt = Bun.spawn(["bunx", "prettier", "--write", outPath], {
+// Format with oxfmt so the checked-in file always passes the formatting CI job.
+const fmt = Bun.spawn(["bunx", "oxfmt", "--write", outPath], {
   stdout: "inherit",
   stderr: "inherit",
 });
 const fmtExit = await fmt.exited;
-if (fmtExit !== 0)
-  throw new Error(`prettier exited with code ${String(fmtExit)}`);
+if (fmtExit !== 0) throw new Error(`oxfmt exited with code ${String(fmtExit)}`);
 
 const named = names.filter((n) => n !== "?").length;
 console.log(

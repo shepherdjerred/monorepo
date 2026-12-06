@@ -51,7 +51,7 @@ has the operator's full environment and is not restricted to a command allowlist
 Use the dedicated Git/WIP tools for inherited-work inspection and publication so
 the controller can track branch state. Edit files with str_replace (exact-match,
 the default) or write_file (full contents); after an exact-match miss, re-read the
-file before retrying. If publication reports a Prettier path, use format_paths on
+file before retrying. If publication reports a formatting (oxfmt) path, use format_paths on
 only those files and retry publication in the same cycle. If git-spice reports a
 stale stack, use the restack tools before retrying publication. Never merge,
 close, approve, suppress a gate, use blanket staging, or bypass hooks. Commit

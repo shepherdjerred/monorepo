@@ -249,18 +249,18 @@ describe("runScoutGeneratedPreflight", () => {
       [
         "bunx",
         "--no-install",
-        "prettier",
+        "oxfmt",
         "--write",
-        "--ignore-unknown",
+        "--no-error-on-unmatched-pattern",
         "--",
         "packages/data/generated.json",
       ],
       [
         "bunx",
         "--no-install",
-        "prettier",
+        "oxfmt",
         "--check",
-        "--ignore-unknown",
+        "--no-error-on-unmatched-pattern",
         "--",
         "packages/data/generated.json",
       ],
@@ -293,10 +293,10 @@ describe("runScoutGeneratedPreflight", () => {
         changedFiles: ["packages/data/generated.json"],
         runCommand: async (command) => {
           calls.push(command);
-          throw new Error("prettier failed");
+          throw new Error("oxfmt failed");
         },
       }),
-    ).rejects.toThrow("prettier failed");
+    ).rejects.toThrow("oxfmt failed");
 
     expect(calls).toHaveLength(1);
   });

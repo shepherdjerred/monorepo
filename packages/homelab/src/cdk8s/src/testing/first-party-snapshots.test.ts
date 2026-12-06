@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
-import prettier from "prettier";
+import { format } from "oxfmt";
 import { stringify } from "yaml";
 import { z } from "zod";
 import {
@@ -106,10 +106,16 @@ async function rendered(
   const documents = objects
     .map((object) => stringify(normalized(object), { lineWidth: 0 }))
     .join("---\n");
-  return prettier.format(documents, {
-    ...(await prettier.resolveConfig(file)),
-    filepath: file,
+  const result = await format(file, documents, {
+    printWidth: 80,
+    sortPackageJson: false,
   });
+  if (result.errors.length > 0) {
+    throw new Error(
+      `oxfmt failed for ${file}: ${result.errors.map((error) => error.message).join("; ")}`,
+    );
+  }
+  return result.code;
 }
 
 let charts: Awaited<ReturnType<typeof synthesizedCharts>>;

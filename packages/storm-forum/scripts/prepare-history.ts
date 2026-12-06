@@ -1,6 +1,6 @@
 import { cp, mkdir } from "node:fs/promises";
 import { z } from "zod";
-import { format } from "prettier";
+import { format } from "oxfmt";
 import {
   LegacyHistorySchema,
   historicalDate,
@@ -210,10 +210,16 @@ for (const file of usedImages) {
     throw new Error(`Missing recovered historical image: ${file}`);
   await cp(original, new URL(file, destination));
 }
-await Bun.write(
-  new URL("config/history.json", root),
-  await format(JSON.stringify(history), { parser: "json" }),
-);
+const formatted = await format("history.json", JSON.stringify(history), {
+  printWidth: 80,
+  sortPackageJson: false,
+});
+if (formatted.errors.length > 0) {
+  throw new Error(
+    `oxfmt failed for history.json: ${formatted.errors.map((error) => error.message).join("; ")}`,
+  );
+}
+await Bun.write(new URL("config/history.json", root), formatted.code);
 process.stdout.write(
   `Prepared ${String(history.threads.length)} public threads, ${String(history.threads.reduce((n, t) => n + t.posts.length, 0))} posts, ${String(usedImages.size)} referenced images; ${String(omitted.length)} omitted.\n`,
 );

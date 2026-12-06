@@ -237,7 +237,7 @@ export async function formatAndFilterAllowedFiles(input: {
   formatFiles: boolean;
   commandRunner?: GitCommandRunner;
   sourceEnv?: Readonly<Record<string, string | undefined>>;
-  installRootForPrettier?: (repoDir: string) => Promise<void>;
+  installRootForFormatter?: (repoDir: string) => Promise<void>;
 }): Promise<string[]> {
   const commandRunner = input.commandRunner ?? defaultRunCommand;
   const runSanitizedSubprocess = (
@@ -263,10 +263,10 @@ export async function formatAndFilterAllowedFiles(input: {
   if (textPaths.length === 0) {
     return [...input.changedFiles];
   }
-  const prettierBin = `${input.repoDir}/node_modules/.bin/prettier`;
-  if (!(await Bun.file(prettierBin).exists())) {
+  const oxfmtBin = `${input.repoDir}/node_modules/.bin/oxfmt`;
+  if (!(await Bun.file(oxfmtBin).exists())) {
     const installer =
-      input.installRootForPrettier ??
+      input.installRootForFormatter ??
       ((repoDir: string) =>
         rootInstallWithoutHooks(repoDir, runSanitizedSubprocess));
     await installer(input.repoDir);
@@ -281,9 +281,9 @@ export async function formatAndFilterAllowedFiles(input: {
     await runSanitizedSubprocess([
       "bunx",
       "--no-install",
-      "prettier",
+      "oxfmt",
       "--write",
-      "--ignore-unknown",
+      "--no-error-on-unmatched-pattern",
       "--",
       ...existingTextPaths,
     ]);

@@ -9,7 +9,8 @@ const GIT_SPICE_TRANSPORT_ERROR =
 export const MAX_MERGE_TRANSPORT_RETRIES = 2;
 
 export type MergeResult =
-  number | { code: number; stderr?: string | undefined };
+  | number
+  | { code: number; stderr?: string | undefined };
 
 export type LandOutcome = { result: WaitResult; mergeCommitSha: string | null };
 

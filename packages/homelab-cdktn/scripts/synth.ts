@@ -12,7 +12,7 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { format } from "prettier";
+import { format } from "oxfmt";
 import type { SynthesizedStack } from "#src/app.ts";
 
 const PACKAGE_ROOT = path.resolve(import.meta.dir, "..");
@@ -127,10 +127,17 @@ export async function synthesize(): Promise<Map<SynthesizedStack, string>> {
         path.join(outdir, "stacks", stack, "cdk.tf.json"),
       ).text();
       const configuration = withoutGeneratorMetadata(JSON.parse(raw));
-      result.set(
-        stack,
-        await format(JSON.stringify(configuration), { parser: "json" }),
-      );
+      const filePath = synthesizedConfigurationPath(stack);
+      const formatted = await format(filePath, JSON.stringify(configuration), {
+        printWidth: 80,
+        sortPackageJson: false,
+      });
+      if (formatted.errors.length > 0) {
+        throw new Error(
+          `oxfmt failed for ${filePath}: ${formatted.errors.map((error) => error.message).join("; ")}`,
+        );
+      }
+      result.set(stack, formatted.code);
     }
     return result;
   } finally {

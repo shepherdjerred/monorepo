@@ -124,7 +124,7 @@ export function classifyFleetFailure(error: unknown): FleetFailureClass {
   if (/restack|rebase/i.test(message)) {
     return "restack-required";
   }
-  if (/prettier|lefthook|commit hook|hook failed/i.test(message)) {
+  if (/oxfmt|prettier|lefthook|commit hook|hook failed/i.test(message)) {
     return "hook-failed";
   }
   if (

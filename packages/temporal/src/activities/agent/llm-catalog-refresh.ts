@@ -147,7 +147,7 @@ export const llmCatalogRefreshActivities = {
 
       // One hook-free root install for the whole activity: it covers the
       // catalog package's own deps (zod, for the sync script) and the repo's
-      // pinned prettier used further down. Bot clones must go through this
+      // pinned oxfmt used further down. Bot clones must go through this
       // helper rather than a bare `bun install` — it isolates the per-run Bun
       // cache, retries a transient install, suppresses lifecycle scripts so
       // the dev pre-commit suite is never armed inside the worker pod, and is
@@ -213,10 +213,10 @@ export const llmCatalogRefreshActivities = {
         return await finish(noDiff());
       }
 
-      // Format the rewritten JSON with the repo's pinned prettier so the PR
-      // passes the prettier gate (the sync writes plain JSON.stringify output).
+      // Format the rewritten JSON with the repo's pinned oxfmt so the PR
+      // passes the formatting gate (the sync writes plain JSON.stringify output).
       // The root install above already provisioned it.
-      await runCommand(["bunx", "prettier", "--write", CATALOG_FILE], {
+      await runCommand(["bunx", "oxfmt", "--write", CATALOG_FILE], {
         cwd: repoDir,
       });
 
@@ -230,7 +230,7 @@ export const llmCatalogRefreshActivities = {
         return await finish(noDiff());
       }
 
-      // Hashed after the prettier pass so the key covers the exact bytes the
+      // Hashed after the oxfmt pass so the key covers the exact bytes the
       // commit will carry; formatting-only differences must not fork a branch.
       const branch = catalogRefreshBranch(
         await Bun.file(`${repoDir}/${CATALOG_FILE}`).text(),

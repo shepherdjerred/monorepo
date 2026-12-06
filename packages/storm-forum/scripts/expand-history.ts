@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { parseDocument } from "htmlparser2";
-import { format } from "prettier";
+import { format } from "oxfmt";
 import { z } from "zod";
 import {
   archiveBBCode,
@@ -299,12 +299,17 @@ history.omitted = history.omitted.filter(
         thread.originalId === item.originalId,
     ),
 );
-await Bun.write(
+const formatted = await format(
   destination,
-  await format(JSON.stringify(HistorySchema.parse(history)), {
-    parser: "json",
-  }),
+  JSON.stringify(HistorySchema.parse(history)),
+  { printWidth: 80, sortPackageJson: false },
 );
+if (formatted.errors.length > 0) {
+  throw new Error(
+    `oxfmt failed for ${destination}: ${formatted.errors.map((error) => error.message).join("; ")}`,
+  );
+}
+await Bun.write(destination, formatted.code);
 process.stdout.write(
   `Added ${String(addedThreads)} captured announcements, ${String(addedPosts)} posts and ${String(addedIdentities)} public identities; retained existing identity/media checkpoints and reconstructed endings.\n`,
 );

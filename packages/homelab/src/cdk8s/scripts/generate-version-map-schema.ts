@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { format } from "prettier";
+import { format } from "oxfmt";
 
 const CatalogNamesSchema = z.object({
   entries: z.array(z.object({ name: z.string().min(1) })).min(1),
@@ -37,7 +37,16 @@ async function main(): Promise<void> {
     "export type VersionMap = z.infer<typeof VersionMapSchema>;",
     "",
   ].join("\n");
-  await Bun.write(outputPath, await format(source, { parser: "typescript" }));
+  const formatted = await format("version-map.generated.ts", source, {
+    printWidth: 80,
+    sortPackageJson: false,
+  });
+  if (formatted.errors.length > 0) {
+    throw new Error(
+      `oxfmt failed for version-map.generated.ts: ${formatted.errors.map((error) => error.message).join("; ")}`,
+    );
+  }
+  await Bun.write(outputPath, formatted.code);
 }
 
 void (async (): Promise<void> => {

@@ -23,7 +23,7 @@
     "cdktn-cli": "0.25.1",
     "constructs": "10.8.1",
     "homelab": "workspace:*",
-    "prettier": "^3.9.9"
+    "oxfmt": "catalog:"
   },
   "devDependencies": {
     "@shepherdjerred/eslint-config": "workspace:*",

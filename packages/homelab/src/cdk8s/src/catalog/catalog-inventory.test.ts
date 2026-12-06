@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { App } from "cdk8s";
 import { fileURLToPath } from "node:url";
-import prettier from "prettier";
+import { format } from "oxfmt";
 import { z } from "zod";
 import { PipelineDefinitionSchema } from "@shepherdjerred/delivery/contract";
 import { CatalogDocumentSchema } from "@shepherdjerred/delivery/model-contract";
@@ -147,13 +147,17 @@ async function formatted(
   file: string,
   expanded = false,
 ): Promise<string> {
-  return prettier.format(
+  const result = await format(
+    file,
     expanded ? JSON.stringify(value, undefined, 2) : JSON.stringify(value),
-    {
-      ...(await prettier.resolveConfig(file)),
-      filepath: file,
-    },
+    { printWidth: 80, sortPackageJson: false },
   );
+  if (result.errors.length > 0) {
+    throw new Error(
+      `oxfmt failed for ${file}: ${result.errors.map((error) => error.message).join("; ")}`,
+    );
+  }
+  return result.code;
 }
 
 const RevisionRecordSchema = z.record(z.string(), z.unknown());

@@ -258,7 +258,7 @@ export function createFileEditTools(deps: FileEditToolDeps) {
     }),
     format_paths: defineTool({
       description:
-        "Run Prettier in write mode on explicit files beneath the assigned worktree. Use this when a staged-files formatting hook reports an exact path; directories and broad pathspecs are rejected.",
+        "Run oxfmt in write mode on explicit files beneath the assigned worktree. Use this when a staged-files formatting hook reports an exact path; directories and broad pathspecs are rejected.",
       inputSchema: z.object({
         paths: z.array(z.string().min(1)).min(1).max(100),
       }),
@@ -277,13 +277,13 @@ export function createFileEditTools(deps: FileEditToolDeps) {
           }
           const result = await environment.runLocalCommand({
             executable: "bunx",
-            args: ["prettier", "--write", "--", ...input.paths],
+            args: ["oxfmt", "--write", "--", ...input.paths],
             cwd: worktree,
             timeoutMs: 120_000,
             signal,
           });
           if (result.exitCode !== 0) {
-            throw new Error(`Prettier failed: ${result.stderr.trim()}`);
+            throw new Error(`oxfmt failed: ${result.stderr.trim()}`);
           }
           return { paths: input.paths };
         }),

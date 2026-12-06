@@ -536,14 +536,14 @@
       "source": "scripts/prettier-staged.sh",
       "disposition": "port",
       "reason": "Repository hooks already require Bun",
-      "replacement": "scripts/tools/prettier-staged.ts",
+      "replacement": "scripts/tools/format-staged.ts",
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
         "eslintConfig": "scripts/eslint.config.ts"
       },
       "tests": [
-        "scripts/tools/prettier-staged.test.ts",
+        "scripts/tools/format-staged.test.ts",
         "scripts/misc/migration-smoke.test.ts"
       ]
     },

@@ -12,7 +12,7 @@
     "test:ci": "bun ../../../../scripts/ci/run-ci-test.ts",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "lint": "bun x --no-install eslint scripts src tests --max-warnings=0",
-    "format": "bun x --no-install prettier --check ."
+    "format": "bun x --no-install oxfmt --check ."
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -21,7 +21,7 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-istanbul": "5.1.2",
     "eslint": "^10.7.0",
-    "prettier": "^3.9.9",
+    "oxfmt": "catalog:",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"
   },

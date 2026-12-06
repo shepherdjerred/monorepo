@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { runCommand as defaultRunCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 import { botCloneCacheDir } from "#activities/bot-clone.ts";
 
-const PRETTIER_EXTENSIONS = new Set([
+const FORMATTABLE_EXTENSIONS = new Set([
   ".json",
   ".jsonc",
   ".js",
@@ -28,9 +28,9 @@ const PRETTIER_EXTENSIONS = new Set([
   ".astro",
 ]);
 
-const PRETTIER_EXCLUDED_PATH_PREFIXES = [
-  // Raw third-party HTML is intentionally byte-faithful; Prettier's HTML
-  // parser cannot cleanly parse every archived page.
+const FORMATTER_EXCLUDED_PATH_PREFIXES = [
+  // Raw third-party HTML is intentionally byte-faithful; the HTML
+  // formatter cannot cleanly parse every archived page.
   "packages/scout-for-lol/packages/data/patch-notes-archive/",
 ];
 
@@ -45,8 +45,8 @@ export function generatedTextPaths(changedFiles: readonly string[]): string[] {
   return changedFiles
     .filter(
       (path) =>
-        PRETTIER_EXTENSIONS.has(fileExtension(path)) &&
-        !PRETTIER_EXCLUDED_PATH_PREFIXES.some((prefix) =>
+        FORMATTABLE_EXTENSIONS.has(fileExtension(path)) &&
+        !FORMATTER_EXCLUDED_PATH_PREFIXES.some((prefix) =>
           path.startsWith(prefix),
         ) &&
         !(path.includes("/__snapshots__/") && fileExtension(path) === ".snap"),
@@ -111,10 +111,11 @@ export async function discardFormattingOnlyChanges(input: {
         [
           "bunx",
           "--no-install",
-          "prettier",
+          "oxfmt",
           "--write",
           "--ignore-path",
           "/dev/null",
+          "--no-error-on-unmatched-pattern",
           "--",
           path,
           baselinePath,
@@ -182,9 +183,9 @@ export async function runScoutGeneratedPreflight(input: {
       [
         "bunx",
         "--no-install",
-        "prettier",
+        "oxfmt",
         "--write",
-        "--ignore-unknown",
+        "--no-error-on-unmatched-pattern",
         "--",
         ...textPaths,
       ],
@@ -194,9 +195,9 @@ export async function runScoutGeneratedPreflight(input: {
       [
         "bunx",
         "--no-install",
-        "prettier",
+        "oxfmt",
         "--check",
-        "--ignore-unknown",
+        "--no-error-on-unmatched-pattern",
         "--",
         ...textPaths,
       ],

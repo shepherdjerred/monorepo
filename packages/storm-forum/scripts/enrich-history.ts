@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import { parseDocument } from "htmlparser2";
-import { format } from "prettier";
 import { z } from "zod";
+import { writeFormattedJson } from "./format-json.ts";
 import {
   archiveBBCode,
   findAll,
@@ -435,10 +435,8 @@ const enriched = HistorySchema.parse({
     .sort((a, b) => a.originalId - b.originalId),
   unavailable: missing.sort((a, b) => a.url.localeCompare(b.url)),
 });
-await Bun.write(
-  path.join(root, "config/history.json"),
-  await format(JSON.stringify(enriched), { parser: "json" }),
-);
+const destination = path.join(root, "config/history.json");
+await writeFormattedJson(destination, enriched);
 process.stdout.write(
   `Enriched ${String(enriched.threads.length)} threads; ${String(enriched.users.length)} original identities; ${String(enriched.users.filter((u) => u.avatar !== null).length)} avatars; ${String(enriched.attachments.length)} native attachments; ${String(missing.length)} unavailable attachment URLs.\n`,
 );
