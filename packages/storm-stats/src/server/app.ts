@@ -1,5 +1,4 @@
 import { Hono, type Context } from "hono";
-import { secureHeaders } from "hono/secure-headers";
 import {
   ActivityGroupSchema,
   IngestBatchSchema,
@@ -18,7 +17,11 @@ import {
 } from "./metrics.ts";
 import type { PlayersQueryOptions } from "./queries-players.ts";
 import type { StaffQueryFilters } from "./queries-staff-filters.ts";
-import { DEFAULT_CLIENT_ROOT, attachSpaStaticRoutes } from "./static.ts";
+import {
+  DEFAULT_CLIENT_ROOT,
+  attachSpaStaticRoutes,
+  createStormStatsSecurityHeaders,
+} from "./static.ts";
 import type { StormStatsStore } from "./store.ts";
 
 export type ReadAppDependencies = {
@@ -314,13 +317,13 @@ export function createPublicApp(deps: ReadAppDependencies): Hono {
 
   attachErrorHandler(app);
   attachRequestMetrics(app, metrics, "public");
-  app.use("*", secureHeaders());
+  app.use("*", createStormStatsSecurityHeaders());
 
   registerObservabilityRoutes(app, deps.store, metrics);
   registerV1ReadRoutes(app, deps, "public");
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
-  attachSpaStaticRoutes(app, clientRoot);
+  attachSpaStaticRoutes(app, clientRoot, "public");
 
   return app;
 }
@@ -338,7 +341,7 @@ export function createStaffApp(deps: ReadAppDependencies): Hono {
 
   attachErrorHandler(app);
   attachRequestMetrics(app, metrics, "staff");
-  app.use("*", secureHeaders());
+  app.use("*", createStormStatsSecurityHeaders());
 
   registerObservabilityRoutes(app, deps.store, metrics);
   registerV1ReadRoutes(app, deps, "staff");
@@ -379,7 +382,7 @@ export function createStaffApp(deps: ReadAppDependencies): Hono {
   });
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
-  attachSpaStaticRoutes(app, clientRoot);
+  attachSpaStaticRoutes(app, clientRoot, "staff");
 
   return app;
 }

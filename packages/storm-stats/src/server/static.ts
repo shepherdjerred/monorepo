@@ -1,5 +1,27 @@
 import path from "node:path";
-import type { Hono } from "hono";
+import type { Hono, MiddlewareHandler } from "hono";
+import { secureHeaders } from "hono/secure-headers";
+import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { isValidSpaRoute } from "@shepherdjerred/storm-stats/shared/routes.ts";
+
+export function createStormStatsSecurityHeaders(): MiddlewareHandler {
+  return secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:"],
+      fontSrc: ["'self'", "data:"],
+      connectSrc: ["'self'"],
+      manifestSrc: ["'self'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"],
+      objectSrc: ["'none'"],
+    },
+    xFrameOptions: "DENY",
+  });
+}
 
 export const DEFAULT_CLIENT_ROOT = path.resolve(
   import.meta.dir,
@@ -29,7 +51,11 @@ async function resolveSafeClientFile(
  * Must be registered AFTER `/api/*` routes and `/api/*` 404 catch-alls so
  * unmatched API endpoints never fall back to `index.html`.
  */
-export function attachSpaStaticRoutes(app: Hono, clientRoot: string): void {
+export function attachSpaStaticRoutes(
+  app: Hono,
+  clientRoot: string,
+  viewer: ViewerRole,
+): void {
   app.get("/assets/*", async (c) => {
     const file = await resolveSafeClientFile(clientRoot, c.req.path);
     if (file === null) {
@@ -66,8 +92,9 @@ export function attachSpaStaticRoutes(app: Hono, clientRoot: string): void {
     if (indexFile === null) {
       return c.text("not found", 404);
     }
+    const status = isValidSpaRoute(reqPath, viewer) ? 200 : 404;
     return new Response(await indexFile.text(), {
-      status: 200,
+      status,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-cache",

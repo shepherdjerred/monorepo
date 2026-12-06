@@ -187,6 +187,14 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       "console.log('storm-stats');",
     );
     await Bun.write(path.join(tempClientDir, "favicon.svg"), "<svg></svg>");
+    await Bun.write(
+      path.join(tempClientDir, "favicon.ico"),
+      new Uint8Array([0, 0, 1, 0]),
+    );
+    await Bun.write(
+      path.join(tempClientDir, "robots.txt"),
+      "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /staff/\n",
+    );
 
     const running = await startStormStatsServer({
       port: 0,
@@ -211,10 +219,48 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       const ingestBase = `http://127.0.0.1:${String(running.ingestPort)}`;
 
       // Public SPA & assets
-      const spaRes = await fetch(`${pubBase}/players/some-player`);
-      expect(spaRes.status).toBe(200);
-      expect(spaRes.headers.get("cache-control")).toBe("no-cache");
-      expect(await spaRes.text()).toContain('<div id="root"></div>');
+      const playersRes = await fetch(`${pubBase}/players`);
+      expect(playersRes.status).toBe(200);
+      expect(playersRes.headers.get("cache-control")).toBe("no-cache");
+      const csp = playersRes.headers.get("content-security-policy");
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(await playersRes.text()).toContain('<div id="root"></div>');
+
+      const playerProfileRes = await fetch(`${pubBase}/player/some-player`);
+      expect(playerProfileRes.status).toBe(200);
+      expect(await playerProfileRes.text()).toContain('<div id="root"></div>');
+
+      // Unknown SPA routes return HTTP 404 with SPA HTML (no soft-404)
+      const unknownSpaRes = await fetch(`${pubBase}/does-not-exist`);
+      expect(unknownSpaRes.status).toBe(404);
+      expect(unknownSpaRes.headers.get("content-type")).toContain("text/html");
+      expect(await unknownSpaRes.text()).toContain('<div id="root"></div>');
+
+      const invalidNestedRes = await fetch(`${pubBase}/players/some-player`);
+      expect(invalidNestedRes.status).toBe(404);
+      expect(invalidNestedRes.headers.get("content-type")).toContain(
+        "text/html",
+      );
+
+      // Staff SPA routes return HTTP 404 HTML on public listener, 200 HTML on staff listener
+      const staffSpaOnPublic = await fetch(`${pubBase}/staff/network`);
+      expect(staffSpaOnPublic.status).toBe(404);
+      expect(staffSpaOnPublic.headers.get("content-type")).toContain(
+        "text/html",
+      );
+      expect(await staffSpaOnPublic.text()).toContain('<div id="root"></div>');
+
+      const staffSpaOnStaff = await fetch(`${staffBase}/staff/network`);
+      expect(staffSpaOnStaff.status).toBe(200);
+      expect(staffSpaOnStaff.headers.get("content-type")).toContain(
+        "text/html",
+      );
+
+      const robotsRes = await fetch(`${pubBase}/robots.txt`);
+      expect(robotsRes.status).toBe(200);
+      expect(robotsRes.headers.get("content-type")).toContain("text/plain");
+      expect(await robotsRes.text()).toContain("Disallow: /staff/");
 
       const assetRes = await fetch(`${pubBase}/assets/app-123.js`);
       expect(assetRes.status).toBe(200);
@@ -227,6 +273,9 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
 
       const favRes = await fetch(`${pubBase}/favicon.svg`);
       expect(favRes.status).toBe(200);
+
+      const favIcoRes = await fetch(`${pubBase}/favicon.ico`);
+      expect(favIcoRes.status).toBe(200);
 
       // CRITICAL SECURITY INVARIANT: /api/staff/* on public port returns 404 JSON, never HTML!
       const staffOnPublic = await fetch(`${pubBase}/api/staff/network`);

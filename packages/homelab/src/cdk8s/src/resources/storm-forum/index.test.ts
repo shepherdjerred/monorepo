@@ -117,6 +117,32 @@ describe("forum isolation and release resources", () => {
     expect(JSON.stringify(rendered)).toContain('"value":"https://ts-mc.net"');
     expect(JSON.stringify(rendered)).not.toContain("forum.ts-mc.net");
   });
+  it("configures robots.txt, well-known change-password, and CSP in the nginx ConfigMap", () => {
+    resetProbeRegistry();
+    const rendered = Testing.synth(
+      createStormForumChart(new App(), { ...fixture, stage: "prod" }),
+    );
+    const configMap = z
+      .object({
+        data: z.object({
+          "nginx.conf": z.string(),
+        }),
+      })
+      .parse(rendered.find((resource) => resource.kind === "ConfigMap"));
+    const nginxConf = configMap.data["nginx.conf"];
+    expect(nginxConf).toContain("location = /robots.txt {");
+    expect(nginxConf).toContain("Sitemap: https://ts-mc.net/sitemap.xml");
+    expect(nginxConf).toContain(
+      "location = /.well-known/change-password { return 302 https://ts-mc.net/account/security; }",
+    );
+    expect(
+      nginxConf.indexOf("location = /.well-known/change-password"),
+    ).toBeLessThan(nginxConf.indexOf("location ~ /\\. {"));
+    expect(nginxConf).toContain("add_header Content-Security-Policy ");
+    expect(nginxConf).toContain("https://challenges.cloudflare.com");
+    expect(nginxConf).toContain("https://j.sjer.red");
+    expect(nginxConf).toContain("https://s.pinimg.com");
+  });
   it("keeps staging private, password protected, and installs only through an explicit Job", () => {
     resetProbeRegistry();
     const chart = createStormForumChart(new App(), fixture);
