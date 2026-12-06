@@ -232,6 +232,148 @@ function title(tab, l) {
   return tab.name === prog && telling ? live : tab.name;
 }
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+const STATUS_CHOICES = [
+  { id: "blocked", label: "Needs you", tone: "blocked" },
+  { id: "done", label: "Done", tone: "done" },
+  { id: "working", label: "Working", tone: "working" },
+  { id: "idle", label: "Idle", tone: "muted" },
+];
+const STATUS_LABEL = Object.fromEntries(
+  STATUS_CHOICES.map((s) => [s.id, s.label]),
+);
+const OVERRIDE_LABEL = "herdr.status-override";
+const OVERRIDE_PENDING_KEY = "agents.statusOverridesPending";
+const EFFECTIVE_STATUS_KEY = "agents.effectiveStatus";
+const OVERRIDE_PENDING_TTL_MS = 8000;
+
+function rawTerminalStatus(term, agent) {
+  if (typeof term?.status === "string") return term.status;
+  if (typeof term?.status?.state === "string") return term.status.state;
+  return agent?.status ?? "";
+}
+
+function statusFingerprint(term, agent) {
+  const raw = rawTerminalStatus(term, agent);
+  const turn = term?.turn == null ? "" : String(term.turn);
+  const ms =
+    term?.status_ms != null
+      ? String(term.status_ms)
+      : agent?.since != null
+        ? String(agent.since)
+        : "";
+  return { raw, turn, ms };
+}
+
+function encodeStatusOverride(forced, term, agent) {
+  if (!forced || !(forced in STATUS_LABEL)) return null;
+  const { raw, turn, ms } = statusFingerprint(term, agent);
+  return `${forced}|${raw}|${turn}|${ms}`;
+}
+
+function parseStatusOverride(encoded) {
+  if (typeof encoded !== "string" || !encoded) return null;
+  const parts = encoded.split("|");
+  if (parts.length !== 4) return null;
+  const [status, fromRaw, fromTurn, fromMs] = parts;
+  if (!(status in STATUS_LABEL)) return null;
+  return { status, fromRaw, fromTurn, fromMs };
+}
+
+function pendingOverrides() {
+  const raw = shared(OVERRIDE_PENDING_KEY);
+  return raw && typeof raw === "object" ? raw : {};
+}
+
+let pendingOverrideSeq = 0;
+
+function clearPendingOverride(address, token) {
+  const current = pendingOverrides();
+  const entry = current[address];
+  if (!entry) return;
+  if (token !== undefined && entry.token !== token) return;
+  const next = { ...current };
+  delete next[address];
+  setShared(OVERRIDE_PENDING_KEY, next);
+}
+
+function readOverrideRaw(address, term, now = Date.now()) {
+  const labelVal = term?.labels?.[OVERRIDE_LABEL] || null;
+  const pending = pendingOverrides()[address];
+  if (pending) {
+    if (
+      pending.value === labelVal ||
+      now - pending.at >= OVERRIDE_PENDING_TTL_MS
+    ) {
+      clearPendingOverride(address, pending.token);
+    } else {
+      return { raw: pending.value, fromLabel: false, labelVal };
+    }
+  }
+  return { raw: labelVal, fromLabel: true, labelVal };
+}
+
+function resolveStatusOverride(agent, term, now = Date.now()) {
+  const { raw, fromLabel, labelVal } = readOverrideRaw(
+    agent.address,
+    term,
+    now,
+  );
+  const parsed = parseStatusOverride(raw);
+  if (!parsed) {
+    return {
+      status: agent.status,
+      forced: false,
+      staleLabel: Boolean(fromLabel && labelVal),
+      labelVal,
+    };
+  }
+  const fp = statusFingerprint(term, agent);
+  const matches =
+    parsed.fromRaw === fp.raw &&
+    parsed.fromTurn === fp.turn &&
+    parsed.fromMs === fp.ms;
+  if (!matches) {
+    return {
+      status: agent.status,
+      forced: false,
+      staleLabel: Boolean(fromLabel && labelVal),
+      labelVal,
+    };
+  }
+  return {
+    status: parsed.status,
+    forced: true,
+    staleLabel: false,
+    labelVal,
+  };
+}
+
+function writePendingOverride(address, value) {
+  const token = `agents-${Date.now()}-${++pendingOverrideSeq}`;
+  const next = { ...pendingOverrides() };
+  next[address] = { value, at: Date.now(), token };
+  setShared(OVERRIDE_PENDING_KEY, next);
+  return token;
+}
+
+async function setStatusOverride(address, forced, term, agent) {
+  const encoded = encodeStatusOverride(forced, term, agent);
+  const token = writePendingOverride(address, encoded);
+  const arg = encoded ? `${OVERRIDE_LABEL}=${encoded}` : `${OVERRIDE_LABEL}=`;
+  let result;
+  try {
+    result = await hc(["label", address, arg]);
+  } catch (error) {
+    clearPendingOverride(address, token);
+    throw error;
+  }
+  if (result.code !== 0) {
+    clearPendingOverride(address, token);
+    throw new Error(
+      result.stderr.trim().split("\n")[0] || "Herdr could not update status.",
+    );
+  }
+}
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
 const kidStatus = (k, listed) => {
@@ -416,7 +558,12 @@ function icon(p, size, color) {
 
 export default class Agents extends View {
   init(_props, cx) {
-    if (props()?.sortMenu || props()?.priorityMenu || props()?.filterMenu)
+    if (
+      props()?.sortMenu ||
+      props()?.priorityMenu ||
+      props()?.filterMenu ||
+      props()?.statusMenu
+    )
       return;
     this.folded = new Set();
     this.hostName = "";
@@ -425,6 +572,8 @@ export default class Agents extends View {
     this.pendingPins = JSON.parse(localStorage.getItem("pins") ?? "[]");
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
+    this.clearingOverrides = new Set();
+    this.statusError = null;
     this.localCore = null;
     this.priorityService = null;
     this.priorityError = null;
@@ -811,6 +960,100 @@ export default class Agents extends View {
       );
   }
 
+  // One choice. Picking a state forces it until the agent's live status or turn changes.
+  statusMenu(t) {
+    const address = props().address;
+    const all = terminals();
+    const term = all.find((k) => k.address === address);
+    const baseAgent = agents().find((a) => a.address === address) ??
+      quiet(new Set(), all).find((a) => a.address === address) ?? {
+        address,
+        status: null,
+        since: null,
+      };
+    const resolved = resolveStatusOverride(baseAgent, term);
+    const liveLabel = STATUS_LABEL[baseAgent.status] ?? "No status";
+    const choices = [
+      ...STATUS_CHOICES,
+      ...(resolved.forced
+        ? [{ id: null, label: `Reset (${liveLabel})`, tone: "dim" }]
+        : []),
+    ];
+    return v_flex()
+      .w_full()
+      .p(5)
+      .bg(t.popover)
+      .text_size(12.8)
+      .child(
+        div()
+          .px(8)
+          .pt(4)
+          .pb(6)
+          .text_size(11)
+          .text_color(t.dim)
+          .child(
+            resolved.forced ? `Status (live: ${liveLabel})` : "Force status",
+          ),
+      )
+      .when(Boolean(this.statusError), (el) =>
+        el.child(
+          div()
+            .px(8)
+            .text_size(11)
+            .text_color(t.blocked)
+            .child(this.statusError),
+        ),
+      )
+      .children(
+        choices.map((s) => {
+          const active =
+            s.id === null
+              ? !resolved.forced
+              : resolved.forced && resolved.status === s.id;
+          return h_flex()
+            .id(`status-choice-${s.id ?? "reset"}`)
+            .h(31)
+            .px(8)
+            .gap(9)
+            .rounded(7)
+            .items_center()
+            .cursor_pointer()
+            .text_color(t[s.tone] ?? t.foreground)
+            .hover((el) => el.bg(t.hover))
+            .on_click((_event, cx) => {
+              const overlay = props().overlay;
+              cx.spawn(async (cx) => {
+                try {
+                  await setStatusOverride(
+                    address,
+                    active ? null : s.id,
+                    term,
+                    baseAgent,
+                  );
+                  this.statusError = null;
+                  closeOverlay(overlay);
+                } catch (error) {
+                  this.statusError =
+                    error instanceof Error
+                      ? error.message
+                      : "Could not save status override.";
+                }
+                cx.notify();
+              });
+            })
+            .child(div().flex_1().child(s.label))
+            .when(active, (el) =>
+              el.child(
+                svg("mods/workspace-chrome/check.svg")
+                  .size(14)
+                  .flex_none()
+                  .text_color(t.foreground),
+              ),
+            );
+        }),
+      );
+  }
+
   // One choice. Picking the current mark clears it.
   priorityMenu(t) {
     const address = props().address;
@@ -1124,7 +1367,7 @@ export default class Agents extends View {
         .text_color(t.working)
         .spin(900);
     if (a.status === "blocked") {
-      const badge = div()
+      return div()
         .size(14)
         .flex_none()
         .rounded(4)
@@ -1136,25 +1379,14 @@ export default class Agents extends View {
         .items_center()
         .justify_center()
         .child("!");
-      return a.address
-        ? badge.id(`blocked-${a.address}`).tooltip("Needs you")
-        : badge;
     }
     // Idle: a ring; done: a dot; no status reported: a faint ring.
     if (!a.status) {
-      const ring = div()
+      return div()
         .size(7)
         .rounded(4)
         .border(1.5)
         .border_color(t.dim + "80");
-      return a.address
-        ? div()
-            .id(`quiet-${a.address}`)
-            .flex_none()
-            .p(2)
-            .tooltip("No status: this program doesn't report one")
-            .child(ring)
-        : ring;
     }
     if (a.status === "idle")
       return div()
@@ -1175,13 +1407,49 @@ export default class Agents extends View {
     if (props()?.sortMenu) return this.sortMenu(t);
     if (props()?.priorityMenu) return this.priorityMenu(t);
     if (props()?.filterMenu) return this.filterMenu(t);
+    if (props()?.statusMenu) return this.statusMenu(t);
     const collapsed = narrow();
     const sort = sortOf();
     const all = terminals();
+    const now = Date.now();
+    const termByAddr = new Map(all.map((term) => [term.address, term]));
     const argvOf = new Map(all.map((term) => [term.address, term.argv ?? []]));
     this.migratePins(all);
     let list = agents();
     list = [...list, ...quiet(new Set(list.map((a) => a.address)), all)];
+    const activeOverrides = {};
+    list = list.map((a) => {
+      const term = termByAddr.get(a.address);
+      const resolved = resolveStatusOverride(a, term, now);
+      if (resolved.staleLabel && resolved.labelVal) {
+        const key = `${a.address}\u0000${resolved.labelVal}`;
+        if (!this.clearingOverrides.has(key)) {
+          this.clearingOverrides.add(key);
+          hc(["label", a.address, `${OVERRIDE_LABEL}=`])
+            .then((result) => {
+              if (result?.code !== 0) this.clearingOverrides.delete(key);
+            })
+            .catch(() => {
+              this.clearingOverrides.delete(key);
+            });
+        }
+      }
+      if (resolved.forced) {
+        activeOverrides[a.address] = resolved.status;
+        return {
+          ...a,
+          liveStatus: a.status,
+          status: resolved.status,
+          forcedStatus: true,
+        };
+      }
+      return { ...a, liveStatus: a.status, forcedStatus: false };
+    });
+    if (
+      JSON.stringify(activeOverrides) !==
+      JSON.stringify(shared(EFFECTIVE_STATUS_KEY) ?? {})
+    )
+      setShared(EFFECTIVE_STATUS_KEY, activeOverrides);
     const hidden = hidingExhausted()
       ? list.filter((a) => atLimit(a, argvOf)).length
       : 0;
@@ -1196,7 +1464,6 @@ export default class Agents extends View {
       .join("\n");
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const shown = focused()?.agent;
-    const now = Date.now();
     this.track(list, now);
     this.hold(list);
     if (this.priorityService === false) this.prunePriorities(all);
@@ -1620,12 +1887,35 @@ export default class Agents extends View {
             )
             .child(
               div()
-                .w(16)
+                .id(`status-btn-${a.address}`)
+                .w(18)
                 .h(18)
                 .flex_none()
+                .rounded(4)
+                .cursor_pointer()
                 .flex()
                 .items_center()
                 .justify_center()
+                .hover((s) => s.bg(t.hover))
+                .tooltip(
+                  a.forcedStatus
+                    ? `${STATUS_LABEL[a.status] ?? a.status} (forced · live: ${STATUS_LABEL[a.liveStatus] ?? "No status"}) — click to change`
+                    : a.status
+                      ? `${STATUS_LABEL[a.status] ?? a.status} — click to override`
+                      : "No status — click to override",
+                )
+                .on_click((_e, cx) => {
+                  cx.stop_propagation();
+                  openOverlay({
+                    mod: "my-agents",
+                    kind: "popup",
+                    width: 195,
+                    height:
+                      64 +
+                      (STATUS_CHOICES.length + (a.forcedStatus ? 1 : 0)) * 31,
+                    props: { statusMenu: true, address: a.address },
+                  });
+                })
                 .child(this.status(t, a)),
             ),
         );

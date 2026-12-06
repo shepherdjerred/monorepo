@@ -234,7 +234,16 @@ export default class WorkspaceStatus extends View {
     if (!window()?.active && this.card) this.dismiss();
     const space = spaces().find((s) => s.active);
     const list = agents();
-    const needs = list.filter((a) => a.status === "blocked").length;
+    const rawOverrides = shared("agents.effectiveStatus");
+    const overrides =
+      rawOverrides && typeof rawOverrides === "object" ? rawOverrides : {};
+    const listedAddrs = new Set(list.map((a) => a.address));
+    const needs =
+      list.filter((a) => (overrides[a.address] ?? a.status) === "blocked")
+        .length +
+      Object.entries(overrides).filter(
+        ([addr, status]) => !listedAddrs.has(addr) && status === "blocked",
+      ).length;
     const label = (icon, text) =>
       h_flex()
         .gap(6)
