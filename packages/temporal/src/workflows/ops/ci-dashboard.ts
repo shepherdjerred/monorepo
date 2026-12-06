@@ -5,8 +5,8 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 const { collectAndPublishCiDashboard } =
   proxyActivities<OpsCiDashboardActivities>({
     taskQueue: TASK_QUEUES.OPS,
-    startToCloseTimeout: "40 seconds",
-    scheduleToCloseTimeout: "42 seconds",
+    startToCloseTimeout: "55 seconds",
+    scheduleToCloseTimeout: "58 seconds",
     retry: { maximumAttempts: 1 },
   });
 

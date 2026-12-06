@@ -17,7 +17,7 @@ const VERSION_STATE: DataDragonVersionState = {
   updateRequired: true,
 };
 
-type RecordFailureInput = DataDragonVersionState & {
+type RecordFailureInput = Partial<DataDragonVersionState> & {
   mode: string;
   reason: string;
 };
@@ -32,7 +32,12 @@ afterAll(async () => {
   await testEnvironment.teardown();
 });
 
-async function runWithFailingUpdate(updateError: Error): Promise<{
+async function runWeeklyRefreshScenario(options: {
+  workflowIdPrefix: string;
+  getDataDragonVersionState: () => DataDragonVersionState;
+  updateDataDragon?: (input: DataDragonUpdateInput) => DataDragonUpdateResult;
+  deliverActivityReport?: (input: unknown) => unknown;
+}): Promise<{
   recorded: RecordFailureInput[];
   reports: unknown[];
   failure: unknown;
@@ -41,19 +46,21 @@ async function runWithFailingUpdate(updateError: Error): Promise<{
   const reports: unknown[] = [];
   const taskQueue = TASK_QUEUES.SCOUT;
   const reportTaskQueue = `scout-data-dragon-test-reports-${crypto.randomUUID()}`;
-  const deliverActivityReport = (input: unknown) => {
-    reports.push(input);
-    return { accepted: true, duplicate: false, reportRunId: "report-1" };
-  };
+  const deliverActivityReport =
+    options.deliverActivityReport ??
+    ((input: unknown) => {
+      reports.push(input);
+      return { accepted: true, duplicate: false, reportRunId: "report-1" };
+    });
   const worker = await Worker.create({
     connection: testEnvironment.nativeConnection,
-    taskQueue: taskQueue,
+    taskQueue,
     workflowsPath: new URL("../index.ts", import.meta.url).pathname,
     activities: {
-      getDataDragonVersionState: (): DataDragonVersionState => VERSION_STATE,
-      updateDataDragon: (_input: DataDragonUpdateInput): never => {
-        throw updateError;
-      },
+      getDataDragonVersionState: options.getDataDragonVersionState,
+      ...(options.updateDataDragon === undefined
+        ? {}
+        : { updateDataDragon: options.updateDataDragon }),
       recordDataDragonFailure: (input: RecordFailureInput): void => {
         recorded.push(input);
       },
@@ -70,8 +77,8 @@ async function runWithFailingUpdate(updateError: Error): Promise<{
           runScoutDataDragonWeeklyRefresh,
           {
             args: [reportTaskQueue],
-            taskQueue: taskQueue,
-            workflowId: `scout-data-dragon-failure-${crypto.randomUUID()}`,
+            taskQueue,
+            workflowId: `${options.workflowIdPrefix}-${crypto.randomUUID()}`,
           },
         ),
     });
@@ -79,6 +86,20 @@ async function runWithFailingUpdate(updateError: Error): Promise<{
     failure = error;
   }
   return { recorded, reports, failure };
+}
+
+function runWithFailingUpdate(updateError: Error): Promise<{
+  recorded: RecordFailureInput[];
+  reports: unknown[];
+  failure: unknown;
+}> {
+  return runWeeklyRefreshScenario({
+    workflowIdPrefix: "scout-data-dragon-failure",
+    getDataDragonVersionState: () => VERSION_STATE,
+    updateDataDragon: (): never => {
+      throw updateError;
+    },
+  });
 }
 
 describe("runScoutDataDragonWeeklyRefresh terminal-failure recording", () => {
@@ -111,58 +132,24 @@ describe("runScoutDataDragonWeeklyRefresh terminal-failure recording", () => {
   }, 30_000);
 
   test("does not record an updater failure when only report delivery fails", async () => {
-    const recorded: RecordFailureInput[] = [];
-    const taskQueue = TASK_QUEUES.SCOUT;
-    const reportTaskQueue = `scout-data-dragon-test-reports-${crypto.randomUUID()}`;
-    const deliverActivityReport = (_input: unknown): never => {
-      throw new Error("report delivery unavailable");
-    };
-    const worker = await Worker.create({
-      connection: testEnvironment.nativeConnection,
-      taskQueue: taskQueue,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
-      activities: {
-        getDataDragonVersionState: (): DataDragonVersionState => VERSION_STATE,
-        updateDataDragon: (
-          input: DataDragonUpdateInput,
-        ): DataDragonUpdateResult => ({
-          ...input,
-          changedFiles: ["packages/scout-for-lol/data/version.json"],
-          branchName: "chore/data-dragon-16.15.1",
-          commitHash: "abc1234",
-          prUrl: "https://github.com/shepherdjerred/monorepo/pull/1",
-          outcome: "success",
-          reason: "pr-created",
-        }),
-        recordDataDragonFailure: (input: RecordFailureInput): void => {
-          recorded.push(input);
-        },
-        deliverActivityReport,
+    const { recorded, failure } = await runWeeklyRefreshScenario({
+      workflowIdPrefix: "scout-data-dragon-delivery",
+      getDataDragonVersionState: () => VERSION_STATE,
+      updateDataDragon: (
+        input: DataDragonUpdateInput,
+      ): DataDragonUpdateResult => ({
+        ...input,
+        changedFiles: ["packages/scout-for-lol/data/version.json"],
+        branchName: "chore/data-dragon-16.15.1",
+        commitHash: "abc1234",
+        prUrl: "https://github.com/shepherdjerred/monorepo/pull/1",
+        outcome: "success",
+        reason: "pr-created",
+      }),
+      deliverActivityReport: (): never => {
+        throw new Error("report delivery unavailable");
       },
     });
-
-    let failure: unknown;
-    try {
-      await runWithReportWorker(
-        testEnvironment,
-        worker,
-        deliverActivityReport,
-        {
-          reportTaskQueue,
-          runWorkflow: () =>
-            testEnvironment.client.workflow.execute(
-              runScoutDataDragonWeeklyRefresh,
-              {
-                args: [reportTaskQueue],
-                taskQueue: taskQueue,
-                workflowId: `scout-data-dragon-delivery-${crypto.randomUUID()}`,
-              },
-            ),
-        },
-      );
-    } catch (error: unknown) {
-      failure = error;
-    }
 
     // The updater succeeded; only delivery failed. Recording a failure here
     // would emit outcome="failed" and fire ScoutDataDragonUpdateFailed.
@@ -177,6 +164,23 @@ describe("runScoutDataDragonWeeklyRefresh terminal-failure recording", () => {
 
     expect(recorded).toHaveLength(1);
     expect(recorded[0]?.reason).toBe("exception");
+    expect(failure).toBeInstanceOf(Error);
+  }, 30_000);
+
+  test("records failure metrics even when getDataDragonVersionState fails before state is known", async () => {
+    const { recorded, reports, failure } = await runWeeklyRefreshScenario({
+      workflowIdPrefix: "scout-data-dragon-version-state-failure",
+      getDataDragonVersionState: (): never => {
+        throw new Error("getaddrinfo EAI_AGAIN raw.githubusercontent.com");
+      },
+    });
+
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toEqual({
+      mode: "weekly-refresh",
+      reason: "exception",
+    });
+    expect(reports).toHaveLength(1);
     expect(failure).toBeInstanceOf(Error);
   }, 30_000);
 });

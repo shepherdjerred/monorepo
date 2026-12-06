@@ -364,13 +364,11 @@ export async function runScoutDataDragonUpdate(
       report = dataDragonReport(startedAt, mode, state, result);
     }
   } catch (error) {
-    if (state !== undefined) {
-      await recordDataDragonFailure({
-        ...state,
-        mode,
-        reason: resolveTerminalFailureReason(error),
-      });
-    }
+    await recordDataDragonFailure({
+      ...state,
+      mode,
+      reason: resolveTerminalFailureReason(error),
+    });
     await deliverActivityReport(failureReport(startedAt, mode, error, state));
     throw error;
   }
