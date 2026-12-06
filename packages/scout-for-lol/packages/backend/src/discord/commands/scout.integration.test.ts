@@ -15,6 +15,7 @@ import {
   type InteractionReplyOptions,
   MessageFlags,
 } from "discord.js";
+import type { ExploreRunOutcome } from "@scout-for-lol/data";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import { resolveExploreModel } from "#src/config/dynamic.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
@@ -26,8 +27,16 @@ import {
 } from "#src/discord/commands/scout.ts";
 import type { ScoutAskImage } from "#src/discord/scout/ask-image.ts";
 import { resetExploreRateLimitStateForTests } from "#src/explore/rate-limit.ts";
-import { runPersistedExploreTurn } from "#src/explore/runs/run-turn.ts";
-import { ExploreRunRateLimitedError } from "#src/explore/runs/run-manager.ts";
+import type {
+  DiscordExploreTurnInput,
+  DiscordExploreTurnResult,
+} from "#src/explore/runs/discord/turn.ts";
+import {
+  ExploreRunManager,
+  ExploreRunRateLimitedError,
+} from "#src/explore/runs/run-manager.ts";
+import type { ExploreAgentRunner } from "#src/explore/runs/run-manager-types.ts";
+import { loadExploreTranscript } from "#src/explore/store.ts";
 import { scoutTestVisualization } from "#src/discord/scout/test-fixtures.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { testAccountId } from "#src/testing/test-ids.ts";
@@ -126,16 +135,73 @@ const interruptedAgent = async (params: ExploreAgentParams) => {
   throw new Error("provider disconnected");
 };
 
-const throwingRun: typeof runPersistedExploreTurn = () =>
+type TestDiscordTurnRunner = (
+  input: DiscordExploreTurnInput,
+) => Promise<DiscordExploreTurnResult>;
+
+function inlineRun(executeAgent: ExploreAgentRunner): TestDiscordTurnRunner {
+  return async (input) => {
+    const manager = new ExploreRunManager({
+      client: prisma,
+      runAgent: executeAgent,
+      timeoutMs: 10_000,
+      inlineExecutionForTests: true,
+    });
+    try {
+      const run = await manager.start(
+        input.identity,
+        input.request,
+        input.guildIds,
+        { surface: "discord" },
+      );
+      const deferred = Promise.withResolvers<ExploreRunOutcome>();
+      let errorMessage: string | null = null;
+      const unsubscribe = manager.subscribe(
+        run.runId,
+        input.identity.userId,
+        (event) => {
+          if (event.type === "error") errorMessage = event.message;
+          if (event.type === "done") deferred.resolve(event.outcome);
+        },
+      );
+      const outcome =
+        unsubscribe === null
+          ? (manager.outcome(run.runId, input.identity.userId) ?? "failed")
+          : await deferred.promise;
+      unsubscribe?.();
+      const transcript = await loadExploreTranscript(
+        prisma,
+        run.conversationId,
+        input.identity.userId,
+      );
+      const answer = transcript?.messages.at(-1);
+      if (answer?.role === "assistant") {
+        return {
+          type: "final",
+          conversationId: run.conversationId,
+          message: answer,
+          quota: [],
+          outcome,
+        };
+      }
+      return {
+        type: "error",
+        conversationId: run.conversationId,
+        message: errorMessage ?? "Scout could not finish this answer.",
+        outcome,
+        retryAfterSeconds: null,
+        quota: null,
+      };
+    } finally {
+      await manager.shutdown();
+    }
+  };
+}
+
+const throwingRun: TestDiscordTurnRunner = () =>
   Promise.reject(new Error("runner setup failed"));
 
-const successfulRun: typeof runPersistedExploreTurn = async (input) =>
-  await runPersistedExploreTurn(input, {
-    client: prisma,
-    executeAgent: successfulAgent,
-    now: Date.now,
-    timeoutMs: 10_000,
-  });
+const successfulRun = inlineRun(successfulAgent);
 
 describe("/scout ask", () => {
   test("rejects DMs, unallowlisted guilds, and invalid questions privately", async () => {
@@ -245,13 +311,7 @@ describe("/scout ask", () => {
   });
 
   test("renders a salvaged partial answer as a publishable saved result", async () => {
-    const interruptedRun: typeof runPersistedExploreTurn = async (input) =>
-      await runPersistedExploreTurn(input, {
-        client: prisma,
-        executeAgent: interruptedAgent,
-        now: Date.now,
-        timeoutMs: 10_000,
-      });
+    const interruptedRun = inlineRun(interruptedAgent);
     const fake = fakeInteraction();
 
     await executeScout(fake.interaction, {
@@ -320,13 +380,7 @@ async function followingAgent(params: ExploreAgentParams) {
     },
   };
 }
-const followingRun: typeof runPersistedExploreTurn = async (input) =>
-  await runPersistedExploreTurn(input, {
-    client: prisma,
-    executeAgent: followingAgent,
-    now: Date.now,
-    timeoutMs: 10_000,
-  });
+const followingRun = inlineRun(followingAgent);
 
 /** The custom id of the first follow-up button on the last private reply. */
 function followUpCustomId(edits: InteractionEditReplyOptions[]): string {

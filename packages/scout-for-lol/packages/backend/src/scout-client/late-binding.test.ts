@@ -28,7 +28,7 @@ vi.mock("#src/customs/riot-results.ts", () => ({
   finalizeManagedCustomResult: mocks.finalizeCustom,
 }));
 vi.mock("#src/league/tasks/postmatch/match-report-standard.ts", () => ({
-  fetchTimelineForDuelProgression: mocks.fetchTimeline,
+  fetchPostmatchTimeline: mocks.fetchTimeline,
 }));
 vi.mock("#src/temporal/match/legacy-completion.ts", () => ({
   readLegacyMatchCompletion: mocks.readLegacyCompletion,
@@ -85,7 +85,12 @@ function expectBindingProjectors(): void {
     matchData,
     "SCOUT_CLIENT",
   );
-  expect(mocks.fetchTimeline).toHaveBeenCalledWith(matchData, riotMatchId, []);
+  expect(mocks.fetchTimeline).toHaveBeenCalledWith(
+    matchData,
+    riotMatchId,
+    [],
+    "required_if_available",
+  );
   expect(mocks.processDuel).toHaveBeenCalledWith(
     matchData,
     { info: { frames: [] } },

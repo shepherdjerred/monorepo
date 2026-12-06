@@ -7,14 +7,18 @@ import {
 import type { InteractiveOutcome } from "@scout-for-lol/temporal";
 import { prisma } from "#src/database/index.ts";
 import configuration from "#src/configuration.ts";
+import { createSseStream } from "#src/http/sse.ts";
 import { currentScoutTemporalSupervisor } from "#src/temporal/runtime.ts";
 import { startScoutInteractiveRun } from "#src/temporal/starts.ts";
-import { streamReportQueryAgent } from "#src/reports/ai/report-query-agent.ts";
 import {
-  getReportAiQuotaStatus,
+  durableReportAiQuotaStatus,
   type ReportAiRateLimitIdentity,
-  type ReportAiRateLimitTicket,
-} from "#src/reports/ai/rate-limit.ts";
+} from "#src/temporal/durable-quota.ts";
+import {
+  createReportAiProgressBuffer,
+  type ReportAiProgressDatabase,
+} from "#src/reports/ai/progress-buffer.ts";
+import { streamReportQueryAgent } from "#src/reports/ai/report-query-agent.ts";
 import { requestStopSignal } from "@scout-for-lol/temporal/signals";
 import { scoutInteractiveWorkflowId } from "@scout-for-lol/temporal";
 import {
@@ -24,12 +28,13 @@ import {
 } from "#src/metrics/reports/report-ai.ts";
 import { createLogger } from "#src/logger.ts";
 
-const encoder = new TextEncoder();
 const logger = createLogger("report-ai-temporal-runtime");
 
 type ActiveReportAiRuntime = {
   abortController: AbortController;
   execute: () => Promise<InteractiveOutcome>;
+  flush: (database?: ReportAiProgressDatabase) => Promise<void>;
+  partialLength: () => number;
   finish: (outcome: InteractiveOutcome) => void;
 };
 
@@ -43,111 +48,85 @@ export function reportAiRuntime(
 
 export function createTemporalReportAiResponse(input: {
   request: Request;
+  runId: string;
   edit: ReportAiEditRequest;
   identity: ReportAiRateLimitIdentity;
-  ticket: ReportAiRateLimitTicket & { allowed: true };
   exempt: boolean;
   corsHeaders: Record<string, string>;
 }): Response {
-  let controllerReference:
-    ReadableStreamDefaultController<Uint8Array> | undefined;
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controllerReference = controller;
-    },
-    cancel() {
-      void requestTemporalReportAiStop(input.ticket.runId);
+  const sse = createSseStream<ReportAiStreamEvent>({
+    headers: input.corsHeaders,
+    parse: (event) => ReportAiStreamEventSchema.parse(event),
+    onCancel: () => {
+      void requestTemporalReportAiStop(input.runId);
     },
   });
-  const controller = controllerReference;
-  if (controller === undefined) {
-    throw new Error("Report AI stream did not initialize");
-  }
 
-  let closed = false;
   let finished = false;
-  let partial = "";
   const startedAt = Date.now();
   scoutReportAiActiveRuns.inc();
-  const events: ReportAiStreamEvent[] = [];
-  const emit = async (event: ReportAiStreamEvent): Promise<void> => {
-    const parsed = ReportAiStreamEventSchema.parse(event);
-    events.push(parsed);
-    if (parsed.type === "draft_delta") partial += parsed.text;
-    await prisma.scoutInteractiveRun.update({
-      where: { id: input.ticket.runId },
-      data: {
-        partialOutput: partial.length === 0 ? null : partial,
-        trace: JSON.stringify(events),
-      },
-    });
-    if (closed) return;
-    try {
-      controller.enqueue(
-        encoder.encode(
-          `event: ${parsed.type}\ndata: ${JSON.stringify(parsed)}\n\n`,
-        ),
-      );
-    } catch {
-      closed = true;
-    }
+  const progress = createReportAiProgressBuffer(input.runId, prisma);
+  const emit = (event: ReportAiStreamEvent): void => {
+    const parsed = progress.record(event);
+    sse.writer.emit(parsed);
   };
 
   const abortController = new AbortController();
   const close = (): void => {
-    if (closed) return;
-    try {
-      controller.enqueue(
-        encoder.encode('event: done\ndata: {"type":"done"}\n\n'),
-      );
-      controller.close();
-    } catch {
-      // A disconnected browser is only an observer; durable execution and
-      // cleanup continue through Temporal and Postgres.
-    }
-    closed = true;
+    sse.writer.finish({ type: "done" });
   };
   const abortFromRequest = (): void => {
-    void requestTemporalReportAiStop(input.ticket.runId);
+    void requestTemporalReportAiStop(input.runId);
   };
   input.request.signal.addEventListener("abort", abortFromRequest, {
     once: true,
   });
   if (input.request.signal.aborted) abortFromRequest();
   const timeout = setTimeout(() => {
-    void requestTemporalReportAiStop(input.ticket.runId);
+    void requestTemporalReportAiStop(input.runId);
   }, REPORT_AI_TIMEOUT_MS);
 
   const runtime: ActiveReportAiRuntime = {
     abortController,
+    flush: (database) => progress.flush(database),
+    partialLength: () => progress.partialLength(),
     execute: async () => {
-      const draft = await streamReportQueryAgent({
-        runId: input.ticket.runId,
-        subject: { kind: "discord_user", id: input.identity.userId },
-        input: input.edit,
-        abortSignal: abortController.signal,
-        emit,
-      });
-      input.ticket.finish();
-      await emit({
-        type: "final",
-        draft,
-        formattedQueryText: draft.queryText,
-        quota: getReportAiQuotaStatus(input.identity, Date.now(), {
+      try {
+        const draft = await streamReportQueryAgent({
+          runId: input.runId,
+          subject: { kind: "discord_user", id: input.identity.userId },
+          input: input.edit,
+          abortSignal: abortController.signal,
+          emit,
+        });
+        const { quota } = await durableReportAiQuotaStatus(input.identity, {
           exempt: input.exempt,
-        }).quota,
-      });
-      return {
-        status: "completed",
-        partialOutputAvailable: partial.length > 0,
-      };
+        });
+        emit({
+          type: "final",
+          draft,
+          formattedQueryText: draft.queryText,
+          quota,
+        });
+        await progress.flush();
+        return {
+          status: "completed",
+          partialOutputAvailable: progress.partialLength() > 0,
+        };
+      } catch (error) {
+        try {
+          await progress.flush();
+        } catch {
+          // Preserve the primary execution error if flushing partial progress fails.
+        }
+        throw error;
+      }
     },
     finish: (outcome) => {
       if (finished) return;
       finished = true;
       clearTimeout(timeout);
       input.request.signal.removeEventListener("abort", abortFromRequest);
-      input.ticket.finish();
       scoutReportAiActiveRuns.dec();
       const metricStatus =
         outcome.status === "completed"
@@ -159,12 +138,15 @@ export function createTemporalReportAiResponse(input: {
       scoutReportAiRunDurationSeconds
         .labels(metricStatus)
         .observe((Date.now() - startedAt) / 1000);
-      if (closed || outcome.status === "completed") {
+      if (sse.writer.isClosed() || outcome.status === "completed") {
         close();
       } else {
         void (async () => {
           try {
-            await emit({
+            const { quota } = await durableReportAiQuotaStatus(input.identity, {
+              exempt: input.exempt,
+            });
+            emit({
               type: "error",
               message:
                 outcome.status === "cancelled"
@@ -173,33 +155,32 @@ export function createTemporalReportAiResponse(input: {
                     ? "Report AI generation was interrupted; Scout did not risk a duplicate provider request."
                     : "Report AI generation failed.",
               retryAfterSeconds: null,
-              quota: getReportAiQuotaStatus(input.identity, Date.now(), {
-                exempt: input.exempt,
-              }).quota,
+              quota,
             });
+            await progress.flush();
           } finally {
             close();
           }
         })();
       }
-      activeRuns.delete(input.ticket.runId);
+      activeRuns.delete(input.runId);
     },
   };
-  activeRuns.set(input.ticket.runId, runtime);
+  activeRuns.set(input.runId, runtime);
 
   void (async () => {
     try {
-      await emit({ type: "started", runId: input.ticket.runId });
+      emit({ type: "started", runId: input.runId });
       const supervisor = currentScoutTemporalSupervisor();
       if (supervisor === undefined) throw new Error("Temporal is unavailable");
       await startScoutInteractiveRun(supervisor.client(), {
         stage: configuration.environment,
         kind: "report-ai",
-        databaseRunId: input.ticket.runId,
+        databaseRunId: input.runId,
       });
     } catch (error) {
       const terminalized = await prisma.scoutInteractiveRun.updateMany({
-        where: { id: input.ticket.runId, state: "PENDING" },
+        where: { id: input.runId, state: "PENDING" },
         data: {
           state: "FAILED",
           outcome: "failed",
@@ -216,16 +197,7 @@ export function createTemporalReportAiResponse(input: {
     }
   })();
 
-  return new Response(stream, {
-    status: 200,
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-      "X-Accel-Buffering": "no",
-      ...input.corsHeaders,
-    },
-  });
+  return sse.response();
 }
 
 async function requestTemporalReportAiStop(runId: string): Promise<void> {

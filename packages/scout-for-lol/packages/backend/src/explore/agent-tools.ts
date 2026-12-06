@@ -30,6 +30,7 @@ import {
   QueryServersSchema,
   resolveTurnScope,
 } from "#src/explore/tools/server-scope.ts";
+import { createTrackedToolRunner } from "#src/lib/llm-runtime.ts";
 import { scoutExploreToolCallsTotal } from "#src/metrics/explore.ts";
 import {
   reportQueryModelPreviewSummary,
@@ -115,27 +116,12 @@ export function createExploreTools(options: ExploreToolsOptions) {
     clashEnabled,
     hallCapability,
   } = options;
-  const track: ToolTracker = async (toolName, work) => {
-    state.toolCalls++;
-    if (state.toolCalls > EXPLORE_MAX_TOOL_CALLS) {
-      scoutExploreToolCallsTotal.inc({
-        tool_name: toolName,
-        status: "limited",
-      });
-      throw new Error("This question used too many steps. Try a simpler one.");
-    }
-    try {
-      const result = await work();
-      scoutExploreToolCallsTotal.inc({
-        tool_name: toolName,
-        status: "success",
-      });
-      return result;
-    } catch (error) {
-      scoutExploreToolCallsTotal.inc({ tool_name: toolName, status: "error" });
-      throw error;
-    }
-  };
+  const track: ToolTracker = createTrackedToolRunner({
+    maxCalls: EXPLORE_MAX_TOOL_CALLS,
+    limitMessage: "This question used too many steps. Try a simpler one.",
+    counter: state,
+    metric: scoutExploreToolCallsTotal,
+  });
 
   /**
    * Who a name means, before a query is spent on it.

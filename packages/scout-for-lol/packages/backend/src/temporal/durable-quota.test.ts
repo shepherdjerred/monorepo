@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   DiscordAccountIdSchema,
+  DiscordGuildIdSchema,
   EXPLORE_MAX_OUTPUT_TOKENS,
   EXPLORE_MAX_STEPS,
 } from "@scout-for-lol/data";
@@ -35,6 +36,8 @@ const { coachRunSettings, IN_GAME_MODEL } =
 const {
   createDurableExploreRunReservation,
   durableExploreQuotaRejection,
+  durableReportAiQuotaRejection,
+  durableReportAiQuotaStatus,
   IN_GAME_COACH_QUOTA_RULES,
 } = await import("./durable-quota.ts");
 const { exploreAudioMicros } = await import("#src/explore/spending/ledger.ts");
@@ -193,5 +196,123 @@ describe("audio spend", () => {
     expect(exploreAudioMicros("gpt-4o-transcribe", 200)).toBe(20);
     expect(exploreAudioMicros("gpt-4o-mini-tts", 0)).toBe(1);
     expect(() => exploreAudioMicros("gpt-4o-transcribe", -1)).toThrow();
+  });
+});
+
+describe("durable report-AI quota", () => {
+  const reportIdentity = {
+    guildId: DiscordGuildIdSchema.parse("1337623164146155593"),
+    userId: OWNER,
+  };
+  const now = Date.UTC(2026, 10, 14, 21, 30, 15);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("exposes every enforced quota window and active-run state from persistent runs", async () => {
+    counts({
+      runs: (where) => {
+        if ("state" in where && !("createdAt" in where)) {
+          return 1;
+        }
+        if ("ownerId" in where) {
+          return 1;
+        }
+        return 2;
+      },
+      coachTurns: () => 0,
+    });
+
+    const status = await durableReportAiQuotaStatus(reportIdentity, {
+      now,
+      database: prisma,
+    });
+
+    expect(status.activeRun).toBe(true);
+    expect(
+      status.quota.map(({ scope, window, used, limit, remaining }) => ({
+        scope,
+        window,
+        used,
+        limit,
+        remaining,
+      })),
+    ).toEqual([
+      {
+        scope: "user_guild",
+        window: "minute",
+        used: 1,
+        limit: 1,
+        remaining: 0,
+      },
+      { scope: "user_guild", window: "hour", used: 1, limit: 3, remaining: 2 },
+      { scope: "user_guild", window: "day", used: 1, limit: 8, remaining: 7 },
+      {
+        scope: "user_guild",
+        window: "week",
+        used: 1,
+        limit: 30,
+        remaining: 29,
+      },
+      { scope: "guild", window: "hour", used: 2, limit: 5, remaining: 3 },
+      { scope: "guild", window: "day", used: 2, limit: 20, remaining: 18 },
+      { scope: "guild", window: "week", used: 2, limit: 100, remaining: 98 },
+      { scope: "global", window: "hour", used: 2, limit: 30, remaining: 28 },
+      { scope: "global", window: "day", used: 2, limit: 150, remaining: 148 },
+      { scope: "global", window: "week", used: 2, limit: 500, remaining: 498 },
+    ]);
+  });
+
+  test("exempt callers receive empty quota windows while still observing activeRun", async () => {
+    counts({
+      runs: (where) => ("state" in where && !("createdAt" in where) ? 1 : 99),
+      coachTurns: () => 0,
+    });
+
+    const status = await durableReportAiQuotaStatus(reportIdentity, {
+      exempt: true,
+      now,
+      database: prisma,
+    });
+    expect(status).toEqual({ quota: [], activeRun: true });
+    expect(database.runCount).toHaveBeenCalledTimes(1);
+  });
+
+  test("exempt callers still honor concurrency caps without consuming window quota", async () => {
+    counts({
+      runs: (where) => ("ownerId" in where ? 1 : 0),
+      coachTurns: () => 0,
+    });
+
+    await expect(
+      durableReportAiQuotaRejection(reportIdentity, true, now, prisma),
+    ).resolves.toMatchObject({
+      reason: "An AI report edit is already running for this server.",
+      retryAfterSeconds: 60,
+    });
+
+    counts({
+      runs: (where) => ("createdAt" in where ? 999 : 0),
+      coachTurns: () => 0,
+    });
+
+    await expect(
+      durableReportAiQuotaRejection(reportIdentity, true, now, prisma),
+    ).resolves.toBeNull();
+  });
+
+  test("rejects non-exempt callers when a quota window is exhausted", async () => {
+    counts({
+      runs: (where) => ("createdAt" in where ? 1 : 0),
+      coachTurns: () => 0,
+    });
+
+    await expect(
+      durableReportAiQuotaRejection(reportIdentity, false, now, prisma),
+    ).resolves.toEqual({
+      reason: "AI report editing quota is exhausted for this time window.",
+      retryAfterSeconds: 45,
+    });
   });
 });

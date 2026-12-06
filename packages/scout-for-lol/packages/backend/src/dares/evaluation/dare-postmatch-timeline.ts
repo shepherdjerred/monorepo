@@ -8,7 +8,7 @@ import type { DareNotificationDisposition } from "#src/dares/presentation/notify
 import { settleDaresForMatch } from "#src/dares/settlement/dare-settle.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import { getRankByPuuid } from "#src/league/model/rank.ts";
-import { fetchTimelineForDare } from "#src/league/tasks/postmatch/match-report-standard.ts";
+import { fetchPostmatchTimeline } from "#src/league/tasks/postmatch/match-report-standard.ts";
 import {
   completeMatchOf,
   type Player,
@@ -20,7 +20,7 @@ import type { MatchDataSource } from "@scout-for-lol/domain/match-processing/sta
 
 export type DarePostmatchTimelineDependencies = {
   needsTimeline: typeof dareMatchNeedsTimeline;
-  fetchTimeline: typeof fetchTimelineForDare;
+  fetchTimeline: typeof fetchPostmatchTimeline;
   settleDares: typeof settleDaresForMatch;
   captureRanks?: typeof capturePostmatchRanksForDares | undefined;
   refreshCallouts?: typeof refreshPendingDareCallouts | undefined;
@@ -28,7 +28,7 @@ export type DarePostmatchTimelineDependencies = {
 
 const DEFAULT_DEPENDENCIES: DarePostmatchTimelineDependencies = {
   needsTimeline: dareMatchNeedsTimeline,
-  fetchTimeline: fetchTimelineForDare,
+  fetchTimeline: fetchPostmatchTimeline,
   settleDares: settleDaresForMatch,
   captureRanks: capturePostmatchRanksForDares,
 };
@@ -70,6 +70,7 @@ export async function settleDaresWithTimeline(
         timelineMatch,
         input.matchData.metadata.matchId,
         input.trackedPlayers,
+        "required",
       )
     : undefined;
   const rankCapture = await (

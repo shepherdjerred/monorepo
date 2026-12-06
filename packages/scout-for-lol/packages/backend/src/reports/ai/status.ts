@@ -6,7 +6,7 @@ import {
 import configuration from "#src/configuration.ts";
 import { reportAiModel } from "#src/config/dynamic.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
-import { getReportAiQuotaStatus } from "#src/reports/ai/rate-limit.ts";
+import { durableReportAiQuotaStatus } from "#src/temporal/durable-quota.ts";
 
 export async function getReportAiEditStatus(params: {
   guildId: DiscordGuildId;
@@ -27,7 +27,7 @@ export async function getReportAiEditStatus(params: {
       ? null
       : "No OpenAI credentials are configured."
     : "AI report editing is not enabled for this server.";
-  const quota = getReportAiQuotaStatus(params, Date.now(), { exempt });
+  const quota = await durableReportAiQuotaStatus(params, { exempt });
 
   return ReportAiEditStatusSchema.parse({
     enabled: featureEnabled && hasRequiredProviderKey,

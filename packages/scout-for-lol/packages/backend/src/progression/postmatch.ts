@@ -14,8 +14,7 @@ import {
   type PreparedChallengeRun,
 } from "#src/progression/challenges/postmatch.ts";
 import {
-  fetchTimelineForDuelProgression,
-  fetchTimelineForProgression,
+  fetchPostmatchTimeline,
   persistTimelineForProgression,
 } from "#src/league/tasks/postmatch/match-report-standard.ts";
 import {
@@ -59,17 +58,12 @@ export async function processCompetitiveProgressionMatch(input: {
       // Timeline availability is independent of result provenance. Preparation
       // may have pinned missing coverage after its deadline; challenge and duel
       // consumers retain that decision even if later evidence improves history.
-      timeline = required
-        ? await fetchTimelineForProgression(
-            completeMatch,
-            matchId,
-            input.trackedPlayers,
-          )
-        : await fetchTimelineForDuelProgression(
-            completeMatch,
-            matchId,
-            input.trackedPlayers,
-          );
+      timeline = await fetchPostmatchTimeline(
+        completeMatch,
+        matchId,
+        input.trackedPlayers,
+        required ? "required" : "required_if_available",
+      );
     } else {
       await persistTimelineForProgression(
         timeline,

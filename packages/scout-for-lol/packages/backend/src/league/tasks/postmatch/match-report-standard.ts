@@ -11,11 +11,11 @@ import {
 import { recordTimelineForReportStore } from "#src/report-store/live-ingest.ts";
 
 /** Consumers request persistence/coverage; source selection belongs to evidence. */
-async function resolvedTimeline(
+export async function fetchPostmatchTimeline(
   match: RawMatch,
   matchId: RiotMatchId,
   players: PlayerConfigEntry[],
-  persistence: TimelinePersistence,
+  persistence: TimelinePersistence = "required",
 ): Promise<RawTimeline | undefined> {
   if (match.metadata.matchId !== matchId)
     throw new Error("Timeline request has inconsistent match identity");
@@ -26,33 +26,6 @@ async function resolvedTimeline(
   if (persistence === "required" && result.kind === "pending")
     throw new Error(`Required timeline pending for ${matchId}`);
   return undefined;
-}
-
-export async function fetchTimelineForDare(
-  match: RawMatch,
-  matchId: RiotMatchId,
-  players: PlayerConfigEntry[],
-) {
-  return await resolvedTimeline(match, matchId, players, "required");
-}
-export async function fetchTimelineForProgression(
-  match: RawMatch,
-  matchId: RiotMatchId,
-  players: PlayerConfigEntry[],
-) {
-  return await resolvedTimeline(match, matchId, players, "required");
-}
-export async function fetchTimelineForDuelProgression(
-  match: RawMatch,
-  matchId: RiotMatchId,
-  players: PlayerConfigEntry[],
-) {
-  return await resolvedTimeline(
-    match,
-    matchId,
-    players,
-    "required_if_available",
-  );
 }
 export async function persistTimelineForProgression(
   timeline: RawTimeline,
