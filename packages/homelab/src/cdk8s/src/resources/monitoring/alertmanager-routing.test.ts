@@ -636,6 +636,28 @@ describe("Alerts route selection", () => {
     ).toBe("null");
   });
 
+  it("routes CI capacity warnings to alerts-ledger-only and ordinary CI warnings to alerts", () => {
+    for (const alertname of [
+      "CIRamPoolUndersized",
+      "CIRamPoolOverReservation",
+    ]) {
+      expect(
+        resolveReceiver(route, {
+          alertname,
+          category: "ci-capacity",
+          severity: "warning",
+        }),
+      ).toBe("alerts-ledger-only");
+    }
+    expect(
+      resolveReceiver(route, {
+        alertname: "CIRamWorkspaceUnavailable",
+        category: "ci",
+        severity: "warning",
+      }),
+    ).toBe("alerts");
+  });
+
   it("routes warning household chores to alerts-ledger-only while keeping critical household and info rules on their expected paths", () => {
     expect(
       resolveReceiver(route, {

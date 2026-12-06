@@ -586,7 +586,7 @@ describe("Helm Escaping - E2E Content Verification (dist/)", () => {
         'alertname = "NodeMemoryMajorPagesFaults"',
       );
       expect(result.stdout).toContain(
-        "persistentvolumeclaims=[velero.io/backup]",
+        "persistentvolumeclaims=[velero.io/backup,ci.sjer.red/workspace-route,ci.sjer.red/workspace-route-state]",
       );
     },
     HELM_TEMPLATE_TIMEOUT_MS,
