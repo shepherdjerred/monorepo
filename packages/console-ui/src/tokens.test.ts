@@ -20,7 +20,7 @@ const componentSheets = [
     cwd: path.join(styles, "components"),
   }),
 ].map((name) => `components/${name}`);
-const classSheets = [...componentSheets, "page.css"];
+const classSheets = componentSheets;
 
 function withoutComments(css: string): string {
   return css.replaceAll(/\/\*[\s\S]*?\*\//g, "");
