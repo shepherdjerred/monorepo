@@ -1,0 +1,79 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GameStatus {
+  LOBBY
+  AUCTION
+  ACTIVE
+  FINISHED
+}
+
+model PlayerProfile {
+  id          String     @id @default(uuid()) @db.Uuid
+  displayName String     @map("display_name")
+  tokenHash   String     @unique @map("token_hash")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  seats       GameSeat[]
+
+  @@map("player_profiles")
+}
+
+model Game {
+  id                String     @id @default(uuid()) @db.Uuid
+  inviteCode        String     @unique @map("invite_code")
+  status            GameStatus @default(LOBBY)
+  configJson        Json       @map("config_json")
+  seed              Int
+  version           Int        @default(0)
+  stateSnapshotJson Json?      @map("state_snapshot_json")
+  activeSeatsJson   Json       @map("active_seats_json")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  seats             GameSeat[]
+  events            GameEvent[]
+
+  @@index([status, updatedAt])
+  @@map("games")
+}
+
+model GameSeat {
+  id        String         @id @default(uuid()) @db.Uuid
+  gameId    String         @map("game_id") @db.Uuid
+  seatIndex Int            @map("seat_index")
+  playerId  String?        @map("player_id") @db.Uuid
+  faction   String?
+  playerMat String?        @map("player_mat")
+  joinedAt  DateTime       @default(now()) @map("joined_at") @db.Timestamptz(6)
+  game      Game           @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player    PlayerProfile? @relation(fields: [playerId], references: [id], onDelete: SetNull)
+
+  @@unique([gameId, seatIndex])
+  @@index([playerId])
+  @@map("game_seats")
+}
+
+model GameEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  gameId         String   @map("game_id") @db.Uuid
+  seq            Int
+  actorSeatIndex Int      @map("actor_seat_index")
+  commandType    String   @map("command_type")
+  commandJson    Json     @map("command_json")
+  deltasJson     Json     @map("deltas_json")
+  undoBarrier    String?  @map("undo_barrier")
+  rolledBack     Boolean  @default(false) @map("rolled_back")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  game           Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, seq])
+  @@index([gameId, rolledBack, seq])
+  @@map("game_events")
+}

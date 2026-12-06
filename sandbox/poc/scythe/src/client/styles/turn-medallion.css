@@ -1,0 +1,325 @@
+.board-turn-corner {
+  position: absolute;
+  inset: auto clamp(0.6rem, 1.2vw, 1.15rem) 0.65rem auto;
+  z-index: 21;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  justify-items: center;
+  gap: 0.36rem 1.15rem;
+  pointer-events: none;
+}
+.board-turn-corner :is(button, .turn-medallion) {
+  pointer-events: auto;
+}
+.turn-undo {
+  grid-area: 1 / 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+.board-turn-corner:has(.turn-handoff) .turn-undo {
+  grid-area: 2 / 1;
+}
+.turn-undo button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 30px;
+  border: 1px solid #837659;
+  border-radius: 0.28rem;
+  padding: 0.25rem 0.45rem;
+  color: #f2e4c4;
+  background: #25251ef5;
+  font: 600 0.72rem/1.1 var(--font-sans);
+  cursor: pointer;
+}
+.turn-undo svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex-shrink: 0;
+}
+.turn-undo button:enabled:hover {
+  border-color: #edce86;
+}
+.turn-undo button:disabled {
+  color: #b3aa94;
+  border-color: #575344;
+  cursor: default;
+}
+
+.turn-handoff {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.34rem 0.5rem;
+  border: 1px solid #847854;
+  border-radius: 0.28rem;
+  background: #1c1f1af2;
+  box-shadow: 0 2px 4px #0009;
+  color: #f4e6c5;
+  font: 600 0.75rem/1.2 var(--font-sans);
+  cursor: pointer;
+}
+.turn-handoff svg {
+  width: 1rem;
+  height: 1rem;
+}
+.turn-handoff:hover {
+  border-color: #edce86;
+}
+.turn-medallion-seat {
+  grid-area: 1 / 2 / span 2;
+  display: grid;
+  place-items: center;
+  min-width: calc(var(--turn-diameter) + 0.7rem);
+  padding-block-start: 1.5rem;
+  --turn-diameter: clamp(8.25rem, 12vw, 10.5rem);
+}
+.turn-medallion {
+  --rim-high: #9e8963;
+  --rim-low: #5b513d;
+  --face-light: #44443b;
+  --face-dark: #21251f;
+  --ribbon: #34372c;
+  --ink: #f6ead0;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: start center;
+  inline-size: var(--turn-diameter);
+  block-size: var(--turn-diameter);
+  padding: 0;
+  border: 1px solid #342a1b;
+  border-radius: 50%;
+  background: linear-gradient(
+    140deg,
+    var(--rim-high),
+    var(--rim-low) 51%,
+    var(--rim-high) 75%,
+    var(--rim-low)
+  );
+  box-shadow:
+    0 0 0 1px #c7b58180,
+    0 0.2rem 0.1rem #100f0de6,
+    0 0.38rem 0.75rem #0009;
+  color: var(--ink);
+}
+.turn-medallion::before {
+  position: absolute;
+  inset: 5%;
+  z-index: -1;
+  border: 1px solid var(--rim-high);
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse at 40% 27%,
+    var(--face-light),
+    var(--face-dark) 75%
+  );
+  box-shadow:
+    0 0 0 1px #382e20,
+    inset 0 0 0 3px #1c1e19,
+    inset 0 0 0 4px var(--rim-low),
+    inset 0 0.2rem 0.45rem #161813b3;
+  content: "";
+}
+.turn-medallion-icon {
+  align-self: center;
+  inline-size: 43%;
+  block-size: 43%;
+  stroke-width: 1.6;
+  color: #d6c6a7;
+}
+.turn-medallion-label {
+  position: absolute;
+  inset-block-end: calc(100% - 0.35rem);
+  display: grid;
+  place-items: center;
+  min-block-size: 1.7rem;
+  inline-size: max-content;
+  max-inline-size: calc(100% + 0.7rem);
+  min-inline-size: 72%;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--rim-high);
+  border-radius: 0.1rem;
+  background: linear-gradient(0deg, #0003, transparent 75%), var(--ribbon);
+  box-shadow:
+    inset 0 1px #fff2,
+    0 2px 2px #0008;
+  color: var(--ink);
+  font: 700 clamp(0.95rem, 1.4vw, 1.3rem)/1.05 var(--font-display);
+  text-align: center;
+  text-wrap: balance;
+}
+.turn-medallion.is-ready {
+  --rim-high: #f1d49b;
+  --rim-low: #8f713f;
+  --face-light: #426457;
+  --face-dark: #122e29;
+  --ribbon: #334b40;
+  --ink: #fff1c8;
+  cursor: pointer;
+}
+.is-ready .turn-medallion-icon {
+  inline-size: 59%;
+  block-size: 59%;
+  color: #f8dda0;
+  fill: currentColor;
+  filter: drop-shadow(0 2px 0 #10251d);
+}
+.turn-medallion.is-ready:hover {
+  --face-light: #45988a;
+  --ribbon: #416254;
+}
+.turn-medallion.is-ready:active {
+  transform: translateY(1px);
+}
+.board-turn-corner button:focus-visible {
+  outline: 3px solid #ffdf8e;
+  outline-offset: 3px;
+}
+.turn-medallion:disabled {
+  cursor: progress;
+}
+.turn-recaps {
+  position: absolute;
+  inset: auto 0 calc(100% + 0.65rem) auto;
+  display: grid;
+  gap: 0.25rem;
+  width: min(13.25rem, 21vw);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.turn-recaps button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.125rem;
+  padding: 0.26rem 0.45rem 0.26rem 0.3rem;
+  color: #f3ead6;
+  background: linear-gradient(100deg, #383930f7, #21251ff5);
+  border: 1px solid #ab9163;
+  border-inline-start: 2px solid #e5c383;
+  box-shadow: 0 2px 5px #1118;
+  font: 500 0.78rem/1.22 var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+.turn-recaps button:hover {
+  background: #484738;
+}
+.recap-crest {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.55rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid;
+  background: #292c25;
+}
+.recap-crest :is(img, svg) {
+  width: 85%;
+  height: 85%;
+  object-fit: contain;
+}
+.recap-description {
+  overflow-wrap: anywhere;
+}
+.turn-history h3:focus {
+  outline: 1px solid #dfbb78;
+  outline-offset: -1px;
+}
+@media (max-width: 899px) {
+  .game-shell:has(.board-turn-corner) {
+    --turn-diameter: clamp(4.8rem, min(26vw, 20dvh), 6.225rem);
+    --turn-rail-height: calc(
+      var(--turn-diameter) + 1.8rem + env(safe-area-inset-bottom)
+    );
+    height: calc(100dvh - var(--turn-rail-height));
+    min-height: 0;
+  }
+  .board-turn-corner {
+    position: fixed;
+    inset: auto 0 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6rem;
+    block-size: var(--turn-rail-height);
+    padding: 0.2rem 0.7rem calc(0.2rem + env(safe-area-inset-bottom));
+    border-top: 1px solid #7a694b;
+    background: linear-gradient(165deg, #302e24, #191b17 60%);
+    box-shadow: 0 -2px 0.45rem #08090570;
+    pointer-events: auto;
+  }
+  .turn-undo {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    inline-size: 100%;
+    max-inline-size: 16rem;
+    justify-self: start;
+    gap: 0.25rem;
+  }
+  .turn-undo button {
+    min-height: 36px;
+    min-inline-size: 0;
+    white-space: normal;
+  }
+  .turn-handoff {
+    grid-area: 1 / 1;
+    justify-self: start;
+    min-height: 32px;
+  }
+  .turn-medallion-seat {
+    grid-area: 1 / 2 / span 2;
+    --turn-diameter: inherit;
+    min-width: calc(var(--turn-diameter) + 0.65rem);
+    padding-block-start: 1.25rem;
+  }
+  .turn-medallion-label {
+    min-block-size: 1.3rem;
+    font-size: clamp(0.8rem, 3.4vw, 0.95rem);
+  }
+  .turn-recaps {
+    position: static;
+    width: 100%;
+    grid-area: 1 / 1;
+  }
+  .turn-recaps li:not(:first-child) {
+    display: none;
+  }
+  .turn-recaps button {
+    min-height: 28px;
+    padding-block: 0.12rem;
+  }
+  .turn-recaps .recap-description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .board-turn-corner:has(.turn-recaps) {
+    row-gap: 0.15rem;
+  }
+  .game-shell:has(.turn-recaps):has(.turn-handoff) {
+    --turn-rail-height: max(
+      7.4rem,
+      calc(var(--turn-diameter) + 1.8rem + env(safe-area-inset-bottom))
+    );
+  }
+  .board-turn-corner:has(.turn-recaps) .turn-undo {
+    grid-area: 3 / 1;
+  }
+  .board-turn-corner:has(.turn-recaps) .turn-handoff {
+    grid-area: 2 / 1;
+  }
+  .board-turn-corner:has(.turn-recaps) .turn-medallion-seat {
+    grid-row: 1 / span 3;
+  }
+}

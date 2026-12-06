@@ -1,0 +1,292 @@
+.printed-mat {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 1619/638;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  box-shadow: 0 2px 4px #080704;
+}
+.printed-mat.faction-face {
+  aspect-ratio: 1446/522;
+}
+.printed-mat-art {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.physical-column {
+  position: absolute;
+  inset-block: 2.9%;
+  pointer-events: none;
+}
+.physical-column-choice {
+  position: absolute;
+  inset: 0;
+  color: #292314;
+  background: transparent;
+  border: 0;
+  border-radius: 0.2rem;
+  pointer-events: auto;
+}
+.physical-column-choice:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.physical-column-choice:enabled:hover,
+.physical-column-choice:focus-visible,
+.physical-column.selected {
+  outline: 2px solid #ffe8a2;
+  outline-offset: -2px;
+  background: #ffe49c17;
+}
+.physical-column-choice:enabled {
+  cursor: pointer;
+}
+.physical-column-choice span {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #1c1b18db;
+  border: 1px solid #947a54;
+  border-radius: 0.25rem;
+  color: #f4e9ca;
+  padding: 0.16rem 0.3rem;
+  font-size: clamp(0.61rem, 1.95cqw, 1.04rem);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.physical-column-choice span b {
+  display: block;
+  font-size: 0.83em;
+  font-weight: 400;
+  color: #e3c591;
+}
+.printed-mat:not(.schematic) .physical-column-choice span {
+  display: none;
+}
+.printed-top-choice,
+.printed-skip {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+.printed-top-choice {
+  height: 10.5%;
+  min-height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border: 2px solid #ffe099;
+  border-radius: 0.24rem;
+  background: #fff1b60b;
+  color: #fff1d3;
+  box-shadow:
+    0 0 0 1px #4c3820,
+    inset 0 0 0 1px #4c3820;
+}
+.printed-top-choice span {
+  position: absolute;
+  inset: 100% auto auto 50%;
+  transform: translateX(-50%);
+  padding: 0.08em 0.4em;
+  border-radius: 0 0 0.23em 0.23em;
+  background: #392c1cef;
+  color: #ffebbd;
+  font:
+    650 clamp(0.54rem, 1.62cqw, 0.8rem)/1.15 system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+.printed-mat:not(.schematic)
+  .printed-top-choice:not(:hover, :focus-visible)
+  span {
+  display: none;
+}
+.printed-top-choice:is(:hover, :focus-visible) {
+  border-color: white;
+  background: #ffda6929;
+  outline: 2px solid #5a3911;
+  outline-offset: 1px;
+}
+.printed-top-choice:disabled {
+  border-style: dashed;
+  opacity: 0.6;
+  cursor: default;
+}
+.printed-skip {
+  top: 55%;
+  padding: 0.2em 0.5em;
+  border: 1px solid #756046;
+  border-radius: 0.3em;
+  background: #f0e1c3de;
+  color: #3d3229;
+  font:
+    500 clamp(0.65rem, 1.6cqw, 0.82rem)/1.25 system-ui,
+    sans-serif;
+}
+.printed-cost-note {
+  position: absolute;
+  z-index: 4;
+  top: 38%;
+  transform: translateX(-50%);
+  padding: 0.15rem 0.3rem;
+  border-radius: 0.2rem;
+  background: #312b23;
+  color: #ffe7b4;
+  white-space: nowrap;
+  font-size: clamp(0.6rem, 1.55cqw, 0.78rem);
+}
+.physical-column .phys-action-pawn {
+  position: absolute;
+  width: 12%;
+  height: 20%;
+  left: 8%;
+  top: 50%;
+  pointer-events: none;
+}
+.physical-column .phys-action-pawn svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.physical-socket {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: help;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  border-radius: 3px;
+  background: transparent;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+}
+.physical-socket.pickable {
+  outline: 2px solid #fff19a;
+  box-shadow:
+    0 0 0 2px #2c2619,
+    0 0 9px #ffda7a;
+  cursor: pointer;
+}
+.physical-socket:focus-visible {
+  outline: 3px solid white;
+  z-index: 4;
+}
+.physical-socket.lifted {
+  outline: 2px dashed #fff0a1;
+}
+.physical-socket.lifted .mat-miniature {
+  opacity: 0.45;
+  transform: translateY(-22%);
+}
+.mat-miniature {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0.12cqw 0.22cqw 0.12cqw #271a13b0);
+}
+.physical-socket .mat-miniature {
+  width: 104%;
+  height: 104%;
+}
+.piece-lit {
+  stop-color: color-mix(in srgb, var(--wood), white 38%);
+}
+.piece-painted {
+  stop-color: var(--wood);
+}
+.piece-shaded {
+  stop-color: color-mix(in srgb, var(--wood), black 26%);
+}
+.piece-edge {
+  fill: color-mix(in srgb, var(--wood), black 36%);
+  stroke: #2e251f;
+}
+.piece-face {
+  stroke: color-mix(in srgb, var(--wood), black 48%);
+}
+.faction-star-reserve .mat-miniature {
+  width: 3.55cqw;
+  height: 3.55cqw;
+}
+.schematic {
+  background: linear-gradient(130deg, #dfc591, #b89c72);
+  color: #261d13;
+}
+.schematic .physical-column {
+  border-inline-start: 1px solid #877358;
+}
+.schematic .physical-socket {
+  background: #aaa074;
+  border: 1px solid #655638;
+}
+.schematic .schematic-label {
+  position: absolute;
+  display: grid;
+  place-content: center;
+  transform: translate(-50%, 0);
+  font-size: 1.95cqw;
+  pointer-events: none;
+  text-align: center;
+  font-weight: 700;
+}
+.schematic-title {
+  position: absolute;
+  left: 3%;
+  top: 6%;
+  font:
+    600 4cqw Georgia,
+    serif;
+}
+.socket-instruction {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+@media (min-width: 900px) {
+  .game-shell .mat-dock-shell {
+    max-height: none;
+    overflow: visible;
+  }
+  .game-shell .board-stage {
+    inset: var(--scythe-hud-top) 0 0;
+  }
+  .game-shell .mat-dock {
+    inset: auto auto 0.5rem 0.55rem;
+    width: min(62.4vw, 56.16rem, calc(100% - 1.1rem));
+    max-height: calc(100dvh - var(--scythe-hud-top) - 0.8rem);
+    overflow-y: auto;
+    pointer-events: auto;
+    z-index: 20;
+  }
+  .game-shell .turn-ai-options {
+    inset-inline-end: 0.7rem;
+  }
+}
+@media (max-width: 899px) {
+  .game-shell {
+    height: 100dvh;
+    overflow-y: auto;
+    scroll-padding-block-start: 4.1rem;
+  }
+  .game-shell > * {
+    flex-shrink: 0;
+  }
+  .game-shell .board-stage {
+    min-height: clamp(14rem, 43dvh, 24rem);
+  }
+  .game-shell .turn-ai-options {
+    position: relative;
+    inset: auto;
+  }
+}

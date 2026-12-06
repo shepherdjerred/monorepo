@@ -1,0 +1,71 @@
+{
+  "name": "@shepherdjerred/scythe",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./*": "./src/*"
+  },
+  "imports": {
+    "#generated/*": "./generated/*",
+    "#*": "./src/*"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "vite build",
+    "build:standalone": "bun scripts/build-standalone.ts",
+    "dev": "bun src/dev.ts",
+    "start": "bun src/server/index.ts",
+    "migrate:deploy": "prisma migrate deploy",
+    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "test": "bun --no-install --bun vitest --config ../../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
+    "test:ci": "bun ../../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../../scripts/ci/run-ci-test.ts --tier extended"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.6.0",
+    "@hono/bun": "^1.0.1",
+    "@pixi/react": "^9.0.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@prisma/client-runtime-utils": "7.10.1",
+    "@tanstack/react-query": "^5.101.2",
+    "@tanstack/react-router": "1.170.46",
+    "@trpc/client": "^11.36.0",
+    "@trpc/server": "^11.36.0",
+    "@trpc/tanstack-react-query": "^11.36.0",
+    "@xstate/store": "^4.3.0",
+    "@xstate/store-react": "^2.1.0",
+    "honeycomb-grid": "^4.1.5",
+    "hono": "^4.12.18",
+    "immer": "^11.2.14",
+    "lucide-react": "^1.14.0",
+    "pg": "8.23.1",
+    "pixi-viewport": "^7.0.3",
+    "pixi.js": "^8.23.0",
+    "prisma": "7.10.1",
+    "pure-rand": "^8.4.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "^0.187.0",
+    "xstate": "^5.32.4",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@shepherdjerred/eslint-config": "file:../../../packages/eslint-config",
+    "@types/bun": "1.4.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "@vitejs/plugin-react": "^6.0.1",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "eslint": "^10.7.0",
+    "jiti": "^2.7.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.11",
+    "vitest": "5.1.2"
+  }
+}
