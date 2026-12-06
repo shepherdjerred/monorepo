@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import java.time.Instant;
@@ -116,7 +117,11 @@ final class SurvivalPresentation {
     }
     var station = runner.map().station(pos);
     if (station.isPresent()) {
-      runner.hud().context(player, stationName(station.orElseThrow().type()) + " · right-click");
+      runner
+          .hud()
+          .context(
+              player,
+              ArenaCopy.survivalPresentStationHint(stationName(station.orElseThrow().type())));
       return;
     }
     var route = runner.map().gate(pos);
@@ -129,10 +134,8 @@ final class SurvivalPresentation {
           .hud()
           .context(
               player,
-              route.orElseThrow().name()
-                  + " · "
-                  + route.orElseThrow().emeralds()
-                  + " emeralds · click twice");
+              ArenaCopy.survivalPresentRouteHint(
+                  route.orElseThrow().name(), route.orElseThrow().emeralds()));
       return;
     }
     var site =
@@ -147,7 +150,7 @@ final class SurvivalPresentation {
               player,
               runner.machines().powered()
                   ? runner.machines().box().status(site.orElseThrow())
-                  : "Runic cache · needs power");
+                  : ArenaCopy.survivalAmbienceCacheNeedsPower());
       return;
     }
     runner
@@ -158,54 +161,63 @@ final class SurvivalPresentation {
   }
 
   private String resourceHint(Player player, SurvivalContent.Resource node) {
-    if (!runner.map().state().available(player.getUniqueId(), node)) return "Refills next round";
-    var action = player.isSneaking() ? "right-click for upgrades" : "right-click";
-    return "Gather " + SurvivalItems.name(SurvivalItems.material(node.material())) + " · " + action;
+    if (!runner.map().state().available(player.getUniqueId(), node))
+      return ArenaCopy.survivalPresentResourceRefills();
+    var action =
+        player.isSneaking()
+            ? ArenaCopy.survivalPresentResourceActionUpgrade()
+            : ArenaCopy.survivalPresentResourceActionGather();
+    return ArenaCopy.survivalPresentResourceHint(
+        SurvivalItems.name(SurvivalItems.material(node.material())), action);
   }
 
   static String stationName(SurvivalContent.StationType type) {
     return switch (type) {
-      case WORKBENCH -> "Workbench";
-      case FORGE -> "Forge";
-      case INFIRMARY -> "Food and healing";
-      case ALCHEMY -> "Alchemy";
-      case BANK -> "Bank · team supplies and private locker";
+      case WORKBENCH -> ArenaCopy.survivalPresentStationWorkbench();
+      case FORGE -> ArenaCopy.survivalPresentStationForge();
+      case INFIRMARY -> ArenaCopy.survivalPresentStationInfirmary();
+      case ALCHEMY -> ArenaCopy.survivalPresentStationAlchemy();
+      case BANK -> ArenaCopy.survivalPresentStationBank();
     };
   }
 
   static String machineName(SurvivalContent.MachineType type) {
     return switch (type) {
-      case FOOD -> "Food counter";
-      case POWER -> "Power generator";
-      case MYSTERY_BOX -> "Runic cache";
-      case RUNEFORGE -> "Runeforge";
-      case STONEWARD -> "Stoneward shrine";
-      case GALESTRIDE -> "Galestride shrine";
-      case EMBERWEAVE -> "Emberweave shrine";
-      case SOULBOND -> "Soulbond shrine";
+      case FOOD -> ArenaCopy.survivalPresentMachineFood();
+      case POWER -> ArenaCopy.survivalPresentMachinePower();
+      case MYSTERY_BOX -> ArenaCopy.survivalPresentMachineBox();
+      case RUNEFORGE -> ArenaCopy.survivalPresentMachineRuneforge();
+      case STONEWARD -> ArenaCopy.survivalPresentMachineStoneward();
+      case GALESTRIDE -> ArenaCopy.survivalPresentMachineGalestride();
+      case EMBERWEAVE -> ArenaCopy.survivalPresentMachineEmberweave();
+      case SOULBOND -> ArenaCopy.survivalPresentMachineSoulbond();
     };
   }
 
   private String machineHint(Player player, SurvivalContent.MachineType type) {
     var name = machineName(type);
     if (type == SurvivalContent.MachineType.POWER)
-      return runner.machines().powered() ? "Power on" : name + " · 4 iron + 4 redstone";
+      return runner.machines().powered()
+          ? ArenaCopy.survivalPresentPowerOn()
+          : ArenaCopy.survivalPresentPowerCostHint(name);
     if (type != SurvivalContent.MachineType.FOOD && !runner.machines().powered())
-      return name + " · needs power" + perkDescription(type);
-    return name
-        + " · "
-        + switch (type) {
-          case FOOD -> "3 bread for 2 emeralds";
-          case RUNEFORGE -> "select equipment · augment I–III";
+      return ArenaCopy.survivalPresentMachineNeedsPower(name, perkDescription(type));
+    var detail =
+        switch (type) {
+          case FOOD -> ArenaCopy.survivalPresentFoodDetail();
+          case RUNEFORGE -> ArenaCopy.survivalPresentRuneforgeDetail();
           case STONEWARD, GALESTRIDE, EMBERWEAVE, SOULBOND -> {
             var perk =
                 com.shepherdjerred.thestorm.arena.domain.survival.SurvivalPerk.valueOf(type.name());
-            yield (runner.actions().has(player, perk) ? "owned" : perk.price() + " emeralds")
-                + " · "
-                + perk.description();
+            yield ArenaCopy.survivalPresentPerkDetail(
+                runner.actions().has(player, perk)
+                    ? ArenaCopy.survivalPresentPerkOwned()
+                    : ArenaCopy.survivalMapSignEmeralds(perk.price()),
+                perk.description());
           }
           case MYSTERY_BOX, POWER -> throw new IllegalStateException("Already handled machine");
         };
+    return ArenaCopy.survivalPresentMachineDetail(name, detail);
   }
 
   private static String perkDescription(SurvivalContent.MachineType type) {

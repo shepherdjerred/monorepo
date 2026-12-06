@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
@@ -61,7 +62,7 @@ public final class Tracker implements Ability {
     arena.effect(new AbilityEffect.Mark(hit.victim(), self.team()));
     arena.say(
         arena.allies(self).stream().map(Fighter::id).toList(),
-        self.name() + " marked " + victim.orElseThrow().name() + " on your compasses!",
+        RwfCopy.abilityTrackerMarked(self.name(), victim.orElseThrow().name()),
         AbilityEffect.Tone.INFO);
   }
 }

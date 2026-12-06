@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.Map;
@@ -30,58 +31,59 @@ final class SurvivalAnnouncements {
       return;
     runner
         .online()
-        .forEach(p ->
-            Texts.info(
-                p, player.getName() + " joined the lobby. Click the ready block when ready."));
+        .forEach(p -> Texts.info(p, ArenaCopy.survivalAnnounceLobbyJoined(player.getName())));
     if (!lobbyShown) {
       lobbyShown = true;
       publicNotice(
           Kind.LOBBY,
-          "A " + runner.world().definition().name() + " lobby is forming. ",
-          "Join",
+          ArenaCopy.survivalAnnounceLobbyForming(runner.world().definition().name()),
+          ArenaCopy.survivalAnnounceActionJoin(),
           "join");
     }
   }
 
   void ready(Player player) {
     var ready = runner.game().player(player.getUniqueId()).orElseThrow().ready();
-    var status = ready ? " is ready." : " is no longer ready.";
-    runner.online().forEach(p -> Texts.info(p, player.getName() + status));
+    var message =
+        ready
+            ? ArenaCopy.survivalAnnouncePlayerReady(player.getName())
+            : ArenaCopy.survivalAnnouncePlayerNotReady(player.getName());
+    runner.online().forEach(p -> Texts.info(p, message));
     if (runner.game().phase()
         == com.shepherdjerred.thestorm.arena.domain.survival.SurvivalGame.Phase.COUNTDOWN)
-      runner.online().forEach(p -> Texts.info(p, "Everyone is ready · starting in ten seconds."));
+      runner.online().forEach(p -> Texts.info(p, ArenaCopy.survivalAnnounceEveryoneReady()));
   }
 
   void started() {
     publicNotice(
-        Kind.START, runner.world().definition().name() + " has started. ", "Watch", "spec");
+        Kind.START,
+        ArenaCopy.survivalAnnounceRunStarted(runner.world().definition().name()),
+        ArenaCopy.survivalAnnounceActionWatch(),
+        "spec");
   }
 
   void cleared() {
     if (runner.game().round() % 5 == 0)
       publicNotice(
           Kind.MILESTONE,
-          runner.world().definition().name() + " survived round " + runner.game().round() + ". ",
-          "Watch",
+          ArenaCopy.survivalAnnounceRoundMilestone(
+              runner.world().definition().name(), runner.game().round()),
+          ArenaCopy.survivalAnnounceActionWatch(),
           "spec");
   }
 
   void ended() {
     publicNotice(
         Kind.END,
-        runner.world().definition().name() + " ended at round " + runner.game().round() + ". ",
-        "Join the next run",
+        ArenaCopy.survivalAnnounceRunEndedPublic(
+            runner.world().definition().name(), runner.game().round()),
+        ArenaCopy.survivalAnnounceActionJoinNext(),
         "join");
     runner
         .online()
         .forEach(p ->
             Texts.info(
-                p,
-                "Run ended at round "
-                    + runner.game().round()
-                    + ". Belongings restored; /arena join "
-                    + runner.id()
-                    + " to play again."));
+                p, ArenaCopy.survivalAnnounceRunEndedLocal(runner.game().round(), runner.id())));
   }
 
   private void publicNotice(Kind kind, String message, String action, String command) {

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEvent;
 import java.util.Map;
 import org.bukkit.block.Block;
@@ -132,7 +133,7 @@ final class PlayerListener implements Listener {
     if (home.isPresent()) {
       if (!home.orElseThrow().world().contains(event.getTo())) {
         event.setCancelled(true);
-        Texts.error(player, "You cannot leave the arena that way. Use /arena leave.");
+        Texts.error(player, ArenaCopy.gameCannotLeaveTeleport());
       }
       return;
     }
@@ -141,7 +142,7 @@ final class PlayerListener implements Listener {
         && !Staff.exempt(player)
         && !target.orElseThrow().world().contains(event.getFrom())) {
       event.setCancelled(true);
-      Texts.error(player, "A game is under way in that arena. Use /arena spec to watch.");
+      Texts.error(player, ArenaCopy.gameOutsiderBlocked());
     }
   }
 

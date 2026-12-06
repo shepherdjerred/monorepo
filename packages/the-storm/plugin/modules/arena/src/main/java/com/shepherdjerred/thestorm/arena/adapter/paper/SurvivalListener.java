@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import java.util.Optional;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -525,7 +526,7 @@ final class SurvivalListener implements Listener {
               r -> !r.items().weaponsFit(player, java.util.List.of(event.getItem().getItemStack())))
           .ifPresent(_ -> {
             event.setCancelled(true);
-            Texts.info(player, "Carry up to four weapons. Store one in your bank locker first.");
+            Texts.info(player, ArenaCopy.survivalItemWeaponLimit());
           });
   }
 

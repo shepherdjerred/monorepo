@@ -4,6 +4,7 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ground;
 import com.shepherdjerred.thestorm.rwf.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
@@ -65,7 +66,7 @@ final class Battlefield {
     var warned = borderWarned.get(id);
     if (warned == null || !now.isBefore(warned.plus(BORDER_WARNING))) {
       borderWarned.put(id, now);
-      Texts.error(player, "You cannot explore the border!");
+      Texts.error(player, RwfCopy.lobbyBorderWarning());
     }
     combat.hurt(player, AttackType.BORDER, BORDER_DAMAGE);
     player.getWorld().playSound(Places.at(player), Sound.ENTITY_PLAYER_HURT, 1, 1);

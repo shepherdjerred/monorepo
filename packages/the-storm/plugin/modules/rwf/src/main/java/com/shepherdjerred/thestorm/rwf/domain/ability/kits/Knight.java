@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
@@ -40,7 +41,7 @@ public final class Knight implements Ability {
         && arena.ready(self.id(), ID)) {
       arena.state(self.id(), new State(true, arena.now().plusSeconds(3)));
       arena.use(self.id(), ID, RECHARGE, true);
-      arena.say(self.id(), "Counterstrike ready for 3 seconds!", AbilityEffect.Tone.GOOD);
+      arena.say(self.id(), RwfCopy.abilityKnightCounterstrike(), AbilityEffect.Tone.GOOD);
     }
   }
 

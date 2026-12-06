@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
 import com.shepherdjerred.thestorm.arena.app.store.SurvivalProgress;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.game.GameError;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEvent;
 import com.shepherdjerred.thestorm.arena.domain.game.Member;
@@ -256,7 +257,7 @@ final class SurvivalRunner implements ArenaRunner {
           case COUNTDOWN -> PublicGameDirectory.Phase.STARTING;
           case INTERMISSION, FIGHTING -> PublicGameDirectory.Phase.RUNNING;
         };
-    var progress = game.round() > 0 ? "Round " + game.round() : "";
+    var progress = game.round() > 0 ? ArenaCopy.survivalRunnerPublicRound(game.round()) : "";
     return Optional.of(
         new PublicGameDirectory.Game(
             id(),
@@ -360,7 +361,7 @@ final class SurvivalRunner implements ArenaRunner {
                     game.leave(id);
                     spectators.remove(id);
                     Texts.error(
-                        player, world.definition().name() + " is not available to you yet.");
+                        player, ArenaCopy.survivalRunnerNotAvailable(world.definition().name()));
                     if (failure != null) {
                       context().logger().error("Could not evaluate survival rollout", failure);
                     }
@@ -429,15 +430,8 @@ final class SurvivalRunner implements ArenaRunner {
     } else {
       items.equip(player, SurvivalClass.FIGHTER, false);
       player.teleport(Places.location(world.world(), world.definition().lobby()));
-      if (game.debug())
-        Texts.info(
-            player,
-            "DEBUG lobby · starts at round "
-                + game.startRound()
-                + ". Teammates may join normally; no persistent progression.");
-      Texts.info(
-          player,
-          "Survival: Fighter selected. Use your compass to choose a class; click the iron block to ready up. The lobby book explains the rules.");
+      if (game.debug()) Texts.info(player, ArenaCopy.survivalRunnerDebugLobby(game.startRound()));
+      Texts.info(player, ArenaCopy.survivalRunnerLobbyWelcome());
       announcements.joined(player);
     }
   }
@@ -454,7 +448,7 @@ final class SurvivalRunner implements ArenaRunner {
       var player = context().server().getPlayer(id);
       if (player != null) {
         items.equip(player, role, false);
-        Texts.info(player, "Selected " + role + ".");
+        Texts.info(player, ArenaCopy.survivalRunnerClassSelected(role));
       }
     }
     return refusal;
@@ -741,13 +735,13 @@ final class SurvivalRunner implements ArenaRunner {
       var complete = revival.channel(id, downed.getUniqueId(), context().time().instant(), seconds);
       var percent =
           (int) Math.round(revival.progress(id, context().time().instant(), seconds) * 100);
-      hud.hint(rescuer, "Reviving " + downed.getName() + " · " + percent + "% · hold sneak", 2);
-      hud.hint(downed, rescuer.getName() + " is reviving you · " + percent + "%", 2);
+      hud.hint(rescuer, ArenaCopy.survivalRunnerRevivingRescuer(downed.getName(), percent), 2);
+      hud.hint(downed, ArenaCopy.survivalRunnerRevivingDowned(rescuer.getName(), percent), 2);
       if (complete) {
         revivePlayer(downed, 8);
         boons.healing(rescuer);
         revival.interrupt(id);
-        Texts.info(downed, "You were revived.");
+        Texts.info(downed, ArenaCopy.survivalRunnerRevived());
       }
     }
   }
@@ -796,12 +790,11 @@ final class SurvivalRunner implements ArenaRunner {
     player.closeInventory();
     if (self) {
       player.setNoDamageTicks(80);
-      Texts.info(player, "Your one self-revive was used.");
+      Texts.info(player, ArenaCopy.survivalRunnerSelfReviveUsed());
     } else {
       player.setGameMode(GameMode.ADVENTURE);
       player.setGlowing(true);
-      Texts.info(
-          player, "Downed! A teammate must sneak nearby for five seconds. Bleedout in 30 seconds.");
+      Texts.info(player, ArenaCopy.survivalRunnerDownedNotice());
     }
     if (game.wiped()) {
       stop();
@@ -822,7 +815,7 @@ final class SurvivalRunner implements ArenaRunner {
     if (player != null) {
       PlayerStates.wipe(player, GameMode.SPECTATOR);
       player.setGlowing(false);
-      Texts.info(player, "You return next round with a weaker kit.");
+      Texts.info(player, ArenaCopy.survivalRunnerReturnNextRound());
     }
     world.removeWolves(id);
   }
@@ -845,9 +838,7 @@ final class SurvivalRunner implements ArenaRunner {
     combat.reset();
     game.cleared(now);
     announcements.cleared();
-    online()
-        .forEach(
-            p -> Texts.info(p, "Round " + game.round() + " cleared. Eight seconds to resupply."));
+    online().forEach(p -> Texts.info(p, ArenaCopy.survivalRunnerRoundCleared(game.round())));
   }
 
   private void credit(SurvivalProgress.Credit credit) {
@@ -862,7 +853,7 @@ final class SurvivalRunner implements ArenaRunner {
               if (player != null)
                 for (var role : SurvivalClass.values())
                   if (!role.unlocked(before) && role.unlocked(total))
-                    Texts.info(player, "Class unlocked: " + role.name() + " · /survival classes");
+                    Texts.info(player, ArenaCopy.survivalRunnerClassUnlocked(role.name()));
             },
             "credit survival XP");
   }

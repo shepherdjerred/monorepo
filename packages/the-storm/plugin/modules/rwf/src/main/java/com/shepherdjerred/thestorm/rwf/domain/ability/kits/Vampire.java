@@ -3,13 +3,13 @@
 // VampireAbility.java); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Arena;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Death;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Fighter;
 import com.shepherdjerred.thestorm.rwf.domain.ability.KitState;
-import com.shepherdjerred.thestorm.rwf.domain.ability.Legacy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import java.util.Optional;
 
@@ -88,32 +88,14 @@ public final class Vampire implements Ability {
   private static String message(boolean killed, int hearts, Death death, Arena arena) {
     var victim = name(death.victim(), arena);
     if (killed) {
-      return Legacy.GRAY
-          + "You gained "
-          + Legacy.GREEN
-          + hearts
-          + " Hearts"
-          + Legacy.GRAY
-          + " for killing "
-          + Legacy.YELLOW
-          + victim;
+      return RwfCopy.abilityVampireKill(hearts, victim);
     }
-    var killer = death.killer().map(id -> name(id, arena)).orElse("Unknown");
-    return Legacy.GRAY
-        + "You gained "
-        + Legacy.GREEN
-        + hearts
-        + " Heart"
-        + Legacy.GRAY
-        + " for assisting "
-        + Legacy.YELLOW
-        + killer
-        + " in killing "
-        + Legacy.YELLOW
-        + victim;
+    var killer =
+        death.killer().map(id -> name(id, arena)).orElseGet(RwfCopy::abilityVampireUnknown);
+    return RwfCopy.abilityVampireAssist(hearts, killer, victim);
   }
 
   private static String name(CombatantId id, Arena arena) {
-    return arena.fighter(id).map(Fighter::name).orElse("Unknown");
+    return arena.fighter(id).map(Fighter::name).orElseGet(RwfCopy::abilityVampireUnknown);
   }
 }

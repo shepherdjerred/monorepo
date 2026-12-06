@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.bomb.FuseBonus;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.rwf.domain.kit.ArmorSlot;
@@ -183,8 +184,8 @@ final class KitFactory {
     var stack =
         named(
             Material.COMPARATOR,
-            Component.text("Match settings", NamedTextColor.AQUA),
-            "Right-click to view settings; the host can change them");
+            Component.text(RwfCopy.kitMenuLobbySettingsName(), NamedTextColor.AQUA),
+            RwfCopy.kitMenuLobbySettingsLore());
     keys.tagSettings(stack);
     return stack;
   }
@@ -193,8 +194,8 @@ final class KitFactory {
     var stack =
         named(
             Material.NETHER_STAR,
-            Component.text("Choose kit", NamedTextColor.YELLOW),
-            "Right-click to choose your kit");
+            Component.text(RwfCopy.kitMenuLobbySelectorName(), NamedTextColor.YELLOW),
+            RwfCopy.kitMenuLobbySelectorLore());
     keys.tagSelector(stack);
     return stack;
   }
@@ -203,8 +204,8 @@ final class KitFactory {
     var stack =
         named(
             Material.RED_DYE,
-            Component.text("Leave match", NamedTextColor.RED),
-            "Right-click to go back to survival");
+            Component.text(RwfCopy.kitMenuLobbyLeaveName(), NamedTextColor.RED),
+            RwfCopy.kitMenuLobbyLeaveLore());
     keys.tagLeave(stack);
     return stack;
   }
@@ -227,8 +228,8 @@ final class KitFactory {
     lore.add(Component.empty());
     lore.add(
         picked
-            ? plain("Your kit", NamedTextColor.GREEN)
-            : plain("Click to choose", NamedTextColor.YELLOW));
+            ? plain(RwfCopy.kitMenuIconYourKit(), NamedTextColor.GREEN)
+            : plain(RwfCopy.kitMenuIconClickChoose(), NamedTextColor.YELLOW));
     stack.editMeta(meta -> {
       meta.displayName(
           Component.text(kit.name(), NamedTextColor.GOLD)
@@ -271,20 +272,19 @@ final class KitFactory {
       lore =
           LoreLines.add(
               lore,
-              "§7"
-                  + kit.tier().displayName()
-                  + " kit, "
-                  + (kit.purchasable() ? kit.price() + " credits" : "always free"));
+              kit.purchasable()
+                  ? RwfCopy.kitMenuIconTierPrice(kit.tier().displayName(), kit.price())
+                  : RwfCopy.kitMenuIconTierFree(kit.tier().displayName()));
     }
     switch (state.lock().orElse(null)) {
       case NOT_OWNED -> {
-        lore = LoreLines.add(lore, "§4§lLOCKED §bPurchase for " + kit.price() + " credits");
-        lore = LoreLines.add(lore, "§bClick to purchase");
+        lore = LoreLines.add(lore, RwfCopy.kitMenuIconLockedPrice(kit.price()));
+        lore = LoreLines.add(lore, RwfCopy.kitMenuIconClickPurchase());
       }
-      case UNAVAILABLE -> lore = LoreLines.add(lore, "§4§lLOCKED");
+      case UNAVAILABLE -> lore = LoreLines.add(lore, RwfCopy.kitMenuIconLocked());
       case null -> {
         if (state.freeThisWeek()) {
-          lore = LoreLines.add(lore, "§a§lFREE THIS WEEK");
+          lore = LoreLines.add(lore, RwfCopy.kitMenuIconFreeThisWeek());
         }
       }
     }
@@ -343,7 +343,7 @@ final class KitFactory {
       var lore = new ArrayList<Component>(current == null ? List.of() : current);
       lore.add(Component.empty());
       lore.add(
-          Component.text(b.type().loreName() + " " + roman(b.level()))
+          Component.text(RwfCopy.fuseBonusLore(b.type().loreName(), roman(b.level())))
               .color(NamedTextColor.GRAY)
               .decoration(TextDecoration.ITALIC, false));
       stack.lore(lore);
@@ -386,7 +386,7 @@ final class KitFactory {
                   .decoration(TextDecoration.ITALIC, false));
           meta.lore(
               List.of(
-                  Component.text("You are on " + team.displayName(), color)
+                  Component.text(RwfCopy.kitMenuTeamHotbarLore(team.displayName()), color)
                       .decoration(TextDecoration.ITALIC, false)));
         });
     keys.tag(stack);

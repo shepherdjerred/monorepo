@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.rwf.app.MatchView;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitAccess;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitBook;
@@ -40,7 +41,7 @@ final class KitPicker {
                 member.orElseThrow().id(), kit, access.orElse(KitAccess.MILESTONE_ONE)));
     if (access.isEmpty() && refused.filter(MatchError.KIT_LOCKED::equals).isPresent()) {
       load(player.getUniqueId());
-      return Optional.of("Your kits are still loading; try again in a moment.");
+      return Optional.of(RwfCopy.kitMenuKitsLoading());
     }
     return refused.map(Texts::describe);
   }

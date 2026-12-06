@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.Specialization;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalBuild;
 import java.time.Instant;
@@ -65,9 +66,7 @@ final class SurvivalTalents {
       if (build.pending() > before) {
         var player = runner.context().server().getPlayer(survivor.id());
         if (player != null) {
-          Texts.info(
-              player,
-              "Class upgrade earned! Sneak-right-click your compass or /survival upgrades.");
+          Texts.info(player, ArenaCopy.survivalTalentUpgradeEarned());
           runner.feedback().play(player, SurvivalFeedback.Cue.UPGRADE);
         }
       }
@@ -83,23 +82,25 @@ final class SurvivalTalents {
             java.time.Duration.between(
                     runner.context().time().instant(), cooldowns.getOrDefault(id, Instant.MIN))
                 .toSeconds());
-    return "Ability "
-        + (left == 0 ? "READY · compass" : left + "s")
-        + (build.pending() > 0 ? " · " + build.pending() + " class choices ready" : "");
+    return ArenaCopy.survivalTalentStatusLine(
+        left == 0
+            ? ArenaCopy.survivalTalentStatusReady()
+            : ArenaCopy.survivalTalentStatusSeconds(left),
+        build.pending() > 0 ? ArenaCopy.survivalTalentStatusChoices(build.pending()) : "");
   }
 
   void ability(Player player) {
     var id = player.getUniqueId();
     var now = runner.context().time().instant();
     if (!runner.isFighter(id) || now.isBefore(cooldowns.getOrDefault(id, Instant.MIN))) {
-      Texts.error(player, "Your ability needs a standing survivor and a completed recharge.");
+      Texts.error(player, ArenaCopy.survivalTalentAbilityNotReady());
       runner.feedback().play(player, SurvivalFeedback.Cue.FAILURE);
       return;
     }
     var build = build(id);
     var resonant = now.isBefore(resonance.getOrDefault(id, Instant.MIN));
     if (!activate(player, resonant ? build.empowered() : build, now)) {
-      Texts.error(player, "No valid target or room for this ability.");
+      Texts.error(player, ArenaCopy.survivalTalentAbilityNoTarget());
       runner.feedback().play(player, SurvivalFeedback.Cue.FAILURE);
       return;
     }
@@ -109,7 +110,7 @@ final class SurvivalTalents {
     if (build.role() == com.shepherdjerred.thestorm.arena.domain.survival.SurvivalClass.MEDIC)
       runner.boons().healing(player);
     runner.feedback().play(player, SurvivalFeedback.Cue.ABILITY);
-    Texts.info(player, "Ability used · " + build.cooldownSeconds() + " second recharge.");
+    Texts.info(player, ArenaCopy.survivalTalentAbilityUsed(build.cooldownSeconds()));
   }
 
   private boolean activate(Player player, SurvivalBuild build, Instant now) {

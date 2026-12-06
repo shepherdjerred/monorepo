@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwfbots.domain.bond;
 
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -93,15 +94,17 @@ public record BondMemory(
   /** Human-readable summary of this memory for chat and UI displays. */
   public String describe() {
     var mapName = formatMapName(mapId);
+    var objective =
+        "NUKE".equals(roleTag)
+            ? RwfbotsCopy.bondMemoryObjectiveNuke()
+            : RwfbotsCopy.bondMemoryObjectiveBomb();
     return switch (kind) {
-      case LAST_STAND -> "Held off " + detailCount + " enemies together on " + mapName;
-      case CLUTCH_SAVE -> "Pulled off a clutch save at " + detailCount + " HP on " + mapName;
-      case CO_PLANT ->
-          "Armed the " + ("NUKE".equals(roleTag) ? "nuke" : "bomb") + " together on " + mapName;
-      case CO_DEFUSE ->
-          "Defused the " + ("NUKE".equals(roleTag) ? "nuke" : "bomb") + " together on " + mapName;
-      case CLUTCH_WIN -> "Won an outnumbered comeback together on " + mapName;
-      case RIVAL_DUEL -> "Clashed in a rival duel (" + detailCount + " kills) on " + mapName;
+      case LAST_STAND -> RwfbotsCopy.bondMemoryLastStand(detailCount, mapName);
+      case CLUTCH_SAVE -> RwfbotsCopy.bondMemoryClutchSave(detailCount, mapName);
+      case CO_PLANT -> RwfbotsCopy.bondMemoryCoPlant(objective, mapName);
+      case CO_DEFUSE -> RwfbotsCopy.bondMemoryCoDefuse(objective, mapName);
+      case CLUTCH_WIN -> RwfbotsCopy.bondMemoryClutchWin(mapName);
+      case RIVAL_DUEL -> RwfbotsCopy.bondMemoryRivalDuel(detailCount, mapName);
     };
   }
 

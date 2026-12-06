@@ -4,6 +4,8 @@
 // packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.rwf.domain.lobby.LobbyStatus;
@@ -117,13 +119,13 @@ final class Scoreboards {
     var sidebar = board.registerNewObjective(OBJECTIVE, Criteria.DUMMY, LOBBY_TITLE);
     sidebar.numberFormat(NumberFormat.blank());
     sidebar.setDisplaySlot(DisplaySlot.SIDEBAR);
-    var _ = board.registerNewObjective(KILLS, Criteria.DUMMY, Component.text("Kills"));
+    var _ =
+        board.registerNewObjective(
+            KILLS, Criteria.DUMMY, Component.text(RwfCopy.scoreboardKillsTitle()));
     if (medic) {
       var health =
           board.registerNewObjective(
-              HEALTH,
-              Criteria.DUMMY,
-              Component.text("% ").append(Component.text("❤", NamedTextColor.DARK_RED)));
+              HEALTH, Criteria.DUMMY, MiniCopy.render(RwfCopy.richScoreboardHealthTitle()));
       health.setDisplaySlot(DisplaySlot.BELOW_NAME);
     }
     shown.put(board, List.of());
@@ -450,10 +452,12 @@ final class Scoreboards {
   }
 
   /** The sidebar's title before a match goes live: Red Warfare's lobby board. */
-  static final Component LOBBY_TITLE = Component.text("Red Warfare", NamedTextColor.RED);
+  static final Component LOBBY_TITLE =
+      Component.text(RwfCopy.scoreboardLobbyTitle(), NamedTextColor.RED);
 
   /** The sidebar's title while a match is live and over: Red Warfare's game board. */
-  static final Component GAME_TITLE = Component.text("Teams", NamedTextColor.GOLD);
+  static final Component GAME_TITLE =
+      Component.text(RwfCopy.scoreboardGameTitle(), NamedTextColor.GOLD);
 
   /** Red Warfare dropped the blank lines once a board grew past this many. */
   static final int MAX_LINES = 15;
@@ -536,26 +540,28 @@ final class Scoreboards {
     var lines = new ArrayList<Component>();
     lines.add(Component.empty());
     lines.add(
-        Component.text("Map: ", NamedTextColor.GOLD)
-            .append(Component.text(status.map().orElse("Voting.."), NamedTextColor.YELLOW)));
+        MiniCopy.render(
+            RwfCopy.richScoreboardLobbyMap(),
+            MiniCopy.text("map", status.map().orElseGet(RwfCopy::scoreboardLobbyMapVoting))));
     lines.add(
-        Component.text("Players: ", NamedTextColor.GOLD)
-            .append(
-                Component.text(
-                    String.valueOf(status.humans() + status.bots()), NamedTextColor.YELLOW)));
+        MiniCopy.render(
+            RwfCopy.richScoreboardLobbyPlayers(),
+            MiniCopy.text("players", status.humans() + status.bots())));
     status.botStatus().ifPresent(value -> lines.add(Component.text(value, NamedTextColor.GRAY)));
     lines.add(Component.empty());
     lines.add(
         Component.text(
             switch (status.stage()) {
               case EMPTY, WAITING ->
-                  "Waiting for " + status.needed() + " player" + (status.needed() == 1 ? "" : "s");
-              case COUNTDOWN, FREEZE -> "Game starting in " + status.secondsLeft();
-              case PREPARING -> "Map loading..";
-              case CANDIDATES -> "Preparing visits..";
-              case VOTING -> "Visit / vote: " + status.secondsLeft() + "s";
-              case PREVIEW -> "Preview ends in " + status.secondsLeft();
-              case RESETTING -> "Resetting the map";
+                  status.needed() == 1
+                      ? RwfCopy.scoreboardLobbyWaitingOne(status.needed())
+                      : RwfCopy.scoreboardLobbyWaitingMany(status.needed());
+              case COUNTDOWN, FREEZE -> RwfCopy.scoreboardLobbyStarting(status.secondsLeft());
+              case PREPARING -> RwfCopy.scoreboardLobbyLoading();
+              case CANDIDATES -> RwfCopy.scoreboardLobbyCandidates();
+              case VOTING -> RwfCopy.scoreboardLobbyVoting(status.secondsLeft());
+              case PREVIEW -> RwfCopy.scoreboardLobbyPreview(status.secondsLeft());
+              case RESETTING -> RwfCopy.scoreboardLobbyResetting();
               case LIVE, ENDED -> "";
             },
             NamedTextColor.YELLOW));
@@ -593,10 +599,10 @@ final class Scoreboards {
           switch (nuke.state()) {
             case MatchSnapshot.BombView.State.Armed armed ->
                 Component.text(
-                    "Nuke " + armed.remaining(),
+                    RwfCopy.scoreboardNukeArmed(armed.remaining()),
                     nuke.team().map(Scoreboards::color).orElse(NamedTextColor.WHITE),
                     TextDecoration.BOLD);
-            default -> Component.text("Nuke", Style.style(TextDecoration.BOLD));
+            default -> Component.text(RwfCopy.scoreboardNuke(), Style.style(TextDecoration.BOLD));
           });
     }
     if (lines.size() > MAX_LINES) {
@@ -613,7 +619,7 @@ final class Scoreboards {
       MatchSnapshot snapshot, TeamColor team, Predicate<MatchSnapshot.BombView> concealed) {
     var lines = new ArrayList<Component>();
     lines.add(Component.text(team.displayName(), color(team), TextDecoration.BOLD));
-    lines.add(Component.text(alive(snapshot, team) + " alive"));
+    lines.add(Component.text(RwfCopy.scoreboardTeamAlive(alive(snapshot, team))));
     for (var bomb : snapshot.bombs()) {
       if (!bomb.nuke() && bomb.team().filter(team::equals).isPresent()) {
         bombLine(team, bomb, concealed.test(bomb)).ifPresent(lines::add);
@@ -631,8 +637,10 @@ final class Scoreboards {
     if (concealed) {
       // A Saboteur's team armed it: its owners know it burns, not how long it has left.
       return Optional.of(
-          Component.text("Bomb ", color(team))
-              .append(Component.text("??", color(team), TextDecoration.BOLD)));
+          Component.text(RwfCopy.scoreboardBombPrefix(), color(team))
+              .append(
+                  Component.text(
+                      RwfCopy.scoreboardBombConcealedTime(), color(team), TextDecoration.BOLD)));
     }
     return switch (bomb.state()) {
       case MatchSnapshot.BombView.State.Armed armed ->
@@ -648,7 +656,7 @@ final class Scoreboards {
                                   color(team),
                                   TextDecoration.BOLD)))
                   .orElseGet(() ->
-                      Component.text("Bomb ", color(team))
+                      Component.text(RwfCopy.scoreboardBombPrefix(), color(team))
                           .append(
                               Component.text(
                                   String.valueOf(armed.remaining()),
@@ -656,7 +664,7 @@ final class Scoreboards {
                                   TextDecoration.BOLD))));
       case MatchSnapshot.BombView.State.Destroyed _ -> Optional.empty();
       case MatchSnapshot.BombView.State.Idle _, MatchSnapshot.BombView.State.Arming _ ->
-          Optional.of(Component.text("Bomb is Safe"));
+          Optional.of(Component.text(RwfCopy.scoreboardBombSafe()));
     };
   }
 

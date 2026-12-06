@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.rwf.app.TacticalCasting;
 import com.shepherdjerred.thestorm.rwf.app.TacticalReports;
 import com.shepherdjerred.thestorm.rwf.app.VisualOcclusion;
 import com.shepherdjerred.thestorm.rwf.app.view.Point;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.TacticalEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.TacticalInput;
 import com.shepherdjerred.thestorm.rwf.domain.ability.kits.Smokescreen;
@@ -133,19 +134,19 @@ final class TacticalWorld implements VisualOcclusion, TacticalCasting {
             .ifPresent(player ->
                 player.sendActionBar(
                     Component.text(
-                        "Listening post: enemy sound " + direction + ".", NamedTextColor.AQUA)));
+                        RwfCopy.abilityWardenListeningPost(direction), NamedTextColor.AQUA)));
     }
   }
 
   private static String direction(Point from, Point to) {
     var dx = to.x() - from.x();
     var dz = to.z() - from.z();
-    if (Math.abs(dx) < 2 && Math.abs(dz) < 2) return "nearby";
-    var eastWest = dx >= 0 ? "east" : "west";
-    var northSouth = dz >= 0 ? "south" : "north";
-    if (Math.abs(dx) > Math.abs(dz) * 2) return "to the " + eastWest;
-    if (Math.abs(dz) > Math.abs(dx) * 2) return "to the " + northSouth;
-    return "to the " + northSouth + eastWest;
+    if (Math.abs(dx) < 2 && Math.abs(dz) < 2) return RwfCopy.abilityWardenNearby();
+    var eastWest = dx >= 0 ? RwfCopy.abilityWardenEast() : RwfCopy.abilityWardenWest();
+    var northSouth = dz >= 0 ? RwfCopy.abilityWardenSouth() : RwfCopy.abilityWardenNorth();
+    if (Math.abs(dx) > Math.abs(dz) * 2) return RwfCopy.abilityWardenToThe(eastWest);
+    if (Math.abs(dz) > Math.abs(dx) * 2) return RwfCopy.abilityWardenToThe(northSouth);
+    return RwfCopy.abilityWardenToThe(northSouth + eastWest);
   }
 
   private void draw() {

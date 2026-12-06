@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.rwf.app.JoinGate;
 import com.shepherdjerred.thestorm.rwf.app.store.StreakStore;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.killstreak.StreakLoadout;
 import com.shepherdjerred.thestorm.rwf.domain.match.Combatant;
@@ -44,13 +45,11 @@ final class StreakPicker {
   Optional<String> admission(Player player, Runnable retry) {
     var id = player.getUniqueId();
     if (loaded.containsKey(id)) return Optional.empty();
-    if (failed.contains(id))
-      return Optional.of(
-          "Your killstreak preferences could not be loaded. Reconnect after they are repaired.");
+    if (failed.contains(id)) return Optional.of(RwfCopy.killstreakPickerLoadFailedReconnect());
     var pending = loading.get(id);
     if (pending == null) beginRead(player, retry);
     else loading.put(id, new Read(pending.generation(), pending.future(), admissionIntent(retry)));
-    return Optional.of("Loading your killstreak preferences; joining when ready.");
+    return Optional.of(RwfCopy.killstreakPickerLoading());
   }
 
   private void beginRead(Player player, Runnable retry) {
@@ -92,8 +91,7 @@ final class StreakPicker {
     var id = player.getUniqueId();
     if (completedRead(id, read).isEmpty()) return;
     failed.add(id);
-    if (player.isOnline())
-      Texts.error(player, "Your killstreak preferences could not be loaded; you were not joined.");
+    if (player.isOnline()) Texts.error(player, RwfCopy.killstreakPickerLoadFailedNotJoined());
   }
 
   /** A reused read belongs to its latest admission intent, unless that future was invalidated. */
@@ -125,7 +123,7 @@ final class StreakPicker {
   void open(Player player) {
     var matchId = runner.match().matchId();
     if (!choosing(player, matchId)) {
-      Texts.error(player, "Choose killstreaks after joining, before the round starts.");
+      Texts.error(player, RwfCopy.killstreakPickerChooseAfterJoining());
       return;
     }
     context.onMain(
@@ -133,7 +131,7 @@ final class StreakPicker {
         allowed -> {
           if (!choosing(player, matchId)) return;
           if (!allowed) {
-            Texts.error(player, "Killstreaks are not available to you.");
+            Texts.error(player, RwfCopy.killstreakPickerNotAvailable());
             return;
           }
           var selected =
@@ -146,7 +144,7 @@ final class StreakPicker {
   void select(Player player, StreakLoadout loadout) {
     var matchId = runner.match().matchId();
     if (!choosing(player, matchId)) {
-      Texts.error(player, "Choose killstreaks after joining, before the round starts.");
+      Texts.error(player, RwfCopy.killstreakPickerChooseAfterJoining());
       return;
     }
     context.onMain(
@@ -154,7 +152,7 @@ final class StreakPicker {
         allowed -> {
           if (!choosing(player, matchId)) return;
           if (!allowed) {
-            Texts.error(player, "Killstreaks are not available to you.");
+            Texts.error(player, RwfCopy.killstreakPickerNotAvailable());
             return;
           }
           persist(player, matchId, loadout);
@@ -165,7 +163,7 @@ final class StreakPicker {
   private void persist(Player player, UUID matchId, StreakLoadout loadout) {
     var id = player.getUniqueId();
     if (saving.containsKey(id)) {
-      Texts.info(player, "Your killstreak selection is still being saved.");
+      Texts.info(player, RwfCopy.killstreakPickerStillSaving());
       return;
     }
     var future = store.save(id, loadout);
@@ -180,19 +178,16 @@ final class StreakPicker {
             runner
                 .handle(new MatchEvent.PickStreaks(new CombatantId.Human(id), loadout))
                 .ifPresent(error -> Texts.error(player, error));
-            Texts.success(player, "Killstreak selection saved for this round.");
+            Texts.success(player, RwfCopy.killstreakPickerSavedThisRound());
           } else {
-            Texts.info(
-                player,
-                "Killstreak selection saved for your next round; this life keeps its rewards.");
+            Texts.info(player, RwfCopy.killstreakPickerSavedNextRound());
           }
           if (player.getOpenInventory().getTopInventory().getHolder() instanceof StreakMenu)
             player.closeInventory();
         },
         () -> {
           if (saving.remove(id, future) && player.isOnline())
-            Texts.error(
-                player, "Your killstreak selection could not be saved; it has not changed.");
+            Texts.error(player, RwfCopy.killstreakPickerSaveFailed());
         },
         "save killstreak preferences");
   }

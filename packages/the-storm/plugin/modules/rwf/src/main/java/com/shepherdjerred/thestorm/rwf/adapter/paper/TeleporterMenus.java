@@ -5,6 +5,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
 import com.shepherdjerred.thestorm.rwf.domain.ability.KitText;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Placed;
@@ -80,7 +81,9 @@ final class TeleporterMenus implements Listener {
 
     private Menu(PaperContext context, int size) {
       this.inventory =
-          context.server().createInventory(this, size, Component.text("Teleporter Inventory"));
+          context
+              .server()
+              .createInventory(this, size, Component.text(RwfCopy.abilityTeleporterMenuTitle()));
     }
 
     @Override
@@ -93,7 +96,7 @@ final class TeleporterMenus implements Listener {
   void open(Player player) {
     var self = runner.memberOf(player.getUniqueId()).orElseThrow();
     if (!runner.match().abilities().ready(self.id(), Teleporter.REMOTE, runner.now())) {
-      Classic.say(player, KitText.RED + "You cannot do another remote teleporter this soon!");
+      Classic.say(player, RwfCopy.abilityTeleporterMenuCooldown());
       return;
     }
     var mates = mates(player);
@@ -148,24 +151,23 @@ final class TeleporterMenus implements Listener {
       var member = runner.memberOf(mate.getUniqueId()).orElseThrow();
       var kit = KitBook.byId(member.kit().orElseThrow()).orElseThrow();
       var lore = new ArrayList<Component>();
-      lore.add(line(KitText.BLUE + "Kit: §f" + kit.name()));
+      lore.add(line(RwfCopy.abilityTeleporterMenuKit(kit.name())));
       lore.add(
           line(
-              KitText.BLUE
-                  + "Distance: §f"
-                  + DISTANCE.format(Places.at(mate).distance(Places.at(player)))));
+              RwfCopy.abilityTeleporterMenuDistance(
+                  DISTANCE.format(Places.at(mate).distance(Places.at(player))))));
       for (var bomb : bombs) {
         var at = corner(bomb.site().position());
         lore.add(
             line(
-                KitText.BLUE
-                    + "Distance from "
-                    + bomb.team().map(t -> KitText.team(t) + t.displayName()).orElse("nuke")
-                    + ": §f"
-                    + DISTANCE.format(at.distance(Places.at(mate)))));
+                RwfCopy.abilityTeleporterMenuBombDistance(
+                    bomb.team()
+                        .map(t -> KitText.team(t) + t.displayName())
+                        .orElseGet(RwfCopy::abilityTeleporterMenuNukeLower),
+                    DISTANCE.format(at.distance(Places.at(mate))))));
       }
       lore.add(Component.empty());
-      lore.add(line(KitText.GREEN + "§lClick to establish teleporter"));
+      lore.add(line(RwfCopy.abilityTeleporterMenuClick()));
       var icon = kits.icon(kit, false);
       icon.editMeta(meta -> {
         meta.displayName(line(KitText.team(team) + mate.getName()));
@@ -176,13 +178,13 @@ final class TeleporterMenus implements Listener {
     }
     menu.destroy = menu.inventory.getSize() - 1;
     var wool = ItemStack.of(Material.RED_WOOL);
-    wool.editMeta(meta -> meta.displayName(line(KitText.RED + "Destroy Teleporters")));
+    wool.editMeta(meta -> meta.displayName(line(RwfCopy.abilityTeleporterMenuDestroy())));
     menu.inventory.setItem(menu.destroy, wool);
   }
 
   /** Red Warfare sorted the bombs by their team's name, a nuke as "Nuke". */
   private static String bombName(Bomb bomb) {
-    return bomb.team().map(t -> t.displayName()).orElse("Nuke");
+    return bomb.team().map(t -> t.displayName()).orElseGet(RwfCopy::scoreboardNuke);
   }
 
   private Location corner(com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos pos) {
@@ -254,7 +256,7 @@ final class TeleporterMenus implements Listener {
     if (!SafeTeleport.safe(
             Places.pos(at), world.getMinHeight(), pos -> footing(Places.block(world, pos)))
         || !Classic.solid(below)) {
-      Classic.say(player, KitText.BLUE + "Your target is not in a valid space!");
+      Classic.say(player, RwfCopy.abilityTeleporterMenuInvalidTarget());
       return false;
     }
     var pos = Places.pos(below);

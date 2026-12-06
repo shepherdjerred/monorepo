@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalDrop;
 import java.time.Instant;
 import java.util.HashMap;
@@ -202,7 +203,7 @@ final class ZombiesDrops {
         .forEach(enemy -> runner.combat().damage(enemy, player, 3));
     player.spawnParticle(
         Particle.ELECTRIC_SPARK, target.getLocation().add(0, 1, 0), 12, .4, .4, .4, .03);
-    runner.hud().hint(player, "Redstone Surge · " + (charges - 1) + " attacks remain", 2);
+    runner.hud().hint(player, ArenaCopy.survivalDropSurgeRemaining(charges - 1), 2);
   }
 
   private void clear() {

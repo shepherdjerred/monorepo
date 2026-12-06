@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.rwf.adapter.paper;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
 import com.shepherdjerred.thestorm.rwf.app.PayoutService;
 import com.shepherdjerred.thestorm.rwf.app.store.MatchStore;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.match.Combatant;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchSnapshot;
 import com.shepherdjerred.thestorm.rwf.domain.match.Phase;
@@ -118,7 +119,7 @@ final class RunnerRules {
         new PublicGameDirectory.Game(
             snapshot.matchId().toString(),
             PublicGameDirectory.Kind.RWF,
-            snapshot.mapId().orElse("Red Warfare"),
+            snapshot.mapId().orElseGet(RwfCopy::scoreboardLobbyTitle),
             listed,
             "",
             players));

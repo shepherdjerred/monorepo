@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.killstreak.Killstreak;
 import com.shepherdjerred.thestorm.rwf.domain.killstreak.StreakLoadout;
 import java.util.EnumSet;
@@ -28,10 +29,14 @@ final class StreakMenu implements InventoryHolder {
     selected = EnumSet.copyOf(loadout.rewards());
     inventory =
         server.createInventory(
-            this, SIZE, Component.text("Choose three killstreaks", NamedTextColor.DARK_BLUE));
+            this, SIZE, Component.text(RwfCopy.killstreakMenuTitle(), NamedTextColor.DARK_BLUE));
     inventory.setItem(
         BACK,
-        icon(Material.ARROW, "Back to kits", List.of("Your unsaved changes are discarded"), false));
+        icon(
+            Material.ARROW,
+            RwfCopy.killstreakMenuBackName(),
+            List.of(RwfCopy.killstreakMenuBackLore()),
+            false));
     draw();
   }
 
@@ -72,20 +77,19 @@ final class StreakMenu implements InventoryHolder {
               Material.valueOf(reward.item()),
               reward.look().name(),
               List.of(
-                  reward.kills() + " kills, including assist shares",
+                  RwfCopy.killstreakMenuKillsLore(reward.kills()),
                   selected.contains(reward)
-                      ? "Selected: click to remove"
-                      : "Click to select; remove a reward if full",
-                  "One reward per threshold, once per life"),
+                      ? RwfCopy.killstreakMenuSelectedLore()
+                      : RwfCopy.killstreakMenuUnselectedLore(),
+                  RwfCopy.killstreakMenuThresholdLore()),
               selected.contains(reward)));
     }
     inventory.setItem(
         SAVE,
         icon(
             selected.size() == StreakLoadout.SIZE ? Material.LIME_WOOL : Material.GRAY_WOOL,
-            "Save " + selected.size() + " / 3 rewards",
-            List.of(
-                "Changes apply before the round starts", "Preferences are kept for future matches"),
+            RwfCopy.killstreakMenuSaveName(selected.size()),
+            RwfCopy.killstreakMenuSaveLore(),
             false));
   }
 

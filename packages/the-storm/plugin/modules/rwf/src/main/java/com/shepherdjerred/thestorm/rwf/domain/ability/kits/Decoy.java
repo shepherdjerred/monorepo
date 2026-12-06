@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
@@ -48,12 +49,12 @@ public final class Decoy implements Ability {
       return;
     }
     if (!arena.ready(self.id(), ID)) {
-      arena.say(self.id(), "Your decoy is not ready yet!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), RwfCopy.abilityDecoyNotReady(), AbilityEffect.Tone.REFUSED);
       return;
     }
     var flat = new Vec3(decoy.direction().x(), 0, decoy.direction().z());
     if (flat.length() < 1.0e-6) {
-      arena.say(self.id(), "Look where the decoy should run!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), RwfCopy.abilityDecoyLook(), AbilityEffect.Tone.REFUSED);
       return;
     }
     arena.use(self.id(), ID, RECHARGE, true);

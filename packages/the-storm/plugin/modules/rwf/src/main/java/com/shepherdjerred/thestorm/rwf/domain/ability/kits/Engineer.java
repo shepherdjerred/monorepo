@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
@@ -36,18 +37,15 @@ public final class Engineer implements Ability {
       return;
     }
     if (!arena.ready(self.id(), ID)) {
-      arena.say(self.id(), "Your barricade is not ready yet!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), RwfCopy.abilityEngineerNotReady(), AbilityEffect.Tone.REFUSED);
       return;
     }
     if (barricade.wall().isEmpty()) {
-      arena.say(self.id(), "There is no room for a barricade there!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), RwfCopy.abilityEngineerNoRoom(), AbilityEffect.Tone.REFUSED);
       return;
     }
     if (nearBomb(barricade, arena)) {
-      arena.say(
-          self.id(),
-          "You cannot build a barricade this close to a bomb!",
-          AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), RwfCopy.abilityEngineerNearBomb(), AbilityEffect.Tone.REFUSED);
       return;
     }
     var taken =
@@ -55,7 +53,7 @@ public final class Engineer implements Ability {
             .flatMap(p -> p.blocks().stream())
             .anyMatch(barricade.wall()::contains);
     if (taken) {
-      arena.say(self.id(), "There is no room for a barricade there!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), RwfCopy.abilityEngineerNoRoom(), AbilityEffect.Tone.REFUSED);
       return;
     }
     arena.use(self.id(), ID, RECHARGE, true);

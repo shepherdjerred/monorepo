@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.lobby.LobbyStatus;
 import java.time.Duration;
 import java.util.HashSet;
@@ -34,7 +35,10 @@ final class LobbyHud {
   private final Server server;
   private final BossBar bar =
       BossBar.bossBar(
-          Component.text("Waiting for players"), 0, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+          Component.text(RwfCopy.lobbyHudWaitingForPlayers()),
+          0,
+          BossBar.Color.YELLOW,
+          BossBar.Overlay.PROGRESS);
   private final Set<UUID> viewers = new HashSet<>();
   private final Consumer<LobbyStatus> also;
 
@@ -100,24 +104,26 @@ final class LobbyHud {
   /** The bar's text for {@code status}. */
   static String text(LobbyStatus status) {
     return switch (status.stage()) {
-      case EMPTY -> "Waiting for players";
-      case CANDIDATES -> "Preparing candidate maps for visits";
-      case VOTING -> "Visit maps and vote: " + status.secondsLeft() + "s";
+      case EMPTY -> RwfCopy.lobbyHudWaitingForPlayers();
+      case CANDIDATES -> RwfCopy.lobbyHudCandidates();
+      case VOTING -> RwfCopy.lobbyHudVoting(status.secondsLeft());
       case WAITING ->
-          "Waiting for "
-              + status.needed()
-              + (status.needed() == 1 ? " more player" : " more players");
+          status.needed() == 1
+              ? RwfCopy.lobbyHudWaitingOne(status.needed())
+              : RwfCopy.lobbyHudWaitingMany(status.needed());
       case COUNTDOWN ->
-          "Match starts in "
-              + status.secondsLeft()
-              + (status.secondsLeft() == 1 ? " second" : " seconds");
-      case PREPARING -> "Loading " + status.map().orElse("the map");
+          status.secondsLeft() == 1
+              ? RwfCopy.lobbyHudCountdownOne(status.secondsLeft())
+              : RwfCopy.lobbyHudCountdownMany(status.secondsLeft());
+      case PREPARING ->
+          RwfCopy.lobbyHudPreparing(status.map().orElseGet(RwfCopy::lobbyHudFallbackMap));
       case PREVIEW ->
-          "Previewing " + status.map().orElse("the map") + ": " + status.secondsLeft() + "s";
-      case FREEZE -> "Get ready: " + status.secondsLeft() + "s";
-      case LIVE -> "Match in progress";
-      case ENDED -> "Match over";
-      case RESETTING -> "Resetting the map";
+          RwfCopy.lobbyHudPreview(
+              status.map().orElseGet(RwfCopy::lobbyHudFallbackMap), status.secondsLeft());
+      case FREEZE -> RwfCopy.lobbyHudFreeze(status.secondsLeft());
+      case LIVE -> RwfCopy.lobbyHudLive();
+      case ENDED -> RwfCopy.lobbyHudEnded();
+      case RESETTING -> RwfCopy.lobbyHudResetting();
     };
   }
 
@@ -138,8 +144,8 @@ final class LobbyHud {
   void fight(List<Player> players) {
     var title =
         Title.title(
-            Component.text("Fight!", NamedTextColor.RED, TextDecoration.BOLD),
-            Component.text("Arm their bomb, defend yours", NamedTextColor.GRAY),
+            Component.text(RwfCopy.lobbyHudFightTitle(), NamedTextColor.RED, TextDecoration.BOLD),
+            Component.text(RwfCopy.lobbyHudFightSubtitle(), NamedTextColor.GRAY),
             FIGHT);
     players.forEach(player -> player.showTitle(title));
   }

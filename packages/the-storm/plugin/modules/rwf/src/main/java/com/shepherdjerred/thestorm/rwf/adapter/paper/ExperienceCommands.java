@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.shepherdjerred.thestorm.rwf.app.ExperienceSettings;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitPool;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -91,8 +92,7 @@ final class ExperienceCommands {
             ? Set.<String>of()
             : Set.copyOf(Arrays.asList(input.text().trim().split("[, ]+")));
     if (!input.available().containsAll(ids)) {
-      Texts.error(
-          input.sender(), "Choose admitted " + input.name() + " IDs separated by spaces, or all.");
+      Texts.error(input.sender(), RwfCopy.adminExperienceInvalidPool(input.name()));
       return 0;
     }
     var pending = runner.experiences().pending();
@@ -104,7 +104,7 @@ final class ExperienceCommands {
         runner.experiences().select(pending.withMaps(ids));
       }
     } catch (IllegalArgumentException invalid) {
-      Texts.error(input.sender(), "The kit pool must include a universally available starter kit.");
+      Texts.error(input.sender(), RwfCopy.adminExperienceStarterRequired());
       return 0;
     }
     saved(input.sender());
@@ -112,50 +112,44 @@ final class ExperienceCommands {
   }
 
   private static void saved(CommandSender sender) {
-    Texts.info(sender, "Settings saved for the next draft; temporary until server restart.");
+    Texts.info(sender, RwfCopy.adminExperienceSaved());
   }
 
   int read(CommandSender sender) {
     if (!runner.ready()) {
-      Texts.info(sender, "The match is still being prepared.");
+      Texts.info(sender, RwfCopy.commandMatchPreparing());
       return Command.SINGLE_SUCCESS;
     }
     runner
         .experience(runner.match().matchId())
-        .ifPresent(value -> Texts.info(sender, "Current game: " + describe(value.settings())));
+        .ifPresent(value ->
+            Texts.info(sender, RwfCopy.commandExperienceCurrent(describe(value.settings()))));
     Texts.info(
-        sender,
-        "Next draft: "
-            + describe(runner.experiences().pending())
-            + " Lobby size: "
-            + sizing()
-            + ". Changes apply when the next map ballot is created.");
+        sender, RwfCopy.commandExperienceNext(describe(runner.experiences().pending()), sizing()));
     return Command.SINGLE_SUCCESS;
   }
 
   private static String describe(ExperienceSettings settings) {
-    return settings.difficulty().name().toLowerCase(Locale.ROOT)
-        + " difficulty, "
-        + settings.style().name().toLowerCase(Locale.ROOT)
-        + " style, "
-        + settings.variety().name().toLowerCase(Locale.ROOT)
-        + " variety. Maps: "
-        + pool(settings.maps())
-        + "; kits: "
-        + pool(settings.kits())
-        + ".";
+    return RwfCopy.commandExperienceDescription(
+        settings.difficulty().name().toLowerCase(Locale.ROOT),
+        settings.style().name().toLowerCase(Locale.ROOT),
+        settings.variety().name().toLowerCase(Locale.ROOT),
+        pool(settings.maps()),
+        pool(settings.kits()));
   }
 
   private static String pool(Set<String> ids) {
-    return ids.isEmpty() ? "all" : String.join(", ", new TreeSet<>(ids));
+    return ids.isEmpty()
+        ? RwfCopy.commandExperiencePoolAll()
+        : String.join(", ", new TreeSet<>(ids));
   }
 
   private String sizing() {
     var selection = runner.lobbySizes().selection();
     return switch (selection.mode()) {
-      case AUTO -> "automatic (large)";
-      case TEAM -> selection.count() + " players per team";
-      case FIXED -> selection.count() + " players total";
+      case AUTO -> RwfCopy.commandExperienceSizingAuto();
+      case TEAM -> RwfCopy.commandExperienceSizingTeam(selection.count());
+      case FIXED -> RwfCopy.commandExperienceSizingFixed(selection.count());
       default -> selection.mode().name().toLowerCase(Locale.ROOT);
     };
   }

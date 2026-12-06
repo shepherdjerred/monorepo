@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.function.Consumer;
 import org.bukkit.entity.Player;
@@ -71,14 +72,11 @@ final class SurvivalCommands {
                                     r ->
                                         Texts.info(
                                             p,
-                                            "Round "
-                                                + r.game().round()
-                                                + " | XP "
-                                                + r.xp(p.getUniqueId())
-                                                + " | Emeralds "
-                                                + r.items().count(p, org.bukkit.Material.EMERALD)
-                                                + " | Open routes "
-                                                + r.map().state().open())))))
+                                            ArenaCopy.survivalCommandStatus(
+                                                r.game().round(),
+                                                r.xp(p.getUniqueId()),
+                                                r.items().count(p, org.bukkit.Material.EMERALD),
+                                                r.map().state().open()))))))
             .then(
                 Commands.literal("give")
                     .then(
@@ -105,7 +103,9 @@ final class SurvivalCommands {
                                                                       .orElse(null);
                                                               if (target == null) {
                                                                 Texts.error(
-                                                                    p, "That teammate is offline.");
+                                                                    p,
+                                                                    ArenaCopy
+                                                                        .survivalCommandTeammateOffline());
                                                                 return;
                                                               }
                                                               org.bukkit.Material item;
@@ -116,7 +116,10 @@ final class SurvivalCommands {
                                                                             .getString(c, "item"));
                                                               } catch (
                                                                   IllegalArgumentException error) {
-                                                                Texts.error(p, "Unknown item.");
+                                                                Texts.error(
+                                                                    p,
+                                                                    ArenaCopy
+                                                                        .survivalCommandUnknownItem());
                                                                 return;
                                                               }
                                                               r.actions()
@@ -128,7 +131,7 @@ final class SurvivalCommands {
                                                                           .getInteger(c, "amount"));
                                                             })))))))
             .build(),
-        "Survival arenas: classes, upgrades, ability, status, give <player> <item> <amount>");
+        ArenaCopy.survivalCommandDescription());
   }
 
   private static int player(org.bukkit.command.CommandSender sender, Consumer<Player> action) {
@@ -136,7 +139,7 @@ final class SurvivalCommands {
       action.accept(player);
       return 1;
     }
-    Texts.error(sender, "Players only.");
+    Texts.error(sender, ArenaCopy.survivalCommandPlayersOnly());
     return 0;
   }
 
@@ -145,8 +148,6 @@ final class SurvivalCommands {
         .of(player.getUniqueId())
         .filter(SurvivalRunner.class::isInstance)
         .map(SurvivalRunner.class::cast)
-        .ifPresentOrElse(
-            action,
-            () -> Texts.error(player, "Join a survival map: /arena join settlement or rustworks."));
+        .ifPresentOrElse(action, () -> Texts.error(player, ArenaCopy.survivalCommandJoinFirst()));
   }
 }

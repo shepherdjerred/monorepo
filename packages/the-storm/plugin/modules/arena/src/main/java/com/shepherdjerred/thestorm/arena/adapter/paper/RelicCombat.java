@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.LegendaryWeapon;
 import java.time.Instant;
 import java.util.EnumMap;
@@ -71,7 +72,7 @@ final class RelicCombat {
     if (storm) {
       state.stormHits = 0;
       cooldown(player, LegendaryWeapon.STORMGLASS, 10);
-      cue(player, Particle.ELECTRIC_SPARK, "Stormglass · storm shot released");
+      cue(player, Particle.ELECTRIC_SPARK, ArenaCopy.survivalLegendaryStormglassReleased());
     }
     shots.put(projectile.getUniqueId(), new Shot(storm));
   }
@@ -91,12 +92,7 @@ final class RelicCombat {
     } else {
       var state = state(player);
       state.stormHits = Math.min(3, state.stormHits + 1);
-      runner
-          .hud()
-          .hint(
-              player,
-              "Stormglass · " + state.stormHits + "/3 charge · next storm costs 2 redstone",
-              2);
+      runner.hud().hint(player, ArenaCopy.survivalLegendaryStormglassCharge(state.stormHits), 2);
     }
   }
 
@@ -109,17 +105,12 @@ final class RelicCombat {
       nearby(player, Places.at(player), 4)
           .limit(2)
           .forEach(enemy -> runner.combat().damage(enemy, player, 3));
-      cue(player, Particle.ELECTRIC_SPARK, "Copperguard · defensive arc");
+      cue(player, Particle.ELECTRIC_SPARK, ArenaCopy.survivalLegendaryCopperguardCue());
     }
     if (effect(shield, LegendaryWeapon.FAULTLINE)) {
       var state = state(player);
       state.blocked = Math.min(12, state.blocked + Math.max(0, damage));
-      runner
-          .hud()
-          .hint(
-              player,
-              "Faultline · " + (int) state.blocked + " stored · release shield to erupt",
-              2);
+      runner.hud().hint(player, ArenaCopy.survivalLegendaryFaultlineStored((int) state.blocked), 2);
     }
   }
 
@@ -144,7 +135,7 @@ final class RelicCombat {
         })
         .limit(6)
         .forEach(enemy -> runner.combat().damage(enemy, player, damage));
-    cue(player, Particle.WAX_OFF, "Faultline · stored force released");
+    cue(player, Particle.WAX_OFF, ArenaCopy.survivalLegendaryFaultlineReleased());
   }
 
   void suffered(Player player) {
@@ -188,7 +179,7 @@ final class RelicCombat {
           .limit(3)
           .forEach(
               enemy -> enemy.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 0)));
-      cue(player, Particle.HAPPY_VILLAGER, "Briarplate · brambles slow your pursuers");
+      cue(player, Particle.HAPPY_VILLAGER, ArenaCopy.survivalLegendaryBriarplateCue());
     }
   }
 
@@ -201,7 +192,7 @@ final class RelicCombat {
     runner.fighters().stream()
         .filter(ally -> Places.at(ally).distanceSquared(Places.at(player)) <= 64)
         .forEach(ally -> runner.wards().grant(ally, SurvivalWards.Source.ECHOHEART, ward, 8));
-    cue(player, Particle.SOUL, "Echoheart · remembered pain becomes a team ward");
+    cue(player, Particle.SOUL, ArenaCopy.survivalLegendaryEchoheartCue());
   }
 
   boolean anchor(Player player) {
@@ -213,14 +204,14 @@ final class RelicCombat {
     var anchor = state.anchor;
     if (anchor != null && now.isBefore(state.anchorExpires)) {
       if (!safe(anchor)) {
-        Texts.error(player, "Your anchor is obstructed. Clear it before returning.");
+        Texts.error(player, ArenaCopy.survivalLegendaryWayfarerObstructed());
         return true;
       }
       state.anchor = null;
       player.teleport(anchor);
       player.setFallDistance(0);
       nearby(player, anchor, 4).limit(5).forEach(enemy -> runner.combat().damage(enemy, player, 8));
-      cue(player, Particle.PORTAL, "Wayfarer · returned to your anchor");
+      cue(player, Particle.PORTAL, ArenaCopy.survivalLegendaryWayfarerReturned());
       return true;
     }
     if (!ready(player, LegendaryWeapon.WAYFARER) || !safe(Places.at(player))) return true;
@@ -228,7 +219,7 @@ final class RelicCombat {
     state.anchor = Places.at(player).clone();
     state.anchorExpires = now.plusSeconds(5);
     cooldown(player, LegendaryWeapon.WAYFARER, 20);
-    cue(player, Particle.PORTAL, "Wayfarer · anchor lasts five seconds · right-click to return");
+    cue(player, Particle.PORTAL, ArenaCopy.survivalLegendaryWayfarerAnchored());
     return true;
   }
 

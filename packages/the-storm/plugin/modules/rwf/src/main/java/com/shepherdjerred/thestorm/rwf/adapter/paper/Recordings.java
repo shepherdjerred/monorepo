@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.rwf.app.MatchRecording;
 import com.shepherdjerred.thestorm.rwf.app.Pseudonyms;
 import com.shepherdjerred.thestorm.rwf.app.Recorder;
 import com.shepherdjerred.thestorm.rwf.app.RecordingSummary;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.rwf.domain.combat.CombatRules;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
@@ -76,12 +77,14 @@ final class Recordings {
 
   List<String> status(Player player) {
     var lines = new ArrayList<String>();
-    var state = enabled() ? "enabled; waiting for a match" : "disabled";
-    if (active()) state = "active";
-    lines.add("Match recording: " + state + ".");
+    var state =
+        enabled()
+            ? RwfCopy.commandRecordingStateEnabled()
+            : RwfCopy.commandRecordingStateDisabled();
+    if (active()) state = RwfCopy.commandRecordingStateActive();
+    lines.add(RwfCopy.commandRecordingStatus(state));
     lines.addAll(inputs.recordingStatus(player));
-    lines.add(
-        "Training requires manual Trooper duels; whole-match eligibility is checked after recording.");
+    lines.add(RwfCopy.commandRecordingTrainingNote());
     return List.copyOf(lines);
   }
 

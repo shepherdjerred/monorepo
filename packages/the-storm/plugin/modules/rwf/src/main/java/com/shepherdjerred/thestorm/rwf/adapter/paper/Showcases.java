@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.rwf.app.ShowcaseStart;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.match.Combatant;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchEvent;
@@ -46,13 +47,13 @@ final class Showcases {
 
   Optional<String> prepare(UUID lobbyId) {
     if (!runner.match().matchId().equals(lobbyId)) {
-      return Optional.of("The requested showcase lobby is no longer current.");
+      return Optional.of(RwfCopy.adminShowcaseLobbyStale());
     }
     if (!runner.ready() || !(runner.match().phase() instanceof Phase.Lobby)) {
-      return Optional.of("Map preparation requires an open lobby.");
+      return Optional.of(RwfCopy.adminShowcasePrepareOpenLobby());
     }
     if (count.isPresent() || !runner.match().members().isEmpty()) {
-      return Optional.of("Map preparation requires an empty lobby without a showcase.");
+      return Optional.of(RwfCopy.adminShowcasePrepareEmptyLobby());
     }
     return runner.handle(new MatchEvent.CloseVote()).map(Texts::describe);
   }
@@ -64,12 +65,12 @@ final class Showcases {
 
   Optional<String> startSeeded(UUID lobbyId, int size, long seed) {
     if (!runner.match().matchId().equals(lobbyId)) {
-      return Optional.of("The requested showcase lobby is no longer current.");
+      return Optional.of(RwfCopy.adminShowcaseLobbyStale());
     }
     var refusal = refusal(size);
     if (refusal.isPresent()) return refusal;
     if (!runner.match().members().isEmpty()) {
-      return Optional.of("A seeded showcase requires an empty lobby.");
+      return Optional.of(RwfCopy.adminShowcaseSeededEmptyLobby());
     }
     var previous = runner.match();
     var previousTime = context.mapWorld().getTime();
@@ -148,7 +149,7 @@ final class Showcases {
     pending = null;
     if (runner.match().members().isEmpty()) {
       reset();
-      return Optional.of("No bot could be spawned for the showcase; see the log.");
+      return Optional.of(RwfCopy.adminShowcaseNoBotSpawned());
     }
     context.logger().info("rwf match {} is a showcase of {}", runner.match().matchId(), size);
     return Optional.empty();
@@ -156,7 +157,7 @@ final class Showcases {
 
   Optional<String> stop(UUID matchId) {
     if (!runner.match().matchId().equals(matchId) || count.isEmpty() || runner.humans() > 0) {
-      return Optional.of("No bots-only showcase with that id is running.");
+      return Optional.of(RwfCopy.adminShowcaseNotRunning());
     }
     if (!(runner.match().phase() instanceof Phase.Ended)
         && !(runner.match().phase() instanceof Phase.Resetting)) {

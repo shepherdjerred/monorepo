@@ -3,6 +3,7 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Arena;
@@ -10,7 +11,6 @@ import com.shepherdjerred.thestorm.rwf.domain.ability.Death;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Fighter;
 import com.shepherdjerred.thestorm.rwf.domain.ability.KitCue;
 import com.shepherdjerred.thestorm.rwf.domain.ability.KitState;
-import com.shepherdjerred.thestorm.rwf.domain.ability.KitText;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Motion;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
@@ -114,14 +114,8 @@ public final class Skinner implements Ability {
       return;
     }
     var skinned = victim.orElseThrow();
-    arena.say(
-        self.id(),
-        "You rip " + skinned.name() + "'s skin off their body and start getting dressed!",
-        AbilityEffect.Tone.INFO);
-    arena.say(
-        skinned.id(),
-        KitText.DARK_RED + "You scream as " + self.name() + " skins you!",
-        AbilityEffect.Tone.REFUSED);
+    arena.say(self.id(), RwfCopy.abilitySkinnerRipping(skinned.name()), AbilityEffect.Tone.INFO);
+    arena.say(skinned.id(), RwfCopy.abilitySkinnerScream(self.name()), AbilityEffect.Tone.REFUSED);
     arena.effect(new AbilityEffect.SnapSkin(self.id(), skinned.id()));
     var dressing = new ArrayList<>(state.dressing());
     dressing.add(new Skin(skinned.id(), skinned.name(), skinned.team(), arena.now()));
@@ -152,7 +146,7 @@ public final class Skinner implements Ability {
               self.id(),
               Optional.of(new AbilityEffect.Disguised(skin.name(), Optional.of(skin.team())))));
       arena.effect(new AbilityEffect.Skin(self.id(), Optional.of(skin.victim())));
-      arena.say(self.id(), "You finish getting dressed!", AbilityEffect.Tone.INFO);
+      arena.say(self.id(), RwfCopy.abilitySkinnerFinished(), AbilityEffect.Tone.INFO);
     }
     arena.state(self.id(), new State(left, wearing, next));
   }

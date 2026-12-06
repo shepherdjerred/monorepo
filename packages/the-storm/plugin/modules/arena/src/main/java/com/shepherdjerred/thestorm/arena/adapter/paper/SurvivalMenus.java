@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import java.util.ArrayList;
@@ -105,12 +106,18 @@ final class SurvivalMenus {
   private void open(Player player, SurvivalContent.Station station, Tab tab) {
     var choices = new ArrayList<Choice>();
     choices.add(
-        new Choice("Weapons", Material.IRON_SWORD, () -> open(player, station, Tab.WEAPONS)));
-    choices.add(
-        new Choice("Armor", Material.IRON_CHESTPLATE, () -> open(player, station, Tab.ARMOR)));
+        new Choice(
+            ArenaCopy.survivalMenuTabWeapons(),
+            Material.IRON_SWORD,
+            () -> open(player, station, Tab.WEAPONS)));
     choices.add(
         new Choice(
-            "Food, potions and supplies",
+            ArenaCopy.survivalMenuTabArmor(),
+            Material.IRON_CHESTPLATE,
+            () -> open(player, station, Tab.ARMOR)));
+    choices.add(
+        new Choice(
+            ArenaCopy.survivalMenuTabSupplies(),
             Material.BREAD,
             () -> open(player, station, Tab.SUPPLIES)));
     runner.map().content().recipes().stream()
@@ -119,43 +126,43 @@ final class SurvivalMenus {
         .forEach(recipe ->
             choices.add(
                 new Choice(
-                    recipe.name()
-                        + " · "
-                        + recipe.ingredients().entrySet().stream()
+                    ArenaCopy.survivalMenuRecipeChoice(
+                        recipe.name(),
+                        recipe.ingredients().entrySet().stream()
                             .map(e ->
                                 e.getValue()
                                     + " "
                                     + SurvivalItems.name(SurvivalItems.material(e.getKey())))
-                            .collect(java.util.stream.Collectors.joining(", ")),
+                            .collect(java.util.stream.Collectors.joining(", "))),
                     SurvivalItems.material(recipe.material()),
                     () -> runner.actions().craft(player, recipe))));
     if (tab == Tab.WEAPONS) {
       choices.add(
           new Choice(
-              "Repair held weapon or shield · 2 iron + 2 emeralds",
+              ArenaCopy.survivalMenuRepairWeapon(),
               Material.ANVIL,
               () -> new SurvivalEquipment(runner).repair(player, false)));
       choices.add(
           new Choice(
-              "Enchant held equipment · Common → Uncommon → Epic",
+              ArenaCopy.survivalMenuEnchantEquipment(),
               Material.ENCHANTED_BOOK,
               () -> new SurvivalEquipment(runner).enchant(player)));
     } else if (tab == Tab.ARMOR) {
       choices.add(
           new Choice(
-              "Repair armor · 4 iron + 4 emeralds",
+              ArenaCopy.survivalMenuRepairArmor(),
               Material.ANVIL,
               () -> new SurvivalEquipment(runner).repair(player, true)));
       choices.add(
           new Choice(
-              "Enchant held equipment · Common → Uncommon → Epic",
+              ArenaCopy.survivalMenuEnchantEquipment(),
               Material.ENCHANTED_BOOK,
               () -> new SurvivalEquipment(runner).enchant(player)));
     }
     if (station.type() == SurvivalContent.StationType.INFIRMARY && tab == Tab.SUPPLIES)
       choices.add(
           new Choice(
-              "Echo Totem · 16 emeralds + 4 bone · solo revival",
+              ArenaCopy.survivalMenuEchoTotemChoice(),
               Material.TOTEM_OF_UNDYING,
               () -> runner.actions().echoTotem(player)));
     if (choices.size() > 30) {
@@ -170,7 +177,8 @@ final class SurvivalMenus {
                 menu,
                 54,
                 Component.text(
-                    SurvivalPresentation.stationName(station.type()) + " · " + tab.name()));
+                    ArenaCopy.survivalMenuStationTitle(
+                        SurvivalPresentation.stationName(station.type()), tab.name())));
     menu.inventory = inventory;
     for (var i = 0; i < choices.size(); i++) {
       var choice = choices.get(i);
@@ -179,7 +187,8 @@ final class SurvivalMenus {
       inventory.setItem(choiceSlot(menu, i), icon);
     }
     var separator = ItemStack.of(Material.GRAY_STAINED_GLASS_PANE);
-    separator.editMeta(meta -> meta.displayName(Component.text("Categories above · Items below")));
+    separator.editMeta(
+        meta -> meta.displayName(Component.text(ArenaCopy.survivalMenuSeparatorName())));
     for (var slot = 9; slot < 18; slot++) inventory.setItem(slot, separator);
     var selected =
         inventory.getItem(
@@ -217,16 +226,15 @@ final class SurvivalMenus {
     if (page == Page.BANK) {
       choices.add(
           new Choice(
-              "Deposit supplies · shared with your team",
+              ArenaCopy.survivalMenuBankDeposit(),
               Material.CHEST,
               () -> {
-                Texts.info(
-                    player, "Deposited " + items.deposit(player) + " supplies for the team.");
+                Texts.info(player, ArenaCopy.survivalMenuBankDeposited(items.deposit(player)));
                 runner.feedback().play(player, SurvivalFeedback.Cue.PURCHASE);
               }));
       choices.add(
           new Choice(
-              "Private locker · shift-click inventory items to store",
+              ArenaCopy.survivalMenuBankLockerChoice(),
               Material.ENDER_CHEST,
               () -> bank(player, station, Page.LOCKER)));
       var resources =
@@ -241,13 +249,13 @@ final class SurvivalMenus {
         var balance = items.bank().supplies().count(resource);
         choices.add(
             new Choice(
-                SurvivalItems.name(material) + " · Team: " + balance,
+                ArenaCopy.survivalMenuBankSupplyChoice(SurvivalItems.name(material), balance),
                 material,
                 () -> {
                   var amount =
                       Math.min(material.getMaxStackSize(), items.bank().supplies().count(resource));
                   if (amount == 0 || !items.withdraw(player, material, amount))
-                    Texts.error(player, "Make room, or this supply has been withdrawn.");
+                    Texts.error(player, ArenaCopy.survivalMenuBankWithdrawFailed());
                   else runner.feedback().play(player, SurvivalFeedback.Cue.PURCHASE);
                 }));
       }
@@ -262,8 +270,8 @@ final class SurvivalMenus {
                 page == Page.LOCKER ? 54 : 27,
                 Component.text(
                     page == Page.LOCKER
-                        ? "Your locker · click to withdraw"
-                        : "Team supplies · purchases use these"));
+                        ? ArenaCopy.survivalMenuLockerTitle()
+                        : ArenaCopy.survivalMenuBankTitle()));
     menu.inventory = inventory;
     fillBank(player, inventory, page, choices);
     player.openInventory(inventory);
@@ -291,7 +299,7 @@ final class SurvivalMenus {
     var menu = (Menu) java.util.Objects.requireNonNull(inventory.getHolder());
     if (menu.page != Page.BANK && menu.page != Page.LOCKER) return;
     if (!runner.items().store(player, slot))
-      Texts.error(player, "This item cannot be stored, or your locker is full.");
+      Texts.error(player, ArenaCopy.survivalMenuStoreFailed());
     else runner.feedback().play(player, SurvivalFeedback.Cue.PURCHASE);
     bank(player, runner.map().station(menu.station).orElseThrow(), menu.page);
   }
@@ -306,13 +314,13 @@ final class SurvivalMenus {
     var choices =
         List.of(
             new Choice(
-                "Harvest · " + state.harvestAmount(node) + " supplies",
+                ArenaCopy.survivalMenuNodeHarvest(state.harvestAmount(node)),
                 SurvivalItems.material(node.material()),
                 () -> runner.actions().gather(player, node)),
             new Choice(
                 state.resourceTier(node) == 3
-                    ? "Fully upgraded"
-                    : "Improve yield · " + price + " emeralds",
+                    ? ArenaCopy.survivalMenuNodeFullyUpgraded()
+                    : ArenaCopy.survivalMenuNodeImproveYield(price),
                 Material.EXPERIENCE_BOTTLE,
                 () -> runner.actions().upgradeNode(player, node)));
     var menu = new Menu(player.getUniqueId(), node.block(), choices, Page.NODE);
@@ -363,7 +371,7 @@ final class SurvivalMenus {
       return;
     }
     if (!runner.items().withdraw(player, slot))
-      Texts.error(player, "Make room in your inventory first.");
+      Texts.error(player, ArenaCopy.survivalItemMakeRoomInventory());
   }
 
   void weaponSwap(Player player, Swap swap) {
@@ -375,7 +383,7 @@ final class SurvivalMenus {
       var selected = slot;
       choices.add(
           new Choice(
-              "Store " + SurvivalItems.name(item.getType()) + " and swap",
+              ArenaCopy.survivalMenuSwapChoice(SurvivalItems.name(item.getType())),
               item.getType(),
               () -> {
                 if (!swap.claimable().getAsBoolean()) {
@@ -390,14 +398,14 @@ final class SurvivalMenus {
                             selected, identity, swap.bundle(), swap.lockerSlot()))) {
                   player.closeInventory();
                   swap.claimed().run();
-                } else Texts.error(player, "Make room in your locker, or choose another weapon.");
+                } else Texts.error(player, ArenaCopy.survivalMenuSwapFailed());
               },
-              "Carry four weapons; the replaced weapon keeps its upgrades in your private locker."));
+              ArenaCopy.survivalMenuSwapLore()));
     }
     simple(
         player,
         new Menu(player.getUniqueId(), swap.station(), choices, Page.SWAP),
-        "Choose a weapon to swap");
+        ArenaCopy.survivalMenuSwapTitle());
   }
 
   private boolean valid(Player player, Inventory inventory) {
@@ -427,15 +435,19 @@ final class SurvivalMenus {
             .orElseThrow();
     var loadout = runner.actions().loadout(player);
     if (loadout.has(boon)) {
-      Texts.info(player, boon.title() + " is equipped. " + boon.description());
+      Texts.info(
+          player, ArenaCopy.survivalMenuBoonAlreadyEquipped(boon.title(), boon.description()));
       return;
     }
     var choices = new ArrayList<Choice>();
-    var price = loadout.purchased(boon) ? "Free swap" : boon.price() + " emeralds";
+    var price =
+        loadout.purchased(boon)
+            ? ArenaCopy.survivalMenuBoonFreeSwap()
+            : ArenaCopy.survivalMapSignEmeralds(boon.price());
     if (loadout.equipped().size() < 2)
       choices.add(
           new Choice(
-              "Equip " + boon.title() + " · " + price,
+              ArenaCopy.survivalMenuBoonEquipChoice(boon.title(), price),
               Material.AMETHYST_SHARD,
               () -> runner.actions().equip(player, boon, java.util.Optional.empty()),
               boon.description()));
@@ -444,15 +456,15 @@ final class SurvivalMenus {
         if (loadout.has(old))
           choices.add(
               new Choice(
-                  "Replace " + old.title() + " · " + price,
+                  ArenaCopy.survivalMenuBoonReplaceChoice(old.title(), price),
                   Material.AMETHYST_SHARD,
                   () -> runner.actions().equip(player, boon, java.util.Optional.of(old)),
                   boon.description()));
     simple(
         player,
         new Menu(player.getUniqueId(), machine.block(), choices, Page.BOON),
-        boon.title() + " · choose a slot");
-    Texts.info(player, boon.description() + " · Equip two boons; owned boons can be swapped free.");
+        ArenaCopy.survivalMenuBoonTitle(boon.title()));
+    Texts.info(player, ArenaCopy.survivalMenuBoonInfo(boon.description()));
   }
 
   void augment(Player player) {
@@ -476,20 +488,20 @@ final class SurvivalMenus {
       var tier = runner.items().tier(gear);
       choices.add(
           new Choice(
-              slot.name()
-                  + " · "
-                  + runner.items().rarity(gear)
-                  + " "
-                  + SurvivalItems.name(gear.getType())
-                  + " · "
-                  + (tier == 3 ? "Maximum III" : 12 * (tier + 1) + " emeralds"),
+              ArenaCopy.survivalMenuAugmentChoice(
+                  slot.name(),
+                  runner.items().rarity(gear),
+                  SurvivalItems.name(gear.getType()),
+                  tier == 3
+                      ? ArenaCopy.survivalMenuAugmentMax()
+                      : ArenaCopy.survivalMapSignEmeralds(12 * (tier + 1))),
               gear.getType(),
               () -> new SurvivalEquipment(runner).augment(player, slot, identity)));
     }
     simple(
         player,
         new Menu(player.getUniqueId(), machine.block(), choices, Page.AUGMENT),
-        "Runeforge · select equipment");
+        ArenaCopy.survivalMenuAugmentTitle());
   }
 
   private void simple(Player player, Menu menu, String title) {

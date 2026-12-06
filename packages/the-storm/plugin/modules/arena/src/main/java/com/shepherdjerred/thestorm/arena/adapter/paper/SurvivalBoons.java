@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalPerk;
 import java.time.Instant;
 import java.util.EnumMap;
@@ -71,7 +72,7 @@ final class SurvivalBoons {
   void block(Player player) {
     if (!ready(player, SurvivalPerk.STONEWARD, 10)) return;
     runner.wards().grant(player, SurvivalWards.Source.STONEWARD, 4, 4);
-    cue(player, Particle.WAX_ON, "Stoneward · shield ward");
+    cue(player, Particle.WAX_ON, ArenaCopy.survivalBoonStonewardCue());
   }
 
   void hit(Player player, LivingEntity target, boolean ranged) {
@@ -84,7 +85,7 @@ final class SurvivalBoons {
       if (!runner.combat().bossEntity(target) && push.lengthSquared() > .01)
         target.setVelocity(push.normalize().multiply(.7).setY(.2));
       player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 40, 0));
-      cue(player, Particle.CLOUD, "Galestride · swift strike");
+      cue(player, Particle.CLOUD, ArenaCopy.survivalBoonGalestrideCue());
     }
     var now = runner.context().time().instant();
     if (state.ranged != ranged
@@ -96,7 +97,7 @@ final class SurvivalBoons {
                   && player.hasLineOfSight(enemy))
           .limit(3)
           .forEach(enemy -> runner.combat().damage(enemy, player, 3));
-      cue(player, Particle.SMALL_FLAME, "Emberweave · cinder burst");
+      cue(player, Particle.SMALL_FLAME, ArenaCopy.survivalBoonEmberweaveCue());
     }
     state.ranged = ranged;
     state.hit = now;
@@ -111,7 +112,7 @@ final class SurvivalBoons {
             .min(java.util.Comparator.comparingDouble(Player::getHealth));
     if (ally.isPresent()) SurvivalItems.heal(ally.orElseThrow(), 2);
     else runner.wards().grant(player, SurvivalWards.Source.SOULBOND, 2, 10);
-    cue(player, Particle.HEART, "Soulbond · shared vitality");
+    cue(player, Particle.HEART, ArenaCopy.survivalBoonSoulbondCue());
   }
 
   private void cue(Player player, Particle particle, String message) {

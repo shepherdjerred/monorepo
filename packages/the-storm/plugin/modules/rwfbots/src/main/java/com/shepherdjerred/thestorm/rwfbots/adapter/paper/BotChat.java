@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.rwfbots.app.ChatGate;
 import com.shepherdjerred.thestorm.rwfbots.app.ChatMoments;
 import com.shepherdjerred.thestorm.rwfbots.app.TeamReport;
 import com.shepherdjerred.thestorm.rwfbots.app.ThinkLoop;
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import com.shepherdjerred.thestorm.rwfbots.domain.chat.CalloutLines;
 import com.shepherdjerred.thestorm.rwfbots.domain.chat.CalloutLog;
 import com.shepherdjerred.thestorm.rwfbots.domain.chat.ChatDirector;
@@ -354,7 +355,8 @@ public final class BotChat implements Consumer<MatchNotification>, BodyActivity 
                     made.setVisibleByDefault(false);
                     made.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
                     made.text(
-                        net.kyori.adventure.text.Component.text("typing…", NamedTextColor.GRAY));
+                        net.kyori.adventure.text.Component.text(
+                            RwfbotsCopy.chatTypingIndicator(), NamedTextColor.GRAY));
                     made.setPersistent(false);
                   });
       speech = speech.withIndicator(display);

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.geometry.Spawn;
 import com.shepherdjerred.thestorm.rwf.domain.geometry.Vec3;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitSpec;
@@ -62,17 +63,7 @@ final class LobbyDisplays {
   /** How large an alcove's label is drawn, so its lines fit in the alcove's opening. */
   private static final float LABEL_SCALE = 0.6F;
 
-  static final List<String> RULES_LINES =
-      List.of(
-          "One life each. The last team standing wins.",
-          "Hold your Bomb Fuse (slot 1) and right-click an enemy",
-          "TNT bomb to arm it, or your own armed bomb to defuse it.",
-          "An armed bomb explodes after 60 seconds and kills its team.",
-          "The nuke in the middle kills everyone but the team that armed it.",
-          "After about ten minutes the poison ends the round.",
-          "Right-click the nether star to choose a kit (or /rwf kit <name>).",
-          "Vote for the map at the podiums (or /rwf vote <map>).",
-          "Right-click the red dye (or /rwf leave) to go back to survival.");
+  static final List<String> RULES_LINES = RwfCopy.lobbyRulesLines();
 
   private final PaperContext context;
   private final Keys keys;
@@ -142,7 +133,7 @@ final class LobbyDisplays {
         spawnText(
             at(layout.board()),
             BOARD,
-            Component.text("Next match", NamedTextColor.GOLD, TextDecoration.BOLD)));
+            Component.text(RwfCopy.lobbyBoardTitle(), NamedTextColor.GOLD, TextDecoration.BOLD)));
     for (var i = 0; i < layout.podiums().size(); i++) {
       var part = PODIUM + (i + 1);
       texts.put(
@@ -150,7 +141,8 @@ final class LobbyDisplays {
           spawnText(
               at(layout.podiums().get(i).display()),
               part,
-              Component.text("Map vote", NamedTextColor.GOLD, TextDecoration.BOLD)));
+              Component.text(
+                  RwfCopy.lobbyPodiumTitle(), NamedTextColor.GOLD, TextDecoration.BOLD)));
     }
     for (var leaderboard : layout.leaderboards()) {
       var part = LEADERBOARD + leaderboard.stat().name().toLowerCase(Locale.ROOT);
@@ -326,7 +318,7 @@ final class LobbyDisplays {
   }
 
   private static Component rules() {
-    var text = Component.text("Search and Destroy", NamedTextColor.RED, TextDecoration.BOLD);
+    var text = Component.text(RwfCopy.lobbyRulesTitle(), NamedTextColor.RED, TextDecoration.BOLD);
     for (var line : RULES_LINES) {
       text = text.appendNewline().append(Component.text(line, NamedTextColor.WHITE));
     }
@@ -335,13 +327,11 @@ final class LobbyDisplays {
 
   /** The free-rotation wall's header: the week's free kits, or a promise while the shop is off. */
   private static Component rotation(List<KitSpec> free) {
-    return Component.text("Free this week", NamedTextColor.GREEN, TextDecoration.BOLD)
+    return Component.text(RwfCopy.lobbyRotationTitle(), NamedTextColor.GREEN, TextDecoration.BOLD)
         .appendNewline()
         .append(
             Component.text(
-                free.isEmpty()
-                    ? "The kit shop opens soon"
-                    : "Play these four for free until Monday",
+                free.isEmpty() ? RwfCopy.lobbyRotationSoon() : RwfCopy.lobbyRotationUntilMonday(),
                 NamedTextColor.GRAY));
   }
 
@@ -351,19 +341,20 @@ final class LobbyDisplays {
       text = text.appendNewline().append(Component.text(line, NamedTextColor.GRAY));
     }
     return text.appendNewline()
-        .append(Component.text("/rwf kit " + kit.id(), NamedTextColor.YELLOW));
+        .append(Component.text(RwfCopy.lobbyAlcoveCommand(kit.id()), NamedTextColor.YELLOW));
   }
 
   /** The weekly free kits, as the board shows them. */
   static String rotationLine(List<KitSpec> free) {
-    return "Free kits this week: " + String.join(", ", free.stream().map(KitSpec::name).toList());
+    return RwfCopy.lobbyRotationBoardLine(
+        String.join(", ", free.stream().map(KitSpec::name).toList()));
   }
 
   private static String title(LobbyLayout.Leaderboard.Stat stat) {
     return switch (stat) {
-      case KILLS -> "Top kills";
-      case WINS -> "Most wins";
-      case WIN_STREAK -> "Best win streak";
+      case KILLS -> RwfCopy.lobbyLeaderboardKills();
+      case WINS -> RwfCopy.lobbyLeaderboardWins();
+      case WIN_STREAK -> RwfCopy.lobbyLeaderboardWinStreak();
     };
   }
 
@@ -381,14 +372,15 @@ final class LobbyDisplays {
     var lines = new ArrayList<String>();
     lines.add(title(stat));
     if (!open) {
-      lines.add("Coming soon");
+      lines.add(RwfCopy.lobbyLeaderboardComingSoon());
       return lines;
     }
     if (rows.isEmpty()) {
-      lines.add("Nobody yet");
+      lines.add(RwfCopy.lobbyLeaderboardNobody());
     }
     for (var i = 0; i < rows.size(); i++) {
-      lines.add((i + 1) + ". " + rows.get(i).name() + "  " + rows.get(i).value(stat(stat)));
+      lines.add(
+          RwfCopy.lobbyLeaderboardRow(i + 1, rows.get(i).name(), rows.get(i).value(stat(stat))));
     }
     return lines;
   }
@@ -397,7 +389,7 @@ final class LobbyDisplays {
   static List<String> podiumLines(Optional<Ballot> ballot, int index) {
     var open = ballot.filter(Ballot::opened);
     if (open.isEmpty() || index >= open.orElseThrow().candidates().size()) {
-      return List.of("Map vote", "No map here this round");
+      return List.of(RwfCopy.lobbyPodiumTitle(), RwfCopy.lobbyPodiumEmpty());
     }
     var vote = open.orElseThrow();
     var candidate = vote.candidates().get(index);
@@ -405,12 +397,13 @@ final class LobbyDisplays {
     var chosen = vote.chosen().filter(candidate.mapId()::equals).isPresent();
     var lines = new ArrayList<String>();
     lines.add(candidate.name());
-    lines.add("by " + candidate.author());
-    lines.add(votes + (votes == 1 ? " vote" : " votes"));
+    lines.add(RwfCopy.lobbyPodiumAuthor(candidate.author()));
+    lines.add(
+        votes == 1 ? RwfCopy.lobbyPodiumVotesOne(votes) : RwfCopy.lobbyPodiumVotesMany(votes));
     if (chosen) {
-      lines.add("Chosen!");
+      lines.add(RwfCopy.lobbyPodiumChosen());
     } else if (!vote.closed()) {
-      lines.add("Right-click the lodestone to vote");
+      lines.add(RwfCopy.lobbyPodiumHint());
     }
     return lines;
   }
@@ -422,7 +415,12 @@ final class LobbyDisplays {
       var won = ballot.chosen().filter(candidate.mapId()::equals).isPresent();
       var votes = ballot.count(candidate.mapId());
       lines.add(
-          (won ? "> " : "") + candidate.name() + ": " + votes + (votes == 1 ? " vote" : " votes"));
+          RwfCopy.lobbyBallotLine(
+              won ? "> " : "",
+              candidate.name(),
+              votes == 1
+                  ? RwfCopy.lobbyPodiumVotesOne(votes)
+                  : RwfCopy.lobbyPodiumVotesMany(votes)));
     }
     return lines;
   }
@@ -431,27 +429,27 @@ final class LobbyDisplays {
   static List<String> boardLines(LobbyStatus status) {
     var stage =
         switch (status.stage()) {
-          case EMPTY -> "Waiting for players";
-          case CANDIDATES -> "Preparing candidate maps";
-          case VOTING -> "Visit maps and vote: " + status.secondsLeft() + "s";
+          case EMPTY -> RwfCopy.lobbyBoardStageEmpty();
+          case CANDIDATES -> RwfCopy.lobbyBoardStageCandidates();
+          case VOTING -> RwfCopy.lobbyBoardStageVoting(status.secondsLeft());
           case WAITING ->
-              "Waiting for "
-                  + status.needed()
-                  + (status.needed() == 1 ? " more player" : " more players");
-          case COUNTDOWN -> "Starting in " + status.secondsLeft() + "s";
-          case PREPARING -> "Loading the map";
-          case PREVIEW -> "Previewing the map";
-          case FREEZE -> "About to start";
-          case LIVE -> "Match in progress";
-          case ENDED -> "Match over";
-          case RESETTING -> "Resetting the map";
+              status.needed() == 1
+                  ? RwfCopy.lobbyBoardStageWaitingOne(status.needed())
+                  : RwfCopy.lobbyBoardStageWaitingMany(status.needed());
+          case COUNTDOWN -> RwfCopy.lobbyBoardStageCountdown(status.secondsLeft());
+          case PREPARING -> RwfCopy.lobbyBoardStagePreparing();
+          case PREVIEW -> RwfCopy.lobbyBoardStagePreview();
+          case FREEZE -> RwfCopy.lobbyBoardStageFreeze();
+          case LIVE -> RwfCopy.lobbyBoardStageLive();
+          case ENDED -> RwfCopy.lobbyBoardStageEnded();
+          case RESETTING -> RwfCopy.lobbyBoardStageResetting();
         };
     var lines =
         new ArrayList<>(
             List.of(
-                "Next match",
-                "Map: " + status.map().orElse("choosing"),
-                "Players: " + status.humans() + "   Bots: " + status.bots(),
+                RwfCopy.lobbyBoardTitle(),
+                RwfCopy.lobbyBoardMap(status.map().orElseGet(RwfCopy::lobbyBoardMapChoosing)),
+                RwfCopy.lobbyBoardPlayers(status.humans(), status.bots()),
                 stage));
     status.botStatus().ifPresent(lines::add);
     return List.copyOf(lines);

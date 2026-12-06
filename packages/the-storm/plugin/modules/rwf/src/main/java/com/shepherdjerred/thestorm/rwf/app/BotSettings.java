@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.rwf.app;
 
 import static java.util.Objects.requireNonNull;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import java.util.OptionalInt;
 
 /** Session preferences: an absent count is automatic sizing, and a count of zero disables bots. */
@@ -26,7 +27,11 @@ public record BotSettings(OptionalInt count, BotDifficulty difficulty) {
   }
 
   public String populationLabel() {
-    return count.isEmpty() ? "Auto" : count.getAsInt() == 0 ? "Off" : count.getAsInt() + " bots";
+    return count.isEmpty()
+        ? RwfCopy.lobbyBotPopulationAuto()
+        : count.getAsInt() == 0
+            ? RwfCopy.lobbyBotPopulationOff()
+            : RwfCopy.lobbyBotPopulationCount(count.getAsInt());
   }
 
   /** Counts bots only, reserving space for every human already admitted. */

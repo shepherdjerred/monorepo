@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotKeeper;
 import com.shepherdjerred.thestorm.rwf.app.MatchNotification;
 import com.shepherdjerred.thestorm.rwf.app.SealedParticipants;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchEvent;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchSnapshot;
 import java.time.Duration;
@@ -75,17 +76,17 @@ final class Watchers {
   /** {@code /rwf spectate}: start watching, or return why not. */
   Optional<String> watch(Player player) {
     if (outside(player)) {
-      return Optional.of("Leave the sealed world before watching.");
+      return Optional.of(RwfCopy.spectateWatchSealedWorld());
     }
     var id = player.getUniqueId();
     if (runner.memberOf(id).isPresent()) {
-      return Optional.of("You are in the match; leave it with /rwf leave before watching.");
+      return Optional.of(RwfCopy.spectateWatchInMatch());
     }
     if (watching.contains(id)) {
       unfollow(player);
       runner.move(player, runner.watchPoint());
       holdSpectator(player);
-      Texts.info(player, "Back at the spectator point.");
+      Texts.info(player, RwfCopy.spectateWatchBackPoint());
       return Optional.empty();
     }
     var refusal =
@@ -106,10 +107,7 @@ final class Watchers {
     runner.move(player, runner.watchPoint());
     holdSpectator(player);
     boards.show(player);
-    Texts.info(
-        player,
-        "You are watching Search and Destroy. /rwf spectate next follows the next fighter;"
-            + " /rwf leave takes you back.");
+    Texts.info(player, RwfCopy.spectateWatchStarted());
     return Optional.empty();
   }
 
@@ -122,15 +120,15 @@ final class Watchers {
     }
     // The keeper has already put the player back from memory.
     boards.hide(player);
-    Texts.error(player, "Your belongings could not be saved, so you cannot watch.");
+    Texts.error(player, RwfCopy.spectateWatchSnapshotFailed());
   }
 
   /** {@code /rwf join} from a watcher: they become a member under the snapshot they hold. */
   Optional<String> join(Player player) {
     var id = player.getUniqueId();
-    if (!watching.contains(id)) return Optional.of("You are no longer watching this match.");
+    if (!watching.contains(id)) return Optional.of(RwfCopy.spectateWatchNoLonger());
     if (saving.contains(id)) {
-      return Optional.of("Your belongings are still being saved; try again in a moment.");
+      return Optional.of(RwfCopy.spectateWatchSaving());
     }
     var target = player.getSpectatorTarget();
     unfollow(player);
@@ -203,11 +201,11 @@ final class Watchers {
   /** {@code /rwf spectate next}: follow the next fighter after the one followed now. */
   Optional<String> next(Player player) {
     if (!watching.contains(player.getUniqueId())) {
-      return Optional.of("You are not watching; start with /rwf spectate.");
+      return Optional.of(RwfCopy.spectateNotWatching());
     }
     var fighters = runner.followable();
     if (fighters.isEmpty()) {
-      return Optional.of("Nobody is in the match to follow.");
+      return Optional.of(RwfCopy.spectateNobodyToFollow());
     }
     var following = player.getSpectatorTarget();
     var index = -1;
@@ -219,7 +217,7 @@ final class Watchers {
     var next = fighters.get((index + 1) % fighters.size());
     runner.move(player, Places.at(next));
     follow(player, next);
-    Texts.info(player, "Following " + next.getName() + ".");
+    Texts.info(player, RwfCopy.spectateFollowing(next.getName()));
     return Optional.empty();
   }
 
@@ -242,11 +240,11 @@ final class Watchers {
    */
   void queueForNext(Player player) {
     if (outside(player)) {
-      Texts.error(player, "Leave the sealed world before joining the next game.");
+      Texts.error(player, RwfCopy.spectateNextGameSealedWorld());
       return;
     }
     if (nextGame.add(player.getUniqueId())) {
-      Texts.info(player, "You will join the next game.");
+      Texts.info(player, RwfCopy.spectateNextGameQueued());
     }
   }
 

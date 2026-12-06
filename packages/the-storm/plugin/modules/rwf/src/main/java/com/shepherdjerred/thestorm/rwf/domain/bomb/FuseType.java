@@ -3,14 +3,16 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.bomb;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
+
 /**
  * The bonus a Bomb Fuse may carry. Each level takes a second off the arm or defuse time: {@code
  * BOMB_SPEED} on both, the others only on their own action.
  */
 public enum FuseType {
-  BOMB_ARMING("Bomb Arming"),
-  BOMB_DEFUSING("Bomb Defusing"),
-  BOMB_SPEED("Bomb Speed");
+  BOMB_ARMING(RwfCopy.fuseBonusArming()),
+  BOMB_DEFUSING(RwfCopy.fuseBonusDefusing()),
+  BOMB_SPEED(RwfCopy.fuseBonusSpeed());
 
   private final String loreName;
 

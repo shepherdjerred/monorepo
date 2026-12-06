@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.store.SettlementStore;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalBlueprint;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
@@ -106,7 +107,7 @@ final class SettlementProvisioner {
 
   void preview(CommandSender sender) {
     if (busy || content.enabled()) {
-      Texts.error(sender, "Disable " + content.arena().id() + " before provisioning.");
+      Texts.error(sender, ArenaCopy.adminProvisionDisableFirst(content.arena().id()));
       return;
     }
     busy = true;
@@ -151,7 +152,7 @@ final class SettlementProvisioner {
                   }
                   if (failure != null) {
                     context.logger().error("Settlement chunk load failed", failure);
-                    Texts.error(sender, "Settlement chunks could not load.");
+                    Texts.error(sender, ArenaCopy.adminProvisionChunksFailed());
                     release();
                     return;
                   }
@@ -159,7 +160,7 @@ final class SettlementProvisioner {
                     next.run();
                   } catch (RuntimeException error) {
                     context.logger().error("Settlement operation refused", error);
-                    Texts.error(sender, "Settlement operation failed: " + error);
+                    Texts.error(sender, ArenaCopy.adminProvisionOperationFailed(error));
                     release();
                   }
                 },
@@ -196,10 +197,8 @@ final class SettlementProvisioner {
                       if (!conflicts.isEmpty()) {
                         Texts.error(
                             sender,
-                            "Site rejected: "
-                                + conflicts.size()
-                                + " protected or potentially built blocks. First targets: "
-                                + conflicts.stream().limit(8).toList());
+                            ArenaCopy.adminProvisionSiteRejected(
+                                conflicts.size(), conflicts.stream().limit(8).toList()));
                       } else {
                         var token = digest(changes);
                         preview =
@@ -211,16 +210,11 @@ final class SettlementProvisioner {
                                     SettlementStore.Status.APPLYING));
                         Texts.info(
                             sender,
-                            "Preview "
-                                + token
-                                + ": "
-                                + changes.size()
-                                + " block changes in "
-                                + content.arena().region()
-                                + ". Inspect the site before /"
-                                + content.arena().id()
-                                + " apply "
-                                + token);
+                            ArenaCopy.adminProvisionPreviewReady(
+                                token,
+                                changes.size(),
+                                content.arena().region(),
+                                content.arena().id()));
                       }
                       release();
                     }
@@ -255,7 +249,7 @@ final class SettlementProvisioner {
 
   private void applyPreview(CommandSender sender, String token) {
     if (busy || content.enabled() || preview.filter(p -> p.token().equals(token)).isEmpty()) {
-      Texts.error(sender, "Use a fresh successful preview token with the settlement disabled.");
+      Texts.error(sender, ArenaCopy.adminProvisionFreshToken());
       return;
     }
     busy = true;
@@ -286,7 +280,7 @@ final class SettlementProvisioner {
 
   void restore(CommandSender sender, String token) {
     if (busy || content.enabled()) {
-      Texts.error(sender, "Disable the settlement before restoration.");
+      Texts.error(sender, ArenaCopy.adminProvisionDisableRestore());
       return;
     }
     busy = true;
@@ -377,12 +371,7 @@ final class SettlementProvisioner {
                           sender,
                           _ -> {
                             Texts.info(
-                                sender,
-                                "Settlement "
-                                    + status
-                                    + ". Backup "
-                                    + backup.token()
-                                    + ". Placement activation is a separate repo-owned release.");
+                                sender, ArenaCopy.adminProvisionCompleted(status, backup.token()));
                             preview = Optional.empty();
                             release();
                           });
@@ -427,7 +416,7 @@ final class SettlementProvisioner {
 
   private void failed(CommandSender sender, RuntimeException error) {
     context.logger().error("Settlement provision stopped; any committed backup is retained", error);
-    Texts.error(sender, "Settlement operation failed: " + error);
+    Texts.error(sender, ArenaCopy.adminProvisionOperationFailed(error));
     cancelTask();
     release();
   }

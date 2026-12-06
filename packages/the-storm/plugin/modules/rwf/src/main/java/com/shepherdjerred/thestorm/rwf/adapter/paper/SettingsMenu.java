@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.rwf.app.BotSettings;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -35,39 +36,53 @@ final class SettingsMenu implements InventoryHolder {
     var locked = view.locked();
     inventory =
         server.createInventory(
-            this, SIZE, Component.text("Match settings", NamedTextColor.DARK_BLUE));
+            this, SIZE, Component.text(RwfCopy.lobbySettingsTitle(), NamedTextColor.DARK_BLUE));
     inventory.setItem(
         4,
         item(
             Material.PLAYER_HEAD,
-            "Host: " + host,
-            editable ? "You are the host" : "Only the host can change settings",
-            locked ? "Changes apply next round" : "Changes apply this round",
-            "Matches start automatically"));
+            RwfCopy.lobbySettingsHost(host),
+            editable ? RwfCopy.lobbySettingsHostYou() : RwfCopy.lobbySettingsHostOther(),
+            locked ? RwfCopy.lobbySettingsApplyNext() : RwfCopy.lobbySettingsApplyThis(),
+            RwfCopy.lobbySettingsAutoStart()));
     inventory.setItem(
-        AUTO, item(Material.CLOCK, "Bots: Auto", "Use the map's recommended population"));
+        AUTO,
+        item(Material.CLOCK, RwfCopy.lobbySettingsBotsAuto(), RwfCopy.lobbySettingsBotsAutoLore()));
     inventory.setItem(
-        OFF, item(Material.BARRIER, "Bots: Off", "A second player is needed to start"));
-    inventory.setItem(LESS, item(Material.REDSTONE, "Fewer bots", "Click: -1; shift-click: -5"));
+        OFF,
+        item(Material.BARRIER, RwfCopy.lobbySettingsBotsOff(), RwfCopy.lobbySettingsBotsOffLore()));
+    inventory.setItem(
+        LESS,
+        item(
+            Material.REDSTONE,
+            RwfCopy.lobbySettingsFewerBots(),
+            RwfCopy.lobbySettingsFewerBotsLore()));
     inventory.setItem(
         COUNT,
         item(
             Material.IRON_HELMET,
-            "Population: " + options.populationLabel(),
-            "The count excludes human players"));
-    inventory.setItem(MORE, item(Material.EMERALD, "More bots", "Click: +1; shift-click: +5"));
+            RwfCopy.lobbySettingsPopulation(options.populationLabel()),
+            RwfCopy.lobbySettingsPopulationLore()));
+    inventory.setItem(
+        MORE,
+        item(
+            Material.EMERALD,
+            RwfCopy.lobbySettingsMoreBots(),
+            RwfCopy.lobbySettingsMoreBotsLore()));
     inventory.setItem(
         DIFFICULTY,
         item(
             Material.IRON_SWORD,
-            "Difficulty: " + options.difficulty().displayName(),
-            "Click to cycle Easy / Normal / Hard",
-            "Bots keep their individual personalities"));
+            RwfCopy.lobbySettingsDifficulty(options.difficulty().displayName()),
+            RwfCopy.lobbySettingsDifficultyLoreCycle(),
+            RwfCopy.lobbySettingsDifficultyLorePersonalities()));
     if (locked) {
       inventory.setItem(
           22,
           item(
-              Material.PAPER, "Next-round settings", "The current round's bots are already fixed"));
+              Material.PAPER,
+              RwfCopy.lobbySettingsNextRoundTitle(),
+              RwfCopy.lobbySettingsNextRoundLore()));
     }
   }
 

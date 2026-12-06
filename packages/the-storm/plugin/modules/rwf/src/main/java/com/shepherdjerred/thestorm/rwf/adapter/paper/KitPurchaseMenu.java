@@ -3,6 +3,8 @@
 // packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitSpec;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -34,16 +36,21 @@ final class KitPurchaseMenu implements InventoryHolder {
     this.kit = kit;
     this.inventory =
         server.createInventory(
-            this, SIZE, Component.text("Purchase " + kit.name(), NamedTextColor.DARK_BLUE));
+            this,
+            SIZE,
+            Component.text(RwfCopy.kitMenuPurchaseTitle(kit.name()), NamedTextColor.DARK_BLUE));
     var icon = items.icon(kit, false);
     icon.lore(
         List.of(
-            Component.text("Price: ", NamedTextColor.DARK_AQUA)
-                .decoration(TextDecoration.ITALIC, false)
-                .append(Component.text(kit.price() + " credits", NamedTextColor.AQUA))));
+            MiniCopy.render(RwfCopy.richKitPurchasePrice(), MiniCopy.text("price", kit.price()))
+                .decoration(TextDecoration.ITALIC, false)));
     inventory.setItem(KIT, icon);
-    inventory.setItem(CONFIRM, button(Material.LIME_WOOL, "CONFIRM", NamedTextColor.DARK_GREEN));
-    inventory.setItem(CANCEL, button(Material.RED_WOOL, "CANCEL", NamedTextColor.DARK_RED));
+    inventory.setItem(
+        CONFIRM,
+        button(Material.LIME_WOOL, RwfCopy.kitMenuPurchaseConfirm(), NamedTextColor.DARK_GREEN));
+    inventory.setItem(
+        CANCEL,
+        button(Material.RED_WOOL, RwfCopy.kitMenuPurchaseCancel(), NamedTextColor.DARK_RED));
   }
 
   /** Opens the confirmation for {@code kit}. */

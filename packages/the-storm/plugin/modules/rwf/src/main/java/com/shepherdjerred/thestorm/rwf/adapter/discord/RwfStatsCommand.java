@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.discord.app.DiscordCommand;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.rwf.app.store.MatchStore;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -27,8 +28,8 @@ public final class RwfStatsCommand {
   public DiscordCommand command() {
     return new DiscordCommand(
         "rwf-stats",
-        "A player's Search and Destroy record",
-        List.of(new DiscordCommand.Option("player", "Minecraft name", true)),
+        RwfCopy.discordStatsDescription(),
+        List.of(new DiscordCommand.Option("player", RwfCopy.discordStatsOptionPlayer(), true)),
         Duration.ZERO,
         this::answer);
   }
@@ -36,7 +37,7 @@ public final class RwfStatsCommand {
   private void answer(DiscordCommand.Request request, Consumer<String> reply) {
     var name = request.options().get("player");
     if (name == null || name.isBlank()) {
-      reply.accept("Name a player.");
+      reply.accept(RwfCopy.discordStatsNamePlayer());
       return;
     }
     var _ =
@@ -50,11 +51,11 @@ public final class RwfStatsCommand {
                             .thenApply(career -> text(player.lastName(), career)))
                     .orElseGet(() ->
                         java.util.concurrent.CompletableFuture.completedFuture(
-                            DiscordRelay.escape(name) + " has never played on The Storm.")))
+                            RwfCopy.discordStatsNeverPlayed(DiscordRelay.escape(name)))))
             .whenComplete((text, failure) -> {
               if (failure != null) {
                 logger.error(Component.text("rwf: reading stats for Discord failed"), failure);
-                reply.accept("Could not read Search and Destroy stats right now.");
+                reply.accept(RwfCopy.discordStatsReadFailed());
               } else {
                 reply.accept(text);
               }
@@ -64,15 +65,13 @@ public final class RwfStatsCommand {
   static String text(String player, MatchStore.Career career) {
     var name = "**" + DiscordRelay.escape(player) + "**";
     if (career.matches() == 0) {
-      return name + " has not played Search and Destroy yet.";
+      return RwfCopy.discordStatsNoMatches(name);
     }
     var ratio =
         career.deaths() == 0
             ? Integer.toString(career.kills())
             : String.format(Locale.ROOT, "%.2f", (double) career.kills() / career.deaths());
-    return String.format(
-        Locale.ROOT,
-        "%s: %d matches, %d wins, %d losses · %d kills, %d deaths (K/D %s)",
+    return RwfCopy.discordStatsSummary(
         name,
         career.matches(),
         career.wins(),

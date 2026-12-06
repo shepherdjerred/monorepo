@@ -10,10 +10,12 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.rwf.adapter.content.RwfConfig;
 import com.shepherdjerred.thestorm.rwf.app.BotBondView;
 import com.shepherdjerred.thestorm.rwf.app.JoinGate;
 import com.shepherdjerred.thestorm.rwf.app.SealedParticipants;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.rwf.domain.killstreak.Killstreak;
 import com.shepherdjerred.thestorm.rwf.domain.killstreak.StreakLoadout;
@@ -39,7 +41,6 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -115,8 +116,8 @@ final class RwfCommands {
   }
 
   void register(Commands commands) {
-    commands.register(tree(), "Red Warfare Search and Destroy: /rwf join");
-    commands.register(suicide(), "Give up your life in a Search and Destroy match");
+    commands.register(tree(), RwfCopy.commandRwfDescription());
+    commands.register(suicide(), RwfCopy.commandSuicideDescription());
   }
 
   LiteralCommandNode<CommandSourceStack> suicide() {
@@ -166,11 +167,7 @@ final class RwfCommands {
               .toList();
       runner.streakPicker().select(player, new StreakLoadout(choices));
     } catch (IllegalArgumentException _) {
-      Texts.error(
-          player,
-          "Choose three known rewards with distinct kill thresholds: "
-              + String.join(", ", rewardIds())
-              + ".");
+      Texts.error(player, RwfCopy.commandKillstreaksInvalid(String.join(", ", rewardIds())));
     }
   }
 
@@ -340,53 +337,53 @@ final class RwfCommands {
   private void showBonds(Player player) {
     var view = context.services().find(BotBondView.class);
     if (view.isEmpty()) {
-      Texts.error(player, "Bot bonding is not available right now.");
+      Texts.error(player, RwfCopy.commandBondsUnavailable());
       return;
     }
     var summaries = view.orElseThrow().bondsOf(player.getUniqueId(), BONDS_LIMIT);
     if (summaries.isEmpty()) {
-      Texts.info(
-          player,
-          "You have not bonded with any bots yet. Fight alongside bots in Search and Destroy"
-              + " matches to build bonds, earn perks, and unlock memories.");
+      Texts.info(player, RwfCopy.commandBondsEmpty());
       return;
     }
-    Texts.info(player, "Your bot bonds (" + summaries.size() + "):");
+    Texts.info(player, RwfCopy.commandBondsHeader(summaries.size()));
     for (var summary : summaries) {
       player.sendMessage(HouseStyle.info(Texts.LABEL, bondSummaryLine(summary)));
     }
-    Texts.info(player, "Use /rwf bonds <bot> for bio, perks, milestones, and memories.");
+    Texts.info(player, RwfCopy.commandBondsFooter());
   }
 
   private static Component bondSummaryLine(BotBondView.Summary summary) {
-    var line =
-        Component.text(summary.displayName(), NamedTextColor.WHITE)
-            .append(Component.text(" (" + summary.archetype() + ")", NamedTextColor.GRAY))
-            .append(
-                Component.text(
-                    " - Lv." + summary.level() + " " + summary.levelTitle(), HouseStyle.BRAND))
-            .append(
-                Component.text(
-                    " (" + bondProgress(summary) + "), " + summary.matchesTogether() + " together",
-                    NamedTextColor.GRAY));
-    return summary
-        .headlineMemory()
-        .filter(memory -> !memory.isBlank())
-        .map(memory -> line.append(Component.text(" - \"" + memory + "\"", NamedTextColor.YELLOW)))
-        .orElse(line);
+    var memory = summary.headlineMemory().filter(value -> !value.isBlank());
+    if (memory.isPresent()) {
+      return MiniCopy.render(
+          RwfCopy.richBondSummaryMemory(),
+          MiniCopy.text("name", summary.displayName()),
+          MiniCopy.text("archetype", summary.archetype()),
+          MiniCopy.text("level", summary.level()),
+          MiniCopy.text("title", summary.levelTitle()),
+          MiniCopy.text("progress", bondProgress(summary)),
+          MiniCopy.text("together", summary.matchesTogether()),
+          MiniCopy.text("memory", memory.orElseThrow()));
+    }
+    return MiniCopy.render(
+        RwfCopy.richBondSummary(),
+        MiniCopy.text("name", summary.displayName()),
+        MiniCopy.text("archetype", summary.archetype()),
+        MiniCopy.text("level", summary.level()),
+        MiniCopy.text("title", summary.levelTitle()),
+        MiniCopy.text("progress", bondProgress(summary)),
+        MiniCopy.text("together", summary.matchesTogether()));
   }
 
   private void showBondDetail(Player player, String botNameOrId) {
     var view = context.services().find(BotBondView.class);
     if (view.isEmpty()) {
-      Texts.error(player, "Bot bonding is not available right now.");
+      Texts.error(player, RwfCopy.commandBondsUnavailable());
       return;
     }
     var found = view.orElseThrow().detail(player.getUniqueId(), botNameOrId);
     if (found.isEmpty()) {
-      Texts.error(
-          player,
-          "No bond found for \"" + botNameOrId + "\". Use /rwf bonds to see your bonded bots.");
+      Texts.error(player, RwfCopy.commandBondsNotFound(botNameOrId));
       return;
     }
     var detail = found.orElseThrow();
@@ -394,65 +391,67 @@ final class RwfCommands {
     player.sendMessage(
         HouseStyle.info(
             Texts.LABEL,
-            Component.text(summary.displayName(), NamedTextColor.WHITE)
-                .append(Component.text(" (" + summary.archetype() + ")", NamedTextColor.GRAY))
-                .append(
-                    Component.text(
-                        " - Lv." + summary.level() + " " + summary.levelTitle(), HouseStyle.BRAND))
-                .append(Component.text(" (" + bondProgress(summary) + ")", NamedTextColor.GRAY))));
+            MiniCopy.render(
+                RwfCopy.richBondDetailHeader(),
+                MiniCopy.text("name", summary.displayName()),
+                MiniCopy.text("archetype", summary.archetype()),
+                MiniCopy.text("level", summary.level()),
+                MiniCopy.text("title", summary.levelTitle()),
+                MiniCopy.text("progress", bondProgress(summary)))));
     if (!detail.bio().isBlank()) {
-      Texts.info(player, "Bio: " + detail.bio());
+      Texts.info(player, RwfCopy.commandBondsBio(detail.bio()));
     }
     Texts.info(player, bondRecordLine(summary));
     Texts.info(
         player,
-        "Perks: "
-            + (detail.perks().isEmpty() ? "none unlocked yet" : String.join("; ", detail.perks())));
+        RwfCopy.commandBondsPerks(
+            detail.perks().isEmpty()
+                ? RwfCopy.commandBondsPerksNone()
+                : String.join("; ", detail.perks())));
     showBondMilestones(player, detail);
     showBondMemories(player, detail.memories());
   }
 
   private static String bondProgress(BotBondView.Summary summary) {
     return summary.nextLevelPoints() > summary.points()
-        ? summary.points() + "/" + summary.nextLevelPoints() + " pts"
-        : summary.points() + " pts (max)";
+        ? RwfCopy.commandBondsProgress(summary.points(), summary.nextLevelPoints())
+        : RwfCopy.commandBondsProgressMax(summary.points());
   }
 
   private static String bondRecordLine(BotBondView.Summary summary) {
-    return "Record: "
-        + summary.matchesTogether()
-        + " together, "
-        + summary.matchesAgainst()
-        + " against, "
-        + summary.sharedKills()
-        + " shared kills, "
-        + summary.clutchSaves()
-        + " clutch saves, "
-        + summary.coObjectives()
-        + " co-objectives, "
-        + summary.clutchWins()
-        + " clutch wins, best stand "
-        + summary.bestStandKills();
+    return RwfCopy.commandBondsRecord(
+        summary.matchesTogether(),
+        summary.matchesAgainst(),
+        summary.sharedKills(),
+        summary.clutchSaves(),
+        summary.coObjectives(),
+        summary.clutchWins(),
+        summary.bestStandKills());
   }
 
   private static void showBondMilestones(Player player, BotBondView.Detail detail) {
     var unlocked = detail.summary().milestones();
     Texts.info(
         player,
-        "Unlocked milestones: " + (unlocked.isEmpty() ? "none yet" : String.join(", ", unlocked)));
+        RwfCopy.commandBondsMilestonesUnlocked(
+            unlocked.isEmpty()
+                ? RwfCopy.commandBondsMilestonesNone()
+                : String.join(", ", unlocked)));
     var remaining = detail.missingMilestones();
     Texts.info(
         player,
-        "Remaining milestones: "
-            + (remaining.isEmpty() ? "all complete" : String.join(", ", remaining)));
+        RwfCopy.commandBondsMilestonesRemaining(
+            remaining.isEmpty()
+                ? RwfCopy.commandBondsMilestonesComplete()
+                : String.join(", ", remaining)));
   }
 
   private static void showBondMemories(Player player, List<BotBondView.MemoryLine> memories) {
     if (memories.isEmpty()) {
-      Texts.info(player, "Memories: none recorded yet.");
+      Texts.info(player, RwfCopy.commandBondsMemoriesEmpty());
       return;
     }
-    Texts.info(player, "Memories:");
+    Texts.info(player, RwfCopy.commandBondsMemoriesHeader());
     for (var memory : memories) {
       Texts.info(player, formatMemory(memory));
     }
@@ -461,7 +460,7 @@ final class RwfCommands {
   private static String formatMemory(BotBondView.MemoryLine memory) {
     var date = BOND_DAY.format(memory.recordedAt());
     var mapPart = memory.mapId().isBlank() ? "" : " | " + memory.mapId();
-    return "- [" + date + mapPart + " | " + memory.kind() + "] " + memory.description();
+    return RwfCopy.commandBondsMemoryLine(date, mapPart, memory.kind(), memory.description());
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> spectate() {
@@ -517,12 +516,16 @@ final class RwfCommands {
                                 IntegerArgumentType.getInteger(ctx, "count")))))
         .then(
             run("start")
-                .executes(ctx -> refusal(ctx, new MatchEvent.ForceStart(runner.now()), "Started.")))
-        .then(run("stop").executes(ctx -> refusal(ctx, new MatchEvent.Stop(), "Stopped.")))
+                .executes(ctx ->
+                    refusal(ctx, new MatchEvent.ForceStart(runner.now()), RwfCopy.adminStarted())))
+        .then(
+            run("stop")
+                .executes(ctx -> refusal(ctx, new MatchEvent.Stop(), RwfCopy.adminStopped())))
         .then(run("forcestop").executes(ctx -> forceStop(ctx.getSource().getSender())))
         .then(
             run("skip")
-                .executes(ctx -> refusal(ctx, new MatchEvent.Skip(runner.now()), "Moved on.")))
+                .executes(
+                    ctx -> refusal(ctx, new MatchEvent.Skip(runner.now()), RwfCopy.adminMovedOn())))
         .then(
             run("extend")
                 .then(
@@ -533,7 +536,7 @@ final class RwfCommands {
                                 new MatchEvent.Extend(
                                     Duration.ofSeconds(
                                         IntegerArgumentType.getInteger(ctx, "seconds"))),
-                                "Extended."))))
+                                RwfCopy.adminExtended()))))
         .then(
             run("setmap")
                 .then(
@@ -594,13 +597,7 @@ final class RwfCommands {
   }
 
   private static int usage(CommandSender sender) {
-    Texts.info(
-        sender,
-        "/rwf join, /rwf leave, /rwf kit <kit>, /rwf kits, /rwf buy <kit>, /rwf rotation, /rwf"
-            + " credits, /rwf maps, /rwf visit <map>, /rwf return, /rwf vote <map>, /rwf time,"
-            + " /rwf who, /rwf size, /rwf teamchat, /rwf stats, /rwf top, /rwf history, /rwf"
-            + " bonds [bot], /rwf recording, /rwf settings, /rwf options, /rwf killstreaks, /rwf"
-            + " spectate [next|previous], /rwf goto <player>, /suicide");
+    Texts.info(sender, RwfCopy.commandUsage());
     return OK;
   }
 
@@ -654,91 +651,65 @@ final class RwfCommands {
 
   private int setSize(CommandSender sender, LobbySizing.Selection selection) {
     if (!runner.ready()) {
-      Texts.error(sender, "The match is still being prepared.");
+      Texts.error(sender, RwfCopy.commandMatchPreparing());
       return 0;
     }
     var teams = sizingMap().map(map -> map.teams().size()).orElse(2);
     if (selection.mode() == LobbySizing.Mode.TEAM
         && (long) selection.count() * teams > config.match().maxCombatants()) {
-      Texts.error(sender, "That team size exceeds the combatant cap for this map.");
+      Texts.error(sender, RwfCopy.adminSizeExceedsCap());
       return 0;
     }
     runner.lobbySizes().select(selection);
-    Texts.info(
-        sender,
-        "Lobby preference saved until restart; applies when the next countdown drafts bots.");
+    Texts.info(sender, RwfCopy.adminSizeSaved());
     return size(sender);
   }
 
   private int size(CommandSender sender) {
     if (!runner.ready()) {
-      Texts.info(sender, "The match is still being prepared.");
+      Texts.info(sender, RwfCopy.commandMatchPreparing());
       return OK;
     }
     var chosen = sizingMap();
     if (chosen.isEmpty()) {
-      Texts.info(sender, "The next map is not chosen yet; sizes follow it once the vote closes.");
+      Texts.info(sender, RwfCopy.commandSizeNoMap());
       return OK;
     }
     var map = chosen.orElseThrow();
     var sizes = LobbySizing.recommend(map, config.match().maxCombatants());
     var teams = map.teams().size();
+    Texts.info(sender, RwfCopy.commandSizeMap(map.name(), teams, sizes.footprint()));
     Texts.info(
         sender,
-        map.name()
-            + ": "
-            + teams
-            + " teams, "
-            + sizes.footprint()
-            + " blocks of horizontal footprint.");
-    Texts.info(
-        sender,
-        "Presets: small "
-            + presetDescription(sizes.small(), teams)
-            + ", medium "
-            + presetDescription(sizes.medium(), teams)
-            + ", large "
-            + presetDescription(sizes.large(), teams)
-            + ". Auto uses large.");
+        RwfCopy.commandSizePresets(
+            presetDescription(sizes.small(), teams),
+            presetDescription(sizes.medium(), teams),
+            presetDescription(sizes.large(), teams)));
     var preference = runner.lobbySizes().selection();
     var target = runner.lobbySizes().target(map);
     Texts.info(
         sender,
-        "Next draft: "
-            + preference.mode().name().toLowerCase(Locale.ROOT)
-            + (preference.mode() == LobbySizing.Mode.TEAM ? " " + preference.count() : "")
-            + ", "
-            + sizeDescription(target, teams)
-            + ", up to "
-            + Math.max(0, target - runner.humans())
-            + " bots with "
-            + runner.humans()
-            + " humans. Server cap "
-            + config.match().maxCombatants()
-            + ".");
+        RwfCopy.commandSizeNextDraft(
+            preference.mode().name().toLowerCase(Locale.ROOT),
+            preference.mode() == LobbySizing.Mode.TEAM ? " " + preference.count() : "",
+            sizeDescription(target, teams),
+            Math.max(0, target - runner.humans()),
+            runner.humans(),
+            config.match().maxCombatants()));
     if (runner.lobbySizes().drafted() > 0) {
-      Texts.info(
-          sender,
-          "This countdown's target is already "
-              + runner.lobbySizes().drafted()
-              + "; changes affect the next draft.");
+      Texts.info(sender, RwfCopy.commandSizeAlreadyDrafted(runner.lobbySizes().drafted()));
     }
     return OK;
   }
 
   private static String sizeDescription(int total, int teams) {
-    return total
-        + " total ("
-        + total / teams
-        + (total % teams == 0 ? "" : "-" + (total / teams + 1))
-        + "/team)";
+    return RwfCopy.commandSizeDescription(
+        total, total / teams, total % teams == 0 ? "" : "-" + (total / teams + 1));
   }
 
   private String presetDescription(int total, int teams) {
-    return sizeDescription(total, teams)
-        + ", up to "
-        + Math.max(0, total - runner.humans())
-        + " bots";
+    return RwfCopy.commandSizePresetDescription(
+        sizeDescription(total, teams), Math.max(0, total - runner.humans()));
   }
 
   private void recordingStatus(Player player) {
@@ -760,14 +731,14 @@ final class RwfCommands {
         gate.allows(player.getUniqueId()),
         allowed -> {
           if (!allowed) {
-            Texts.error(player, "Search and Destroy is not open to you yet.");
+            Texts.error(player, RwfCopy.commandJoinNotOpen());
             return;
           }
           if (!player.isOnline()) {
             return;
           }
           if (outside(player)) {
-            Texts.error(player, "Leave the sealed world before joining Search and Destroy.");
+            Texts.error(player, RwfCopy.commandJoinSealedWorld());
             return;
           }
           if (watchers.watching(player.getUniqueId())) {
@@ -779,7 +750,7 @@ final class RwfCommands {
                 .watchThenJoin(player)
                 .ifPresentOrElse(
                     message -> Texts.error(player, message),
-                    () -> Texts.info(player, "A match is under way: you join the next one."));
+                    () -> Texts.info(player, RwfCopy.commandJoinUnderWay()));
             return;
           }
           runner.admit(player).ifPresent(message -> Texts.error(player, message));
@@ -793,14 +764,14 @@ final class RwfCommands {
         gate.allows(player.getUniqueId()),
         allowed -> {
           if (!allowed) {
-            Texts.error(player, "Search and Destroy is not open to you yet.");
+            Texts.error(player, RwfCopy.commandJoinNotOpen());
             return;
           }
           if (!player.isOnline()) {
             return;
           }
           if (outside(player)) {
-            Texts.error(player, "Leave the sealed world before joining Search and Destroy.");
+            Texts.error(player, RwfCopy.commandJoinSealedWorld());
             return;
           }
           watchers.watch(player).ifPresent(message -> Texts.error(player, message));
@@ -836,15 +807,14 @@ final class RwfCommands {
     var free = armory.rotation(now);
     Texts.info(
         sender,
-        "Free this week: "
-            + String.join(
+        RwfCopy.commandRotationLine(
+            String.join(
                 ", ",
                 free.stream()
-                    .map(kit -> kit.name() + " (" + kit.tier().displayName() + ")")
-                    .toList())
-            + ". Changes in "
-            + KitMenu.left(KitMenu.until(now, armory.rotationEnds(now)))
-            + ".");
+                    .map(kit ->
+                        RwfCopy.commandRotationKitEntry(kit.name(), kit.tier().displayName()))
+                    .toList()),
+            KitMenu.left(KitMenu.until(now, armory.rotationEnds(now)))));
     return OK;
   }
 
@@ -857,16 +827,15 @@ final class RwfCommands {
             credits ->
                 Texts.info(
                     player,
-                    "You have "
-                        + credits
-                        + (credits == 1 ? " credit" : " credits")
-                        + ". Win a match for 3, lose one for 1."));
+                    credits == 1
+                        ? RwfCopy.commandCreditsBalanceOne(credits)
+                        : RwfCopy.commandCreditsBalanceMany(credits)));
   }
 
   /** {@code /suicide}: a living member in a live match dies, credited as a suicide. */
   private void killSelf(Player player) {
     if (!runner.fighting(player.getUniqueId())) {
-      Texts.error(player, "You can only do that while fighting in a Search and Destroy match.");
+      Texts.error(player, RwfCopy.commandSuicideNotFighting());
       return;
     }
     runner.suicide(player);
@@ -874,7 +843,7 @@ final class RwfCommands {
 
   private void vote(Player player, String mapId) {
     if (!runner.features().matchFlow()) {
-      Texts.error(player, "Map voting is not open yet.");
+      Texts.error(player, RwfCopy.commandVoteNotOpen());
       return;
     }
     runner.vote(player, mapId).ifPresent(error -> Texts.error(player, error));
@@ -883,21 +852,21 @@ final class RwfCommands {
   private int ballot(CommandSender sender) {
     var ballot = runner.match().ballot().filter(Ballot::opened);
     if (ballot.isEmpty() || !runner.features().matchFlow()) {
-      Texts.info(sender, "There is no map vote open.");
+      Texts.info(sender, RwfCopy.commandBallotNone());
       return OK;
     }
     for (var line : LobbyDisplays.ballotLines(ballot.orElseThrow())) {
       Texts.info(sender, line);
     }
     var ids = ballot.orElseThrow().candidates().stream().map(Ballot.Candidate::mapId).toList();
-    Texts.info(sender, "Vote with /rwf vote <" + String.join("|", ids) + ">.");
+    Texts.info(sender, RwfCopy.commandBallotVoteHint(String.join("|", ids)));
     return OK;
   }
 
   private int time(CommandSender sender) {
     var snapshot = runner.current();
     if (snapshot.isEmpty()) {
-      Texts.info(sender, "The match is still being prepared.");
+      Texts.info(sender, RwfCopy.commandMatchPreparing());
       return OK;
     }
     var view = snapshot.orElseThrow();
@@ -914,35 +883,35 @@ final class RwfCommands {
         view.startsAt()
             .map(at -> Duration.between(view.now(), at))
             .filter(left -> !left.isNegative())
-            .map(left -> ": " + left.toSeconds() + "s left");
+            .map(left -> RwfCopy.commandTimeUntil(left.toSeconds()));
     var poison =
-        view.poison().map(p -> ", poison in " + Math.max(0, p.untilDamage().toSeconds()) + "s");
-    Texts.info(sender, "Phase " + phase + until.orElse("") + poison.orElse(""));
+        view.poison()
+            .map(p -> RwfCopy.commandTimePoisonIn(Math.max(0, p.untilDamage().toSeconds())));
+    Texts.info(sender, RwfCopy.commandTimePhase(phase, until.orElse(""), poison.orElse("")));
     return OK;
   }
 
   private int who(CommandSender sender) {
     var snapshot = runner.current();
     if (snapshot.isEmpty()) {
-      Texts.info(sender, "The match is still being prepared.");
+      Texts.info(sender, RwfCopy.commandMatchPreparing());
       return OK;
     }
     var view = snapshot.orElseThrow();
     Texts.info(
         sender,
-        "Phase: "
-            + view.phase().name().toLowerCase(Locale.ROOT)
-            + view.mapId().map(map -> " on " + map).orElse("")
-            + ", "
-            + view.combatants().size()
-            + " combatants");
+        RwfCopy.commandWhoHeader(
+            view.phase().name().toLowerCase(Locale.ROOT),
+            view.mapId().map(RwfCopy::commandWhoOnMap).orElse(""),
+            view.combatants().size()));
     // Teams are dealt as the match freezes; before that everyone is in the lobby.
     if (view.teams().isEmpty() || view.combatants().stream().allMatch(c -> c.team().isEmpty())) {
-      Texts.info(sender, "In the lobby: " + names(view, Optional.empty()));
+      Texts.info(sender, RwfCopy.commandWhoLobby(names(view, Optional.empty())));
       return OK;
     }
     for (var team : view.teams()) {
-      Texts.info(sender, team.displayName() + ": " + names(view, Optional.of(team)));
+      Texts.info(
+          sender, RwfCopy.commandWhoTeam(team.displayName(), names(view, Optional.of(team))));
     }
     return OK;
   }
@@ -954,95 +923,82 @@ final class RwfCommands {
             .map(c ->
                 c.name()
                     + (c.id().isBot() ? Scoreboards.BOT_SUFFIX : "")
-                    + c.kit().map(kit -> " [" + kit + "]").orElse("")
-                    + (c.alive() ? "" : " (out)"))
+                    + c.kit().map(RwfCopy::commandWhoKitTag).orElse("")
+                    + (c.alive() ? "" : RwfCopy.commandWhoOutTag()))
             .toList();
-    return joined.isEmpty() ? "nobody" : String.join(", ", joined);
+    return joined.isEmpty() ? RwfCopy.commandWhoNobody() : String.join(", ", joined);
   }
 
   private int status(CommandSender sender) {
     var match = runner.match();
     Texts.info(
         sender,
-        "Ready: "
-            + runner.ready()
-            + ", phase: "
-            + match.phase().getClass().getSimpleName()
-            + ", features: "
-            + runner.features());
+        RwfCopy.adminStatusReady(
+            runner.ready(), match.phase().getClass().getSimpleName(), runner.features()));
     Texts.info(
         sender,
-        "Match "
-            + match.matchId()
-            + ", map "
-            + match.map().map(m -> m.id()).orElse("none")
-            + ", "
-            + runner.humans()
-            + " humans, "
-            + (match.members().size() - runner.humans())
-            + " bots, bot roster "
-            + (bots.roster().isPresent() ? "present" : "absent"));
+        RwfCopy.adminStatusMatch(
+            match.matchId(),
+            match.map().map(m -> m.id()).orElseGet(RwfCopy::adminStatusNone),
+            runner.humans(),
+            match.members().size() - runner.humans(),
+            bots.roster().isPresent()
+                ? RwfCopy.adminStatusPresent()
+                : RwfCopy.adminStatusAbsent()));
     Texts.info(
         sender,
-        "Watchers: "
-            + watchers.count()
-            + ", showcase: "
-            + (runner.showcase() ? "yes" : "no")
-            + ", bots arriving: "
-            + runner.arriving()
-            + ", playable maps: "
-            + runner.rotation().playable().size());
+        RwfCopy.adminStatusWatchers(
+            watchers.count(),
+            runner.showcase() ? RwfCopy.adminStatusYes() : RwfCopy.adminStatusNo(),
+            runner.arriving(),
+            runner.rotation().playable().size()));
     runner
         .currentMap()
         .ifPresent(map ->
-            Texts.info(
-                sender,
-                "Map "
-                    + map.id()
-                    + " busy: "
-                    + map.busy()
-                    + ", cratered blocks: "
-                    + map.crateredBlocks()));
+            Texts.info(sender, RwfCopy.adminStatusMap(map.id(), map.busy(), map.crateredBlocks())));
     var lobby = runner.lobbyRoom();
-    Texts.info(sender, "Lobby ready: " + lobby.ready() + ", busy: " + lobby.busy());
+    Texts.info(sender, RwfCopy.adminStatusLobby(lobby.ready(), lobby.busy()));
     return OK;
   }
 
   private int repair(CommandSender sender) {
     if (!runner.ready() || runner.match().phase().started()) {
-      Texts.error(sender, "Repair only between matches, once the lobby is ready.");
+      Texts.error(sender, RwfCopy.adminRepairBetweenMatches());
       return OK;
     }
     var lobby = runner.lobbyRoom();
     var current = runner.currentMap();
     if (lobby.busy() || current.filter(MapWorld::busy).isPresent()) {
-      Texts.error(sender, "The map or the lobby is already being verified or pasted.");
+      Texts.error(sender, RwfCopy.adminRepairBusy());
       return OK;
     }
     Texts.info(
-        sender, "Verifying the lobby" + current.map(m -> " and " + m.id()).orElse("") + "...");
+        sender,
+        RwfCopy.adminRepairVerifying(
+            current.map(m -> RwfCopy.adminRepairAndMap(m.id())).orElse("")));
     lobby.verifyAndRepair(intact -> {
-      Texts.info(sender, intact ? "The lobby is intact." : "Lobby repair failed; see the log.");
+      Texts.info(
+          sender, intact ? RwfCopy.adminRepairLobbyIntact() : RwfCopy.adminRepairLobbyFailed());
       current.ifPresent(map ->
           map.verifyAndRepair(ok ->
               Texts.info(
                   sender,
-                  ok ? "Map " + map.id() + " is intact." : "Map repair failed; see the log.")));
+                  ok ? RwfCopy.adminRepairMapIntact(map.id()) : RwfCopy.adminRepairMapFailed())));
     });
     return OK;
   }
 
   private int loadTest(CommandSender sender, int count) {
     if (!config.loadtest().enabled()) {
-      Texts.error(sender, "The load test is disabled in rwf.yml.");
+      Texts.error(sender, RwfCopy.adminLoadtestDisabled());
       return OK;
     }
     if (bots.roster().isEmpty()) {
-      Texts.error(sender, "No bot roster is provided; enable the rwfbots module.");
+      Texts.error(sender, RwfCopy.adminLoadtestNoRoster());
       return OK;
     }
     var joined = runner.loadTest(count);
-    Texts.info(sender, "Added " + joined + " bots to the lobby.");
+    Texts.info(sender, RwfCopy.adminLoadtestAdded(joined));
     return OK;
   }
 
@@ -1051,12 +1007,7 @@ final class RwfCommands {
     if (refusal.isPresent()) {
       Texts.error(sender, refusal.orElseThrow());
     } else {
-      Texts.info(
-          sender,
-          "Showcase of "
-              + count
-              + " bots is starting after map preparation; it counts down and plays like any match. Watch with /rwf"
-              + " spectate.");
+      Texts.info(sender, RwfCopy.adminShowcaseStarted(count));
     }
     return OK;
   }
@@ -1065,7 +1016,7 @@ final class RwfCommands {
   private int refusal(CommandContext<CommandSourceStack> ctx, MatchEvent event, String done) {
     var sender = ctx.getSource().getSender();
     if (!runner.ready()) {
-      Texts.error(sender, "The match is still being prepared.");
+      Texts.error(sender, RwfCopy.commandMatchPreparing());
       return OK;
     }
     runner
@@ -1077,14 +1028,14 @@ final class RwfCommands {
   /** Stops the match even while it resets: everyone carried over is let go too. */
   private int forceStop(CommandSender sender) {
     runner.forceStop();
-    Texts.info(sender, "Stopped; everyone in the match was let go.");
+    Texts.info(sender, RwfCopy.adminForceStopped());
     return OK;
   }
 
   private int setMap(CommandSender sender, String mapId) {
     var map = runner.rotation().byId(mapId);
     if (map.isEmpty()) {
-      Texts.error(sender, "There is no map " + mapId + " in the rotation.");
+      Texts.error(sender, RwfCopy.adminMapNotInRotation(mapId));
       return OK;
     }
     var definition = map.orElseThrow().definition();
@@ -1094,7 +1045,7 @@ final class RwfCommands {
                 new Ballot.Candidate(definition.id(), definition.name(), definition.author())))
         .ifPresentOrElse(
             error -> Texts.error(sender, error),
-            () -> Texts.info(sender, "The next match is played on " + definition.name() + "."));
+            () -> Texts.info(sender, RwfCopy.adminSetmapDone(definition.name())));
     return OK;
   }
 
@@ -1104,7 +1055,7 @@ final class RwfCommands {
             .filter(color -> color.name().equalsIgnoreCase(teamName))
             .findFirst();
     if (team.isEmpty()) {
-      Texts.error(sender, "There is no team " + teamName + ".");
+      Texts.error(sender, RwfCopy.adminTeamUnknown(teamName));
       return OK;
     }
     var member = runner.match().members().stream().filter(m -> m.name().equals(name)).findFirst();
@@ -1117,7 +1068,8 @@ final class RwfCommands {
         .ifPresentOrElse(
             error -> Texts.error(sender, error),
             () ->
-                Texts.info(sender, name + " plays for " + team.orElseThrow().displayName() + "."));
+                Texts.info(
+                    sender, RwfCopy.adminTeamAssigned(name, team.orElseThrow().displayName())));
     return OK;
   }
 
@@ -1131,18 +1083,18 @@ final class RwfCommands {
         .handle(new MatchEvent.ForceKit(member.orElseThrow().id(), kit))
         .ifPresentOrElse(
             error -> Texts.error(sender, error),
-            () -> Texts.info(sender, name + " now uses " + kit + "."));
+            () -> Texts.info(sender, RwfCopy.adminForcekitDone(name, kit)));
     return OK;
   }
 
   private int quarantine(CommandSender sender, String mapId) {
     try {
       if (!runner.rotation().quarantine(mapId)) {
-        Texts.error(sender, "There is no map " + mapId + " in the rotation.");
+        Texts.error(sender, RwfCopy.adminMapNotInRotation(mapId));
         return OK;
       }
     } catch (IllegalStateException last) {
-      Texts.error(sender, "The last playable map cannot be quarantined.");
+      Texts.error(sender, RwfCopy.adminQuarantineLastMap());
       return OK;
     }
     runner
@@ -1153,25 +1105,19 @@ final class RwfCommands {
     context.onMain(
         quarantines.quarantine(
             mapId, "quarantined by an operator", sender.getName(), context.time().instant()),
-        ignored ->
-            Texts.info(
-                sender,
-                mapId
-                    + " is out of every ballot, across restarts, until /rwf admin unquarantine "
-                    + mapId
-                    + "."),
+        ignored -> Texts.info(sender, RwfCopy.adminQuarantineDone(mapId)),
         "quarantine rwf map " + mapId);
     return OK;
   }
 
   private int unquarantine(CommandSender sender, String mapId) {
     if (!runner.rotation().release(mapId)) {
-      Texts.error(sender, mapId + " is not quarantined by an operator.");
+      Texts.error(sender, RwfCopy.adminUnquarantineNotQuarantined(mapId));
       return OK;
     }
     context.onMain(
         quarantines.release(mapId),
-        ignored -> Texts.info(sender, mapId + " is back in the rotation."),
+        ignored -> Texts.info(sender, RwfCopy.adminUnquarantineDone(mapId)),
         "release rwf map " + mapId);
     return OK;
   }
@@ -1209,7 +1155,7 @@ final class RwfCommands {
       action.accept(player);
       return OK;
     }
-    Texts.error(ctx.getSource().getSender(), "Only players can do that.");
+    Texts.error(ctx.getSource().getSender(), RwfCopy.commandPlayersOnly());
     return 0;
   }
 

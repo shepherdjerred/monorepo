@@ -3,6 +3,7 @@
 // KillstreakManager.java, StreakBase.java and streaks/*.java); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.killstreak;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,15 +15,16 @@ import java.util.Optional;
  */
 public enum Killstreak {
   /** A compass that points at the nearest enemy. */
-  COMPASS("a tracking compass", 2, "COMPASS", Optional.empty()),
+  COMPASS(RwfCopy.killstreakCompassTitle(), 2, "COMPASS", Optional.empty()),
   /** A chest of food, ender pearls and perhaps a diamond chestplate. */
-  SUPPLY_CRATE("supply crate", 4, "REDSTONE", Optional.of("OAK_PLANKS")),
+  SUPPLY_CRATE(RwfCopy.killstreakSupplyCrateTitle(), 4, "REDSTONE", Optional.of("OAK_PLANKS")),
   /** Three attack dogs that fight for the team. */
-  WOLVES("attack dogs", 4, "WOLF_SPAWN_EGG", Optional.of("WHITE_WOOL")),
+  WOLVES(RwfCopy.killstreakWolvesTitle(), 4, "WOLF_SPAWN_EGG", Optional.of("WHITE_WOOL")),
   /** An iron golem that fights for the team. */
-  IRON_GOLEM("iron golem", 8, "IRON_GOLEM_SPAWN_EGG", Optional.of("IRON_BLOCK")),
+  IRON_GOLEM(
+      RwfCopy.killstreakIronGolemTitle(), 8, "IRON_GOLEM_SPAWN_EGG", Optional.of("IRON_BLOCK")),
   /** A firebomb that sets the area alight. */
-  NAPALM("Napalm", 11, "TNT", Optional.of("TNT"));
+  NAPALM(RwfCopy.killstreakNapalmTitle(), 11, "TNT", Optional.of("TNT"));
 
   private final String title;
   private final int kills;
@@ -57,19 +59,24 @@ public enum Killstreak {
   /** How the reward's item looks. */
   public Look look() {
     return switch (this) {
-      case COMPASS -> new Look("Tracking Compass", "green", true, List.of(), "green");
+      case COMPASS -> new Look(RwfCopy.killstreakCompassName(), "green", true, List.of(), "green");
       case SUPPLY_CRATE ->
           new Look(
-              "Supply Crate",
+              RwfCopy.killstreakSupplyCrateName(),
               "red",
               false,
-              List.of("Use this in a clear", "area to receive supplies!"),
+              RwfCopy.killstreakSupplyCrateLore(),
               "gray");
-      case WOLVES -> new Look("Summon attack dogs", "gray", false, List.of(), "gray");
-      case IRON_GOLEM -> new Look("Summon Iron Golem", "gray", false, List.of(), "gray");
+      case WOLVES -> new Look(RwfCopy.killstreakWolvesName(), "gray", false, List.of(), "gray");
+      case IRON_GOLEM ->
+          new Look(RwfCopy.killstreakIronGolemName(), "gray", false, List.of(), "gray");
       case NAPALM ->
           new Look(
-              "Napalm", "dark_red", false, List.of("Use to drop napalm in", "the area!"), "red");
+              RwfCopy.killstreakNapalmName(),
+              "dark_red",
+              false,
+              RwfCopy.killstreakNapalmLore(),
+              "red");
     };
   }
 

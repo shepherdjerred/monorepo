@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.rwfbots.app.BondCache;
 import com.shepherdjerred.thestorm.rwfbots.app.BondStore;
 import com.shepherdjerred.thestorm.rwfbots.app.BondingGate;
 import com.shepherdjerred.thestorm.rwfbots.app.ThinkLoop;
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import com.shepherdjerred.thestorm.rwfbots.domain.bond.BondLevel;
 import com.shepherdjerred.thestorm.rwfbots.domain.bond.BondLevers;
 import com.shepherdjerred.thestorm.rwfbots.domain.bond.BondLiveEvent;
@@ -60,7 +61,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class BondRuntime implements CombatModifiers, BotBondView {
 
-  private static final String LABEL = "BOND";
+  private static final String LABEL = RwfbotsCopy.bondLabel();
   private static final int TICK_STRIDE = 10;
   private static final int SHARED_KILL_SPEED_TICKS = 60;
   private static final int SHARED_KILL_REGEN_TICKS = 40;
@@ -196,7 +197,7 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
     if (bot.isEmpty() || lobbyReunited.contains(botUuid)) {
       return;
     }
-    var mapId = after.mapId().orElse("the arena");
+    var mapId = after.mapId().orElseGet(RwfbotsCopy::bondDefaultMapLobby);
     for (var fighter : after.combatants()) {
       if (fighter.bot()) {
         continue;
@@ -390,39 +391,31 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
   public List<String> debugLines() {
     var lines = new ArrayList<String>();
     lines.add(
-        String.format(
-            Locale.ROOT,
-            "bonding %s (config %s, flag %s); cached records %d",
-            active() ? "active" : "inactive",
-            parts.configEnabled() ? "on" : "off",
-            enabled ? "on" : "off",
+        RwfbotsCopy.adminBondsStatus(
+            active() ? RwfbotsCopy.adminStateActive() : RwfbotsCopy.adminStateInactive(),
+            parts.configEnabled() ? RwfbotsCopy.adminStateOn() : RwfbotsCopy.adminStateOff(),
+            enabled ? RwfbotsCopy.adminStateOn() : RwfbotsCopy.adminStateOff(),
             parts.cache().size()));
     var current = tracker;
     if (current == null) {
-      lines.add("no active match bond tracker");
+      lines.add(RwfbotsCopy.adminBondsNoTracker());
       return List.copyOf(lines);
     }
     var stands = current.activeStandKills();
     lines.add(
-        String.format(
-            Locale.ROOT,
-            "active match %s on %s; active stands %d",
-            activeMatchId,
-            activeMapId,
-            stands.size()));
+        RwfbotsCopy.adminBondsActiveMatch(
+            String.valueOf(activeMatchId), activeMapId, stands.size()));
     for (var bot : parts.roster().live()) {
       current
           .activeAura(bot.uuid())
           .ifPresent(aura ->
               lines.add(
-                  String.format(
-                      Locale.ROOT,
-                      "%s (%s): aura %s (Lv %d, dmg %.2f, fuse +%ds)",
+                  RwfbotsCopy.adminBondsAura(
                       bot.name(),
                       bot.personalityId(),
                       aura.level().title(),
                       aura.level().rank(),
-                      aura.level().incomingDamageMultiplier(),
+                      String.format(Locale.ROOT, "%.2f", aura.level().incomingDamageMultiplier()),
                       aura.level().bonusFuseSeconds())));
     }
     return List.copyOf(lines);
@@ -629,7 +622,7 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
           var botName = displayName(stand.personalityId());
           player.sendActionBar(
               Component.text(
-                  "✦ You and " + botName + " held off " + stand.enemyCount() + " enemies together!",
+                  RwfbotsCopy.bondActionbarStand(botName, stand.enemyCount()),
                   NamedTextColor.GOLD));
         });
   }
@@ -727,7 +720,7 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
           var botName = displayName(aura.personalityId());
           player.sendActionBar(
               Component.text(
-                  "✦ " + aura.level().title() + " synergy active with " + botName,
+                  RwfbotsCopy.bondActionbarSynergy(aura.level().title(), botName),
                   NamedTextColor.AQUA));
           if (aura.level().rank() >= 4) {
             player
@@ -764,27 +757,19 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
                 HouseStyle.info(
                     LABEL,
                     Component.text(
-                        "Bond with "
-                            + botName
-                            + " reached Lv "
-                            + reached.rank()
-                            + " ("
-                            + reached.title()
-                            + ")! Use /rwf bonds "
-                            + botName
-                            + " to inspect perks.")));
+                        RwfbotsCopy.bondLevelUp(botName, reached.rank(), reached.title()))));
           }
           for (var milestone : outcome.newlyUnlocked()) {
             player.sendMessage(
                 HouseStyle.info(
                     LABEL,
-                    Component.text(
-                        "Milestone unlocked with " + botName + ": " + milestone.title())));
+                    Component.text(RwfbotsCopy.bondMilestoneUnlocked(botName, milestone.title()))));
           }
           for (var memory : outcome.newlyFormedMemories()) {
             player.sendMessage(
                 HouseStyle.info(
-                    LABEL, Component.text(botName + " formed a memory: " + memory.describe())));
+                    LABEL,
+                    Component.text(RwfbotsCopy.bondMemoryFormed(botName, memory.describe()))));
           }
         });
     if (botUuid == null) {
@@ -881,7 +866,9 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
     var personality = parts.catalog().byId(record.personalityId());
     var name = personality.map(Personality::name).orElseGet(record::personalityId);
     var archetype =
-        personality.map(p -> p.archetype().name().toLowerCase(Locale.ROOT)).orElse("unknown");
+        personality
+            .map(p -> p.archetype().name().toLowerCase(Locale.ROOT))
+            .orElseGet(RwfbotsCopy::bondArchetypeUnknown);
     var nextPoints = record.level().next().map(BondLevel::minPoints).orElseGet(record::points);
     var milestones = record.milestones().stream().map(BondMilestone::title).sorted().toList();
     return new Summary(
@@ -909,7 +896,8 @@ public final class BondRuntime implements CombatModifiers, BotBondView {
     var missing =
         Arrays.stream(BondMilestone.values())
             .filter(milestone -> !record.milestones().contains(milestone))
-            .map(milestone -> milestone.title() + " — " + milestone.requirement())
+            .map(milestone ->
+                RwfbotsCopy.bondMilestoneMissing(milestone.title(), milestone.requirement()))
             .toList();
     var memories =
         record.memories().stream()

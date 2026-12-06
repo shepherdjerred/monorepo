@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwfbots.domain.team;
 
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.rwfbots.domain.map.NavSites;
 import java.util.ArrayList;
@@ -41,7 +42,10 @@ public final class Places {
   public Places(NavSites sites, Vec3 fallbackMiddle) {
     var marks = new ArrayList<Mark>();
     for (var site : sites.bombs()) {
-      var name = site.team().map(team -> color(team) + " bomb").orElse("the nuke");
+      var name =
+          site.team()
+              .map(team -> RwfbotsCopy.placeTeamBomb(color(team)))
+              .orElseGet(RwfbotsCopy::placeNuke);
       marks.add(new Mark(name, site.cell().center()));
     }
     bombs = List.copyOf(marks);
@@ -100,15 +104,15 @@ public final class Places {
                     .thenComparing(Map.Entry::getKey))
             .toList();
     if (!ranked.isEmpty() && ranked.getFirst().getValue().horizontalDistance(point) <= AT_BASE)
-      return ranked.getFirst().getKey() + " base";
-    var area = "mid";
+      return RwfbotsCopy.placeTeamBase(ranked.getFirst().getKey());
+    var area = RwfbotsCopy.placeMid();
     if (ranked.size() >= 2) {
       var nearest = ranked.getFirst().getValue().horizontalDistance(point);
       var next = ranked.get(1).getValue().horizontalDistance(point);
-      if (nearest < SIDE_SHARE * next) area = ranked.getFirst().getKey() + " side";
+      if (nearest < SIDE_SHARE * next) area = RwfbotsCopy.placeTeamSide(ranked.getFirst().getKey());
     }
     var compass = compass(point);
-    return compass.isEmpty() ? area : compass + " " + area;
+    return compass.isEmpty() ? area : RwfbotsCopy.placeCompassArea(compass, area);
   }
 
   /** The compass word for how far {@code point} lies off the line between the bases, or empty. */
@@ -116,7 +120,8 @@ public final class Places {
     var offset = point.minus(middle).horizontal();
     var off = across.isZero() ? offset : across.scale(offset.dot(across));
     if (off.length() < OFF_LINE) return "";
-    if (Math.abs(off.x()) >= Math.abs(off.z())) return off.x() > 0 ? "east" : "west";
-    return off.z() > 0 ? "south" : "north";
+    if (Math.abs(off.x()) >= Math.abs(off.z()))
+      return off.x() > 0 ? RwfbotsCopy.placeCompassEast() : RwfbotsCopy.placeCompassWest();
+    return off.z() > 0 ? RwfbotsCopy.placeCompassSouth() : RwfbotsCopy.placeCompassNorth();
   }
 }

@@ -3,6 +3,7 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
@@ -101,16 +102,12 @@ public final class Warper implements Ability {
       return;
     }
     if (!arena.ready(self.id(), ID)) {
-      arena.say(
-          self.id(), Legacy.RED + "Your wand has not recharged yet!", AbilityEffect.Tone.LEGACY);
+      arena.say(self.id(), RwfCopy.abilityWarperNotReady(), AbilityEffect.Tone.LEGACY);
       return;
     }
     var landing = arena.state(self.id(), State.class).landing();
     if (landing.isEmpty()) {
-      arena.say(
-          self.id(),
-          Legacy.RED + "No landing spots found in the last 10 seconds!",
-          AbilityEffect.Tone.LEGACY);
+      arena.say(self.id(), RwfCopy.abilityWarperNoLanding(), AbilityEffect.Tone.LEGACY);
       return;
     }
     var targets =
@@ -122,17 +119,14 @@ public final class Warper implements Ability {
     if (targets.isEmpty()) {
       return;
     }
-    arena.say(
-        self.id(),
-        Legacy.DARK_AQUA + "The energy drains out of your wand",
-        AbilityEffect.Tone.LEGACY);
+    arena.say(self.id(), RwfCopy.abilityWarperDrains(), AbilityEffect.Tone.LEGACY);
     arena.use(self.id(), ID, RECHARGE, true);
     arena.state(self.id(), new State(List.of()));
     var to = landing.orElseThrow();
     for (var target : targets) {
       arena.say(
           target.id(),
-          Legacy.DARK_AQUA + "Warped by " + Legacy.team(self.team()) + self.name(),
+          RwfCopy.abilityWarperWarpedBy(Legacy.team(self.team()), self.name()),
           AbilityEffect.Tone.LEGACY);
       arena.effect(new AbilityEffect.Cue(target.id(), KitCue.WARPED));
       arena.effect(

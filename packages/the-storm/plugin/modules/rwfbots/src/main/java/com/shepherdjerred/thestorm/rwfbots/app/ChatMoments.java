@@ -4,6 +4,7 @@ import static java.util.function.Predicate.not;
 
 import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
 import com.shepherdjerred.thestorm.rwf.app.view.Transition;
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import com.shepherdjerred.thestorm.rwfbots.domain.chat.ChatMoment;
 import com.shepherdjerred.thestorm.rwfbots.domain.chat.ChatScene;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Personality;
@@ -87,17 +88,18 @@ public final class ChatMoments {
     if (team.isEmpty()) {
       throw new IllegalArgumentException("team name must not be empty");
     }
-    return team.substring(0, 1).toUpperCase(Locale.ROOT) + team.substring(1) + " Team";
+    return RwfbotsCopy.chatTeamName(
+        team.substring(0, 1).toUpperCase(Locale.ROOT) + team.substring(1));
   }
 
   /** {@code bomb} as players read it: {@code the nuke} or {@code Blue Team's bomb}. */
   public static String bombName(MatchState.Bomb bomb) {
     if (bomb.nuke()) {
-      return "the nuke";
+      return RwfbotsCopy.chatBombNuke();
     }
     var owner =
         bomb.team().orElseThrow(() -> new IllegalStateException(bomb.id() + " has no owner"));
-    return teamName(owner) + "'s bomb";
+    return RwfbotsCopy.chatBombTeam(teamName(owner));
   }
 
   /** The bomb that just became armed; a nuke counts as the arming team's. */

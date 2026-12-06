@@ -3,7 +3,7 @@
 // onUpdate); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
-import com.shepherdjerred.thestorm.rwf.domain.ability.KitText;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -34,16 +34,11 @@ final class GhostArrows {
     var arrows = ghost.getArrowsInBody() - 1;
     var message =
         arrows > 0
-            ? "You have " + arrows + " arrow" + (arrows == 1 ? "" : "s") + " stuck in you!"
-            : "No remaining arrows stuck in you!";
-    Classic.say(
-        ghost,
-        KitText.AQUA
-            + KitText.MAGIC
-            + "sd "
-            + KitText.AQUA
-            + "An arrow has disappeared.. "
-            + message);
+            ? (arrows == 1
+                ? RwfCopy.abilityGhostArrowRemainingOne(arrows)
+                : RwfCopy.abilityGhostArrowRemainingMany(arrows))
+            : RwfCopy.abilityGhostArrowNone();
+    Classic.say(ghost, message);
     ghost.setArrowsInBody(Math.max(0, arrows), false);
     if (arrows <= 0) {
       forgotten.put(ghost.getUniqueId(), now);

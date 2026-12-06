@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.rwf.adapter.content.RwfConfig;
 import com.shepherdjerred.thestorm.rwf.app.BotDifficulty;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.match.Combatant;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -27,10 +28,7 @@ final class LobbySettings {
         .ifPresent(member ->
             runner
                 .humanEntities()
-                .forEach(player ->
-                    Texts.info(
-                        player,
-                        member.name() + " is the host. Open Match settings with the comparator.")));
+                .forEach(player -> Texts.info(player, RwfCopy.lobbyHostChanged(member.name()))));
   }
 
   void open(Player player) {
@@ -39,7 +37,11 @@ final class LobbySettings {
       return;
     }
     var host =
-        session.host().flatMap(runner::memberOf).map(Combatant::name).orElse("Waiting for players");
+        session
+            .host()
+            .flatMap(runner::memberOf)
+            .map(Combatant::name)
+            .orElseGet(RwfCopy::lobbyHudWaitingForPlayers);
     SettingsMenu.open(
         context.server(),
         player,
@@ -55,7 +57,7 @@ final class LobbySettings {
       return;
     }
     if (!session.hosts(player.getUniqueId())) {
-      Texts.info(player, "Only the host can change settings.");
+      Texts.info(player, RwfCopy.lobbySettingsHostOnly());
       open(player);
       return;
     }
@@ -95,9 +97,7 @@ final class LobbySettings {
     if (!next.equals(options) && session.select(player.getUniqueId(), next)) {
       Texts.info(
           player,
-          session.locked()
-              ? "Settings saved for the next round."
-              : "Settings saved for this round.");
+          session.locked() ? RwfCopy.lobbySettingsSavedNext() : RwfCopy.lobbySettingsSavedThis());
     }
     open(player);
   }

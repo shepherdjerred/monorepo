@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.rwf.app.ActionRefusal;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.map.BombSite;
@@ -177,13 +178,13 @@ final class PlayerListener implements Listener {
     if (runner.memberOf(id).isPresent() || watchers.watching(id)) {
       if (!toRwf || !to.equals(player.getWorld())) {
         event.setCancelled(true);
-        Texts.error(player, "You cannot leave the match that way. Use /rwf leave.");
+        Texts.error(player, RwfCopy.lobbyLeaveCommandOnly());
       }
       return;
     }
     if (toRwf && !inWorld(player) && !Staff.exempt(player)) {
       event.setCancelled(true);
-      Texts.error(player, "Join Search and Destroy with /rwf join.");
+      Texts.error(player, RwfCopy.lobbyJoinCommandHint());
     }
   }
 

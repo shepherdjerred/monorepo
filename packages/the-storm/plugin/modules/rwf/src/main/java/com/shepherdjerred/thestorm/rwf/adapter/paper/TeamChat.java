@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.chat.app.ChatChannel;
 import com.shepherdjerred.thestorm.chat.app.ChatTap;
 import com.shepherdjerred.thestorm.chat.app.Subscription;
 import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -209,18 +210,14 @@ final class TeamChat {
   /** {@code /rwf teamchat}: auto team chat flips and is kept. */
   void toggle(Player player) {
     if (!runner.features().teamChat()) {
-      Texts.error(player, "Team chat is not open yet.");
+      Texts.error(player, RwfCopy.commandTeamchatNotOpen());
       return;
     }
     var id = player.getUniqueId();
     var on = !autoTeam.getOrDefault(id, true);
     autoTeam.put(id, on);
     context.logFailure(stats.teamChat(id, on), "save the rwf chat preference of " + id);
-    Texts.info(
-        player,
-        on
-            ? "Your chat now goes to your team during a match; start with @ to talk to everyone."
-            : "Your chat now goes to everyone; start with @ to talk to your team.");
+    Texts.info(player, on ? RwfCopy.commandTeamchatOn() : RwfCopy.commandTeamchatOff());
   }
 
   /** The player left the server: their cached preference goes. */

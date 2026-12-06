@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.rwf.app.BotDifficulty;
 import com.shepherdjerred.thestorm.rwf.app.BotDraftRequest;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.map.MapDefinition;
 import com.shepherdjerred.thestorm.rwf.domain.match.Ballot;
 import com.shepherdjerred.thestorm.rwf.domain.match.Phase;
@@ -49,25 +50,27 @@ final class BotPopulation {
 
   String status() {
     var settings = runner.session().current();
-    if (settings.count().isPresent() && settings.count().getAsInt() == 0) return "Bots off";
-    if (bots.roster().isEmpty()) return "Bots unavailable";
+    if (settings.count().isPresent() && settings.count().getAsInt() == 0)
+      return RwfCopy.lobbyBotStatusOff();
+    if (bots.roster().isEmpty()) return RwfCopy.lobbyBotStatusUnavailable();
     if (arrivals.size() > 0) {
       var seconds =
           arrivals.nextIn(runner.now()).map(delay -> (delay.toMillis() + 999) / 1000).orElseThrow();
-      return "Bots joining: " + arrivals.size() + " (next in " + seconds + "s)";
+      return RwfCopy.lobbyBotStatusJoining(arrivals.size(), seconds);
     }
-    if (drafted > 0) return "Bots ready: " + drafted;
+    if (drafted > 0) return RwfCopy.lobbyBotStatusReady(drafted);
     var match = runner.match();
     if (match.map().isEmpty()) {
-      if (match.ballot().filter(Ballot::closed).isPresent()) return "Bots wait for map loading";
+      if (match.ballot().filter(Ballot::closed).isPresent())
+        return RwfCopy.lobbyBotStatusWaitingMap();
       if (match.phase() instanceof Phase.Countdown countdown) {
         var delay =
             Duration.between(runner.now(), countdown.startsAt().minus(match.settings().voteLead()));
         var seconds = Math.max(0, (delay.toMillis() + 999) / 1000);
-        return "Bots join after voting closes in " + seconds + "s";
+        return RwfCopy.lobbyBotStatusAfterVoteIn(seconds);
       }
-      return "Bots join after the map vote";
+      return RwfCopy.lobbyBotStatusAfterVote();
     }
-    return "No bots available for this round";
+    return RwfCopy.lobbyBotStatusNone();
   }
 }
