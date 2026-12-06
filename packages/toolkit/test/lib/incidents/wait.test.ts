@@ -1,3 +1,4 @@
+import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ActorInput } from "@shepherdjerred/incidents/contract";
 import type { IncidentStream } from "#lib/incidents/stream.ts";
@@ -45,6 +46,22 @@ async function commandStateOf(hub: TestHub, ref: string) {
 async function affectedKeys(hub: TestHub, ref: string): Promise<string[]> {
   const detail = await hub.api.byRef(ref);
   return detail.affected.map((entry) => entry.actor.key);
+}
+
+async function waitForRedispatch(
+  hub: TestHub,
+  id: string,
+  spawns: ReturnType<typeof fakeSpawns>,
+  leaseMs: number,
+): Promise<void> {
+  await vi.waitFor(async () => {
+    expect(await commandStateOf(hub, id)).toBe("dispatching");
+    expect(hub.scheduler.pending()).toBeGreaterThanOrEqual(2);
+  }, settle);
+  hub.scheduler.advance(leaseMs);
+  await vi.waitFor(() => {
+    expect(spawns.calls).toHaveLength(2);
+  }, settle);
 }
 
 function startWaiter(
@@ -322,17 +339,89 @@ describe("toolkit incident wait takeover", () => {
       expect(spawns.calls).toHaveLength(1);
     }, settle);
     // Nobody claims. The lease lapses without a frame; the waiter's timer notices.
-    await vi.waitFor(async () => {
-      expect(await commandStateOf(hub, id)).toBe("dispatching");
-      expect(hub.scheduler.pending()).toBeGreaterThanOrEqual(2);
-    }, settle);
-    hub.scheduler.advance(300_000);
-    await vi.waitFor(() => {
-      expect(spawns.calls).toHaveLength(2);
-    }, settle);
+    await waitForRedispatch(hub, id, spawns, 300_000);
     expect(hub.tokenOf(spawns.calls[0])).not.toBe(hub.tokenOf(spawns.calls[1]));
     const timeline = await timelineOf(hub, id);
     expect(timeline.map((event) => event.type)).toContain("dispatch-expired");
+
+    hub.scheduler.advance(3_600_000);
+    await expect(waiting).resolves.toMatchObject({ outcome: "timeout" });
+  });
+});
+
+describe("toolkit incident wait auto dispatch", () => {
+  test("auto provider resolves via Brim ranking and re-dispatch suffixes colliding worktree branches", async () => {
+    const hub = await newHub({
+      dispatchLeaseSeconds: 300,
+      takeoverProvider: "auto",
+    });
+    const incident = await hub.declare({ systems: ["storage"] });
+    const id = incident.identifier;
+    const occupiedPaths = new Set<string>();
+    const providers = ["codex", "antigravity"];
+    const spawns = fakeSpawns();
+    const waiter = agentActor("a");
+    const baseDeps = hub.deps(waiter, spawns.spawnerFor("a"));
+    const controller = new AbortController();
+    aborts.push(controller);
+    const waiting = waitForIncident(
+      {
+        ...baseDeps,
+        resolveAutoProvider: () =>
+          Promise.resolve(providers.shift() ?? "antigravity"),
+        worktreeCheck: {
+          pathExists: (worktreePath) => occupiedPaths.has(worktreePath),
+          branchExists: () => false,
+        },
+        spawner: async (request) => {
+          const outcome = await baseDeps.spawner(request);
+          if (outcome.ok) {
+            occupiedPaths.add(
+              path.join(
+                request.root,
+                request.branch.replaceAll(/[^\w.-]+/g, "-"),
+              ),
+            );
+          }
+          return outcome;
+        },
+      },
+      {
+        ref: id,
+        spawn: true,
+        timeoutMs: 3_600_000,
+        signal: controller.signal,
+      },
+    );
+    waiters.push(waiting);
+    await vi.waitFor(async () => {
+      expect(await affectedKeys(hub, id)).toHaveLength(1);
+    }, settle);
+
+    hub.scheduler.advance(GRACE_MS);
+    await vi.waitFor(() => {
+      expect(spawns.calls).toHaveLength(1);
+    }, settle);
+    expect(spawns.calls[0]?.request).toMatchObject({
+      provider: "codex",
+      branch: `incident/${id.toLowerCase()}`,
+    });
+
+    // Lease lapses while first worktree remains on disk -> re-dispatch uses -2 and next ranked provider.
+    await waitForRedispatch(hub, id, spawns, 300_000);
+    expect(spawns.calls[1]?.request).toMatchObject({
+      provider: "antigravity",
+      branch: `incident/${id.toLowerCase()}-2`,
+    });
+    const timeline = await timelineOf(hub, id);
+    expect(
+      timeline.some((event) => event.body?.includes("provider auto -> codex")),
+    ).toBe(true);
+    expect(
+      timeline.some((event) =>
+        event.body?.includes("provider auto -> antigravity"),
+      ),
+    ).toBe(true);
 
     hub.scheduler.advance(3_600_000);
     await expect(waiting).resolves.toMatchObject({ outcome: "timeout" });

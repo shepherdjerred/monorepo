@@ -168,7 +168,7 @@ describe("dispatch lease", () => {
   it("stores only the token hash and leases for the configured time", () => {
     const decision = leased();
     expect(decision.leaseExpiresAt).toEqual(minutes(20));
-    expect(decision.provider).toBe("claude-code");
+    expect(decision.provider).toBe("auto");
     expect(decision.transition.next).toMatchObject({
       commandState: "dispatching",
       dispatcherId: "other",

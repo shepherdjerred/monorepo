@@ -23,7 +23,7 @@ export const SETTINGS: IncidentsSettings = {
   takeoverGraceSeconds: 600,
   dispatchLeaseSeconds: 600,
   takeoverSpawnEnabled: true,
-  takeoverProvider: "claude-code",
+  takeoverProvider: "auto",
 };
 
 export function actor(

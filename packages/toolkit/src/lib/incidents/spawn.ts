@@ -4,6 +4,7 @@
  * makes that agent the commander. The message reaches downstream argv, so it
  * carries only a dispatch handle (see `dispatch-handles.ts`), never the token.
  */
+import { stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { IncidentDetail } from "@shepherdjerred/incidents/contract";
@@ -37,6 +38,77 @@ export type SpawnOutcome =
   | { readonly ok: false; readonly error: string };
 
 export type Spawner = (request: SpawnRequest) => Promise<SpawnOutcome>;
+
+export type WorktreeCollisionCheck = {
+  /** True when the candidate worktree directory already exists on disk. */
+  readonly pathExists: (worktreePath: string) => boolean | Promise<boolean>;
+  /** True when a local git branch ref already exists in the repository. */
+  readonly branchExists: (branch: string) => boolean | Promise<boolean>;
+};
+
+const MAX_BRANCH_ATTEMPTS = 99;
+
+/** Matches `herdr_new_worktree_core.ts` `slug`: slashes and punctuation become dashes. */
+export function worktreeSlug(branch: string): string {
+  return branch.replaceAll(/[^\w.-]+/g, "-").replaceAll(/^-+|-+$/g, "");
+}
+
+async function entryExists(target: string): Promise<boolean> {
+  try {
+    await stat(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Default collision check against the local filesystem and main git repo. */
+export function defaultWorktreeCollisionCheck(
+  repo: RepoLocation,
+): WorktreeCollisionCheck {
+  return {
+    pathExists: (worktreePath) => entryExists(worktreePath),
+    branchExists: async (branch) => {
+      if (!(await entryExists(repo.repoMain))) return false;
+      try {
+        const result = Bun.spawnSync(
+          ["git", "show-ref", "--verify", "--quiet", `refs/heads/${branch}`],
+          { cwd: repo.repoMain, stdout: "ignore", stderr: "ignore" },
+        );
+        return result.exitCode === 0;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
+/**
+ * Pick the first unused branch (`incident/<id>`, then `incident/<id>-2`,
+ * `incident/<id>-3`, ...) whose worktree path (`<repo.root>/<slug(branch)>`)
+ * and local branch ref do not already exist, so re-dispatch after a lapsed
+ * lease never collides with an earlier attempt's worktree.
+ */
+export async function chooseIncidentBranch(
+  identifier: string,
+  repo: RepoLocation,
+  check: WorktreeCollisionCheck = defaultWorktreeCollisionCheck(repo),
+): Promise<string> {
+  const base = `incident/${identifier.toLowerCase()}`;
+  for (let attempt = 1; attempt <= MAX_BRANCH_ATTEMPTS; attempt += 1) {
+    const candidate = attempt === 1 ? base : `${base}-${String(attempt)}`;
+    const worktreePath = path.join(repo.root, worktreeSlug(candidate));
+    if (
+      !(await check.pathExists(worktreePath)) &&
+      !(await check.branchExists(candidate))
+    ) {
+      return candidate;
+    }
+  }
+  throw new Error(
+    `No free worktree branch found for ${identifier} after ${String(MAX_BRANCH_ATTEMPTS)} attempts`,
+  );
+}
 
 /** The variable `herdr-new-worktree --request-env` reads its request from. */
 export const SPAWN_REQUEST_VARIABLE = "HERDR_WORKTREE_REQUEST";
@@ -145,6 +217,7 @@ export function spawnRequest(
     leaseExpiresAt: string;
     provider: string;
     machine?: string | null | undefined;
+    branch?: string | undefined;
   },
   repo: RepoLocation,
   hubUrl: string | null,
@@ -156,7 +229,7 @@ export function spawnRequest(
   );
   return {
     message: commanderMessage(incident, dispatch, hubUrl),
-    branch: `incident/${incident.identifier.toLowerCase()}`,
+    branch: dispatch.branch ?? `incident/${incident.identifier.toLowerCase()}`,
     title: `${incident.identifier}: ${incident.title.trim().slice(0, 60)}`,
     provider: dispatch.provider,
     machine,
