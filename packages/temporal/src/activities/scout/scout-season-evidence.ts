@@ -37,6 +37,7 @@ const MONTH_NAMES = [
 const MAX_SOURCE_CONTENT_LENGTH = 4_000_000;
 const SEASON_CONTEXT_PATTERN = /\b(?:act|patch|ranked|season)\b/u;
 const ALPHANUMERIC_PATTERN = /[a-z0-9]/u;
+const ISO_TIME_SUFFIX_PATTERN = /^t\d{2}:\d{2}/u;
 
 export function isSpecificSeasonSource(url: string): boolean {
   if (!URL.canParse(url)) return false;
@@ -143,11 +144,19 @@ function ordinalDay(day: number): string {
   }
 }
 
-function hasWordBoundary(text: string, start: number, length: number): boolean {
+function hasWordBoundary(
+  text: string,
+  start: number,
+  length: number,
+  allowIsoTimeSuffix: boolean,
+): boolean {
   const before = start > 0 ? text.charAt(start - 1) : "";
+  if (ALPHANUMERIC_PATTERN.test(before)) return false;
   const after = text.charAt(start + length);
   return (
-    !ALPHANUMERIC_PATTERN.test(before) && !ALPHANUMERIC_PATTERN.test(after)
+    !ALPHANUMERIC_PATTERN.test(after) ||
+    (allowIsoTimeSuffix &&
+      ISO_TIME_SUFFIX_PATTERN.test(text.slice(start + length)))
   );
 }
 
@@ -185,9 +194,10 @@ export function sourceContainsDate(content: string, date: string): boolean {
     ]),
   ];
   return variants.some((variant) => {
+    const isIsoDate = variant === date;
     let index = normalized.indexOf(variant);
     while (index >= 0) {
-      if (hasWordBoundary(normalized, index, variant.length)) {
+      if (hasWordBoundary(normalized, index, variant.length, isIsoDate)) {
         const context = normalized.slice(
           Math.max(0, index - 200),
           index + variant.length + 200,

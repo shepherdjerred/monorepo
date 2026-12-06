@@ -167,6 +167,21 @@ describe("sourceContainsDate", () => {
       sourceContainsDate("Season Act II ends 21st October 2026.", "2026-10-01"),
     ).toBe(false);
   });
+
+  it("matches ISO dates inside ISO timestamps while rejecting trailing digits or words", () => {
+    expect(
+      sourceContainsDate(
+        "Season Act II starts at 2026-10-07T11:00:00-07:00.",
+        "2026-10-07",
+      ),
+    ).toBe(true);
+    expect(
+      sourceContainsDate("Season Act II id 2026-10-071.", "2026-10-07"),
+    ).toBe(false);
+    expect(
+      sourceContainsDate("Season Act II tag 2026-10-07text.", "2026-10-07"),
+    ).toBe(false);
+  });
 });
 
 describe("unsupportedSeasonDates", () => {
