@@ -1,0 +1,18 @@
+{
+  "name": "iw4x-glitter-bots",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#src/*": "./src/*"
+  },
+  "scripts": {
+    "generate:mod": "bun run src/cli-generate.ts",
+    "bridge": "bun run src/cli-bridge.ts",
+    "expand": "bun run src/cli-expand.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "ai": "7.0.183",
+    "zod": "^4.4.3"
+  }
+}

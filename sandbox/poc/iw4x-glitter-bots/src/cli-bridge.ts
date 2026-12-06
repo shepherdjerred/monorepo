@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { requireCredentialsFor } from "@shepherdjerred/llm-runtime";
+import { requireCredentialsFor } from "../../../../packages/llm-runtime/src/index.ts";
 import {
   BRIDGE_MODEL_ID,
   createGlitterLlmRuntime,
