@@ -14,6 +14,7 @@ export function riotSourceFamily(url: string): "riot" | "wiki" | undefined {
       "www.leagueoflegends.com",
       "leagueoflegends.com",
       "support-leagueoflegends.riotgames.com",
+      "support.riotgames.com",
     ].includes(host)
   ) {
     return "riot";
