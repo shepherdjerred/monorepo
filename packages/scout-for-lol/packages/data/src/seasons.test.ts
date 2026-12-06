@@ -153,7 +153,7 @@ describe("seasons", () => {
     });
 
     test("returns no choices after every bundled season has ended", () => {
-      expect(getSeasonChoices(new Date("2027-01-07T00:00:00-08:00"))).toEqual(
+      expect(getSeasonChoices(new Date("2027-01-06T00:00:00-08:00"))).toEqual(
         [],
       );
     });
@@ -215,7 +215,7 @@ describe("seasons", () => {
     test("uses the published Worlds Act II schedule across PT daylight saving", () => {
       expect(getSeasonDates("2026_SEASON_3_ACT_2")).toEqual({
         startDate: new Date("2026-10-07T11:00:00-07:00"),
-        endDate: new Date("2027-01-06T23:59:59-08:00"),
+        endDate: new Date("2027-01-05T23:59:59-08:00"),
       });
     });
   });
@@ -252,7 +252,7 @@ describe("ranked splits", () => {
       id: "2026_SEASON_3",
       displayName: "2026 Season 3",
       startDate: new Date("2026-07-29T12:00:00-07:00"),
-      endDate: new Date("2027-01-06T23:59:59-08:00"),
+      endDate: new Date("2027-01-05T23:59:59-08:00"),
     });
   });
 
