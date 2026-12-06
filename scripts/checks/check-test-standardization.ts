@@ -101,18 +101,42 @@ function isInvalidNodeHostedVitestStep(
   );
 }
 
+const WORKFLOW_TEST_PACKAGES = new Set([
+  "@shepherdjerred/temporal",
+  "@scout-for-lol/temporal",
+]);
+
+function isWorkflowTargetPath(arg: string): boolean {
+  return (
+    (arg === "src/workflows" || arg.startsWith("src/workflows/")) &&
+    !arg.split("/").includes("..")
+  );
+}
+
 function isExpectedTemporalWorkflowStep(
   packageName: string,
   step: VitestTestStep,
 ): boolean {
-  return (
-    (packageName === "@shepherdjerred/temporal" ||
-      packageName === "@scout-for-lol/temporal") &&
-    step.args?.length === 2 &&
-    step.args[0] === "src/workflows" &&
-    step.args[1] === "--no-file-parallelism" &&
-    step.runtimeReason !== undefined
-  );
+  if (!WORKFLOW_TEST_PACKAGES.has(packageName)) return false;
+  if (step.runtimeReason === undefined) return false;
+  const args = step.args;
+  if (args === undefined || args.length === 0) return false;
+
+  let targetCount = 0;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === undefined) return false;
+    if (arg === "--no-file-parallelism") continue;
+    if (arg === "--exclude") {
+      const pattern = args[index + 1];
+      if (pattern === undefined || !isWorkflowTargetPath(pattern)) return false;
+      index += 1;
+      continue;
+    }
+    if (!isWorkflowTargetPath(arg)) return false;
+    targetCount += 1;
+  }
+  return targetCount > 0;
 }
 
 async function main(): Promise<void> {

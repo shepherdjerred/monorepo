@@ -25,11 +25,13 @@ describe("temporalWorkflowVitestNodeArgs", () => {
     const workflowsStep = manifest.steps.find(
       (step) => step.name === "workflows",
     );
-    expect(workflowsStep?.args).toContain("src/workflows");
-    expect(workflowsStep?.args).not.toContain("--no-file-parallelism");
-    expect(workflowsStep?.args).not.toContain(
-      "src/workflows/agent-task.test.ts",
-    );
+    expect(workflowsStep?.args).toEqual([
+      "src/workflows",
+      "--exclude",
+      "src/workflows/media/retention.test.ts",
+      "--exclude",
+      "src/workflows/media/movie-editions/retention.test.ts",
+    ]);
     const retentionStep = manifest.steps.find(
       (step) => step.name === "workflows-retention",
     );

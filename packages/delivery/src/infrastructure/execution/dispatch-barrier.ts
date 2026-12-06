@@ -18,6 +18,7 @@ import {
 // Already-submitted preclaims retry every 30 seconds. Give the selected
 // request three chances to poll, and never renew the window from a claim.
 const ORDINARY_TURN_MS = 90_000;
+const MAX_ORDINARY_TURN_WAVE = 4;
 const ORDINARY_KINDS = [
   "deploy",
   "promote",
@@ -237,10 +238,11 @@ async function findOrdinaryTurnWave(
   const startedInTurn = await tx.deployment.count({
     where: { ...ORDINARY, startedAt: { gte: boundary } },
   });
-  if (startedInTurn >= concurrency) return null;
+  const turnLimit = Math.min(concurrency, MAX_ORDINARY_TURN_WAVE);
+  if (startedInTurn >= turnLimit) return null;
   const running = await tx.deployment.count({ where: { status: "running" } });
   const remainingSlots = Math.min(
-    concurrency - startedInTurn,
+    turnLimit - startedInTurn,
     concurrency - running,
   );
   if (remainingSlots <= 0) return null;

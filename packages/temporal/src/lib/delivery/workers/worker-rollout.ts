@@ -250,9 +250,13 @@ export async function prepareDeliveryWorkerRollout(
   // Retained-history replay is namespace-independent: every route shares one
   // run. Nothing here or below changes routing.
   await runWorkerDeploymentReplayProofs(options, runners.candidate);
-  const plans = await Promise.all(
+  const routeResults = await Promise.allSettled(
     routes.map((route) => prepareRoute(detail, route, runners)),
   );
+  const plans = routeResults.map((result) => {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  });
   const primary = plans[0];
   if (primary === undefined)
     throw new Error("Worker rollout has no served namespaces");
