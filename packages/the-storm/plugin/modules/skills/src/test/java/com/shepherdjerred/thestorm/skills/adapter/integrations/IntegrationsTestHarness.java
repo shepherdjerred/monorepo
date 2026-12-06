@@ -1,0 +1,245 @@
+package com.shepherdjerred.thestorm.skills.adapter.integrations;
+
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
+import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.skills.adapter.paper.AbilityManager;
+import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
+import com.shepherdjerred.thestorm.skills.adapter.paper.SkillsPaper;
+import com.shepherdjerred.thestorm.skills.app.BlockMove;
+import com.shepherdjerred.thestorm.skills.app.BlockPosition;
+import com.shepherdjerred.thestorm.skills.app.RankedSkillPlayer;
+import com.shepherdjerred.thestorm.skills.app.SkillLevels;
+import com.shepherdjerred.thestorm.skills.app.SkillLoadoutStore;
+import com.shepherdjerred.thestorm.skills.app.SkillPreferencesStore;
+import com.shepherdjerred.thestorm.skills.app.SkillProgress;
+import com.shepherdjerred.thestorm.skills.app.SkillSignals;
+import com.shepherdjerred.thestorm.skills.domain.Experience;
+import com.shepherdjerred.thestorm.skills.domain.Skill;
+import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
+import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
+import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.random.RandomGenerator;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+/** Shared MockBukkit fixture for cross-module skills integration tests. */
+final class IntegrationsTestHarness implements AutoCloseable {
+
+  final ServerMock server;
+  final StormDatabase database;
+  final MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+  final SealedWorlds sealed = new SealedWorlds();
+  final RecordingLevels levels = new RecordingLevels();
+  final InMemoryLoadoutStore loadouts = new InMemoryLoadoutStore();
+  final InMemoryPreferencesStore preferences = new InMemoryPreferencesStore();
+  final SkillSignals signals = new SkillSignals();
+  final ModuleContext context;
+  final SkillRuntime runtime;
+  final AbilityManager abilities;
+
+  IntegrationsTestHarness(Path directory) {
+    this.server = MockBukkit.mock();
+    this.server.addSimpleWorld("world");
+    var plugin = MockBukkit.createMockPlugin("TheStorm");
+    this.database = StormDatabase.open(directory.resolve("t.db"));
+    var services = new Services();
+    services.provide(SealedWorlds.class, sealed);
+    services.provide(SkillLevels.class, levels);
+    services.provide(SkillLoadoutStore.class, loadouts);
+    services.provide(SkillPreferencesStore.class, preferences);
+    this.context =
+        new ModuleContext(
+            plugin,
+            plugin.getLifecycleManager(),
+            new PaperScheduler(plugin),
+            new DirectComputePool(),
+            database,
+            services,
+            directory,
+            clock,
+            RandomGenerator.getDefault(),
+            plugin.getComponentLogger(),
+            ProductAnalytics.disabled());
+    this.runtime =
+        SkillsPaper.installListeners(context, levels, SkillsConfig.defaults(), signals::publish);
+    this.abilities = services.require(AbilityManager.class);
+  }
+
+  PlayerMock playerIn(World world, String name) {
+    var player = server.addPlayer(name);
+    player.setGameMode(GameMode.SURVIVAL);
+    player.teleport(new Location(world, 0.5, 5, 0.5));
+    return player;
+  }
+
+  void setLevel(PlayerMock player, Skill skill, int level) {
+    var existing = new EnumMap<Skill, Long>(Skill.class);
+    existing.putAll(
+        levels.stored.getOrDefault(player.getUniqueId(), new SkillProgress(Map.of())).experience());
+    existing.put(skill, Experience.required(level));
+    levels.stored.put(player.getUniqueId(), new SkillProgress(existing));
+    runtime.awardUnfiltered(player.getUniqueId(), player.getName(), skill, 1);
+    server.getScheduler().performTicks(1);
+    levels.awards.clear();
+  }
+
+  @Override
+  public void close() {
+    MockBukkit.unmock();
+    database.close();
+  }
+
+  static final class MutableClock implements InstantSource {
+    private Instant now;
+
+    MutableClock(Instant initial) {
+      this.now = initial;
+    }
+
+    @Override
+    public Instant instant() {
+      return now;
+    }
+
+    void advanceSeconds(long seconds) {
+      now = now.plusSeconds(seconds);
+    }
+  }
+
+  static final class RecordingLevels implements SkillLevels {
+
+    final List<String> awards = new ArrayList<>();
+    final Map<UUID, SkillProgress> stored = new HashMap<>();
+
+    @Override
+    public CompletableFuture<SkillProgress> progress(UUID playerId) {
+      return CompletableFuture.completedFuture(
+          stored.getOrDefault(playerId, new SkillProgress(Map.of())));
+    }
+
+    @Override
+    public CompletableFuture<Map<UUID, SkillProgress>> progressForAll(Collection<UUID> playerIds) {
+      var result = new HashMap<UUID, SkillProgress>();
+      for (var id : playerIds) {
+        result.put(id, stored.getOrDefault(id, new SkillProgress(Map.of())));
+      }
+      return CompletableFuture.completedFuture(Map.copyOf(result));
+    }
+
+    @Override
+    public CompletableFuture<List<RankedSkillPlayer>> top(int limit) {
+      return CompletableFuture.completedFuture(List.of());
+    }
+
+    @Override
+    public CompletableFuture<List<RankedSkillPlayer>> topBySkill(Skill skill, int limit) {
+      return CompletableFuture.completedFuture(List.of());
+    }
+
+    @Override
+    public CompletableFuture<SkillProgress> award(
+        UUID playerId, String name, Skill skill, int experience) {
+      awards.add(name + ":" + skill + ":" + experience);
+      var current = stored.getOrDefault(playerId, new SkillProgress(Map.of()));
+      var next = new EnumMap<Skill, Long>(Skill.class);
+      next.putAll(current.experience());
+      next.merge(skill, (long) experience, Long::sum);
+      var updated = new SkillProgress(next);
+      stored.put(playerId, updated);
+      return CompletableFuture.completedFuture(updated);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> markPlaced(BlockPosition position) {
+      return CompletableFuture.completedFuture(false);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> wasPlacedAndForget(BlockPosition position) {
+      return CompletableFuture.completedFuture(false);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> movePlaced(List<BlockMove> moves) {
+      return CompletableFuture.completedFuture(false);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> growPlacedTree(
+        List<BlockPosition> starters, List<BlockPosition> generated) {
+      return CompletableFuture.completedFuture(false);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> launchFalling(BlockPosition source, UUID entityId) {
+      return CompletableFuture.completedFuture(false);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> landFalling(UUID entityId, BlockPosition destination) {
+      return CompletableFuture.completedFuture(false);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> forgetFalling(UUID entityId) {
+      return CompletableFuture.completedFuture(false);
+    }
+  }
+
+  static final class InMemoryLoadoutStore implements SkillLoadoutStore {
+    private final Map<UUID, Map<Skill, SkillLoadout>> data = new HashMap<>();
+
+    @Override
+    public CompletableFuture<SkillLoadout> get(UUID playerId, Skill skill) {
+      return CompletableFuture.completedFuture(
+          data.getOrDefault(playerId, Map.of()).getOrDefault(skill, SkillLoadout.empty()));
+    }
+
+    @Override
+    public CompletableFuture<Map<Skill, SkillLoadout>> getAll(UUID playerId) {
+      return CompletableFuture.completedFuture(Map.copyOf(data.getOrDefault(playerId, Map.of())));
+    }
+
+    @Override
+    public CompletableFuture<SkillLoadout> save(UUID playerId, Skill skill, SkillLoadout loadout) {
+      data.computeIfAbsent(playerId, _ -> new EnumMap<>(Skill.class)).put(skill, loadout);
+      return CompletableFuture.completedFuture(loadout);
+    }
+  }
+
+  static final class InMemoryPreferencesStore implements SkillPreferencesStore {
+    private final Map<UUID, SkillPreferences> data = new HashMap<>();
+
+    @Override
+    public CompletableFuture<SkillPreferences> get(UUID playerId) {
+      return CompletableFuture.completedFuture(
+          data.getOrDefault(playerId, SkillPreferences.defaults()));
+    }
+
+    @Override
+    public CompletableFuture<SkillPreferences> save(UUID playerId, SkillPreferences preferences) {
+      data.put(playerId, preferences);
+      return CompletableFuture.completedFuture(preferences);
+    }
+  }
+}
