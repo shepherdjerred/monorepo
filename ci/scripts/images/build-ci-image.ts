@@ -3,6 +3,7 @@ import {
   builtImageDigest,
   ciImageBuildCommand,
   ciImageDefinition,
+  ciImageSourceCommit,
   ciImageSourceFingerprint,
   type CiImageCandidate,
 } from "./build-ci-image-core.ts";
@@ -54,10 +55,10 @@ if (import.meta.main) {
       throw new Error(`Unknown argument ${flag ?? ""}`);
     }
   }
-  const sourceCommit = Bun.env["CI_COMMIT_SHA"];
-  if (sourceCommit === undefined || !/^[\da-f]{40}$/.test(sourceCommit)) {
-    throw new Error("CI_COMMIT_SHA must be a full lowercase commit SHA");
-  }
+  const head = await execute(["git", "rev-parse", "--verify", "HEAD^{commit}"]);
+  if (head.exitCode !== 0)
+    throw new Error("Could not read CI image checkout HEAD");
+  const sourceCommit = ciImageSourceCommit(Bun.env, head.stdout.trim());
   const rawBuildNumber = Bun.env["CI_RELEASE_NUMBER"];
   const buildNumber = Number(rawBuildNumber);
   if (!Number.isSafeInteger(buildNumber) || buildNumber <= 0) {

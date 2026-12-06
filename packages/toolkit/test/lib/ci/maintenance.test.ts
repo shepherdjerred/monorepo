@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { maintenanceKind, maintenanceSource } from "#lib/ci/maintenance.ts";
+import {
+  maintenanceKind,
+  maintenanceSource,
+  maintenanceSources,
+} from "#lib/ci/maintenance.ts";
+import { WoodpeckerPipelineSchema } from "#lib/woodpecker/ci.ts";
 import { ciFixture } from "./fixtures.ts";
 
 test.each([
@@ -44,4 +49,55 @@ test("normal manual recovery stays a verification pipeline", () => {
   pipeline.event = "manual";
   pipeline.branch = "main";
   expect(maintenanceKind(pipeline)).toBeNull();
+});
+
+test("reports the requested maintenance source separately from the pipeline tip", () => {
+  const fixture = ciFixture().pipeline;
+  if (fixture === null) throw new Error("Missing fixture");
+  const selected = "a".repeat(40);
+  const pipelineTip = "b".repeat(40);
+  const pipeline = WoodpeckerPipelineSchema.parse({
+    ...fixture,
+    commit: pipelineTip,
+    variables: { CI_MAINTENANCE_SOURCE: selected, UNRELATED: "not exposed" },
+  });
+  expect(maintenanceSources(pipeline)).toEqual({
+    source: selected,
+    requestedSource: selected,
+    pipelineCommit: pipelineTip,
+    sourceIssue: null,
+  });
+  expect(pipeline.variables).toEqual({
+    CI_MAINTENANCE_SOURCE: selected,
+    UNRELATED: "not exposed",
+  });
+  expect(maintenanceSources({ ...pipeline, variables: undefined })).toEqual({
+    source: pipelineTip,
+    requestedSource: null,
+    pipelineCommit: pipelineTip,
+    sourceIssue: null,
+  });
+  const malformed = WoodpeckerPipelineSchema.parse({
+    ...fixture,
+    commit: pipelineTip,
+    variables: { CI_MAINTENANCE_SOURCE: "malformed-source" },
+  });
+  expect(maintenanceSources(malformed)).toEqual({
+    source: null,
+    requestedSource: null,
+    pipelineCommit: pipelineTip,
+    sourceIssue: "invalid maintenance source",
+  });
+  const superseded = {
+    ...pipeline,
+    event: "manual",
+    branch: "main",
+    workflows: [{ name: "maintenance-superseded", state: "success" }],
+  };
+  expect(maintenanceSources(superseded)).toEqual({
+    source: pipelineTip,
+    requestedSource: selected,
+    pipelineCommit: pipelineTip,
+    sourceIssue: null,
+  });
 });
