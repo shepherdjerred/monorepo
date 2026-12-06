@@ -4078,6 +4078,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-host-presence-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-discord",
+      "purpose": "Enable waking-hours host presence, LLM first-session Global welcomes, and Discord DM relay for XiguaJerred.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "temporal-code-review-enabled",
       "owner": "temporal",
       "namespace": "temporal",

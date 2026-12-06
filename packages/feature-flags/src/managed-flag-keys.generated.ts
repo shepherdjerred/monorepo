@@ -447,6 +447,7 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-rwf-bomb-effects-enabled",
   "the-storm-rwf-stats-enabled",
   "the-storm-stats-export-enabled",
+  "the-storm-host-presence-enabled",
 ] as const;
 
 export type TheStormBooleanFlagKey =
