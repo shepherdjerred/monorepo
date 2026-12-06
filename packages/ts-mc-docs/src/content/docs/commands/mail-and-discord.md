@@ -7,6 +7,7 @@ description: Send mail and link your Discord account.
 | ------------------------------------- | ------------------------------------------------------------- |
 | `/mail`                               | Open your mail.                                               |
 | `/mail claim <id> <option>`           | Claim a reward delivery using the choices shown in your mail. |
+| `/discord`                            | Show The Storm's Discord invite and linking instructions.     |
 | `/discord link <code>`                | Complete account linking with a code from Discord.            |
 | `/discord unlink`                     | Unlink your account.                                          |
 | `/discord dms on`, `/discord dms off` | Change Discord DM notifications.                              |

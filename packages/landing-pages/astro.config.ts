@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import sitemap from "@astrojs/sitemap";
 import { defineConfig, fontProviders } from "astro/config";
+import discordInvites from "../the-storm/promotion/discord-invites.json" with { type: "json" };
 import { server } from "./src/items/the-storm/server.ts";
 
 // The Storm page repeats facts that live in other packages without a shared
@@ -15,10 +16,26 @@ requireInSource(
   `VERSION=${server.java.serverVersion} `,
   "The Storm Java version",
 );
+const surfaceInvites = [
+  server.discord.landing,
+  server.discord.about,
+  discordInvites.surfaces.docs.url,
+];
+for (const url of surfaceInvites) {
+  if (!/^https:\/\/discord\.gg\/[a-z0-9-]+$/iu.test(url))
+    throw new Error(`Invalid The Storm Discord invite URL: ${url}`);
+}
+if (new Set(surfaceInvites).size !== surfaceInvites.length)
+  throw new Error("The Storm web surfaces must use distinct Discord invites");
 requireInSource(
   "../ts-mc-docs/astro.config.ts",
-  `href: "${server.discord}"`,
-  "The Storm Discord invite",
+  "discordInvites.surfaces.docs.url",
+  "The Storm docs Discord invite wiring",
+);
+requireInSource(
+  "../ts-mc-docs/src/content/docs/discord.md",
+  discordInvites.surfaces.docs.url,
+  "The Storm docs Discord invite link",
 );
 
 for (const dns of [

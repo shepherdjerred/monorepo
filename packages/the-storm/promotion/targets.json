@@ -12,7 +12,8 @@
       "action": "bump",
       "content": "directory",
       "minimumIntervalSeconds": 86400,
-      "notes": "Use the existing listing's native Bump Submission control, historically located inside Edit Page → Update Log. Opening the existing owner's editor and inspecting its Update Log tab is read-only navigation permitted in preview; do not treat seeing Edit Page alone as proof that bumping is unavailable. In preview locate the actual bump control without clicking it. Preserve copy, gallery and update history; never save edits or submit an update as a substitute bump. For receipt verification and read-only reconciliation, use the persistent post-bump Update Log confirmation, such as the new text that this submission was updated or bumped today. The success toast disappears before independent readback; avoid a timer value that changes during verification. Reconciliation must only inspect and settle the original occurrence, never bump again."
+      "notes": "Use the existing listing's native Bump Submission control, historically located inside Edit Page → Update Log. Opening the existing owner's editor and inspecting its Update Log tab is read-only navigation permitted in preview; do not treat seeing Edit Page alone as proof that bumping is unavailable. In preview locate the actual bump control without clicking it. Preserve copy, gallery and update history; never save edits or submit an update as a substitute bump. For receipt verification and read-only reconciliation, use the persistent post-bump Update Log confirmation, such as the new text that this submission was updated or bumped today. The success toast disappears before independent readback; avoid a timer value that changes during verification. Reconciliation must only inspect and settle the original occurrence, never bump again.",
+      "discordInviteSurface": "pmc"
     },
     {
       "id": "minecraft-mp",
@@ -24,7 +25,8 @@
       "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Append the approved substantive update to the existing listing description when relevant. Preserve listing identity, prior copy, images and other fields."
+      "notes": "Append the approved substantive update to the existing listing description when relevant. Preserve listing identity, prior copy, images and other fields.",
+      "discordInviteSurface": "minecraft-mp"
     },
     {
       "id": "minecraft-server-list",
@@ -36,7 +38,8 @@
       "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Two-hyphen domain. Append the approved substantive update to the existing listing description when relevant. Preserve copy and other fields."
+      "notes": "Two-hyphen domain. Append the approved substantive update to the existing listing description when relevant. Preserve copy and other fields.",
+      "discordInviteSurface": "minecraft-server-list"
     },
     {
       "id": "minecraftservers",
@@ -48,7 +51,8 @@
       "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Use Edit for the existing RiotShielder listing. Append the approved relevant update to the description and preserve listing history, copy and other fields."
+      "notes": "Use Edit for the existing RiotShielder listing. Append the approved relevant update to the description and preserve listing history, copy and other fields.",
+      "discordInviteSurface": "minecraftservers"
     },
     {
       "id": "topg",
@@ -60,7 +64,8 @@
       "action": "news",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Add the approved substantive news as a changelog entry on the existing listing. Preserve the existing listing and changelog history."
+      "notes": "Add the approved substantive news as a changelog entry on the existing listing. Preserve the existing listing and changelog history.",
+      "discordInviteSurface": "topg"
     },
     {
       "id": "minecraft-buzz",
@@ -72,7 +77,8 @@
       "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Use Edit on listing 24920. Append the approved relevant update to the description and preserve the rest of the listing."
+      "notes": "Use Edit on listing 24920. Append the approved relevant update to the description and preserve the rest of the listing.",
+      "discordInviteSurface": "minecraft-buzz"
     },
     {
       "id": "minecraft-serverlist",
@@ -84,7 +90,8 @@
       "action": "bump",
       "content": "directory",
       "minimumIntervalSeconds": 21600,
-      "notes": "One-hyphen domain. Native dashboard bump; free account minimum six hours."
+      "notes": "One-hyphen domain. Native dashboard bump; free account minimum six hours.",
+      "discordInviteSurface": "minecraft-serverlist"
     },
     {
       "id": "minecraftserver-buzz",
@@ -96,7 +103,8 @@
       "action": "bump",
       "content": "directory",
       "minimumIntervalSeconds": 86400,
-      "notes": "Use Bump server on the existing approved listing and report its response. Use a 24-hour operational minimum and honor any longer native cooldown."
+      "notes": "Use Bump server on the existing approved listing and report its response. Use a 24-hour operational minimum and honor any longer native cooldown.",
+      "discordInviteSurface": "minecraftserver-buzz"
     },
     {
       "id": "minebrowse",
@@ -108,7 +116,8 @@
       "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Confirm owner edit access to the existing listing. Append the approved relevant update to the description while preserving prior content and other fields."
+      "notes": "Confirm owner edit access to the existing listing. Append the approved relevant update to the description while preserving prior content and other fields.",
+      "discordInviteSurface": "minebrowse"
     },
     {
       "id": "pmc-forum",
@@ -120,7 +129,8 @@
       "action": "news",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Reply once with an approved substantive news update in this existing thread. Preserve the original post and thread; a routine bump-only reply is out of scope."
+      "notes": "Reply once with an approved substantive news update in this existing thread. Preserve the original post and thread; a routine bump-only reply is out of scope.",
+      "discordInviteSurface": "pmc"
     },
     {
       "id": "reddit-mcservers",
@@ -255,7 +265,8 @@
         "guildId": "1002626712321921074",
         "channelId": "1137725670491947069",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-mcadverts"
     },
     {
       "id": "discord-lfg-fast",
@@ -272,7 +283,8 @@
         "guildId": "877714016351453184",
         "channelId": "1054901030644617327",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-find-forum",
@@ -289,7 +301,8 @@
         "guildId": "1088178322070065193",
         "channelId": "1560702451550519488",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg-find-forum"
     },
     {
       "id": "discord-lfg-6-hour",
@@ -306,7 +319,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061826526913507429",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-2-hour",
@@ -323,7 +337,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061826335317696552",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-1-hour",
@@ -340,7 +355,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061826190190587925",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-bedrock",
@@ -357,7 +373,8 @@
         "guildId": "877714016351453184",
         "channelId": "878037115403902986",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-java",
@@ -374,7 +391,8 @@
         "guildId": "877714016351453184",
         "channelId": "877718073858199592",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-smp",
@@ -391,7 +409,8 @@
         "guildId": "877714016351453184",
         "channelId": "877718112919781417",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-advertisement-forum",
@@ -408,7 +427,8 @@
         "guildId": "993668335642349579",
         "channelId": "1560703712056443081",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-advertisement-forum"
     },
     {
       "id": "discord-lfg-5-minute",
@@ -425,7 +445,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061825536449593365",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-15-minute",
@@ -442,7 +463,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061825928155643908",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-30-minute",
@@ -459,7 +481,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061826016345071636",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "reddit-minecraftservers",
@@ -495,7 +518,8 @@
       "action": "bump",
       "content": "directory",
       "minimumIntervalSeconds": 86400,
-      "notes": "Use the existing showcase thread native bump once. Never add a bump-only reply. Numeric site cooldown is unconfirmed; report the actual response."
+      "notes": "Use the existing showcase thread native bump once. Never add a bump-only reply. Numeric site cooldown is unconfirmed; report the actual response.",
+      "discordInviteSurface": "builtbybit"
     },
     {
       "id": "minecraft-forum",
@@ -507,7 +531,8 @@
       "action": "news",
       "content": "directory",
       "minimumIntervalSeconds": 86400,
-      "notes": "Reply once with the approved substantive news on the existing thread. Preserve the original post; a routine bump-only reply is out of scope."
+      "notes": "Reply once with the approved substantive news on the existing thread. Preserve the original post; a routine bump-only reply is out of scope.",
+      "discordInviteSurface": "minecraft-forum"
     },
     {
       "id": "realm-explorer",
@@ -519,7 +544,8 @@
       "action": "inspect",
       "content": "directory",
       "minimumIntervalSeconds": 86400,
-      "notes": "Inspect the verified public listing. Qualify owner editor access before assigning substantive updates."
+      "notes": "Inspect the verified public listing. Qualify owner editor access before assigning substantive updates.",
+      "discordInviteSurface": "realm-explorer"
     },
     {
       "id": "discord-level-ads",

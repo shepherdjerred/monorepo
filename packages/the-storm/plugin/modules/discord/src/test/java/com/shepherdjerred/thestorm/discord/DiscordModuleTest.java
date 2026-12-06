@@ -20,6 +20,7 @@ final class DiscordModuleTest {
       new DiscordConfig(
           "DISCORD_BOT_TOKEN",
           "DISCORD_CHANNEL_ID",
+          "https://discord.gg/JWwcwpfHhq",
           "Awake",
           "D",
           200,

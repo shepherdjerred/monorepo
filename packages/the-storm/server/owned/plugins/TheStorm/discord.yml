@@ -8,6 +8,10 @@
 tokenEnv: DISCORD_BOT_TOKEN
 channelEnv: DISCORD_CHANNEL_ID
 
+# The permanent Discord invite shown by /discord in game (in-game surface in
+# packages/the-storm/promotion/discord-invites.json).
+inviteUrl: "https://discord.gg/JWwcwpfHhq"
+
 # The bot's custom status while nobody is online and no game runs; otherwise
 # it shows the player count and running games. The bot is online only while
 # the server is awake, so Discord messages sent while it sleeps are not

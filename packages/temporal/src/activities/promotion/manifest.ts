@@ -1,11 +1,19 @@
 import manifest from "@shepherdjerred/the-storm/promotion/targets.json" with { type: "json" };
 import {
+  renderDirectoryCopy,
+  resolveTargetDiscordInvite,
+} from "#activities/promotion/publication/approved-copy.ts";
+import {
   PromotionManifestSchema,
   type PromotionTarget,
 } from "#shared/promotion/model.ts";
 import { z } from "zod/v4";
 
 export const promotionManifest = PromotionManifestSchema.parse(manifest);
+for (const target of promotionManifest.targets) {
+  if (target.discordInviteSurface !== undefined)
+    resolveTargetDiscordInvite(target);
+}
 
 export function promotionTarget(id: string): PromotionTarget {
   const target = promotionManifest.targets.find((item) => item.id === id);
@@ -25,10 +33,14 @@ export async function promotionContent(
       ? ["directory-description.txt", "short-descriptions.txt"]
       : [`${target.content}.md`, "reddit-titles.txt"];
   const content = await Promise.all(
-    files.map(
-      async (file) =>
-        `${file}:\n${await Bun.file(new URL(`copy/${file}`, root)).text()}`,
-    ),
+    files.map(async (file) => {
+      const raw = await Bun.file(new URL(`copy/${file}`, root)).text();
+      const rendered =
+        file === "directory-description.txt"
+          ? renderDirectoryCopy(raw, target)
+          : raw;
+      return `${file}:\n${rendered}`;
+    }),
   );
   let title = target.title;
   if (title === undefined && target.content !== "directory") {

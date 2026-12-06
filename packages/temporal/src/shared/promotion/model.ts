@@ -46,6 +46,10 @@ export const PromotionTargetSchema = z.strictObject({
     "pending",
   ]),
   content: z.enum(["directory", "reddit-mcservers", "reddit-minecraftserver"]),
+  discordInviteSurface: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
   title: z.string().min(1).optional(),
   minimumIntervalSeconds: z.number().int().nonnegative(),
   notes: z.string().min(1),
@@ -94,6 +98,14 @@ function assertDiscordAssignment(
     context.addIssue({
       code: "custom",
       message: `${target.id}: Discord assignment does not match its URL`,
+    });
+  if (
+    target.discord.slash === undefined &&
+    target.discordInviteSurface === undefined
+  )
+    context.addIssue({
+      code: "custom",
+      message: `${target.id}: Discord outreach target requires discordInviteSurface`,
     });
 }
 

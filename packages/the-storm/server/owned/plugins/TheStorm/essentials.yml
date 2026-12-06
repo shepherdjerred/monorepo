@@ -140,8 +140,10 @@ kits:
               /graves: lost gear
               /ticket <message>: help
 
-              Guide and Discord:
+              Guide:
               <click:open_url:'https://docs.ts-mc.net/'>docs.ts-mc.net</click>
+              Discord (/discord):
+              <click:open_url:'https://discord.gg/JWwcwpfHhq'>discord.gg/JWwcwpfHhq</click>
 
               /guide reopens this book.
 

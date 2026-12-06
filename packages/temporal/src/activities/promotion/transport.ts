@@ -183,7 +183,7 @@ export function promotionTransport(input: {
       socket: promotionRequiredEnv("PROMOTION_DISCORD_SOCKET"),
       journal,
       maxCalls: input.maxSteps,
-      approvedMessages: approvedDiscordCopy(),
+      approvedMessages: approvedDiscordCopy(input.target),
       saveEvidence,
     });
     discordTransport = discord;
@@ -201,7 +201,9 @@ export function promotionTransport(input: {
           );
         }
         return {
-          "approved-messages.json": JSON.stringify(await approvedDiscordCopy()),
+          "approved-messages.json": JSON.stringify(
+            await approvedDiscordCopy(input.target),
+          ),
           "discord-context.json": JSON.stringify(
             await discord.inspect(),
             null,

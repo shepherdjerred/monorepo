@@ -4,6 +4,7 @@ import { defineConfig } from "astro/config";
 import { writeFile } from "node:fs/promises";
 import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { renderCard } from "@shepherdjerred/storm-theme/render";
+import discordInvites from "../the-storm/promotion/discord-invites.json" with { type: "json" };
 import { createAstroCacheDir } from "./src/astro-cache.mjs";
 
 export default defineConfig({
@@ -352,7 +353,7 @@ export default defineConfig({
           label: "The Storm on GitHub",
         },
         {
-          href: "https://discord.gg/TvTCcWnYUT",
+          href: discordInvites.surfaces.docs.url,
           icon: "discord",
           label: "The Storm Discord",
         },

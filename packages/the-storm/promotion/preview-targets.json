@@ -39,7 +39,8 @@
         "guildId": "1002626712321921074",
         "channelId": "1137725670491947069",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-mcadverts"
     },
     {
       "id": "discord-lfg-fast",
@@ -56,7 +57,8 @@
         "guildId": "877714016351453184",
         "channelId": "1054901030644617327",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-find-forum",
@@ -73,7 +75,8 @@
         "guildId": "1088178322070065193",
         "channelId": "1560702451550519488",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg-find-forum"
     },
     {
       "id": "discord-lfg-6-hour",
@@ -90,7 +93,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061826526913507429",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-2-hour",
@@ -107,7 +111,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061826335317696552",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-1-hour",
@@ -124,7 +129,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061826190190587925",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-bedrock",
@@ -141,7 +147,8 @@
         "guildId": "877714016351453184",
         "channelId": "878037115403902986",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-java",
@@ -158,7 +165,8 @@
         "guildId": "877714016351453184",
         "channelId": "877718073858199592",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-smp",
@@ -175,7 +183,8 @@
         "guildId": "877714016351453184",
         "channelId": "877718112919781417",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-advertisement-forum",
@@ -192,7 +201,8 @@
         "guildId": "993668335642349579",
         "channelId": "1560703712056443081",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-advertisement-forum"
     },
     {
       "id": "discord-lfg-5-minute",
@@ -209,7 +219,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061825536449593365",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-15-minute",
@@ -226,7 +237,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061825928155643908",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     },
     {
       "id": "discord-lfg-30-minute",
@@ -243,7 +255,8 @@
         "guildId": "877714016351453184",
         "channelId": "1061826016345071636",
         "username": "the.storm.mc"
-      }
+      },
+      "discordInviteSurface": "discord-lfg"
     }
   ]
 }

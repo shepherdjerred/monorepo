@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "guildId": "1043751242649829436",
+  "defaultChannelId": "1043751242649829439",
+  "legacy": {
+    "code": "TvTCcWnYUT",
+    "url": "https://discord.gg/TvTCcWnYUT",
+    "note": "Original shared invite kept active for historical posts and bookmarks."
+  },
+  "surfaces": {
+    "landing-paid": {
+      "code": "FvDd92m4Hv",
+      "url": "https://discord.gg/FvDd92m4Hv",
+      "category": "web",
+      "description": "Paid landing page (public.ts-mc.net/the-storm/, Pinterest ads)"
+    },
+    "join-page": {
+      "code": "tyFX3CxZhW",
+      "url": "https://discord.gg/tyFX3CxZhW",
+      "category": "web",
+      "description": "Join/about hub page (join.ts-mc.net, linked from Reddit)"
+    },
+    "docs": {
+      "code": "q9z6m5Pfj7",
+      "url": "https://discord.gg/q9z6m5Pfj7",
+      "category": "web",
+      "description": "Player guide (docs.ts-mc.net header and /discord/ page)"
+    },
+    "forum": {
+      "code": "2vb6BpeZ37",
+      "url": "https://discord.gg/2vb6BpeZ37",
+      "category": "web",
+      "description": "Community forum homepage Discord button (ts-mc.net)"
+    },
+    "in-game": {
+      "code": "JWwcwpfHhq",
+      "url": "https://discord.gg/JWwcwpfHhq",
+      "category": "in-game",
+      "description": "Paper plugin /discord command and /guide welcome book"
+    },
+    "discord-mcadverts": {
+      "code": "C5wB8HSJqT",
+      "url": "https://discord.gg/C5wB8HSJqT",
+      "category": "discord-outreach",
+      "description": "MCAdverts #server outreach channel"
+    },
+    "discord-lfg": {
+      "code": "czDPWdeMyJ",
+      "url": "https://discord.gg/czDPWdeMyJ",
+      "category": "discord-outreach",
+      "description": "Minecraft LFG guild timed and category channels"
+    },
+    "discord-lfg-find-forum": {
+      "code": "FpgDe7HApa",
+      "url": "https://discord.gg/FpgDe7HApa",
+      "category": "discord-outreach",
+      "description": "Minecraft LFG Advertise & Find Servers forum thread"
+    },
+    "discord-advertisement-forum": {
+      "code": "qKYUz7RwnN",
+      "url": "https://discord.gg/qKYUz7RwnN",
+      "category": "discord-outreach",
+      "description": "Minecraft Advertisement forum thread"
+    },
+    "pmc": {
+      "code": "kH6TMpzNWu",
+      "url": "https://discord.gg/kH6TMpzNWu",
+      "category": "directory",
+      "description": "Planet Minecraft server listing and forum thread"
+    },
+    "minecraft-mp": {
+      "code": "NQgtPCzUvJ",
+      "url": "https://discord.gg/NQgtPCzUvJ",
+      "category": "directory",
+      "description": "Minecraft-MP server directory listing"
+    },
+    "minecraft-server-list": {
+      "code": "juA6Pq5WZN",
+      "url": "https://discord.gg/juA6Pq5WZN",
+      "category": "directory",
+      "description": "Minecraft-Server-List (two hyphens) directory listing"
+    },
+    "minecraftservers": {
+      "code": "jYP8MqV8pw",
+      "url": "https://discord.gg/jYP8MqV8pw",
+      "category": "directory",
+      "description": "MinecraftServers.org directory listing"
+    },
+    "topg": {
+      "code": "M2rxgzzM5Q",
+      "url": "https://discord.gg/M2rxgzzM5Q",
+      "category": "directory",
+      "description": "TopG directory listing"
+    },
+    "minecraft-buzz": {
+      "code": "yaSfWMtRNM",
+      "url": "https://discord.gg/yaSfWMtRNM",
+      "category": "directory",
+      "description": "Minecraft.Buzz directory listing"
+    },
+    "minecraft-serverlist": {
+      "code": "6FXw42d2c5",
+      "url": "https://discord.gg/6FXw42d2c5",
+      "category": "directory",
+      "description": "Minecraft-Serverlist (one hyphen) directory listing"
+    },
+    "minecraftserver-buzz": {
+      "code": "zmaKJMbVRj",
+      "url": "https://discord.gg/zmaKJMbVRj",
+      "category": "directory",
+      "description": "MinecraftServer.Buzz directory listing"
+    },
+    "minebrowse": {
+      "code": "nvvM4AFFCh",
+      "url": "https://discord.gg/nvvM4AFFCh",
+      "category": "directory",
+      "description": "Minebrowse directory listing"
+    },
+    "realm-explorer": {
+      "code": "NPavecVV7G",
+      "url": "https://discord.gg/NPavecVV7G",
+      "category": "directory",
+      "description": "Realm Explorer directory listing"
+    },
+    "minecraft-forum": {
+      "code": "HpFjvQ8zy3",
+      "url": "https://discord.gg/HpFjvQ8zy3",
+      "category": "web-forum",
+      "description": "Minecraft Forum server showcase thread"
+    },
+    "builtbybit": {
+      "code": "eZjzTxHyKg",
+      "url": "https://discord.gg/eZjzTxHyKg",
+      "category": "web-forum",
+      "description": "BuiltByBit Server Showcase thread"
+    }
+  }
+}
