@@ -95,6 +95,8 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/discord-plays-pokemon/AGENTS.md",
       "packages/discord-plays-pokemon/knowledge/",
     ],
+    // analytics's build and runtime both copy the first-party site registry.
+    analytics: ["config/analytics-sites.json"],
     // golink's client build and runtime both copy the platform model.
     golink: ["packages/homelab/src/platform-model.json"],
     infra: [

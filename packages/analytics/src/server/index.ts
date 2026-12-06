@@ -1,0 +1,116 @@
+import { createIngestRateLimiter } from "#domain/rate-limit.ts";
+import {
+  analyticsBehaviorConfig,
+  BootstrapSchema,
+  DEFAULT_TRACKER_BUNDLE_PATH,
+  loadSitesCatalog,
+} from "#infrastructure/config.ts";
+import { createInMemoryAnalyticsRepository } from "#infrastructure/memory/in-memory-repository.ts";
+import { createAnalyticsMetrics } from "#infrastructure/metrics.ts";
+import {
+  createDatabaseHandle,
+  createPrismaAnalyticsRepository,
+} from "#infrastructure/prisma/prisma-repository.ts";
+import { createAdminServer } from "./admin-app.ts";
+import { createIngestApp } from "./ingest-app.ts";
+
+export async function startAnalyticsService(): Promise<void> {
+  const config = BootstrapSchema.parse(Bun.env);
+  const catalog = await loadSitesCatalog(config.ANALYTICS_SITES_CONFIG_PATH);
+  const behavior = analyticsBehaviorConfig();
+  const metrics = createAnalyticsMetrics();
+  const rateLimiter = createIngestRateLimiter({
+    dailyRowLimit: config.ANALYTICS_DAILY_ROW_LIMIT,
+  });
+
+  const databaseUrl = config.DATABASE_URL;
+  const hasDatabase = databaseUrl !== undefined;
+  const repo =
+    databaseUrl === undefined
+      ? createInMemoryAnalyticsRepository({ healthy: () => false })
+      : createPrismaAnalyticsRepository(createDatabaseHandle(databaseUrl));
+
+  let ingestServer: Bun.Server<undefined> | undefined;
+
+  const adminServer = createAdminServer({
+    repo,
+    metrics,
+    internalToken: config.ANALYTICS_INTERNAL_TOKEN,
+    sqlExplorerEnabled: () => behavior.value("sqlExplorerEnabled"),
+    hostname: config.HOST,
+    port: config.PORT,
+    onShutdown: async () => {
+      if (ingestServer !== undefined) {
+        await ingestServer.stop();
+      }
+      await repo.close();
+    },
+  });
+
+  const adminListening = adminServer.start();
+
+  if (config.ANALYTICS_INGEST_PORT !== undefined) {
+    const ingestApp = createIngestApp({
+      repo,
+      catalog,
+      ingestEnabled: () => behavior.value("ingestEnabled"),
+      rateLimiter,
+      metrics,
+      trackerBundlePath:
+        config.ANALYTICS_TRACKER_BUNDLE_PATH ?? DEFAULT_TRACKER_BUNDLE_PATH,
+    });
+    ingestServer = Bun.serve({
+      hostname: config.HOST,
+      port: config.ANALYTICS_INGEST_PORT,
+      fetch: ingestApp.fetch,
+    });
+  }
+
+  console.warn(
+    JSON.stringify({
+      level: "info",
+      message: "analytics_started",
+      host: config.HOST,
+      port: adminListening.port,
+      ingestPort: ingestServer?.port ?? null,
+      storage: hasDatabase ? "postgres" : "memory-unready",
+    }),
+  );
+
+  if (hasDatabase && catalog.sites.length > 0) {
+    void (async () => {
+      try {
+        const inserted = await repo.seedSites(
+          catalog.sites.map((site) => ({
+            siteKey: site.key,
+            hostname: site.hostname,
+            aliases: site.aliases ?? [],
+            writeToken:
+              config.ANALYTICS_INGEST_TOKEN ??
+              catalog.projectToken ??
+              `analytics-${site.key}`,
+          })),
+        );
+        console.warn(
+          JSON.stringify({
+            level: "info",
+            message: "analytics_sites_seeded",
+            inserted,
+          }),
+        );
+      } catch (error) {
+        console.warn(
+          JSON.stringify({
+            level: "warn",
+            message: "analytics_sites_seed_failed",
+            error: error instanceof Error ? error.message : "unknown",
+          }),
+        );
+      }
+    })();
+  }
+}
+
+if (import.meta.main) {
+  await startAnalyticsService();
+}

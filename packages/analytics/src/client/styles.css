@@ -1,0 +1,376 @@
+/*
+ * Analytics console styles layered under `@layer ui.app`.
+ * Every colour, spacing, radius, and typography token comes from `--ui-*`.
+ */
+
+@layer ui.app {
+  .an-main {
+    min-width: 0;
+  }
+
+  .an-header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+  }
+
+  .an-toolbar-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-3) var(--ui-gutter);
+    border-bottom: 1px solid var(--ui-line-soft);
+  }
+
+  .an-chart-body {
+    padding: var(--ui-space-2) var(--ui-gutter) var(--ui-space-4);
+  }
+
+  .an-uplot-host {
+    width: 100%;
+    min-height: 220px;
+  }
+
+  .an-uplot-host .u-wrap {
+    margin: 0;
+  }
+
+  .an-uplot-host .u-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-1) var(--ui-space-4);
+    padding-top: var(--ui-space-2);
+    font-family: var(--ui-font-sans);
+    font-size: var(--ui-text-sm);
+    color: var(--ui-muted);
+    text-align: left;
+  }
+
+  .an-uplot-host .u-legend .u-series {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-1);
+  }
+
+  .an-uplot-host .u-legend th,
+  .an-uplot-host .u-legend td {
+    padding: 0 2px;
+    font-weight: var(--ui-weight-regular);
+  }
+
+  .an-uplot-host .u-legend .u-value {
+    color: var(--ui-ink);
+    font-family: var(--ui-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .an-chart-fallback {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2) var(--ui-space-4);
+    padding-top: var(--ui-space-2);
+    font-size: var(--ui-text-sm);
+    color: var(--ui-muted);
+  }
+
+  /* Funnel bar visual */
+  .an-funnel {
+    display: grid;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-2) var(--ui-gutter) var(--ui-space-4);
+  }
+
+  .an-funnel-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+    font-size: var(--ui-text-md);
+    color: var(--ui-muted);
+  }
+
+  .an-funnel-step {
+    display: grid;
+    gap: var(--ui-space-1);
+  }
+
+  .an-funnel-step-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+  }
+
+  .an-funnel-step-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    font-weight: var(--ui-weight-medium);
+    color: var(--ui-ink);
+  }
+
+  .an-funnel-step-idx {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--ui-radius-round);
+    background: var(--ui-track);
+    color: var(--ui-ink-2);
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-strong);
+  }
+
+  .an-funnel-step-metrics {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+    font-size: var(--ui-text-sm);
+    color: var(--ui-muted);
+  }
+
+  .an-funnel-track {
+    height: 12px;
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-track);
+    overflow: hidden;
+  }
+
+  .an-funnel-fill {
+    height: 100%;
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-accent);
+    transition: width var(--ui-duration-panel) var(--ui-ease-out);
+  }
+
+  /* Overview product funnel summary grid */
+  .an-funnel-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 1px;
+    background: var(--ui-line);
+    border-top: 1px solid var(--ui-line-soft);
+  }
+
+  .an-funnel-card {
+    display: grid;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-4) var(--ui-gutter);
+    background: var(--ui-panel);
+  }
+
+  .an-funnel-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+  }
+
+  .an-funnel-card-title {
+    margin: 0;
+    font-size: var(--ui-text-base);
+    font-weight: var(--ui-weight-strong);
+    color: var(--ui-ink);
+  }
+
+  .an-funnel-card-rows {
+    display: grid;
+    gap: var(--ui-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .an-funnel-card-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    font-size: var(--ui-text-md);
+  }
+
+  /* Retention cohort matrix */
+  .an-retention-wrap {
+    overflow-x: auto;
+    padding: var(--ui-space-2) var(--ui-gutter) var(--ui-space-4);
+  }
+
+  .an-retention-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--ui-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .an-retention-table th,
+  .an-retention-table td {
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border-bottom: 1px solid var(--ui-line-soft);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .an-retention-table th:first-child,
+  .an-retention-table td:first-child {
+    text-align: left;
+    font-family: var(--ui-font-mono);
+  }
+
+  .an-retention-table thead th {
+    color: var(--ui-muted);
+    font-weight: var(--ui-weight-medium);
+    border-bottom: 1px solid var(--ui-line);
+  }
+
+  .an-retention-cell {
+    font-family: var(--ui-font-mono);
+    border-radius: var(--ui-radius-xs);
+  }
+
+  /* Dashboard description subtitle */
+  .an-section-desc {
+    margin: 0;
+    padding: 0 var(--ui-gutter) var(--ui-space-2);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-md);
+  }
+
+  /* Link styling inside tables and cards */
+  .an-link {
+    color: var(--ui-accent);
+    text-decoration: none;
+    font-weight: var(--ui-weight-medium);
+  }
+
+  .an-link:hover {
+    text-decoration: underline;
+  }
+
+  /* Explore builder */
+  .an-step-list {
+    display: grid;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-3) var(--ui-gutter);
+    border-bottom: 1px solid var(--ui-line-soft);
+  }
+
+  .an-step-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+  }
+
+  /* Session timeline */
+  .an-timeline {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .an-timeline-item {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-3) var(--ui-gutter);
+    border-bottom: 1px solid var(--ui-line-soft);
+  }
+
+  .an-timeline-item[data-friction="true"] {
+    background: var(--ui-sev-warning-soft);
+  }
+
+  .an-timeline-offset {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
+    color: var(--ui-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .an-timeline-content {
+    display: grid;
+    gap: var(--ui-space-2);
+    min-width: 0;
+  }
+
+  .an-timeline-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+  }
+
+  .an-timeline-props {
+    margin-top: var(--ui-space-1);
+  }
+
+  /* Live events expanded details */
+  .an-expanded {
+    display: grid;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-3) var(--ui-gutter);
+    background: var(--ui-head);
+  }
+
+  .an-expanded-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+  }
+
+  /* SQL explorer */
+  .an-sql-body {
+    display: grid;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-3) var(--ui-gutter) var(--ui-space-4);
+  }
+
+  .an-sql-presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+  }
+
+  .an-sql-textarea {
+    width: 100%;
+    min-height: 150px;
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  .an-sql-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+  }
+
+  .an-inline-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-1);
+  }
+
+  @media (width <= 600px) {
+    .an-timeline-item {
+      grid-template-columns: 1fr;
+      gap: var(--ui-space-1);
+    }
+  }
+}

@@ -1,0 +1,266 @@
+import type { DashboardTile, StageFilter } from "#shared/contract.ts";
+import type { AnalyticsRepository } from "./repository.ts";
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+export async function buildWebsiteMetricsTiles(options: {
+  readonly repo: AnalyticsRepository;
+  readonly days: number;
+  readonly siteKey: string | undefined;
+  readonly stage: StageFilter;
+  readonly now: Date;
+}): Promise<DashboardTile[]> {
+  const { repo, days, siteKey, stage, now } = options;
+  const [uniqueTotal, visitorsBySite, organicSearch, overview, breakdowns] =
+    await Promise.all([
+      repo.getTrends(
+        {
+          days,
+          siteKey,
+          stage,
+          interval: "day",
+          timezone: "UTC",
+          filters: [],
+          series: [
+            {
+              event: "$pageview",
+              label: "Unique Visitors",
+              math: "dau",
+              filters: [],
+            },
+          ],
+        },
+        now,
+      ),
+      repo.getTrends(
+        {
+          days,
+          siteKey,
+          stage,
+          interval: "day",
+          timezone: "UTC",
+          breakdown: "site_key",
+          filters: [],
+          series: [
+            {
+              event: "$pageview",
+              label: "Visitors by Site",
+              math: "dau",
+              filters: [],
+            },
+          ],
+        },
+        now,
+      ),
+      repo.getTrends(
+        {
+          days,
+          siteKey,
+          stage,
+          interval: "day",
+          timezone: "UTC",
+          filters: [
+            { key: "referrer_domain", operator: "contains", value: "google" },
+          ],
+          series: [
+            {
+              event: "$pageview",
+              label: "Organic Google Visitors",
+              math: "dau",
+              filters: [],
+            },
+          ],
+        },
+        now,
+      ),
+      repo.getOverview({ days: Math.min(days, 90), stage }, now),
+      repo.getWebsiteBreakdowns(days, siteKey, stage, now),
+    ]);
+
+  return [
+    {
+      id: "unique_visitors_total",
+      title: "Website Unique Users (Total)",
+      description: "Daily unique visitors across tracked sites.",
+      kind: "trend",
+      display: "line",
+      data: uniqueTotal,
+    },
+    {
+      id: "visitors_by_site",
+      title: "Website Unique Users (By Site)",
+      description: "Daily unique visitors broken down by site_key.",
+      kind: "trend",
+      display: "stacked_bar",
+      data: visitorsBySite,
+    },
+    {
+      id: "organic_seo_visitors",
+      title: "Organic SEO Unique Users (Google)",
+      description: "Daily unique visitors arriving from Google Search.",
+      kind: "trend",
+      display: "line",
+      data: organicSearch,
+    },
+    {
+      id: "top_pages",
+      title: "Top Website Pages",
+      description: "Most visited pages across tracked sites.",
+      kind: "table",
+      columns: ["siteKey", "host", "pathname", "pageviews", "uniqueVisitors"],
+      rows: overview.topPages
+        .filter((p) => siteKey === undefined || p.siteKey === siteKey)
+        .map((p) => ({
+          siteKey: p.siteKey,
+          host: p.host,
+          pathname: p.pathname,
+          pageviews: p.pageviews,
+          uniqueVisitors: p.uniqueVisitors,
+        })),
+    },
+    {
+      id: "visitors_by_location",
+      title: "Website Users by Location",
+      description: "Unique visitors and pageviews by Cloudflare country code.",
+      kind: "table",
+      columns: ["countryCode", "visitors", "pageviews"],
+      rows: breakdowns.locations.map((r) => ({ ...r })),
+    },
+    {
+      id: "browsers_and_devices",
+      title: "Browsers & Devices",
+      description: "Traffic distribution by browser, OS, and device type.",
+      kind: "table",
+      columns: ["browser", "os", "deviceType", "visitors", "pageviews"],
+      rows: breakdowns.browsers.map((r) => ({ ...r })),
+    },
+  ];
+}
+
+export async function buildPaidAcquisitionTiles(
+  repo: AnalyticsRepository,
+  days: number,
+  stage: StageFilter,
+  now: Date,
+): Promise<DashboardTile[]> {
+  const [attribution, paidFunnel] = await Promise.all([
+    repo.getPinterestAttribution({ days }, now),
+    repo.getFunnel(
+      {
+        days,
+        stage,
+        entityKey: "person",
+        windowMinutes: 60 * 24 * 14,
+        filters: [{ key: "utm_source", operator: "exact", value: "pinterest" }],
+        steps: [
+          { event: "$pageview", label: "Landing Pageview", filters: [] },
+          { event: "get_started_click", label: "Get Started CTA", filters: [] },
+          { event: "guild_installed", label: "Guild Installed", filters: [] },
+        ],
+      },
+      now,
+    ),
+  ]);
+
+  const buckets = attribution.daily.map((d) => d.day);
+  return [
+    {
+      id: "paid_summary",
+      title: "Pinterest Acquisition Summary",
+      description: "Blended spend, clicks, attributed installs, and CPI.",
+      kind: "stat",
+      items: [
+        {
+          label: "Total Spend",
+          value: round2(attribution.summary.spendUsd),
+          unit: "USD",
+        },
+        { label: "Impressions", value: attribution.summary.impressions },
+        { label: "Outbound Clicks", value: attribution.summary.outboundClicks },
+        { label: "Attributed Sessions", value: attribution.summary.sessions },
+        {
+          label: "Get Started Clicks",
+          value: attribution.summary.getStartedClicks,
+        },
+        { label: "Guild Installs", value: attribution.summary.guildInstalls },
+      ],
+    },
+    {
+      id: "daily_spend_and_installs",
+      title: "Daily Outbound Clicks vs Attributed Outcomes",
+      description:
+        "Daily Pinterest outbound clicks, landing sessions, CTA clicks, and guild installs.",
+      kind: "trend",
+      display: "line",
+      data: {
+        interval: "day",
+        buckets,
+        series: [
+          {
+            label: "Outbound Clicks",
+            event: null,
+            breakdownValue: null,
+            values: attribution.daily.map((d) => d.outboundClicks),
+            total: attribution.summary.outboundClicks,
+          },
+          {
+            label: "Sessions",
+            event: "$pageview",
+            breakdownValue: null,
+            values: attribution.daily.map((d) => d.sessions),
+            total: attribution.summary.sessions,
+          },
+          {
+            label: "Guild Installs",
+            event: "guild_installed",
+            breakdownValue: null,
+            values: attribution.daily.map((d) => d.guildInstalls),
+            total: attribution.summary.guildInstalls,
+          },
+        ],
+      },
+    },
+    {
+      id: "campaigns_table",
+      title: "Campaign Attribution",
+      description:
+        "Per-campaign Pinterest spend joined to Scout UTM attribution.",
+      kind: "table",
+      columns: [
+        "name",
+        "status",
+        "utmCampaign",
+        "impressions",
+        "outboundClicks",
+        "spendUsd",
+        "sessions",
+        "getStartedClicks",
+        "guildInstalls",
+        "costPerInstallUsd",
+      ],
+      rows: attribution.campaigns.map((c) => ({
+        name: c.name,
+        status: c.status,
+        utmCampaign: c.utmCampaign,
+        impressions: c.impressions,
+        outboundClicks: c.outboundClicks,
+        spendUsd: round2(c.spendUsd),
+        sessions: c.sessions,
+        getStartedClicks: c.getStartedClicks,
+        guildInstalls: c.guildInstalls,
+        costPerInstallUsd:
+          c.costPerInstallUsd === null ? null : round2(c.costPerInstallUsd),
+      })),
+    },
+    {
+      id: "paid_funnel",
+      title: "Pinterest Conversion Funnel",
+      description:
+        "Ordered 14-day funnel from Pinterest landing to guild install.",
+      kind: "funnel",
+      data: paidFunnel,
+    },
+  ];
+}

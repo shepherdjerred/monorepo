@@ -512,6 +512,27 @@ const commands: Record<string, SmokeCommand> = {
     command: "cd /app/packages/experiments && bun run smoke",
     env: {},
   },
+  analytics: {
+    command: [
+      "set -eu",
+      "cd /app/packages/analytics",
+      "bun src/index.ts >/tmp/analytics-smoke.log 2>&1 &",
+      "pid=$!",
+      "trap 'if kill -0 $pid; then kill $pid; wait $pid || test $? -eq 143; fi' EXIT",
+      "for _ in $(seq 1 30); do",
+      `  if bun -e 'const h1 = await fetch("http://127.0.0.1:17460/healthz"); const h2 = await fetch("http://127.0.0.1:17461/healthz"); const tjs = await fetch("http://127.0.0.1:17461/t.js"); const body = await tjs.text(); if (!h1.ok || !h2.ok || !tjs.ok || tjs.headers.get("cross-origin-resource-policy") !== "cross-origin" || !body.includes("sjAnalytics")) process.exit(1);'; then exit 0; fi`,
+      "  if ! kill -0 $pid; then cat /tmp/analytics-smoke.log; exit 1; fi",
+      "  sleep 1",
+      "done",
+      "cat /tmp/analytics-smoke.log",
+      "exit 1",
+    ].join("\n"),
+    env: {
+      HOST: "127.0.0.1",
+      PORT: "17460",
+      ANALYTICS_INGEST_PORT: "17461",
+    },
+  },
 };
 
 /** The command and environment the in-image runner executes for `target`. */

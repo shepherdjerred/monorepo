@@ -96,6 +96,15 @@
         "*.ts"
       ]
     },
+    "packages/analytics": {
+      "entry": ["src/**/*.test.{ts,tsx}", "architecture-fixtures/**/*.ts"],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "architecture-fixtures/**/*.ts",
+        "prisma/**/*.prisma",
+        "*.ts"
+      ]
+    },
     "packages/errors": {
       "entry": ["src/**/*.test.{ts,tsx}", "architecture-fixtures/**/*.ts"],
       "project": [

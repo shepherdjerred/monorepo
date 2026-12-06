@@ -1,0 +1,145 @@
+import { PostHogFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { buildSitesCatalog } from "#domain/sites-config.ts";
+import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
+import { seedAnalyticsFixture } from "./fixture-seed.ts";
+import {
+  runPostHogImport,
+  type FetchLike,
+} from "#infrastructure/import-posthog.ts";
+import { createInMemoryAnalyticsRepository } from "./in-memory-repository.ts";
+
+const HogqlBodySchema = z.object({
+  query: z.object({ query: z.string() }),
+});
+
+const mockPostHogFetch: FetchLike = (_input, init) => {
+  const rawBody = typeof init?.body === "string" ? init.body : "{}";
+  const parsed = HogqlBodySchema.safeParse(JSON.parse(rawBody));
+  const sql = parsed.success ? parsed.data.query.query : "";
+  if (sql.includes("FROM events")) {
+    return Promise.resolve(
+      Response.json({
+        columns: ["uuid", "event", "distinct_id", "timestamp", "properties"],
+        results: [
+          [
+            "u-1",
+            "$pageview",
+            "d-1",
+            "2026-12-04T12:00:00Z",
+            { $host: "scout-for-lol.com", $pathname: "/" },
+          ],
+        ],
+      }),
+    );
+  }
+  if (sql.includes("pinterestads.campaigns")) {
+    return Promise.resolve(
+      Response.json({
+        columns: ["id", "name", "status", "objective_type"],
+        results: [["camp-1", "Scout Campaign", "ACTIVE", "CONSIDERATION"]],
+      }),
+    );
+  }
+  if (sql.includes("pinterestads.campaign_analytics")) {
+    return Promise.resolve(
+      Response.json({
+        columns: [
+          "date",
+          "campaign_id",
+          "impression_1",
+          "clickthrough_1",
+          "outbound_click_1",
+          "spend_in_micro_dollar",
+          "total_conversions",
+        ],
+        results: [["2026-12-04", "camp-1", 1000, 50, 40, 5_000_000, 1]],
+      }),
+    );
+  }
+  return Promise.resolve(Response.json({ columns: [], results: [] }));
+};
+
+describe("in-memory analytics repository & fixture seed", () => {
+  it("seeds all 14 sites and serves valid opsFacet, all 6 dashboards, friction, timeline, and attribution", async () => {
+    const now = new Date("2026-12-05T18:00:00.000Z");
+    const repo = createInMemoryAnalyticsRepository();
+    const seeded = await seedAnalyticsFixture(repo, { now });
+    expect(seeded.seededSites).toBe(14);
+    expect(seeded.seededEvents).toBeGreaterThan(200);
+
+    const sites = await repo.listSites();
+    expect(sites).toHaveLength(14);
+
+    const facet = await repo.getOpsFacet(undefined, now);
+    expect(PostHogFacetSchema.parse(facet).sites.length).toBeGreaterThanOrEqual(
+      14,
+    );
+    expect(facet.totalPageviews24h).toBeGreaterThan(0);
+    expect(facet.funnels.map((f) => f.id)).toEqual([
+      "scout",
+      "storm",
+      "streambot",
+    ]);
+
+    for (const meta of BUILTIN_DASHBOARDS) {
+      const dash = await repo.getDashboard({ id: meta.id, stage: "prod" }, now);
+      expect(dash.tiles).toHaveLength(meta.tileCount);
+    }
+
+    const friction = await repo.getFriction(
+      { siteKey: "scout-prod", days: 7, stage: "prod", limit: 10 },
+      now,
+    );
+    expect(friction.totals.rageclicks).toBe(4);
+    expect(friction.totals.deadClicks).toBe(2);
+    expect(friction.hotspots[0]?.selector).toBe(
+      "button[data-cta='install-discord']",
+    );
+
+    const sampleSession = friction.hotspots[0]?.sampleSessionId ?? "";
+    const timeline = await repo.getSessionTimeline({
+      sessionId: sampleSession,
+    });
+    expect(timeline).not.toBeNull();
+    expect(timeline?.events.length).toBeGreaterThan(0);
+
+    const pinterest = await repo.getPinterestAttribution({ days: 30 }, now);
+    expect(pinterest.campaigns).toHaveLength(1);
+    expect(pinterest.campaigns[0]?.guildInstalls).toBe(3);
+    expect(pinterest.summary.spendUsd).toBeGreaterThan(0);
+  });
+
+  it("imports PostHog events and Pinterest warehouse rows idempotently", async () => {
+    const repo = createInMemoryAnalyticsRepository();
+    const catalog = buildSitesCatalog({
+      sites: [{ key: "scout-prod", hostname: "scout-for-lol.com" }],
+    });
+
+    const first = await runPostHogImport({
+      apiKey: "test-key",
+      days: 7,
+      dryRun: false,
+      repo,
+      catalog,
+      fetchFn: mockPostHogFetch,
+      now: new Date("2026-12-05T12:00:00Z"),
+    });
+    expect(first.eventsInserted).toBe(1);
+    expect(first.pinterestEntitiesSynced).toBe(1);
+    expect(first.pinterestMetricsSynced).toBe(1);
+
+    const second = await runPostHogImport({
+      apiKey: "test-key",
+      days: 7,
+      dryRun: false,
+      repo,
+      catalog,
+      fetchFn: mockPostHogFetch,
+      now: new Date("2026-12-05T12:00:00Z"),
+    });
+    expect(second.eventsInserted).toBe(0);
+    expect(second.eventsDuplicate).toBe(1);
+  });
+});

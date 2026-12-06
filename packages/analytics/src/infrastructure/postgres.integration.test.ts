@@ -1,0 +1,395 @@
+import path from "node:path";
+import { PostHogFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
+import {
+  createEmptyTestDatabase,
+  ensureSharedPostgres,
+  envWithPostgresBin,
+  runCommandAsync,
+  type OwnedTestDatabaseHandle,
+} from "@shepherdjerred/test-postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  normalizeNativeEvent,
+  normalizePostHogEvent,
+} from "#domain/normalize.ts";
+import {
+  createDatabaseHandle,
+  createPrismaAnalyticsRepository,
+  type PrismaDatabaseHandle,
+} from "#infrastructure/prisma/prisma-repository.ts";
+import type { AnalyticsRepository } from "#infrastructure/repository.ts";
+import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
+
+const packageRoot = path.resolve(import.meta.dir, "../..");
+const FIXED_NOW = new Date("2026-12-05T18:00:00.000Z");
+
+let dbHandle: OwnedTestDatabaseHandle | undefined;
+let pgHandle: PrismaDatabaseHandle | undefined;
+let repo: AnalyticsRepository | undefined;
+
+beforeAll(async () => {
+  const shared = ensureSharedPostgres();
+  dbHandle = await createEmptyTestDatabase({
+    prefix: "tracker",
+    kind: "test",
+    adminUrl: shared.superUrl,
+  });
+
+  const migrate = await runCommandAsync(["bun", "run", "migrate:deploy"], {
+    cwd: packageRoot,
+    env: envWithPostgresBin({ DATABASE_URL: dbHandle.url }),
+  });
+  if (migrate.exitCode !== 0) {
+    throw new Error(
+      `analytics prisma migrate deploy failed: ${migrate.stderr || migrate.stdout}`,
+    );
+  }
+
+  pgHandle = createDatabaseHandle(dbHandle.url);
+  repo = createPrismaAnalyticsRepository(pgHandle);
+});
+
+afterAll(async () => {
+  if (repo !== undefined) await repo.close();
+  if (dbHandle !== undefined) await dbHandle.drop();
+});
+
+function requireRepo(): {
+  readonly r: AnalyticsRepository;
+  readonly pg: PrismaDatabaseHandle;
+} {
+  if (repo === undefined || pgHandle === undefined) {
+    throw new Error("Repository not initialized");
+  }
+  return { r: repo, pg: pgHandle };
+}
+
+describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", () => {
+  it("creates monthly partitions, seeds sites, deduplicates insertIds, and retroactively merges $identify into funnels", async () => {
+    const { r, pg } = requireRepo();
+    expect(await r.ping()).toBe(true);
+
+    const partRes = await pg.pool.query<{ relname: string }>(
+      `SELECT child.relname
+       FROM pg_inherits
+       INNER JOIN pg_class parent ON pg_inherits.inhparent = parent.oid
+       INNER JOIN pg_class child ON pg_inherits.inhrelid = child.oid
+       WHERE parent.relname = 'events'`,
+    );
+    expect(partRes.rows.length).toBeGreaterThanOrEqual(5);
+    expect(await r.ensurePartitions(4)).toBe(0);
+
+    const seeded = await r.seedSites([
+      {
+        siteKey: "scout-prod",
+        hostname: "scout-for-lol.com",
+        aliases: [],
+        writeToken: "secret-scout-token",
+      },
+      {
+        siteKey: "ts-mc",
+        hostname: "ts-mc.net",
+        aliases: [],
+        writeToken: "secret-tsmc-token",
+      },
+      {
+        siteKey: "streambot",
+        hostname: "streambot.sjer.red",
+        aliases: [],
+        writeToken: "secret-sb-token",
+      },
+    ]);
+    expect(seeded).toBe(3);
+
+    const initial = [
+      normalizeNativeEvent({
+        event: "$pageview",
+        distinctId: "anon_visitor_1",
+        sessionId: "sess_pg_1",
+        insertId: "dedupe_pv_1",
+        timestamp: "2026-12-05T16:00:00.000Z",
+        siteKey: "scout-prod",
+        host: "scout-for-lol.com",
+        pathname: "/pricing",
+        referrerDomain: "pinterest.com",
+        utmSource: "pinterest",
+        utmCampaign: "scout-q4",
+        dwellMs: 22_000,
+        maxScrollPct: 80,
+      }),
+      normalizeNativeEvent({
+        event: "get_started_click",
+        distinctId: "anon_visitor_1",
+        sessionId: "sess_pg_1",
+        insertId: "dedupe_cta_1",
+        timestamp: "2026-12-05T16:05:00.000Z",
+        siteKey: "scout-prod",
+        host: "scout-for-lol.com",
+        pathname: "/pricing",
+        utmSource: "pinterest",
+        utmCampaign: "scout-q4",
+      }),
+      normalizeNativeEvent({
+        event: "$rageclick",
+        distinctId: "anon_visitor_1",
+        sessionId: "sess_pg_1",
+        insertId: "dedupe_rage_1",
+        timestamp: "2026-12-05T16:04:00.000Z",
+        siteKey: "scout-prod",
+        host: "scout-for-lol.com",
+        pathname: "/pricing",
+        properties: { selector: "button.install-btn", text: "must-strip" },
+      }),
+      normalizeNativeEvent({
+        event: "$web_vitals",
+        distinctId: "anon_visitor_1",
+        sessionId: "sess_pg_1",
+        insertId: "dedupe_wv_1",
+        timestamp: "2026-12-05T16:00:05.000Z",
+        siteKey: "scout-prod",
+        host: "scout-for-lol.com",
+        lcpMs: 1250,
+        inpMs: 64,
+        cls: 0.02,
+      }),
+    ].flatMap((res) => (res.status === "accepted" ? [res.event] : []));
+
+    expect(await r.ingestEvents(initial, [])).toEqual({
+      inserted: 4,
+      duplicates: 0,
+    });
+    expect(await r.ingestEvents(initial, [])).toEqual({
+      inserted: 0,
+      duplicates: 4,
+    });
+
+    const identifyNorm = normalizePostHogEvent({
+      event: "$identify",
+      distinct_id: "discord_user_1",
+      timestamp: "2026-12-05T16:10:00.000Z",
+      properties: {
+        $anon_distinct_id: "anon_visitor_1",
+        $insert_id: "dedupe_ident_1",
+        site_key: "scout-prod",
+        $set: { tier: "pro" },
+      },
+    });
+    const installNorm = normalizePostHogEvent({
+      event: "guild_installed",
+      distinct_id: "discord_user_1",
+      timestamp: "2026-12-05T16:10:00.000Z",
+      properties: {
+        $insert_id: "dedupe_inst_1",
+        site_key: "scout-prod",
+        source: "discord",
+        guild_id: "guild_9001",
+        utm_source: "pinterest",
+        utm_campaign: "scout-q4",
+      },
+    });
+    if (
+      identifyNorm.status !== "accepted" ||
+      installNorm.status !== "accepted"
+    ) {
+      throw new Error("Expected accepted events");
+    }
+
+    await r.ingestEvents(
+      [identifyNorm.event, installNorm.event],
+      identifyNorm.personAction === null ? [] : [identifyNorm.personAction],
+    );
+
+    const funnel = await r.getFunnel(
+      {
+        days: 7,
+        stage: "prod",
+        entityKey: "person",
+        windowMinutes: 60,
+        filters: [],
+        steps: [
+          { event: "$pageview", label: "Landing", filters: [] },
+          { event: "get_started_click", label: "CTA", filters: [] },
+          { event: "guild_installed", label: "Installed", filters: [] },
+        ],
+      },
+      FIXED_NOW,
+    );
+    expect(funnel.steps.map((s) => s.count)).toEqual([1, 1, 1]);
+    expect(funnel.overallConversionRate).toBe(1);
+    expect(funnel.steps[1]?.medianSecondsFromPrevious).toBe(300);
+  });
+});
+
+describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards, and SQL sandbox", () => {
+  it("computes Storm Pacific-midnight Monday cohorts, Pinterest attribution, dashboards, friction, timeline, and enforces analytics_ro sandbox", async () => {
+    const { r } = requireRepo();
+    const stormEvents = [
+      normalizePostHogEvent({
+        event: "storm_session_started",
+        distinct_id: "mc_alice",
+        timestamp: "2026-11-17T01:00:00.000Z",
+        properties: {
+          $insert_id: "st_1",
+          site_key: "ts-mc",
+          source: "minecraft",
+          stage: "prod",
+          session_id: "st_sess_a1",
+          first_seen_at: "2026-11-17T01:00:00.000Z",
+        },
+      }),
+      normalizePostHogEvent({
+        event: "storm_playtime_recorded",
+        distinct_id: "mc_alice",
+        timestamp: "2026-11-17T01:30:00.000Z",
+        properties: {
+          $insert_id: "st_2",
+          site_key: "ts-mc",
+          source: "minecraft",
+          stage: "prod",
+          session_id: "st_sess_a1",
+          mode: "survival",
+          connected_ms: 1_800_000,
+          active_ms: 1_500_000,
+          first_seen_at: "2026-11-17T01:00:00.000Z",
+        },
+      }),
+      normalizePostHogEvent({
+        event: "storm_session_ended",
+        distinct_id: "mc_alice",
+        timestamp: "2026-11-17T01:30:01.000Z",
+        properties: {
+          $insert_id: "st_3",
+          site_key: "ts-mc",
+          source: "minecraft",
+          stage: "prod",
+          session_id: "st_sess_a1",
+          connected_ms: 1_800_000,
+          active_ms: 1_500_000,
+          first_seen_at: "2026-11-17T01:00:00.000Z",
+        },
+      }),
+      normalizePostHogEvent({
+        event: "storm_session_started",
+        distinct_id: "mc_alice",
+        timestamp: "2026-11-24T01:00:00.000Z",
+        properties: {
+          $insert_id: "st_4",
+          site_key: "ts-mc",
+          source: "minecraft",
+          stage: "prod",
+          session_id: "st_sess_a2",
+          first_seen_at: "2026-11-17T01:00:00.000Z",
+        },
+      }),
+      normalizePostHogEvent({
+        event: "storm_session_started",
+        distinct_id: "mc_bob",
+        timestamp: "2026-11-17T02:00:00.000Z",
+        properties: {
+          $insert_id: "st_5",
+          site_key: "ts-mc",
+          source: "minecraft",
+          stage: "prod",
+          session_id: "st_sess_b1",
+          first_seen_at: "2026-11-17T02:00:00.000Z",
+        },
+      }),
+    ].flatMap((res) => (res.status === "accepted" ? [res.event] : []));
+
+    await r.ingestEvents(stormEvents, []);
+
+    const retention = await r.getRetention(
+      {
+        days: 60,
+        siteKey: "ts-mc",
+        source: "minecraft",
+        stage: "prod",
+        cohortEvent: "storm_session_started",
+        returnEvent: null,
+        period: "week",
+        periods: 3,
+        timezone: "America/Los_Angeles",
+        firstSeenOnly: true,
+        excludeIncompleteFollowingPeriod: true,
+        filters: [],
+      },
+      FIXED_NOW,
+    );
+    expect(retention.cohorts).toEqual([
+      {
+        cohortStart: "2026-11-16",
+        cohortSize: 2,
+        counts: [2, 1, 0],
+        rates: [1, 0.5, 0],
+      },
+    ]);
+
+    await r.upsertPinterestSync({
+      entities: [
+        {
+          entityType: "campaign",
+          entityId: "pin_c1",
+          name: "Scout Q4",
+          status: "ACTIVE",
+          utmCampaign: "scout-q4",
+        },
+      ],
+      dailyMetrics: [
+        {
+          day: "2026-12-05",
+          entityType: "campaign",
+          entityId: "pin_c1",
+          impressions: 2000,
+          clicks: 80,
+          outboundClicks: 60,
+          spendMicros: 10_000_000,
+          conversions: 1,
+        },
+      ],
+    });
+
+    const pinterest = await r.getPinterestAttribution({ days: 30 }, FIXED_NOW);
+    expect(pinterest.campaigns[0]?.guildInstalls).toBe(1);
+    expect(pinterest.campaigns[0]?.costPerInstallUsd).toBe(10);
+
+    const friction = await r.getFriction(
+      { siteKey: "scout-prod", days: 7, stage: "prod", limit: 10 },
+      FIXED_NOW,
+    );
+    expect(friction.totals.rageclicks).toBe(1);
+
+    const timeline = await r.getSessionTimeline({ sessionId: "sess_pg_1" });
+    expect(timeline?.events).toHaveLength(4);
+
+    const facet = PostHogFacetSchema.parse(
+      await r.getOpsFacet(undefined, FIXED_NOW),
+    );
+    expect(facet.totalPageviews24h).toBe(1);
+
+    expect(await r.refreshDailyRollups(7, FIXED_NOW)).toBeGreaterThanOrEqual(1);
+
+    for (const dashMeta of BUILTIN_DASHBOARDS) {
+      const dash = await r.getDashboard(
+        { id: dashMeta.id, stage: "prod" },
+        FIXED_NOW,
+      );
+      expect(dash.tiles).toHaveLength(dashMeta.tileCount);
+    }
+
+    const safeSql = await r.executeReadOnlySql({
+      query:
+        "SELECT site_key, hostname FROM public_sites ORDER BY site_key ASC",
+      limit: 2,
+    });
+    expect(safeSql.rowCount).toBe(2);
+    expect(safeSql.truncated).toBe(true);
+
+    await expect(
+      r.executeReadOnlySql({ query: "SELECT * FROM sites", limit: 10 }),
+    ).rejects.toThrow(/permission denied/iu);
+
+    await expect(
+      r.executeReadOnlySql({ query: "DELETE FROM events", limit: 10 }),
+    ).rejects.toThrow(/Only read-only SELECT or WITH/iu);
+  });
+});

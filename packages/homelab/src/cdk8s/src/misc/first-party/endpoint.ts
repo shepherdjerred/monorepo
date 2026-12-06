@@ -179,6 +179,23 @@ export const ERRORS_INGEST_ENDPOINT = defineEndpoint({
   portName: "ingest",
 });
 
+/** Analytics's tailnet console and tRPC API (`resources/analytics`). */
+export const ANALYTICS_ADMIN_ENDPOINT = defineEndpoint({
+  namespace: "analytics",
+  app: "analytics",
+  port: 7460,
+  portName: "http",
+});
+
+/** Analytics's public and cluster-internal event ingest listener (`resources/analytics`). */
+export const ANALYTICS_INGEST_ENDPOINT = defineEndpoint({
+  namespace: "analytics",
+  app: "analytics",
+  service: "analytics-ingest",
+  port: 7461,
+  portName: "ingest",
+});
+
 /** The OTLP/HTTP receiver on the trace gateway (`alloy-gateway` Helm chart). */
 export const OTLP_GATEWAY_ENDPOINT = defineEndpoint({
   namespace: "alloy-gateway",

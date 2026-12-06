@@ -41,6 +41,12 @@ export const CONSOLES: readonly ConsoleDefinition[] = [
     directory: "packages/errors",
     kind: "typescript",
   },
+  {
+    id: "analytics",
+    label: "Analytics",
+    directory: "packages/analytics",
+    kind: "typescript",
+  },
   { id: "mail", label: "Mail", directory: "packages/mail", kind: "typescript" },
   {
     id: "flags",

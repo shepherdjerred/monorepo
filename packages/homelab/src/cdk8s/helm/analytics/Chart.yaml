@@ -1,0 +1,6 @@
+apiVersion: v2
+name: analytics
+description: Analytics
+type: application
+version: "$version"
+appVersion: "$appVersion"

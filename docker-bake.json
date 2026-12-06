@@ -32,7 +32,8 @@
         "errors",
         "brim-service",
         "artifacts",
-        "experiments"
+        "experiments",
+        "analytics"
       ]
     },
     "infra": {
@@ -402,6 +403,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/experiments:buildcache"
+      ],
+      "cache-to": []
+    },
+    "analytics": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/analytics/Dockerfile",
+      "tags": [
+        "analytics:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/analytics:buildcache"
       ],
       "cache-to": []
     },
