@@ -6,8 +6,9 @@ import {
   regressionJournal,
 } from "#learning/native/regression-gate.ts";
 
+export const HealingPersonalityId = z.string().regex(/^[a-z0-9_-]+$/u);
 export const HealingPersonality = z.strictObject({
-  id: z.string().regex(/^[a-z0-9_-]+$/u),
+  id: HealingPersonalityId,
   name: z.string().regex(/^\w+$/u),
   quirks: z.array(z.string().min(1)),
   sha256: z.string().regex(/^[a-f0-9]{64}$/u),

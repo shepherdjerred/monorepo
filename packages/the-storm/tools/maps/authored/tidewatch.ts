@@ -9,7 +9,7 @@ import {
   objective,
 } from "./lib/arena.ts";
 
-export default ((ctx) => {
+const buildTidewatch: BuildProgram = (ctx) => {
   const w = 144,
     d = 128;
   ground(ctx, w, d, "stone_bricks", "andesite");
@@ -85,4 +85,6 @@ export default ((ctx) => {
   }
   for (const z of [32, 92]) box(ctx, 8, 8, z, 128, 1, 4, "polished_andesite");
   objective(ctx, w, d);
-}) satisfies BuildProgram;
+};
+
+export default buildTidewatch;

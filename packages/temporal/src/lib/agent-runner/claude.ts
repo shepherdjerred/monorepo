@@ -130,9 +130,13 @@ function queryOptions(
   input: RunClaudeAgentTurnInput,
   providerUid: number | undefined,
 ): Options {
-  const permissionMode = ClaudePermissionPolicySchema.parse(
+  const parsedPermissionMode = ClaudePermissionPolicySchema.safeParse(
     input.permissionPolicy,
   );
+  if (!parsedPermissionMode.success) {
+    throw parsedPermissionMode.error;
+  }
+  const permissionMode = parsedPermissionMode.data;
   const childEnvironment = Object.fromEntries(
     Object.entries(input.env).filter(([key]) => !isProviderCredentialKey(key)),
   );

@@ -96,7 +96,7 @@ export class CommandHandler {
         await runPlayCommand(this.deps, interaction, true);
         return true;
       case "join":
-        await interaction.reply(this.playback.join().message);
+        await interaction.reply(this.playback.joinVoice().message);
         return true;
       case "skip":
         await this.handleSkip(interaction);

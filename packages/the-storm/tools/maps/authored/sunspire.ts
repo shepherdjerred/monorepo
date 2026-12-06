@@ -45,7 +45,7 @@ function keepSteps(ctx: BuildContext) {
     box(ctx, 59, 13, z, 42, 1, 1, "sandstone_stairs[facing=north]");
 }
 
-export default ((ctx) => {
+const buildSunspire: BuildProgram = (ctx) => {
   const w = 160,
     d = 128;
   ground(ctx, w, d, "sandstone", "sandstone");
@@ -110,4 +110,6 @@ export default ((ctx) => {
     }
   objective(ctx, w, d);
   deployment(ctx, w, d, "cut_red_sandstone");
-}) satisfies BuildProgram;
+};
+
+export default buildSunspire;

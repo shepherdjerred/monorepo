@@ -21,10 +21,7 @@ import { scanHistorySources } from "./scan.ts";
 import { targetedMessages } from "./targeted.ts";
 import { HistoryIndex } from "./index.ts";
 import { defaultHistoryPaths, defaultHistoryRuntimePaths } from "./paths.ts";
-import {
-  HistoryDaemonStatusSchema,
-  HistoryDaemonResponseSchema,
-} from "./ipc.ts";
+import { HistoryDaemonStatusSchema } from "./ipc.ts";
 import type { HistoryRuntimePaths } from "./paths.ts";
 import type { HistoryDaemonState } from "./ipc.ts";
 import type {
@@ -333,7 +330,7 @@ export async function runHistoryDaemon(): Promise<void> {
       }
       if (url.pathname === "/reindex") {
         void reindex();
-        return Response.json(HistoryDaemonResponseSchema.parse({ ok: true }));
+        return Response.json({ ok: true });
       }
       if (url.pathname === "/shutdown") {
         setTimeout(() => {

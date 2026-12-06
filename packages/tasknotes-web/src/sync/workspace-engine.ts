@@ -486,8 +486,9 @@ export class WorkspaceEngine {
       this.storage.update([profile.key], (records) => {
         records.delete(profile.key);
       });
-    if (profile.kind === "connected") await this.lock(profile.key, remove);
-    else await remove();
+    await (profile.kind === "connected"
+      ? this.lock(profile.key, remove)
+      : remove());
     this.notifyOtherTabs();
   }
 }

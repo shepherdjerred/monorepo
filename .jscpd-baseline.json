@@ -2534,7 +2534,7 @@
     },
     "packages/temporal/src/workflows/media/native-quarantine.test.ts|packages/temporal/src/workflows/media/native-recovery.test.ts": {
       "clones": 4,
-      "tokens": 504
+      "tokens": 501
     },
     "packages/temporal/src/workflows/replay-fixtures/delivery-model-before-cold-start-retry.ts|packages/temporal/src/workflows/replay-fixtures/delivery-model-with-cold-start-retry.ts": {
       "clones": 2,

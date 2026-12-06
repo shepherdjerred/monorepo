@@ -71,7 +71,8 @@ export async function requestQuery<T>(
 }
 
 export function projectRequest<T>(loaded: Loaded<RequestResult<T>>): Loaded<T> {
-  return Loaded.flatMap(loaded, (result) =>
+  const { flatMap } = Loaded;
+  return flatMap(loaded, (result) =>
     result.kind === "allowed"
       ? Loaded.done(result.data)
       : Loaded.failed(new RequestFailure(result.failure)),

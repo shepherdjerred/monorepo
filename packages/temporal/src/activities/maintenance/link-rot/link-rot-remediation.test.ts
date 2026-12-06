@@ -24,26 +24,26 @@ const DEAD_LINKS: DeadLink[] = [
   },
 ];
 
+function mapLycheeEntries(
+  input: Record<string, { url: string; text: string }[]>,
+  code?: number,
+) {
+  return Object.fromEntries(
+    Object.entries(input).map(([source, links]) => [
+      source,
+      links.map((link) => ({
+        url: link.url,
+        status:
+          code === undefined ? { text: link.text } : { text: link.text, code },
+      })),
+    ]),
+  );
+}
+
 function lycheeJson(
   errorMap: Record<string, { url: string; text: string }[]>,
   timeoutMap: Record<string, { url: string; text: string }[]> = {},
 ): string {
-  const mapEntries = (
-    input: Record<string, { url: string; text: string }[]>,
-    code?: number,
-  ) =>
-    Object.fromEntries(
-      Object.entries(input).map(([source, links]) => [
-        source,
-        links.map((link) => ({
-          url: link.url,
-          status:
-            code === undefined
-              ? { text: link.text }
-              : { text: link.text, code },
-        })),
-      ]),
-    );
   const errorCount = Object.values(errorMap).reduce(
     (sum, links) => sum + links.length,
     0,
@@ -58,8 +58,8 @@ function lycheeJson(
     errors: errorCount,
     timeouts: timeoutCount,
     excludes: 0,
-    error_map: mapEntries(errorMap, 404),
-    timeout_map: mapEntries(timeoutMap),
+    error_map: mapLycheeEntries(errorMap, 404),
+    timeout_map: mapLycheeEntries(timeoutMap),
   });
 }
 

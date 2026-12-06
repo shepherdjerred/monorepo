@@ -109,8 +109,9 @@ test.each(
               await Promise.all(input.running);
             },
           });
-    if (failed) await expect(result).rejects.toBe(failure);
-    else await expect(result).resolves.toBeUndefined();
+    await (failed
+      ? expect(result).rejects.toBe(failure)
+      : expect(result).resolves.toBeUndefined());
     expect(calls).toEqual([
       "shutdown",
       "drained",

@@ -15,12 +15,12 @@ function wallOffsetAt(instant: number, timeZone: string): number {
   const values = new Map(parts.map((part) => [part.type, Number(part.value)]));
   return (
     Date.UTC(
-      values.get("year") ?? NaN,
-      (values.get("month") ?? NaN) - 1,
-      values.get("day") ?? NaN,
-      values.get("hour") ?? NaN,
-      values.get("minute") ?? NaN,
-      values.get("second") ?? NaN,
+      values.get("year") ?? Number.NaN,
+      (values.get("month") ?? Number.NaN) - 1,
+      values.get("day") ?? Number.NaN,
+      values.get("hour") ?? Number.NaN,
+      values.get("minute") ?? Number.NaN,
+      values.get("second") ?? Number.NaN,
     ) - instant
   );
 }

@@ -209,6 +209,10 @@ describe("assetCommand GIF rendering", () => {
   });
 });
 
+function unusedMultipart(): Promise<never> {
+  return Promise.reject(new Error("multipart is not used here"));
+}
+
 describe("assetCommand uploads", () => {
   let dir: string;
   let sent: {
@@ -222,17 +226,15 @@ describe("assetCommand uploads", () => {
 
   const createClient = (profile: string): Promise<ObjectStore> => {
     profiles.push(profile);
-    const unused = (): Promise<never> =>
-      Promise.reject(new Error("multipart is not used here"));
     return Promise.resolve({
       put: (params) => {
         sent.push(params);
         return Promise.resolve();
       },
-      createMultipart: unused,
-      uploadPart: unused,
-      completeMultipart: unused,
-      abortMultipart: unused,
+      createMultipart: unusedMultipart,
+      uploadPart: unusedMultipart,
+      completeMultipart: unusedMultipart,
+      abortMultipart: unusedMultipart,
     });
   };
 

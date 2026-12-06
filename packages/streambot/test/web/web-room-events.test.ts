@@ -29,10 +29,7 @@ import {
   HEARTBEAT_MS,
   MAX_STREAMS_PER_SESSION,
 } from "@shepherdjerred/streambot/web/server/room/room-streams.ts";
-import {
-  ChannelIdSchema,
-  GuildIdSchema,
-} from "@shepherdjerred/streambot/types/ids.ts";
+import { ChannelIdSchema } from "@shepherdjerred/streambot/types/ids.ts";
 import { PlaybackChannelNumberSchema } from "@shepherdjerred/streambot/types/playback-channel.ts";
 import {
   CHANNEL,
@@ -199,7 +196,7 @@ describe("pushed updates", () => {
     await events.room();
     const sessions = fixture.playback.deps.sessions;
     const target = {
-      guildId: GuildIdSchema.parse(GUILD),
+      guildId: GUILD,
       voiceChannelId: CHANNEL,
       playbackChannel: SLOT(1),
     };

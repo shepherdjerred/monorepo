@@ -24,6 +24,11 @@
       "count": 1
     }
   },
+  "ci/repo-shards.test.ts": {
+    "unicorn/prefer-regexp-test": {
+      "count": 1
+    }
+  },
   "lib/ci/ci-env-command.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

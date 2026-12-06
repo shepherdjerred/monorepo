@@ -27,7 +27,7 @@ const args = parseArgs({
   },
 });
 const output = path.resolve(z.string().min(1).parse(args.values.output));
-const selected = z.array(z.string()).parse(args.values.scenario ?? []);
+const selected = args.values.scenario ?? [];
 for (const name of selected)
   if (!healthContract.scenarios.some((scenario) => scenario.id === name))
     throw new Error(`Unknown health scenario ${name}`);

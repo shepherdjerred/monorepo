@@ -236,6 +236,10 @@ describe("numbered replacement and expiry persistence", () => {
   });
 });
 
+function disconnectNotStarted(): void {
+  throw new Error("Disconnect has not started");
+}
+
 describe("numbered capacity, moves, and connection loss", () => {
   test("shutdown waits for a stopped slot's physical disconnect before releasing its account", async () => {
     const h = await harness(1);
@@ -243,9 +247,7 @@ describe("numbered capacity, moves, and connection loss", () => {
     await vi.waitFor(() => expect(video.view().state).toBe("streaming"));
     const entry = h.entries[0];
     if (entry === undefined) throw new Error("Missing fixture account");
-    let finishDisconnect: () => void = () => {
-      throw new Error("Disconnect has not started");
-    };
+    let finishDisconnect: () => void = disconnectNotStarted;
     entry.userbot.leaveVoice = () =>
       new Promise<void>((resolve) => {
         finishDisconnect = resolve;

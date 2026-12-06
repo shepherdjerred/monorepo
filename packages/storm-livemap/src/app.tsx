@@ -327,11 +327,9 @@ function LiveMapHud({
   const handleToggleFullscreen = useCallback(() => {
     void (async () => {
       try {
-        if (document.fullscreenElement === null) {
-          await document.documentElement.requestFullscreen();
-        } else {
-          await document.exitFullscreen();
-        }
+        await (document.fullscreenElement === null
+          ? document.documentElement.requestFullscreen()
+          : document.exitFullscreen());
       } catch {
         showToast("Fullscreen unavailable in this browser");
       }

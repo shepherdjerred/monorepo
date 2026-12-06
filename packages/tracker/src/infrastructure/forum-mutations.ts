@@ -133,22 +133,20 @@ export async function deleteForumReply(
     where: { parentReplyId: reply.id },
   });
   const now = new Date();
-  if (childCount === 0) {
-    await ctx.db.forumReply.delete({ where: { id: reply.id } });
-  } else {
-    await Promise.all([
-      ctx.db.attachment.updateMany({
-        where: { forumReplyId: reply.id },
-        data: { forumReplyId: null },
-      }),
-      ctx.db.forumReaction.deleteMany({ where: { replyId: reply.id } }),
-      ctx.db.forumReplyVote.deleteMany({ where: { replyId: reply.id } }),
-      ctx.db.forumReply.update({
-        where: { id: reply.id },
-        data: { body: "", deletedAt: now, voteCount: 0 },
-      }),
-    ]);
-  }
+  await (childCount === 0
+    ? ctx.db.forumReply.delete({ where: { id: reply.id } })
+    : Promise.all([
+        ctx.db.attachment.updateMany({
+          where: { forumReplyId: reply.id },
+          data: { forumReplyId: null },
+        }),
+        ctx.db.forumReaction.deleteMany({ where: { replyId: reply.id } }),
+        ctx.db.forumReplyVote.deleteMany({ where: { replyId: reply.id } }),
+        ctx.db.forumReply.update({
+          where: { id: reply.id },
+          data: { body: "", deletedAt: now, voteCount: 0 },
+        }),
+      ]));
   const summary = await recomputePostReplySummary(ctx.db, post.id);
   await ctx.db.forumPost.update({
     where: { id: post.id },
@@ -252,21 +250,19 @@ async function voteOnPost(
   const post = await lockPost(ctx.db, postRef);
   const where = { postId_actorId: { postId: post.id, actorId: ctx.actor.id } };
   const before = await ctx.db.forumPostVote.findUnique({ where });
-  if (remove) {
-    await ctx.db.forumPostVote.deleteMany({
-      where: { postId: post.id, actorId: ctx.actor.id },
-    });
-  } else {
-    await ctx.db.forumPostVote.upsert({
-      where,
-      create: {
-        postId: post.id,
-        actorId: ctx.actor.id,
-        note: note ?? null,
-      },
-      update: note === undefined ? {} : { note },
-    });
-  }
+  await (remove
+    ? ctx.db.forumPostVote.deleteMany({
+        where: { postId: post.id, actorId: ctx.actor.id },
+      })
+    : ctx.db.forumPostVote.upsert({
+        where,
+        create: {
+          postId: post.id,
+          actorId: ctx.actor.id,
+          note: note ?? null,
+        },
+        update: note === undefined ? {} : { note },
+      }));
   const voteCount = await ctx.db.forumPostVote.count({
     where: { postId: post.id },
   });
@@ -306,17 +302,17 @@ async function voteOnReply(
   if (reply.deletedAt !== null)
     throw new TrackerError("BAD_REQUEST", "Cannot vote on a deleted reply");
   await lockPost(ctx.db, reply.postId);
-  if (remove) {
-    await ctx.db.forumReplyVote.deleteMany({
-      where: { replyId: reply.id, actorId: ctx.actor.id },
-    });
-  } else {
-    await ctx.db.forumReplyVote.upsert({
-      where: { replyId_actorId: { replyId: reply.id, actorId: ctx.actor.id } },
-      create: { replyId: reply.id, actorId: ctx.actor.id },
-      update: {},
-    });
-  }
+  await (remove
+    ? ctx.db.forumReplyVote.deleteMany({
+        where: { replyId: reply.id, actorId: ctx.actor.id },
+      })
+    : ctx.db.forumReplyVote.upsert({
+        where: {
+          replyId_actorId: { replyId: reply.id, actorId: ctx.actor.id },
+        },
+        create: { replyId: reply.id, actorId: ctx.actor.id },
+        update: {},
+      }));
   const voteCount = await ctx.db.forumReplyVote.count({
     where: { replyId: reply.id },
   });

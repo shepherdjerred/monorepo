@@ -8,6 +8,10 @@ import {
   promotionReport,
 } from "./report.ts";
 
+function parseReportEnvelope(value: unknown) {
+  return ReportEnvelopeV1Schema.parse(value);
+}
+
 describe("promotion operator reports", () => {
   it("keeps reviewed budget allocations distinct from recorded charges and unknown exact usage", async () => {
     const environment = new MockActivityEnvironment();
@@ -21,7 +25,7 @@ describe("promotion operator reports", () => {
         }),
       ),
     );
-    const report = ReportEnvelopeV1Schema.parse(result);
+    const report = parseReportEnvelope(result);
     expect(report.headline).toContain(
       "$0.00000 recorded + $0.04878 reviewed budget allocation",
     );
@@ -34,7 +38,7 @@ describe("promotion operator reports", () => {
         promotionReport([initialPromotionState("pmc", 900)], 10_000),
       ),
     );
-    const report = ReportEnvelopeV1Schema.parse(result);
+    const report = parseReportEnvelope(result);
     expect(report.execution).toBe("partial");
     expect(report.verdict).toBe("inconclusive");
     expect(report.checks[0]?.status).toBe("skipped");
@@ -71,7 +75,7 @@ describe("promotion operator reports", () => {
           ),
         ),
       );
-      const report = ReportEnvelopeV1Schema.parse(result);
+      const report = parseReportEnvelope(result);
       expect(report.verdict).toBe(needsRestoration ? "attention" : "clear");
       const check = report.checks.find((item) => item.id === "reddit-outreach");
       expect(check?.status).toBe(needsRestoration ? "failed" : "passed");

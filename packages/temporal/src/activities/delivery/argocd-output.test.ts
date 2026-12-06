@@ -63,7 +63,7 @@ describe("a guarded Argo command's explanation", () => {
       runGuardedArgoCommand(["assert-apply-safe", "temporal"], details),
     );
     if (!(error instanceof GuardedArgoCommandError))
-      throw new Error("expected a GuardedArgoCommandError");
+      throw new TypeError("expected a GuardedArgoCommandError");
     expect(error).toMatchObject({ command: "assert-apply-safe", exitCode: 1 });
     const { output, message } = error;
     expect(output.endsWith(findings)).toBe(true);

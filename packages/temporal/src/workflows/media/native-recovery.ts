@@ -46,8 +46,9 @@ async function runNativeRecovery(
         const state = { done: false };
         const execute = async () => {
           try {
-            if (apply) await files.applyNativeRecoveryFiles(input);
-            else await files.prepareNativeRecoveryFiles(input);
+            await (apply
+              ? files.applyNativeRecoveryFiles(input)
+              : files.prepareNativeRecoveryFiles(input));
           } finally {
             state.done = true;
           }

@@ -167,12 +167,12 @@ test("creates an issue, comments, votes, attaches and retains edit history", asy
 }, info) => {
   await page.goto("/issues");
   const title = `Acceptance ${info.project.name} ${String(Date.now())}`;
-  if (info.project.name === "desktop") await page.keyboard.press("c");
-  else
-    await page
-      .getByRole("button", { name: "New issue", exact: true })
-      .last()
-      .click();
+  await (info.project.name === "desktop"
+    ? page.keyboard.press("c")
+    : page
+        .getByRole("button", { name: "New issue", exact: true })
+        .last()
+        .click());
   await page.getByLabel("Issue title", { exact: true }).fill(title);
   await page
     .getByPlaceholder("Add a description…")

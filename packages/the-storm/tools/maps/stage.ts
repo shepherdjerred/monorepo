@@ -28,7 +28,7 @@ const details = required(args.values.details);
 const output = required(args.values.output);
 const identity = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 const quarantine = new Set(
-  z.array(identity).parse(args.values.quarantine ?? []),
+  (args.values.quarantine ?? []).map((item) => identity.parse(item)),
 );
 const results = z
   .array(

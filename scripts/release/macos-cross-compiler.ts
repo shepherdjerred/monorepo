@@ -215,7 +215,7 @@ async function push(sdk: Sdk, gitSha: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const [command, argument] = Bun.argv.slice(2);
+  const [command = "", argument] = Bun.argv.slice(2);
   switch (command) {
     case "upload": {
       if (argument === undefined)
@@ -234,7 +234,6 @@ async function main(): Promise<void> {
       }
       return;
     }
-    case undefined:
     default:
       throw new Error(
         "usage: macos-cross-compiler.ts upload <sdk> | smoke | push",

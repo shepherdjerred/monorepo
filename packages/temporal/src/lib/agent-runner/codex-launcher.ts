@@ -100,9 +100,13 @@ export async function providerPathOverride(
   wrapperDirectory: string | undefined;
 }> {
   const providerUid = providerSubprocessUid();
-  const helper = LinuxSandboxHelperSchema.optional().parse(
+  const parsedHelper = LinuxSandboxHelperSchema.optional().safeParse(
     input.linuxSandboxHelper,
   );
+  if (!parsedHelper.success) {
+    throw parsedHelper.error;
+  }
+  const helper = parsedHelper.data;
   if (helper !== undefined) {
     if (input.codexPathOverride !== undefined)
       throw new Error(

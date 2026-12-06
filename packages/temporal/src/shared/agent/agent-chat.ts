@@ -91,7 +91,7 @@ export function boundAgentChatFailureMessage(message: string): string {
   throw new Error("Could not bound agent chat failure message");
 }
 
-function boundedTurnText(options: { allowEmpty: boolean }): z.ZodString {
+function boundedTurnTextSchema(options: { allowEmpty: boolean }): z.ZodString {
   const schema = options.allowEmpty ? z.string() : z.string().min(1);
   return schema
     .max(MAX_TURN_TEXT_BYTES)
@@ -104,7 +104,9 @@ function boundedTurnText(options: { allowEmpty: boolean }): z.ZodString {
     );
 }
 
-export const AgentChatPromptSchema = boundedTurnText({ allowEmpty: false });
+export const AgentChatPromptSchema = boundedTurnTextSchema({
+  allowEmpty: false,
+});
 
 export const AgentChatProviderSchema = z.enum(["claude", "codex"]);
 export type AgentChatProvider = z.infer<typeof AgentChatProviderSchema>;
@@ -222,7 +224,7 @@ export const AgentChatUsageSchema = z.strictObject({
 export const AgentChatTurnResultSchema = z.strictObject({
   turnId: z.string().min(1).max(512),
   turnNumber: z.number().int().positive(),
-  finalText: boundedTurnText({ allowEmpty: true }),
+  finalText: boundedTurnTextSchema({ allowEmpty: true }),
   providerSessionId: z.string().min(1),
   sessionManifestKey: z.string().min(1),
   completedAt: z.iso.datetime({ offset: true }),

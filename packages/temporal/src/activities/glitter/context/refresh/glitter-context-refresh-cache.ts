@@ -377,7 +377,11 @@ export async function readOrCreateGenerationArtifact<Response>(input: {
       callSite: input.callSite,
       requestSha256,
     });
-    const response = input.responseSchema.parse(generated.response);
+    const parsedResponse = input.responseSchema.safeParse(generated.response);
+    if (!parsedResponse.success) {
+      throw parsedResponse.error;
+    }
+    const response = parsedResponse.data;
     await input.store.create(
       key,
       GenerationArtifactSchema.parse({

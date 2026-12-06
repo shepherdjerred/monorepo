@@ -3,7 +3,7 @@
 // Keep archive and metadata commands off the picker’s import graph.
 try {
   const args = process.argv.slice(2);
-  switch (args[0]) {
+  switch (args[0] ?? "") {
     case "metadata": {
       const { handleBrimMetadata } = await import("#commands/brim/metadata.ts");
       await handleBrimMetadata(args.slice(1));
@@ -28,7 +28,6 @@ try {
       process.exitCode = await handleTakeoverCommand(args.slice(1));
       break;
     }
-    case undefined:
     default: {
       const { handleBrimCommand } = await import("#commands/brim/brim.ts");
       await handleBrimCommand(args);

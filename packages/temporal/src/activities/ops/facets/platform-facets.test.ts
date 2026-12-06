@@ -240,7 +240,7 @@ describe("monorepo facet", () => {
           }),
       },
     });
-    expect(() => MonorepoFacetSchema.parse(facet)).not.toThrow();
+    expect(MonorepoFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.packageCount).toBeGreaterThan(20);
     expect(facet.catalogPinsCount).toBeGreaterThan(0);
     expect(facet.codeReview?.coordinatorObserved).toBe(true);
@@ -478,7 +478,7 @@ describe("cluster facet", () => {
       },
     });
 
-    expect(() => ClusterFacetSchema.parse(facet)).not.toThrow();
+    expect(ClusterFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.nodes[0]).toMatchObject({
       name: "torvalds",
       cpuCores: 16,
@@ -601,7 +601,7 @@ describe("observability and temporal facets", () => {
       now,
     });
 
-    expect(() => ObservabilityFacetSchema.parse(facet)).not.toThrow();
+    expect(ObservabilityFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.prometheus.headSeries).toBe(150_000);
     expect(facet.prometheus.downTargets).toHaveLength(1);
     expect(facet.loki.rulerRulesCount).toBe(2);
@@ -668,7 +668,7 @@ describe("observability and temporal facets", () => {
       now,
     });
 
-    expect(() => TemporalFacetSchema.parse(facet)).not.toThrow();
+    expect(TemporalFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.workerPools).toEqual([
       {
         deployment: "temporal-temporal-ops-worker",

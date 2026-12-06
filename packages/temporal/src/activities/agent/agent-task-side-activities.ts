@@ -240,7 +240,11 @@ export type AgentTaskReportDeliveryDependencies = {
 export function agentTaskReportDeliveryWorkflowOptions(
   rawReport: ReportEnvelopeV1,
 ): AgentTaskReportDeliveryWorkflowOptions {
-  const report = ReportEnvelopeV1Schema.parse(rawReport);
+  const parsed = ReportEnvelopeV1Schema.safeParse(rawReport);
+  if (!parsed.success) {
+    throw parsed.error;
+  }
+  const report = parsed.data;
   return {
     args: [report],
     taskQueue: TASK_QUEUES.WORKFLOWS,

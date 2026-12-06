@@ -78,11 +78,11 @@ async function expectWorkflowFailure(
     failure = error;
   }
   if (!(failure instanceof Error)) {
-    throw new Error("Expected workflow execution to fail");
+    throw new TypeError("Expected workflow execution to fail");
   }
   const cause = failure.cause;
   if (!(cause instanceof Error)) {
-    throw new Error("Expected workflow failure to include an Error cause");
+    throw new TypeError("Expected workflow failure to include an Error cause");
   }
   expect(cause.message).toBe(expectedMessage);
 }

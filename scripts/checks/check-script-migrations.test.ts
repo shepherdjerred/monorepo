@@ -14,7 +14,7 @@ describe("validateManifestStructure", () => {
           owner: {
             packageJson: "scripts/package.json",
             tsconfig: "scripts/tsconfig.json",
-            eslintConfig: "scripts/eslint.config.ts",
+            oxlintConfig: "scripts/oxlint.config.ts",
           },
           tests: ["scripts/a.test.ts"],
         },

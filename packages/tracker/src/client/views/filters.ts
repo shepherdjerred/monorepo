@@ -103,7 +103,10 @@ export function filterValues(
       return params.get("archived") === "true" ? ["true"] : [];
     }
     case "due": {
-      return params.getAll(field).filter(isDueFilter).slice(0, 1);
+      return params
+        .getAll(field)
+        .filter((value) => isDueFilter(value))
+        .slice(0, 1);
     }
     case "priority":
     case "creator":

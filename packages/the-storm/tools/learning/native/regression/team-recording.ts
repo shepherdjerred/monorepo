@@ -109,7 +109,7 @@ class Trajectories {
     if (tick < this.lastTick || tick > this.context.duration)
       throw new Error("Team recording lost original chronological rows");
     this.lastTick = tick;
-    switch (raw[0]) {
+    switch (raw[0] ?? "") {
       case "F":
         this.frame(Frame.parse(raw));
         break;
@@ -119,7 +119,6 @@ class Trajectories {
       case "E":
         this.event(raw);
         break;
-      case undefined:
       default:
         throw new Error("Team recording contains an unexpected original row");
     }

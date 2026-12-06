@@ -101,8 +101,12 @@ export function createRenovateStore() {
       const previous = await read(key, schema);
       if (previous !== undefined && order(previous.value) >= order(value))
         return;
+      const parsed = schema.safeParse(value);
+      if (!parsed.success) {
+        throw parsed.error;
+      }
       try {
-        await write(key, schema.parse(value), previous?.etag);
+        await write(key, parsed.data, previous?.etag);
         return;
       } catch (error: unknown) {
         if (

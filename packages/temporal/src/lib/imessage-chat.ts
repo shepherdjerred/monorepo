@@ -18,6 +18,10 @@ import {
 export const IMESSAGE_HELP =
   "Use /new claude <prompt> or /new codex <prompt>; /chats lists recent chats; /use <chat-id> selects any previous chat; /continue <chat-id> <prompt> continues it directly. Ordinary text continues the selected chat. Text prompts must be 1–4000 characters.";
 
+function makeMessage(content: string) {
+  return PreparedImessageCommandSchema.parse({ kind: "message", content });
+}
+
 export async function prepareImessageChatCommand(
   rawCommand: ImessageCommand,
   identityPrefix: "imessage" | "photon",
@@ -29,9 +33,7 @@ export async function prepareImessageChatCommand(
     new Date().toISOString(),
   );
   const action = input.action;
-  const message = (content: string) =>
-    PreparedImessageCommandSchema.parse({ kind: "message", content });
-  if (action.kind === "help") return message(IMESSAGE_HELP);
+  if (action.kind === "help") return makeMessage(IMESSAGE_HELP);
   const temporal = await createTemporalClient();
   const client = temporal.workflow;
   const source = {
@@ -46,7 +48,7 @@ export async function prepareImessageChatCommand(
           Date.parse(right.updatedAt) - Date.parse(left.updatedAt),
       )
       .slice(0, 20);
-    return message(
+    return makeMessage(
       recent.length === 0
         ? "No recent durable chats. Use /new claude <prompt> or /new codex <prompt>."
         : recent
@@ -60,7 +62,7 @@ export async function prepareImessageChatCommand(
   if (action.kind === "use") {
     const chat = await getAgentChat(client, action.chatId);
     if (chat === undefined)
-      return message(
+      return makeMessage(
         `Unknown chat: ${action.chatId}. Use /chats to list recent chats.`,
       );
     const selected = await bindAgentChat(client, source, action.chatId, {
@@ -68,7 +70,7 @@ export async function prepareImessageChatCommand(
       sourceSequence: input.sourceSequence,
       sourceEpoch: input.sourceEpoch,
     });
-    return message(
+    return makeMessage(
       `Selected ${selected.config.chatId}. Send ordinary text to continue.`,
     );
   }
@@ -110,7 +112,7 @@ export async function prepareImessageChatCommand(
       ? await resolveAgentChatBinding(client, source)
       : await getAgentChat(client, action.chatId);
   if (chat === undefined)
-    return message(
+    return makeMessage(
       action.chatId === undefined
         ? `No selected chat. ${IMESSAGE_HELP}`
         : `Unknown chat: ${action.chatId}. Use /chats to list recent chats.`,

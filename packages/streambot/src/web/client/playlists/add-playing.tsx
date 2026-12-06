@@ -17,6 +17,10 @@ const NOTHING_PLAYING = {
 
 const GLYPH = { listen: "♪ Listening", watch: "▶ Watching" } as const;
 
+function playerTitle(player: WebRoomPlayer): string {
+  return player.current?.title ?? "this";
+}
+
 /**
  * Adds what the viewer's room is playing to this playlist. One control: with one player playing,
  * the button adds it and names it; with several, it opens a menu of what plays where. The server
@@ -57,7 +61,6 @@ export function AddPlaying(props: {
       ),
     );
   };
-  const title = (player: WebRoomPlayer) => player.current?.title ?? "this";
   return (
     <div className="add-playing">
       {props.players.length === 1 ? (
@@ -70,7 +73,7 @@ export function AddPlaying(props: {
             add(only.slot);
           }}
         >
-          {control.pending ? "Adding…" : `Add “${title(only)}”`}
+          {control.pending ? "Adding…" : `Add “${playerTitle(only)}”`}
         </button>
       ) : (
         <RowMenu
@@ -78,7 +81,7 @@ export function AddPlaying(props: {
           triggerText={control.pending ? "Adding…" : "Add what's playing"}
           items={props.players.map((player) => ({
             key: String(player.slot),
-            label: `${GLYPH[player.transport]}: ${title(player)}`,
+            label: `${GLYPH[player.transport]}: ${playerTitle(player)}`,
             onSelect: () => {
               add(player.slot);
             },

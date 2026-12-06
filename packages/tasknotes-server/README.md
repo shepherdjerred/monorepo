@@ -38,7 +38,7 @@ bun run build          # Compile to dist/tasknotes-server
 bun run test           # Fast unit, sync, token, audit, REST, and MCP contract tests
 bun run test:extended  # PostgreSQL 18 migration and PrismaFacetStore integration tests
 bun run typecheck      # tsc --noEmit
-bun run lint           # ESLint + check-architecture
+bun run lint           # Oxlint + check-architecture
 bun run docker:build   # Build the container image from repo root
 bun run smoke          # Smoke-test the built image
 ```

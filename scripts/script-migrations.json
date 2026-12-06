@@ -15,7 +15,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "ci/scripts/images/bake-images.test.ts",
@@ -30,7 +30,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "ci/scripts/images/bake-retry.test.ts",
@@ -45,7 +45,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "ci/scripts/images/bake-retry.test.ts",
@@ -60,7 +60,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "ci/scripts/images/build-ci-image.test.ts",
@@ -75,7 +75,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "ci/scripts/reporting/buildkit-env.test.ts",
@@ -100,7 +100,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "ci/scripts/selectors/ci-changed.test.ts",
@@ -115,7 +115,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "ci/scripts/selectors/ci-changed.test.ts",
@@ -140,7 +140,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "scripts/misc/generate-anki.test.ts",
@@ -425,7 +425,7 @@
       "owner": {
         "packageJson": "packages/tasks-for-obsidian/package.json",
         "tsconfig": "packages/tasks-for-obsidian/scripts/tsconfig.json",
-        "eslintConfig": "packages/tasks-for-obsidian/eslint.config.ts"
+        "oxlintConfig": "packages/tasks-for-obsidian/oxlint.config.ts"
       },
       "tests": [
         "packages/tasks-for-obsidian/scripts/clean-ios.test.ts",
@@ -440,7 +440,7 @@
       "owner": {
         "packageJson": "packages/tasks-for-obsidian/package.json",
         "tsconfig": "packages/tasks-for-obsidian/scripts/tsconfig.json",
-        "eslintConfig": "packages/tasks-for-obsidian/eslint.config.ts"
+        "oxlintConfig": "packages/tasks-for-obsidian/oxlint.config.ts"
       },
       "tests": [
         "packages/tasks-for-obsidian/scripts/ios-logs.test.ts",
@@ -455,7 +455,7 @@
       "owner": {
         "packageJson": "packages/toolkit/package.json",
         "tsconfig": "packages/toolkit/tsconfig.json",
-        "eslintConfig": "packages/toolkit/eslint.config.ts"
+        "oxlintConfig": "packages/toolkit/oxlint.config.ts"
       },
       "tests": [
         "packages/toolkit/scripts/install.test.ts",
@@ -470,7 +470,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "scripts/checks/ci/check-env-var-names.test.ts",
@@ -485,7 +485,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "scripts/checks/check-merge-conflicts.test.ts",
@@ -500,7 +500,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "scripts/checks/compliance-check.test.ts",
@@ -515,7 +515,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "scripts/misc/new-package.test.ts",
@@ -530,7 +530,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "scripts/tools/format-staged.test.ts",
@@ -545,7 +545,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "scripts/tools/pyright-check.test.ts",
@@ -565,7 +565,7 @@
       "owner": {
         "packageJson": "scripts/package.json",
         "tsconfig": "scripts/tsconfig.json",
-        "eslintConfig": "scripts/eslint.config.ts"
+        "oxlintConfig": "scripts/oxlint.config.ts"
       },
       "tests": [
         "scripts/tools/shellcheck.test.ts",

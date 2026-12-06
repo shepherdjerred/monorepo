@@ -369,9 +369,11 @@ describe("ReportEnvelopeV1", () => {
       ).toBe(subjectCase.expected);
     }
     expect(TAILORED_REPORT_TYPES).toHaveLength(12);
-    expect(TAILORED_REPORT_TYPES.every(hasTailoredReportPresentation)).toBe(
-      true,
-    );
+    expect(
+      TAILORED_REPORT_TYPES.every((reportType) =>
+        hasTailoredReportPresentation(reportType),
+      ),
+    ).toBe(true);
     expect(reportEyebrow("storm-promotion")).toBe("The Storm Promotion");
     expect(reportEyebrow("git-backup")).toBe("Git Backup");
   });
@@ -454,7 +456,7 @@ describe("ReportEnvelopeV1", () => {
       status: "skipped",
       evidenceReceiptIds: [],
     };
-    expect(() => ReportEnvelopeV1Schema.parse(report)).toThrow(
+    expect(() => parseReportEnvelope(report)).toThrow(
       "clear verdict requires complete required-check coverage",
     );
   });
@@ -464,7 +466,7 @@ describe("ReportEnvelopeV1", () => {
     const receipt = report.evidence[0];
     if (receipt === undefined) throw new TypeError("expected evidence fixture");
     report.evidence[0] = { ...receipt, status: "failure" };
-    expect(() => ReportEnvelopeV1Schema.parse(report)).toThrow(
+    expect(() => parseReportEnvelope(report)).toThrow(
       "a passed check needs successful evidence",
     );
   });
@@ -480,7 +482,7 @@ describe("ReportEnvelopeV1", () => {
     };
     report.verdict = "attention";
 
-    expect(ReportEnvelopeV1Schema.parse(report)).toMatchObject({
+    expect(parseReportEnvelope(report)).toMatchObject({
       execution: "complete",
       verdict: "attention",
     });
@@ -501,7 +503,7 @@ describe("ReportEnvelopeV1", () => {
     report.evidence[0] = { ...receipt, status: "failure" };
     report.verdict = "attention";
 
-    expect(() => ReportEnvelopeV1Schema.parse(report)).toThrow(
+    expect(() => parseReportEnvelope(report)).toThrow(
       "complete execution requires successful evidence coverage",
     );
   });
@@ -515,7 +517,7 @@ describe("ReportEnvelopeV1", () => {
         evidenceReceiptIds: [],
       },
     ];
-    expect(() => ReportEnvelopeV1Schema.parse(report)).toThrow();
+    expect(() => parseReportEnvelope(report)).toThrow();
   });
 
   test("rejects unknown evidence references", () => {
@@ -526,7 +528,7 @@ describe("ReportEnvelopeV1", () => {
       ...check,
       evidenceReceiptIds: ["missing"],
     };
-    expect(() => ReportEnvelopeV1Schema.parse(report)).toThrow(
+    expect(() => parseReportEnvelope(report)).toThrow(
       "unknown evidence receipt: missing",
     );
   });
@@ -534,11 +536,15 @@ describe("ReportEnvelopeV1", () => {
   test("caps synthesis at 80 words", () => {
     const report = validReport();
     report.synthesis = Array.from({ length: 81 }, () => "word").join(" ");
-    expect(() => ReportEnvelopeV1Schema.parse(report)).toThrow(
+    expect(() => parseReportEnvelope(report)).toThrow(
       "synthesis must contain at most 80 words",
     );
   });
 });
+
+function parseReportEnvelope(value: unknown) {
+  return ReportEnvelopeV1Schema.parse(value);
+}
 
 describe("Human report email rendering", () => {
   test("renders facts first, collapses passed checks, and avoids repeating 'No action is needed'", () => {

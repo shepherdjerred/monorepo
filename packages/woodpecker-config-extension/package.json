@@ -11,7 +11,7 @@
   "scripts": {
     "build": "bun --no-install build src/index.ts --outdir dist --target bun --external hono --external zod --external yaml --external http-message-signatures",
     "docker:build": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/woodpecker-config-extension:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t woodpecker-config-extension:dev -f Dockerfile ../..",
-    "lint": "bunx eslint --cache . --max-warnings=0",
+    "lint": "oxlint-run . --max-warnings=0",
     "start": "bun src/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test && bun run test:pms-runner",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
@@ -28,15 +28,13 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node-lts": "^24.0.0",
     "@tsconfig/recommended": "^1.0.13",
     "@tsconfig/strictest": "^2.0.8",
     "@types/bun": "1.4.5",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-istanbul": "5.1.2",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"
   }

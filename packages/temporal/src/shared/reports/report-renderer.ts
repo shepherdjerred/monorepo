@@ -213,7 +213,11 @@ function buildTechnicalDetails(report: ReportEnvelopeV1): EmailDetailRow[] {
 export function buildReportEmailDocument(
   rawReport: ReportEnvelopeV1,
 ): EmailDocument {
-  const report = ReportEnvelopeV1Schema.parse(rawReport);
+  const parsed = ReportEnvelopeV1Schema.safeParse(rawReport);
+  if (!parsed.success) {
+    throw parsed.error;
+  }
+  const report = parsed.data;
   const presentation = presentReport(report);
   const prHref = safeHttpUrl(report.remediation?.prUrl);
   const findingCards = buildFindingCards(report, presentation);

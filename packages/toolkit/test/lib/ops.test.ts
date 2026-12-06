@@ -152,9 +152,8 @@ describe("ops summary rendering", () => {
   });
 });
 
-function volumeSnapshot() {
-  const sources = fixture.sources.map((source) => ({ ...source, ok: true }));
-  const restore = (index: number) => ({
+function makeRestoreSignal(index: number) {
+  return {
     id: `restore-${String(index)}`,
     source: "maintenance" as const,
     section: "maintenance" as const,
@@ -162,8 +161,11 @@ function volumeSnapshot() {
     severity: "warning" as const,
     needsMe: true,
     title: `Velero restore drill-${String(index)}: PartiallyFailed`,
-  });
-  const approval = (index: number) => ({
+  };
+}
+
+function makeApprovalSignal(index: number) {
+  return {
     id: `approval-${String(index)}`,
     source: "renovate" as const,
     section: "delivery" as const,
@@ -171,8 +173,11 @@ function volumeSnapshot() {
     severity: "info" as const,
     needsMe: true,
     title: `chore(deps): update dependency pkg-${String(index)}`,
-  });
-  const alert = (index: number) => ({
+  };
+}
+
+function makeAlertSignal(index: number) {
+  return {
     id: `alert-${String(index)}`,
     source: "alerts" as const,
     section: "alerts" as const,
@@ -180,16 +185,20 @@ function volumeSnapshot() {
     severity: "error" as const,
     needsMe: true,
     title: `HostAlert${String(index)}`,
-  });
+  };
+}
+
+function volumeSnapshot() {
+  const sources = fixture.sources.map((source) => ({ ...source, ok: true }));
   return applyFreshness(
     assembleSnapshot({
       generatedAt: new Date(GENERATED),
       sources,
       signals: [
-        ...Array.from({ length: 10 }, (_, index) => restore(index)),
-        ...Array.from({ length: 100 }, (_, index) => approval(index)),
-        ...Array.from({ length: 4 }, (_, index) => alert(index)),
-        { ...restore(99), severity: "error" as const },
+        ...Array.from({ length: 10 }, (_, index) => makeRestoreSignal(index)),
+        ...Array.from({ length: 100 }, (_, index) => makeApprovalSignal(index)),
+        ...Array.from({ length: 4 }, (_, index) => makeAlertSignal(index)),
+        { ...makeRestoreSignal(99), severity: "error" as const },
       ],
       metrics: [],
     }),

@@ -66,6 +66,21 @@ test("control-plane child commands preserve writable Buildx state separately fro
   }
 });
 
+function controlPlaneChart(number: number) {
+  return ArtifactVersionSchema.parse({
+    id: `chart/${String(number)}`,
+    component: "chart:delivery-control-plane",
+    kind: "chart",
+    uri: `https://chartmuseum.tailnet-1a49.ts.net/charts/delivery-control-plane-2.0.0-${String(number)}.tgz`,
+    digest: `sha256:${"b".repeat(64)}`,
+    version: `2.0.0-${String(number)}`,
+    serviceId: "delivery-control-plane",
+    buildId: `cp/build${String(number)}`,
+    sourceRevision: "b".repeat(40),
+    createdAt: new Date().toISOString(),
+  });
+}
+
 function fixture() {
   const image = ArtifactVersionSchema.parse({
     id: "image/original",
@@ -79,19 +94,6 @@ function fixture() {
     sourceRevision: "a".repeat(40),
     createdAt: new Date().toISOString(),
   });
-  const chart = (number: number) =>
-    ArtifactVersionSchema.parse({
-      id: `chart/${String(number)}`,
-      component: "chart:delivery-control-plane",
-      kind: "chart",
-      uri: `https://chartmuseum.tailnet-1a49.ts.net/charts/delivery-control-plane-2.0.0-${String(number)}.tgz`,
-      digest: `sha256:${"b".repeat(64)}`,
-      version: `2.0.0-${String(number)}`,
-      serviceId: "delivery-control-plane",
-      buildId: `cp/build${String(number)}`,
-      sourceRevision: "b".repeat(40),
-      createdAt: new Date().toISOString(),
-    });
   const input = ControlPlaneJobInputSchema.parse({
     deploymentId: "cp/request",
     configuration: {},
@@ -106,9 +108,9 @@ function fixture() {
       },
       previousArtifact: image,
       nextArtifact: image,
-      priorChartArtifact: chart(1),
+      priorChartArtifact: controlPlaneChart(1),
       priorSelectionManaged: true,
-      chartArtifact: chart(2),
+      chartArtifact: controlPlaneChart(2),
     },
   });
   const selections = controlPlaneSelections(input);

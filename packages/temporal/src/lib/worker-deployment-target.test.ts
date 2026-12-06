@@ -661,8 +661,9 @@ describe("candidate checkout identity", () => {
           },
         },
       );
-      if (mode === "valid") await expect(proof).resolves.toBe("candidate-only");
-      else await expect(proof).rejects.toThrow();
+      await (mode === "valid"
+        ? expect(proof).resolves.toBe("candidate-only")
+        : expect(proof).rejects.toThrow());
       await expect(stat(root)).rejects.toMatchObject({ code: "ENOENT" });
       expect(
         calls.some(

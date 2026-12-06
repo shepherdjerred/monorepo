@@ -47,21 +47,20 @@ test.each(["generation", "pair"] as const)(
     const f = await rollbackGuardScenario(rollbackInputs.videos());
     rollbackInputs.closeAfterTest(f.close);
     await f.reject();
-    if (kind === "generation")
-      await f.db.mediaIntent.update({
-        where: {
-          mediaId_edition: {
-            mediaId: f.scope.mediaId,
-            edition: f.scope.edition,
+    await (kind === "generation"
+      ? f.db.mediaIntent.update({
+          where: {
+            mediaId_edition: {
+              mediaId: f.scope.mediaId,
+              edition: f.scope.edition,
+            },
           },
-        },
-        data: { generation: { increment: 1 } },
-      });
-    else
-      await f.db.libraryAsset.update({
-        where: { id: f.asset.id },
-        data: { version: { increment: 1 } },
-      });
+          data: { generation: { increment: 1 } },
+        })
+      : f.db.libraryAsset.update({
+          where: { id: f.asset.id },
+          data: { version: { increment: 1 } },
+        }));
     const before = await f.state();
     const expected =
       kind === "generation"

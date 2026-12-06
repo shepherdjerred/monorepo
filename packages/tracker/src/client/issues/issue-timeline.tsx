@@ -61,6 +61,10 @@ export function eventItems(
   }));
 }
 
+function timelineItemIso(item: TimelineItem): string {
+  return new Date(item.when).toISOString();
+}
+
 /**
  * An issue's comments and changes in one console-ui `Timeline`, oldest
  * first, split by day. A comment is the event's own body, with its editor.
@@ -94,9 +98,10 @@ export function IssueTimeline({
       (event) => event.entityType !== "comment" || event.action !== "created",
     ),
   );
-  const at = (item: TimelineItem) => new Date(item.when).toISOString();
   const items = [...comments, ...changes].sort(
-    (a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id),
+    (a, b) =>
+      timelineItemIso(a).localeCompare(timelineItemIso(b)) ||
+      a.id.localeCompare(b.id),
   );
   return (
     <Timeline

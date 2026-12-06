@@ -144,13 +144,9 @@ export async function executeContentRecovery(
     },
     fence,
   );
-  if (context.intent.dispatchBarrier === null)
-    await pauseDeliveryDispatch(barrier);
-  else
-    await pauseRecordedDeliveryDispatch(
-      barrier,
-      context.intent.dispatchBarrier,
-    );
+  await (context.intent.dispatchBarrier === null
+    ? pauseDeliveryDispatch(barrier)
+    : pauseRecordedDeliveryDispatch(barrier, context.intent.dispatchBarrier));
   context = await load();
   if (action === "repair") await effects.repair(context);
   // A separate fresh readback is mandatory even when repair reported success.

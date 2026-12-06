@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { generation, required, seconds, type DeployOptions } from "./common.ts";
+import {
+  generation,
+  identifier,
+  required,
+  seconds,
+  type DeployOptions,
+} from "./common.ts";
 import { runWorkerCommand, validateWorkerCommand } from "./workers.ts";
 import { runMinecraftCommand, validateMinecraftCommand } from "./minecraft.ts";
 import { runForumCommand, validateForumCommand } from "./forum.ts";
@@ -21,7 +27,6 @@ import {
 } from "@shepherdjerred/delivery/client";
 import {
   DeploymentStatusSchema,
-  IdentifierSchema,
   PipelineDefinitionSchema,
   RegisterEnvironmentSchema,
 } from "@shepherdjerred/delivery/contract";
@@ -258,8 +263,8 @@ function validateListFlags(
       "Pass either a positional ENVIRONMENT or --environment, not both",
     );
   const environmentId = positionals[0] ?? options.environment;
-  if (environmentId !== undefined) IdentifierSchema.parse(environmentId);
-  if (options.service !== undefined) IdentifierSchema.parse(options.service);
+  if (environmentId !== undefined) identifier(environmentId);
+  if (options.service !== undefined) identifier(options.service);
   if (options.status !== undefined)
     DeploymentStatusSchema.parse(options.status);
   if (options.cursor === "") throw new Error("--cursor must be non-empty");
@@ -481,7 +486,7 @@ async function registerCommand(
   const result: unknown =
     command === "pipeline"
       ? await client.registerPipeline(
-          IdentifierSchema.parse(required(positionals[1])),
+          identifier(required(positionals[1])),
           PipelineDefinitionSchema.parse(raw),
         )
       : await client.registerEnvironment(RegisterEnvironmentSchema.parse(raw));

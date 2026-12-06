@@ -108,11 +108,11 @@ test.each(["complete", "failure", "cancel"] as const)(
           await entered.promise;
           await handle.cancel();
         }
-        if (scenario === "complete") await handle.result();
-        else
-          await expect(handle.result()).rejects.toBeInstanceOf(
-            WorkflowFailedError,
-          );
+        await (scenario === "complete"
+          ? handle.result()
+          : expect(handle.result()).rejects.toBeInstanceOf(
+              WorkflowFailedError,
+            ));
       });
       expect(applied).toBe(scenario === "complete");
       if (scenario === "complete")

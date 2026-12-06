@@ -109,11 +109,9 @@ async function withGuidanceRepository(
     for (const entry of entries) {
       const destination = nodePath.join(repositoryRoot, entry.path);
       await mkdir(nodePath.dirname(destination), { recursive: true });
-      if (entry.kind === "symlink") {
-        await createSymlink(entry.contents, destination);
-      } else {
-        await writeFile(destination, entry.contents);
-      }
+      await (entry.kind === "symlink"
+        ? createSymlink(entry.contents, destination)
+        : writeFile(destination, entry.contents));
     }
     await runGit(repositoryRoot, [
       "add",

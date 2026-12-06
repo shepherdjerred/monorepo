@@ -1,7 +1,7 @@
 import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
 import { box, ground, boundary, hall, stairX, objective } from "./lib/arena.ts";
 
-export default ((ctx) => {
+const buildBambooBastion: BuildProgram = (ctx) => {
   const w = 128,
     d = 128;
   ground(ctx, w, d, "moss_block", "stone");
@@ -101,4 +101,6 @@ export default ((ctx) => {
     box(ctx, x, 11, z, 5, 1, 1, "mossy_stone_brick_slab");
   }
   objective(ctx, w, d);
-}) satisfies BuildProgram;
+};
+
+export default buildBambooBastion;

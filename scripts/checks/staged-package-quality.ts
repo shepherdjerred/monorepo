@@ -22,6 +22,10 @@ const ADDITIONAL_OWNERS: readonly {
     workspaceDirectory: "scripts",
   },
   {
+    prefix: "ci/oxlint-suppressions.json",
+    workspaceDirectory: "scripts",
+  },
+  {
     prefix: "ci/tsconfig.json",
     workspaceDirectory: "scripts",
   },

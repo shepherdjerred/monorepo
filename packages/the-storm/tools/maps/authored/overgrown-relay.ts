@@ -50,7 +50,7 @@ function gardens(ctx: BuildContext) {
     ctx.set(x, y, z, "glowstone");
 }
 
-export default ((ctx) => {
+const buildOvergrownRelay: BuildProgram = (ctx) => {
   const w = 128,
     d = 128;
   ground(ctx, w, d, "grass_block", "stone");
@@ -150,4 +150,6 @@ export default ((ctx) => {
   }
   objective(ctx, w, d);
   deployment(ctx, w, d, "mossy_stone_bricks");
-}) satisfies BuildProgram;
+};
+
+export default buildOvergrownRelay;

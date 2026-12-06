@@ -34,7 +34,7 @@ function vault(
   }
 }
 
-export default ((ctx) => {
+const buildCatacombs: BuildProgram = (ctx) => {
   const w = 112,
     d = 112;
   ground(ctx, w, d, "cracked_stone_bricks", "deepslate");
@@ -95,4 +95,6 @@ export default ((ctx) => {
   }
   objective(ctx, w, d);
   deployment(ctx, w, d, "deepslate_tiles");
-}) satisfies BuildProgram;
+};
+
+export default buildCatacombs;

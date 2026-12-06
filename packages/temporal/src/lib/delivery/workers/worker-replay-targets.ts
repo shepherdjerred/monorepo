@@ -10,7 +10,10 @@ const name = z.string().regex(/^[A-Za-z_$][\w$-]*$/u);
 export const REPLAY_SELECTION_CONCURRENCY = 16;
 
 export function workerReplayRoute(target: Target) {
-  WorkerDeploymentRolloutTargetSchema.parse(target);
+  const parsed = WorkerDeploymentRolloutTargetSchema.safeParse(target);
+  if (!parsed.success) {
+    throw parsed.error;
+  }
   return {
     namespace: target === "scout-beta" ? "beta" : "prod",
     taskQueues: target === "central" ? [...WORKFLOW_TASK_QUEUES] : [target],

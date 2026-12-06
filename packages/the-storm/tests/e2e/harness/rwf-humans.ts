@@ -147,7 +147,10 @@ export function numberAfter(pattern: RegExp, what: string) {
   });
 }
 
-export const HealthSchema = numberAfter(/: (?<value>-?[\d.]+)f$/u, "health");
+export const HealthSchema: z.ZodType<number> = numberAfter(
+  /: (?<value>-?[\d.]+)f$/u,
+  "health",
+);
 
 export async function health(rcon: RconClient, bot: Bot): Promise<number> {
   return HealthSchema.parse(

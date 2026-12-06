@@ -291,7 +291,7 @@ export async function runChannelStep(
       `This executor version has no ${recipe.store} channel adapter; the deployment stays owned for inspection`,
       "DeliveryModelAdapterMissing",
     );
-  if (step.phase === "publish")
-    await publishStep(current, recipe, step.key, effects);
-  else await pointerStep(current, recipe, step.key, effects);
+  await (step.phase === "publish"
+    ? publishStep(current, recipe, step.key, effects)
+    : pointerStep(current, recipe, step.key, effects));
 }

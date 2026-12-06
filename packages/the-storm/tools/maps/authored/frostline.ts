@@ -27,7 +27,7 @@ function mountains(ctx: BuildContext, w: number, d: number) {
     }
 }
 
-export default ((ctx) => {
+const buildFrostline: BuildProgram = (ctx) => {
   const w = 144,
     d = 112;
   ground(ctx, w, d, "snow_block", "stone");
@@ -94,4 +94,6 @@ export default ((ctx) => {
       box(ctx, x, 8, z + bend, 1, 1, 4, "gravel");
     }
   objective(ctx, w, d);
-}) satisfies BuildProgram;
+};
+
+export default buildFrostline;

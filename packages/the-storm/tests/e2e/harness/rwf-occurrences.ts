@@ -177,7 +177,7 @@ function unescape(field: string): string {
       continue;
     }
     const code = field[++index];
-    switch (code) {
+    switch (code ?? "") {
       case "t":
         decoded += "\t";
         break;
@@ -187,7 +187,6 @@ function unescape(field: string): string {
       case "\\":
         decoded += "\\";
         break;
-      case undefined:
       default:
         throw new Error("unknown or dangling record escape");
     }

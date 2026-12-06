@@ -268,7 +268,7 @@ async function resolveLolSource(
 ): Promise<InitialResolution> {
   if (client === undefined)
     throw new Error("LoL Esports resolver is not configured");
-  const match = await client.find(event, signal);
+  const match = await client.findMatch(event, signal);
   if (match?.state !== "inProgress")
     throw new PlaybackCommandBoundaryError(
       "This LoL series is not live. Refresh its schedule.",

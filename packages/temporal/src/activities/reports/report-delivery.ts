@@ -224,11 +224,17 @@ export function createActivityReportEnvelope(
   });
 }
 
+function validateReportEnvelope(rawReport: ReportEnvelopeV1): ReportEnvelopeV1 {
+  const parsed = ReportEnvelopeV1Schema.safeParse(rawReport);
+  if (!parsed.success) throw parsed.error;
+  return parsed.data;
+}
+
 export async function deliverReport(
   rawReport: ReportEnvelopeV1,
 ): Promise<ReportDeliveryResult> {
   const attemptStartedAt = new Date().toISOString();
-  const report = ReportEnvelopeV1Schema.parse(rawReport);
+  const report = validateReportEnvelope(rawReport);
   const deps = await activityDeliveryDependencies(
     reportReceiptStore(),
     attemptStartedAt,
@@ -263,7 +269,7 @@ export async function deliverReportWithDependencies(
   rawReport: ReportEnvelopeV1,
   dependencies: ReportDeliveryDependencies,
 ): Promise<ReportDeliveryResult> {
-  const report = ReportEnvelopeV1Schema.parse(rawReport);
+  const report = validateReportEnvelope(rawReport);
   const receiptKey = reportReceiptKey(report, dependencies.receiptPrefix);
   const stateKey = reportStateKey(report, dependencies.statePrefix);
   const pushToHub = dependencies.pushToHub ?? tryPushReportRunToHub;
@@ -472,7 +478,7 @@ export async function deliverScheduledReport(
 ): Promise<ReportDeliveryResult | SkippedNotification> {
   const attemptStartedAt = new Date().toISOString();
   return deliverWithOptionalDailyPolicy(
-    ReportEnvelopeV1Schema.parse(rawReport),
+    validateReportEnvelope(rawReport),
     attemptStartedAt,
   );
 }

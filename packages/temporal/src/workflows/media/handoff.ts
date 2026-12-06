@@ -44,8 +44,9 @@ async function runHandoff(
       const state = { done: false };
       const executeFiles = async () => {
         try {
-          if (apply) await files.applyMediaHandoffFiles(input);
-          else await files.prepareMediaHandoffFiles(input);
+          await (apply
+            ? files.applyMediaHandoffFiles(input)
+            : files.prepareMediaHandoffFiles(input));
         } finally {
           state.done = true;
         }

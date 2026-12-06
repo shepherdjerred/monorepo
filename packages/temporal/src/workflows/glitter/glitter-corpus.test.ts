@@ -243,7 +243,7 @@ describe("Glitter corpus workflows", () => {
     }
 
     if (!(failure instanceof Error)) {
-      throw new Error("Expected workflow execution to fail");
+      throw new TypeError("Expected workflow execution to fail");
     }
     const cause = failure.cause;
     if (!(cause instanceof ApplicationFailure)) {

@@ -1258,7 +1258,7 @@ Run from `packages/temporal`:
 TEMPORAL_NAMESPACE=dev TEMPORAL_WORKER_ROLE=all bun run start # start the local worker
 bun run typecheck    # tsc --noEmit (stubs the HA schema first)
 bun run test         # unit tests, including the workflow-bundle smoke test
-bun run lint         # eslint
+bun run lint         # oxlint
 toolkit deploy workers list temporal/prod --json
 toolkit deploy status DEPLOYMENT_ID --json
 ```

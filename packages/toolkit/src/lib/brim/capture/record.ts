@@ -31,7 +31,7 @@ export type CaptureBody = z.infer<typeof CaptureBodySchema>;
 /** Header name and value pairs in wire order, credentials removed. */
 const HeadersSchema = z.array(z.tuple([z.string(), z.string()]));
 
-const RouteFieldsSchema = {
+const routeFieldsSchema = {
   v: VersionSchema,
   /** The mitmproxy flow id; a WebSocket keeps one id for its whole life. */
   id: z.string().min(1),
@@ -46,7 +46,7 @@ const RouteFieldsSchema = {
 
 export const CaptureHttpRecordSchema = z
   .strictObject({
-    ...RouteFieldsSchema,
+    ...routeFieldsSchema,
     kind: z.literal("http"),
     method: z.string().min(1),
     startedAt: z.iso.datetime(),
@@ -71,7 +71,7 @@ export type CaptureHttpRecord = z.infer<typeof CaptureHttpRecordSchema>;
 
 export const CaptureWsOpenRecordSchema = z
   .strictObject({
-    ...RouteFieldsSchema,
+    ...routeFieldsSchema,
     kind: z.literal("ws-open"),
     at: z.iso.datetime(),
     requestHeaders: HeadersSchema,

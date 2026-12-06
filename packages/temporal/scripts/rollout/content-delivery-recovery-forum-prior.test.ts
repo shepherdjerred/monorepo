@@ -587,12 +587,11 @@ test.each([
           };
         },
       );
-      if (changed)
-        await expect(checked).rejects.toThrow("changed during fixed readback");
-      else
-        await expect(checked).resolves.toEqual({
-          observedAt: expect.any(String),
-        });
+      await (changed
+        ? expect(checked).rejects.toThrow("changed during fixed readback")
+        : expect(checked).resolves.toEqual({
+            observedAt: expect.any(String),
+          }));
       expect(nativeReads).toBe(changed ? 1 : 2);
     } finally {
       await stop();
@@ -710,8 +709,9 @@ test.each([
           };
         },
       );
-      if (error === undefined) await expect(checked).resolves.toBeUndefined();
-      else await expect(checked).rejects.toThrow(error);
+      await (error === undefined
+        ? expect(checked).resolves.toBeUndefined()
+        : expect(checked).rejects.toThrow(error));
     } finally {
       await stop();
     }

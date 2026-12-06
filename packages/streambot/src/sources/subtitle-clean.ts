@@ -58,6 +58,10 @@ function timeToMs(stamp: string): number | null {
   );
 }
 
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
 /** Format milliseconds as an SRT `HH:MM:SS,mmm` timestamp. */
 function msToSrtTime(ms: number): string {
   const clamped = Math.max(0, Math.trunc(ms));
@@ -65,8 +69,7 @@ function msToSrtTime(ms: number): string {
   const min = Math.trunc((clamped % 3_600_000) / 60_000);
   const s = Math.trunc((clamped % 60_000) / 1000);
   const millis = clamped % 1000;
-  const p2 = (n: number): string => String(n).padStart(2, "0");
-  return `${p2(h)}:${p2(min)}:${p2(s)},${String(millis).padStart(3, "0")}`;
+  return `${pad2(h)}:${pad2(min)}:${pad2(s)},${String(millis).padStart(3, "0")}`;
 }
 
 const MARKUP = /<[^>]*>/gu;

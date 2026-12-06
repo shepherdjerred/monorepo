@@ -265,11 +265,9 @@ export async function runVerifiedCommandRoute(options: {
   if (routed.assistantText !== undefined && routed.assistantText.length > 0) {
     options.attempt.replyTranscript(routed.assistantText);
   }
-  if (audioState.enqueued) {
-    await Promise.race([options.assistantAudio.finish(), options.interruption]);
-  } else {
-    await options.assistantAudio.cancel();
-  }
+  await (audioState.enqueued
+    ? Promise.race([options.assistantAudio.finish(), options.interruption])
+    : options.assistantAudio.cancel());
   const toolCalls = [...(routed.toolCalls ?? [])];
   const mutated =
     routed.mutated ?? (options.mutationGate.hasMutated || toolCalls.length > 0);

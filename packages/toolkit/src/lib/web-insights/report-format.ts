@@ -13,7 +13,7 @@ function pct(ratio: number): string {
 }
 
 function escapeCell(value: string): string {
-  return value.replaceAll("|", "\\|").replaceAll("\n", " ");
+  return value.replaceAll("|", String.raw`\|`).replaceAll("\n", " ");
 }
 
 function formatGscSection(section: SectionResult<GscSectionData>): string[] {

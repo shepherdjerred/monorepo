@@ -96,14 +96,13 @@ test.each(["network", "files"] as const)(
       return Promise.resolve({ libraryHandoff: { prepareEditFile: dispatch } });
     });
     const env = environment(at, 120_000);
-    if (role === "network")
-      await expect(
-        env.run(network.editLibraryPlexEdition, edit),
-      ).rejects.toThrow("Activity failed");
-    else
-      await expect(
-        env.run(files.prepareLibraryPlexEditFile, input),
-      ).rejects.toThrow("Activity failed");
+    await (role === "network"
+      ? expect(env.run(network.editLibraryPlexEdition, edit)).rejects.toThrow(
+          "Activity failed",
+        )
+      : expect(
+          env.run(files.prepareLibraryPlexEditFile, input),
+        ).rejects.toThrow("Activity failed"));
     expect(dispatch).not.toHaveBeenCalled();
   },
 );

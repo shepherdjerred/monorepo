@@ -64,7 +64,7 @@ function cutting(ctx: BuildContext) {
     box(ctx, 32, 7, z, 80, 1, 1, "rail[shape=east_west]");
 }
 
-export default ((ctx) => {
+const buildRailcut: BuildProgram = (ctx) => {
   const w = 144,
     d = 96;
   ground(ctx, w, d, "andesite", "stone");
@@ -125,4 +125,6 @@ export default ((ctx) => {
   box(ctx, 73, 15, 70, 3, 1, 3, "polished_blackstone");
   objective(ctx, w, d);
   deployment(ctx, w, d, "tuff_bricks");
-}) satisfies BuildProgram;
+};
+
+export default buildRailcut;

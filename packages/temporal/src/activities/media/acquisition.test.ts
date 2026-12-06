@@ -316,12 +316,12 @@ test.each([
         }),
       )[method];
       const pending = environment(at).run(activity, input);
-      if (reason === "publication_authority_expired")
-        await expect(pending).rejects.toMatchObject({
-          type: "CompensationActivityFailure",
-          nonRetryable: false,
-        });
-      else await expect(pending).resolves.toEqual(result);
+      await (reason === "publication_authority_expired"
+        ? expect(pending).rejects.toMatchObject({
+            type: "CompensationActivityFailure",
+            nonRetryable: false,
+          })
+        : expect(pending).resolves.toEqual(result));
     }
   },
 );

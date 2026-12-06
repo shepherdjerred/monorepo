@@ -8,8 +8,8 @@
     "start": "bun run ios",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run scripts",
     "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage scripts/clean-ios.test.ts scripts/ios-logs.test.ts --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "oxlint-run .",
+    "lint:fix": "oxlint-run . --fix",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit && PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit -p scripts/tsconfig.json",
     "check:ios-native-deps": "bun scripts/check-ios-native-deps.ts",
     "ios:native:generate": "ios/ci_scripts/mise-native.sh exec -- xcodegen generate --spec ios/project.yml --project ios",
@@ -25,11 +25,9 @@
   },
   "devDependencies": {
     "tasknotes-macos": "workspace:*",
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@typescript/native": "npm:typescript@7.0.2",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "^6.0.3",
     "vitest": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2"

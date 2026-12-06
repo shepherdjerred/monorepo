@@ -81,7 +81,7 @@ describe("github and posthog facets", () => {
       now,
     });
 
-    expect(() => GitHubFacetSchema.parse(facet)).not.toThrow();
+    expect(GitHubFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.openPrs[0]).toMatchObject({
       number: 901,
       authorKind: "agent",
@@ -118,7 +118,7 @@ describe("github and posthog facets", () => {
       services,
     });
 
-    expect(() => PostHogFacetSchema.parse(facet)).not.toThrow();
+    expect(PostHogFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.sites.length).toBeGreaterThanOrEqual(14);
     const sjer = facet.sites.find((s) => s.host === "sjer.red");
     expect(sjer).toMatchObject({
@@ -198,7 +198,7 @@ describe("bugsink, tracker, and flags facets", () => {
       now,
     });
 
-    expect(() => BugsinkFacetSchema.parse(facet)).not.toThrow();
+    expect(BugsinkFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.totalUnresolved).toBe(2);
     expect(facet.totalDigestedEvents).toBe(85);
     expect(facet.projects[0]).toMatchObject({
@@ -292,7 +292,7 @@ describe("bugsink, tracker, and flags facets", () => {
       },
     });
 
-    expect(() => TrackerFacetSchema.parse(facet)).not.toThrow();
+    expect(TrackerFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet.openByTeam).toEqual({ SJ: 1, AI: 1 });
     expect(facet.triageCount).toBe(1);
     expect(facet.completed7dCount).toBe(14);
@@ -303,7 +303,7 @@ describe("bugsink, tracker, and flags facets", () => {
 
   test("flags facet emits unknown on static/500, detects live drift, and surfaces malformed snapshots", async () => {
     const staticFacet = await collectFlagsFacet({ flagsUrl: "", now });
-    expect(() => FlagsFacetSchema.parse(staticFacet)).not.toThrow();
+    expect(FlagsFacetSchema.safeParse(staticFacet).success).toBe(true);
     expect(staticFacet.namespaces).toHaveLength(18);
     expect(staticFacet.totalFlags).toBeGreaterThan(0);
     expect(
@@ -325,7 +325,7 @@ describe("bugsink, tracker, and flags facets", () => {
       now,
       fetcher: createEmptyFlagsFetch,
     });
-    expect(() => FlagsFacetSchema.parse(driftedFacet)).not.toThrow();
+    expect(FlagsFacetSchema.safeParse(driftedFacet).success).toBe(true);
     expect(
       driftedFacet.namespaces
         .filter((ns) => ns.namespace !== "justin")
@@ -500,7 +500,7 @@ describe("cloudflare, tailscale, and golink facets", () => {
       now,
     });
     expect(facet).toBeDefined();
-    expect(() => CloudflareFacetSchema.parse(facet)).not.toThrow();
+    expect(CloudflareFacetSchema.safeParse(facet).success).toBe(true);
     expect(facet?.domains[0]).toMatchObject({
       domain: "sjer.red",
       dnssec: "ok",
@@ -524,7 +524,7 @@ describe("cloudflare, tailscale, and golink facets", () => {
       oauthClientId: "",
       oauthClientSecret: "",
     });
-    expect(() => TailscaleFacetSchema.parse(unconfigured)).not.toThrow();
+    expect(TailscaleFacetSchema.safeParse(unconfigured).success).toBe(true);
     expect(unconfigured.devices).toEqual([]);
     expect(unconfigured.clusterServicesCount).toBeGreaterThan(0);
 
@@ -552,7 +552,7 @@ describe("cloudflare, tailscale, and golink facets", () => {
       client,
       now,
     });
-    expect(() => TailscaleFacetSchema.parse(configured)).not.toThrow();
+    expect(TailscaleFacetSchema.safeParse(configured).success).toBe(true);
     expect(configured.onlineDevices).toBe(1);
     expect(configured.expiringKeysSoon).toBe(1);
     const metrics = await register.metrics();

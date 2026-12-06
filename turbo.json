@@ -10,7 +10,7 @@
     "packages/homelab/tsconfig.base.json",
     "packages/scout-for-lol/tsconfig.base.json",
     "tsconfig.base.json"
-    // vitest.config.ts and packages/scout-for-lol/eslint.config.ts are inputs
+    // vitest.config.ts and packages/scout-for-lol/oxlint.config.ts are inputs
     // of the tasks that read them (test, test:ci and Scout's lint tasks), not
     // global dependencies: each edit used to re-run every task in the repo.
   ],
@@ -164,7 +164,7 @@
     },
     "lint": {
       // "generate" for the same reason typecheck/test have it: type-aware
-      // ESLint builds a TS program, and packages with codegen (Prisma
+      // Oxlint (tsgolint) builds a TS program, and packages with codegen (Prisma
       // clients) lint against error-types when generate hasn't run yet —
       // build 5789: scout backend, 3863 CI-only no-unsafe-assignment errors
       // from lint racing generate on a cold cache (clean locally where
@@ -382,7 +382,8 @@
         "packages/**/*.ts",
         "packages/**/package.json",
         "packages/**/tsconfig*.json",
-        "packages/**/eslint.config.ts",
+        "packages/**/oxlint.config.ts",
+        "packages/**/eslint.config.astro.ts",
         "!**/node_modules/**",
         "!sandbox/**",
         "!**/dist/**",
@@ -541,6 +542,7 @@
         "packages/**/package.json",
         "packages/**/turbo.json",
         "!packages/**/node_modules/**",
+        "packages/*/oxlint.config.*",
         "packages/*/eslint.config.*",
         "packages/*/tsconfig.json"
       ]

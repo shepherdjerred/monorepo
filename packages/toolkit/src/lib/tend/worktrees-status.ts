@@ -19,7 +19,7 @@ export function parseStatusPorcelainZ(stdout: string): string[] {
     }
     paths.push(token.slice(3));
     const code = token.slice(0, 2);
-    if (code.includes("R") || code.includes("C")) {
+    if (/[RC]/u.test(code)) {
       idx += 1;
     }
   }

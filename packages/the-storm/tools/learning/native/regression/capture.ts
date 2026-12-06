@@ -12,10 +12,13 @@ import {
 } from "#learning/native/regression-gate.ts";
 import { jsonText, seal } from "#learning/preference/ledger.ts";
 
-export const drained = (state: RegressionSample) =>
-  state.inference !== null &&
-  state.inference.submitted ===
-    state.inference.deadlineMet + state.inference.deadlineMissed;
+export const drained = (state: RegressionSample) => {
+  if (state.inference === null) return false;
+  return (
+    state.inference.submitted ===
+    state.inference.deadlineMet + state.inference.deadlineMissed
+  );
+};
 
 type Paper = Awaited<ReturnType<typeof openPaperDuels>>;
 export type Capture = {

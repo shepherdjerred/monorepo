@@ -34,6 +34,16 @@ const archive = {
   digest: `sha256:${"1".repeat(64)}`,
 };
 
+function secretEnvRefs(job: ReturnType<typeof deliveryJobManifest>) {
+  return job
+    .spec!.template.spec!.containers[0]!.env!.filter(
+      (entry) => entry.valueFrom?.secretKeyRef !== undefined,
+    )
+    .map(
+      (entry) => `${entry.valueFrom?.secretKeyRef?.name ?? "?"}/${entry.name}`,
+    );
+}
+
 describe("reviewed isolated deployment Job recipes", () => {
   test("infrastructure recipes accept only the exact source-owned stacks and action", () => {
     expect(deliveryTofuGrants("cloudflare")).toContainEqual({
@@ -72,17 +82,8 @@ describe("reviewed isolated deployment Job recipes", () => {
       deliveryJobArchive({ ...request, input: { snapshot, archive } }),
     ).toEqual(archive);
     expect(archived.metadata?.name).not.toBe(checkout.metadata?.name);
-    const secrets = (job: ReturnType<typeof deliveryJobManifest>) =>
-      job
-        .spec!.template.spec!.containers[0]!.env!.filter(
-          (entry) => entry.valueFrom?.secretKeyRef !== undefined,
-        )
-        .map(
-          (entry) =>
-            `${entry.valueFrom?.secretKeyRef?.name ?? "?"}/${entry.name}`,
-        );
-    expect(secrets(archived)).toEqual([
-      ...secrets(checkout),
+    expect(secretEnvRefs(archived)).toEqual([
+      ...secretEnvRefs(checkout),
       "delivery-archive-reader/DELIVERY_ARCHIVE_READER_ACCESS_KEY_ID",
       "delivery-archive-reader/DELIVERY_ARCHIVE_READER_SECRET_ACCESS_KEY",
     ]);

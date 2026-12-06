@@ -335,21 +335,19 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
         detail: late.detail,
       });
       voiceReconnectsTotal.inc({ outcome: "skipped" });
-      if (this.deps.discardState === undefined) {
-        await deleteState(
-          stateFilePath(
-            this.deps.stateDir,
+      await (this.deps.discardState === undefined
+        ? deleteState(
+            stateFilePath(
+              this.deps.stateDir,
+              recovery.guildId,
+              recovery.channelId,
+            ),
+          )
+        : this.deps.discardState(
             recovery.guildId,
             recovery.channelId,
-          ),
-        );
-      } else {
-        await this.deps.discardState(
-          recovery.guildId,
-          recovery.channelId,
-          recovery.playbackChannel,
-        );
-      }
+            recovery.playbackChannel,
+          ));
       await this.deps.announce(
         recovery.statusChannelId,
         `⏹️ ${late.detail} — staying disconnected.`,

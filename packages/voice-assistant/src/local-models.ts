@@ -427,14 +427,10 @@ export async function initializeLocalVoiceModelsForRuntime(
     models.createVad().close();
     return models;
   } catch (error) {
-    if (models === null) {
-      await verifier.close();
-    } else {
-      // Once the runtime owns the verifier, its close method must unwind the
-      // whole model set. This catch is reachable after the verifier smoke or
-      // detector/VAD smoke fails, and callers may retry initialization.
-      await models.close();
-    }
+    // Once the runtime owns the verifier, its close method must unwind the
+    // whole model set. This catch is reachable after the verifier smoke or
+    // detector/VAD smoke fails, and callers may retry initialization.
+    await (models === null ? verifier.close() : models.close());
     throw error;
   }
 }

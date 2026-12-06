@@ -225,8 +225,7 @@ test("opening an issue menu leaves its submenus closed until chosen", async ({
       exact: true,
     });
     await expect(assignee).toHaveAttribute("aria-expanded", "false");
-    if (mobile) await assignee.tap();
-    else await assignee.hover();
+    await (mobile ? assignee.tap() : assignee.hover());
     await expect(unassigned).toBeVisible();
     await unassigned.press("Escape");
     await expect(assignee).toHaveAttribute("aria-expanded", "false");

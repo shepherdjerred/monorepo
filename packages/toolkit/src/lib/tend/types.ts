@@ -285,6 +285,18 @@ export function evaluateDiskCapacity(
   };
 }
 
+function mapDockerSystemDfRow(
+  parsed: z.infer<typeof DockerSystemDfRowSchema>,
+): DockerDiskUsageRow {
+  return {
+    type: parsed.Type,
+    totalCount: parsed.TotalCount,
+    active: parsed.Active,
+    size: parsed.Size,
+    reclaimable: parsed.Reclaimable,
+  };
+}
+
 export function parseDockerSystemDfOutput(
   stdout: string,
 ): DockerDiskUsageRow[] {
@@ -292,22 +304,13 @@ export function parseDockerSystemDfOutput(
   if (trimmed.length === 0) {
     return [];
   }
-  const mapRow = (
-    parsed: z.infer<typeof DockerSystemDfRowSchema>,
-  ): DockerDiskUsageRow => ({
-    type: parsed.Type,
-    totalCount: parsed.TotalCount,
-    active: parsed.Active,
-    size: parsed.Size,
-    reclaimable: parsed.Reclaimable,
-  });
   if (trimmed.startsWith("[")) {
     try {
       const arrayParsed = z
         .array(DockerSystemDfRowSchema)
         .safeParse(JSON.parse(trimmed));
       return arrayParsed.success
-        ? arrayParsed.data.map((item) => mapRow(item))
+        ? arrayParsed.data.map((item) => mapDockerSystemDfRow(item))
         : [];
     } catch {
       return [];
@@ -322,7 +325,7 @@ export function parseDockerSystemDfOutput(
     try {
       const parsed = DockerSystemDfRowSchema.safeParse(JSON.parse(clean));
       if (parsed.success) {
-        rows.push(mapRow(parsed.data));
+        rows.push(mapDockerSystemDfRow(parsed.data));
       }
     } catch {
       // Ignore unparseable line.

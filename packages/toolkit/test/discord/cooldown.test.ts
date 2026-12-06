@@ -32,7 +32,7 @@ it("classifies only the actual SDK's rejected matching mutation", () => {
   );
   for (const error of [
     rateLimit("/channels/other/messages"),
-    rateLimit(messagePath, NaN),
+    rateLimit(messagePath, Number.NaN),
     rateLimit(messagePath, -1),
     new Error("HTTP 429"),
     { name: "RateLimitError", timeout: 100, path: messagePath, method: "post" },

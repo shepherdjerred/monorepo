@@ -30,7 +30,7 @@ test("archive roles keep network credentials away from physical activities", () 
     ).map((item) => item.role),
   ).toEqual(["media-files"]);
 });
-test.each([undefined, NaN, Infinity, -Infinity, 0, -1])(
+test.each([undefined, Number.NaN, Infinity, -Infinity, 0, -1])(
   "invalid SDK overall budget %s rejects before lazy work",
   async (value) => {
     const env = environment();

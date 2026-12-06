@@ -99,7 +99,8 @@ describe("OpenAI voice audio adapter", () => {
     }
 
     expect(error).toBeInstanceOf(Error);
-    if (!(error instanceof Error)) throw new Error("Expected adapter error");
+    if (!(error instanceof Error))
+      throw new TypeError("Expected adapter error");
     expect(error.message).toBe(
       "Voice transcription failed with HTTP 429 (insufficient_quota)",
     );

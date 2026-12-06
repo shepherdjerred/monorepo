@@ -75,10 +75,12 @@ export function clearable(
 ): string | null | undefined {
   return value === none ? null : value;
 }
+function padTwo(value: number): string {
+  return String(value).padStart(2, "0");
+}
 /** The calendar day on this machine, for filters relative to "today". */
 export function localToday(now = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return `${String(now.getFullYear())}-${padTwo(now.getMonth() + 1)}-${padTwo(now.getDate())}`;
 }
 export async function textInput(
   value: string | undefined,

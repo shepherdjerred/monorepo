@@ -50,11 +50,9 @@ async function distinctBlocks(files: readonly string[]): Promise<number> {
 
 /** The seam for a clone that comes out the wrong size for one file. */
 const wrongSizeForBigBin: CloneFile = async (source, destination) => {
-  if (source.endsWith("/big.bin")) {
-    await Bun.write(destination, randomBytes(10));
-  } else {
-    await cloneFileCopyOnWrite(source, destination);
-  }
+  await (source.endsWith("/big.bin")
+    ? Bun.write(destination, randomBytes(10))
+    : cloneFileCopyOnWrite(source, destination));
 };
 
 /** A context for asking one worktree's git about itself. */

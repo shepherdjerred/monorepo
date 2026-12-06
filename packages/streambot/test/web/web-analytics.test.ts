@@ -20,7 +20,6 @@ import {
 import { PlaybackCommandService } from "@shepherdjerred/streambot/commands/playback-command-service.ts";
 import { loadConfig } from "@shepherdjerred/streambot/config/index.ts";
 import { MeSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
-import { UserIdSchema } from "@shepherdjerred/streambot/types/ids.ts";
 import { fixtureMusic, ALBUM } from "#music-fixture";
 import { LibraryPageSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import { CHANNEL, GUILD, OTHER, USER, webFixture } from "./web-fixture.ts";
@@ -205,7 +204,7 @@ test("a web play, a music batch, a rejected command, a search and a slash play h
     query: "Local Movie",
     source: "local",
     placement: "now",
-    userId: UserIdSchema.parse(USER),
+    userId: USER,
     surface: "slash",
   });
 
@@ -266,7 +265,7 @@ test("distinct ids are stable UUIDs per user and contain no Discord or content d
     query: "Local Movie",
     source: "local",
     placement: "queue",
-    userId: UserIdSchema.parse(OTHER),
+    userId: OTHER,
     surface: "slash",
   });
 
@@ -353,29 +352,34 @@ test("a successful sign-in is captured for the signed-in user only", async () =>
   expect(JSON.stringify(sent)).not.toContain(USER);
 });
 
+function playSelectionKind(kind: "library" | "music", delayMs: number) {
+  return withSelectionKind(kind, () =>
+    observePlay(
+      {
+        surface: "web",
+        userId: USER,
+        placement: "queue",
+        signal: new AbortController().signal,
+      },
+      async () => {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        expect(currentSelectionKind()).toBe(kind);
+      },
+    ),
+  );
+}
+
 test("the web selection kind is scoped to its own request under concurrency", async () => {
   fixture = webFixture();
-  const play = (kind: "library" | "music", delayMs: number) =>
-    withSelectionKind(kind, () =>
-      observePlay(
-        {
-          surface: "web",
-          userId: UserIdSchema.parse(USER),
-          placement: "queue",
-          signal: new AbortController().signal,
-        },
-        async () => {
-          await new Promise((resolve) => setTimeout(resolve, delayMs));
-          expect(currentSelectionKind()).toBe(kind);
-        },
-      ),
-    );
-  await Promise.all([play("library", 20), play("music", 5)]);
+  await Promise.all([
+    playSelectionKind("library", 20),
+    playSelectionKind("music", 5),
+  ]);
   expect(currentSelectionKind()).toBeUndefined();
   await observePlay(
     {
       surface: "web",
-      userId: UserIdSchema.parse(USER),
+      userId: USER,
       placement: "queue",
     },
     () => Promise.resolve(),

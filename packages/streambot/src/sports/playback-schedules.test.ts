@@ -40,7 +40,7 @@ function fixture() {
   };
   const store = new LolPlaybackSchedules(
     ":memory:",
-    { find: async () => match },
+    { findMatch: async () => match },
     ports,
   );
   stores.push(store);
@@ -68,7 +68,7 @@ describe("one-time LoL automatic playback", () => {
     const file = path.join(directory, "schedules.sqlite");
     let store: LolPlaybackSchedules | undefined;
     const open = () =>
-      new LolPlaybackSchedules(file, { find: async () => match }, f.ports);
+      new LolPlaybackSchedules(file, { findMatch: async () => match }, f.ports);
     try {
       store = open();
       const created = await store.create(
