@@ -70,6 +70,29 @@ export function edgePlaceholder(
   });
 }
 
+/**
+ * Proxied AAAA + A placeholder records for `www` that depend on the zone's
+ * dynamic-redirect ruleset so requests hit the 301 at the edge before any
+ * origin fetch.
+ */
+export function wwwPlaceholders(
+  stack: TerraformStack,
+  prefix: string,
+  zone: Zone,
+  redirect: ITerraformDependable,
+): void {
+  edgePlaceholder(stack, `${prefix}_www`, zone, {
+    name: "www",
+    type: "AAAA",
+    dependsOn: [redirect],
+  });
+  edgePlaceholder(stack, `${prefix}_www_ipv4`, zone, {
+    name: "www",
+    type: "A",
+    dependsOn: [redirect],
+  });
+}
+
 export function txt(
   stack: TerraformStack,
   id: string,

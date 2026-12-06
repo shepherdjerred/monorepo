@@ -75,6 +75,51 @@ export function zones(
   return managed;
 }
 
+export type EdgeRedirectRule = {
+  ref: string;
+  description: string;
+  expression: string;
+  preserveQueryString: boolean;
+  /** A fixed URL (`value`) or a URL computed per request (`expression`). */
+  targetUrl: { value: string } | { expression: string };
+};
+
+/**
+ * A zone's dynamic-redirect ruleset: 301 every request matching each rule's
+ * `expression` at the edge, before any origin fetch. Cloudflare allows only
+ * one zone ruleset per phase, so a zone with multiple redirects passes all
+ * rules to one call.
+ */
+export function edgeRedirects(
+  stack: TerraformStack,
+  id: string,
+  zoneId: string,
+  ruleset: {
+    name: string;
+    rules: readonly EdgeRedirectRule[];
+  },
+): Ruleset {
+  return new Ruleset(stack, id, {
+    zoneId,
+    name: ruleset.name,
+    kind: "zone",
+    phase: "http_request_dynamic_redirect",
+    rules: ruleset.rules.map((rule) => ({
+      ref: rule.ref,
+      description: rule.description,
+      expression: rule.expression,
+      action: "redirect",
+      actionParameters: {
+        fromValue: {
+          statusCode: 301,
+          preserveQueryString: rule.preserveQueryString,
+          targetUrl: rule.targetUrl,
+        },
+      },
+    })),
+  });
+}
+
 /**
  * A zone's single dynamic-redirect rule: 301 every request matching
  * `expression` at the edge, before any origin fetch.
@@ -83,35 +128,24 @@ export function edgeRedirect(
   stack: TerraformStack,
   id: string,
   zoneId: string,
-  rule: {
-    rulesetName: string;
-    ref: string;
-    description: string;
-    expression: string;
-    preserveQueryString: boolean;
-    /** A fixed URL (`value`) or a URL computed per request (`expression`). */
-    targetUrl: { value: string } | { expression: string };
-  },
+  rule: EdgeRedirectRule & { rulesetName: string },
 ): Ruleset {
-  return new Ruleset(stack, id, {
-    zoneId,
-    name: rule.rulesetName,
-    kind: "zone",
-    phase: "http_request_dynamic_redirect",
-    rules: [
-      {
-        ref: rule.ref,
-        description: rule.description,
-        expression: rule.expression,
-        action: "redirect",
-        actionParameters: {
-          fromValue: {
-            statusCode: 301,
-            preserveQueryString: rule.preserveQueryString,
-            targetUrl: rule.targetUrl,
-          },
-        },
-      },
-    ],
+  const { rulesetName, ...single } = rule;
+  return edgeRedirects(stack, id, zoneId, {
+    name: rulesetName,
+    rules: [single],
   });
+}
+
+/** A 301 rule redirecting `www.<domain>` to `https://<domain>`, preserving path and query. */
+export function wwwToApexRule(domain: ManagedDomain): EdgeRedirectRule {
+  return {
+    ref: `www_${zoneResource(domain)}_to_apex`,
+    description: `Redirect www.${domain} to ${domain}`,
+    expression: `(http.host eq "www.${domain}")`,
+    preserveQueryString: true,
+    targetUrl: {
+      expression: `concat("https://${domain}", http.request.uri.path)`,
+    },
+  };
 }

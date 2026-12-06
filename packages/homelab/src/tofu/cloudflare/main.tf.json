@@ -2322,6 +2322,28 @@
         "type": "CNAME",
         "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"
       },
+      "better_skill_capped_com_www": {
+        "content": "100::",
+        "depends_on": [
+          "cloudflare_ruleset.better_skill_capped_com_www_redirect"
+        ],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "AAAA",
+        "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"
+      },
+      "better_skill_capped_com_www_ipv4": {
+        "content": "192.0.2.1",
+        "depends_on": [
+          "cloudflare_ruleset.better_skill_capped_com_www_redirect"
+        ],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "A",
+        "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"
+      },
       "clauderon_com_apex": {
         "content": "100::",
         "depends_on": ["cloudflare_ruleset.clauderon_com_redirect"],
@@ -2926,6 +2948,24 @@
         "type": "CNAME",
         "zone_id": "${cloudflare_zone.glitter_boys_com.id}"
       },
+      "glitter_boys_com_www": {
+        "content": "100::",
+        "depends_on": ["cloudflare_ruleset.glitter_boys_com_www_redirect"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "AAAA",
+        "zone_id": "${cloudflare_zone.glitter_boys_com.id}"
+      },
+      "glitter_boys_com_www_ipv4": {
+        "content": "192.0.2.1",
+        "depends_on": ["cloudflare_ruleset.glitter_boys_com_www_redirect"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "A",
+        "zone_id": "${cloudflare_zone.glitter_boys_com.id}"
+      },
       "jerredshepherd_com_baseline_caa_iodef": {
         "data": {
           "flags": 0,
@@ -3322,6 +3362,24 @@
         "proxied": true,
         "ttl": 1,
         "type": "CNAME",
+        "zone_id": "${cloudflare_zone.scout_for_lol_com.id}"
+      },
+      "scout_for_lol_com_www": {
+        "content": "100::",
+        "depends_on": ["cloudflare_ruleset.scout_for_lol_com_www_redirect"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "AAAA",
+        "zone_id": "${cloudflare_zone.scout_for_lol_com.id}"
+      },
+      "scout_for_lol_com_www_ipv4": {
+        "content": "192.0.2.1",
+        "depends_on": ["cloudflare_ruleset.scout_for_lol_com_www_redirect"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "A",
         "zone_id": "${cloudflare_zone.scout_for_lol_com.id}"
       },
       "shepherdjerred_com_baseline_caa_iodef": {
@@ -3809,33 +3867,9 @@
         "type": "CNAME",
         "zone_id": "${cloudflare_zone.sjer_red.id}"
       },
-      "sjer_red_cname_better_skill_capped_com": {
-        "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
-        "name": "better-skill-capped.com",
-        "proxied": true,
-        "ttl": 1,
-        "type": "CNAME",
-        "zone_id": "${cloudflare_zone.sjer_red.id}"
-      },
-      "sjer_red_cname_bluemap_ts_mc_net": {
-        "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
-        "name": "bluemap.ts-mc.net",
-        "proxied": true,
-        "ttl": 1,
-        "type": "CNAME",
-        "zone_id": "${cloudflare_zone.sjer_red.id}"
-      },
       "sjer_red_cname_bugsink": {
         "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
         "name": "bugsink",
-        "proxied": true,
-        "ttl": 1,
-        "type": "CNAME",
-        "zone_id": "${cloudflare_zone.sjer_red.id}"
-      },
-      "sjer_red_cname_bugsink_shepherdjerred_com": {
-        "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
-        "name": "bugsink.shepherdjerred.com",
         "proxied": true,
         "ttl": 1,
         "type": "CNAME",
@@ -3852,14 +3886,6 @@
       "sjer_red_cname_cross_compilers": {
         "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
         "name": "cross-compilers",
-        "proxied": true,
-        "ttl": 1,
-        "type": "CNAME",
-        "zone_id": "${cloudflare_zone.sjer_red.id}"
-      },
-      "sjer_red_cname_discord_plays_pokemon_com": {
-        "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
-        "name": "discord-plays-pokemon.com",
         "proxied": true,
         "ttl": 1,
         "type": "CNAME",
@@ -3892,14 +3918,6 @@
       "sjer_red_cname_overseerr": {
         "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
         "name": "overseerr",
-        "proxied": true,
-        "ttl": 1,
-        "type": "CNAME",
-        "zone_id": "${cloudflare_zone.sjer_red.id}"
-      },
-      "sjer_red_cname_peertube": {
-        "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
-        "name": "peertube",
         "proxied": true,
         "ttl": 1,
         "type": "CNAME",
@@ -3997,14 +4015,6 @@
       "sjer_red_cname_trmnl": {
         "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
         "name": "trmnl",
-        "proxied": true,
-        "ttl": 1,
-        "type": "CNAME",
-        "zone_id": "${cloudflare_zone.sjer_red.id}"
-      },
-      "sjer_red_cname_ts_mc_net": {
-        "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
-        "name": "ts-mc.net",
         "proxied": true,
         "ttl": 1,
         "type": "CNAME",
@@ -4137,6 +4147,24 @@
         "priority": 0,
         "ttl": 1,
         "type": "SRV",
+        "zone_id": "${cloudflare_zone.sjer_red.id}"
+      },
+      "sjer_red_www": {
+        "content": "100::",
+        "depends_on": ["cloudflare_ruleset.sjer_red_redirects"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "AAAA",
+        "zone_id": "${cloudflare_zone.sjer_red.id}"
+      },
+      "sjer_red_www_ipv4": {
+        "content": "192.0.2.1",
+        "depends_on": ["cloudflare_ruleset.sjer_red_redirects"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "A",
         "zone_id": "${cloudflare_zone.sjer_red.id}"
       },
       "statically_typed_com_baseline_caa_iodef": {
@@ -4320,6 +4348,24 @@
         "proxied": true,
         "ttl": 1,
         "type": "CNAME",
+        "zone_id": "${cloudflare_zone.statically_typed_com.id}"
+      },
+      "statically_typed_com_www": {
+        "content": "100::",
+        "depends_on": ["cloudflare_ruleset.statically_typed_com_www_redirect"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "AAAA",
+        "zone_id": "${cloudflare_zone.statically_typed_com.id}"
+      },
+      "statically_typed_com_www_ipv4": {
+        "content": "192.0.2.1",
+        "depends_on": ["cloudflare_ruleset.statically_typed_com_www_redirect"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "A",
         "zone_id": "${cloudflare_zone.statically_typed_com.id}"
       },
       "ts_mc_net_baseline_caa_iodef": {
@@ -4586,6 +4632,24 @@
         "ttl": 1,
         "type": "SRV",
         "zone_id": "${cloudflare_zone.ts_mc_net.id}"
+      },
+      "ts_mc_net_www": {
+        "content": "100::",
+        "depends_on": ["cloudflare_ruleset.ts_mc_net_www_redirect"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "AAAA",
+        "zone_id": "${cloudflare_zone.ts_mc_net.id}"
+      },
+      "ts_mc_net_www_ipv4": {
+        "content": "192.0.2.1",
+        "depends_on": ["cloudflare_ruleset.ts_mc_net_www_redirect"],
+        "name": "www",
+        "proxied": true,
+        "ttl": 1,
+        "type": "A",
+        "zone_id": "${cloudflare_zone.ts_mc_net.id}"
       }
     },
     "cloudflare_managed_transforms": {
@@ -4745,6 +4809,29 @@
         ],
         "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"
       },
+      "better_skill_capped_com_www_redirect": {
+        "kind": "zone",
+        "name": "www.better-skill-capped.com to better-skill-capped.com",
+        "phase": "http_request_dynamic_redirect",
+        "rules": [
+          {
+            "action": "redirect",
+            "action_parameters": {
+              "from_value": {
+                "preserve_query_string": true,
+                "status_code": 301,
+                "target_url": {
+                  "expression": "concat(\"https://better-skill-capped.com\", http.request.uri.path)"
+                }
+              }
+            },
+            "description": "Redirect www.better-skill-capped.com to better-skill-capped.com",
+            "expression": "(http.host eq \"www.better-skill-capped.com\")",
+            "ref": "www_better_skill_capped_com_to_apex"
+          }
+        ],
+        "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"
+      },
       "bulk_redirects": {
         "account_id": "${var.cloudflare_account_id}",
         "description": "",
@@ -4821,6 +4908,49 @@
         ],
         "zone_id": "${cloudflare_zone.discord_plays_pokemon_com.id}"
       },
+      "glitter_boys_com_static_cache": {
+        "kind": "zone",
+        "name": "static-asset-cache",
+        "phase": "http_request_cache_settings",
+        "rules": [
+          {
+            "action": "set_cache_settings",
+            "action_parameters": {
+              "browser_ttl": { "mode": "respect_origin" },
+              "cache": true,
+              "edge_ttl": { "mode": "respect_origin" },
+              "serve_stale": { "disable_stale_while_updating": false }
+            },
+            "description": "Respect origin Cache-Control for content-hashed assets",
+            "expression": "starts_with(http.request.uri.path, \"/_astro/\")",
+            "ref": "immutable_hashed_assets"
+          }
+        ],
+        "zone_id": "${cloudflare_zone.glitter_boys_com.id}"
+      },
+      "glitter_boys_com_www_redirect": {
+        "kind": "zone",
+        "name": "www.glitter-boys.com to glitter-boys.com",
+        "phase": "http_request_dynamic_redirect",
+        "rules": [
+          {
+            "action": "redirect",
+            "action_parameters": {
+              "from_value": {
+                "preserve_query_string": true,
+                "status_code": 301,
+                "target_url": {
+                  "expression": "concat(\"https://glitter-boys.com\", http.request.uri.path)"
+                }
+              }
+            },
+            "description": "Redirect www.glitter-boys.com to glitter-boys.com",
+            "expression": "(http.host eq \"www.glitter-boys.com\")",
+            "ref": "www_glitter_boys_com_to_apex"
+          }
+        ],
+        "zone_id": "${cloudflare_zone.glitter_boys_com.id}"
+      },
       "scout_for_lol_com_static_cache": {
         "kind": "zone",
         "name": "static-asset-cache",
@@ -4837,6 +4967,29 @@
             "description": "Respect origin Cache-Control for content-hashed assets",
             "expression": "starts_with(http.request.uri.path, \"/_astro/\") or starts_with(http.request.uri.path, \"/app/assets/\")",
             "ref": "immutable_hashed_assets"
+          }
+        ],
+        "zone_id": "${cloudflare_zone.scout_for_lol_com.id}"
+      },
+      "scout_for_lol_com_www_redirect": {
+        "kind": "zone",
+        "name": "www.scout-for-lol.com to scout-for-lol.com",
+        "phase": "http_request_dynamic_redirect",
+        "rules": [
+          {
+            "action": "redirect",
+            "action_parameters": {
+              "from_value": {
+                "preserve_query_string": true,
+                "status_code": 301,
+                "target_url": {
+                  "expression": "concat(\"https://scout-for-lol.com\", http.request.uri.path)"
+                }
+              }
+            },
+            "description": "Redirect www.scout-for-lol.com to scout-for-lol.com",
+            "expression": "(http.host eq \"www.scout-for-lol.com\")",
+            "ref": "www_scout_for_lol_com_to_apex"
           }
         ],
         "zone_id": "${cloudflare_zone.scout_for_lol_com.id}"
@@ -4860,6 +5013,21 @@
             "description": "Redirect overseerr.sjer.red to seerr.sjer.red (Overseerr retired)",
             "expression": "(http.host eq \"overseerr.sjer.red\")",
             "ref": "overseerr_to_seerr"
+          },
+          {
+            "action": "redirect",
+            "action_parameters": {
+              "from_value": {
+                "preserve_query_string": true,
+                "status_code": 301,
+                "target_url": {
+                  "expression": "concat(\"https://sjer.red\", http.request.uri.path)"
+                }
+              }
+            },
+            "description": "Redirect www.sjer.red to sjer.red",
+            "expression": "(http.host eq \"www.sjer.red\")",
+            "ref": "www_sjer_red_to_apex"
           }
         ],
         "zone_id": "${cloudflare_zone.sjer_red.id}"
@@ -4883,12 +5051,82 @@
           }
         ],
         "zone_id": "${cloudflare_zone.sjer_red.id}"
+      },
+      "statically_typed_com_www_redirect": {
+        "kind": "zone",
+        "name": "www.statically-typed.com to statically-typed.com",
+        "phase": "http_request_dynamic_redirect",
+        "rules": [
+          {
+            "action": "redirect",
+            "action_parameters": {
+              "from_value": {
+                "preserve_query_string": true,
+                "status_code": 301,
+                "target_url": {
+                  "expression": "concat(\"https://statically-typed.com\", http.request.uri.path)"
+                }
+              }
+            },
+            "description": "Redirect www.statically-typed.com to statically-typed.com",
+            "expression": "(http.host eq \"www.statically-typed.com\")",
+            "ref": "www_statically_typed_com_to_apex"
+          }
+        ],
+        "zone_id": "${cloudflare_zone.statically_typed_com.id}"
+      },
+      "ts_mc_net_static_cache": {
+        "kind": "zone",
+        "name": "static-asset-cache",
+        "phase": "http_request_cache_settings",
+        "rules": [
+          {
+            "action": "set_cache_settings",
+            "action_parameters": {
+              "browser_ttl": { "mode": "respect_origin" },
+              "cache": true,
+              "edge_ttl": { "mode": "respect_origin" },
+              "serve_stale": { "disable_stale_while_updating": false }
+            },
+            "description": "Respect origin Cache-Control for content-hashed assets",
+            "expression": "starts_with(http.request.uri.path, \"/_astro/\")",
+            "ref": "immutable_hashed_assets"
+          }
+        ],
+        "zone_id": "${cloudflare_zone.ts_mc_net.id}"
+      },
+      "ts_mc_net_www_redirect": {
+        "kind": "zone",
+        "name": "www.ts-mc.net to ts-mc.net",
+        "phase": "http_request_dynamic_redirect",
+        "rules": [
+          {
+            "action": "redirect",
+            "action_parameters": {
+              "from_value": {
+                "preserve_query_string": true,
+                "status_code": 301,
+                "target_url": {
+                  "expression": "concat(\"https://ts-mc.net\", http.request.uri.path)"
+                }
+              }
+            },
+            "description": "Redirect www.ts-mc.net to ts-mc.net",
+            "expression": "(http.host eq \"www.ts-mc.net\")",
+            "ref": "www_ts_mc_net_to_apex"
+          }
+        ],
+        "zone_id": "${cloudflare_zone.ts_mc_net.id}"
       }
     },
     "cloudflare_tiered_cache": {
       "better_skill_capped_com_static_cache": {
         "value": "on",
         "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"
+      },
+      "glitter_boys_com_static_cache": {
+        "value": "on",
+        "zone_id": "${cloudflare_zone.glitter_boys_com.id}"
       },
       "scout_for_lol_com_static_cache": {
         "value": "on",
@@ -4897,6 +5135,10 @@
       "sjer_red_static_cache": {
         "value": "on",
         "zone_id": "${cloudflare_zone.sjer_red.id}"
+      },
+      "ts_mc_net_static_cache": {
+        "value": "on",
+        "zone_id": "${cloudflare_zone.ts_mc_net.id}"
       }
     },
     "cloudflare_turnstile_widget": {
@@ -5010,7 +5252,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }
@@ -5043,7 +5285,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }
@@ -5076,7 +5318,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }
@@ -5109,7 +5351,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }
@@ -5142,7 +5384,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }
@@ -5175,7 +5417,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }
@@ -5208,7 +5450,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }
@@ -5241,7 +5483,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }
@@ -5284,7 +5526,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }
@@ -5317,7 +5559,7 @@
           "strict_transport_security": {
             "enabled": true,
             "include_subdomains": true,
-            "max_age": 86400,
+            "max_age": 31536000,
             "nosniff": true,
             "preload": false
           }

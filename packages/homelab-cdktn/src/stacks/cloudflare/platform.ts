@@ -31,12 +31,6 @@ const NOT_TUNNEL_RECORDS: ReadonlySet<string> = new Set([
   "clauderon.com",
 ]);
 
-/** Zones whose sites have immutable prefixes but no cache rule yet. */
-const UNCACHED_ZONES: ReadonlySet<ManagedDomain> = new Set([
-  "glitter-boys.com",
-  "ts-mc.net",
-]);
-
 /**
  * The record a hostname has in its zone: the resource is
  * `<zone>_cname_<label>` (`_apex` for the zone itself), and the name is
@@ -68,24 +62,32 @@ export function modelTunnelCnames(stack: TerraformStack, zones: Zones): void {
 }
 
 /**
+ * Zones whose static-asset cache existed as an HCL `module.<zone>_static_cache`
+ * before the module was flattened into `StaticCache`; only these need `moved`
+ * blocks from their historical module addresses.
+ */
+const MIGRATED_STATIC_CACHES: ReadonlySet<ManagedDomain> = new Set([
+  "better-skill-capped.com",
+  "scout-for-lol.com",
+  "sjer.red",
+]);
+
+/**
  * Static-asset caching for every zone whose static sites declare immutable
  * prefixes: respect the immutable Cache-Control the deploy sets on
  * content-hashed assets, plus Smart Tiered Cache.
  */
-export function staticCaches(
-  stack: TerraformStack,
-  zones: Zones,
-): StaticCache[] {
-  const caches: StaticCache[] = [];
+export function staticCaches(stack: TerraformStack, zones: Zones): void {
   for (const [zone, assetPrefixes] of immutablePathPrefixesByZone()) {
     const domain = managedDomain(zone);
-    if (UNCACHED_ZONES.has(domain)) continue;
-    caches.push(
-      new StaticCache(stack, `${zoneResource(domain)}_static_cache`, {
+    const cache = new StaticCache(
+      stack,
+      `${zoneResource(domain)}_static_cache`,
+      {
         zoneId: zones[domain].id,
         assetPrefixes,
-      }),
+      },
     );
+    if (MIGRATED_STATIC_CACHES.has(domain)) cache.moveIntoRoot(stack);
   }
-  return caches;
 }
