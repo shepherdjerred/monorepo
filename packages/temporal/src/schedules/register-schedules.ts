@@ -136,6 +136,10 @@ export const DELETED_SCHEDULE_IDS = [
   "bugsink-housekeeping",
   // The Storm's Citizens NPC companions were retired.
   "the-storm-companion-core-hours",
+  // Vacuum slots shifted 1h earlier (8am/11am/4pm).
+  "vacuum-9am",
+  "vacuum-12pm",
+  "vacuum-5pm",
 ] as const;
 
 /**

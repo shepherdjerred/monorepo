@@ -39,10 +39,10 @@ describe("losAngelesHour", () => {
 });
 
 describe("climatePhase", () => {
-  test("sleeps until 08:00 and holds the day setpoint after that", () => {
+  test("sleeps until 07:00 and holds the day setpoint after that", () => {
     expect(climatePhase(0)).toBe("sleep");
-    expect(climatePhase(7)).toBe("sleep");
-    expect(climatePhase(8)).toBe("day");
+    expect(climatePhase(6)).toBe("sleep");
+    expect(climatePhase(7)).toBe("day");
     expect(climatePhase(23)).toBe("day");
   });
 });

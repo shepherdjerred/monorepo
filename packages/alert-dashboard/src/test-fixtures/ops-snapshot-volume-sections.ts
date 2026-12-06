@@ -255,7 +255,7 @@ export function observabilitySignals(): SignalInput[] {
 
 /** Paused Temporal Schedules, by their real ids in the `prod` namespace. */
 const PAUSED_SCHEDULES =
-  `streambot-lol-playback vacuum-9am vacuum-12pm vacuum-5pm
+  `streambot-lol-playback vacuum-8am vacuum-11am vacuum-4pm
   good-morning-weekday-preheat good-morning-weekday-wake good-morning-weekday-up
   good-morning-weekend-preheat good-morning-weekend-wake good-morning-weekend-up
   kometa-daily glitter-corpus-daily glitter-context-refresh-weekly

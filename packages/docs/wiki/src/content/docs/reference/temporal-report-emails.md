@@ -40,7 +40,7 @@ Subjects use `<Topic>: <plain outcome>` grammar without camelCase identifiers or
 | Schedule                           | Cadence & policy                | Mailbox            | Automation       | Subjects (clear / changed or action)                                                |
 | ---------------------------------- | ------------------------------- | ------------------ | ---------------- | ----------------------------------------------------------------------------------- |
 | `git-backup-daily`                 | daily 02:00 (`daily-changed`)   | `ops@sjer.red`     | Diagnostic       | Git backup: All repositories backed up · Git backup: Snapshots updated              |
-| `homelab-audit-daily`              | daily 06:30 (`daily-changed`)   | `ops@sjer.red`     | Diagnostic       | Homelab check: All clear · Homelab check: Issues need review                        |
+| `homelab-audit-daily`              | daily 05:30 (`daily-changed`)   | `ops@sjer.red`     | Diagnostic       | Homelab check: All clear · Homelab check: Issues need review                        |
 | `scout-queue-windows-daily`        | daily 06:45 (`daily-changed`)   | `scout@sjer.red`   | LLM review PR    | Scout queues: Windows up to date · Scout queues: Warnings need review               |
 | `the-storm-promotion-daily`        | daily 08:00 (`daily-changed`)   | `reports@sjer.red` | Diagnostic       | The Storm promotion summary: All clear · The Storm promotion summary: Action needed |
 | `scout-data-dragon-version-check`  | Sun–Fri 06:00 (`daily-changed`) | `scout@sjer.red`   | Deterministic PR | Scout update: Patch data up to date · Scout update: Data Dragon PR opened           |
@@ -49,7 +49,7 @@ Subjects use `<Topic>: <plain outcome>` grammar without camelCase identifiers or
 | `main-vuln-scan-weekly`            | Sunday 05:00 (`cadence`)        | `reports@sjer.red` | LLM review PR    | Security scan: No high-risk issues · Security scan: Vulnerabilities need review     |
 | `link-rot-scan-weekly`             | Sunday 09:00 (`cadence`)        | `reports@sjer.red` | Auto-merge PR    | Link check: All links reachable · Link check: Broken links found                    |
 | `scout-season-refresh-weekly`      | Monday 07:00 (`cadence`)        | `scout@sjer.red`   | LLM review PR    | Scout season: Dates up to date · Scout season: Update PR opened                     |
-| `deps-summary-weekly`              | Monday 09:00 (`cadence`)        | `deps@sjer.red`    | LLM review PR    | Dependencies: Up to date · Dependencies: Updates available                          |
+| `deps-summary-weekly`              | Monday 08:00 (`cadence`)        | `deps@sjer.red`    | LLM review PR    | Dependencies: Up to date · Dependencies: Updates available                          |
 | `tasknotes-skipped-files-canary`   | Monday 09:00 (`cadence`)        | `ops@sjer.red`     | Diagnostic       | TaskNotes check: All clear · TaskNotes check: Issue needs review                    |
 
 [`promotion/report.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/activities/promotion/report.ts) builds the `storm-promotion` envelope for `the-storm-promotion-daily`.

@@ -56,11 +56,11 @@ One clock every day. Weekday and weekend schedules share it.
 
 | Phase   | Time  | Guard                                                 | Actions                                                       |
 | ------- | ----- | ----------------------------------------------------- | ------------------------------------------------------------- |
-| Preheat | 08:00 | nobody home → skip; indoor ≤ 20 °C or outdoor ≤ 15 °C | bathroom floor to 30 °C, in presence-checked 15-minute chunks |
-| Wake    | 09:00 | nobody home → skip                                    | notification, bedroom music with volume ramp, dim scene       |
-| Get-up  | 09:15 | nobody home → skip                                    | brighten room, join bathroom speaker to the music group       |
+| Preheat | 07:00 | nobody home → skip; indoor ≤ 20 °C or outdoor ≤ 15 °C | bathroom floor to 30 °C, in presence-checked 15-minute chunks |
+| Wake    | 08:00 | nobody home → skip                                    | notification, bedroom music with volume ramp, dim scene       |
+| Get-up  | 08:15 | nobody home → skip                                    | brighten room, join bathroom speaker to the music group       |
 
-The floor turns off at 10:00. Wake re-asserts floor heat, so it still runs if
+The floor turns off at 09:00. Wake re-asserts floor heat, so it still runs if
 preheat was skipped. Outdoor temperature comes from Open-Meteo; Home Assistant
 has no weather integration.
 
@@ -72,8 +72,8 @@ bath, and the bathroom floor stay on their own routines. Source:
 
 | Clock, Jerred home | Bedroom    | Living room |
 | ------------------ | ---------- | ----------- |
-| 00:00–08:00        | 18 °C heat | heat off    |
-| 08:00–24:00        | 21 °C heat | 21 °C heat  |
+| 00:00–07:00        | 18 °C heat | heat off    |
+| 07:00–24:00        | 21 °C heat | 21 °C heat  |
 
 | Condition                     | Both rooms      |
 | ----------------------------- | --------------- |
@@ -89,17 +89,17 @@ the phase setpoint.
 | Schedule id             | Time  | Workflow               |
 | ----------------------- | ----- | ---------------------- |
 | `climate-sleep-setback` | 00:00 | `applyClimateSchedule` |
-| `climate-day-start`     | 08:00 | `applyClimateSchedule` |
-| `climate-wake-reassert` | 09:00 | `applyClimateSchedule` |
+| `climate-day-start`     | 07:00 | `applyClimateSchedule` |
+| `climate-wake-reassert` | 08:00 | `applyClimateSchedule` |
 
-`climate-wake-reassert` repeats the 08:00 decision when midnight or the day
+`climate-wake-reassert` repeats the 07:00 decision when midnight or the day
 start was skipped. Presence edges use `reconcile-climate` in the table above.
 
 ## Vacuum
 
 | Routine                  | Times               | Guard         |
 | ------------------------ | ------------------- | ------------- |
-| `run-vacuum-if-not-home` | 09:00, 12:00, 17:00 | everyone away |
+| `run-vacuum-if-not-home` | 08:00, 11:00, 16:00 | everyone away |
 
 Starts idle or docked units, then verifies concurrently that they began
 cleaning. An anomalous unit state throws non-retryably.
