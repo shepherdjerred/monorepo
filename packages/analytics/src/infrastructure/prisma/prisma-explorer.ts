@@ -198,6 +198,9 @@ export async function prismaGetLiveEvents(
   }
   if (input.event !== undefined)
     clauses.push(`"event" = ${pb.add(input.event)}`);
+  if (input.guildId !== undefined) {
+    clauses.push(`"guild_id" = ${pb.add(input.guildId)}`);
+  }
   if (input.distinctId !== undefined) {
     clauses.push(`"distinct_id" = ${pb.add(input.distinctId)}`);
   }
@@ -220,6 +223,7 @@ export async function prismaGetLiveEvents(
     event: string;
     distinct_id: string;
     person_id: string;
+    guild_id: string | null;
     session_id: string | null;
     host: string | null;
     pathname: string | null;
@@ -234,7 +238,7 @@ export async function prismaGetLiveEvents(
   }>(
     `SELECT
        "id"::text, "occurred_at", "received_at", "site_key", "stage", "source",
-       "event", "distinct_id", "person_id", "session_id", "host", "pathname",
+       "event", "distinct_id", "person_id", "guild_id", "session_id", "host", "pathname",
        "referrer_domain", "utm_source", "utm_campaign", "country_code",
        "browser", "os", "device_type", "properties"
      FROM "resolved_events"
@@ -259,6 +263,7 @@ export async function prismaGetLiveEvents(
       event: e.event,
       distinctId: e.distinct_id,
       personId: e.person_id,
+      guildId: e.guild_id,
       sessionId: e.session_id,
       host: e.host,
       pathname: e.pathname,

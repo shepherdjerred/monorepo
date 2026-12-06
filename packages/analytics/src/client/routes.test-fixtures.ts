@@ -291,6 +291,7 @@ export const MOCK_LIVE_EVENTS: LiveEventsOutput = {
       event: "guild_installed",
       distinctId: "guild-998877",
       personId: "person-uuid-99",
+      guildId: "998877",
       sessionId: "sess-friction-001",
       host: "scout.sjer.red",
       pathname: "/install",

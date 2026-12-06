@@ -457,6 +457,36 @@ issues via `POST /api/v1/issues/bulk-update`. `tracker-issue` creates or links
 an `AI` team Tracker issue for an error group, and `import-bugsink` triggers
 historical Bugsink migration via `POST /api/v1/admin/import-bugsink`.
 
+## Analytics
+
+`toolkit analytics` queries the first-party `@shepherdjerred/analytics` service
+over tRPC (`/trpc`, credentialless over the tailnet). The service URL resolves
+from `--url`, then `ANALYTICS_URL`, defaulting to
+`https://analytics.tailnet-1a49.ts.net`. Every subcommand renders concise
+Markdown tables by default and accepts `--json` and `--url`.
+
+```bash
+toolkit analytics schema [--site <key>] [--days 30] [--json]
+toolkit analytics overview [--days 7|30] [--json]
+toolkit analytics dashboard list [--json]
+toolkit analytics dashboard show <id> [--days 90] [--site <key>] [--json]
+toolkit analytics funnel --steps <e1,e2,...> [--window 30m|24h|7d] [--site <key>] [--days 30] [--json]
+toolkit analytics retention --cohort <event> [--return <event>] [--interval day|week] [--tz UTC|America/Los_Angeles] [--days 90] [--json]
+toolkit analytics friction [--site <key>] [--days 7] [--json]
+toolkit analytics session <sessionId> [--json]
+toolkit analytics events [--site <key>] [--event <name>] [--guild <id>] [--distinct-id <id>] [--limit 50] [--json]
+toolkit analytics sql "<SELECT ...>" [--format markdown|json|csv] [--limit 250]
+toolkit analytics pinterest [--days 30] [--json]
+toolkit analytics sites [--json]
+```
+
+Built-in dashboard IDs are `website-metrics`, `paid-acquisition`,
+`scout-growth`, `scout-features`, `storm-product`, and `streambot-usage`.
+`sql` runs inside the read-only `analytics_ro` PostgreSQL sandbox (10s timeout,
+max 1000 rows, default 250) against `resolved_events`, `public_sites`,
+`persons`, `daily_site_rollups`, `pinterest_entities`, and
+`pinterest_daily_metrics` (never raw `events` or `sites`).
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,

@@ -49,6 +49,7 @@
     "@shepherdjerred/flags": "workspace:*"
   },
   "dependencies": {
+    "@shepherdjerred/analytics": "workspace:*",
     "@shepherdjerred/delivery": "workspace:*",
     "@shepherdjerred/errors": "workspace:*",
     "@shepherdjerred/experiments": "workspace:*",
