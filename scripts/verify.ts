@@ -439,7 +439,19 @@ export async function main(
       env: environment,
     },
   );
-  return analyticsCheck.exited;
+  const analyticsExitCode = await analyticsCheck.exited;
+  if (analyticsExitCode !== 0) return analyticsExitCode;
+
+  const siteHealthCheck = Bun.spawn(
+    ["bun", "--no-install", "scripts/checks/site-health/check-site-health.ts"],
+    {
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+      env: environment,
+    },
+  );
+  return siteHealthCheck.exited;
 }
 
 if (import.meta.main) process.exitCode = await main();

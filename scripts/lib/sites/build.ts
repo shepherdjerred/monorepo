@@ -2,6 +2,8 @@ import { run } from "../run.ts";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { copyFile, lstat, mkdir, rm } from "node:fs/promises";
+import { assertBuiltSiteHealth } from "../../checks/site-health/check-built-site-health.ts";
+import { shouldValidateBuiltSite } from "../../checks/site-health/site-health-policy.ts";
 
 type DeploySiteBase = {
   bucket: string;
@@ -399,8 +401,20 @@ export async function prepareStaticSite(
   // Dry runs may legitimately have no dist (the build is skipped).
   await assertSiteRoot(site, distDir, dryRun);
   await assertRequiredErrorPage(site.name, distDir, dryRun);
+  await assertBuiltSiteIfApplicable(site.url, distDir, dryRun);
 
   return { bucket: site.bucket, source: distDir, root, url: site.url };
+}
+
+async function assertBuiltSiteIfApplicable(
+  siteUrl: string,
+  distDir: string,
+  dryRun: boolean,
+): Promise<void> {
+  const siteHostname = new URL(siteUrl).hostname;
+  if (!dryRun && shouldValidateBuiltSite(siteHostname)) {
+    await assertBuiltSiteHealth(siteHostname, distDir);
+  }
 }
 
 async function assertRequiredErrorPage(
