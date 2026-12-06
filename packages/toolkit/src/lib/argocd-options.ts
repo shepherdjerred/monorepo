@@ -44,3 +44,31 @@ export function protectArgoTokenDefault(options: string): string {
   // Empty native flag default; API authentication still reads the environment.
   return `--auth-token "" ${options}`.trimEnd();
 }
+
+/**
+ * Help renders every token it was given, including a token passed as a flag
+ * or read back from the config file that flag selected. Drop both before the
+ * payload boundary. Tokens after `--` are positional and are left untouched.
+ */
+export function withoutHelpCredentials(args: readonly string[]): string[] {
+  const boundary = args.indexOf("--");
+  const head = boundary === -1 ? args : args.slice(0, boundary);
+  const tail = boundary === -1 ? [] : args.slice(boundary);
+  const kept: string[] = [];
+  for (let index = 0; index < head.length; index += 1) {
+    const argument = head[index];
+    if (argument === undefined) continue;
+    if (argument === "--auth-token" || argument === "--config") {
+      index += 1;
+      continue;
+    }
+    if (
+      argument.startsWith("--auth-token=") ||
+      argument.startsWith("--config=")
+    ) {
+      continue;
+    }
+    kept.push(argument);
+  }
+  return [...kept, ...tail];
+}

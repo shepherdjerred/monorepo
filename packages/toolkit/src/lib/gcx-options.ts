@@ -1,3 +1,18 @@
+const DEFAULT_GRAFANA_ORIGIN = "https://grafana.tailnet-1a49.ts.net";
+
+/**
+ * Prefer canonical `GRAFANA_URL` (trimmed, non-empty) from the ambient
+ * environment before falling back to the tailnet Grafana origin.
+ */
+export function defaultGrafanaOrigin(
+  env: Record<string, string | undefined>,
+): string {
+  const configured = env["GRAFANA_URL"]?.trim();
+  return configured !== undefined && configured.length > 0
+    ? configured
+    : DEFAULT_GRAFANA_ORIGIN;
+}
+
 function argsBeforeBoundary(args: readonly string[]): readonly string[] {
   const boundary = args.indexOf("--");
   return boundary === -1 ? args : args.slice(0, boundary);

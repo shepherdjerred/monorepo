@@ -26,7 +26,6 @@ export function homelabAuditEnv(
     PROMETHEUS_URL: EnvValue.fromValue(
       "http://prometheus-kube-prometheus-prometheus.prometheus:9090",
     ),
-    GCX_CONFIG: EnvValue.fromValue("/tmp/gcx-config.yaml"),
     GCX_NO_UPDATE_NOTIFIER: EnvValue.fromValue("1"),
     GCX_TELEMETRY: EnvValue.fromValue("disabled"),
     GRAFANA_URL: EnvValue.fromValue(

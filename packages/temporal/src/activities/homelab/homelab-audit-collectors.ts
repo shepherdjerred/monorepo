@@ -1,33 +1,24 @@
 import { z } from "zod/v4";
-import { createTemporalReadClient } from "#client";
 import {
   parseTemporalNamespace,
   temporalNamespacesForMonitoring,
-  type TemporalNamespace,
 } from "#shared/infra/temporal-namespace.ts";
 import type {
   ReportCheckV1,
   ReportEvidenceReceiptV1,
   ReportEnvelopeV1,
 } from "#shared/reports/report.ts";
-import { ensureGcxContext } from "#activities/gcx-context.ts";
 import { collectCiMain } from "./homelab-audit-ci.ts";
 import {
   interpretKubernetesWorkloads,
   KubernetesWorkloadListSchema,
 } from "./homelab-audit-kubernetes.ts";
 import { sha256 } from "./homelab-audit-digest.ts";
-import {
-  temporalFailureRecovery,
-  temporalStallReasons,
-  type AuditTemporalExecution,
-} from "./audit/temporal-state.ts";
 import { temporalHealthQueries } from "./audit/temporal-queries.ts";
 import {
-  inspectScheduleHealth,
-  scheduleHealthReader,
-  TEMPORAL_SCHEDULED_BY_ID,
-} from "#activities/ops/temporal-schedules-client.ts";
+  collectTemporalNamespace,
+  temporalFindings,
+} from "./audit/temporal-health.ts";
 import {
   AuditAlertOccurrenceSchema,
   deduplicateAuditFindings,
@@ -120,12 +111,10 @@ async function commandCollector<T>(input: {
   args: string[];
   schema: z.ZodType<T>;
   interpret: (value: T) => { summary: string; findings: Finding[] };
-  prepare?: (() => Promise<void>) | undefined;
 }): Promise<CollectorResult> {
   const observedAt = new Date().toISOString();
   const command = input.args.join(" ");
   try {
-    await input.prepare?.();
     const stdout = await runCommand(input.args);
     const value = input.schema.parse(JSON.parse(stdout));
     const interpreted = input.interpret(value);
@@ -235,115 +224,6 @@ export function interpretArgoApplications(
   };
 }
 
-type TemporalNamespaceHealth = {
-  namespace: TemporalNamespace;
-  failed: AuditTemporalExecution[];
-  stalled: AuditTemporalExecution[];
-  scheduleCount: number;
-};
-
-async function collectTemporalNamespace(
-  namespace: TemporalNamespace,
-  queries: ReturnType<typeof temporalHealthQueries>,
-): Promise<TemporalNamespaceHealth> {
-  const client = await createTemporalReadClient(namespace);
-  const failed: AuditTemporalExecution[] = [];
-  const stalled: AuditTemporalExecution[] = [];
-  const collectExecutions = async (
-    query: string,
-    destination: AuditTemporalExecution[],
-  ): Promise<void> => {
-    for await (const workflow of client.workflow.list({ query })) {
-      const scheduleId = workflow.typedSearchAttributes.get(
-        TEMPORAL_SCHEDULED_BY_ID,
-      );
-      destination.push({
-        namespace,
-        workflowId: workflow.workflowId,
-        runId: workflow.runId,
-        ...(scheduleId === undefined ? {} : { scheduleId }),
-        ...(workflow.raw.firstRunId === undefined ||
-        workflow.raw.firstRunId === null ||
-        workflow.raw.firstRunId === ""
-          ? {}
-          : { firstRunId: workflow.raw.firstRunId }),
-        workflowType: workflow.type,
-        startedAt: workflow.startTime.toISOString(),
-      });
-    }
-  };
-  const now = new Date();
-  const [schedules] = await Promise.all([
-    inspectScheduleHealth(scheduleHealthReader(client), namespace, now),
-    collectExecutions(queries.failed, failed),
-    collectExecutions(queries.stalled, stalled),
-  ]);
-  const executions = [...failed, ...stalled];
-  for (let offset = 0; offset < executions.length; offset += 4) {
-    await Promise.all(
-      executions.slice(offset, offset + 4).map(async (workflow) => {
-        const latest = await client.workflow
-          .getHandle(workflow.workflowId)
-          .describe();
-        if (failed.includes(workflow)) {
-          const recoveredBy = temporalFailureRecovery(
-            workflow,
-            latest,
-            schedules,
-            now,
-          );
-          if (recoveredBy !== undefined) workflow.recoveredBy = recoveredBy;
-        } else {
-          const exact =
-            latest.runId === workflow.runId
-              ? latest
-              : await client.workflow
-                  .getHandle(workflow.workflowId, workflow.runId)
-                  .describe();
-          workflow.stallReasons = temporalStallReasons(exact, now);
-        }
-      }),
-    );
-  }
-  return { namespace, failed, stalled, scheduleCount: schedules.length };
-}
-
-export function temporalFindings(
-  namespaceHealth: readonly TemporalNamespaceHealth[],
-  evidenceId: string,
-): Finding[] {
-  return namespaceHealth.flatMap((health) => [
-    ...health.failed.map((workflow) => ({
-      id: `temporal:${workflow.namespace}:${workflow.workflowId}:failure`,
-      state:
-        workflow.recoveredBy === undefined
-          ? ("active" as const)
-          : ("recovered" as const),
-      severity:
-        workflow.recoveredBy === undefined
-          ? ("warning" as const)
-          : ("info" as const),
-      summary: `Temporal ${workflow.namespace} ${workflow.recoveredBy === undefined ? "unrecovered failure" : "recovered failure"}: ${workflow.workflowId}`,
-      detail: `namespace=${workflow.namespace}; type=${workflow.workflowType}; run=${workflow.runId}; started=${workflow.startedAt}${workflow.recoveredBy === undefined ? "" : `; recovered by ${workflow.recoveredBy}`}`,
-      evidenceReceiptIds: [evidenceId],
-    })),
-    ...health.stalled.map((workflow) => ({
-      id: `temporal:${workflow.namespace}:${workflow.workflowId}:progress`,
-      state:
-        (workflow.stallReasons?.length ?? 0) > 0
-          ? ("active" as const)
-          : ("observing" as const),
-      severity:
-        (workflow.stallReasons?.length ?? 0) > 0
-          ? ("warning" as const)
-          : ("info" as const),
-      summary: `Temporal ${workflow.namespace} ${(workflow.stallReasons?.length ?? 0) > 0 ? "stalled task" : "long-running workflow; no stalled task observed"}: ${workflow.workflowId}`,
-      detail: `namespace=${workflow.namespace}; type=${workflow.workflowType}; run=${workflow.runId}; started=${workflow.startedAt}; ${(workflow.stallReasons ?? []).join("; ") || "Age alone does not establish a stall; waiting workflows and recent heartbeats remain informational."}`,
-      evidenceReceiptIds: [evidenceId],
-    })),
-  ]);
-}
-
 async function collectTemporal(): Promise<CollectorResult> {
   const queries = temporalHealthQueries(new Date());
   const failedQuery = queries.failed;
@@ -432,7 +312,6 @@ export async function collectHomelabAuditEvidence(): Promise<HomelabAuditCollect
         "json",
       ],
       schema: PrometheusResultSchema,
-      prepare: ensureGcxContext,
       interpret: (value) => interpretPrometheusAlerts(value.data.result),
     }),
     commandCollector({

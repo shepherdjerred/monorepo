@@ -34,15 +34,8 @@ const VENDOR_INTERFACE_FILES: ReadonlyMap<
   string,
   ReadonlySet<string>
 > = new Map([
-  ["packages/temporal/src/activities/gcx-context.ts", GCX_VENDOR_VARIABLES],
-  // The test asserts the exact variable gcx reads, which is the point of the
-  // assertion — a test that spelled it differently would not pin the contract.
-  [
-    "packages/temporal/src/activities/gcx-context.test.ts",
-    GCX_VENDOR_VARIABLES,
-  ],
   // `toolkit grafana|prom|loki|tempo` hand gcx its server and brokered token
-  // through the same runtime overrides, so nothing is written to gcx config.
+  // through runtime overrides, so nothing is written to gcx config or Keychain.
   ["packages/toolkit/src/lib/passthrough.ts", GCX_VENDOR_VARIABLES],
   ["packages/toolkit/test/lib/credential-broker.test.ts", GCX_VENDOR_VARIABLES],
   // `git-spice` reads its GitHub credential exclusively from `GITHUB_TOKEN`.
