@@ -6,7 +6,6 @@ import type {
   Rank,
   RankedQueueType,
   Ranks,
-  CanonicalMatch,
 } from "@scout-for-lol/data/index.ts";
 import {
   getCompetitionStatus,
@@ -24,13 +23,13 @@ import { sortBy } from "remeda";
 import { match } from "ts-pattern";
 import { z } from "zod";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
-import { queryMatchesByDateRange } from "#src/storage/s3-query.ts";
+import { calculateMatchLeaderboardEntries } from "#src/league/competition/leaderboard-match.ts";
 import type {
   LeaderboardEntry,
   PlayerWithAccounts,
 } from "#src/league/competition/processors/types.ts";
 import {
-  processCriteria,
+  processRankCriteria,
   type SnapshotData,
 } from "#src/league/competition/processors/index.ts";
 import { riotClient } from "#src/league/api/api.ts";
@@ -355,11 +354,9 @@ export async function fetchSnapshotData(options: {
  * Orchestrates the entire pipeline:
  * 1. Validate competition status
  * 2. Get participants
- * 3. Get participant PUUIDs
- * 4. Query matches from S3
- * 5. Fetch snapshot data if needed
- * 6. Process with appropriate criteria processor
- * 7. Sort and assign ranks
+ * 3. Evaluate match-based criteria via DuckDB report lake or rank-based criteria via snapshots/rank history
+ * 4. Attach participant status metadata
+ * 5. Sort and assign ranks
  *
  * @param prisma Prisma client instance
  * @param competition Competition with parsed criteria
@@ -420,66 +417,43 @@ export async function calculateLeaderboard(
 
   logger.info(`[Leaderboard] Found ${players.length.toString()} participants`);
 
-  // Get all PUUIDs for match querying
-  const puuids = players.flatMap((p) => p.accounts.map((a) => a.puuid));
-
-  // Determine if this criteria type needs match data
-  const needsMatchData = match(competition.criteria)
-    .with({ type: "HIGHEST_RANK" }, () => false)
-    .with({ type: "MOST_RANK_CLIMB" }, () => false)
-    .with({ type: "MOST_GAMES_PLAYED" }, () => true)
-    .with({ type: "MOST_WINS_PLAYER" }, () => true)
-    .with({ type: "MOST_WINS_CHAMPION" }, () => true)
-    .with({ type: "HIGHEST_WIN_RATE" }, () => true)
+  const entries = await match(competition.criteria)
+    .with(
+      { type: "HIGHEST_RANK" },
+      { type: "MOST_RANK_CLIMB" },
+      async (rankCriteria) => {
+        const snapshotData = await fetchSnapshotData({
+          prisma,
+          competitionId: competition.id,
+          criteria: rankCriteria,
+          participants: players,
+          competitionStatus: status,
+          purpose: "calculate_leaderboard",
+          competitionStartDate: competition.startDate,
+          competitionEndDate: competition.endDate,
+        });
+        if (snapshotData === null) {
+          throw new Error(
+            `Snapshot data required for ${rankCriteria.type} criteria`,
+          );
+        }
+        return processRankCriteria(rankCriteria, players, snapshotData);
+      },
+    )
+    .with(
+      { type: "MOST_GAMES_PLAYED" },
+      { type: "MOST_WINS_PLAYER" },
+      { type: "MOST_WINS_CHAMPION" },
+      { type: "HIGHEST_WIN_RATE" },
+      async (matchCriteria) =>
+        await calculateMatchLeaderboardEntries(
+          prisma,
+          competition,
+          matchCriteria,
+          players,
+        ),
+    )
     .exhaustive();
-
-  let matches: CanonicalMatch[] = [];
-
-  if (needsMatchData) {
-    logger.info(
-      `[Leaderboard] Querying matches for ${puuids.length.toString()} accounts`,
-    );
-
-    // Determine date range
-    // For active competitions, use current time as end date
-    const startDate = competition.startDate;
-    const endDate = competition.endDate ?? new Date();
-
-    // Query matches from S3
-    // If no start date (shouldn't happen for non-DRAFT), use empty results
-    matches = startDate
-      ? await queryMatchesByDateRange(startDate, endDate, puuids)
-      : [];
-
-    logger.info(
-      `[Leaderboard] Found ${matches.length.toString()} matches in date range`,
-    );
-  } else {
-    logger.info(
-      `[Leaderboard] Criteria type ${competition.criteria.type} does not need match data - skipping S3 query`,
-    );
-  }
-
-  // Fetch snapshot data if needed for rank-based criteria
-  const snapshotData = await fetchSnapshotData({
-    prisma,
-    competitionId: competition.id,
-    criteria: competition.criteria,
-    participants: players,
-    competitionStatus: status,
-    purpose: "calculate_leaderboard",
-    competitionStartDate: competition.startDate,
-    competitionEndDate: competition.endDate,
-  });
-
-  // Process matches with criteria processor
-  const entries = processCriteria(
-    competition.criteria,
-    matches,
-    players,
-    snapshotData ?? undefined,
-    competition.gameVariant,
-  );
 
   const participantMetadata = new Map(
     players.map((player) => [

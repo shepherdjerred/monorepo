@@ -141,11 +141,6 @@
       "count": 1
     }
   },
-  "packages/backend/src/league/competition/processors/generic-win-counter.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/backend/src/league/discord/channel.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -204,11 +199,6 @@
   "packages/backend/src/reports/identity.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/backend/src/storage/s3-query.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "packages/backend/src/trpc/context.ts": {

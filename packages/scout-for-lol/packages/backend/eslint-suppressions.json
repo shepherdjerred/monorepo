@@ -126,11 +126,6 @@
       "count": 1
     }
   },
-  "src/league/competition/processors/generic-win-counter.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/league/discord/channel.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -159,11 +154,6 @@
   "src/reports/duckdb/compile-plan.injection.test.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "src/storage/s3-query.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "src/trpc/image-routes.ts": {

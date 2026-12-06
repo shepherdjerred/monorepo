@@ -15,6 +15,7 @@ export async function fetchChallengeEvidence(options: {
   readonly endAt?: Date;
   readonly cursor?: ProgressionMatchCursor;
   readonly limit?: number;
+  readonly lakeDir?: string;
 }): Promise<{
   readonly evidence: {
     readonly puuid: LeaguePuuid;
@@ -29,6 +30,7 @@ export async function fetchChallengeEvidence(options: {
       matchId: row.match_id,
       puuid: row.puuid,
     })),
+    ...(options.lakeDir === undefined ? {} : { lakeDir: options.lakeDir }),
   });
   const evidence: {
     readonly puuid: LeaguePuuid;

@@ -26,6 +26,7 @@ export function competitionCriterionQuery(
   criteria: CompetitionCriteria,
   competitionId: number,
   gameVariant: CompetitionGameVariant = "MODERN",
+  limit = 100,
 ): string {
   const queueCondition = competitionQueueCondition(
     criteria.queues,
@@ -37,34 +38,42 @@ export function competitionCriterionQuery(
       outputs: ["COUNT(*) AS games"],
       orderBy: "games",
       conditions: [queueCondition],
+      limit,
     });
   }
   if (criteria.type === "MOST_WINS_PLAYER") {
     return criterionScoutQl({
       competitionId,
-      outputs: ["COUNT(*) FILTER (WHERE win) AS wins"],
+      outputs: ["COUNT(*) FILTER (WHERE win) AS wins", "COUNT(*) AS games"],
       orderBy: "wins",
       conditions: [queueCondition],
+      limit,
     });
   }
   if (criteria.type === "MOST_WINS_CHAMPION") {
     return criterionScoutQl({
       competitionId,
-      outputs: ["COUNT(*) FILTER (WHERE win) AS wins"],
+      outputs: ["COUNT(*) FILTER (WHERE win) AS wins", "COUNT(*) AS games"],
       orderBy: "wins",
       conditions: [
         `champion_id = ${criteria.championId.toString()}`,
         queueCondition,
       ],
+      limit,
     });
   }
   if (criteria.type === "HIGHEST_WIN_RATE") {
     return criterionScoutQl({
       competitionId,
-      outputs: ["AVG(win::INT) AS win_rate", "COUNT(*) AS games"],
+      outputs: [
+        "AVG(win::INT) AS win_rate",
+        "COUNT(*) AS games",
+        "COUNT(*) FILTER (WHERE win) AS wins",
+      ],
       orderBy: "win_rate",
       conditions: [queueCondition],
       having: `games >= ${criteria.minGames.toString()}`,
+      limit,
     });
   }
   throw new Error(`Competition criterion ${criteria.type} uses rank history.`);
@@ -76,6 +85,7 @@ function criterionScoutQl(input: {
   orderBy: string;
   conditions: (string | null)[];
   having?: string;
+  limit: number;
 }): string {
   const conditions = [
     `competition_id = ${input.competitionId.toString()}`,
@@ -88,7 +98,7 @@ function criterionScoutQl(input: {
     "GROUP BY player",
     ...(input.having === undefined ? [] : [`HAVING ${input.having}`]),
     `ORDER BY ${input.orderBy} DESC`,
-    `LIMIT 100 RENDER bar_chart WITH (y = ${input.orderBy})`,
+    `LIMIT ${input.limit.toString()} RENDER bar_chart WITH (y = ${input.orderBy})`,
   ].join(" ");
 }
 

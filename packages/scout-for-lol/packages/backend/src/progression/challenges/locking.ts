@@ -32,20 +32,9 @@ export async function lockChallengeProgression(
   // Discover only runs affected by these participants and serialize those run
   // keys; do not hold a global lock while the callback stages evidence.
   const activeRuns = await tx.challengeRun.findMany({
-    where: {
-      activePointer: { isNot: null },
-      OR: [
-        { cursors: { some: { puuid: { in: uniquePuuids } } } },
-        { recomputing: true },
-      ],
-    },
+    where: { activePointer: { isNot: null } },
     select: {
       id: true,
-      recomputing: true,
-      cursors: {
-        where: { puuid: { in: uniquePuuids } },
-        select: { puuid: true },
-      },
       revisions: {
         orderBy: { revision: "desc" },
         take: 1,
@@ -56,12 +45,8 @@ export async function lockChallengeProgression(
   const participantSet = new Set(uniquePuuids);
   const affectedRunIds = new Set(explicitRunIds);
   for (const run of activeRuns) {
-    if (run.cursors.length > 0) {
-      affectedRunIds.add(run.id);
-      continue;
-    }
     const revision = run.revisions[0];
-    if (revision !== undefined && run.recomputing) {
+    if (revision !== undefined) {
       const selected = SelectedAccountPuuidsSchema.parse(
         JSON.parse(revision.selectedAccountsJson),
       );

@@ -307,6 +307,20 @@ function createLakeActivities(): ScoutTemporalActivityGroups["lake"] {
         },
       );
     },
+    recomputeChallengeRun: async (input) => {
+      return await heartbeatWhile(
+        {
+          runId: input.runId,
+          revision: input.revision,
+          phase: "evaluating-challenge-run",
+        },
+        async () => {
+          const { recomputeChallengeRun } =
+            await import("#src/progression/challenges/recompute.ts");
+          return await recomputeChallengeRun(input);
+        },
+      );
+    },
     recomputeChallengeRunPage: async (input) => {
       return await heartbeatWhile(
         {

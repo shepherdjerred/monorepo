@@ -2100,10 +2100,6 @@
       "clones": 1,
       "tokens": 73
     },
-    "packages/scout-for-lol/packages/backend/src/league/competition/processors/processors.integration.test.ts|packages/scout-for-lol/packages/backend/src/league/competition/processors/processors.integration.test.ts": {
-      "clones": 1,
-      "tokens": 117
-    },
     "packages/scout-for-lol/packages/backend/src/league/initial-history/enqueue.integration.test.ts|packages/scout-for-lol/packages/backend/src/league/initial-history/enqueue.integration.test.ts": {
       "clones": 1,
       "tokens": 87

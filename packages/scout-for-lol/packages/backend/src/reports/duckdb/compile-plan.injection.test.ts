@@ -632,6 +632,7 @@ const IDENTIFIER_ALLOWLIST = new Set([
   "MEDIAN",
   "STDDEV",
   "QUANTILE_CONT",
+  "COALESCE",
   "coalesce",
   "nullif",
   "greatest",

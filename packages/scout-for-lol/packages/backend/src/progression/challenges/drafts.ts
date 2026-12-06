@@ -4,18 +4,14 @@ import {
   ChallengeContractV1Schema,
   ChallengeCoverageSchema,
   ChallengeProgressSchema,
-  evaluateChallengeContract,
   freezeChallengeCatalogs,
   type ChallengeContractV1,
-  type ChallengeEvidenceMatch,
   type DiscordAccountId,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
-import { fetchChallengeEvidence } from "#src/progression/challenges/evidence.ts";
-import type { ProgressionMatchCursor } from "#src/progression/progression-lake-reads.ts";
+import { evaluateChallengeContractInDuckDb } from "#src/progression/challenges/duckdb-evaluator.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PREVIEW_PAGE_SIZE = 10_000;
 
 export const ChallengeDraftPreviewSchema = z.strictObject({
   accountIds: AccountIdSchema.array().min(1),
@@ -135,30 +131,20 @@ export async function previewChallengeDraft(
   const contract = freezeChallengeCatalogs(
     ChallengeContractV1Schema.parse(JSON.parse(draft.contractJson)),
   );
-  const evidence: ChallengeEvidenceMatch[] = [];
-  let cursor: ProgressionMatchCursor | undefined;
-  for (;;) {
-    const page = await fetchChallengeEvidence({
-      puuids: accounts.map((account) => account.puuid),
-      startAt: options.startAt,
-      endAt: options.endAt,
-      ...(cursor === undefined ? {} : { cursor }),
-      limit: PREVIEW_PAGE_SIZE,
-    });
-    evidence.push(...page.evidence.map((entry) => entry.match));
-    if (page.rowsRead < PREVIEW_PAGE_SIZE) break;
-    if (page.nextCursor === undefined) {
-      throw new Error("Challenge preview page did not advance its cursor");
-    }
-    cursor = page.nextCursor;
-  }
-  const evaluated = evaluateChallengeContract(contract, evidence, {
-    startAt: options.startAt.toISOString(),
-    endAt: options.endAt.toISOString(),
+  const evaluated = await evaluateChallengeContractInDuckDb({
+    contract,
+    puuids: accounts.map((account) => account.puuid),
+    startAt: options.startAt,
+    endAt: options.endAt,
+    selectedPeriod: {
+      startAt: options.startAt.toISOString(),
+      endAt: options.endAt.toISOString(),
+    },
   });
   const preview = ChallengeDraftPreviewSchema.parse({
     accountIds: options.accountIds,
-    ...evaluated,
+    progress: evaluated.progress,
+    coverage: evaluated.coverage,
   });
   await db.challengeDraft.update({
     where: { id: draft.id },
