@@ -71,13 +71,6 @@ export function createWoodpeckerCiPodGuard(chart: Chart): void {
       },
       validations: [
         {
-          expression:
-            "!has(object.spec.volumes) || !object.spec.volumes.exists(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == 'woodpecker-format-main') || (has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] == 'verify' && has(object.metadata.annotations) && 'ci.sjer.red/branch' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/branch'] == 'main' && 'ci.sjer.red/event' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/event'] in ['push', 'manual'])",
-          message:
-            "Main formatter results may only be mounted by owner main verification",
-          reason: "Forbidden",
-        },
-        {
           // Every new workspace clones the golden checkout, so only the
           // verified-main maintenance publisher may write it.
           expression:
