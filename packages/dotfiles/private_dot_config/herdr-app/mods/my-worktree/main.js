@@ -636,17 +636,69 @@ export default class Worktree extends View {
 
   bindInput(state) {
     state.on("change", (_e, cx) => {
-      this.text = state.value();
+      const next = state.value();
+      if (next === this.text) return;
+      const prev = this.text;
+      if (this.messaging) {
+        const range = state.selected_range();
+        const pos = range?.start ?? next.length;
+        const insertedNewline = pos > 0 && next[pos - 1] === "\n";
+        if (
+          this.suppressNextNewline &&
+          Date.now() - this.suppressNextNewline.at < 250 &&
+          insertedNewline
+        ) {
+          const { prev: saved, cursor } = this.suppressNextNewline;
+          this.suppressNextNewline = null;
+          this.lastNewline = null;
+          this.text = saved;
+          state.set_value(saved);
+          state.set_selected_range({ start: cursor, end: cursor });
+          cx.notify();
+          return;
+        }
+        this.suppressNextNewline = null;
+        this.lastNewline = insertedNewline
+          ? { prev, cursor: Math.max(0, pos - 1), at: Date.now() }
+          : null;
+      }
+      this.text = next;
       this.error = "";
       this.at = 0;
       cx.notify();
     });
     // Enter in the filter opens the highlighted checkout; only New and Remove
-    // run work(). Shift-Enter in the message is a new line.
+    // run work(). Shift-Enter in the message is a new line; plain Enter
+    // submits without leaving a newline in the textarea.
     state.on("submit", (e, cx) => {
-      if (this.opening) this.open(this.shown()[this.at]);
-      else if (e?.shift) return;
-      else if (this.choosing) this.chooseAt(this.optionAt, cx);
+      if (this.opening) {
+        this.open(this.shown()[this.at]);
+        return;
+      }
+      if (e?.shift) {
+        this.lastNewline = null;
+        this.suppressNextNewline = null;
+        return;
+      }
+      if (this.messaging) {
+        if (this.lastNewline && Date.now() - this.lastNewline.at < 250) {
+          const { prev, cursor } = this.lastNewline;
+          this.lastNewline = null;
+          this.suppressNextNewline = null;
+          this.text = prev;
+          state.set_value(prev);
+          state.set_selected_range({ start: cursor, end: cursor });
+          cx.notify();
+        } else {
+          const range = state.selected_range();
+          this.suppressNextNewline = {
+            prev: this.text,
+            cursor: range?.start ?? this.text.length,
+            at: Date.now(),
+          };
+        }
+      }
+      if (this.choosing) this.chooseAt(this.optionAt, cx);
       else this.go(cx);
     });
     state.on("focus", (_e, cx) => {
@@ -931,6 +983,11 @@ export default class Worktree extends View {
       return cx.notify();
     }
     if (e.key === "enter" && props()?.action === "remove") return this.go(cx);
+    if (e.key === "enter" && !e.modifiers?.shift && !this.inputFocused) {
+      if (this.choosing) this.chooseAt(this.optionAt, cx);
+      else this.go(cx);
+      return cx.stop_propagation();
+    }
     if (this.messaging && e.keystroke === "alt-s") {
       this.toggleSendMessage(cx);
       return cx.stop_propagation();
