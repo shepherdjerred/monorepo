@@ -30,7 +30,9 @@ const PROCEDURAL_MANIFEST: AssetManifest = {
   assets: {},
 };
 
-const t = initTRPC.context<TrpcContext>().create();
+const t = initTRPC.context<TrpcContext>().create({
+  allowOutsideOfServer: true,
+});
 
 export const router = t.router;
 export const publicProcedure = t.procedure;
