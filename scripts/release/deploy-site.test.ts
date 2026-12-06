@@ -271,6 +271,12 @@ test("Resume's PDF handoff packages only the served entrypoints and PDF", async 
     await expect(
       prepareStaticSite(["resume", "--prebuilt"], false, checkout),
     ).rejects.toThrow("Resume site requires a regular file: resume.pdf");
+    await rm(path.join(source, "resume.pdf"));
+    await Bun.write(path.join(source, "resume.pdf"), pdf);
+    await Bun.write(path.join(source, "robots.txt"), "Disallow: /\n");
+    await expect(
+      prepareStaticSite(["resume", "--prebuilt"], false, checkout),
+    ).rejects.toThrow("dist/robots.txt must declare User-agent:");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
