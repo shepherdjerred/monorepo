@@ -1,0 +1,382 @@
+package com.shepherdjerred.thestorm.skills.adapter.paper;
+
+import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.skills.app.BlockPosition;
+import com.shepherdjerred.thestorm.skills.app.SkillLevelUp;
+import com.shepherdjerred.thestorm.skills.app.SkillLevels;
+import com.shepherdjerred.thestorm.skills.app.SkillLoadoutStore;
+import com.shepherdjerred.thestorm.skills.app.SkillPreferencesStore;
+import com.shepherdjerred.thestorm.skills.app.SkillProgress;
+import com.shepherdjerred.thestorm.skills.domain.Skill;
+import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
+import com.shepherdjerred.thestorm.skills.domain.SkillPerkCatalog;
+import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
+import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import net.kyori.adventure.text.Component;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Shared online player state cache and progression coordinator for all twenty skills. Holds online
+ * progress, loadouts, and preferences loaded asynchronously on join and cleaned up on quit, and
+ * provides extensible XP multiplier, activity guard, block-break guard, and Storm-item hooks.
+ */
+public final class SkillRuntime implements Listener {
+
+  /** Storage ports required by the Paper skill runtime. */
+  public record Stores(
+      SkillLevels levels, SkillLoadoutStore loadouts, SkillPreferencesStore preferences) {}
+
+  /** Contextual metadata describing why skill XP is being awarded. */
+  public record XpContext(
+      Skill skill, @Nullable Location location, @Nullable LivingEntity target, String source) {
+
+    public static XpContext of(Skill skill, String source) {
+      return new XpContext(skill, null, null, source);
+    }
+
+    public static XpContext at(Skill skill, @Nullable Location location, String source) {
+      return new XpContext(skill, location, null, source);
+    }
+
+    public static XpContext combat(Skill skill, LivingEntity target, String source) {
+      return new XpContext(skill, target.getLocation(), target, source);
+    }
+  }
+
+  /** Hook for cross-module XP scaling (mobs, towns, tracks, arena, quests). */
+  @FunctionalInterface
+  public interface XpMultiplier {
+    double multiplier(Player player, XpContext context);
+  }
+
+  /** Hook that can suppress skill XP in special contexts. */
+  @FunctionalInterface
+  public interface ActivityGuard {
+    boolean allows(Player player, XpContext context);
+  }
+
+  /** Guard checked before multi-block active abilities break additional blocks. */
+  @FunctionalInterface
+  public interface BlockBreakGuard {
+    boolean canBreak(Player player, Block block);
+  }
+
+  /** Predicate identifying Storm-tier items subject to Lv 500 repair/salvage gates. */
+  @FunctionalInterface
+  public interface StormItemGuard {
+    boolean isStormItem(ItemStack item);
+  }
+
+  /** World, notification, protection, and item hooks wired at startup. */
+  public record Hooks(
+      SealedWorlds sealed,
+      Consumer<SkillLevelUp> levelUps,
+      BlockBreakGuard blockBreakGuard,
+      StormItemGuard stormItemGuard) {
+
+    public Hooks(SealedWorlds sealed, Consumer<SkillLevelUp> levelUps) {
+      this(sealed, levelUps, (_, _) -> true, _ -> false);
+    }
+  }
+
+  private final ModuleContext context;
+  private final Stores stores;
+  private final SkillsConfig config;
+  private final Hooks hooks;
+  private final Map<UUID, SkillProgress> onlineProgress = new HashMap<>();
+  private final Map<UUID, Map<Skill, SkillLoadout>> onlineLoadouts = new HashMap<>();
+  private final Map<UUID, SkillPreferences> onlinePreferences = new HashMap<>();
+  private final List<XpMultiplier> xpMultipliers = new ArrayList<>();
+  private final List<ActivityGuard> activityGuards = new ArrayList<>();
+  private final List<Consumer<Player>> quitHooks = new ArrayList<>();
+
+  public SkillRuntime(ModuleContext context, Stores stores, SkillsConfig config, Hooks hooks) {
+    this.context = context;
+    this.stores = stores;
+    this.config = config;
+    this.hooks = hooks;
+  }
+
+  public ModuleContext context() {
+    return context;
+  }
+
+  public SkillLevels levels() {
+    return stores.levels();
+  }
+
+  public SkillsConfig config() {
+    return config;
+  }
+
+  public void addXpMultiplier(XpMultiplier multiplier) {
+    xpMultipliers.add(multiplier);
+  }
+
+  public void addActivityGuard(ActivityGuard guard) {
+    activityGuards.add(guard);
+  }
+
+  void addQuitHook(Consumer<Player> hook) {
+    quitHooks.add(hook);
+  }
+
+  /** Whether {@code player} earns skill progress: survival mode, outside any sealed world. */
+  public boolean survival(Player player) {
+    return player.getGameMode() == GameMode.SURVIVAL && !hooks.sealed().isSealed(player.getWorld());
+  }
+
+  public boolean isSealed(World world) {
+    return hooks.sealed().isSealed(world);
+  }
+
+  public boolean canBreak(Player player, Block block) {
+    return hooks.blockBreakGuard().canBreak(player, block);
+  }
+
+  public boolean isStormItem(ItemStack item) {
+    return hooks.stormItemGuard().isStormItem(item);
+  }
+
+  public int level(UUID playerId, Skill skill) {
+    var progress = onlineProgress.get(playerId);
+    return progress == null ? 0 : progress.level(skill);
+  }
+
+  public SkillProgress progress(UUID playerId) {
+    return onlineProgress.getOrDefault(playerId, new SkillProgress(Map.of()));
+  }
+
+  public SkillLoadout loadout(UUID playerId, Skill skill) {
+    var map = onlineLoadouts.get(playerId);
+    return map == null ? SkillLoadout.empty() : map.getOrDefault(skill, SkillLoadout.empty());
+  }
+
+  public boolean isPerkActive(UUID playerId, Skill skill, String perkId) {
+    return SkillPerkCatalog.isPerkActive(
+        skill, perkId, level(playerId, skill), loadout(playerId, skill));
+  }
+
+  public SkillPreferences preferences(UUID playerId) {
+    return onlinePreferences.getOrDefault(playerId, SkillPreferences.defaults());
+  }
+
+  public CompletableFuture<SkillLoadout> updateLoadout(
+      UUID playerId, Skill skill, SkillLoadout loadout) {
+    return stores
+        .loadouts()
+        .save(playerId, skill, loadout)
+        .whenCompleteAsync(
+            (saved, failure) -> {
+              if (failure == null && saved != null) {
+                onlineLoadouts
+                    .computeIfAbsent(playerId, _ -> new EnumMap<>(Skill.class))
+                    .put(skill, saved);
+              }
+            },
+            context.scheduler().mainThread());
+  }
+
+  public CompletableFuture<SkillPreferences> updatePreferences(
+      UUID playerId, SkillPreferences preferences) {
+    return stores
+        .preferences()
+        .save(playerId, preferences)
+        .whenCompleteAsync(
+            (saved, failure) -> {
+              if (failure == null && saved != null) {
+                onlinePreferences.put(playerId, saved);
+              }
+            },
+            context.scheduler().mainThread());
+  }
+
+  /** Awards skill XP after survival, sealed-world, activity-guard, and multiplier checks. */
+  public void award(Player player, Skill skill, int baseXp, XpContext xpContext) {
+    if (baseXp <= 0 || !survival(player)) {
+      return;
+    }
+    for (var guard : activityGuards) {
+      if (!guard.allows(player, xpContext)) {
+        return;
+      }
+    }
+    int finalXp = scaledXp(player, baseXp, xpContext);
+    if (finalXp <= 0) {
+      return;
+    }
+    var id = player.getUniqueId();
+    var _ =
+        stores
+            .levels()
+            .award(id, player.getName(), skill, finalXp)
+            .whenCompleteAsync(
+                (progress, failure) -> {
+                  if (failure != null || progress == null) {
+                    context
+                        .logger()
+                        .error("Could not award {} experience to {}", skill, id, failure);
+                    return;
+                  }
+                  applyAwardProgress(player, skill, finalXp, progress);
+                },
+                context.scheduler().mainThread());
+  }
+
+  private int scaledXp(Player player, int baseXp, XpContext xpContext) {
+    double factor = 1.0;
+    for (var multiplier : xpMultipliers) {
+      factor *= Math.max(0.0, multiplier.multiplier(player, xpContext));
+    }
+    return (int) Math.round(baseXp * factor);
+  }
+
+  private void applyAwardProgress(
+      Player player, Skill skill, int awardedXp, SkillProgress progress) {
+    if (!player.isOnline()) {
+      return;
+    }
+    var id = player.getUniqueId();
+    var prior = onlineProgress.get(id);
+    onlineProgress.put(id, prior == null ? progress : newerProgress(prior, progress));
+    if (preferences(id).actionBarXp()) {
+      player.sendActionBar(
+          Component.text(
+              "+"
+                  + awardedXp
+                  + " "
+                  + skill.displayName()
+                  + " XP (Lv "
+                  + progress.level(skill)
+                  + ")"));
+    }
+    if (prior != null && progress.level(skill) > prior.level(skill)) {
+      player.sendMessage(
+          Component.text(skill.displayName() + " reached level " + progress.level(skill) + "!"));
+      hooks
+          .levelUps()
+          .accept(new SkillLevelUp(id, skill, prior.level(skill), progress.level(skill)));
+    }
+  }
+
+  @EventHandler
+  void onJoin(PlayerJoinEvent event) {
+    if (!Humans.isHuman(event.getPlayer())) {
+      return;
+    }
+    var player = event.getPlayer();
+    var id = player.getUniqueId();
+    var _ =
+        stores
+            .levels()
+            .progress(id)
+            .whenCompleteAsync(
+                (progress, failure) -> {
+                  if (failure != null) {
+                    context
+                        .logger()
+                        .error("Could not load skills for {}", player.getName(), failure);
+                  } else if (player.isOnline() && progress != null) {
+                    onlineProgress.merge(id, progress, SkillRuntime::newerProgress);
+                  }
+                },
+                context.scheduler().mainThread());
+    var _ =
+        stores
+            .loadouts()
+            .getAll(id)
+            .whenCompleteAsync(
+                (loadouts, failure) -> {
+                  if (failure != null) {
+                    context
+                        .logger()
+                        .error("Could not load skill loadouts for {}", player.getName(), failure);
+                  } else if (player.isOnline() && loadouts != null) {
+                    var copy = new EnumMap<Skill, SkillLoadout>(Skill.class);
+                    copy.putAll(loadouts);
+                    onlineLoadouts.put(id, copy);
+                  }
+                },
+                context.scheduler().mainThread());
+    var _ =
+        stores
+            .preferences()
+            .get(id)
+            .whenCompleteAsync(
+                (prefs, failure) -> {
+                  if (failure != null) {
+                    context
+                        .logger()
+                        .error(
+                            "Could not load skill preferences for {}", player.getName(), failure);
+                  } else if (player.isOnline() && prefs != null) {
+                    onlinePreferences.put(id, prefs);
+                  }
+                },
+                context.scheduler().mainThread());
+  }
+
+  @EventHandler
+  void onQuit(PlayerQuitEvent event) {
+    if (!Humans.isHuman(event.getPlayer())) {
+      return;
+    }
+    var player = event.getPlayer();
+    var id = player.getUniqueId();
+    onlineProgress.remove(id);
+    onlineLoadouts.remove(id);
+    onlinePreferences.remove(id);
+    for (var hook : quitHooks) {
+      hook.accept(player);
+    }
+  }
+
+  void seedProgress(UUID playerId, SkillProgress progress) {
+    onlineProgress.put(playerId, progress);
+  }
+
+  void seedLoadout(UUID playerId, Skill skill, SkillLoadout loadout) {
+    onlineLoadouts.computeIfAbsent(playerId, _ -> new EnumMap<>(Skill.class)).put(skill, loadout);
+  }
+
+  void seedPreferences(UUID playerId, SkillPreferences preferences) {
+    onlinePreferences.put(playerId, preferences);
+  }
+
+  static BlockPosition position(Block block) {
+    return new BlockPosition(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ());
+  }
+
+  private static SkillProgress newerProgress(SkillProgress prior, SkillProgress next) {
+    var merged = new EnumMap<Skill, Long>(Skill.class);
+    for (var skill : Skill.values()) {
+      merged.put(
+          skill,
+          Math.max(
+              prior.experience().getOrDefault(skill, 0L),
+              next.experience().getOrDefault(skill, 0L)));
+    }
+    return new SkillProgress(merged);
+  }
+}

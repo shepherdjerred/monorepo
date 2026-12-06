@@ -1,10 +1,10 @@
 import { Skull, Swords, Trophy, Users } from "lucide-react";
-import type { WeaponStat } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   PvpOverviewResponseSchema,
   type MobCombatRow,
   type PvpLeaderRow,
   type PvpOverviewResponse,
+  type WeaponStat,
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
