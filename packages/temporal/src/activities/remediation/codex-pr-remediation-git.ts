@@ -67,6 +67,7 @@ export function remediationDenyReadPaths(
     ...new Set([
       "/run/secrets",
       "/var/run/secrets",
+      "/var/lib/git-backups",
       "/etc/talos",
       "/etc/kubernetes",
       "/proc/1",

@@ -1,11 +1,13 @@
 import type { Chart } from "cdk8s";
 import type { Size } from "cdk8s";
 import {
+  Capability,
   type Cpu,
   Deployment,
   DeploymentStrategy,
   type EnvValue,
   Pods,
+  SeccompProfileType,
   Service,
   ServiceAccount,
   Volume,
@@ -45,6 +47,12 @@ export type TemporalDomainWorkerProps = {
    * flag via the credentialless Flags snapshot endpoint and defaults to true.
    */
   featureFlagsEnabled?: boolean;
+  /**
+   * Reviewed node-installed Localhost seccomp profile (for example the Talos
+   * Bubblewrap profile on `torvalds`) applied to the container only while
+   * keeping the worker non-root (UID/GID 1000) and dropping `ALL` capabilities.
+   */
+  sandboxSeccompProfile?: string;
 };
 
 export function createTemporalDomainWorker(
@@ -109,6 +117,15 @@ export function createTemporalDomainWorker(
         user: 1000,
         group: 1000,
         readOnlyRootFilesystem: false,
+        ...(props.sandboxSeccompProfile === undefined
+          ? {}
+          : {
+              capabilities: { drop: [Capability.ALL] },
+              seccompProfile: {
+                type: SeccompProfileType.LOCALHOST,
+                localhostProfile: props.sandboxSeccompProfile,
+              },
+            }),
       },
       resources: {
         cpu: {
