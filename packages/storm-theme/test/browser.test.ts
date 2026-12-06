@@ -75,6 +75,10 @@ class StubElement extends EventTarget {
     this.attributes.set(name, value);
   }
 
+  getContext(): null {
+    return null;
+  }
+
   removeAttribute(name: string): void {
     this.attributes.delete(name);
   }
@@ -330,6 +334,7 @@ describe("browser adapter on livemap", () => {
     );
     expect(layers).toHaveLength(1);
     expect(layers[0]?.children).toHaveLength(0);
+    expect(layers[0]?.dataset["stormEffectsActive"]).toBe("false");
     expect(effectsInput.checked).toBe(true);
     expect(doc.documentElement.dataset["stormSurface"]).toBe("livemap");
     expect(doc.documentElement.dataset["stormTheme"]).toBe("christmas");
@@ -376,7 +381,8 @@ describe("browser adapter on livemap", () => {
     const layer = doc.body.children.find(
       (child) => child.className === "stormEffects",
     );
-    expect(layer?.children.length).toBeGreaterThan(0);
+    expect(layer?.dataset["stormEffect"]).toBe("snow");
+    expect(layer?.dataset["stormEffectsActive"]).toBe("true");
   });
 
   it("syncs livemap with the forum API and dispatches storm:viewer-loaded", async () => {
