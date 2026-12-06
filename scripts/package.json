@@ -45,6 +45,7 @@
     "./lib/static-site-publication.ts": "./lib/static-site-publication.ts",
     "./lib/s3-static-site.ts": "./lib/s3-static-site.ts",
     "./lib/seaweedfs.ts": "./lib/seaweedfs.ts",
+    "./lib/sites/indexnow.ts": "./lib/sites/indexnow.ts",
     "./lib/run.ts": "./lib/run.ts",
     "./lib/ci/ci-handoff.ts": "./lib/ci/ci-handoff.ts",
     "./lib/ci/ci-environment.ts": "./lib/ci/ci-environment.ts",

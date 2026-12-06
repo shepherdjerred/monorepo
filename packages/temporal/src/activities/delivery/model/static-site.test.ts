@@ -3,6 +3,10 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { EvidenceInput } from "@shepherdjerred/delivery/contract";
+import {
+  INDEXNOW_KEY,
+  type IndexNowFetcher,
+} from "@shepherdjerred/root-scripts/lib/sites/indexnow.ts";
 import { createStaticArchive } from "@shepherdjerred/root-scripts/lib/static-site-archive.ts";
 import { requireModelRecipe, modelSteps } from "#lib/delivery/model/recipe.ts";
 import { artifact, detail } from "#lib/delivery/model/testing.ts";
@@ -27,7 +31,7 @@ let publicReceipt: () => unknown;
 let events: string[];
 let recorded: { key: string; status: string; evidence: EvidenceInput[] }[];
 
-function io(): StaticSiteIo {
+function io(indexNowFetch?: IndexNowFetcher): StaticSiteIo {
   return {
     download: async (uri, file) => {
       events.push(`download ${uri}`);
@@ -64,14 +68,15 @@ function io(): StaticSiteIo {
           : new Response(bucket.get("index.html") ?? "", { status: 200 }),
       );
     },
+    ...(indexNowFetch === undefined ? {} : { indexNowFetch }),
     cloudflareToken: () => "purge-only",
   };
 }
 
-function effects(): StaticSiteStepEffects {
+function effects(indexNowFetch?: IndexNowFetcher): StaticSiteStepEffects {
   const controller = new AbortController();
   return {
-    io: io(),
+    io: io(indexNowFetch),
     owners: OWNERS,
     record: async (_current, key, status, input) => {
       events.push(`${key} ${status}`);
@@ -87,9 +92,20 @@ function effects(): StaticSiteStepEffects {
   };
 }
 
-async function fixture(stages: { key: string; status: "running" }[] = []) {
+async function fixture(
+  stages: { key: string; status: "running" }[] = [],
+  options: {
+    extraFiles?: Record<string, string>;
+    verificationUrl?: string;
+  } = {},
+) {
   const source = path.join(directory, "source");
   await Bun.write(path.join(source, "index.html"), HTML);
+  for (const [relativePath, content] of Object.entries(
+    options.extraFiles ?? {},
+  )) {
+    await Bun.write(path.join(source, relativePath), content);
+  }
   const { digest } = await createStaticArchive(source, archiveFile);
   const archive = {
     ...artifact({
@@ -109,7 +125,10 @@ async function fixture(stages: { key: string; status: "running" }[] = []) {
       archiveComponent: "archive:wiki-sjer-red",
       bucket: "wiki-sjer-red",
       cloudflareZoneId: "1".repeat(32),
-      verification: { url: "https://wiki.sjer.red/", expectedStatus: 200 },
+      verification: {
+        url: options.verificationUrl ?? "https://wiki.sjer.red/",
+        expectedStatus: 200,
+      },
     },
     archive,
     stages,
@@ -140,6 +159,27 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
+function expectSettledAcceptance(
+  current: { versionSet: { id: string } },
+  archive: { id: string; digest: string },
+) {
+  const settled = recorded.at(-1);
+  expect(settled?.status).toBe("succeeded");
+  expect(settled?.evidence.map((entry) => entry.kind)).toEqual([
+    "reconciliation",
+    "runtime",
+    "acceptance",
+    "acceptance",
+  ]);
+  expect(JSON.parse(settled?.evidence.at(-1)?.summary ?? "")).toEqual({
+    adapter: "static-site",
+    archiveArtifactId: archive.id,
+    archiveDigest: archive.digest,
+    versionSetRevisionId: current.versionSet.id,
+    bucket: "wiki-sjer-red",
+  });
+}
+
 describe("static-site step", () => {
   test("a standalone recipe runs as one model step keyed by its kind", async () => {
     const { step } = await fixture();
@@ -167,20 +207,7 @@ describe("static-site step", () => {
       archiveDigest: archive.digest,
       bucket: "wiki-sjer-red",
     });
-    const settled = recorded.at(-1);
-    expect(settled?.evidence.map((entry) => entry.kind)).toEqual([
-      "reconciliation",
-      "runtime",
-      "acceptance",
-      "acceptance",
-    ]);
-    expect(JSON.parse(settled?.evidence.at(-1)?.summary ?? "")).toEqual({
-      adapter: "static-site",
-      archiveArtifactId: archive.id,
-      archiveDigest: archive.digest,
-      versionSetRevisionId: current.versionSet.id,
-      bucket: "wiki-sjer-red",
-    });
+    expectSettledAcceptance(current, archive);
   });
 
   test("a resumed step whose bucket already holds this deployment re-records its intent and re-proves it without syncing", async () => {
@@ -319,5 +346,124 @@ describe("static-site step", () => {
       }),
     ).rejects.toThrow("not delegated");
     expect(events).toEqual([]);
+  });
+});
+
+describe("static-site IndexNow notification", () => {
+  test("submits sitemap URLs to IndexNow after public verification succeeds", async () => {
+    const { current, step } = await fixture([], {
+      extraFiles: {
+        "sitemap-index.xml":
+          '<?xml version="1.0" encoding="UTF-8"?><sitemapindex><sitemap><loc>https://wiki.sjer.red/sitemap-0.xml</loc></sitemap></sitemapindex>',
+        "sitemap-0.xml":
+          '<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>https://wiki.sjer.red/</loc></url><url><loc>https://wiki.sjer.red/guides/delivery/</loc></url></urlset>',
+      },
+    });
+    const order: string[] = [];
+    const indexNowFetch = vi.fn<IndexNowFetcher>(() => {
+      order.push("indexnow");
+      return Promise.resolve(new Response(null, { status: 200 }));
+    });
+    const base = effects(indexNowFetch);
+    await runStaticSiteStep(current, step.policy, KEY, {
+      ...base,
+      io: {
+        ...base.io,
+        fetch: async (input, init) => {
+          const url = new URL(input);
+          if (url.pathname === "/.delivery-release.json") {
+            order.push("verify-receipt");
+          }
+          return await base.io.fetch(input, init);
+        },
+      },
+      record: async (snapshot, key, status, input) => {
+        if (status === "succeeded") order.push("succeeded");
+        await base.record(snapshot, key, status, input);
+      },
+    });
+    expect(order).toEqual(["verify-receipt", "indexnow", "succeeded"]);
+    expect(indexNowFetch).toHaveBeenCalledTimes(1);
+    const [requestUrl, requestInit] = indexNowFetch.mock.calls[0] ?? [];
+    expect(requestUrl).toBe("https://api.indexnow.org/indexnow");
+    expect(requestInit?.method).toBe("POST");
+    expect(requestInit?.headers).toEqual({
+      "Content-Type": "application/json; charset=utf-8",
+    });
+    expect(typeof requestInit?.body).toBe("string");
+    expect(
+      JSON.parse(typeof requestInit?.body === "string" ? requestInit.body : ""),
+    ).toEqual({
+      host: "wiki.sjer.red",
+      key: INDEXNOW_KEY,
+      keyLocation: `https://wiki.sjer.red/${INDEXNOW_KEY}.txt`,
+      urlList: [
+        "https://wiki.sjer.red/",
+        "https://wiki.sjer.red/guides/delivery/",
+      ],
+    });
+  });
+
+  test("does not submit to IndexNow when public verification fails", async () => {
+    const { current, step } = await fixture();
+    publicReceipt = () => ({ ...receipt, deploymentId: "another/deployment" });
+    const indexNowFetch = vi.fn<IndexNowFetcher>(() =>
+      Promise.resolve(new Response(null, { status: 200 })),
+    );
+    await expect(
+      runStaticSiteStep(current, step.policy, KEY, effects(indexNowFetch)),
+    ).rejects.toThrow("different activation receipt");
+    expect(indexNowFetch).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      label: "HTTP 429 rate limit",
+      impl: () =>
+        Promise.resolve(new Response("rate limited", { status: 429 })),
+    },
+    {
+      label: "HTTP 500 upstream error",
+      impl: () => Promise.resolve(new Response("upstream", { status: 500 })),
+    },
+    {
+      label: "thrown network error",
+      impl: () => Promise.reject(new Error("connect ECONNREFUSED")),
+    },
+  ])(
+    "keeps static-site activation successful when IndexNow fails ($label)",
+    async ({ impl }) => {
+      const { current, step, archive } = await fixture([], {
+        extraFiles: {
+          "sitemap-0.xml":
+            '<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>https://wiki.sjer.red/</loc></url></urlset>',
+        },
+      });
+      const indexNowFetch = vi.fn<IndexNowFetcher>(impl);
+      await runStaticSiteStep(
+        current,
+        step.policy,
+        KEY,
+        effects(indexNowFetch),
+      );
+      expect(indexNowFetch).toHaveBeenCalledTimes(1);
+      expectSettledAcceptance(current, archive);
+    },
+  );
+
+  test("does not call IndexNow for non-indexed hosts", async () => {
+    const { current, step } = await fixture([], {
+      verificationUrl: "https://beta.scout-for-lol.com/",
+      extraFiles: {
+        "sitemap-0.xml":
+          '<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>https://beta.scout-for-lol.com/</loc></url></urlset>',
+      },
+    });
+    const indexNowFetch = vi.fn<IndexNowFetcher>(() =>
+      Promise.resolve(new Response(null, { status: 200 })),
+    );
+    await runStaticSiteStep(current, step.policy, KEY, effects(indexNowFetch));
+    expect(indexNowFetch).not.toHaveBeenCalled();
+    expect(recorded.at(-1)?.status).toBe("succeeded");
   });
 });
