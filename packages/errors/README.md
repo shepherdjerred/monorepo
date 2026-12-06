@@ -8,7 +8,7 @@ The package enforces strict five-layer module boundaries via `@shepherdjerred/ar
 
 - `src/shared/contract.ts` — Zod wire schemas, constants, and DSN builder shared by server, client, and workspace consumers (`@shepherdjerred/errors/contract`).
 - `src/domain/` — Pure, deterministic envelope decompression/parsing, SHA-256 fingerprinting, LLM-ready Markdown stacktrace rendering, issue lifecycle state transitions, and token-bucket rate limiting.
-- `src/infrastructure/` — Prisma PostgreSQL 18 and in-memory repositories, canonical project seeds, full Bugsink REST API importer, `@shepherdjerred/mail` transactional email outbox, Tracker `AI` tRPC issue client, feature-flag configuration, and Prometheus/OpenTelemetry telemetry.
+- `src/infrastructure/` — Prisma PostgreSQL 18 and in-memory repositories, canonical project seeds, `@shepherdjerred/mail` transactional email outbox, Tracker `AI` tRPC issue client, feature-flag configuration, and Prometheus/OpenTelemetry telemetry.
 - `src/server/` — Dual-listener Hono HTTP apps:
   - `ingest-app.ts` (`ERRORS_INGEST_PORT`, e.g. `7371`): exposes **only** `GET /healthz` and `OPTIONS`/`POST /api/:projectId/envelope(/)` for public Cloudflare Tunnel and in-cluster SDK traffic; returns `404` JSON on all other paths.
   - `admin-app.ts` (`PORT`, default `7370`): the console listener on the shared server kit (`@shepherdjerred/console-server`): health, `/metrics`, request logs, tracing, identity, the tRPC router (`trpc-router.ts`) at `/trpc`, the client build, the `/api/v1/*` REST routes (`admin-routes.ts`), and legacy Bugsink `301` URL redirects. Both API surfaces share `admin-operations.ts`.
@@ -31,8 +31,6 @@ The package enforces strict five-layer module boundaries via `@shepherdjerred/ar
 | `MAIL_API_TOKEN`              | _(unset)_                                       | `@shepherdjerred/mail` Bearer API token                                           |
 | `MAIL_FROM`                   | `Errors <errors@sjer.red>`                      | Sender mailbox                                                                    |
 | `MAIL_TO`                     | `alerts@sjer.red`                               | Alert recipient address                                                           |
-| `BUGSINK_IMPORT_URL`          | _(unset)_                                       | Source Bugsink base URL for historical import                                     |
-| `BUGSINK_IMPORT_TOKEN`        | _(unset)_                                       | Source Bugsink API bearer token                                                   |
 | `FEATURE_FLAGS_MODE`          | _(required by flags client)_                    | `flags`, `static`, or `disabled`                                                  |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | _(unset)_                                       | Optional OpenTelemetry OTLP HTTP collector endpoint                               |
 | `ENVIRONMENT`                 | `production`                                    | `production`, `beta`, `development`, or `test`                                    |
@@ -70,7 +68,6 @@ Runtime behavior is controlled through `@shepherdjerred/feature-flags` (`managed
   | `issues`   | `list`, `get`, `events`, `updateState`\*, `bulkUpdate`\*, `createTrackerIssue`\* |
   | `events`   | `get`, `stacktrace`                                                              |
   | `releases` | `list`, `create`\*                                                               |
-  | `admin`    | `importBugsink`\*                                                                |
 
   \* Mutations follow the REST rule: open when `ERRORS_MACHINE_TOKEN` is unset,
   otherwise a Tailscale viewer or a bearer holding that token.
@@ -83,7 +80,6 @@ Runtime behavior is controlled through `@shepherdjerred/feature-flags` (`managed
   - `GET /api/v1/issues/:id/events`
   - `GET /api/v1/events/:id`, `GET /api/v1/events/:id/stacktrace` (`text/markdown` or `?format=json`)
   - `GET /api/v1/releases`, `POST /api/v1/releases`
-  - `POST /api/v1/admin/import-bugsink`
 - `OPTIONS`/`POST /api/:projectId/envelope(/)` (Sentry envelopes; the same handler as the ingest listener)
 - Legacy Bugsink redirects: `GET /issues/issue/:uuid(/*)` -> `301 /issues/:uuid`, `GET /issues/:projectId(/)` -> `301 /projects/:slug`
 
@@ -97,16 +93,6 @@ toolkit builds in use (workstations and the Temporal infra worker's bundled
 toolkit) are on this version. Delete a REST route only when
 `errors_http_request_duration_seconds_count{route="…"}` has stayed at zero
 across a full release of every caller (serve both, move callers, then delete).
-
-## Full Bugsink Import
-
-Import projects, releases, open/resolved/muted issues, full retained event payloads, stacktrace Markdown, and normalized fingerprints (with fast delta sync and zero alert email spam):
-
-```bash
-bun run import:bugsink -- --url https://bugsink.sjer.red --concurrency 8
-# Preview without database writes:
-bun run import:bugsink -- --url https://bugsink.sjer.red --dry-run --json
-```
 
 ## Local Development
 

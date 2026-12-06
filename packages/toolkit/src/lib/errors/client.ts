@@ -1,7 +1,6 @@
 import {
   IssueListItemSchema,
   type BulkUpdateIssuesResponse,
-  type BugsinkImportResult,
   type CreateTrackerIssueResponse,
   type EventDetail,
   type EventListItem,
@@ -207,31 +206,6 @@ export async function createTrackerIssue(
       ...(args.urgency === undefined ? {} : { urgency: args.urgency }),
       ...(args.impact === undefined ? {} : { impact: args.impact }),
       ...(args.effort === undefined ? {} : { effort: args.effort }),
-    }),
-  );
-}
-
-export type ImportBugsinkArgs = {
-  readonly baseUrl?: string | undefined;
-  readonly projectId?: number | undefined;
-  readonly concurrency?: number | undefined;
-  readonly dryRun?: boolean | undefined;
-};
-
-export async function importBugsink(
-  args: ImportBugsinkArgs = {},
-  options?: ErrorsRequestOptions,
-): Promise<BugsinkImportResult> {
-  return errorsCall(options, (client) =>
-    client.admin.importBugsink.mutate({
-      dryRun: args.dryRun === true,
-      ...(args.baseUrl !== undefined && args.baseUrl.length > 0
-        ? { baseUrl: args.baseUrl }
-        : {}),
-      ...(args.projectId === undefined ? {} : { projectId: args.projectId }),
-      ...(args.concurrency === undefined
-        ? {}
-        : { concurrency: args.concurrency }),
     }),
   );
 }

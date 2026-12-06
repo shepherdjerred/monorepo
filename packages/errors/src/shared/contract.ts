@@ -327,26 +327,6 @@ export const OpsSummaryResponseSchema = z.object({
 });
 export type OpsSummaryResponse = z.infer<typeof OpsSummaryResponseSchema>;
 
-export const BugsinkImportRequestSchema = z.object({
-  baseUrl: z.url().optional(),
-  dryRun: z.boolean().default(false),
-  concurrency: z.number().int().min(1).max(32).default(8),
-  projectId: z.number().int().positive().optional(),
-});
-export type BugsinkImportRequest = z.infer<typeof BugsinkImportRequestSchema>;
-
-export const BugsinkImportResultSchema = z.object({
-  dryRun: z.boolean(),
-  projectsImported: z.number().int().nonnegative(),
-  releasesImported: z.number().int().nonnegative(),
-  issuesImported: z.number().int().nonnegative(),
-  eventsImported: z.number().int().nonnegative(),
-  eventsSkippedExisting: z.number().int().nonnegative(),
-  fingerprintsRegistered: z.number().int().nonnegative(),
-  durationMs: z.number().nonnegative(),
-});
-export type BugsinkImportResult = z.infer<typeof BugsinkImportResultSchema>;
-
 export const ProjectListResponseSchema = z.object({
   items: z.array(ProjectSummarySchema),
 });
@@ -402,7 +382,6 @@ export type IssueEventsInput = z.input<typeof IssueEventsInputSchema>;
 export const ReleaseListInputSchema = z.object({
   project: z.string().trim().optional(),
 });
-
 export function buildProjectDsn(
   publicKey: string,
   projectId: number,

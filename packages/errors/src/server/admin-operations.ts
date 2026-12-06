@@ -1,13 +1,7 @@
-import {
-  runBugsinkImport,
-  type FetchLike,
-} from "#infrastructure/bugsink-importer.ts";
 import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
 import type { TrackerIssueClient } from "#infrastructure/tracker-client.ts";
 import {
   DEFAULT_TAILNET_CONSOLE_URL,
-  type BugsinkImportRequest,
-  type BugsinkImportResult,
   type CreateTrackerIssueInput,
   type CreateTrackerIssueResponse,
   type IssueDetail,
@@ -22,9 +16,6 @@ export type AdminApiDeps = {
   readonly trackerCreationEnabled: () => Promise<boolean>;
   readonly machineToken?: string | undefined;
   readonly consolePublicOrigin?: string | undefined;
-  readonly bugsinkImportUrl?: string | undefined;
-  readonly bugsinkImportToken?: string | undefined;
-  readonly bugsinkFetchFn?: FetchLike | undefined;
 };
 
 export type AdminFailureKind =
@@ -176,28 +167,4 @@ export async function updateIssueState(
     throw new AdminOperationError("not_found", "Issue not found.");
   }
   return detail;
-}
-
-/** Runs the Bugsink import against the configured (or requested) source. */
-export async function importBugsink(
-  deps: AdminApiDeps,
-  request: BugsinkImportRequest,
-): Promise<BugsinkImportResult> {
-  const baseUrl = request.baseUrl ?? deps.bugsinkImportUrl;
-  const token = deps.bugsinkImportToken;
-  if (baseUrl === undefined || token === undefined) {
-    throw new AdminOperationError(
-      "invalid",
-      "BUGSINK_IMPORT_URL and BUGSINK_IMPORT_TOKEN must be configured for Bugsink import.",
-    );
-  }
-  return runBugsinkImport({
-    baseUrl,
-    token,
-    repo: deps.repo,
-    dryRun: request.dryRun,
-    concurrency: request.concurrency,
-    projectId: request.projectId,
-    fetchFn: deps.bugsinkFetchFn,
-  });
 }

@@ -12,16 +12,13 @@ Add the Arcade origin followed by `/api/auth/discord/callback` to Redirects and 
 Keep localhost callbacks only where local development needs them.
 Do not switch the application origin until the new callback is registered.
 
-Use the same application and credentials described in
-[Arcade account migration](/how-to/migrate-game-bots-to-arcade/).
+Use the Arcade Discord application and its credentials in the Arcade vault item.
 
 ## 2. Release DNS and the HTTPS listener
 
 Deliver the [Arcade edge](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/arcade-edge.ts)
 for the canonical hostname through the [homelab release workflow](/how-to/cut-a-homelab-release/).
-Keep the old canonical origin active during this release.
-For an existing listener, complete the [namespace migration](/how-to/migrate-game-bots-to-arcade/#move-the-web-edge-between-namespaces)
-before transferring its public ports.
+Keep the old canonical origin active during this release before transferring its public ports.
 
 In the [Cloudflare stack's `sjer.red` records](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab-cdktn/src/stacks/cloudflare/sjer-red.ts),
 point `sjer_red_cname_arcade` at the [IPv4-only dynamic target](/reference/dynamic-dns/)

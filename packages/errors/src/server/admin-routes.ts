@@ -4,7 +4,6 @@ import type { z } from "zod";
 import { constantTimeStringEquals } from "#infrastructure/repository-helpers.ts";
 import {
   AdminOperationError,
-  importBugsink,
   linkTrackerIssue,
   requireTrackerClient,
   updateIssueState,
@@ -12,7 +11,6 @@ import {
   type AdminFailureKind,
 } from "#server/admin-operations.ts";
 import {
-  BugsinkImportRequestSchema,
   BulkUpdateIssuesInputSchema,
   CreateProjectInputSchema,
   CreateReleaseInputSchema,
@@ -325,20 +323,5 @@ export function registerAdminApiRoutes(
     return created === null
       ? c.json({ error: "Project not found." }, 404)
       : c.json(created, 201);
-  });
-
-  app.post("/api/v1/admin/import-bugsink", async (c) => {
-    if (!isAuthorizedMutation(c, deps.machineToken)) {
-      return c.json({ error: "Unauthorized" }, 401);
-    }
-    const body = await parseJsonBody(c, BugsinkImportRequestSchema);
-    if (!body.ok) {
-      return body.response;
-    }
-    try {
-      return c.json(await importBugsink(deps, body.data), 200);
-    } catch (error) {
-      return failureResponse(c, error);
-    }
   });
 }

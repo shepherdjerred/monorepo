@@ -6,7 +6,6 @@ import {
 import { TRPCError, type TRPC_ERROR_CODE_KEY } from "@trpc/server";
 import {
   AdminOperationError,
-  importBugsink,
   linkTrackerIssue,
   requireTrackerClient,
   updateIssueState,
@@ -14,8 +13,6 @@ import {
   type AdminFailureKind,
 } from "#server/admin-operations.ts";
 import {
-  BugsinkImportRequestSchema,
-  BugsinkImportResultSchema,
   BulkUpdateIssuesInputSchema,
   BulkUpdateIssuesResponseSchema,
   CreateProjectInputSchema,
@@ -236,14 +233,6 @@ export const errorsRouter = router({
       .output(ReleaseItemSchema)
       .mutation(async ({ ctx, input }) =>
         found(await ctx.deps.repo.createRelease(input), "Project not found."),
-      ),
-  }),
-  admin: router({
-    importBugsink: writeProcedure
-      .input(BugsinkImportRequestSchema)
-      .output(BugsinkImportResultSchema)
-      .mutation(async ({ ctx, input }) =>
-        translate(async () => importBugsink(ctx.deps, input)),
       ),
   }),
 });

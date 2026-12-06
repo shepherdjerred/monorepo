@@ -24,13 +24,9 @@ Fully headless — no browser, no emulator UI, no GPU, no desktop:
 - **Input** — a Discord bot takes button/chord commands and feeds them into the
   emulator's input queue. The web page sends the same chords, under the same
   limits; `lb`/`rb` reach the shoulder buttons (`l`/`r` are d-pad left/right).
-- **Web page** — every open page is pushed the game state (location, party,
+- **Web page** — [Arcade](../arcade/) renders the game state (location, party,
   badges, Pokédex, money, goal), an in-game event feed, recent inputs from
-  Discord and the web, and who is in the voice channel
-  (`backend/src/webserver/web-publisher.ts`).
-  With the web API enabled, `WEB_PUBLIC_ORIGIN` must name this deployment's
-  exact origin. Socket handshakes are restricted to it, and the event/input
-  feeds are cleared when the game session changes.
+  Discord and the web, and who is in the voice channel.
 - **Goal agent** — optional Codex goal mode reads a versioned engine observation
   (phase, readiness, current map, collision, party, inventory, progression, and
   battle state) and plays through serialized semantic controls. Its primary
@@ -51,12 +47,12 @@ Fully headless — no browser, no emulator UI, no GPU, no desktop:
   `[bot.notifications.events]` in `config.toml` (`mode = "log"` for a
   detect-only shadow mode; `"send"` to post).
 
-The tracing/metrics wiring, loopback audio transport, Go-Live streamer base
-class, web server, and bot entrypoint are shared with discord-plays-mario-kart
-via [`@shepherdjerred/discord-plays-core`](../discord-plays-core) (source-only,
+The tracing/metrics wiring, loopback audio transport, and Go-Live streamer base
+class are shared with discord-plays-mario-kart via
+[`@shepherdjerred/discord-plays-core`](../discord-plays-core) (source-only,
 subpath imports). This backend supplies the Pokémon-specific pieces: the
 emulator, the game driver, the goal system, game-event/notification metrics,
-and the socket dispatch.
+and the interactive command dispatch.
 
 `pokemon_goal_stream_down` counts active goals whose own Go-Live broadcast is
 down. It pairs each goal manager with its session's streamer at scrape time,
@@ -117,8 +113,8 @@ Git worktrees and never overwrites existing results. Read the package-local
 
 ## Web play
 
-The Emerald page uses Discord OAuth and shares its feed, sound, controls, and
-session hooks with Mario Kart through `@shepherdjerred/discord-plays-web`.
+The Emerald page uses Discord OAuth and shares its feed, sound, and
+session hooks with Mario Kart through [Arcade](../arcade/) and `@shepherdjerred/discord-plays-web`.
 Sign in and join the running game's voice channel to watch its video and sound.
 Sending inputs requires `stream.minimum_in_channel` human players in voice. The
 production setting is `1`, so one player can play solo.

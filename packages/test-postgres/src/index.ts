@@ -47,7 +47,6 @@ export const runCommandSync = binaries.runCommandSync;
 export const sanitizedEnv = binaries.sanitizedEnv;
 
 export const OWNER_MARKER = owner.OWNER_MARKER;
-export const LEGACY_SCOUT_OWNER_MARKER = owner.LEGACY_SCOUT_OWNER_MARKER;
 export const SWEEP_GRACE_MS = owner.SWEEP_GRACE_MS;
 export const STALE_TEMPLATE_MAX_AGE_MS = owner.STALE_TEMPLATE_MAX_AGE_MS;
 export const currentDatabaseOwner = owner.currentDatabaseOwner;
