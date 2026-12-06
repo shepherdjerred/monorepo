@@ -80,7 +80,12 @@ command -q codex; and function codex --wraps codex
   and set theme catppuccin-mocha
   set -l no_daemon --no-daemon
   contains -- --no-daemon $argv; and set no_daemon
-  __agent_exec codex --dangerously-bypass-approvals-and-sandbox -- $no_daemon -c "tui.theme=\"$theme\"" $argv
+  __agent_exec codex --dangerously-bypass-approvals-and-sandbox -- $no_daemon \
+    -c "tui.theme=\"$theme\"" \
+    -c features.memories=false \
+    -c memories.generate_memories=false \
+    -c memories.use_memories=false \
+    $argv
 end
 
 if status is-interactive

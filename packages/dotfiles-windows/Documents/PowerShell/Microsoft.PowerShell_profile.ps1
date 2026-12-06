@@ -77,7 +77,12 @@ foreach ($agent in $agentBypass.Keys) {
         $body = {
             $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop).AppsUseLightTheme
             $theme = if ($light -eq 0) { 'catppuccin-mocha' } else { 'catppuccin-latte' }
-            $extra = @(if ($args -notcontains '--no-daemon') { '--no-daemon' }) + @('-c', "tui.theme=`"$theme`"")
+            $extra = @(if ($args -notcontains '--no-daemon') { '--no-daemon' }) + @(
+                '-c', "tui.theme=`"$theme`"",
+                '-c', 'features.memories=false',
+                '-c', 'memories.generate_memories=false',
+                '-c', 'memories.use_memories=false'
+            )
             Invoke-AgentCli -Name codex -Bypass $bypass -Extra $extra -Arguments $args
         }.GetNewClosure()
     } else {
