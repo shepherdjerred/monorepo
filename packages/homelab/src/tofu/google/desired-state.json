@@ -3,5 +3,12 @@
   "platform": "google",
   "google_billing_account_id": "01D511-F70137-084AF1",
   "google_quota_project_id": "sjerred-llm-admin",
-  "google_workloads": {}
+  "google_workloads": {},
+  "google_web_insights": {
+    "project_id": "sjerred-web-insights",
+    "display_name": "Web Insights",
+    "service_account_key_revision": 1,
+    "api_key_revision": 1,
+    "onepassword_item_title": "toolkit-google-web-insights"
+  }
 }

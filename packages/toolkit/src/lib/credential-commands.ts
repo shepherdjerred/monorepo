@@ -33,34 +33,55 @@ function temporalCredentialsFor(
   return address === TEMPORAL_IN_CLUSTER_ADDRESS ? [] : ["TEMPORAL_API_KEY"];
 }
 
+const STATIC_COMMAND_CREDENTIALS: Readonly<Record<string, readonly string[]>> =
+  {
+    ci: ["WOODPECKER_TOKEN"],
+    woodpecker: ["WOODPECKER_TOKEN"],
+    posthog: ["POSTHOG_CLI_API_KEY"],
+    argocd: ["ARGOCD_AUTH_TOKEN"],
+    grafana: ["GRAFANA_API_KEY"],
+    prom: ["GRAFANA_API_KEY"],
+    loki: ["GRAFANA_API_KEY"],
+    tempo: ["GRAFANA_API_KEY"],
+    cf: ["CF_API_TOKEN"],
+    edge: ["CF_API_TOKEN"],
+    gsc: ["GSC_SERVICE_ACCOUNT_JSON"],
+  };
+
+function bingCredentialsFor(
+  subcommand: string | undefined,
+  args: readonly string[],
+): readonly string[] {
+  if (subcommand === "indexnow") {
+    return flagValue(args, "--key") === undefined ? ["INDEXNOW_KEY"] : [];
+  }
+  return ["BING_WEBMASTER_API_KEY"];
+}
+
+function discordCredentialsFor(args: readonly string[]): readonly string[] {
+  if (args.includes("--password-login")) return [];
+  return args.includes("--user-only")
+    ? ["DISCORD_USER_TOKEN"]
+    : ["DISCORD_BOT_TOKEN", "DISCORD_USER_TOKEN"];
+}
+
 export function requiredCredentialsFor(
   command: string,
   subcommand: string | undefined,
   environment: Readonly<Record<string, string | undefined>> = Bun.env,
   args: readonly string[] = [],
 ): readonly string[] {
+  const staticCredentials = STATIC_COMMAND_CREDENTIALS[command];
+  if (staticCredentials !== undefined) return staticCredentials;
   switch (command) {
-    case "ci":
-    case "woodpecker":
-      return ["WOODPECKER_TOKEN"];
     case "temporal":
       return temporalCredentialsFor(environment, args);
-    case "posthog":
-      return ["POSTHOG_CLI_API_KEY"];
-    case "argocd":
-      return ["ARGOCD_AUTH_TOKEN"];
-    case "grafana":
-    case "prom":
-    case "loki":
-    case "tempo":
-      return ["GRAFANA_API_KEY"];
-    case "cf":
-      return ["CF_API_TOKEN"];
+    case "bing":
+      return bingCredentialsFor(subcommand, args);
+    case "perf":
+      return subcommand === "local" ? [] : ["GOOGLE_WEB_INSIGHTS_API_KEY"];
     case "discord":
-      if (args.includes("--password-login")) return [];
-      return args.includes("--user-only")
-        ? ["DISCORD_USER_TOKEN"]
-        : ["DISCORD_BOT_TOKEN", "DISCORD_USER_TOKEN"];
+      return discordCredentialsFor(args);
     case "pr":
       return subcommand === "health" || subcommand === "land"
         ? ["WOODPECKER_TOKEN"]

@@ -7,6 +7,9 @@
   "locals": {
     "gemini_quota_limits": "${merge([\n  for workload, config in var.google_workloads : merge([\n    for model, limit in config.gemini_quota_limits : merge(\n      limit.requests_per_day == null ? {} : {\n        \"${workload}/${model}/day\" = {\n          workload = workload\n          model    = model\n          quota_id = \"GenerateRequestsPerDayPerProjectPerModel\"\n          value    = limit.requests_per_day\n        }\n      },\n      {\n        \"${workload}/${model}/minute\" = {\n          workload = workload\n          model    = model\n          quota_id = \"GenerateRequestsPerMinutePerProjectPerModel\"\n          value    = limit.requests_per_minute\n        }\n      },\n    )\n  ]...)\n]...)}",
     "project_services": "${toset([\"apikeys.googleapis.com\",\"cloudquotas.googleapis.com\",\"generativelanguage.googleapis.com\",\"monitoring.googleapis.com\"])}",
+    "web_insights_instances": "${var.google_web_insights == null ? {} : { default = var.google_web_insights }}",
+    "web_insights_project_services": "${{ for pair in setproduct(keys(local.web_insights_instances), local.web_insights_services) : \"${pair[0]}/${pair[1]}\" => { instance = pair[0], service = pair[1] } }}",
+    "web_insights_services": "${toset([\"apikeys.googleapis.com\",\"chromeuxreport.googleapis.com\",\"iam.googleapis.com\",\"pagespeedonline.googleapis.com\",\"searchconsole.googleapis.com\"])}",
     "workload_services": "${{ for pair in setproduct(keys(var.google_workloads), local.project_services) : \"${pair[0]}/${pair[1]}\" => { workload = pair[0], service = pair[1] } }}"
   },
   "moved": [
@@ -19,6 +22,10 @@
     "google_gemini_spend_caps": {
       "description": "Per-workload project and the AI Studio spend cap to set by hand",
       "value": "${{ for key, project in google_project.workload : key => { project_id = project.project_id, ai_studio_spend_cap_usd = var.google_workloads[key].ai_studio_spend_cap_usd, onepassword_item_title = onepassword_item.gemini[key].title } }}"
+    },
+    "google_web_insights_service_account_email": {
+      "description": "Service account email to grant read-only access in Google Search Console",
+      "value": "${try(google_service_account.gsc_reader[\"default\"].email, null)}"
     }
   },
   "provider": {
@@ -49,6 +56,20 @@
           "api_targets": [{ "service": "generativelanguage.googleapis.com" }]
         },
         "service_account_email": "${google_service_account.gemini_key[each.key].email}"
+      },
+      "web_insights": {
+        "depends_on": ["google_project_service.web_insights"],
+        "display_name": "Toolkit Web Insights API key (revision ${each.value.api_key_revision})",
+        "for_each": "${local.web_insights_instances}",
+        "lifecycle": { "create_before_destroy": true },
+        "name": "web-insights-r${each.value.api_key_revision}",
+        "project": "${google_project.web_insights[each.key].project_id}",
+        "restrictions": {
+          "api_targets": [
+            { "service": "pagespeedonline.googleapis.com" },
+            { "service": "chromeuxreport.googleapis.com" }
+          ]
+        }
       }
     },
     "google_billing_budget": {
@@ -89,6 +110,13 @@
       }
     },
     "google_project": {
+      "web_insights": {
+        "billing_account": "${var.google_billing_account_id}",
+        "deletion_policy": "PREVENT",
+        "for_each": "${local.web_insights_instances}",
+        "name": "${each.value.display_name}",
+        "project_id": "${each.value.project_id}"
+      },
       "workload": {
         "billing_account": "${var.google_billing_account_id}",
         "deletion_policy": "PREVENT",
@@ -98,6 +126,12 @@
       }
     },
     "google_project_service": {
+      "web_insights": {
+        "disable_on_destroy": false,
+        "for_each": "${local.web_insights_project_services}",
+        "project": "${google_project.web_insights[each.value.instance].project_id}",
+        "service": "${each.value.service}"
+      },
       "workload": {
         "disable_on_destroy": false,
         "for_each": "${local.workload_services}",
@@ -112,6 +146,22 @@
         "display_name": "Gemini API authorization key for ${each.key}",
         "for_each": "${var.google_workloads}",
         "project": "${google_project.workload[each.key].project_id}"
+      },
+      "gsc_reader": {
+        "account_id": "gsc-reader",
+        "depends_on": ["google_project_service.web_insights"],
+        "display_name": "Toolkit Google Search Console read-only reader",
+        "for_each": "${local.web_insights_instances}",
+        "project": "${google_project.web_insights[each.key].project_id}"
+      }
+    },
+    "google_service_account_key": {
+      "gsc_reader": {
+        "for_each": "${local.web_insights_instances}",
+        "keepers": {
+          "revision": "${tostring(each.value.service_account_key_revision)}"
+        },
+        "service_account_id": "${google_service_account.gsc_reader[each.key].name}"
       }
     },
     "onepassword_item": {
@@ -125,6 +175,29 @@
                 "label": "GEMINI_API_KEY",
                 "type": "CONCEALED",
                 "value": "${google_apikeys_key.gemini[each.key].key_string}"
+              }
+            ],
+            "label": "credentials"
+          }
+        ],
+        "title": "${each.value.onepassword_item_title}",
+        "vault": "v64ocnykdqju4ui6j6pua56xw4"
+      },
+      "web_insights": {
+        "category": "secure_note",
+        "for_each": "${local.web_insights_instances}",
+        "section": [
+          {
+            "field": [
+              {
+                "label": "GSC_SERVICE_ACCOUNT_JSON",
+                "type": "CONCEALED",
+                "value": "${base64decode(google_service_account_key.gsc_reader[each.key].private_key)}"
+              },
+              {
+                "label": "GOOGLE_WEB_INSIGHTS_API_KEY",
+                "type": "CONCEALED",
+                "value": "${google_apikeys_key.web_insights[each.key].key_string}"
               }
             ],
             "label": "credentials"
@@ -183,6 +256,18 @@
     "google_quota_project_id": {
       "description": "Existing project that user credentials bill API quota to; created once by hand",
       "type": "string"
+    },
+    "google_web_insights": {
+      "default": null,
+      "description": "Optional GCP project for Web Insights (Search Console, PageSpeed Insights, CrUX)",
+      "nullable": true,
+      "type": "object({\n  project_id = string\n  display_name = string\n  service_account_key_revision = number\n  api_key_revision = number\n  onepassword_item_title = string\n})",
+      "validation": [
+        {
+          "condition": "${var.google_web_insights == null ? true : length(var.google_web_insights.project_id) >= 6 && length(var.google_web_insights.project_id) <= 30}",
+          "error_message": "Google project IDs must be 6 to 30 characters."
+        }
+      ]
     },
     "google_workloads": {
       "default": {},

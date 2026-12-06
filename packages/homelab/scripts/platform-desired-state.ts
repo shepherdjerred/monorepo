@@ -269,6 +269,14 @@ const anthropicFederationDesiredState = z.strictObject({
   ),
 });
 
+const googleWebInsights = z.strictObject({
+  project_id: z.string().regex(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u),
+  display_name: nonEmptyString,
+  service_account_key_revision: z.number().int().positive(),
+  api_key_revision: z.number().int().positive(),
+  onepassword_item_title: onePasswordItemTitle,
+});
+
 const googleDesiredState = z.strictObject({
   $schema: schemaReference,
   platform: z.literal("google"),
@@ -310,6 +318,7 @@ const googleDesiredState = z.strictObject({
         },
       ),
   ),
+  google_web_insights: googleWebInsights.nullable().optional(),
 });
 
 const cloudflareTokenPolicy = z.strictObject({

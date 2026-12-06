@@ -25,6 +25,7 @@ const readStack = useSynthesizedApp();
 const google = () => readStack("google", ConfigurationSchema);
 
 const WORKLOADS = "${var.google_workloads}";
+const WEB_INSIGHTS = "${local.web_insights_instances}";
 
 describe("google", () => {
   test("keeps the addresses of its state", () => {
@@ -35,12 +36,18 @@ describe("google", () => {
       ),
     ).toEqual([
       "google_apikeys_key.gemini",
+      "google_apikeys_key.web_insights",
       "google_billing_budget.workload",
       "google_cloud_quotas_quota_preference.gemini",
+      "google_project.web_insights",
       "google_project.workload",
+      "google_project_service.web_insights",
       "google_project_service.workload",
       "google_service_account.gemini_key",
+      "google_service_account.gsc_reader",
+      "google_service_account_key.gsc_reader",
       "onepassword_item.gemini",
+      "onepassword_item.web_insights",
     ]);
     expect(data).toEqual({
       google_billing_account: {
@@ -50,10 +57,17 @@ describe("google", () => {
     expect(Object.keys(variable).toSorted()).toEqual([
       "google_billing_account_id",
       "google_quota_project_id",
+      "google_web_insights",
       "google_workloads",
       "tofu_state_encryption_passphrase",
     ]);
-    expect(Object.keys(output)).toEqual(["google_gemini_spend_caps"]);
+    expect(Object.keys(output).toSorted()).toEqual([
+      "google_gemini_spend_caps",
+      "google_web_insights_service_account_email",
+    ]);
+    expect(output["google_web_insights_service_account_email"]).toMatchObject({
+      value: '${try(google_service_account.gsc_reader["default"].email, null)}',
+    });
   });
 
   test("declares no import block and retires birmel-prod without destroying the project", () => {
@@ -180,6 +194,101 @@ describe("google", () => {
       key_provider: { pbkdf2: { state: {} } },
       state: { method: "method.aes_gcm.encrypted", enforced: true },
       plan: { method: "method.aes_gcm.encrypted", enforced: true },
+    });
+  });
+});
+
+describe("google web insights", () => {
+  test("keys every Web Insights resource off the optional singleton map", () => {
+    const { resource, locals } = google();
+    expect(locals["web_insights_instances"]).toBe(
+      "${var.google_web_insights == null ? {} : { default = var.google_web_insights }}",
+    );
+    expect(locals["web_insights_services"]).toBe(
+      '${toset(["apikeys.googleapis.com","chromeuxreport.googleapis.com","iam.googleapis.com","pagespeedonline.googleapis.com","searchconsole.googleapis.com"])}',
+    );
+    expect(locals["web_insights_project_services"]).toContain(
+      '"${pair[0]}/${pair[1]}" => { instance = pair[0], service = pair[1] }',
+    );
+    for (const address of [
+      ["google_project", "web_insights"],
+      ["google_service_account", "gsc_reader"],
+      ["google_service_account_key", "gsc_reader"],
+      ["google_apikeys_key", "web_insights"],
+      ["onepassword_item", "web_insights"],
+    ] as const) {
+      expect(
+        resource[address[0]]?.[address[1]],
+        address.join("."),
+      ).toMatchObject({ for_each: WEB_INSIGHTS });
+    }
+    expect(resource["google_project_service"]?.["web_insights"]).toMatchObject({
+      for_each: "${local.web_insights_project_services}",
+      project: "${google_project.web_insights[each.value.instance].project_id}",
+      service: "${each.value.service}",
+      disable_on_destroy: false,
+    });
+  });
+
+  test("protects the project, restricts the API key, and writes both credentials to 1Password", () => {
+    const { resource } = google();
+    expect(resource["google_project"]?.["web_insights"]).toMatchObject({
+      billing_account: "${var.google_billing_account_id}",
+      deletion_policy: "PREVENT",
+      name: "${each.value.display_name}",
+      project_id: "${each.value.project_id}",
+    });
+    expect(resource["google_apikeys_key"]?.["web_insights"]).toMatchObject({
+      project: "${google_project.web_insights[each.key].project_id}",
+      name: "web-insights-r${each.value.api_key_revision}",
+      display_name:
+        "Toolkit Web Insights API key (revision ${each.value.api_key_revision})",
+      lifecycle: { create_before_destroy: true },
+      depends_on: ["google_project_service.web_insights"],
+      restrictions: {
+        api_targets: [
+          { service: "pagespeedonline.googleapis.com" },
+          { service: "chromeuxreport.googleapis.com" },
+        ],
+      },
+    });
+    expect(resource["google_service_account"]?.["gsc_reader"]).toMatchObject({
+      account_id: "gsc-reader",
+      display_name: "Toolkit Google Search Console read-only reader",
+      project: "${google_project.web_insights[each.key].project_id}",
+      depends_on: ["google_project_service.web_insights"],
+    });
+    expect(
+      resource["google_service_account_key"]?.["gsc_reader"],
+    ).toMatchObject({
+      service_account_id: "${google_service_account.gsc_reader[each.key].name}",
+      keepers: {
+        revision: "${tostring(each.value.service_account_key_revision)}",
+      },
+    });
+    expect(resource["onepassword_item"]?.["web_insights"]).toEqual({
+      for_each: WEB_INSIGHTS,
+      vault: "v64ocnykdqju4ui6j6pua56xw4",
+      title: "${each.value.onepassword_item_title}",
+      category: "secure_note",
+      section: [
+        {
+          label: "credentials",
+          field: [
+            {
+              label: "GSC_SERVICE_ACCOUNT_JSON",
+              type: "CONCEALED",
+              value:
+                "${base64decode(google_service_account_key.gsc_reader[each.key].private_key)}",
+            },
+            {
+              label: "GOOGLE_WEB_INSIGHTS_API_KEY",
+              type: "CONCEALED",
+              value: "${google_apikeys_key.web_insights[each.key].key_string}",
+            },
+          ],
+        },
+      ],
     });
   });
 });

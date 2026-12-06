@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { resolvePackage } from "#lib/screenshot/catalog.ts";
 import { ensureDevServer } from "#lib/screenshot/dev-server.ts";
+import { attachSignalCleanups } from "#lib/screenshot/lifecycle.ts";
 import {
   assertAuthRouteReachable,
   captureScreenshot,
@@ -71,32 +72,9 @@ export async function screenshotCommand(
   // Signal-coordinated teardown: a Ctrl-C (or SIGTERM) mid-capture would
   // otherwise terminate the process before the finally blocks below run,
   // leaking BOTH the spawned dev server (Astro/Vite, or the whole Scout
-  // dev:web stack) AND the PinchTab session/tab. This is the one place that
-  // owns both resources, so it registers a single handler that runs every
-  // teardown (newest first) before re-raising the signal with default
-  // disposition (so the exit code stays signal-correct).
-  const cleanups: (() => Promise<void>)[] = [];
-  function onSignal(signal: "SIGINT" | "SIGTERM"): void {
-    process.removeListener("SIGINT", onSignal);
-    process.removeListener("SIGTERM", onSignal);
-    void (async () => {
-      for (const cleanup of [...cleanups].reverse()) {
-        try {
-          await cleanup();
-        } catch (error) {
-          console.error(
-            `toolkit screenshot: teardown during ${signal} failed: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        }
-      }
-      process.kill(process.pid, signal);
-    })();
-  }
-  process.once("SIGINT", onSignal);
-  process.once("SIGTERM", onSignal);
-  const registerCleanup = (cleanup: () => Promise<void>) => {
-    cleanups.push(cleanup);
-  };
+  // dev:web stack) AND the PinchTab session/tab.
+  const signals = attachSignalCleanups("toolkit screenshot");
+  const { registerCleanup } = signals;
 
   try {
     // ensureDevServer registers its own stop() via registerCleanup the moment
@@ -135,7 +113,6 @@ export async function screenshotCommand(
       await devServer.stop();
     }
   } finally {
-    process.removeListener("SIGINT", onSignal);
-    process.removeListener("SIGTERM", onSignal);
+    signals.detach();
   }
 }

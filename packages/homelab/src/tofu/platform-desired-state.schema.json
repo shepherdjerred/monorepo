@@ -233,6 +233,17 @@
         },
         "google_workloads": {
           "$ref": "#/$defs/googleWorkloadMap"
+        },
+        "google_web_insights": {
+          "description": "Optional GCP project for Web Insights (Search Console, PageSpeed Insights, CrUX)",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/googleWebInsights"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     }
@@ -1254,6 +1265,40 @@
               }
             }
           }
+        }
+      }
+    },
+    "googleWebInsights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "display_name",
+        "service_account_key_revision",
+        "api_key_revision",
+        "onepassword_item_title"
+      ],
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "service_account_key_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Bumping this replaces the GSC service account key"
+        },
+        "api_key_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Bumping this mints a replacement API key before the old one is deleted"
+        },
+        "onepassword_item_title": {
+          "$ref": "#/$defs/onePasswordItemTitle"
         }
       }
     },
