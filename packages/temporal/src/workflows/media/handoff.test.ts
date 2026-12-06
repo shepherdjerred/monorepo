@@ -4,6 +4,7 @@ import { ApplicationFailure, Context, heartbeat } from "@temporalio/activity";
 import { WorkflowFailedError } from "@temporalio/client";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("handoff.ts", import.meta.url).pathname;
 
@@ -55,7 +56,7 @@ test.for(["long-hash", "failure", "cancel"] as const)(
       const workflowWorker = await Worker.create({
         connection: environment.nativeConnection,
         taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowsPath,
+        workflowBundle: await workflowBundleFor(workflowsPath),
       });
       workers.push(workflowWorker);
       const networkWorker = await Worker.create({
@@ -146,7 +147,7 @@ test.for(["long-hash", "failure", "cancel"] as const)(
       expect(applied).toBe(scenario === "long-hash");
       if (scenario === "long-hash") expect(observed).toBeGreaterThanOrEqual(2);
       await Worker.runReplayHistory(
-        { workflowsPath },
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
         await handle.fetchHistory(),
       );
       mark("replay-completed");

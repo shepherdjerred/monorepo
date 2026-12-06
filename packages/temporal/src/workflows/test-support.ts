@@ -1,6 +1,48 @@
+import type { WorkflowHandle } from "@temporalio/client";
+import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker, type WorkerOptions } from "@temporalio/worker";
-import type { TestWorkflowEnvironment } from "@temporalio/testing";
+import { afterAll, beforeAll } from "vitest";
+import { attachTemporalEnvironmentLease } from "#lib/fixtures/temporal-lease.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
+
+export function setupWorkflowTestEnvironment(): () => TestWorkflowEnvironment {
+  let environment: TestWorkflowEnvironment | undefined;
+  beforeAll(async () => {
+    environment = await TestWorkflowEnvironment.createTimeSkipping();
+  }, 60_000);
+  afterAll(async () => {
+    await environment?.teardown();
+    environment = undefined;
+  });
+  return () => {
+    if (environment === undefined)
+      throw new Error("Workflow test environment is not initialized");
+    return environment;
+  };
+}
+
+export async function createWorkflowTestWorker(
+  environment: TestWorkflowEnvironment,
+  workflowsPath: string,
+): Promise<Worker> {
+  await attachTemporalEnvironmentLease(environment);
+  return await Worker.create({
+    connection: environment.nativeConnection,
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    workflowBundle: await workflowBundleFor(workflowsPath),
+  });
+}
+
+export async function replayWorkflowHistory(
+  workflowsPath: string,
+  handle: Pick<WorkflowHandle, "fetchHistory">,
+): Promise<void> {
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    await handle.fetchHistory(),
+  );
+}
 
 export function createReportCapture(reportRunId: string): {
   reports: unknown[];
@@ -32,7 +74,7 @@ export async function runWorkflowWithActivityWorker<T>(
     connection: environment.nativeConnection,
     namespace: options.namespace ?? "default",
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: options.workflowPath,
+    workflowBundle: await workflowBundleFor(options.workflowPath),
   });
   const activityWorker = await Worker.create({
     connection: environment.nativeConnection,

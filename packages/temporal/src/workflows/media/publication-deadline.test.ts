@@ -1,10 +1,11 @@
-import { createMediaWorkflowTestWorker } from "#activities/media/testing/workflow-workers.ts";
+import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { Context } from "@temporalio/activity";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { compensationExecution } from "#activities/media/compensation-execution.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 
@@ -40,10 +41,7 @@ test("ordinary publication uses the actual SDK finite overall budget without cha
       },
     },
   });
-  const workflow = await createMediaWorkflowTestWorker(
-    environment,
-    workflowsPath,
-  );
+  const workflow = await createWorkflowTestWorker(environment, workflowsPath);
   const running = [network.run(), files.run()];
   try {
     const handle = await environment.client.workflow.start(
@@ -65,7 +63,7 @@ test("ordinary publication uses the actual SDK finite overall budget without cha
     });
     expect(promoted).toBe(1);
     await Worker.runReplayHistory(
-      { workflowsPath },
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
       await handle.fetchHistory(),
     );
   } finally {

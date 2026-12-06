@@ -1,4 +1,4 @@
-import { createMediaWorkflowTestWorker } from "#activities/media/testing/workflow-workers.ts";
+import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { Context } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { assertScopedMovieActivityBudgets } from "#activities/media/testing/history.ts";
 import type { WorkflowHandle } from "@temporalio/client";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("manual-rollback.ts", import.meta.url).pathname;
 type Mode =
@@ -123,10 +124,7 @@ async function run(mode: Mode) {
       },
     },
   });
-  const workflow = await createMediaWorkflowTestWorker(
-    environment,
-    workflowsPath,
-  );
+  const workflow = await createWorkflowTestWorker(environment, workflowsPath);
   const running = [files.run(), network.run()];
   try {
     const handle = await environment.client.workflow.start(
@@ -142,7 +140,10 @@ async function run(mode: Mode) {
     await cancellation;
     const history = await handle.fetchHistory();
     assertScopedMovieActivityBudgets(history);
-    await Worker.runReplayHistory({ workflowsPath }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
+      history,
+    );
     return { result, calls };
   } finally {
     files.shutdown();

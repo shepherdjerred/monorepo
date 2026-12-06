@@ -1,12 +1,11 @@
-import {
-  createMediaWorkflowTestWorker,
-  drainMediaWorkflowTestWorkers,
-} from "#activities/media/testing/workflow-workers.ts";
+import { drainMediaWorkflowTestWorkers } from "#activities/media/testing/workflow-workers.ts";
+import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { Context } from "@temporalio/activity";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 const histories = [
@@ -35,7 +34,7 @@ test.each(histories)(
     const calls: { kind: string; input: unknown }[] = [];
     let cleanups = 0;
     try {
-      const workflow = await createMediaWorkflowTestWorker(
+      const workflow = await createWorkflowTestWorker(
         environment,
         new URL(`fixtures/${fixture}.ts`, import.meta.url).pathname,
       );
@@ -133,7 +132,10 @@ test.each(histories)(
       expect(JSON.stringify(history)).not.toContain(
         "media-upgrade-cleanup-input-v2",
       );
-      await Worker.runReplayHistory({ workflowsPath }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
+        history,
+      );
     } finally {
       await drainMediaWorkflowTestWorkers(environment, started);
     }

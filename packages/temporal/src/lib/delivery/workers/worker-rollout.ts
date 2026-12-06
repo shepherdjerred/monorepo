@@ -235,21 +235,24 @@ export async function prepareDeliveryWorkerRollout(
     (route) => ({ ...options, namespace: route.namespace }),
   );
   // Cheap controller proofs fail fast before the candidate's long checks.
-  await timedWorkerPhase("candidate-image", {}, () =>
-    verifyCandidateImageBuildId(options.candidateImage, options.buildId, run),
-  );
-  for (const route of routes)
-    await timedWorkerPhase(
-      "candidate-pollers",
-      { namespace: route.namespace },
-      () => requireCandidate(route, run),
-    );
-  // Workflow unit tests and retained-history replay are namespace-independent:
-  // every route shares one run. Nothing here or below changes routing.
+  await Promise.all([
+    timedWorkerPhase("candidate-image", {}, () =>
+      verifyCandidateImageBuildId(options.candidateImage, options.buildId, run),
+    ),
+    ...routes.map((route) =>
+      timedWorkerPhase(
+        "candidate-pollers",
+        { namespace: route.namespace },
+        () => requireCandidate(route, run),
+      ),
+    ),
+  ]);
+  // Retained-history replay is namespace-independent: every route shares one
+  // run. Nothing here or below changes routing.
   await runWorkerDeploymentReplayProofs(options, runners.candidate);
-  const plans = [];
-  for (const route of routes)
-    plans.push(await prepareRoute(detail, route, runners));
+  const plans = await Promise.all(
+    routes.map((route) => prepareRoute(detail, route, runners)),
+  );
   const primary = plans[0];
   if (primary === undefined)
     throw new Error("Worker rollout has no served namespaces");

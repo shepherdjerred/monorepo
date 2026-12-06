@@ -2,6 +2,7 @@ import { afterEach, beforeEach } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { scoutTaskQueues } from "#src/identifiers.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 
 /**
  * The workers one test started, and the shutdown they all need.
@@ -79,7 +80,9 @@ export function useScoutScheduledWorkflowHarness(
         await Worker.create({
           connection: current().nativeConnection,
           taskQueue: queues.workflow,
-          workflowsPath: new URL("index.ts", import.meta.url).pathname,
+          workflowBundle: await workflowBundleFor(
+            new URL("index.ts", import.meta.url).pathname,
+          ),
         }),
       );
       await workers.start(

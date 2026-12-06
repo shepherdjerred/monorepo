@@ -2,12 +2,11 @@ import { Context } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
-import {
-  createMediaWorkflowTestWorker,
-  drainMediaWorkflowTestWorkers,
-} from "#activities/media/testing/workflow-workers.ts";
+import { drainMediaWorkflowTestWorkers } from "#activities/media/testing/workflow-workers.ts";
+import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { assertScopedMovieActivityBudgets } from "#activities/media/testing/history.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const current = new URL("acquisition.ts", import.meta.url).pathname;
 const retained = new URL(
@@ -118,10 +117,7 @@ async function run(
       },
     },
   });
-  const workflow = await createMediaWorkflowTestWorker(
-    environment,
-    workflowsPath,
-  );
+  const workflow = await createWorkflowTestWorker(environment, workflowsPath);
   const running = network.run();
   try {
     const handle = await environment.client.workflow.start(
@@ -139,7 +135,10 @@ async function run(
         .getHandle(handle.workflowId, runId)
         .fetchHistory();
       assertScopedMovieActivityBudgets(history);
-      await Worker.runReplayHistory({ workflowsPath: current }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(current) },
+        history,
+      );
       histories.push(history);
     }
     for (const execution of childExecutions) {
@@ -147,7 +146,10 @@ async function run(
         .getHandle(execution.workflowId, execution.runId)
         .fetchHistory();
       assertScopedMovieActivityBudgets(history);
-      await Worker.runReplayHistory({ workflowsPath: current }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(current) },
+        history,
+      );
     }
     return { result, input, searches, submissions, finish, histories };
   } finally {

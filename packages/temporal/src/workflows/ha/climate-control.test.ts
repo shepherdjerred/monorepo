@@ -15,6 +15,7 @@ import {
   type ClimateRoom,
 } from "./climate-policy.ts";
 import { reconcileClimate } from "./reconcile-climate.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const TASK_QUEUE = TASK_QUEUES.HOME;
 const WORKFLOW_TEST_TIMEOUT_MS = 30_000;
@@ -144,7 +145,9 @@ async function run<T>(
   const worker = await Worker.create({
     connection: testEnv.nativeConnection,
     taskQueue: TASK_QUEUE,
-    workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("../index.ts", import.meta.url).pathname,
+    ),
     activities: activities(world),
   });
   return worker.runUntil(() =>

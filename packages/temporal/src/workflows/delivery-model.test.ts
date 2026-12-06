@@ -1,5 +1,5 @@
 import { ApplicationFailure } from "@temporalio/common";
-import { TestWorkflowEnvironment } from "@temporalio/testing";
+import type { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { describe, expect, it } from "vitest";
 import type { DeliveryModelStepResult } from "#shared/delivery-executor.ts";
@@ -9,6 +9,10 @@ import {
   quietDispatchActivities,
   replayFixture,
 } from "#workflows/testing/delivery-workers.ts";
+import { setupWorkflowTestEnvironment } from "#workflows/test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
+
+const getEnvironment = setupWorkflowTestEnvironment();
 
 /** What settlement returned while the retired cold-start snapshot existed. */
 const recordedColdStart = {
@@ -77,7 +81,11 @@ async function replayDelivery(
   workflowId: string,
 ) {
   await Worker.runReplayHistory(
-    { workflowsPath: new URL("delivery.ts", import.meta.url).pathname },
+    {
+      workflowBundle: await workflowBundleFor(
+        new URL("delivery.ts", import.meta.url).pathname,
+      ),
+    },
     await environment.client.workflow.getHandle(workflowId).fetchHistory(),
   );
 }
@@ -234,89 +242,77 @@ async function runTofuRecipe(
 
 describe("Delivery model step executor (T3)", () => {
   it("resumes at the first unsettled step, renews the lease before each, then accepts and settles", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
     const { workflows, activities } = await createDeliveryWorkers(
       environment,
       modelActivities(calls),
     );
-    try {
-      const workflowId = `model-delivery-${crypto.randomUUID()}`;
-      await workflows.runUntil(
-        activities.runUntil(
-          environment.client.workflow.execute("deliveryDeploymentWorkflow", {
-            workflowId,
-            taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-            args: [{ deploymentId: "deployment-7" }],
-          }),
-        ),
-      );
-      expect(calls).toEqual([
-        "lease",
-        "step-sync",
-        "lease",
-        "test-e2e",
-        "waited",
-        "lease",
-        "test-e2e",
-        ...settled,
-      ]);
-      await replayDelivery(environment, workflowId);
-    } finally {
-      await environment.teardown();
-    }
+    const workflowId = `model-delivery-${crypto.randomUUID()}`;
+    await workflows.runUntil(
+      activities.runUntil(
+        environment.client.workflow.execute("deliveryDeploymentWorkflow", {
+          workflowId,
+          taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+          args: [{ deploymentId: "deployment-7" }],
+        }),
+      ),
+    );
+    expect(calls).toEqual([
+      "lease",
+      "step-sync",
+      "lease",
+      "test-e2e",
+      "waited",
+      "lease",
+      "test-e2e",
+      ...settled,
+    ]);
+    await replayDelivery(environment, workflowId);
   }, 60_000);
 
   it("a failed step finishes the deployment failed and settles nothing", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
     const { workflows, activities } = await createDeliveryWorkers(
       environment,
       modelActivities(calls, "step-sync"),
     );
-    try {
-      await expect(
-        workflows.runUntil(
-          activities.runUntil(
-            environment.client.workflow.execute("deliveryDeploymentWorkflow", {
-              workflowId: `model-failure-${crypto.randomUUID()}`,
-              taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-              args: [{ deploymentId: "deployment-7" }],
-            }),
-          ),
+    await expect(
+      workflows.runUntil(
+        activities.runUntil(
+          environment.client.workflow.execute("deliveryDeploymentWorkflow", {
+            workflowId: `model-failure-${crypto.randomUUID()}`,
+            taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+            args: [{ deploymentId: "deployment-7" }],
+          }),
         ),
-      ).rejects.toThrow("Workflow execution failed");
-      expect(calls).toEqual(["lease", "step-sync", "finish:failed"]);
-    } finally {
-      await environment.teardown();
-    }
+      ),
+    ).rejects.toThrow("Workflow execution failed");
+    expect(calls).toEqual(["lease", "step-sync", "finish:failed"]);
   }, 60_000);
 
   it("replays a deployment recorded before the model executor existed", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
-    try {
-      await replayFixture(environment, {
-        fixture: new URL(
-          "replay-fixtures/delivery-deployment-before-model.ts",
-          import.meta.url,
-        ),
-        workflowType: "deliveryDeploymentWorkflow",
-        workflowId: `deployment-before-model-${crypto.randomUUID()}`,
-        args: [{ deploymentId: "deployment-1" }],
-        activities: {
-          prepareDelivery: () => ({ status: "ready" }),
-          applyDelivery: () => Promise.resolve(),
-          verifyDelivery: () => [],
-          finishDelivery: () => Promise.resolve(),
-        },
-      });
-    } finally {
-      await environment.teardown();
-    }
+    const environment = getEnvironment();
+    await replayFixture(environment, {
+      fixture: new URL(
+        "replay-fixtures/delivery-deployment-before-model.ts",
+        import.meta.url,
+      ),
+      workflowType: "deliveryDeploymentWorkflow",
+      workflowId: `deployment-before-model-${crypto.randomUUID()}`,
+      args: [{ deploymentId: "deployment-1" }],
+      activities: {
+        prepareDelivery: () => ({ status: "ready" }),
+        applyDelivery: () => Promise.resolve(),
+        verifyDelivery: () => [],
+        finishDelivery: () => Promise.resolve(),
+      },
+    });
   }, 60_000);
 
   it("replays a dispatch tick recorded before monitor observation, then observes monitors and drift", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const observed: string[] = [];
     const tick = {
       ...quietDispatchActivities(),
@@ -336,110 +332,94 @@ describe("Delivery model step executor (T3)", () => {
         return { removed: 0 };
       },
     };
-    try {
-      await replayFixture(environment, {
-        fixture: new URL(
-          "replay-fixtures/delivery-dispatch-before-monitor.ts",
-          import.meta.url,
-        ),
-        workflowType: "deliveryDispatchWorkflow",
-        workflowId: `dispatch-before-monitor-${crypto.randomUUID()}`,
-        activities: tick,
-      });
-      expect(observed).toEqual([]);
-      const current = await createDeliveryWorkers(environment, tick);
-      await current.workflows.runUntil(
-        current.activities.runUntil(
-          environment.client.workflow.execute("deliveryDispatchWorkflow", {
-            workflowId: `dispatch-monitor-${crypto.randomUUID()}`,
-            taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-          }),
-        ),
-      );
-      expect(observed.toSorted()).toEqual(["drift", "monitors", "removals"]);
-    } finally {
-      await environment.teardown();
-    }
+    await replayFixture(environment, {
+      fixture: new URL(
+        "replay-fixtures/delivery-dispatch-before-monitor.ts",
+        import.meta.url,
+      ),
+      workflowType: "deliveryDispatchWorkflow",
+      workflowId: `dispatch-before-monitor-${crypto.randomUUID()}`,
+      activities: tick,
+    });
+    expect(observed).toEqual([]);
+    const current = await createDeliveryWorkers(environment, tick);
+    await current.workflows.runUntil(
+      current.activities.runUntil(
+        environment.client.workflow.execute("deliveryDispatchWorkflow", {
+          workflowId: `dispatch-monitor-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+        }),
+      ),
+    );
+    expect(observed.toSorted()).toEqual(["drift", "monitors", "removals"]);
   }, 60_000);
 
   it("runs Tofu steps on the platform queue and waits there for the plan approval", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
-    try {
-      await runTofuRecipe(environment, calls, (key) => {
-        const waiting = key === "step-approve" && !calls.includes("approved");
-        if (waiting) calls.push("approved");
-        return { waiting };
-      });
-      expect(calls).toEqual([
-        "lease",
-        "platform:step-plan",
-        "lease",
-        "platform:step-approve",
-        "approved",
-        "lease",
-        "platform:step-approve",
-        "lease",
-        "platform:step-apply",
-        "accept",
-        "finish:succeeded",
-        "settle",
-      ]);
-    } finally {
-      await environment.teardown();
-    }
+    await runTofuRecipe(environment, calls, (key) => {
+      const waiting = key === "step-approve" && !calls.includes("approved");
+      if (waiting) calls.push("approved");
+      return { waiting };
+    });
+    expect(calls).toEqual([
+      "lease",
+      "platform:step-plan",
+      "lease",
+      "platform:step-approve",
+      "approved",
+      "lease",
+      "platform:step-approve",
+      "lease",
+      "platform:step-apply",
+      "accept",
+      "finish:succeeded",
+      "settle",
+    ]);
   }, 60_000);
 
   it("a rejected plan finishes the deployment failed and never applies it", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
-    try {
-      await expect(
-        runTofuRecipe(environment, calls, (key) => {
-          if (key === "step-approve")
-            throw ApplicationFailure.nonRetryable(
-              "Saved plan was rejected; nothing was applied",
-              "DeliveryPlanRejected",
-            );
-          return { waiting: false };
-        }),
-      ).rejects.toThrow("Workflow execution failed");
-      expect(calls).toEqual([
-        "lease",
-        "platform:step-plan",
-        "lease",
-        "platform:step-approve",
-        "finish:failed",
-      ]);
-    } finally {
-      await environment.teardown();
-    }
+    await expect(
+      runTofuRecipe(environment, calls, (key) => {
+        if (key === "step-approve")
+          throw ApplicationFailure.nonRetryable(
+            "Saved plan was rejected; nothing was applied",
+            "DeliveryPlanRejected",
+          );
+        return { waiting: false };
+      }),
+    ).rejects.toThrow("Workflow execution failed");
+    expect(calls).toEqual([
+      "lease",
+      "platform:step-plan",
+      "lease",
+      "platform:step-approve",
+      "finish:failed",
+    ]);
   }, 60_000);
 });
 
 /** Replays a recorded cold-start write against the production Workflows. */
 async function replayRecordedColdStart(fixture: URL) {
-  const environment = await TestWorkflowEnvironment.createTimeSkipping();
+  const environment = getEnvironment();
   const calls: string[] = [];
   const backup = await backupWorker(environment, calls);
-  try {
-    await backup.runUntil(
-      replayFixture(environment, {
-        fixture,
-        workflowType: "deliveryDeploymentWorkflow",
-        workflowId: `model-recorded-cold-start-${crypto.randomUUID()}`,
-        args: [{ deploymentId: "deployment-7" }],
-        activities: recordedColdStartActivities(calls),
-      }),
-    );
-    expect(calls.slice(calls.indexOf("settle"))).toEqual([
-      "settle",
-      `write:${recordedColdStart.fingerprint}`,
-      "record:s3://backup/delivery/cold-start/c.json",
-    ]);
-  } finally {
-    await environment.teardown();
-  }
+  await backup.runUntil(
+    replayFixture(environment, {
+      fixture,
+      workflowType: "deliveryDeploymentWorkflow",
+      workflowId: `model-recorded-cold-start-${crypto.randomUUID()}`,
+      args: [{ deploymentId: "deployment-7" }],
+      activities: recordedColdStartActivities(calls),
+    }),
+  );
+  expect(calls.slice(calls.indexOf("settle"))).toEqual([
+    "settle",
+    `write:${recordedColdStart.fingerprint}`,
+    "record:s3://backup/delivery/cold-start/c.json",
+  ]);
 }
 
 describe("Delivery cold-start snapshot retirement", () => {
@@ -464,7 +444,7 @@ describe("Delivery cold-start snapshot retirement", () => {
 
 describe("Delivery self-hosted handoff (D8)", () => {
   it("a self-hosted deployment hands off after applying and neither accepts nor settles (D8)", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
     const { workflows, activities } = await createDeliveryWorkers(environment, {
       ...modelActivities(calls),
@@ -478,97 +458,85 @@ describe("Delivery self-hosted handoff (D8)", () => {
         calls.push("handoff");
       },
     });
-    try {
-      const workflowId = `model-handoff-${crypto.randomUUID()}`;
-      await workflows.runUntil(
-        activities.runUntil(
-          environment.client.workflow.execute("deliveryDeploymentWorkflow", {
-            workflowId,
-            taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-            args: [{ deploymentId: "deployment-7" }],
-          }),
-        ),
-      );
-      expect(calls).toEqual([
-        "lease",
-        "step-apply-safety",
-        "lease",
-        "step-sync",
-        "handoff",
-      ]);
-      await replayDelivery(environment, workflowId);
-    } finally {
-      await environment.teardown();
-    }
+    const workflowId = `model-handoff-${crypto.randomUUID()}`;
+    await workflows.runUntil(
+      activities.runUntil(
+        environment.client.workflow.execute("deliveryDeploymentWorkflow", {
+          workflowId,
+          taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+          args: [{ deploymentId: "deployment-7" }],
+        }),
+      ),
+    );
+    expect(calls).toEqual([
+      "lease",
+      "step-apply-safety",
+      "lease",
+      "step-sync",
+      "handoff",
+    ]);
+    await replayDelivery(environment, workflowId);
   }, 60_000);
 
   it("replays a self-hosted deployment recorded before the handoff existed as it ran", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
-    try {
-      await replayFixture(environment, {
-        fixture: new URL(
-          "replay-fixtures/delivery-deployment-before-handoff.ts",
-          import.meta.url,
-        ),
-        workflowType: "deliveryDeploymentWorkflow",
-        workflowId: `deployment-before-handoff-${crypto.randomUUID()}`,
-        args: [{ deploymentId: "deployment-7" }],
-        activities: {
-          ...modelActivities(calls),
-          planDeliveryModel: () => ({
-            keys: ["step-sync"],
-            resumeAt: 0,
-            platform: [],
-            handoff: true,
-          }),
-          settleDeliveryModel: () => {
-            calls.push("settle");
-            return null;
-          },
-          handOffDelivery: () => {
-            calls.push("handoff");
-          },
+    await replayFixture(environment, {
+      fixture: new URL(
+        "replay-fixtures/delivery-deployment-before-handoff.ts",
+        import.meta.url,
+      ),
+      workflowType: "deliveryDeploymentWorkflow",
+      workflowId: `deployment-before-handoff-${crypto.randomUUID()}`,
+      args: [{ deploymentId: "deployment-7" }],
+      activities: {
+        ...modelActivities(calls),
+        planDeliveryModel: () => ({
+          keys: ["step-sync"],
+          resumeAt: 0,
+          platform: [],
+          handoff: true,
+        }),
+        settleDeliveryModel: () => {
+          calls.push("settle");
+          return null;
         },
-      });
-      expect(calls).toEqual([
-        "lease",
-        "step-sync",
-        "accept",
-        "finish:succeeded",
-        "settle",
-      ]);
-    } finally {
-      await environment.teardown();
-    }
+        handOffDelivery: () => {
+          calls.push("handoff");
+        },
+      },
+    });
+    expect(calls).toEqual([
+      "lease",
+      "step-sync",
+      "accept",
+      "finish:succeeded",
+      "settle",
+    ]);
   }, 60_000);
 
   it("the successor claims the handoff before verifying acceptance, then finishes and settles", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
     const { workflows, activities } = await createDeliveryWorkers(environment, {
       ...successorActivities(calls),
     });
-    try {
-      const workflowId = `handoff-${crypto.randomUUID()}`;
-      await workflows.runUntil(
-        activities.runUntil(
-          environment.client.workflow.execute("deliveryHandoffWorkflow", {
-            workflowId,
-            taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-            args: [{ deploymentId: "deployment-7" }],
-          }),
-        ),
-      );
-      expect(calls).toEqual(["claim", ...settled]);
-      await replayDelivery(environment, workflowId);
-    } finally {
-      await environment.teardown();
-    }
+    const workflowId = `handoff-${crypto.randomUUID()}`;
+    await workflows.runUntil(
+      activities.runUntil(
+        environment.client.workflow.execute("deliveryHandoffWorkflow", {
+          workflowId,
+          taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
+          args: [{ deploymentId: "deployment-7" }],
+        }),
+      ),
+    );
+    expect(calls).toEqual(["claim", ...settled]);
+    await replayDelivery(environment, workflowId);
   }, 60_000);
 
   it("a refused claim touches nothing; an unverified successor leaves the deployment recovery-required", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
     const refused = await createDeliveryWorkers(environment, {
       ...successorActivities(calls),
@@ -586,104 +554,90 @@ describe("Delivery self-hosted handoff (D8)", () => {
         taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
         args: [{ deploymentId: "deployment-7" }],
       });
-    try {
-      await expect(
-        refused.workflows.runUntil(
-          refused.activities.runUntil(
-            execute(`refused-${crypto.randomUUID()}`),
-          ),
+    await expect(
+      refused.workflows.runUntil(
+        refused.activities.runUntil(execute(`refused-${crypto.randomUUID()}`)),
+      ),
+    ).rejects.toThrow("Workflow execution failed");
+    expect(calls).toEqual(["claim"]);
+    calls.length = 0;
+    const unverified = await createDeliveryWorkers(environment, {
+      ...successorActivities(calls),
+      acceptDeliveryModel: () => {
+        calls.push("accept");
+        throw ApplicationFailure.nonRetryable("oracle probe failed");
+      },
+    });
+    await expect(
+      unverified.workflows.runUntil(
+        unverified.activities.runUntil(
+          execute(`unverified-${crypto.randomUUID()}`),
         ),
-      ).rejects.toThrow("Workflow execution failed");
-      expect(calls).toEqual(["claim"]);
-      calls.length = 0;
-      const unverified = await createDeliveryWorkers(environment, {
-        ...successorActivities(calls),
-        acceptDeliveryModel: () => {
-          calls.push("accept");
-          throw ApplicationFailure.nonRetryable("oracle probe failed");
-        },
-      });
-      await expect(
-        unverified.workflows.runUntil(
-          unverified.activities.runUntil(
-            execute(`unverified-${crypto.randomUUID()}`),
-          ),
-        ),
-      ).rejects.toThrow("Workflow execution failed");
-      expect(calls).toEqual(["claim", "accept", "fail-handoff"]);
-    } finally {
-      await environment.teardown();
-    }
+      ),
+    ).rejects.toThrow("Workflow execution failed");
+    expect(calls).toEqual(["claim", "accept", "fail-handoff"]);
   }, 60_000);
 });
 
 describe("A self-hosted step interrupted by its own executor's replacement (D8)", () => {
   it("a sync interrupted by its own executor's replacement runs again on the successor worker without Activity failure, then hands off (D8)", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
     const { workflows, activities } = await createDeliveryWorkers(
       environment,
       selfHostedActivities(calls, interruptedSync(calls, 1)),
     );
-    try {
-      const workflowId = `model-replaced-${crypto.randomUUID()}`;
-      await workflows.runUntil(
-        activities.runUntil(executeDeployment(environment, workflowId)),
-      );
-      expect(calls).toEqual([
-        "lease",
-        "step-apply-safety",
-        "lease",
-        "step-sync",
-        "replaced",
-        "lease",
-        "step-sync",
-        "handoff",
-      ]);
-      const history = await environment.client.workflow
-        .getHandle(workflowId)
-        .fetchHistory();
-      expect(
-        history.events?.some(
-          (event) => event.activityTaskFailedEventAttributes != null,
-        ),
-      ).toBe(false);
-      await replayDelivery(environment, workflowId);
-    } finally {
-      await environment.teardown();
-    }
+    const workflowId = `model-replaced-${crypto.randomUUID()}`;
+    await workflows.runUntil(
+      activities.runUntil(executeDeployment(environment, workflowId)),
+    );
+    expect(calls).toEqual([
+      "lease",
+      "step-apply-safety",
+      "lease",
+      "step-sync",
+      "replaced",
+      "lease",
+      "step-sync",
+      "handoff",
+    ]);
+    const history = await environment.client.workflow
+      .getHandle(workflowId)
+      .fetchHistory();
+    expect(
+      history.events?.some(
+        (event) => event.activityTaskFailedEventAttributes != null,
+      ),
+    ).toBe(false);
+    await replayDelivery(environment, workflowId);
   }, 60_000);
 
   it("resumes and replays histories that recorded the legacy DeliveryExecutorReplaced ActivityFailure", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
     const { workflows, activities } = await createDeliveryWorkers(
       environment,
       selfHostedActivities(calls, legacyThrownInterruptedSync(calls, 1)),
     );
-    try {
-      const workflowId = `model-legacy-replaced-${crypto.randomUUID()}`;
-      await workflows.runUntil(
-        activities.runUntil(executeDeployment(environment, workflowId)),
-      );
-      expect(calls).toEqual([
-        "lease",
-        "step-apply-safety",
-        "lease",
-        "step-sync",
-        "replaced",
-        "lease",
-        "step-sync",
-        "handoff",
-      ]);
-      await replayDelivery(environment, workflowId);
-    } finally {
-      await environment.teardown();
-    }
+    const workflowId = `model-legacy-replaced-${crypto.randomUUID()}`;
+    await workflows.runUntil(
+      activities.runUntil(executeDeployment(environment, workflowId)),
+    );
+    expect(calls).toEqual([
+      "lease",
+      "step-apply-safety",
+      "lease",
+      "step-sync",
+      "replaced",
+      "lease",
+      "step-sync",
+      "handoff",
+    ]);
+    await replayDelivery(environment, workflowId);
   }, 60_000);
 
   it("a genuinely failed self-hosted sync, an ordinary deployment's replacement, and a crash loop still finish failed", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
     const run = async (
       definitions: NonNullable<Parameters<typeof createDeliveryWorkers>[1]>,
@@ -701,62 +655,58 @@ describe("A self-hosted step interrupted by its own executor's replacement (D8)"
         ),
       ).rejects.toThrow("Workflow execution failed");
     };
-    try {
-      // A Failed owned operation is the step's verdict, never a replacement.
-      await run(
-        selfHostedActivities(calls, () => {
-          throw ApplicationFailure.nonRetryable(
-            "Owned sync of delivery ended Failed: one or more objects failed",
-          );
-        }),
-      );
-      expect(calls).toEqual([
-        "lease",
-        "step-apply-safety",
-        "lease",
-        "step-sync",
-        "finish:failed",
-      ]);
-      // Only a self-hosted deployment's plan resumes after a replacement.
-      await run({
-        ...selfHostedActivities(calls, interruptedSync(calls, 1)),
-        planDeliveryModel: () => ({
-          keys: ["step-apply-safety", "step-sync"],
-          resumeAt: 0,
-          platform: [],
-          handoff: false,
-        }),
-      });
-      expect(calls).toEqual([
-        "lease",
-        "step-apply-safety",
-        "lease",
-        "step-sync",
-        "replaced",
-        "finish:failed",
-      ]);
-      // A step replaced on every attempt is a crash loop, not a handoff.
-      await run(selfHostedActivities(calls, interruptedSync(calls, 10)));
-      expect(calls).toEqual([
-        "lease",
-        "step-apply-safety",
-        "lease",
-        ...Array.from({ length: 3 }, () => [
-          "step-sync",
-          "replaced",
-          "lease",
-        ]).flat(),
+    // A Failed owned operation is the step's verdict, never a replacement.
+    await run(
+      selfHostedActivities(calls, () => {
+        throw ApplicationFailure.nonRetryable(
+          "Owned sync of delivery ended Failed: one or more objects failed",
+        );
+      }),
+    );
+    expect(calls).toEqual([
+      "lease",
+      "step-apply-safety",
+      "lease",
+      "step-sync",
+      "finish:failed",
+    ]);
+    // Only a self-hosted deployment's plan resumes after a replacement.
+    await run({
+      ...selfHostedActivities(calls, interruptedSync(calls, 1)),
+      planDeliveryModel: () => ({
+        keys: ["step-apply-safety", "step-sync"],
+        resumeAt: 0,
+        platform: [],
+        handoff: false,
+      }),
+    });
+    expect(calls).toEqual([
+      "lease",
+      "step-apply-safety",
+      "lease",
+      "step-sync",
+      "replaced",
+      "finish:failed",
+    ]);
+    // A step replaced on every attempt is a crash loop, not a handoff.
+    await run(selfHostedActivities(calls, interruptedSync(calls, 10)));
+    expect(calls).toEqual([
+      "lease",
+      "step-apply-safety",
+      "lease",
+      ...Array.from({ length: 3 }, () => [
         "step-sync",
         "replaced",
-        "finish:failed",
-      ]);
-    } finally {
-      await environment.teardown();
-    }
+        "lease",
+      ]).flat(),
+      "step-sync",
+      "replaced",
+      "finish:failed",
+    ]);
   }, 60_000);
 
   it("replays a replaced self-hosted sync recorded before it resumed as it ran", async () => {
-    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const environment = getEnvironment();
     const calls: string[] = [];
     const workflowId = `deployment-before-resume-${crypto.randomUUID()}`;
     const connection = {
@@ -766,10 +716,12 @@ describe("A self-hosted step interrupted by its own executor's replacement (D8)"
     const before = await Worker.create({
       ...connection,
       taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-      workflowsPath: new URL(
-        "replay-fixtures/delivery-deployment-before-executor-resume.ts",
-        import.meta.url,
-      ).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL(
+          "replay-fixtures/delivery-deployment-before-executor-resume.ts",
+          import.meta.url,
+        ).pathname,
+      ),
     });
     const activities = await Worker.create({
       ...connection,
@@ -779,23 +731,19 @@ describe("A self-hosted step interrupted by its own executor's replacement (D8)"
         legacyThrownInterruptedSync(calls, 1),
       ),
     });
-    try {
-      await expect(
-        before.runUntil(
-          activities.runUntil(executeDeployment(environment, workflowId)),
-        ),
-      ).rejects.toThrow("Workflow execution failed");
-      expect(calls).toEqual([
-        "lease",
-        "step-apply-safety",
-        "lease",
-        "step-sync",
-        "replaced",
-        "finish:failed",
-      ]);
-      await replayDelivery(environment, workflowId);
-    } finally {
-      await environment.teardown();
-    }
+    await expect(
+      before.runUntil(
+        activities.runUntil(executeDeployment(environment, workflowId)),
+      ),
+    ).rejects.toThrow("Workflow execution failed");
+    expect(calls).toEqual([
+      "lease",
+      "step-apply-safety",
+      "lease",
+      "step-sync",
+      "replaced",
+      "finish:failed",
+    ]);
+    await replayDelivery(environment, workflowId);
   }, 60_000);
 });

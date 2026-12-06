@@ -8,6 +8,7 @@ import { expect } from "vitest";
 import { setTimeout } from "node:timers/promises";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { assertPrivateHistory } from "#activities/media/testing/history.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 export type RestoreMode =
   | "available"
@@ -37,10 +38,11 @@ export async function runRestoreScenario(mode: RestoreMode) {
   const entered = Promise.withResolvers<Context>();
   const state = { files: 0, plex: 0, finalized: 0, settled: false };
   const finishes: { status: string; reason: string | null }[] = [];
+  const workflowBundle = await workflowBundleFor(workflowsPath);
   const workflowWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath,
+    workflowBundle,
   });
   const networkWorker = await Worker.create({
     connection: environment.nativeConnection,
@@ -165,7 +167,7 @@ export async function runRestoreScenario(mode: RestoreMode) {
       "providerReceipt",
       "synthetic-requester",
     ]);
-    await Worker.runReplayHistory({ workflowsPath }, history);
+    await Worker.runReplayHistory({ workflowBundle }, history);
     return { result, state, finishes };
   } finally {
     networkWorker.shutdown();

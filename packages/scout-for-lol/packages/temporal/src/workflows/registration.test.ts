@@ -32,6 +32,7 @@ import {
   scoutPrematchGameWorkflowId,
   scoutRecoveryBatchWorkflowId,
 } from "#src/identifiers.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import {
   applicationFailureOf,
   settleWorkflow,
@@ -152,7 +153,9 @@ test("registers all nine V2 types, and every unimplemented one refuses to run", 
   const worker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: "scout-dev",
-    workflowsPath: new URL("index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("index.ts", import.meta.url).pathname,
+    ),
     maxConcurrentWorkflowTaskExecutions: 4,
   });
 

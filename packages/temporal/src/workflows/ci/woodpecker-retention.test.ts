@@ -12,6 +12,7 @@ import type {
 import { WOODPECKER_RETENTION_SCHEDULE } from "#schedules/ci/woodpecker-retention-schedule.ts";
 
 import { retentionTestCandidate as candidate } from "#activities/maintenance/woodpecker-retention-test-fixtures.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 const workflowPath = new URL("../index.ts", import.meta.url).pathname;
 
 describe("Woodpecker retention Workflow contract", () => {
@@ -89,7 +90,10 @@ describe("Woodpecker retention Workflow contract", () => {
         const history = await environment.client.workflow
           .getHandle(workflowId)
           .fetchHistory();
-        await Worker.runReplayHistory({ workflowsPath: workflowPath }, history);
+        await Worker.runReplayHistory(
+          { workflowBundle: await workflowBundleFor(workflowPath) },
+          history,
+        );
       } finally {
         await environment.teardown();
       }

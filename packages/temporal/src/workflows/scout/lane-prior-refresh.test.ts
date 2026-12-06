@@ -11,6 +11,7 @@ import {
   createReportCapture,
   runWithReportWorker,
 } from "#workflows/test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const TASK_QUEUE_PREFIX = "scout-lane-prior-test";
 const INPUT: LanePriorWorkflowInput = {
@@ -56,7 +57,9 @@ describe("runScoutLanePriorsWeeklyRefresh", () => {
     const worker = await Worker.create({
       connection: testEnvironment.nativeConnection,
       taskQueue: taskQueue,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         updateLanePriors: (_input: LanePriorWorkflowInput) => RESULT,
         deliverActivityReport,

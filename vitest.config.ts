@@ -436,7 +436,9 @@ function createVitestConfig(
             : []),
       ],
       setupFiles,
-      ...(workspace === "packages/tracker"
+      ...(workspace === "packages/tracker" ||
+      workspace === "packages/temporal" ||
+      workspace === "packages/scout-for-lol/packages/temporal"
         ? { globalSetup: [path.join(workspaceRoot, "vitest.global-setup.ts")] }
         : {}),
       ...(workspace === "scripts"

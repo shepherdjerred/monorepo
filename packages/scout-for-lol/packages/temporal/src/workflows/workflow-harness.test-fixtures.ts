@@ -5,6 +5,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { scoutTaskQueues } from "#src/identifiers.ts";
 import type { ScoutStage } from "#src/contracts.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import { createScoutWorkerPool } from "./worker-pool.test-fixtures.ts";
 
 /**
@@ -33,8 +34,8 @@ export type ScoutWorkflowHarness = {
    * The SDK refuses a second worker on a task queue already served in this
    * process, so every scenario in a file — including a crash and its replay —
    * runs against a single Activity registration whose behaviour comes from the
-   * store it closes over. That is also why the workflow suite runs with
-   * `--no-file-parallelism`.
+   * store it closes over. Across files, Vitest's `forks` pool gives each file
+   * its own OS process.
    */
   startWorkers: (
     activities: object,
@@ -87,7 +88,9 @@ export function useScoutWorkflowHarness(
         await Worker.create({
           connection: live.nativeConnection,
           taskQueue: scoutTaskQueues(stage).workflow,
-          workflowsPath: new URL("index.ts", import.meta.url).pathname,
+          workflowBundle: await workflowBundleFor(
+            new URL("index.ts", import.meta.url).pathname,
+          ),
           maxConcurrentWorkflowTaskExecutions: 4,
         }),
       );

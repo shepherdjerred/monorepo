@@ -26,6 +26,7 @@ import {
   runGlitterCorpusChannelBackfill,
   runGlitterCorpusDaily,
 } from "./glitter-corpus.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const GUILD_ID = "1000";
 const CREATED_AT = "2026-07-26T12:00:00.000Z";
@@ -173,7 +174,9 @@ async function runGlitterWorkflow<T>(
   const workflowWorker = await Worker.create({
     connection: testEnvironment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("../index.ts", import.meta.url).pathname,
+    ),
   });
   const activityWorker = await Worker.create({
     connection: testEnvironment.nativeConnection,

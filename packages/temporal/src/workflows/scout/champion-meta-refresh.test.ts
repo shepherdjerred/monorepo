@@ -7,6 +7,7 @@ import type {
 } from "#activities/scout/champion-meta-refresh.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runScoutChampionMetaRefresh } from "#workflows/index.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const INPUT: ChampionMetaWorkflowInput = {
   metaOrigin: "https://meta.test",
@@ -38,7 +39,9 @@ describe("runScoutChampionMetaRefresh", () => {
     const worker = await Worker.create({
       connection: testEnvironment.nativeConnection,
       taskQueue: TASK_QUEUES.SCOUT,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         refreshChampionMeta: (input: ChampionMetaWorkflowInput) => {
           received.push(input);

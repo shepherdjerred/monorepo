@@ -14,6 +14,7 @@ import {
   AGENT_CHAT_INGRESS_MAX_ATTEMPTS,
   AGENT_CHAT_INGRESS_WAIT_TIMEOUT_MS,
 } from "#shared/agent/agent-chat.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const COMMAND: DiscordAgentChatCommand = {
   kind: "continue",
@@ -32,7 +33,9 @@ describe("discordAgentChatWorkflow", () => {
     const workflowWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath: new URL("index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("index.ts", import.meta.url).pathname,
+      ),
     });
     const commandWorker = await Worker.create({
       connection: environment.nativeConnection,

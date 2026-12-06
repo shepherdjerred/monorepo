@@ -562,25 +562,42 @@ describe("CI reporting manifest", () => {
         args: [...HOMELAB_VITEST_ARGS],
       },
     ]);
-    // The Temporal SDK workflow suites start the time-skipping test server, so
-    // they are extended-tier: never on pull requests, locally and nightly.
-    expect(temporal?.steps.at(-1)).toEqual({
+    // Pre-bundled parallel Temporal workflow suites run in the ci tier on
+    // affected PRs and main; only the two real-time sleep media retention
+    // suites stay in extended tier.
+    expect(temporal?.steps.find((step) => step.name === "workflows")).toEqual({
       runner: "vitest",
       name: "workflows",
+      runtime: "node",
+      runtimeReason:
+        "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
+      args: [
+        "src/workflows",
+        "--exclude",
+        "src/workflows/media/retention.test.ts",
+        "--exclude",
+        "src/workflows/media/movie-editions/retention.test.ts",
+      ],
+    });
+    expect(temporal?.steps.at(-1)).toEqual({
+      runner: "vitest",
+      name: "workflows-retention",
       tier: "extended",
       runtime: "node",
       runtimeReason:
         "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
-      args: ["src/workflows", "--no-file-parallelism"],
+      args: [
+        "src/workflows/media/retention.test.ts",
+        "src/workflows/media/movie-editions/retention.test.ts",
+      ],
     });
     expect(scoutTemporal?.steps.at(-1)).toEqual({
       runner: "vitest",
       name: "workflows",
-      tier: "extended",
       runtime: "node",
       runtimeReason:
         "The Temporal SDK worker requires authentic Node worker_threads, VM, promise hooks, and native worker support; Bun 1.4 exits the workflow thread with code 1.",
-      args: ["src/workflows", "--no-file-parallelism"],
+      args: ["src/workflows"],
     });
     for (const directory of workspaceDirectories) {
       const packageJsonPath = path.join(

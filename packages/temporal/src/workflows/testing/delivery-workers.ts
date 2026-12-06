@@ -1,6 +1,7 @@
 import { Worker, type WorkerOptions } from "@temporalio/worker";
 import type { TestWorkflowEnvironment } from "@temporalio/testing";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 export function quietDispatchActivities() {
   return {
@@ -34,7 +35,9 @@ export async function createDeliveryWorkers(
   const workflows = await Worker.create({
     ...connection,
     taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-    workflowsPath: new URL("../delivery.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("../delivery.ts", import.meta.url).pathname,
+    ),
   });
   const activities = await Worker.create({
     ...connection,
@@ -67,7 +70,7 @@ export async function replayFixture(
   const before = await Worker.create({
     ...connection,
     taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-    workflowsPath: input.fixture.pathname,
+    workflowBundle: await workflowBundleFor(input.fixture.pathname),
   });
   const activities = await Worker.create({
     ...connection,
@@ -85,7 +88,11 @@ export async function replayFixture(
     ),
   );
   await Worker.runReplayHistory(
-    { workflowsPath: new URL("../delivery.ts", import.meta.url).pathname },
+    {
+      workflowBundle: await workflowBundleFor(
+        new URL("../delivery.ts", import.meta.url).pathname,
+      ),
+    },
     await environment.client.workflow.getHandle(workflowId).fetchHistory(),
   );
 }

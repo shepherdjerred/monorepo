@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import type { WorkflowHandle } from "@temporalio/client";
 import { Worker } from "@temporalio/worker";
 import { z } from "zod";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 
 /**
  * How a test proves a retired Workflow patch gate is still replay-safe.
@@ -95,11 +96,13 @@ export async function expectRetiredGatesReplay(
   patchIds: readonly string[],
   workflowId?: string,
 ): Promise<void> {
-  const workflowsPath = new URL("index.ts", import.meta.url).pathname;
-  await Worker.runReplayHistory({ workflowsPath }, history, workflowId);
+  const workflowBundle = await workflowBundleFor(
+    new URL("index.ts", import.meta.url).pathname,
+  );
+  await Worker.runReplayHistory({ workflowBundle }, history, workflowId);
   const gated = structuredClone(history);
   expect(asRecordedByGatedRelease(gated, patchIds)).toEqual(
     Object.fromEntries(patchIds.map((patchId) => [patchId, [true]])),
   );
-  await Worker.runReplayHistory({ workflowsPath }, gated, workflowId);
+  await Worker.runReplayHistory({ workflowBundle }, gated, workflowId);
 }

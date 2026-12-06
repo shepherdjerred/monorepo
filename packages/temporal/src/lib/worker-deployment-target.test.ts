@@ -225,6 +225,7 @@ describe("resolveWorkerDeploymentRolloutTarget", () => {
     ).toMatchObject({
       deploymentName: "monorepo-central-workflows",
       taskQueue: "monorepo-workflows",
+      replayCommands: [["bun", "run", "replay:candidate-histories"]],
     });
   });
 
@@ -236,6 +237,17 @@ describe("resolveWorkerDeploymentRolloutTarget", () => {
       taskQueue: `scout-${stage}`,
       candidatePinName: `shepherdjerred/scout-for-lol/${stage}/workflows/candidate`,
       stablePinName: `shepherdjerred/scout-for-lol/${stage}/workflows/stable`,
+      replayCommands: [
+        [
+          "bun",
+          "run",
+          "--cwd",
+          "../scout-for-lol/packages/temporal",
+          "replay:candidate-histories",
+          "--stage",
+          stage,
+        ],
+      ],
       canaryCommand: expect.arrayContaining([
         "--stage",
         stage,
@@ -405,7 +417,7 @@ describe("isolated immutable candidate source", () => {
       taskQueues: expect.arrayContaining(["monorepo-workflows"]),
     });
   });
-  test("freezes one exact open run per type, otherwise latest retained closed, and reports missing types", async () => {
+  test("issues one Visibility query per type relying on default open-first ordering and reports missing types", async () => {
     const openRun = crypto.randomUUID(),
       closedRun = crypto.randomUUID();
     const queries: string[] = [];
@@ -421,7 +433,7 @@ describe("isolated immutable candidate source", () => {
             type: "alpha",
             taskQueue: "scout-beta",
           };
-        if (query.includes("'beta'") && query.includes("!= 'Running'"))
+        if (query.includes("'beta'"))
           return {
             workflowId: "scout-beta-beta",
             runId: closedRun,
@@ -438,15 +450,12 @@ describe("isolated immutable candidate source", () => {
       ],
       missingTypes: ["missing"],
     });
-    expect(queries).toHaveLength(5);
-    expect(
-      queries.every((query) =>
-        query.startsWith("TaskQueue IN ('scout-beta') AND WorkflowType = "),
-      ),
-    ).toBe(true);
-    expect(queries.filter((query) => query.includes("'alpha'"))).toHaveLength(
-      1,
-    );
+    expect(queries).toEqual([
+      "TaskQueue IN ('scout-beta') AND WorkflowType = 'alpha'",
+      "TaskQueue IN ('scout-beta') AND WorkflowType = 'beta'",
+      "TaskQueue IN ('scout-beta') AND WorkflowType = 'missing'",
+    ]);
+    expect(REPLAY_SELECTION_CONCURRENCY).toBe(16);
   });
 });
 

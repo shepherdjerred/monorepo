@@ -2494,7 +2494,7 @@
     },
     "packages/temporal/src/workflows/media/movie-editions/manual-rollback.test.ts|packages/temporal/src/workflows/media/movie-editions/preparation.test.ts": {
       "clones": 1,
-      "tokens": 75
+      "tokens": 74
     },
     "packages/temporal/src/workflows/media/movie-editions/preparation.test.ts|packages/temporal/src/workflows/media/movie-editions/rollback.test.ts": {
       "clones": 1,
@@ -2509,8 +2509,8 @@
       "tokens": 73
     },
     "packages/temporal/src/workflows/media/movie-editions/retention.test-support.ts|packages/temporal/src/workflows/media/retention.test.ts": {
-      "clones": 3,
-      "tokens": 342
+      "clones": 2,
+      "tokens": 202
     },
     "packages/temporal/src/workflows/media/movie-editions/retention.test.ts|packages/temporal/src/workflows/media/retention.test.ts": {
       "clones": 1,
@@ -2534,11 +2534,7 @@
     },
     "packages/temporal/src/workflows/media/native-quarantine.test.ts|packages/temporal/src/workflows/media/native-recovery.test.ts": {
       "clones": 4,
-      "tokens": 616
-    },
-    "packages/temporal/src/workflows/media/native-quarantine.test.ts|packages/temporal/src/workflows/media/subtitle-replacement.test.ts": {
-      "clones": 1,
-      "tokens": 70
+      "tokens": 504
     },
     "packages/temporal/src/workflows/replay-fixtures/delivery-model-before-cold-start-retry.ts|packages/temporal/src/workflows/replay-fixtures/delivery-model-with-cold-start-retry.ts": {
       "clones": 2,

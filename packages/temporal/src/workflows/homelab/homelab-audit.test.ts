@@ -9,6 +9,7 @@ import {
   createReportCapture,
   runWithReportWorker,
 } from "#workflows/test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const TASK_QUEUE_PREFIX = "homelab-audit-test";
 const OBSERVED_AT = "2026-05-09T13:30:00.000Z";
@@ -63,7 +64,9 @@ describe("runHomelabAuditWorkflow", () => {
     const worker = await Worker.create({
       connection: testEnv.nativeConnection,
       taskQueue: taskQueue,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         collectHomelabAuditEvidence: async () => collection(),
         synthesizeHomelabAuditEvidence: async () => "All checks completed.",
@@ -97,7 +100,9 @@ describe("runHomelabAuditWorkflow", () => {
     const worker = await Worker.create({
       connection: testEnv.nativeConnection,
       taskQueue: taskQueue,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         collectHomelabAuditEvidence: () => {
           throw new Error("collector unavailable");

@@ -7,6 +7,7 @@ import type { ActivityReportInput } from "#activities/reports/report-delivery.ts
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { generateDependencySummary } from "./index.ts";
 import { runWithReportWorker } from "./test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const COMMIT_SHA = "a".repeat(40);
 const HEAD_SHA = "b".repeat(40);
@@ -77,7 +78,9 @@ async function runDependencySummaryScenario(
   const worker = await Worker.create({
     connection: testEnvironment.nativeConnection,
     taskQueue: TASK_QUEUE,
-    workflowsPath: new URL("index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("index.ts", import.meta.url).pathname,
+    ),
     activities: {
       collectDependencyChanges:
         activities.collectDependencyChanges ??

@@ -7,7 +7,7 @@ import { WorkerDeploymentRolloutTargetSchema } from "#lib/worker-deployment-targ
 type Target = z.infer<typeof WorkerDeploymentRolloutTargetSchema>;
 const name = z.string().regex(/^[A-Za-z_$][\w$-]*$/u);
 /** Visibility reads per registered type overlap; selection order stays the type order. */
-export const REPLAY_SELECTION_CONCURRENCY = 8;
+export const REPLAY_SELECTION_CONCURRENCY = 16;
 
 export function workerReplayRoute(target: Target) {
   WorkerDeploymentRolloutTargetSchema.parse(target);
@@ -42,10 +42,11 @@ export async function selectWorkerReplayTargets(
     throw new Error("Duplicate registered Workflow types");
   const queues = taskQueues.map((queue) => `'${queue}'`).join(", ");
   const select = async (type: string) => {
-    const query = `TaskQueue IN (${queues}) AND WorkflowType = '${type}'`;
-    const raw =
-      (await first(`${query} AND ExecutionStatus = 'Running'`)) ??
-      (await first(`${query} AND ExecutionStatus != 'Running'`));
+    // Temporal's default Visibility order (CloseTime DESC NULL FIRST, StartTime DESC)
+    // already returns open/Running executions first when any exist, then latest closed.
+    const raw = await first(
+      `TaskQueue IN (${queues}) AND WorkflowType = '${type}'`,
+    );
     if (raw === null) return { type, execution: null };
     const execution = z
       .object({

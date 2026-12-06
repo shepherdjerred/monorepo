@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import type { SubtitleMaintenanceJobV1 } from "@shepherdjerred/media/subtitle-maintenance";
 import type { MediaNetworkActivities } from "@shepherdjerred/media/automation";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("workflow.ts", import.meta.url).pathname;
 const job: SubtitleMaintenanceJobV1 = {
@@ -41,7 +42,7 @@ async function withWorkers(
     const workflow = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     await workflow.runUntil(() => run(environment));
   } finally {
@@ -107,7 +108,7 @@ function childHandle(
 async function replay(...handles: WorkflowHandle[]) {
   for (const handle of handles)
     await Worker.runReplayHistory(
-      { workflowsPath },
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
       await handle.fetchHistory(),
     );
 }

@@ -14,6 +14,7 @@ import {
   type HttpAgentChatCommand,
 } from "#shared/agent/agent-chat-http.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const COMMAND: HttpAgentChatCommand = {
   kind: "continue",
@@ -48,7 +49,9 @@ async function createWorkflowHarness() {
   const workflowWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: new URL("index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("index.ts", import.meta.url).pathname,
+    ),
   });
   const activityWorker = await Worker.create({
     connection: environment.nativeConnection,

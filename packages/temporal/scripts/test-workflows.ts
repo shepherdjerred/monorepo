@@ -35,7 +35,6 @@ export function temporalWorkflowVitestNodeArgs(input: {
     path.join(input.repositoryRoot, "vitest.config.ts"),
     "run",
     ...defaultTarget,
-    "--no-file-parallelism",
     ...extraArgs,
   ];
 }

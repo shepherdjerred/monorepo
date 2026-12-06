@@ -3,12 +3,11 @@ import { Context } from "@temporalio/activity";
 import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
 import type { MediaStagingInput } from "@shepherdjerred/media/automation";
-import {
-  createMediaWorkflowTestWorker,
-  drainMediaWorkflowTestWorkers,
-} from "#activities/media/testing/workflow-workers.ts";
+import { drainMediaWorkflowTestWorkers } from "#activities/media/testing/workflow-workers.ts";
+import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { assertSeriesPackRoleBudgets } from "#activities/media/series-pack/history.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const current = new URL("core.ts", import.meta.url).pathname;
 const historical = new URL(
@@ -38,7 +37,7 @@ test.each([
       submitted: true,
     };
     try {
-      const workflows = await createMediaWorkflowTestWorker(
+      const workflows = await createWorkflowTestWorker(
         environment,
         mode === "retained" ? historical : current,
       );
@@ -165,7 +164,10 @@ test.each([
         expect(JSON.stringify(history)).not.toContain(
           "ordinary-media-staging-batches-v1",
         );
-      await Worker.runReplayHistory({ workflowsPath: current }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(current) },
+        history,
+      );
     } finally {
       await drainMediaWorkflowTestWorkers(environment, started);
     }

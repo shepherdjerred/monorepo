@@ -24,7 +24,17 @@ async function publishNamedSet(
   serviceId: string,
   appName: string,
   pipelineNumber: number,
+  artifact?: {
+    suffix: string;
+    component: string;
+    kind: "chart" | "archive";
+  },
 ) {
+  const entry = artifact ?? {
+    suffix: "chart",
+    component: `chart:${appName}`,
+    kind: "chart" as const,
+  };
   const { set } = await publishVerifiedSet(context, {
     requestId: `publish/${serviceId}/${String(pipelineNumber)}`,
     serviceId,
@@ -32,9 +42,9 @@ async function publishNamedSet(
     sourceRevision: pipelineNumber.toString(16).padStart(40, "0"),
     artifacts: [
       {
-        id: `${serviceId}/chart/${String(pipelineNumber)}`,
-        component: `chart:${appName}`,
-        kind: "chart",
+        id: `${serviceId}/${entry.suffix}/${String(pipelineNumber)}`,
+        component: entry.component,
+        kind: entry.kind,
         uri: Object.values(context.fixture.versionSet.components)[0]!.uri,
         version: "1.0.0",
         digest: `sha256:${pipelineNumber.toString(16).padStart(64, "0")}`,
@@ -42,6 +52,38 @@ async function publishNamedSet(
     ],
   });
   return set;
+}
+
+async function createTestEnvironment(options: {
+  serviceId: string;
+  definition: ReturnType<typeof RecipeDefinitionSchema.parse>;
+  application?: string;
+  requireApproval?: boolean;
+}) {
+  const db = context.cluster.database;
+  await registerTestService(db, options.serviceId);
+  const envId = `${options.serviceId}/prod`;
+  const revisionId = `${options.serviceId}/1`;
+  await db.pipeline.create({
+    data: { id: revisionId, definition: options.definition },
+  });
+  await db.configuration.create({ data: { id: revisionId, content: {} } });
+  await db.environment.create({
+    data: {
+      id: envId,
+      serviceId: options.serviceId,
+      name: "prod",
+      ...(options.application === undefined
+        ? {}
+        : { application: options.application }),
+      pipelineRevisionId: revisionId,
+      declaredConfigurationId: revisionId,
+      ...(options.requireApproval === true
+        ? { approvalPolicy: "required" }
+        : {}),
+    },
+  });
+  return envId;
 }
 
 async function registerNamedApp(
@@ -55,8 +97,6 @@ async function registerNamedApp(
     ) => Record<string, unknown>;
   },
 ) {
-  const db = context.cluster.database;
-  await registerTestService(db, serviceId);
   const base = recipeFromPipeline(arcadePipeline);
   if (base.kind !== "kubernetes-application")
     throw new Error("Expected kubernetes-application recipe");
@@ -83,23 +123,13 @@ async function registerNamedApp(
       ? renamed
       : options.recipeOverride(renamed),
   );
-  const envId = `${serviceId}/prod`;
-  await db.pipeline.create({ data: { id: `${serviceId}/1`, definition } });
-  await db.configuration.create({
-    data: { id: `${serviceId}/1`, content: {} },
-  });
-  await db.environment.create({
-    data: {
-      id: envId,
-      serviceId,
-      name: "prod",
-      application: appName,
-      pipelineRevisionId: `${serviceId}/1`,
-      declaredConfigurationId: `${serviceId}/1`,
-      ...(options.requireApproval === true
-        ? { approvalPolicy: "required" }
-        : {}),
-    },
+  const envId = await createTestEnvironment({
+    serviceId,
+    definition,
+    application: appName,
+    ...(options.requireApproval === undefined
+      ? {}
+      : { requireApproval: options.requireApproval }),
   });
   return {
     envId,
@@ -331,25 +361,68 @@ test("an inadmissible queued self-hosted deployment does not block the prerequis
   expect(claimedPrereq.deployment.status).toBe("running");
 });
 
-async function queueNamedApp(
+async function queueOrdinaryDeploy(
   serviceId: string,
-  pipelineNumber: number,
-  requireApproval = false,
+  environmentId: string,
+  versionSetRevisionId: string,
 ) {
-  const { envId, set } = await registerNamedApp(serviceId, serviceId, {
-    pipelineNumber,
-    requireApproval,
-  });
   return context.delivery.createDeployment(
     {
       requestId: `ordinary-turn/${serviceId}`,
-      environmentId: envId,
-      versionSetRevisionId: set.id,
+      environmentId,
+      versionSetRevisionId,
       expectedGeneration: 0,
       kind: "deploy",
     },
     testOperator,
   );
+}
+
+async function queueNamedApp(
+  serviceId: string,
+  pipelineNumber: number,
+  options:
+    | boolean
+    | {
+        requireApproval?: boolean;
+        sharedLock?: "platform";
+      } = false,
+) {
+  const requireApproval =
+    typeof options === "boolean" ? options : (options.requireApproval ?? false);
+  const sharedLock =
+    typeof options === "boolean" ? undefined : options.sharedLock;
+  const { envId, set } = await registerNamedApp(serviceId, serviceId, {
+    pipelineNumber,
+    requireApproval,
+    ...(sharedLock === undefined
+      ? {}
+      : { recipeOverride: (base) => ({ ...base, sharedLock }) }),
+  });
+  return queueOrdinaryDeploy(serviceId, envId, set.id);
+}
+
+async function queueStaticSiteApp(
+  serviceId: string,
+  bucket: string,
+  pipelineNumber: number,
+) {
+  const definition = RecipeDefinitionSchema.parse({
+    kind: "static-site",
+    archiveComponent: "archive:site",
+    bucket,
+    immutablePrefixes: [],
+    extraExcludes: [],
+    entrypoints: ["index.html"],
+    verification: { url: "https://example.com", expectedStatus: 200 },
+  });
+  const envId = await createTestEnvironment({ serviceId, definition });
+  const set = await publishNamedSet(serviceId, serviceId, pipelineNumber, {
+    suffix: "site",
+    component: "archive:site",
+    kind: "archive",
+  });
+  return queueOrdinaryDeploy(serviceId, envId, set.id);
 }
 
 async function submit(deployment: { id: string }) {
@@ -388,62 +461,89 @@ const reservedForOrdinary = {
   message: expect.stringMatching(/has the next claim/u),
 };
 
-test("one oldest submitted ordinary request claims between each pair of successful self-hosted releases", async () => {
+test("a bounded full-concurrency wave of oldest submitted ordinary requests claims between each pair of successful self-hosted releases", async () => {
   await publishCiRunner(context.delivery);
   const initial = await queueNamedApp("temporal", 101);
-  const successors = [
-    await queueNamedApp("delivery", 102),
-    await queueNamedApp("delivery-control-plane", 103),
-    await queueNamedApp("argocd", 104),
-  ];
+  const firstSuccessor = await queueNamedApp("delivery", 102);
+  const secondSuccessor = await queueNamedApp("delivery-control-plane", 103);
   await claimNamed(initial);
   const ordinary = [
     await queueNamedApp("sjer-red", 105),
     await queueNamedApp("starlight", 106),
     await queueNamedApp("storm-stats", 107),
+    await queueNamedApp("feeds", 108),
+    await queueNamedApp("hub", 109),
   ];
   for (const row of ordinary) await submit(row);
-  await expect(claimNamed(ordinary[0]!)).rejects.toMatchObject({
+  const firstWave = ordinary.slice(0, 4);
+  const overflow = ordinary[4]!;
+  await expect(claimNamed(firstWave[0]!)).rejects.toMatchObject({
     code: "BUSY",
     message: expect.stringMatching(/holds the dispatch barrier/u),
   });
 
-  let current = initial;
-  for (const [index, oldest] of ordinary.entries()) {
-    const next = successors[index]!;
-    await succeedNamed(current);
-    await expect(claimNamed(next)).rejects.toMatchObject(reservedForOrdinary);
-    const younger = ordinary[index + 1];
-    // The election and ownership use the same lock. A younger request
-    // racing the selected request still cannot claim.
-    await (younger === undefined
-      ? claimNamed(oldest)
-      : Promise.all([
-          expect(claimNamed(younger)).rejects.toMatchObject({ code: "BUSY" }),
-          expect(claimNamed(oldest)).resolves.toMatchObject({
-            deployment: { id: oldest.id, status: "running" },
-          }),
-        ]));
-    await expect(claimNamed(next)).rejects.toMatchObject({
-      code: "BUSY",
-      message: expect.stringContaining(oldest.id),
-    });
-    await succeedNamed(oldest);
-    if (younger !== undefined) {
-      // A terminal ordinary start still counts as the turn used.
-      await expect(claimNamed(younger)).rejects.toMatchObject({
-        code: "BUSY",
-        message: expect.stringMatching(/draining running work/u),
-      });
-    }
-    await expect(claimNamed(next)).resolves.toMatchObject({
-      deployment: { id: next.id, status: "running" },
-    });
-    current = next;
-  }
+  // After the first self-hosted release completes cleanly, up to `concurrency` (4)
+  // oldest eligible ordinary requests claim in parallel while the 5th is held back.
+  await succeedNamed(initial);
+  await expect(claimNamed(firstSuccessor)).rejects.toMatchObject({
+    ...reservedForOrdinary,
+    message: expect.stringContaining(firstWave[0]!.id),
+  });
+  await expect(claimNamed(overflow)).rejects.toMatchObject({
+    ...reservedForOrdinary,
+    message: expect.stringContaining(firstWave[0]!.id),
+  });
+
+  // The election and ownership use the same lock. The 5th request racing the
+  // 4-slot wave still cannot claim, while all 4 wave members claim in parallel.
+  await Promise.all([
+    expect(claimNamed(overflow)).rejects.toMatchObject({ code: "BUSY" }),
+    ...firstWave.map((member) =>
+      expect(claimNamed(member)).resolves.toMatchObject({
+        deployment: { id: member.id, status: "running" },
+      }),
+    ),
+  ]);
+  await expect(claimNamed(overflow)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringMatching(/draining running work/u),
+  });
+  await expect(claimNamed(firstSuccessor)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringContaining(firstWave[0]!.id),
+  });
+
+  for (const member of firstWave) await succeedNamed(member);
+  // Terminal ordinary starts in the wave still count toward the concurrency cap.
+  await expect(claimNamed(overflow)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringMatching(/draining running work/u),
+  });
+  await expect(claimNamed(firstSuccessor)).resolves.toMatchObject({
+    deployment: { id: firstSuccessor.id, status: "running" },
+  });
+
+  // After the next self-hosted release succeeds, the remaining ordinary request
+  // claims in the following wave before the final self-hosted release runs.
+  await succeedNamed(firstSuccessor);
+  await expect(claimNamed(secondSuccessor)).rejects.toMatchObject({
+    ...reservedForOrdinary,
+    message: expect.stringContaining(overflow.id),
+  });
+  await expect(claimNamed(overflow)).resolves.toMatchObject({
+    deployment: { id: overflow.id, status: "running" },
+  });
+  await expect(claimNamed(secondSuccessor)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringContaining(overflow.id),
+  });
+  await succeedNamed(overflow);
+  await expect(claimNamed(secondSuccessor)).resolves.toMatchObject({
+    deployment: { id: secondSuccessor.id, status: "running" },
+  });
 });
 
-test("eligible automatic replacements after a clean completion share the same ordinary turn", async () => {
+test("eligible automatic replacements after a clean completion share the same ordinary turn wave", async () => {
   await publishCiRunner(context.delivery);
   const database = context.cluster.database;
   const previous = await queueNamedApp("temporal", 201);
@@ -511,12 +611,21 @@ test("eligible automatic replacements after a clean completion share the same or
     ...reservedForOrdinary,
     message: expect.stringContaining(oldest.id),
   });
-  await claimNamed(oldest);
-  await succeedNamed(oldest);
-  await expect(claimNamed(younger)).rejects.toMatchObject({
+  // Both replacements fit in the same full-concurrency ordinary wave (concurrency = 4).
+  await Promise.all([
+    expect(claimNamed(oldest)).resolves.toMatchObject({
+      deployment: { id: oldest.id, status: "running" },
+    }),
+    expect(claimNamed(younger)).resolves.toMatchObject({
+      deployment: { id: younger.id, status: "running" },
+    }),
+  ]);
+  await expect(claimNamed(next)).rejects.toMatchObject({
     code: "BUSY",
-    message: expect.stringMatching(/draining running work/u),
+    message: expect.stringContaining(oldest.id),
   });
+  await succeedNamed(oldest);
+  await succeedNamed(younger);
   await expect(claimNamed(next)).resolves.toMatchObject({
     deployment: { id: next.id, status: "running" },
   });
@@ -629,6 +738,157 @@ test("a newer failed self-hosted attempt cannot reopen the preceding successful 
     testExecutor,
   );
   await submit(waiting);
+  await expect(claimNamed(next)).resolves.toMatchObject({
+    deployment: { id: next.id, status: "running" },
+  });
+});
+
+test("platform-lock contention limits an ordinary wave to one shared-lock deployment alongside non-platform deployments", async () => {
+  await publishCiRunner(context.delivery);
+  const previous = await queueNamedApp("temporal", 301);
+  const next = await queueNamedApp("delivery", 302);
+  await claimNamed(previous);
+
+  const platformFirst = await queueNamedApp("platform-one", 303, {
+    sharedLock: "platform",
+  });
+  const platformSecond = await queueNamedApp("platform-two", 304, {
+    sharedLock: "platform",
+  });
+  const plain = [
+    await queueNamedApp("plain-one", 305),
+    await queueNamedApp("plain-two", 306),
+    await queueNamedApp("plain-three", 307),
+  ];
+  for (const row of [platformFirst, platformSecond, ...plain])
+    await submit(row);
+
+  await succeedNamed(previous);
+
+  // platformSecond conflicts with platformFirst's shared platform lock, so
+  // the 4-slot wave selects [platformFirst, plain-one, plain-two, plain-three].
+  await expect(claimNamed(platformSecond)).rejects.toMatchObject({
+    ...reservedForOrdinary,
+    message: expect.stringContaining(platformFirst.id),
+  });
+  await Promise.all([
+    expect(claimNamed(platformFirst)).resolves.toMatchObject({
+      deployment: { id: platformFirst.id, status: "running" },
+    }),
+    ...plain.map((row) =>
+      expect(claimNamed(row)).resolves.toMatchObject({
+        deployment: { id: row.id, status: "running" },
+      }),
+    ),
+  ]);
+  await expect(claimNamed(platformSecond)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringMatching(/draining running work/u),
+  });
+
+  await succeedNamed(platformFirst);
+  for (const row of plain) await succeedNamed(row);
+
+  // All 4 wave slots were consumed, so platformSecond stays in drain mode and next claims.
+  await expect(claimNamed(platformSecond)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringMatching(/draining running work/u),
+  });
+  await expect(claimNamed(next)).resolves.toMatchObject({
+    deployment: { id: next.id, status: "running" },
+  });
+});
+
+test("a partial ordinary wave lets the queued self-hosted deployment claim immediately once it finishes", async () => {
+  await publishCiRunner(context.delivery);
+  const previous = await queueNamedApp("temporal", 311);
+  const next = await queueNamedApp("delivery", 312);
+  await claimNamed(previous);
+
+  // Only 2 eligible ordinary deployments exist while concurrency is 4.
+  const first = await queueNamedApp("partial-a", 313);
+  const second = await queueNamedApp("partial-b", 314);
+  await submit(first);
+  await submit(second);
+
+  await succeedNamed(previous);
+  await expect(claimNamed(next)).rejects.toMatchObject({
+    ...reservedForOrdinary,
+    message: expect.stringContaining(first.id),
+  });
+
+  await Promise.all([
+    expect(claimNamed(first)).resolves.toMatchObject({
+      deployment: { id: first.id, status: "running" },
+    }),
+    expect(claimNamed(second)).resolves.toMatchObject({
+      deployment: { id: second.id, status: "running" },
+    }),
+  ]);
+  await expect(claimNamed(next)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringContaining(first.id),
+  });
+
+  await succeedNamed(first);
+  await succeedNamed(second);
+
+  // With no eligible queued ordinary deployment left, next claims right away
+  // instead of waiting out the 90s ordinary turn window.
+  await expect(claimNamed(next)).resolves.toMatchObject({
+    deployment: { id: next.id, status: "running" },
+  });
+});
+
+test("an ordinary wave skips conflicting target instances and lets non-conflicting deployments fill remaining slots", async () => {
+  await publishCiRunner(context.delivery);
+  const previous = await queueNamedApp("temporal", 321);
+  const next = await queueNamedApp("delivery", 322);
+  await claimNamed(previous);
+
+  const siteFirst = await queueStaticSiteApp(
+    "site-a",
+    "shared-site-bucket",
+    323,
+  );
+  const siteConflicting = await queueStaticSiteApp(
+    "site-b",
+    "shared-site-bucket",
+    324,
+  );
+  const plain = [
+    await queueNamedApp("non-conflict-1", 325),
+    await queueNamedApp("non-conflict-2", 326),
+    await queueNamedApp("non-conflict-3", 327),
+  ];
+  for (const row of [siteFirst, siteConflicting, ...plain]) await submit(row);
+
+  await succeedNamed(previous);
+
+  // siteConflicting shares bucket:shared-site-bucket with siteFirst, so the
+  // 4-slot wave takes siteFirst + all 3 non-conflicting apps.
+  await expect(claimNamed(siteConflicting)).rejects.toMatchObject({
+    ...reservedForOrdinary,
+    message: expect.stringContaining(siteFirst.id),
+  });
+  await Promise.all([
+    expect(claimNamed(siteFirst)).resolves.toMatchObject({
+      deployment: { id: siteFirst.id, status: "running" },
+    }),
+    ...plain.map((row) =>
+      expect(claimNamed(row)).resolves.toMatchObject({
+        deployment: { id: row.id, status: "running" },
+      }),
+    ),
+  ]);
+  await expect(claimNamed(siteConflicting)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringMatching(/draining running work/u),
+  });
+
+  await succeedNamed(siteFirst);
+  for (const row of plain) await succeedNamed(row);
+
   await expect(claimNamed(next)).resolves.toMatchObject({
     deployment: { id: next.id, status: "running" },
   });

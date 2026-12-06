@@ -15,6 +15,7 @@ import {
   type SweepRuleInput,
 } from "#shared/seaweedfs-lifecycle/types.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 
@@ -127,7 +128,7 @@ async function run(options: RunOptions) {
   const workflowWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath,
+    workflowBundle: await workflowBundleFor(workflowsPath),
   });
   const activityWorker = await Worker.create({
     connection: environment.nativeConnection,
@@ -147,7 +148,10 @@ async function run(options: RunOptions) {
   const history = await environment.client.workflow
     .getHandle(workflowId)
     .fetchHistory();
-  await Worker.runReplayHistory({ workflowsPath }, history);
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    history,
+  );
   return { report, ...captured };
 }
 

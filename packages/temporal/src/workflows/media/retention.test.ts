@@ -6,6 +6,7 @@ import { setTimeout } from "node:timers/promises";
 import { expect, test } from "vitest";
 import type { MediaNetworkActivities } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("retention.ts", import.meta.url).pathname;
 
@@ -97,7 +98,7 @@ async function runRetentionScenario(
   const workflowWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath,
+    workflowBundle: await workflowBundleFor(workflowsPath),
   });
   const networkWorker = await Worker.create({
     connection: environment.nativeConnection,
@@ -151,7 +152,7 @@ async function runRetentionScenario(
     await environment.sleep("1 minute");
     expect(observations).toBe(settledObservations);
     await Worker.runReplayHistory(
-      { workflowsPath },
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
       await handle.fetchHistory(),
     );
     return {

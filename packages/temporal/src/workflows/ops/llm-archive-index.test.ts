@@ -8,6 +8,7 @@ import type {
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runLlmArchiveIndex } from "#workflows/index.ts";
 import { runWorkflowWithActivityWorker } from "#workflows/test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowPath = new URL("../index.ts", import.meta.url).pathname;
 
@@ -71,7 +72,10 @@ describe("runLlmArchiveIndex workflow", () => {
     );
     expect(scheduledQueues).toEqual([TASK_QUEUES.INFRA]);
 
-    await Worker.runReplayHistory({ workflowsPath: workflowPath }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowPath) },
+      history,
+    );
   }, 60_000);
 
   test("loops up to 5 chunks per execution and continues as new when hasMore stays true", async () => {

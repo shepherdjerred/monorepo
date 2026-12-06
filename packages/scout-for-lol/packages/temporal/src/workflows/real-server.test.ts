@@ -24,6 +24,7 @@ import {
 } from "@shepherdjerred/script-kit/temporal-tend-lease.ts";
 import { SCOUT_WORKFLOW_NAMES, scoutTaskQueues } from "#src/identifiers.ts";
 import { scoutPrematchDiscoveryInputCodec } from "#src/workflow-contracts.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../../../../../..");
 const workflowsPath = new URL("index.ts", import.meta.url).pathname;
@@ -208,7 +209,7 @@ async function startWorkers(input: {
       connection: input.connection,
       namespace: "dev",
       taskQueue: queues.workflow,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     }),
     await Worker.create({
       connection: input.connection,
@@ -393,7 +394,10 @@ test("real server preserves IDs, catches up Schedules, survives outages, and rep
   expect(matchRuns).toEqual(["dev"]);
 
   const replayHistory = await first.fetchHistory();
-  await Worker.runReplayHistory({ workflowsPath }, replayHistory);
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    replayHistory,
+  );
 
   await stopWorkers(workers);
   workers = { workers: [], runs: [] };

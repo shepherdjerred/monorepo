@@ -10,6 +10,7 @@ import type {
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runScoutDataDragonWeeklyRefresh } from "#workflows/index.ts";
 import { runWithReportWorker } from "#workflows/test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const VERSION_STATE: DataDragonVersionState = {
   currentVersion: "16.15.0",
@@ -56,7 +57,9 @@ async function runWeeklyRefreshScenario(options: {
   const worker = await Worker.create({
     connection: testEnvironment.nativeConnection,
     taskQueue,
-    workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("../index.ts", import.meta.url).pathname,
+    ),
     activities: {
       getDataDragonVersionState: options.getDataDragonVersionState,
       ...(options.updateDataDragon === undefined

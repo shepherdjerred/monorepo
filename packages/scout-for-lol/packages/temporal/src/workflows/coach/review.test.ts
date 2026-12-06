@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { scoutCoachReviewWorkflow } from "#src/workflows/index.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 
 let environment: TestWorkflowEnvironment;
 const started: { worker: Worker; finished: Promise<void> }[] = [];
@@ -24,7 +25,9 @@ async function startWorkers(
     await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: "scout-dev",
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       maxConcurrentWorkflowTaskExecutions: 4,
     }),
   );

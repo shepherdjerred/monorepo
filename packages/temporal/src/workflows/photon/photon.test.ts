@@ -2,11 +2,7 @@ import { once } from "node:events";
 import { ApplicationFailure } from "@temporalio/common";
 import { temporalWorkflowTracingModulePath } from "@shepherdjerred/temporal-observability/interceptors";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
-import {
-  bundleWorkflowCode,
-  Worker,
-  type WorkflowBundle,
-} from "@temporalio/worker";
+import { Worker, type WorkflowBundleOption } from "@temporalio/worker";
 import { beforeAll, describe, expect, test } from "vitest";
 import { admitPhotonMessage } from "#lib/photon/admission.ts";
 import {
@@ -26,11 +22,12 @@ import {
   type PhotonMessage,
 } from "#shared/agent/agent-chat-photon.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
-let workflowBundle: WorkflowBundle;
+let workflowBundle: WorkflowBundleOption;
 beforeAll(async () => {
-  workflowBundle = await bundleWorkflowCode({ workflowsPath });
+  workflowBundle = await workflowBundleFor(workflowsPath);
 }, 60_000);
 function message(id: string, timestamp = PHOTON_NOW): PhotonMessage {
   const envelope = photonEnvelope("/help", id);
@@ -418,13 +415,13 @@ describe("Photon conversation tracing replay determinism", () => {
     });
     const activities = activityWorker.run();
     try {
+      const tracedWorkflowBundle = await workflowBundleFor(workflowsPath, {
+        workflowInterceptorModules: [temporalWorkflowTracingModulePath()],
+      });
       const tracedWorker = await Worker.create({
         connection: env.nativeConnection,
         taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowsPath,
-        interceptors: {
-          workflowModules: [temporalWorkflowTracingModulePath()],
-        },
+        workflowBundle: tracedWorkflowBundle,
         sinks: dummyTracingSinks,
       });
       const tracedHistory = await recordTwoTurnConversationHistory({
@@ -449,10 +446,7 @@ describe("Photon conversation tracing replay determinism", () => {
       });
       await Worker.runReplayHistory(
         {
-          workflowsPath,
-          interceptors: {
-            workflowModules: [temporalWorkflowTracingModulePath()],
-          },
+          workflowBundle: tracedWorkflowBundle,
           sinks: dummyTracingSinks,
         },
         untracedHistory,

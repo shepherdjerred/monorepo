@@ -5,6 +5,7 @@ import { Worker } from "@temporalio/worker";
 import { MOTION_LIGHT_ROOMS } from "#shared/infra/motion-light.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { motionLight } from "./motion-light.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const TASK_QUEUE = TASK_QUEUES.HOME;
 
@@ -29,7 +30,9 @@ describe("motionLight", () => {
     const worker = await Worker.create({
       connection: testEnv.nativeConnection,
       taskQueue: TASK_QUEUE,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         getEntityState: async (entityId: string) => {
           const states = motionStates.get(entityId);
@@ -88,10 +91,12 @@ describe("motionLight", () => {
     const worker = await Worker.create({
       connection: testEnv.nativeConnection,
       taskQueue: TASK_QUEUE,
-      workflowsPath: new URL(
-        "../replay-fixtures/motion-light-before-single-inactive-check.ts",
-        import.meta.url,
-      ).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL(
+          "../replay-fixtures/motion-light-before-single-inactive-check.ts",
+          import.meta.url,
+        ).pathname,
+      ),
       activities: {
         getEntityState: async (entityId: string) => {
           const states = motionStates.get(entityId);
@@ -123,7 +128,9 @@ describe("motionLight", () => {
 
     await Worker.runReplayHistory(
       {
-        workflowsPath: new URL("motion-light.ts", import.meta.url).pathname,
+        workflowBundle: await workflowBundleFor(
+          new URL("motion-light.ts", import.meta.url).pathname,
+        ),
       },
       history,
     );

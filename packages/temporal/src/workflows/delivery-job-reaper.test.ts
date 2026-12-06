@@ -7,6 +7,7 @@ import {
   quietDispatchActivities,
   replayFixture,
 } from "#workflows/testing/delivery-workers.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 describe("Delivery settled Job reaper", () => {
   it("reaps worker and platform Job namespaces on their owning queues and replays", async () => {
@@ -58,7 +59,11 @@ describe("Delivery settled Job reaper", () => {
       );
       expect(calls.toSorted()).toEqual(["reap:platform", "reap:worker"]);
       await Worker.runReplayHistory(
-        { workflowsPath: new URL("delivery.ts", import.meta.url).pathname },
+        {
+          workflowBundle: await workflowBundleFor(
+            new URL("delivery.ts", import.meta.url).pathname,
+          ),
+        },
         await environment.client.workflow.getHandle(workflowId).fetchHistory(),
       );
     } finally {

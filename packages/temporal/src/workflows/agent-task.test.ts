@@ -10,6 +10,7 @@ import {
   agentActivityRetryFor,
   agentTaskFailureStageFor,
 } from "./agent-task.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const INPUT = AgentTaskInputSchema.parse({
   contractVersion: 2,
@@ -105,7 +106,9 @@ async function runAgentTaskExpectingFailure(
   const workflowWorker = await Worker.create({
     connection: testEnvironment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: new URL("index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("index.ts", import.meta.url).pathname,
+    ),
   });
   const agentWorker = await Worker.create({
     connection: testEnvironment.nativeConnection,

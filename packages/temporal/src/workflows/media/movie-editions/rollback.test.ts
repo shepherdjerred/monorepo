@@ -7,6 +7,7 @@ import type { WorkflowHandle } from "@temporalio/client";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { assertScopedMovieActivityBudgets } from "#activities/media/testing/history.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const current = new URL("acquisition.ts", import.meta.url).pathname;
 const historical = new URL(
@@ -145,7 +146,7 @@ async function scenario(mode: Mode, workflowsPath = current) {
   const workflow = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath,
+    workflowBundle: await workflowBundleFor(workflowsPath),
   });
   const running = [files.run(), network.run()];
   try {
@@ -162,7 +163,10 @@ async function scenario(mode: Mode, workflowsPath = current) {
     await cancellation;
     const history = await handle.fetchHistory();
     assertScopedMovieActivityBudgets(history);
-    await Worker.runReplayHistory({ workflowsPath: current }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(current) },
+      history,
+    );
     return { result, calls };
   } finally {
     files.shutdown();

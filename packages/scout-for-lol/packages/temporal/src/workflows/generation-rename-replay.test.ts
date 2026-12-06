@@ -25,6 +25,7 @@ import {
   MATCH_ID,
   scoutMatchActivityStubs,
 } from "./match.test-fixtures.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import { createScoutWorkerPool } from "./worker-pool.test-fixtures.ts";
 
 /**
@@ -59,7 +60,7 @@ async function startWorkflowWorker(): Promise<void> {
     await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: "scout-dev",
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
       maxConcurrentWorkflowTaskExecutions: 4,
     }),
   );
@@ -184,7 +185,10 @@ test("a match run issues the renamed types behind the deprecated marker", async 
   ]);
   expect(names.renamePatchMarkers).toEqual([true]);
 
-  await Worker.runReplayHistory({ workflowsPath }, recorded);
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    recorded,
+  );
 }, 120_000);
 
 /** Pages enough that one run's budget runs out and it continues as new. */
@@ -230,5 +234,8 @@ test("a sweep continues as new under the renamed type behind the deprecated mark
     renamePatchMarkers: [true],
   });
   expect(latest.type).toBe("scoutPipelineReconciliationWorkflow");
-  await Worker.runReplayHistory({ workflowsPath }, firstRun);
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    firstRun,
+  );
 }, 120_000);

@@ -4,6 +4,7 @@ import { ApplicationFailure, Context, heartbeat } from "@temporalio/activity";
 import { WorkflowFailedError } from "@temporalio/client";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 test.each(["success", "lost-ack", "cancel-compensates", "unknown"] as const)(
@@ -18,7 +19,7 @@ test.each(["success", "lost-ack", "cancel-compensates", "unknown"] as const)(
     const workflowWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const networkWorker = await Worker.create({
       connection: environment.nativeConnection,
@@ -110,7 +111,7 @@ test.each(["success", "lost-ack", "cancel-compensates", "unknown"] as const)(
             : "installed",
       );
       await Worker.runReplayHistory(
-        { workflowsPath },
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
         await handle.fetchHistory(),
       );
     } finally {
@@ -162,7 +163,7 @@ test("subtitle artifact cleanup retains seven full days, survives worker pause, 
   const first = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath,
+    workflowBundle: await workflowBundleFor(workflowsPath),
     maxCachedWorkflows: 0,
   });
   const networkRun = activities.run();
@@ -184,14 +185,14 @@ test("subtitle artifact cleanup retains seven full days, survives worker pause, 
     const resumed = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
       maxCachedWorkflows: 0,
     });
     await resumed.runUntil(handle.result());
     expect(cleanedAt).toBeGreaterThanOrEqual(expires);
     expect(finished).toEqual(["completed"]);
     await Worker.runReplayHistory(
-      { workflowsPath },
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
       await handle.fetchHistory(),
     );
   } finally {

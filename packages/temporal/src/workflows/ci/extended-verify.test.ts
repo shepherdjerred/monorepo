@@ -11,6 +11,7 @@ import type {
   ExtendedVerifySubmission,
 } from "#shared/ci-extended-verify.ts";
 import { CI_EXTENDED_VERIFY_SCHEDULE } from "#schedules/ci/extended-verify-schedule.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowPath = new URL("../index.ts", import.meta.url).pathname;
 const source = "a".repeat(40);
@@ -228,7 +229,7 @@ describe("CI extended verify Workflow", () => {
           observation: expect.any(String),
         });
         await Worker.runReplayHistory(
-          { workflowsPath: workflowPath },
+          { workflowBundle: await workflowBundleFor(workflowPath) },
           await handle.fetchHistory(),
         );
       } finally {

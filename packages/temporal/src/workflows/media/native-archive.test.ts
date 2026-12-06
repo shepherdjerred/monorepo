@@ -4,6 +4,7 @@ import { Context } from "@temporalio/activity";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { archiveCall } from "#activities/media/archive-execution.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 const expected = {
@@ -47,7 +48,7 @@ test.each([
     const workflow = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const network = await Worker.create({
       connection: environment.nativeConnection,
@@ -161,7 +162,10 @@ test.each([
         );
       }
       expect(JSON.stringify(history)).not.toContain("CAPABILITY_CANARY");
-      await Worker.runReplayHistory({ workflowsPath }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
+        history,
+      );
     } finally {
       network.shutdown();
       files.shutdown();

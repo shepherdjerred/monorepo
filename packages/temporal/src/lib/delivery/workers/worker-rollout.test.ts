@@ -455,9 +455,13 @@ describe("PostgreSQL-owned routing effects", () => {
   });
 });
 describe("once-per-rollout candidate proofs", () => {
-  test("runs Workflow unit tests and replay once for both central namespaces before either pinned canary", async () => {
+  test("runs replay once for both central namespaces without test:workflows before either pinned canary", async () => {
     const { run, commands } = fixture();
-    await prepareDeliveryWorkerRollout(detail(), connection, run);
+    const prepared = await prepareDeliveryWorkerRollout(
+      detail(),
+      connection,
+      run,
+    );
     const index = (match: (argv: string[]) => boolean) =>
       commands.flatMap((argv, position) => (match(argv) ? [position] : []));
     const unitTests = index((argv) => argv.includes("test:workflows"));
@@ -466,29 +470,78 @@ describe("once-per-rollout candidate proofs", () => {
       argv.includes("scripts/rollout/worker-deployment-canary.ts"),
     );
     const candidatePollers = index((argv) => argv.includes("describe-version"));
-    expect(unitTests).toHaveLength(1);
+    const imageChecks = index((argv) => argv[0] === "docker");
+    expect(unitTests).toHaveLength(0);
     expect(replay).toHaveLength(1);
+    expect(canaries).toHaveLength(2);
     expect(
-      canaries.map((position) => {
-        const argv = commands[position] ?? [];
-        return argv[argv.indexOf("--namespace") + 1];
-      }),
-    ).toEqual(["prod", "beta"]);
+      new Set(
+        canaries.map((position) => {
+          const argv = commands[position] ?? [];
+          return argv[argv.indexOf("--namespace") + 1];
+        }),
+      ),
+    ).toEqual(new Set(["prod", "beta"]));
     expect(candidatePollers).toHaveLength(2);
-    expect(index((argv) => argv[0] === "docker")).toHaveLength(1);
-    const [unitTest] = unitTests,
-      [replayed] = replay,
-      [firstCanary] = canaries;
-    if (
-      unitTest === undefined ||
-      replayed === undefined ||
-      firstCanary === undefined
-    )
+    expect(imageChecks).toHaveLength(1);
+    expect(prepared.namespace).toBe("prod");
+    expect(prepared.routes.map((route) => route.namespace)).toEqual([
+      "prod",
+      "beta",
+    ]);
+    const [replayed] = replay;
+    if (replayed === undefined || canaries.length === 0)
       throw new Error("Missing preflight command");
-    // Cheap controller proofs fail fast; the shared checks gate every canary.
-    expect(Math.max(...candidatePollers)).toBeLessThan(unitTest);
-    expect(unitTest).toBeLessThan(replayed);
-    expect(replayed).toBeLessThan(firstCanary);
+    // Cheap controller proofs fail fast; the shared replay gates every canary.
+    expect(Math.max(...imageChecks, ...candidatePollers)).toBeLessThan(
+      replayed,
+    );
+    expect(replayed).toBeLessThan(Math.min(...canaries));
+  });
+  test("runs preflight controller checks and per-route preparation concurrently while preserving primary route order", async () => {
+    const prodStable = "a".repeat(40);
+    const betaStable = "d".repeat(40);
+    const prod = fixture({ current: prodStable });
+    const beta = fixture({ current: betaStable });
+    let controllerInFlight = 0,
+      controllerPeak = 0,
+      canaryInFlight = 0,
+      canaryPeak = 0;
+    const run: RolloutCommandRunner = async (command) => {
+      const namespace = command[command.indexOf("--namespace") + 1];
+      const isControllerPreflight =
+        command[0] === "docker" || command.includes("describe-version");
+      const isCanary = command.includes(
+        "scripts/rollout/worker-deployment-canary.ts",
+      );
+      if (isControllerPreflight) {
+        controllerInFlight++;
+        controllerPeak = Math.max(controllerPeak, controllerInFlight);
+        await Bun.sleep(15);
+        controllerInFlight--;
+      }
+      if (isCanary) {
+        canaryInFlight++;
+        canaryPeak = Math.max(canaryPeak, canaryInFlight);
+        // Delay prod longer than beta so beta finishes first.
+        await Bun.sleep(namespace === "prod" ? 25 : 5);
+        canaryInFlight--;
+      }
+      return await (namespace === "beta" ? beta.run : prod.run)(command);
+    };
+    const prepared = await prepareDeliveryWorkerRollout(
+      detail(),
+      connection,
+      run,
+    );
+    expect(controllerPeak).toBe(3);
+    expect(canaryPeak).toBe(2);
+    expect(prepared.namespace).toBe("prod");
+    expect(prepared.expectedCurrentBuildId).toBe(prodStable);
+    expect(prepared.routes).toEqual([
+      { namespace: "prod", expectedCurrentBuildId: prodStable },
+      { namespace: "beta", expectedCurrentBuildId: betaStable },
+    ]);
   });
   test("a failed shared check stops the preflight before any canary or stable routing read", async () => {
     const base = fixture();

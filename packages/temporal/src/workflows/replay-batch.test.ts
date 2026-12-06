@@ -4,6 +4,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { replayTemporalHistoryBatch } from "@shepherdjerred/script-kit/temporal-replay.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const recorded = new URL(
   "replay-fixtures/replay-batch-before.ts",
@@ -35,7 +36,7 @@ describe("candidate history replay with one bundle", () => {
     const worker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue,
-      workflowsPath: recorded,
+      workflowBundle: await workflowBundleFor(recorded),
       activities: { completeReplayBatchProbe: (step: string) => step },
     });
     const types = [
