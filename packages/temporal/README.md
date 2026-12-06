@@ -1210,6 +1210,17 @@ empty `getEphemeralKeyInfo()` and cannot report the group. The infra worker's
 `temporal-infra-pq-probe-netpol` and the mail and artifacts ingress rules admit
 only the handshake.
 
+The `site-health-audit-daily` schedule (daily at `06:15 America/Los_Angeles`,
+SKIP overlap) runs `runSiteHealthAudit` on `monorepo-workflows` and
+`probeSiteHealth` on the `infra` queue. It probes every target in
+`src/config/site-health-targets.ts` (all non-retired static sites and aliases
+from `platform-model.json`, dynamic public sites, hidden companion apps, and
+active apex `www.` redirects) for HSTS, CSP, crawl controls, `robots.txt`,
+sitemaps, `llms.txt`, `favicon.ico`, real HTTP 404 responses, and `www.` 301
+redirects, publishing `site_health_check_ok` and
+`site_health_last_run_timestamp_seconds` gauges for the `SiteHealthRegression`
+and `SiteHealthProbeStale` Prometheus alerts.
+
 The `llm-archive-index` schedule runs every 15 minutes in UTC (`SKIP` overlap,
 initially paused during candidate rollout), executing `runLlmArchiveIndex` on
 `monorepo-workflows` and `syncLlmArchiveIndex` on the serial `infra` queue. It
