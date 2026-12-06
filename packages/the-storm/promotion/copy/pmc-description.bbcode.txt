@@ -18,4 +18,4 @@ Bedrock address: [B]mc.ts-mc.net:19132[/B]
 
 Check the website for supported versions and current status.
 
-[URL=https://ts-mc.net/]Website[/URL] | [URL=https://docs.ts-mc.net/]Player guide[/URL] | [URL=https://docs.ts-mc.net/norms/]Rules[/URL] | [URL=https://discord.gg/TvTCcWnYUT]Discord[/URL]
+[URL=https://ts-mc.net/]Website[/URL] | [URL=https://docs.ts-mc.net/]Player guide[/URL] | [URL=https://docs.ts-mc.net/norms/]Rules[/URL] | [URL=https://discord.gg/kH6TMpzNWu]Discord[/URL]

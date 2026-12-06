@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
  *
  * @param tokenEnv the environment variable holding the bot token
  * @param channelEnv the environment variable holding the bridged channel's id
+ * @param inviteUrl the permanent Discord invite URL shown by {@code /discord}
  * @param status the bot's custom status
  * @param source the label Discord messages carry in game, such as {@code D}
  * @param maxInboundLength the longest Discord message relayed into the game, in characters
@@ -20,6 +21,7 @@ import java.util.regex.Pattern;
 public record DiscordConfig(
     String tokenEnv,
     String channelEnv,
+    String inviteUrl,
     String status,
     String source,
     int maxInboundLength,
@@ -35,10 +37,15 @@ public record DiscordConfig(
   public static final int MAX_GAME_MESSAGE = 256;
 
   private static final Pattern VARIABLE = Pattern.compile("[A-Z][A-Z0-9_]*");
+  private static final Pattern INVITE_URL = Pattern.compile("https://discord\\.gg/[A-Za-z0-9-]+");
 
   public DiscordConfig {
     requireVariable("tokenEnv", tokenEnv);
     requireVariable("channelEnv", channelEnv);
+    if (!INVITE_URL.matcher(inviteUrl).matches()) {
+      throw new IllegalArgumentException(
+          "inviteUrl must be a https://discord.gg/<code> URL: " + inviteUrl);
+    }
     if (status.isBlank() || status.length() > MAX_STATUS_LENGTH) {
       throw new IllegalArgumentException("status must be 1.." + MAX_STATUS_LENGTH + " characters");
     }

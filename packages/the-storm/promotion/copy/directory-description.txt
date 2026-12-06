@@ -21,4 +21,4 @@ Check the website for supported versions and current status.
 Website: https://ts-mc.net/
 Player guide: https://docs.ts-mc.net/
 Rules: https://docs.ts-mc.net/norms/
-Discord: https://discord.gg/TvTCcWnYUT
+Discord: {{DISCORD_INVITE}}

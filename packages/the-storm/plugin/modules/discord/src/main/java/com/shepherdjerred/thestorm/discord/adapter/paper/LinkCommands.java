@@ -12,31 +12,36 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.entity.Player;
 import org.slf4j.Logger;
 
 /**
- * {@code /discord link <code>}, {@code /discord unlink} and {@code /discord dms <on|off>}. Saves
- * run off the main thread; answers come back on it.
+ * {@code /discord}, {@code /discord link <code>}, {@code /discord unlink} and {@code /discord dms
+ * <on|off>}. Saves run off the main thread; answers come back on it.
  */
 public final class LinkCommands {
 
   private static final String CODE = "code";
 
   private final Links links;
+  private final String inviteUrl;
   private final Executor mainThread;
   private final Logger logger;
 
-  public LinkCommands(Links links, Executor mainThread, Logger logger) {
+  public LinkCommands(Links links, String inviteUrl, Executor mainThread, Logger logger) {
     this.links = links;
+    this.inviteUrl = inviteUrl;
     this.mainThread = mainThread;
     this.logger = logger;
   }
 
   /** Registers {@code /discord}. */
   public void register(Commands commands) {
-    commands.register(discord(), "Link your Minecraft player to Discord");
+    commands.register(discord(), "Get The Storm's Discord invite or link your account");
   }
 
   private LiteralCommandNode<CommandSourceStack> discord() {
@@ -91,7 +96,7 @@ public final class LinkCommands {
                 .setDms(player, on)
                 .thenApply(linked ->
                     !linked
-                        ? error("Link to Discord first: use /link in The Storm's Discord.")
+                        ? linkFirstMessage(inviteUrl)
                         : ok(
                             on
                                 ? "Your minigame results will be sent to you on Discord."
@@ -99,15 +104,31 @@ public final class LinkCommands {
   }
 
   private int usage(CommandContext<CommandSourceStack> context) {
-    context
-        .getSource()
-        .getSender()
-        .sendMessage(
+    context.getSource().getSender().sendMessage(usageMessage(inviteUrl));
+    return Command.SINGLE_SUCCESS;
+  }
+
+  static Component usageMessage(String inviteUrl) {
+    return Component.text("Join The Storm on Discord: ", NamedTextColor.GRAY)
+        .append(clickableInvite(inviteUrl))
+        .append(Component.newline())
+        .append(
             Component.text(
-                "Use /link in The Storm's Discord, then /discord link <code> here."
+                "Use /link in Discord, then /discord link <code> here."
                     + " /discord unlink and /discord dms <on|off> manage it.",
                 NamedTextColor.GRAY));
-    return Command.SINGLE_SUCCESS;
+  }
+
+  static Component linkFirstMessage(String inviteUrl) {
+    return error("Link to Discord first: join ")
+        .append(clickableInvite(inviteUrl))
+        .append(error(" and run /link there."));
+  }
+
+  private static Component clickableInvite(String inviteUrl) {
+    return Component.text(inviteUrl, NamedTextColor.AQUA, TextDecoration.UNDERLINED)
+        .clickEvent(ClickEvent.openUrl(inviteUrl))
+        .hoverEvent(HoverEvent.showText(Component.text("Click to open The Storm's Discord")));
   }
 
   private int asPlayer(

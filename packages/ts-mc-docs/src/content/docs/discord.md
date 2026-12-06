@@ -8,6 +8,8 @@ there reaches Global chat in game, and in-game Global, War, Team, and Dead chat
 post back to it from every world. Private messages, Town chat, and Staff chat
 stay separate from this relay.
 
+**[Join The Storm on Discord →](https://discord.gg/q9z6m5Pfj7)**
+
 ## What gets posted
 
 - Global, War, Team, and Dead chat from players (across all worlds), plus joins,
