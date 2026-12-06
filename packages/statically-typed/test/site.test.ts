@@ -36,6 +36,15 @@ test("serves the built anchor page and its CSS", async () => {
   expect(await stylesheet.text()).toContain(
     "/fonts/BerkeleyMono-Regular.woff2",
   );
+  const robots = await fetch(new URL("/robots.txt", server.url));
+  expect(robots.status).toBe(200);
+  expect(await robots.text()).toContain("User-agent: *");
+  expect(html).toContain('href="/favicon.ico"');
+  const favicon = await fetch(new URL("/favicon.ico", server.url));
+  expect(favicon.status).toBe(200);
+  const iconBytes = new Uint8Array(await favicon.arrayBuffer());
+  expect(iconBytes.byteLength).toBeGreaterThan(22);
+  expect([...iconBytes.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
 });
 
 test("serves the actual font with a font MIME type", async () => {

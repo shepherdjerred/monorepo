@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cross-compilers.sjer.red/sitemap-index.xml

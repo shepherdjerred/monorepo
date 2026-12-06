@@ -7,11 +7,183 @@ import windmill from "../../items/the-storm/assets/windmill.jpg";
 const formats = ["avif", "webp"];
 const widths = [480, 800, 1200];
 const heroSizes = "(min-width: 1800px) 560px, (min-width: 800px) 44vw, 100vw";
+
+type FaqSegment = string | { code: string };
+
+interface FaqEntry {
+  question: string;
+  segments: readonly FaqSegment[];
+  links: readonly {
+    href: string;
+    label: string;
+    track: string;
+    placement: string;
+  }[];
+}
+
+const faqs: readonly FaqEntry[] = [
+  {
+    question: "What do I need to join?",
+    segments: [
+      `Java ${server.java.versions} or the ${server.bedrock.version} of Bedrock, signed in with your Microsoft account. There’s no whitelist, and you don’t need a forum account. Cracked clients can’t connect.`,
+    ],
+    links: [
+      {
+        href: server.join,
+        label: "How to join",
+        track: "section",
+        placement: "about-faq-versions",
+      },
+      {
+        href: server.consoles,
+        label: "Console setup",
+        track: "console",
+        placement: "about-faq-consoles",
+      },
+    ],
+  },
+  {
+    question: "How close to vanilla is it?",
+    segments: [
+      "You gather, craft, and build as usual, and there’s nothing to install. Redstone and farms work the way they do in vanilla. On top of that we add claims, locks, homes, and graves. Duplication glitches are turned off, and monsters get stronger far from spawn.",
+    ],
+    links: [
+      {
+        href: server.guides.vanilla,
+        label: "What’s different from vanilla",
+        track: "docs",
+        placement: "about-faq-vanilla",
+      },
+    ],
+  },
+  {
+    question: "Do I have to use towns, quests, or the economy?",
+    segments: [
+      "No. A camp is free and holds your claims, and it never has to become a town. Quests, crystals, shops, and the minigames are there if you want them.",
+    ],
+    links: [
+      {
+        href: server.guides.firstSession,
+        label: "Your first session",
+        track: "docs",
+        placement: "about-faq-first-session",
+      },
+      {
+        href: server.guides.games,
+        label: "Search and Destroy",
+        track: "docs",
+        placement: "about-faq-games",
+      },
+    ],
+  },
+  {
+    question: "How do claims and locks work?",
+    segments: [
+      "Stand where you want to build and run ",
+      { code: "/camp create" },
+      ", then ",
+      { code: "/claim" },
+      ". That protects the chunk you’re standing in, 16 by 16 blocks, so other players can’t build there, open your containers, or hurt your animals. Chests and doors lock to you when you place them.",
+    ],
+    links: [
+      {
+        href: server.guides.camps,
+        label: "Camps and towns",
+        track: "docs",
+        placement: "about-faq-claims",
+      },
+      {
+        href: server.guides.locks,
+        label: "Locks",
+        track: "docs",
+        placement: "about-faq-locks",
+      },
+    ],
+  },
+  {
+    question: "Can I turn PvP off?",
+    segments: [
+      "Yes. PvP is off in Spawn Town and on everywhere else by default. Run ",
+      { code: "/pvp off" },
+      " before you leave town if you don’t want to fight. You can change the setting once a week, and claiming land doesn’t turn PvP off.",
+    ],
+    links: [
+      {
+        href: server.guides.pvp,
+        label: "PvP and safety",
+        track: "docs",
+        placement: "about-faq-pvp",
+      },
+    ],
+  },
+  {
+    question: "Is keep inventory on?",
+    segments: [
+      "No. When you die, your items usually go into a grave near where you died. Only you can open it for the first two hours, and ",
+      { code: "/graves" },
+      " lists your graves.",
+    ],
+    links: [
+      {
+        href: server.guides.graves,
+        label: "Graves",
+        track: "docs",
+        placement: "about-faq-graves",
+      },
+    ],
+  },
+  {
+    question: "Can people grief or steal?",
+    segments: [
+      "Griefing is against the rules, and staff can roll it back. Nobody else can build on claimed land or open a locked container. An unlocked chest that someone can reach is fair game, so leave the locks on.",
+    ],
+    links: [
+      {
+        href: server.guides.norms,
+        label: "Server norms",
+        track: "docs",
+        placement: "about-faq-griefing",
+      },
+    ],
+  },
+  {
+    question: "Does the world reset?",
+    segments: [
+      "No. Most people build in Frontier, the main survival world. The 2015 and 2016 worlds have been restored as well, and you can explore both.",
+    ],
+    links: [
+      {
+        href: server.guides.worlds,
+        label: "Worlds",
+        track: "docs",
+        placement: "about-faq-worlds",
+      },
+    ],
+  },
+];
+
+const faqJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faqs.map((entry) => ({
+    "@type": "Question",
+    name: entry.question,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: entry.segments
+        .map((segment) =>
+          typeof segment === "string" ? segment : segment.code,
+        )
+        .join(""),
+    },
+  })),
+};
 ---
 
 <AboutLayout
   title="The Storm: a vanilla Minecraft SMP for Java and Bedrock"
   description="The Storm is a Minecraft survival server for Java and Bedrock. It plays close to vanilla, with land claims, chests that lock when you place them, graves when you die, and a world that never resets."
+  jsonLd={faqJsonLd}
 >
   <a class="skip-link" href="#content">
     Skip to content
@@ -248,172 +420,34 @@ const heroSizes = "(min-width: 1800px) 560px, (min-width: 800px) 44vw, 100vw";
         <h2 id="questions-title">Questions</h2>
       </div>
       <div class="faq-list">
-        <details>
-          <summary>What do I need to join?</summary>
-          <div class="faq-answer">
-            <p>
-              Java {server.java.versions} or the {server.bedrock.version} of
-              Bedrock, signed in with your Microsoft account. There’s no
-              whitelist, and you don’t need a forum account. Cracked clients
-              can’t connect.
-            </p>
-            <a
-              href={server.join}
-              data-track="section"
-              data-placement="about-faq-versions"
-            >
-              How to join
-            </a>
-            {" · "}
-            <a
-              href={server.consoles}
-              data-track="console"
-              data-placement="about-faq-consoles"
-            >
-              Console setup
-            </a>
-          </div>
-        </details>
-        <details>
-          <summary>How close to vanilla is it?</summary>
-          <div class="faq-answer">
-            <p>
-              You gather, craft, and build as usual, and there’s nothing to
-              install. Redstone and farms work the way they do in vanilla. On
-              top of that we add claims, locks, homes, and graves. Duplication
-              glitches are turned off, and monsters get stronger far from spawn.
-            </p>
-            <a
-              href={server.guides.vanilla}
-              data-track="docs"
-              data-placement="about-faq-vanilla"
-            >
-              What’s different from vanilla
-            </a>
-          </div>
-        </details>
-        <details>
-          <summary>Do I have to use towns, quests, or the economy?</summary>
-          <div class="faq-answer">
-            <p>
-              No. A camp is free and holds your claims, and it never has to
-              become a town. Quests, crystals, shops, and the minigames are
-              there if you want them.
-            </p>
-            <a
-              href={server.guides.firstSession}
-              data-track="docs"
-              data-placement="about-faq-first-session"
-            >
-              Your first session
-            </a>
-            {" · "}
-            <a
-              href={server.guides.games}
-              data-track="docs"
-              data-placement="about-faq-games"
-            >
-              Search and Destroy
-            </a>
-          </div>
-        </details>
-        <details>
-          <summary>How do claims and locks work?</summary>
-          <div class="faq-answer">
-            <p>
-              Stand where you want to build and run <code>/camp create</code>,
-              then <code>/claim</code>. That protects the chunk you’re standing
-              in, 16 by 16 blocks, so other players can’t build there, open your
-              containers, or hurt your animals. Chests and doors lock to you
-              when you place them.
-            </p>
-            <a
-              href={server.guides.camps}
-              data-track="docs"
-              data-placement="about-faq-claims"
-            >
-              Camps and towns
-            </a>
-            {" · "}
-            <a
-              href={server.guides.locks}
-              data-track="docs"
-              data-placement="about-faq-locks"
-            >
-              Locks
-            </a>
-          </div>
-        </details>
-        <details>
-          <summary>Can I turn PvP off?</summary>
-          <div class="faq-answer">
-            <p>
-              Yes. PvP is off in Spawn Town and on everywhere else by default.
-              Run <code>/pvp off</code> before you leave town if you don’t want
-              to fight. You can change the setting once a week, and claiming
-              land doesn’t turn PvP off.
-            </p>
-            <a
-              href={server.guides.pvp}
-              data-track="docs"
-              data-placement="about-faq-pvp"
-            >
-              PvP and safety
-            </a>
-          </div>
-        </details>
-        <details>
-          <summary>Is keep inventory on?</summary>
-          <div class="faq-answer">
-            <p>
-              No. When you die, your items usually go into a grave near where
-              you died. Only you can open it for the first two hours, and{" "}
-              <code>/graves</code> lists your graves.
-            </p>
-            <a
-              href={server.guides.graves}
-              data-track="docs"
-              data-placement="about-faq-graves"
-            >
-              Graves
-            </a>
-          </div>
-        </details>
-        <details>
-          <summary>Can people grief or steal?</summary>
-          <div class="faq-answer">
-            <p>
-              Griefing is against the rules, and staff can roll it back. Nobody
-              else can build on claimed land or open a locked container. An
-              unlocked chest that someone can reach is fair game, so leave the
-              locks on.
-            </p>
-            <a
-              href={server.guides.norms}
-              data-track="docs"
-              data-placement="about-faq-griefing"
-            >
-              Server norms
-            </a>
-          </div>
-        </details>
-        <details>
-          <summary>Does the world reset?</summary>
-          <div class="faq-answer">
-            <p>
-              No. Most people build in Frontier, the main survival world. The
-              2015 and 2016 worlds have been restored as well, and you can
-              explore both.
-            </p>
-            <a
-              href={server.guides.worlds}
-              data-track="docs"
-              data-placement="about-faq-worlds"
-            >
-              Worlds
-            </a>
-          </div>
-        </details>
+        {faqs.map((entry) => (
+          <details>
+            <summary>{entry.question}</summary>
+            <div class="faq-answer">
+              <p>
+                {entry.segments.map((segment) =>
+                  typeof segment === "string" ? (
+                    segment
+                  ) : (
+                    <code>{segment.code}</code>
+                  ),
+                )}
+              </p>
+              {entry.links.map((link, index) => (
+                <>
+                  {index > 0 && " · "}
+                  <a
+                    href={link.href}
+                    data-track={link.track}
+                    data-placement={link.placement}
+                  >
+                    {link.label}
+                  </a>
+                </>
+              ))}
+            </div>
+          </details>
+        ))}
       </div>
     </section>
 

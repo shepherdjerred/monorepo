@@ -21,7 +21,13 @@ export async function buildSite(
     throw new Error("Berkeley Mono input must be a complete WOFF2 font");
   }
 
-  const files = ["index.html", "404.html", "styles.css"];
+  const files = [
+    "index.html",
+    "404.html",
+    "styles.css",
+    "robots.txt",
+    "favicon.ico",
+  ];
   const contents = await Promise.all(
     files.map((file) => Bun.file(new URL(file, sourceRoot)).arrayBuffer()),
   );

@@ -47,6 +47,48 @@ describe("published wiki artifacts", () => {
     );
   });
 
+  test("emits AI discovery files, markdown mirrors, favicons, and manifest", async () => {
+    const llms = await Bun.file(new URL("llms.txt", output)).text();
+    expect(llms).toContain("# Jerred's Systems Wiki");
+    expect(llms).toContain("## Tutorials");
+    expect(llms).toContain("## How-to guides");
+    expect(llms).toContain("## Reference");
+    expect(llms).toContain("## Explanation");
+    expect(llms).toContain(
+      "https://wiki.sjer.red/reference/temporal-workflows/",
+    );
+    expect(llms).toContain(
+      "https://wiki.sjer.red/reference/temporal-workflows.md",
+    );
+
+    const llmsFull = await Bun.file(new URL("llms-full.txt", output)).text();
+    expect(llmsFull).toContain("# Jerred's Systems Wiki — Full Corpus");
+    expect(llmsFull).toContain(
+      "https://wiki.sjer.red/reference/temporal-workflows/",
+    );
+
+    const sampleMirror = await Bun.file(
+      new URL("reference/temporal-workflows.md", output),
+    ).text();
+    expect(sampleMirror).toContain(
+      "Source: https://wiki.sjer.red/reference/temporal-workflows/",
+    );
+    expect(await Bun.file(new URL("index.md", output)).exists()).toBe(true);
+
+    const faviconBytes = await Bun.file(
+      new URL("favicon.ico", output),
+    ).arrayBuffer();
+    const touchIconBytes = await Bun.file(
+      new URL("apple-touch-icon.png", output),
+    ).arrayBuffer();
+    expect(faviconBytes.byteLength).toBeGreaterThan(0);
+    expect(touchIconBytes.byteLength).toBeGreaterThan(0);
+    const manifest = await Bun.file(new URL("site.webmanifest", output)).text();
+    expect(manifest).toContain("Jerred's Systems Wiki");
+    expect(manifest).toContain("/icon-192.png");
+    expect(manifest).toContain("/icon-512.png");
+  });
+
   test.each(Object.entries(wikiRedirects))(
     "redirects %s to its canonical page",
     async (source, to) => {

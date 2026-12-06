@@ -36,6 +36,26 @@ export default defineConfig({
         "A terse, visual map of Jerred's monorepo, infrastructure, and engineering decisions.",
       head: [
         {
+          tag: "link",
+          attrs: {
+            rel: "alternate icon",
+            href: "/favicon.ico",
+            sizes: "16x16 32x32",
+          },
+        },
+        {
+          tag: "link",
+          attrs: {
+            rel: "apple-touch-icon",
+            sizes: "180x180",
+            href: "/apple-touch-icon.png",
+          },
+        },
+        {
+          tag: "link",
+          attrs: { rel: "manifest", href: "/site.webmanifest" },
+        },
+        {
           tag: "script",
           attrs: { src: "/posthog.js", defer: true },
         },

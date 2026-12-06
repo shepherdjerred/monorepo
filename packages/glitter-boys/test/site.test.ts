@@ -70,6 +70,21 @@ test("search, sitemap, and the 404 page are included", async () => {
   expect(await readFile(new URL("404.html", output), "utf8")).toMatch(
     /not found/iu,
   );
+  const robots = await readFile(new URL("robots.txt", output), "utf8");
+  expect(robots).toContain(
+    "Sitemap: https://glitter-boys.com/sitemap-index.xml",
+  );
+  expect((await stat(new URL("favicon.ico", output))).size).toBeGreaterThan(0);
+  expect(
+    (await stat(new URL("apple-touch-icon.png", output))).size,
+  ).toBeGreaterThan(0);
+  const manifest = await readFile(new URL("site.webmanifest", output), "utf8");
+  expect(manifest).toContain('"Glitter Boys"');
+  const home = await readFile(new URL("index.html", output), "utf8");
+  expect(home).toContain(
+    '<link rel="canonical" href="https://glitter-boys.com/">',
+  );
+  expect(home).toContain('<meta property="og:title" content="Glitter Boys">');
 });
 
 test("every game guide has responsive screenshots with existing full-size assets", async () => {

@@ -6,6 +6,8 @@ export async function startPreview(root: URL = distRoot, port = 4326) {
       "index.html",
       "404.html",
       "styles.css",
+      "robots.txt",
+      "favicon.ico",
       "fonts/BerkeleyMono-Regular.woff2",
     ].map((path) => [`/${path}`, new URL(path, root)] as const),
   );
