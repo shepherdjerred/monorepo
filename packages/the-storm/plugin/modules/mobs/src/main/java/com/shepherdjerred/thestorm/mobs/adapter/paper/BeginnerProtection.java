@@ -57,6 +57,7 @@ final class BeginnerProtection implements BeginnerStatus {
             .services()
             .require(ActivityFeed.class)
             .observe((id, active) -> {
+              if (stopped) return;
               clock.activity(id, active);
               context
                   .scheduler()
@@ -173,6 +174,7 @@ final class BeginnerProtection implements BeginnerStatus {
   }
 
   private void changed(UUID id) {
+    if (stopped) return;
     context
         .scheduler()
         .runOnMainThread(() -> {
@@ -207,6 +209,7 @@ final class BeginnerProtection implements BeginnerStatus {
   }
 
   private void advanced(UUID id, long millis) {
+    if (stopped) return;
     var phase =
         millis >= rules.normalAfter().toMillis() ? 2 : millis >= rules.calmFor().toMillis() ? 1 : 0;
     var previous = phases.put(id, phase);

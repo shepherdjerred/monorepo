@@ -73,7 +73,13 @@ public interface ProductAnalytics {
     /** A human used a killstreak reward. */
     RWF_KILLSTREAK_USED("rwf_killstreak_used"),
     /** A human bought a kit. */
-    RWF_KIT_PURCHASED("rwf_kit_purchased");
+    RWF_KIT_PURCHASED("rwf_kit_purchased"),
+    /** A human was shown the first-arrival biome dialog. */
+    ARRIVAL_DIALOG_SHOWN("arrival_dialog_shown"),
+    /** A random teleport landed a player in wilderness. */
+    RTP_COMPLETED("rtp_completed"),
+    /** A random teleport search failed before landing. */
+    RTP_FAILED("rtp_failed");
 
     private final String eventName;
 

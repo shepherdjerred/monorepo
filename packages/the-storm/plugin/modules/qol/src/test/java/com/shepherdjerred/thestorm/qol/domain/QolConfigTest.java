@@ -25,7 +25,8 @@ final class QolConfigTest {
     assertThat(config.biomes()).contains("plains", "snowy_plains");
     assertThat(config.withinBorder("world")).isPresent();
     assertThat(config.withinBorder("map2")).isPresent();
-    assertThat(config.withinBorder("frontier")).isEmpty();
+    assertThat(config.withinBorder("frontier")).isPresent();
+    assertThat(config.withinBorder("unlisted")).isEmpty();
   }
 
   @Test

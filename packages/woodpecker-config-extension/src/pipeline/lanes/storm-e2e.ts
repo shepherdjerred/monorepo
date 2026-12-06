@@ -125,7 +125,7 @@ function stormSmokeStep(images: CiImages): CiStep {
           EULA: "TRUE",
           TYPE: "PAPER",
           VERSION: "26.3",
-          PAPER_BUILD: "252",
+          PAPER_BUILD: "273",
           ONLINE_MODE: "FALSE",
           ENABLE_RCON: "true",
           RCON_PASSWORD,

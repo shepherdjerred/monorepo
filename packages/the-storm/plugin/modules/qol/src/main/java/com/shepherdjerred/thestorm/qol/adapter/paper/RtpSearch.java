@@ -39,17 +39,21 @@ final class RtpSearch {
 
   /** Calls {@code done} on the main thread with a block to stand on, or a search failure. */
   void find(Request request, RandomGenerator random, Consumer<Outcome> done) {
-    var ring = ring(request);
-    if (ring.isEmpty()) {
-      done.accept(new Outcome(Optional.empty(), null));
+    var choice = ring(request);
+    if (choice.isEmpty()) {
+      done.accept(new Outcome(Optional.empty(), null, FailureReason.RING_EMPTY, 0, false));
       return;
     }
-    attempt(new Pass(request, ring.get(), done), 0, random);
+    var selected = choice.orElseThrow();
+    attempt(new Pass(request, selected.ring(), selected.fallback(), done), 0, random);
   }
 
   private void attempt(Pass pass, int tried, RandomGenerator random) {
     if (tried >= 24) {
-      pass.done().accept(new Outcome(Optional.empty(), null));
+      pass.done()
+          .accept(
+              new Outcome(
+                  Optional.empty(), null, FailureReason.NO_SAFE_SPOT, tried, pass.fallback()));
       return;
     }
     var samples = shift(pass.request().site().spawn(), picker.batch(pass.ring(), random));
@@ -58,12 +62,26 @@ final class RtpSearch {
             .whenCompleteAsync(
                 (ignored, failure) -> {
                   if (failure != null) {
-                    pass.done().accept(new Outcome(Optional.empty(), failure));
+                    pass.done()
+                        .accept(
+                            new Outcome(
+                                Optional.empty(),
+                                failure,
+                                FailureReason.CHUNK_LOAD_ERROR,
+                                tried + 1,
+                                pass.fallback()));
                   } else {
                     try {
                       choose(pass, samples, tried, random);
                     } catch (RuntimeException error) {
-                      pass.done().accept(new Outcome(Optional.empty(), error));
+                      pass.done()
+                          .accept(
+                              new Outcome(
+                                  Optional.empty(),
+                                  error,
+                                  FailureReason.CHUNK_LOAD_ERROR,
+                                  tried + 1,
+                                  pass.fallback()));
                     }
                   }
                 },
@@ -86,7 +104,14 @@ final class RtpSearch {
       attempt(pass, tried + 1, random);
       return;
     }
-    pass.done().accept(new Outcome(Optional.of(new Spot(point.x(), feet.get(), point.z())), null));
+    pass.done()
+        .accept(
+            new Outcome(
+                Optional.of(new Spot(point.x(), feet.get(), point.z())),
+                null,
+                null,
+                tried + 1,
+                pass.fallback()));
   }
 
   private Ground ground(Request request) {
@@ -94,15 +119,16 @@ final class RtpSearch {
         request.site().world(), request.target(), claimKeys(request.target().claims()));
   }
 
-  private Optional<SearchRing> ring(Request request) {
+  private Optional<SearchRing.Choice> ring(Request request) {
     var site = request.site();
     var room =
         BorderRoom.maxRadius(site.spawn(), site.borderCenter(), site.diameter(), borderMargin);
     if (site.wholeBorder().isPresent()) {
-      return SearchRing.within(site.wholeBorder().get().inner(), room);
+      return SearchRing.within(site.wholeBorder().get().inner(), room)
+          .map(ring -> new SearchRing.Choice(ring, false));
     }
     var farthest = SearchRing.farthest(site.spawn(), centers(request.target().claims()));
-    return SearchRing.around(farthest, minGap, band, room);
+    return SearchRing.aroundOrWithin(farthest, minGap, band, room);
   }
 
   private static CompletableFuture<Void> load(World world, List<BlockPoint> samples) {
@@ -155,10 +181,22 @@ final class RtpSearch {
   /** One search. */
   record Request(Site site, Target target) {}
 
-  private record Pass(Request request, SearchRing ring, Consumer<Outcome> done) {}
+  private record Pass(Request request, SearchRing ring, boolean fallback, Consumer<Outcome> done) {}
+
+  /** Reason a random-teleport search returned no landing spot. */
+  enum FailureReason {
+    RING_EMPTY,
+    NO_SAFE_SPOT,
+    CHUNK_LOAD_ERROR
+  }
 
   /** Completed search; failure is set only when a chunk could not be loaded. */
-  record Outcome(Optional<Spot> spot, @Nullable Throwable failure) {}
+  record Outcome(
+      Optional<Spot> spot,
+      @Nullable Throwable failure,
+      @Nullable FailureReason failureReason,
+      int passes,
+      boolean usedFallbackRing) {}
 
   /** A block to stand on. */
   record Spot(int x, int y, int z) {}

@@ -1,10 +1,15 @@
 package com.shepherdjerred.thestorm.stats.adapter.paper;
 
+import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
+import com.shepherdjerred.thestorm.stats.domain.BounceCategory;
 import com.shepherdjerred.thestorm.stats.domain.BounceClassifier;
 import com.shepherdjerred.thestorm.stats.domain.EndReason;
 import com.shepherdjerred.thestorm.stats.domain.JoinAddresses;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -25,42 +30,66 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Captures human session lifecycles, world/mode transitions, and connection bounces. */
 public final class StatsSessionListener implements Listener {
 
   private static final int MAX_PENDING_HOSTS = 512;
+  private static final double SPAWN_MOVE_THRESHOLD_BLOCKS = 16.0;
   private static final PlainTextComponentSerializer PLAIN =
       PlainTextComponentSerializer.plainText();
 
   private final StatsService service;
   private final PlayerStateReader stateReader;
   private final Function<Player, Runnable> quitSnapshotPreparer;
-  private final Map<UUID, String> pendingJoinAddresses = new ConcurrentHashMap<>();
+  private final InstantSource time;
+  private final Logger logger;
+  private final Map<UUID, PendingLogin> pendingLogins = new ConcurrentHashMap<>();
+  private final Map<UUID, JoinSummary> activeJoins = new HashMap<>();
   private final Map<UUID, Runnable> pendingQuitEnrichments = new HashMap<>();
   private final Set<UUID> kickedPlayers = new HashSet<>();
 
   public StatsSessionListener(StatsService service, PlayerStateReader stateReader) {
-    this(service, stateReader, ignored -> () -> {});
+    this(
+        service,
+        stateReader,
+        ignored -> () -> {},
+        LoggerFactory.getLogger(StatsSessionListener.class));
   }
 
   public StatsSessionListener(
       StatsService service,
       PlayerStateReader stateReader,
       Function<Player, Runnable> quitSnapshotPreparer) {
+    this(
+        service,
+        stateReader,
+        quitSnapshotPreparer,
+        LoggerFactory.getLogger(StatsSessionListener.class));
+  }
+
+  public StatsSessionListener(
+      StatsService service,
+      PlayerStateReader stateReader,
+      Function<Player, Runnable> quitSnapshotPreparer,
+      Logger logger) {
     this.service = service;
     this.stateReader = stateReader;
     this.quitSnapshotPreparer = quitSnapshotPreparer;
+    this.time = stateReader.time();
+    this.logger = logger;
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
   public void onPreLogin(AsyncPlayerPreLoginEvent event) {
     var host = JoinAddresses.normalize(event.getHostname());
     if (event.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED) {
-      rememberHost(event.getUniqueId(), host);
+      rememberLogin(event.getUniqueId(), event.getName(), host);
       return;
     }
-    pendingJoinAddresses.remove(event.getUniqueId());
+    pendingLogins.remove(event.getUniqueId());
     var rawReason = plain(event.kickMessage());
     var category = BounceClassifier.classifyPreLogin(event.getLoginResult().name(), rawReason);
     service.recordBounce(
@@ -73,14 +102,64 @@ public final class StatsSessionListener implements Listener {
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
+  public void onConnectionClose(PlayerConnectionCloseEvent event) {
+    var pending = pendingLogins.remove(event.getPlayerUniqueId());
+    if (pending == null) {
+      return;
+    }
+    var durationMs = Math.max(0L, Duration.between(pending.allowedAt(), time.instant()).toMillis());
+    logger.info(
+        "config-drop player={} uuid={} host={} durationMs={}",
+        pending.playerName(),
+        event.getPlayerUniqueId(),
+        pending.joinAddress() == null ? "unknown" : pending.joinAddress(),
+        durationMs);
+    service.recordBounce(
+        new StatsService.BounceInput(
+            event.getPlayerUniqueId(),
+            pending.playerName(),
+            BounceCategory.CONFIG_DROP,
+            "Disconnected during configuration phase before joining",
+            pending.joinAddress()));
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
   public void onJoin(PlayerJoinEvent event) {
     var player = event.getPlayer();
     if (!Humans.isHuman(player)) {
       return;
     }
     kickedPlayers.remove(player.getUniqueId());
-    var host = pendingJoinAddresses.remove(player.getUniqueId());
-    service.playerJoined(stateReader.joinInput(player, host));
+    var pending = pendingLogins.remove(player.getUniqueId());
+    var host = pending == null ? null : pending.joinAddress();
+    var joinInput = stateReader.joinInput(player, host);
+    var loc = player.getLocation();
+    var startX = loc == null ? 0.0 : loc.getX();
+    var startZ = loc == null ? 0.0 : loc.getZ();
+    var ping = stateReader.pingOf(player);
+    activeJoins.put(
+        player.getUniqueId(),
+        new JoinSummary(
+            time.instant(),
+            player.getWorld().getName(),
+            startX,
+            startZ,
+            joinInput.platform().wire(),
+            joinInput.clientVersion(),
+            joinInput.clientBrand(),
+            joinInput.countryCode()));
+    logger.info(
+        "session-join player={} uuid={} platform={} version={} brand={} country={} host={} world={} pingMs={}",
+        player.getName(),
+        player.getUniqueId(),
+        joinInput.platform().wire(),
+        joinInput.clientVersion(),
+        joinInput.clientBrand() == null ? "unknown" : joinInput.clientBrand(),
+        joinInput.countryCode() == null ? "unknown" : joinInput.countryCode(),
+        host == null ? "unknown" : host,
+        player.getWorld().getName(),
+        ping == null ? -1 : ping);
+    service.playerJoined(joinInput);
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -136,32 +215,76 @@ public final class StatsSessionListener implements Listener {
       return;
     }
     var uuid = player.getUniqueId();
-    pendingJoinAddresses.remove(uuid);
+    pendingLogins.remove(uuid);
     var enrichQuitSnapshot = pendingQuitEnrichments.remove(uuid);
     if (enrichQuitSnapshot != null) {
       enrichQuitSnapshot.run();
     }
-    boolean kicked =
-        kickedPlayers.remove(uuid) || event.getReason() == PlayerQuitEvent.QuitReason.KICKED;
-    service.playerLeft(
-        uuid, kicked ? EndReason.KICK : EndReason.DISCONNECT, stateReader.pingOf(player));
+    var endReason = mapEndReason(kickedPlayers.remove(uuid), event.getReason());
+    var ping = stateReader.pingOf(player);
+    var join = activeJoins.remove(uuid);
+    var durationMs =
+        join == null
+            ? -1L
+            : Math.max(0L, Duration.between(join.joinedAt(), time.instant()).toMillis());
+    var endWorld = player.getWorld().getName();
+    var loc = player.getLocation();
+    var movedFromSpawn =
+        join != null
+            && (!endWorld.equals(join.startWorld())
+                || (loc != null
+                    && Math.hypot(loc.getX() - join.startX(), loc.getZ() - join.startZ())
+                        >= SPAWN_MOVE_THRESHOLD_BLOCKS));
+    logger.info(
+        "session-quit player={} uuid={} platform={} version={} quitReason={} endReason={} durationMs={} pingMs={} endWorld={} movedFromSpawn={}",
+        player.getName(),
+        uuid,
+        join == null ? "unknown" : join.platform(),
+        join == null ? "unknown" : join.clientVersion(),
+        event.getReason().name(),
+        endReason.wire(),
+        durationMs,
+        ping == null ? -1 : ping,
+        endWorld,
+        movedFromSpawn);
+    service.playerLeft(uuid, endReason, ping);
   }
 
-  private void rememberHost(UUID playerUuid, @Nullable String host) {
-    if (host == null) {
-      pendingJoinAddresses.remove(playerUuid);
-      return;
+  private static EndReason mapEndReason(boolean kickedEvent, PlayerQuitEvent.QuitReason reason) {
+    if (kickedEvent || reason == PlayerQuitEvent.QuitReason.KICKED) {
+      return EndReason.KICK;
     }
-    if (pendingJoinAddresses.size() >= MAX_PENDING_HOSTS) {
-      var iterator = pendingJoinAddresses.keySet().iterator();
+    return switch (reason) {
+      case TIMED_OUT -> EndReason.TIMEOUT;
+      case ERRONEOUS_STATE -> EndReason.ERRONEOUS_STATE;
+      case KICKED -> EndReason.KICK;
+      case DISCONNECTED -> EndReason.DISCONNECT;
+    };
+  }
+
+  private void rememberLogin(UUID playerUuid, String playerName, @Nullable String host) {
+    if (pendingLogins.size() >= MAX_PENDING_HOSTS) {
+      var iterator = pendingLogins.keySet().iterator();
       if (iterator.hasNext()) {
-        pendingJoinAddresses.remove(iterator.next());
+        pendingLogins.remove(iterator.next());
       }
     }
-    pendingJoinAddresses.put(playerUuid, host);
+    pendingLogins.put(playerUuid, new PendingLogin(playerName, host, time.instant()));
   }
 
   private static String plain(@Nullable Component component) {
     return component == null ? "" : PLAIN.serialize(component);
   }
+
+  private record PendingLogin(String playerName, @Nullable String joinAddress, Instant allowedAt) {}
+
+  private record JoinSummary(
+      Instant joinedAt,
+      String startWorld,
+      double startX,
+      double startZ,
+      String platform,
+      String clientVersion,
+      @Nullable String clientBrand,
+      @Nullable String countryCode) {}
 }

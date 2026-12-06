@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.qol.domain.QolConfig;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
@@ -13,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
@@ -20,10 +22,13 @@ import org.bukkit.entity.Player;
 
 /** The first-arrival picker, also reopened by the newcomer's compass. */
 final class ArrivalDialog {
+  private final ModuleContext context;
+  private final String world;
   private final Dialog dialog;
 
   ArrivalDialog(ModuleContext context, QolConfig config, RtpFlow flow) {
-    var world = context.services().require(WildWorlds.class).defaultWorld().name();
+    this.context = context;
+    this.world = context.services().require(WildWorlds.class).defaultWorld().name();
     var options =
         ClickCallback.Options.builder()
             .uses(ClickCallback.UNLIMITED_USES)
@@ -67,6 +72,12 @@ final class ArrivalDialog {
 
   void show(Player player) {
     player.showDialog(dialog);
+    context
+        .analytics()
+        .game(
+            player.getUniqueId(),
+            ProductAnalytics.GameEvent.ARRIVAL_DIALOG_SHOWN,
+            Map.of("world", world));
   }
 
   static String label(String biome) {

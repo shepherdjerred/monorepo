@@ -394,4 +394,18 @@ final class BeginnerLuckListenerTest {
     assertThat(hit(mob, beginner, 10).getDamage()).isEqualTo(10);
     assertThat(levels.levelOf(mob)).hasValue(50);
   }
+
+  @Test
+  void stoppingWhilePluginDisabledFlushesClockWithoutSchedulingMainThreadWork() {
+    var beginner = player("beginner", true);
+    var id = beginner.getUniqueId();
+    assertThat(protection.current(id)).isPresent();
+    now.updateAndGet(time -> time.plus(Duration.ofHours(2)));
+    var plugin = java.util.Objects.requireNonNull(server.getPluginManager().getPlugin("TheStorm"));
+    server.getPluginManager().disablePlugin(plugin);
+
+    protection.stop();
+
+    assertThat(saved.get(id)).isGreaterThanOrEqualTo(Duration.ofHours(2).toMillis());
+  }
 }

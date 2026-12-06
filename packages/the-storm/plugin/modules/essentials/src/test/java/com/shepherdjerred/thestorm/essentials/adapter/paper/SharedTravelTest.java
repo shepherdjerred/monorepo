@@ -93,6 +93,8 @@ final class SharedTravelTest {
                 nowhere(),
                 new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                     "unused", 0, 64, 0, 0, 0),
+                new com.shepherdjerred.thestorm.essentials.domain.place.Position(
+                    "unused", 0, 64, 0, 0, 0),
                 new com.shepherdjerred.thestorm.core.players.VisitPasses()),
             Duration.ofSeconds(3),
             (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
@@ -110,6 +112,8 @@ final class SharedTravelTest {
             new BackRecorder(runtime, new JooqBackStore(harness.database), 5, harness.sealed),
             harness.sealed,
             nowhere(),
+            new com.shepherdjerred.thestorm.essentials.domain.place.Position(
+                "unused", 0, 64, 0, 0, 0),
             new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                 "unused", 0, 64, 0, 0, 0),
             new com.shepherdjerred.thestorm.core.players.VisitPasses()),
@@ -267,6 +271,47 @@ final class SharedTravelTest {
     harness.until(() -> !flow.isBusy(alice.getUniqueId()));
     assertThat(wallets.receipts()).isEmpty();
     assertThat(payments.history(alice.getUniqueId()).join().cooldownUntil()).isEmpty();
+  }
+
+  @Test
+  void standingAtNewcomerSpawnSkipsTeleportWarmup() {
+    var newcomerPlaza =
+        new com.shepherdjerred.thestorm.essentials.domain.place.Position(
+            alice.getWorld().getName(), 6.5, 73, 118.5, 0, 0);
+    var plazaFlow =
+        new TeleportFlow(
+            runtime,
+            new TeleportFlow.Services(
+                payments,
+                new GuardRegistry(),
+                new AllowAllProtection(),
+                new BackRecorder(runtime, new JooqBackStore(harness.database), 5, harness.sealed),
+                harness.sealed,
+                nowhere(),
+                new com.shepherdjerred.thestorm.essentials.domain.place.Position(
+                    "unused", 0, 64, 0, 0, 0),
+                newcomerPlaza,
+                new com.shepherdjerred.thestorm.core.players.VisitPasses()),
+            Duration.ofSeconds(3),
+            (player, target) -> CompletableFuture.completedFuture(player.teleport(target)));
+    plazaFlow.configureRtp(
+        player -> CompletableFuture.completedFuture(firstSeen),
+        CompletableFuture.completedFuture(null));
+    alice.teleport(new Location(alice.getWorld(), 6.5, 73, 118.5));
+    messages(alice);
+
+    plazaFlow.travel(
+        alice,
+        TeleportKind.RTP,
+        "wilderness",
+        () ->
+            CompletableFuture.completedFuture(
+                Result.ok(new TeleportTravel.Landing(landing(), () -> {}, () -> {}))));
+    harness.until(() -> !plazaFlow.isBusy(alice.getUniqueId()));
+
+    var seen = messages(alice);
+    assertThat(seen).noneMatch(line -> line.contains("Don't move"));
+    assertThat(seen).anyMatch(line -> line.contains("Teleported"));
   }
 
   private static com.shepherdjerred.thestorm.core.world.SpawnArrivals nowhere() {

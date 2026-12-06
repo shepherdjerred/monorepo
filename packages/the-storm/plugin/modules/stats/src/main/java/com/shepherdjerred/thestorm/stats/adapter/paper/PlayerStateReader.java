@@ -23,6 +23,7 @@ public final class PlayerStateReader {
   private final StatsPaperPorts ports;
   private final InstantSource time;
   private final GeoIpDatabase geoIp;
+  private final ExternalClientInspector externalClients;
 
   public PlayerStateReader(
       Server server, StatsPaperPorts ports, InstantSource time, GeoIpDatabase geoIp) {
@@ -30,6 +31,23 @@ public final class PlayerStateReader {
     this.ports = Objects.requireNonNull(ports, "ports");
     this.time = Objects.requireNonNull(time, "time");
     this.geoIp = Objects.requireNonNull(geoIp, "geoIp");
+    this.externalClients = ExternalClientInspector.runtime();
+  }
+
+  private PlayerStateReader(PlayerStateReader base, ExternalClientInspector externalClients) {
+    this.server = base.server;
+    this.ports = base.ports;
+    this.time = base.time;
+    this.geoIp = base.geoIp;
+    this.externalClients = Objects.requireNonNull(externalClients, "externalClients");
+  }
+
+  public PlayerStateReader withExternalClients(ExternalClientInspector inspector) {
+    return new PlayerStateReader(this, inspector);
+  }
+
+  public InstantSource time() {
+    return time;
   }
 
   public boolean inArena(Player player) {
@@ -54,6 +72,13 @@ public final class PlayerStateReader {
   }
 
   public @Nullable Integer pingOf(Player player) {
+    var platform = Platform.detect(player.getUniqueId(), player.getClientBrandName());
+    if (platform == Platform.BEDROCK) {
+      var geyserPing = externalClients.bedrockPingMs(player.getUniqueId());
+      if (geyserPing.isPresent()) {
+        return SessionLedger.clampPing(geyserPing.getAsInt());
+      }
+    }
     return SessionLedger.clampPing(player.getPing());
   }
 
@@ -72,7 +97,7 @@ public final class PlayerStateReader {
   public SessionLedger.JoinInput joinInput(Player player, @Nullable String joinAddress) {
     var brand = player.getClientBrandName();
     var platform = Platform.detect(player.getUniqueId(), brand);
-    var version = ProtocolVersions.clientVersion(platform, player.getProtocolVersion());
+    var version = resolveClientVersion(player, platform);
     var arena = inArena(player);
     var world = WorldClassifier.classifyWorld(player.getWorld().getName(), arena);
     var mode =
@@ -91,6 +116,21 @@ public final class PlayerStateReader {
         isAfk(player),
         country.map(GeoIpDatabase.Country::code).orElse(null),
         country.map(GeoIpDatabase.Country::name).orElse(null));
+  }
+
+  private String resolveClientVersion(Player player, Platform platform) {
+    if (platform == Platform.BEDROCK) {
+      var bedrock = externalClients.bedrockVersion(player.getUniqueId());
+      if (bedrock.isPresent()) {
+        return bedrock.orElseThrow();
+      }
+      return ProtocolVersions.clientVersion(platform, player.getProtocolVersion());
+    }
+    var realProtocol =
+        externalClients
+            .viaProtocolVersion(player.getUniqueId())
+            .orElse(player.getProtocolVersion());
+    return ProtocolVersions.clientVersion(platform, realProtocol);
   }
 
   public String primaryGroup(Player player) {

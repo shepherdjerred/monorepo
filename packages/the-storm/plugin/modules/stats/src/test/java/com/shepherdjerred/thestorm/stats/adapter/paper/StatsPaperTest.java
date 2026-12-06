@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.destroystokyo.paper.event.player.PlayerConnectionCloseEvent;
 import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
@@ -75,6 +76,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerKickEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -911,6 +913,178 @@ final class StatsPaperTest {
       server.getScheduler().performTicks(1L);
       assertThat(disabledModule.ready()).isFalse();
     }
+  }
+
+  @Test
+  void mapsTimeoutAndErroneousQuitReasonsAndCapturesPreJoinConfigDrops() throws Exception {
+    var sentBatches = new ArrayList<StatsWire.IngestBatch>();
+    StatsTransport recordingTransport =
+        new StatsTransport() {
+          @Override
+          public CompletableFuture<Void> send(StatsWire.IngestBatch batch) {
+            sentBatches.add(batch);
+            return CompletableFuture.completedFuture(null);
+          }
+
+          @Override
+          public void close() {}
+        };
+    var customConfig =
+        new StatsConfig(
+            "The Storm",
+            "https://stats.ts-mc.net",
+            "STORM_STATS_INGEST_URL",
+            "STORM_STATS_INGEST_TOKEN",
+            15,
+            60);
+    var logger = mock(org.slf4j.Logger.class);
+    var store = new JooqStatsStore(database);
+    var customService =
+        new StatsService(
+            new StatsService.Dependencies(
+                customConfig,
+                store,
+                recordingTransport,
+                () -> CompletableFuture.completedFuture(true)),
+            new StatsService.Clocks(now::get, java.util.UUID::randomUUID, logger));
+    var reader =
+        new PlayerStateReader(
+                server, StatsPaperPorts.discover(new Services()), now::get, GeoIpDatabase.bundled())
+            .withExternalClients(ExternalClientInspector.none());
+    var listener = new StatsSessionListener(customService, reader);
+
+    // 1. Pre-login allowed followed by connection close before PlayerJoinEvent -> config_drop.
+    var dropUuid = java.util.UUID.randomUUID();
+    var allowedPreLogin = mock(AsyncPlayerPreLoginEvent.class);
+    when(allowedPreLogin.getHostname()).thenReturn("mc.ts-mc.net:25565");
+    when(allowedPreLogin.getLoginResult()).thenReturn(AsyncPlayerPreLoginEvent.Result.ALLOWED);
+    when(allowedPreLogin.getUniqueId()).thenReturn(dropUuid);
+    when(allowedPreLogin.getName()).thenReturn("ConfigDropper");
+    listener.onPreLogin(allowedPreLogin);
+    now.updateAndGet(t -> t.plusSeconds(3));
+    listener.onConnectionClose(
+        new PlayerConnectionCloseEvent(
+            dropUuid,
+            "ConfigDropper",
+            new java.net.InetSocketAddress(java.net.InetAddress.ofLiteral("127.0.0.1"), 25565),
+            false));
+
+    // 2. Player joining and quitting with TIMED_OUT -> endReason="timeout".
+    var timedOutPlayer = addHumanPlayer("TimedOutHero");
+    listener.onJoin(new PlayerJoinEvent(timedOutPlayer, Component.empty()));
+    now.updateAndGet(t -> t.plusSeconds(35));
+    listener.onQuit(
+        new PlayerQuitEvent(
+            timedOutPlayer, Component.empty(), PlayerQuitEvent.QuitReason.TIMED_OUT));
+
+    // 3. Player joining and quitting with ERRONEOUS_STATE -> endReason="erroneous_state".
+    var erroredPlayer = addHumanPlayer("ErroredHero");
+    listener.onJoin(new PlayerJoinEvent(erroredPlayer, Component.empty()));
+    now.updateAndGet(t -> t.plusSeconds(12));
+    listener.onQuit(
+        new PlayerQuitEvent(
+            erroredPlayer, Component.empty(), PlayerQuitEvent.QuitReason.ERRONEOUS_STATE));
+
+    waitForAsyncDb(customService);
+    customService.flush().get();
+    customService.close();
+
+    var allEvents =
+        sentBatches.stream()
+            .flatMap(batch -> batch.events().stream())
+            .map(Object::toString)
+            .toList();
+    assertThat(allEvents)
+        .anySatisfy(json ->
+            assertThat(json)
+                .contains("\"type\":\"connection_bounce\"")
+                .contains("\"category\":\"config_drop\"")
+                .contains("\"playerName\":\"ConfigDropper\""));
+    assertThat(allEvents)
+        .anySatisfy(json ->
+            assertThat(json)
+                .contains("\"type\":\"session_ended\"")
+                .contains("\"playerName\":\"TimedOutHero\"")
+                .contains("\"endReason\":\"timeout\""));
+    assertThat(allEvents)
+        .anySatisfy(json ->
+            assertThat(json)
+                .contains("\"type\":\"session_ended\"")
+                .contains("\"playerName\":\"ErroredHero\"")
+                .contains("\"endReason\":\"erroneous_state\""));
+  }
+
+  @Test
+  void playerStateReaderUsesViaVersionProtocolAndGeyserBedrockPingAndVersion() {
+    var javaUuid = java.util.UUID.fromString("28d6b267-768f-44b0-aa4b-d4a928f1be5e");
+    var bedrockUuid = java.util.UUID.fromString("00000000-0000-0000-0009-01f44b8ec68d");
+    var inspector =
+        new ExternalClientInspector() {
+          @Override
+          public OptionalInt viaProtocolVersion(java.util.UUID playerUuid) {
+            return playerUuid.equals(javaUuid) ? OptionalInt.of(773) : OptionalInt.empty();
+          }
+
+          @Override
+          public OptionalInt bedrockPingMs(java.util.UUID playerUuid) {
+            return playerUuid.equals(bedrockUuid) ? OptionalInt.of(84) : OptionalInt.empty();
+          }
+
+          @Override
+          public Optional<String> bedrockVersion(java.util.UUID playerUuid) {
+            return playerUuid.equals(bedrockUuid) ? Optional.of("1.21.131") : Optional.empty();
+          }
+        };
+    var reader =
+        new PlayerStateReader(
+                server, StatsPaperPorts.discover(new Services()), now::get, GeoIpDatabase.bundled())
+            .withExternalClients(inspector);
+
+    var javaPlayer =
+        new PlayerMock(server, "ViaJavaPlayer", javaUuid) {
+          @Override
+          public String getClientBrandName() {
+            return "fabric";
+          }
+
+          @Override
+          public int getProtocolVersion() {
+            return 777;
+          }
+
+          @Override
+          public int getPing() {
+            return 45;
+          }
+        };
+    server.addPlayer(javaPlayer);
+
+    var bedrockPlayer =
+        new PlayerMock(server, ".GeyserPlayer", bedrockUuid) {
+          @Override
+          public String getClientBrandName() {
+            return "Geyser";
+          }
+
+          @Override
+          public int getProtocolVersion() {
+            return 777;
+          }
+
+          @Override
+          public int getPing() {
+            return 0;
+          }
+        };
+    server.addPlayer(bedrockPlayer);
+
+    var javaJoin = reader.joinInput(javaPlayer, "mc.ts-mc.net");
+    assertThat(javaJoin.clientVersion()).isEqualTo("1.21.9");
+    assertThat(reader.pingOf(javaPlayer)).isEqualTo(45);
+
+    var bedrockJoin = reader.joinInput(bedrockPlayer, "mc.ts-mc.net");
+    assertThat(bedrockJoin.clientVersion()).isEqualTo("1.21.131");
+    assertThat(reader.pingOf(bedrockPlayer)).isEqualTo(84);
   }
 
   private PlayerMock addHumanPlayer(String name) {
