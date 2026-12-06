@@ -15,7 +15,6 @@ import {
 import { grantSccacheWebdav, withoutSccacheWebdav } from "./sccache-webdav.ts";
 import {
   cacheTrustDomain,
-  formatCacheScope,
   type CacheTrustDomain,
 } from "./cache-trust-domain.ts";
 import { RAM_SCRATCH } from "./ram-scratch.ts";
@@ -29,14 +28,7 @@ const Request = z.object({
   variant: z.enum(["baseline", "candidate"]),
   cache: z.enum(["cold", "warm"]),
   source: z.string().regex(/^[a-f\d]{40}$/u),
-  feature: z.enum([
-    "incremental",
-    "prepared",
-    "formatting",
-    "gradle",
-    "copyfile",
-    "scratch",
-  ]),
+  feature: z.enum(["incremental", "prepared", "gradle", "copyfile", "scratch"]),
 });
 export type BenchmarkRequest = z.infer<typeof Request> & {
   readonly main: boolean;
@@ -98,13 +90,6 @@ export function benchmarkRequest(
     authorization,
     pipeline,
   });
-  // A trusted canary mounts no formatter results, so the candidate would
-  // measure nothing.
-  if (
-    request.feature === "formatting" &&
-    formatCacheScope({ main, trustDomain }) === "none"
-  )
-    throw new Error("A formatter-cache benchmark needs a formatter volume");
   return { ...request, main, trustDomain };
 }
 
@@ -185,7 +170,7 @@ export function benchmarkSteps(
   return grantSccacheWebdav(
     grantGradleBuildCache(
       signRemoteCacheSteps(
-        performanceSteps(cached, options, formatCacheScope(request), false),
+        performanceSteps(cached, options, false),
         request.trustDomain,
       ),
       request.trustDomain,

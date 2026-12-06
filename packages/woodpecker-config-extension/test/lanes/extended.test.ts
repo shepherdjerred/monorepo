@@ -235,18 +235,12 @@ describe("extended verification step", () => {
   });
 
   test("takes the extended scratch profile and shared mise installs under their flags", () => {
-    const [plain] = performanceSteps(
-      steps,
-      DISABLED_PERFORMANCE,
-      "main",
-      false,
-    );
+    const [plain] = performanceSteps(steps, DISABLED_PERFORMANCE, false);
     expect(plain?.ramScratch).toBeUndefined();
     expect(plain?.resources).toEqual(TURBO_VERIFY_TIER);
     const [tuned] = performanceSteps(
       steps,
       { ...DISABLED_PERFORMANCE, scratch: true, miseInstalls: true },
-      "main",
       false,
     );
     const profile = RAM_SCRATCH_PROFILES["verify-extended"];

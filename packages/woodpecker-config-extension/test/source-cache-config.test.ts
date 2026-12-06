@@ -42,7 +42,6 @@ test("Delivery publication requires a fresh explicit boolean authorization", asy
 test("performance flags preserve explicit false, reject invalid values and use declared defaults on absence or outage", async () => {
   const defaults = {
     ...DISABLED_PERFORMANCE,
-    formatting: true,
     gradle: true,
     copyfile: true,
     scratch: true,
@@ -64,7 +63,7 @@ test("performance flags preserve explicit false, reject invalid values and use d
   flag.mockResolvedValue({ value: true });
   expect(
     Object.values(await performanceConfig("ci-canary/performance")),
-  ).toEqual([true, true, true, true, true, true, true, true]);
+  ).toEqual([true, true, true, true, true, true, true]);
   expect(
     flag.mock.calls
       .map((call) => call[0])
