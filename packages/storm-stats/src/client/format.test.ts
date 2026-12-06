@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import {
   activityGroupLabel,
   buildAvatarDescriptor,
+  buildLiveMapUrl,
   formatActiveRatio,
+  formatAdvancementTab,
   formatArenaLabel,
   formatBounceCategory,
   formatCombatKind,
@@ -10,16 +12,21 @@ import {
   formatCredits,
   formatCrystals,
   formatDateTime,
+  formatDistanceKm,
   formatDurationMs,
   formatHours,
   formatInt,
   formatKdr,
+  formatMinecraftTime,
   formatMinutes,
   formatModeLabel,
+  formatMoonPhase,
   formatPercent,
   formatPing,
   formatPlatform,
   formatRelativeTime,
+  formatShardOutcome,
+  formatStarRating,
   formatTitleIdentifier,
   formatTrackLevel,
   formatWorldLabel,
@@ -150,5 +157,57 @@ describe("count and label copy", () => {
     expect(formatWorldMode("rwf", "rwf")).toBe("Search and Destroy");
     expect(formatWorldMode("arena", "arena")).toBe("Mob Arena");
     expect(formatWorldMode("frontier", "survival")).toBe("Frontier · Survival");
+  });
+});
+
+describe("domain v3 formatters", () => {
+  test("formats distances in meters and kilometers", () => {
+    expect(formatDistanceKm(0)).toBe("0 m");
+    expect(formatDistanceKm(-500)).toBe("0 m");
+    expect(formatDistanceKm(45_000)).toBe("450 m");
+    expect(formatDistanceKm(100_000)).toBe("1.0 km");
+    expect(formatDistanceKm(1_234_567)).toBe("12.3 km");
+  });
+
+  test("formats moon phases with wraparound", () => {
+    expect(formatMoonPhase(0)).toBe("Full Moon");
+    expect(formatMoonPhase(4)).toBe("New Moon");
+    expect(formatMoonPhase(7)).toBe("Waxing Gibbous");
+    expect(formatMoonPhase(8)).toBe("Full Moon");
+    expect(formatMoonPhase(-1)).toBe("Waxing Gibbous");
+  });
+
+  test("formats Minecraft day ticks to 12-hour clock", () => {
+    expect(formatMinecraftTime(0)).toBe("6:00 AM");
+    expect(formatMinecraftTime(6000)).toBe("12:00 PM");
+    expect(formatMinecraftTime(12_000)).toBe("6:00 PM");
+    expect(formatMinecraftTime(18_000)).toBe("12:00 AM");
+    expect(formatMinecraftTime(24_000)).toBe("6:00 AM");
+    expect(formatMinecraftTime(-6000)).toBe("12:00 AM");
+  });
+
+  test("builds LiveMap perspective URLs", () => {
+    expect(buildLiveMapUrl("world", 123.6, -45.2)).toBe(
+      "https://bluemap.ts-mc.net/#world:124:64:-45:250:0:0:0:0:perspective",
+    );
+    expect(buildLiveMapUrl("creative", 0, 100, 72.4)).toBe(
+      "https://bluemap.ts-mc.net/#creative:0:72:100:250:0:0:0:0:perspective",
+    );
+  });
+
+  test("formats advancement tabs, shard outcomes, and star ratings", () => {
+    expect(formatAdvancementTab("a_survival")).toBe("Survival");
+    expect(formatAdvancementTab("f_search")).toBe("Search & Destroy");
+    expect(formatAdvancementTab("vanilla")).toBe("Vanilla");
+    expect(formatAdvancementTab("custom_tab")).toBe("Custom Tab");
+
+    expect(formatShardOutcome("upgraded")).toBe("Forged");
+    expect(formatShardOutcome("failed")).toBe("Failed");
+    expect(formatShardOutcome("shattered")).toBe("Shattered");
+    expect(formatShardOutcome("stabilized")).toBe("Stabilized");
+
+    expect(formatStarRating(0, 0)).toBe("Unrated");
+    expect(formatStarRating(4.75, 12)).toBe("4.8 ★ (12)");
+    expect(formatStarRating(5, 1250)).toBe("5.0 ★ (1,250)");
   });
 });

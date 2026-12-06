@@ -12,7 +12,7 @@ export function createStormStatsSecurityHeaders(): MiddlewareHandler {
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", "data:"],
       fontSrc: ["'self'", "data:"],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", "https://ts-mc.net"],
       manifestSrc: ["'self'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],

@@ -12,15 +12,21 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatInt } from "./format.ts";
 import { LiveAnnouncerProvider } from "./live-announcer.tsx";
 import {
+  buildRouteHref,
   formatDocumentTitle,
   getRoutePageTitle,
+  navigate,
+  playerProfilePath,
   useRoute,
   type AppRoute,
 } from "./router.ts";
 import { renderQueryGate } from "./components/brand.tsx";
 import { SpaLink } from "./components/spa-link.tsx";
 import { ActivityView } from "./views/activity-view.tsx";
-import { GameplayView } from "./views/gameplay-view.tsx";
+import { EconomyView } from "./views/domains/economy-view.tsx";
+import { MinigamesView } from "./views/domains/minigames-view.tsx";
+import { ProgressionView } from "./views/domains/progression-view.tsx";
+import { ServerHealthView } from "./views/domains/server-health-view.tsx";
 import { OverviewView } from "./views/overview-view.tsx";
 import { PlayerProfileView } from "./views/player-profile-view.tsx";
 import { PlayersView } from "./views/players-view.tsx";
@@ -107,11 +113,26 @@ const PUBLIC_SECTIONS: readonly SectionLink[] = [
     label: "Players",
     current: (r) => r.kind === "players" || r.kind === "player",
   },
-  { href: "/pvp", label: "PvP & PvE", current: (r) => r.kind === "pvp" },
+  { href: "/pvp", label: "Combat", current: (r) => r.kind === "pvp" },
   {
-    href: "/gameplay",
-    label: "Gameplay",
-    current: (r) => r.kind === "gameplay",
+    href: "/progression",
+    label: "Progression",
+    current: (r) => r.kind === "progression",
+  },
+  {
+    href: "/economy",
+    label: "Economy & Towns",
+    current: (r) => r.kind === "economy",
+  },
+  {
+    href: "/minigames",
+    label: "Minigames",
+    current: (r) => r.kind === "minigames",
+  },
+  {
+    href: "/server",
+    label: "Server",
+    current: (r) => r.kind === "server",
   },
 ];
 
@@ -269,11 +290,69 @@ function ActiveRouteView({
     case "players":
       return <PlayersView queryParams={route.query} viewerRole={viewerRole} />;
     case "player":
-      return <PlayerProfileView playerId={route.id} viewerRole={viewerRole} />;
+      return (
+        <PlayerProfileView
+          playerId={route.id}
+          tab={route.tab}
+          viewerRole={viewerRole}
+          onTabChange={(nextTab) => {
+            navigate(playerProfilePath(route.id, nextTab), {
+              replace: true,
+              preserveScroll: true,
+            });
+          }}
+        />
+      );
     case "pvp":
       return <PvpView />;
-    case "gameplay":
-      return <GameplayView />;
+    case "progression":
+      return (
+        <ProgressionView
+          tab={route.tab}
+          onTabChange={(nextTab) => {
+            navigate(buildRouteHref({ kind: "progression", tab: nextTab }), {
+              replace: true,
+              preserveScroll: true,
+            });
+          }}
+        />
+      );
+    case "economy":
+      return (
+        <EconomyView
+          tab={route.tab}
+          onTabChange={(nextTab) => {
+            navigate(buildRouteHref({ kind: "economy", tab: nextTab }), {
+              replace: true,
+              preserveScroll: true,
+            });
+          }}
+        />
+      );
+    case "minigames":
+      return (
+        <MinigamesView
+          tab={route.tab}
+          onTabChange={(nextTab) => {
+            navigate(buildRouteHref({ kind: "minigames", tab: nextTab }), {
+              replace: true,
+              preserveScroll: true,
+            });
+          }}
+        />
+      );
+    case "server":
+      return (
+        <ServerHealthView
+          window={route.window}
+          onWindowChange={(nextWindow) => {
+            navigate(buildRouteHref({ kind: "server", window: nextWindow }), {
+              replace: true,
+              preserveScroll: true,
+            });
+          }}
+        />
+      );
     case "staff-network":
       return viewerRole === "staff" ? (
         <StaffNetworkView />

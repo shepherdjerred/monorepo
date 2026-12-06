@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 /** The tab panel id paired with a tab button id, for aria-controls. */
 export function tabPanelDomId(tabDomId: string): string {
@@ -24,6 +24,13 @@ export function TabListBar<K extends string>({
   readonly onSelect: (tabId: K) => void;
 }) {
   const buttonRefs = useRef(new Map<K, HTMLButtonElement>());
+
+  useEffect(() => {
+    const btn = buttonRefs.current.get(activeTab);
+    if (btn !== undefined && typeof btn.scrollIntoView === "function") {
+      btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [activeTab]);
 
   function moveFocusAndSelect(targetIndex: number): void {
     const wrappedIndex =
