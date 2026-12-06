@@ -25,23 +25,6 @@ export const SitePublicationSchema = z.object({
   artifact: ArtifactInputSchema,
 });
 
-const TrmnlPublicationSchema = SitePublicationSchema.extend({
-  serviceId: z.literal("trmnl-dashboard"),
-})
-  .strict()
-  .refine(
-    ({ artifact }) =>
-      artifact.kind === "archive" &&
-      artifact.component === "archive:trmnl-plugins" &&
-      artifact.origin.kind === "first-party" &&
-      artifact.uri ===
-        `s3://delivery-artifacts/trmnl-plugins/${artifact.digest.slice(7)}.json` &&
-      /^sha256:[a-f0-9]{64}$/u.test(
-        artifact.requires["image:trmnl-dashboard"] ?? "",
-      ),
-    "TRMNL publication requires its original content-addressed plugin archive and exact backend dependency",
-  );
-
 const HANDOFF_READERS = {
   required: readRequiredHandoff,
   optional: readOptionalHandoff,
@@ -103,11 +86,6 @@ export async function readPublicationHandoffs(
   }
   const charts = chartPublication?.charts;
   const retainedCharts = chartPublication?.retained;
-  const rawTrmnl = await read.optional("trmnl-plugin-artifacts");
-  const trmnl =
-    rawTrmnl === undefined
-      ? []
-      : z.array(TrmnlPublicationSchema).max(1).parse(JSON.parse(rawTrmnl));
   if (!staticArchives)
     return {
       digests,
@@ -116,7 +94,7 @@ export async function readPublicationHandoffs(
       retainedCharts,
       chartPublication,
       rootInventory,
-      siteArtifacts: trmnl,
+      siteArtifacts: [],
     };
   const [rawSites, rawScout] = await Promise.all([
     read.required("site-artifacts"),
@@ -149,6 +127,6 @@ export async function readPublicationHandoffs(
     retainedCharts,
     chartPublication,
     rootInventory,
-    siteArtifacts: [...siteArtifacts, ...trmnl],
+    siteArtifacts,
   };
 }

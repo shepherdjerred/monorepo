@@ -17,7 +17,6 @@
         "starlight-karma-bot",
         "streambot",
         "temporal-worker",
-        "trmnl-dashboard",
         "scout-for-lol",
         "arcade",
         "storm-brain",
@@ -187,19 +186,6 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/temporal-worker:buildcache"
-      ],
-      "cache-to": []
-    },
-    "trmnl-dashboard": {
-      "inherits": [
-        "_app"
-      ],
-      "dockerfile": "packages/trmnl-dashboard/Dockerfile",
-      "tags": [
-        "trmnl-dashboard:dev"
-      ],
-      "cache-from": [
-        "type=registry,ref=docker.io/shepherdjerred/trmnl-dashboard:buildcache"
       ],
       "cache-to": []
     },

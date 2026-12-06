@@ -26,7 +26,6 @@ import type { DeliveryActivation } from "@shepherdjerred/homelab/cdk8s/src/resou
 import { createDeliveryNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/network-policy.ts";
 import { createDeliveryMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/monitoring.ts";
 import { deliveryForumEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/forum-bootstrap.ts";
-import { deliveryTrmnlEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/trmnl-bootstrap.ts";
 import { attachNativeForumReader } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/forum/native-reader.ts";
 import { attachDeliveryRecoveryReaders } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/recovery-readers.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
@@ -157,7 +156,6 @@ export function createDeliveryChart(
       envVariables: {
         ...dbEnv,
         ...deliveryForumEnvironment(chart, activation),
-        ...deliveryTrmnlEnvironment(chart, activation),
         HOST: EnvValue.fromValue("0.0.0.0"),
         PORT: EnvValue.fromValue(String(DELIVERY_ENDPOINT.port)),
         HOME: EnvValue.fromValue("/tmp"),

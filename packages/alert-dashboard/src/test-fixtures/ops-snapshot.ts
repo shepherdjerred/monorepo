@@ -154,15 +154,15 @@ function signals(now: Temporal.Instant): SignalInput[] {
       ],
     },
     {
-      id: "bugsink:trmnl-dashboard:1882",
+      id: "bugsink:tracker:1882",
       source: "bugsink",
       section: "errors",
-      service: "trmnl-dashboard",
+      service: "tracker",
       kind: "bugsink-issue",
       severity: "warning",
       needsMe: false,
       title: "TypeError: Cannot read properties of undefined (reading 'guild')",
-      detail: "trmnl-dashboard · 14 events in 24h · new",
+      detail: "tracker · 14 events in 24h · new",
       since: ago(now, 6),
       links: [
         {
@@ -417,10 +417,10 @@ function changes(now: Temporal.Instant): ChangeEventInput[] {
     },
     {
       source: "argocd",
-      externalId: "trmnl-dashboard:77",
+      externalId: "tracker:77",
       kind: "deploy",
-      service: "trmnl-dashboard",
-      title: "trmnl-dashboard deployed 2.14.0",
+      service: "tracker",
+      title: "tracker deployed 2.14.0",
       occurredAt: ago(now, 7),
       severity: "info",
     },

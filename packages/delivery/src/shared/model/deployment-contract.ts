@@ -17,7 +17,6 @@ export const DeploymentStatusSchema = z.enum([
   "canceled",
 ]);
 export const DeploymentSchema = z.object({
-  repairOfDeploymentId: IdentifierSchema.nullable().default(null),
   id: IdentifierSchema,
   requestId: IdentifierSchema,
   environmentId: IdentifierSchema,
@@ -47,10 +46,10 @@ export const DeploymentSchema = z.object({
     "channel-publish",
     "operator-run",
     "adopt-worker",
-    "repair-trmnl",
     // Section 7: the catalog reconcile's acceptance of a carried selection.
     "carry",
     // Readable history only; no longer creatable.
+    "repair-trmnl",
     "upgrade-control-plane",
     "root-release",
     "tofu-plan",

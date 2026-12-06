@@ -2332,10 +2332,6 @@
       "clones": 1,
       "tokens": 71
     },
-    "packages/tasknotes-server/scripts/smoke.ts|packages/trmnl-dashboard/scripts/smoke.ts": {
-      "clones": 3,
-      "tokens": 355
-    },
     "packages/temporal/src/activities/agent/agent-task-env.ts|packages/temporal/src/activities/agent/agent-task-env.ts": {
       "clones": 1,
       "tokens": 71

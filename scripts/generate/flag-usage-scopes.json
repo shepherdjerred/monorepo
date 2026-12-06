@@ -20,6 +20,5 @@
   "temporal": ["packages/temporal"],
   "the-storm": ["packages/the-storm"],
   "tracker": ["packages/tracker"],
-  "trmnl-dashboard": ["packages/trmnl-dashboard"],
   "woodpecker": ["packages/woodpecker-config-extension"]
 }

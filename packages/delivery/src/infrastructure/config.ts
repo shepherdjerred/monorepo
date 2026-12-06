@@ -60,9 +60,6 @@ export const BootstrapSchema = z
     DELIVERY_FORUM_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
     DELIVERY_FORUM_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     DELIVERY_FORUM_OBSERVATION_TOKEN: z.string().min(1).optional(),
-    DELIVERY_TRMNL_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
-    DELIVERY_TRMNL_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
-    TRMNL_API_KEY: z.string().min(1).optional(),
     DELIVERY_MACHINE_CREDENTIALS: z
       .string()
       .transform((value, context) => {
@@ -83,17 +80,6 @@ export const BootstrapSchema = z
       .default("production"),
   })
   .superRefine((value, context) => {
-    const trmnl = [
-      value.DELIVERY_TRMNL_S3_ACCESS_KEY_ID,
-      value.DELIVERY_TRMNL_S3_SECRET_ACCESS_KEY,
-      value.TRMNL_API_KEY,
-    ];
-    if (trmnl.some((field) => field !== undefined) && trmnl.includes(undefined))
-      context.addIssue({
-        code: "custom",
-        message:
-          "TRMNL archive reader and fixed plugin API key must be provisioned together",
-      });
     if (
       (value.DELIVERY_FORUM_S3_ACCESS_KEY_ID === undefined) !==
       (value.DELIVERY_FORUM_S3_SECRET_ACCESS_KEY === undefined)

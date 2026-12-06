@@ -108,54 +108,6 @@ It preserves the recorded outcome and quarantine. Successful inputs must exactly
 match completed acceptance Activities in the same history, and the canonical
 API acceptance checks still run. Native recovery remains a separate operation.
 
-TRMNL plugin configuration is a fixed dependency stage of the
-`trmnl-dashboard` release, after its backend image and health are verified.
-CI publishes the original qualified `archive:trmnl-plugins` JSON bundle; it
-does not publish plugins to TRMNL. The executor verifies its content hash,
-original source revision, six source basenames, settings IDs and the three
-reviewed plugin targets. Each POST has a persisted per-plugin intent and a
-fresh held claim. GET readback before retry and after publication compares
-all source-owned settings and exact Liquid bytes; API-managed settings may
-remain. An ambiguous response retains the failed result and ownership.
-
-The ordinary worker and API observer receive only the dedicated plugin key
-and prefix-only `delivery-artifacts/trmnl-plugins/*` archive reader. Although
-the observer sends GET requests only, the upstream plugin key itself permits
-writes. It is separate from the dashboard's runtime credentials and grants
-no Home Assistant access. No TRMNL key is projected into CI.
-
-For a partial plugin publication, request an explicit repair of the failed
-owner. This freezes the same version set and bundle, transfers its held lock
-only after independently proving the original Workflow is closed, and
-rechecks that proof before every POST. Repair inspects the original owned
-Argo operation, ready backend image and health before and after effects. It
-does not select or synchronize Argo, change application acceptance, or rewrite
-the original failed result. All three readbacks must match before unlocking:
-
-```bash
-toolkit deploy trmnl repair FAILED_DEPLOYMENT_ID --machine --expected-generation CURRENT_GENERATION --request-id UNIQUE_REQUEST_ID --reason 'Repair the exact frozen plugin bundle after interrupted publication'
-```
-
-When the Workflow/Activity worker is unavailable, the same effect engine can
-run in the foreground. Delivery API/PostgreSQL, Temporal server, Argo and the
-two external APIs must remain reachable. First pause `delivery-dispatch` and
-wait until its current action has completed; inspect or terminate a running
-repair Workflow before taking its work. The command refuses an active repair
-Workflow or an unpaused/undrained dispatcher. Create the repair above after
-pausing, then run:
-
-```bash
-toolkit temporal --namespace prod schedule toggle --pause --schedule-id delivery-dispatch --reason 'Independent fixed TRMNL repair under held quarantine'
-toolkit temporal --namespace prod schedule describe --schedule-id delivery-dispatch
-bun packages/temporal/scripts/rollout/trmnl-delivery-repair.ts --deployment REPAIR_DEPLOYMENT_ID --url DELIVERY_URL
-toolkit temporal --namespace prod schedule toggle --unpause --schedule-id delivery-dispatch --reason 'Fixed plugin readbacks verified and repair completed'
-```
-
-The operator command brokers the existing executor, Argo, Temporal and narrow
-TRMNL credentials without printing values. A failed repair retains quarantine;
-inspect it and request another explicit repair rather than releasing its lock.
-This path has local protocol and Workflow evidence; no live plugin POST or
-production outage exercise has been performed as part of implementation.
 Dispatch repair also inspects submitted requests and records a failed request
 when its Workflow closed before settlement; ambiguous external stages retain
 their target lock.

@@ -158,8 +158,8 @@ const carriedServices = (carried: readonly CarriedFailure[]) =>
  * commit with no build of its own says "Not built on its own; included in X
  * (...)". One that built other services itself says so, and only the
  * carried services went through the carrier: "Built on its own for 25
- * services (7 changed); 1 service (TRMNL dashboard) was built by a later
- * commit: included in bdf6689 (whose build of TRMNL dashboard passed)".
+ * services (7 changed); 1 service (Tracker) was built by a later
+ * commit: included in bdf6689 (whose build of Tracker passed)".
  */
 export function includedNote(
   carried: readonly CarriedFailure[],

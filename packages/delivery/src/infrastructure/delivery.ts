@@ -9,7 +9,6 @@ import {
   registerEnvironment,
 } from "./delivery-registration.ts";
 import { createDeployment, approve, cancel } from "./delivery-requests.ts";
-import { requestTrmnlRepair } from "./trmnl-repair/requests.ts";
 import {
   requestContentRecovery,
   contentRecovery,
@@ -187,7 +186,6 @@ export class Delivery {
   recordTargetRemoved = recordTargetRemoved;
   recordDrift = recordDrift;
   createDeployment = createDeployment;
-  requestTrmnlRepair = requestTrmnlRepair;
   requestContentRecovery = requestContentRecovery;
   contentRecovery = contentRecovery;
   recordContentRecoveryNative = recordContentRecoveryNative;

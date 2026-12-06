@@ -30,10 +30,10 @@ the environment's declared recipe kind.
 Every kind that names or promotes a set revision freezes the environment's
 declared recipe and configuration. Only `rollback` restores an earlier binding.
 
-Two specialized kinds have their own requests: `adopt-worker` for host-only
-worker adoption, and `repair-trmnl` for a TRMNL plugin repair. Records may
-also show the retired `root-release`, `tofu-plan`, `tofu-apply` and
-`upgrade-control-plane` kinds; no request creates them.
+One specialized kind has its own request: `adopt-worker` for host-only
+worker adoption. Records may also show the retired `root-release`,
+`tofu-plan`, `tofu-apply`, `upgrade-control-plane` and `repair-trmnl` kinds;
+no request creates them.
 
 ## Environment roles
 

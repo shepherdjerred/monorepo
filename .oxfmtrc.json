@@ -37,7 +37,6 @@
     "packages/scout-for-lol/packages/frontend/public/emulatorjs/",
     "docker-bake.json",
     "packages/scout-for-lol/packages/backend/generated/",
-    "packages/trmnl-dashboard/trmnl/*/src/settings.yml",
     "**/generated/**",
     "**/src-tauri/gen/**",
     "packages/scout-for-lol/packages/frontend/src/lib/champion-meta/__fixtures__/snapshot-v2/",

@@ -15,6 +15,7 @@ import {
   classifyVacuumStartEvidence,
   type VacuumStartEvidence,
 } from "#shared/infra/vacuum-evidence.ts";
+import { readHaCredentials } from "#lib/ha/env.ts";
 
 const HA_REQUEST_TIMEOUT_MS = 25_000;
 
@@ -36,15 +37,7 @@ function getClient(): HomeAssistantRestClient {
   if (cachedClient !== undefined) {
     return cachedClient;
   }
-  const baseUrl = Bun.env["HA_URL"];
-  const token = Bun.env["HA_TOKEN"];
-  if (baseUrl === undefined || baseUrl === "") {
-    throw new Error("HA_URL environment variable is required");
-  }
-  if (token === undefined || token === "") {
-    throw new Error("HA_TOKEN environment variable is required");
-  }
-  cachedClient = new HomeAssistantRestClient({ baseUrl, token });
+  cachedClient = new HomeAssistantRestClient(readHaCredentials());
   return cachedClient;
 }
 

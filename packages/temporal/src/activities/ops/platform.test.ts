@@ -134,9 +134,9 @@ describe("alerts", () => {
         {
           ...alert(
             {
-              alertname: "TrmnlDown",
+              alertname: "TrackerDown",
               severity: "critical",
-              namespace: "trmnl-dashboard",
+              namespace: "tracker",
             },
             45,
           ),
@@ -150,7 +150,7 @@ describe("alerts", () => {
     expect(
       result.signals.map((s) => [s.id, s.severity, s.needsMe, s.service]),
     ).toEqual([
-      ["alerts:TrmnlDown:trmnl-dashboard", "error", true, "trmnl-dashboard"],
+      ["alerts:TrackerDown:tracker", "error", true, "tracker"],
       ["alerts:DiskFilling:-", "warning", false, undefined],
     ]);
     expect(result.metrics.map((m) => [m.id, m.value, m.severity])).toEqual([
@@ -243,7 +243,7 @@ describe("alerts household split and grouping", () => {
           {
             alertname: "WorkflowFailed",
             severity: "warning",
-            namespace: "trmnl-dashboard",
+            namespace: "tracker",
           },
           5,
         ),
@@ -268,7 +268,7 @@ describe("alerts household split and grouping", () => {
         "WorkflowFailed summary (×3)",
       ],
       [
-        "alerts:WorkflowFailed:trmnl-dashboard",
+        "alerts:WorkflowFailed:tracker",
         "warning",
         false,
         1,
@@ -348,8 +348,8 @@ describe("alerts.firing severity", () => {
 
 function pod(overrides: Partial<PodStatus>): PodStatus {
   return {
-    namespace: "trmnl-dashboard",
-    name: "trmnl-dashboard-abc",
+    namespace: "tracker",
+    name: "tracker-abc",
     phase: "Running",
     createdAt: minutesAgo(60),
     ownerKind: "ReplicaSet",
@@ -410,7 +410,7 @@ describe("kubernetes", () => {
     );
     expect(result.signals.map((s) => [s.id, s.severity])).toEqual([
       ["kubernetes:node:liskov", "error"],
-      ["kubernetes:pod:trmnl-dashboard/trmnl-dashboard-abc", "error"],
+      ["kubernetes:pod:tracker/tracker-abc", "error"],
     ]);
     expect(result.metrics.find((m) => m.id === "nodes.ready")).toMatchObject({
       value: 1,
@@ -424,9 +424,9 @@ describe("kubernetes", () => {
 
 function app(overrides: Partial<ArgoApplication>): ArgoApplication {
   return {
-    name: "trmnl-dashboard",
+    name: "tracker",
     project: "default",
-    destinationNamespace: "trmnl-dashboard",
+    destinationNamespace: "tracker",
     sync: "Synced",
     health: "Healthy",
     revision: "0123456789abcdef0123456789abcdef01234567",
@@ -525,7 +525,7 @@ describe("argocd", () => {
       new Date(minutesAgo(20)),
     );
     updateOutOfSyncSince(tracker, [app({ sync: "OutOfSync" })], now);
-    expect(tracker.get("trmnl-dashboard")?.toISOString()).toBe(minutesAgo(20));
+    expect(tracker.get("tracker")?.toISOString()).toBe(minutesAgo(20));
     const result = mapArgoApplications(
       [
         app({
@@ -552,16 +552,16 @@ describe("argocd", () => {
     );
     expect(result.signals).toHaveLength(1);
     expect(result.signals[0]).toMatchObject({
-      id: "argocd:app:trmnl-dashboard",
+      id: "argocd:app:tracker",
       severity: "warning",
-      service: "trmnl-dashboard",
+      service: "tracker",
       since: minutesAgo(20),
     });
     expect(result.changes.map((c) => c.externalId)).toEqual([
-      "trmnl-dashboard:deploy:2",
+      "tracker:deploy:2",
     ]);
     expect(result.signals[0]?.links?.[0]?.url).toBe(
-      "https://argocd.tailnet-1a49.ts.net/applications/argocd/trmnl-dashboard",
+      "https://argocd.tailnet-1a49.ts.net/applications/argocd/tracker",
     );
     updateOutOfSyncSince(tracker, [app({})], now);
     expect(tracker.size).toBe(0);

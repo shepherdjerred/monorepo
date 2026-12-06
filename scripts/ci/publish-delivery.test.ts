@@ -21,16 +21,13 @@ import { imageRuntimeDigests } from "../lib/ci/image-runtime-digests.ts";
 
 const absentChartHandoffs = new Map<string, string>();
 
-/** These fixtures exercise image/chart/site handoffs; TRMNL has its own optional-input suite. */
+/** These fixtures exercise image/chart/site handoffs with empty retained image artifacts by default. */
 function readPublicationHandoffs(
   staticArchives: boolean,
   read: NonNullable<Parameters<typeof readProducerHandoffs>[1]>,
 ) {
   return readProducerHandoffs(staticArchives, {
-    optional: (key) =>
-      key === "trmnl-plugin-artifacts"
-        ? Promise.resolve(undefined)
-        : read.optional(key),
+    optional: (key) => read.optional(key),
     required: (key) =>
       key === "delivery-retained-image-artifacts"
         ? Promise.resolve("[]")
@@ -330,7 +327,7 @@ test("the full catalog publication preserves the smaller coordinated root invent
   // 11 upstream-chart companions and the three following charts (Velero's
   // Schedules, Kueue's queues and ArgoCD's tunnel) are owned now and publish
   // once transition rendering synthesizes them; none joins the root inventory.
-  expect(charts).toHaveLength(62);
+  expect(charts).toHaveLength(61);
   const dataLayers = rootInventory.filter(({ name }) =>
     ["delivery-data", "temporal-data"].includes(name),
   ).length;

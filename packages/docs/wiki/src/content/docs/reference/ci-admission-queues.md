@@ -29,7 +29,7 @@ takes only workflows with its mandatory `ci-pool` label.
 | `completion`  | The checkout-free `ci-complete` verdict on the trusted gate image                              |     1 | `ci-gates` | 1G        |
 
 The slots total 31 (`maxWorkflows`). Today `pr-light` takes `trivy`, `semgrep`,
-`trmnl-validate` and `draft-preflight`.
+and `draft-preflight`.
 
 ## Kueue ClusterQueues
 

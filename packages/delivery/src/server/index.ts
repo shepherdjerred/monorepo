@@ -22,9 +22,6 @@ import {
 } from "#infrastructure/forum/baseline-inspector.ts";
 import { createApp } from "./app.ts";
 import { githubAuthenticatedTransport } from "#infrastructure/upstream-source.ts";
-import { createTrmnlArchiveReader } from "@shepherdjerred/ops-clients/trmnl-archive.ts";
-import { createTrmnlPluginClient } from "@shepherdjerred/ops-clients/trmnl.ts";
-import { createTrmnlRecoveryInspector } from "#infrastructure/trmnl-recovery.ts";
 import { createTrustedProxyAddresses } from "#infrastructure/ingress/proxy.ts";
 import { createWorkerRecoveryReader } from "#infrastructure/worker-pool/recovery-observation.ts";
 import { createChangeListener } from "#infrastructure/change-feed/listener.ts";
@@ -69,18 +66,6 @@ const enrichment = createEnrichment({
     token: bootstrap.ARGOCD_RECOVERY_TOKEN,
   },
 });
-const inspectTrmnl =
-  bootstrap.DELIVERY_TRMNL_S3_ACCESS_KEY_ID === undefined ||
-  bootstrap.DELIVERY_TRMNL_S3_SECRET_ACCESS_KEY === undefined ||
-  bootstrap.TRMNL_API_KEY === undefined
-    ? undefined
-    : createTrmnlRecoveryInspector({
-        readArchive: createTrmnlArchiveReader({
-          accessKeyId: bootstrap.DELIVERY_TRMNL_S3_ACCESS_KEY_ID,
-          secretAccessKey: bootstrap.DELIVERY_TRMNL_S3_SECRET_ACCESS_KEY,
-        }),
-        client: createTrmnlPluginClient({ token: bootstrap.TRMNL_API_KEY }),
-      });
 const forumBundleReader =
   bootstrap.DELIVERY_FORUM_S3_ACCESS_KEY_ID === undefined ||
   bootstrap.DELIVERY_FORUM_S3_SECRET_ACCESS_KEY === undefined
@@ -131,7 +116,6 @@ const app = createApp({
     readApplication,
     readFirstReleaseNamespace: createFirstReleaseNamespaceReader(),
     readWorkerJobs: createWorkerJobsReader(),
-    ...(inspectTrmnl === undefined ? {} : { inspectTrmnl }),
   }),
   inspectMinecraftRecovery: createMinecraftRecoveryInspector({
     controllerOrigin:

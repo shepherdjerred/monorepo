@@ -11,7 +11,6 @@ export const VersionMapSchema = z
     "itzg/minecraft-server-java17-archive": z.string(),
     "unmined/unmined-cli": z.string(),
     "stashapp/stash": z.string(),
-    "trmnl/trmnlp": z.string(),
     connect: z.string(),
     "argo-cd": z.string(),
     "cert-manager": z.string(),

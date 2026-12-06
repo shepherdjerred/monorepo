@@ -299,7 +299,7 @@ export function createAlertDashboardDeployment(
           tailscaleIngressRule([7341]),
           prometheusIngressRule([7341]),
           {
-            from: [nsPeer("temporal"), nsPeer("trmnl-dashboard")],
+            from: [nsPeer("temporal")],
             ports: [tcp(7341)],
           },
         ],

@@ -280,15 +280,6 @@ function requireFinishable(row: DeploymentRow, input: FinishDeployment) {
   if (row.status !== "running")
     throw new DeliveryError("CONFLICT", "Only running deployments can finish");
   validateFinish(input, row.versionSetRevisionId, !observesApplication(row));
-  if (
-    row.kind === "repair-trmnl" &&
-    input.status !== "succeeded" &&
-    !input.recoveryRequired
-  )
-    throw new DeliveryError(
-      "INVALID",
-      "An unsuccessful TRMNL repair must retain quarantine until independently settled",
-    );
 }
 
 export async function finish(

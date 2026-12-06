@@ -24,7 +24,7 @@ function ingress(namespace: string, host: string, service: string): Ingress {
 
 const base: Omit<UrlSelectionInput, "namespace"> = {
   publicHostnames: [
-    { hostname: "trmnl.sjer.red", namespace: "trmnl", service: "trmnl" },
+    { hostname: "app.sjer.red", namespace: "app", service: "app" },
     { hostname: "bare.sjer.red", namespace: "bare", service: "bare" },
     { hostname: "site.example.com", namespace: "sites", service: "origin" },
   ],
@@ -38,14 +38,14 @@ const base: Omit<UrlSelectionInput, "namespace"> = {
   ],
   tailnetDomain: "example.ts.net",
   probes: [
-    probe("trmnl-internal", "http_2xx", "http://trmnl.trmnl.svc:3000/livez", {
-      namespace: "trmnl",
-      service: "trmnl",
+    probe("app-internal", "http_2xx", "http://app.app.svc:3000/livez", {
+      namespace: "app",
+      service: "app",
       path: "internal",
     }),
-    probe("trmnl-public", "http_2xx", "https://trmnl.sjer.red/livez", {
-      namespace: "trmnl",
-      service: "trmnl",
+    probe("app-public", "http_2xx", "https://app.sjer.red/livez", {
+      namespace: "app",
+      service: "app",
       path: "public",
     }),
     probe(
@@ -84,11 +84,11 @@ const base: Omit<UrlSelectionInput, "namespace"> = {
 
 describe("URL selection", () => {
   test("a public hostname is requested where its probe requests it", () => {
-    expect(selectNamespaceUrls({ ...base, namespace: "trmnl" })).toEqual({
+    expect(selectNamespaceUrls({ ...base, namespace: "app" })).toEqual({
       checks: [
         {
           kind: "public",
-          url: "https://trmnl.sjer.red/livez",
+          url: "https://app.sjer.red/livez",
           module: "http_2xx",
           source: "probe",
         },
@@ -169,7 +169,7 @@ describe("URL selection", () => {
 
   test("the committed platform model resolves for a real namespace", () => {
     const selection = selectNamespaceUrls({
-      namespace: "trmnl-dashboard",
+      namespace: "arcade",
       publicHostnames: publicHostnames(),
       tailnetServices: platformModel.tailnetServices,
       tailnetDomain: platformModel.tailnet.domain,
@@ -177,7 +177,7 @@ describe("URL selection", () => {
       ingresses: [],
     });
     expect(selection.checks.map((check) => check.url)).toEqual([
-      "https://trmnl.sjer.red/",
+      "https://arcade.sjer.red/",
     ]);
   });
 });
@@ -190,7 +190,7 @@ function jobs(namespace: string): string[] {
 
 describe("probes of a namespace", () => {
   test("are those labelled with it and those targeting its public hostnames", () => {
-    expect(jobs("trmnl")).toEqual(["trmnl-internal", "trmnl-public"]);
+    expect(jobs("app")).toEqual(["app-internal", "app-public"]);
     expect(jobs("sites")).toEqual(["site-root", "site-docs"]);
     expect(jobs("starlight-karma-bot-prod")).toEqual([]);
   });

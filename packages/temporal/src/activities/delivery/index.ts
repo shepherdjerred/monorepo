@@ -32,7 +32,6 @@ import {
   failDeliveryForumBaseline,
 } from "./forum/operations.ts";
 import { dispatchDeliveryForumBaselines } from "./forum/dispatch.ts";
-import { applyDeliveryTrmnlPlugins } from "./trmnl.ts";
 import { listDeliveryReplications } from "./replication-dispatch.ts";
 import {
   failDeliveryPlatformRecovery,
@@ -73,7 +72,6 @@ export const deliveryActivities = {
   settleDeliveryModel,
   listDeliveryReplications,
   runDeliveryTestStage,
-  applyDeliveryTrmnlPlugins,
   failDeliveryPlatformRecovery,
   dispatchDeliveryPlatformRecoveries,
   qualifyDeliveryForumBundles,

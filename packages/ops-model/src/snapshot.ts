@@ -134,7 +134,7 @@ export const METRIC_UNITS = [
   "celsius",
 ] as const;
 
-/** A headline number shown on tiles, TRMNL, and digests. */
+/** A headline number shown on tiles and digests. */
 export const MetricSchema = z.strictObject({
   id: z
     .string()
