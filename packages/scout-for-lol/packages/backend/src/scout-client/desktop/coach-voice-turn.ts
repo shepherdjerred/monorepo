@@ -2,18 +2,12 @@ import {
   ExploreTurnRequestSchema,
   SCOUT_DESKTOP_VOICE_TURN,
   ScoutDesktopVoiceTurnEventSchema,
-  type DiscordAccountId,
   type ExploreActiveRun,
   type ExploreTurnRequest,
   type ScoutDesktopVoiceTrigger,
   type ScoutDesktopVoiceTurnErrorCode,
   type ScoutDesktopVoiceTurnEvent,
 } from "@scout-for-lol/data";
-import { isQuotaExhaustedError } from "@shepherdjerred/voice-assistant";
-import {
-  VOICE_TRANSCRIPTION_MODEL,
-  transcribeVoiceQuestion,
-} from "@shepherdjerred/voice-assistant/openai-audio.ts";
 import type { CoachTurnRecord } from "#src/coach/audit.ts";
 import type { CoachContextProjection } from "#src/coach/context-policy.ts";
 import {
@@ -21,20 +15,12 @@ import {
   type VoiceUtterance,
 } from "#src/coach/voice-turn.ts";
 import { prisma } from "#src/database/index.ts";
-import { subscribeDurableExploreRun } from "#src/explore/runs/durable-runs.ts";
+import { awaitExploreRunResult } from "#src/explore/runs/await-outcome.ts";
 import { exploreRunManager } from "#src/explore/runs/run-manager.ts";
 import { classifyExploreStartError } from "#src/explore/runs/start-refusal.ts";
-import { loadExploreRunResult } from "#src/explore/store.ts";
-import { createLogger } from "#src/logger.ts";
-import { voiceAudioRequestSignal } from "#src/voice-assistant/constants.ts";
+import { speakHeld, transcribeHeld } from "#src/lib/voice-audio-spend.ts";
 import type { DesktopExploreCaller } from "./auth.ts";
-import {
-  holdAudio,
-  pcmChunks,
-  releaseAudio,
-  settleAudio,
-  speakHeld,
-} from "./coach-speech.ts";
+import { pcmChunks } from "./coach-speech.ts";
 
 /**
  * One spoken coach turn after `coach-voice-routes.ts` admitted it: hear the
@@ -47,7 +33,6 @@ import {
  * turn with `budget_exhausted`.
  */
 
-const logger = createLogger("coach-voice-turns");
 const encoder = new TextEncoder();
 const MESSAGE_MAX_LENGTH = 500;
 
@@ -174,33 +159,21 @@ async function hearQuestion(
     emitVoiceError(stream, code, VOICE_MESSAGES[code]);
     return { ok: false, outcome: "refused" };
   };
-  const hold = await holdAudio(
-    input.caller.userId,
-    VOICE_TRANSCRIPTION_MODEL,
-    input.utterance.durationMs,
-  );
-  if (hold === null) return refuse("budget_exhausted");
-  let transcript: string;
-  try {
-    transcript = await transcribeVoiceQuestion({
-      apiKey: input.apiKey,
-      pcm16k: input.utterance.pcm16k,
-      signal: voiceAudioRequestSignal(input.signal),
-    });
-  } catch (error) {
-    await releaseAudio(hold);
-    if (input.signal.aborted) return { ok: false, outcome: null };
-    const budget = isQuotaExhaustedError(error);
-    logger.warn("Voice turn transcription failed", {
-      deviceId: input.caller.device.deviceId,
-      budget,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return refuse(budget ? "budget_exhausted" : "transcription_failed");
+  const heard = await transcribeHeld({
+    ownerId: input.caller.userId,
+    apiKey: input.apiKey,
+    pcm16k: input.utterance.pcm16k,
+    durationMs: input.utterance.durationMs,
+    deferSettle: true,
+    signal: input.signal,
+  });
+  if (!heard.ok) {
+    if (heard.reason === "aborted") return { ok: false, outcome: null };
+    return refuse(
+      heard.reason === "budget" ? "budget_exhausted" : "transcription_failed",
+    );
   }
-  const spend = (runId: string): Promise<void> =>
-    settleAudio(hold, runId, input.utterance.durationMs);
-  const proof = proveVoiceInitiation(transcript, input.trigger);
+  const proof = proveVoiceInitiation(heard.transcript, input.trigger);
   const turn = proof.ok
     ? ExploreTurnRequestSchema.safeParse({
         conversationId: input.conversationId,
@@ -209,7 +182,7 @@ async function hearQuestion(
       })
     : null;
   if (!proof.ok || turn?.success !== true || turn.data.question === null) {
-    await spend(globalThis.crypto.randomUUID());
+    await heard.settle();
     return refuse(proof.ok ? "empty_question" : proof.code);
   }
   return {
@@ -217,43 +190,8 @@ async function hearQuestion(
     request: turn.data,
     question: turn.data.question,
     wake: proof.wake,
-    spend,
+    spend: heard.settle,
   };
-}
-
-async function waitForOutcome(
-  runId: string,
-  userId: DiscordAccountId,
-  signal: AbortSignal,
-): Promise<Exclude<VoiceTurnOutcome, "refused"> | null> {
-  const deferred = Promise.withResolvers<Exclude<
-    VoiceTurnOutcome,
-    "refused"
-  > | null>();
-  // The worker may run in another process, so a local placeholder would never
-  // see completion; observe the persisted run row directly.
-  const unsubscribe = await subscribeDurableExploreRun(
-    prisma,
-    runId,
-    userId,
-    (event) => {
-      if (event.type === "done") deferred.resolve(event.outcome);
-    },
-  );
-  if (unsubscribe === null) {
-    throw new Error("A voice turn's own run could not be observed");
-  }
-  // The run keeps going when the player stops listening; only this wait ends.
-  const abandon = (): void => {
-    deferred.resolve(null);
-  };
-  signal.addEventListener("abort", abandon, { once: true });
-  try {
-    return await deferred.promise;
-  } finally {
-    signal.removeEventListener("abort", abandon);
-    unsubscribe();
-  }
 }
 
 /** Why a finished run did not succeed, as the voice stream names it. */
@@ -303,40 +241,32 @@ async function answerAloud(
   stream: VoiceStream,
   run: ExploreActiveRun,
 ): Promise<VoiceTurnOutcome | null> {
-  const outcome = await waitForOutcome(
-    run.runId,
-    input.caller.userId,
-    input.signal,
-  );
-  if (outcome === null) return null;
-  try {
-    if (outcome !== "succeeded") {
-      const code = await failureCode(run.runId);
-      emitVoiceError(stream, code, VOICE_MESSAGES[code]);
-      return outcome;
-    }
-    const result = await loadExploreRunResult(prisma, {
-      runId: run.runId,
-      conversationId: run.conversationId,
-      userId: input.caller.userId,
-    });
-    if (result === null) {
-      throw new Error("A succeeded voice turn has no saved answer");
-    }
-    if (result.spokenContent === null) {
-      throw new Error("A succeeded voice turn has no spoken answer");
-    }
-    stream.emit({
-      type: "answer",
-      messageId: result.answer.id,
-      text: result.answer.content,
-      spokenText: result.spokenContent,
-    });
-    await speak(input, stream, run.runId, result.spokenContent);
-    return outcome;
-  } finally {
-    exploreRunManager.settleDurablePlaceholder(run.runId, outcome);
+  const awaited = await awaitExploreRunResult({
+    runId: run.runId,
+    conversationId: run.conversationId,
+    userId: input.caller.userId,
+    signal: input.signal,
+  });
+  if (awaited.aborted) return null;
+  if (awaited.outcome !== "succeeded") {
+    const code = await failureCode(run.runId);
+    emitVoiceError(stream, code, VOICE_MESSAGES[code]);
+    return awaited.outcome;
   }
+  if (awaited.result === null) {
+    throw new Error("A succeeded voice turn has no saved answer");
+  }
+  if (awaited.result.spokenContent === null) {
+    throw new Error("A succeeded voice turn has no spoken answer");
+  }
+  stream.emit({
+    type: "answer",
+    messageId: awaited.result.answer.id,
+    text: awaited.result.answer.content,
+    spokenText: awaited.result.spokenContent,
+  });
+  await speak(input, stream, run.runId, awaited.result.spokenContent);
+  return awaited.outcome;
 }
 
 /**

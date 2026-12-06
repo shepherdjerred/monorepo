@@ -2072,14 +2072,6 @@
       "clones": 2,
       "tokens": 158
     },
-    "packages/scout-for-lol/packages/backend/src/explore/http/http-auth.ts|packages/scout-for-lol/packages/backend/src/reports/ai/http-route.ts": {
-      "clones": 1,
-      "tokens": 190
-    },
-    "packages/scout-for-lol/packages/backend/src/explore/http/http-auth.ts|packages/scout-for-lol/packages/backend/src/trpc/trpc.ts": {
-      "clones": 1,
-      "tokens": 81
-    },
     "packages/scout-for-lol/packages/backend/src/league/competition/analysis.integration.test.ts|packages/scout-for-lol/packages/backend/src/league/competition/analysis.integration.test.ts": {
       "clones": 1,
       "tokens": 85

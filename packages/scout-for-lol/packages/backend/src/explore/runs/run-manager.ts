@@ -1,15 +1,11 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import {
   EXPLORE_TIMEOUT_MS,
-  type CoachGameContext,
   type DiscordAccountId,
-  type DiscordChannelId,
   type ExploreActiveRun,
   type ExploreRunOutcome,
   type ExploreTurnRequest,
 } from "@scout-for-lol/data";
-import type { ExploreSurface } from "#src/explore/surface.ts";
-import type { CoachTurnRecord } from "#src/coach/audit.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import { streamExploreAgent } from "#src/explore/agent.ts";
 import {
@@ -32,6 +28,7 @@ import {
   requestDurableExploreStop,
   subscribeDurableExploreRun,
   waitForDurableExploreRun,
+  type startReservedDurableExploreRun,
 } from "#src/explore/runs/durable-runs.ts";
 import {
   attachEvents,
@@ -49,10 +46,12 @@ import {
 import type {
   ActiveRun,
   ExploreAgentRunner,
+  ExploreRunManagerDependencies,
   ExploreRunProgress,
+  ExploreStartContext,
+  RehydrateTemporalRunInput,
   RunTermination,
   Subscriber,
-  StartedTurn,
   TerminalRun,
 } from "#src/explore/runs/run-manager-types.ts";
 import { recordExploreEvent } from "#src/explore/runs/run-events.ts";
@@ -80,6 +79,7 @@ export class ExploreRunManager {
   readonly #runAgent: ExploreAgentRunner;
   readonly #timeoutMs: number;
   readonly #inlineExecutionForTests: boolean;
+  readonly #startDurableRun: typeof startReservedDurableExploreRun | undefined;
   readonly #runs = new Map<string, ActiveRun>();
   readonly #conversationRuns = new Map<string, string>();
   readonly #startingConversations = new Map<string, Promise<null>>();
@@ -87,35 +87,27 @@ export class ExploreRunManager {
   readonly #terminalRuns = new Map<string, TerminalRun>();
   #acceptingRuns = true;
 
-  constructor(dependencies?: {
-    client?: ExtendedPrismaClient;
-    runAgent?: ExploreAgentRunner;
-    timeoutMs?: number;
-    inlineExecutionForTests?: boolean;
-  }) {
-    const resolved = dependencies ?? {};
-    this.#client = resolved.client ?? prisma;
-    this.#runAgent = resolved.runAgent ?? streamExploreAgent;
-    this.#timeoutMs = resolved.timeoutMs ?? EXPLORE_TIMEOUT_MS;
-    this.#inlineExecutionForTests = resolved.inlineExecutionForTests ?? false;
+  constructor(dependencies: ExploreRunManagerDependencies = {}) {
+    this.#client = dependencies.client ?? prisma;
+    this.#runAgent = dependencies.runAgent ?? streamExploreAgent;
+    this.#timeoutMs = dependencies.timeoutMs ?? EXPLORE_TIMEOUT_MS;
+    this.#inlineExecutionForTests =
+      dependencies.inlineExecutionForTests ?? false;
+    this.#startDurableRun = dependencies.startDurableRun;
   }
 
   async start(
     identity: ExploreRateLimitIdentity,
     request: ExploreTurnRequest,
     guildIds: DiscordGuildId[],
-    context?: {
-      surface: ExploreSurface;
-      originChannelId?: DiscordChannelId | undefined;
-      /**
-       * A coach turn's audit record. Its projected context reaches the agent,
-       * and its row is written in the transaction that reserves the run.
-       */
-      coach?: CoachTurnRecord | undefined;
-    },
+    context?: ExploreStartContext,
   ): Promise<ExploreActiveRun> {
     this.#assertAcceptingRuns();
-    const resolvedContext = context ?? { surface: "web" };
+    const {
+      surface,
+      originChannelId = null,
+      coach = null,
+    } = context ?? { surface: "web" };
     const conversationId =
       request.conversationId ?? globalThis.crypto.randomUUID();
     if (
@@ -158,9 +150,9 @@ export class ExploreRunManager {
         conversationId,
         ticket,
         inlineExecutionForTests: this.#inlineExecutionForTests,
-        surface: resolvedContext.surface,
-        originChannelId: resolvedContext.originChannelId ?? null,
-        coach: resolvedContext.coach ?? null,
+        surface,
+        originChannelId,
+        coach,
         assertAcceptingRuns: () => {
           this.#assertAcceptingRuns();
         },
@@ -190,6 +182,9 @@ export class ExploreRunManager {
             "Temporal is unavailable. Try again after it reconnects.",
             { cause: error },
           ),
+        ...(this.#startDurableRun === undefined
+          ? {}
+          : { startDurableRun: this.#startDurableRun }),
       });
     } catch (error) {
       ticket.finish();
@@ -273,15 +268,7 @@ export class ExploreRunManager {
     if (run !== undefined) this.#abort(run, "stop", message);
   }
 
-  async rehydrateTemporalRun(input: {
-    summary: ExploreActiveRun;
-    identity: ExploreRateLimitIdentity;
-    guildIds: DiscordGuildId[];
-    started: StartedTurn;
-    surface: ExploreSurface;
-    originChannelId: DiscordChannelId | null;
-    coach: CoachGameContext | null;
-  }): Promise<void> {
+  async rehydrateTemporalRun(input: RehydrateTemporalRunInput): Promise<void> {
     if (this.#runs.has(input.summary.runId)) return;
     const existingRunId = this.#conversationRuns.get(
       input.summary.conversationId,

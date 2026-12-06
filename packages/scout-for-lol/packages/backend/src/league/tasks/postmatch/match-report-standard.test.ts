@@ -29,11 +29,7 @@ vi.mock("./match-data-fetcher.ts", () => ({
   fetchMatchTimeline: mocks.fetchMatchTimeline,
 }));
 
-const {
-  fetchTimelineForDare,
-  fetchTimelineForDuelProgression,
-  fetchTimelineForProgression,
-} = await import("./match-report-standard.ts");
+const { fetchPostmatchTimeline } = await import("./match-report-standard.ts");
 
 const fixtureUrl = new URL(
   "../../../../../../testdata/rift.json",
@@ -85,10 +81,20 @@ describe("required progression timelines", () => {
     const matchId = fixture.match.metadata.matchId;
 
     await expect(
-      fetchTimelineForProgression(fixture.match, matchId, fixture.players),
+      fetchPostmatchTimeline(
+        fixture.match,
+        matchId,
+        fixture.players,
+        "required",
+      ),
     ).rejects.toThrow("match processing must retry");
     await expect(
-      fetchTimelineForDuelProgression(fixture.match, matchId, fixture.players),
+      fetchPostmatchTimeline(
+        fixture.match,
+        matchId,
+        fixture.players,
+        "required_if_available",
+      ),
     ).resolves.toBeUndefined();
   });
 });
@@ -106,7 +112,12 @@ describe("timelines for client-sourced matches", () => {
     const matchId = fixture.match.metadata.matchId;
 
     await expect(
-      fetchTimelineForDare(fixture.match, matchId, fixture.players),
+      fetchPostmatchTimeline(
+        fixture.match,
+        matchId,
+        fixture.players,
+        "required",
+      ),
     ).resolves.toBe(clientTimeline);
     expect(mocks.record).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -123,7 +134,12 @@ describe("timelines for client-sourced matches", () => {
     const matchId = fixture.match.metadata.matchId;
 
     await expect(
-      fetchTimelineForProgression(fixture.match, matchId, fixture.players),
+      fetchPostmatchTimeline(
+        fixture.match,
+        matchId,
+        fixture.players,
+        "required",
+      ),
     ).rejects.toThrow("Timeline lake staging failed");
     expect(mocks.record).not.toHaveBeenCalled();
     expect(mocks.fetchMatchTimeline).not.toHaveBeenCalled();
