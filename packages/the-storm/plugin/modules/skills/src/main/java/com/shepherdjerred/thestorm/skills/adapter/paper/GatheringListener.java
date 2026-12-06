@@ -179,7 +179,7 @@ final class GatheringListener implements Listener {
                 || "archaeology_surge".equals(active.id()));
     TreasureTable.rollExcavation(level, boosted, runtime.context().random())
         .ifPresent(drop -> {
-          var item = TreasureMaterializer.materialize(drop, runtime.context().random());
+          var item = runtime.treasureMaterializer().materialize(drop, runtime.context().random());
           snap.block().getWorld().dropItemNaturally(snap.block().getLocation(), item);
         });
   }
@@ -349,7 +349,7 @@ final class GatheringListener implements Listener {
       }
       TreasureTable.rollFishing(level, boosted, runtime.context().random())
           .ifPresent(drop -> {
-            var item = TreasureMaterializer.materialize(drop, runtime.context().random());
+            var item = runtime.treasureMaterializer().materialize(drop, runtime.context().random());
             caught.getWorld().dropItemNaturally(caught.getLocation(), item);
           });
     }

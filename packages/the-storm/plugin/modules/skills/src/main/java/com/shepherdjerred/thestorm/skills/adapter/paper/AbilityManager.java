@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
 import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
+import com.shepherdjerred.thestorm.skills.domain.SkillCategory;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumMap;
@@ -119,6 +120,11 @@ public final class AbilityManager implements Listener {
   /** Arms {@code skill}'s effective active ability for a 3-second window. */
   public boolean arm(Player player, Skill skill) {
     if (!runtime.survival(player)) {
+      return false;
+    }
+    if (runtime.inArena(player)
+        && skill.category() != SkillCategory.COMBAT
+        && skill != Skill.ACROBATICS) {
       return false;
     }
     var id = player.getUniqueId();
