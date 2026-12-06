@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.boss.AbilityClock;
 import com.shepherdjerred.thestorm.arena.domain.boss.BossTactics;
 import com.shepherdjerred.thestorm.arena.domain.boss.HeartState;
@@ -111,7 +112,7 @@ final class BossFight {
       clock =
           AbilityClock.start(
               BossTactics.abilities(order.boss().abilities(), order.players(), true), now);
-      fighters.forEach(player -> Texts.info(player, name() + " is enraged! Spells come faster."));
+      fighters.forEach(player -> Texts.info(player, ArenaCopy.bossEnraged(name())));
     }
     var fired = clock.fire(now);
     clock = fired.clock();
@@ -131,8 +132,9 @@ final class BossFight {
     } else if (!queued.isEmpty()) {
       var ability = queued.removeFirst();
       cast = Optional.of(new Cast(ability, Places.point(entity.getLocation()), now.plusSeconds(2)));
-      fighters.forEach(
-          player -> Texts.info(player, name() + ": " + BossTactics.warning(ability.type())));
+      fighters.forEach(player ->
+          Texts.info(
+              player, ArenaCopy.bossWarningLine(name(), BossTactics.warning(ability.type()))));
       mark(cast.orElseThrow());
     }
   }

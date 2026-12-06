@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwfbots.domain.chat;
 
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import com.shepherdjerred.thestorm.rwfbots.domain.chat.ExpandedChatLines.HumanIntent;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Lines;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Lines.Moment;
@@ -233,7 +234,11 @@ public final class ChatDirector {
     }
     var member = botMember.orElseThrow();
     var bot = member.bot().orElseThrow();
-    var humanName = scene.member(reunion.human()).map(ChatScene.Member::name).orElse("friend");
+    var humanName =
+        scene
+            .member(reunion.human())
+            .map(ChatScene.Member::name)
+            .orElseGet(RwfbotsCopy::chatDefaultHuman);
     var kind = reunion.sameTeam() ? BondLines.Kind.ALLY_REUNION : BondLines.Kind.ENEMY_REUNION;
     var prompt =
         new BondLines.Prompt(
@@ -267,7 +272,11 @@ public final class ChatDirector {
       return List.of();
     }
     var bot = member.bot().orElseThrow();
-    var humanName = scene.member(event.human()).map(ChatScene.Member::name).orElse("friend");
+    var humanName =
+        scene
+            .member(event.human())
+            .map(ChatScene.Member::name)
+            .orElseGet(RwfbotsCopy::chatDefaultHuman);
     var prompt =
         new BondLines.Prompt(
             event.kind(),
@@ -388,7 +397,11 @@ public final class ChatDirector {
     if (intent == HumanIntent.OTHER) {
       return inLobby ? speak(replies(scene, said.human(), Moment.LOBBY), false, now) : List.of();
     }
-    var humanName = scene.member(said.human()).map(ChatScene.Member::name).orElse("friend");
+    var humanName =
+        scene
+            .member(said.human())
+            .map(ChatScene.Member::name)
+            .orElseGet(RwfbotsCopy::chatDefaultHuman);
     return replyToIntent(new IntentReply(said, intent, humanName), scene, now);
   }
 
@@ -416,7 +429,11 @@ public final class ChatDirector {
     }
     var speaker = pickBot(eligible, said.bondedBots());
     var bot = speaker.bot().orElseThrow();
-    var humanName = scene.member(said.human()).map(ChatScene.Member::name).orElse("friend");
+    var humanName =
+        scene
+            .member(said.human())
+            .map(ChatScene.Member::name)
+            .orElseGet(RwfbotsCopy::chatDefaultHuman);
     var bonded = said.bondedBots().contains(speaker.uuid());
     var context = new ExpandedChatLines.ReplyContext(HumanIntent.DIRECT_MENTION, humanName, bonded);
     var moment =

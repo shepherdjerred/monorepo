@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import java.util.UUID;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -30,8 +31,7 @@ final class StreakMenuListener implements Listener {
       menu.selection()
           .ifPresentOrElse(
               loadout -> runner.streakPicker().select(player, loadout),
-              () ->
-                  Texts.error(player, "Choose three rewards at different kill thresholds first."));
+              () -> Texts.error(player, RwfCopy.killstreakMenuChooseThree()));
     } else if (slot == StreakMenu.BACK) {
       var matchId = runner.match().matchId();
       context.scheduler().runOnMainThread(() -> back(player, matchId));

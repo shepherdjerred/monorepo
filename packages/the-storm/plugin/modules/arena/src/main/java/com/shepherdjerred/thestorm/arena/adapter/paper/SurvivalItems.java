@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalClass;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
@@ -157,7 +158,7 @@ final class SurvivalItems {
     if (slot.isPresent()) {
       var previous = player.getInventory().getItem(slot.orElseThrow());
       if (!previous.isEmpty() && !bank.fits(player.getUniqueId(), java.util.List.of(previous))) {
-        Texts.error(player, "Make room in your locker for the old armor.");
+        Texts.error(player, ArenaCopy.survivalItemArmorLockerFull());
         return false;
       }
     }
@@ -170,7 +171,7 @@ final class SurvivalItems {
       player.getInventory().setItem(slot.orElseThrow(), output);
     } else if (!deliver(player, java.util.List.of(output))) {
       refund(player, payment.orElseThrow());
-      Texts.error(player, "Make room in your inventory or private locker.");
+      Texts.error(player, ArenaCopy.survivalItemInventoryOrLockerFull());
       return false;
     }
     commit(payment.orElseThrow());
@@ -300,10 +301,11 @@ final class SurvivalItems {
     keys.gear(compass, "survival_ability");
     compass.editMeta(meta -> {
       meta.setEnchantmentGlintOverride(true);
-      meta.displayName(net.kyori.adventure.text.Component.text("Class ability · Right-click"));
+      meta.displayName(
+          net.kyori.adventure.text.Component.text(ArenaCopy.survivalItemAbilityCompassName()));
       meta.lore(
           java.util.List.of(
-              net.kyori.adventure.text.Component.text("Sneak + right-click: class upgrades")));
+              net.kyori.adventure.text.Component.text(ArenaCopy.survivalItemAbilityCompassLore())));
     });
     player.getInventory().setItem(8, compass);
   }
@@ -312,7 +314,7 @@ final class SurvivalItems {
   boolean deliver(Player player, java.util.List<ItemStack> bundle) {
     if (deliverInventory(player, bundle)) return true;
     if (bundle.stream().allMatch(this::storable) && bank.store(player.getUniqueId(), bundle)) {
-      Texts.info(player, "Sent to your bank locker.");
+      Texts.info(player, ArenaCopy.survivalItemSentToLocker());
       return true;
     }
     return false;
@@ -455,17 +457,18 @@ final class SurvivalItems {
     item.editMeta(meta -> {
       meta.displayName(
           net.kyori.adventure.text.Component.text(
-              title
-                  + suffix
-                  + " · "
-                  + effect
+              ArenaCopy.survivalItemGearDisplayName(
+                  title,
+                  suffix,
+                  effect
                       .map(SurvivalContent.LegendaryReward::name)
-                      .orElseGet(() -> name(item.getType())),
+                      .orElseGet(() -> name(item.getType()))),
               color));
       var lore = new java.util.ArrayList<net.kyori.adventure.text.Component>();
       lore.add(
           net.kyori.adventure.text.Component.text(
-              "Rarity: " + title + " · Augmentation: " + (level == 0 ? "None" : suffix.trim())));
+              ArenaCopy.survivalItemGearLore(
+                  title, level == 0 ? ArenaCopy.survivalItemAugmentationNone() : suffix.trim())));
       effect.ifPresent(
           value -> lore.add(net.kyori.adventure.text.Component.text(value.description())));
       meta.lore(lore);
@@ -497,11 +500,11 @@ final class SurvivalItems {
     var reward = stack(material, amount);
     if (supply(reward) && !inventoryFits(player, java.util.List.of(reward))) {
       bank.supplies().deposit(material.name(), amount);
-      Texts.info(player, "+" + amount + " " + name(material) + " to the team bank.");
+      Texts.info(player, ArenaCopy.survivalItemBankedSupply(amount, name(material)));
       return true;
     }
     if (!fits(player, material, amount)) {
-      Texts.error(player, "Make room in your inventory first.");
+      Texts.error(player, ArenaCopy.survivalItemMakeRoomInventory());
       feedback.play(player, SurvivalFeedback.Cue.FAILURE);
       return false;
     }
@@ -522,11 +525,10 @@ final class SurvivalItems {
     if (sources.isEmpty()) {
       Texts.error(
           player,
-          "Need "
-              + price.entrySet().stream()
+          ArenaCopy.survivalItemNeedPrice(
+              price.entrySet().stream()
                   .map(e -> e.getValue() + " " + name(material(e.getKey())))
-                  .collect(java.util.stream.Collectors.joining(", "))
-              + ".");
+                  .collect(java.util.stream.Collectors.joining(", "))));
       feedback.play(player, SurvivalFeedback.Cue.FAILURE);
       return java.util.Optional.empty();
     }

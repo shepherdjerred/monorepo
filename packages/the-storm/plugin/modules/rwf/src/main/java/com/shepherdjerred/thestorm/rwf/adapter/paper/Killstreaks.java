@@ -5,6 +5,7 @@ package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.rwf.app.ActionRefusal;
 import com.shepherdjerred.thestorm.rwf.app.JoinGate;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.kits.Ghost;
 import com.shepherdjerred.thestorm.rwf.domain.ability.kits.Wraith;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
@@ -161,7 +162,7 @@ final class Killstreaks {
   private void give(Player player, Killstreak.Earned earned) {
     player.sendMessage(
         Component.text(
-            "Killstreak of " + earned.kills() + "! Given " + earned.streak().title() + "!",
+            RwfCopy.killstreakEarned(earned.kills(), earned.streak().title()),
             NamedTextColor.BLUE));
     var item = item(earned.streak());
     var hiding =
@@ -418,7 +419,7 @@ final class Killstreaks {
       case SUPPLY_CRATE -> crates.land(player, drop.owner(), team, block);
       case WOLVES -> {
         summons.dogs(player, drop.owner(), team, block.getLocation().add(0.5, 0, 0.5));
-        player.sendMessage(Component.text("Attack dogs have arrived!", NamedTextColor.BLUE));
+        player.sendMessage(Component.text(RwfCopy.killstreakWolvesArrived(), NamedTextColor.BLUE));
       }
       case IRON_GOLEM ->
           summons.golem(player, drop.owner(), team, block.getLocation().add(0.5, 0, 0.5));
@@ -457,7 +458,7 @@ final class Killstreaks {
   private void track(Player player, Combatant self) {
     var target = nearestEnemy(player, self);
     if (target.isEmpty()) {
-      player.sendMessage(Component.text("No targets found!", NamedTextColor.RED));
+      player.sendMessage(Component.text(RwfCopy.killstreakCompassNoTargets(), NamedTextColor.RED));
       return;
     }
     var closest = target.orElseThrow().player();
@@ -469,8 +470,7 @@ final class Killstreaks {
           Delivery.COMPASS_VOLUME,
           Delivery.COMPASS_PITCH);
       closest.sendMessage(
-          Component.text(
-              player.getName() + " has found you with their compass", NamedTextColor.RED));
+          Component.text(RwfCopy.killstreakCompassFoundYou(player.getName()), NamedTextColor.RED));
     }
     var ghost = found.kit().filter(Set.of(Ghost.ID, Wraith.ID)::contains).isPresent();
     var at = Places.at(closest);
@@ -478,15 +478,12 @@ final class Killstreaks {
       at.add(stray[0], stray[1], stray[2]);
     }
     if (ready("message:" + player.getUniqueId(), Delivery.COMPASS_MESSAGE)) {
+      var distance = (int) Places.at(player).distance(at);
       player.sendMessage(
           Component.text(
-              "Tracking player "
-                  + closest.getName()
-                  + ", they're "
-                  + (ghost ? "maybe " : "")
-                  + (int) Places.at(player).distance(at)
-                  + " blocks away"
-                  + (ghost ? "??" : "."),
+              ghost
+                  ? RwfCopy.killstreakCompassTrackingGhost(closest.getName(), distance)
+                  : RwfCopy.killstreakCompassTracking(closest.getName(), distance),
               NamedTextColor.RED));
     }
     player.setCompassTarget(at);

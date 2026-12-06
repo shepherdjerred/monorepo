@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.rwf.app.RwfFeatures;
 import com.shepherdjerred.thestorm.rwf.app.map.MapRotation;
 import com.shepherdjerred.thestorm.rwf.app.store.MatchStats;
 import com.shepherdjerred.thestorm.rwf.app.store.MatchStore;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Motion;
 import com.shepherdjerred.thestorm.rwf.domain.ability.kits.Medic;
 import com.shepherdjerred.thestorm.rwf.domain.combat.AttackType;
@@ -1533,7 +1534,7 @@ final class MatchRunner implements MatchView, MatchEvents {
   /** {@code player} right-clicked podium {@code index}: a vote for the map on it. */
   Optional<String> voteAt(Player player, int index) {
     if (!features.matchFlow()) {
-      return Optional.of("Map voting is not open yet.");
+      return Optional.of(RwfCopy.commandVoteNotOpen());
     }
     var candidates = match.ballot().map(Ballot::candidates).orElseGet(List::of);
     if (index >= candidates.size()) {
@@ -1810,14 +1811,9 @@ final class MatchRunner implements MatchView, MatchEvents {
                 chat.entered(player.getUniqueId());
               }
               parts.hud().show(player);
-              Texts.info(
-                  player,
-                  "Right-click the nether star to choose a kit (or /rwf kit <id>); leave with the"
-                      + " red dye or /rwf leave.");
+              Texts.info(player, RwfCopy.lobbyJoinHint());
               if (visits.enabled()) {
-                Texts.info(
-                    player,
-                    "Use the map in slot 6 or /rwf maps to visit candidates, fly and vote.");
+                Texts.info(player, RwfCopy.lobbyVisitHint());
               }
               if (parts.recordings().enabled()) {
                 Texts.info(player, Texts.RECORDING_DISCLOSURE);

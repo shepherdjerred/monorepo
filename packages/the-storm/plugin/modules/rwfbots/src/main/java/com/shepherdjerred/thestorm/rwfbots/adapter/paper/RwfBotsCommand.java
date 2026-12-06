@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.rwfbots.app.Governor;
 import com.shepherdjerred.thestorm.rwfbots.app.LoadTelemetry;
 import com.shepherdjerred.thestorm.rwfbots.app.ThinkLoop;
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.CombatantId;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -31,7 +32,7 @@ public final class RwfBotsCommand {
 
   public static final String PERMISSION = "thestorm.rwfbots.admin";
 
-  static final String LABEL = "RWFBOTS";
+  static final String LABEL = RwfbotsCopy.adminLabel();
 
   private static final int OK = Command.SINGLE_SUCCESS;
 
@@ -42,7 +43,7 @@ public final class RwfBotsCommand {
   private final SlotOverlay overlay;
   private final BondRuntime bonds;
   private final Permission permission =
-      new Permission(PERMISSION, "Inspect the Search and Destroy bots", PermissionDefault.OP);
+      new Permission(PERMISSION, RwfbotsCopy.adminPermissionDescription(), PermissionDefault.OP);
 
   /**
    * What the command reads and draws with.
@@ -72,7 +73,7 @@ public final class RwfBotsCommand {
   }
 
   public void register(Commands commands) {
-    commands.register(tree(), "Search and Destroy bot diagnostics: /rwfbots debug");
+    commands.register(tree(), RwfbotsCopy.adminCommandDescription());
   }
 
   public void registerPermission(PluginManager manager) {
@@ -121,16 +122,13 @@ public final class RwfBotsCommand {
     var stats = loop.stats();
     info(
         to,
-        String.format(
-            Locale.ROOT,
-            "governor level %d; think p95 %.2f ms (last %.2f ms, %d jobs); staleness p95 %.1f"
-                + " ticks; bot sections p95 %.2f ms; tick %d",
+        RwfbotsCopy.adminOverviewGovernor(
             governor.level(),
-            stats.percentileMillis(0.95),
-            stats.lastMillis(),
+            fmt2(stats.percentileMillis(0.95)),
+            fmt2(stats.lastMillis()),
             stats.count(),
-            ticker.stalenessP95(),
-            ticker.sectionP95Millis(),
+            fmt1(ticker.stalenessP95()),
+            fmt2(ticker.sectionP95Millis()),
             ticker.tick()));
     var board = loop.board();
     load(to);
@@ -143,18 +141,14 @@ public final class RwfBotsCommand {
     var maximum = ages.length == 0 ? 0 : ages[ages.length - 1];
     info(
         to,
-        String.format(
-            Locale.ROOT,
-            "perception age p95 %d ticks; max %d ticks; pending %d; living %d",
+        RwfbotsCopy.adminOverviewPerception(
             p95,
             maximum,
             board.perceptions().values().stream().filter(age -> age.pending()).count(),
             ages.length));
     info(
         to,
-        String.format(
-            Locale.ROOT,
-            "board tick %d: %d thoughts, %d perceived, %d thought, %d deferred",
+        RwfbotsCopy.adminOverviewBoard(
             board.tick(),
             board.thoughts().size(),
             board.perceived(),
@@ -162,7 +156,7 @@ public final class RwfBotsCommand {
             board.deferred()));
     var bots = roster.live();
     if (bots.isEmpty()) {
-      info(to, "no bots in the match");
+      info(to, RwfbotsCopy.adminOverviewNoBots());
       return OK;
     }
     for (var bot : bots) {
@@ -178,9 +172,7 @@ public final class RwfBotsCommand {
   private int load(Audience to, LoadTelemetry.Sample measured) {
     info(
         to,
-        String.format(
-            Locale.ROOT,
-            "load observations %d; age p95 %d; age max %d; pending max %d; lag p95 %d; governor max %d; overruns %d; think max %.2f ms; heap peak %d bytes; heap limit %d bytes",
+        RwfbotsCopy.adminLoadSample(
             measured.observations(),
             measured.ageP95(),
             measured.ageMax(),
@@ -188,7 +180,7 @@ public final class RwfBotsCommand {
             measured.lagP95(),
             measured.governorMax(),
             measured.overruns(),
-            loop.stats().maximumMillis(),
+            fmt2(loop.stats().maximumMillis()),
             measured.heapPeak(),
             measured.heapLimit()));
     return OK;
@@ -196,7 +188,7 @@ public final class RwfBotsCommand {
 
   private int reset(Audience to) {
     ticker.resetLoadTelemetry();
-    info(to, "load telemetry reset");
+    info(to, RwfbotsCopy.adminLoadReset());
     return OK;
   }
 
@@ -211,9 +203,7 @@ public final class RwfBotsCommand {
     var metrics = ticker.learningMetrics();
     info(
         to,
-        String.format(
-            Locale.ROOT,
-            "learning %s; applied %d; unavailable %d; authored-only %d; pending ticks %d; flag outages %d; model load rejects %d",
+        RwfbotsCopy.adminLearningSummary(
             metrics.state(),
             metrics.applied(),
             metrics.unavailable(),
@@ -226,9 +216,7 @@ public final class RwfBotsCommand {
         .ifPresent(inference ->
             info(
                 to,
-                String.format(
-                    Locale.ROOT,
-                    "inference submitted %d; skipped %d; rejected %d; deadline met %d; missed %d; expired %d; context drops %d; resets %d; max batch %d",
+                RwfbotsCopy.adminLearningInference(
                     inference.submitted(),
                     inference.skipped(),
                     inference.rejected(),
@@ -245,7 +233,7 @@ public final class RwfBotsCommand {
   private int slots(CommandSender sender) {
     var plans = loop.board().plans();
     if (plans.isEmpty()) {
-      info(sender, "no team has been dealt slots yet");
+      info(sender, RwfbotsCopy.adminSlotsEmpty());
       return OK;
     }
     var names = new HashMap<CombatantId, String>();
@@ -258,14 +246,14 @@ public final class RwfBotsCommand {
           var plan = entry.getValue();
           info(
               sender,
-              String.format(
-                  Locale.ROOT,
-                  "%s: %s, objective %s, %d lanes, push %.2f, dealt at tick %d",
+              RwfbotsCopy.adminSlotsTeam(
                   entry.getKey().value(),
                   plan.strategy().map(Object::toString).orElse("-"),
-                  plan.objective().map(Object::toString).orElse("none"),
+                  plan.objective()
+                      .map(Object::toString)
+                      .orElseGet(RwfbotsCopy::adminSlotsObjectiveNone),
                   plan.lanes().size(),
-                  plan.push(),
+                  fmt2(plan.push()),
                   plan.dealtTick()));
           plan.assignment().entrySet().stream()
               .sorted(Map.Entry.comparingByValue())
@@ -273,21 +261,19 @@ public final class RwfBotsCommand {
                 var slot = plan.slot(held.getValue()).orElseThrow();
                 info(
                     sender,
-                    String.format(
-                        Locale.ROOT,
-                        "  %s holds %s (%s) at %.0f %.0f %.0f, lane %d",
+                    RwfbotsCopy.adminSlotsHolder(
                         names.getOrDefault(held.getKey(), held.getKey().toString()),
                         slot.key(),
                         slot.role().name().toLowerCase(Locale.ROOT),
-                        slot.pos().x(),
-                        slot.pos().y(),
-                        slot.pos().z(),
+                        fmt0(slot.pos().x()),
+                        fmt0(slot.pos().y()),
+                        fmt0(slot.pos().z()),
                         slot.lane()));
               });
         });
     if (sender instanceof Player player) {
       overlay.show(player);
-      info(sender, "drawing slots (rings) and routes (trails) for 10 s");
+      info(sender, RwfbotsCopy.adminSlotsDrawing());
     }
     return OK;
   }
@@ -295,36 +281,31 @@ public final class RwfBotsCommand {
   private int bot(Audience to, String name) {
     var found = roster.live().stream().filter(bot -> bot.name().equalsIgnoreCase(name)).findFirst();
     if (found.isEmpty()) {
-      to.sendMessage(HouseStyle.error(LABEL, Component.text("no bot named " + name)));
+      to.sendMessage(HouseStyle.error(LABEL, Component.text(RwfbotsCopy.adminBotNotFound(name))));
       return 0;
     }
     var bot = found.orElseThrow();
     info(to, line(bot));
     var profile = bot.profile();
     if (profile.isEmpty()) {
-      info(to, "not in a live match");
+      info(to, RwfbotsCopy.adminBotNotInMatch());
       return OK;
     }
     var id = profile.orElseThrow().id();
     var thought = loop.board().of(id);
     info(
         to,
-        String.format(
-            Locale.ROOT,
-            "epoch %d; levers: reaction %.0f ms, aim %.2f deg, cps %.1f, awareness %.0f",
+        RwfbotsCopy.adminBotLevers(
             loop.epoch(id),
-            profile.orElseThrow().levers().reactionMs(),
-            profile.orElseThrow().levers().aimErrorDeg(),
-            profile.orElseThrow().levers().cps(),
-            profile.orElseThrow().levers().awarenessRadius()));
+            fmt0(profile.orElseThrow().levers().reactionMs()),
+            fmt2(profile.orElseThrow().levers().aimErrorDeg()),
+            fmt1(profile.orElseThrow().levers().cps()),
+            fmt0(profile.orElseThrow().levers().awarenessRadius())));
     info(
         to,
         thought
             .map(t ->
-                String.format(
-                    Locale.ROOT,
-                    "decision from tick %d (life %d): %s, target %s, %d waypoints, bomb %s,"
-                        + " sees %d",
+                RwfbotsCopy.adminBotDecision(
                     t.decision().snapshotTick(),
                     t.lifeEpoch(),
                     t.decision().option(),
@@ -332,36 +313,48 @@ public final class RwfBotsCommand {
                     t.decision().waypoints().size(),
                     t.decision().bomb().map(Object::toString).orElse("-"),
                     t.percept().visible().size()))
-            .orElse("no thought on the board yet"));
+            .orElseGet(RwfbotsCopy::adminBotNoThought));
     info(
         to,
-        "refusals " + bot.refusals() + bot.lastRefusal().map(r -> " (last " + r + ")").orElse(""));
+        RwfbotsCopy.adminBotRefusals(
+            bot.refusals(), bot.lastRefusal().map(RwfbotsCopy::adminBotRefusalLast).orElse("")));
     info(
         to,
-        "movement recoveries "
-            + bot.movementRecoveries()
-            + bot.lastMovementProblem()
-                .map(reason -> "; last " + reason + " at tick " + bot.lastMovementProblemTick())
-                .orElse(""));
+        RwfbotsCopy.adminBotMovementRecoveries(
+            bot.movementRecoveries(),
+            bot.lastMovementProblem()
+                .map(reason ->
+                    RwfbotsCopy.adminBotMovementProblemLast(reason, bot.lastMovementProblemTick()))
+                .orElse("")));
     return OK;
   }
 
   private static String line(BotBody bot) {
     var kit = bot.drafted().kit().name().toLowerCase(Locale.ROOT);
     var team = bot.profile().map(p -> p.team().value()).orElse("-");
-    return String.format(
-        Locale.ROOT,
-        "%s [%s, %s] plan %s (age %d ticks) skill %.2f; movement problems this life %s%s",
+    return RwfbotsCopy.adminBotLine(
         bot.name(),
         team,
         kit,
         bot.planLabel(),
         bot.decisionAge(),
-        bot.drafted().personality().skill(),
+        fmt2(bot.drafted().personality().skill()),
         new java.util.TreeMap<>(bot.movementProblemsThisLife()),
         bot.lastStuck()
-            .map(state -> "; last stuck at tick " + bot.lastStuckTick() + ": " + state)
+            .map(state -> RwfbotsCopy.adminBotLastStuck(bot.lastStuckTick(), state))
             .orElse(""));
+  }
+
+  private static String fmt0(double value) {
+    return String.format(Locale.ROOT, "%.0f", value);
+  }
+
+  private static String fmt1(double value) {
+    return String.format(Locale.ROOT, "%.1f", value);
+  }
+
+  private static String fmt2(double value) {
+    return String.format(Locale.ROOT, "%.2f", value);
   }
 
   private static void info(Audience to, String text) {

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Placed;
 import com.shepherdjerred.thestorm.rwf.domain.ability.kits.Bannerman;
@@ -185,7 +186,7 @@ final class KitWorldListener implements Listener {
     }
     event.setCancelled(true);
     if (!event.getBlockReplacedState().getType().isAir()) {
-      Texts.error(player, "Must place in a valid location!");
+      Texts.error(player, RwfCopy.abilityPlaceInvalidLocation());
       return;
     }
     var _ = event.getBlockReplacedState().update(true, false);

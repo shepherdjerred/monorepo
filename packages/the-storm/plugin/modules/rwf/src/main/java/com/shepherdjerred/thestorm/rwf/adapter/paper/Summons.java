@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.rwf.app.BattleSounds;
 import com.shepherdjerred.thestorm.rwf.app.MatchSummons;
 import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
 import com.shepherdjerred.thestorm.rwf.app.view.Point;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
 import com.shepherdjerred.thestorm.rwf.domain.ability.KitCombat;
 import com.shepherdjerred.thestorm.rwf.domain.ability.KitState;
@@ -209,7 +210,8 @@ final class Summons implements MatchSummons {
       wolf.playEffect(EntityEffect.TAMING_SUCCEEDED);
       wolf.setAngry(true);
       health(wolf, Delivery.WOLF_HEALTH, Delivery.WOLF_HEALTH);
-      wolf.customName(Component.text(owner.getName() + "'s Wolf", Scoreboards.color(team)));
+      wolf.customName(
+          Component.text(RwfCopy.killstreakWolfName(owner.getName()), Scoreboards.color(team)));
       wolf.setCustomNameVisible(true);
       summons.put(wolf.getUniqueId(), new Summon(wolf, id, team));
     }
@@ -230,7 +232,8 @@ final class Summons implements MatchSummons {
                   spawned.setPersistent(false);
                 });
     health(golem, Delivery.GOLEM_MAX_HEALTH, Delivery.GOLEM_HEALTH);
-    golem.customName(Component.text(owner.getName() + "'s Iron Golem", Scoreboards.color(team)));
+    golem.customName(
+        Component.text(RwfCopy.killstreakGolemName(owner.getName()), Scoreboards.color(team)));
     golem.setCustomNameVisible(true);
     summons.put(golem.getUniqueId(), new Summon(golem, id, team));
     golems().install(golem, team, runner.match().random(runner.now()).nextLong());

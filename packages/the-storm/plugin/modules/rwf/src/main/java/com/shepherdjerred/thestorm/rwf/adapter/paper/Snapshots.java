@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotBook;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotKeeper;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotStore;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -105,7 +106,7 @@ final class Snapshots {
 
   private void recover(Player player, boolean loadedFromDisk) {
     if (keeper.recover(player, loadedFromDisk) == SnapshotKeeper.Outcome.RESTORED) {
-      Texts.success(player, "Your belongings from your last match are back.");
+      Texts.success(player, RwfCopy.lobbySnapshotRestored());
     }
   }
 

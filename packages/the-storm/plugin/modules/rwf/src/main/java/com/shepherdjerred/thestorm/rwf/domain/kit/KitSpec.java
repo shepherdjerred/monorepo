@@ -3,6 +3,7 @@
 // and redwarfare-arcade/src/me/libraryaddict/arcade/kits/Kit.java); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.kit;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.bomb.FuseBonus;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -45,8 +46,8 @@ public record KitSpec(
   /** The fuse every kit carries in slot 0, titled and labelled as Red Warfare's was. */
   public static final ItemSpec FUSE =
       ItemSpec.of("BLAZE_POWDER")
-          .named("Bomb Fuse", "gold")
-          .lore("light_purple", "§lRIGHT CLICK BOMB TO ARM AND DISARM");
+          .named(RwfCopy.fuseItemName(), "gold")
+          .lore("light_purple", RwfCopy.fuseItemLore());
 
   /** The inventory slot Red Warfare moved a kit's arrow to, out of the hotbar. */
   public static final int ARROW_SLOT = 9;

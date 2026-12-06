@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwfbots.domain.chat;
 
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Personality;
 import com.shepherdjerred.thestorm.rwfbots.domain.team.Callout;
 import java.util.EnumMap;
@@ -50,7 +51,7 @@ public final class CalloutLines {
         template
             .replace("{place}", callout.place())
             .replace("{name}", name.orElse(""))
-            .replace("{bearing}", callout.bearing().orElse("close"));
+            .replace("{bearing}", callout.bearing().orElseGet(RwfbotsCopy::calloutBearingClose));
     if (register == Register.LOUD && !text.endsWith("!")) text = text + "!";
     return text;
   }
@@ -92,57 +93,51 @@ public final class CalloutLines {
     var out = new EnumMap<Callout.Kind, Pools>(Callout.Kind.class);
     out.put(
         Callout.Kind.ENEMY_PLANTING,
-        Pools.of(
-            List.of("They're planting {place}!", "{place} getting planted!"),
-            List.of("they're on {place}", "{place} planted")));
+        Pools.of(RwfbotsCopy.calloutEnemyPlantingPlain(), RwfbotsCopy.calloutEnemyPlantingTerse()));
     out.put(
         Callout.Kind.NEED_DEFUSE,
-        Pools.of(
-            List.of("Need a defuse on {place}!", "Someone defuse {place}!"),
-            List.of("defuse {place}", "defuse!")));
+        Pools.of(RwfbotsCopy.calloutNeedDefusePlain(), RwfbotsCopy.calloutNeedDefuseTerse()));
     out.put(
         Callout.Kind.RETAKING,
-        Pools.of(
-            List.of("Our bomb's lit, retake!", "Retake {place}!"),
-            List.of("retake", "{place} lit")));
+        Pools.of(RwfbotsCopy.calloutRetakingPlain(), RwfbotsCopy.calloutRetakingTerse()));
     out.put(
         Callout.Kind.DEFUSING,
         new Pools(
-            List.of("Defusing, cover me!", "On the defuse, cover!"),
-            List.of("defusing", "on it"),
-            List.of("Cover {name}, defusing!", "{name}'s defusing, cover"),
-            List.of("cover {name}")));
+            RwfbotsCopy.calloutDefusingPlain(),
+            RwfbotsCopy.calloutDefusingTerse(),
+            RwfbotsCopy.calloutDefusingNamed(),
+            RwfbotsCopy.calloutDefusingNamedTerse()));
     out.put(
         Callout.Kind.PLANTING,
         new Pools(
-            List.of("Planting {place}, cover!", "Planting, cover me!"),
-            List.of("planting", "going {place}"),
-            List.of("Cover {name}, planting!", "{name}'s planting, cover"),
-            List.of("cover {name}")));
+            RwfbotsCopy.calloutPlantingPlain(),
+            RwfbotsCopy.calloutPlantingTerse(),
+            RwfbotsCopy.calloutPlantingNamed(),
+            RwfbotsCopy.calloutPlantingNamedTerse()));
     out.put(
         Callout.Kind.COVERING,
         new Pools(
-            List.of("Covering!"),
-            List.of("covering"),
-            List.of("On you, {name}!", "Covering you, {name}"),
-            List.of("got you {name}", "on you {name}")));
+            RwfbotsCopy.calloutCoveringPlain(),
+            RwfbotsCopy.calloutCoveringTerse(),
+            RwfbotsCopy.calloutCoveringNamed(),
+            RwfbotsCopy.calloutCoveringNamedTerse()));
     out.put(
         Callout.Kind.HELPING,
         new Pools(
-            List.of("Coming!"),
-            List.of("coming"),
-            List.of("Coming, {name}!", "On my way, {name}"),
-            List.of("coming {name}", "omw {name}")));
+            RwfbotsCopy.calloutHelpingPlain(),
+            RwfbotsCopy.calloutHelpingTerse(),
+            RwfbotsCopy.calloutHelpingNamed(),
+            RwfbotsCopy.calloutHelpingNamedTerse()));
     out.put(
         Callout.Kind.NEED_HELP,
-        Pools.of(List.of("Help at {place}!", "Need help {place}!"), List.of("help", "help pls")));
+        Pools.of(RwfbotsCopy.calloutNeedHelpPlain(), RwfbotsCopy.calloutNeedHelpTerse()));
     out.put(
         Callout.Kind.ENEMY,
         new Pools(
-            List.of("Enemy at {place}!", "One at {place}!"),
-            List.of("{place}", "one at {place}"),
-            List.of("{name}, one {bearing}!", "Enemy {bearing}, {name}!"),
-            List.of("{name} {bearing}", "{name} one {bearing}")));
+            RwfbotsCopy.calloutEnemyPlain(),
+            RwfbotsCopy.calloutEnemyTerse(),
+            RwfbotsCopy.calloutEnemyNamed(),
+            RwfbotsCopy.calloutEnemyNamedTerse()));
     return Map.copyOf(out);
   }
 

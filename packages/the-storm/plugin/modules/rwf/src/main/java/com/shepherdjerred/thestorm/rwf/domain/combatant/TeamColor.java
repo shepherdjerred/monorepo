@@ -3,16 +3,18 @@
 // see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.combatant;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
+
 /**
  * The teams a map may field. Red Warfare's {@code PLAYER} pseudo-team marks nukes in map data and
  * is not a team; see {@code BombOwner.Nuke}.
  */
 public enum TeamColor {
-  RED("Red Team", "Red"),
-  BLUE("Blue Team", "Blue"),
-  GREEN("Green Team", "Green"),
-  PURPLE("Purple Team", "Purple"),
-  YELLOW("Yellow Team", "Yellow");
+  RED(RwfCopy.teamRedDisplay(), RwfCopy.teamRedShort()),
+  BLUE(RwfCopy.teamBlueDisplay(), RwfCopy.teamBlueShort()),
+  GREEN(RwfCopy.teamGreenDisplay(), RwfCopy.teamGreenShort()),
+  PURPLE(RwfCopy.teamPurpleDisplay(), RwfCopy.teamPurpleShort()),
+  YELLOW(RwfCopy.teamYellowDisplay(), RwfCopy.teamYellowShort());
 
   private final String displayName;
   private final String shortName;

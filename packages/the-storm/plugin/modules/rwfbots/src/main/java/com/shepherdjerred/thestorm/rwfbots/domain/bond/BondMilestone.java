@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwfbots.domain.bond;
 
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -11,34 +12,58 @@ import java.util.Optional;
 public enum BondMilestone {
   FIRST_FIGHT(
       "first_fight",
-      "First Fight",
-      "Score 2 shared kills, 1 co-objective, or win a match together",
+      RwfbotsCopy.bondMilestoneFirstFightTitle(),
+      RwfbotsCopy.bondMilestoneFirstFightRequirement(),
       Tier.BASIC),
   HELD_THE_LINE(
-      "held_the_line", "Held the Line", "Defeat 4 enemies in a single stand together", Tier.BASIC),
+      "held_the_line",
+      RwfbotsCopy.bondMilestoneHeldTheLineTitle(),
+      RwfbotsCopy.bondMilestoneHeldTheLineRequirement(),
+      Tier.BASIC),
   WATCH_YOUR_BACK(
-      "watch_your_back", "Watch Your Back", "Complete 1 clutch save together", Tier.BASIC),
+      "watch_your_back",
+      RwfbotsCopy.bondMilestoneWatchYourBackTitle(),
+      RwfbotsCopy.bondMilestoneWatchYourBackRequirement(),
+      Tier.BASIC),
   OBJECTIVE_PARTNER(
-      "objective_partner", "Objective Partner", "Complete 2 bomb objectives together", Tier.BASIC),
-  THREE_MATCHES("three_matches", "Regular Squad", "Play 3 matches together", Tier.BASIC),
+      "objective_partner",
+      RwfbotsCopy.bondMilestoneObjectivePartnerTitle(),
+      RwfbotsCopy.bondMilestoneObjectivePartnerRequirement(),
+      Tier.BASIC),
+  THREE_MATCHES(
+      "three_matches",
+      RwfbotsCopy.bondMilestoneThreeMatchesTitle(),
+      RwfbotsCopy.bondMilestoneThreeMatchesRequirement(),
+      Tier.BASIC),
   HOLD_SEVEN(
-      "hold_seven", "Unbroken Line", "Defeat 7 enemies in a single stand together", Tier.HEROIC),
-  CLUTCH_SAVIOR("clutch_savior", "Clutch Savior", "Complete 3 clutch saves together", Tier.HEROIC),
+      "hold_seven",
+      RwfbotsCopy.bondMilestoneHoldSevenTitle(),
+      RwfbotsCopy.bondMilestoneHoldSevenRequirement(),
+      Tier.HEROIC),
+  CLUTCH_SAVIOR(
+      "clutch_savior",
+      RwfbotsCopy.bondMilestoneClutchSaviorTitle(),
+      RwfbotsCopy.bondMilestoneClutchSaviorRequirement(),
+      Tier.HEROIC),
   CLUTCH_VICTORY(
       "clutch_victory",
-      "Clutch Victory",
-      "Win a match together after fighting back outnumbered",
+      RwfbotsCopy.bondMilestoneClutchVictoryTitle(),
+      RwfbotsCopy.bondMilestoneClutchVictoryRequirement(),
       Tier.HEROIC),
   STAND_OF_TEN(
       "stand_of_ten",
-      "Stand of Ten",
-      "Defeat 10 enemies in a single stand together",
+      RwfbotsCopy.bondMilestoneStandOfTenTitle(),
+      RwfbotsCopy.bondMilestoneStandOfTenRequirement(),
       Tier.LEGENDARY),
-  FIVE_SAVES("five_saves", "Guardian Angel", "Complete 5 clutch saves together", Tier.LEGENDARY),
+  FIVE_SAVES(
+      "five_saves",
+      RwfbotsCopy.bondMilestoneFiveSavesTitle(),
+      RwfbotsCopy.bondMilestoneFiveSavesRequirement(),
+      Tier.LEGENDARY),
   VETERAN_DUO(
       "veteran_duo",
-      "Veteran Duo",
-      "Play 10 matches and score 25 shared kills together",
+      RwfbotsCopy.bondMilestoneVeteranDuoTitle(),
+      RwfbotsCopy.bondMilestoneVeteranDuoRequirement(),
       Tier.LEGENDARY);
 
   /** Difficulty tier of a milestone, gating upper bond levels. */

@@ -1,10 +1,12 @@
 package com.shepherdjerred.thestorm.rwf.app;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
+
 /** A host-selected skill band; personalities retain their order and individual lever offsets. */
 public enum BotDifficulty {
-  EASY("Easy", 0.15, 0.40),
-  NORMAL("Normal", 0.35, 0.65),
-  HARD("Hard", 0.60, 0.85);
+  EASY(RwfCopy.lobbyBotDifficultyEasy(), 0.15, 0.40),
+  NORMAL(RwfCopy.lobbyBotDifficultyNormal(), 0.35, 0.65),
+  HARD(RwfCopy.lobbyBotDifficultyHard(), 0.60, 0.85);
 
   private final String displayName;
   private final double minimum;

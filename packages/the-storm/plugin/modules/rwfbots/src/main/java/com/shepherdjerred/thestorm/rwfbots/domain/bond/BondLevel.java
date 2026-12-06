@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwfbots.domain.bond;
 
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -10,11 +11,28 @@ import java.util.Set;
  * matchmaking perks each rank unlocks.
  */
 public enum BondLevel {
-  STRANGER(0, "Stranger", 0, new Perks(0.0, 1.00, 0, 0.0, 0.0, 0.0, false, false)),
-  FAMILIAR(1, "Familiar", 30, new Perks(0.30, 1.00, 0, 0.0, 0.0, 0.0, false, false)),
-  SQUADMATE(2, "Squadmate", 100, new Perks(0.50, 0.97, 0, 0.06, 0.05, 0.06, true, false)),
-  BATTLE_BUDDY(3, "Battle Buddy", 250, new Perks(0.70, 0.95, 0, 0.11, 0.09, 0.11, true, true)),
-  SWORN_SHIELD(4, "Sworn Shield", 500, new Perks(0.90, 0.92, 1, 0.15, 0.12, 0.15, true, true));
+  STRANGER(
+      0, RwfbotsCopy.bondLevelStranger(), 0, new Perks(0.0, 1.00, 0, 0.0, 0.0, 0.0, false, false)),
+  FAMILIAR(
+      1,
+      RwfbotsCopy.bondLevelFamiliar(),
+      30,
+      new Perks(0.30, 1.00, 0, 0.0, 0.0, 0.0, false, false)),
+  SQUADMATE(
+      2,
+      RwfbotsCopy.bondLevelSquadmate(),
+      100,
+      new Perks(0.50, 0.97, 0, 0.06, 0.05, 0.06, true, false)),
+  BATTLE_BUDDY(
+      3,
+      RwfbotsCopy.bondLevelBattleBuddy(),
+      250,
+      new Perks(0.70, 0.95, 0, 0.11, 0.09, 0.11, true, true)),
+  SWORN_SHIELD(
+      4,
+      RwfbotsCopy.bondLevelSwornShield(),
+      500,
+      new Perks(0.90, 0.92, 1, 0.15, 0.12, 0.15, true, true));
 
   /**
    * Concrete gameplay perks granted by a {@link BondLevel}.
@@ -157,31 +175,27 @@ public enum BondLevel {
   public List<String> perkDescriptions() {
     var descriptions = new ArrayList<String>();
     if (buddySlotBonus > 0) {
-      descriptions.add(
-          "+" + Math.round(buddySlotBonus * 100) + "% buddy escort priority & returning-face pool");
+      descriptions.add(RwfbotsCopy.bondPerkBuddySlot(Math.round(buddySlotBonus * 100)));
     }
     if (incomingDamageMultiplier < 1.0) {
       var reduction = Math.round((1.0 - incomingDamageMultiplier) * 100);
-      descriptions.add("-" + reduction + "% incoming damage in proximity aura");
+      descriptions.add(RwfbotsCopy.bondPerkDamageReduction(reduction));
     }
     if (reactionBoostFrac > 0) {
       descriptions.add(
-          "+"
-              + Math.round(reactionBoostFrac * 100)
-              + "% reaction, +"
-              + Math.round(aimBoostFrac * 100)
-              + "% aim, +"
-              + Math.round(coordinationBoost * 100)
-              + "% coordination in aura");
+          RwfbotsCopy.bondPerkCombatAura(
+              Math.round(reactionBoostFrac * 100),
+              Math.round(aimBoostFrac * 100),
+              Math.round(coordinationBoost * 100)));
     }
     if (sharedKillBurst) {
-      descriptions.add("Speed I + Regen I burst on shared kills in aura");
+      descriptions.add(RwfbotsCopy.bondPerkSharedKillBurst());
     }
     if (clutchSaveBurst) {
-      descriptions.add("Absorption I + heal burst on clutch saves");
+      descriptions.add(RwfbotsCopy.bondPerkClutchSaveBurst());
     }
     if (bonusFuseSeconds > 0) {
-      descriptions.add("+" + bonusFuseSeconds + "s faster co-op bomb fuse work");
+      descriptions.add(RwfbotsCopy.bondPerkBonusFuse(bonusFuseSeconds));
     }
     return List.copyOf(descriptions);
   }

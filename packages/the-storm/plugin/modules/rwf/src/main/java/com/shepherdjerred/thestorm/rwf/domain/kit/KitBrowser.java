@@ -4,6 +4,7 @@ import static java.util.Comparator.comparing;
 import static java.util.Comparator.comparingInt;
 import static java.util.Objects.requireNonNull;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,10 +13,10 @@ public final class KitBrowser {
   private KitBrowser() {}
 
   public enum Sort {
-    ORIGINAL("Original order"),
-    NAME("Name"),
-    PRICE("Price"),
-    TIER("Tier");
+    ORIGINAL(RwfCopy.kitBrowserSortOriginal()),
+    NAME(RwfCopy.kitBrowserSortName()),
+    PRICE(RwfCopy.kitBrowserSortPrice()),
+    TIER(RwfCopy.kitBrowserSortTier());
 
     private final String displayName;
 
@@ -29,10 +30,10 @@ public final class KitBrowser {
   }
 
   public enum Access {
-    ALL("All kits"),
-    AVAILABLE("Available now"),
-    OWNED("Owned / always free"),
-    ROTATION("Free this week");
+    ALL(RwfCopy.kitBrowserAccessAll()),
+    AVAILABLE(RwfCopy.kitBrowserAccessAvailable()),
+    OWNED(RwfCopy.kitBrowserAccessOwned()),
+    ROTATION(RwfCopy.kitBrowserAccessRotation());
 
     private final String displayName;
 
@@ -95,7 +96,7 @@ public final class KitBrowser {
     }
 
     public String categoryLabel() {
-      return category.map(KitCategory::displayName).orElse("All categories");
+      return category.map(KitCategory::displayName).orElseGet(RwfCopy::kitBrowserAllCategories);
     }
 
     public List<KitSpec> select(List<KitSpec> kits, KitAccess allowed) {

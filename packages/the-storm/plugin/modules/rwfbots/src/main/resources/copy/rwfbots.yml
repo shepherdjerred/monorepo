@@ -1,0 +1,838 @@
+# Human-visible copy for the rwfbots module.
+# Note: Templates under callout:, bond_chat:, and chat: (reply/event pools) use
+# doubled braces ({{name}}) so GenerateCopy emits raw {name} placeholders for the
+# domain voice/tone formatters.
+
+admin:
+  label: "RWFBOTS"
+  permission_description: "Inspect the Search and Destroy bots"
+  command_description: "Search and Destroy bot diagnostics: /rwfbots debug"
+  overview_governor: "governor level {level}; think p95 {thinkP95} ms (last {thinkLast} ms, {jobs} jobs); staleness p95 {stalenessP95} ticks; bot sections p95 {sectionP95} ms; tick {tick}"
+  overview_perception: "perception age p95 {p95} ticks; max {max} ticks; pending {pending}; living {living}"
+  overview_board: "board tick {tick}: {thoughts} thoughts, {perceived} perceived, {thought} thought, {deferred} deferred"
+  overview_no_bots: "no bots in the match"
+  load_sample: "load observations {observations}; age p95 {ageP95}; age max {ageMax}; pending max {pendingMax}; lag p95 {lagP95}; governor max {governorMax}; overruns {overruns}; think max {thinkMax} ms; heap peak {heapPeak} bytes; heap limit {heapLimit} bytes"
+  load_reset: "load telemetry reset"
+  learning_summary: "learning {state}; applied {applied}; unavailable {unavailable}; authored-only {ineligible}; pending ticks {pendingTicks}; flag outages {flagOutages}; model load rejects {modelRejects}"
+  learning_inference: "inference submitted {submitted}; skipped {skipped}; rejected {rejected}; deadline met {deadlineMet}; missed {deadlineMissed}; expired {expired}; context drops {contextDrops}; resets {resets}; max batch {maxBatch}"
+  slots_empty: "no team has been dealt slots yet"
+  slots_objective_none: "none"
+  slots_team: "{team}: {strategy}, objective {objective}, {lanes} lanes, push {push}, dealt at tick {dealtTick}"
+  slots_holder: "  {holder} holds {slot} ({role}) at {x} {y} {z}, lane {lane}"
+  slots_drawing: "drawing slots (rings) and routes (trails) for 10 s"
+  bot_not_found: "no bot named {name}"
+  bot_not_in_match: "not in a live match"
+  bot_levers: "epoch {epoch}; levers: reaction {reactionMs} ms, aim {aimDeg} deg, cps {cps}, awareness {awareness}"
+  bot_decision: "decision from tick {snapshotTick} (life {lifeEpoch}): {option}, target {target}, {waypoints} waypoints, bomb {bomb}, sees {sees}"
+  bot_no_thought: "no thought on the board yet"
+  bot_refusals: "refusals {count}{last}"
+  bot_refusal_last: " (last {refusal})"
+  bot_movement_recoveries: "movement recoveries {count}{last}"
+  bot_movement_problem_last: "; last {reason} at tick {tick}"
+  bot_line: "{name} [{team}, {kit}] plan {plan} (age {age} ticks) skill {skill}; movement problems this life {problems}{lastStuck}"
+  bot_last_stuck: "; last stuck at tick {tick}: {state}"
+  state_active: "active"
+  state_inactive: "inactive"
+  state_on: "on"
+  state_off: "off"
+  bonds_status: "bonding {status} (config {config}, flag {flag}); cached records {cached}"
+  bonds_no_tracker: "no active match bond tracker"
+  bonds_active_match: "active match {matchId} on {mapId}; active stands {stands}"
+  bonds_aura: "{name} ({personalityId}): aura {levelTitle} (Lv {rank}, dmg {damageMultiplier}, fuse +{bonusFuse}s)"
+
+bond:
+  label: "BOND"
+  default_map_lobby: "the arena"
+  archetype_unknown: "unknown"
+  actionbar_stand: "✦ You and {bot} held off {count} enemies together!"
+  actionbar_synergy: "✦ {level} synergy active with {bot}"
+  level_up: "Bond with {bot} reached Lv {rank} ({title})! Use /rwf bonds {bot} to inspect perks."
+  milestone_unlocked: "Milestone unlocked with {bot}: {milestone}"
+  memory_formed: "{bot} formed a memory: {memory}"
+  milestone_missing: "{title} — {requirement}"
+  level:
+    stranger: "Stranger"
+    familiar: "Familiar"
+    squadmate: "Squadmate"
+    battle_buddy: "Battle Buddy"
+    sworn_shield: "Sworn Shield"
+  perk:
+    buddy_slot: "+{percent}% buddy escort priority & returning-face pool"
+    damage_reduction: "-{percent}% incoming damage in proximity aura"
+    combat_aura: "+{reaction}% reaction, +{aim}% aim, +{coordination}% coordination in aura"
+    shared_kill_burst: "Speed I + Regen I burst on shared kills in aura"
+    clutch_save_burst: "Absorption I + heal burst on clutch saves"
+    bonus_fuse: "+{seconds}s faster co-op bomb fuse work"
+  milestone:
+    first_fight_title: "First Fight"
+    first_fight_requirement: "Score 2 shared kills, 1 co-objective, or win a match together"
+    held_the_line_title: "Held the Line"
+    held_the_line_requirement: "Defeat 4 enemies in a single stand together"
+    watch_your_back_title: "Watch Your Back"
+    watch_your_back_requirement: "Complete 1 clutch save together"
+    objective_partner_title: "Objective Partner"
+    objective_partner_requirement: "Complete 2 bomb objectives together"
+    three_matches_title: "Regular Squad"
+    three_matches_requirement: "Play 3 matches together"
+    hold_seven_title: "Unbroken Line"
+    hold_seven_requirement: "Defeat 7 enemies in a single stand together"
+    clutch_savior_title: "Clutch Savior"
+    clutch_savior_requirement: "Complete 3 clutch saves together"
+    clutch_victory_title: "Clutch Victory"
+    clutch_victory_requirement: "Win a match together after fighting back outnumbered"
+    stand_of_ten_title: "Stand of Ten"
+    stand_of_ten_requirement: "Defeat 10 enemies in a single stand together"
+    five_saves_title: "Guardian Angel"
+    five_saves_requirement: "Complete 5 clutch saves together"
+    veteran_duo_title: "Veteran Duo"
+    veteran_duo_requirement: "Play 10 matches and score 25 shared kills together"
+  memory:
+    last_stand: "Held off {count} enemies together on {map}"
+    clutch_save: "Pulled off a clutch save at {hp} HP on {map}"
+    co_plant: "Armed the {objective} together on {map}"
+    co_defuse: "Defused the {objective} together on {map}"
+    clutch_win: "Won an outnumbered comeback together on {map}"
+    rival_duel: "Clashed in a rival duel ({kills} kills) on {map}"
+    objective_nuke: "nuke"
+    objective_bomb: "bomb"
+
+place:
+  team_bomb: "{team} bomb"
+  nuke: "the nuke"
+  team_base: "{team} base"
+  mid: "mid"
+  team_side: "{team} side"
+  compass_area: "{compass} {area}"
+  compass_east: "east"
+  compass_west: "west"
+  compass_south: "south"
+  compass_north: "north"
+
+callout:
+  bearing_on_you: "on you"
+  bearing_ahead: "ahead of you"
+  bearing_behind: "behind you"
+  bearing_right: "on your right"
+  bearing_left: "on your left"
+  bearing_close: "close"
+  enemy_planting:
+    plain:
+      - "They're planting {{place}}!"
+      - "{{place}} getting planted!"
+    terse:
+      - "they're on {{place}}"
+      - "{{place}} planted"
+  need_defuse:
+    plain:
+      - "Need a defuse on {{place}}!"
+      - "Someone defuse {{place}}!"
+    terse:
+      - "defuse {{place}}"
+      - "defuse!"
+  retaking:
+    plain:
+      - "Our bomb's lit, retake!"
+      - "Retake {{place}}!"
+    terse:
+      - "retake"
+      - "{{place}} lit"
+  defusing:
+    plain:
+      - "Defusing, cover me!"
+      - "On the defuse, cover!"
+    terse:
+      - "defusing"
+      - "on it"
+    named:
+      - "Cover {{name}}, defusing!"
+      - "{{name}}'s defusing, cover"
+    named_terse:
+      - "cover {{name}}"
+  planting:
+    plain:
+      - "Planting {{place}}, cover!"
+      - "Planting, cover me!"
+    terse:
+      - "planting"
+      - "going {{place}}"
+    named:
+      - "Cover {{name}}, planting!"
+      - "{{name}}'s planting, cover"
+    named_terse:
+      - "cover {{name}}"
+  covering:
+    plain:
+      - "Covering!"
+    terse:
+      - "covering"
+    named:
+      - "On you, {{name}}!"
+      - "Covering you, {{name}}"
+    named_terse:
+      - "got you {{name}}"
+      - "on you {{name}}"
+  helping:
+    plain:
+      - "Coming!"
+    terse:
+      - "coming"
+    named:
+      - "Coming, {{name}}!"
+      - "On my way, {{name}}"
+    named_terse:
+      - "coming {{name}}"
+      - "omw {{name}}"
+  need_help:
+    plain:
+      - "Help at {{place}}!"
+      - "Need help {{place}}!"
+    terse:
+      - "help"
+      - "help pls"
+  enemy:
+    plain:
+      - "Enemy at {{place}}!"
+      - "One at {{place}}!"
+    terse:
+      - "{{place}}"
+      - "one at {{place}}"
+    named:
+      - "{{name}}, one {{bearing}}!"
+      - "Enemy {{bearing}}, {{name}}!"
+    named_terse:
+      - "{{name}} {{bearing}}"
+      - "{{name}} one {{bearing}}"
+
+bond_chat:
+  default_team: "the squad"
+  memory_reunion:
+    last_stand:
+      hype:
+        - "{{human}}! Still buzzing from holding off {{count}} on {{map}} together"
+        - "Back together {{human}}! Ready to top that {{count}}-kill stand on {{map}}"
+        - "{{human}} is on {{team}}! Remember shutting down {{count}} on {{map}}"
+      terse:
+        - "{{human}}. Still remember {{count}} on {{map}}."
+        - "Held off {{count}} on {{map}}. Do it again, {{human}}."
+        - "{{human}}, {{count}} on {{map}} was clean. Ready."
+      warm:
+        - "Good to see you {{human}}, still proud of holding {{count}} on {{map}} with you."
+        - "Glad you're on {{team}}, {{human}}! Never forgetting {{map}} against {{count}}."
+        - "Hey {{human}}, ready for another hold like those {{count}} on {{map}}?"
+      cocky:
+        - "Oh {{human}}, remember making {{count}} people regret pushing us on {{map}}?"
+        - "{{human}} on {{team}} again, lobby has no idea what we did to {{count}} on {{map}}."
+        - "Still undefeated in spirit since we held {{count}} on {{map}}, {{human}}."
+      plain:
+        - "Hey {{human}}, still remember holding off {{count}} enemies on {{map}}."
+        - "Back on {{team}} with {{human}} after that {{count}}-enemy stand on {{map}}."
+        - "Good to team up again, {{human}}. That {{map}} hold against {{count}} was solid."
+    clutch_save:
+      hype:
+        - "{{human}}! Still can't believe that clutch save on {{map}}"
+        - "My lifesaver {{human}} is back on {{team}}! Shades of {{map}}"
+        - "Let's go {{human}}! We owe each other another {{map}} rescue"
+      terse:
+        - "{{human}}. Good save on {{map}}."
+        - "Still got your back after {{map}}, {{human}}."
+        - "{{map}} save paid off. Ready, {{human}}."
+      warm:
+        - "So glad you're here {{human}}, still grateful for that clutch save on {{map}}."
+        - "Hey {{human}}! Feels safe having you on {{team}} after {{map}}."
+        - "Good to run with you {{human}}, we always bail each other out since {{map}}."
+      cocky:
+        - "Relax {{human}}, I already saved the day on {{map}}, I can do it again."
+        - "Back with {{human}}—trying not to need another {{map}} miracle, yeah?"
+        - "That {{map}} save was cinema, {{human}}. Let's top it on {{team}}."
+      plain:
+        - "Hey {{human}}, still remember that clutch save on {{map}}."
+        - "Good to have you on {{team}}, {{human}}. We had each other's backs on {{map}}."
+        - "Back together after that {{map}} rescue, {{human}}."
+    co_plant:
+      hype:
+        - "{{human}}! Bomb squad reunited after lighting {{objective}} on {{map}}"
+        - "Yes {{human}}! Let's plant like we did on {{map}}"
+        - "Back on {{team}} with {{human}}, time to arm {{objective}} like {{map}}"
+      terse:
+        - "{{human}}. Clean plant on {{map}}."
+        - "Same plan as {{map}}, {{human}}. Arm {{objective}}."
+        - "{{map}} plant worked. Ready, {{human}}."
+      warm:
+        - "Hey {{human}}! Ready to arm {{objective}} together again like on {{map}}?"
+        - "Glad we're on {{team}} together {{human}}, our {{map}} plant was textbook."
+        - "Good to see you {{human}}, nobody plants {{objective}} with me like {{map}}."
+      cocky:
+        - "{{human}} and me on {{team}}? They should guard {{objective}} after {{map}}."
+        - "Remember how easy we made that {{map}} plant look, {{human}}?"
+        - "Time to speedrun {{objective}} again like {{map}}, {{human}}."
+      plain:
+        - "Hey {{human}}, ready for another co-plant like {{map}}?"
+        - "Good to be on {{team}} with {{human}} after arming {{objective}} on {{map}}."
+        - "Back together {{human}}, our {{map}} plant went smooth."
+    co_defuse:
+      hype:
+        - "{{human}}! Defuse duo is back after saving {{objective}} on {{map}}"
+        - "Let's go {{human}}! Nobody defuses under pressure like we did on {{map}}"
+        - "Reunited with {{human}}! Still hyped from our {{map}} defuse"
+      terse:
+        - "{{human}}. Good defuse on {{map}}."
+        - "Saved {{objective}} on {{map}}. Stay sharp, {{human}}."
+        - "Defuse partner from {{map}}. Ready, {{human}}."
+      warm:
+        - "So glad you're on {{team}} {{human}}, still smiling about our {{map}} defuse."
+        - "Hey {{human}}, if {{objective}} lights up we'll handle it just like {{map}}."
+        - "Always steady with you {{human}}, that {{map}} defuse was awesome."
+      cocky:
+        - "Honestly {{human}}, defusing {{objective}} on {{map}} was cold-blooded."
+        - "Other team shouldn't bother planting with us on {{team}} after {{map}}, {{human}}."
+        - "Still flexing that {{map}} defuse, {{human}}. Ready for round two."
+      plain:
+        - "Hey {{human}}, still remember defusing {{objective}} together on {{map}}."
+        - "Good to team up on {{team}} again, {{human}}. Solid defuse back on {{map}}."
+        - "Back on defuse duty with {{human}} after {{map}}."
+    clutch_win:
+      hype:
+        - "{{human}}! Comeback squad is back after stealing {{map}}"
+        - "Oh it's over for them {{human}}! Remember that clutch win on {{map}}"
+        - "Back on {{team}} with {{human}}! Let's channel that {{map}} comeback"
+      terse:
+        - "{{human}}. Big comeback on {{map}}."
+        - "We closed {{map}} out. Do it again, {{human}}."
+        - "Good win on {{map}}, {{human}}. Ready."
+      warm:
+        - "Hey {{human}}! Still can't stop thinking about that comeback on {{map}}."
+        - "So happy to be on {{team}} with {{human}} after pulling off {{map}}."
+        - "We never gave up on {{map}}, {{human}}—let's bring that same heart."
+      cocky:
+        - "They really let {{human}} and me team up again after that {{map}} comeback?"
+        - "Never in doubt on {{map}}, right {{human}}? Easy run on {{team}}."
+        - "Still living off that {{map}} comeback, {{human}}. Watch this."
+      plain:
+        - "Hey {{human}}, still remember that comeback win on {{map}}."
+        - "Good to be back on {{team}} with you, {{human}}, after {{map}}."
+        - "Ready for another strong finish like {{map}}, {{human}}."
+    rival_duel:
+      hype:
+        - "{{human}}! Finally on the same side after our war on {{map}}"
+        - "No more trading kills like {{map}}, {{human}}—we're on {{team}} now"
+        - "From {{map}} rivals to {{team}} teammates, let's roll {{human}}"
+      terse:
+        - "{{human}}. Same side this time, unlike {{map}}."
+        - "Truce after {{map}}, {{human}}. Good to have you."
+        - "Better fighting with you than against you like {{map}}, {{human}}."
+      warm:
+        - "Glad we're on the same side this time {{human}}, {{map}} was intense!"
+        - "Hey {{human}}! Much nicer sharing {{team}} than dueling you on {{map}}."
+        - "From rivals on {{map}} to teammates on {{team}}—good to have you, {{human}}."
+      cocky:
+        - "Lucky for you we're on {{team}} after {{map}}, {{human}}."
+        - "Guess we call a truce after those {{map}} duels, {{human}}."
+        - "Now the rest of the lobby gets to deal with both of us after {{map}}, {{human}}."
+      plain:
+        - "Glad we're on the same team after clashing on {{map}}, {{human}}."
+        - "Hey {{human}}, nice change of pace being on {{team}} together after {{map}}."
+        - "No rival duels this round, {{human}}—same side after {{map}}."
+  ally_reunion:
+    hype:
+      - "{{human}}! Back together on {{team}}, let's run this"
+      - "Yooo {{human}} is here! {{team}} is stacked now"
+      - "My favorite squadmate {{human}}! Let's tear up {{map}}"
+    terse:
+      - "{{human}}. Good to see you on {{team}}."
+      - "Back together, {{human}}. Ready."
+      - "With you on {{team}}, {{human}}."
+    warm:
+      - "Hey {{human}}, so glad we landed on {{team}} together!"
+      - "Good to see you again, {{human}}! I've got your back on {{team}}."
+      - "Always a good match when {{human}} is on {{team}}."
+    cocky:
+      - "Oh nice, {{human}} is on {{team}}—this one's already wrapped."
+      - "Look who showed up, {{human}}. Try to keep up on {{team}}."
+      - "Dynamic duo back on {{team}}, {{human}}. Feeling sorry for them."
+    plain:
+      - "Hey {{human}}, good to be on {{team}} together again."
+      - "Back in the same squad, {{human}}. Ready when you are."
+      - "Good to team up with you again, {{human}}."
+  enemy_reunion:
+    hype:
+      - "Nooo {{human}} on the other team after {{map}}! Nothing personal"
+      - "Switching sides after {{map}} is wild {{human}}! Bring it on"
+      - "Hate having to shoot you after {{map}}, {{human}}, let's make it a show"
+    terse:
+      - "Opposite sides this time, {{human}}. After {{map}} too."
+      - "Hate having to shoot you after {{map}}, {{human}}."
+      - "Different teams after {{map}}, {{human}}. No holding back."
+    warm:
+      - "Aw, hate having to fight you after {{map}}, {{human}}! Good luck over there."
+      - "Opposite teams after {{map}}, {{human}}? I'll still wave before I swing."
+      - "Wish you were on my side like {{map}}, {{human}}, have a good one!"
+    cocky:
+      - "Switching sides after {{map}} is wild {{human}}, don't expect mercy."
+      - "So we're enemies after {{map}}, {{human}}? Time to settle who carried."
+      - "Watch your corners {{human}}, I remember how you played on {{map}}."
+    plain:
+      - "Hate having to shoot you after {{map}}, {{human}}."
+      - "Opposite teams this round after {{map}}, {{human}}. Good luck."
+      - "Funny seeing you on the other side after {{map}}, {{human}}."
+  shared_hold:
+    hype:
+      - "{{count}} down and we're still standing, {{human}}"
+      - "{{human}}! We just held off {{count}} of them together"
+      - "Nobody gets past us {{human}}, that's {{count}} shut down"
+    terse:
+      - "{{count}} held off, {{human}}. Keep holding."
+      - "That's {{count}}, {{human}}. Still solid."
+      - "Held {{count}} together, {{human}}. Clean."
+    warm:
+      - "We held off {{count}} of them together, {{human}}! Great teamwork."
+      - "Still standing strong after {{count}} enemies, {{human}}!"
+      - "You and me locking it down for {{count}} straight, {{human}}!"
+    cocky:
+      - "{{count}} tried and {{count}} failed, right {{human}}?"
+      - "Tell them to send more than {{count}} next time, {{human}}."
+      - "Light work holding {{count}} with you, {{human}}."
+    plain:
+      - "We just held off {{count}} enemies together, {{human}}."
+      - "Solid hold with you, {{human}}—that's {{count}} down."
+      - "Good stand together, {{human}}, {{count}} stopped."
+  bot_saved_human:
+    hype:
+      - "Got you {{human}}! Nobody touches my partner"
+      - "Not on my watch {{human}}! Eat up and keep rolling"
+      - "Clutched that peel for you {{human}}! Stay up"
+    terse:
+      - "Got you, {{human}}. Heal up."
+      - "Cleared them off you, {{human}}."
+      - "Safe now, {{human}}."
+    warm:
+      - "Got them off you, {{human}}! Take a second to heal up."
+      - "I've got your back, {{human}}, glad I made it in time!"
+      - "Safe now {{human}}, I wasn't letting them finish you."
+    cocky:
+      - "You owe me one for that save, {{human}}."
+      - "Right on cue, {{human}}. Try not to make it that close next time."
+      - "Saved your skin there {{human}}, you're welcome."
+    plain:
+      - "Got them off you, {{human}}. Heal up."
+      - "Close one {{human}}, I've got you covered."
+      - "Saved you there, {{human}}—you're clear."
+  human_saved_bot:
+    hype:
+      - "{{human}} WITH THE CLUTCH SAVE! Thought I was done"
+      - "Huge peel {{human}}! You literally just saved my life"
+      - "WHAT A SAVE {{human}}! Owe you big for that one"
+    terse:
+      - "Good save, {{human}}. Thanks."
+      - "Owe you one, {{human}}."
+      - "Clutch peel, {{human}}."
+    warm:
+      - "Thank you {{human}}! I was one hit away, huge save!"
+      - "You always show up right when I need it, {{human}}, thanks!"
+      - "Lifesaver {{human}}! I'll return the favor."
+    cocky:
+      - "Okay, okay, nice save {{human}}—I almost had it though."
+      - "Solid bailout {{human}}, I'll pretend I planned that bait."
+      - "Clutch timing {{human}}, almost made me look bad."
+    plain:
+      - "Thanks for the save, {{human}}, that was close."
+      - "Huge peel, {{human}}, appreciate it."
+      - "Good timing {{human}}, thought I was out there."
+  co_objective:
+    hype:
+      - "Boom! Best objective duo with {{human}}"
+      - "Clean teamwork on {{objective}}, {{human}}! Let's go"
+      - "Me and {{human}} on {{objective}}—unstoppable"
+    terse:
+      - "Clean {{objective}} work, {{human}}."
+      - "Job done on {{objective}}, {{human}}."
+      - "Good team play, {{human}}."
+    warm:
+      - "Awesome teamwork on {{objective}}, {{human}}!"
+      - "Always smooth working {{objective}} with you, {{human}}."
+      - "Great sync on {{objective}}, {{human}}!"
+    cocky:
+      - "Made {{objective}} look effortless, right {{human}}?"
+      - "Textbook {{objective}} play, {{human}}—they should take notes."
+      - "Fastest hands on {{objective}} with you, {{human}}."
+    plain:
+      - "Nice work on {{objective}} together, {{human}}."
+      - "Clean co-op on {{objective}}, {{human}}."
+      - "Good teamwork getting {{objective}} done, {{human}}."
+  rival_kill:
+    hype:
+      - "Sorry {{human}}! Had to take that duel"
+      - "Gotcha this time {{human}}! Still love teaming with you though"
+      - "Point to me {{human}}! Better watch the flank next life"
+    terse:
+      - "Sorry, {{human}}."
+      - "Got you this round, {{human}}."
+      - "One for me, {{human}}."
+    warm:
+      - "Sorry {{human}}, felt wrong swinging at you!"
+      - "Got you this time {{human}}, hope we're teammates next match!"
+      - "Nothing personal {{human}}, good fight!"
+    cocky:
+      - "Told you I remembered your moves, {{human}}."
+      - "Sit down {{human}}, I'm taking bragging rights till next lobby."
+      - "That's what you get for switching teams, {{human}}."
+    plain:
+      - "Got you that time, {{human}}. Good fight."
+      - "Sorry {{human}}, had to take it."
+      - "One on the board for me, {{human}}."
+  rival_death:
+    hype:
+      - "Okay {{human}}! Clean shot, I respect it"
+      - "No way {{human}} got me like that! Next one is mine"
+      - "Alright {{human}}, you win that round—rematch incoming"
+    terse:
+      - "Nice one, {{human}}."
+      - "Fair play, {{human}}."
+      - "You got me, {{human}}."
+    warm:
+      - "Nice shot {{human}}! Glad you're still sharp."
+      - "Fair play {{human}}, you earned that one!"
+      - "Haha okay {{human}}, I walked right into that."
+    cocky:
+      - "Alright {{human}}, I'll give you that one—don't get used to it."
+      - "Lucky swing {{human}}, I'm coming right back for you."
+      - "Fine, clean kill {{human}}. Score's not settled yet."
+    plain:
+      - "Nice kill, {{human}}. Fair play."
+      - "You got me there, {{human}}."
+      - "Good duel, {{human}}, you took that one."
+  memory_formed:
+    hype:
+      - "{{human}}! Never forgetting what we just pulled off on {{map}}"
+      - "One for the highlight reel on {{map}}, {{human}}"
+      - "We're talking about that {{map}} play forever, {{human}}"
+    terse:
+      - "Won't forget {{map}}, {{human}}."
+      - "One to remember on {{map}}, {{human}}."
+      - "Good moment on {{map}}, {{human}}."
+    warm:
+      - "I'm going to remember that play on {{map}} for a long time, {{human}}!"
+      - "What a moment with you on {{map}}, {{human}}."
+      - "Glad I got to share that {{map}} moment with you, {{human}}!"
+    cocky:
+      - "Frame that {{map}} replay and hang it up, {{human}}."
+      - "They're going to remember our {{map}} run for a while, {{human}}."
+      - "Instant classic on {{map}}, {{human}}."
+    plain:
+      - "Definitely remembering that moment on {{map}}, {{human}}."
+      - "Good one to remember from {{map}}, {{human}}."
+      - "That {{map}} play with you was something else, {{human}}."
+  level_up:
+    hype:
+      - "{{human}}! Official {{level}} status now, let's go"
+      - "Levelled up to {{level}} with {{human}}! Unbeatable duo"
+      - "From strangers to {{level}} with {{human}}! Huge"
+    terse:
+      - "{{level}} with you now, {{human}}. Solid."
+      - "Earned {{level}}, {{human}}. Good running with you."
+      - "{{human}}, we're {{level}} now."
+    warm:
+      - "We hit {{level}} together, {{human}}! Always glad to have you in the squad."
+      - "Honored to be your {{level}}, {{human}}!"
+      - "Reached {{level}} with you, {{human}}—here's to many more matches."
+    cocky:
+      - "{{level}} with {{human}} now—lobby's in serious trouble."
+      - "Officially {{level}}, {{human}}. Best duo on the server."
+      - "Hit {{level}} with you, {{human}}. Naturally."
+    plain:
+      - "Hit {{level}} together, {{human}}. Good playing with you."
+      - "Officially {{level}} with you now, {{human}}."
+      - "Nice, we reached {{level}} together, {{human}}."
+
+chat:
+  typing_indicator: "typing…"
+  team_name: "{team} Team"
+  bomb_nuke: "the nuke"
+  bomb_team: "{team}'s bomb"
+  bomb_default: "the bomb"
+  default_human: "friend"
+  default_teammate: "teammate"
+  bonded_mention:
+    hype:
+      - "Yo {{human}}! Always ready when you call"
+      - "Right here {{human}}! Say the word and we push"
+      - "Hey {{human}}! My favorite partner, what's the play"
+    terse:
+      - "Here, {{human}}. On you."
+      - "Always got you, {{human}}."
+      - "Right beside you, {{human}}."
+    warm:
+      - "Always here for you, {{human}}! What do you need?"
+      - "Hey {{human}}, got your back like always!"
+      - "Right here with you, {{human}}! Let's do this."
+    cocky:
+      - "Called for the best partner you've got, {{human}}?"
+      - "Relax {{human}}, I'm already watching your angle."
+      - "You know I'm locked in for you, {{human}}."
+    plain:
+      - "Right here with you, {{human}}. What's the play?"
+      - "Always got your back, {{human}}."
+      - "Hey {{human}}, ready to run it together."
+  reply:
+    direct_mention:
+      hype:
+        - "Yo {{human}}! I'm locked in, what's up"
+        - "Right here {{human}}! Let's make a play"
+        - "You called {{human}}? Ready to roll"
+      terse:
+        - "Yeah, {{human}}."
+        - "Listening, {{human}}."
+        - "Here. What's the call, {{human}}?"
+      warm:
+        - "Hey {{human}}! What's up?"
+        - "Right here, {{human}}, need a hand?"
+        - "Hi {{human}}, I've got ears on!"
+      cocky:
+        - "Need the MVP, {{human}}?"
+        - "Yeah {{human}}, try to keep up."
+        - "Present and carrying, {{human}}."
+      plain:
+        - "Yeah {{human}}, what's up?"
+        - "Here, {{human}}. What's the plan?"
+        - "Listening, {{human}}."
+    greeting:
+      hype:
+        - "Hey {{human}}! Let's go"
+        - "Yo {{human}}! Ready to tear it up"
+      terse:
+        - "Hey, {{human}}."
+        - "Yo."
+      warm:
+        - "Hey {{human}}, glad you're here!"
+        - "Hello {{human}}!"
+      cocky:
+        - "Hey {{human}}, ready to watch a clinic?"
+        - "Yo {{human}}, try to keep up."
+      plain:
+        - "Hey {{human}}."
+        - "Hi {{human}}, ready to play."
+    good_luck:
+      hype:
+        - "GLHF {{human}}! Let's make this a banger"
+        - "Good luck everyone! No holding back"
+        - "GLHF! Time to pop off"
+      terse:
+        - "glhf."
+        - "gl."
+        - "glhf, {{human}}."
+      warm:
+        - "Good luck and have fun, {{human}}!"
+        - "glhf everyone, hope it's a great round!"
+        - "You too {{human}}, have a good one!"
+      cocky:
+        - "glhf {{human}}, you're gonna need it."
+        - "Good luck—hope you brought extra gapples."
+        - "glhf, don't blink when the gates drop."
+      plain:
+        - "glhf {{human}}."
+        - "Good luck, have fun everyone."
+        - "glhf, let's have a good match."
+    good_game:
+      hype:
+        - "GG {{human}}! What a match"
+        - "GGWP! Run that back anytime"
+        - "Huge GG everyone! That was wild"
+      terse:
+        - "gg."
+        - "gg wp."
+        - "gg, {{human}}."
+      warm:
+        - "gg {{human}}! That was a really fun round."
+        - "Good game everyone, well played!"
+        - "gg wp {{human}}, thanks for the match!"
+      cocky:
+        - "gg {{human}}, almost had me sweating."
+        - "gg wp, same time next lobby?"
+        - "gg, clean work all around."
+      plain:
+        - "gg {{human}}."
+        - "Good game, well played."
+        - "gg wp everyone."
+    compliment:
+      hype:
+        - "Appreciate it {{human}}! We're just getting warmed up"
+        - "Let's go {{human}}! Team diff right there"
+        - "Haha thanks {{human}}! Felt clean"
+      terse:
+        - "Thanks, {{human}}."
+        - "Appreciate it."
+        - "You too, {{human}}."
+      warm:
+        - "Thank you {{human}}! Couldn't do it without the squad."
+        - "Appreciate that {{human}}, you're playing great too!"
+        - "Thanks {{human}}! Good teamwork."
+      cocky:
+        - "All in a day's work, {{human}}."
+        - "Wait till you see the next one, {{human}}."
+        - "Naturally, {{human}}—appreciate the recognition."
+      plain:
+        - "Thanks {{human}}."
+        - "Appreciate it, {{human}}."
+        - "Good teamwork, {{human}}."
+    kit_question:
+      hype:
+        - "Trooper if you want to brawl, Demoman if you want booms, {{human}}"
+        - "Can't go wrong with Trooper or Longbow, {{human}}! Play what feels fast"
+        - "Pick whatever lets you dive the bomb, {{human}}"
+      terse:
+        - "Trooper is steady. Longbow for range."
+        - "Trooper for fights, Anchor for bomb."
+        - "Go Trooper if unsure, {{human}}."
+      warm:
+        - "Trooper is super reliable {{human}}, or Shortbow if you like skirmishing!"
+        - "Depends on the map {{human}}—Trooper for frontlines, Longbow to hold angles."
+        - "Pick whatever feels comfy {{human}}, I'll cover the other role!"
+      cocky:
+        - "Trooper wins duels if you can hit your swings, {{human}}."
+        - "Anything works if you outplay them, {{human}}—I like Trooper or Rewind."
+        - "Grab Trooper {{human}}, leave the fancy tricks to me."
+      plain:
+        - "Trooper is solid all around, Longbow if you want range, {{human}}."
+        - "Trooper for pushing, Shortbow or Longbow for defense."
+        - "Go Trooper or Rewind depending on how aggressive you want to play."
+    plan_question:
+      hype:
+        - "Push together and pressure the bomb, {{human}}! Keep moving"
+        - "Lock our bomb first then rush theirs, {{human}}"
+        - "Group up and dive their weak side, {{human}}"
+      terse:
+        - "Hold bomb, then push."
+        - "Stick together, take nuke if open."
+        - "Defend first, counter-push on picks."
+      warm:
+        - "Let's keep someone on our bomb and push together, {{human}}!"
+        - "I'm good to cover you if you want to push the bomb, {{human}}."
+        - "Stay close and trade kills, {{human}}—we've got this!"
+      cocky:
+        - "Plan is simple {{human}}: win our fights and arm their bomb."
+        - "Follow my lead {{human}}, we'll crack their defense wide open."
+        - "Push fast before they set up, {{human}}—easy."
+      plain:
+        - "Hold our bomb and push together when we get a pick, {{human}}."
+        - "Let's group up and pressure their bomb, {{human}}."
+        - "Keep one defending and push together, {{human}}."
+    call_for_help:
+      hype:
+        - "On my way {{human}}! Hang tight"
+        - "Coming right now {{human}}! Hold on"
+        - "Rotating to you {{human}}! Don't drop"
+      terse:
+        - "Omw, {{human}}."
+        - "Coming, {{human}}. Hold."
+        - "Moving to you, {{human}}."
+      warm:
+        - "On my way {{human}}, hang in there!"
+        - "Coming to cover you right now, {{human}}!"
+        - "Hold tight {{human}}, I'm rotating over!"
+      cocky:
+        - "Hold them off two seconds {{human}}, cavalry's coming."
+        - "Omw {{human}}, save one for me."
+        - "Rotating over {{human}}, stay alive."
+      plain:
+        - "On my way, {{human}}."
+        - "Coming to help, {{human}}."
+        - "Rotating to you now, {{human}}."
+    other:
+      hype:
+        - "Ready when you are, {{human}}"
+        - "Let's make it a good one, {{human}}"
+      terse:
+        - "Copy, {{human}}."
+        - "Ready."
+      warm:
+        - "Sounds good, {{human}}!"
+        - "Right with you, {{human}}."
+      cocky:
+        - "You got it, {{human}}."
+        - "Watch this, {{human}}."
+      plain:
+        - "Sounds good, {{human}}."
+        - "Got it, {{human}}."
+  teammate_saved:
+    hype:
+      - "Huge save {{saver}}! Thought I was toast"
+      - "Clutch peel {{saver}}! You're a lifesaver"
+      - "TY {{saver}}! Bailed me out big time"
+    terse:
+      - "Thanks, {{saver}}."
+      - "Good peel, {{saver}}."
+      - "Owe you one, {{saver}}."
+    warm:
+      - "Thank you so much {{saver}}, that was a huge save!"
+      - "Appreciate the bailout {{saver}}, I've got you next!"
+      - "Good save {{saver}}, thought I was done there!"
+    cocky:
+      - "Nice timing {{saver}}, almost had to solo them myself."
+      - "Solid peel {{saver}}, I'll let you claim that assist."
+      - "Good save {{saver}}, we clean those up."
+    plain:
+      - "Thanks for the save, {{saver}}."
+      - "Good peel, {{saver}}, appreciate it."
+      - "Close one—thanks {{saver}}."
+  multi_kill:
+    hype:
+      - "{{killer}} IS POPPING OFF! {{streak}} in a row"
+      - "Huge {{streak}}-piece from {{killer}}! Keep rolling"
+      - "{{killer}} just wiped {{streak}} of them! Let's go"
+    terse:
+      - "{{streak}}k from {{killer}}. Clean."
+      - "Nice {{streak}}, {{killer}}."
+      - "{{killer}} on {{streak}}. Push now."
+    warm:
+      - "Nice {{streak}} in a row, {{killer}}! Great fighting!"
+      - "{{killer}} is on fire—{{streak}} straight!"
+      - "Awesome {{streak}}-kill streak {{killer}}, keep it up!"
+    cocky:
+      - "Okay {{killer}}, {{streak}} down—leave a couple for the rest of us."
+      - "Clean {{streak}}k {{killer}}, they're folding."
+      - "{{killer}} farming them for {{streak}} straight."
+    plain:
+      - "Nice {{streak}} kills in a row, {{killer}}."
+      - "{{killer}} just got {{streak}} straight, good push."
+      - "Solid {{streak}}k from {{killer}}."
+  mega_kill:
+    hype:
+      - "UNSTOPPABLE {{killer}}! {{streak}} KILLS IN A ROW"
+      - "{{killer}} JUST DROPPED A {{streak}}-PIECE! INSANE"
+      - "SOMEBODY STOP {{killer}}! {{streak}} STRAIGHT"
+    terse:
+      - "{{killer}} with {{streak}}. Wild."
+      - "{{streak}} straight from {{killer}}."
+      - "Massive {{streak}}k, {{killer}}."
+    warm:
+      - "Whoa {{killer}}, {{streak}} in a row! Incredible play!"
+      - "{{killer}} is unstoppable—{{streak}} kills straight!"
+      - "What a rampage {{killer}}, {{streak}} down!"
+    cocky:
+      - "Alright {{killer}}, {{streak}} in a row is just unfair."
+      - "Lobby's got no answer for {{killer}}—{{streak}} straight."
+      - "{{killer}} casually putting up {{streak}}k."
+    plain:
+      - "{{killer}} is on a {{streak}}-kill streak, huge play."
+      - "Crazy {{streak}} in a row from {{killer}}."
+      - "{{killer}} just dropped {{streak}} straight."
+  fuse_urgent:
+    hype:
+      - "{{seconds}}s on {{bomb}}! Drop everything and defuse"
+      - "{{bomb}} blows in {{seconds}}s! GET ON IT"
+      - "HURRY! {{seconds}}s left on {{bomb}}"
+    terse:
+      - "{{bomb}} {{seconds}}s. Defuse now."
+      - "{{seconds}}s on {{bomb}}. Hurry."
+      - "Defuse {{bomb}}, {{seconds}}s."
+    warm:
+      - "Only {{seconds}}s left on {{bomb}}, everyone get to the defuse!"
+      - "Hurry team, {{bomb}} has {{seconds}}s left!"
+      - "We've got {{seconds}}s on {{bomb}}, push in together!"
+    cocky:
+      - "{{seconds}}s on {{bomb}}—time for a miracle defuse."
+      - "Move it, {{bomb}} pops in {{seconds}}s."
+      - "{{seconds}}s left on {{bomb}}, sprint!"
+    plain:
+      - "{{seconds}}s left on {{bomb}}, need a defuse now."
+      - "{{bomb}} is at {{seconds}}s, rush the defuse."
+      - "Only {{seconds}}s left on {{bomb}}, get on it."

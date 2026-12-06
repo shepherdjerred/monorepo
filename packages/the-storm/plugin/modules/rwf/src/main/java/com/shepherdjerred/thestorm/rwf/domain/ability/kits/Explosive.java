@@ -3,6 +3,7 @@
 // ExplosiveAbility.java); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
@@ -99,11 +100,9 @@ public final class Explosive implements Ability {
     var seconds = (long) Math.ceil(soonest.toMillis() / 1000.0);
     arena.say(
         self.id(),
-        "You cannot throw another grenade for "
-            + seconds
-            + " second"
-            + (seconds == 1 ? "" : "s")
-            + "!",
+        seconds == 1
+            ? RwfCopy.abilityExplosiveGrenadeWaitOne(seconds)
+            : RwfCopy.abilityExplosiveGrenadeWaitMany(seconds),
         AbilityEffect.Tone.REFUSED);
   }
 

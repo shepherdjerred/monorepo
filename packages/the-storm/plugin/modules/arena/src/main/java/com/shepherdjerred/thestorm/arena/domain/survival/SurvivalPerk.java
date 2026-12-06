@@ -1,26 +1,25 @@
 package com.shepherdjerred.thestorm.arena.domain.survival;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
+
 /** Rune shrines offer conditional boons rather than permanent stat multipliers. */
 public enum SurvivalPerk {
   STONEWARD(
-      24,
-      "Stoneward",
-      "Blocking grants 4 absorption HP for four seconds; ten-second recharge.",
-      "RELIC"),
+      24, ArenaCopy.survivalPerkStonewardTitle(), ArenaCopy.survivalPerkStonewardDesc(), "RELIC"),
   GALESTRIDE(
       20,
-      "Galestride",
-      "Sprint eight blocks to empower your next hit with knockback and a speed burst; eight-second recharge.",
+      ArenaCopy.survivalPerkGalestrideTitle(),
+      ArenaCopy.survivalPerkGalestrideDesc(),
       "OTHERSIDE"),
   EMBERWEAVE(
       32,
-      "Emberweave",
-      "Alternate melee and ranged hits within four seconds for a cinder burst; six-second recharge.",
+      ArenaCopy.survivalPerkEmberweaveTitle(),
+      ArenaCopy.survivalPerkEmberweaveDesc(),
       "PIGSTEP"),
   SOULBOND(
       16,
-      "Soulbond",
-      "Healing or reviving shares 2 HP with a nearby ally, or grants absorption when solo; ten-second recharge.",
+      ArenaCopy.survivalPerkSoulbondTitle(),
+      ArenaCopy.survivalPerkSoulbondDesc(),
       "CREATOR_MUSIC_BOX");
   private final int price;
   private final String title;

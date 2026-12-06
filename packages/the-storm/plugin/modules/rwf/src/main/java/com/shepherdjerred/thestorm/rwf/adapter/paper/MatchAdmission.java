@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchError;
 import com.shepherdjerred.thestorm.rwf.domain.match.MatchEvent;
@@ -58,13 +59,13 @@ final class MatchAdmission {
 
   private Optional<String> admission(Player player) {
     if (!runner.ready()) {
-      return Optional.of("The match is still being prepared; try again in a moment.");
+      return Optional.of(RwfCopy.lobbyAdmissionPreparing());
     }
     if (runner.memberOf(player.getUniqueId()).isPresent()) {
       return Optional.of(Texts.describe(MatchError.ALREADY_JOINED));
     }
     if (runner.showcase()) {
-      return Optional.of("This match is a bot showcase; watch it with /rwf spectate.");
+      return Optional.of(RwfCopy.lobbyAdmissionShowcase());
     }
     return Optional.empty();
   }
@@ -75,20 +76,19 @@ final class MatchAdmission {
         .refusal(player.getUniqueId())
         .map(refusal ->
             switch (refusal) {
-              case NOT_LOADED -> "The match is still starting up; try again in a moment.";
+              case NOT_LOADED -> RwfCopy.lobbyAdmissionNotLoaded();
               case CLEANUP_PENDING -> {
                 snapshots.whenClean(
                     player.getUniqueId(),
                     () -> {
                       if (player.isOnline()) retry.run();
                     });
-                yield "Your belongings from your last match are still being saved; trying again in a moment.";
+                yield RwfCopy.lobbyAdmissionCleanupPending();
               }
-              case CLEANUP_STALLED ->
-                  "Your restored belongings could not be confirmed as saved. Reconnect to finish recovery.";
+              case CLEANUP_STALLED -> RwfCopy.lobbyAdmissionCleanupStalled();
               case RESTORE_PENDING -> {
                 snapshots.recoverWhileOnline(player);
-                yield "Your belongings from your last match were restored first; try again.";
+                yield RwfCopy.lobbyAdmissionRestorePending();
               }
             });
   }
@@ -104,7 +104,7 @@ final class MatchAdmission {
         player,
         stored -> {
           if (!stored) {
-            Texts.error(player, "Your belongings could not be saved, so you were not let in.");
+            Texts.error(player, RwfCopy.lobbyAdmissionSnapshotFailed());
             runner.handle(new MatchEvent.Leave(id, runner.now()));
           }
         });

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.store.SurvivalProgress;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalTutorials;
 import com.shepherdjerred.thestorm.arena.domain.survival.TutorialGraph;
@@ -102,7 +103,7 @@ final class SurvivalTips {
           state.active = tip;
           state.finishes = now.plusSeconds(6);
           runner.hud().hint(player, caption(tip), 6);
-          Texts.info(player, "Tip · " + tip.text());
+          Texts.info(player, ArenaCopy.survivalTipsChatLine(tip.text()));
         });
   }
 
@@ -125,9 +126,8 @@ final class SurvivalTips {
   private static String caption(TutorialGraph.Tip tip) {
     var key = tip.key();
     var title = key.variant().isEmpty() ? key.topic().name() : key.variant();
-    return "Tip · "
-        + title.toLowerCase(java.util.Locale.ROOT).replace('_', ' ').replace('-', ' ')
-        + " · details in chat · /survival guide";
+    return ArenaCopy.survivalTipsCaption(
+        title.toLowerCase(java.util.Locale.ROOT).replace('_', ' ').replace('-', ' '));
   }
 
   private void zoneContexts(Player player, SurvivalContent.Zone zone) {
@@ -259,8 +259,7 @@ final class SurvivalTips {
     }
     state.active = null;
     state.next = Instant.MIN;
-    Texts.info(
-        player, "Survival tips: " + setting + ". /survival guide keeps every topic available.");
+    Texts.info(player, ArenaCopy.survivalTipsSettingUpdated(setting));
   }
 
   void leave(UUID player) {

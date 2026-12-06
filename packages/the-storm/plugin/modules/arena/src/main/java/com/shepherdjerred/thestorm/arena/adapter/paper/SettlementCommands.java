@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import io.papermc.paper.command.brigadier.Commands;
 
 /** Explicit bounded provisioning; a successful preview is required before any write. */
@@ -38,6 +39,6 @@ final class SettlementCommands {
                               return 1;
                             })))
             .build(),
-        "Preview, provision, or restore the authored " + map + " footprint");
+        ArenaCopy.adminProvisionCommandDescription(map));
   }
 }

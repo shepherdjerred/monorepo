@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEvent;
 import com.shepherdjerred.thestorm.arena.domain.game.Member;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
@@ -144,7 +145,7 @@ public final class Arenas implements ArenaPresence {
   void joinDebug(Player player, ArenaRunner runner, int round) {
     if (!admit(player, () -> joinDebug(player, runner, round))) return;
     if (!(runner instanceof SurvivalRunner survival) || !survival.game().debugStart(round)) {
-      Texts.error(player, "Debug joins require a survival arena and an empty or matching lobby.");
+      Texts.error(player, ArenaCopy.adminDebugJoinRequirements());
       return;
     }
     runner
@@ -167,21 +168,17 @@ public final class Arenas implements ArenaPresence {
    */
   private boolean admit(Player player, Runnable retry) {
     if (sealed.isSealed(player.getWorld())) {
-      Texts.error(player, "Leave the sealed world before joining an arena.");
+      Texts.error(player, ArenaCopy.admitSealedWorld());
       return false;
     }
     if (!ready) {
       Texts.error(
-          player,
-          startupFailed
-              ? "The arena could not start. Please contact staff."
-              : "The arena is still starting up; try again in a moment.");
+          player, startupFailed ? ArenaCopy.admitStartupFailed() : ArenaCopy.admitStartingUp());
       return false;
     }
     var current = arenaOf(player.getUniqueId());
     if (current.isPresent()) {
-      Texts.error(
-          player, "You are already in " + current.orElseThrow() + ". Use /arena leave first.");
+      Texts.error(player, ArenaCopy.admitAlreadyInOther(current.orElseThrow()));
       return false;
     }
     var refusal = snapshots.refusal(player.getUniqueId());
@@ -189,8 +186,7 @@ public final class Arenas implements ArenaPresence {
       return true;
     }
     switch (refusal.orElseThrow()) {
-      case NOT_LOADED ->
-          Texts.error(player, "The arena is still starting up; try again in a moment.");
+      case NOT_LOADED -> Texts.error(player, ArenaCopy.admitStartingUp());
       case CLEANUP_PENDING -> {
         snapshots.whenClean(
             player.getUniqueId(),
@@ -199,18 +195,12 @@ public final class Arenas implements ArenaPresence {
                 retry.run();
               }
             });
-        Texts.info(
-            player,
-            "Your belongings from your last game are still being saved; trying again in a moment.");
+        Texts.info(player, ArenaCopy.admitCleanupPending());
       }
-      case CLEANUP_STALLED ->
-          Texts.error(
-              player,
-              "Your restored belongings could not be confirmed as saved. Reconnect to finish"
-                  + " recovery.");
+      case CLEANUP_STALLED -> Texts.error(player, ArenaCopy.admitCleanupStalled());
       case RESTORE_PENDING -> {
         snapshots.recoverWhileOnline(player);
-        Texts.error(player, "Your belongings from your last game were restored first; join again.");
+        Texts.error(player, ArenaCopy.admitRestorePending());
       }
     }
     return false;

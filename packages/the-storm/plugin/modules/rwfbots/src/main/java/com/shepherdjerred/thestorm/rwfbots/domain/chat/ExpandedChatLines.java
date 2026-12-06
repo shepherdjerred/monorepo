@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwfbots.domain.chat;
 
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import com.shepherdjerred.thestorm.rwfbots.domain.chat.BondLines.ToneStyle;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Personality;
 import java.util.EnumMap;
@@ -127,7 +128,8 @@ public final class ExpandedChatLines {
             ? Objects.requireNonNull(BONDED_MENTION_POOLS.get(style))
             : Objects.requireNonNull(
                 Objects.requireNonNull(REPLY_POOLS.get(context.intent())).get(style));
-    var human = context.humanName().isBlank() ? "friend" : context.humanName();
+    var human =
+        context.humanName().isBlank() ? RwfbotsCopy.chatDefaultHuman() : context.humanName();
     return pool.stream()
         .map(line -> BondLines.format(speaker, line.replace("{human}", human)))
         .toList();
@@ -144,7 +146,7 @@ public final class ExpandedChatLines {
   static List<String> teammateSavedCandidates(Personality speaker, String saverName) {
     var style = BondLines.toneStyle(speaker);
     var pool = Objects.requireNonNull(TEAMMATE_SAVED_POOLS.get(style));
-    var saver = saverName.isBlank() ? "teammate" : saverName;
+    var saver = saverName.isBlank() ? RwfbotsCopy.chatDefaultTeammate() : saverName;
     return pool.stream()
         .map(line -> BondLines.format(speaker, line.replace("{saver}", saver)))
         .toList();
@@ -162,7 +164,7 @@ public final class ExpandedChatLines {
     var style = BondLines.toneStyle(speaker);
     var pool =
         Objects.requireNonNull((streak >= 5 ? MEGA_KILL_POOLS : MULTI_KILL_POOLS).get(style));
-    var killer = killerName.isBlank() ? "teammate" : killerName;
+    var killer = killerName.isBlank() ? RwfbotsCopy.chatDefaultTeammate() : killerName;
     var streakText = Integer.toString(streak);
     return pool.stream()
         .map(line ->
@@ -182,7 +184,7 @@ public final class ExpandedChatLines {
   static List<String> fuseUrgentCandidates(Personality speaker, String bombName, int secondsLeft) {
     var style = BondLines.toneStyle(speaker);
     var pool = Objects.requireNonNull(FUSE_URGENT_POOLS.get(style));
-    var bomb = bombName.isBlank() ? "the bomb" : bombName;
+    var bomb = bombName.isBlank() ? RwfbotsCopy.chatBombDefault() : bombName;
     var seconds = Integer.toString(Math.max(1, secondsLeft));
     return pool.stream()
         .map(line ->
@@ -210,305 +212,137 @@ public final class ExpandedChatLines {
 
   private static Map<ToneStyle, List<String>> buildBondedMentionPools() {
     return new TonePools(
-            List.of(
-                "Yo {human}! Always ready when you call",
-                "Right here {human}! Say the word and we push",
-                "Hey {human}! My favorite partner, what's the play"),
-            List.of(
-                "Here, {human}. On you.", "Always got you, {human}.", "Right beside you, {human}."),
-            List.of(
-                "Always here for you, {human}! What do you need?",
-                "Hey {human}, got your back like always!",
-                "Right here with you, {human}! Let's do this."),
-            List.of(
-                "Called for the best partner you've got, {human}?",
-                "Relax {human}, I'm already watching your angle.",
-                "You know I'm locked in for you, {human}."),
-            List.of(
-                "Right here with you, {human}. What's the play?",
-                "Always got your back, {human}.",
-                "Hey {human}, ready to run it together."))
+            RwfbotsCopy.chatBondedMentionHype(),
+            RwfbotsCopy.chatBondedMentionTerse(),
+            RwfbotsCopy.chatBondedMentionWarm(),
+            RwfbotsCopy.chatBondedMentionCocky(),
+            RwfbotsCopy.chatBondedMentionPlain())
         .toMap();
   }
 
   private static Map<HumanIntent, Map<ToneStyle, List<String>>> buildReplyPools() {
     var out = new EnumMap<HumanIntent, Map<ToneStyle, List<String>>>(HumanIntent.class);
-    out.put(HumanIntent.DIRECT_MENTION, directMentionPools());
-    out.put(HumanIntent.GREETING, greetingPools());
-    out.put(HumanIntent.GOOD_LUCK, goodLuckPools());
-    out.put(HumanIntent.GOOD_GAME, goodGamePools());
-    out.put(HumanIntent.COMPLIMENT, complimentPools());
-    out.put(HumanIntent.KIT_QUESTION, kitQuestionPools());
-    out.put(HumanIntent.PLAN_QUESTION, planQuestionPools());
-    out.put(HumanIntent.CALL_FOR_HELP, callForHelpPools());
-    out.put(HumanIntent.OTHER, otherPools());
+    out.put(
+        HumanIntent.DIRECT_MENTION,
+        new TonePools(
+                RwfbotsCopy.chatReplyDirectMentionHype(),
+                RwfbotsCopy.chatReplyDirectMentionTerse(),
+                RwfbotsCopy.chatReplyDirectMentionWarm(),
+                RwfbotsCopy.chatReplyDirectMentionCocky(),
+                RwfbotsCopy.chatReplyDirectMentionPlain())
+            .toMap());
+    out.put(
+        HumanIntent.GREETING,
+        new TonePools(
+                RwfbotsCopy.chatReplyGreetingHype(),
+                RwfbotsCopy.chatReplyGreetingTerse(),
+                RwfbotsCopy.chatReplyGreetingWarm(),
+                RwfbotsCopy.chatReplyGreetingCocky(),
+                RwfbotsCopy.chatReplyGreetingPlain())
+            .toMap());
+    out.put(
+        HumanIntent.GOOD_LUCK,
+        new TonePools(
+                RwfbotsCopy.chatReplyGoodLuckHype(),
+                RwfbotsCopy.chatReplyGoodLuckTerse(),
+                RwfbotsCopy.chatReplyGoodLuckWarm(),
+                RwfbotsCopy.chatReplyGoodLuckCocky(),
+                RwfbotsCopy.chatReplyGoodLuckPlain())
+            .toMap());
+    out.put(
+        HumanIntent.GOOD_GAME,
+        new TonePools(
+                RwfbotsCopy.chatReplyGoodGameHype(),
+                RwfbotsCopy.chatReplyGoodGameTerse(),
+                RwfbotsCopy.chatReplyGoodGameWarm(),
+                RwfbotsCopy.chatReplyGoodGameCocky(),
+                RwfbotsCopy.chatReplyGoodGamePlain())
+            .toMap());
+    out.put(
+        HumanIntent.COMPLIMENT,
+        new TonePools(
+                RwfbotsCopy.chatReplyComplimentHype(),
+                RwfbotsCopy.chatReplyComplimentTerse(),
+                RwfbotsCopy.chatReplyComplimentWarm(),
+                RwfbotsCopy.chatReplyComplimentCocky(),
+                RwfbotsCopy.chatReplyComplimentPlain())
+            .toMap());
+    out.put(
+        HumanIntent.KIT_QUESTION,
+        new TonePools(
+                RwfbotsCopy.chatReplyKitQuestionHype(),
+                RwfbotsCopy.chatReplyKitQuestionTerse(),
+                RwfbotsCopy.chatReplyKitQuestionWarm(),
+                RwfbotsCopy.chatReplyKitQuestionCocky(),
+                RwfbotsCopy.chatReplyKitQuestionPlain())
+            .toMap());
+    out.put(
+        HumanIntent.PLAN_QUESTION,
+        new TonePools(
+                RwfbotsCopy.chatReplyPlanQuestionHype(),
+                RwfbotsCopy.chatReplyPlanQuestionTerse(),
+                RwfbotsCopy.chatReplyPlanQuestionWarm(),
+                RwfbotsCopy.chatReplyPlanQuestionCocky(),
+                RwfbotsCopy.chatReplyPlanQuestionPlain())
+            .toMap());
+    out.put(
+        HumanIntent.CALL_FOR_HELP,
+        new TonePools(
+                RwfbotsCopy.chatReplyCallForHelpHype(),
+                RwfbotsCopy.chatReplyCallForHelpTerse(),
+                RwfbotsCopy.chatReplyCallForHelpWarm(),
+                RwfbotsCopy.chatReplyCallForHelpCocky(),
+                RwfbotsCopy.chatReplyCallForHelpPlain())
+            .toMap());
+    out.put(
+        HumanIntent.OTHER,
+        new TonePools(
+                RwfbotsCopy.chatReplyOtherHype(),
+                RwfbotsCopy.chatReplyOtherTerse(),
+                RwfbotsCopy.chatReplyOtherWarm(),
+                RwfbotsCopy.chatReplyOtherCocky(),
+                RwfbotsCopy.chatReplyOtherPlain())
+            .toMap());
     return Map.copyOf(out);
-  }
-
-  private static Map<ToneStyle, List<String>> directMentionPools() {
-    return new TonePools(
-            List.of(
-                "Yo {human}! I'm locked in, what's up",
-                "Right here {human}! Let's make a play",
-                "You called {human}? Ready to roll"),
-            List.of("Yeah, {human}.", "Listening, {human}.", "Here. What's the call, {human}?"),
-            List.of(
-                "Hey {human}! What's up?",
-                "Right here, {human}, need a hand?",
-                "Hi {human}, I've got ears on!"),
-            List.of(
-                "Need the MVP, {human}?",
-                "Yeah {human}, try to keep up.",
-                "Present and carrying, {human}."),
-            List.of(
-                "Yeah {human}, what's up?",
-                "Here, {human}. What's the plan?",
-                "Listening, {human}."))
-        .toMap();
-  }
-
-  private static Map<ToneStyle, List<String>> greetingPools() {
-    return new TonePools(
-            List.of("Hey {human}! Let's go", "Yo {human}! Ready to tear it up"),
-            List.of("Hey, {human}.", "Yo."),
-            List.of("Hey {human}, glad you're here!", "Hello {human}!"),
-            List.of("Hey {human}, ready to watch a clinic?", "Yo {human}, try to keep up."),
-            List.of("Hey {human}.", "Hi {human}, ready to play."))
-        .toMap();
-  }
-
-  private static Map<ToneStyle, List<String>> goodLuckPools() {
-    return new TonePools(
-            List.of(
-                "GLHF {human}! Let's make this a banger",
-                "Good luck everyone! No holding back",
-                "GLHF! Time to pop off"),
-            List.of("glhf.", "gl.", "glhf, {human}."),
-            List.of(
-                "Good luck and have fun, {human}!",
-                "glhf everyone, hope it's a great round!",
-                "You too {human}, have a good one!"),
-            List.of(
-                "glhf {human}, you're gonna need it.",
-                "Good luck—hope you brought extra gapples.",
-                "glhf, don't blink when the gates drop."),
-            List.of(
-                "glhf {human}.", "Good luck, have fun everyone.", "glhf, let's have a good match."))
-        .toMap();
-  }
-
-  private static Map<ToneStyle, List<String>> goodGamePools() {
-    return new TonePools(
-            List.of(
-                "GG {human}! What a match",
-                "GGWP! Run that back anytime",
-                "Huge GG everyone! That was wild"),
-            List.of("gg.", "gg wp.", "gg, {human}."),
-            List.of(
-                "gg {human}! That was a really fun round.",
-                "Good game everyone, well played!",
-                "gg wp {human}, thanks for the match!"),
-            List.of(
-                "gg {human}, almost had me sweating.",
-                "gg wp, same time next lobby?",
-                "gg, clean work all around."),
-            List.of("gg {human}.", "Good game, well played.", "gg wp everyone."))
-        .toMap();
-  }
-
-  private static Map<ToneStyle, List<String>> complimentPools() {
-    return new TonePools(
-            List.of(
-                "Appreciate it {human}! We're just getting warmed up",
-                "Let's go {human}! Team diff right there",
-                "Haha thanks {human}! Felt clean"),
-            List.of("Thanks, {human}.", "Appreciate it.", "You too, {human}."),
-            List.of(
-                "Thank you {human}! Couldn't do it without the squad.",
-                "Appreciate that {human}, you're playing great too!",
-                "Thanks {human}! Good teamwork."),
-            List.of(
-                "All in a day's work, {human}.",
-                "Wait till you see the next one, {human}.",
-                "Naturally, {human}—appreciate the recognition."),
-            List.of("Thanks {human}.", "Appreciate it, {human}.", "Good teamwork, {human}."))
-        .toMap();
-  }
-
-  private static Map<ToneStyle, List<String>> kitQuestionPools() {
-    return new TonePools(
-            List.of(
-                "Trooper if you want to brawl, Demoman if you want booms, {human}",
-                "Can't go wrong with Trooper or Longbow, {human}! Play what feels fast",
-                "Pick whatever lets you dive the bomb, {human}"),
-            List.of(
-                "Trooper is steady. Longbow for range.",
-                "Trooper for fights, Anchor for bomb.",
-                "Go Trooper if unsure, {human}."),
-            List.of(
-                "Trooper is super reliable {human}, or Shortbow if you like skirmishing!",
-                "Depends on the map {human}—Trooper for frontlines, Longbow to hold angles.",
-                "Pick whatever feels comfy {human}, I'll cover the other role!"),
-            List.of(
-                "Trooper wins duels if you can hit your swings, {human}.",
-                "Anything works if you outplay them, {human}—I like Trooper or Rewind.",
-                "Grab Trooper {human}, leave the fancy tricks to me."),
-            List.of(
-                "Trooper is solid all around, Longbow if you want range, {human}.",
-                "Trooper for pushing, Shortbow or Longbow for defense.",
-                "Go Trooper or Rewind depending on how aggressive you want to play."))
-        .toMap();
-  }
-
-  private static Map<ToneStyle, List<String>> planQuestionPools() {
-    return new TonePools(
-            List.of(
-                "Push together and pressure the bomb, {human}! Keep moving",
-                "Lock our bomb first then rush theirs, {human}",
-                "Group up and dive their weak side, {human}"),
-            List.of(
-                "Hold bomb, then push.",
-                "Stick together, take nuke if open.",
-                "Defend first, counter-push on picks."),
-            List.of(
-                "Let's keep someone on our bomb and push together, {human}!",
-                "I'm good to cover you if you want to push the bomb, {human}.",
-                "Stay close and trade kills, {human}—we've got this!"),
-            List.of(
-                "Plan is simple {human}: win our fights and arm their bomb.",
-                "Follow my lead {human}, we'll crack their defense wide open.",
-                "Push fast before they set up, {human}—easy."),
-            List.of(
-                "Hold our bomb and push together when we get a pick, {human}.",
-                "Let's group up and pressure their bomb, {human}.",
-                "Keep one defending and push together, {human}."))
-        .toMap();
-  }
-
-  private static Map<ToneStyle, List<String>> callForHelpPools() {
-    return new TonePools(
-            List.of(
-                "On my way {human}! Hang tight",
-                "Coming right now {human}! Hold on",
-                "Rotating to you {human}! Don't drop"),
-            List.of("Omw, {human}.", "Coming, {human}. Hold.", "Moving to you, {human}."),
-            List.of(
-                "On my way {human}, hang in there!",
-                "Coming to cover you right now, {human}!",
-                "Hold tight {human}, I'm rotating over!"),
-            List.of(
-                "Hold them off two seconds {human}, cavalry's coming.",
-                "Omw {human}, save one for me.",
-                "Rotating over {human}, stay alive."),
-            List.of(
-                "On my way, {human}.", "Coming to help, {human}.", "Rotating to you now, {human}."))
-        .toMap();
-  }
-
-  private static Map<ToneStyle, List<String>> otherPools() {
-    return new TonePools(
-            List.of("Ready when you are, {human}", "Let's make it a good one, {human}"),
-            List.of("Copy, {human}.", "Ready."),
-            List.of("Sounds good, {human}!", "Right with you, {human}."),
-            List.of("You got it, {human}.", "Watch this, {human}."),
-            List.of("Sounds good, {human}.", "Got it, {human}."))
-        .toMap();
   }
 
   private static Map<ToneStyle, List<String>> buildTeammateSavedPools() {
     return new TonePools(
-            List.of(
-                "Huge save {saver}! Thought I was toast",
-                "Clutch peel {saver}! You're a lifesaver",
-                "TY {saver}! Bailed me out big time"),
-            List.of("Thanks, {saver}.", "Good peel, {saver}.", "Owe you one, {saver}."),
-            List.of(
-                "Thank you so much {saver}, that was a huge save!",
-                "Appreciate the bailout {saver}, I've got you next!",
-                "Good save {saver}, thought I was done there!"),
-            List.of(
-                "Nice timing {saver}, almost had to solo them myself.",
-                "Solid peel {saver}, I'll let you claim that assist.",
-                "Good save {saver}, we clean those up."),
-            List.of(
-                "Thanks for the save, {saver}.",
-                "Good peel, {saver}, appreciate it.",
-                "Close one—thanks {saver}."))
+            RwfbotsCopy.chatTeammateSavedHype(),
+            RwfbotsCopy.chatTeammateSavedTerse(),
+            RwfbotsCopy.chatTeammateSavedWarm(),
+            RwfbotsCopy.chatTeammateSavedCocky(),
+            RwfbotsCopy.chatTeammateSavedPlain())
         .toMap();
   }
 
   private static Map<ToneStyle, List<String>> buildMultiKillPools() {
     return new TonePools(
-            List.of(
-                "{killer} IS POPPING OFF! {streak} in a row",
-                "Huge {streak}-piece from {killer}! Keep rolling",
-                "{killer} just wiped {streak} of them! Let's go"),
-            List.of(
-                "{streak}k from {killer}. Clean.",
-                "Nice {streak}, {killer}.",
-                "{killer} on {streak}. Push now."),
-            List.of(
-                "Nice {streak} in a row, {killer}! Great fighting!",
-                "{killer} is on fire—{streak} straight!",
-                "Awesome {streak}-kill streak {killer}, keep it up!"),
-            List.of(
-                "Okay {killer}, {streak} down—leave a couple for the rest of us.",
-                "Clean {streak}k {killer}, they're folding.",
-                "{killer} farming them for {streak} straight."),
-            List.of(
-                "Nice {streak} kills in a row, {killer}.",
-                "{killer} just got {streak} straight, good push.",
-                "Solid {streak}k from {killer}."))
+            RwfbotsCopy.chatMultiKillHype(),
+            RwfbotsCopy.chatMultiKillTerse(),
+            RwfbotsCopy.chatMultiKillWarm(),
+            RwfbotsCopy.chatMultiKillCocky(),
+            RwfbotsCopy.chatMultiKillPlain())
         .toMap();
   }
 
   private static Map<ToneStyle, List<String>> buildMegaKillPools() {
     return new TonePools(
-            List.of(
-                "UNSTOPPABLE {killer}! {streak} KILLS IN A ROW",
-                "{killer} JUST DROPPED A {streak}-PIECE! INSANE",
-                "SOMEBODY STOP {killer}! {streak} STRAIGHT"),
-            List.of(
-                "{killer} with {streak}. Wild.",
-                "{streak} straight from {killer}.",
-                "Massive {streak}k, {killer}."),
-            List.of(
-                "Whoa {killer}, {streak} in a row! Incredible play!",
-                "{killer} is unstoppable—{streak} kills straight!",
-                "What a rampage {killer}, {streak} down!"),
-            List.of(
-                "Alright {killer}, {streak} in a row is just unfair.",
-                "Lobby's got no answer for {killer}—{streak} straight.",
-                "{killer} casually putting up {streak}k."),
-            List.of(
-                "{killer} is on a {streak}-kill streak, huge play.",
-                "Crazy {streak} in a row from {killer}.",
-                "{killer} just dropped {streak} straight."))
+            RwfbotsCopy.chatMegaKillHype(),
+            RwfbotsCopy.chatMegaKillTerse(),
+            RwfbotsCopy.chatMegaKillWarm(),
+            RwfbotsCopy.chatMegaKillCocky(),
+            RwfbotsCopy.chatMegaKillPlain())
         .toMap();
   }
 
   private static Map<ToneStyle, List<String>> buildFuseUrgentPools() {
     return new TonePools(
-            List.of(
-                "{seconds}s on {bomb}! Drop everything and defuse",
-                "{bomb} blows in {seconds}s! GET ON IT",
-                "HURRY! {seconds}s left on {bomb}"),
-            List.of(
-                "{bomb} {seconds}s. Defuse now.",
-                "{seconds}s on {bomb}. Hurry.",
-                "Defuse {bomb}, {seconds}s."),
-            List.of(
-                "Only {seconds}s left on {bomb}, everyone get to the defuse!",
-                "Hurry team, {bomb} has {seconds}s left!",
-                "We've got {seconds}s on {bomb}, push in together!"),
-            List.of(
-                "{seconds}s on {bomb}—time for a miracle defuse.",
-                "Move it, {bomb} pops in {seconds}s.",
-                "{seconds}s left on {bomb}, sprint!"),
-            List.of(
-                "{seconds}s left on {bomb}, need a defuse now.",
-                "{bomb} is at {seconds}s, rush the defuse.",
-                "Only {seconds}s left on {bomb}, get on it."))
+            RwfbotsCopy.chatFuseUrgentHype(),
+            RwfbotsCopy.chatFuseUrgentTerse(),
+            RwfbotsCopy.chatFuseUrgentWarm(),
+            RwfbotsCopy.chatFuseUrgentCocky(),
+            RwfbotsCopy.chatFuseUrgentPlain())
         .toMap();
   }
 }

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.record.ControlPacket;
 import com.shepherdjerred.thestorm.rwf.domain.record.InputFrame;
 import java.util.HashMap;
@@ -76,23 +77,20 @@ final class Inputs implements Listener, PluginMessageListener {
   /** A read-only packet heartbeat; this never consumes a label or declares dataset eligibility. */
   List<String> recordingStatus(Player player) {
     var sample = samples.get(player.getUniqueId());
-    if (sample == null)
-      return List.of(
-          "Training controls: not received. Use the Storm recording client for manual play.");
+    if (sample == null) return List.of(RwfCopy.commandRecordingControlsMissing());
     var tick = player.getServer().getCurrentTick();
-    var source = sample.packet().automated() ? "automated" : "manual";
+    var source =
+        sample.packet().automated()
+            ? RwfCopy.commandRecordingControlsAutomated()
+            : RwfCopy.commandRecordingControlsManual();
     var acknowledged = sample.packet().observationTick();
     var observation =
         acknowledged < 0
-            ? "waiting for combat observations"
-            : (tick - acknowledged) + " ticks since the latest acknowledgment";
+            ? RwfCopy.commandRecordingObsWaiting()
+            : RwfCopy.commandRecordingObsAck(tick - acknowledged);
     return List.of(
-        "Training controls: "
-            + source
-            + "; last packet "
-            + (tick - sample.receivedAt())
-            + " ticks ago.",
-        "Combat observations: " + observation + ". Chat and menus pause control capture.");
+        RwfCopy.commandRecordingControlsLine(source, tick - sample.receivedAt()),
+        RwfCopy.commandRecordingObsLine(observation));
   }
 
   @EventHandler(priority = EventPriority.MONITOR)

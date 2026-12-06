@@ -3,6 +3,8 @@
 // its holograms, and TeleporterAbility.java, its particle links); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Placed;
 import com.shepherdjerred.thestorm.rwf.domain.ability.kits.Medic;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
@@ -112,9 +114,16 @@ final class KitDisplays {
   private Signs spawn(Placed.Teleporter teleporter) {
     var at = Places.center(context.mapWorld(), teleporter.block()).add(0, 1.5, 0);
     var color = Classic.color(teleporter.team());
-    var team = text(at, Component.text("Not Connected", color, TextDecoration.BOLD), 1);
+    var team =
+        text(
+            at,
+            Component.text(RwfCopy.abilityTeleporterSignNotConnected(), color, TextDecoration.BOLD),
+            1);
     var enemy =
-        text(at, Component.text("Enemy Teleporter", color, TextDecoration.BOLD), ENEMY_RANGE);
+        text(
+            at,
+            Component.text(RwfCopy.abilityTeleporterSignEnemy(), color, TextDecoration.BOLD),
+            ENEMY_RANGE);
     var sign = new Signs(team, enemy);
     reveal(sign, teleporter.team());
     return sign;
@@ -161,12 +170,12 @@ final class KitDisplays {
       Placed.Teleporter teleporter, List<Placed.Teleporter> all, Instant now) {
     var color = Classic.color(teleporter.team());
     if (teleporter.unstable(now)) {
-      return Component.text("!!Stabalizing!!", color, TextDecoration.BOLD);
+      return Component.text(RwfCopy.abilityTeleporterSignStabilizing(), color, TextDecoration.BOLD);
     }
     var pair = all.stream().filter(t -> t.owner().equals(teleporter.owner())).count();
     return pair == 2
-        ? Component.text("Shift to teleport", color, TextDecoration.BOLD)
-        : Component.text("Not Connected", color, TextDecoration.BOLD);
+        ? Component.text(RwfCopy.abilityTeleporterSignReady(), color, TextDecoration.BOLD)
+        : Component.text(RwfCopy.abilityTeleporterSignNotConnected(), color, TextDecoration.BOLD);
   }
 
   /**
@@ -320,9 +329,7 @@ final class KitDisplays {
     if (Integer.valueOf(percent).equals(wornPercent.put(player.getUniqueId(), percent))) {
       return;
     }
-    below.text(
-        Component.text(percent + " % ", net.kyori.adventure.text.format.NamedTextColor.WHITE)
-            .append(Component.text("❤", net.kyori.adventure.text.format.NamedTextColor.DARK_RED)));
+    below.text(MiniCopy.render(RwfCopy.richKitWornHealth(), MiniCopy.text("percent", percent)));
   }
 
   /** The match reset: every sign goes. */

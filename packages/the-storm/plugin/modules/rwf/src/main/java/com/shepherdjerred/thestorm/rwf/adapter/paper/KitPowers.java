@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
 import com.shepherdjerred.thestorm.rwf.domain.ability.ExpansionEffect;
@@ -360,8 +361,7 @@ final class KitPowers {
    * fall distance, fire and velocity cleared and nobody credited for a later fall.
    */
   private void timeTravel(Player player, AbilityEffect.TimeTravel travel) {
-    player.sendMessage(
-        Component.text("You step sideways into the river of time..", NamedTextColor.DARK_AQUA));
+    player.sendMessage(Component.text(RwfCopy.abilityRewindUsed(), NamedTextColor.DARK_AQUA));
     var world = player.getWorld();
     var from = Places.at(player);
     var target = Places.location(world, travel.to().position());

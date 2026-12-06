@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -64,11 +65,10 @@ final class SurvivalHud {
     var remaining = combat.remaining();
     rounds.name(
         Component.text(
-            (runner.game().debug() ? "DEBUG · " : "")
-                + "Round "
-                + runner.game().round()
-                + " · "
-                + phase(remaining)));
+            ArenaCopy.survivalHudBarTitle(
+                runner.game().debug() ? ArenaCopy.survivalHudDebugPrefix() : "",
+                runner.game().round(),
+                phase(remaining))));
     rounds.progress(
         (float)
             (combat.total() == 0
@@ -101,14 +101,9 @@ final class SurvivalHud {
                   runner.tag(display);
                   return display;
                 });
-        label.text(
-            Component.text(
-                player.getName()
-                    + " · DOWNED "
-                    + left
-                    + "s\nHold sneak within 3 blocks · keep line of sight"));
+        label.text(Component.text(ArenaCopy.survivalHudDownedLabel(player.getName(), left)));
         if (!runner.context().time().instant().isBefore(hints.getOrDefault(id, Instant.MIN)))
-          hint(player, "DOWNED " + left + "s · Teammate: hold sneak within 3 blocks", 1);
+          hint(player, ArenaCopy.survivalHudDownedHint(left), 1);
       } else {
         removeLabel(id);
         if (!runner.context().time().instant().isBefore(hints.getOrDefault(id, Instant.MIN)))
@@ -119,12 +114,14 @@ final class SurvivalHud {
 
   private String phase(int remaining) {
     return switch (runner.game().phase()) {
-      case LOBBY -> "Choose a class · click the ready block";
+      case LOBBY -> ArenaCopy.survivalHudPhaseLobby();
       case COUNTDOWN ->
-          "Starting in " + runner.game().secondsLeft(runner.context().time().instant()) + "s";
+          ArenaCopy.survivalHudPhaseCountdown(
+              runner.game().secondsLeft(runner.context().time().instant()));
       case INTERMISSION ->
-          "Resupply · " + runner.game().secondsLeft(runner.context().time().instant()) + "s";
-      case FIGHTING -> remaining + " enemies left";
+          ArenaCopy.survivalHudPhaseIntermission(
+              runner.game().secondsLeft(runner.context().time().instant()));
+      case FIGHTING -> ArenaCopy.survivalHudPhaseFighting(remaining);
     };
   }
 

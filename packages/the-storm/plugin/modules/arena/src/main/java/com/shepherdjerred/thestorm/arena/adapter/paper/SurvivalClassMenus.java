@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalBuild;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalClass;
 import java.util.ArrayList;
@@ -58,17 +59,21 @@ final class SurvivalClassMenus {
       var role = profile.role();
       var lore = new ArrayList<String>();
       lore.add(profile.passive());
-      lore.add("Ability: " + profile.ability());
-      profile.specializations().forEach(s -> lore.add(s.name() + ": " + s.description()));
-      lore.add("Choose specialization after round 4; upgrades after 9 and 14.");
+      lore.add(ArenaCopy.survivalClassMenuAbilityLine(profile.ability()));
+      profile
+          .specializations()
+          .forEach(s ->
+              lore.add(ArenaCopy.survivalClassMenuSpecializationLine(s.name(), s.description())));
+      lore.add(ArenaCopy.survivalClassMenuMilestonesLine());
       lore.add(
-          "Required XP: " + role.requiredXp() + " · Your XP: " + runner.xp(player.getUniqueId()));
+          ArenaCopy.survivalClassMenuXpLine(role.requiredXp(), runner.xp(player.getUniqueId())));
       if (runner.game().player(player.getUniqueId()).orElseThrow().role() == role)
-        lore.add("Currently selected");
+        lore.add(ArenaCopy.survivalClassMenuCurrentlySelected());
       lore.add(
           (runner.game().debug() || role.unlocked(runner.xp(player.getUniqueId())))
-              ? "Unlocked · select in lobby"
-              : "Locked · " + runner.xp(player.getUniqueId()) + " / " + role.requiredXp() + " XP");
+              ? ArenaCopy.survivalClassMenuUnlockedLobby()
+              : ArenaCopy.survivalClassMenuLockedXp(
+                  runner.xp(player.getUniqueId()), role.requiredXp()));
       choices.add(
           new Choice(
               role.name(),
@@ -83,7 +88,11 @@ final class SurvivalClassMenus {
                 if (failure.isEmpty()) player.closeInventory();
               }));
     }
-    open(player, false, "Classes · XP " + runner.xp(player.getUniqueId()), choices);
+    open(
+        player,
+        false,
+        ArenaCopy.survivalClassMenuClassesTitle(runner.xp(player.getUniqueId())),
+        choices);
     runner
         .tips()
         .encounter(
@@ -94,8 +103,7 @@ final class SurvivalClassMenus {
 
   void upgrades(Player player) {
     if (!runner.isFighter(player.getUniqueId())) {
-      Texts.info(
-          player, "Choose upgrades while standing in a run; /survival classes explains each role.");
+      Texts.info(player, ArenaCopy.survivalClassMenuUpgradesInRunOnly());
       return;
     }
     var build = runner.talents().build(player.getUniqueId());
@@ -115,8 +123,8 @@ final class SurvivalClassMenus {
                       icon(build.role()),
                       List.of(
                           s.description(),
-                          "Replaces your active ability for this run.",
-                          "Click to choose; cannot respec during the run."),
+                          ArenaCopy.survivalClassMenuSpecReplacesAbility(),
+                          ArenaCopy.survivalClassMenuSpecNoRespec()),
                       () -> {
                         if (runner.talents().build(player.getUniqueId()).select(s.id()))
                           selected(player);
@@ -124,36 +132,40 @@ final class SurvivalClassMenus {
     } else if (build.pending() > 0) {
       choices.add(
           new Choice(
-              "Potency",
+              ArenaCopy.survivalClassMenuPotencyName(),
               Material.GLOWSTONE_DUST,
               List.of(
-                  "+25% of base damage, healing, barrier or wolf damage.",
-                  "Utility effects gain two seconds.", "Current Potency: " + build.potency()),
+                  ArenaCopy.survivalClassMenuPotencyDescDamage(),
+                  ArenaCopy.survivalClassMenuPotencyDescUtility(),
+                  ArenaCopy.survivalClassMenuPotencyCurrent(build.potency())),
               () -> upgrade(player, SurvivalBuild.Upgrade.POTENCY)));
       choices.add(
           new Choice(
-              "Tempo",
+              ArenaCopy.survivalClassMenuTempoName(),
               Material.CLOCK,
               List.of(
-                  "Ability recharges six seconds faster.",
-                  "Current recharge: " + build.cooldownSeconds() + " seconds.",
-                  "Current Tempo: " + build.tempo()),
+                  ArenaCopy.survivalClassMenuTempoDescRecharge(),
+                  ArenaCopy.survivalClassMenuTempoCurrentRecharge(build.cooldownSeconds()),
+                  ArenaCopy.survivalClassMenuTempoCurrent(build.tempo())),
               () -> upgrade(player, SurvivalBuild.Upgrade.TEMPO)));
     } else {
       choices.add(
           new Choice(
-              "Your build",
+              ArenaCopy.survivalClassMenuYourBuild(),
               Material.BOOK,
               List.of(
                   build.role().name(),
-                  build.specialization().map(Enum::name).orElse("Specialization after round 4"),
-                  "Potency " + build.potency() + " · Tempo " + build.tempo(),
+                  build
+                      .specialization()
+                      .map(Enum::name)
+                      .orElseGet(ArenaCopy::survivalClassMenuSpecAfterRound),
+                  ArenaCopy.survivalClassMenuBuildSummary(build.potency(), build.tempo()),
                   build.nextMilestone() == 0
-                      ? "Build complete for this run."
-                      : "Next choice after round " + build.nextMilestone()),
+                      ? ArenaCopy.survivalClassMenuBuildComplete()
+                      : ArenaCopy.survivalClassMenuNextChoice(build.nextMilestone())),
               () -> {}));
     }
-    open(player, true, "Class upgrades · " + build.pending() + " ready", choices);
+    open(player, true, ArenaCopy.survivalClassMenuUpgradesTitle(build.pending()), choices);
   }
 
   private void upgrade(Player player, SurvivalBuild.Upgrade upgrade) {

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
 import com.shepherdjerred.thestorm.rwf.domain.ability.KitText;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Placed;
@@ -381,7 +382,7 @@ final class KitListener implements Listener {
       return;
     }
     if (!event.getBlockReplacedState().getType().isAir()) {
-      Classic.say(player, KitText.RED + "Must place in a valid location!");
+      Classic.say(player, KitText.RED + RwfCopy.abilityPlaceInvalidLocation());
       return;
     }
     // The server has already set the plate; put back what stood there so the rules' own

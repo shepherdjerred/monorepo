@@ -5,6 +5,7 @@
 // packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.KitAttacks;
 import com.shepherdjerred.thestorm.rwf.domain.ability.KitCombat;
@@ -96,8 +97,8 @@ final class Napalm {
       player.sendMessage(
           Component.text(
               team.isPresent() && team.equals(owner.team())
-                  ? "Your team released napalm in the area!"
-                  : "Napalm has been unleased in the area by " + thrower.getName() + "! Get out!",
+                  ? RwfCopy.killstreakNapalmTeam()
+                  : RwfCopy.killstreakNapalmEnemy(thrower.getName()),
               NamedTextColor.DARK_RED));
     }
   }
@@ -128,7 +129,7 @@ final class Napalm {
       burns.put(entity.getUniqueId(), new Burn(id, burning));
       entity.setFireTicks(burning);
     }
-    owner.sendMessage(Component.text("Napalm has arrived!", NamedTextColor.DARK_RED));
+    owner.sendMessage(Component.text(RwfCopy.killstreakNapalmArrived(), NamedTextColor.DARK_RED));
     var blast =
         new AbilityEffect.Explode(
             Places.vec(at),

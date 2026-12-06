@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.survival.BossMechanics;
 import java.time.Instant;
@@ -92,12 +93,12 @@ final class SurvivalBoss {
 
   String name() {
     return switch (id) {
-      case "gale-sovereign" -> "Breeze Sovereign";
-      case "hexmaster" -> "Evoker Commander";
-      case "ravager" -> "Ravager Siege Beast";
-      case "heartwood" -> "Creaking Guardian";
-      case "warden" -> "The Listening Warden";
-      case "furnace-colossus" -> "Furnace Colossus";
+      case "gale-sovereign" -> ArenaCopy.survivalBossNameGaleSovereign();
+      case "hexmaster" -> ArenaCopy.survivalBossNameHexmaster();
+      case "ravager" -> ArenaCopy.survivalBossNameRavager();
+      case "heartwood" -> ArenaCopy.survivalBossNameHeartwood();
+      case "warden" -> ArenaCopy.survivalBossNameWarden();
+      case "furnace-colossus" -> ArenaCopy.survivalBossNameFurnaceColossus();
       default -> throw new IllegalStateException("Unchecked boss " + id);
     };
   }
@@ -111,23 +112,23 @@ final class SurvivalBoss {
     }
     var fraction = alive() ? entity.getHealth() / max.getValue() : 0;
     bar.progress((float) Math.clamp(fraction, 0, 1));
-    var immunity = id.equals("gale-sovereign") ? " · Deflects ranged shots; use melee" : "";
-    var recovery = now.isBefore(vulnerableUntil) ? " · Recovery window" : "";
+    var immunity = id.equals("gale-sovereign") ? ArenaCopy.survivalBossBarRangedImmunity() : "";
+    var recovery = now.isBefore(vulnerableUntil) ? ArenaCopy.survivalBossBarRecovery() : "";
     var phase = mechanics.phase(fraction);
     var casting =
         mechanics
             .cast()
             .map(c ->
-                " · "
-                    + c.shape().label()
-                    + " "
-                    + String.format(
+                ArenaCopy.survivalBossBarCasting(
+                    c.shape().label(),
+                    String.format(
                         java.util.Locale.ROOT,
-                        "%.1fs",
+                        "%.1f",
                         Math.max(
-                            0, java.time.Duration.between(now, c.impact()).toMillis() / 1000.0)))
+                            0, java.time.Duration.between(now, c.impact()).toMillis() / 1000.0))))
             .orElse("");
-    bar.name(Component.text(name() + " · Phase " + phase + immunity + recovery + casting));
+    bar.name(
+        Component.text(ArenaCopy.survivalBossBarTitle(name(), phase, immunity, recovery, casting)));
     audience.forEach(this::show);
     if (!alive() || fighters.isEmpty()) {
       return;
@@ -144,11 +145,8 @@ final class SurvivalBoss {
       audience.forEach(player -> {
         Texts.info(
             player,
-            name()
-                + " casts "
-                + mechanics.cast().orElseThrow().shape().label()
-                + " — leave the marked ground! Phase "
-                + mechanics.phase(fraction));
+            ArenaCopy.survivalBossCastWarning(
+                name(), mechanics.cast().orElseThrow().shape().label(), mechanics.phase(fraction)));
         player.playSound(entity.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1, 0.6f);
       });
     }
@@ -174,10 +172,7 @@ final class SurvivalBoss {
   private void show(Player player) {
     if (!viewers.add(player.getUniqueId())) return;
     player.showBossBar(bar);
-    if (id.equals("gale-sovereign"))
-      Texts.info(
-          player,
-          "Breeze Sovereign deflects arrows and tridents. Dodge the wind lanes, then attack in melee during recovery.");
+    if (id.equals("gale-sovereign")) Texts.info(player, ArenaCopy.survivalBossGaleIntro());
   }
 
   private void telegraph(BossMechanics.Cast cast, Instant now) {
@@ -275,7 +270,7 @@ final class SurvivalBoss {
       entity.setVelocity(new Vector());
     }
     vulnerableUntil = now.plusSeconds(cast.shape() == BossMechanics.Shape.CHARGE ? 5 : 4);
-    audience.forEach(p -> Texts.info(p, name() + " · recovery: attack now!"));
+    audience.forEach(p -> Texts.info(p, ArenaCopy.survivalBossRecoveryNow(name())));
   }
 
   private void strike(BossMechanics.Cast cast, Player player) {
@@ -284,13 +279,13 @@ final class SurvivalBoss {
     }
     if (!damage(player, BossMechanics.damage(round, cast.phase()))) {
       player.playSound(Places.at(player), Sound.ITEM_SHIELD_BLOCK, .6f, .8f);
-      Texts.info(player, "Cast absorbed or blocked.");
+      Texts.info(player, ArenaCopy.survivalBossCastBlocked());
       return;
     }
     effects(cast, player);
     player.spawnParticle(
         Particle.DAMAGE_INDICATOR, Places.at(player).add(0, 1, 0), 12, .35, .4, .35, .1);
-    Texts.info(player, "Hit by " + cast.shape().label() + ".");
+    Texts.info(player, ArenaCopy.survivalBossCastHit(cast.shape().label()));
   }
 
   private boolean damage(Player player, double amount) {
@@ -375,7 +370,7 @@ final class SurvivalBoss {
       if (mechanics.interrupt(now)) {
         credit.run();
         vulnerableUntil = now.plusSeconds(8);
-        Texts.info(player, "Ritual interrupted. The commander is exposed!");
+        Texts.info(player, ArenaCopy.survivalBossRitualInterrupted());
         world
             .world()
             .spawnParticle(
@@ -388,7 +383,7 @@ final class SurvivalBoss {
                 .05);
         player.playSound(entity.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_BREAK, .8f, 1.2f);
       } else {
-        Texts.info(player, "Interrupt the glowing ritual node while the commander is casting.");
+        Texts.info(player, ArenaCopy.survivalBossRitualHint());
       }
       return true;
     }
@@ -407,7 +402,7 @@ final class SurvivalBoss {
                                 .getValue()
                             * .2,
                         damageLimit())));
-        Texts.info(player, "Heart broken. The guardian is exposed for eight seconds!");
+        Texts.info(player, ArenaCopy.survivalBossHeartBroken());
       }
       return true;
     }

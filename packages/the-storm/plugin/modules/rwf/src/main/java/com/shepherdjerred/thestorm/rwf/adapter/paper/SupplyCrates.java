@@ -3,9 +3,11 @@
 // SupplyCrateKillstreak.java); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.rwf.app.MatchCrates;
 import com.shepherdjerred.thestorm.rwf.app.view.MatchState;
 import com.shepherdjerred.thestorm.rwf.app.view.Point;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.rwf.domain.geometry.BlockPos;
@@ -105,13 +107,13 @@ final class SupplyCrates implements MatchCrates {
                 .anyMatch(at ->
                     Delivery.crowded(at.getBlockX(), at.getBlockZ(), target.getX(), target.getZ()));
     if (near) {
-      return Optional.of("Too close to another supply crate!");
+      return Optional.of(RwfCopy.killstreakCrateTooClose());
     }
     var onBomb =
         runner.match().bombs().stream()
             .map(bomb -> bomb.site().position())
             .anyMatch(at -> at.x() == target.getX() && at.z() == target.getZ());
-    return onBomb ? Optional.of("Cannot activate supplycrate on top of a bomb!") : Optional.empty();
+    return onBomb ? Optional.of(RwfCopy.killstreakCrateOnBomb()) : Optional.empty();
   }
 
   /**
@@ -132,7 +134,7 @@ final class SupplyCrates implements MatchCrates {
     crates.put(
         Places.pos(block), new Crate(id, owner.getName(), team, runner.now(), List.copyOf(labels)));
     relabel();
-    owner.sendMessage(Component.text("Supply crate has landed!", NamedTextColor.BLUE));
+    owner.sendMessage(Component.text(RwfCopy.killstreakCrateLanded(), NamedTextColor.BLUE));
   }
 
   /**
@@ -184,7 +186,9 @@ final class SupplyCrates implements MatchCrates {
       }
       var since = Duration.between(crate.landed(), now);
       var title =
-          Component.text(crate.ownerName() + "'s crate", Scoreboards.color(crate.team()))
+          Component.text(
+                  RwfCopy.killstreakCrateOwnerLabel(crate.ownerName()),
+                  Scoreboards.color(crate.team()))
               .decorate(TextDecoration.BOLD);
       crate.labels().get(0).text(title.appendNewline().append(status(Duration.ZERO, since)));
       crate
@@ -222,7 +226,7 @@ final class SupplyCrates implements MatchCrates {
     var owner = member.orElseThrow().id().equals(crate.owner());
     var teammate = member.orElseThrow().team().filter(crate.team()::equals).isPresent();
     if (!Delivery.mayLoot(owner, teammate, Duration.between(crate.landed(), runner.now()))) {
-      player.sendMessage(Component.text("This is not your supply crate!", NamedTextColor.RED));
+      player.sendMessage(Component.text(RwfCopy.killstreakCrateNotYours(), NamedTextColor.RED));
       return true;
     }
     var endgame =
@@ -242,10 +246,12 @@ final class SupplyCrates implements MatchCrates {
     }
     player.sendMessage(
         owner
-            ? Component.text("You've looted your Supply Crate!", NamedTextColor.GOLD)
-            : Component.text("You've looted ", NamedTextColor.GOLD)
-                .append(Component.text(crate.ownerName() + "'s", Scoreboards.color(crate.team())))
-                .append(Component.text(" Supply Crate!", NamedTextColor.GOLD)));
+            ? Component.text(RwfCopy.killstreakCrateLootedOwn(), NamedTextColor.GOLD)
+            : MiniCopy.render(
+                RwfCopy.richCrateLootedOther(),
+                MiniCopy.component(
+                    "owner",
+                    Component.text(crate.ownerName() + "'s", Scoreboards.color(crate.team())))));
     crates.remove(at);
     crate.labels().forEach(TextDisplay::remove);
     blocks.place(block, Material.AIR.createBlockData());

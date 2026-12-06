@@ -7,6 +7,8 @@ package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.destroystokyo.paper.event.player.PlayerStopSpectatingEntityEvent;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitBook;
@@ -179,21 +181,15 @@ final class Spectating implements Listener {
     var stack = new ItemStack(Material.COMPASS);
     stack.editMeta(meta -> {
       meta.displayName(
-          Component.text("Spectator Compass", NamedTextColor.GRAY)
+          Component.text(RwfCopy.spectateCompassName(), NamedTextColor.GRAY)
               .decoration(TextDecoration.ITALIC, false));
       meta.lore(
           List.of(
-              clickLore("LEFT-CLICK ", "to teleport to nearby player"),
-              clickLore("RIGHT-CLICK ", "to open a menu")));
+              MiniCopy.render(RwfCopy.richSpectateCompassLeft()),
+              MiniCopy.render(RwfCopy.richSpectateCompassRight())));
     });
     keys.tagCompass(stack);
     return stack;
-  }
-
-  private static Component clickLore(String click, String what) {
-    return Component.text(click, NamedTextColor.BLUE, TextDecoration.BOLD)
-        .append(Component.text(what, NamedTextColor.BLUE).decoration(TextDecoration.BOLD, false))
-        .decoration(TextDecoration.ITALIC, false);
   }
 
   /** GameManager's "Join next game" quartz. */
@@ -201,7 +197,7 @@ final class Spectating implements Listener {
     var stack = new ItemStack(Material.QUARTZ);
     stack.editMeta(meta ->
         meta.displayName(
-            Component.text("Join next game", NamedTextColor.BLUE)
+            Component.text(RwfCopy.spectateNextGameName(), NamedTextColor.BLUE)
                 .decoration(TextDecoration.ITALIC, false)));
     keys.tagNextGame(stack);
     return stack;
@@ -212,12 +208,11 @@ final class Spectating implements Listener {
     var stack = new ItemStack(Material.NETHER_STAR);
     stack.editMeta(meta -> {
       meta.displayName(
-          Component.text("Change kit layout", NamedTextColor.DARK_GREEN)
+          Component.text(RwfCopy.spectateKitLayoutName(), NamedTextColor.DARK_GREEN)
               .decoration(TextDecoration.ITALIC, false));
       meta.lore(
           List.of(
-              Component.text(
-                      "Right click with this to change the kit layouts!", NamedTextColor.GREEN)
+              Component.text(RwfCopy.spectateKitLayoutLore(), NamedTextColor.GREEN)
                   .decoration(TextDecoration.ITALIC, false)));
     });
     keys.tagKitLayout(stack);
@@ -319,11 +314,11 @@ final class Spectating implements Listener {
   Optional<String> cycle(Player player, int direction) {
     var id = player.getUniqueId();
     if (!watching(id)) {
-      return Optional.of("You are not watching; start with /rwf spectate.");
+      return Optional.of(RwfCopy.spectateNotWatching());
     }
     var fighters = visibleFighters(player);
     if (fighters.isEmpty()) {
-      return Optional.of("Nobody is in the match to follow.");
+      return Optional.of(RwfCopy.spectateNobodyToFollow());
     }
     var following = player.getSpectatorTarget();
     var index = direction > 0 ? -1 : 0;
@@ -334,21 +329,21 @@ final class Spectating implements Listener {
     }
     var next = fighters.get(Math.floorMod(index + direction, fighters.size()));
     follow(player, next);
-    Texts.info(player, "Following " + next.getName() + ". Sneak to stop.");
+    Texts.info(player, RwfCopy.spectateFollowingStopHint(next.getName()));
     return Optional.empty();
   }
 
   /** {@code /rwf goto <player>}: jump to a fighter, unless an enemy stealth kit hides them. */
   Optional<String> goTo(Player player, String name) {
     if (!watching(player.getUniqueId())) {
-      return Optional.of("You can only do that while watching.");
+      return Optional.of(RwfCopy.spectateGotoWatchingOnly());
     }
     var target =
         visibleFighters(player).stream()
             .filter(p -> p.getName().equalsIgnoreCase(name))
             .findFirst();
     if (target.isEmpty()) {
-      return Optional.of("Nobody called " + name + " is fighting where you can reach them.");
+      return Optional.of(RwfCopy.spectateGotoNotFound(name));
     }
     runner.move(player, Places.at(target.orElseThrow()));
     return Optional.empty();
@@ -409,7 +404,7 @@ final class Spectating implements Listener {
         || event.getAction() == Action.LEFT_CLICK_BLOCK) {
       var fighters = visibleFighters(player);
       if (fighters.isEmpty()) {
-        Texts.error(player, "Can't find someone to teleport to.");
+        Texts.error(player, RwfCopy.spectateCompassNoTarget());
         return;
       }
       runner.move(player, Places.at(fighters.get(context.random().nextInt(fighters.size()))));
@@ -453,7 +448,10 @@ final class Spectating implements Listener {
       this.inventory =
           context
               .server()
-              .createInventory(this, SIZE, Component.text("Spectate", NamedTextColor.DARK_GRAY));
+              .createInventory(
+                  this,
+                  SIZE,
+                  Component.text(RwfCopy.spectateMenuTitle(), NamedTextColor.DARK_GRAY));
       var snapshot = runner.current();
       if (snapshot.isEmpty()) {
         return;
@@ -509,7 +507,7 @@ final class Spectating implements Listener {
       if (visible.contains(fighter.id().uuid()) && entity.isPresent()) {
         jumps.put(next, Places.at(entity.orElseThrow()));
       } else if (entity.isPresent()) {
-        refusals.put(next, "You cannot teleport to enemy " + kit.name() + "s!");
+        refusals.put(next, RwfCopy.spectateMenuEnemyStealth(kit.name()));
       }
       next++;
     }
@@ -543,16 +541,15 @@ final class Spectating implements Listener {
             Component.text(fighter.name(), Scoreboards.color(team))
                 .decoration(TextDecoration.ITALIC, false));
         var lore = new ArrayList<Component>();
+        lore.add(MiniCopy.render(RwfCopy.richSpectateEntryKit(), MiniCopy.text("kit", kit.name())));
         lore.add(
-            Component.text("Kit: ", NamedTextColor.BLUE)
-                .append(Component.text(kit.name(), NamedTextColor.WHITE)));
-        lore.add(
-            Component.text("Kills: ", NamedTextColor.BLUE)
-                .append(
-                    Component.text(
-                        String.valueOf(fighter.score().streak()), NamedTextColor.WHITE)));
+            MiniCopy.render(
+                RwfCopy.richSpectateEntryKills(),
+                MiniCopy.text("kills", fighter.score().streak())));
         lore.add(Component.empty());
-        lore.add(Component.text("CLICK TO TELEPORT", NamedTextColor.GREEN, TextDecoration.BOLD));
+        lore.add(
+            Component.text(
+                RwfCopy.spectateMenuClickTeleport(), NamedTextColor.GREEN, TextDecoration.BOLD));
         meta.lore(lore);
       });
       return stack;

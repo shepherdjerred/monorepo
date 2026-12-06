@@ -4,6 +4,7 @@
 // packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityInput;
@@ -79,18 +80,17 @@ public final class Teleporter implements Ability {
   private static void create(Fighter self, AbilityInput.PlaceTeleporter place, Arena arena) {
     var site = place.site();
     if (!site.solid()) {
-      refuse(self, "This block cannot be transformed into a teleporter!", arena);
+      refuse(self, RwfCopy.abilityTeleporterNotSolid(), arena);
     } else if (site.nearBomb()) {
-      refuse(self, "Teleporter cannot be placed this close to a bomb!", arena);
+      refuse(self, RwfCopy.abilityTeleporterNearBomb(), arena);
     } else if (!site.top()) {
-      refuse(
-          self, "Must place the teleporter on the top of a block! Not the sides or bottom!", arena);
+      refuse(self, RwfCopy.abilityTeleporterTopOnly(), arena);
     } else if (owned(self.id(), arena).size() >= MOST) {
-      refuse(self, "You already have two teleporters placed!", arena);
+      refuse(self, RwfCopy.abilityTeleporterMaxTwo(), arena);
     } else if (!site.inSight()) {
-      refuse(self, "Line of sight is obstructed!", arena);
+      refuse(self, RwfCopy.abilityTeleporterObstructed(), arena);
     } else if (!site.valid()) {
-      refuse(self, "Teleporter is in an invalid space!", arena);
+      refuse(self, RwfCopy.abilityTeleporterInvalidSpace(), arena);
     } else {
       add(self, place.block(), Optional.empty(), arena);
     }
@@ -99,20 +99,21 @@ public final class Teleporter implements Ability {
   /** A teleporter under a teammate, through the remote, with Red Warfare's checks in its order. */
   private static void remote(Fighter self, AbilityInput.PlaceTeleporter place, Arena arena) {
     if (place.site().nearBomb()) {
-      refuse(self, "Teleporter cannot be placed this close to a bomb!", arena);
+      refuse(self, RwfCopy.abilityTeleporterNearBomb(), arena);
     } else if (owned(self.id(), arena).size() >= MOST) {
-      refuse(self, "You already have two teleporters placed!", arena);
+      refuse(self, RwfCopy.abilityTeleporterMaxTwo(), arena);
     } else if (teleporterAt(place.block(), arena).isPresent()) {
-      refuse(self, "There is already a teleporter here!", arena);
+      refuse(self, RwfCopy.abilityTeleporterAlreadyHere(), arena);
     } else if (!place.site().valid()) {
-      refuse(self, "Teleporter is in an invalid space!", arena);
+      refuse(self, RwfCopy.abilityTeleporterInvalidSpace(), arena);
     } else {
       add(self, place.block(), Optional.of(arena.now().plus(UNSTABLE)), arena);
       arena.use(self.id(), REMOTE, recharge(place.distance()), true);
-      arena.say(self.id(), "Your remote teleporter has been established!", AbilityEffect.Tone.INFO);
+      arena.say(
+          self.id(), RwfCopy.abilityTeleporterRemoteEstablishedSelf(), AbilityEffect.Tone.INFO);
       arena.say(
           place.remote().orElseThrow(),
-          self.name() + " established a teleporter at your location!",
+          RwfCopy.abilityTeleporterRemoteEstablishedAlly(self.name()),
           AbilityEffect.Tone.INFO);
     }
   }
@@ -150,14 +151,16 @@ public final class Teleporter implements Ability {
   private static void destroy(Fighter self, AbilityInput.DestroyTeleporters destroy, Arena arena) {
     var mine = owned(self.id(), arena);
     if (mine.isEmpty()) {
-      refuse(self, "You have no existing teleporters!", arena);
+      refuse(self, RwfCopy.abilityTeleporterNoneExisting(), arena);
       return;
     }
     mine.forEach(teleporter -> remove(teleporter, arena));
     arena.use(self.id(), REMOTE, recharge(destroy.distance()), true);
     arena.say(
         self.id(),
-        "You have broken your teleporter" + (mine.size() == 1 ? "" : "s") + "!",
+        mine.size() == 1
+            ? RwfCopy.abilityTeleporterBrokenOne()
+            : RwfCopy.abilityTeleporterBrokenMany(),
         AbilityEffect.Tone.INFO);
   }
 
@@ -180,9 +183,9 @@ public final class Teleporter implements Ability {
   /** Tells {@code actor} that the teleporter is {@code owner}'s. */
   private static void whose(Fighter owner, Fighter actor, Arena arena) {
     if (actor.id().equals(owner.id())) {
-      arena.say(actor.id(), KitText.GOLD + "This is your teleporter!", AbilityEffect.Tone.INFO);
+      arena.say(actor.id(), RwfCopy.abilityTeleporterYours(), AbilityEffect.Tone.INFO);
     } else {
-      notice(actor.id(), KitText.GOLD + "This is " + named(owner) + " teleporter!", arena);
+      notice(actor.id(), RwfCopy.abilityTeleporterOther(named(owner)), arena);
     }
   }
 
@@ -198,18 +201,17 @@ public final class Teleporter implements Ability {
   private static void breakOne(
       Fighter owner, Fighter actor, Placed.Teleporter teleporter, Arena arena) {
     if (!actor.id().equals(owner.id()) && actor.allyOf(owner)) {
-      notice(actor.id(), KitText.GOLD + "This is " + named(owner) + " teleporter!", arena);
+      notice(actor.id(), RwfCopy.abilityTeleporterOther(named(owner)), arena);
       return;
     }
     remove(teleporter, arena);
     if (actor.id().equals(owner.id())) {
-      arena.say(
-          actor.id(), KitText.GOLD + "You have broken your teleporter!", AbilityEffect.Tone.INFO);
+      arena.say(actor.id(), RwfCopy.abilityTeleporterBrokenYours(), AbilityEffect.Tone.INFO);
     } else {
-      notice(actor.id(), KitText.GOLD + "You have broken " + named(owner) + " teleporter!", arena);
+      notice(actor.id(), RwfCopy.abilityTeleporterBrokenOther(named(owner)), arena);
       notice(
           owner.id(),
-          KitText.team(actor.team()) + actor.name() + KitText.GOLD + " has broken your teleporter!",
+          RwfCopy.abilityTeleporterBrokenBy(KitText.team(actor.team()), actor.name()),
           arena);
     }
   }
@@ -226,7 +228,7 @@ public final class Teleporter implements Ability {
     arena.use(actor.id(), TRAVEL, USE, false);
     var to = pair.stream().filter(t -> !t.equals(from)).findFirst().orElseThrow();
     if (!use.destinationClear()) {
-      refuse(actor, "The other teleporter is blocked off!", arena);
+      refuse(actor, RwfCopy.abilityTeleporterBlocked(), arena);
       return;
     }
     var block = to.block();

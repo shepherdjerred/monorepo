@@ -6,6 +6,7 @@ package com.shepherdjerred.thestorm.rwf.adapter.paper;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.rwf.app.shop.Purchase;
 import com.shepherdjerred.thestorm.rwf.app.shop.ShopError;
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitBrowser;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitSpec;
@@ -111,7 +112,7 @@ final class KitMenus {
         id,
         () -> {
           if (!armory.expanded(id)) {
-            Texts.error(player, "The kit shop is not open to you yet.");
+            Texts.error(player, RwfCopy.kitMenuShopNotOpen());
             after.accept(false);
             return;
           }
@@ -131,25 +132,25 @@ final class KitMenus {
   private static boolean report(Player player, KitSpec kit, Result<Purchase, ShopError> result) {
     return switch (result) {
       case Result.Ok<Purchase, ShopError> _ -> {
-        Texts.success(player, "Purchased kit " + kit.name() + " for " + kit.price() + " credits!");
+        Texts.success(player, RwfCopy.kitMenuPurchased(kit.name(), kit.price()));
         player.playSound(Places.at(player), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 2);
         yield true;
       }
       case Result.Err<Purchase, ShopError>(ShopError.TooPoor(var price, var balance)) -> {
-        Texts.error(player, "Required: " + price + " credits. You have: " + balance + " credits.");
+        Texts.error(player, RwfCopy.kitMenuTooPoor(price, balance));
         player.playSound(Places.at(player), Sound.BLOCK_NOTE_BLOCK_HARP, 1, 0);
         yield false;
       }
       case Result.Err<Purchase, ShopError>(ShopError.AlreadyOwned _) -> {
-        Texts.info(player, "You already own " + kit.name() + ".");
+        Texts.info(player, RwfCopy.kitMenuAlreadyOwned(kit.name()));
         yield true;
       }
       case Result.Err<Purchase, ShopError>(ShopError.NotForSale _) -> {
-        Texts.error(player, kit.name() + " is not for sale.");
+        Texts.error(player, RwfCopy.kitMenuNotForSale(kit.name()));
         yield false;
       }
       case Result.Err<Purchase, ShopError>(ShopError.InProgress _) -> {
-        Texts.error(player, "Your purchase of " + kit.name() + " is still being completed.");
+        Texts.error(player, RwfCopy.kitMenuPurchaseInProgress(kit.name()));
         yield false;
       }
     };

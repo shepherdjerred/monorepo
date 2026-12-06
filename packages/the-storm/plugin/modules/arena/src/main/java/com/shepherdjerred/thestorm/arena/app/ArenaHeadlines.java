@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.app;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.game.ArenaGame;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEffect;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEvent;
@@ -54,10 +55,12 @@ public final class ArenaHeadlines {
   public static Optional<String> activity(ArenaGame game) {
     var name = game.setup().arenaName();
     return switch (game.phase()) {
-      case Phase.Fighting fighting -> Optional.of(name + ": wave " + fighting.wave());
+      case Phase.Fighting fighting ->
+          Optional.of(ArenaCopy.discordActivityWave(name, fighting.wave()));
       case Phase.Intermission between ->
-          Optional.of(name + ": wave " + Math.max(1, between.nextWave() - 1));
-      case Phase.Lobby _, Phase.Countdown _ -> lobby(game).map(_ -> name + ": lobby open");
+          Optional.of(ArenaCopy.discordActivityWave(name, Math.max(1, between.nextWave() - 1)));
+      case Phase.Lobby _, Phase.Countdown _ ->
+          lobby(game).map(_ -> ArenaCopy.discordActivityLobby(name));
     };
   }
 

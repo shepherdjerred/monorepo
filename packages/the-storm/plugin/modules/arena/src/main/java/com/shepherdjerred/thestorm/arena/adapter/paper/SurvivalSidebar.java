@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -58,7 +59,7 @@ final class SurvivalSidebar {
 
   private List<Row> rows() {
     var rows = new ArrayList<Row>();
-    rows.add(text("Round " + runner.game().round() + " · Team emeralds"));
+    rows.add(text(ArenaCopy.survivalSidebarHeader(runner.game().round())));
     for (var teammate : runner.game().participants()) {
       var online = runner.context().server().getPlayer(teammate.id());
       if (online == null) continue;
@@ -68,7 +69,7 @@ final class SurvivalSidebar {
     }
     rows.add(
         new Row(
-            "Team bank",
+            ArenaCopy.survivalSidebarTeamBank(),
             NumberFormat.fixed(Component.text(runner.items().bank().supplies().count("EMERALD")))));
     return rows;
   }
@@ -76,9 +77,11 @@ final class SurvivalSidebar {
   private String status(com.shepherdjerred.thestorm.arena.domain.survival.Survivor teammate) {
     if (teammate.status()
         == com.shepherdjerred.thestorm.arena.domain.survival.Survivor.Status.LOBBY)
-      return teammate.ready() ? " · READY" : " · NOT READY";
-    if (runner.downed(teammate.id())) return " · DOWN";
-    return runner.isFighter(teammate.id()) ? "" : " · WAIT";
+      return teammate.ready()
+          ? ArenaCopy.survivalSidebarStatusReady()
+          : ArenaCopy.survivalSidebarStatusNotReady();
+    if (runner.downed(teammate.id())) return ArenaCopy.survivalSidebarStatusDown();
+    return runner.isFighter(teammate.id()) ? "" : ArenaCopy.survivalSidebarStatusWait();
   }
 
   private static Row text(String value) {

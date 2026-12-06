@@ -3,6 +3,7 @@
 // packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitAccess;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitBrowser;
 import com.shepherdjerred.thestorm.rwf.domain.kit.KitSpec;
@@ -51,7 +52,7 @@ final class KitMenu implements InventoryHolder {
   static final int ACCESS = 51;
   static final int STREAKS = 52;
 
-  static final Component TITLE = Component.text("Pick a kit", NamedTextColor.DARK_BLUE);
+  static final Component TITLE = Component.text(RwfCopy.kitMenuTitle(), NamedTextColor.DARK_BLUE);
 
   private final Inventory inventory;
   private final Map<Integer, String> kits = new HashMap<>();
@@ -72,10 +73,11 @@ final class KitMenu implements InventoryHolder {
       inventory.setItem(i, items.menuIcon(kit, view.state(kit)));
     }
     if (page > 0) {
-      inventory.setItem(PREVIOUS, control(Material.ARROW, "Previous page", List.of()));
+      inventory.setItem(
+          PREVIOUS, control(Material.ARROW, RwfCopy.kitMenuPreviousPage(), List.of()));
     }
     if (page < pages - 1) {
-      inventory.setItem(NEXT, control(Material.ARROW, "Next page", List.of()));
+      inventory.setItem(NEXT, control(Material.ARROW, RwfCopy.kitMenuNextPage(), List.of()));
     }
     showCredits(view.credits());
     inventory.setItem(ROTATION, rotation(view));
@@ -83,36 +85,34 @@ final class KitMenu implements InventoryHolder {
         STREAKS,
         control(
             Material.FIREWORK_ROCKET,
-            "Choose killstreaks",
-            List.of("Pick three rewards before the round starts")));
+            RwfCopy.kitMenuStreaksName(),
+            List.of(RwfCopy.kitMenuStreaksLore())));
     inventory.setItem(
         SORT,
         control(
             Material.HOPPER,
-            "Sort: " + query.sort().displayName(),
-            List.of("Click to change order")));
+            RwfCopy.kitMenuSortName(query.sort().displayName()),
+            List.of(RwfCopy.kitMenuSortLore())));
     inventory.setItem(
         CATEGORY,
-        control(Material.BOOK, query.categoryLabel(), List.of("Click to change category")));
+        control(Material.BOOK, query.categoryLabel(), List.of(RwfCopy.kitMenuCategoryLore())));
     inventory.setItem(
         ACCESS,
         control(
             Material.IRON_DOOR,
             query.access().displayName(),
-            List.of("Click to change access filter")));
+            List.of(RwfCopy.kitMenuAccessLore())));
     inventory.setItem(
         PAGE,
         control(
             Material.PAPER,
-            "Page " + (page + 1) + " / " + pages,
-            List.of(filtered.size() + " matching kits")));
+            RwfCopy.kitMenuPageName(page + 1, pages),
+            List.of(RwfCopy.kitMenuPageLore(filtered.size()))));
     if (filtered.isEmpty()) {
       inventory.setItem(
           13,
           control(
-              Material.BARRIER,
-              "No matching kits",
-              List.of("Change category or access filter below")));
+              Material.BARRIER, RwfCopy.kitMenuEmptyName(), List.of(RwfCopy.kitMenuEmptyLore())));
     }
   }
 
@@ -126,8 +126,9 @@ final class KitMenu implements InventoryHolder {
         CREDITS,
         control(
             Material.EMERALD,
-            "Credits: " + credits.map(String::valueOf).orElse("..."),
-            List.of("Earned in Red Warfare matches:", "3 for a win, 1 for a loss")));
+            RwfCopy.kitMenuCreditsName(
+                credits.map(String::valueOf).orElseGet(RwfCopy::kitMenuCreditsLoading)),
+            RwfCopy.kitMenuCreditsLore()));
   }
 
   /**
@@ -205,10 +206,10 @@ final class KitMenu implements InventoryHolder {
   private static ItemStack rotation(View view) {
     var lines = new ArrayList<String>();
     for (var kit : view.rotation()) {
-      lines.add(kit.name() + " (" + kit.tier().displayName() + ")");
+      lines.add(RwfCopy.kitMenuRotationEntry(kit.name(), kit.tier().displayName()));
     }
-    lines.add("Changes in " + left(view.rotationLeft()));
-    return control(Material.CLOCK, "Free this week", lines);
+    lines.add(RwfCopy.kitMenuRotationChangesIn(left(view.rotationLeft())));
+    return control(Material.CLOCK, RwfCopy.kitMenuRotationTitle(), lines);
   }
 
   /** {@code left} as days and hours, or hours and minutes under a day. */

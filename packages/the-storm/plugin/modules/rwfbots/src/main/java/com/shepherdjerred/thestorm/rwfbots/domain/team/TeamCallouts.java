@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwfbots.domain.team;
 
+import com.shepherdjerred.thestorm.rwfbots.domain.RwfbotsCopy;
 import com.shepherdjerred.thestorm.rwfbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.BombId;
 import com.shepherdjerred.thestorm.rwfbots.domain.world.BombState;
@@ -342,14 +343,14 @@ public final class TeamCallouts {
   public static String bearing(CombatantView human, Vec3 pos) {
     var toward = pos.minus(human.pos()).horizontal();
     var facing = human.facing().direction().horizontal();
-    if (toward.isZero() || facing.isZero()) return "on you";
+    if (toward.isZero() || facing.isZero()) return RwfbotsCopy.calloutBearingOnYou();
     var look = facing.normalized();
     var dir = toward.normalized();
     // Minecraft's x runs east and z south, so a player's right hand is at look x up.
     var right = look.x() * dir.z() - look.z() * dir.x();
     var angle = Math.toDegrees(Math.atan2(right, look.dot(dir)));
-    if (Math.abs(angle) <= 45) return "ahead of you";
-    if (Math.abs(angle) >= 135) return "behind you";
-    return angle > 0 ? "on your right" : "on your left";
+    if (Math.abs(angle) <= 45) return RwfbotsCopy.calloutBearingAhead();
+    if (Math.abs(angle) >= 135) return RwfbotsCopy.calloutBearingBehind();
+    return angle > 0 ? RwfbotsCopy.calloutBearingRight() : RwfbotsCopy.calloutBearingLeft();
   }
 }

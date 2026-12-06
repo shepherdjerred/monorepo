@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.app;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
@@ -296,9 +297,9 @@ public final class MatchHeadlines {
       return Optional.empty();
     }
     return switch (snapshot.phase()) {
-      case LIVE -> Optional.of("S&D: " + humans + " playing");
-      case LOBBY, COUNTDOWN -> Optional.of("S&D lobby: " + humans + " waiting");
-      case PREPARING, PREVIEW, FREEZE -> Optional.of("S&D: " + humans + " about to fight");
+      case LIVE -> Optional.of(RwfCopy.discordActivityLive(humans));
+      case LOBBY, COUNTDOWN -> Optional.of(RwfCopy.discordActivityLobby(humans));
+      case PREPARING, PREVIEW, FREEZE -> Optional.of(RwfCopy.discordActivityStarting(humans));
       case ENDED, RESETTING -> Optional.empty();
     };
   }

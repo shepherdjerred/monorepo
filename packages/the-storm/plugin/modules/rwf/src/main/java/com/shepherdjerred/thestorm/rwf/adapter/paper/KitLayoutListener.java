@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -60,8 +61,7 @@ final class KitLayoutListener implements Listener {
     }
     var layout = menu.read(keys);
     if (layout.isEmpty()) {
-      Texts.error(
-          player, "Your " + menu.kit().name() + " layout was not saved: an item is missing.");
+      Texts.error(player, RwfCopy.kitMenuLayoutMissingItem(menu.kit().name()));
       return;
     }
     armory.saveLayout(
@@ -70,10 +70,9 @@ final class KitLayoutListener implements Listener {
         layout.orElseThrow(),
         saved -> {
           if (saved) {
-            Texts.info(player, "Saved your " + menu.kit().name() + " layout.");
+            Texts.info(player, RwfCopy.kitMenuLayoutSaved(menu.kit().name()));
           } else {
-            Texts.error(
-                player, "Your " + menu.kit().name() + " layout could not be saved; try again.");
+            Texts.error(player, RwfCopy.kitMenuLayoutSaveFailed(menu.kit().name()));
           }
         });
   }

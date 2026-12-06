@@ -7,8 +7,10 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEvent;
 import com.shepherdjerred.thestorm.arena.domain.kit.ClassBook;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Collection;
@@ -44,7 +46,7 @@ final class ArenaCommands {
   }
 
   void register(Commands commands) {
-    commands.register(tree(), "Mob Arena: /arena join <arena>");
+    commands.register(tree(), ArenaCopy.commandDescription());
   }
 
   LiteralCommandNode<CommandSourceStack> tree() {
@@ -77,7 +79,10 @@ final class ArenaCommands {
                                                                 .IntegerArgumentType.getInteger(
                                                                 command, "round")),
                                                     () ->
-                                                        Texts.error(player, "Unknown arena.")))))))
+                                                        Texts.error(
+                                                            player,
+                                                            ArenaCopy
+                                                                .commandUnknownArenaShort())))))))
         .then(
             Commands.literal("spec")
                 .requires(permission(ArenaPermissions.SPECTATE))
@@ -152,7 +157,7 @@ final class ArenaCommands {
                       .byId(id)
                       .ifPresentOrElse(
                           runner -> action.accept(player, runner),
-                          () -> Texts.error(player, "There is no arena called " + id + "."));
+                          () -> Texts.error(player, ArenaCopy.commandUnknownArena(id)));
                 }));
   }
 
@@ -167,7 +172,7 @@ final class ArenaCommands {
               .byId(id)
               .ifPresentOrElse(
                   runner -> action.accept(sender, runner),
-                  () -> Texts.error(sender, "There is no arena called " + id + "."));
+                  () -> Texts.error(sender, ArenaCopy.commandUnknownArena(id)));
           return OK;
         });
   }
@@ -188,14 +193,14 @@ final class ArenaCommands {
                 runner
                     .handle(new GameEvent.Leave(player.getUniqueId()))
                     .ifPresent(error -> Texts.error(player, error)),
-            () -> Texts.error(player, "You are not in an arena."));
+            () -> Texts.error(player, ArenaCopy.commandNotInArena()));
   }
 
   /** Picks a class, checking the class's permission if it is advanced. */
   void pickClass(Player player, String kit) {
     var runner = arenas.of(player.getUniqueId());
     if (runner.isEmpty()) {
-      Texts.error(player, "You are not in an arena.");
+      Texts.error(player, ArenaCopy.commandNotInArena());
       return;
     }
     var permitted =
@@ -217,14 +222,11 @@ final class ArenaCommands {
                 runner
                     .handle(new GameEvent.Ready(player.getUniqueId()))
                     .ifPresent(error -> Texts.error(player, error)),
-            () -> Texts.error(player, "You are not in an arena."));
+            () -> Texts.error(player, ArenaCopy.commandNotInArena()));
   }
 
   private static int usage(CommandSender sender) {
-    Texts.info(
-        sender,
-        "/arena join <arena>, /arena class <class>, /arena ready, /arena leave,"
-            + " /arena spec <arena>, /arena list, /arena top <arena>");
+    Texts.info(sender, ArenaCopy.commandUsage());
     return OK;
   }
 
@@ -232,40 +234,40 @@ final class ArenaCommands {
     for (var runner : arenas.all()) {
       var definition = runner.world().definition();
       var members = runner.members();
-      var state = runner.running() ? "fighting" : members.isEmpty() ? "open" : "gathering";
+      var state =
+          runner.running()
+              ? ArenaCopy.commandListStateFighting()
+              : members.isEmpty()
+                  ? ArenaCopy.commandListStateOpen()
+                  : ArenaCopy.commandListStateGathering();
       Texts.info(
           sender,
-          definition.id()
-              + " ("
-              + definition.name()
-              + "): "
-              + state
-              + ", "
-              + members.size()
-              + " inside");
+          ArenaCopy.commandListRow(definition.id(), definition.name(), state, members.size()));
     }
     return OK;
   }
 
   private int top(CommandSender sender, String arena) {
     if (arenas.byId(arena).isEmpty()) {
-      Texts.error(sender, "There is no arena called " + arena + ".");
+      Texts.error(sender, ArenaCopy.commandUnknownArena(arena));
       return OK;
     }
     context.onMain(
         leaderboard.top(arena, TOP_ROWS),
         standings -> {
           if (standings.isEmpty()) {
-            Texts.info(sender, "Nobody has fought in " + arena + " yet.");
+            Texts.info(sender, ArenaCopy.commandTopEmpty(arena));
             return;
           }
-          Texts.info(sender, "Furthest waves in " + arena + ":");
+          Texts.info(sender, ArenaCopy.commandTopHeader(arena));
           for (var i = 0; i < standings.size(); i++) {
             var standing = standings.get(i);
             sender.sendMessage(
-                Component.text((i + 1) + ". ", NamedTextColor.DARK_GRAY)
-                    .append(Component.text(standing.name(), NamedTextColor.WHITE))
-                    .append(Component.text(" - wave " + standing.wave(), NamedTextColor.GRAY)));
+                MiniCopy.render(
+                    ArenaCopy.richTopRow(),
+                    MiniCopy.text("rank", i + 1),
+                    MiniCopy.text("name", standing.name()),
+                    MiniCopy.text("wave", standing.wave())));
           }
         },
         "read the arena leaderboard");
@@ -276,21 +278,22 @@ final class ArenaCommands {
   private static void here(Player player) {
     var location = Places.at(player);
     var spot = Places.spot(location);
-    Texts.info(player, "World: " + location.getWorld().getName());
-    Texts.info(player, copyable("Spot (lobby, spawns, exit): ", spot.describe()));
+    Texts.info(player, ArenaCopy.adminHereWorld(location.getWorld().getName()));
+    Texts.info(player, copyable(ArenaCopy.adminHereSpotLabel(), spot.describe()));
     Texts.info(
         player,
         copyable(
-            "Point (mob spawn): ",
+            ArenaCopy.adminHerePointLabel(),
             "{x: " + spot.x() + ", y: " + spot.y() + ", z: " + spot.z() + "}"));
     Texts.info(
-        player, copyable("Block you stand in: ", Places.pos(location.getBlock()).describe()));
+        player,
+        copyable(ArenaCopy.adminHereStandingLabel(), Places.pos(location.getBlock()).describe()));
     var target = player.getTargetBlockExact(TARGET_REACH);
     if (target != null) {
       Texts.info(
           player,
           copyable(
-              "Block you look at (" + target.getType().name().toLowerCase(Locale.ROOT) + "): ",
+              ArenaCopy.adminHereLookingLabel(target.getType().name().toLowerCase(Locale.ROOT)),
               Places.pos(target).describe()));
     }
   }
@@ -307,12 +310,12 @@ final class ArenaCommands {
         .handle(new GameEvent.ForceStart(context.time().instant()))
         .ifPresentOrElse(
             error -> Texts.error(sender, error),
-            () -> Texts.info(sender, "Started " + runner.id() + "."));
+            () -> Texts.info(sender, ArenaCopy.adminStarted(runner.id())));
   }
 
   private void stop(CommandSender sender, ArenaRunner runner) {
     runner.handle(new GameEvent.Stop());
-    Texts.info(sender, "Stopped " + runner.id() + "; everyone inside was restored.");
+    Texts.info(sender, ArenaCopy.adminStopped(runner.id()));
   }
 
   private static Predicate<CommandSourceStack> permission(String permission) {
@@ -324,7 +327,7 @@ final class ArenaCommands {
       action.accept(player);
       return OK;
     }
-    Texts.error(context.getSource().getSender(), "Only players can do that.");
+    Texts.error(context.getSource().getSender(), ArenaCopy.commandPlayersOnly());
     return 0;
   }
 

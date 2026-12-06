@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import java.util.List;
 import java.util.Map;
 import org.bukkit.enchantments.Enchantment;
@@ -37,7 +38,7 @@ final class SurvivalEquipment {
             })
             .toList();
     if (damaged.isEmpty()) {
-      Texts.info(player, "Nothing needs repairing.");
+      Texts.info(player, ArenaCopy.survivalEquipmentNothingToRepair());
       return;
     }
     var cost = armor ? 4 : 2;
@@ -48,25 +49,27 @@ final class SurvivalEquipment {
       inventory.setItem(slot, item);
     });
     runner.feedback().play(player, SurvivalFeedback.Cue.CRAFT);
-    runner.hud().hint(player, "Equipment repaired", 2);
+    runner.hud().hint(player, ArenaCopy.survivalEquipmentRepairedHint(), 2);
   }
 
   void enchant(Player player) {
     var weapon = player.getInventory().getItemInMainHand();
     if (!runner.items().equipment(weapon)) {
-      Texts.error(player, "Hold run equipment first.");
+      Texts.error(player, ArenaCopy.survivalEquipmentHoldEquipment());
       return;
     }
     var rarity = runner.items().rarity(weapon);
     if (rarity.enchantNext().isEmpty()) {
-      Texts.info(player, "This rarity cannot be improved by enchanting.");
+      Texts.info(player, ArenaCopy.survivalEquipmentCannotEnchant());
       return;
     }
     if (!runner.items().spend(player, rarity.enchantPrice())) return;
     runner.items().rarity(weapon, rarity.enchantNext().orElseThrow());
     player.getInventory().setItemInMainHand(weapon);
     runner.feedback().play(player, SurvivalFeedback.Cue.UPGRADE);
-    runner.hud().hint(player, "Equipment enchanted · " + runner.items().rarity(weapon), 2);
+    runner
+        .hud()
+        .hint(player, ArenaCopy.survivalEquipmentEnchantedHint(runner.items().rarity(weapon)), 2);
   }
 
   void augment(Player player, org.bukkit.inventory.EquipmentSlot slot, java.util.UUID identity) {
@@ -79,9 +82,7 @@ final class SurvivalEquipment {
     runner.items().upgrade(gear, tier + 1);
     player.getInventory().setItem(slot, gear);
     runner.feedback().play(player, SurvivalFeedback.Cue.UPGRADE);
-    Texts.info(
-        player,
-        "Runeforge augmentation " + (tier + 1) + ": repaired; rarity and signature preserved.");
+    Texts.info(player, ArenaCopy.survivalEquipmentAugmented(tier + 1));
     runner.menus().augment(player);
   }
 

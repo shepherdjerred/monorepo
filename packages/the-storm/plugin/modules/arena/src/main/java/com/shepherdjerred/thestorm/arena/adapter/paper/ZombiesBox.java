@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.survival.LegendaryWeapon;
 import com.shepherdjerred.thestorm.arena.domain.survival.MysteryBox;
@@ -41,8 +42,10 @@ final class ZombiesBox {
   }
 
   String status(SurvivalContent.BoxSite site) {
-    if (!site.id().equals(active())) return "Dormant runic cache";
-    return box.roll().isPresent() ? "Runic cache · reserved" : "ACTIVE · 16 emeralds · right-click";
+    if (!site.id().equals(active())) return ArenaCopy.survivalBoxDormant();
+    return box.roll().isPresent()
+        ? ArenaCopy.survivalBoxReserved()
+        : ArenaCopy.survivalBoxActiveHint();
   }
 
   private SurvivalContent.BoxSite site() {
@@ -61,22 +64,22 @@ final class ZombiesBox {
     var clicked = candidate.orElseThrow();
     if (clicked.beacon().equals(pos)) return true;
     if (!runner.map().state().accessible(clicked.zone())) {
-      Texts.info(player, "Open the " + clicked.zone() + " route before using this box.");
+      Texts.info(player, ArenaCopy.survivalBoxOpenRouteFirst(clicked.zone()));
       return true;
     }
     if (!clicked.id().equals(active())) {
-      Texts.info(player, "The active box is in " + site().zone() + ". Follow its magenta beacon.");
+      Texts.info(player, ArenaCopy.survivalBoxActiveElsewhere(site().zone()));
       return true;
     }
     if (!runner.machines().powered()) {
-      Texts.error(player, "Restore power at " + runner.map().powerDistrict() + " first.");
+      Texts.error(player, ArenaCopy.survivalBoxRestorePowerFirst(runner.map().powerDistrict()));
       runner.feedback().play(player, SurvivalFeedback.Cue.FAILURE);
       return true;
     }
     var roll = box.roll();
     if (roll.isPresent()) {
       if (!roll.orElseThrow().owner().equals(player.getUniqueId())) {
-        Texts.info(player, "This roll belongs to another survivor. Wait for their claim.");
+        Texts.info(player, ArenaCopy.survivalBoxBelongsToOther());
       } else claim(player, roll.orElseThrow());
       return true;
     }
@@ -108,7 +111,7 @@ final class ZombiesBox {
             .context()
             .scheduler()
             .repeatOnMainThread(Duration.ZERO, Duration.ofMillis(100), this::animate);
-    Texts.info(player, "Runic cache rolling… right-click again to claim after the reveal.");
+    Texts.info(player, ArenaCopy.survivalBoxRolling());
     return true;
   }
 
@@ -169,7 +172,7 @@ final class ZombiesBox {
   private void claim(Player player, MysteryBox.Roll roll) {
     var now = runner.context().time().instant();
     if (now.isBefore(roll.reveal())) {
-      Texts.info(player, "The box is still rolling.");
+      Texts.info(player, ArenaCopy.survivalBoxStillRolling());
       return;
     }
     if (!now.isBefore(roll.expires())) {
@@ -195,7 +198,7 @@ final class ZombiesBox {
       return;
     }
     if (!runner.items().deliver(player, rewardBundle)) {
-      Texts.error(player, "Make room, then claim before the reveal expires.");
+      Texts.error(player, ArenaCopy.survivalBoxMakeRoomClaim());
       return;
     }
     finishClaim(player, roll);
@@ -207,18 +210,11 @@ final class ZombiesBox {
     runner.items().commit(java.util.Objects.requireNonNull(payments.remove(player.getUniqueId())));
     clearDisplay();
     runner.feedback().play(player, SurvivalFeedback.Cue.PURCHASE);
-    Texts.info(player, "Runic cache reward: " + rewardName(roll.reward()));
+    Texts.info(player, ArenaCopy.survivalBoxRewardClaimed(rewardName(roll.reward())));
     if (box.relocate(
         runner.context().random().nextInt(1, runner.map().content().boxSites().size()))) {
       beams();
-      runner
-          .online()
-          .forEach(p ->
-              Texts.info(
-                  p,
-                  "The runic cache moved to "
-                      + site().zone()
-                      + ". Follow the magenta beacon; open its route if needed."));
+      runner.online().forEach(p -> Texts.info(p, ArenaCopy.survivalBoxRelocated(site().zone())));
     }
   }
 
@@ -230,9 +226,9 @@ final class ZombiesBox {
               0,
               (Duration.between(runner.context().time().instant(), roll.expires()).toMillis() + 999)
                   / 1000);
-      return "Cache reward · " + rewardName(roll.reward()) + " · " + seconds + "s to claim";
+      return ArenaCopy.survivalBoxLandmarkRevealed(rewardName(roll.reward()), seconds);
     }
-    return "Runic cache · 16 emeralds";
+    return ArenaCopy.survivalBoxLandmarkIdle();
   }
 
   private String rewardName(com.shepherdjerred.thestorm.arena.domain.survival.BoxReward reward) {
@@ -271,7 +267,7 @@ final class ZombiesBox {
         var buyer = runner.context().server().getPlayer(roll.orElseThrow().owner());
         if (buyer != null) {
           buyer.playSound(item.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, .9f, 1.5f);
-          runner.hud().hint(buyer, "Reward ready · right-click the box · 15 seconds to claim", 3);
+          runner.hud().hint(buyer, ArenaCopy.survivalBoxRewardReadyHint(), 3);
         }
       }
       return;
@@ -301,7 +297,7 @@ final class ZombiesBox {
         .ifPresent(roll -> {
           runner.items().commit(java.util.Objects.requireNonNull(payments.remove(roll.owner())));
           var player = runner.context().server().getPlayer(roll.owner());
-          if (player != null) Texts.info(player, "Unclaimed box expired. The roll cost is spent.");
+          if (player != null) Texts.info(player, ArenaCopy.survivalBoxExpired());
           clearDisplay();
         });
   }
@@ -310,7 +306,7 @@ final class ZombiesBox {
     var payment = java.util.Objects.requireNonNull(payments.remove(id));
     var player = runner.context().server().getPlayer(id);
     runner.items().refund(runner.game().player(id).isPresent() ? player : null, payment);
-    if (player != null) Texts.info(player, "Unclaimed box · 16 emeralds refunded.");
+    if (player != null) Texts.info(player, ArenaCopy.survivalBoxRefunded());
   }
 
   void beams() {

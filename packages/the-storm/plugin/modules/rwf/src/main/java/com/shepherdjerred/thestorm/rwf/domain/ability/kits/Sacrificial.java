@@ -3,6 +3,7 @@
 // SacrificialAbility.java); see packages/the-storm/NOTICE.
 package com.shepherdjerred.thestorm.rwf.domain.ability.kits;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Abilities;
 import com.shepherdjerred.thestorm.rwf.domain.ability.Ability;
 import com.shepherdjerred.thestorm.rwf.domain.ability.AbilityEffect;
@@ -115,9 +116,7 @@ public final class Sacrificial implements Ability {
     flags.addAll(meant.flags());
     flags.add(AttackType.Flag.NO_KNOCKBACK);
     return new AttackType(
-        KitAttacks.SACRIFICED.name(),
-        "%Killed% was killed protecting " + KitText.team(team) + ally,
-        flags);
+        KitAttacks.SACRIFICED.name(), RwfCopy.deathSacrificedAlly(KitText.team(team), ally), flags);
   }
 
   @Override
@@ -136,7 +135,7 @@ public final class Sacrificial implements Ability {
       return;
     }
     if (!ally.orElseThrow().allyOf(self)) {
-      arena.say(self.id(), "They are not on your team! Run away!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), RwfCopy.abilitySacrificialNotTeam(), AbilityEffect.Tone.REFUSED);
       return;
     }
     if (!ally.orElseThrow().alive()) {
@@ -144,22 +143,19 @@ public final class Sacrificial implements Ability {
     }
     if (UNBONDABLE.contains(ally.orElseThrow().kit())) {
       var kit = KitBook.byId(ally.orElseThrow().kit()).orElseThrow().name();
-      arena.say(self.id(), "You cannot sacrifice a " + kit + "!", AbilityEffect.Tone.INFO);
+      arena.say(self.id(), RwfCopy.abilitySacrificialCannotBond(kit), AbilityEffect.Tone.INFO);
       return;
     }
     var state = arena.state(self.id(), State.class);
     if (state.bonds().contains(allyId)) {
-      arena.say(self.id(), "You've already claimed this warrior!", AbilityEffect.Tone.INFO);
+      arena.say(self.id(), RwfCopy.abilitySacrificialAlreadyClaimed(), AbilityEffect.Tone.INFO);
       return;
     }
     for (var other : arena.living()) {
       if (other.kit().equals(ID)
           && !other.id().equals(self.id())
           && arena.state(other.id(), State.class).bonds().contains(allyId)) {
-        arena.say(
-            self.id(),
-            "This warrior has already been claimed by another sacrificial!",
-            AbilityEffect.Tone.INFO);
+        arena.say(self.id(), RwfCopy.abilitySacrificialOtherClaimed(), AbilityEffect.Tone.INFO);
         return;
       }
     }
@@ -169,9 +165,9 @@ public final class Sacrificial implements Ability {
     arena.effect(new AbilityEffect.Meter(self.id(), bonds.size(), -1));
     arena.say(
         self.id(),
-        "You have cast sacrifice on " + ally.orElseThrow().name(),
+        RwfCopy.abilitySacrificialCastSelf(ally.orElseThrow().name()),
         AbilityEffect.Tone.INFO);
-    arena.say(allyId, self.name() + " has cast sacrifice on you!", AbilityEffect.Tone.INFO);
+    arena.say(allyId, RwfCopy.abilitySacrificialCastAlly(self.name()), AbilityEffect.Tone.INFO);
   }
 
   private void sever(Fighter self, Arena arena) {
@@ -180,16 +176,17 @@ public final class Sacrificial implements Ability {
       return;
     }
     if (state.bonds().isEmpty()) {
-      arena.say(self.id(), "You do not have any bonds to sever!", AbilityEffect.Tone.REFUSED);
+      arena.say(self.id(), RwfCopy.abilitySacrificialNoBonds(), AbilityEffect.Tone.REFUSED);
       return;
     }
     arena.effect(new AbilityEffect.Meter(self.id(), 0, -1));
     for (var allyId : state.bonds()) {
-      var name = arena.fighter(allyId).map(Fighter::name).orElse("someone");
-      arena.say(
-          self.id(), "Snipped the sacrificial bond with " + name + "!", AbilityEffect.Tone.INFO);
+      var name =
+          arena.fighter(allyId).map(Fighter::name).orElseGet(RwfCopy::abilitySacrificialSomeone);
+      arena.say(self.id(), RwfCopy.abilitySacrificialSnippedSelf(name), AbilityEffect.Tone.INFO);
       arena.effect(new AbilityEffect.Hear(self.id(), self.id(), KitCue.SNIPPED));
-      arena.say(allyId, "Your bond with " + self.name() + " was snipped!", AbilityEffect.Tone.INFO);
+      arena.say(
+          allyId, RwfCopy.abilitySacrificialSnippedAlly(self.name()), AbilityEffect.Tone.INFO);
       arena.effect(new AbilityEffect.Hear(allyId, self.id(), KitCue.SNIPPED));
     }
     arena.effect(new AbilityEffect.Take(self.id(), "SHEARS", 1));
@@ -212,17 +209,12 @@ public final class Sacrificial implements Ability {
     for (var allyId : bonds) {
       arena.say(
           allyId,
-          KitText.RED
-              + "The sacrificial sacrificing you has "
-              + held
-              + " steak"
-              + (held == 1 ? "" : "s"),
+          held == 1
+              ? RwfCopy.abilitySacrificialSteaksOne(held)
+              : RwfCopy.abilitySacrificialSteaksMany(held),
           AbilityEffect.Tone.REFUSED);
       if (held < STEAKS_ALONE) {
-        arena.say(
-            allyId,
-            KitText.RED + "May want to ease up on the fighting warrior!",
-            AbilityEffect.Tone.REFUSED);
+        arena.say(allyId, RwfCopy.abilitySacrificialEaseUp(), AbilityEffect.Tone.REFUSED);
       }
     }
   }
@@ -245,10 +237,7 @@ public final class Sacrificial implements Ability {
     var state = arena.state(self.id(), State.class);
     if (death.victim().equals(self.id())) {
       for (var allyId : state.bonds()) {
-        arena.say(
-            allyId,
-            "Your bond with " + self.name() + KitText.BLUE + " was severed!",
-            AbilityEffect.Tone.INFO);
+        arena.say(allyId, RwfCopy.abilitySacrificialSevered(self.name()), AbilityEffect.Tone.INFO);
         arena.effect(new AbilityEffect.Hear(allyId, allyId, KitCue.BOND_BROKEN));
       }
       arena.state(self.id(), new State(List.of(), state.snipsLeft()));
@@ -260,8 +249,12 @@ public final class Sacrificial implements Ability {
     var bonds = new ArrayList<>(state.bonds());
     bonds.remove(death.victim());
     arena.state(self.id(), new State(bonds, state.snipsLeft()));
-    var name = arena.fighter(death.victim()).map(Fighter::name).orElse("someone");
-    arena.say(self.id(), "Your bond with " + name + " was destroyed!", AbilityEffect.Tone.INFO);
+    var name =
+        arena
+            .fighter(death.victim())
+            .map(Fighter::name)
+            .orElseGet(RwfCopy::abilitySacrificialSomeone);
+    arena.say(self.id(), RwfCopy.abilitySacrificialDestroyed(name), AbilityEffect.Tone.INFO);
     arena.effect(new AbilityEffect.Hear(self.id(), self.id(), KitCue.BOND_BROKEN));
     arena.effect(new AbilityEffect.Meter(self.id(), bonds.size(), -1));
   }

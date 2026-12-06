@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
+import com.shepherdjerred.thestorm.rwf.domain.RwfCopy;
 import com.shepherdjerred.thestorm.rwf.domain.match.Ballot;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +35,9 @@ final class CandidateMenu implements InventoryHolder {
     maps = ballot.candidates().stream().map(Ballot.Candidate::mapId).toList();
     inventory =
         server.createInventory(
-            this, SIZE, Component.text("Visit maps and vote", NamedTextColor.DARK_BLUE));
+            this,
+            SIZE,
+            Component.text(RwfCopy.lobbyCandidateMenuTitle(), NamedTextColor.DARK_BLUE));
     for (var index = 0; index < maps.size(); index++) {
       var mapId = maps.get(index);
       var map =
@@ -45,31 +48,41 @@ final class CandidateMenu implements InventoryHolder {
       var definition = map.definition();
       var column = 10 + index * 3;
       var lore = new ArrayList<>(wrap(definition.description()));
-      lore.add("by " + definition.author());
-      lore.add(ballot.count(mapId) + " votes");
+      lore.add(RwfCopy.lobbyCandidateAuthor(definition.author()));
+      lore.add(RwfCopy.lobbyCandidateVotes(ballot.count(mapId)));
       inventory.setItem(column, item(Material.PAPER, definition.name(), lore));
       inventory.setItem(
           column + 9,
           item(
               Material.FEATHER,
-              "Visit " + definition.name(),
+              RwfCopy.lobbyCandidateVisitTitle(definition.name()),
               List.of(
                   map.visitReady()
-                      ? "Fly freely; you cannot take damage"
-                      : "Terrain is still preparing",
-                  "Visit independently of other players")));
+                      ? RwfCopy.lobbyCandidateVisitReady()
+                      : RwfCopy.lobbyCandidateVisitPreparing(),
+                  RwfCopy.lobbyCandidateVisitIndependent())));
       inventory.setItem(
           column + 18,
           item(
               Material.LODESTONE,
-              "Vote for " + definition.name(),
+              RwfCopy.lobbyCandidateVoteTitle(definition.name()),
               List.of(
-                  ballot.closed() ? "Voting has closed" : "Click to cast or change your vote")));
+                  ballot.closed()
+                      ? RwfCopy.lobbyCandidateVoteClosed()
+                      : RwfCopy.lobbyCandidateVoteOpen())));
     }
     inventory.setItem(
-        RETURN, item(Material.OAK_DOOR, "Return to lobby", List.of("Keep your kit and vote")));
+        RETURN,
+        item(
+            Material.OAK_DOOR,
+            RwfCopy.lobbyCandidateReturnTitle(),
+            List.of(RwfCopy.lobbyCandidateReturnLore())));
     inventory.setItem(
-        KITS, item(Material.NETHER_STAR, "Choose kit", List.of("Browse kits while visiting")));
+        KITS,
+        item(
+            Material.NETHER_STAR,
+            RwfCopy.lobbyCandidateKitsTitle(),
+            List.of(RwfCopy.lobbyCandidateKitsLore())));
   }
 
   int generation() {
