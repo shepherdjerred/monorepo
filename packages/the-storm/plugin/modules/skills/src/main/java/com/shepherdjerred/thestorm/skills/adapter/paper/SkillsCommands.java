@@ -4,64 +4,131 @@ import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 import com.mojang.brigadier.Command;
-import com.shepherdjerred.thestorm.core.module.ModuleContext;
-import com.shepherdjerred.thestorm.skills.app.SkillLevels;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.skills.adapter.integrations.TownSkillRankings;
+import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillMenus;
+import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillSay;
 import com.shepherdjerred.thestorm.skills.app.SkillProgress;
+import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
+import com.shepherdjerred.thestorm.skills.domain.PerkKind;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
-import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
+import com.shepherdjerred.thestorm.skills.domain.SkillCategory;
+import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
+import com.shepherdjerred.thestorm.skills.domain.SkillPerkCatalog;
+import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
+import com.shepherdjerred.thestorm.skills.domain.SkillTier;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-/** /skills shows levels and progress; /skills top ranks permanent power levels. */
+/**
+ * {@code /skills} (alias {@code /mcmmo}) command tree supporting Chest GUIs, rich text views,
+ * loadout configuration, leaderboards, town rankings, milestone gifts, and player preferences.
+ */
 final class SkillsCommands {
 
-  private final ModuleContext context;
-  private final SkillLevels levels;
-  private final SkillsConfig config;
+  private final SkillRuntime runtime;
+  private final SkillMenus menus;
 
-  SkillsCommands(ModuleContext context, SkillLevels levels, SkillsConfig config) {
-    this.context = context;
-    this.levels = levels;
-    this.config = config;
+  SkillsCommands(SkillRuntime runtime, SkillMenus menus) {
+    this.runtime = runtime;
+    this.menus = menus;
   }
 
   void register(Commands commands) {
     commands.register(
         Commands.literal("skills")
-            .executes(source -> overview(source.getSource().getSender()))
-            .then(Commands.literal("top").executes(source -> top(source.getSource().getSender())))
+            .executes(ctx -> overview(ctx.getSource().getSender()))
+            .then(Commands.literal("menu").executes(ctx -> openMenu(ctx.getSource().getSender())))
+            .then(
+                Commands.literal("text").executes(ctx -> textOverview(ctx.getSource().getSender())))
+            .then(Commands.literal("gifts").executes(ctx -> gifts(ctx.getSource().getSender())))
+            .then(
+                Commands.literal("settings").executes(ctx -> settings(ctx.getSource().getSender())))
+            .then(Commands.literal("town").executes(ctx -> town(ctx.getSource().getSender())))
+            .then(buildTopBranch())
+            .then(buildLoadoutBranch())
             .then(
                 Commands.argument("skill", word())
-                    .suggests((source, suggestions) -> {
-                      var prefix = suggestions.getRemainingLowerCase();
-                      for (var skill : Skill.values()) {
-                        var name = skill.name().toLowerCase(Locale.ROOT);
-                        if (name.startsWith(prefix)) {
-                          suggestions.suggest(name);
-                        }
-                      }
-                      return suggestions.buildFuture();
-                    })
-                    .executes(source ->
-                        detail(source.getSource().getSender(), getString(source, "skill"))))
+                    .suggests((_, builder) -> suggestSkills(builder))
+                    .executes(ctx -> detail(ctx.getSource().getSender(), getString(ctx, "skill"))))
             .build(),
-        "Shows your skill progression and power-level leaderboard",
+        "Shows your skill progression, menus, loadouts, gifts, and leaderboards",
         List.of("mcmmo"));
   }
 
-  private int overview(CommandSender sender) {
+  private com.mojang.brigadier.builder.LiteralArgumentBuilder<
+          io.papermc.paper.command.brigadier.CommandSourceStack>
+      buildTopBranch() {
+    return Commands.literal("top")
+        .executes(ctx -> topOverall(ctx.getSource().getSender()))
+        .then(Commands.literal("towns").executes(ctx -> topTowns(ctx.getSource().getSender())))
+        .then(
+            Commands.argument("skill", word())
+                .suggests((_, builder) -> suggestSkills(builder))
+                .executes(ctx -> topSkill(ctx.getSource().getSender(), getString(ctx, "skill"))));
+  }
+
+  private com.mojang.brigadier.builder.LiteralArgumentBuilder<
+          io.papermc.paper.command.brigadier.CommandSourceStack>
+      buildLoadoutBranch() {
+    return Commands.literal("loadout")
+        .then(
+            Commands.argument("skill", word())
+                .suggests((_, builder) -> suggestSkills(builder))
+                .then(
+                    Commands.argument("slot", word())
+                        .suggests((_, builder) -> suggestSlots(builder))
+                        .then(
+                            Commands.argument("id", word())
+                                .executes(ctx ->
+                                    loadout(
+                                        ctx.getSource().getSender(),
+                                        getString(ctx, "skill"),
+                                        getString(ctx, "slot"),
+                                        getString(ctx, "id"))))));
+  }
+
+  int overview(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Component.text("Use /skills in game."));
+      sender.sendMessage(SkillSay.info("Use /skills in game."));
+      return Command.SINGLE_SUCCESS;
+    }
+    var view = runtime.preferences(player.getUniqueId()).defaultView();
+    if (view == SkillPreferences.DefaultView.GUI) {
+      player.sendMessage(SkillSay.compactOverviewLine(runtime.progress(player.getUniqueId()), 0));
+      menus.openOverview(player);
+      return Command.SINGLE_SUCCESS;
+    }
+    return textOverview(sender);
+  }
+
+  int openMenu(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(SkillSay.info("Use /skills menu in game."));
+      return Command.SINGLE_SUCCESS;
+    }
+    menus.openOverview(player);
+    return Command.SINGLE_SUCCESS;
+  }
+
+  int textOverview(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(SkillSay.info("Use /skills text in game."));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
-        levels
+        runtime
+            .levels()
             .progress(player.getUniqueId())
             .whenCompleteAsync(
                 (progress, failure) -> {
@@ -69,31 +136,31 @@ final class SkillsCommands {
                     error(sender, failure);
                     return;
                   }
-                  sender.sendMessage(Component.text("Power level: " + progress.powerLevel()));
-                  for (var skill : Skill.values()) {
-                    sender.sendMessage(
-                        Component.text(skill.displayName() + ": " + progress.level(skill)));
-                  }
+                  renderTextOverview(player, progress);
                 },
-                context.scheduler().mainThread());
+                runtime.context().scheduler().mainThread());
     return Command.SINGLE_SUCCESS;
   }
 
-  private int detail(CommandSender sender, String input) {
+  int detail(CommandSender sender, String input) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Component.text("Use /skills in game."));
+      sender.sendMessage(SkillSay.info("Use /skills <skill> in game."));
       return Command.SINGLE_SUCCESS;
     }
-    var skill =
-        Arrays.stream(Skill.values())
-            .filter(value -> value.name().equalsIgnoreCase(input))
-            .findFirst();
-    if (skill.isEmpty()) {
-      sender.sendMessage(Component.text("Unknown skill: " + input));
+    var skillOpt = parseSkill(input);
+    if (skillOpt.isEmpty()) {
+      sender.sendMessage(SkillSay.error("Unknown skill: " + input));
+      return Command.SINGLE_SUCCESS;
+    }
+    var skill = skillOpt.orElseThrow();
+    if (runtime.preferences(player.getUniqueId()).defaultView()
+        == SkillPreferences.DefaultView.GUI) {
+      menus.openDetail(player, skill);
       return Command.SINGLE_SUCCESS;
     }
     var _ =
-        levels
+        runtime
+            .levels()
             .progress(player.getUniqueId())
             .whenCompleteAsync(
                 (progress, failure) -> {
@@ -101,49 +168,333 @@ final class SkillsCommands {
                     error(sender, failure);
                     return;
                   }
-                  showDetail(sender, skill.orElseThrow(), progress);
+                  showTextDetail(player, skill, progress);
                 },
-                context.scheduler().mainThread());
+                runtime.context().scheduler().mainThread());
     return Command.SINGLE_SUCCESS;
   }
 
-  private static void showDetail(CommandSender sender, Skill skill, SkillProgress progress) {
-    int level = progress.level(skill);
-    long current = progress.experience().getOrDefault(skill, 0L);
-    if (level == Experience.MAX_LEVEL) {
-      sender.sendMessage(Component.text(skill.displayName() + ": level 1000 (maximum)"));
-      return;
+  int loadout(CommandSender sender, String skillInput, String slotInput, String perkId) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(SkillSay.info("Use /skills loadout in game."));
+      return Command.SINGLE_SUCCESS;
     }
-    long next = Experience.required(level + 1);
-    sender.sendMessage(
-        Component.text(
-            skill.displayName() + ": level " + level + " (" + current + "/" + next + " XP)"));
+    var skillOpt = parseSkill(skillInput);
+    if (skillOpt.isEmpty()) {
+      sender.sendMessage(SkillSay.error("Unknown skill: " + skillInput));
+      return Command.SINGLE_SUCCESS;
+    }
+    var skill = skillOpt.orElseThrow();
+    var updated = resolveLoadoutUpdate(new LoadoutRequest(player, skill, slotInput, perkId));
+    if (updated.isEmpty()) {
+      return Command.SINGLE_SUCCESS;
+    }
+    var _ =
+        runtime
+            .updateLoadout(player.getUniqueId(), skill, updated.orElseThrow())
+            .whenCompleteAsync(
+                (_, failure) -> {
+                  if (failure != null) {
+                    error(sender, failure);
+                    return;
+                  }
+                  player.sendMessage(
+                      SkillSay.success(
+                          "Updated "
+                              + skill.displayName()
+                              + " "
+                              + slotInput
+                              + " to "
+                              + perkId
+                              + "."));
+                },
+                runtime.context().scheduler().mainThread());
+    return Command.SINGLE_SUCCESS;
   }
 
-  private int top(CommandSender sender) {
+  int topOverall(CommandSender sender) {
     var _ =
-        levels
-            .top(config.leaderboardSize())
+        runtime
+            .levels()
+            .top(runtime.config().leaderboardSize())
             .whenCompleteAsync(
                 (ranking, failure) -> {
                   if (failure != null) {
                     error(sender, failure);
                     return;
                   }
-                  sender.sendMessage(Component.text("Power level leaderboard"));
+                  sender.sendMessage(SkillSay.info("Power level leaderboard"));
                   for (int i = 0; i < ranking.size(); i++) {
-                    var player = ranking.get(i);
+                    var entry = ranking.get(i);
                     sender.sendMessage(
                         Component.text(
-                            (i + 1) + ". " + player.name() + " — " + player.powerLevel()));
+                            "  " + (i + 1) + ". " + entry.name() + " — " + entry.powerLevel(),
+                            NamedTextColor.GRAY));
                   }
                 },
-                context.scheduler().mainThread());
+                runtime.context().scheduler().mainThread());
     return Command.SINGLE_SUCCESS;
   }
 
+  int topSkill(CommandSender sender, String skillInput) {
+    var skillOpt = parseSkill(skillInput);
+    if (skillOpt.isEmpty()) {
+      sender.sendMessage(SkillSay.error("Unknown skill: " + skillInput));
+      return Command.SINGLE_SUCCESS;
+    }
+    var skill = skillOpt.orElseThrow();
+    var _ =
+        runtime
+            .levels()
+            .topBySkill(skill, runtime.config().leaderboardSize())
+            .whenCompleteAsync(
+                (ranking, failure) -> {
+                  if (failure != null) {
+                    error(sender, failure);
+                    return;
+                  }
+                  sender.sendMessage(SkillSay.info(skill.displayName() + " leaderboard"));
+                  for (int i = 0; i < ranking.size(); i++) {
+                    var entry = ranking.get(i);
+                    sender.sendMessage(
+                        Component.text(
+                            "  " + (i + 1) + ". " + entry.name() + " — Lv " + entry.powerLevel(),
+                            NamedTextColor.GRAY));
+                  }
+                },
+                runtime.context().scheduler().mainThread());
+    return Command.SINGLE_SUCCESS;
+  }
+
+  int topTowns(CommandSender sender) {
+    var rankingsOpt = runtime.context().services().find(TownSkillRankings.class);
+    if (rankingsOpt.isEmpty()) {
+      sender.sendMessage(SkillSay.info("Town rankings are currently unavailable."));
+      return Command.SINGLE_SUCCESS;
+    }
+    var _ =
+        rankingsOpt
+            .orElseThrow()
+            .topTowns(runtime.config().leaderboardSize())
+            .whenCompleteAsync(
+                (towns, failure) -> {
+                  if (failure != null) {
+                    error(sender, failure);
+                    return;
+                  }
+                  sender.sendMessage(SkillSay.info("Town power level rankings"));
+                  for (int i = 0; i < towns.size(); i++) {
+                    var town = towns.get(i);
+                    sender.sendMessage(
+                        Component.text(
+                            String.format(
+                                Locale.ROOT,
+                                "  %d. %s — %d power (%d members, avg %.1f)",
+                                i + 1,
+                                town.townName(),
+                                town.totalPowerLevel(),
+                                town.memberCount(),
+                                town.averagePowerLevel()),
+                            NamedTextColor.GRAY));
+                  }
+                },
+                runtime.context().scheduler().mainThread());
+    return Command.SINGLE_SUCCESS;
+  }
+
+  int town(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(SkillSay.info("Use /skills town in game."));
+      return Command.SINGLE_SUCCESS;
+    }
+    var rankingsOpt = runtime.context().services().find(TownSkillRankings.class);
+    if (rankingsOpt.isEmpty()) {
+      sender.sendMessage(SkillSay.info("Town rankings are currently unavailable."));
+      return Command.SINGLE_SUCCESS;
+    }
+    var _ =
+        rankingsOpt
+            .orElseThrow()
+            .townSummary(player.getUniqueId())
+            .whenCompleteAsync(
+                (summaryOpt, failure) -> {
+                  if (failure != null) {
+                    error(sender, failure);
+                    return;
+                  }
+                  if (summaryOpt.isEmpty()) {
+                    sender.sendMessage(SkillSay.info("You are not currently in a town."));
+                    return;
+                  }
+                  var town = summaryOpt.orElseThrow();
+                  String topSkillText = town.topSkill().map(Skill::displayName).orElse("None yet");
+                  sender.sendMessage(
+                      SkillSay.info(
+                          String.format(
+                              Locale.ROOT,
+                              "%s — Total Power: %d • Members: %d • Avg: %.1f • Top Skill: %s",
+                              town.townName(),
+                              town.totalPowerLevel(),
+                              town.memberCount(),
+                              town.averagePowerLevel(),
+                              topSkillText)));
+                },
+                runtime.context().scheduler().mainThread());
+    return Command.SINGLE_SUCCESS;
+  }
+
+  int gifts(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(SkillSay.info("Use /skills gifts in game."));
+      return Command.SINGLE_SUCCESS;
+    }
+    menus.openGifts(player);
+    return Command.SINGLE_SUCCESS;
+  }
+
+  int settings(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(SkillSay.info("Use /skills settings in game."));
+      return Command.SINGLE_SUCCESS;
+    }
+    menus.openPreferences(player);
+    return Command.SINGLE_SUCCESS;
+  }
+
+  private record LoadoutRequest(Player player, Skill skill, String slotInput, String perkId) {}
+
+  private Optional<SkillLoadout> resolveLoadoutUpdate(LoadoutRequest req) {
+    String normalized = req.slotInput().toLowerCase(Locale.ROOT);
+    return switch (normalized) {
+      case "ability" -> resolveAbilityUpdate(req);
+      case "spec1" -> resolveSpecUpdate(req, PerkKind.SPECIALIZATION_1);
+      case "spec2" -> resolveSpecUpdate(req, PerkKind.SPECIALIZATION_2);
+      default -> {
+        req.player().sendMessage(SkillSay.error("Slot must be ability, spec1, or spec2."));
+        yield Optional.empty();
+      }
+    };
+  }
+
+  private Optional<SkillLoadout> resolveAbilityUpdate(LoadoutRequest req) {
+    var player = req.player();
+    var skill = req.skill();
+    var abilityOpt = AbilityRules.byId(req.perkId());
+    if (abilityOpt.isEmpty() || abilityOpt.orElseThrow().skill() != skill) {
+      player.sendMessage(
+          SkillSay.error(
+              "Unknown ability '" + req.perkId() + "' for " + skill.displayName() + "."));
+      return Optional.empty();
+    }
+    var ability = abilityOpt.orElseThrow();
+    int level = runtime.level(player.getUniqueId(), skill);
+    if (level < ability.unlockLevel()) {
+      player.sendMessage(
+          SkillSay.error(ability.name() + " unlocks at level " + ability.unlockLevel() + "."));
+      return Optional.empty();
+    }
+    var current = runtime.loadout(player.getUniqueId(), skill);
+    return Optional.of(new SkillLoadout(ability.id(), current.specTier1(), current.specTier2()));
+  }
+
+  private Optional<SkillLoadout> resolveSpecUpdate(LoadoutRequest req, PerkKind kind) {
+    var player = req.player();
+    var skill = req.skill();
+    var perkOpt = SkillPerkCatalog.byId(req.perkId());
+    if (perkOpt.isEmpty()
+        || perkOpt.orElseThrow().skill() != skill
+        || perkOpt.orElseThrow().kind() != kind) {
+      player.sendMessage(
+          SkillSay.error(
+              "Unknown specialization '" + req.perkId() + "' for " + skill.displayName() + "."));
+      return Optional.empty();
+    }
+    var perk = perkOpt.orElseThrow();
+    int level = runtime.level(player.getUniqueId(), skill);
+    if (level < perk.unlockLevel()) {
+      player.sendMessage(
+          SkillSay.error(perk.name() + " unlocks at level " + perk.unlockLevel() + "."));
+      return Optional.empty();
+    }
+    var current = runtime.loadout(player.getUniqueId(), skill);
+    return Optional.of(
+        kind == PerkKind.SPECIALIZATION_1
+            ? new SkillLoadout(current.equippedActive(), perk.id(), current.specTier2())
+            : new SkillLoadout(current.equippedActive(), current.specTier1(), perk.id()));
+  }
+
+  private void renderTextOverview(Player player, SkillProgress progress) {
+    player.sendMessage(SkillSay.compactOverviewLine(progress, 0));
+    for (var category : SkillCategory.values()) {
+      var line = Component.text(category.displayName() + ": ", SkillSay.categoryColor(category));
+      boolean first = true;
+      for (var skill : Skill.values()) {
+        if (skill.category() != category) {
+          continue;
+        }
+        if (!first) {
+          line = line.append(Component.text(" • ", NamedTextColor.DARK_GRAY));
+        }
+        first = false;
+        line =
+            line.append(Component.text(skill.displayName() + " ", NamedTextColor.GRAY))
+                .append(Component.text(progress.level(skill), NamedTextColor.WHITE));
+      }
+      player.sendMessage(line);
+    }
+  }
+
+  private void showTextDetail(Player player, Skill skill, SkillProgress progress) {
+    int level = progress.level(skill);
+    long xp = progress.experience().getOrDefault(skill, 0L);
+    var tier = SkillTier.forLevel(level);
+    var header =
+        Component.text(skill.displayName(), SkillSay.categoryColor(skill.category()))
+            .append(Component.text(" (" + tier.displayName() + ") ", SkillSay.tierColor(tier)))
+            .append(Component.text("Lv " + level + " ", NamedTextColor.WHITE))
+            .append(
+                SkillSay.progressBarComponent(
+                    Experience.progressFraction(xp),
+                    SkillSay.DEFAULT_BAR_WIDTH,
+                    SkillSay.categoryColor(skill.category())));
+    player.sendMessage(SkillSay.info(header));
+    var loadout = runtime.loadout(player.getUniqueId(), skill);
+    var effective = AbilityRules.effectiveActive(skill, level, loadout);
+    player.sendMessage(
+        Component.text(
+            "  Active: " + effective.map(a -> a.name()).orElse("Locked (Lv 50)"),
+            NamedTextColor.AQUA));
+  }
+
+  private static Optional<Skill> parseSkill(String input) {
+    return Arrays.stream(Skill.values())
+        .filter(value -> value.name().equalsIgnoreCase(input))
+        .findFirst();
+  }
+
+  private static CompletableFuture<Suggestions> suggestSkills(SuggestionsBuilder suggestions) {
+    var prefix = suggestions.getRemainingLowerCase();
+    for (var skill : Skill.values()) {
+      var name = skill.id();
+      if (name.startsWith(prefix)) {
+        suggestions.suggest(name);
+      }
+    }
+    return suggestions.buildFuture();
+  }
+
+  private static CompletableFuture<Suggestions> suggestSlots(SuggestionsBuilder suggestions) {
+    var prefix = suggestions.getRemainingLowerCase();
+    for (var slot : List.of("ability", "spec1", "spec2")) {
+      if (slot.startsWith(prefix)) {
+        suggestions.suggest(slot);
+      }
+    }
+    return suggestions.buildFuture();
+  }
+
   private void error(CommandSender sender, Throwable failure) {
-    context.logger().error("Skills command failed", failure);
-    sender.sendMessage(Component.text("Skills are temporarily unavailable."));
+    runtime.context().logger().error("Skills command failed", failure);
+    sender.sendMessage(SkillSay.error("Skills are temporarily unavailable."));
   }
 }

@@ -3,6 +3,9 @@ package com.shepherdjerred.thestorm.skills.adapter.paper;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillFx;
+import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillHud;
+import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillSay;
 import com.shepherdjerred.thestorm.skills.app.BlockPosition;
 import com.shepherdjerred.thestorm.skills.app.SkillLevelUp;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
@@ -23,7 +26,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -111,6 +113,8 @@ public final class SkillRuntime implements Listener {
   private final List<XpMultiplier> xpMultipliers = new ArrayList<>();
   private final List<ActivityGuard> activityGuards = new ArrayList<>();
   private final List<Consumer<Player>> quitHooks = new ArrayList<>();
+  private final SkillHud hud;
+  private final SkillFx fx;
   private BlockBreakGuard blockBreakGuard;
   private StormItemGuard stormItemGuard;
   private Predicate<UUID> arenaParticipant = _ -> false;
@@ -121,8 +125,18 @@ public final class SkillRuntime implements Listener {
     this.stores = stores;
     this.config = config;
     this.hooks = hooks;
+    this.hud = new SkillHud(context.time(), this::preferences);
+    this.fx = new SkillFx(this::preferences);
     this.blockBreakGuard = hooks.blockBreakGuard();
     this.stormItemGuard = hooks.stormItemGuard();
+  }
+
+  public SkillHud hud() {
+    return hud;
+  }
+
+  public SkillFx fx() {
+    return fx;
   }
 
   public ModuleContext context() {
@@ -307,23 +321,13 @@ public final class SkillRuntime implements Listener {
     var id = player.getUniqueId();
     var prior = onlineProgress.get(id);
     onlineProgress.put(id, prior == null ? progress : newerProgress(prior, progress));
-    if (preferences(id).actionBarXp()) {
-      player.sendActionBar(
-          Component.text(
-              "+"
-                  + awardedXp
-                  + " "
-                  + skill.displayName()
-                  + " XP (Lv "
-                  + progress.level(skill)
-                  + ")"));
-    }
+    hud.showXpTick(player, skill, awardedXp, progress);
     if (prior != null && progress.level(skill) > prior.level(skill)) {
+      int newLevel = progress.level(skill);
       player.sendMessage(
-          Component.text(skill.displayName() + " reached level " + progress.level(skill) + "!"));
-      hooks
-          .levelUps()
-          .accept(new SkillLevelUp(id, skill, prior.level(skill), progress.level(skill)));
+          SkillSay.success(skill.displayName() + " reached level " + newLevel + "!"));
+      fx.onLevelUp(player, newLevel);
+      hooks.levelUps().accept(new SkillLevelUp(id, skill, prior.level(skill), newLevel));
     }
   }
 
@@ -394,6 +398,7 @@ public final class SkillRuntime implements Listener {
     onlineProgress.remove(id);
     onlineLoadouts.remove(id);
     onlinePreferences.remove(id);
+    hud.clear(id);
     for (var hook : quitHooks) {
       hook.accept(player);
     }
