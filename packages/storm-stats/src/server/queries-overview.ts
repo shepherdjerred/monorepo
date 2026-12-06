@@ -4,7 +4,7 @@ import type {
   ServerOverviewKpis,
   ServerOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { MONITOR_BOT_UUIDS_SQL_LIST } from "./hygiene.ts";
+import { MONITOR_BOT_UUIDS_SQL_LIST, filterHumanEntries } from "./hygiene.ts";
 import {
   loadAllPlayerActivityScores,
   loadServerState,
@@ -303,7 +303,9 @@ export function queryServerOverview(
   const { row: state, onlinePlayers } = loadServerState(db, nowIso);
   const todayPacific = toPacificDay(nowIso);
   const activityScores = loadAllPlayerActivityScores(db, nowIso);
-  const playerbaseGroups = summarizePlayerbaseGroups(activityScores.values());
+  const playerbaseGroups = summarizePlayerbaseGroups(
+    filterHumanEntries(activityScores),
+  );
 
   const recentSessionRows = db
     .query<SessionRow, []>(

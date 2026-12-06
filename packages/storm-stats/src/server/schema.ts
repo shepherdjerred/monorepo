@@ -391,6 +391,49 @@ function purgeCitizensNpcRows(db: Database): void {
     return;
   }
   const runPurge = db.transaction(() => {
+    // Undo session death increments caused by Citizens NPC killers before removing their combat rows.
+    const npcKillerDeaths = db
+      .query<
+        {
+          session_id: string | null;
+          victim_uuid: string;
+          occurred_at: string;
+        },
+        []
+      >(
+        `SELECT session_id, victim_uuid, occurred_at
+         FROM combat_events
+         WHERE substr(killer_uuid, 15, 1) = '2'
+           AND victim_uuid IS NOT NULL
+           AND substr(victim_uuid, 15, 1) != '2'`,
+      )
+      .all();
+    for (const row of npcKillerDeaths) {
+      if (row.session_id !== null) {
+        const direct = db
+          .query(
+            `UPDATE sessions
+             SET deaths = MAX(0, deaths - 1)
+             WHERE session_id = ? AND player_uuid = ?`,
+          )
+          .run(row.session_id, row.victim_uuid);
+        if (direct.changes > 0) {
+          continue;
+        }
+      }
+      db.query(
+        `UPDATE sessions
+         SET deaths = MAX(0, deaths - 1)
+         WHERE session_id = (
+           SELECT session_id FROM sessions
+           WHERE player_uuid = ? AND deaths > 0
+             AND started_at <= ?
+             AND (ended_at IS NULL OR ended_at >= ?)
+           ORDER BY started_at DESC LIMIT 1
+         )`,
+      ).run(row.victim_uuid, row.occurred_at, row.occurred_at);
+    }
+
     db.run(
       `DELETE FROM combat_events
        WHERE substr(killer_uuid, 15, 1) = '2' OR substr(victim_uuid, 15, 1) = '2'`,

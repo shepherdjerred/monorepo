@@ -28,6 +28,17 @@ export function isMonitorBotUuid(uuid: string): boolean {
   return MONITOR_BOT_UUID_SET.has(uuid.toLowerCase());
 }
 
+/** Excludes known monitor bots from player-keyed maps before computing human summaries. */
+export function filterHumanEntries<T>(entries: ReadonlyMap<string, T>): T[] {
+  const result: T[] = [];
+  for (const [uuid, value] of entries) {
+    if (!isMonitorBotUuid(uuid)) {
+      result.push(value);
+    }
+  }
+  return result;
+}
+
 /**
  * SQLite predicate fragment (`IN (...)`) for excluding known monitor bot UUIDs.
  * Every entry is a static lowercase UUID literal from `MONITOR_BOT_UUIDS`.
