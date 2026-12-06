@@ -8,7 +8,7 @@ import { validatePreparedSportsInput } from "@shepherdjerred/streambot/sources/s
 afterEach(() => vi.restoreAllMocks());
 const config = loadConfig({
   BOT_TOKEN: "fixture",
-  TOKEN: "fixture",
+  USER_TOKENS: "fixture",
   VIDEOS_DIR: "/tmp",
 });
 const source = {

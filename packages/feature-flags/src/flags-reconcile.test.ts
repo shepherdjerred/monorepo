@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { z } from "zod";
 import { flagDeployments, type FlagDeployment } from "./deployments.ts";
 import type { FlagValue } from "./evaluate.ts";
@@ -14,18 +14,8 @@ import {
 import {
   applyDeclaredDeploymentFlags,
   applyMissingDeploymentFlags,
-  applyRetiredDeploymentFlags,
 } from "./flags-reconcile.ts";
-import {
-  managedFlagInventory,
-  ManagedFlagInventorySchema,
-} from "./managed-flag-inventory.ts";
 import { projectDeploymentFlags } from "./project-deployment.ts";
-
-const RetireBodySchema = z.strictObject({
-  expectedRevision: z.number().int().nonnegative(),
-  keys: z.array(z.string().min(1)).min(1),
-});
 
 const CreateMissingBodySchema = z.strictObject({
   flags: z.array(FlagsValueSchema).min(1),
@@ -39,8 +29,6 @@ const ApplyBodySchema = z.strictObject({
 type StoredDoc = { revision: number; flags: FlagValue[] };
 type FakeServerOptions = {
   readonly deployments?: readonly FlagDeployment[];
-  readonly retireConflicts?: number;
-  readonly keepRetired?: boolean;
   readonly applyConflict?: boolean;
   readonly corruptReadback?: boolean;
 };
@@ -48,38 +36,6 @@ type FakeServerOptions = {
 function requestUrl(input: string | Request | URL): URL {
   if (typeof input === "string") return new URL(input);
   return input instanceof URL ? input : new URL(input.url);
-}
-
-function handleRetire(
-  doc: StoredDoc,
-  rawBody: unknown,
-  state: { retireConflicts: number; keepRetired: boolean },
-): Response {
-  const body = RetireBodySchema.parse(rawBody);
-  if (state.retireConflicts > 0) {
-    state.retireConflicts -= 1;
-    doc.revision += 1;
-    return Response.json(
-      { error: "revision conflict", revision: doc.revision, flags: doc.flags },
-      { status: 409 },
-    );
-  }
-  if (body.expectedRevision !== doc.revision) {
-    return Response.json(
-      { error: "revision conflict", revision: doc.revision, flags: doc.flags },
-      { status: 409 },
-    );
-  }
-  const present = new Set(doc.flags.map((f) => f.key));
-  const missing = body.keys.filter((k) => !present.has(k));
-  if (missing.length > 0) {
-    return Response.json({ error: "retire refused", missing }, { status: 409 });
-  }
-  if (!state.keepRetired) {
-    doc.flags = doc.flags.filter((f) => !body.keys.includes(f.key));
-  }
-  doc.revision += 1;
-  return Response.json({ revision: doc.revision });
 }
 
 function handleCreateMissing(doc: StoredDoc, rawBody: unknown): Response {
@@ -152,11 +108,10 @@ function dispatchManagementRoute(input: {
   readonly pathname: string;
   readonly method: string;
   readonly rawBody: unknown;
-  readonly state: { retireConflicts: number; keepRetired: boolean };
   readonly options?: FakeServerOptions | undefined;
 }): Response {
   const docMatch =
-    /^\/v1\/deployments\/([^/]+)\/([^/]+)(?:\/(retire|create-missing|apply))?$/u.exec(
+    /^\/v1\/deployments\/([^/]+)\/([^/]+)(?:\/(create-missing|apply))?$/u.exec(
       input.pathname,
     );
   if (docMatch === null) {
@@ -174,7 +129,6 @@ function dispatchManagementRoute(input: {
   if (input.method !== "POST") {
     return Response.json({ error: "unsupported" }, { status: 405 });
   }
-  if (action === "retire") return handleRetire(doc, input.rawBody, input.state);
   if (action === "create-missing") {
     return handleCreateMissing(doc, input.rawBody);
   }
@@ -185,10 +139,6 @@ function dispatchManagementRoute(input: {
 
 function createFakeFlagsServer(options?: FakeServerOptions) {
   const deployments = options?.deployments ?? flagDeployments;
-  const state = {
-    retireConflicts: options?.retireConflicts ?? 0,
-    keepRetired: options?.keepRetired ?? false,
-  };
   const store = new Map<string, StoredDoc>(
     deployments.map((deployment) => [
       deployment.id,
@@ -225,7 +175,6 @@ function createFakeFlagsServer(options?: FakeServerOptions) {
         pathname: url.pathname,
         method,
         rawBody,
-        state,
         options,
       }),
     );
@@ -341,100 +290,6 @@ test("snapshot reads stay credentialless, resolve minecraft/tsmc route, and dete
     "declared keys missing from Flags: dares_enabled",
     "Flags keys absent from the inventory: extra-manual",
   ]);
-});
-
-test("retires only present retired keys with readback and skips absent keys", async () => {
-  const scoutBeta = selectFlagDeployments({
-    deploymentFilter: "scout/beta",
-  })[0];
-  if (scoutBeta === undefined) throw new Error("scout/beta missing");
-  const server = createFakeFlagsServer({
-    deployments: [scoutBeta],
-    retireConflicts: 1,
-  });
-  server.store.get("scout/beta")?.flags.push({
-    type: "boolean",
-    key: "ai_reviews_enabled",
-    default: false,
-    rollouts: [],
-  });
-  const fetcher = createFlagsMachineFetcher(
-    "https://flags.example.test",
-    "test-machine-token",
-    server.handler,
-  );
-
-  const first = await applyRetiredDeploymentFlags({
-    url: "https://flags.example.test",
-    fetcher,
-    deployments: [scoutBeta],
-  });
-  expect(first).toEqual([
-    { deployment: "scout/beta", retiredFlags: ["ai_reviews_enabled"] },
-  ]);
-
-  const callsBeforeSecond = server.calls.length;
-  const second = await applyRetiredDeploymentFlags({
-    url: "https://flags.example.test",
-    fetcher,
-    deployments: [scoutBeta],
-  });
-  expect(second).toEqual([{ deployment: "scout/beta", retiredFlags: [] }]);
-  expect(
-    server.calls
-      .slice(callsBeforeSecond)
-      .some((call) => call.path.endsWith("/retire")),
-  ).toBe(false);
-});
-
-test("refuses retirement before I/O when a retired key re-enters managed inventory", async () => {
-  const template = managedFlagInventory.flags[0];
-  if (template === undefined) throw new Error("empty inventory");
-  const corrupted = ManagedFlagInventorySchema.parse({
-    ...managedFlagInventory,
-    flags: [
-      ...managedFlagInventory.flags,
-      { ...template, namespace: "scout", key: "ai_reviews_enabled" },
-    ],
-  });
-  const fetcher = vi.fn();
-  await expect(
-    applyRetiredDeploymentFlags({
-      url: "https://flags.example.test",
-      fetcher,
-      inventory: corrupted,
-    }),
-  ).rejects.toThrow(/Refusing to retire managed flag/);
-  expect(fetcher).not.toHaveBeenCalled();
-});
-
-test("fails retirement if readback still shows the retired key", async () => {
-  const scoutBeta = selectFlagDeployments({
-    deploymentFilter: "scout/beta",
-  })[0];
-  if (scoutBeta === undefined) throw new Error("scout/beta missing");
-  const server = createFakeFlagsServer({
-    deployments: [scoutBeta],
-    keepRetired: true,
-  });
-  server.store.get("scout/beta")?.flags.push({
-    type: "boolean",
-    key: "ai_reviews_enabled",
-    default: false,
-    rollouts: [],
-  });
-  const fetcher = createFlagsMachineFetcher(
-    "https://flags.example.test",
-    "test-machine-token",
-    server.handler,
-  );
-  await expect(
-    applyRetiredDeploymentFlags({
-      url: "https://flags.example.test",
-      fetcher,
-      deployments: [scoutBeta],
-    }),
-  ).rejects.toThrow(/still present/);
 });
 
 test("create-missing inserts absent keys without overwriting existing targeting", async () => {

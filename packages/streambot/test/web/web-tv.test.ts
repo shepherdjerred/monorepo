@@ -82,7 +82,6 @@ const alwaysDisabled = () => Promise.resolve(false);
 const testStationFeatureGate = {
   numberedChannels: alwaysEnabled,
   automaticChannelRouting: alwaysEnabled,
-  assistantV2: alwaysEnabled,
   history: alwaysDisabled,
   musicOverVoice: alwaysEnabled,
   radio: alwaysEnabled,

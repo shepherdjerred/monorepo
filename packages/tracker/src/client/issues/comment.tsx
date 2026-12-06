@@ -22,12 +22,10 @@ import { Markdown } from "#client/ui/markdown.tsx";
 export function Comment({
   identifier,
   comment,
-  disabled,
 }: {
   /** The issue the comment belongs to. */
   identifier: string;
   comment: IssueDetailData["comments"][number];
-  disabled: boolean;
 }) {
   const draft = useDraft(`comment-edit:${comment.id}`, comment.body, {
     kind: "comment-edit",
@@ -42,7 +40,7 @@ export function Comment({
   const editing = wasEditing || draft.restored;
   const [confirmDelete, setConfirmDelete] = useState(false);
   // A comment still being posted has no server id to edit or delete yet.
-  const locked = disabled || comment.id.startsWith("optimistic-");
+  const locked = comment.id.startsWith("optimistic-");
   async function save() {
     // The edit stops being a draft once sent; a refused save brings it back
     // and reopens the editor.

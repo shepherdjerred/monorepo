@@ -302,7 +302,6 @@ function ForumThreadContent({
 }) {
   const actor = useCurrentActor();
   const refresh = useRefreshForum();
-  const writable = bootstrap.writesEnabled;
 
   const [editing, setEditing] = useState(false);
   const [stateMode, setStateMode] = useState<"resolve" | "reopen">();
@@ -314,12 +313,12 @@ function ForumThreadContent({
   const stamp = `${post.id}:${post.lastActivityAt}:${actor.key}`;
   const markReadRef = useCallback(
     (element: HTMLElement | null) => {
-      if (element === null || !writable || !post.unread) return;
+      if (element === null || !post.unread) return;
       if (markedStampRef.current === stamp) return;
       markedStampRef.current = stamp;
       void markPostReadAndRefresh(post.id, refresh);
     },
-    [writable, post.unread, post.id, stamp, refresh],
+    [post.unread, post.id, stamp, refresh],
   );
 
   return (
@@ -330,7 +329,6 @@ function ForumThreadContent({
           <ThreadHead post={post} />
           <ThreadEngagementBar
             post={post}
-            writable={writable}
             onEdit={() => {
               setEditing(true);
             }}
@@ -338,7 +336,7 @@ function ForumThreadContent({
               setStateMode((current) => (current === mode ? undefined : mode));
             }}
           />
-          {writable && stateMode !== undefined && (
+          {stateMode !== undefined && (
             <ResolutionForm
               key={`${post.id}:${stateMode}:${String(post.revision)}`}
               post={post}
@@ -349,16 +347,11 @@ function ForumThreadContent({
             />
           )}
           <ThreadCallouts post={post} />
-          <ForumRepliesSection
-            post={post}
-            writable={writable}
-            onPromote={setPromoteTarget}
-          />
+          <ForumRepliesSection post={post} onPromote={setPromoteTarget} />
         </div>
         <ThreadPropertiesRail
           post={post}
           bootstrap={bootstrap}
-          writable={writable}
           onHandoff={() => {
             setHandoffOpen(true);
           }}

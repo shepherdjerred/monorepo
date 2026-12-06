@@ -55,7 +55,6 @@ function SearchButton({
   icon,
   text,
   open,
-  disabled,
   prefetch,
 }: {
   id: string;
@@ -64,13 +63,11 @@ function SearchButton({
   open: (anchor: HTMLElement) => void;
   /** Fetch what opening needs as the pointer or focus arrives. */
   prefetch?: () => void;
-  disabled: boolean;
 }) {
   return (
     <Button
       id={id}
       aria-haspopup="dialog"
-      disabled={disabled}
       onPointerEnter={prefetch}
       onFocus={prefetch}
       onClick={(event) => {
@@ -83,13 +80,7 @@ function SearchButton({
   );
 }
 
-function BulkSizing({
-  identifiers,
-  disabled,
-}: {
-  identifiers: readonly string[];
-  disabled: boolean;
-}) {
+function BulkSizing({ identifiers }: { identifiers: readonly string[] }) {
   const count = String(identifiers.length);
   return (
     <>
@@ -98,7 +89,6 @@ function BulkSizing({
         label={`Set urgency of ${count} issues`}
         action={{ label: "Urgency", icon: Zap }}
         value=""
-        disabled={disabled}
         options={urgencyOptions}
         onValueChange={(value) => {
           applyChange(identifiers, {
@@ -112,7 +102,6 @@ function BulkSizing({
         label={`Set impact of ${count} issues`}
         action={{ label: "Impact", icon: Crosshair }}
         value=""
-        disabled={disabled}
         options={impactOptions}
         onValueChange={(value) => {
           applyChange(identifiers, {
@@ -126,7 +115,6 @@ function BulkSizing({
         label={`Set effort of ${count} issues`}
         action={{ label: "Effort", icon: Gauge }}
         value=""
-        disabled={disabled}
         options={effortOptions}
         onValueChange={(value) => {
           applyChange(identifiers, {
@@ -150,7 +138,6 @@ function BulkActions({
   identifiers: readonly string[];
 }) {
   const team = bootstrap.teams.find(({ key }) => key === teamKey);
-  const disabled = !bootstrap.writesEnabled;
   const count = String(identifiers.length);
   return (
     // One row that scrolls sideways on a phone rather than stacking.
@@ -160,7 +147,6 @@ function BulkActions({
         label={`Set status of ${count} issues`}
         action={{ label: "Status", icon: CircleDashed }}
         value=""
-        disabled={disabled}
         options={stateOptions(
           team === undefined ? [] : teamStates(bootstrap, team.id),
         )}
@@ -173,7 +159,6 @@ function BulkActions({
         label={`Set priority of ${count} issues`}
         action={{ label: "Priority", icon: SignalHigh }}
         value=""
-        disabled={disabled}
         options={priorityOptions}
         onValueChange={(priority) => {
           applyChange(identifiers, {
@@ -182,12 +167,11 @@ function BulkActions({
           });
         }}
       />
-      <BulkSizing identifiers={identifiers} disabled={disabled} />
+      <BulkSizing identifiers={identifiers} />
       <SearchButton
         id="bulk-assignee"
         icon={<UserRound aria-hidden="true" />}
         text="Assignee"
-        disabled={disabled}
         open={(anchor) => {
           pickProperty("assignee", identifiers, anchor);
         }}
@@ -196,7 +180,6 @@ function BulkActions({
         id="bulk-labels"
         icon={<Tag aria-hidden="true" />}
         text="Labels"
-        disabled={disabled}
         open={(anchor) => {
           pickProperty("labels", identifiers, anchor);
         }}
@@ -205,7 +188,6 @@ function BulkActions({
         id="bulk-project"
         icon={<Folder aria-hidden="true" />}
         text="Project"
-        disabled={disabled}
         open={(anchor) => {
           pickProperty("project", identifiers, anchor);
         }}
@@ -214,14 +196,12 @@ function BulkActions({
         id="bulk-due"
         icon={<CalendarClock aria-hidden="true" />}
         text="Due date"
-        disabled={disabled}
         prefetch={duePanel.prefetch}
         open={(anchor) => {
           pickDue(identifiers, anchor);
         }}
       />
       <Button
-        disabled={disabled}
         onClick={() => {
           toggleArchived(identifiers);
         }}
@@ -231,7 +211,6 @@ function BulkActions({
       </Button>
       <Button
         variant="danger"
-        disabled={disabled}
         onClick={() => {
           confirmDelete(identifiers);
         }}

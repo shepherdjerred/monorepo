@@ -174,7 +174,6 @@ it("validates notice fields and gates API reads and writes", async () => {
       memoryObjectStore(),
     ),
     requestId: "gates",
-    writesEnabled: async () => true,
     liveUpdatesEnabled: async () => false,
   };
   await expect(appRouter.createCaller(context).forum.list({})).rejects.toThrow(
@@ -183,15 +182,10 @@ it("validates notice fields and gates API reads and writes", async () => {
   const caller = appRouter.createCaller({
     ...context,
     forumEnabled: async () => true,
-    writesEnabled: async () => false,
-  });
-  const writable = appRouter.createCaller({
-    ...context,
-    forumEnabled: async () => true,
   });
   const post = await notice();
   await expect(
-    writable.forum.update({
+    caller.forum.update({
       actor,
       id: post.id,
       expectedRevision: post.revision,
@@ -201,12 +195,4 @@ it("validates notice fields and gates API reads and writes", async () => {
   expect(await caller.forum.search({ query: "nothing-matches" })).toMatchObject(
     { total: 0 },
   );
-  await expect(
-    caller.forum.create({
-      actor,
-      kind: "discussion",
-      title: "Question",
-      body: "body",
-    }),
-  ).rejects.toThrow("paused");
 });

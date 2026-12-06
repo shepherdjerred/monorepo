@@ -430,7 +430,3 @@ export function managedBooleanDefault(
 export const managedFlagNamespaces = managedFlagInventory.namespaces.map(
   (namespace) => namespace.key,
 );
-
-export const managedFlagNames = managedFlagInventory.flags.map(
-  (flag) => flag.key,
-);

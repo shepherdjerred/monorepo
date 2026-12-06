@@ -247,7 +247,6 @@ export function IssueList() {
     priorities: priorityOptions,
     efforts: effortOptions,
     hidden: display.hidden,
-    disabled: !bootstrap.writesEnabled,
   };
   const fresh = useFreshRows();
   // One row is in the tab order; J/K and the arrow keys move between rows.
@@ -407,7 +406,7 @@ export function IssueList() {
     });
   };
   const createIn = (header: GroupHeader) =>
-    display.groupBy === "status" && bootstrap.writesEnabled
+    display.groupBy === "status"
       ? () => {
           shell.create({ stateName: header.key });
         }

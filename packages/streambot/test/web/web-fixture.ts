@@ -184,7 +184,6 @@ export function webFixture(
   const disabledGuilds = new Set<string>();
   let member = true;
   let enabled = true;
-  let advanced = true;
   let sportsEnabled = true;
   let radioEnabled = options.radioEnabled ?? true;
   let tvEnabled = options.tvEnabled ?? true;
@@ -240,7 +239,6 @@ export function webFixture(
     playlists: () => Promise.resolve(options.musicEnabled === true),
     radio: () => Promise.resolve(radioEnabled),
     tv: () => Promise.resolve(tvEnabled),
-    assistantV2: () => Promise.resolve(advanced),
     history: () => Promise.resolve(options.history !== undefined),
     musicOverVoice: () => Promise.resolve(search.listen()),
     sportsStreaming: () => Promise.resolve(sportsEnabled),
@@ -469,9 +467,6 @@ export function webFixture(
     },
     setEnabled: (value: boolean) => {
       enabled = value;
-    },
-    setAdvanced: (value: boolean) => {
-      advanced = value;
     },
     setSportsEnabled: (value: boolean) => {
       sportsEnabled = value;

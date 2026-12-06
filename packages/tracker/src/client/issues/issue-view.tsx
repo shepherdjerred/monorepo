@@ -166,7 +166,6 @@ export function IssueView() {
                   onClick={() => {
                     create();
                   }}
-                  disabled={!bootstrap.writesEnabled}
                 >
                   <Plus aria-hidden="true" />
                   Create issue

@@ -34,7 +34,6 @@ function createCaller() {
     collaboration: new Collaboration(suite.database, suite.unit),
     attachments,
     requestId: crypto.randomUUID(),
-    writesEnabled: async () => true,
     liveUpdatesEnabled: async () => false,
   });
   return { caller, forum, attachments };

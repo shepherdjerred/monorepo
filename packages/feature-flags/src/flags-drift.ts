@@ -224,22 +224,6 @@ export async function fetchFlagsDeploymentDocument(options: {
   return parsed;
 }
 
-export async function fetchFlagsDiff(options: {
-  readonly url: string;
-  readonly fetcher: FlagsHttpFetcher;
-}): Promise<FlagsDiffResponse> {
-  const base = normalizeFlagsBaseUrl(options.url);
-  const response = await options.fetcher(`${base}/v1/diff`, {
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `Flags diff request failed: HTTP ${String(response.status)}`,
-    );
-  }
-  return FlagsDiffResponseSchema.parse(await response.json());
-}
-
 export function describeFlagValueDrift(
   declared: FlagValue,
   live: FlagValue,

@@ -84,14 +84,6 @@ describe("loadConfig", () => {
     expect(() => loadConfig(env)).toThrow("Invalid streambot configuration");
   });
 
-  test("accepts the singular TOKEN as a one-token fallback", () => {
-    const env = { ...VALID };
-    delete env["USER_TOKENS"];
-    env["TOKEN"] = "legacy-token";
-    const config = loadConfig(env);
-    expect(config.discord.userTokens.map(String)).toEqual(["legacy-token"]);
-  });
-
   test("overrides numeric stream settings from the environment", () => {
     const config = loadConfig({
       ...VALID,

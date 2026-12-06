@@ -50,7 +50,6 @@ function ViewActions({
   view,
   index,
   count,
-  disabled,
   open,
   setOpen,
   edit,
@@ -60,7 +59,6 @@ function ViewActions({
   view: SavedView;
   index: number;
   count: number;
-  disabled: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
   edit: () => void;
@@ -77,7 +75,6 @@ function ViewActions({
           icon={Ellipsis}
           className="view-actions"
           label={`Actions for view ${view.name}`}
-          disabled={disabled}
         />
       }
     >
@@ -136,7 +133,6 @@ export function ViewsNav({
   const [dragging, setDragging] = useState<string>();
   const [over, setOver] = useState<string>();
   const me = useCurrentActor().key;
-  const writable = bootstrap.writesEnabled;
   // Views being saved have no server ID to reorder by yet.
   const settled = shown.every((view) => !view.id.startsWith("optimistic-"));
   // Moving a link in the document takes focus from it, so a link reordered
@@ -205,7 +201,7 @@ export function ViewsNav({
               aria-current={active(view) ? "page" : undefined}
               data-view={view.id}
               ref={refocus}
-              draggable={writable && settled}
+              draggable={settled}
               onClick={onNavigate}
               onDragStart={(event) => {
                 event.dataTransfer.setData(dragType, view.id);
@@ -217,14 +213,11 @@ export function ViewsNav({
                 setOver(undefined);
               }}
               onContextMenu={(event) => {
-                if (writable) {
-                  event.preventDefault();
-                  setMenu(view.id);
-                }
+                event.preventDefault();
+                setMenu(view.id);
               }}
               onKeyDown={(event) => {
                 if (
-                  writable &&
                   event.altKey &&
                   (event.key === "ArrowUp" || event.key === "ArrowDown")
                 ) {
@@ -253,7 +246,6 @@ export function ViewsNav({
               view={view}
               index={index}
               count={shown.length}
-              disabled={!writable}
               open={menu === view.id}
               setOpen={(next) => {
                 if (next) {

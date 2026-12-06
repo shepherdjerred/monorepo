@@ -14,32 +14,8 @@ import type { ConfigSourceName } from "@shepherdjerred/config/source.ts";
  * to stay light enough to hand to someone self-hosting a bot, who has neither
  * Prometheus nor OpenTelemetry.
  *
- * So the hooks are injected and each consumer wires its own counters. What is
- * shared here is the **naming**: metric names and label sets live in one place
- * so three services cannot instrument the same thing three different ways.
+ * So the hooks are injected and each consumer wires its own counters.
  */
-
-/** Canonical metric names. Use these verbatim so dashboards work everywhere. */
-export const CONFIG_METRICS = {
-  resolutions: "config_resolutions_total",
-  changes: "config_value_changed_total",
-  errors: "config_resolution_errors_total",
-  duration: "config_resolution_duration_seconds",
-} as const;
-
-/**
- * Label sets, fixed here for the same reason.
- *
- * `key` and `source` are safe labels: both come from the declared definition,
- * so cardinality is bounded by the config surface. **`targetingKey` is never a
- * label** — it is a guild or user id, so it would be unbounded.
- */
-export const CONFIG_METRIC_LABELS = {
-  resolutions: ["key", "source"],
-  changes: ["key", "source"],
-  errors: ["key", "stage"],
-  duration: ["source"],
-} as const;
 
 /** Where a resolution failed, for the `stage` label. */
 export type ResolutionErrorStage = "source" | "validate";
