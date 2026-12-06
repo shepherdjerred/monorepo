@@ -265,7 +265,27 @@ final class ContentRulesTest {
             "/mctop",
             "/warps spawn",
             "/hub",
-            "/gmc Bob")) {
+            "/gmc Bob",
+            "/? travel",
+            "/help ma",
+            "/pl",
+            "/plugins",
+            "/about",
+            "/links",
+            "/map",
+            "/wiki",
+            "/website",
+            "/ranks info governor",
+            "/tracks",
+            "/trash",
+            "/disposal",
+            "/seen Alice",
+            "/ping Bob",
+            "/playtime Bob",
+            "/list",
+            "/coords",
+            "/compass",
+            "/depth")) {
       var content = CommandContent.parse(command);
       assertThat(content.surface()).as(command).isEqualTo("command");
       assertThat(content.screen()).as(command).isFalse();

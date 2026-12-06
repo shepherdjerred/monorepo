@@ -25,8 +25,8 @@ final class MessagesModuleLinksTest {
     module.registerServerLinks(
         links,
         List.of(
-            new MessagesConfig.ServerLink("Website", "https://ts-mc.net/"),
-            new MessagesConfig.ServerLink("Discord", "https://discord.gg/TvTCcWnYUT")));
+            new MessagesConfig.ServerLink("Website", "https://ts-mc.net/", List.of("website")),
+            new MessagesConfig.ServerLink("Discord", "https://discord.gg/TvTCcWnYUT", List.of())));
 
     assertThat(links.getLinks())
         .extracting(

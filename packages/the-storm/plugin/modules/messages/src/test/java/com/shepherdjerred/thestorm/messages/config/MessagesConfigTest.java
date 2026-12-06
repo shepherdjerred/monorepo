@@ -50,8 +50,16 @@ final class MessagesConfigTest {
         .extracting(MessagesConfig.ServerLink::label, MessagesConfig.ServerLink::url)
         .containsExactly(
             tuple("Website", "https://ts-mc.net/"),
+            tuple("Docs", "https://docs.ts-mc.net/"),
+            tuple("LiveMap", "https://bluemap.ts-mc.net/"),
+            tuple("Stats", "https://stats.ts-mc.net/"),
             tuple("Discord", "https://discord.gg/TvTCcWnYUT"));
-    assertThat(config.commands().blocklist().blocksMessage("/bukkit:plugins")).isTrue();
+    assertThat(config.commands().blocklist().customReplyForMessage("/bukkit:plugins")).isPresent();
+    assertThat(config.commands().blocklist().customReplyForMessage("/pl")).isPresent();
+    assertThat(config.commands().blocklist().customReplyForMessage("/about")).isPresent();
+    assertThat(config.commands().blocklist().blocksMessage("/bukkit:?")).isTrue();
+    assertThat(config.commands().blocklist().blocksMessage("/bukkit:help")).isTrue();
+    assertThat(config.commands().blocklist().blocksMessage("/?")).isFalse();
     assertThat(config.commands().blocklist().blocksMessage("/help")).isFalse();
   }
 
@@ -100,6 +108,7 @@ final class MessagesConfigTest {
     texts.addAll(config.announcements().ads().messages());
     texts.addAll(List.of(config.tab().header(), config.tab().footer()));
     texts.add(config.commands().blockedMessage());
+    config.commands().customReplies().forEach(reply -> texts.addAll(reply.lines()));
 
     assertThat(texts).allSatisfy(text -> assertThat(MiniText.parse(text, "test")).isNotNull());
   }
@@ -214,7 +223,7 @@ final class MessagesConfigTest {
 
   @Test
   void rejectsASlashedBlockedCommand() throws IOException {
-    assertThat(problems(shippedYaml().replace("blocked: [pl,", "blocked: [/pl,")))
+    assertThat(problems(shippedYaml().replace("blocked: []", "blocked: [/pl]")))
         .singleElement()
         .satisfies(p -> assertThat(p.message()).contains("bare lowercase label"));
   }

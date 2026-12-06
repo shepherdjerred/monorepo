@@ -59,6 +59,26 @@ public final class StatsCommand {
 
   public void register(Commands registrar) {
     registrar.register(tree(), StatsCopy.commandDescription());
+    registrar.register(seenTree(), "Check when a player was last online and their playtime");
+  }
+
+  private LiteralCommandNode<CommandSourceStack> seenTree() {
+    return Commands.literal("seen")
+        .executes(this::inspectSelf)
+        .then(
+            Commands.argument(PLAYER_ARG, StringArgumentType.word())
+                .suggests(this::suggestVisibleHumans)
+                .executes(this::inspectPlayer))
+        .build();
+  }
+
+  private int inspectSelf(CommandContext<CommandSourceStack> context) {
+    var sender = context.getSource().getSender();
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(HouseStyle.error(LABEL, Component.text("Usage: /seen <player>")));
+      return Command.SINGLE_SUCCESS;
+    }
+    return inspectTarget(sender, player.getName());
   }
 
   private LiteralCommandNode<CommandSourceStack> tree() {
@@ -110,8 +130,11 @@ public final class StatsCommand {
   }
 
   private int inspectPlayer(CommandContext<CommandSourceStack> context) {
-    var sender = context.getSource().getSender();
-    var target = StringArgumentType.getString(context, PLAYER_ARG);
+    return inspectTarget(
+        context.getSource().getSender(), StringArgumentType.getString(context, PLAYER_ARG));
+  }
+
+  private int inspectTarget(CommandSender sender, String target) {
     var _ =
         store
             .findPlayer(target)

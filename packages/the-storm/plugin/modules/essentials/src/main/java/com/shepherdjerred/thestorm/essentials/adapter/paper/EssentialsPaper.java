@@ -184,6 +184,7 @@ public final class EssentialsPaper {
             KitItems.readable(config.rules()),
             KitItems.readable(config.kits().guide()),
             app.afk());
+    var utilityCommands = new PlayerUtilityCommands(server, app.sealed());
     var moderationCommands =
         new ModerationCommands(runtime, app.moderation(), app.players(), context.services());
     context
@@ -196,6 +197,7 @@ public final class EssentialsPaper {
               tpaCommands.register(commands);
               teleportInfo.register(commands);
               playerCommands.register(commands);
+              utilityCommands.register(commands);
               maintenance.register(commands);
               moderationCommands.register(commands);
               staff.register(commands);

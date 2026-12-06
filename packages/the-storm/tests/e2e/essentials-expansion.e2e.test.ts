@@ -135,12 +135,18 @@ describe("Essentials permissions and communication", () => {
     let response = waitForMessage(bot, /Warps:|no warps/);
     bot.chat("/warp");
     await response;
-    response = waitForMessage(bot, /Commands: .+/);
+    response = waitForMessage(bot, /The Storm Command Guide/);
     bot.chat("/help");
+    await response;
+    response = waitForMessage(bot, /\/warp\b/);
+    bot.chat("/help travel");
     const matchedGuide = await response;
     const guide = matchedGuide[0];
     expect(guide).toContain("/warp");
     expect(guide).not.toMatch(/\/kit\b|\/setwarp\b|\/fly\b|\/invsee\b/);
+    response = waitForMessage(bot, /Plugins \(1\): TheStorm/);
+    bot.chat("/pl");
+    await response;
     for (const command of [
       "kit",
       "setwarp unauthorized",
