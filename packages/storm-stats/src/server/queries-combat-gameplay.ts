@@ -1,13 +1,11 @@
 import type { Database } from "bun:sqlite";
-import type {
-  TownSummarySnapshot,
-  WeaponStat,
-} from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { TownSummarySnapshot } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import type {
   GameplayOverviewResponse,
   MobCombatRow,
   PvpLeaderRow,
   PvpOverviewResponse,
+  WeaponStat,
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { loadServerState } from "./player-activity.ts";
 import { toCombatFeedRow, type RawCombatRow } from "./queries-players.ts";

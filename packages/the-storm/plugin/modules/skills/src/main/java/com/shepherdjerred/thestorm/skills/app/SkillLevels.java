@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.skills.app;
 
 import com.shepherdjerred.thestorm.skills.domain.Skill;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -9,7 +11,11 @@ import java.util.concurrent.CompletableFuture;
 public interface SkillLevels {
   CompletableFuture<SkillProgress> progress(UUID playerId);
 
+  CompletableFuture<Map<UUID, SkillProgress>> progressForAll(Collection<UUID> playerIds);
+
   CompletableFuture<List<RankedSkillPlayer>> top(int limit);
+
+  CompletableFuture<List<RankedSkillPlayer>> topBySkill(Skill skill, int limit);
 
   CompletableFuture<SkillProgress> award(UUID playerId, String name, Skill skill, int experience);
 

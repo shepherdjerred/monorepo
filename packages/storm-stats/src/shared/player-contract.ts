@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   ActivityGroupSchema,
-  CombatFeedRowSchema,
   DayStringSchema,
   GameModeSchema,
   IsoTimestampSchema,
@@ -13,10 +12,10 @@ import {
   PlayerHomeKindSchema,
   PlayerUuidSchema,
   SessionSummarySchema,
-  WeaponStatSchema,
   WorldBucketSchema,
   WorldShareSchema,
 } from "./contract.ts";
+import { CombatFeedRowSchema, WeaponStatSchema } from "./gameplay-contract.ts";
 
 export const PlayerCombatSummarySchema = z.strictObject({
   pvpKills: NonNegIntSchema,
