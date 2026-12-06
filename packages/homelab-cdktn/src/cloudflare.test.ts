@@ -663,6 +663,7 @@ describe("cloudflare buckets, settings and widgets", () => {
         managed_request_headers: [
           { id: "add_visitor_location_headers", enabled: true },
         ],
+        managed_response_headers: [],
       },
     });
     expect(resource["cloudflare_turnstile_widget"]).toEqual({

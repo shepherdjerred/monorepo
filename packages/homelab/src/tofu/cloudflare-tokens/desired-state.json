@@ -73,6 +73,10 @@
             {
               "id": "fb6778dc191143babbfaa57993f1d275",
               "name": "Zone WAF Write"
+            },
+            {
+              "id": "0fd9d56bc2da43ad8ea22d610dd8cab1",
+              "name": "Managed headers Write"
             }
           ],
           "resources": {
