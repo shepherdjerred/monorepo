@@ -129,6 +129,35 @@ describe("flagValueSchemas", () => {
     expect(validateVariantValue("karma-admin-user-id", "abc").ok).toBe(false);
   });
 
+  test("accepts auto and explicit providers for incident takeover", () => {
+    for (const raw of [
+      "auto",
+      "claude-code",
+      "codex",
+      "antigravity",
+      "cursor",
+      "grok",
+      "kimi",
+      "muse",
+    ]) {
+      expect(
+        validateVariantValue(
+          "alert-dashboard-incidents-takeover-provider",
+          raw,
+        ),
+      ).toEqual({ ok: true });
+    }
+    expect(
+      decodeVariantValue("alert-dashboard-incidents-takeover-provider", "auto"),
+    ).toBe("auto");
+    expect(
+      validateVariantValue(
+        "alert-dashboard-incidents-takeover-provider",
+        "unknown-provider",
+      ).ok,
+    ).toBe(false);
+  });
+
   test("defaults the SeaweedFS lifecycle sweep to report-only across every bucket", () => {
     expect(
       decodeVariantValue("seaweedfs-lifecycle-enforcer-mode", "report"),
