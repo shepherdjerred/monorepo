@@ -27,6 +27,7 @@ import {
 } from "../../lib/ci/generated-steps.ts";
 import {
   type AdmissionBudgetSchema,
+  parseQuantity,
   PooledAdmissionBudgetSchema,
   queueWorkflows,
 } from "../../lib/ci/admission-budget.ts";
@@ -71,29 +72,6 @@ export type AdmissionStep = z.infer<typeof StepSchema>;
 export type AdmissionBudget = z.infer<typeof AdmissionBudgetSchema>;
 
 export type PooledAdmissionBudget = z.infer<typeof PooledAdmissionBudgetSchema>;
-
-const SUFFIXES: Readonly<Record<string, number>> = {
-  m: 1e-3,
-  "": 1,
-  k: 1e3,
-  M: 1e6,
-  G: 1e9,
-  T: 1e12,
-  Ki: 2 ** 10,
-  Mi: 2 ** 20,
-  Gi: 2 ** 30,
-  Ti: 2 ** 40,
-};
-
-/** A Kubernetes resource quantity, as a plain number of base units. */
-export function parseQuantity(quantity: string): number {
-  const match = /^(\d+(?:\.\d+)?)([A-Za-z]*)$/u.exec(quantity);
-  const multiplier = match?.[2] === undefined ? undefined : SUFFIXES[match[2]];
-  if (multiplier === undefined || match?.[1] === undefined) {
-    throw new Error(`unsupported resource quantity: ${quantity}`);
-  }
-  return Number(match[1]) * multiplier;
-}
 
 function request(tier: z.infer<typeof TierSchema>, resource: Metered): number {
   switch (resource) {

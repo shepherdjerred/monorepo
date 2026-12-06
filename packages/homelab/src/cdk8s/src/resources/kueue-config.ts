@@ -100,9 +100,12 @@ const NEVER_PREEMPT = {
  *
  * The July 2026 freezes came from CI that a job count could not bound: nine
  * concurrent jobs were enough to lock up a node. So CI is admitted by the
- * resources it requests, against a budget that stays below the node's
- * allocatable capacity, and work that does not fit waits outside the
- * scheduler instead of piling onto the node.
+ * resources it requests, against a budget sized to the node's allocatable
+ * capacity, and work that does not fit waits outside the scheduler instead of
+ * piling onto the node. Every queue's memory fits allocatable; CPU states a
+ * small overcommit that only bites while every reserve is full at once (see
+ * `misc/ci-admission-budget.json`), and a pod admitted past allocatable waits
+ * in the scheduler, never on the node.
  *
  * Woodpecker creates bare pods, so this runs on Kueue's pod integration: every
  * pod created in the CI namespace is held behind the `kueue.x-k8s.io/admission`

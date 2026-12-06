@@ -53,7 +53,8 @@ rather than a capacity problem.
 ## Admitting by resources instead
 
 Kueue meters CPU, memory, and ephemeral storage across three CI queues.
-Their combined budget stays below liskov's allocatable capacity.
+Their combined budget is sized to liskov's allocatable capacity, as the
+next section explains.
 The [queue definitions](https://raw.githubusercontent.com/shepherdjerred/monorepo/refs/heads/main/packages/homelab/src/cdk8s/src/resources/kueue-config.ts)
 derive every queue from the admission budget.
 
@@ -72,6 +73,47 @@ queue. The pull-request cap is sized so Kueue usually orders that wait
 instead: it admits a small pod past a blocked head, and ready PRs outrank
 drafts. Under a burst of verify work, that was not enough. Short checks
 therefore have their own pool, below.
+
+## How the budget fits liskov
+
+Kueue admits against each queue alone. The scheduler then places the pod
+against the node's allocatable capacity, which counts every pod's requests.
+So the queues together, plus the requests of pods outside Kueue, decide
+whether an admitted pod can start at once. Outside Kueue sit buildkitd, the
+Woodpecker agents and the node daemons, about 1.9 CPU and 7Gi.
+
+Memory has no slack to give. Every queue, those resident requests and any
+RAM workspace pool must fit liskov's 91.49Gi of allocatable memory. That is
+liskov's 123.5 GiB less the kubelet's reservations. Those reservations hold
+the 16 GiB ZFS ARC, the kernel, the kubelet and the eviction margin. The
+memory outside pods already reaches them under load, so they cannot shrink.
+
+CPU carries a small, stated overcommit of 2 CPU. Every queue full at once,
+plus the resident requests, needs 30.93 of liskov's 29 allocatable CPU.
+Three verify pods with every reserve full still fit, at 28.93. Only the
+last 2 CPU of small pods beside them can be oversubscribed, and only while
+every reserve is full. That never happened in the 7 days to 2026-12-04:
+the reserves together held at most 3.5 of their 6 CPU. A pod admitted past
+allocatable would wait in the scheduler, not on the node. Every CI pod runs
+at `batch-low`, which never preempts, so nothing running is evicted for it.
+
+The overcommit is stated in the budget, not left as slack. The fit test
+requires each stated value to cover what every queue full at once needs,
+and to exceed it by at most half a CPU or half a GiB. A queue that grows
+therefore fails the test until the stated overcommit grows with it.
+
+### Why three verify pods
+
+CPU decides how many verify pods run at once. A verify pod requests 7 CPU,
+so the 23-CPU compute queue holds three, never four. With 8 CPU and a
+21-CPU queue only two fitted. In an ordinary burst of agent pull requests
+on 2026-12-03, verify pods then waited a median of 24 minutes to start,
+while liskov averaged 20 of its 32 cores busy.
+
+Four would not fit liskov. A running verify uses about 7 cores. When halved
+CPU requests let five run at once, liskov ran 79-93% busy and unrelated
+steps timed out. Three load liskov about as the 23-CPU queue did on
+2026-11-28: 87% busy, with no restarts or out-of-memory kills.
 
 ## Why short checks have their own pool
 
