@@ -165,9 +165,9 @@ describe("central schedule routing", () => {
     });
   });
   it.each([
-    "vacuum-9am",
-    "vacuum-12pm",
-    "vacuum-5pm",
+    "vacuum-8am",
+    "vacuum-11am",
+    "vacuum-4pm",
     "good-morning-weekday-preheat",
     "good-morning-weekday-wake",
     "good-morning-weekday-up",
@@ -496,8 +496,8 @@ describe("ops overview schedules", () => {
   });
 
   test.each([
-    ["ops-digest-daily", "daily", "30 7 * * *"],
-    ["ops-digest-weekly", "weekly", "0 8 * * 1"],
+    ["ops-digest-daily", "daily", "30 6 * * *"],
+    ["ops-digest-weekly", "weekly", "0 7 * * 1"],
   ] as const)("%s triggers the %s digest at %s Pacific", (id, kind, cron) => {
     expect(findScheduleById(id)).toMatchObject({
       workflowType: "runOpsDigest",
@@ -1194,15 +1194,20 @@ describe("web insights daily monitor schedule config", () => {
 
 describe("home clock", () => {
   test.each([
-    ["good-morning-weekday-preheat", "0 8 * * 1-5"],
-    ["good-morning-weekend-preheat", "0 8 * * 0,6"],
-    ["good-morning-weekday-wake", "0 9 * * 1-5"],
-    ["good-morning-weekend-wake", "0 9 * * 0,6"],
-    ["good-morning-weekday-up", "15 9 * * 1-5"],
-    ["good-morning-weekend-up", "15 9 * * 0,6"],
+    ["good-morning-weekday-preheat", "0 7 * * 1-5"],
+    ["good-morning-weekend-preheat", "0 7 * * 0,6"],
+    ["good-morning-weekday-wake", "0 8 * * 1-5"],
+    ["good-morning-weekend-wake", "0 8 * * 0,6"],
+    ["good-morning-weekday-up", "15 8 * * 1-5"],
+    ["good-morning-weekend-up", "15 8 * * 0,6"],
     ["climate-sleep-setback", "0 0 * * *"],
-    ["climate-day-start", "0 8 * * *"],
-    ["climate-wake-reassert", "0 9 * * *"],
+    ["climate-day-start", "0 7 * * *"],
+    ["climate-wake-reassert", "0 8 * * *"],
+    ["vacuum-8am", "0 8 * * *"],
+    ["vacuum-11am", "0 11 * * *"],
+    ["vacuum-4pm", "0 16 * * *"],
+    ["homelab-audit-daily", "30 5 * * *"],
+    ["deps-summary-weekly", "0 8 * * 1"],
   ])("%s uses cron %s in Los Angeles", (id, expression) => {
     const schedule = findScheduleById(id);
     expect(schedule.timing).toEqual({
@@ -1215,9 +1220,9 @@ describe("home clock", () => {
 
 describe("catchup window policy", () => {
   test.each([
-    "vacuum-9am",
-    "vacuum-12pm",
-    "vacuum-5pm",
+    "vacuum-8am",
+    "vacuum-11am",
+    "vacuum-4pm",
     "good-morning-weekday-preheat",
     "good-morning-weekday-wake",
     "good-morning-weekday-up",
@@ -1249,7 +1254,7 @@ describe("catchup window policy", () => {
 
   test("tight window is strictly shorter than the relaxed default", () => {
     const tight = buildSchedulePolicies(
-      findScheduleById("vacuum-9am"),
+      findScheduleById("vacuum-8am"),
     ).catchupWindow;
     const relaxed = buildSchedulePolicies(
       findScheduleById("dns-audit-daily"),

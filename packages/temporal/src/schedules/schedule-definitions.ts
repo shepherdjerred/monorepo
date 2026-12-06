@@ -443,12 +443,12 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     memo: "Daily Velero orphan ZFS snapshot and ZFSBackup-CR detection — emits Prometheus metrics for both orphan pathologies.",
   },
   {
-    id: "vacuum-9am",
+    id: "vacuum-8am",
     workflowType: "runVacuumIfNotHome",
     args: [],
     timing: {
       kind: "cron",
-      expression: "0 9 * * *",
+      expression: "0 8 * * *",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
@@ -456,15 +456,15 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     // verifyState worst case = 3m delay + 3×1m inter-attempt sleeps + slack
     workflowExecutionTimeout: "15 minutes",
     catchupWindow: CATCHUP_TIGHT,
-    memo: "Run vacuum if no one is home (9 AM)",
+    memo: "Run vacuum if no one is home (8 AM)",
   },
   {
-    id: "vacuum-12pm",
+    id: "vacuum-11am",
     workflowType: "runVacuumIfNotHome",
     args: [],
     timing: {
       kind: "cron",
-      expression: "0 12 * * *",
+      expression: "0 11 * * *",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
@@ -472,15 +472,15 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     // verifyState worst case = 3m delay + 3×1m inter-attempt sleeps + slack
     workflowExecutionTimeout: "15 minutes",
     catchupWindow: CATCHUP_TIGHT,
-    memo: "Run vacuum if no one is home (12 PM)",
+    memo: "Run vacuum if no one is home (11 AM)",
   },
   {
-    id: "vacuum-5pm",
+    id: "vacuum-4pm",
     workflowType: "runVacuumIfNotHome",
     args: [],
     timing: {
       kind: "cron",
-      expression: "0 17 * * *",
+      expression: "0 16 * * *",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
@@ -488,15 +488,30 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     // verifyState worst case = 3m delay + 3×1m inter-attempt sleeps + slack
     workflowExecutionTimeout: "15 minutes",
     catchupWindow: CATCHUP_TIGHT,
-    memo: "Run vacuum if no one is home (5 PM)",
+    memo: "Run vacuum if no one is home (4 PM)",
   },
   {
-    // Floor preheat at 08:00, one hour before the 09:00 wake. 39 heating
+    // Floor preheat at 07:00, one hour before the 08:00 wake. 39 heating
     // sessions from 12 Oct–24 Nov 2026 reached 28°C within 60 minutes
-    // (median 40). New runs hold 8 × 15m and turn off at 10:00; the 240
+    // (median 40). New runs hold 8 × 15m and turn off at 09:00; the 240
     // minute timeout still covers a replay of the previous 195-minute hold.
     id: "good-morning-weekday-preheat",
     workflowType: "goodMorningPreheat",
+    args: [],
+    timing: {
+      kind: "cron",
+      expression: "0 7 * * 1-5",
+      timezone: "America/Los_Angeles",
+    },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "240 minutes",
+    catchupWindow: CATCHUP_TIGHT,
+    memo: "Bathroom floor preheat (weekdays 7:00 AM)",
+  },
+  {
+    id: "good-morning-weekday-wake",
+    workflowType: "goodMorningWakeUp",
     args: [],
     timing: {
       kind: "cron",
@@ -505,26 +520,11 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
-    workflowExecutionTimeout: "240 minutes",
-    catchupWindow: CATCHUP_TIGHT,
-    memo: "Bathroom floor preheat (weekdays 8:00 AM)",
-  },
-  {
-    id: "good-morning-weekday-wake",
-    workflowType: "goodMorningWakeUp",
-    args: [],
-    timing: {
-      kind: "cron",
-      expression: "0 9 * * 1-5",
-      timezone: "America/Los_Angeles",
-    },
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    overlap: ScheduleOverlapPolicy.SKIP,
     // goodMorningWakeUp still runs its 60-minute heat window (MORNING_HEAT_DURATION)
     // as the fallback when the preheat run was skipped; needs > 60m + slack
     workflowExecutionTimeout: "75 minutes",
     catchupWindow: CATCHUP_TIGHT,
-    memo: "Good morning wake-up + bathroom heat (weekdays 9 AM)",
+    memo: "Good morning wake-up + bathroom heat (weekdays 8 AM)",
   },
   {
     id: "good-morning-weekday-up",
@@ -532,19 +532,34 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     args: [],
     timing: {
       kind: "cron",
-      expression: "15 9 * * 1-5",
+      expression: "15 8 * * 1-5",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "30 minutes",
     catchupWindow: CATCHUP_TIGHT,
-    memo: "Good morning get-up (weekdays 9:15 AM)",
+    memo: "Good morning get-up (weekdays 8:15 AM)",
   },
   {
-    // Weekend floor preheat uses the same 08:00 clock as weekdays.
+    // Weekend floor preheat uses the same 07:00 clock as weekdays.
     id: "good-morning-weekend-preheat",
     workflowType: "goodMorningPreheat",
+    args: [],
+    timing: {
+      kind: "cron",
+      expression: "0 7 * * 0,6",
+      timezone: "America/Los_Angeles",
+    },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "240 minutes",
+    catchupWindow: CATCHUP_TIGHT,
+    memo: "Bathroom floor preheat (weekends 7:00 AM)",
+  },
+  {
+    id: "good-morning-weekend-wake",
+    workflowType: "goodMorningWakeUp",
     args: [],
     timing: {
       kind: "cron",
@@ -553,26 +568,11 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
-    workflowExecutionTimeout: "240 minutes",
-    catchupWindow: CATCHUP_TIGHT,
-    memo: "Bathroom floor preheat (weekends 8:00 AM)",
-  },
-  {
-    id: "good-morning-weekend-wake",
-    workflowType: "goodMorningWakeUp",
-    args: [],
-    timing: {
-      kind: "cron",
-      expression: "0 9 * * 0,6",
-      timezone: "America/Los_Angeles",
-    },
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    overlap: ScheduleOverlapPolicy.SKIP,
     // goodMorningWakeUp still runs its 60-minute heat window (MORNING_HEAT_DURATION)
     // as the fallback when the preheat run was skipped; needs > 60m + slack
     workflowExecutionTimeout: "75 minutes",
     catchupWindow: CATCHUP_TIGHT,
-    memo: "Good morning wake-up + bathroom heat (weekends 9 AM)",
+    memo: "Good morning wake-up + bathroom heat (weekends 8 AM)",
   },
   {
     id: "good-morning-weekend-up",
@@ -580,14 +580,14 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     args: [],
     timing: {
       kind: "cron",
-      expression: "15 9 * * 0,6",
+      expression: "15 8 * * 0,6",
       timezone: "America/Los_Angeles",
     },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "30 minutes",
     catchupWindow: CATCHUP_TIGHT,
-    memo: "Good morning get-up (weekends 9:15 AM)",
+    memo: "Good morning get-up (weekends 8:15 AM)",
   },
   ...CLIMATE_SCHEDULES,
 ]);

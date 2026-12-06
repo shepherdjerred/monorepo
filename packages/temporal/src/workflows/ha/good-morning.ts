@@ -59,8 +59,8 @@ const MORNING_HEAT_DURATION = "60 minutes" as const;
 // 12 Oct–24 Nov 2026, 39 heating sessions: the floor reached 28°C within
 // 60 minutes every time (median 40, coldest starts ~21°C took 50–60). The
 // 2h15m lead was sized for the retired 40°C target. Preheat now starts at
-// 08:00, one hour before the 09:00 wake, and new runs hold 120 minutes so
-// the backstop is 10:00. Histories that started on the 195-minute hold keep
+// 07:00, one hour before the 08:00 wake, and new runs hold 120 minutes so
+// the backstop is 09:00. Histories that started on the 195-minute hold keep
 // that length via patched().
 const PREHEAT_HOLD_CHUNK = "15 minutes" as const;
 export const FLOOR_PREHEAT_HOLD_PATCH = "floor-preheat-120m";
@@ -211,10 +211,10 @@ async function floorHeatDecision(): Promise<{
   return { heat: shouldHeatFloor({ indoorC, outdoorC }), indoorC, outdoorC };
 }
 
-// Fires at 08:00 so the bathroom floor is near 30°C by the 09:00 wake.
+// Fires at 07:00 so the bathroom floor is near 30°C by the 08:00 wake.
 // Skips entirely on warm mornings (shouldHeatFloor). Owns its own turn-off
 // so the heat can't stay on if the wake run never fires; the wake run's
-// turn-off at 10:00 is an idempotent no-op on an already-off thermostat.
+// turn-off at 09:00 is an idempotent no-op on an already-off thermostat.
 // The hold re-checks presence every chunk and aborts early if the house
 // empties mid-preheat.
 export async function goodMorningPreheat(): Promise<void> {
@@ -283,7 +283,7 @@ export async function goodMorningWakeUp(): Promise<void> {
   }
 
   // Re-assert the heat setpoint on cold mornings (goodMorningPreheat normally
-  // started it at 08:00; this is the fallback if that run was skipped or
+  // started it at 07:00; this is the fallback if that run was skipped or
   // paused). On warm mornings the heat stays off; the rest of the wake
   // routine (notification, media, lights) is unconditional.
   let heat: boolean;
