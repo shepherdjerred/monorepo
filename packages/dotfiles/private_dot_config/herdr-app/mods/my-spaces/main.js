@@ -46,9 +46,9 @@ function place(s, ps) {
   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
   return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
 }
-// While "hide.exhausted" isn't false (my-agents toggles it and polls Brim into
-// "brim.exhausted"): a space whose chats are all at their provider's limit is left
-// out, unless it's the one shown. An agent Brim doesn't know keeps its space.
+// Providers hidden in the agent filter ("agents.providerHidden", which
+// my-agents also updates automatically when Brim reports a limit): a space
+// whose chats all belong to hidden providers is left out, unless it's active.
 // Brim's provider ids, by the app an agent reports, its program's key, or, for a
 // terminal that reports neither (Windows codex), the programs it was started with.
 const PROVIDER = {
@@ -927,14 +927,11 @@ export default class Spaces extends View {
     for (const w of sp)
       if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     const limits = {};
-    if (shared("hide.exhausted") !== false) {
-      Object.assign(limits, shared("brim.exhausted") ?? {});
-      const manual = shared("agents.providerHidden");
-      if (Array.isArray(manual)) {
-        for (const p of manual) {
-          if (typeof p === "string" && !limits[p])
-            limits[p] = { reason: "manually hidden", resetsIn: null };
-        }
+    const hiddenProviders = shared("agents.providerHidden");
+    if (Array.isArray(hiddenProviders)) {
+      for (const p of hiddenProviders) {
+        if (typeof p === "string")
+          limits[p] = { reason: "filtered", resetsIn: null };
       }
     }
     const hiding = Object.keys(limits).length > 0;

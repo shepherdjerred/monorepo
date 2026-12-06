@@ -52,6 +52,27 @@ const headroom = (q, out, t) => {
         : t.done;
 };
 
+function toggleProviderFilter(provider) {
+  const hidden = new Set(
+    Array.isArray(shared("agents.providerHidden"))
+      ? shared("agents.providerHidden")
+      : [],
+  );
+  const auto = new Set(
+    Array.isArray(shared("brim.autoHidden")) ? shared("brim.autoHidden") : [],
+  );
+  if (hidden.has(provider)) hidden.delete(provider);
+  else hidden.add(provider);
+  auto.delete(provider);
+  setShared("agents.providerHidden", [...hidden]);
+  setShared("brim.autoHidden", [...auto]);
+}
+
+function isProviderHidden(provider) {
+  const hidden = shared("agents.providerHidden");
+  return Array.isArray(hidden) && hidden.includes(provider);
+}
+
 function chip(q, t, out, onHover, onMove) {
   const pic = ICON[q.provider]
     ? svg(ICON[q.provider]).size(15).text_color(t.muted)
@@ -75,9 +96,7 @@ function chip(q, t, out, onHover, onMove) {
     .hover((s) => s.bg(t.hover))
     .on_mouse_move((e) => onMove(q, e))
     .on_hover((h, cx) => onHover(q, h, cx))
-    .on_click(() =>
-      setShared("hide.exhausted", shared("hide.exhausted") === false),
-    )
+    .on_click(() => toggleProviderFilter(q.provider))
     .child(
       div()
         .relative()
@@ -126,7 +145,7 @@ function card(provider, t) {
       if (!h) closeOverlay(overlay);
     })
     .on_click(() => {
-      setShared("hide.exhausted", shared("hide.exhausted") === false);
+      toggleProviderFilter(provider);
       closeOverlay(overlay);
     })
     .child(
@@ -151,7 +170,7 @@ function card(provider, t) {
         .pt(3)
         .text_color(t.dim)
         .child(
-          `Click to ${shared("hide.exhausted") === false ? "hide" : "show"} chats at limit`,
+          `Click to ${isProviderHidden(provider) ? "show" : "hide"} ${q.displayName} chats`,
         ),
     );
 }
