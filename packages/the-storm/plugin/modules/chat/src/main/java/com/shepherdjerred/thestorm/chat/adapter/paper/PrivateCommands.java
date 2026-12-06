@@ -7,6 +7,7 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.chat.app.Correspondent;
 import com.shepherdjerred.thestorm.chat.app.PrivateLine;
+import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -45,9 +46,9 @@ public final class PrivateCommands {
   public void register(Commands commands) {
     for (var label : MESSAGE_LABELS) {
       // Separate commands, not aliases: Paper lets a label replace a vanilla command, not an alias.
-      commands.register(messageCommand(label), "Send a player a private message");
+      commands.register(messageCommand(label), ChatCopy.commandMsgDescription());
     }
-    commands.register(replyCommand(), "Reply to your last private message");
+    commands.register(replyCommand(), ChatCopy.commandReplyDescription());
   }
 
   private LiteralCommandNode<CommandSourceStack> messageCommand(String label) {
@@ -72,7 +73,7 @@ public final class PrivateCommands {
                           var recipient = PlayerHandles.online(server, name).orElse(null);
                           if (recipient == null) {
                             rejectPublication(sender);
-                            sender.sendMessage(Feedback.error(name + " is not online."));
+                            sender.sendMessage(Feedback.error(ChatCopy.privatePlayerOffline(name)));
                             return Command.SINGLE_SUCCESS;
                           }
                           return send(
@@ -95,13 +96,13 @@ public final class PrivateCommands {
     var target = service.replyTarget(sender.getUniqueId());
     if (target.isEmpty()) {
       rejectPublication(sender);
-      sender.sendMessage(Feedback.error("Nobody has messaged you yet."));
+      sender.sendMessage(Feedback.error(ChatCopy.privateNoReplyTarget()));
       return Command.SINGLE_SUCCESS;
     }
     var recipient = server.getPlayer(target.get().id());
     if (recipient == null) {
       rejectPublication(sender);
-      sender.sendMessage(Feedback.error(target.get().name() + " is not online."));
+      sender.sendMessage(Feedback.error(ChatCopy.privatePlayerOffline(target.get().name())));
       return Command.SINGLE_SUCCESS;
     }
     return send(sender, recipient, message);
@@ -110,7 +111,7 @@ public final class PrivateCommands {
   private int send(Player sender, Player recipient, String message) {
     if (!com.shepherdjerred.thestorm.core.players.PlayerVisibility.visibleTo(sender, recipient)) {
       rejectPublication(sender);
-      sender.sendMessage(Feedback.error("That player is not online."));
+      sender.sendMessage(Feedback.error(ChatCopy.errorPlayerNotOnline()));
       return Command.SINGLE_SUCCESS;
     }
     var to = new Correspondent(recipient.getUniqueId(), recipient.getName());

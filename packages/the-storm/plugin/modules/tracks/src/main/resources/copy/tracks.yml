@@ -1,0 +1,75 @@
+# Human-visible copy for the tracks module.
+label: "Tracks"
+
+error:
+  unavailable: "Tracks are unavailable right now; try again."
+
+format:
+  numerals:
+    - "I"
+    - "II"
+    - "III"
+    - "IV"
+    - "V"
+  wait_zero: "0s"
+  wait_seconds: "{seconds}s"
+  wait_minutes: "{minutes}m"
+  wait_hours_minutes: "{hours}h {minutes}m"
+  ranked: "{track} {numeral}"
+  offer: "{ranked} for {crystals}"
+
+problem:
+  load_failed: "Your tracks could not be loaded; try again shortly."
+  already_maxed: "{track} is already at its highest level."
+  above_primary: "Your primary track is {primary}; it must reach {requested} before {track} can."
+  cooling_down: "You can train again in {wait}."
+  cannot_afford: "You need {cost} and have {balance}."
+  quote_changed: "The offer changed from {offered} to {current}; check again."
+  still_loading: "Your tracks are still loading; try again in a moment."
+  permissions_unavailable: "Track permissions are temporarily unavailable; no crystals were charged. Try again shortly."
+  shutting_down: "The server is stopping; train again once it is back."
+  already_buying: "You are already buying a level; wait for it to finish."
+  not_recorded: "Buying {ranked} could not be saved, so your crystals were refunded. Try again."
+  start_at_one: "Start {track} at I."
+  already_owned: "You already have {ranked}."
+  train_first: "Train {ranked} first."
+
+command:
+  description: "Shows and buys track levels"
+  unknown_track: "There is no track called {id}. Tracks: {tracks}"
+  overview_players_only: "Only players have tracks; try /perks info <track>."
+  buy_players_only: "Only players can train tracks."
+  buy_confirm: "Train {offer}? Run /perks buy {track} again within {window} to confirm."
+  buy_confirm_primary: "Train {offer}? It will be your primary track: no other track can pass its level. Run /perks buy {track} again within {window} to confirm."
+  bought: "You trained {offer}."
+  primary_set: "{track} is now your primary track."
+
+overview:
+  header: "Your tracks:"
+  hint: "Buy the next level with /perks buy <track>; see what each level unlocks with /perks info <track>."
+  level_untrained: " untrained"
+  level_numeral: " {numeral}"
+  primary: " (primary)"
+  maxed: " - maxed"
+  next: " - next {numeral}: {cost}"
+  buy_hint: " - /perks buy {track}"
+  blocked: " - {reason}"
+
+info:
+  summary: ": {summary}"
+  level_reached: " + {numeral} "
+  level_unreached: " - {numeral} "
+  unlock: "     {unlock}"
+
+admin:
+  untrained: "untrained"
+  set_done: "Set {player}'s {track} to {level}."
+  set_notify: "An admin set your {track} to {level}."
+  reset_confirm: "This clears every track level and the primary track of {player}, with no refund. Run /perks admin reset {player} again within {window} to confirm."
+  reset_done: "Reset {player}'s tracks."
+  reset_notify: "An admin reset your tracks; buy a new primary track with /perks buy."
+  unknown_player: "Nobody named {name} has played on The Storm."
+  problem_above_primary: "{requested} would pass the primary track, {primary}."
+  problem_below_secondary_reset: "The primary track, {primary}, cannot go below {secondary}."
+  problem_below_secondary: "The primary track, {primary}, cannot go below {secondary} (asked for {requested})."
+  problem_would_change_primary: "{primary} is the primary track; use /perks admin reset to change it."

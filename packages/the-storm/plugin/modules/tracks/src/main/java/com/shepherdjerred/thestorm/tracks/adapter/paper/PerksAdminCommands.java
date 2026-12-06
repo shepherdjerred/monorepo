@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.domain.AdminProblem;
 import com.shepherdjerred.thestorm.tracks.domain.Confirmations;
 import com.shepherdjerred.thestorm.tracks.domain.TrackProgress;
+import com.shepherdjerred.thestorm.tracks.domain.TracksCopy;
 import com.shepherdjerred.thestorm.tracks.domain.Wording;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -111,14 +112,11 @@ final class PerksAdminCommands {
             result -> {
               switch (result) {
                 case Result.Ok<TrackProgress, AdminProblem>(var _) -> {
-                  var described = level == 0 ? "untrained" : Wording.numeral(level);
+                  var described = level == 0 ? TracksCopy.adminUntrained() : Wording.numeral(level);
                   var trackName = presenter.explanations().name(track);
                   admin.sendMessage(
-                      Replies.success(
-                          "Set " + who.name() + "'s " + trackName + " to " + described + "."));
-                  tell(
-                      who,
-                      Replies.info("An admin set your " + trackName + " to " + described + "."));
+                      Replies.success(TracksCopy.adminSetDone(who.name(), trackName, described)));
+                  tell(who, Replies.info(TracksCopy.adminSetNotify(trackName, described)));
                 }
                 case Result.Err<TrackProgress, AdminProblem>(var problem) ->
                     admin.sendMessage(Replies.error(presenter.explanations().explain(problem)));
@@ -138,13 +136,7 @@ final class PerksAdminCommands {
       pendingResets.offer(admin.getName(), target.uuid(), now);
       admin.sendMessage(
           Replies.info(
-              "This clears every track level and the primary track of "
-                  + target.name()
-                  + ", with no refund. Run /perks admin reset "
-                  + target.name()
-                  + " again within "
-                  + Wording.wait(paper.confirmWindow())
-                  + " to confirm."));
+              TracksCopy.adminResetConfirm(target.name(), Wording.wait(paper.confirmWindow()))));
       return;
     }
     paper
@@ -153,11 +145,8 @@ final class PerksAdminCommands {
             useCases.admin().reset(target.uuid()),
             admin,
             progress -> {
-              admin.sendMessage(Replies.success("Reset " + target.name() + "'s tracks."));
-              tell(
-                  target,
-                  Replies.info(
-                      "An admin reset your tracks; buy a new primary track with /perks buy."));
+              admin.sendMessage(Replies.success(TracksCopy.adminResetDone(target.name())));
+              tell(target, Replies.info(TracksCopy.adminResetNotify()));
             });
   }
 
@@ -180,9 +169,7 @@ final class PerksAdminCommands {
             found ->
                 found.ifPresentOrElse(
                     known -> action.accept(new Target(known.uuid(), known.lastName())),
-                    () ->
-                        admin.sendMessage(
-                            Replies.error("Nobody named " + name + " has played on The Storm."))));
+                    () -> admin.sendMessage(Replies.error(TracksCopy.adminUnknownPlayer(name)))));
   }
 
   private void tell(Target target, Component message) {

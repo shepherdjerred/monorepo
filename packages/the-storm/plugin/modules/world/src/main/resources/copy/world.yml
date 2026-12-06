@@ -1,0 +1,51 @@
+# Human-visible copy for the world module.
+map:
+  border_label: "World border"
+
+border:
+  edge_reached: "You've reached the edge of the world."
+
+merchant:
+  trader_name: "Windmill Trader"
+
+weather:
+  thunder: "thunder rolls"
+  rain: "rain falls"
+  clear: "the skies are clear"
+
+crier:
+  command_description: "Hear the main-world town crier"
+  players_only: "The crier can only be heard in the main world."
+  wrong_world: "Visit the main world to hear the crier."
+  not_available_yet: "The crier is not available yet."
+  not_available_now: "The crier is not available right now."
+  phase_morning: "morning"
+  phase_afternoon: "afternoon"
+  phase_evening: "evening"
+  phase_night: "night"
+  bulletin: "Hear ye! In the main world this {phase}, {weather}."
+  archives:
+    - "From the archives: old spawn had a blacksmith, bakery, tavern, and windmill."
+    - "From the archives: the Bridge Hobo offered a repeatable fishing quest."
+    - "From the archives: 21 eggs were hidden for the April 2015 Easter hunt."
+    - "From the archives: Braxton tended the bank when it opened in 2015."
+
+digest:
+  players_only: "The daily digest can only be heard in the main world."
+  wrong_world: "Visit the main world to hear the daily digest."
+  ledger_unavailable: "The crier's ledger is unavailable."
+  activity: "{arrivals} distinct player arrivals and {deaths} player deaths recorded since {since}."
+  no_activity: "No main-world activity has been recorded for this date."
+  header: "Hear ye! Main-world record for {date}: {activity}"
+  now: "Right now, {online} players are in the main world and {weather}."
+
+ambient:
+  weather_thunder: "Thunder rolls above the windmill."
+  weather_rain: "Rain rattles the windmill sails."
+  weather_clear: "The sky is clear at the windmill."
+  rumor: "Crier: {weather} {memory}"
+  memories:
+    - "Old hands remember using the windmill's emerald pad for Storm Shards when it rained."
+    - "The old spawn had a blacksmith, bakery, watchtowers, and this windmill."
+    - "Braxton tended the Crystal Bank when it opened in 2015."
+    - "Twenty-one eggs were hidden for the April 2015 Easter hunt."

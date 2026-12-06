@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.chat.adapter.paper;
 import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.chat.app.GlobalChatHub;
 import com.shepherdjerred.thestorm.chat.app.OutgoingLine;
+import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.safety.ContentPublication;
@@ -37,7 +38,7 @@ public final class ChatListener implements Listener {
     var player = event.getPlayer();
     if (!service.ready()) {
       event.setCancelled(true);
-      player.sendMessage(Feedback.error("Chat is loading; try again shortly."));
+      player.sendMessage(Feedback.error(ChatCopy.errorLoading()));
       return;
     }
     var raw = PlainTextComponentSerializer.plainText().serialize(event.message());

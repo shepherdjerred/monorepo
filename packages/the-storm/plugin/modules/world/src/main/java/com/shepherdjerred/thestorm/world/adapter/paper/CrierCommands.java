@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.world.app.CrierGate;
 import com.shepherdjerred.thestorm.world.domain.CrierConfig;
 import com.shepherdjerred.thestorm.world.domain.CrierNews;
+import com.shepherdjerred.thestorm.world.domain.WorldCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Optional;
@@ -46,7 +47,7 @@ public final class CrierCommands {
             Commands.literal("digest")
                 .executes(context ->
                     runGated(context.getSource(), player -> daily.announce(context.getSource())))));
-    commands.register(root.build(), "Hear the main-world town crier");
+    commands.register(root.build(), WorldCopy.crierCommandDescription());
   }
 
   private int announce(CommandSourceStack source) {
@@ -55,17 +56,16 @@ public final class CrierCommands {
 
   private int runGated(CommandSourceStack source, Consumer<Player> granted) {
     if (!(source.getSender() instanceof Player player)) {
-      source.getSender().sendMessage("The crier can only be heard in the main world.");
+      source.getSender().sendMessage(WorldCopy.crierPlayersOnly());
       return Command.SINGLE_SUCCESS;
     }
     var world = player.getWorld();
     if (!world.getName().equals(config.world())) {
-      player.sendMessage(
-          Component.text("Visit the main world to hear the crier.", NamedTextColor.GRAY));
+      player.sendMessage(Component.text(WorldCopy.crierWrongWorld(), NamedTextColor.GRAY));
       return Command.SINGLE_SUCCESS;
     }
     if (!config.enabled()) {
-      player.sendMessage(Component.text("The crier is not available yet.", NamedTextColor.GRAY));
+      player.sendMessage(Component.text(WorldCopy.crierNotAvailableYet(), NamedTextColor.GRAY));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -78,8 +78,7 @@ public final class CrierCommands {
                   if (failure != null || !Boolean.TRUE.equals(enabled)) {
                     if (player.isOnline()) {
                       player.sendMessage(
-                          Component.text(
-                              "The crier is not available right now.", NamedTextColor.GRAY));
+                          Component.text(WorldCopy.crierNotAvailableNow(), NamedTextColor.GRAY));
                     }
                     return;
                   }

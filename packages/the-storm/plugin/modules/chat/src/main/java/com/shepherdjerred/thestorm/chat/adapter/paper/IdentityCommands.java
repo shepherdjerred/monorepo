@@ -5,6 +5,7 @@ import static io.papermc.paper.command.brigadier.Commands.argument;
 import static io.papermc.paper.command.brigadier.Commands.literal;
 
 import com.shepherdjerred.thestorm.chat.app.IdentityService;
+import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.Identity;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -69,7 +70,7 @@ public final class IdentityCommands implements Listener {
                       return 1;
                     }))
             .build(),
-        "Set your plain-text nickname: /nick <name|off>");
+        ChatCopy.commandNickDescription());
     registerToggle(commands, "msgtoggle", Identity::toggleMessages, ManagedGameplay.IDENTITY);
     registerToggle(commands, "rtoggle", Identity::toggleReplies, ManagedGameplay.IDENTITY);
     registerToggle(commands, "socialspy", Identity::toggleSpy, ManagedGameplay.STAFF);
@@ -89,20 +90,20 @@ public final class IdentityCommands implements Listener {
                       return 1;
                     }))
             .build(),
-        "Find the real username behind a nickname");
+        ChatCopy.commandRealnameDescription());
   }
 
   private void realName(Player sender, String name) {
     var id = identities.activelyNamed(name);
     if (id.isEmpty()) {
-      sender.sendMessage(Component.text("No visible player has that nickname."));
+      sender.sendMessage(Component.text(ChatCopy.identityRealnameNotFound()));
       return;
     }
     var online = context.plugin().getServer().getPlayer(id.orElseThrow());
     if ((online != null && !PlayerVisibility.visibleTo(sender, online))
         || (PlayerVisibility.hidden(id.orElseThrow())
             && !sender.hasPermission(PlayerVisibility.SEE))) {
-      sender.sendMessage(Component.text("No visible player has that nickname."));
+      sender.sendMessage(Component.text(ChatCopy.identityRealnameNotFound()));
       return;
     }
     var _ =
@@ -115,8 +116,9 @@ public final class IdentityCommands implements Listener {
                     sender.sendMessage(
                         Component.text(
                             known
-                                .map(player -> name + " is " + player.lastName())
-                                .orElse("Unknown player."))),
+                                .map(player ->
+                                    ChatCopy.identityRealnameResult(name, player.lastName()))
+                                .orElseGet(ChatCopy::identityUnknownPlayer))),
                 context.scheduler().mainThread());
   }
 
@@ -135,7 +137,7 @@ public final class IdentityCommands implements Listener {
               return 1;
             })
             .build(),
-        "Toggle " + name);
+        ChatCopy.commandToggleDescription(name));
   }
 
   private void nickname(Player actor, String arguments) {
@@ -144,7 +146,7 @@ public final class IdentityCommands implements Listener {
     String requested = parts[0];
     if (parts.length == 2) {
       if (!actor.hasPermission("thestorm.essentials.nick.others")) {
-        actor.sendMessage(Component.text("You cannot change another player's nickname."));
+        actor.sendMessage(Component.text(ChatCopy.identityNickOthersDenied()));
         return;
       }
       var found =
@@ -152,7 +154,7 @@ public final class IdentityCommands implements Listener {
                   context.plugin().getServer(), parts[0])
               .orElse(null);
       if (found == null || !PlayerVisibility.visibleTo(actor, found)) {
-        actor.sendMessage(Component.text("That player is not online."));
+        actor.sendMessage(Component.text(ChatCopy.errorPlayerNotOnline()));
         return;
       }
       target = found;
@@ -167,7 +169,7 @@ public final class IdentityCommands implements Listener {
     }
     var collision = identities.named(name.orElseThrow()).filter(other -> !other.equals(id));
     if (collision.isPresent()) {
-      actor.sendMessage(Component.text("That nickname is already used."));
+      actor.sendMessage(Component.text(ChatCopy.identityNickInUse()));
       return;
     }
     var _ =
@@ -182,7 +184,7 @@ public final class IdentityCommands implements Listener {
                     return;
                   }
                   if (known.isPresent() && !known.orElseThrow().uuid().equals(id)) {
-                    actor.sendMessage(Component.text("That is another player's username."));
+                    actor.sendMessage(Component.text(ChatCopy.identityNickIsUsername()));
                     return;
                   }
                   update(actor, id, identity -> identity.named(name), "nick");
@@ -195,7 +197,7 @@ public final class IdentityCommands implements Listener {
         || !actor.hasPermission("thestorm.essentials." + command)
         || (!actor.getUniqueId().equals(target)
             && !actor.hasPermission("thestorm.essentials.nick.others"))) {
-      actor.sendMessage(Component.text("You do not have permission for that identity change."));
+      actor.sendMessage(Component.text(ChatCopy.identityNoPermission()));
       return;
     }
     var _ =
@@ -215,12 +217,8 @@ public final class IdentityCommands implements Listener {
                   if (online != null) apply(online);
                   actor.sendMessage(
                       Component.text(
-                          "Saved. Messages: "
-                              + saved.messages()
-                              + "; replies: "
-                              + saved.replies()
-                              + "; SocialSpy: "
-                              + saved.socialSpy()));
+                          ChatCopy.identitySaved(
+                              saved.messages(), saved.replies(), saved.socialSpy())));
                 },
                 context.scheduler().mainThread());
   }
@@ -238,7 +236,7 @@ public final class IdentityCommands implements Listener {
                     return;
                   }
                   if (Boolean.TRUE.equals(enabled) && player.isOnline()) action.run();
-                  else player.sendMessage(Component.text("This feature is not enabled for you."));
+                  else player.sendMessage(Component.text(ChatCopy.identityFeatureDisabled()));
                 },
                 context.scheduler().mainThread());
   }
@@ -253,8 +251,7 @@ public final class IdentityCommands implements Listener {
       return;
     }
     context.logger().error("Identity update failed for {}", actor.getUniqueId(), error);
-    actor.sendMessage(
-        Component.text("Could not save that identity change. Use a valid, unused nickname."));
+    actor.sendMessage(Component.text(ChatCopy.identitySaveFailed()));
   }
 
   public void apply(Player player) {

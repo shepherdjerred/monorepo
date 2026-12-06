@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.app.Mail;
 import com.shepherdjerred.thestorm.mail.app.MailItem;
+import com.shepherdjerred.thestorm.mail.domain.MailCopy;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -112,7 +113,7 @@ public final class JooqMail implements Mail {
   @Override
   public CompletableFuture<Result<Batch, String>> reserve(Claim claim) {
     if (claim.capacity() < 1 || claim.capacity() > 36) {
-      return CompletableFuture.completedFuture(Result.err("Make room in your inventory first."));
+      return CompletableFuture.completedFuture(Result.err(MailCopy.claimInventoryFull()));
     }
     return database.write(dsl -> reserve(dsl, claim));
   }
@@ -129,22 +130,21 @@ public final class JooqMail implements Mail {
             .and(MAIL_MESSAGES.OWNER_ID.eq(owner.toString()))
             .fetchOne();
     if (row == null) {
-      return Result.err("That message is not in your mailbox.");
+      return Result.err(MailCopy.claimNotInMailbox());
     }
     var selected = row.getSelected();
     if (!dsl.fetchExists(
         MAIL_OPTIONS,
         MAIL_OPTIONS.MESSAGE_ID.eq(messageId.toString()).and(MAIL_OPTIONS.OPTION_ID.eq(option)))) {
-      return Result.err("Choose one of the options shown by /mail.");
+      return Result.err(MailCopy.claimInvalidOption());
     }
     if (selected != null && !selected.equals(option)) {
-      return Result.err(
-          "You already chose " + selected + ". The other option is no longer available.");
+      return Result.err(MailCopy.claimAlreadyChose(selected));
     }
     var pending =
         dsl.selectFrom(MAIL_BATCHES).where(MAIL_BATCHES.OWNER_ID.eq(owner.toString())).fetchOne();
     if (pending != null && !pending.getMessageId().equals(messageId.toString())) {
-      return Result.err("Finish collecting your other message first.");
+      return Result.err(MailCopy.claimOtherPending());
     }
     var start = pending == null ? row.getDelivered() : pending.getStartIndex();
     var end = pending == null ? start + capacity : pending.getEndIndex();
@@ -158,10 +158,10 @@ public final class JooqMail implements Mail {
             .fetch()
             .map(item -> new MailItem(item.getItem()));
     if (items.isEmpty() && selected != null) {
-      return Result.err("No items remain for that option.");
+      return Result.err(MailCopy.claimNoItemsRemaining());
     }
     if (items.size() > capacity) {
-      return Result.err("Make room for " + items.size() + " item stacks to finish this delivery.");
+      return Result.err(MailCopy.claimMakeRoom(items.size()));
     }
     if (pending == null) {
       dsl.update(MAIL_MESSAGES)

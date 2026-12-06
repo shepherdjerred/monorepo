@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.world.adapter.paper;
 import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.world.domain.CircleEdge;
+import com.shepherdjerred.thestorm.world.domain.WorldCopy;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -30,7 +31,7 @@ import org.bukkit.event.vehicle.VehicleMoveEvent;
 final class CircleBorders implements Listener {
 
   private static final Component EDGE =
-      Component.text("You've reached the edge of the world.", NamedTextColor.GRAY);
+      Component.text(WorldCopy.borderEdgeReached(), NamedTextColor.GRAY);
 
   private final Map<String, CircleEdge> edges = new HashMap<>();
   private final Executor mainThread;

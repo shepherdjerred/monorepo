@@ -38,23 +38,17 @@ public final class DailyDigestText {
     var activity =
         view.recorded()
             .map(report ->
-                report.arrivals()
-                    + " distinct player arrivals and "
-                    + report.deaths()
-                    + " player deaths recorded since "
-                    + TIME.withZone(view.zone()).format(report.firstObserved())
-                    + ".")
-            .orElse("No main-world activity has been recorded for this date.");
+                WorldCopy.digestActivity(
+                    report.arrivals(),
+                    report.deaths(),
+                    TIME.withZone(view.zone()).format(report.firstObserved())))
+            .orElseGet(WorldCopy::digestNoActivity);
     var weather =
         view.now().thundering()
-            ? "thunder rolls"
-            : view.now().storming() ? "rain falls" : "the skies are clear";
+            ? WorldCopy.weatherThunder()
+            : view.now().storming() ? WorldCopy.weatherRain() : WorldCopy.weatherClear();
     return List.of(
-        "Hear ye! Main-world record for " + DATE.format(view.date()) + ": " + activity,
-        "Right now, "
-            + view.now().online()
-            + " players are in the main world and "
-            + weather
-            + ".");
+        WorldCopy.digestHeader(DATE.format(view.date()), activity),
+        WorldCopy.digestNow(view.now().online(), weather));
   }
 }

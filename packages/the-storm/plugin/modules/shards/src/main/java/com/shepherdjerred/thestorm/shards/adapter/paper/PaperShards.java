@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.shards.domain.Altars;
 import com.shepherdjerred.thestorm.shards.domain.Bonuses;
 import com.shepherdjerred.thestorm.shards.domain.ShardDrops;
 import com.shepherdjerred.thestorm.shards.domain.ShardsConfig;
+import com.shepherdjerred.thestorm.shards.domain.ShardsCopy;
 import com.shepherdjerred.thestorm.shards.domain.Upgrades;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.List;
@@ -105,10 +106,7 @@ public final class PaperShards {
         .lifecycle()
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
-            event ->
-                event
-                    .registrar()
-                    .register(command.node(), "Storm Shards: help, info and admin give"));
+            event -> event.registrar().register(command.node(), ShardsCopy.commandDescription()));
     return shards;
   }
 }

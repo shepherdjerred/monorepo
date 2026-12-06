@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.chat.app.GlobalChatHub;
 import com.shepherdjerred.thestorm.chat.app.OutgoingLine;
 import com.shepherdjerred.thestorm.chat.domain.ChannelAccess;
 import com.shepherdjerred.thestorm.chat.domain.ChannelKey;
+import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.chat.domain.ChatProfile;
 import com.shepherdjerred.thestorm.chat.domain.ProfileError;
@@ -57,13 +58,13 @@ public final class ChatCommands {
       for (var label : labels(channel)) {
         commands.register(
             channelCommand(label, channel),
-            "Talk in " + channel.displayName() + " chat, or send one message there");
+            ChatCopy.commandChannelDescription(channel.displayName()));
       }
     }
-    commands.register(emoteCommand(), "Act something out in your channel");
-    commands.register(ignoreCommand(), "Ignore a player's chat, or list who you ignore");
-    commands.register(unignoreCommand(), "Stop ignoring a player");
-    commands.register(channelsCommand(), "List chat channels, or hide and show them");
+    commands.register(emoteCommand(), ChatCopy.commandEmoteDescription());
+    commands.register(ignoreCommand(), ChatCopy.commandIgnoreDescription());
+    commands.register(unignoreCommand(), ChatCopy.commandUnignoreDescription());
+    commands.register(channelsCommand(), ChatCopy.commandChannelsDescription());
   }
 
   /** The main command that switches to {@code channel}. */
@@ -172,8 +173,7 @@ public final class ChatCommands {
   private int focus(Player player, ChannelKey channel) {
     switch (service.focus(Speakers.of(player), channel)) {
       case Result.Ok<ChatProfile, ChatDenial> _ ->
-          player.sendMessage(
-              Feedback.success("You are now talking in " + channel.displayName() + " chat."));
+          player.sendMessage(Feedback.success(ChatCopy.channelFocused(channel.displayName())));
       case Result.Err<ChatProfile, ChatDenial>(var denial) ->
           player.sendMessage(Feedback.error(Feedback.describe(denial)));
     }
@@ -182,9 +182,7 @@ public final class ChatCommands {
 
   /** A channel that cannot be focused is only reached one message at a time. */
   private static int usage(Player player, String label, ChannelKey channel) {
-    player.sendMessage(
-        Feedback.info(
-            "Send a message to " + channel.displayName() + " chat with /" + label + " <message>."));
+    player.sendMessage(Feedback.info(ChatCopy.channelUsage(channel.displayName(), label)));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -212,8 +210,8 @@ public final class ChatCommands {
     var names = service.profile(player.getUniqueId()).ignored().values().stream().sorted().toList();
     player.sendMessage(
         names.isEmpty()
-            ? Feedback.info("You are not ignoring anyone.")
-            : Feedback.info("You ignore: " + String.join(", ", names)));
+            ? Feedback.info(ChatCopy.ignoreListEmpty())
+            : Feedback.info(ChatCopy.ignoreList(String.join(", ", names))));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -224,20 +222,18 @@ public final class ChatCommands {
     reply(
         player,
         service.ignore(player.getUniqueId(), request),
-        "You no longer see messages from " + target.getName() + ".");
+        ChatCopy.ignoreAdded(target.getName()));
     return Command.SINGLE_SUCCESS;
   }
 
   private int unignore(Player player, String name) {
     var target = service.profile(player.getUniqueId()).ignoredNamed(name);
     if (target.isEmpty()) {
-      player.sendMessage(Feedback.error("You do not ignore anyone called " + name + "."));
+      player.sendMessage(Feedback.error(ChatCopy.ignoreNotFound(name)));
       return Command.SINGLE_SUCCESS;
     }
     reply(
-        player,
-        service.unignore(player.getUniqueId(), target.get()),
-        "You see messages from " + name + " again.");
+        player, service.unignore(player.getUniqueId(), target.get()), ChatCopy.ignoreRemoved(name));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -250,7 +246,7 @@ public final class ChatCommands {
     player.sendMessage(
         Component.join(
             JoinConfiguration.newlines(),
-            Feedback.info("Channels (/channels hide|show <channel>):"),
+            Feedback.info(ChatCopy.channelsHeader()),
             Component.join(JoinConfiguration.newlines(), lines)));
     return Command.SINGLE_SUCCESS;
   }
@@ -260,18 +256,20 @@ public final class ChatCommands {
     var id = StringArgumentType.getString(context, CHANNEL);
     var channel = ChannelKey.fromId(id);
     if (channel.isEmpty()) {
-      player.sendMessage(Feedback.error("There is no channel called " + id + "."));
+      player.sendMessage(Feedback.error(ChatCopy.channelUnknown(id)));
       return Command.SINGLE_SUCCESS;
     }
     var key = channel.get();
     if (hidden) {
       reply(
-          player, service.hide(player.getUniqueId(), key), key.displayName() + " chat is hidden.");
+          player,
+          service.hide(player.getUniqueId(), key),
+          ChatCopy.channelHidden(key.displayName()));
     } else {
       reply(
           player,
           service.show(player.getUniqueId(), key),
-          key.displayName() + " chat is shown again.");
+          ChatCopy.channelShown(key.displayName()));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -279,25 +277,18 @@ public final class ChatCommands {
   private static Component describe(ChannelStatus status) {
     var channel = status.channel();
     return Component.text(
-        " "
-            + channel.displayName()
-            + " (/"
-            + label(channel)
-            + ", "
-            + channel.id()
-            + "): "
-            + state(status));
+        ChatCopy.channelsEntry(channel.displayName(), label(channel), channel.id(), state(status)));
   }
 
   private static String state(ChannelStatus status) {
     if (status.focused()) {
-      return "talking here";
+      return ChatCopy.channelsStateTalking();
     }
     if (status.hidden()) {
-      return "hidden";
+      return ChatCopy.channelsStateHidden();
     }
     return status.access() == ChannelAccess.GRANTED
-        ? "listening"
+        ? ChatCopy.channelsStateListening()
         : Feedback.describe(status.channel(), status.access());
   }
 

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.quests.domain.view;
 
+import com.shepherdjerred.thestorm.quests.domain.QuestsCopy;
 import com.shepherdjerred.thestorm.quests.domain.content.Collections;
 import com.shepherdjerred.thestorm.quests.domain.engine.Catalog;
 import com.shepherdjerred.thestorm.quests.domain.engine.QuestEngine;
@@ -51,14 +52,13 @@ public final class Journal {
     var text = new StringBuilder();
     var active = new ArrayList<String>();
     if (state.active().isEmpty()) {
-      text.append("You have no quests. Look for NPCs with a ! above their heads.\n");
+      text.append(QuestsCopy.journalEmpty()).append('\n');
     }
     for (var quest : state.active().values()) {
       var definition = catalog.require(quest.quest());
       active.add(definition.id());
       var tracked = state.tracked().filter(definition.id()::equals).isPresent();
-      text.append(tracked ? "» " : "")
-          .append(definition.name())
+      text.append(tracked ? QuestsCopy.journalTrackedQuest(definition.name()) : definition.name())
           .append('\n')
           .append(QuestEngine.stageOf(catalog, quest).journal())
           .append('\n');
@@ -66,17 +66,14 @@ public final class Journal {
         text.append("  ").append(line).append('\n');
       }
       if (quest.phase() == Phase.CHOOSING) {
-        text.append("  Decide at ").append(lookup.npc().apply(definition.giver())).append('\n');
+        text.append(QuestsCopy.journalDecideAt(lookup.npc().apply(definition.giver())))
+            .append('\n');
       }
       text.append('\n');
     }
     var completed =
         state.completions().keySet().stream().filter(content.authoredQuestIds()::contains);
-    text.append("Completed: ")
-        .append(completed.count())
-        .append("   Quest points: ")
-        .append(state.points())
-        .append('\n');
+    text.append(QuestsCopy.journalSummary(completed.count(), state.points())).append('\n');
     var completedQuests =
         state.completions().entrySet().stream()
             .filter(entry -> content.authoredQuestIds().contains(entry.getKey()))
@@ -90,27 +87,25 @@ public final class Journal {
             .limit(10)
             .toList();
     if (!completedQuests.isEmpty()) {
-      text.append("Diary (latest finished quests, UTC):\n");
+      text.append(QuestsCopy.journalDiaryHeader()).append('\n');
       for (var entry : completedQuests) {
         var quest = catalog.require(entry.getKey());
-        text.append("  ")
-            .append(LocalDate.ofInstant(entry.getValue().last(), ZoneOffset.UTC))
-            .append("  ")
-            .append(quest.name())
-            .append(" — ")
-            .append(quest.text().summary())
+        text.append(
+                QuestsCopy.journalDiaryEntry(
+                    LocalDate.ofInstant(entry.getValue().last(), ZoneOffset.UTC),
+                    quest.name(),
+                    quest.text().summary()))
             .append('\n');
       }
     }
     var collections = content.collections();
     if (!collections.entries().isEmpty()) {
-      text.append("Collections: ")
-          .append(
-              state.discoveries().keySet().stream()
-                  .filter(collections.entries()::containsKey)
-                  .count())
-          .append('/')
-          .append(collections.entries().size())
+      text.append(
+              QuestsCopy.journalCollectionsHeader(
+                  state.discoveries().keySet().stream()
+                      .filter(collections.entries()::containsKey)
+                      .count(),
+                  collections.entries().size()))
           .append('\n');
       collections.entries().values().stream()
           .sorted(
@@ -118,26 +113,20 @@ public final class Journal {
                   .thenComparing(Collections.Entry::name))
           .filter(entry -> state.discoveries().containsKey(entry.id()))
           .forEach(entry ->
-              text.append("  ")
-                  .append(entry.region())
-                  .append(" · ")
-                  .append(entry.name())
-                  .append(": ")
-                  .append(entry.note())
+              text.append(
+                      QuestsCopy.journalCollectionEntry(entry.region(), entry.name(), entry.note()))
                   .append('\n'));
     }
     state
         .reputation()
         .forEach((id, value) -> {
           var faction = Optional.ofNullable(content.factions().get(id));
-          text.append(faction.map(Faction::name).orElse(id))
-              .append(": ")
-              .append(value)
-              .append(
-                  faction
-                      .flatMap(found -> found.rank(value))
-                      .map(rank -> " (" + rank.name() + ")")
-                      .orElse(""))
+          var factionName = faction.map(Faction::name).orElse(id);
+          var rank = faction.flatMap(found -> found.rank(value));
+          text.append(
+                  rank.map(r ->
+                          QuestsCopy.journalReputationEntryRanked(factionName, value, r.name()))
+                      .orElseGet(() -> QuestsCopy.journalReputationEntry(factionName, value)))
               .append('\n');
         });
     return new View(text.toString().strip(), active);
@@ -153,7 +142,9 @@ public final class Journal {
     var quest = catalog.require(tracked.get().quest());
     var lines = new ArrayList<String>();
     if (tracked.get().phase() == Phase.CHOOSING) {
-      lines.add(Dialogues.clip("Decide at " + lookup.npc().apply(quest.giver()), SIDEBAR_WIDTH));
+      lines.add(
+          Dialogues.clip(
+              QuestsCopy.journalSidebarDecideAt(lookup.npc().apply(quest.giver())), SIDEBAR_WIDTH));
     }
     for (var line : objectives(tracked.get(), catalog, lookup)) {
       if (lines.size() < maxLines) {
@@ -172,9 +163,14 @@ public final class Journal {
       var objective = stage.objectives().get(index);
       var count = active.count(index);
       var done = count >= objective.required();
-      var suffix =
-          done || objective.required() == 1 ? "" : " " + count + "/" + objective.required();
-      lines.add((done ? "✔ " : "• ") + Describe.objective(objective, lookup) + suffix);
+      var described = Describe.objective(objective, lookup);
+      if (done) {
+        lines.add(QuestsCopy.journalObjectiveDone(described));
+      } else if (objective.required() == 1) {
+        lines.add(QuestsCopy.journalObjectiveOpen(described));
+      } else {
+        lines.add(QuestsCopy.journalObjectiveOpenProgress(described, count, objective.required()));
+      }
     }
     return lines;
   }

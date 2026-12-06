@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.world.app.DailyLedger;
 import com.shepherdjerred.thestorm.world.domain.DailyDigestText;
 import com.shepherdjerred.thestorm.world.domain.DigestConfig;
+import com.shepherdjerred.thestorm.world.domain.WorldCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.time.InstantSource;
 import java.time.LocalDate;
@@ -31,12 +32,11 @@ public final class DailyDigestCommands {
 
   public int announce(CommandSourceStack source) {
     if (!(source.getSender() instanceof Player player)) {
-      source.getSender().sendMessage("The daily digest can only be heard in the main world.");
+      source.getSender().sendMessage(WorldCopy.digestPlayersOnly());
       return Command.SINGLE_SUCCESS;
     }
     if (!player.getWorld().getName().equals(runtime.config().world())) {
-      player.sendMessage(
-          Component.text("Visit the main world to hear the daily digest.", NamedTextColor.GRAY));
+      player.sendMessage(Component.text(WorldCopy.digestWrongWorld(), NamedTextColor.GRAY));
       return Command.SINGLE_SUCCESS;
     }
     var date = LocalDate.ofInstant(runtime.time().instant(), runtime.config().zone());
@@ -53,7 +53,7 @@ public final class DailyDigestCommands {
                   if (error != null) {
                     logger.error("Could not read main-world daily digest for {}", date, error);
                     player.sendMessage(
-                        Component.text("The crier's ledger is unavailable.", NamedTextColor.RED));
+                        Component.text(WorldCopy.digestLedgerUnavailable(), NamedTextColor.RED));
                     return;
                   }
                   var world = player.getWorld();

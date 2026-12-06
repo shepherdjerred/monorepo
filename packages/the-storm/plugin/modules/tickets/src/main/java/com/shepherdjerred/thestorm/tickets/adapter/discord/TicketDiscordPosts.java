@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.TicketDetails;
 import com.shepherdjerred.thestorm.tickets.app.TicketEvent;
 import com.shepherdjerred.thestorm.tickets.app.TicketSnapshot;
+import com.shepherdjerred.thestorm.tickets.domain.TicketsCopy;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -88,7 +89,7 @@ public final class TicketDiscordPosts {
         ticket.priorityId(),
         names.apply(ticket.reporter()),
         ticket.summary(),
-        ticket.claimer().map(names).orElse("staff"),
+        ticket.claimer().map(names).orElseGet(TicketsCopy::discordDefaultClaimer),
         evidence,
         ticket.server());
   }

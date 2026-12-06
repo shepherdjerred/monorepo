@@ -1,0 +1,29 @@
+# Human-visible copy for the skills module.
+name:
+  mining: "Mining"
+  woodcutting: "Woodcutting"
+  excavation: "Excavation"
+  herbalism: "Herbalism"
+  fishing: "Fishing"
+  swords: "Swords"
+  axes: "Axes"
+  archery: "Archery"
+  unarmed: "Unarmed"
+  acrobatics: "Acrobatics"
+  repair: "Repair"
+
+command:
+  description: "Shows your skill progression and power-level leaderboard"
+  players_only: "Use /skills in game."
+  power_level: "Power level: {level}"
+  skill_level: "{skill}: {level}"
+  unknown_skill: "Unknown skill: {input}"
+  detail_max: "{skill}: level 1000 (maximum)"
+  detail_progress: "{skill}: level {level} ({current}/{next} XP)"
+  leaderboard_header: "Power level leaderboard"
+  leaderboard_entry: "{rank}. {player} — {level}"
+  unavailable: "Skills are temporarily unavailable."
+
+gameplay:
+  repaired: "Repaired {amount} durability."
+  level_up: "{skill} reached level {level}!"

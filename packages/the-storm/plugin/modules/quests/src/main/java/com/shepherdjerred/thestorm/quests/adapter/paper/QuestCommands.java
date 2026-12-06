@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.quests.app.QuestService;
 import com.shepherdjerred.thestorm.quests.app.QuestStore;
+import com.shepherdjerred.thestorm.quests.domain.QuestsCopy;
 import com.shepherdjerred.thestorm.quests.domain.view.Journal;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -41,7 +42,7 @@ import org.bukkit.entity.Player;
 final class QuestCommands {
 
   static final String ADMIN = "thestorm.quests.admin";
-  static final String LABEL = "Quests";
+  static final String LABEL = QuestsCopy.label();
   private static final String QUEST = "quest";
   private static final String PLAYER = "player";
   private static final String STAGE = "stage";
@@ -68,7 +69,7 @@ final class QuestCommands {
   }
 
   void register(Commands commands) {
-    commands.register(node(), "Your quest journal", List.of("q"));
+    commands.register(node(), QuestsCopy.commandDescription(), List.of("q"));
   }
 
   LiteralCommandNode<CommandSourceStack> node() {
@@ -174,23 +175,18 @@ final class QuestCommands {
                     wiring
                         .logger()
                         .error("Could not list quest effects for {}", player.get(), failure);
-                    sender.sendMessage(error("Quest effects are unavailable right now."));
+                    sender.sendMessage(error(QuestsCopy.adminEffectsUnavailable()));
                     return;
                   }
-                  sender.sendMessage(info("Quest effects for " + player.get() + ":"));
+                  sender.sendMessage(info(QuestsCopy.adminEffectsHeader(player.get())));
                   if (effects.isEmpty()) {
-                    sender.sendMessage(info("None."));
+                    sender.sendMessage(info(QuestsCopy.adminEffectsNone()));
                   }
                   effects.forEach(effect ->
                       sender.sendMessage(
                           info(
-                              effect.id()
-                                  + " "
-                                  + effect.status()
-                                  + " "
-                                  + effect.quest()
-                                  + " "
-                                  + effect.action())));
+                              QuestsCopy.adminEffectsEntry(
+                                  effect.id(), effect.status(), effect.quest(), effect.action()))));
                 },
                 wiring.mainThread());
     return Command.SINGLE_SUCCESS;
@@ -203,7 +199,7 @@ final class QuestCommands {
     try {
       effect = UUID.fromString(getString(context, EFFECT));
     } catch (IllegalArgumentException invalid) {
-      sender.sendMessage(error("Invalid quest effect ID."));
+      sender.sendMessage(error(QuestsCopy.adminEffectInvalidId()));
       return Command.SINGLE_SUCCESS;
     }
     var player = playerId(context, sender);
@@ -219,13 +215,11 @@ final class QuestCommands {
             (changed, failure) -> {
               if (failure != null) {
                 wiring.logger().error("Could not reconcile quest effect {}", effect, failure);
-                sender.sendMessage(error("Could not reconcile quest effect " + effect + "."));
+                sender.sendMessage(error(QuestsCopy.adminEffectReconcileFailed(effect)));
               } else if (Boolean.TRUE.equals(changed)) {
-                sender.sendMessage(
-                    success("Quest effect " + effect + " marked " + resolution + "."));
+                sender.sendMessage(success(QuestsCopy.adminEffectMarked(effect, resolution)));
               } else {
-                sender.sendMessage(
-                    error("No in-doubt quest effect " + effect + " for " + player.get() + "."));
+                sender.sendMessage(error(QuestsCopy.adminEffectNotInDoubt(effect, player.get())));
               }
             },
             wiring.mainThread());
@@ -237,7 +231,7 @@ final class QuestCommands {
     try {
       return java.util.Optional.of(UUID.fromString(getString(context, PLAYER)));
     } catch (IllegalArgumentException invalid) {
-      sender.sendMessage(error("Use the player's UUID for quest effect reconciliation."));
+      sender.sendMessage(error(QuestsCopy.adminEffectUuidRequired()));
       return java.util.Optional.empty();
     }
   }
@@ -273,7 +267,7 @@ final class QuestCommands {
 
   private int journal(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(error("Only players have a quest journal."));
+      sender.sendMessage(error(QuestsCopy.commandJournalPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     if (!available(player)) {
@@ -284,10 +278,10 @@ final class QuestCommands {
       sender.sendMessage(
           error(
               wiring.service().handoverPending(player.getUniqueId())
-                  ? "Your item hand-in is awaiting delivery or staff review."
+                  ? QuestsCopy.commandJournalHandinPending()
                   : wiring.service().state(player.getUniqueId()).isPresent()
-                      ? "Your quest board is updating. Try again."
-                      : "Your quests are still loading."));
+                      ? QuestsCopy.commandJournalBoardUpdating()
+                      : QuestsCopy.commandJournalLoading()));
     } else {
       wiring.journal().accept(player, view.get());
     }
@@ -300,7 +294,7 @@ final class QuestCommands {
         wiring.service().track(player.getUniqueId(), quest);
       }
     } else {
-      sender.sendMessage(error("Only players track quests."));
+      sender.sendMessage(error(QuestsCopy.commandTrackPlayersOnly()));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -311,7 +305,7 @@ final class QuestCommands {
         wiring.service().abandon(player.getUniqueId(), quest);
       }
     } else {
-      sender.sendMessage(error("Only players have quests."));
+      sender.sendMessage(error(QuestsCopy.commandAbandonPlayersOnly()));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -326,12 +320,13 @@ final class QuestCommands {
                 (lines, failure) -> {
                   if (failure != null) {
                     wiring.logger().error("/quests top failed", failure);
-                    sender.sendMessage(error("The quest rankings are unavailable right now."));
+                    sender.sendMessage(error(QuestsCopy.commandTopUnavailable()));
                     return;
                   }
-                  sender.sendMessage(info("Most quest points:"));
+                  sender.sendMessage(info(QuestsCopy.commandTopHeader()));
                   if (lines.isEmpty()) {
-                    sender.sendMessage(Component.text(" Nobody yet.", NamedTextColor.GRAY));
+                    sender.sendMessage(
+                        Component.text(QuestsCopy.commandTopEmpty(), NamedTextColor.GRAY));
                   }
                   lines.forEach(
                       line -> sender.sendMessage(Component.text(line, NamedTextColor.GRAY)));
@@ -344,7 +339,7 @@ final class QuestCommands {
     if (player.getWorld().getName().equals(wiring.mainWorld())) {
       return true;
     }
-    player.sendMessage(error("Quests are only available in " + wiring.mainWorld() + "."));
+    player.sendMessage(error(QuestsCopy.commandWorldUnavailable(wiring.mainWorld())));
     return false;
   }
 
@@ -358,7 +353,7 @@ final class QuestCommands {
               (sofar, known) -> {
                 var name = known.map(KnownPlayer::lastName).orElseGet(standing.player()::toString);
                 var next = new ArrayList<>(sofar);
-                next.add(" " + (sofar.size() + 1) + ". " + name + ": " + standing.points());
+                next.add(QuestsCopy.commandTopEntry(sofar.size() + 1, name, standing.points()));
                 return List.copyOf(next);
               });
     }
@@ -376,7 +371,7 @@ final class QuestCommands {
     for (var target : targets) {
       switch (action.apply(target.getUniqueId())) {
         case Result.Ok<String, String>(var message) ->
-            sender.sendMessage(success(message + " for " + target.getName() + "."));
+            sender.sendMessage(success(QuestsCopy.adminDoneForPlayer(message, target.getName())));
         case Result.Err<String, String>(var message) -> sender.sendMessage(error(message));
       }
     }

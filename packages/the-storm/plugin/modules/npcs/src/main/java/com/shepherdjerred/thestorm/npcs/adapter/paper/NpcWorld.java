@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import com.shepherdjerred.thestorm.npcs.domain.brain.Intent;
 import com.shepherdjerred.thestorm.npcs.domain.brain.NpcBrain;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
@@ -63,14 +64,7 @@ final class NpcWorld {
 
     @Override
     public String toString() {
-      return spawned
-          + " spawned, "
-          + updated
-          + " updated, "
-          + kept
-          + " unchanged, "
-          + removed
-          + " removed";
+      return NpcsCopy.adminReconcileReport(spawned, updated, kept, removed);
     }
   }
 

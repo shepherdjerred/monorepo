@@ -1,0 +1,68 @@
+# Human-visible copy for the tickets module.
+label: "Tickets"
+
+command:
+  ticket_description: "File and work player report tickets"
+  tickets_description: "List report tickets"
+  usage: "/ticket <what happened> — or view, claim, comment, resolve, escalate."
+
+parse:
+  empty: "Say what happened, or name a ticket action."
+  missing_id: "Name a ticket id."
+  invalid_id: "Ticket id must be a number."
+  empty_text: "Say something first."
+
+file:
+  players_only: "Only players can file tickets."
+  opened: "Ticket #{id} opened — staff will review. Anything to add? /ticket comment {id} <text>"
+  no_staff_online: "No staff are online right now — this is logged and staff will be notified."
+
+comment:
+  players_only: "Only players can comment on tickets."
+  added: "Noted on ticket #{id}."
+
+reporter:
+  resolved: "Your ticket #{id} was resolved."
+
+list:
+  invalid_filter: "Queue must be open, mine, unclaimed, urgent, or all."
+  empty: "No tickets here."
+
+admin:
+  staff_only: "Only staff can do that."
+  claimed: "Ticket #{id} claimed."
+  claiming_failed: "Claiming failed; staff have been told."
+  resolved: "Ticket #{id} resolved."
+  resolving_failed: "Resolving failed; staff have been told."
+  escalated: "Ticket #{id} escalated for human review."
+  reopened: "Ticket #{id} reopened."
+  transition_failed: "That failed; staff have been told."
+
+error:
+  not_found: "No ticket has that id."
+  illegal_transition: "That ticket cannot move that way from here."
+  not_yours: "That ticket isn't yours."
+  filing_failed: "Filing failed; staff have been told."
+  reading_failed: "Reading failed; staff have been told."
+  commenting_failed: "Commenting failed; staff have been told."
+  listing_failed: "Listing failed; staff have been told."
+
+view:
+  queue_line: "#{id} [{status}] [{priority}] {category} — {summary} ({reporter})"
+  detail_header: "Ticket #{id} [{status}] [{priority}] {category}"
+  detail_reporter: "From {reporter} at {when}"
+  detail_location: "At {world} {x} {y} {z}"
+  detail_claimed_by: "Claimed by {claimer}"
+  detail_triage: "Triage [{priority}]: {evidence}"
+  detail_comment: "{author}: {body}"
+  detail_comment_staff: "{author} (staff): {body}"
+
+discord:
+  command_description: "Report a problem to staff from your linked player"
+  option_category: "One of: {categories}"
+  option_summary: "What happened"
+  not_linked: "Link your account first: use /link here."
+  invalid_category: "Pick a category: {categories}."
+  invalid_summary: "Write a summary of 1 to {max} characters."
+  opened: "Ticket #{id} opened: {summary}. Staff will review it."
+  default_claimer: "staff"

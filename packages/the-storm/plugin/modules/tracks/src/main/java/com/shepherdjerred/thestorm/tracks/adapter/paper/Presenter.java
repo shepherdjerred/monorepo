@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.tracks.adapter.paper;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.domain.Explanations;
 import com.shepherdjerred.thestorm.tracks.domain.TracksConfig;
+import com.shepherdjerred.thestorm.tracks.domain.TracksCopy;
 import com.shepherdjerred.thestorm.tracks.domain.Wording;
 import com.shepherdjerred.thestorm.tracks.domain.purchase.TrackStanding;
 import java.time.Instant;
@@ -36,15 +37,11 @@ final class Presenter {
   /** The {@code /perks} lines: one per track, then a hint. */
   List<Component> overview(List<TrackStanding> standings, Instant now) {
     var lines = new ArrayList<Component>();
-    lines.add(Replies.info("Your tracks:"));
+    lines.add(Replies.info(TracksCopy.overviewHeader()));
     for (var standing : standings) {
       lines.add(standingLine(standing, now));
     }
-    lines.add(
-        Component.text(
-            "Buy the next level with /perks buy <track>; see what each level unlocks with /perks"
-                + " info <track>.",
-            NamedTextColor.DARK_GRAY));
+    lines.add(Component.text(TracksCopy.overviewHint(), NamedTextColor.DARK_GRAY));
     return lines;
   }
 
@@ -56,31 +53,32 @@ final class Presenter {
             .append(name(track))
             .append(
                 Component.text(
-                    standing.level() == 0 ? " untrained" : " " + Wording.numeral(standing.level()),
+                    standing.level() == 0
+                        ? TracksCopy.overviewLevelUntrained()
+                        : TracksCopy.overviewLevelNumeral(Wording.numeral(standing.level())),
                     NamedTextColor.WHITE));
     if (standing.primary()) {
-      line.append(Component.text(" (primary)", NamedTextColor.GOLD));
+      line.append(Component.text(TracksCopy.overviewPrimary(), NamedTextColor.GOLD));
     }
     var next = standing.next();
     if (next.isEmpty()) {
-      return line.append(Component.text(" - maxed", NamedTextColor.GRAY)).build();
+      return line.append(Component.text(TracksCopy.overviewMaxed(), NamedTextColor.GRAY)).build();
     }
     var quote = next.get();
     line.append(
         Component.text(
-            " - next "
-                + Wording.numeral(quote.level())
-                + ": "
-                + explanations.crystals(quote.cost()),
+            TracksCopy.overviewNext(
+                Wording.numeral(quote.level()), explanations.crystals(quote.cost())),
             NamedTextColor.GRAY));
     if (standing.problems().isEmpty()) {
       return line.append(
-              Component.text(" - /perks buy " + track.id(), NamedTextColor.GREEN)
+              Component.text(TracksCopy.overviewBuyHint(track.id()), NamedTextColor.GREEN)
                   .decorate(TextDecoration.ITALIC))
           .build();
     }
     var reason = explanations.explain(standing.problems().getFirst(), now);
-    return line.append(Component.text(" - " + reason, NamedTextColor.RED)).build();
+    return line.append(Component.text(TracksCopy.overviewBlocked(reason), NamedTextColor.RED))
+        .build();
   }
 
   /** The {@code /perks info} lines for {@code track}, marking levels at or below {@code owned}. */
@@ -91,21 +89,24 @@ final class Presenter {
         Replies.info(
             Component.text()
                 .append(name(track))
-                .append(Component.text(": " + info.summary(), NamedTextColor.GRAY))
+                .append(Component.text(TracksCopy.infoSummary(info.summary()), NamedTextColor.GRAY))
                 .build()));
     for (var level = 1; level <= Track.MAX_LEVEL; level++) {
       var levelInfo = info.level(level);
       var reached = level <= owned;
+      var numeral = Wording.numeral(level);
       lines.add(
           Component.text()
               .append(
                   Component.text(
-                      (reached ? " + " : " - ") + Wording.numeral(level) + " ",
+                      reached
+                          ? TracksCopy.infoLevelReached(numeral)
+                          : TracksCopy.infoLevelUnreached(numeral),
                       reached ? NamedTextColor.GREEN : NamedTextColor.DARK_GRAY))
               .append(Component.text(levelInfo.title(), TextColor.color(info.rgb())))
               .build());
       for (var unlock : levelInfo.unlocks()) {
-        lines.add(Component.text("     " + unlock, NamedTextColor.GRAY));
+        lines.add(Component.text(TracksCopy.infoUnlock(unlock), NamedTextColor.GRAY));
       }
     }
     return lines;

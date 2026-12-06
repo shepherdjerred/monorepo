@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.tracks.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.tracks.domain.TracksCopy;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
@@ -14,7 +15,7 @@ import org.slf4j.Logger;
  */
 final class Replies {
 
-  static final String LABEL = "Tracks";
+  static final String LABEL = TracksCopy.label();
 
   private final Executor mainThread;
   private final Logger logger;
@@ -64,6 +65,6 @@ final class Replies {
 
   private void fail(Audience audience, Throwable failure) {
     logger.error("Tracks operation failed", failure);
-    audience.sendMessage(error("Tracks are unavailable right now; try again."));
+    audience.sendMessage(error(TracksCopy.errorUnavailable()));
   }
 }

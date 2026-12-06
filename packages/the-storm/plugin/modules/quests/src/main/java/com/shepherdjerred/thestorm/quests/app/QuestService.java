@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.quests.app.QuestStore.PendingWorld;
 import com.shepherdjerred.thestorm.quests.app.QuestStore.Status;
+import com.shepherdjerred.thestorm.quests.domain.QuestsCopy;
 import com.shepherdjerred.thestorm.quests.domain.board.BoardQuests;
 import com.shepherdjerred.thestorm.quests.domain.config.QuestsConfig;
 import com.shepherdjerred.thestorm.quests.domain.content.Collections;
@@ -292,9 +293,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
     }
     if (npc.equals(wiring.config().board().npc()) && boardExpired(state, current.get().now())) {
       refresh(player);
-      wiring
-          .world()
-          .send(player, Notices.info("The quest board has changed. Talk again for new offers."));
+      wiring.world().send(player, Notices.info(QuestsCopy.noticeBoardChangedTalk()));
       return Optional.empty();
     }
     return Dialogues.forNpc(
@@ -325,14 +324,12 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
         player,
         (state, context) -> {
           if (offered.entry(quest).isPresent() && !offered.equals(state.board())) {
-            wiring
-                .world()
-                .send(player, Notices.info("The quest board has changed. Check its new offers."));
+            wiring.world().send(player, Notices.info(QuestsCopy.noticeBoardChangedCheck()));
             return;
           }
           var found = context.catalog().quest(quest);
           if (found.isEmpty() || !found.get().giver().equals(npc)) {
-            wiring.world().send(player, Notices.error("That quest isn't offered here."));
+            wiring.world().send(player, Notices.error(QuestsCopy.noticeNotOfferedHere()));
             return;
           }
           commitOrRefuse(player, state, QuestEngine.accept(state, quest, context), context);
@@ -348,9 +345,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
         player,
         (state, context) -> {
           if (boardNpc && !offered.equals(state.board())) {
-            wiring
-                .world()
-                .send(player, Notices.info("The quest board has changed. Check its new offers."));
+            wiring.world().send(player, Notices.info(QuestsCopy.noticeBoardChangedCheck()));
             return;
           }
           Storylets.offers(state, npc, context, 1).stream()
@@ -358,9 +353,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
               .ifPresentOrElse(
                   quest -> accept(player, quest.id(), npc),
                   () ->
-                      wiring
-                          .world()
-                          .send(player, Notices.info("There's nothing to take on here.")));
+                      wiring.world().send(player, Notices.info(QuestsCopy.noticeNothingToTake())));
         });
   }
 
@@ -375,8 +368,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
                 .world()
                 .send(
                     player,
-                    Notices.info(
-                        wiring.npcNames().apply(npc) + " needs something you don't have yet."));
+                    Notices.info(QuestsCopy.noticeMissingHandinItem(wiring.npcNames().apply(npc))));
             return;
           }
           commit(player, state, outcome, context.catalog());
@@ -408,20 +400,21 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
         player,
         (state, context) -> {
           if (state.active(quest).isEmpty()) {
-            wiring.world().send(player, Notices.error("You don't have that quest."));
+            wiring.world().send(player, Notices.error(QuestsCopy.refusalNotActive()));
             return;
           }
           var tracked = state.tracked().filter(quest::equals).isPresent();
           var next = state.withTracked(tracked ? Optional.empty() : Optional.of(quest));
           commit(player, state, Outcome.unchanged(next), context.catalog());
+          var questName = Journal.name(context.catalog(), quest);
           wiring
               .world()
               .send(
                   player,
                   Notices.info(
-                      (tracked ? "Stopped tracking " : "Tracking ")
-                          + Journal.name(context.catalog(), quest)
-                          + "."));
+                      tracked
+                          ? QuestsCopy.noticeTrackingStopped(questName)
+                          : QuestsCopy.noticeTrackingStarted(questName)));
         });
   }
 
@@ -605,7 +598,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
         player,
         quest,
         (state, context) -> Result.ok(QuestEngine.reset(state, quest, context)),
-        "Reset ");
+        QuestsCopy.adminResetDone(quest));
   }
 
   /** Completes {@code quest} for {@code player}, with rewards. */
@@ -614,7 +607,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
         player,
         quest,
         (state, context) -> QuestEngine.complete(state, quest, context),
-        "Completed ");
+        QuestsCopy.adminCompleteDone(quest));
   }
 
   /** Puts {@code player} in {@code stage} of {@code quest}. */
@@ -623,7 +616,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
         player,
         quest,
         (state, context) -> QuestEngine.jump(state, quest, stage, context),
-        "Moved to " + stage + ": ");
+        QuestsCopy.adminStageDone(stage, quest));
   }
 
   private interface AdminStep {
@@ -632,26 +625,26 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
 
   private Result<String, String> admin(UUID player, String quest, AdminStep step, String done) {
     if (handoverPending(player)) {
-      return Result.err("That player has an unfinished item hand-in. Reconcile it first.");
+      return Result.err(QuestsCopy.adminUnfinishedHandin());
     }
     var state = sessions.get(player);
     if (state == null) {
-      return Result.err("That player is not online or their quests have not loaded.");
+      return Result.err(QuestsCopy.adminPlayerNotLoaded());
     }
     var context = context(player, state);
     if (context.isEmpty()) {
-      return Result.err("That player is not online.");
+      return Result.err(QuestsCopy.adminPlayerNotOnline());
     }
     if (context.get().catalog().quest(quest).isEmpty()) {
-      return Result.err("There is no quest " + quest + ".");
+      return Result.err(QuestsCopy.adminUnknownQuest(quest));
     }
     if (saving.containsKey(player)) {
-      return Result.err("That player's quest progress is still saving. Try again.");
+      return Result.err(QuestsCopy.adminStillSaving());
     }
     return switch (step.apply(state, context.get())) {
       case Result.Ok<Outcome, Refusal>(var outcome) -> {
         commit(player, state, new Save(outcome, context.get().catalog(), null, false));
-        yield Result.ok(done + quest);
+        yield Result.ok(done);
       }
       case Result.Err<Outcome, Refusal>(var refusal) -> Result.err(refusal(refusal));
     };
@@ -775,9 +768,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
       return false;
     }
     if (handinNoticeSent.add(player)) {
-      wiring
-          .world()
-          .send(player, Notices.info("Your item hand-in is awaiting delivery or staff review."));
+      wiring.world().send(player, Notices.info(QuestsCopy.commandJournalHandinPending()));
     }
     return true;
   }
@@ -925,9 +916,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
     if (failure != null) {
       handins(committed.pending()).forEach(id -> handinResolved(player, id));
       wiring.logger().error("Could not save quests for {}", player, failure);
-      wiring
-          .world()
-          .send(player, Notices.error("Your quest progress could not be saved. Try again."));
+      wiring.world().send(player, Notices.error(QuestsCopy.noticeSaveFailed()));
       return;
     }
     if (sessions.containsKey(player)) {
@@ -1079,9 +1068,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
               "Quest action {} for player {} is IN_DOUBT; inspect and reconcile before replay",
               effect.id(),
               player);
-      wiring
-          .world()
-          .send(player, Notices.error("A quest reward needs staff review before it can continue."));
+      wiring.world().send(player, Notices.error(QuestsCopy.noticeRewardReviewBlocked()));
       finishDelivery(player);
       return;
     }
@@ -1113,7 +1100,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
       applied = runner.world(effect.id(), effect.quest(), effect.action());
     } catch (RuntimeException failure) {
       wiring.logger().error("Could not deliver quest action {}", effect.id(), failure);
-      wiring.world().send(player, Notices.error("A quest reward needs staff review."));
+      wiring.world().send(player, Notices.error(QuestsCopy.noticeRewardReview()));
       finishDelivery(player);
       return;
     }
@@ -1124,7 +1111,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
                 if (failure != null) {
                   wiring.logger().error("Quest action {} failed", effect.id(), failure);
                 }
-                wiring.world().send(player, Notices.error("A quest reward needs staff review."));
+                wiring.world().send(player, Notices.error(QuestsCopy.noticeRewardReview()));
                 finishDelivery(player);
                 return;
               }
@@ -1143,8 +1130,7 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
                                       ackFailure);
                               wiring
                                   .world()
-                                  .send(
-                                      player, Notices.error("A quest reward needs staff review."));
+                                  .send(player, Notices.error(QuestsCopy.noticeRewardReview()));
                               finishDelivery(player);
                               return;
                             }
@@ -1199,14 +1185,14 @@ public final class QuestService implements QuestHooks, QuestProgress, QuestCompl
 
   static String refusal(Refusal refusal) {
     return switch (refusal) {
-      case UNKNOWN_QUEST -> "There is no such quest.";
-      case ALREADY_ACTIVE -> "You are already on that quest.";
-      case NOT_REPEATABLE_YET -> "You can't take that quest again yet.";
-      case REQUIREMENTS_UNMET -> "You aren't ready for that quest yet.";
-      case NOT_ACTIVE -> "You don't have that quest.";
-      case NOT_CHOOSING -> "There's nothing to decide on that quest right now.";
-      case UNKNOWN_OPTION -> "That isn't one of the choices.";
-      case UNKNOWN_STAGE -> "That quest has no such stage.";
+      case UNKNOWN_QUEST -> QuestsCopy.refusalUnknownQuest();
+      case ALREADY_ACTIVE -> QuestsCopy.refusalAlreadyActive();
+      case NOT_REPEATABLE_YET -> QuestsCopy.refusalNotRepeatableYet();
+      case REQUIREMENTS_UNMET -> QuestsCopy.refusalRequirementsUnmet();
+      case NOT_ACTIVE -> QuestsCopy.refusalNotActive();
+      case NOT_CHOOSING -> QuestsCopy.refusalNotChoosing();
+      case UNKNOWN_OPTION -> QuestsCopy.refusalUnknownOption();
+      case UNKNOWN_STAGE -> QuestsCopy.refusalUnknownStage();
     };
   }
 }

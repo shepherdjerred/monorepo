@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.npcs.app;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import com.shepherdjerred.thestorm.npcs.domain.dialogue.Conversations;
 import com.shepherdjerred.thestorm.npcs.domain.dialogue.DialogueScreens;
 import com.shepherdjerred.thestorm.npcs.domain.dialogue.Screen;
@@ -29,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class NpcTalk {
 
-  static final String LABEL = "NPCs";
+  static final String LABEL = NpcsCopy.label();
 
   /**
    * What talking needs.
@@ -180,7 +181,7 @@ public final class NpcTalk {
                     .logger()
                     .error("Trainer {} failed for {}", npc.id(), player.getName(), failure);
                 player.sendMessage(
-                    HouseStyle.error(LABEL, Component.text("Training is unavailable right now.")));
+                    HouseStyle.error(LABEL, Component.text(NpcsCopy.talkTrainingUnavailable())));
               } else if (wiring.near().test(player, npc.id())) {
                 show(player, npc, shown);
               }
@@ -193,8 +194,7 @@ public final class NpcTalk {
     var action = wiring.actions().find(id);
     if (action.isEmpty()) {
       wiring.logger().error("NPC {} offered action {}, which no module registered", npc.id(), id);
-      player.sendMessage(
-          HouseStyle.error(LABEL, Component.text("That isn't available right now.")));
+      player.sendMessage(HouseStyle.error(LABEL, Component.text(NpcsCopy.talkActionUnavailable())));
       return;
     }
     action.get().run(player, NpcRef.of(npc));

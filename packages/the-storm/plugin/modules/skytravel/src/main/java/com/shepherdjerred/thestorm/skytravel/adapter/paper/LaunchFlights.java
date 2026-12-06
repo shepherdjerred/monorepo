@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.skytravel.app.FlightChecks;
 import com.shepherdjerred.thestorm.skytravel.app.FlightStore;
 import com.shepherdjerred.thestorm.skytravel.domain.FlightLease;
 import com.shepherdjerred.thestorm.skytravel.domain.LaunchConfig;
+import com.shepherdjerred.thestorm.skytravel.domain.SkytravelCopy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -120,8 +121,7 @@ public final class LaunchFlights implements Listener {
         || pending.containsKey(id)
         || committing.containsKey(id)
         || !canLaunch(player, tower.orElseThrow())) {
-      player.sendActionBar(
-          Component.text("Stand on the launch pad, out of combat, to use this beacon."));
+      player.sendActionBar(Component.text(SkytravelCopy.launchStandOnPad()));
       return;
     }
     var request = new Pending(tower.orElseThrow(), context.time().instant(), false, ++serial);
@@ -146,7 +146,7 @@ public final class LaunchFlights implements Listener {
     if (failure != null) context.logger().error("Invalid launch flag evaluation", failure);
     if (failure != null || !Boolean.TRUE.equals(allowed) || !canLaunch(player, request.tower())) {
       pending.remove(id);
-      player.sendActionBar(Component.text("This beacon is unavailable."));
+      player.sendActionBar(Component.text(SkytravelCopy.launchUnavailable()));
       return;
     }
     pending.put(
@@ -156,11 +156,7 @@ public final class LaunchFlights implements Listener {
             context.time().instant().plusSeconds(config.countdownSeconds()),
             true,
             ++serial));
-    player.sendActionBar(
-        Component.text(
-            "Launching in "
-                + config.countdownSeconds()
-                + " seconds — step off the pad to cancel."));
+    player.sendActionBar(Component.text(SkytravelCopy.launchCountdown(config.countdownSeconds())));
   }
 
   private boolean canLaunch(Player player, LaunchConfig.Tower tower) {
@@ -241,10 +237,7 @@ public final class LaunchFlights implements Listener {
                   if (!assistChecks(player)) return;
                   player.setFallDistance(0);
                   player.setVelocity(new Vector(0, 3.5, 0));
-                  player.sendMessage(
-                      Component.text(
-                          "Ride the updraft, then look where you want to glide. "
-                              + "Landing ends the flight; the void is still dangerous."));
+                  player.sendMessage(Component.text(SkytravelCopy.launchStarted()));
                 },
                 context.scheduler().mainThread());
   }
@@ -266,7 +259,7 @@ public final class LaunchFlights implements Listener {
       if (lease.phase() != FlightLease.Phase.DESCENT) {
         persist(lease.phase(FlightLease.Phase.DESCENT));
         player.setGliding(false);
-        player.sendActionBar(Component.text("Updraft fading — land within 30 seconds."));
+        player.sendActionBar(Component.text(SkytravelCopy.launchUpdraftFading()));
       }
       return;
     }

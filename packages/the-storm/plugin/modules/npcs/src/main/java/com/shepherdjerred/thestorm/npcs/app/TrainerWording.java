@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.npcs.app;
 
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import com.shepherdjerred.thestorm.tracks.app.PurchaseProblem;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import java.time.Duration;
@@ -35,36 +36,23 @@ public final class TrainerWording {
   public String explain(PurchaseProblem problem) {
     return switch (problem) {
       case PurchaseProblem.AlreadyMaxed(var track) ->
-          "You have mastered " + trackName(track) + ". There is nothing left to teach you.";
+          NpcsCopy.trainerProblemAlreadyMaxed(trackName(track));
       case PurchaseProblem.NotNextLevel(var track, var current, var _) ->
-          trackName(track) + " levels are learned in order; you are level " + current + ".";
+          NpcsCopy.trainerProblemNotNextLevel(trackName(track), current);
       case PurchaseProblem.AbovePrimary(var track, var _, var primary, var primaryLevel) ->
-          trackName(track)
-              + " can't pass your primary track, "
-              + trackName(primary)
-              + " (level "
-              + primaryLevel
-              + "). Train "
-              + trackName(primary)
-              + " first.";
+          NpcsCopy.trainerProblemAbovePrimary(trackName(track), trackName(primary), primaryLevel);
       case PurchaseProblem.CoolingDown(var availableAt) ->
-          "You trained recently. Come back in "
-              + wait(Duration.between(time.instant(), availableAt))
-              + ".";
+          NpcsCopy.trainerProblemCoolingDown(wait(Duration.between(time.instant(), availableAt)));
       case PurchaseProblem.CannotAfford(var cost, var balance) ->
-          "That costs " + crystals(cost) + ", and you have " + crystals(balance) + ".";
-      case PurchaseProblem.QuoteChanged _ ->
-          "The price changed while you decided; here is the new offer.";
-      case PurchaseProblem.StillLoading() ->
-          "Your training records are still loading. Try again in a moment.";
-      case PurchaseProblem.LoadFailed() ->
-          "Your training records could not be loaded. Try again shortly.";
+          NpcsCopy.trainerProblemCannotAfford(crystals(cost), crystals(balance));
+      case PurchaseProblem.QuoteChanged _ -> NpcsCopy.trainerProblemQuoteChanged();
+      case PurchaseProblem.StillLoading() -> NpcsCopy.trainerProblemStillLoading();
+      case PurchaseProblem.LoadFailed() -> NpcsCopy.trainerProblemLoadFailed();
       case PurchaseProblem.PermissionsUnavailable() ->
-          "Training permissions are unavailable. Try again shortly.";
-      case PurchaseProblem.ShuttingDown() -> "The server is restarting. Try again after.";
-      case PurchaseProblem.AlreadyBuying() -> "Your last purchase is still going through.";
-      case PurchaseProblem.NotRecorded _ ->
-          "The lesson could not be recorded, so your crystals were refunded.";
+          NpcsCopy.trainerProblemPermissionsUnavailable();
+      case PurchaseProblem.ShuttingDown() -> NpcsCopy.trainerProblemShuttingDown();
+      case PurchaseProblem.AlreadyBuying() -> NpcsCopy.trainerProblemAlreadyBuying();
+      case PurchaseProblem.NotRecorded _ -> NpcsCopy.trainerProblemNotRecorded();
     };
   }
 
@@ -74,12 +62,21 @@ public final class TrainerWording {
     var hours = minutes / 60;
     var rest = minutes % 60;
     if (hours == 0) {
-      return plural(rest, "minute");
+      return minutesText(rest);
     }
-    return rest == 0 ? plural(hours, "hour") : plural(hours, "hour") + " " + plural(rest, "minute");
+    var hoursText = hoursText(hours);
+    return rest == 0 ? hoursText : NpcsCopy.trainerWaitHoursMinutes(hoursText, minutesText(rest));
   }
 
-  private static String plural(long count, String unit) {
-    return count + " " + unit + (count == 1 ? "" : "s");
+  private static String minutesText(long count) {
+    return count == 1
+        ? NpcsCopy.trainerWaitMinuteSingular(count)
+        : NpcsCopy.trainerWaitMinutePlural(count);
+  }
+
+  private static String hoursText(long count) {
+    return count == 1
+        ? NpcsCopy.trainerWaitHourSingular(count)
+        : NpcsCopy.trainerWaitHourPlural(count);
   }
 }

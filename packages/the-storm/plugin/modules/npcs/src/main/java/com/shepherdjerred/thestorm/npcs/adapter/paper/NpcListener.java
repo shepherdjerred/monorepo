@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
 import com.shepherdjerred.thestorm.npcs.app.NpcRef;
 import com.shepherdjerred.thestorm.npcs.app.NpcTalk;
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import net.citizensnpcs.api.event.NPCRightClickEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Entity;
@@ -62,7 +63,8 @@ final class NpcListener implements Listener {
   private void interact(Player player, Entity entity) {
     var npc = world.npcOf(entity).orElseThrow();
     if (!world.available(npc.id())) {
-      player.sendMessage(HouseStyle.info(npc.name(), Component.text("I can't talk right now.")));
+      player.sendMessage(
+          HouseStyle.info(npc.name(), Component.text(NpcsCopy.talkUnavailableNow())));
       return;
     }
     var interact = new NpcInteractEvent(player, NpcRef.of(npc));

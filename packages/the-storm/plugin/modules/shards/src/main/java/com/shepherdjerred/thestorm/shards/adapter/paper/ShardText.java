@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.shards.adapter.paper;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.shards.domain.Percent;
 import com.shepherdjerred.thestorm.shards.domain.ShardMessages;
+import com.shepherdjerred.thestorm.shards.domain.ShardsCopy;
 import com.shepherdjerred.thestorm.shards.domain.StormTier;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import net.kyori.adventure.audience.Audience;
@@ -18,10 +19,10 @@ import org.bukkit.inventory.ItemStack;
 final class ShardText {
 
   /** The house-style label on messages to one player. */
-  static final String LABEL = "Shards";
+  static final String LABEL = ShardsCopy.label();
 
   /** The house-style label on server-wide announcements. */
-  static final String BROADCAST_LABEL = "Storm";
+  static final String BROADCAST_LABEL = ShardsCopy.broadcastLabel();
 
   private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
 
