@@ -149,7 +149,6 @@
     "packages/homelab/src/cdk8s",
     "packages/homelab/src/helm-types",
     "packages/incidents",
-    "packages/iw4x-glitter-bots",
     "packages/justin-principal-engineer",
     "packages/landing-pages",
     "packages/leetcode",
