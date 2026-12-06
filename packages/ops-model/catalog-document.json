@@ -3390,7 +3390,7 @@
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-google/prod/1",
-      "configurationRevisionId": "tofu-google/prod/3"
+      "configurationRevisionId": "tofu-google/prod/4"
     },
     {
       "id": "tofu-openai/prod",
