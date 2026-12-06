@@ -7,10 +7,10 @@ export const serverImage =
 
 export const paper = {
   version: "26.3",
-  build: 252,
+  build: 273,
   // From https://fill.papermc.io/v3/projects/paper/versions/26.3/builds (channel STABLE).
-  url: "https://fill-data.papermc.io/v1/objects/1331d9f32c8b605591e6ee0eb9c7e701d191cfae0db080ffc4a1f46d370c0bfd/paper-26.3-252.jar",
-  sha256: "1331d9f32c8b605591e6ee0eb9c7e701d191cfae0db080ffc4a1f46d370c0bfd",
+  url: "https://fill-data.papermc.io/v1/objects/2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364/paper-26.3-273.jar",
+  sha256: "2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364",
   // https://github.com/PrismarineJS/minecraft-data protocolVersions.json: 26.3 is 777.
   protocol: 777,
 } as const;
@@ -79,7 +79,7 @@ export const multiverseCore: PluginPin = PluginPinSchema.parse({
 /** Exact 26.3 build required by TheStorm's safety module; corrections are separately gated. */
 export const grim: PluginPin = PluginPinSchema.parse({
   name: "GrimAC",
-  version: "2.3.75-85d931f",
-  url: "https://cdn.modrinth.com/data/LJNGWSvH/versions/j42l2u1k/grimac-bukkit-2.3.75-85d931f.jar",
-  sha256: "48229d32fc65882a7a4573a63fbda9b175f7537ec79eddfd89d94cfc51fdcd15",
+  version: "2.3.75-76b0fb4",
+  url: "https://cdn.modrinth.com/data/LJNGWSvH/versions/AVxCEvJq/grimac-bukkit-2.3.75-76b0fb4.jar",
+  sha256: "d5a7404a49710976b089d8e71356aee8dedd9beb271b5fe70f07db85f16652ec",
 });

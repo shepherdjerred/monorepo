@@ -196,6 +196,46 @@ describe("onboarding", () => {
   });
 });
 
+describe("onboarding rtp", () => {
+  test("newcomer at welcome plaza can /rtp without warmup and logs structured completion", async ({
+    server,
+  }) => {
+    const messages: string[] = [];
+    const newcomer = await connectBot({
+      host: server.host,
+      port: server.gamePort,
+      username: username("rtp"),
+      onMessage: (line) => {
+        messages.push(line);
+      },
+    });
+    try {
+      await waitUntil("starter inventory delivered", () =>
+        newcomer.inventory
+          .items()
+          .some((item) => item.name === "cooked_porkchop"),
+      );
+      newcomer.chat("/rtp");
+      await waitUntil(
+        "rtp completed from welcome plaza",
+        () =>
+          messages.some(
+            (line) =>
+              line.includes("Teleported to wilderness in frontier") ||
+              line.includes("LiveMap"),
+          ),
+        30_000,
+      );
+      expect(messages.some((line) => line.includes("Don't move"))).toBe(false);
+      const logs = await serverLogs(server);
+      expect(logs).toContain("[TheStorm] rtp-completed");
+      expect(logs).not.toContain("[TheStorm] [TheStorm]");
+    } finally {
+      await disconnectBot(newcomer);
+    }
+  });
+});
+
 describe("player reset", () => {
   test("reset kicks a player and replays the complete first-join experience", async ({
     server,

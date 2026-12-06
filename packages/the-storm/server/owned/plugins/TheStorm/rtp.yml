@@ -24,10 +24,11 @@ biomes:
   - snowy_plains
   - badlands
   - swamp
-# Restored maps whose heritage reaches their clamped border. Random teleport
-# searches from this many blocks off spawn out to the border; settled and
-# heritage chunks are still never a landing. Every other world searches past
-# its farthest settlement.
+# Worlds whose settlements can reach near the border. Random teleport searches
+# from this many blocks off spawn out to the border; settled and heritage chunks
+# are still never a landing. Any other world searches past its farthest
+# settlement and falls back to the full border if claims saturate it.
 withinBorder:
   - { world: world, inner: 256 }
   - { world: map2, inner: 256 }
+  - { world: frontier, inner: 256 }

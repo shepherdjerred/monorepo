@@ -135,6 +135,7 @@ public final class EssentialsPaper {
                     .services()
                     .require(com.shepherdjerred.thestorm.core.world.SpawnArrivals.class),
                 destinations.spawn(),
+                config.newcomerSpawn(),
                 context
                     .services()
                     .require(com.shepherdjerred.thestorm.core.players.VisitPass.class)),

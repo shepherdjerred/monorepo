@@ -208,7 +208,10 @@ public final class StatsModule implements StormModule {
             context.logger());
     var sessionListener =
         new StatsSessionListener(
-            service, stateReader, sampler::prepareQuitSnapshot, presence.publish());
+            service,
+            stateReader,
+            new StatsSessionListener.Hooks(
+                sampler::prepareQuitSnapshot, presence.publish(), context.logger()));
     var combatListener = new StatsCombatListener(service, stateReader);
     server.getPluginManager().registerEvents(sessionListener, context.plugin());
     server.getPluginManager().registerEvents(combatListener, context.plugin());
