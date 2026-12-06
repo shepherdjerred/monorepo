@@ -211,8 +211,12 @@ function CodeReviewBody({
             },
             {
               label: "Cooling down",
-              value: formatValue(codeReview.coolingDownProvidersCount, "count"),
-              hint: "Providers in cooldown now",
+              value: codeReview.coordinatorObserved
+                ? formatValue(codeReview.coolingDownProvidersCount, "count")
+                : "—",
+              hint: codeReview.coordinatorObserved
+                ? "Providers in cooldown now"
+                : "Coordinator state unavailable",
             },
           ]}
         />

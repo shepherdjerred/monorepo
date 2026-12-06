@@ -99,6 +99,8 @@ describe("CodeReviewPage", () => {
     expect(unavailableHtml).toContain("— / 2");
     expect(unavailableHtml).toContain("Coordinator state unavailable");
     expect(unavailableHtml).toContain("Unknown");
+    // The cooling-down count is unknown too, not zero.
+    expect(unavailableHtml).not.toContain("Providers in cooldown now");
 
     const disabledHtml = renderCodeReviewPage("/code-review", {
       ...monorepo,
