@@ -31,6 +31,7 @@ import {
   type Step,
 } from "./herdr_new_worktree_core.ts";
 import {
+  captureWorkerCommand as capture,
   describeWorkerError,
   dispatchWorkerCli,
   errnoCode as errno,
@@ -38,6 +39,7 @@ import {
   printRecentWorkerEvents,
   readWorkstationSecret,
   recordWorkerEvent,
+  reportWorkerOutcome,
 } from "./herdr_worker_cli.ts";
 
 const home = homedir();
@@ -174,28 +176,6 @@ async function loadNaming(): Promise<Naming> {
     request,
     parse: (code, body) => named(parse(code, body)),
   };
-}
-
-async function capture(
-  argv: string[],
-  env?: Record<string, string>,
-): Promise<ExecResult> {
-  try {
-    const child = Bun.spawn(argv, {
-      ...(env === undefined ? {} : { env: { ...Bun.env, ...env } }),
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
-    return { code, stdout, stderr };
-  } catch (error) {
-    return { code: 1, stdout: "", stderr: describeWorkerError(error) };
-  }
 }
 
 function decoded(value: unknown): string {
@@ -407,50 +387,6 @@ function summary(event: Event): string {
     : `${logTag}: FAILED at ${event.step}; ${where}; error: ${event.error ?? "unknown"}`;
 }
 
-// A Windows toast, sent as Windows PowerShell (pwsh has no WinRT projection).
-// Title and body travel as variables, so no text is parsed as script.
-const windowsToast = [
-  "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null",
-  "$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)",
-  "$text = $xml.GetElementsByTagName('text')",
-  "$text.Item(0).AppendChild($xml.CreateTextNode($env:TOAST_TITLE)) > $null",
-  "$text.Item(1).AppendChild($xml.CreateTextNode($env:TOAST_BODY)) > $null",
-  String.raw`[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($xml))`,
-].join("; ");
-
-async function report(event: Event): Promise<void> {
-  const errText = event.error ?? "unknown error";
-  // The dialog is gone, so a failure needs a notification of its own.
-  if (windows) {
-    if (!event.ok)
-      await capture(
-        [
-          "powershell.exe",
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          windowsToast,
-        ],
-        { TOAST_TITLE: "New worktree failed", TOAST_BODY: errText },
-      );
-    return;
-  }
-  // Mirror to the unified log (`logger -t` alone isn't searchable there).
-  const level = event.ok ? "user.notice" : "user.err";
-  await capture(["/usr/bin/logger", "-t", logTag, "-p", level, summary(event)]);
-  if (!event.ok && process.platform === "darwin") {
-    const script =
-      "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run";
-    await capture([
-      "/usr/bin/osascript",
-      "-e",
-      script,
-      "New worktree failed",
-      errText,
-    ]);
-  }
-}
-
 async function run(json: string): Promise<number> {
   const started = Date.now();
   let step: Step | "request" = "request";
@@ -507,8 +443,15 @@ async function run(json: string): Promise<number> {
   }
   event.step = step;
   await recordWorkerEvent(eventsPath, event, started);
-  if (!event.ok) process.stderr.write(`${summary(event)}\n`);
-  await report(event);
+  const line = summary(event);
+  if (!event.ok) process.stderr.write(`${line}\n`);
+  await reportWorkerOutcome({
+    ok: event.ok,
+    error: event.error,
+    logTag,
+    summary: line,
+    failureTitle: "New worktree failed",
+  });
   return event.ok ? 0 : 1;
 }
 
