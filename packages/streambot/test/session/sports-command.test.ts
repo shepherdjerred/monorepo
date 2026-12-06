@@ -41,7 +41,7 @@ function harness(voice: string | null = VOICE) {
   const deps = {
     config: loadConfig({
       BOT_TOKEN: "bot-token",
-      TOKEN: "user-token",
+      USER_TOKENS: "user-token",
       VIDEOS_DIR: "/tmp/videos",
     }),
     library: () => [],
@@ -52,7 +52,6 @@ function harness(voice: string | null = VOICE) {
       search: vi.fn(async () => ({ kind: "found" as const, events: [LIVE] })),
     },
     featureGate: {
-      assistantV2: async () => true,
       history: async () => true,
       musicOverVoice: async () => true,
       sportsStreaming,

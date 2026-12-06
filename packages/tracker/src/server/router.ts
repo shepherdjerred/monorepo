@@ -124,28 +124,20 @@ export const appRouter = t.router({
   meta: t.router({
     bootstrap: procedure.query(async ({ ctx }) => {
       const db = ctx.issues.database;
-      const [
-        teams,
-        states,
-        labels,
-        projects,
-        actors,
-        writesEnabled,
-        liveUpdatesEnabled,
-      ] = await Promise.all([
-        db.team.findMany({ orderBy: { key: "asc" } }),
-        db.workflowState.findMany({
-          orderBy: [{ position: "asc" }, { id: "asc" }],
-        }),
-        db.label.findMany({ orderBy: { name: "asc" } }),
-        db.project.findMany({ orderBy: { name: "asc" } }),
-        db.actor.findMany({
-          select: actorSummarySelect,
-          orderBy: { name: "asc" },
-        }),
-        ctx.writesEnabled(),
-        ctx.liveUpdatesEnabled(),
-      ]);
+      const [teams, states, labels, projects, actors, liveUpdatesEnabled] =
+        await Promise.all([
+          db.team.findMany({ orderBy: { key: "asc" } }),
+          db.workflowState.findMany({
+            orderBy: [{ position: "asc" }, { id: "asc" }],
+          }),
+          db.label.findMany({ orderBy: { name: "asc" } }),
+          db.project.findMany({ orderBy: { name: "asc" } }),
+          db.actor.findMany({
+            select: actorSummarySelect,
+            orderBy: { name: "asc" },
+          }),
+          ctx.liveUpdatesEnabled(),
+        ]);
       return {
         forumEnabled: await ctx.forumEnabled(),
         teams,
@@ -154,7 +146,6 @@ export const appRouter = t.router({
         projects,
         actors,
         views: await ctx.catalog.views.list(db),
-        writesEnabled,
         liveUpdatesEnabled,
       };
     }),

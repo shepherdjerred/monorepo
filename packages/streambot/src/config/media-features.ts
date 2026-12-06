@@ -10,7 +10,6 @@ export type MediaFeatureGate = {
   readonly playlists?: (scope: DiscoveryScope) => Promise<boolean>;
   readonly radio?: (scope: DiscoveryScope) => Promise<boolean>;
   readonly tv?: (scope: DiscoveryScope) => Promise<boolean>;
-  readonly assistantV2: (scope: DiscoveryScope) => Promise<boolean>;
   readonly history: (scope: DiscoveryScope) => Promise<boolean>;
   /**
    * Route music over the normal voice connection instead of a Go Live video stream. Off means
@@ -67,7 +66,6 @@ export const mediaFeatureGate: MediaFeatureGate = {
     enabled("streambot-automatic-channel-routing-enabled", scope),
   numberedChannels: (scope) =>
     guildEnabled("streambot-numbered-channels-enabled", scope.guildId),
-  assistantV2: (scope) => enabled("streambot-assistant-v2-enabled", scope),
   history: (scope) => enabled("streambot-history-enabled", scope),
   musicOverVoice: (scope) =>
     enabled("streambot-music-over-voice-enabled", scope),

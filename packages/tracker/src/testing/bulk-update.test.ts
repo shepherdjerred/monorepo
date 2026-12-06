@@ -223,7 +223,6 @@ it("validates the request shape at the API boundary", async () => {
       memoryObjectStore(),
     ),
     requestId: "bulk-shape",
-    writesEnabled: () => Promise.resolve(true),
     forum: new Forum(suite.database, suite.unit),
     forumEnabled: async () => true,
     liveUpdatesEnabled: () => Promise.resolve(false),

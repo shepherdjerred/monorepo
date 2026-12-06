@@ -177,17 +177,10 @@ class QueueBatch {
     return items.length;
   }
   async run() {
-    const { deps, sources, userId, placement } = this.input;
+    const { deps, sources, userId } = this.input;
     if (sources.length === 0)
       throw new PlaybackCommandBoundaryError(
         "This playlist has no playable tracks.",
-      );
-    if (
-      placement === "now" &&
-      !(await new PlaybackCommandService(deps).isAssistantV2Enabled(userId))
-    )
-      throw new PlaybackCommandBoundaryError(
-        "Playing now is not enabled here yet.",
       );
     for (const source of sources) await this.prepare(source);
     const scope =

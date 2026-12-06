@@ -408,7 +408,7 @@ describe("Streambot voice Decisions thresholds, gates, and feature flag", () => 
     expect(refusal.dryRun.invocations).toEqual([]);
   });
 
-  test("preserves assistantV2 gating and boundary-error mutation release on routed tools", async () => {
+  test("preserves boundary-error mutation release on routed tools", async () => {
     const basePort = new DryRunVoiceCommandPort();
     const gatedPort = extendDryRunPort(basePort, {
       stop: () => {
@@ -416,21 +416,7 @@ describe("Streambot voice Decisions thresholds, gates, and feature flag", () => 
           "Only an admin can stop playback.",
         );
       },
-      isAssistantV2Enabled: () => Promise.resolve(false),
     });
-
-    const disabledPause = createRouterHarness({
-      commands: gatedPort,
-      responder: () => decisionChoiceResponse("pause", 0.95),
-    });
-    const pauseOutcome = await disabledPause.route("pause");
-    expect(pauseOutcome.decision).toEqual({
-      handled: true,
-      toolCalls: ["pause"],
-      mutated: false,
-      assistantText: "That advanced playback control is not enabled here.",
-    });
-    expect(basePort.invocations).toEqual([]);
 
     const deniedStop = createRouterHarness({
       commands: gatedPort,

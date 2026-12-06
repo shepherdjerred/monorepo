@@ -463,7 +463,6 @@ describe("Discord /music playlist import command", () => {
       featureGate: {
         playlists: () => Promise.resolve(true),
         spotifyLinks: () => Promise.resolve(spotifyEnabled),
-        assistantV2: () => Promise.resolve(false),
         history: () => Promise.resolve(true),
         musicOverVoice: () => Promise.resolve(true),
       },

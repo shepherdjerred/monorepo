@@ -302,7 +302,6 @@ test("StationFeeder persists station metadata and resumes slot across restart ev
     },
     featureGate: {
       numberedChannels: () => Promise.resolve(true),
-      assistantV2: () => Promise.resolve(false),
       history: () => Promise.resolve(false),
       musicOverVoice: () => Promise.resolve(true),
       radio: () => Promise.resolve(true),

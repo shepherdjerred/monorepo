@@ -138,8 +138,6 @@ export function createApp(options: AppOptions) {
     "/api/attachments",
     bodyLimit({ maxSize: 101 * 1024 * 1024 }),
     async (c) => {
-      if (!(await options.writesEnabled()))
-        return c.json({ error: "Tracker writes are paused" }, 403);
       const header = c.req.header("X-Tracker-Actor");
       if (header === undefined || header.length > 16_000)
         return c.json({ error: "An actor is required" }, 400);

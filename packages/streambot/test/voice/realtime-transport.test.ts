@@ -932,7 +932,6 @@ describe("local Realtime probe", () => {
 function createGatedFixture(routerEnabled: boolean) {
   const base = fixture();
   const featureGate: MediaFeatureGate = {
-    assistantV2: () => Promise.resolve(true),
     history: () => Promise.resolve(true),
     musicOverVoice: () => Promise.resolve(true),
     voiceDecisionsRouter: () => Promise.resolve(routerEnabled),

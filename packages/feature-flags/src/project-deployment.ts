@@ -1,8 +1,4 @@
-import {
-  flagDeploymentForSelector,
-  flagDeployments,
-  type FlagDeployment,
-} from "./deployments.ts";
+import { flagDeployments, type FlagDeployment } from "./deployments.ts";
 import type { FlagValue, SegmentRollout } from "./evaluate.ts";
 import {
   managedFlagInventory,
@@ -74,15 +70,4 @@ export function projectDeploymentById(
     throw new Error(`unknown flag deployment: ${id}`);
   }
   return projectDeploymentFlags(deployment, inventory);
-}
-
-export function deploymentForCatalog(
-  catalog: string,
-  stage: string,
-): FlagDeployment {
-  const deployment = flagDeploymentForSelector(catalog, stage);
-  if (deployment === undefined) {
-    throw new Error(`no flag deployment reads ${catalog} in stage ${stage}`);
-  }
-  return deployment;
 }

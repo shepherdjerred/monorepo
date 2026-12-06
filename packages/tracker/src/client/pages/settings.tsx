@@ -269,7 +269,6 @@ export function Settings({
               render: (l) => (
                 <Button
                   variant="danger"
-                  disabled={!bootstrap.writesEnabled}
                   aria-label={`Delete label ${l.name}`}
                   onClick={() => {
                     void deleteLabel(teamKey, l);
@@ -303,7 +302,7 @@ export function Settings({
           </Field>
           <FormActions
             submit="Create label"
-            pending={!bootstrap.writesEnabled || label.isPending}
+            pending={label.isPending}
             pendingLabel={label.isPending ? "Creating…" : "Create label"}
           />
         </form>
@@ -367,7 +366,7 @@ export function Settings({
           </Field>
           <FormActions
             submit="Create state"
-            pending={!bootstrap.writesEnabled || state.isPending}
+            pending={state.isPending}
             pendingLabel={state.isPending ? "Creating…" : "Create state"}
           />
         </form>
@@ -400,7 +399,6 @@ export function Settings({
               render: (p) =>
                 p.archivedAt === null ? (
                   <Button
-                    disabled={!bootstrap.writesEnabled}
                     aria-label={`Archive project ${p.name}`}
                     onClick={() => {
                       void archiveProject(p);
@@ -448,7 +446,7 @@ export function Settings({
           </Field>
           <FormActions
             submit="Create project"
-            pending={!bootstrap.writesEnabled || project.isPending}
+            pending={project.isPending}
             pendingLabel={project.isPending ? "Creating…" : "Create project"}
           />
         </form>

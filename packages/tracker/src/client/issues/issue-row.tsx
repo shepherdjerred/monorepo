@@ -31,7 +31,6 @@ export type RowOptions = {
   priorities: readonly PickerOption[];
   efforts: readonly PickerOption[];
   hidden: ReadonlySet<RowProperty>;
-  disabled: boolean;
 };
 
 type Placement = {
@@ -105,13 +104,11 @@ export function IssueRowItem({
       <RowPriority
         issue={issue}
         options={options.priorities}
-        disabled={options.disabled}
         onFocus={actions.focus}
       />
       <RowStatus
         issue={issue}
         options={options.states}
-        disabled={options.disabled}
         onFocus={actions.focus}
       />
       <RouterLink
@@ -150,18 +147,12 @@ export function IssueRowItem({
         total={issue.childCount}
       />
       {!hidden.has("labels") && (
-        <RowLabels
-          issue={issue}
-          disabled={options.disabled}
-          onFocus={actions.focus}
-          limit={2}
-        />
+        <RowLabels issue={issue} onFocus={actions.focus} limit={2} />
       )}
       {!hidden.has("effort") && issue.effort !== null && (
         <RowEffort
           issue={issue}
           options={options.efforts}
-          disabled={options.disabled}
           onFocus={actions.focus}
         />
       )}
@@ -186,7 +177,6 @@ export function IssueRowItem({
       {!hidden.has("due") && (
         <RowDue
           issue={issue}
-          disabled={options.disabled}
           onFocus={actions.focus}
           open={(anchor) => {
             pickDue([issue.identifier], anchor);
@@ -201,11 +191,7 @@ export function IssueRowItem({
         />
       )}
       {!hidden.has("assignee") && (
-        <RowAssignee
-          issue={issue}
-          disabled={options.disabled}
-          onFocus={actions.focus}
-        />
+        <RowAssignee issue={issue} onFocus={actions.focus} />
       )}
     </li>
   );

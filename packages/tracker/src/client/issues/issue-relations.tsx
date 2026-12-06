@@ -144,13 +144,7 @@ function relationWord(
     : relation.type;
 }
 
-export function IssueRelations({
-  issue,
-  disabled,
-}: {
-  issue: IssueDetailData;
-  disabled: boolean;
-}) {
+export function IssueRelations({ issue }: { issue: IssueDetailData }) {
   const [adding, setAdding] = useState(false);
   return (
     <Section
@@ -160,7 +154,6 @@ export function IssueRelations({
         : { count: issue.relations.length })}
       actions={
         <Button
-          disabled={disabled}
           onClick={() => {
             setAdding(true);
           }}
@@ -190,7 +183,7 @@ export function IssueRelations({
                 <IconButton
                   icon={Trash2}
                   label={`Remove relation to ${other.identifier}`}
-                  disabled={disabled || r.id.startsWith("optimistic-")}
+                  disabled={r.id.startsWith("optimistic-")}
                   onClick={() => {
                     void removeRelation(r);
                   }}

@@ -56,6 +56,12 @@ export function renderLaunchAgent(input: {
   <dict>
     <key>PATH</key>
     <string>${escapeXml(input.path)}</string>
+    <key>FEATURE_FLAGS_MODE</key>
+    <string>flags</string>
+    <key>FLAGS_URL</key>
+    <string>https://flags.tailnet-1a49.ts.net</string>
+    <key>FLAGS_DEPLOYMENT</key>
+    <string>justin/prod</string>
   </dict>
   <key>RunAtLoad</key>
   <true/>

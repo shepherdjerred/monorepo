@@ -5,6 +5,30 @@ import { loadConfig } from "#src/runtime/config.ts";
 import type { TrackerIssue } from "#src/domain/schemas.ts";
 import type { RuntimePaths } from "#src/runtime/paths.ts";
 
+const DEFAULT_FLAGS_URL = "https://flags.tailnet-1a49.ts.net";
+const DEFAULT_FLAGS_DEPLOYMENT = "justin/prod";
+
+function nonEmpty(value: string | undefined): string | undefined {
+  return value !== undefined && value.length > 0 ? value : undefined;
+}
+
+/**
+ * Live CLI and LaunchAgent runs read `justin/prod` from the tailnet Flags
+ * service unless an explicit override (such as `FEATURE_FLAGS_MODE=disabled`
+ * in unit tests) is supplied.
+ */
+export function justinFeatureFlagEnvironment(
+  environment: Readonly<Record<string, string | undefined>> = Bun.env,
+): Record<string, string | undefined> {
+  return {
+    ...environment,
+    FEATURE_FLAGS_MODE: nonEmpty(environment["FEATURE_FLAGS_MODE"]) ?? "flags",
+    FLAGS_URL: nonEmpty(environment["FLAGS_URL"]) ?? DEFAULT_FLAGS_URL,
+    FLAGS_DEPLOYMENT:
+      nonEmpty(environment["FLAGS_DEPLOYMENT"]) ?? DEFAULT_FLAGS_DEPLOYMENT,
+  };
+}
+
 /** Host-only policy: the coding container never loads the flag client. */
 export async function autonomyEnabled(
   issue: TrackerIssue,

@@ -195,14 +195,6 @@ describe("authenticated web playback", () => {
     expect(fixture.events).toHaveLength(0);
   });
 
-  test("disabled advanced controls cannot be invoked through the API", async () => {
-    fixture = webFixture();
-    await fixture.seed();
-    fixture.setAdvanced(false);
-    expect(await status(fixture.command({ action: "pause" }))).toBe(403);
-    expect(fixture.events).toHaveLength(0);
-  });
-
   test("subtitles expose opaque actual tracks and reject a picker after playback changes", async () => {
     fixture = webFixture();
     await fixture.seed();
