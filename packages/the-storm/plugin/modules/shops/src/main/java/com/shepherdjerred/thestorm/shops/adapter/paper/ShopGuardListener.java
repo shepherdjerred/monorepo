@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.shops.adapter.paper;
 import com.shepherdjerred.thestorm.shops.app.ChestShops;
 import com.shepherdjerred.thestorm.shops.app.ShopLocks;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
 import io.papermc.paper.event.entity.ItemTransportingEntityValidateTargetEvent;
@@ -67,7 +68,7 @@ final class ShopGuardListener implements Listener {
     if (shopsHere.isEmpty()) {
       return;
     }
-    refusal(event.getPlayer(), shopsHere, "container", false)
+    refusal(event.getPlayer(), shopsHere, false)
         .ifPresent(reason -> {
           event.setUseInteractedBlock(Event.Result.DENY);
           if (event.getHand() == EquipmentSlot.HAND) {
@@ -83,7 +84,7 @@ final class ShopGuardListener implements Listener {
     if (shopsHere.isEmpty() || !(event.getPlayer() instanceof Player player)) {
       return;
     }
-    refusal(player, shopsHere, "container", false)
+    refusal(player, shopsHere, false)
         .ifPresent(reason -> {
           event.setCancelled(true);
           player.sendMessage(Replies.error(reason));
@@ -98,7 +99,7 @@ final class ShopGuardListener implements Listener {
       return;
     }
     var player = event.getPlayer();
-    var refusal = refusal(player, shopsHere, "shop", true);
+    var refusal = refusal(player, shopsHere, true);
     if (refusal.isPresent()) {
       event.setCancelled(true);
       player.sendMessage(Replies.error(refusal.orElseThrow()));
@@ -115,7 +116,11 @@ final class ShopGuardListener implements Listener {
     shopsHere.forEach(shops::remove);
     event
         .getPlayer()
-        .sendMessage(Replies.info(shopsHere.size() == 1 ? "Shop removed." : "Shops removed."));
+        .sendMessage(
+            Replies.info(
+                shopsHere.size() == 1
+                    ? ShopsCopy.guardShopRemoved()
+                    : ShopsCopy.guardShopsRemoved()));
   }
 
   /** No one else may join a chest onto a shop chest: the double chest would open for them. */
@@ -129,7 +134,7 @@ final class ShopGuardListener implements Listener {
     var neighbors = blocks.shopsOnContainer(placed);
     if (!neighbors.isEmpty() && !mayOpen(player, neighbors)) {
       event.setCancelled(true);
-      player.sendMessage(Replies.error("That would reach into " + owners(neighbors) + "."));
+      player.sendMessage(Replies.error(ShopsCopy.guardDoubleChestBlocked(owners(neighbors))));
     }
   }
 
@@ -210,15 +215,18 @@ final class ShopGuardListener implements Listener {
   }
 
   /** Why {@code player} may not open or break these shops right now, if they may not. */
-  private Optional<String> refusal(
-      Player player, List<SignShop> shopsHere, String what, boolean breaking) {
+  private Optional<String> refusal(Player player, List<SignShop> shopsHere, boolean breaking) {
     if (isBusy(shopsHere)) {
-      return Optional.of("A trade with this shop is going through; try again.");
+      return Optional.of(ShopsCopy.guardTradeInProgress());
     }
     var allowed = breaking ? mayBreak(player, shopsHere) : mayOpen(player, shopsHere);
-    return allowed
-        ? Optional.empty()
-        : Optional.of("This " + what + " belongs to " + owners(shopsHere) + ".");
+    if (allowed) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        breaking
+            ? ShopsCopy.guardShopBelongsTo(owners(shopsHere))
+            : ShopsCopy.guardContainerBelongsTo(owners(shopsHere)));
   }
 
   /** Admins, the owner, or someone granted access to that name. */
@@ -259,10 +267,10 @@ final class ShopGuardListener implements Listener {
             switch (shop.owner()) {
               case ShopOwner.Player(_, var name) -> name;
               case ShopOwner.Town(_, var name) -> name;
-              case ShopOwner.Admin(_) -> "the server";
+              case ShopOwner.Admin(_) -> ShopsCopy.guardOwnerServer();
             })
         .distinct()
-        .reduce((a, b) -> a + " and " + b)
+        .reduce(ShopsCopy::guardOwnersJoin)
         .orElseThrow();
   }
 }

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.towns.domain.lock;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
 import java.time.Duration;
 import java.time.Instant;
@@ -94,7 +95,7 @@ public final class LockRules {
     return owned(player, lock)
         .flatMap(found ->
             found.options().sharedWithTown() == on
-                ? err(new LockProblem.Unchanged("town sharing", on))
+                ? err(new LockProblem.Unchanged(TownsCopy.explainLockSettingTownSharing(), on))
                 : Result.ok(found.withOptions(found.options().withShared(on))));
   }
 
@@ -104,7 +105,7 @@ public final class LockRules {
     return owned(player, lock)
         .flatMap(found ->
             found.options().redstone() == on
-                ? err(new LockProblem.Unchanged("redstone", on))
+                ? err(new LockProblem.Unchanged(TownsCopy.explainLockSettingRedstone(), on))
                 : Result.ok(found.withOptions(found.options().withRedstone(on))));
   }
 
@@ -149,7 +150,8 @@ public final class LockRules {
         .flatMap(found -> {
           var has = found.options().groups().contains(normalized);
           if (has == on) {
-            return err(new LockProblem.Unchanged("group " + normalized, on));
+            return err(
+                new LockProblem.Unchanged(TownsCopy.explainLockSettingGroup(normalized), on));
           }
           var next = new HashSet<>(found.options().groups());
           if (on) {
@@ -171,7 +173,7 @@ public final class LockRules {
         .flatMap(found -> {
           var has = found.options().towns().contains(town);
           if (has == on) {
-            return err(new LockProblem.Unchanged("town", on));
+            return err(new LockProblem.Unchanged(TownsCopy.explainLockSettingTown(), on));
           }
           var next = new HashSet<>(found.options().towns());
           if (on) {

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.app;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -119,18 +120,18 @@ public final class TownListings implements TownRead {
       Optional<com.shepherdjerred.thestorm.towns.domain.town.Town> town) {
     var holder =
         site.editors().isEmpty()
-            ? "Staff custody"
-            : String.join(
+            ? TownsCopy.townCustodyStaff()
+            : TownsCopy.townCustodyEditors(
+                String.join(
                     ", ",
                     site.editors().stream()
                         .map(
                             com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite.Editor
                                 ::name)
-                        .toList())
-                + " within proven footprint; staff in buffer";
+                        .toList()));
     return town.filter(com.shepherdjerred.thestorm.towns.domain.town.Town::historicalCustody)
             .isPresent()
-        ? "Mayor unassigned; " + holder
+        ? TownsCopy.townCustodyMayorUnassigned(holder)
         : holder;
   }
 

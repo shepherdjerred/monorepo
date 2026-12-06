@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
 import com.shepherdjerred.thestorm.towns.domain.protection.Denial;
 import com.shepherdjerred.thestorm.towns.domain.protection.DenialThrottle;
@@ -22,7 +23,7 @@ import org.bukkit.entity.Player;
 /** Towns messages in the house style, and denial notices rate-limited per player. */
 final class Notices {
 
-  static final String LABEL = "Towns";
+  static final String LABEL = TownsCopy.label();
 
   /** How often the same denial is repeated to a visitor and to an owner. */
   record Rates(DenialThrottle visitors, OwnerAlerts owners) {}
@@ -149,14 +150,14 @@ final class Notices {
     return error(
         switch (denial) {
           case Denial.ByTown(var townId, var action) ->
-              townName(townId) + " owns this land; you can't " + verb(action) + " here.";
+              TownsCopy.denialByTown(townName(townId), verb(action));
           case Denial.ByRegion(var region, var action) ->
-              region + " is protected; you can't " + verb(action) + " here.";
-          case Denial.NoPvp() -> "PvP is off here.";
-          case Denial.YourPvpIsOff() -> "Your PvP is off. Turn it on with /pvp on.";
-          case Denial.TheirPvpIsOff() -> "They have turned their PvP off.";
-          case Denial.NotYourPet() -> "That pet belongs to someone else.";
-          case Denial.Locked() -> "That is locked.";
+              TownsCopy.denialByRegion(region, verb(action));
+          case Denial.NoPvp() -> TownsCopy.denialNoPvp();
+          case Denial.YourPvpIsOff() -> TownsCopy.denialYourPvpOff();
+          case Denial.TheirPvpIsOff() -> TownsCopy.denialTheirPvpOff();
+          case Denial.NotYourPet() -> TownsCopy.denialNotYourPet();
+          case Denial.Locked() -> TownsCopy.denialLocked();
         });
   }
 
@@ -169,16 +170,16 @@ final class Notices {
 
   static String verb(Action action) {
     return switch (action) {
-      case BUILD -> "build";
-      case BREAK -> "break things";
-      case INTERACT, INTERACT_ENTITY -> "use that";
-      case OPEN_CONTAINER -> "open that";
-      case USE_REDSTONE -> "change redstone";
-      case DAMAGE_ENTITY -> "hurt that";
-      case PLACE_ENTITY -> "place that";
-      case ATTACK_PLAYER -> "fight";
-      case TELEPORT_INTO -> "teleport in";
-      case SET_HOME -> "set a home";
+      case BUILD -> TownsCopy.denialVerbBuild();
+      case BREAK -> TownsCopy.denialVerbBreak();
+      case INTERACT, INTERACT_ENTITY -> TownsCopy.denialVerbInteract();
+      case OPEN_CONTAINER -> TownsCopy.denialVerbOpenContainer();
+      case USE_REDSTONE -> TownsCopy.denialVerbUseRedstone();
+      case DAMAGE_ENTITY -> TownsCopy.denialVerbDamageEntity();
+      case PLACE_ENTITY -> TownsCopy.denialVerbPlaceEntity();
+      case ATTACK_PLAYER -> TownsCopy.denialVerbAttackPlayer();
+      case TELEPORT_INTO -> TownsCopy.denialVerbTeleportInto();
+      case SET_HOME -> TownsCopy.denialVerbSetHome();
     };
   }
 }

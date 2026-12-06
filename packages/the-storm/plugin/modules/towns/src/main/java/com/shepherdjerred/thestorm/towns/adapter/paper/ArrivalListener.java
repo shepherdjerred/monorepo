@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
@@ -44,13 +45,12 @@ final class ArrivalListener implements Listener {
       var safe = nearestWilderness(player, at);
       if (safe.isPresent()) {
         if (player.teleport(safe.get())) {
-          player.sendMessage(
-              Notices.info("You may not stay where you logged out, so you were moved."));
+          player.sendMessage(Notices.info(TownsCopy.denialArrivalMoved()));
         } else {
-          player.kick(Component.text("Could not move you out of protected land."));
+          player.kick(Component.text(TownsCopy.denialArrivalKickMoveFailed()));
         }
       } else {
-        player.kick(Component.text("No loaded, permitted arrival location is available."));
+        player.kick(Component.text(TownsCopy.denialArrivalKickNoLocation()));
       }
     }
   }
@@ -64,7 +64,7 @@ final class ArrivalListener implements Listener {
       if (safe.isPresent()) {
         event.setRespawnLocation(safe.get());
       } else {
-        player.kick(Component.text("No loaded, permitted respawn location is available."));
+        player.kick(Component.text(TownsCopy.denialArrivalKickNoRespawn()));
       }
     }
   }

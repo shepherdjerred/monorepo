@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.Receipt;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.towns.app.LockService;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
@@ -53,11 +54,6 @@ final class LockFee {
     }
     var block = outcome.lock().blocks().iterator().next();
     bill.service().unlock(block, true);
-    bill.player()
-        .sendMessage(
-            Notices.error(
-                "You cannot afford the "
-                    + outcome.cost()
-                    + " crystal lock cost, so the lock was removed."));
+    bill.player().sendMessage(Notices.error(TownsCopy.lockFeeUnaffordable(outcome.cost())));
   }
 }

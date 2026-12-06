@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.PvpService;
 import com.shepherdjerred.thestorm.towns.domain.Explanations;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.pvp.PvpProblem;
 import com.shepherdjerred.thestorm.towns.domain.pvp.PvpSetting;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -28,7 +29,7 @@ final class PvpCommands {
   }
 
   void register(Commands commands) {
-    commands.register(root(), "Turns your own PvP on or off, or shows it");
+    commands.register(root(), TownsCopy.commandPvpDescription());
   }
 
   private LiteralCommandNode<CommandSourceStack> root() {
@@ -50,12 +51,14 @@ final class PvpCommands {
     var on = pvp.pvpOn(player.getUniqueId());
     var next = pvp.nextChange(player.getUniqueId());
     var when =
-        next.map(at ->
-                "You can change it again in "
-                    + Explanations.wait(Duration.between(pvp.now(), at))
-                    + ".")
-            .orElseGet(() -> "You can change it now with /pvp " + (on ? "off" : "on") + ".");
-    player.sendMessage(Notices.info("Your PvP is " + (on ? "on" : "off") + ". " + when));
+        next.map(at -> TownsCopy.pvpStatusWait(Explanations.wait(Duration.between(pvp.now(), at))))
+            .orElseGet(() ->
+                TownsCopy.pvpStatusNow(
+                    on ? TownsCopy.commonStateOff() : TownsCopy.commonStateOn()));
+    player.sendMessage(
+        Notices.info(
+            TownsCopy.pvpStatus(
+                on ? TownsCopy.commonStateOn() : TownsCopy.commonStateOff(), when)));
   }
 
   void set(Player player, boolean on) {
@@ -65,10 +68,7 @@ final class PvpCommands {
           runtime.whenSaved(
               player,
               change.saved(),
-              Notices.success(
-                  on
-                      ? "Your PvP is on: you can fight other players where PvP is allowed."
-                      : "Your PvP is off: no player can hurt you, and you can't hurt them."));
+              Notices.success(on ? TownsCopy.pvpEnabled() : TownsCopy.pvpDisabled()));
       case Result.Err<Change<PvpSetting>, PvpProblem>(var problem) ->
           player.sendMessage(Notices.error(Explanations.explain(problem, pvp.now())));
     }

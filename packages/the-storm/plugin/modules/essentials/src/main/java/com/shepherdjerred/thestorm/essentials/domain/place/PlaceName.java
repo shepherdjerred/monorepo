@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.essentials.domain.place;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -27,8 +28,7 @@ public record PlaceName(String value) implements Comparable<PlaceName> {
   public static Result<PlaceName, String> parse(String input) {
     var normalized = input.strip().toLowerCase(Locale.ROOT);
     if (!VALID.matcher(normalized).matches()) {
-      return Result.err(
-          "Names are 1-" + MAX_LENGTH + " letters, digits, _ or -; '" + input + "' is not valid");
+      return Result.err(EssentialsCopy.placeNameInvalid(MAX_LENGTH, input));
     }
     return Result.ok(new PlaceName(normalized));
   }

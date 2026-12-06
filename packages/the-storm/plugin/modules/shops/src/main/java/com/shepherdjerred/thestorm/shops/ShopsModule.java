@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.shops.adapter.paper.ShopsPaper;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
 import com.shepherdjerred.thestorm.shops.app.ShutdownDrain;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.config.ShopsConfig;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
 import java.time.Duration;
@@ -127,7 +128,7 @@ public final class ShopsModule implements StormModule {
   private static void closeInterrupted(
       ModuleContext context, ShopRegistry registry, List<Long> ids) {
     for (var id : ids) {
-      registry.retainClosure(id, "historical import needs staff reconciliation");
+      registry.retainClosure(id, ShopsCopy.closedHistoricalInterrupted());
       context.logger().error("Historical shop {} has an interrupted import; it remains closed", id);
     }
   }

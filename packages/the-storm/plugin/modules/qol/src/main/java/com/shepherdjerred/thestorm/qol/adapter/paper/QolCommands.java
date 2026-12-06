@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.shepherdjerred.thestorm.qol.app.GraveRegistry;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.grave.GravePolicy;
 import com.shepherdjerred.thestorm.qol.domain.grave.GravePolicy.Status;
 import com.shepherdjerred.thestorm.qol.domain.text.DurationText;
@@ -30,32 +31,32 @@ final class QolCommands {
             .requires(source -> source.getSender().hasPermission(QolPermissions.GRAVES))
             .executes(context -> asPlayer(context, this::listGraves))
             .build(),
-        "List your graves and where they are");
+        QolCopy.gravesCommandDescription());
   }
 
   private void listGraves(Player player) {
     if (!graves.isLoaded()) {
-      Say.error(player, Say.GRAVES, "Graves are still loading; try again in a moment.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorLoading());
       return;
     }
     var owned = graves.ownedBy(player.getUniqueId());
     if (owned.isEmpty()) {
-      Say.info(player, Say.GRAVES, "You have no graves.");
+      Say.info(player, Say.GRAVES, QolCopy.gravesInfoNone());
       return;
     }
-    Say.info(player, Say.GRAVES, "Your graves:");
+    Say.info(player, Say.GRAVES, QolCopy.gravesInfoListHeader());
     var now = runtime.time().instant();
     var number = 1;
     for (var grave : owned) {
       var state =
           switch (policy.status(grave, now)) {
             case Status.Locked(var remaining) ->
-                "only you can open it for " + DurationText.of(remaining);
-            case Status.Open(var remaining) ->
-                "anyone can open it; it breaks open in " + DurationText.of(remaining);
-            case Status.Expired() -> "it breaks open when someone is next nearby";
+                QolCopy.gravesStatusLockedSelf(DurationText.of(remaining));
+            case Status.Open(var remaining) -> QolCopy.gravesStatusOpen(DurationText.of(remaining));
+            case Status.Expired() -> QolCopy.gravesStatusExpiredNearby();
           };
-      Say.info(player, Say.GRAVES, number + ". " + grave.pos().describe() + ": " + state);
+      Say.info(
+          player, Say.GRAVES, QolCopy.gravesInfoListEntry(number, grave.pos().describe(), state));
       number++;
     }
   }
@@ -65,7 +66,7 @@ final class QolCommands {
       action.accept(player);
       return Command.SINGLE_SUCCESS;
     }
-    Say.error(context.getSource().getSender(), Say.STORM, "Only players can do that.");
+    Say.error(context.getSource().getSender(), Say.STORM, QolCopy.commandPlayersOnly());
     return 0;
   }
 }

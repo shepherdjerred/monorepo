@@ -6,6 +6,7 @@ import static io.papermc.paper.command.brigadier.Commands.argument;
 import static io.papermc.paper.command.brigadier.Commands.literal;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent;
 import java.util.Optional;
@@ -47,7 +48,7 @@ final class MaintenanceCommands implements Listener {
                         return change(context.getSource().getSender(), action, requested);
                       })));
     }
-    commands.register(command.build(), "Console-only empty-server maintenance admission");
+    commands.register(command.build(), EssentialsCopy.adminCommandMaintenanceDescription());
   }
 
   private int change(CommandSender sender, String action, String requested) {
@@ -79,8 +80,7 @@ final class MaintenanceCommands implements Listener {
   @EventHandler(priority = EventPriority.HIGHEST)
   void onLogin(PlayerConnectionValidateLoginEvent event) {
     if (owner.isPresent()) {
-      event.kickMessage(
-          Component.text("The Storm is undergoing maintenance. Please try again shortly."));
+      event.kickMessage(Component.text(EssentialsCopy.maintenanceKick()));
     }
   }
 }

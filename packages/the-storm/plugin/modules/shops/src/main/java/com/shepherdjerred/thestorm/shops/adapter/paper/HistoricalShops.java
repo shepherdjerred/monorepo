@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog.Entry;
 import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStore;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
@@ -38,7 +39,7 @@ import org.slf4j.Logger;
 
 /** Explicitly converts reviewed legacy signs; an incomplete conversion stays closed to trades. */
 final class HistoricalShops implements Listener {
-  private static final String IMPORTING = "historical import in progress";
+  private static final String IMPORTING = ShopsCopy.closedHistoricalImporting();
   private final Server server;
   private final Plugin plugin;
   private final ShopRegistry registry;
@@ -237,7 +238,7 @@ final class HistoricalShops implements Listener {
         && receipt == shop.id()
         && shop.container().filter(ShopBlocks.pos(chest)::equals).isPresent()
         && (blocks.shopAtSign(sign).isEmpty() || !stock.wasStocked(chest, entry.id()))) {
-      registry.retainClosure(shop.id(), "historical shop world data needs staff reconciliation");
+      registry.retainClosure(shop.id(), ShopsCopy.closedHistoricalWorldData());
       logger.error("Historical shop {} has incomplete saved world data", entry.id());
     }
   }
@@ -276,7 +277,7 @@ final class HistoricalShops implements Listener {
     var chest = pending.chest();
     var problem = importProblem(entry, sign, chest, ItemTemplates.item(entry.item()));
     if (problem != null) {
-      registry.retainClosure(shop.id(), "historical import needs reconciliation");
+      registry.retainClosure(shop.id(), ShopsCopy.closedHistoricalReconciliation());
       throw new IllegalStateException(
           "Historical shop changed during import: " + entry.id() + ": " + problem);
     }
@@ -296,7 +297,7 @@ final class HistoricalShops implements Listener {
       return deferStock(entry, shop, stocked);
     if (stocked != HistoricalStock.Result.STOCKED
         && stocked != HistoricalStock.Result.ALREADY_STOCKED) {
-      registry.close(shop.id(), "historical stock needs reconciliation");
+      registry.close(shop.id(), ShopsCopy.closedHistoricalStock());
       throw new IllegalStateException("Historical stock failed for " + entry.id() + ": " + stocked);
     }
     blocks.rewrite(sign, shop, shop.lines("Admin Shop"));

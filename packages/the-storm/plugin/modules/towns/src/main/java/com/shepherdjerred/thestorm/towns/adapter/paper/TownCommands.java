@@ -20,6 +20,7 @@ import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.app.Treasury;
 import com.shepherdjerred.thestorm.towns.domain.Explanations;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimProblem;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
@@ -82,8 +83,7 @@ final class TownCommands {
               (ok, failure) -> {
                 if (failure != null) {
                   logger.error("Saving a towns change failed; it was undone", failure);
-                  player.sendMessage(
-                      Notices.error("That could not be saved, so it was undone. Try again."));
+                  player.sendMessage(Notices.error(TownsCopy.commonSaveFailed()));
                   return;
                 }
                 player.sendMessage(success);
@@ -134,9 +134,9 @@ final class TownCommands {
   }
 
   void register(Commands commands) {
-    commands.register(town(), "Founds, runs, shows or deletes your town");
-    commands.register(claim(), "Claims the chunk you stand in for your town");
-    commands.register(unclaim(), "Gives up the chunk you stand in");
+    commands.register(town(), TownsCopy.commandTownDescription());
+    commands.register(claim(), TownsCopy.commandClaimDescription());
+    commands.register(unclaim(), TownsCopy.commandUnclaimDescription());
   }
 
   private LiteralCommandNode<CommandSourceStack> town() {
@@ -191,33 +191,21 @@ final class TownCommands {
     var sender = context.getSource().getSender();
     var pages = Math.max(1, (listing.total() + 24) / 25);
     if (page > pages) {
-      sender.sendMessage(Notices.error("Choose a town list page from 1 to " + pages + "."));
+      sender.sendMessage(Notices.error(TownsCopy.townListBadPage(pages)));
       return Command.SINGLE_SUCCESS;
     }
-    sender.sendMessage(
-        Notices.info(
-            "Towns and historic sites: page "
-                + page
-                + " of "
-                + pages
-                + " ("
-                + listing.total()
-                + " total)"));
+    sender.sendMessage(Notices.info(TownsCopy.townListHeader(page, pages, listing.total())));
     listing
         .towns()
         .forEach(town ->
             sender.sendMessage(
                 Notices.info(
-                    town.name()
-                        + " ["
-                        + town.kind()
-                        + "] — "
-                        + town.members()
-                        + " members, "
-                        + town.claims()
-                        + " claims, "
-                        + town.protectedChunks()
-                        + " permanently protected chunks")));
+                    TownsCopy.townListEntry(
+                        town.name(),
+                        town.kind(),
+                        town.members(),
+                        town.claims(),
+                        town.protectedChunks()))));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -227,20 +215,15 @@ final class TownCommands {
         .info(name)
         .ifPresentOrElse(
             town -> {
-              sender.sendMessage(Notices.info(town.name() + " [" + town.kind() + "]"));
+              sender.sendMessage(Notices.info(TownsCopy.townInfoHeader(town.name(), town.kind())));
               sender.sendMessage(
                   Notices.info(
-                      town.members()
-                          + " members; "
-                          + town.claims()
-                          + " claims; "
-                          + town.protectedChunks()
-                          + " permanently protected chunks"));
+                      TownsCopy.townInfoCounts(
+                          town.members(), town.claims(), town.protectedChunks())));
               sender.sendMessage(Notices.info(town.custody()));
               sender.sendMessage(Notices.info(town.boundaries()));
             },
-            () ->
-                sender.sendMessage(Notices.error("No town or historic site named " + name + ".")));
+            () -> sender.sendMessage(Notices.error(TownsCopy.townInfoNotFound(name))));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -296,15 +279,11 @@ final class TownCommands {
   private void showTown(Player player) {
     var town = state.townOf(player.getUniqueId());
     if (town.isEmpty()) {
-      player.sendMessage(
-          Notices.info("You are not in a town. A camp is the usual start: /camp help."));
+      player.sendMessage(Notices.info(TownsCopy.townShowNone()));
       return;
     }
     if (town.get().isCamp()) {
-      player.sendMessage(
-          Notices.info(
-              "You have a camp. /camp shows it. At Governor I, /camp graduate <name> makes it a"
-                  + " town."));
+      player.sendMessage(Notices.info(TownsCopy.townShowCamp()));
       return;
     }
     parts.members().info(player, town.get());
@@ -313,20 +292,12 @@ final class TownCommands {
   /** Founds a town; needs Governor I. */
   void found(Player player, String name) {
     if (!player.hasPermission(Track.GOVERNOR.permission(1))) {
-      player.sendMessage(
-          Notices.error(
-              "Founding a town takes Governor I. A camp is the usual start: /camp help. Train"
-                  + " Governor with the trainer or /perks, then /camp graduate <name>."));
+      player.sendMessage(Notices.error(TownsCopy.townFoundNeedsGovernor()));
       return;
     }
     var level = parts.levels().of(player);
     var result = towns.found(player.getUniqueId(), name, level);
-    onTown(
-        player,
-        result,
-        town ->
-            Notices.success(
-                "Founded " + town.name() + ". Stand in a chunk and type /claim to claim it."));
+    onTown(player, result, town -> Notices.success(TownsCopy.townFounded(town.name())));
     if (result instanceof Result.Ok<Change<Town>, List<TownProblem>>(var change))
       parts.runtime().measured(player, change.saved(), ProductAnalytics.Action.TOWN_CREATED);
   }
@@ -341,7 +312,7 @@ final class TownCommands {
             .whenComplete((result, failure) -> {
               if (failure != null) {
                 parts.runtime().logger().error("Deleting a town failed", failure);
-                player.sendMessage(Notices.error("The town could not be deleted; try again."));
+                player.sendMessage(Notices.error(TownsCopy.townDeleteFailed()));
                 return;
               }
               switch (result) {
@@ -361,17 +332,14 @@ final class TownCommands {
                                   player.sendMessage(
                                       Notices.error(
                                           payoutPending(saveFailure)
-                                              ? "The town was deleted, but its treasury payout is pending recovery."
-                                              : "The town could not be saved, so it was kept. Try again."));
+                                              ? TownsCopy.townDeletePayoutPending()
+                                              : TownsCopy.townDeleteSaveFailed()));
                                   return;
                                 }
                                 player.sendMessage(
                                     Notices.success(
-                                        "Deleted "
-                                            + change.value().name()
-                                            + " and released its "
-                                            + claims.orElse(0)
-                                            + " chunk(s). Its treasury is yours."));
+                                        TownsCopy.townDeleted(
+                                            change.value().name(), claims.orElse(0))));
                               },
                               parts.runtime().scheduler().mainThread());
                 }
@@ -394,9 +362,7 @@ final class TownCommands {
     onClaim(
         player,
         result,
-        claim ->
-            Notices.success(
-                "Claimed chunk " + chunk.x() + ", " + chunk.z() + " for " + nameOf(claim) + "."));
+        claim -> Notices.success(TownsCopy.claimClaimed(chunk.x(), chunk.z(), nameOf(claim))));
     if (result instanceof Result.Ok<Change<Claim>, List<ClaimProblem>>(var change))
       parts.runtime().measured(player, change.saved(), ProductAnalytics.Action.LAND_CLAIMED);
   }
@@ -406,14 +372,7 @@ final class TownCommands {
     onClaim(
         player,
         towns.personal(player.getUniqueId(), chunk),
-        claim ->
-            Notices.success(
-                "Chunk "
-                    + chunk.x()
-                    + ", "
-                    + chunk.z()
-                    + " is yours. Other camp members cannot build or open containers there."
-                    + " /claim shared opens it again."));
+        claim -> Notices.success(TownsCopy.claimPersonal(chunk.x(), chunk.z())));
   }
 
   private void sharedHere(Player player) {
@@ -421,9 +380,7 @@ final class TownCommands {
     onClaim(
         player,
         towns.shared(player.getUniqueId(), chunk),
-        claim ->
-            Notices.success(
-                "Chunk " + chunk.x() + ", " + chunk.z() + " is shared with your camp again."));
+        claim -> Notices.success(TownsCopy.claimShared(chunk.x(), chunk.z())));
   }
 
   private void unclaimHere(Player player) {
@@ -431,7 +388,7 @@ final class TownCommands {
     onClaim(
         player,
         towns.unclaim(player.getUniqueId(), chunk),
-        claim -> Notices.success("Released chunk " + chunk.x() + ", " + chunk.z() + "."));
+        claim -> Notices.success(TownsCopy.claimUnclaimed(chunk.x(), chunk.z())));
   }
 
   private void setFlag(Player player, String flagName, boolean on) {
@@ -442,12 +399,11 @@ final class TownCommands {
     if (flag.isEmpty()) {
       player.sendMessage(
           Notices.error(
-              "Unknown flag "
-                  + flagName
-                  + ". Flags: "
-                  + String.join(
-                      ", ", Arrays.stream(ClaimFlag.values()).map(Explanations::flagName).toList())
-                  + "."));
+              TownsCopy.claimUnknownFlag(
+                  flagName,
+                  String.join(
+                      ", ",
+                      Arrays.stream(ClaimFlag.values()).map(Explanations::flagName).toList()))));
       return;
     }
     onClaim(
@@ -455,12 +411,10 @@ final class TownCommands {
         towns.setFlag(player.getUniqueId(), chunkOf(player), flag.get(), on),
         claim ->
             Notices.success(
-                Explanations.flagName(flag.get())
-                    + " is now "
-                    + (on ? "on" : "off")
-                    + " here. "
-                    + Explanations.describe(claim.flags())
-                    + "."));
+                TownsCopy.claimFlagSet(
+                    Explanations.flagName(flag.get()),
+                    on ? TownsCopy.commonStateOn() : TownsCopy.commonStateOff(),
+                    Explanations.describe(claim.flags()))));
   }
 
   /** Trusts (or stops trusting) the named player on the chunk {@code player} stands in. */
@@ -479,10 +433,8 @@ final class TownCommands {
                     claim ->
                         Notices.success(
                             on
-                                ? target.name()
-                                    + " may now build, open containers and use switches on this"
-                                    + " chunk."
-                                : target.name() + " is no longer trusted on this chunk.")));
+                                ? TownsCopy.claimTrusted(target.name())
+                                : TownsCopy.claimUntrusted(target.name()))));
   }
 
   private void describeHere(Player player) {
@@ -498,30 +450,19 @@ final class TownCommands {
 
   private String describe(Land land) {
     return switch (land) {
-      case Land.HeritageLand(var site, _, _) ->
-          "This is "
-              + site.name()
-              + ", permanently protected historic land. "
-              + "Boundaries were reconstructed from the archive; only proven owners may edit their footprint.";
-      case Land.Wilderness _ -> "This is wilderness; anyone may build here.";
-      case Land.WorkLand(var region) -> "This area is reserved for " + region.name() + ".";
+      case Land.HeritageLand(var site, _, _) -> TownsCopy.claimDescribeHeritage(site.name());
+      case Land.Wilderness _ -> TownsCopy.claimDescribeWilderness();
+      case Land.WorkLand(var region) -> TownsCopy.claimDescribeWork(region.name());
       case Land.TownLand(var claim) ->
-          "This chunk belongs to "
-              + nameOf(claim)
-              + ". Flags: "
-              + Explanations.describe(claim.flags())
-              + "."
-              + (claim.trusted().isEmpty()
+          TownsCopy.claimDescribeTown(
+              nameOf(claim),
+              Explanations.describe(claim.flags()),
+              claim.trusted().isEmpty()
                   ? ""
-                  : " " + claim.trusted().size() + " outsider(s) are trusted here.");
-      case Land.RegionLand(var region) ->
-          "This is " + region.name() + ", an admin region; it cannot be claimed.";
+                  : TownsCopy.claimDescribeTownTrusted(claim.trusted().size()));
+      case Land.RegionLand(var region) -> TownsCopy.claimDescribeRegion(region.name());
       case Land.ParcelLand(var parcel) ->
-          "This is "
-              + parcel.definition().name()
-              + ", a preserved holding ("
-              + parcel.phase()
-              + ").";
+          TownsCopy.claimDescribeParcel(parcel.definition().name(), parcel.phase());
     };
   }
 
@@ -567,7 +508,7 @@ final class TownCommands {
     if (context.getSource().getSender() instanceof Player player) {
       action.accept(player);
     } else {
-      context.getSource().getSender().sendMessage(Notices.error("Only players can do that."));
+      context.getSource().getSender().sendMessage(Notices.error(TownsCopy.commonPlayersOnly()));
     }
     return Command.SINGLE_SUCCESS;
   }

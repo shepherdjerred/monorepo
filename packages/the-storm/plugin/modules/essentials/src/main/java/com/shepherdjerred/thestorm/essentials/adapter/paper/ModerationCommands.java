@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
 import com.shepherdjerred.thestorm.essentials.app.PlayerDirectory;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.Actor;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.AuditEntry;
 import com.shepherdjerred.thestorm.essentials.domain.moderation.Ban;
@@ -43,7 +44,7 @@ import org.bukkit.entity.Player;
  */
 final class ModerationCommands {
 
-  private static final String NO_REASON = "No reason given";
+  private static final String NO_REASON = EssentialsCopy.adminModerationNoReason();
   private static final String PLAYER = "player";
   private static final String REASON = "reason";
   private static final int HISTORY_LIMIT = 10;
@@ -81,7 +82,7 @@ final class ModerationCommands {
                         argument(REASON, greedyString())
                             .executes(context -> kick(context, Cmd.string(context, REASON)))))
             .build(),
-        "Kick a player");
+        EssentialsCopy.adminModerationCommandKick());
     commands.register(
         literal("ban")
             .requires(Cmd.permission(EssentialsPermissions.BAN))
@@ -94,7 +95,7 @@ final class ModerationCommands {
                             .executes(context ->
                                 ban(context, Optional.empty(), Cmd.string(context, REASON)))))
             .build(),
-        "Ban a player permanently");
+        EssentialsCopy.adminModerationCommandBan());
     commands.register(
         literal("tempban")
             .requires(Cmd.permission(EssentialsPermissions.BAN))
@@ -109,24 +110,25 @@ final class ModerationCommands {
                                     .executes(
                                         context -> tempban(context, Cmd.string(context, REASON))))))
             .build(),
-        "Ban a player for a while, for example /tempban name 3d griefing");
+        EssentialsCopy.adminModerationCommandTempban());
     registerListings(commands);
   }
 
   private void registerListings(Commands commands) {
-    commands.register(unban().build(), "Lift a ban", List.of("pardon"));
+    commands.register(
+        unban().build(), EssentialsCopy.adminModerationCommandUnban(), List.of("pardon"));
     commands.register(
         literal("banlist")
             .requires(Cmd.permission(EssentialsPermissions.BAN))
             .executes(this::banlist)
             .build(),
-        "List the bans in force");
+        EssentialsCopy.adminModerationCommandBanlist());
     commands.register(
         literal("history")
             .requires(Cmd.permission(EssentialsPermissions.HISTORY))
             .then(argument(PLAYER, word()).suggests(knownPlayers()).executes(this::history))
             .build(),
-        "Show a player's moderation history");
+        EssentialsCopy.adminModerationCommandHistory());
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> unban() {
@@ -149,7 +151,7 @@ final class ModerationCommands {
     var name = Cmd.string(context, PLAYER);
     var player = online(name);
     if (player.isEmpty()) {
-      Say.error(sender, Say.MODERATION, name + " is not online.");
+      Say.error(sender, Say.MODERATION, EssentialsCopy.adminModerationPlayerNotOnline(name));
       return 0;
     }
     var target = player.orElseThrow();
@@ -168,9 +170,10 @@ final class ModerationCommands {
         "recording a kick",
         done -> {
           target.kick(BanMessages.kicked(reason));
-          staff(sender.getName() + " kicked " + targetName + ": " + reason);
+          staff(
+              EssentialsCopy.adminModerationKickedBroadcast(sender.getName(), targetName, reason));
         },
-        failure -> writeFailed(sender, "The kick was NOT recorded and did not happen"));
+        failure -> writeFailed(sender, EssentialsCopy.adminModerationKickNotRecorded()));
     return Cmd.OK;
   }
 
@@ -195,7 +198,10 @@ final class ModerationCommands {
                   actor(sender),
                   new AuditEntry.Term(length, reason, now));
           var ban = new Ban(reason, entry.actor(), now, entry.expiresAt());
-          var term = length.map(l -> " for " + DurationText.format(l)).orElse(" permanently");
+          var term =
+              length
+                  .map(l -> EssentialsCopy.adminModerationBanTermTemporary(DurationText.format(l)))
+                  .orElseGet(EssentialsCopy::adminModerationBanTermPermanent);
           runtime.onMain(
               moderation.record(entry),
               "recording a ban",
@@ -204,9 +210,11 @@ final class ModerationCommands {
                 if (player != null) {
                   player.kick(BanMessages.banned(ban, runtime.time().instant()));
                 }
-                staff(sender.getName() + " banned " + found.name() + term + ": " + reason);
+                staff(
+                    EssentialsCopy.adminModerationBannedBroadcast(
+                        sender.getName(), found.name(), term, reason));
               },
-              failure -> writeFailed(sender, "The ban was NOT recorded and is not in force"));
+              failure -> writeFailed(sender, EssentialsCopy.adminModerationBanNotRecorded()));
         });
     return Cmd.OK;
   }
@@ -235,7 +243,10 @@ final class ModerationCommands {
                 "checking a ban",
                 ban -> {
                   if (ban.isEmpty()) {
-                    Say.error(sender, Say.MODERATION, found.name() + " is not banned.");
+                    Say.error(
+                        sender,
+                        Say.MODERATION,
+                        EssentialsCopy.adminModerationNotBanned(found.name()));
                     return;
                   }
                   var entry =
@@ -247,10 +258,14 @@ final class ModerationCommands {
                   runtime.onMain(
                       moderation.record(entry),
                       "recording an unban",
-                      done -> staff(sender.getName() + " unbanned " + found.name() + ": " + reason),
-                      failure -> writeFailed(sender, "The unban was NOT recorded; the ban stays"));
+                      done ->
+                          staff(
+                              EssentialsCopy.adminModerationUnbannedBroadcast(
+                                  sender.getName(), found.name(), reason)),
+                      failure ->
+                          writeFailed(sender, EssentialsCopy.adminModerationUnbanNotRecorded()));
                 },
-                failure -> writeFailed(sender, "Could not read the ban list")));
+                failure -> writeFailed(sender, EssentialsCopy.adminModerationBanlistReadFailed())));
     return Cmd.OK;
   }
 
@@ -261,30 +276,27 @@ final class ModerationCommands {
         "listing bans",
         bans -> {
           if (bans.isEmpty()) {
-            Say.info(sender, Say.MODERATION, "Nobody is banned.");
+            Say.info(sender, Say.MODERATION, EssentialsCopy.adminModerationBanlistEmpty());
             return;
           }
-          Say.info(sender, Say.MODERATION, bans.size() + " bans in force, newest first:");
+          Say.info(
+              sender, Say.MODERATION, EssentialsCopy.adminModerationBanlistHeader(bans.size()));
           var now = runtime.time().instant();
           for (var active : bans) {
             var ban = active.ban();
             var ends =
                 ban.remaining(now)
-                    .map(left -> "ends in " + DurationText.format(left))
-                    .orElse("permanent");
+                    .map(left ->
+                        EssentialsCopy.adminModerationBanlistEndsIn(DurationText.format(left)))
+                    .orElseGet(EssentialsCopy::adminModerationBanlistPermanent);
             Say.info(
                 sender,
                 Say.MODERATION,
-                nameOf(active.player())
-                    + " ("
-                    + ends
-                    + ", by "
-                    + ban.actor().name()
-                    + "): "
-                    + ban.reason());
+                EssentialsCopy.adminModerationBanlistEntry(
+                    nameOf(active.player()), ends, ban.actor().name(), ban.reason()));
           }
         },
-        failure -> writeFailed(sender, "Could not read the ban list"));
+        failure -> writeFailed(sender, EssentialsCopy.adminModerationBanlistReadFailed()));
     return Cmd.OK;
   }
 
@@ -298,7 +310,7 @@ final class ModerationCommands {
                 moderation.history(found.uuid(), HISTORY_LIMIT),
                 "loading moderation history",
                 entries -> showHistory(sender, found.name(), entries),
-                failure -> writeFailed(sender, "Could not read the moderation log")));
+                failure -> writeFailed(sender, EssentialsCopy.adminModerationHistoryReadFailed())));
     return Cmd.OK;
   }
 
@@ -307,29 +319,31 @@ final class ModerationCommands {
         players.loaded(),
         "loading known players",
         ready -> resolve(sender, input).ifPresent(action),
-        failure -> writeFailed(sender, "Could not load known players"));
+        failure -> writeFailed(sender, EssentialsCopy.adminModerationPlayersLoadFailed()));
   }
 
   private void showHistory(CommandSender sender, String name, List<AuditEntry> entries) {
     if (entries.isEmpty()) {
-      Say.info(sender, Say.MODERATION, name + " has a clean record.");
+      Say.info(sender, Say.MODERATION, EssentialsCopy.adminModerationHistoryClean(name));
       return;
     }
     Say.info(
-        sender, Say.MODERATION, name + "'s last " + entries.size() + " actions, newest first:");
+        sender, Say.MODERATION, EssentialsCopy.adminModerationHistoryHeader(name, entries.size()));
     for (var entry : entries) {
-      var until = entry.expiresAt().map(end -> " (until " + WHEN.format(end) + ")").orElse("");
+      var until =
+          entry
+              .expiresAt()
+              .map(end -> EssentialsCopy.adminModerationHistoryUntil(WHEN.format(end)))
+              .orElse("");
       Say.info(
           sender,
           Say.MODERATION,
-          WHEN.format(entry.at())
-              + " "
-              + entry.action().id()
-              + " by "
-              + entry.actor().name()
-              + until
-              + ": "
-              + entry.reason());
+          EssentialsCopy.adminModerationHistoryEntry(
+              WHEN.format(entry.at()),
+              entry.action().id(),
+              entry.actor().name(),
+              until,
+              entry.reason()));
     }
   }
 
@@ -354,7 +368,7 @@ final class ModerationCommands {
     }
     var known = players.find(input);
     if (known.isEmpty()) {
-      Say.error(sender, Say.MODERATION, "No player called " + input + " has joined The Storm.");
+      Say.error(sender, Say.MODERATION, EssentialsCopy.adminModerationUnknownPlayer(input));
       return Optional.empty();
     }
     var player = known.orElseThrow();
@@ -404,12 +418,12 @@ final class ModerationCommands {
     Say.error(
         sender,
         Say.MODERATION,
-        "Keep the reason under " + AuditEntry.MAX_REASON_LENGTH + " characters.");
+        EssentialsCopy.adminModerationReasonTooLong(AuditEntry.MAX_REASON_LENGTH));
     return true;
   }
 
   private void writeFailed(CommandSender sender, String what) {
-    Say.error(sender, Say.MODERATION, what + " (moderation log error; see the server log).");
+    Say.error(sender, Say.MODERATION, EssentialsCopy.adminModerationWriteFailed(what));
   }
 
   private void staff(String message) {

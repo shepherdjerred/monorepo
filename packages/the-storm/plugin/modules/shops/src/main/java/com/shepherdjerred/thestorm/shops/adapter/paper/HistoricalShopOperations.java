@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog;
 import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStore;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
 import com.shepherdjerred.thestorm.shops.domain.config.ShopsConfig;
 import io.papermc.paper.command.brigadier.Commands;
@@ -49,7 +50,7 @@ public final class HistoricalShopOperations {
                                     .executes(command ->
                                         operations.prepare(command.getSource().getSender(), true)))
                             .build(),
-                        "Previews or applies the reviewed legacy shop conversion"));
+                        ShopsCopy.adminRestoreDescription()));
   }
 
   static boolean mayRestore(CommandSender sender) {
@@ -65,12 +66,15 @@ public final class HistoricalShopOperations {
 
   private int prepare(CommandSender sender, boolean apply) {
     if (running || !state.registry().isReady()) {
-      sender.sendMessage(Replies.error("Shop restoration is running, or shops are still loading."));
+      sender.sendMessage(Replies.error(ShopsCopy.adminRestoreBusy()));
       return 0;
     }
     running = true;
     sender.sendMessage(
-        Replies.info("Preparing reviewed legacy shop " + (apply ? "conversion" : "preview") + "."));
+        Replies.info(
+            apply
+                ? ShopsCopy.adminRestorePreparingConversion()
+                : ShopsCopy.adminRestorePreparingPreview()));
     var entries = context.compute().submit(HistoricalShopCatalog::load);
     var completed = state.store().completedHistoricalShops();
     var _ =
@@ -83,9 +87,7 @@ public final class HistoricalShopOperations {
                   running = false;
                   if (error != null) {
                     context.logger().error("Legacy shop operation failed", error);
-                    sender.sendMessage(
-                        Replies.error(
-                            "Shop restoration failed; inspect the server log before retrying."));
+                    sender.sendMessage(Replies.error(ShopsCopy.adminRestoreFailed()));
                   } else if (!apply) {
                     context.logger().info("Completed reviewed legacy shop preview");
                   }
@@ -101,18 +103,11 @@ public final class HistoricalShopOperations {
         prepared.entries().stream()
             .filter(entry -> !prepared.completed().containsKey(entry.id()))
             .count();
-    var summary =
-        "Reviewed legacy shops: "
-            + prepared.entries().size()
-            + "; remaining conversion receipts: "
-            + remaining
-            + ". Existing stock is preserved; additions use the catalog's validated budgets.";
+    var summary = ShopsCopy.adminRestoreSummary(prepared.entries().size(), remaining);
     context.logger().info(summary);
     sender.sendMessage(Replies.info(summary));
     if (!apply) {
-      sender.sendMessage(
-          Replies.info(
-              "/shoprestore apply converts matching legacy signs to ChestShop and stocks them once. Skips and missing containers are reported in the server log."));
+      sender.sendMessage(Replies.info(ShopsCopy.adminRestorePreviewHint()));
       return CompletableFuture.completedFuture(null);
     }
     var restoration =
@@ -129,10 +124,7 @@ public final class HistoricalShopOperations {
         .completion()
         .thenRun(() -> context.logger().info("Completed reviewed legacy shop conversion"))
         .thenRunAsync(
-            () ->
-                sender.sendMessage(
-                    Replies.info(
-                        "Reviewed shop conversion finished. Inspect skipped-shop and reconciliation messages in the server log.")),
+            () -> sender.sendMessage(Replies.info(ShopsCopy.adminRestoreFinished())),
             context.scheduler().mainThread());
   }
 }

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
@@ -40,7 +41,8 @@ final class SortCommands {
                     .executes(context -> player(context, sorting::inventory)))
             .then(Commands.literal("hotbar").executes(context -> player(context, sorting::hotbar)))
             .then(Commands.literal("all").executes(context -> player(context, sorting::all)));
-    commands.register(root.build(), "Sorting settings and commands", List.of("chestsort", "isort"));
+    commands.register(
+        root.build(), QolCopy.sortCommandDescription(), List.of("chestsort", "isort"));
   }
 
   private static int player(CommandContext<CommandSourceStack> context, Consumer<Player> action) {
@@ -48,7 +50,7 @@ final class SortCommands {
       action.accept(player);
       return Command.SINGLE_SUCCESS;
     }
-    Say.error(context.getSource().getSender(), Say.SORT, "Only players can do that.");
+    Say.error(context.getSource().getSender(), Say.SORT, QolCopy.commandPlayersOnly());
     return 0;
   }
 }

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
 import io.papermc.paper.event.player.PlayerItemFrameChangeEvent;
@@ -183,8 +184,7 @@ final class LockHeld implements Listener {
         && lock.options().type() == LockType.PASSWORD
         && !host.locks().knowsPassword(player.getUniqueId(), lock)) {
       host.locks().expectPassword(player.getUniqueId(), lock);
-      player.sendMessage(
-          Notices.info("Type this lock's password in chat. It lasts until you log out."));
+      player.sendMessage(Notices.info(TownsCopy.lockPasswordPrompt()));
     }
   }
 

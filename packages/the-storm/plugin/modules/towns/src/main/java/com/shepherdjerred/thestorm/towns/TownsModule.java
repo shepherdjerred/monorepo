@@ -33,6 +33,7 @@ import com.shepherdjerred.thestorm.towns.app.TownMilestones;
 import com.shepherdjerred.thestorm.towns.app.TownRead;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.TownsConfig;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageArchive;
 import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelsConfig;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
@@ -274,7 +275,7 @@ public final class TownsModule implements StormModule {
             blueMap,
             id -> {
               var name = server.getOfflinePlayer(id).getName();
-              return name == null ? "a player" : name;
+              return name == null ? TownsCopy.commonUnknownPlayer() : name;
             });
     blueMap.start(context.scheduler(), sync::redrawAll);
     stopMap = blueMap::stop;
