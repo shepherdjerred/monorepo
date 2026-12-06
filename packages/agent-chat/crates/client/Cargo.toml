@@ -1,0 +1,31 @@
+[package]
+name = "agent-chat-client"
+description = "Reusable client for Agent Chat hosts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rcgen = "0.14"
+
+[dependencies]
+agent-chat-protocol.workspace = true
+dirs.workspace = true
+hex.workspace = true
+reqwest = { workspace = true, features = ["rustls", "json", "blocking"] }
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+url.workspace = true
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+security-framework = "3"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
