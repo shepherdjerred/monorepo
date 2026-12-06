@@ -32,7 +32,7 @@ export function buildSeasonRefreshPrompt(
     "   TWO independent sources (cross-check before editing):",
     "   - https://wiki.leagueoflegends.com/en-us/  (annual cycle + per-season pages)",
     "   - https://www.leagueoflegends.com/en-us/news/  (announcements)",
-    "   - https://support-leagueoflegends.riotgames.com/  (patch schedule)",
+    "   - https://support.riotgames.com/en-us/league-of-legends/  (patch schedule)",
     "3. If seasons.ts is already accurate, exit WITHOUT editing any file. The",
     `   last line of your final response MUST be exactly: ${input.noDriftSentinel}`,
     "4. If dates are wrong, or new acts/seasons have been announced, edit",

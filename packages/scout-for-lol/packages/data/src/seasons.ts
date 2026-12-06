@@ -94,10 +94,11 @@ export const SEASONS: Record<SeasonId, SeasonData> = {
   "2026_SEASON_3_ACT_2": {
     id: "2026_SEASON_3_ACT_2",
     displayName: "Worlds 2026",
-    // Published Act II start and pass deactivation, with PT's DST offsets:
+    // Published Act II start and Progress Ends date, with PT's DST offsets:
     // https://support.riotgames.com/en-us/league-of-legends/events/league-of-legends-season-3-worlds-2026/
+    // https://wiki.leagueoflegends.com/en-us/Season_3_(Season_2026)
     startDate: new Date("2026-10-07T11:00:00-07:00"),
-    endDate: new Date("2027-01-06T23:59:59-08:00"),
+    endDate: new Date("2027-01-05T23:59:59-08:00"),
   },
 };
 
