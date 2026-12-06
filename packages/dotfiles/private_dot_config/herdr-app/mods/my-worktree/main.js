@@ -371,14 +371,31 @@ async function repoOf(folder, on) {
 
 export default class Worktree extends View {
   init(_props, cx) {
+    const p = props() ?? {};
+    const retry = p.retry ?? null;
+    const retryReq = retry?.request ?? null;
+    this.retryId = p.retryId ?? null;
+    this.retryFailure = retry
+      ? { step: retry.step ?? null, error: retry.error ?? "" }
+      : null;
     this.on = this.space()?.machine;
     this.userHome = this.on ? null : home();
-    this.opening = props()?.action === "open";
+    this.opening = p.action === "open";
     // New without a given branch: the agent's first message, which names it.
-    this.messaging = props()?.action === "new" && !props()?.branch;
-    this.sendMessage = true;
-    this.text = props()?.branch ?? "";
+    this.messaging = p.action === "new" && !(p.branch ?? retryReq?.branch);
+    this.sendMessage = retryReq ? Boolean(retryReq.sendMessage) : true;
+    this.text = retryReq
+      ? this.messaging
+        ? (retryReq.message ?? "")
+        : (retryReq.branch ?? "")
+      : (p.branch ?? "");
     this.choice = {}; // provider -> { mode, model, effort }, null = its default
+    if (retryReq?.provider && retryReq?.choice) {
+      this.choice[retryReq.provider] = {
+        ...NO_CHOICE,
+        ...retryReq.choice,
+      };
+    }
     this.catalogs = {}; // provider -> { models, error } once read
     this.choosing = null; // "mode" | "model" | "effort" while its list shows
     this.optionAt = 0;
@@ -455,7 +472,7 @@ export default class Worktree extends View {
         // Model lists are read on the space's machine, once its home is known.
         this.loadCatalog(this.provider(), cx);
         cx.notify();
-        if (props().branch) await this.work(cx);
+        if (props().branch && !this.retryId) await this.work(cx);
       } catch (error) {
         this.repo = null;
         this.error = String(error);
@@ -545,6 +562,14 @@ export default class Worktree extends View {
           unavailable: b.unavailable.length,
         };
       }
+      const retryReq = props()?.retry?.request;
+      if (retryReq && this.agents?.choices?.length) {
+        const idx = this.agents.choices.findIndex(
+          (c) => (c.provider ?? null) === (retryReq.provider ?? null),
+        );
+        if (idx >= 0) this.pick = idx;
+      }
+      this.refreshPlaceholder();
       this.loadCatalog(this.provider(), cx);
     } catch (error) {
       this.agents = {
@@ -705,6 +730,7 @@ export default class Worktree extends View {
       repoTop: this.repo.top,
       root: `${ROOT(this.userHome)}/${this.repo.name}`,
       agentArgs: args,
+      ...(provider ? { choice: this.choiceFor(provider) } : {}),
       safe,
       ...(Object.keys(env).length > 0 ? { agentEnv: env } : {}),
       launcher: this.windowsTarget ? "profile" : "brim",
@@ -712,6 +738,7 @@ export default class Worktree extends View {
       argv: this.picking ? null : (props().argv ?? null),
       tab: props().tab ?? null,
       sendMessage,
+      ...(this.retryId ? { retryId: this.retryId } : {}),
     };
     // The dialog closes now and its tasks with it; a process it started keeps
     // running. Results: ~/.local/state/herdr-worktree/events.jsonl, the unified
@@ -1506,9 +1533,11 @@ export default class Worktree extends View {
         ? "Select"
         : remove
           ? "Remove worktree"
-          : this.messaging && willSend
-            ? "Start agent"
-            : "Create worktree";
+          : this.retryId
+            ? "Retry"
+            : this.messaging && willSend
+              ? "Start agent"
+              : "Create worktree";
     return v_flex()
       .id("worktree")
       .track_focus(this.handle)
@@ -1520,6 +1549,21 @@ export default class Worktree extends View {
       .text_size(13)
       .child(div().font_semibold().text_color(t.foreground).child(title))
       .child(div().text_color(t.muted).child(detail))
+      .when(Boolean(this.retryFailure), (el) =>
+        el.child(
+          div()
+            .px(10)
+            .py(6)
+            .rounded(6)
+            .border(1)
+            .border_color(t.blocked)
+            .text_size(12)
+            .text_color(t.blocked)
+            .child(
+              `Previous attempt failed${this.retryFailure.step ? ` (${this.retryFailure.step})` : ""}: ${this.retryFailure.error || "Unknown error"}`,
+            ),
+        ),
+      )
       .when(remove && this.dirty, (el) =>
         el.child(
           div()

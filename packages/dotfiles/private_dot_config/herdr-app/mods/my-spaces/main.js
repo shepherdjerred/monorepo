@@ -176,14 +176,23 @@ function spaceLabel(w) {
 }
 
 const STEP_LABEL = {
+  request: "Preparing",
   naming: "Naming",
   branch: "Choosing a branch",
   worktree: "Creating checkout",
   space: "Opening",
   message: "Starting the agent",
 };
+const JOB_ID_PATTERN = /^[\w-]{1,80}$/;
 const activeDir = () => `${home()}/.local/state/herdr-worktree/active`;
 const awakeDir = () => `${home()}/.local/state/herdr-caffeinate`;
+
+function firstLine(text) {
+  return String(text ?? "")
+    .trim()
+    .split(/\r?\n/)[0]
+    ?.trim();
+}
 
 // Windows has no kill or sleep on PATH; tasklist and PowerShell stand in.
 async function running(pid) {
@@ -255,6 +264,7 @@ export default class Spaces extends View {
     this.machines = [];
     this.hostName = null;
     this.jobs = [];
+    this.retrying = new Set();
     this.awake = false;
     this.folded = new Set(
       JSON.parse(localStorage.getItem("machines.folded") ?? "[]"),
@@ -374,18 +384,23 @@ export default class Spaces extends View {
     });
   }
 
-  // Runs the dialog started, on this computer, until the worker deletes them.
+  // Runs the dialog started, on this computer, until the worker deletes them
+  // (or until a failed run is retried or dismissed).
   async loadJobs() {
     let names;
     try {
       names = await readdir(activeDir());
     } catch {
       this.jobs = [];
+      this.retrying.clear();
       return;
     }
     const jobs = [];
+    const seenIds = new Set();
     for (const name of names) {
       if (!name.endsWith(".json")) continue;
+      const id = name.slice(0, -".json".length);
+      if (!JOB_ID_PATTERN.test(id)) continue;
       const text = await readTextFile(`${activeDir()}/${name}`);
       if (!text) continue;
       let job;
@@ -394,12 +409,121 @@ export default class Spaces extends View {
       } catch {
         continue;
       }
-      if (!job || typeof job.pid !== "number" || typeof job.repo !== "string")
+      if (!job || typeof job.repo !== "string") continue;
+      if (job.status === "failed") {
+        if (job.request && typeof job.request === "object") {
+          jobs.push({ ...job, id });
+          seenIds.add(id);
+        }
         continue;
+      }
+      if (typeof job.pid !== "number") continue;
       if (!(await running(job.pid))) continue;
-      jobs.push({ ...job, id: name.slice(0, -".json".length) });
+      jobs.push({ ...job, status: "running", id });
+      seenIds.add(id);
+      this.retrying.delete(id);
     }
+    for (const id of [...this.retrying]) {
+      if (!seenIds.has(id)) this.retrying.delete(id);
+    }
+    jobs.sort((a, b) => {
+      const af = a.status === "failed" ? 1 : 0;
+      const bf = b.status === "failed" ? 1 : 0;
+      if (af !== bf) return af - bf;
+      return String(b.failedAt ?? "").localeCompare(String(a.failedAt ?? ""));
+    });
     this.jobs = jobs;
+  }
+
+  retryJob(job, cx) {
+    if (!job?.request || !JOB_ID_PATTERN.test(job.id)) return;
+    if (this.retrying.has(job.id)) return;
+    this.retrying.add(job.id);
+    cx.notify();
+    const payload = { ...job.request, retryId: job.id };
+    cx.spawn(async (cx) => {
+      try {
+        let result;
+        if (window()?.platform === "windows") {
+          const quoted = (s) => `'${s.replaceAll("'", "''")}'`;
+          result = await exec("powershell.exe", [
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            [
+              `$env:HERDR_WORKTREE_REQUEST = ${quoted(JSON.stringify(payload))}`,
+              `Start-Process -WindowStyle Hidden -WorkingDirectory ${quoted(home())} -FilePath bun -ArgumentList ${quoted(`"${home()}/bin/herdr-new-worktree.ts"`)}, '--request-env'`,
+            ].join("; "),
+          ]);
+        } else {
+          result = await exec("sh", [
+            "-c",
+            'test -x "$0" || exit 1; nohup "$0" "$1" >/dev/null 2>&1 &',
+            `${home()}/bin/herdr-new-worktree`,
+            JSON.stringify(payload),
+          ]);
+        }
+        if (result.code !== 0) {
+          this.retrying.delete(job.id);
+          cx.notify();
+        }
+      } catch {
+        this.retrying.delete(job.id);
+        cx.notify();
+      }
+    });
+  }
+
+  editFailedJob(job) {
+    if (!job?.request || !JOB_ID_PATTERN.test(job.id)) return;
+    openOverlay({
+      mod: "my-worktree",
+      kind: "dialog",
+      width: 640,
+      height: 540,
+      props: {
+        action: "new",
+        folder: job.request.repoTop || job.request.repoMain,
+        ...(job.request.machine ? { machine: job.request.machine } : {}),
+        ...(job.request.branch ? { branch: job.request.branch } : {}),
+        ...(job.request.argv ? { argv: job.request.argv } : {}),
+        ...(job.request.tab ? { tab: job.request.tab } : {}),
+        retryId: job.id,
+        retry: {
+          step: job.step,
+          error: job.error,
+          title: job.title ?? null,
+          branch: job.branch ?? null,
+          request: job.request,
+        },
+      },
+    });
+  }
+
+  dismissJob(job, cx) {
+    if (!JOB_ID_PATTERN.test(job?.id ?? "")) return;
+    const file = `${activeDir()}/${job.id}.json`;
+    this.retrying.delete(job.id);
+    this.jobs = (this.jobs ?? []).filter((item) => item.id !== job.id);
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        if (window()?.platform === "windows") {
+          await exec("cmd.exe", [
+            "/d",
+            "/c",
+            "del",
+            "/f",
+            "/q",
+            file.replaceAll("/", "\\"),
+          ]);
+        } else {
+          await exec("rm", ["-f", file]);
+        }
+      } catch {}
+      await this.loadJobs();
+      cx.notify();
+    });
   }
 
   watchJobs(cx) {
@@ -694,42 +818,146 @@ export default class Spaces extends View {
   }
 
   jobRow(job, t) {
+    const failed = job.status === "failed" && !this.retrying.has(job.id);
+    if (!failed) {
+      return h_flex()
+        .id(`worktree-job-${job.id}`)
+        .h(28)
+        .flex_none()
+        .px(8)
+        .items_center()
+        .child(
+          h_flex()
+            .pl(22)
+            .gap(9)
+            .flex_1()
+            .min_w(0)
+            .items_center()
+            .child(
+              svg("mods/workspace-chrome/spinner.svg")
+                .size(13)
+                .flex_none()
+                .text_color(t.dim)
+                .spin(900),
+            )
+            .child(
+              div()
+                .flex_shrink(0)
+                .max_w(150)
+                .truncate()
+                .text_color(t.foreground)
+                .child(job.title || "New worktree"),
+            )
+            .child(
+              div()
+                .flex_1()
+                .min_w(0)
+                .truncate()
+                .text_size(11.5)
+                .text_color(t.dim)
+                .child(
+                  this.retrying.has(job.id)
+                    ? "Retrying"
+                    : (STEP_LABEL[job.step] ?? ""),
+                ),
+            ),
+        );
+    }
+    const label =
+      job.title ||
+      firstLine(job.request?.message) ||
+      job.branch ||
+      "New worktree";
+    const stepText = STEP_LABEL[job.step] ?? job.step ?? "worktree";
+    const promptPreview = job.request?.message
+      ? `Prompt: ${job.request.message.slice(0, 240)}`
+      : null;
+    const tip = [
+      `Failed (${stepText}): ${job.error || "Unknown error"}`,
+      promptPreview,
+      "Click to edit & retry",
+    ]
+      .filter(Boolean)
+      .join("\n");
     return h_flex()
       .id(`worktree-job-${job.id}`)
       .h(28)
       .flex_none()
       .px(8)
       .items_center()
+      .rounded(6)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .tooltip(tip)
+      .on_click(() => this.editFailedJob(job))
       .child(
         h_flex()
           .pl(22)
-          .gap(9)
+          .gap(7)
           .flex_1()
           .min_w(0)
           .items_center()
           .child(
-            svg("mods/workspace-chrome/spinner.svg")
-              .size(13)
-              .flex_none()
-              .text_color(t.dim)
-              .spin(900),
-          )
-          .child(
             div()
-              .flex_shrink(0)
-              .max_w(150)
-              .truncate()
-              .text_color(t.foreground)
-              .child(job.title || "New worktree"),
+              .size(14)
+              .flex_none()
+              .rounded(7)
+              .bg(t.blocked)
+              .text_color(t.background)
+              .text_size(10)
+              .font_semibold()
+              .flex()
+              .items_center()
+              .justify_center()
+              .child("!"),
           )
           .child(
             div()
               .flex_1()
               .min_w(0)
               .truncate()
-              .text_size(11.5)
-              .text_color(t.dim)
-              .child(STEP_LABEL[job.step] ?? ""),
+              .text_color(t.blocked)
+              .child(label),
+          )
+          .child(
+            div()
+              .id(`retry-job-${job.id}`)
+              .size(20)
+              .flex_none()
+              .rounded(4)
+              .flex()
+              .items_center()
+              .justify_center()
+              .text_size(12.5)
+              .text_color(t.foreground)
+              .cursor_pointer()
+              .hover((s) => s.bg(t.selected))
+              .tooltip("Retry now")
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                this.retryJob(job, cx);
+              })
+              .child("\u21bb"),
+          )
+          .child(
+            div()
+              .id(`dismiss-job-${job.id}`)
+              .size(20)
+              .flex_none()
+              .rounded(4)
+              .flex()
+              .items_center()
+              .justify_center()
+              .cursor_pointer()
+              .hover((s) => s.bg(t.selected))
+              .tooltip("Dismiss")
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                this.dismissJob(job, cx);
+              })
+              .child(
+                svg("mods/workspace-chrome/x.svg").size(12).text_color(t.dim),
+              ),
           ),
       );
   }

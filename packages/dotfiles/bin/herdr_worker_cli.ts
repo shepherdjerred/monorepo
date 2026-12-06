@@ -186,9 +186,7 @@ export async function readWorkstationSecret(
     ]);
     if (code === 44) return null;
     if (code !== 0) {
-      throw new Error(
-        `Keychain: ${firstErrorLine(stderr, "security failed")}`,
-      );
+      throw new Error(`Keychain: ${firstErrorLine(stderr, "security failed")}`);
     }
     const value = stdout.trim();
     return value === "" ? null : value;
@@ -283,4 +281,88 @@ export async function reportWorkerOutcome(
       errText,
     ]);
   }
+}
+
+/** Errors from `herdr-app do space.new` that mean no Herdr GUI is reachable. */
+export const HEADLESS_SPACE_ERROR =
+  /no Herdr window|Connection refused|ENOENT|connect.*herdr-app\.sock/i;
+
+function nonEmptyStrings(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") return null;
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * Build `hc run` arguments for headless agent launches when `herdr-app` has no
+ * GUI window or socket. Returns null for non-agent spaces (`argv` absent).
+ */
+export function headlessSpaceArgs(
+  args: Record<string, unknown>,
+): string[] | null {
+  const { folder, machine, name, argv, task } = args;
+  if (typeof folder !== "string" || folder === "") return null;
+  const command = nonEmptyStrings(argv);
+  if (command === null) return null;
+  return [
+    "run",
+    "--bg",
+    "--json",
+    "--no-parent",
+    "--outlive-parent",
+    "--cwd",
+    folder,
+    ...(typeof machine === "string" && machine !== "" ? ["--on", machine] : []),
+    ...(typeof name === "string" && name !== ""
+      ? ["--label", `agent.task=${name}`]
+      : []),
+    "--",
+    ...command,
+    ...(typeof task === "string" ? [task] : []),
+  ];
+}
+
+/** Extract the terminal address from `hc run --bg --json` stdout. */
+export function parseHcRunAddress(stdout: string): string {
+  const parsed: unknown = JSON.parse(stdout);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+    throw new TypeError("hc run output must be a JSON object.");
+  const address = new Map<string, unknown>(Object.entries(parsed)).get(
+    "address",
+  );
+  if (typeof address !== "string" || address === "")
+    throw new TypeError("hc run started the agent but returned no address.");
+  return address;
+}
+
+export type NamingKeySources = {
+  readonly service: string;
+  readonly ref: string;
+  /** Returns the enrolled secret, or null when not enrolled on this workstation. */
+  readonly readStore: (service: string) => Promise<string | null>;
+  /** Fallback reader (`op read <ref>`) when the OS store has no entry. */
+  readonly readOnePassword: (ref: string) => Promise<string>;
+};
+
+/**
+ * Read the OpenAI naming key from the OS workstation secret store first
+ * (Windows DPAPI / macOS Keychain, zero prompts), falling back to `op read`
+ * only when the workstation has not enrolled it yet.
+ */
+export async function resolveNamingKey(
+  sources: NamingKeySources,
+): Promise<string> {
+  const enrolled = await sources.readStore(sources.service);
+  if (enrolled !== null) {
+    const trimmed = enrolled.trim();
+    if (trimmed !== "") return trimmed;
+  }
+  const rawFallback = await sources.readOnePassword(sources.ref);
+  const fallback = rawFallback.trim();
+  if (fallback === "") throw new Error("1Password: empty naming key");
+  return fallback;
 }
