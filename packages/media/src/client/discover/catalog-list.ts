@@ -112,8 +112,9 @@ export function useCatalogList(source: CatalogSource) {
   const loaded = Loaded.fromQueryOutcome(query);
   const data = Loaded.getOrElse(loaded, undefined);
   const hasMore = !query.isPlaceholderData && query.hasNextPage;
+  const { flatMap } = Loaded;
   const state = query.isPlaceholderData
-    ? Loaded.flatMap(loaded, (current) =>
+    ? flatMap(loaded, (current) =>
         current.entries.length === 0 ? Loaded.idle() : Loaded.done(current),
       )
     : loaded;

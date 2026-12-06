@@ -268,9 +268,9 @@ export async function commitBoundWatch(
     now - input.observedAt.getTime() > RETENTION_DEFAULTS.maximumWatchAgeMs
   )
     throw new PlexBindingProtection("verification_expired");
-  if (input.watched === null)
-    await assertUnknownWatchClear(tx, { ...input, authority }, budget);
-  else await assertBoundAuthority(tx, authority, budget);
+  await (input.watched === null
+    ? assertUnknownWatchClear(tx, { ...input, authority }, budget)
+    : assertBoundAuthority(tx, authority, budget));
   freshness.assertActive();
   if (input.watched === null) {
     await tx.plexWatchProjection.deleteMany({ where: key });
@@ -326,13 +326,12 @@ export async function commitBoundWatch(
     // The held watch fence serializes this existence check and write. A native
     // upsert would run BEFORE INSERT before its conflict UPDATE, which must not
     // submit an existing row's derived completion as a new-row birth.
-    if (previousProjection === null)
-      await tx.plexWatchProjection.create({ data: { ...key, ...projection } });
-    else
-      await tx.plexWatchProjection.update({
-        where: { userId_mediaId_edition: key },
-        data: projection,
-      });
+    await (previousProjection === null
+      ? tx.plexWatchProjection.create({ data: { ...key, ...projection } })
+      : tx.plexWatchProjection.update({
+          where: { userId_mediaId_edition: key },
+          data: projection,
+        }));
     freshness.assertActive();
     await tx.watchState.upsert({
       where: { userId_mediaId_edition: key },

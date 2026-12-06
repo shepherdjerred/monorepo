@@ -109,11 +109,11 @@ export class Reconciler {
   }
   private async advanceSafely(initial: TaskState): Promise<void> {
     try {
-      if (this.telemetry === undefined) await this.advance(initial);
-      else
-        await this.telemetry.stage(initial.phase, initial, () =>
-          this.advance(initial),
-        );
+      await (this.telemetry === undefined
+        ? this.advance(initial)
+        : this.telemetry.stage(initial.phase, initial, () =>
+            this.advance(initial),
+          ));
     } catch (error) {
       const states = await this.store.list();
       const latest =
@@ -405,15 +405,14 @@ export class Reconciler {
   private async observeTerminalPullRequest(state: TaskState, pr: PullRequest) {
     this.assertTaskPullRequest(state, pr);
     if (pr.state === "OPEN") return false;
-    if (pr.state === "MERGED")
-      await this.save(state, "completing", { latestHeadSha: pr.headRefOid });
-    else
-      await reconcileMerge.pauseTask({
-        state,
-        reason: "The pull request was closed. Reopen it before requeueing.",
-        tracker: this.tracker,
-        store: this.store,
-      });
+    await (pr.state === "MERGED"
+      ? this.save(state, "completing", { latestHeadSha: pr.headRefOid })
+      : reconcileMerge.pauseTask({
+          state,
+          reason: "The pull request was closed. Reopen it before requeueing.",
+          tracker: this.tracker,
+          store: this.store,
+        }));
     return true;
   }
   private assertTaskPullRequest(state: TaskState, pr: PullRequest) {

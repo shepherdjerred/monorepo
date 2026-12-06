@@ -136,12 +136,14 @@ async function main() {
           usernameReference: values["username-reference"],
           passwordReference: values["password-reference"],
           managerInstances: {
-            radarr: EvidenceHashSchema.optional().parse(
-              values["radarr-instance-id"],
-            ),
-            sonarr: EvidenceHashSchema.optional().parse(
-              values["sonarr-instance-id"],
-            ),
+            radarr:
+              values["radarr-instance-id"] === undefined
+                ? undefined
+                : EvidenceHashSchema.parse(values["radarr-instance-id"]),
+            sonarr:
+              values["sonarr-instance-id"] === undefined
+                ? undefined
+                : EvidenceHashSchema.parse(values["sonarr-instance-id"]),
           },
         })
       : validateCapture(await jsonFile(values.snapshot)).snapshot;

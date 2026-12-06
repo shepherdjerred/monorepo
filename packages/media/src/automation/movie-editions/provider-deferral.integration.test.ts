@@ -453,21 +453,20 @@ test.each(["intent", "authority"] as const)(
   async (changed) => {
     const { f, movie, calls, progress } = await staggeredEmptySearch();
     try {
-      if (changed === "intent")
-        await f.source.db.mediaIntent.update({
-          where: {
-            mediaId_edition: {
-              mediaId: f.input.mediaId,
-              edition: f.input.scope.edition,
+      await (changed === "intent"
+        ? f.source.db.mediaIntent.update({
+            where: {
+              mediaId_edition: {
+                mediaId: f.input.mediaId,
+                edition: f.input.scope.edition,
+              },
             },
-          },
-          data: { desiredPresence: false },
-        });
-      else
-        await f.source.db.mediaRuntimeState.update({
-          where: { id: "singleton" },
-          data: { mode: "observe", ownershipConfirmed: false },
-        });
+            data: { desiredPresence: false },
+          })
+        : f.source.db.mediaRuntimeState.update({
+            where: { id: "singleton" },
+            data: { mode: "observe", ownershipConfirmed: false },
+          }));
       expect(
         await movie.reconcileMovieIntentV4(
           { ...f.input, providerSearchProgress: progress },

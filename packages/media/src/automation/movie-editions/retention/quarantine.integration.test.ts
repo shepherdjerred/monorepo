@@ -375,9 +375,9 @@ test.each(["keep", "generation", "sdk"] as const)(
             },
           }
         : context;
-    if (change === "sdk")
-      await expect(quarantineMovieFilesV4(active, input)).rejects.toBe(expiry);
-    else await expect(quarantineMovieFilesV4(active, input)).rejects.toThrow();
+    await (change === "sdk"
+      ? expect(quarantineMovieFilesV4(active, input)).rejects.toBe(expiry)
+      : expect(quarantineMovieFilesV4(active, input)).rejects.toThrow());
     expect(expired).toBe(change === "sdk");
     await assertUnmoved(f, before);
   },

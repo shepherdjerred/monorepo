@@ -16,19 +16,20 @@ import { assertNativeEvidenceFresh } from "#infrastructure/native-recovery/evide
 
 type Plan = Prisma.NativeRecoveryPlanGetPayload<Record<string, never>>;
 
+function closedIdentity(
+  row:
+    | SeriesPackNativeNetworkEvidenceV3["originalWorkflowClosed"]
+    | SeriesPackNativeNetworkEvidenceV3["originalAcquisitionClosed"]
+    | null,
+) {
+  if (row === null) return null;
+  const { observedAt: _observedAt, ...identity } = row;
+  return identity;
+}
+
 export function seriesPackNativeNetworkIdentityV1(
   evidence: SeriesPackNativeNetworkEvidenceV3,
 ) {
-  const closed = (
-    row:
-      | SeriesPackNativeNetworkEvidenceV3["originalWorkflowClosed"]
-      | SeriesPackNativeNetworkEvidenceV3["originalAcquisitionClosed"]
-      | null,
-  ) => {
-    if (row === null) return null;
-    const { observedAt: _observedAt, ...identity } = row;
-    return identity;
-  };
   return {
     schemaVersion: 3,
     lifecycleKind: evidence.lifecycleKind,
@@ -40,9 +41,11 @@ export function seriesPackNativeNetworkIdentityV1(
     targetsDigest: evidence.quiescence.targetsDigest,
     controllers: evidence.quiescence.controllers,
     mounts: evidence.mounts.mounts,
-    originalWorkflowClosed: closed(evidence.originalWorkflowClosed),
-    originalAcquisitionClosed: closed(evidence.originalAcquisitionClosed),
-    previousWorkflowClosed: closed(evidence.previousWorkflowClosed),
+    originalWorkflowClosed: closedIdentity(evidence.originalWorkflowClosed),
+    originalAcquisitionClosed: closedIdentity(
+      evidence.originalAcquisitionClosed,
+    ),
+    previousWorkflowClosed: closedIdentity(evidence.previousWorkflowClosed),
     plex: {
       canonicalPaths: evidence.plex.canonicalPaths,
       retainedAbsence: evidence.plex.retainedAbsence.map(

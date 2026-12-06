@@ -260,9 +260,9 @@ async function initialInterestScenario(
   mediaIds: string[],
   scenario: InitialInterestScenario | undefined,
 ) {
-  if (scenario === undefined)
-    await completeFixtureRetentionInterests(context, mediaIds);
-  else await prepareInitialReleasedInterest(context, mediaIds, { scenario });
+  await (scenario === undefined
+    ? completeFixtureRetentionInterests(context, mediaIds)
+    : prepareInitialReleasedInterest(context, mediaIds, { scenario }));
 }
 
 /** Real producers plus injected HTTP; eight-day grace is an explicitly simulated fixture precondition. */

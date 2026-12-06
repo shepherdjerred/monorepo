@@ -209,7 +209,7 @@ export async function createManualMovieRollbackFixture(
   } catch (error) {
     await f.close();
     if (error instanceof z.ZodError)
-      throw new Error(
+      throw new TypeError(
         `Manual fixture stage ${stage}: ${JSON.stringify(error.issues)}`,
         { cause: error },
       );

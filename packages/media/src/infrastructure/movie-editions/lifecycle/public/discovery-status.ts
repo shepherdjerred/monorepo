@@ -78,14 +78,14 @@ export function movieDiscoveryOutcome(
   )
     return "waiting_for_release";
   if (operation.status !== "reconciling") return undefined;
-  switch (result?.reason) {
+  const reason = result?.reason;
+  if (reason === null || reason === undefined) return undefined;
+  switch (reason) {
     case "plex_exclusion_proof_required":
     case "acquisition_disabled":
     case "external_library_protected": {
-      return result.reason;
+      return reason;
     }
-    case null:
-    case undefined:
     default: {
       return undefined;
     }

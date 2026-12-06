@@ -401,21 +401,21 @@ async function compensationParent(
     )
   )
     throw new PlexBindingProtection("scope_changed");
-  if (phase === undefined)
-    await assertCompensationFenceOwner(
-      tx,
-      {
-        purpose: "publish",
-        activity: {
-          schemaVersion: 1,
-          continuationId: row.id,
-          operationId: parent.operationId,
-          recoveryEpoch: parent.recoveryEpoch,
+  await (phase === undefined
+    ? assertCompensationFenceOwner(
+        tx,
+        {
+          purpose: "publish",
+          activity: {
+            schemaVersion: 1,
+            continuationId: row.id,
+            operationId: parent.operationId,
+            recoveryEpoch: parent.recoveryEpoch,
+          },
         },
-      },
-      budget,
-    );
-  else await assertCompensationPublicationPhaseCurrent(tx, phase, budget);
+        budget,
+      )
+    : assertCompensationPublicationPhaseCurrent(tx, phase, budget));
   for (const binding of completion.predecessorBindings) {
     const group = expected.newGroups.find(
       (value) => value.assetId === binding.after.id,

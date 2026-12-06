@@ -19,6 +19,10 @@ const SECTION = "1";
 const artwork = { posterPath: "/poster.jpg", backdropPath: "/backdrop.jpg" };
 const SERIES = "Severance";
 
+function titleLinks(items: readonly { title: string; media: unknown }[]) {
+  return new Map(items.map((item) => [item.title, item.media]));
+}
+
 /** One series whose two episodes Plex holds, and three plays: both episodes and an unclaimed key. */
 async function fixture() {
   const db = postgres.database;
@@ -112,9 +116,17 @@ async function fixture() {
     { serverMachineId: server, sections: { series: SECTION } },
     () => now,
   );
-  const links = (items: readonly { title: string; media: unknown }[]) =>
-    new Map(items.map((item) => [item.title, item.media]));
-  return { db, server, owner, member, access, now, service, expected, links };
+  return {
+    db,
+    server,
+    owner,
+    member,
+    access,
+    now,
+    service,
+    expected,
+    links: titleLinks,
+  };
 }
 
 describe("playback title links", () => {

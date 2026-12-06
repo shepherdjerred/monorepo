@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { PlexViewCountSchema } from "#shared/plex-binding/completion.ts";
 import {
-  MovieEditionKeySchema,
   MOVIE_EDITION_REGISTRY,
   type MovieEditionKey,
 } from "#shared/movie-editions/registry.ts";
@@ -270,7 +269,7 @@ export class PlexClient {
       .string()
       .regex(/^[1-9]\d*$/u)
       .parse(input.ratingKey);
-    const edition = MovieEditionKeySchema.parse(input.edition);
+    const edition = input.edition;
     signal.throwIfAborted();
     const url = endpoint(
       this.config.baseUrl,

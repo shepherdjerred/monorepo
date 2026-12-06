@@ -102,7 +102,7 @@ function planters(ctx: BuildContext): void {
 }
 
 /** A village well on a cobbled plaza with benches, planters and lamp posts. */
-export default ((ctx) => {
+const build = ((ctx) => {
   plaza(ctx);
   well(ctx);
   benches(ctx);
@@ -115,3 +115,5 @@ export default ((ctx) => {
     avoid: [{ x: 1, z: 1, w: 15, d: 15 }],
   });
 }) satisfies BuildProgram;
+
+export default build;

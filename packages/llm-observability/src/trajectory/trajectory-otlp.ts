@@ -56,6 +56,12 @@ function ancestorChain(
   return chain;
 }
 
+function sortSpans(list: InternalSpan[]): void {
+  list.sort(
+    (a, b) => a.startedAtMs - b.startedAtMs || a.spanId.localeCompare(b.spanId),
+  );
+}
+
 function buildWaterfallAndTree(spans: readonly InternalSpan[]): {
   orderedSpans: InternalSpan[];
   waterfall: WaterfallSpan[];
@@ -79,12 +85,6 @@ function buildWaterfallAndTree(spans: readonly InternalSpan[]): {
     }
   }
 
-  const sortSpans = (list: InternalSpan[]): void => {
-    list.sort(
-      (a, b) =>
-        a.startedAtMs - b.startedAtMs || a.spanId.localeCompare(b.spanId),
-    );
-  };
   sortSpans(roots);
   for (const children of childrenByParent.values()) {
     sortSpans(children);

@@ -300,8 +300,9 @@ it.each(["torn", "changed source"])(
     await f.files.prepareImport(f.input);
     const raw = await readFile(f.journal, "utf8");
     const before = await lstat(f.partial, { bigint: true });
-    if (kind === "torn") await writeFile(f.partial, "Incomplete");
-    else await writeFile(path.join(f.roots.downloads, "video.mkv"), "Changed");
+    await (kind === "torn"
+      ? writeFile(f.partial, "Incomplete")
+      : writeFile(path.join(f.roots.downloads, "video.mkv"), "Changed"));
     const retained = await readFile(f.partial, "utf8");
     await expect(
       new FileOperations(f.roots, f.options).prepareImport(f.input),

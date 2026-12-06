@@ -15,8 +15,9 @@ export async function recordVerifiedPublication(
 ): Promise<void> {
   const timestamp = new Date();
   for (const assetId of new Set(assetIds)) {
-    if (movieScope === undefined) await assertDefaultPhysicalAsset(tx, assetId);
-    else await assertCleanupPhysicalAsset(tx, assetId, movieScope);
+    await (movieScope === undefined
+      ? assertDefaultPhysicalAsset(tx, assetId)
+      : assertCleanupPhysicalAsset(tx, assetId, movieScope));
     await tx.libraryAsset.updateMany({
       where: { id: assetId, plexPublishedAt: null },
       data: { plexPublishedAt: timestamp },

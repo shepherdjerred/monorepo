@@ -33,7 +33,7 @@ function flatRoof(ctx: BuildContext, rect: Rect, y: number): void {
 }
 
 /** An L-shaped desert house: two flat-roofed wings, awning, courtyard. */
-export default ((ctx) => {
+const build = ((ctx) => {
   const { craft, mat } = ctx;
   const t = mat.theme("desert");
   const main = { x: 3, z: 3, w: 11, d: 7 };
@@ -127,3 +127,5 @@ export default ((ctx) => {
     }
   }
 }) satisfies BuildProgram;
+
+export default build;

@@ -198,16 +198,15 @@ test.each(["owner_demotion", "library_revocation"] as const)(
     );
     try {
       await waitForMediaLock();
-      if (change === "owner_demotion")
-        await db.mediaUser.update({
-          where: { id: f.actor.id },
-          data: { role: "member", version: { increment: 1 } },
-        });
-      else
-        await db.plexIdentityMapping.update({
-          where: { userId: f.actor.id },
-          data: { permittedSectionIds: [], version: { increment: 1 } },
-        });
+      await (change === "owner_demotion"
+        ? db.mediaUser.update({
+            where: { id: f.actor.id },
+            data: { role: "member", version: { increment: 1 } },
+          })
+        : db.plexIdentityMapping.update({
+            where: { userId: f.actor.id },
+            data: { permittedSectionIds: [], version: { increment: 1 } },
+          }));
     } finally {
       release.resolve(undefined);
       await blocker;

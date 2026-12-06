@@ -67,7 +67,10 @@ test("an earlier client parses the default response and would reject an unreques
 });
 
 test("only a known addition can be requested", () => {
-  expect(RequestInterestIncludeSchema.parse("artwork")).toBe("artwork");
+  expect(RequestInterestIncludeSchema.safeParse("artwork")).toEqual({
+    success: true,
+    data: "artwork",
+  });
   expect(RequestInterestIncludeSchema.safeParse("progress").success).toBe(
     false,
   );

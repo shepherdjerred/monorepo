@@ -40,6 +40,19 @@ export function isSimpleYAMLValue(line: string): boolean {
   return /^[\w.-]+:\s[^:]+$/.test(line) && !hasURL && !isRef;
 }
 
+function commentDescribesKey(comment: string, key: string): boolean {
+  const normalizedComment = comment.toLowerCase();
+  const words = key
+    .replaceAll(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 0)
+    .map((word) => word.replace(/s$/, ""));
+  return (
+    words.length > 0 && words.every((word) => normalizedComment.includes(word))
+  );
+}
+
 /**
  * Helper: Check if a line is a section header (short line followed by YAML config)
  * Exported for testing purposes
@@ -422,20 +435,6 @@ export function parseYAMLCommentsWithMetadata(
       }
       const keyCheck = KeyValueSchema.safeParse(pairCheck.data.key);
       return keyCheck.success ? keyCheck.data.value : undefined;
-    }
-
-    function commentDescribesKey(comment: string, key: string): boolean {
-      const normalizedComment = comment.toLowerCase();
-      const words = key
-        .replaceAll(/([a-z])([A-Z])/g, "$1 $2")
-        .toLowerCase()
-        .split(/[^a-z0-9]+/)
-        .filter((word) => word.length > 0)
-        .map((word) => word.replace(/s$/, ""));
-      return (
-        words.length > 0 &&
-        words.every((word) => normalizedComment.includes(word))
-      );
     }
 
     // Recursively walk the YAML AST and extract comments

@@ -260,7 +260,7 @@
       "owner": {
         "packageJson": "packages/homelab/package.json",
         "tsconfig": "packages/homelab/tsconfig.scripts.json",
-        "eslintConfig": "packages/homelab/eslint.config.ts"
+        "oxlintConfig": "packages/homelab/oxlint.config.ts"
       },
       "tests": [
         "packages/homelab/scripts/helm/helm-set-version.test.ts",
@@ -275,7 +275,7 @@
       "owner": {
         "packageJson": "packages/homelab/package.json",
         "tsconfig": "packages/homelab/tsconfig.scripts.json",
-        "eslintConfig": "packages/homelab/eslint.config.ts"
+        "oxlintConfig": "packages/homelab/oxlint.config.ts"
       },
       "tests": [
         "packages/homelab/scripts/helm/lint-helm.test.ts",
@@ -330,7 +330,7 @@
       "owner": {
         "packageJson": "packages/llm-observability/package.json",
         "tsconfig": "packages/llm-observability/tsconfig.json",
-        "eslintConfig": "packages/llm-observability/eslint.config.ts"
+        "oxlintConfig": "packages/llm-observability/oxlint.config.ts"
       },
       "tests": [
         "packages/llm-observability/test/e2e/run.test.ts",
@@ -345,7 +345,7 @@
       "owner": {
         "packageJson": "packages/llm-observability/package.json",
         "tsconfig": "packages/llm-observability/tsconfig.json",
-        "eslintConfig": "packages/llm-observability/eslint.config.ts"
+        "oxlintConfig": "packages/llm-observability/oxlint.config.ts"
       },
       "tests": [
         "packages/llm-observability/test/e2e/run.test.ts",

@@ -29,7 +29,7 @@ test("release pruning is limited to charts with intentional resource removal", (
       "temporal",
       "trmnl-dashboard",
       "woodpecker",
-    ].filter(releasePrunesChart),
+    ].filter((chart) => releasePrunesChart(chart)),
   ).toEqual([
     "arcade",
     "media",

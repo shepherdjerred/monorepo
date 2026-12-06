@@ -26,27 +26,27 @@ import {
   NativePlexPolicyBindingSchema,
 } from "./native-projections.ts";
 
-const Finished = z.strictObject({
+const FinishedSchema = z.strictObject({
   schemaVersion: z.literal(3),
   scopeHash: Hash,
   plex: NativePlexProofRefSchema,
 });
-export const FinishedPublishedPlexV3Schema = Finished.extend({
+export const FinishedPublishedPlexV3Schema = FinishedSchema.extend({
   lifecycleKind: z.literal("published"),
   network: PublishedPlexStableNetworkSchema,
   files: PublishedPlexStableFilesSchema,
 });
-export const FinishedQuarantinePlexV3Schema = Finished.extend({
+export const FinishedQuarantinePlexV3Schema = FinishedSchema.extend({
   lifecycleKind: z.literal("committed_quarantine"),
   network: QuarantinePlexStableNetworkSchema,
   files: QuarantinePlexStableFilesSchema,
 });
-export const FinishedArchivePlexV3Schema = Finished.extend({
+export const FinishedArchivePlexV3Schema = FinishedSchema.extend({
   lifecycleKind: z.literal("superseded_archive"),
   network: ArchivePlexStableNetworkSchema,
   files: ArchivePlexStableFilesSchema,
 });
-export const FinishedCompensationPlexV3Schema = Finished.extend({
+export const FinishedCompensationPlexV3Schema = FinishedSchema.extend({
   lifecycleKind: z.literal("publication_compensation"),
   network: FinishedNativeCompensationSchema.shape.network,
   files: FinishedNativeCompensationSchema.shape.files,
@@ -66,12 +66,12 @@ export const FinishedNativePlexV3Schema = z
     "Finished native Plex proof has a different parent",
   );
 
-const Selection = z.strictObject({
+const SelectionSchema = z.strictObject({
   schemaVersion: z.literal(3),
   plex: NativePlexSelectionRefsSchema,
 });
 const Policies = z.array(NativePlexPolicyBindingSchema).max(100);
-export const PublishedPlexSelectionV3Schema = Selection.extend({
+export const PublishedPlexSelectionV3Schema = SelectionSchema.extend({
   lifecycleKind: z.literal("published"),
   scope: NativePublishedScopeSchema,
   fileEvidence: PublishedPlexStableFilesSchema,
@@ -82,7 +82,7 @@ export const PublishedPlexSelectionV3Schema = Selection.extend({
     .max(25),
   policies: Policies,
 });
-export const QuarantinePlexSelectionV3Schema = Selection.extend({
+export const QuarantinePlexSelectionV3Schema = SelectionSchema.extend({
   lifecycleKind: z.literal("committed_quarantine"),
   scope: NativeQuarantineScopeSchema,
   fileEvidence: QuarantinePlexStableFilesSchema,
@@ -90,7 +90,7 @@ export const QuarantinePlexSelectionV3Schema = Selection.extend({
   bindings: z.array(NativeQuarantineBindingSchema).min(1).max(25),
   policies: Policies,
 });
-export const ArchivePlexSelectionV3Schema = Selection.extend({
+export const ArchivePlexSelectionV3Schema = SelectionSchema.extend({
   lifecycleKind: z.literal("superseded_archive"),
   scope: NativeArchiveScopeSchema,
   fileEvidence: ArchivePlexStableFilesSchema,

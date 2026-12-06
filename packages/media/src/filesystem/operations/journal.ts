@@ -54,20 +54,20 @@ export class OperationJournal {
     manifest: FileOperationManifest,
   ): Promise<FileOperationManifest> {
     const completed: FileOperationManifest = { ...manifest, phase: "complete" };
-    if (this.recordCompletion === undefined) await this.save(completed);
-    else
-      await this.recordCompletion(manifest, async (hooks) => {
-        const path = await this.controlPath(
-          `journal/${manifest.operationId}.json`,
-        );
-        await saveManifest(path, completed, {
-          ...hooks,
-          beforeInstall: () => {
-            this.beforeInstall?.();
-            hooks?.beforeInstall?.();
-          },
-        });
-      });
+    await (this.recordCompletion === undefined
+      ? this.save(completed)
+      : this.recordCompletion(manifest, async (hooks) => {
+          const path = await this.controlPath(
+            `journal/${manifest.operationId}.json`,
+          );
+          await saveManifest(path, completed, {
+            ...hooks,
+            beforeInstall: () => {
+              this.beforeInstall?.();
+              hooks?.beforeInstall?.();
+            },
+          });
+        }));
     return completed;
   }
 

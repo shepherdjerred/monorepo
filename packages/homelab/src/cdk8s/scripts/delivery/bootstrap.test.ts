@@ -412,14 +412,13 @@ test(
         const verifiedBytes = new Uint8Array(
           await Bun.file(archive).arrayBuffer(),
         );
-        if (active)
-          await expect(
-            renderBootstrapControlPlane(verifiedBytes, image),
-          ).resolves.toBeUndefined();
-        else
-          await expect(
-            renderBootstrapControlPlane(verifiedBytes, image),
-          ).rejects.toThrow("unique delivery host");
+        await (active
+          ? expect(
+              renderBootstrapControlPlane(verifiedBytes, image),
+            ).resolves.toBeUndefined()
+          : expect(
+              renderBootstrapControlPlane(verifiedBytes, image),
+            ).rejects.toThrow("unique delivery host"));
       }
     } finally {
       await rm(directory, { recursive: true, force: true });

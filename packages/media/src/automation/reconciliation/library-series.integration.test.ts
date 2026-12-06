@@ -237,21 +237,20 @@ test.each(["owner", "monitoring", "epoch"] as const)(
   "revoked %s authority cannot project later episodes",
   async (change) => {
     const f = await fixture(true);
-    if (change === "owner")
-      await f.db.mediaUser.update({
-        where: { id: f.network.actor.id },
-        data: { restricted: true },
-      });
-    else
-      await f.db.mediaIntent.update({
-        where: {
-          mediaId_edition: { mediaId: f.series.id, edition: "default" },
-        },
-        data:
-          change === "monitoring"
-            ? { monitoring: false, generation: { increment: 1 } }
-            : { automationEpoch: -1 },
-      });
+    await (change === "owner"
+      ? f.db.mediaUser.update({
+          where: { id: f.network.actor.id },
+          data: { restricted: true },
+        })
+      : f.db.mediaIntent.update({
+          where: {
+            mediaId_edition: { mediaId: f.series.id, edition: "default" },
+          },
+          data:
+            change === "monitoring"
+              ? { monitoring: false, generation: { increment: 1 } }
+              : { automationEpoch: -1 },
+        }));
     expect(await expandCatalogCoverage(f.context, f.input)).toEqual({
       processed: 0,
       nextCursor: null,

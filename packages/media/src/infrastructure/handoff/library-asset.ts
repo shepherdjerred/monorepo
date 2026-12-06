@@ -49,7 +49,7 @@ export async function loadLibraryAssetParentV1(
           .asset
       : tvAsset(original, file);
   const plex = initialAssociations(selection.networkEvidence, file);
-  const ReferenceSchema =
+  const referenceParser =
     passiveRegistrationApproval(selection.scope.request, file) === undefined
       ? LibraryAssetReferenceV1Schema
       : PassiveLibraryAssetReferenceV1Schema;
@@ -58,7 +58,7 @@ export async function loadLibraryAssetParentV1(
     actorId: receipt.actorId,
     file,
     scope: selection.scope,
-    reference: ReferenceSchema.parse({
+    reference: referenceParser.parse({
       kind: "library_adoption_v1",
       receiptId: receipt.id,
       planId: receipt.planId,

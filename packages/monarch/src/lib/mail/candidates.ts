@@ -25,8 +25,8 @@ const MAX_CANDIDATES_PER_TXN = 5;
 const MIN_SCORE = 1;
 
 const JoinRowSchema = z.object({
-  txn_id: z.string(),
-  email_idx: z.number(),
+  txn_id: z.coerce.string(),
+  email_idx: z.coerce.number(),
 });
 
 // DuckDB computes the 34k-emails x N-transactions date-window join; token
@@ -62,10 +62,7 @@ async function dateWindowJoin(
 
   const byTxn = new Map<string, number[]>();
   for (const raw of rows) {
-    const row = JoinRowSchema.parse({
-      txn_id: String(raw["txn_id"]),
-      email_idx: Number(raw["email_idx"]),
-    });
+    const row = JoinRowSchema.parse(raw);
     const list = byTxn.get(row.txn_id) ?? [];
     list.push(row.email_idx);
     byTxn.set(row.txn_id, list);

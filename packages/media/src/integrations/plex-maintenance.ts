@@ -124,7 +124,7 @@ export class PlexMaintenanceClient {
       ...(signal === undefined ? {} : { signal }),
     });
     const activityId = response.headers.get("X-Plex-Activity");
-    if (activityId !== null && activityId.length === 0)
+    if (activityId?.length === 0)
       throw new IntegrationError("plex", "invalid-response");
     return { activityId };
   }

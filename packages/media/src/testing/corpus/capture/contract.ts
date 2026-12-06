@@ -46,14 +46,14 @@ export const CapturedEpisodeSchema = z.object({
   episodeFileId: z.int().nonnegative(),
   monitored: z.boolean(),
 });
-const File = z.object({
+const FileSchema = z.object({
   id: Id,
   path: Text,
   size: z.int().nonnegative(),
   quality: Quality,
 });
-export const CapturedMovieFileSchema = File.extend({ movieId: Id });
-export const CapturedEpisodeFileSchema = File.extend({ seriesId: Id });
+export const CapturedMovieFileSchema = FileSchema.extend({ movieId: Id });
+export const CapturedEpisodeFileSchema = FileSchema.extend({ seriesId: Id });
 export const CapturePrivacyOmissionSchema = z.strictObject({
   source: z.literal("sonarr"),
   resource: z.literal("episode"),

@@ -176,19 +176,15 @@ describe("complete compiled render evidence", () => {
         journal: new Journal(workspace.file("audit")),
         log: vi.fn(),
       };
-      if (operation === "candidate") {
-        await expect(saveCandidate(workspace.dir, "invalid")).rejects.toThrow(
-          /siteHash/u,
-        );
-      } else {
-        await expect(
-          renderBuild(env, workspace.dir, {
-            source: "compiled",
-            name: "invalid",
-            ...(operation === "looks" ? { views: ["sheet" as const] } : {}),
-          }),
-        ).rejects.toThrow(/siteHash/u);
-      }
+      await expect(
+        operation === "candidate"
+          ? saveCandidate(workspace.dir, "invalid")
+          : renderBuild(env, workspace.dir, {
+              source: "compiled",
+              name: "invalid",
+              ...(operation === "looks" ? { views: ["sheet" as const] } : {}),
+            }),
+      ).rejects.toThrow(/siteHash/u);
       expect(await readLog(workspace.dir)).toEqual(before);
       expect(await workspace.manifest()).toEqual(manifest);
       expect(
@@ -625,15 +621,15 @@ describe("candidate input validation", () => {
       await Bun.write(workspace.file(BUILD_FILES.program), "working program");
       const before = await Bun.file(workspace.file(BUILD_FILES.oplog)).bytes();
       const journal = await readLog(workspace.dir);
-      if (failure === "missing") await rm(input);
-      else
-        await Bun.write(
-          input,
-          writeSchematic(
-            new BlockGrid({ x: 2, y: 2, z: 2 }, "minecraft:dirt"),
-            site.dataVersion,
-          ),
-        );
+      await (failure === "missing"
+        ? rm(input)
+        : Bun.write(
+            input,
+            writeSchematic(
+              new BlockGrid({ x: 2, y: 2, z: 2 }, "minecraft:dirt"),
+              site.dataVersion,
+            ),
+          ));
       await expect(pickCandidate(workspace.dir, "saved")).rejects.toThrow();
       expect(await Bun.file(workspace.file(BUILD_FILES.program)).text()).toBe(
         "working program",

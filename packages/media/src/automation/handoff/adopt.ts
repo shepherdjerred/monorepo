@@ -34,13 +34,13 @@ export async function adoptHandoffRecords(
     report: unknown;
   },
 ) {
-  if ("schemaVersion" in input.scope)
-    await adoptLibraryTargets(tx, {
-      ...input,
-      scope: input.scope,
-      network: LibraryHandoffNetworkProtocolSchema.parse(input.network),
-    });
-  else await adoptMedia(tx, { ...input, scope: input.scope });
+  await ("schemaVersion" in input.scope
+    ? adoptLibraryTargets(tx, {
+        ...input,
+        scope: input.scope,
+        network: LibraryHandoffNetworkProtocolSchema.parse(input.network),
+      })
+    : adoptMedia(tx, { ...input, scope: input.scope }));
   await adoptFiles(tx, input);
   const plan = await tx.mediaHandoffPlan.findUniqueOrThrow({
     where: { id: input.planId },

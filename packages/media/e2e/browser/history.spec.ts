@@ -89,10 +89,10 @@ test("the owner sees every stream, the household's numbers, and plays that link 
   // An account matched to nobody is said to be, not left blank.
   await expect(plays(page)).toContainText("Unmapped account");
 
-  const firstTitle = await first.innerText();
+  const firstTitle = await first.textContent();
   await page.getByRole("button", { name: "Show more plays" }).click();
   await expect(rows).toHaveCount(50);
-  expect(await rows.first().innerText()).toBe(firstTitle);
+  expect(await rows.first().textContent()).toBe(firstTitle);
   await page.getByRole("button", { name: "Show more plays" }).click();
   await expect(rows).toHaveCount(68);
   await expect(
@@ -208,7 +208,7 @@ test("search and filters narrow the numbers and the list, and live in the addres
 }) => {
   await openAs(page, "owner", "/history");
   await settle(page);
-  const everything = await tile(page, "Plays").innerText();
+  const everything = (await tile(page, "Plays").textContent()) ?? "";
 
   await page
     .getByRole("searchbox", { name: "Search the watch history by title" })

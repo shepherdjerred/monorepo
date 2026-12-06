@@ -49,7 +49,7 @@ function stall(ctx: BuildContext, spec: StallSpec): void {
 }
 
 /** A small market: two striped stalls on a cobbled square with a bench. */
-export default ((ctx) => {
+const build = ((ctx) => {
   const { craft, mat } = ctx;
   const cobbles = mat.noise([
     ["cobblestone", 4],
@@ -86,3 +86,5 @@ export default ((ctx) => {
     avoid: [{ x: 1, z: 1, w: 17, d: 11 }],
   });
 }) satisfies BuildProgram;
+
+export default build;

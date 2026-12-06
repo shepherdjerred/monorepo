@@ -404,12 +404,11 @@ test.each([
               sectionId: "2",
             }),
           );
-        if (mode === "allowed")
-          await expect(authorize()).resolves.toMatchObject({ id: owner.id });
-        else
-          await expect(authorize()).rejects.toMatchObject({
-            code: "plex_library_access_required",
-          });
+        await (mode === "allowed"
+          ? expect(authorize()).resolves.toMatchObject({ id: owner.id })
+          : expect(authorize()).rejects.toMatchObject({
+              code: "plex_library_access_required",
+            }));
       } else {
         await expect(execute()).rejects.toMatchObject({
           code:

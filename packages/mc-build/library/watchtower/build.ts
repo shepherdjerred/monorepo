@@ -1,7 +1,7 @@
 import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
 
 /** A stone watchtower with a battlemented curtain wall and a gatehouse door. */
-export default ((ctx) => {
+const build = ((ctx) => {
   const { craft, mat } = ctx;
   const stone = mat.noise([
     ["stone_bricks", 6],
@@ -69,3 +69,5 @@ export default ((ctx) => {
     ],
   });
 }) satisfies BuildProgram;
+
+export default build;

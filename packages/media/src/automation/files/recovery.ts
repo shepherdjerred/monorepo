@@ -93,22 +93,20 @@ async function compensateVideo(
   digest: string | null,
 ): Promise<void> {
   if (digest === entry.checksum) {
-    if (entry.previousChecksum === null) {
-      await operations.quarantine({
-        operationId: `recover-${entry.assetId}`,
-        quarantineId: entry.assetId,
-        libraryPath: entry.libraryPath,
-        sha256: entry.checksum,
-      });
-    } else {
-      await operations.rollbackImport({
-        operationId: entry.operationId,
-        rollbackOperationId: `recover-${entry.assetId}`,
-        libraryPath: entry.libraryPath,
-        sha256: entry.checksum,
-        previousSha256: entry.previousChecksum,
-      });
-    }
+    await (entry.previousChecksum === null
+      ? operations.quarantine({
+          operationId: `recover-${entry.assetId}`,
+          quarantineId: entry.assetId,
+          libraryPath: entry.libraryPath,
+          sha256: entry.checksum,
+        })
+      : operations.rollbackImport({
+          operationId: entry.operationId,
+          rollbackOperationId: `recover-${entry.assetId}`,
+          libraryPath: entry.libraryPath,
+          sha256: entry.checksum,
+          previousSha256: entry.previousChecksum,
+        }));
   } else if (digest !== null && digest !== entry.previousChecksum)
     throw new FileGuardError("recovery_content_changed");
 }

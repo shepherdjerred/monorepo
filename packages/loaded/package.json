@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build": "bun build ./src/index.ts ./src/react.tsx ./src/query-component.tsx --target browser --outdir dist --external react --external react/jsx-runtime --external @tanstack/react-query",
-    "lint": "bunx --no-install eslint --cache .",
+    "lint": "oxlint-run .",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit"
@@ -24,7 +24,7 @@
     }
   },
   "devDependencies": {
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@tanstack/react-query": "^5.101.2",
     "@tsconfig/node-lts": "^24.0.1",
     "@tsconfig/recommended": "^1.0.13",
@@ -34,8 +34,6 @@
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-istanbul": "5.1.2",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "^6.0.3",

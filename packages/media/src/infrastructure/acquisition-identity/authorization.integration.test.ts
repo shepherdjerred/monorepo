@@ -203,12 +203,8 @@ test("snapshot before numbering writer commit cannot pass stale sibling duplicat
         episodeNumber: 2,
       },
     });
-    let releaseReader: () => void = () => {
-      throw new Error("Reader latch uninitialized");
-    };
-    let readStarted: () => void = () => {
-      throw new Error("Started latch uninitialized");
-    };
+    let releaseReader: () => void = uninitializedReaderLatch;
+    let readStarted: () => void = uninitializedStartedLatch;
     const wait = new Promise<void>((resolve) => {
       releaseReader = resolve;
     });
@@ -250,3 +246,11 @@ test("snapshot before numbering writer commit cannot pass stale sibling duplicat
     await rm(f.files.directory, { recursive: true, force: true });
   }
 });
+
+function uninitializedReaderLatch(): void {
+  throw new Error("Reader latch uninitialized");
+}
+
+function uninitializedStartedLatch(): void {
+  throw new Error("Started latch uninitialized");
+}

@@ -312,20 +312,13 @@ async function requireApproval(
   tx: Prisma.TransactionClient,
 ) {
   const { review } = row;
-  if (
-    review !== null &&
-    review.approvedAt === null &&
-    review.approvedById === null
-  )
+  if (review?.approvedAt === null && review.approvedById === null)
     await assertAutomaticSubtitleAuthorizationV1(tx, context, {
       replacementId: row.id,
       snapshotHash: row.snapshotHash,
       observationHash: review.observationHash,
     });
-  const automatic =
-    review !== null &&
-    review.approvedAt === null &&
-    review.approvedById === null;
+  const automatic = review?.approvedAt === null && review.approvedById === null;
   if (
     review === null ||
     (!automatic &&

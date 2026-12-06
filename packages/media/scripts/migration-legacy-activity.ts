@@ -14,18 +14,18 @@ import {
 
 const sha256 = z.hash("sha256");
 const archiveBinding = z.object({ pvcUid: z.uuid() });
-const ArchiveHeader = z.object({
+const ArchiveHeaderSchema = z.object({
   schemaVersion: z.literal(1),
   source: LegacyActivitySourceSchema,
   sourceBinding: archiveBinding,
   records: z.json(),
 });
-const ArchiveSchema = ArchiveHeader.extend({ eventDigestSha256: sha256 });
+const ArchiveSchema = ArchiveHeaderSchema.extend({ eventDigestSha256: sha256 });
 const OldArchiveSchema = ArchiveSchema.extend({ currentArchiveSha256: sha256 });
-const ProviderSupplementSchema = ArchiveHeader.extend({
+const ProviderSupplementSchema = ArchiveHeaderSchema.extend({
   parentArchiveSha256: sha256,
 });
-const LanguageSupplementSchema = ArchiveHeader.extend({
+const LanguageSupplementSchema = ArchiveHeaderSchema.extend({
   originalArchiveSha256: sha256,
 });
 const recordIdentity = {
@@ -89,8 +89,8 @@ function assertArchive(
 }
 
 function assertSupplement(
-  supplement: z.infer<typeof ArchiveHeader>,
-  original: z.infer<typeof ArchiveHeader>,
+  supplement: z.infer<typeof ArchiveHeaderSchema>,
+  original: z.infer<typeof ArchiveHeaderSchema>,
   declaredParentDigest: string,
   parentBytes: string,
 ): void {

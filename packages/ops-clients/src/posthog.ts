@@ -154,7 +154,7 @@ function escapeHogqlLiteral(value: string): string {
   if (value === "" || hasControlChar(value)) {
     throw new Error("Invalid PostHog event name");
   }
-  return `'${value.replaceAll("\\", "\\\\").replaceAll("'", "''")}'`;
+  return `'${value.replaceAll("\\", String.raw`\\`).replaceAll("'", "''")}'`;
 }
 
 function utcDayStrings7d(now: Date): {

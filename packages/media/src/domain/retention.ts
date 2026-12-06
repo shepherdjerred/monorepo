@@ -38,33 +38,35 @@ export type RetentionEvaluation =
   | { state: "grace_period"; graceUntil: number }
   | { state: "quarantine_eligible"; graceUntil: number; purgeAfter: number };
 
+function protectRetention(reason: string): RetentionEvaluation {
+  return { state: "protected", reason };
+}
+
 export function evaluateRetention(input: RetentionInput): RetentionEvaluation {
   const policyNow = input.policyNow ?? input.now;
-  const protect = (reason: string): RetentionEvaluation => ({
-    state: "protected",
-    reason,
-  });
   if (input.generation !== input.decisionGeneration)
-    return protect("decision_obsolete");
+    return protectRetention("decision_obsolete");
   if (!(input.owned && input.identityConfirmed))
-    return protect("ownership_uncertain");
-  if (input.activePlayback) return protect("active_playback");
-  if (input.operationInProgress) return protect("operation_in_progress");
+    return protectRetention("ownership_uncertain");
+  if (input.activePlayback) return protectRetention("active_playback");
+  if (input.operationInProgress)
+    return protectRetention("operation_in_progress");
   if (
     input.holds.some(
       (hold) => hold.isPin || hold.until === null || hold.until > policyNow,
     )
   )
-    return protect("keep_hold");
+    return protectRetention("keep_hold");
   const unfulfilled = fulfillmentProtection(input.requesters);
-  if (unfulfilled !== null) return protect(unfulfilled);
+  if (unfulfilled !== null) return protectRetention(unfulfilled);
   const requesters = input.requesters.filter(
     (requester) => !requester.owner || requester.released !== undefined,
   );
-  if (requesters.length === 0) return protect("owner_only_or_unclaimed");
+  if (requesters.length === 0)
+    return protectRetention("owner_only_or_unclaimed");
   for (const requester of requesters) {
     const reason = watchProtection(requester, input.now);
-    if (reason !== null) return protect(reason);
+    if (reason !== null) return protectRetention(reason);
   }
   const pending = requesters.filter(
     (requester) =>
@@ -78,7 +80,8 @@ export function evaluateRetention(input: RetentionInput): RetentionEvaluation {
   const latestWarning = Math.max(
     ...requesters.map((requester) => requester.warningAcceptedAt ?? input.now),
   );
-  if (latestWarning > input.now) return protect("warning_timestamp_invalid");
+  if (latestWarning > input.now)
+    return protectRetention("warning_timestamp_invalid");
   const graceUntil = latestWarning + RETENTION_DEFAULTS.graceMs;
   return policyNow < graceUntil
     ? { state: "grace_period", graceUntil }

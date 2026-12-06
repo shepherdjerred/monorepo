@@ -40,9 +40,12 @@ export async function readMovieAttemptIdentityV4(
   input: MovieEditionScope,
   budget?: PublicationAuthorityReadBudget,
 ) {
-  const captured = await readMovieAttemptIdentityRowsV4(tx, attempt, input, {
-    ...(budget === undefined ? {} : { budget }),
-  });
+  const captured = await readMovieAttemptIdentityRowsV4(
+    tx,
+    attempt,
+    input,
+    budget === undefined ? {} : { budget },
+  );
   return {
     identity: captured.identity,
     assessment: captured.assessment,

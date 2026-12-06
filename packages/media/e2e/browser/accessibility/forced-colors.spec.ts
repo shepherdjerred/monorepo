@@ -140,21 +140,23 @@ test("a checked box differs from an unchecked one", async ({
   expect(await fill()).not.toBe(unchecked);
 });
 
+async function readControlEdge(control: Locator) {
+  return control.evaluate((element) => {
+    const style = globalThis.getComputedStyle(element);
+    return {
+      borderTopColor: style.borderTopColor,
+      outlineStyle: style.outlineStyle,
+    };
+  });
+}
+
 async function expectActiveEdgeDiffersFromResting(
   active: Locator,
   resting: Locator,
 ) {
-  const readEdge = async (control: Locator) =>
-    control.evaluate((element) => {
-      const style = globalThis.getComputedStyle(element);
-      return {
-        borderTopColor: style.borderTopColor,
-        outlineStyle: style.outlineStyle,
-      };
-    });
   const [activeEdge, restingEdge] = await Promise.all([
-    readEdge(active),
-    readEdge(resting),
+    readControlEdge(active),
+    readControlEdge(resting),
   ]);
   expect(activeEdge.outlineStyle).toBe("solid");
   expect(restingEdge.outlineStyle).toBe("none");

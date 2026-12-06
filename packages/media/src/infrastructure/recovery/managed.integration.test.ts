@@ -122,16 +122,15 @@ test.each(["restriction", "mapping"])(
         declarations: [{ mediaId: f.media.id, intent: "request" }],
       });
     const ready = await f.service.detail(f.owner, review.id);
-    if (change === "restriction")
-      await f.db.mediaUser.update({
-        where: { id: f.owner.id },
-        data: { restricted: true },
-      });
-    else
-      await f.db.plexIdentityMapping.update({
-        where: { userId: f.member.id },
-        data: { homeUserId: "different-profile", version: { increment: 1 } },
-      });
+    await (change === "restriction"
+      ? f.db.mediaUser.update({
+          where: { id: f.owner.id },
+          data: { restricted: true },
+        })
+      : f.db.plexIdentityMapping.update({
+          where: { userId: f.member.id },
+          data: { homeUserId: "different-profile", version: { increment: 1 } },
+        }));
     await expect(
       f.service.release(
         f.owner,

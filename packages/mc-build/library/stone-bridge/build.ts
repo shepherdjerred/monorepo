@@ -82,7 +82,7 @@ function lamps(ctx: BuildContext): void {
 }
 
 /** An arched stone bridge over a canal, with wall railings and lamp posts. */
-export default ((ctx) => {
+const build = ((ctx) => {
   const stone = ctx.mat.noise([
     ["stone_bricks", 5],
     ["mossy_stone_bricks", 2],
@@ -103,3 +103,5 @@ export default ((ctx) => {
     ],
   });
 }) satisfies BuildProgram;
+
+export default build;

@@ -54,13 +54,15 @@ export function renderReport(report: NamespaceReport): string {
   ].join("\n");
 }
 
+function checkCells(report: NamespaceReport): string[] {
+  return CHECK_IDS.map((id) => {
+    const check = report.checks.find((entry) => entry.check === id);
+    return check === undefined ? "-" : STATUS_LABELS[check.status];
+  });
+}
+
 /** One row per namespace, then the details of every failed check. */
 export function renderTable(reports: readonly NamespaceReport[]): string {
-  const checkCells = (report: NamespaceReport): string[] =>
-    CHECK_IDS.map((id) => {
-      const check = report.checks.find((entry) => entry.check === id);
-      return check === undefined ? "-" : STATUS_LABELS[check.status];
-    });
   const table = alignedRows([
     ["NAMESPACE", ...CHECK_IDS.map((id) => id.toUpperCase()), "RESULT"],
     ...reports.map((report) => [

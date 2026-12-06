@@ -53,11 +53,6 @@ export const SeriesPackNativeCompensationScopeV3Schema = z
   .superRefine((scope, ctx) => {
     const { publication } = scope;
     const intent = publication.intent;
-    const same = (a: readonly string[], b: readonly string[]) =>
-      a.length === b.length &&
-      new Set(a).size === a.length &&
-      new Set(b).size === b.length &&
-      a.every((id) => b.includes(id));
     if (
       intent.entries.length > 25 ||
       intent.birthEpoch >= scope.request.recoveryEpoch ||
@@ -66,11 +61,11 @@ export const SeriesPackNativeCompensationScopeV3Schema = z
       intent.attemptId !== scope.transition.attemptId ||
       intent.birthEpoch !== scope.transition.birthEpoch ||
       intent.filePlanHash !== scope.transition.filePlanHash ||
-      !same(
+      !sameUniqueIds(
         intent.mediaIds,
         scope.media.map((row) => row.id),
       ) ||
-      !same(
+      !sameUniqueIds(
         intent.entries.flatMap((row) =>
           row.predecessor === null ? [] : [row.predecessor.id],
         ),
@@ -96,3 +91,12 @@ export const SeriesPackNativeCompensationScopeV3Schema = z
 export type SeriesPackNativeCompensationScopeV3 = z.infer<
   typeof SeriesPackNativeCompensationScopeV3Schema
 >;
+
+function sameUniqueIds(a: readonly string[], b: readonly string[]): boolean {
+  return (
+    a.length === b.length &&
+    new Set(a).size === a.length &&
+    new Set(b).size === b.length &&
+    a.every((id) => b.includes(id))
+  );
+}

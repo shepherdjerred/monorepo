@@ -951,7 +951,7 @@ describe("runtime.decide validation and error handling", () => {
 
     expect(caughtHttp).toBeInstanceOf(DecisionApiError);
     if (!(caughtHttp instanceof DecisionApiError)) {
-      throw new Error("expected DecisionApiError");
+      throw new TypeError("expected DecisionApiError");
     }
     expect(caughtHttp.kind).toBe("http");
     expect(caughtHttp.status).toBe(429);

@@ -58,7 +58,7 @@ export async function persistMovieLegacyClaimProtectionV3(
     },
   };
   const hold = await tx.recoveryHold.findUnique({ where });
-  if (hold !== null && hold.releasedAt === null) return;
+  if (hold?.releasedAt === null) return;
   await tx.recoveryHold.upsert({
     where,
     create: {

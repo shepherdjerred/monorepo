@@ -145,11 +145,7 @@ export class ArtworkDiskCache {
   }
 
   private location(size: ArtworkSize, file: string): string {
-    return path.join(
-      this.root,
-      ArtworkSizeSchema.parse(size),
-      ArtworkFileSchema.parse(file),
-    );
+    return path.join(this.root, size, ArtworkFileSchema.parse(file));
   }
 
   private forget(entries: Map<string, number>, key: string): void {

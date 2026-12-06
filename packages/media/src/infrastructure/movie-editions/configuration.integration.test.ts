@@ -163,9 +163,13 @@ test("exact committed movie choice replay precedes a failing current config fact
   const committed = await f.service.requestMovieEdition(f.actor, key, f.input);
   const failure = new Error("Current movie configuration unavailable");
   f.fail(failure);
-  const refresh = () => Promise.reject(new Error("Replay must not refresh"));
   expect(
-    await f.service.requestMovieEdition(f.actor, key, f.input, refresh),
+    await f.service.requestMovieEdition(
+      f.actor,
+      key,
+      f.input,
+      rejectReplayRefresh,
+    ),
   ).toEqual(committed);
   await expect(
     f.service.getMovieEditionContext(f.actor, f.media.id, f.actor.id),
@@ -179,3 +183,7 @@ test("exact committed movie choice replay precedes a failing current config fact
     }),
   ).toBe(1);
 });
+
+function rejectReplayRefresh(): Promise<never> {
+  return Promise.reject(new Error("Replay must not refresh"));
+}

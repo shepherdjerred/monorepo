@@ -5,6 +5,7 @@ import {
 } from "#shared/household/calendar.ts";
 
 export function seriesLifecycleStatus(status: string | undefined) {
+  if (status === undefined) return "unknown" as const;
   switch (status) {
     case "Ended":
       return "ended" as const;
@@ -15,7 +16,6 @@ export function seriesLifecycleStatus(status: string | undefined) {
     case "Planned":
     case "Pilot":
       return "continuing" as const;
-    case undefined:
     default:
       return "unknown" as const;
   }

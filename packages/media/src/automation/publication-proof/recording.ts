@@ -13,7 +13,6 @@ import type {
   PublicationEffect,
   LockedPublicationEvent,
 } from "#shared/publication-proof/effects.ts";
-import { MovieRollbackCaptionIORefV1Schema } from "#shared/movie-editions/rollback/caption-io.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import {
@@ -188,7 +187,6 @@ function assertMovieRollbackCaptionOperations(
   intent: PublicationIOIntentRef,
   captions: MovieRollbackCaptionRecording,
 ) {
-  MovieRollbackCaptionIORefV1Schema.shape.kind.parse(captions.kind);
   const forbidden = new Set(
     intent.intent.entries.flatMap(({ entry }) => [
       entry.operationId,

@@ -362,9 +362,9 @@ test.each(["keep", "generation", "renewed_unwatch", "sdk"] as const)(
             },
           }
         : context;
-    if (change === "sdk")
-      await expect(purgeMovieFilesV4(active, input)).rejects.toBe(expiry);
-    else await expect(purgeMovieFilesV4(active, input)).rejects.toThrow();
+    await (change === "sdk"
+      ? expect(purgeMovieFilesV4(active, input)).rejects.toBe(expiry)
+      : expect(purgeMovieFilesV4(active, input)).rejects.toThrow());
     expect(expired).toBe(change === "sdk");
     expect(await quarantinedBytes(f, input.decisionId)).toEqual(original);
     const after = await state(f, input.decisionId);

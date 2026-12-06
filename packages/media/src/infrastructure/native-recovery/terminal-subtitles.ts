@@ -420,7 +420,7 @@ function replacementArtifacts({
       kind: "import",
       source: source.path,
       target: input.canonicalPath,
-      sha256: z.string().parse(scope.candidate.checksum),
+      sha256: scope.candidate.checksum,
       previousSha256: scope.old.checksum,
     },
   ];
@@ -430,7 +430,7 @@ function replacementArtifacts({
       kind: "purge",
       source: path.join(root, relative.oldArchive),
       target: path.join(root, relative.oldArchive),
-      sha256: z.string().parse(scope.old.checksum),
+      sha256: scope.old.checksum,
       previousSha256: null,
     });
   return { files, journals };

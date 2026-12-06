@@ -1,9 +1,6 @@
 import type { QualityProfile, ReleaseAttributes } from "#shared/contract.ts";
 import type { ReleaseEvaluation } from "./release-evaluation.ts";
-import {
-  ResolvedEvidenceProtocolSchema,
-  evidenceMatcher,
-} from "./resolved-evidence.ts";
+import { evidenceMatcher } from "./resolved-evidence.ts";
 import { evaluateResolvedRelease } from "./resolved-quality.ts";
 import { chooseResolvedUpgrade } from "./resolved-upgrade.ts";
 import { VERIFIED_SOURCE_COMMITS } from "./resolved-contract.ts";
@@ -18,10 +15,7 @@ import {
 } from "./progressive-quality.ts";
 
 function evidenceFor(release: ReleaseAttributes, profile: QualityProfile) {
-  const evidence =
-    release.resolvedEvidence === undefined
-      ? null
-      : ResolvedEvidenceProtocolSchema.parse(release.resolvedEvidence);
+  const evidence = release.resolvedEvidence ?? null;
   if (
     evidence === null ||
     evidence.source !== profile.resolved?.source ||

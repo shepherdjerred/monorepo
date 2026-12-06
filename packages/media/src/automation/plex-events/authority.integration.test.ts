@@ -150,21 +150,20 @@ describe("watch authority across external reads", () => {
     "%s display data cannot replace a current immutable association",
     async (change) => {
       const f = await h.fixture();
-      if (change === "legacy_section")
-        await h.database().mediaItem.update({
-          where: { id: f.media.id },
-          data: {
-            externalIds: { plexRatingKey: f.ratingKey, plexSectionId: "2" },
-          },
-        });
-      else
-        await h.database().mediaItem.create({
-          data: {
-            kind: "movie",
-            title: "Unbound legacy duplicate",
-            externalIds: { plexRatingKey: f.ratingKey, plexSectionId: "1" },
-          },
-        });
+      await (change === "legacy_section"
+        ? h.database().mediaItem.update({
+            where: { id: f.media.id },
+            data: {
+              externalIds: { plexRatingKey: f.ratingKey, plexSectionId: "2" },
+            },
+          })
+        : h.database().mediaItem.create({
+            data: {
+              kind: "movie",
+              title: "Unbound legacy duplicate",
+              externalIds: { plexRatingKey: f.ratingKey, plexSectionId: "1" },
+            },
+          }));
       expect(
         await observeRequesterWatch(
           h.context(watchedTransport(true)),

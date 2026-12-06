@@ -91,7 +91,11 @@ async function scrapeLinkedTransactions(
     const count = await links.count();
     const rows: TransactionRow[] = [];
     for (let i = processed; i < count; i++) {
-      rows.push(...transactionRowsFromLinkText(await links.nth(i).innerText()));
+      rows.push(
+        ...transactionRowsFromLinkText(
+          (await links.nth(i).textContent()) ?? "",
+        ),
+      );
     }
     processed = count;
 

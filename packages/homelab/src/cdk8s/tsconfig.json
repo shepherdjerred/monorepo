@@ -10,5 +10,5 @@
       "@shepherdjerred/monorepo/config/*": ["../../../../config/*"]
     }
   },
-  "exclude": ["node_modules", "eslint.config.ts"]
+  "exclude": ["node_modules", "oxlint.config.ts"]
 }

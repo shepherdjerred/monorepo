@@ -24,7 +24,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/media'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/media packages/config packages/feature-flags packages/eslint-config packages/loaded ./
+COPY --parents tsconfig.base.json packages/media packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
 RUN cd packages/media && bun run generate && bun run build
 
 FROM base AS prod-deps

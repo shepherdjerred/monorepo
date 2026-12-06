@@ -92,11 +92,9 @@ export async function findPublished(
       () =>
         tx.$executeRaw`UPDATE "Operation" SET result = COALESCE(result, '{}'::jsonb) || ${JSON.stringify({ plexScan: { sectionId, scope: input.scope, offset, matches } })}::jsonb, "updatedAt" = NOW() WHERE id = ${operationId}`,
     );
-  if (input.execution === undefined) await save(context.db);
-  else
-    await publicationAwait(input.execution, () =>
-      context.db.$transaction(save),
-    );
+  await (input.execution === undefined
+    ? save(context.db)
+    : publicationAwait(input.execution, () => context.db.$transaction(save)));
   return found;
 }
 

@@ -87,8 +87,12 @@ async function main(args: readonly string[]): Promise<void> {
     return;
   }
   if (command === "daemon") {
+    const subcommand = args[1];
+    if (subcommand === undefined) {
+      throw new Error(USAGE);
+    }
     const service = new LaunchdService(paths, runCommand);
-    switch (args[1]) {
+    switch (subcommand) {
       case "install":
         await service.install(await loadConfig(paths));
         return;
@@ -126,7 +130,6 @@ async function main(args: readonly string[]): Promise<void> {
       case "uninstall":
         await service.uninstall();
         return;
-      case undefined:
       default:
         throw new Error(USAGE);
     }

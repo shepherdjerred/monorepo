@@ -109,7 +109,8 @@ describe("flatMap", () => {
 
   test("degrades a clean inner result with the outer errors", () => {
     const outer = Loaded.degraded(1, [errorAt(["user"], boom)]);
-    expect(Loaded.flatMap(outer, (n) => Loaded.done(n + 1))).toEqual({
+    const { flatMap } = Loaded;
+    expect(flatMap(outer, (n) => Loaded.done(n + 1))).toEqual({
       status: "degraded",
       fetching: false,
       errors: [errorAt(["user"], boom)],
@@ -119,7 +120,8 @@ describe("flatMap", () => {
 
   test("drops the outer errors when the inner result is loading", () => {
     const outer = Loaded.degraded(1, [errorAt(["user"], boom)]);
-    expect(Loaded.flatMap(outer, () => Loaded.loading())).toEqual({
+    const { flatMap } = Loaded;
+    expect(flatMap(outer, () => Loaded.loading())).toEqual({
       status: "loading",
       fetching: true,
     });
@@ -127,7 +129,8 @@ describe("flatMap", () => {
 
   test("combines both error lists when the inner result fails", () => {
     const outer = Loaded.degraded(1, [errorAt(["user"], boom)]);
-    expect(Loaded.flatMap(outer, () => Loaded.failed(splat))).toEqual({
+    const { flatMap } = Loaded;
+    expect(flatMap(outer, () => Loaded.failed(splat))).toEqual({
       status: "error",
       fetching: false,
       errors: [errorAt([], splat), errorAt(["user"], boom)],
@@ -345,21 +348,22 @@ describe("fromQuery", () => {
   });
 });
 
+function describeLoadedValue(value: Loaded<string>): string {
+  return Loaded.match(value, {
+    loading: (meta) => `loading:${String(meta.fetching)}`,
+    error: (errors) => `error:${String(errors.length)}`,
+    available: (data, meta) => `${data}:${String(meta.errors.length)}`,
+  });
+}
+
 describe("match", () => {
   test("routes each variant and reports the orthogonal axes", () => {
-    const describeValue = (value: Loaded<string>): string =>
-      Loaded.match(value, {
-        loading: (meta) => `loading:${String(meta.fetching)}`,
-        error: (errors) => `error:${String(errors.length)}`,
-        available: (data, meta) => `${data}:${String(meta.errors.length)}`,
-      });
-
-    expect(describeValue(Loaded.idle())).toBe("loading:false");
-    expect(describeValue(Loaded.failed(boom))).toBe("error:1");
-    expect(describeValue(Loaded.done("ada"))).toBe("ada:0");
-    expect(describeValue(Loaded.degraded("ada", [errorAt([], boom)]))).toBe(
-      "ada:1",
-    );
+    expect(describeLoadedValue(Loaded.idle())).toBe("loading:false");
+    expect(describeLoadedValue(Loaded.failed(boom))).toBe("error:1");
+    expect(describeLoadedValue(Loaded.done("ada"))).toBe("ada:0");
+    expect(
+      describeLoadedValue(Loaded.degraded("ada", [errorAt([], boom)])),
+    ).toBe("ada:1");
   });
 });
 

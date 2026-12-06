@@ -36,6 +36,24 @@ const Request = z.strictObject({
   requestId: z.uuid(),
 });
 
+async function readArgoConfigMapData(
+  name: string,
+): Promise<Record<string, string>> {
+  const query = new URLSearchParams({
+    group: "",
+    version: "v1",
+    kind: "ConfigMap",
+    namespace: "argocd",
+    resourceName: name,
+  });
+  const result = z
+    .object({ manifest: z.string() })
+    .parse(await bootstrapArgo(`/argocd/resource?${query.toString()}`));
+  return z
+    .object({ data: z.record(z.string(), z.string()) })
+    .parse(JSON.parse(result.manifest)).data;
+}
+
 async function confirmNativePolicy(application: BootstrapApplication) {
   const values = z
     .object({
@@ -49,23 +67,8 @@ async function confirmNativePolicy(application: BootstrapApplication) {
       }),
     })
     .parse(application.spec["source"]).helm.valuesObject.configs;
-  const resource = async (name: string) => {
-    const query = new URLSearchParams({
-      group: "",
-      version: "v1",
-      kind: "ConfigMap",
-      namespace: "argocd",
-      resourceName: name,
-    });
-    const result = z
-      .object({ manifest: z.string() })
-      .parse(await bootstrapArgo(`/argocd/resource?${query.toString()}`));
-    return z
-      .object({ data: z.record(z.string(), z.string()) })
-      .parse(JSON.parse(result.manifest)).data;
-  };
-  const cm = await resource("argocd-cm"),
-    rbac = await resource("argocd-rbac-cm");
+  const cm = await readArgoConfigMapData("argocd-cm"),
+    rbac = await readArgoConfigMapData("argocd-rbac-cm");
   if ((rbac["policy.default"] ?? "") !== "")
     throw new Error(
       "Live Argo default role is not empty; scoped account bootstrap refuses inherited authority",

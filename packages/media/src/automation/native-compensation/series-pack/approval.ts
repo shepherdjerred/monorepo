@@ -94,19 +94,18 @@ async function approve(
         action: async () => {
           await measured.assertCurrent();
           discovery.freshness.assertActive();
-          if ("planHash" in input)
-            await applySeriesPackNativeApprovalV1(tx, context, phase, {
-              activity: input,
-              files: measured.evidence,
-              proof,
-              freshness: discovery.freshness,
-            });
-          else
-            await finishSeriesPackNativePreparationV1(tx, phase, {
-              files: measured.evidence,
-              proof,
-              freshness: discovery.freshness,
-            });
+          await ("planHash" in input
+            ? applySeriesPackNativeApprovalV1(tx, context, phase, {
+                activity: input,
+                files: measured.evidence,
+                proof,
+                freshness: discovery.freshness,
+              })
+            : finishSeriesPackNativePreparationV1(tx, phase, {
+                files: measured.evidence,
+                proof,
+                freshness: discovery.freshness,
+              }));
           await measured.assertCurrent();
           discovery.freshness.assertActive();
         },

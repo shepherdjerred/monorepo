@@ -38,22 +38,23 @@ declare global {
 /** Records every view transition the page starts. */
 async function watchTransitions(page: Page) {
   await page.addInitScript(() => {
+    const win = globalThis;
     const log: Recorded[] = [];
-    globalThis.viewTransitionLog = log;
+    win.viewTransitionLog = log;
     const carriersNow = () =>
-      [...globalThis.document.querySelectorAll("*")].filter((element) =>
-        globalThis
+      [...win.document.querySelectorAll("*")].filter((element) =>
+        win
           .getComputedStyle(element)
           .viewTransitionName.endsWith("title-poster"),
       ).length;
     const carrierNow = () =>
-      [...globalThis.document.querySelectorAll("*")].find((element) =>
-        globalThis
+      [...win.document.querySelectorAll("*")].find((element) =>
+        win
           .getComputedStyle(element)
           .viewTransitionName.endsWith("title-poster"),
       );
     const carriesPosterAnimation = () =>
-      globalThis.document
+      win.document
         .getAnimations()
         .some(
           (animation) =>
@@ -217,7 +218,8 @@ test.describe("with view transitions", () => {
     await expect(heading(page)).toHaveText("Discover");
     await settle(page);
     const discoverCard = page.locator("main article a").first();
-    const discoverTitle = await discoverCard.locator("h2, h3").innerText();
+    const discoverTitle =
+      (await discoverCard.locator("h2, h3").textContent()) ?? "";
     await discoverCard.click();
     await expect(heading(page)).toHaveText(discoverTitle);
     await settle(page);

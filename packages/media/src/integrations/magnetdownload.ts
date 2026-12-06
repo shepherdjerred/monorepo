@@ -36,7 +36,7 @@ export class MagnetDownloadProvider {
       this.transport,
       "magnetdownload",
       endpoint(BASE_URL, `search/${encodeURIComponent(query)}/`),
-      { ...(signal === undefined ? {} : { signal }) },
+      signal === undefined ? {} : { signal },
     );
     const body = await boundedBytes(
       response,
@@ -53,9 +53,12 @@ export class MagnetDownloadProvider {
     MagnetDownloadResultSchema.parse(result);
     const url = endpoint(BASE_URL, "api/json_info");
     url.search = new URLSearchParams({ hashes: result.id }).toString();
-    const response = await request(this.transport, "magnetdownload", url, {
-      ...(signal === undefined ? {} : { signal }),
-    });
+    const response = await request(
+      this.transport,
+      "magnetdownload",
+      url,
+      signal === undefined ? {} : { signal },
+    );
     const metadata = await json(response, "magnetdownload");
     const hash = resolveMagnetDownloadHash(metadata);
     return magnetDownloadCandidate(result, hash);
@@ -85,14 +88,14 @@ export function magnetDownloadCandidate(
 export function parseMagnetDownloadSearch(
   html: string,
 ): MagnetDownloadResult[] {
-  const $ = load(html);
-  const rows = $("tr > td.x-item");
+  const doc = load(html);
+  const rows = doc("tr > td.x-item");
   if (rows.length === 0) {
-    if (/no (?:results|torrents|matches)/iu.test($("body").text())) return [];
+    if (/no (?:results|torrents|matches)/iu.test(doc("body").text())) return [];
     throw new IntegrationError("magnetdownload", "invalid-response");
   }
   return rows.toArray().map((element) => {
-    const row = $(element);
+    const row = doc(element);
     const anchor = row.find("a[href^='/info/']").first();
     const id = anchor.attr("href")?.match(/^\/info\/(\d+)\/?$/u)?.[1];
     const title = anchor.attr("title");

@@ -131,8 +131,9 @@ async function setExposureState(
 ) {
   if (present !== (action === "expose")) {
     const content = contentIO(proof, () => Promise.resolve(), assertActive);
-    if (action === "expose") await content.link(source, alias);
-    else await content.unlink(alias);
+    await (action === "expose"
+      ? content.link(source, alias)
+      : content.unlink(alias));
   }
   // A retry also makes the observed directory entry (or absence) durable.
   await syncDirectory(nodePath.dirname(alias), assertActive);

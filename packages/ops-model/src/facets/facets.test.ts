@@ -600,7 +600,10 @@ describe("Hub 2.0 OpsFacets schemas", () => {
 
     const facets = sampleFacets();
     for (const key of FACET_KEYS) {
-      expect(FacetKeySchema.parse(key)).toBe(key);
+      expect(FacetKeySchema.safeParse(key)).toEqual({
+        success: true,
+        data: key,
+      });
       const parsed = FACET_SCHEMAS[key].parse(facets[key]);
       expect(parsed).toBeDefined();
     }

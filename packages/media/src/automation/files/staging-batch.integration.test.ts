@@ -473,11 +473,9 @@ test.each(["coordinator", "future_descriptor"] as const)(
       await checkpoint(phase);
       if (phase !== "staging-prepared" || changed) return;
       changed = true;
-      if (change === "coordinator") {
-        await f.changeCoordinator();
-      } else {
-        await f.changeFutureDescriptor();
-      }
+      await (change === "coordinator"
+        ? f.changeCoordinator()
+        : f.changeFutureDescriptor());
     };
     expect(await f.call(0)).toEqual({
       status: "blocked",

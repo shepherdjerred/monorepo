@@ -52,23 +52,24 @@ export async function stopPrism(
     signal: (pid: number, signal: NodeJS.Signals) => void;
   } = defaultControls,
 ): Promise<void> {
-  const initial = normalizeFoundPids(controls.find(bootstrapPath));
+  const { find, signal: sendSignal } = controls;
+  const initial = normalizeFoundPids(find(bootstrapPath));
   if (initial.length === 0) return;
   for (const signal of [undefined, "SIGTERM", "SIGKILL"] as const) {
-    const active = normalizeFoundPids(controls.find(bootstrapPath));
+    const active = normalizeFoundPids(find(bootstrapPath));
     if (active.length === 0) return;
     if (signal !== undefined) {
       for (const pid of active) {
-        controls.signal(pid, signal);
+        sendSignal(pid, signal);
       }
     }
     const deadline = Date.now() + grace;
     while (Date.now() < deadline) {
-      if (normalizeFoundPids(controls.find(bootstrapPath)).length === 0) return;
+      if (normalizeFoundPids(find(bootstrapPath)).length === 0) return;
       await Bun.sleep(100);
     }
   }
-  const survivors = normalizeFoundPids(controls.find(bootstrapPath));
+  const survivors = normalizeFoundPids(find(bootstrapPath));
   if (survivors.length > 0) {
     throw new Error(
       `Controlled client process ${survivors.map(String).join(", ")} did not exit`,

@@ -29,8 +29,9 @@ export function contentIO(
       } else await proof.rename(source, target, beforeEffect);
     },
     async unlink(path: string): Promise<void> {
-      if (proof === undefined) await unlinkRegular(path, beforeEffect);
-      else await proof.unlink(path, beforeEffect);
+      await (proof === undefined
+        ? unlinkRegular(path, beforeEffect)
+        : proof.unlink(path, beforeEffect));
     },
   };
 }

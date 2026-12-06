@@ -105,8 +105,9 @@ export async function admitUpgradePublication(
 ) {
   if (!hasUpgradeOverlap(plan)) return;
   await context.db.$transaction(async (tx) => {
-    if (input.kind === "movie") await lockMovieCommand(tx, input.scope);
-    else await lockAcquisitionMedia(tx, attempt.mediaIds);
+    await (input.kind === "movie"
+      ? lockMovieCommand(tx, input.scope)
+      : lockAcquisitionMedia(tx, attempt.mediaIds));
     if (
       !(await context.enabled.acquisition()) ||
       !(await lockRuntimeAuthority(tx, attempt.recoveryEpoch))

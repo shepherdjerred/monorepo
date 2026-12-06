@@ -237,9 +237,9 @@ async function publishStaged(
     throw error;
   } finally {
     if (cleanup) {
-      if (await exists(path.join(staged, COMMITTED_FILE)))
-        await cleanupMarked(staged, COMMITTED_FILE);
-      else await rm(staged, { recursive: true, force: true });
+      await ((await exists(path.join(staged, COMMITTED_FILE)))
+        ? cleanupMarked(staged, COMMITTED_FILE)
+        : rm(staged, { recursive: true, force: true }));
     }
   }
 }

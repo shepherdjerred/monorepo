@@ -52,20 +52,18 @@ test.each(["observe", "epoch", "lease"] as const)(
       async (signal) => {
         const result = await sections(signal);
         reached = true;
-        if (change === "lease") {
-          await db.legacyWriterLease.update({
-            where: { id: "singleton" },
-            data: { revokedAt: new Date() },
-          });
-        } else {
-          await db.mediaRuntimeState.update({
-            where: { id: "singleton" },
-            data:
-              change === "observe"
-                ? { mode: "observe" }
-                : { recoveryEpoch: { increment: 1 } },
-          });
-        }
+        await (change === "lease"
+          ? db.legacyWriterLease.update({
+              where: { id: "singleton" },
+              data: { revokedAt: new Date() },
+            })
+          : db.mediaRuntimeState.update({
+              where: { id: "singleton" },
+              data:
+                change === "observe"
+                  ? { mode: "observe" }
+                  : { recoveryEpoch: { increment: 1 } },
+            }));
         return result;
       },
     );

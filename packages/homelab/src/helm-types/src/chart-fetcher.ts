@@ -126,7 +126,7 @@ export async function fetchHelmChart(
     const valuesContent = await readFile(valuesPath, "utf8");
     const yamlComments = parseYAMLComments(valuesContent);
     const parsedValues: unknown = yamlParse(valuesContent);
-    const values = HelmValueSchema.parse(RecordSchema.parse(parsedValues));
+    const values = HelmValueSchema.parse(parsedValues);
     const schema = await loadJsonSchema(chartDir);
 
     return { values, schema, yamlComments };

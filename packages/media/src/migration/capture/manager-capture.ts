@@ -150,8 +150,9 @@ async function pass(source: Source, fetcher: typeof fetch): Promise<Pass> {
       z.object({ version: MigrationSnapshotSchema.shape.sourceVersion }),
     );
     version = status.version;
-    if (source.source === "radarr") await movies(reader, records);
-    else await series(reader, records);
+    await (source.source === "radarr"
+      ? movies(reader, records)
+      : series(reader, records));
     return { version, records, pages: reader.pages, reason: "complete" };
   } catch (error) {
     return {

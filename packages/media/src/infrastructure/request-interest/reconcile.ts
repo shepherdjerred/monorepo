@@ -62,18 +62,17 @@ export async function reconcileRequestInterests(
           where: { id: snapshot.id },
           include: { media: true },
         });
-        if (initial.media.kind === "movie")
-          await lockMovieCommand(tx, {
-            mediaId: initial.mediaId,
-            rootMediaId: initial.mediaId,
-            edition: MovieEditionKeySchema.parse(initial.edition),
-          });
-        else
-          await lockDefaultScopes(
-            tx,
-            [{ mediaId: initial.mediaId, edition: "default" }],
-            { createMissing: false },
-          );
+        await (initial.media.kind === "movie"
+          ? lockMovieCommand(tx, {
+              mediaId: initial.mediaId,
+              rootMediaId: initial.mediaId,
+              edition: MovieEditionKeySchema.parse(initial.edition),
+            })
+          : lockDefaultScopes(
+              tx,
+              [{ mediaId: initial.mediaId, edition: "default" }],
+              { createMissing: false },
+            ));
         await tx.$queryRaw`SELECT id FROM "MediaRequest" WHERE id=${initial.id} FOR UPDATE`;
         const request = await tx.mediaRequest.findUniqueOrThrow({
           where: { id: initial.id },

@@ -48,5 +48,5 @@ export const TOFU_STACK_POLICIES = PLATFORM_POLICY.stacks;
 export function tofuStackPolicy(
   stack: TofuStack,
 ): z.infer<typeof TofuStackPolicySchema> {
-  return TOFU_STACK_POLICIES[TofuStackSchema.parse(stack)];
+  return TOFU_STACK_POLICIES[stack];
 }

@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type { Prisma, SubtitleReplacement } from "#generated/prisma/client.ts";
 import { now, type FileContext } from "#automation/files/types.ts";
 import { SubtitleReplacementSnapshotSchema } from "#shared/subtitle-replacement.ts";
@@ -121,7 +120,7 @@ export async function settleReplacement(
       assetVersion: scope.asset.version,
       assetChecksum: scope.asset.checksum,
       subtitleId: row.candidateSubtitleId,
-      language: z.string().parse(scope.candidate.language),
+      language: scope.candidate.language,
     })),
   });
 }

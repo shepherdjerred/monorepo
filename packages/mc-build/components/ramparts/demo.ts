@@ -2,7 +2,7 @@ import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
 import { ramparts } from "@shepherdjerred/mc-build/components/ramparts/index.ts";
 
 /** A closed wall circuit over rolling ground with corner towers and a gate. */
-export default ((ctx) => {
+const build = ((ctx) => {
   const ground = (x: number, z: number) =>
     2 + Math.round(ctx.noise(x, z, { scale: 20, octaves: 2, salt: 3 }) * 5);
   for (let x = 0; x < 56; x += 1) {
@@ -25,3 +25,5 @@ export default ((ctx) => {
     gate: { segment: 1 },
   });
 }) satisfies BuildProgram;
+
+export default build;

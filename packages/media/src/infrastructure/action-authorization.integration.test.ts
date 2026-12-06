@@ -255,20 +255,21 @@ test.each([
       where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
       data: { automationEpoch: 2 },
     });
-    if (change === "restricted")
-      await f.db.mediaUser.update({
-        where: { id: f.member.id },
-        data: { restricted: true },
-      });
-    else
-      await new PrismaAuthStore(f.db).updateAccess(f.member.id, {
-        accountId: f.member.plexAccountId,
-        serverMachineId: "fixture",
-        permittedSectionIds:
-          change === "revoked" ? [] : [change === "wrong_section" ? "2" : "1"],
-        permittedMediaKinds: change === "revoked" ? [] : ["movie"],
-        plexRestricted: change === "plex_restricted",
-      });
+    await (change === "restricted"
+      ? f.db.mediaUser.update({
+          where: { id: f.member.id },
+          data: { restricted: true },
+        })
+      : new PrismaAuthStore(f.db).updateAccess(f.member.id, {
+          accountId: f.member.plexAccountId,
+          serverMachineId: "fixture",
+          permittedSectionIds:
+            change === "revoked"
+              ? []
+              : [change === "wrong_section" ? "2" : "1"],
+          permittedMediaKinds: change === "revoked" ? [] : ["movie"],
+          plexRestricted: change === "plex_restricted",
+        }));
     const before = await f.db.mediaIntent.findUniqueOrThrow({
       where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
     });

@@ -52,11 +52,11 @@ describe("host verification container", () => {
         "/tmp/task",
         ["packages/toolkit/src/file.ts"],
       );
-      if (exitCode === 0)
-        await expect(result).resolves.toEqual([
-          "PASSED: bun --no-install --bun turbo run build typecheck test lint --filter=@shepherdjerred/toolkit",
-        ]);
-      else await expect(result).rejects.toThrow("Fixture test failure");
+      await (exitCode === 0
+        ? expect(result).resolves.toEqual([
+            "PASSED: bun --no-install --bun turbo run build typecheck test lint --filter=@shepherdjerred/toolkit",
+          ])
+        : expect(result).rejects.toThrow("Fixture test failure"));
       const verification = commands.find((args) => args.includes("turbo"));
       expect(verification).toContain("/tmp/task/.git:/workspace/.git:ro");
       expect(verification).not.toContain("--env");

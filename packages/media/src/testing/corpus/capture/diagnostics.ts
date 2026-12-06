@@ -224,7 +224,7 @@ export function captureDiagnostic(
       ...context,
       reason: "schema",
       issues: error.issues.slice(0, 20).map((issue) => ({
-        code: IssueCode.parse(issue.code),
+        code: issue.code,
         path: captureSafePath(issue.path),
       })),
     });

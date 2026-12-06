@@ -134,21 +134,20 @@ export function createMailSender(options: MailSenderOptions): MailSender {
   return {
     send: async (message, callOptions) =>
       call(async () =>
-        client.messages.send.mutate(message, {
-          ...(callOptions?.signal === undefined
+        client.messages.send.mutate(
+          message,
+          callOptions?.signal === undefined
             ? {}
-            : { signal: callOptions.signal }),
-        }),
+            : { signal: callOptions.signal },
+        ),
       ),
     receipt: async (id, callOptions) =>
       call(async () =>
         client.messages.receipt.query(
           { id },
-          {
-            ...(callOptions?.signal === undefined
-              ? {}
-              : { signal: callOptions.signal }),
-          },
+          callOptions?.signal === undefined
+            ? {}
+            : { signal: callOptions.signal },
         ),
       ),
   };

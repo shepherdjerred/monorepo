@@ -21,6 +21,10 @@ type Closed = Extract<
   { state: "closed" }
 >;
 
+function canonicalRaw(value: unknown): string {
+  return canonicalJson(z.json().parse(value));
+}
+
 /** Original Operation lock and complete current pair locks belong to caller.
  * One event grants only this real new run; no old admission is recreated. */
 export async function grantMovieRollbackOwnerV1(
@@ -49,7 +53,6 @@ export async function grantMovieRollbackOwnerV1(
     throw requestedMovieRollbackConflict(
       "The exact prior owner, current pair or new Workflow changed before handoff",
     );
-  const raw = (value: unknown) => canonicalJson(z.json().parse(value));
   const handoff = MovieRollbackHandoffV1Schema.parse({
     schemaVersion: 1,
     id: crypto.randomUUID(),
@@ -60,13 +63,13 @@ export async function grantMovieRollbackOwnerV1(
     scope: parent.intent.scope,
     input: command.input,
     commandHash: identityHash(command.operation.payload),
-    commandRaw: raw(command.operation.payload),
+    commandRaw: canonicalRaw(command.operation.payload),
     actorId: command.operation.userId,
     expected: captured.expected,
     predecessor: captured.predecessor,
-    predecessorRaw: raw(captured.predecessor),
+    predecessorRaw: canonicalRaw(captured.predecessor),
     successor: captured.successor,
-    successorRaw: raw(captured.successor),
+    successorRaw: canonicalRaw(captured.successor),
     previous: captured.handoff?.reference ?? null,
     previousOwner,
     closedOwner: closed.owner,
@@ -108,7 +111,7 @@ export async function grantMovieRollbackOwnerV1(
       payload: {
         handoff: z.json().parse(handoff),
         handoffHash,
-        raw: raw(handoff),
+        raw: canonicalRaw(handoff),
       },
     },
   });

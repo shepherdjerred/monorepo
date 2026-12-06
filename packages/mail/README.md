@@ -133,5 +133,5 @@ bun run start       # Run the Bun mail broker entrypoint (src/index.ts)
 bun run build       # Build production client assets into dist/client
 bun run typecheck   # Run native TypeScript strict typecheck
 bun run test        # Run Vitest unit and render suites under src/
-bun run lint        # Run ESLint with zero warnings allowed
+bun run lint        # Run Oxlint with zero warnings allowed
 ```

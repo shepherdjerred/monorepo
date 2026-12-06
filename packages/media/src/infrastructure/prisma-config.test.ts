@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-import { z } from "zod";
 
 const PackageRootUrl = new URL("../..", import.meta.url);
 
@@ -55,40 +54,3 @@ test("prisma migrate diff reports schema changes with exit code 2 when DATABASE_
     await Bun.file(modifiedSchemaPath).delete();
   }
 }, 30_000);
-
-test("eslint configuration disables automatic single-run inference and caches lint runs", async () => {
-  const eslintModule: unknown = await import(
-    new URL("eslint.config.ts", PackageRootUrl).href
-  );
-  const ConfigEntrySchema = z.object({
-    languageOptions: z
-      .object({
-        parserOptions: z
-          .object({
-            disallowAutomaticSingleRunInference: z.boolean().optional(),
-          })
-          .optional(),
-      })
-      .optional(),
-  });
-  const EslintModuleSchema = z.object({
-    default: z.array(ConfigEntrySchema),
-  });
-  const parsedConfig = EslintModuleSchema.parse(eslintModule);
-  expect(
-    parsedConfig.default.some(
-      (entry) =>
-        entry.languageOptions?.parserOptions
-          ?.disallowAutomaticSingleRunInference === true,
-    ),
-  ).toBe(true);
-
-  const pkgText = await Bun.file(
-    new URL("package.json", PackageRootUrl),
-  ).text();
-  const PackageJsonSchema = z.object({
-    scripts: z.object({ lint: z.string() }),
-  });
-  const pkg = PackageJsonSchema.parse(JSON.parse(pkgText));
-  expect(pkg.scripts.lint).toContain("eslint --cache .");
-});

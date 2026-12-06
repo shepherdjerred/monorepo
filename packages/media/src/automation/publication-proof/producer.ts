@@ -401,13 +401,13 @@ async function lockProducer(
   const assertAuthority = await input.authorizePlan(tx, current);
   for (const entry of input.plan)
     await input.authorizeEntry(tx, current, entry);
-  if (lockRows === undefined)
-    await lockPublicationRows(tx, {
-      attemptId: input.attempt.id,
-      mediaIds: input.attempt.mediaIds,
-      entries: input.plan.map((entry) => ({ entry })),
-    });
-  else await lockRows(tx);
+  await (lockRows === undefined
+    ? lockPublicationRows(tx, {
+        attemptId: input.attempt.id,
+        mediaIds: input.attempt.mediaIds,
+        entries: input.plan.map((entry) => ({ entry })),
+      })
+    : lockRows(tx));
   await input.authorizeLockedPlan?.(tx, current);
   assertPublicationActive(input.context);
   assertAuthority();

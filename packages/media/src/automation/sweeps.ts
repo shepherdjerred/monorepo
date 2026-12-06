@@ -140,15 +140,13 @@ async function sweepIntentPage(
   for (const item of media) {
     const intent = defaultIntent(item.intents);
     if (intent === null) throw new Error("Sweep item lost default target");
-    if (input.kind === "watch") {
-      await sweepDefaultWatchItem(
-        context,
-        { id: item.id, availability: intent.availability },
-        deferred,
-      );
-    } else {
-      await queueDue(context, item, artwork);
-    }
+    await (input.kind === "watch"
+      ? sweepDefaultWatchItem(
+          context,
+          { id: item.id, availability: intent.availability },
+          deferred,
+        )
+      : queueDue(context, item, artwork));
   }
   return {
     processed: media.length,

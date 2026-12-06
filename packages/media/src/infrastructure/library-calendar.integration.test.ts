@@ -445,15 +445,13 @@ test("current visible episode coverage lists a series with no series target or r
       coverage?: "current" | "superseded" | "none";
     } = {},
   ) {
-    const externalIds = (section: string | undefined) =>
-      section === undefined ? {} : { plexSectionId: section };
     const externalId = tmdbBase + offset;
     const root = await db.mediaItem.create({
       data: {
         kind: "series",
         title: `${tag} ${name}`,
         tmdbId: externalId,
-        externalIds: externalIds(options.rootSection),
+        externalIds: plexSectionExternalIds(options.rootSection),
       },
     });
     if (options.coverage === "none")
@@ -467,7 +465,7 @@ test("current visible episode coverage lists a series with no series target or r
               title: "Season 1",
               seasonNumber: 1,
               parentId: root.id,
-              externalIds: externalIds(options.seasonSection),
+              externalIds: plexSectionExternalIds(options.seasonSection),
             },
           });
     const current = options.coverage !== "superseded";
@@ -481,7 +479,7 @@ test("current visible episode coverage lists a series with no series target or r
     if (options.episodeSection !== undefined)
       await db.mediaItem.update({
         where: { id: episode.id },
-        data: { externalIds: externalIds(options.episodeSection) },
+        data: { externalIds: plexSectionExternalIds(options.episodeSection) },
       });
     return { ...root, key: { kind: "series" as const, externalId } };
   }
@@ -785,3 +783,7 @@ test("library filters, episode counts and leaving soon agree with what each row 
   });
   expect(series.sizes).toEqual([1, 1, 0]);
 });
+
+function plexSectionExternalIds(section: string | undefined) {
+  return section === undefined ? {} : { plexSectionId: section };
+}

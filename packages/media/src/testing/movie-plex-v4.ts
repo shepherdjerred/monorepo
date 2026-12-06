@@ -46,7 +46,7 @@ export async function moviePlexV4Fixture(
         : { editionTitle: MOVIE_EDITION_REGISTRY[options.edition].plexLabel }),
     };
     const calls: URL[] = [];
-    let checkpoint = (_url: URL) => Promise.resolve();
+    let checkpoint: (url: URL) => Promise<void> = noopCheckpoint;
     const plex = new PlexClient(
       {
         baseUrl: "http://plex.fixture",
@@ -94,4 +94,8 @@ export async function moviePlexV4Fixture(
     await rm(f.files.directory, { recursive: true, force: true });
     throw error;
   }
+}
+
+function noopCheckpoint(_url: URL): Promise<void> {
+  return Promise.resolve();
 }

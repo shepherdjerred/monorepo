@@ -12,7 +12,7 @@
     "evals/**/*",
     "architecture-fixtures/**/*",
     "architecture.config.ts",
-    "eslint.config.ts"
+    "oxlint.config.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

@@ -137,7 +137,7 @@ describe("forum isolation and release resources", () => {
     );
     expect(
       nginxConf.indexOf("location = /.well-known/change-password"),
-    ).toBeLessThan(nginxConf.indexOf("location ~ /\\. {"));
+    ).toBeLessThan(nginxConf.indexOf(String.raw`location ~ /\. {`));
     expect(nginxConf).toContain("add_header Content-Security-Policy ");
     expect(nginxConf).toContain("https://challenges.cloudflare.com");
     expect(nginxConf).toContain("https://j.sjer.red");

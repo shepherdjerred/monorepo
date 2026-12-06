@@ -100,7 +100,7 @@ export const PlexEpisodeHierarchySchema = z.strictObject({
     sectionId: PlexDecimalIdSchema.optional(),
   }),
 });
-const Association = z.strictObject({
+const AssociationSchema = z.strictObject({
   schemaVersion: z.literal(1),
   scope: PlexBindingScopeSchema,
   editionRootId: z.uuid(),
@@ -112,11 +112,11 @@ const Association = z.strictObject({
 });
 export const PlexAssociationV1Schema = z
   .discriminatedUnion("kind", [
-    Association.extend({
+    AssociationSchema.extend({
       kind: z.literal("movie"),
       item: PlexItemIdentitySchema.extend({ type: z.literal("movie") }),
     }),
-    Association.extend({
+    AssociationSchema.extend({
       kind: z.literal("episode"),
       item: PlexItemIdentitySchema.extend({ type: z.literal("episode") }),
       hierarchy: PlexEpisodeHierarchySchema,
@@ -126,7 +126,7 @@ export const PlexAssociationV1Schema = z
   .refine(associationHierarchyMatches, "Plex association hierarchy changed");
 
 /** New movie observations bind the exact server edition label; literal v1 records retain their shape. */
-export const PlexMovieAssociationV2Schema = Association.extend({
+export const PlexMovieAssociationV2Schema = AssociationSchema.extend({
   schemaVersion: z.literal(2),
   kind: z.literal("movie"),
   item: PlexItemIdentitySchema.extend({
@@ -147,7 +147,7 @@ export const PlexAssociationSchema = z.union([
 ]);
 
 function associationScopeMatches(
-  value: Omit<z.infer<typeof Association>, "schemaVersion"> & {
+  value: Omit<z.infer<typeof AssociationSchema>, "schemaVersion"> & {
     schemaVersion: 1 | 2;
     kind: "movie" | "episode";
     item: z.infer<typeof PlexItemIdentitySchema>;
@@ -173,7 +173,7 @@ function associationScopeMatches(
 }
 
 function associationHierarchyMatches(
-  value: z.infer<typeof Association> &
+  value: z.infer<typeof AssociationSchema> &
     (
       | { kind: "movie"; item: z.infer<typeof PlexItemIdentitySchema> }
       | {

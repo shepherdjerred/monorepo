@@ -59,7 +59,7 @@ export const HandoffObservationRefV1Schema = z.strictObject({
   id: z.uuid(),
   evidenceHash: MovieEditionHashSchema,
 });
-const EditBinding = z.strictObject({
+const EditBindingSchema = z.strictObject({
   schemaVersion: z.literal(1),
   planId: z.uuid(),
   operationId: z.uuid(),
@@ -72,12 +72,12 @@ const EditBinding = z.strictObject({
   expiresAt: z.iso.datetime(),
 });
 /** Appended before PUT. A durable intent may have reached Plex even after a lost response. */
-export const PlexEditionIntentV1Schema = EditBinding.extend({
+export const PlexEditionIntentV1Schema = EditBindingSchema.extend({
   before: PlexEditionSnapshotV1Schema,
   filesObservation: HandoffObservationRefV1Schema,
   networkObservation: HandoffObservationRefV1Schema,
 });
-export const PlexEditionCompletionV1Schema = EditBinding.extend({
+export const PlexEditionCompletionV1Schema = EditBindingSchema.extend({
   filesObservation: HandoffObservationRefV1Schema,
   networkObservation: HandoffObservationRefV1Schema,
   intent: HandoffObservationRefV1Schema.nullable(),

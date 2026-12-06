@@ -437,9 +437,9 @@ async function currentGrant(
   projection?: NativeReceiptReadPort,
 ) {
   const { row, file } = input;
-  if (projection === undefined)
-    await validateNativePlexReceipt(tx, row, budget);
-  else await projection.validateQueried(tx, row, budget);
+  await (projection === undefined
+    ? validateNativePlexReceipt(tx, row, budget)
+    : projection.validateQueried(tx, row, budget));
   const scope = NativeStoredScopeSchema.parse(row.plan.scope);
   if (
     scope.schemaVersion === 2 &&

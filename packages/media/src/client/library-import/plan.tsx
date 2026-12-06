@@ -8,10 +8,7 @@ import {
   FinishedLibraryHandoffV3Schema,
 } from "#shared/handoff/library-v3.ts";
 import type { LibrarySeriesMonitoringV1Schema } from "#shared/handoff/library-v3.ts";
-import {
-  MovieEditionKeySchema,
-  MOVIE_EDITION_REGISTRY,
-} from "#shared/movie-editions/registry.ts";
+import { MOVIE_EDITION_REGISTRY } from "#shared/movie-editions/registry.ts";
 import { CommandResultSchema } from "#shared/api.ts";
 import { queryClient, writeApi } from "#client/api.ts";
 import { Button } from "#client/ui/button.tsx";
@@ -277,7 +274,7 @@ function PlanFile({
   file: PlanFileScope;
   plan: z.infer<typeof FinishedLibraryHandoffV3Schema> | null;
 }) {
-  const edition = MovieEditionKeySchema.parse(file.edition);
+  const edition = file.edition;
   const edit = plan?.plexEdits.find((item) => item.assetId === file.assetId);
   const items = file.mediaIds.length;
   return (

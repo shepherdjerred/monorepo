@@ -154,15 +154,11 @@ test.each([
         },
       },
     });
-    const forbidden = () =>
-      Promise.reject(
-        new Error("Fresh authority/IO must not run during strict ACK"),
-      );
-    const purge = vi.fn(forbidden),
-      checkpoint = vi.fn(forbidden),
-      plexAccess = vi.fn(forbidden);
-    const storage = vi.fn(forbidden),
-      exclusion = vi.fn(forbidden);
+    const purge = vi.fn(forbiddenDuringStrictAck),
+      checkpoint = vi.fn(forbiddenDuringStrictAck),
+      plexAccess = vi.fn(forbiddenDuringStrictAck);
+    const storage = vi.fn(forbiddenDuringStrictAck),
+      exclusion = vi.fn(forbiddenDuringStrictAck);
     const activities = createNativeArchiveFileActivities(
       {
         ...f.context,
@@ -218,3 +214,9 @@ test.each([
       });
   },
 );
+
+function forbiddenDuringStrictAck(): Promise<never> {
+  return Promise.reject(
+    new Error("Fresh authority/IO must not run during strict ACK"),
+  );
+}

@@ -35,9 +35,12 @@ export class SubhdProvider {
       "https://subhd.tv",
       `search/${encodeURIComponent(query)}`,
     );
-    const response = await request(this.transport, "subhd", url, {
-      ...(signal === undefined ? {} : { signal }),
-    });
+    const response = await request(
+      this.transport,
+      "subhd",
+      url,
+      signal === undefined ? {} : { signal },
+    );
     return parseSubhdSearch(
       new TextDecoder().decode(
         await boundedBytes(response, 2 * 1024 * 1024, "subhd"),
@@ -51,9 +54,12 @@ export class SubhdProvider {
   ): Promise<Uint8Array<ArrayBuffer>> {
     const approved = allowedSubtitleUrl(url, ["dl.subhd.me"]);
     return await boundedBytes(
-      await request(this.transport, "subhd", approved, {
-        ...(signal === undefined ? {} : { signal }),
-      }),
+      await request(
+        this.transport,
+        "subhd",
+        approved,
+        signal === undefined ? {} : { signal },
+      ),
       32 * 1024 * 1024,
       "subhd",
     );
@@ -61,15 +67,15 @@ export class SubhdProvider {
 }
 
 export function parseSubhdSearch(html: string): SubtitlePageCandidate[] {
-  const $ = load(html);
+  const doc = load(html);
   if (
-    $("#challenge-running,iframe[src*='challenges']").length > 0 ||
-    /Just a moment/iu.test($("title").text())
+    doc("#challenge-running,iframe[src*='challenges']").length > 0 ||
+    /Just a moment/iu.test(doc("title").text())
   )
     throw new IntegrationError("subhd", "interaction-required");
   const results: SubtitlePageCandidate[] = [];
-  for (const block of $("div.bg-white")) {
-    const card = $(block);
+  for (const block of doc("div.bg-white")) {
+    const card = doc(block);
     const href = card.find("a[href^='/a/']").first().attr("href");
     const id = href?.match(/^\/a\/([a-z\d]+)$/iu)?.[1];
     const release = card.find("div.view-text").text().trim();
@@ -79,7 +85,7 @@ export function parseSubhdSearch(html: string): SubtitlePageCandidate[] {
       card
         .find("div.text-truncate span")
         .toArray()
-        .map((span) => $(span).text().trim()),
+        .map((span) => doc(span).text().trim()),
     );
     if (
       isMachineLabelled(text) ||
@@ -99,8 +105,8 @@ export function parseSubhdSearch(html: string): SubtitlePageCandidate[] {
   }
   if (
     results.length === 0 &&
-    $("div.bg-white").length === 0 &&
-    !/没有|暂无|未找到/u.test($("body").text())
+    doc("div.bg-white").length === 0 &&
+    !/没有|暂无|未找到/u.test(doc("body").text())
   )
     throw new IntegrationError("subhd", "invalid-response");
   return results;
@@ -270,19 +276,19 @@ export class ZimukuProvider {
     z.string().trim().min(1).max(200).parse(query);
     const url = endpoint(this.baseUrl, "search");
     url.search = new URLSearchParams({ q: query }).toString();
-    const $ = load(await this.html(url, signal));
-    const results = $("div.item p.tt.clearfix a")
+    const doc = load(await this.html(url, signal));
+    const results = doc("div.item p.tt.clearfix a")
       .toArray()
       .map((anchor) => {
-        const href = $(anchor).attr("href");
+        const href = doc(anchor).attr("href");
         if (href === undefined)
           throw new IntegrationError("zimuku", "invalid-response");
         return {
-          title: $(anchor).text().trim(),
+          title: doc(anchor).text().trim(),
           pageUrl: sameOriginUrl(href, this.baseUrl).href,
         };
       });
-    if (results.length === 0 && !/没有|暂无|未找到/u.test($("body").text()))
+    if (results.length === 0 && !/没有|暂无|未找到/u.test(doc("body").text()))
       throw new IntegrationError("zimuku", "invalid-response");
     return results;
   }
@@ -291,26 +297,28 @@ export class ZimukuProvider {
     pageUrl: string,
     signal?: AbortSignal,
   ): Promise<SubtitlePageCandidate[]> {
-    const $ = load(
+    const doc = load(
       await this.html(sameOriginUrl(pageUrl, this.baseUrl), signal),
     );
-    if ($("tbody").length === 0)
+    if (doc("tbody").length === 0)
       throw new IntegrationError("zimuku", "invalid-response");
-    return $("tbody tr")
+    return doc("tbody tr")
       .toArray()
       .flatMap((row): SubtitlePageCandidate[] => {
-        const element = $(row);
+        const element = doc(row);
         if (isMachineLabelled(element.text())) return [];
         const link = element.find("a").first();
         const href = link.attr("href");
         if (href === undefined)
           throw new IntegrationError("zimuku", "invalid-response");
         const url = sameOriginUrl(href, this.baseUrl);
-        const simplifiedLabel =
-          element.find("td.tac.lang img").filter((_index, image) => {
-            const src = $(image).attr("src") ?? "";
+        const simplifiedLabel = element
+          .find("td.tac.lang img")
+          .toArray()
+          .some((image) => {
+            const src = doc(image).attr("src") ?? "";
             return src.includes("china") && !src.includes("hongkong");
-          }).length > 0;
+          });
         return [
           {
             id: url.pathname,
@@ -354,9 +362,12 @@ export class ZimukuProvider {
   }
 
   private async html(url: URL, signal?: AbortSignal): Promise<string> {
-    const response = await request(this.transport, "zimuku", url, {
-      ...(signal === undefined ? {} : { signal }),
-    });
+    const response = await request(
+      this.transport,
+      "zimuku",
+      url,
+      signal === undefined ? {} : { signal },
+    );
     const text = new TextDecoder().decode(
       await boundedBytes(response, 2 * 1024 * 1024, "zimuku"),
     );

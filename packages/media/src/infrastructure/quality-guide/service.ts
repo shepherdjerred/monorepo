@@ -8,7 +8,6 @@ import { QualityRulesSchema } from "#shared/api.ts";
 import {
   type QualityGuideApply,
   type QualityGuidePreview,
-  GuideKindSchema,
 } from "#shared/quality-guide/contract.ts";
 import {
   QualityGuideApplyResultSchema,
@@ -139,7 +138,7 @@ export class PrismaQualityGuideAdministration extends MediaCommandBase {
             id: profile.id,
             name: profile.name,
             version: profile.version,
-            kind: GuideKindSchema.parse(managed.kind),
+            kind: managed.kind,
             variant: managed.variant ?? "trash",
             revision: managed.revision,
             contentHash: managed.contentHash,

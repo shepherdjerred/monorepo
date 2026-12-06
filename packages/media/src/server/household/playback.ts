@@ -4,12 +4,9 @@ import type { PlaybackHistoryApplication } from "#application/playback-ports.ts"
 import {
   ImportPlaybackHistorySchema,
   NowPlayingSchema,
-  PlaybackHistorySchema,
-  PlaybackPeopleSchema,
   PlaybackQuerySchema,
   PlaybackStatisticsSchema,
   PlaybackTimelineQuerySchema,
-  PlaybackTimelineSchema,
   SealPlaybackHandoffSchema,
   PlaybackHandoffStatusSchema,
 } from "#shared/household/playback.ts";
@@ -58,25 +55,18 @@ export function registerPlaybackRoutes(
   service: PlaybackHistoryApplication,
 ) {
   app.get("/api/v1/playback/people", async (c) =>
-    c.json(PlaybackPeopleSchema.parse(await service.people(c.get("actor")))),
+    c.json(await service.people(c.get("actor"))),
   );
   app.get("/api/v1/playback/history", async (c) => {
     const query = c.req.query();
     const actor = c.get("actor");
     const payload =
       query["view"] === "timeline"
-        ? PlaybackTimelineSchema.parse(
-            await service.timeline(
-              actor,
-              parseInput(PlaybackTimelineQuerySchema, query),
-            ),
+        ? await service.timeline(
+            actor,
+            parseInput(PlaybackTimelineQuerySchema, query),
           )
-        : PlaybackHistorySchema.parse(
-            await service.history(
-              actor,
-              parseInput(PlaybackQuerySchema, query),
-            ),
-          );
+        : await service.history(actor, parseInput(PlaybackQuerySchema, query));
     return c.json(payload);
   });
   app.get("/api/v1/playback/statistics", async (c) =>
