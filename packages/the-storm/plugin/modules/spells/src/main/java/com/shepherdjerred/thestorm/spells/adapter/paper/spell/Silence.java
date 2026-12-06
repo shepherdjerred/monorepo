@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Harm;
 import com.shepherdjerred.thestorm.spells.domain.RefusalText;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import java.time.Duration;
 import org.bukkit.entity.Player;
@@ -33,7 +34,7 @@ final class Silence implements Spell {
         .flatMap(target ->
             target instanceof Player victim
                 ? Result.ok(victim)
-                : Result.err(CastProblem.noTarget("player in sight")))
+                : Result.err(CastProblem.noTarget(SpellsCopy.targetPlayerInSight())))
         .map(victim -> () -> silence(caster, victim));
   }
 
@@ -57,7 +58,7 @@ final class Silence implements Spell {
     tools.fx().line(kind(), caster.getEyeLocation(), Magic.chest(victim));
     tools.fx().cast(kind(), Magic.chest(victim));
     var time = RefusalText.seconds(duration);
-    tools.say().error(victim, caster.getName() + " silenced you for " + time + ".");
-    tools.say().success(caster, "Silenced " + victim.getName() + " for " + time + ".");
+    tools.say().error(victim, SpellsCopy.castSilencedVictim(caster.getName(), time));
+    tools.say().success(caster, SpellsCopy.castSilencedCaster(victim.getName(), time));
   }
 }

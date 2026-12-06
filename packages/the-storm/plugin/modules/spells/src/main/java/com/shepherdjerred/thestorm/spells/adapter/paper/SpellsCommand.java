@@ -13,6 +13,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.spells.domain.RefusalText;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellsConfig;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -51,7 +52,7 @@ final class SpellsCommand {
   }
 
   void register(Commands commands) {
-    commands.register(node(), "Lists, binds and describes spells");
+    commands.register(node(), SpellsCopy.commandDescription());
   }
 
   private LiteralCommandNode<CommandSourceStack> node() {
@@ -107,7 +108,11 @@ final class SpellsCommand {
   }
 
   private int list(CommandSender sender) {
-    say.info(sender, "Spells (" + (sender instanceof Player ? "yours in green" : "all") + "):");
+    say.info(
+        sender,
+        sender instanceof Player
+            ? SpellsCopy.commandListHeaderPlayer()
+            : SpellsCopy.commandListHeaderAll());
     for (var kind : SpellKind.values()) {
       var entry = config.spells().entry(kind);
       if (!entry.enabled()) {
@@ -115,7 +120,9 @@ final class SpellsCommand {
       }
       var usable = knows(sender, kind);
       var status =
-          "Spellcaster " + RefusalText.roman(entry.tier()) + (entry.learned() ? ", quest" : "");
+          entry.learned()
+              ? SpellsCopy.commandListStatusQuest(RefusalText.roman(entry.tier()))
+              : SpellsCopy.commandListStatus(RefusalText.roman(entry.tier()));
       sender.sendMessage(
           Component.text(" " + kind.id() + " ", usable ? NamedTextColor.GREEN : NamedTextColor.GRAY)
               .append(SpellItems.text(entry.look().name()))
@@ -126,12 +133,12 @@ final class SpellsCommand {
 
   private int bind(CommandSender sender, String id) {
     if (!(sender instanceof Player player)) {
-      say.error(sender, "Only players can bind a focus.");
+      say.error(sender, SpellsCopy.commandBindPlayersOnly());
       return 0;
     }
     var kind = SpellKind.byId(id);
     if (kind.isEmpty()) {
-      say.error(sender, "There is no spell called " + id + ".");
+      say.error(sender, SpellsCopy.commandUnknownSpell(id));
       return 0;
     }
     var refused =
@@ -140,26 +147,23 @@ final class SpellsCommand {
             kind.get(),
             success -> {
               if (success) {
-                say.success(
-                    player, "Your " + kind.get().id() + " focus is ready. Right-click to cast.");
+                say.success(player, SpellsCopy.commandBindReady(kind.get().id()));
               } else if (player.isOnline()) {
-                say.error(
-                    player,
-                    "The focus could not be delivered. Free an inventory slot and try again.");
+                say.error(player, SpellsCopy.commandBindDeliveryFailed());
               }
             });
     if (refused.isPresent()) {
       say.refusal(player, refused.get());
       return 0;
     }
-    say.info(player, "Binding your focus...");
+    say.info(player, SpellsCopy.commandBindProgress());
     return Command.SINGLE_SUCCESS;
   }
 
   private int info(CommandSender sender, String id) {
     var kind = SpellKind.byId(id);
     if (kind.isEmpty()) {
-      say.error(sender, "There is no spell called " + id + ".");
+      say.error(sender, SpellsCopy.commandUnknownSpell(id));
       return 0;
     }
     var entry = config.spells().entry(kind.get());
@@ -167,17 +171,18 @@ final class SpellsCommand {
     for (var line : entry.look().lore()) {
       sender.sendMessage(SpellItems.text(line));
     }
-    var cost = entry.reagents().isEmpty() ? "nothing" : RefusalText.reagents(entry.reagents());
+    var cost =
+        entry.reagents().isEmpty()
+            ? SpellsCopy.commandInfoCostNothing()
+            : RefusalText.reagents(entry.reagents());
     say.info(
         sender,
-        "Spellcaster "
-            + RefusalText.roman(entry.tier())
-            + (entry.learned() ? " (learned in a quest)" : "")
-            + " · costs "
-            + cost
-            + " · cooldown "
-            + RefusalText.seconds(entry.cooldown())
-            + (entry.enabled() ? "" : " · disabled"));
+        SpellsCopy.commandInfoSummary(
+            RefusalText.roman(entry.tier()),
+            entry.learned() ? SpellsCopy.commandInfoLearnedSuffix() : "",
+            cost,
+            RefusalText.seconds(entry.cooldown()),
+            entry.enabled() ? "" : SpellsCopy.commandInfoDisabledSuffix()));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -187,7 +192,7 @@ final class SpellsCommand {
     var id = getString(context, SPELL);
     var kind = SpellKind.byId(id);
     if (kind.isEmpty()) {
-      say.error(sender, "There is no spell called " + id + ".");
+      say.error(sender, SpellsCopy.commandUnknownSpell(id));
       return 0;
     }
     List<Player> targets =
@@ -199,7 +204,7 @@ final class SpellsCommand {
       for (var left : target.getInventory().addItem(scrolls).values()) {
         target.getWorld().dropItemNaturally(target.getEyeLocation(), left);
       }
-      say.success(sender, "Gave " + target.getName() + " " + amount + " " + id + " scroll(s).");
+      say.success(sender, SpellsCopy.adminGaveScroll(target.getName(), amount, id));
     }
     return Command.SINGLE_SUCCESS;
   }

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.spells.domain.RefusalText;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.ScrollConfig;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellEntry;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellsConfig;
@@ -125,22 +126,22 @@ final class SpellItems implements SpellScrolls {
     lines.add(Component.empty());
     lines.add(
         label(
-            "Spellcaster "
-                + RefusalText.roman(entry.tier())
-                + (entry.learned() ? " · learned in a quest" : "")));
+            entry.learned()
+                ? SpellsCopy.itemFocusTierQuest(RefusalText.roman(entry.tier()))
+                : SpellsCopy.itemFocusTier(RefusalText.roman(entry.tier()))));
     lines.add(
         label(
             entry.reagents().isEmpty()
-                ? "Costs nothing"
-                : "Costs " + RefusalText.reagents(entry.reagents())));
-    lines.add(label("Cooldown " + RefusalText.seconds(entry.cooldown())));
+                ? SpellsCopy.itemCostsNothing()
+                : SpellsCopy.itemCostsReagents(RefusalText.reagents(entry.reagents()))));
+    lines.add(label(SpellsCopy.itemCooldown(RefusalText.seconds(entry.cooldown()))));
     return lines;
   }
 
   private static List<Component> scrollLore(SpellEntry<?> entry) {
     var lines = flavor(entry);
     lines.add(Component.empty());
-    lines.add(label("Single-use scroll · read to cast"));
+    lines.add(label(SpellsCopy.itemScrollSingleUse()));
     return lines;
   }
 

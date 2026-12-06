@@ -8,9 +8,11 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.stats.app.PlayerStatsSummary;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsStore;
+import com.shepherdjerred.thestorm.stats.domain.StatsCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Instant;
@@ -34,7 +36,7 @@ import org.slf4j.Logger;
  */
 public final class StatsCommand {
 
-  private static final String LABEL = "Stats";
+  private static final String LABEL = StatsCopy.label();
   private static final String PLAYER_ARG = "player";
   private static final DateTimeFormatter UTC_STAMP =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'", Locale.ROOT).withZone(ZoneOffset.UTC);
@@ -56,7 +58,7 @@ public final class StatsCommand {
   }
 
   public void register(Commands registrar) {
-    registrar.register(tree(), "View server and player analytics");
+    registrar.register(tree(), StatsCopy.commandDescription());
   }
 
   private LiteralCommandNode<CommandSourceStack> tree() {
@@ -89,18 +91,18 @@ public final class StatsCommand {
                   if (failure != null) {
                     logger.error("Could not count tracked players for /stats", failure);
                     sender.sendMessage(
-                        HouseStyle.error(
-                            LABEL, Component.text("Could not load player analytics.")));
+                        HouseStyle.error(LABEL, Component.text(StatsCopy.errorLoadFailed())));
                     return;
                   }
                   var url = config.normalizedPublicUrl();
                   var body =
-                      Component.text(config.serverName() + " — ", NamedTextColor.WHITE)
-                          .append(Component.text(onlineHumans + " online", HouseStyle.BRAND))
-                          .append(Component.text(" · ", NamedTextColor.DARK_GRAY))
-                          .append(Component.text(tracked + " tracked players", NamedTextColor.GRAY))
-                          .append(Component.text(" · ", NamedTextColor.DARK_GRAY))
-                          .append(clickableLink(url, "Open The Storm player analytics"));
+                      MiniCopy.render(
+                          StatsCopy.richOverview(),
+                          MiniCopy.text("server", config.serverName()),
+                          MiniCopy.text("online", onlineHumans),
+                          MiniCopy.text("tracked", tracked),
+                          MiniCopy.component(
+                              "link", clickableLink(url, StatsCopy.linkOverviewHover())));
                   sender.sendMessage(HouseStyle.info(LABEL, body));
                 },
                 mainThread);
@@ -121,14 +123,12 @@ public final class StatsCommand {
                   if (failure != null) {
                     logger.error("Could not load /stats for {}", target, failure);
                     sender.sendMessage(
-                        HouseStyle.error(
-                            LABEL, Component.text("Could not load player analytics.")));
+                        HouseStyle.error(LABEL, Component.text(StatsCopy.errorLoadFailed())));
                     return;
                   }
                   if (found.isEmpty()) {
                     sender.sendMessage(
-                        HouseStyle.error(
-                            LABEL, Component.text("No stats recorded for " + target + ".")));
+                        HouseStyle.error(LABEL, Component.text(StatsCopy.errorNoStats(target))));
                     return;
                   }
                   sendPlayerSummary(sender, found.orElseThrow());
@@ -145,45 +145,43 @@ public final class StatsCommand {
             && PlayerVisibility.visibleTo(sender, onlinePlayer);
 
     var header =
-        Component.text(summary.playerName(), NamedTextColor.WHITE)
-            .append(
-                showOnline
-                    ? Component.text(" (online)", NamedTextColor.GREEN)
-                    : Component.text(" (offline)", NamedTextColor.DARK_GRAY));
+        MiniCopy.render(
+            showOnline ? StatsCopy.richHeaderOnline() : StatsCopy.richHeaderOffline(),
+            MiniCopy.text("player", summary.playerName()));
     sender.sendMessage(HouseStyle.info(LABEL, header));
 
     sender.sendMessage(
-        Component.text("  First seen: ", NamedTextColor.GRAY)
-            .append(Component.text(formatInstant(summary.firstSeenAt()), NamedTextColor.WHITE))
-            .append(Component.text(" · Last seen: ", NamedTextColor.GRAY))
-            .append(Component.text(formatInstant(summary.lastSeenAt()), NamedTextColor.WHITE)));
+        MiniCopy.render(
+            StatsCopy.richFirstLastSeen(),
+            MiniCopy.text("first", formatInstant(summary.firstSeenAt())),
+            MiniCopy.text("last", formatInstant(summary.lastSeenAt()))));
 
     sender.sendMessage(
-        Component.text("  Playtime: ", NamedTextColor.GRAY)
-            .append(
-                Component.text(formatDuration(summary.activeMs()) + " active", HouseStyle.BRAND))
-            .append(
-                Component.text(
-                    " (" + formatDuration(summary.connectedMs()) + " connected) · ",
-                    NamedTextColor.GRAY))
-            .append(Component.text(summary.sessionsCount() + " sessions", NamedTextColor.WHITE)));
+        MiniCopy.render(
+            StatsCopy.richPlaytime(),
+            MiniCopy.text("active", formatDuration(summary.activeMs())),
+            MiniCopy.text("connected", formatDuration(summary.connectedMs())),
+            MiniCopy.text("sessions", summary.sessionsCount())));
 
     var kdr =
         summary.pvpDeaths() == 0
             ? String.format(Locale.ROOT, "%.2f", (double) summary.pvpKills())
             : String.format(Locale.ROOT, "%.2f", (double) summary.pvpKills() / summary.pvpDeaths());
     sender.sendMessage(
-        Component.text("  Survival PvP: ", NamedTextColor.GRAY)
-            .append(
-                Component.text(
-                    summary.pvpKills() + "K / " + summary.pvpDeaths() + "D", NamedTextColor.WHITE))
-            .append(Component.text(" (K/D " + kdr + ") · Mob kills: ", NamedTextColor.GRAY))
-            .append(Component.text(Integer.toString(summary.mobKills()), NamedTextColor.WHITE)));
+        MiniCopy.render(
+            StatsCopy.richSurvivalPvp(),
+            MiniCopy.text("kills", summary.pvpKills()),
+            MiniCopy.text("deaths", summary.pvpDeaths()),
+            MiniCopy.text("kdr", kdr),
+            MiniCopy.text("mob_kills", summary.mobKills())));
 
     var profileUrl = config.playerProfileUrl(summary.playerName());
     sender.sendMessage(
-        Component.text("  Web profile: ", NamedTextColor.GRAY)
-            .append(clickableLink(profileUrl, "Open " + summary.playerName() + "'s web profile")));
+        MiniCopy.render(
+            StatsCopy.richWebProfile(),
+            MiniCopy.component(
+                "link",
+                clickableLink(profileUrl, StatsCopy.linkProfileHover(summary.playerName())))));
   }
 
   private static Component clickableLink(String url, String hover) {

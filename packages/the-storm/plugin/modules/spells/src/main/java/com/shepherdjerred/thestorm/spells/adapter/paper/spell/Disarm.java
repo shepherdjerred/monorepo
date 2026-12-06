@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Harm;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import java.util.OptionalInt;
 import org.bukkit.entity.LivingEntity;
@@ -53,13 +54,13 @@ final class Disarm implements Spell {
       var weapon = inventory.getItemInMainHand();
       var slot = freeBackpackSlot(inventory);
       if (weapon.isEmpty() || slot.isEmpty()) {
-        return Result.err(CastProblem.noTarget("weapon to knock away"));
+        return Result.err(CastProblem.noTarget(SpellsCopy.targetWeaponToKnockAway()));
       }
       return Result.ok(() -> strike(caster, target, Harm.Blow.none().then(Disarm::stow)));
     }
     var equipment = target.getEquipment();
     if (equipment == null || equipment.getItemInMainHand().isEmpty()) {
-      return Result.err(CastProblem.noTarget("weapon to knock away"));
+      return Result.err(CastProblem.noTarget(SpellsCopy.targetWeaponToKnockAway()));
     }
     return Result.ok(
         () -> strike(caster, target, Harm.Blow.none().then(monster -> drop(monster, equipment))));

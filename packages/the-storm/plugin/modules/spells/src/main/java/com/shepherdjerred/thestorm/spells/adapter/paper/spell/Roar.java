@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Harm;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
@@ -35,7 +36,7 @@ final class Roar implements Spell {
                 mob.setTarget(caster);
               }
             });
-    return Aim.hostiles(tools, caster, settings.radius(), "monster nearby")
+    return Aim.hostiles(tools, caster, settings.radius(), SpellsCopy.targetMonsterNearby())
         .map(monsters ->
             () -> {
               monsters.forEach(monster -> tools.harm().strike(caster, monster, taunt));

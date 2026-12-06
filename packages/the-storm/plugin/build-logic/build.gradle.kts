@@ -11,6 +11,8 @@ dependencies {
   implementation(libs.jooq.codegen)
   implementation(libs.flyway.core)
   implementation(libs.sqlite.jdbc)
+  implementation(libs.jackson.yaml)
+  implementation(libs.jackson.databind)
 }
 
 fun plugin(provider: Provider<PluginDependency>): Provider<String> =

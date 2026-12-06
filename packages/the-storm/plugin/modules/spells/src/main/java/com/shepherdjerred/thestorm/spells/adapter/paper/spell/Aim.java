@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Targets;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.spells.domain.temporary.Replaceability;
 import java.util.List;
@@ -32,7 +33,7 @@ final class Aim {
       Toolbox tools, Player caster, double range, Targets.Mode mode) {
     var target = tools.targets().inSight(caster, range, mode);
     if (target.isEmpty()) {
-      return Result.err(CastProblem.noTarget("creature in sight"));
+      return Result.err(CastProblem.noTarget(SpellsCopy.targetCreatureInSight()));
     }
     var creature = target.get();
     return tools
@@ -58,7 +59,7 @@ final class Aim {
       Toolbox tools, Player caster, double radius, Targets.Mode mode) {
     var screened = tools.guard().creatures(caster, tools.targets().inView(caster, radius, mode));
     return screened.isEmpty()
-        ? Result.err(CastProblem.nothingAllowed(screened, "creature nearby"))
+        ? Result.err(CastProblem.nothingAllowed(screened, SpellsCopy.targetCreatureNearby()))
         : Result.ok(screened.allowed());
   }
 
@@ -83,7 +84,7 @@ final class Aim {
     var eligible = tools.blocks().eligible(candidates, mode);
     var screened = tools.guard().blocks(caster, ProtectedAction.BUILD, eligible);
     return screened.isEmpty()
-        ? Result.err(CastProblem.nothingAllowed(screened, "open space"))
+        ? Result.err(CastProblem.nothingAllowed(screened, SpellsCopy.targetOpenSpace()))
         : Result.ok(screened.allowed());
   }
 

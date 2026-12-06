@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Shapes;
 import java.util.List;
@@ -47,7 +48,7 @@ final class Dowse implements Spell {
                 creature.equals(caster) || tools.guard().harmDenial(caster, creature).isEmpty())
             .toList();
     if (screened.isEmpty() && burning.isEmpty()) {
-      return Result.err(CastProblem.nothingAllowed(screened, "fire nearby"));
+      return Result.err(CastProblem.nothingAllowed(screened, SpellsCopy.targetFireNearby()));
     }
     List<Block> doused = screened.allowed();
     return Result.ok(() -> {

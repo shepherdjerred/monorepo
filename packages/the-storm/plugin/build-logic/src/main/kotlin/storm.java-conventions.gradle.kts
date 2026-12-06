@@ -91,8 +91,8 @@ pmd {
 jacoco { toolVersion = version("jacoco") }
 
 tasks.withType<Pmd>().configureEach {
-  // Generated jOOQ sources are not ours to lint.
-  exclude("**/generated/**")
+  // Generated jOOQ and copy sources are not ours to lint.
+  exclude("**/generated/**", "**/*Copy.java")
 }
 
 val noSkippedTests =

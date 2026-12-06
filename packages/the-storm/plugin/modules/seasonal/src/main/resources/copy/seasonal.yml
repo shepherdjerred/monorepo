@@ -1,0 +1,6 @@
+# Player-facing copy for the seasonal module.
+door:
+  already_visited: "You already visited this door today."
+  daily_limit: "You have visited every door for today."
+  trick: "{title}: A trick! {amount} {item}"
+  treat: "{title}: A treat! {amount} {item}"

@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.PaperNames;
 import com.shepherdjerred.thestorm.spells.domain.RefusalText;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Compass;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Shapes;
@@ -46,7 +47,7 @@ final class Divine implements Spell {
             .filter(block -> sought.contains(block.getType()))
             .findFirst();
     if (found.isEmpty()) {
-      return Result.err(CastProblem.noTarget("ore within " + settings.radius() + " blocks"));
+      return Result.err(CastProblem.noTarget(SpellsCopy.targetOreWithinBlocks(settings.radius())));
     }
     var ore = found.get();
     var centre = ore.getLocation().add(0.5, 0.5, 0.5);
@@ -59,11 +60,8 @@ final class Divine implements Spell {
           .say()
           .info(
               caster,
-              "You sense "
-                  + RefusalText.materialName(ore.getType().name())
-                  + " "
-                  + Compass.describe(delta)
-                  + ".");
+              SpellsCopy.castDivineSense(
+                  RefusalText.materialName(ore.getType().name()), Compass.describe(delta)));
     });
   }
 }

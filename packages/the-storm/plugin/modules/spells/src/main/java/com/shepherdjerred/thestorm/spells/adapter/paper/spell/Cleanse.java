@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -28,7 +29,7 @@ final class Cleanse implements Spell {
             .filter(type -> type.getEffectCategory() == PotionEffectType.Category.HARMFUL)
             .toList();
     if (harmful.isEmpty() && caster.getFireTicks() <= 0 && caster.getFreezeTicks() <= 0) {
-      return Result.err(CastProblem.noTarget("affliction"));
+      return Result.err(CastProblem.noTarget(SpellsCopy.targetAffliction()));
     }
     return Result.ok(() -> {
       for (PotionEffectType type : harmful) {
