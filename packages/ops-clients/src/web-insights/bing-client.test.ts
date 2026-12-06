@@ -5,11 +5,11 @@ import {
   resolveBingSiteUrl,
   sanitizeBingText,
   type BingSite,
-} from "#lib/bing/client.ts";
+} from "./bing-client.ts";
 import {
   getRequestUrl,
   makeRawMockFetch as makeMockFetch,
-} from "#test/support/web-insights.ts";
+} from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
 
 describe("Bing helpers", () => {
   test("parseBingDate parses WCF /Date(...)/ timestamps and ISO strings", () => {

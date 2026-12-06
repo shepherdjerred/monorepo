@@ -8,7 +8,7 @@ import {
 import {
   getRequestUrl,
   makeRawMockFetch as makeMockFetch,
-} from "#test/support/web-insights.ts";
+} from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
 
 const VALID_KEY = "abcd".repeat(8);
 

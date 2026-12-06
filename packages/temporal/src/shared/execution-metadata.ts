@@ -124,6 +124,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runSeaweedfsLifecycleEnforcer: "infra",
   runPqKeyExchangeProbe: "infra",
   runSiteHealthAudit: "infra",
+  runWebInsightsMonitor: "infra",
   runArtifactsCleanup: "infra",
   runOpsSnapshot: "infra",
   runOpsCiDashboard: "infra",

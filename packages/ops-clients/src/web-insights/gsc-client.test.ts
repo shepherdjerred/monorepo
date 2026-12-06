@@ -4,13 +4,13 @@ import {
   parseDimensionFilter,
   resolveDateRange,
   resolveSiteUrl,
-} from "#lib/gsc/client.ts";
-import type { GscSite } from "#lib/gsc/schemas.ts";
+} from "./gsc-client.ts";
+import type { GscSite } from "./gsc-schemas.ts";
 import {
   getRequestUrl,
   gscInspectAndSitemapResponse,
   makeRawMockFetch as makeMockFetch,
-} from "#test/support/web-insights.ts";
+} from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
 
 describe("GSC helpers", () => {
   test("resolveSiteUrl matches exact, sc-domain, https, and http variants", () => {

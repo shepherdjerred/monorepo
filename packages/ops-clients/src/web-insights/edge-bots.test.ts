@@ -4,7 +4,7 @@ import {
   buildBotUserAgentOrFilter,
   classifyBotUserAgent,
   rulesForBotCategory,
-} from "#lib/edge/bots.ts";
+} from "./edge-bots.ts";
 
 describe("edge bot classification", () => {
   test("defines expected ai-search, ai-training, and search bots", () => {

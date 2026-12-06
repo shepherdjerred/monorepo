@@ -127,6 +127,15 @@ describe("series presets", () => {
     expect(SERIES_PRESETS["plex-watch-hours"].queries[0]?.promql).not.toContain(
       "plex_",
     );
+    expect(SERIES_PRESETS.web_insights_ai_bot_errors.queries[0]).toMatchObject({
+      promql:
+        'max by (host) (web_insights_ai_bot_error_rate_24h{bot_category="ai_search"})',
+      legendLabel: "host",
+    });
+    expect(SERIES_PRESETS.web_insights_gsc_clicks.queries[0]).toMatchObject({
+      promql: "max by (site) (web_insights_gsc_clicks_7d)",
+      legendLabel: "site",
+    });
   });
 
   it("never shrinks rate windows below five minutes", () => {

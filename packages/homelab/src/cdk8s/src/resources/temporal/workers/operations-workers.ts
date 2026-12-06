@@ -72,6 +72,8 @@ export type TemporalOperationsWorkerProps = {
   flagsAuthSecret: ISecret;
   feedsAuthSecret: ISecret;
   analyticsAuthSecret: ISecret;
+  googleWebInsightsSecret: ISecret;
+  bingWebmasterSecret: ISecret;
   ciGithubSecret: ISecret;
   infraServiceAccount: ServiceAccount;
   homelabAuditEnvironment: Record<string, EnvValue>;
@@ -167,6 +169,18 @@ export function createTemporalOperationsWorkers(
       CLOUDFLARE_DDNS_API_TOKEN_FILE: EnvValue.fromValue(
         "/run/secrets/ddns/api-token",
       ),
+      GSC_SERVICE_ACCOUNT_JSON: EnvValue.fromSecretValue({
+        secret: props.googleWebInsightsSecret,
+        key: "GSC_SERVICE_ACCOUNT_JSON",
+      }),
+      GOOGLE_WEB_INSIGHTS_API_KEY: EnvValue.fromSecretValue({
+        secret: props.googleWebInsightsSecret,
+        key: "GOOGLE_WEB_INSIGHTS_API_KEY",
+      }),
+      BING_WEBMASTER_API_KEY: EnvValue.fromSecretValue({
+        secret: props.bingWebmasterSecret,
+        key: "BING_WEBMASTER_API_KEY",
+      }),
     },
     volumeMounts: [
       {

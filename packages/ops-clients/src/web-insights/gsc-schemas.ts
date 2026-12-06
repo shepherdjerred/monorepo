@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ServiceAccountKey } from "#lib/gsc/auth.ts";
+import type { ServiceAccountKey } from "./gsc-auth.ts";
 
 export const GscDimensionSchema = z.enum([
   "query",

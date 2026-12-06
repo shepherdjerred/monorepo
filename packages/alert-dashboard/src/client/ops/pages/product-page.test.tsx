@@ -133,11 +133,13 @@ describe("ProductPage", () => {
     expect(html).toContain("7d weekly active users (WAU)");
     expect(html).toContain("24h client exceptions");
 
-    // Required 4 SeriesChart titles
+    // Required SeriesChart titles
     expect(html).toContain("Pageviews by site (24h rolling)");
     expect(html).toContain("Daily active users by site");
     expect(html).toContain("Web Vitals p75 LCP");
     expect(html).toContain("Scout matches processed");
+    expect(html).toContain("GSC 7-day search clicks by site");
+    expect(html).toContain("AI search bot 5xx error rate (24h)");
 
     // Conversion funnels with StackedMeter + 24h & 7d counts + retention %
     expect(html).toContain("Scout Discord onboarding");

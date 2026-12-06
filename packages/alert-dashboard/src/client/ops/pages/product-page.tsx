@@ -168,6 +168,19 @@ export function ProductPageView({
             title="Scout matches processed"
             syncKey="product"
           />
+          <SeriesChart
+            preset="web_insights_gsc_clicks"
+            range={range}
+            title="GSC 7-day search clicks by site"
+            syncKey="product"
+          />
+          <SeriesChart
+            preset="web_insights_ai_bot_errors"
+            range={range}
+            threshold={{ value: 0.05, label: "5% 5xx alert", tone: "warning" }}
+            title="AI search bot 5xx error rate (24h)"
+            syncKey="product"
+          />
         </div>
       </Section>
       {posthog === null ? (

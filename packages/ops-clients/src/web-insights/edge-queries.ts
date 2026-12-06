@@ -1,13 +1,13 @@
 import type { z } from "zod";
-import { classifyBotUserAgent } from "#lib/edge/bots.ts";
-import type { BotCategory } from "#lib/edge/bots.ts";
+import { classifyBotUserAgent } from "./edge-bots.ts";
+import type { BotCategory } from "./edge-bots.ts";
 import type {
   BotTrafficGqlDataSchema,
   CloudflareSpeedPageRawSchema,
   HttpSummaryGqlDataSchema,
   R2AnalyticsGqlDataSchema,
   RumAnalyticsGqlDataSchema,
-} from "#lib/edge/schemas.ts";
+} from "./edge-schemas.ts";
 import type {
   BotCategorySummary,
   BotTrafficEntry,
@@ -18,7 +18,7 @@ import type {
   RumAnalytics,
   SpeedMetricReport,
   SpeedObservatoryPage,
-} from "#lib/edge/types.ts";
+} from "./edge-types.ts";
 
 export const HTTP_SUMMARY_QUERY = `
   query EdgeHttpSummary($zoneTag: String!, $sinceDate: Date!, $untilDate: Date!) {

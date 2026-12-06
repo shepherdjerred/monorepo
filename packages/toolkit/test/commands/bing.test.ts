@@ -4,10 +4,8 @@ import {
   handleBingCommand,
 } from "#handlers/web-insights/bing.ts";
 import { INDEXNOW_ENDPOINT } from "#lib/bing/indexnow.ts";
-import {
-  captureConsoleStreams as captureConsole,
-  getRequestUrl,
-} from "#test/support/web-insights.ts";
+import { getRequestUrl } from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
+import { captureConsoleStreams as captureConsole } from "#test/support/web-insights.ts";
 
 const ORIGINAL_FETCH = globalThis.fetch;
 const ORIGINAL_BING_KEY = Bun.env["BING_WEBMASTER_API_KEY"];

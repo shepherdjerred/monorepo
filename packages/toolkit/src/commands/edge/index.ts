@@ -11,9 +11,9 @@ import {
   formatZonesTable,
 } from "#commands/edge/format.ts";
 import { optionalEnv } from "#lib/config.ts";
-import type { BotCategoryFilter } from "#lib/edge/bots.ts";
-import type { EdgeClient } from "#lib/edge/client.ts";
-import type { RumSite } from "#lib/edge/types.ts";
+import type { BotCategoryFilter } from "@shepherdjerred/ops-clients/web-insights/edge-bots.ts";
+import type { EdgeClient } from "@shepherdjerred/ops-clients/web-insights/edge-client.ts";
+import type { RumSite } from "@shepherdjerred/ops-clients/web-insights/edge-types.ts";
 import { formatJson } from "#lib/output/formatter.ts";
 
 export type EdgeTimeWindow = {

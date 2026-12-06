@@ -15,7 +15,7 @@ import {
   bingTrafficCommand,
   bingUrlInfoCommand,
 } from "#commands/bing/index.ts";
-import { sanitizeBingText } from "#lib/bing/client.ts";
+import { sanitizeBingText } from "@shepherdjerred/ops-clients/web-insights/bing-client.ts";
 
 const HELP_TEXT = `
 toolkit bing - Bing Webmaster Tools & IndexNow

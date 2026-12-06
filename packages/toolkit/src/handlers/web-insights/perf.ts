@@ -7,13 +7,13 @@ import {
   type PerfCommandDeps,
 } from "#commands/perf/index.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
-import type { CruxFormFactor } from "#lib/perf/crux.ts";
+import type { CruxFormFactor } from "@shepherdjerred/ops-clients/web-insights/crux.ts";
 import { parseMinScores } from "#lib/perf/local-lighthouse.ts";
 import {
   PSI_CATEGORIES,
   type PsiCategory,
   type PsiStrategy,
-} from "#lib/perf/psi.ts";
+} from "@shepherdjerred/ops-clients/web-insights/psi.ts";
 
 const HELP_TEXT = `
 toolkit perf - PageSpeed Insights, CrUX Core Web Vitals, and local Lighthouse

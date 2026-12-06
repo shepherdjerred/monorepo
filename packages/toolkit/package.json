@@ -71,6 +71,7 @@
     "react": "19.3.1",
     "react-devtools-core": "6.1.5",
     "zod": "^4.4.3",
+    "@shepherdjerred/ops-clients": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@opentelemetry/api": "^1.9.1",

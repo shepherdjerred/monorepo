@@ -1173,6 +1173,17 @@ redirects, publishing `site_health_check_ok` and
 `site_health_last_run_timestamp_seconds` gauges for the `SiteHealthRegression`
 and `SiteHealthProbeStale` Prometheus alerts.
 
+The `web-insights-monitor-daily` schedule (daily at `06:45 America/Los_Angeles`,
+SKIP overlap) runs `runWebInsightsMonitor` on `monorepo-workflows` and
+`collectWebInsights` on the `infra` queue. It collects 7-day GSC clicks,
+impressions, and registered sitemap counts across all 9 verified domains, Bing
+Webmaster indexed URL and crawl-error counts, Cloudflare 24-hour AI/search bot
+traffic and 5xx error rates across all public hosts, and mobile PageSpeed
+Insights scores for the 6 flagship URLs (`src/config/web-insights-targets.ts`),
+publishing `web_insights_*` gauges for the `WebInsightsAiBot5xxRateHigh`,
+`WebInsightsPsiScoreLow`, and `WebInsightsMonitorStale` Prometheus alerts, the
+Grafana Web Insights dashboard, and Hub series presets.
+
 The `llm-archive-index` schedule runs every 15 minutes in UTC (`SKIP` overlap,
 initially paused during candidate rollout), executing `runLlmArchiveIndex` on
 `monorepo-workflows` and `syncLlmArchiveIndex` on the serial `infra` queue. It

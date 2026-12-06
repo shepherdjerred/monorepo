@@ -282,6 +282,13 @@ export function renderPlatformServiceView(
               ]}
             />
           </Section>
+          <Section title="Web insights (SEO & AI crawlers)">
+            <ChartGrid
+              range={range}
+              syncKey="static-sites-web-insights"
+              charts={["web_insights_gsc_clicks", "web_insights_ai_bot_errors"]}
+            />
+          </Section>
         </div>
       );
     case "observability":

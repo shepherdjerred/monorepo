@@ -141,6 +141,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["prometheus", "mail"],
   ["prometheus", "pq-key-exchange"],
   ["prometheus", "site-health"],
+  ["prometheus", "web-insights"],
   ["prometheus", "artifacts"],
   ["prometheus", "scout"],
   ["tasknotes", "tasknotes"],
@@ -189,6 +190,7 @@ const grafanaDashboards = [
   "tasknotes-dashboard",
   "temporal-dashboard",
   "velero-dashboard",
+  "web-insights-dashboard",
   "zfs-dashboard",
 ];
 

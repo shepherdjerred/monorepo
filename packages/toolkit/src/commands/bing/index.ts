@@ -10,7 +10,7 @@ import {
   type BingSite,
   type BingTrafficStat,
   type BingUrlInfo,
-} from "#lib/bing/client.ts";
+} from "@shepherdjerred/ops-clients/web-insights/bing-client.ts";
 import {
   extractSitemapUrls,
   submitIndexNow,

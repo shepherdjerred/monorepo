@@ -34,6 +34,8 @@ test("only the Temporal infra worker gets Brim archive refresh access when enabl
       flagsAuthSecret: secret,
       feedsAuthSecret: secret,
       analyticsAuthSecret: secret,
+      googleWebInsightsSecret: secret,
+      bingWebmasterSecret: secret,
       ciGithubSecret: secret,
       infraServiceAccount: new ServiceAccount(chart, "fixture-service-account"),
       homelabAuditEnvironment: {},
@@ -187,6 +189,17 @@ describe("Temporal internal service boundary", () => {
       infraEnv.find((variable) => variable.name === "RWF_ARCHIVE_S3_BUCKET")
         ?.value,
     ).toBe("the-storm-rwf-recordings");
+    for (const [envName, secretName] of [
+      ["GSC_SERVICE_ACCOUNT_JSON", "temporal-google-web-insights"],
+      ["GOOGLE_WEB_INSIGHTS_API_KEY", "temporal-google-web-insights"],
+      ["BING_WEBMASTER_API_KEY", "temporal-bing-webmaster"],
+    ] as const) {
+      const entry = infraEnv.find((variable) => variable.name === envName);
+      expect(entry?.valueFrom?.secretKeyRef).toEqual({
+        name: secretName,
+        key: envName,
+      });
+    }
     const policy = findTemporalResource(
       synthesized,
       "NetworkPolicy",

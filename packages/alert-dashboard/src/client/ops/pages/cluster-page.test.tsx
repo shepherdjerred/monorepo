@@ -332,6 +332,9 @@ describe("Platform service views & UniversalServiceTelemetry", () => {
         ),
       );
       expect(viewHtml.length).toBeGreaterThan(100);
+      if (viewId === "static-sites") {
+        expect(viewHtml).toContain("Web insights (SEO &amp; AI crawlers)");
+      }
     }
 
     // Graceful note when Tailscale cloud API device list is unconfigured

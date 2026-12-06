@@ -16,7 +16,7 @@ import {
   type LighthouseScores,
   type PsiCategory,
   type PsiStrategy,
-} from "./psi.ts";
+} from "@shepherdjerred/ops-clients/web-insights/psi.ts";
 
 const CHROME_CANDIDATES = [
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",

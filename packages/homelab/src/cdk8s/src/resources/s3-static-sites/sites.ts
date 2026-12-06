@@ -530,4 +530,4 @@ export const staticSites: StaticSiteConfig[] = platformModel.staticSites.map(
 export const S3_ENDPOINT = seaweedfsS3.endpoint;
 export const S3_CREDENTIALS_SECRET_NAME = "seaweedfs-s3-credentials";
 /** Public IndexNow verification key served at `/<key>.txt` on indexable sites. */
-export const INDEXNOW_KEY = "4f8a2e9c7b1d4a6e8c3f5b2d9a1e7c4f"; // gitleaks:allow — public IndexNow verification token served at /<key>.txt
+export const INDEXNOW_KEY = "cf4850de621ae187da7b7a92a827afd1"; // gitleaks:allow — public IndexNow verification token served at /<key>.txt

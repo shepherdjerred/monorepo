@@ -16,6 +16,7 @@ import { exportStreambotDashboardJson } from "@shepherdjerred/homelab/cdk8s/graf
 import { exportStreambotVoiceDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/streambot/streambot-voice-dashboard.ts";
 import { exportStreambotWebDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/streambot/streambot-web-dashboard.ts";
 import { exportStaticSiteProbesDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/static-site-probes-dashboard.ts";
+import { exportWebInsightsDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/web-insights-dashboard.ts";
 import { exportDiscordPlaysDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/discord-plays-dashboard.ts";
 import { exportAlertDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/alert-dashboard.ts";
 import { exportNetworkPolicyEnforcementDashboardJson } from "@shepherdjerred/homelab/cdk8s/grafana/network-policy-enforcement-dashboard.ts";
@@ -139,6 +140,13 @@ const STATIC_SITE_PROBES_DASHBOARD: DashboardConfig = {
   exportFn: exportStaticSiteProbesDashboardJson,
 };
 
+const WEB_INSIGHTS_DASHBOARD: DashboardConfig = {
+  id: "web-insights-dashboard-configmap",
+  name: "web-insights-dashboard",
+  jsonFilename: "web-insights.json",
+  exportFn: exportWebInsightsDashboardJson,
+};
+
 const STREAMBOT_DASHBOARD: DashboardConfig = {
   id: "streambot-dashboard-configmap",
   name: "streambot-dashboard",
@@ -206,6 +214,7 @@ export const ALL_DASHBOARDS: DashboardConfig[] = [
   TASKNOTES_DASHBOARD,
   TEMPORAL_DASHBOARD,
   VELERO_DASHBOARD,
+  WEB_INSIGHTS_DASHBOARD,
   ZFS_DASHBOARD,
 ];
 
