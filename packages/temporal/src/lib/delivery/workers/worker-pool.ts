@@ -3,11 +3,21 @@ import {
   workerHostSpecification,
   type DeploymentDetail,
   type WorkerPoolSnapshot,
+  type WorkerPoolTarget,
 } from "@shepherdjerred/delivery/contract";
 import {
   stepApplicationOf,
   workerRolloutOf,
 } from "@shepherdjerred/delivery/model-contract";
+
+export function isValidWorkerApplication(
+  target: WorkerPoolTarget,
+  application: string,
+): boolean {
+  return target === "central"
+    ? application === "temporal" || application === "temporal-workers"
+    : application === workerHostSpecification(target).application;
+}
 
 /**
  * The rollout a deployment froze, for a v1 `workerRollout` block or a model
@@ -33,11 +43,10 @@ export function deliveryWorkerPool(detail: DeploymentDetail) {
   }
   const pool = WorkerPoolSnapshotSchema.parse(detail.deployment.workerSnapshot);
   const artifact = detail.versionSet.components[rollout.imageComponent];
-  const expectedHost = workerHostSpecification(rollout.target);
   if (
     pool.environmentId !== detail.deployment.environmentId ||
     pool.target !== rollout.target ||
-    expectedHost.application !== rollout.application
+    !isValidWorkerApplication(rollout.target, rollout.application)
   )
     throw new Error("Worker pool belongs to another deployment target");
   if (
@@ -73,7 +82,12 @@ function validateHosts(pool: WorkerPoolSnapshot) {
       worker.buildId !== worker.sourceRevision ||
       worker.image !==
         `${pool.target === "central" ? "docker.io/shepherdjerred/temporal-worker" : "docker.io/shepherdjerred/scout-for-lol"}@${worker.digest}` ||
-      JSON.stringify(worker.host) !== JSON.stringify(expectedHost)
+      !isValidWorkerApplication(pool.target, worker.host.application) ||
+      JSON.stringify(worker.host) !==
+        JSON.stringify({
+          ...expectedHost,
+          application: worker.host.application,
+        })
     )
       throw new Error(
         "Worker host differs from its immutable reviewed profile",

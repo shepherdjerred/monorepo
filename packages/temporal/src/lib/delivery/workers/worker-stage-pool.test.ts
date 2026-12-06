@@ -31,7 +31,11 @@ import {
   workerImageProofInput,
 } from "./worker-image-proof.ts";
 import { workerRoutingInput } from "./worker-acceptance.ts";
-import { renderedWorkerPool, stageWorkerPool } from "./worker-pool.ts";
+import {
+  deliveryWorkerPool,
+  renderedWorkerPool,
+  stageWorkerPool,
+} from "./worker-pool.ts";
 
 /** The bound a stage request stays under however long the pool's history grows. */
 const STAGE_REQUEST_BOUND = 100 * 1024;
@@ -283,5 +287,52 @@ describe("rendered worker pool", () => {
     );
     expect(rendered).toContain(raised.buildId);
     expect(rendered).toHaveLength(3);
+  });
+
+  test("accepts central temporal-workers rollouts and host specifications in deliveryWorkerPool and workerImageProofInput", () => {
+    const base = temporal([]);
+    const pool = base.deployment.workerSnapshot;
+    const baseDef = base.pipeline.definition;
+    if (pool === null || baseDef.kind !== "kubernetes-application")
+      throw new Error("Expected kubernetes-application temporal fixture");
+    const withApp = (name: string) => ({
+      ...base.pipeline,
+      definition: {
+        ...baseDef,
+        application: { ...baseDef.application, name },
+        steps: baseDef.steps.map((step) =>
+          step.kind === "apply-safety" || step.kind === "sync"
+            ? { ...step, instance: `application:${name}` }
+            : step,
+        ),
+      },
+    });
+    const split = DeploymentDetailSchema.parse({
+      ...base,
+      deployment: {
+        ...base.deployment,
+        workerSnapshot: {
+          ...pool,
+          versions: pool.versions.map((worker) => ({
+            ...worker,
+            host: { ...worker.host, application: "temporal-workers" },
+          })),
+        },
+      },
+      pipeline: withApp("temporal-workers"),
+    });
+    expect(deliveryWorkerPool(split)?.versions[0]?.host.application).toBe(
+      "temporal-workers",
+    );
+    expect(
+      workerImageProofInput(split).detail.deployment.workerSnapshot?.target,
+    ).toBe("central");
+    const foreign = DeploymentDetailSchema.parse({
+      ...base,
+      pipeline: withApp("arcade"),
+    });
+    expect(() => deliveryWorkerPool(foreign)).toThrow(
+      "belongs to another deployment target",
+    );
   });
 });
