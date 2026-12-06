@@ -7,11 +7,14 @@ import {
 import {
   assertModelId,
   getModel,
+  requireNativeRoute,
   type ModelEntry,
 } from "@shepherdjerred/llm-models";
 import {
   createLlmRuntime,
+  mergeProviderOptions,
   providerCredentialsFromEnv,
+  reasoningProviderOptions,
   type LlmRuntime,
 } from "@shepherdjerred/llm-runtime";
 import {
@@ -181,16 +184,23 @@ export async function generateLiveBotReply(
   const modelId = options.model ?? BRIDGE_MODEL_ID;
   getBridgeModel(modelId);
 
+  const { provider } = requireNativeRoute(modelId, "language");
   const prompt = buildBotReplyPrompt(options);
+  const callOpts = options.runtime.callOptions({
+    workload: "iw4x-glitter-chat",
+    model: modelId,
+  });
+  const providerOptions = mergeProviderOptions(
+    callOpts.providerOptions,
+    reasoningProviderOptions(provider, modelId, "none"),
+  );
   const result = await generateText({
     model: options.runtime.languageModel(modelId),
     instructions: prompt.instructions,
     prompt: prompt.input,
-    maxOutputTokens: 60,
-    ...options.runtime.callOptions({
-      workload: "iw4x-glitter-chat",
-      model: modelId,
-    }),
+    maxOutputTokens: 200,
+    ...callOpts,
+    ...(providerOptions === undefined ? {} : { providerOptions }),
   });
 
   return cleanModelReply(result.text);
