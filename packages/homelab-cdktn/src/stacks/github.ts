@@ -133,11 +133,8 @@ export class GithubStack extends HomelabStack {
             // automated multi-provider code review outside PR CI pods and
             // updates the commit status as findings arrive or are resolved.
             //
-            // ROLLOUT ORDERING: do NOT apply this entry until BOTH
-            //   (1) `temporal/prod` is running the code-review workflows on
-            //       `temporal-repo-worker`, and
-            //   (2) `backfillOpenPrCodeReviewsWorkflow` has populated
-            //       `ci/code-review` on every open PR targeting `main`.
+            // ROLLOUT ORDERING: do NOT apply this entry until `temporal/prod`
+            // is running the code-review workflows on `temporal-repo-worker`.
             // Applying earlier blocks every open PR on a missing required
             // check.
             { context: "ci/code-review" },

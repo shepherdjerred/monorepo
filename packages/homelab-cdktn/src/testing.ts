@@ -39,6 +39,23 @@ export const VersionedTerraformSchema = TerraformSchema.extend({
   required_version: z.string(),
 });
 
+/** Configuration schema shared by imported credential stacks with retired migrations. */
+export function importedStackSchema<
+  Terraform extends z.ZodType,
+  Extra extends z.ZodRawShape,
+>(terraform: Terraform, extra: Extra) {
+  return z.looseObject({
+    terraform,
+    ...extra,
+    variable: VariablesSchema,
+    resource: ResourcesSchema,
+    import: z.array(z.record(z.string(), z.unknown())),
+    moved: z.unknown().optional(),
+    removed: z.unknown().optional(),
+    output: z.record(z.string(), z.unknown()),
+  });
+}
+
 /** Synthesize the current app once per test file and parse a fresh copy on each read. */
 export function useSynthesizedApp() {
   let configuration: ReadonlyMap<SynthesizedStack, string> | undefined;

@@ -55,23 +55,6 @@ async function execute(failApply: boolean, waits = 0) {
   return { calls, receipts };
 }
 
-/** The retired backup queue, which only recorded replication histories name. */
-function createBackupWorker(
-  environment: TestWorkflowEnvironment,
-  replicateDeliveryObject: (input: {
-    sourceBucket: string;
-    sourceKey: string;
-    expectedSha256: string;
-  }) => { backupBucket: string; backupObjectKey: string; sha256: string },
-) {
-  return Worker.create({
-    connection: environment.nativeConnection,
-    namespace: "default",
-    taskQueue: "backup",
-    activities: { replicateDeliveryObject },
-  });
-}
-
 async function mutationHeartbeatHistory(
   environment: TestWorkflowEnvironment,
   workflowId: string,
@@ -187,8 +170,7 @@ describe("Delivery Workflow", () => {
     let dispatched = false;
     let recovered = false;
     let forumQualified = false,
-      forumObserved = false,
-      minecraftRecovered = false;
+      forumObserved = false;
     const { workflows, activities } = await createDeliveryWorkers(environment, {
       qualifyDeliveryBuilds: () => {
         throw ApplicationFailure.nonRetryable(
@@ -212,9 +194,6 @@ describe("Delivery Workflow", () => {
         deleted: [],
         skippedUnsettled: 0,
       }),
-      dispatchDeliveryMinecraftRecoveries: () => {
-        minecraftRecovered = true;
-      },
       qualifyDeliveryForumBundles: () => {
         forumQualified = true;
       },
@@ -236,7 +215,6 @@ describe("Delivery Workflow", () => {
     expect(recovered).toBe(true);
     expect(forumQualified).toBe(true);
     expect(forumObserved).toBe(true);
-    expect(minecraftRecovered).toBe(false);
   }, 60_000);
   it("forum baseline observes once, replays and never applies a release", async () => {
     const environment = getEnvironment(),
@@ -404,170 +382,7 @@ describe("Delivery automatic retirement", () => {
   }, 60_000);
 });
 
-describe("Delivery replication retirement", () => {
-  it("a new dispatch tick never replicates and replays against production", async () => {
-    const environment = getEnvironment();
-    const calls: string[] = [];
-    const { workflows, activities } = await createDeliveryWorkers(environment, {
-      qualifyDeliveryBuilds: () => {
-        calls.push("qualify");
-      },
-      dispatchPendingDeliveries: () => {
-        calls.push("dispatch");
-        return { submitted: 0 };
-      },
-      ...quietDispatchActivities(),
-    });
-    const workflowId = `dispatch-no-replication-${crypto.randomUUID()}`;
-    await workflows.runUntil(
-      activities.runUntil(
-        environment.client.workflow.execute("deliveryDispatchWorkflow", {
-          workflowId,
-          taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-        }),
-      ),
-    );
-    expect(calls.toSorted()).toEqual(["dispatch", "qualify"]);
-    await Worker.runReplayHistory(
-      {
-        workflowBundle: await workflowBundleFor(
-          new URL("delivery.ts", import.meta.url).pathname,
-        ),
-      },
-      await environment.client.workflow.getHandle(workflowId).fetchHistory(),
-    );
-  }, 60_000);
-  it("replays a dispatch tick recorded while an artifact was replicated", async () => {
-    const environment = getEnvironment();
-    const connection = {
-      connection: environment.nativeConnection,
-      namespace: "default",
-    };
-    const before = await Worker.create({
-      ...connection,
-      taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-      workflowBundle: await workflowBundleFor(
-        new URL(
-          "replay-fixtures/delivery-dispatch-with-replication.ts",
-          import.meta.url,
-        ).pathname,
-      ),
-    });
-    const activities = await Worker.create({
-      ...connection,
-      taskQueue: TASK_QUEUES.DELIVERY,
-      activities: {
-        listDeliveryReplications: () => ({
-          artifacts: [
-            {
-              artifactId: "ci/monorepo/41/archive/site",
-              buildId: "ci/monorepo/41",
-              serviceId: "sjer-red",
-              uri: "s3://delivery-artifacts/sites/sjer.red/41.tar",
-              digest: `sha256:${"a".repeat(64)}`,
-            },
-          ],
-        }),
-        recordDeliveryReplication: () => Promise.resolve(),
-        qualifyDeliveryBuilds: () => Promise.resolve(),
-        dispatchPendingDeliveries: () => ({ submitted: 0 }),
-        ...quietDispatchActivities(),
-      },
-    });
-    const backup = await createBackupWorker(environment, (input) => ({
-      backupBucket: "seaweedfs-backups",
-      backupObjectKey: `objects/${input.expectedSha256}`,
-      sha256: input.expectedSha256,
-    }));
-    const workflowId = `dispatch-with-replication-${crypto.randomUUID()}`;
-    await before.runUntil(
-      activities.runUntil(
-        backup.runUntil(
-          environment.client.workflow.execute("deliveryDispatchWorkflow", {
-            workflowId,
-            taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-          }),
-        ),
-      ),
-    );
-    await Worker.runReplayHistory(
-      {
-        workflowBundle: await workflowBundleFor(
-          new URL("delivery.ts", import.meta.url).pathname,
-        ),
-      },
-      await environment.client.workflow.getHandle(workflowId).fetchHistory(),
-    );
-  }, 60_000);
-});
-
-describe("Delivery replication patch", () => {
-  it("replays a dispatch tick recorded before replication existed", async () => {
-    const environment = getEnvironment();
-    await replayFixture(environment, {
-      fixture: new URL(
-        "replay-fixtures/delivery-dispatch-before-replication.ts",
-        import.meta.url,
-      ),
-      workflowType: "deliveryDispatchWorkflow",
-      workflowId: `dispatch-before-replication-${crypto.randomUUID()}`,
-      activities: {
-        qualifyDeliveryBuilds: () => Promise.resolve(),
-        dispatchPendingDeliveries: () => ({ submitted: 0 }),
-        ...quietDispatchActivities(),
-      },
-    });
-  }, 60_000);
-});
-
 describe("Delivery preservation and quarantine", () => {
-  it.each([false, true])(
-    "Minecraft recovery retains terminal release status and does not repeat ambiguous cleanup (fails=%s)",
-    async (fail) => {
-      const environment = getEnvironment();
-      const calls: string[] = [];
-      const { workflows, activities } = await createDeliveryWorkers(
-        environment,
-        {
-          recoverDeliveryMinecraft: () => {
-            calls.push("recover-original");
-            if (fail) throw new Error("Original-volume native proof missing");
-          },
-          failDeliveryMinecraftRecovery: () => {
-            calls.push("retain-lock");
-          },
-        },
-      );
-      const workflowId = `minecraft-recovery-${crypto.randomUUID()}`;
-      const run = workflows.runUntil(
-        activities.runUntil(
-          environment.client.workflow.execute(
-            "deliveryMinecraftRecoveryWorkflow",
-            {
-              workflowId,
-              taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-              args: [{ intentId: "minecraft/recovery" }],
-            },
-          ),
-        ),
-      );
-      await (fail
-        ? expect(run).rejects.toThrow("Workflow execution failed")
-        : run);
-      expect(calls).toEqual(
-        fail ? ["recover-original", "retain-lock"] : ["recover-original"],
-      );
-      await Worker.runReplayHistory(
-        {
-          workflowBundle: await workflowBundleFor(
-            new URL("delivery.ts", import.meta.url).pathname,
-          ),
-        },
-        await environment.client.workflow.getHandle(workflowId).fetchHistory(),
-      );
-    },
-    60_000,
-  );
   it("accepts the Scout backend before publishing its exact compatible frontend under the same release", async () => {
     const environment = getEnvironment();
     const calls: string[] = [];
@@ -609,54 +424,6 @@ describe("Delivery preservation and quarantine", () => {
       "frontend-apply-verify",
       "whole-release-accept",
     ]);
-    await Worker.runReplayHistory(
-      {
-        workflowBundle: await workflowBundleFor(
-          new URL("delivery.ts", import.meta.url).pathname,
-        ),
-      },
-      await environment.client.workflow.getHandle(workflowId).fetchHistory(),
-    );
-  }, 60_000);
-  it("does not preserve a Minecraft release before applying the retained volume", async () => {
-    const environment = getEnvironment();
-    const calls: string[] = [];
-    let preserved = false;
-    const { workflows, activities } = await createDeliveryWorkers(environment, {
-      prepareDelivery: () => ({
-        status: "ready",
-        workerHosts: false,
-        workerRollout: false,
-        minecraftUpgrade: true,
-      }),
-      preserveDeliveryMinecraft: () => {
-        calls.push("preserve");
-        const status = preserved ? "ready" : "waiting";
-        preserved = true;
-        return { status };
-      },
-      applyDelivery: () => {
-        calls.push("apply");
-      },
-      verifyDelivery: () => {
-        calls.push("verify");
-        return [];
-      },
-      finishDelivery: () => {
-        calls.push("finish");
-      },
-    });
-    const workflowId = `minecraft-delivery-${crypto.randomUUID()}`;
-    await workflows.runUntil(
-      activities.runUntil(
-        environment.client.workflow.execute("deliveryDeploymentWorkflow", {
-          workflowId,
-          taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
-          args: [{ deploymentId: "minecraft-request" }],
-        }),
-      ),
-    );
-    expect(calls).toEqual(["apply", "verify", "finish"]);
     await Worker.runReplayHistory(
       {
         workflowBundle: await workflowBundleFor(

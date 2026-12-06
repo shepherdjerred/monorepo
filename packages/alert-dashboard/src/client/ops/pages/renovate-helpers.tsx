@@ -2,18 +2,13 @@ import { Chip } from "@shepherdjerred/console-ui";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
 import {
   type RenovateDeprecation,
-  type RenovateImpactLevel,
-  type RenovateItem,
   type RenovateRecentMerged,
 } from "@shepherdjerred/ops-model/facets.ts";
-import { TOOL_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { age } from "#client/time.ts";
 import type { DataTableColumn } from "@shepherdjerred/console-ui";
-import { toneProps, type PillTone } from "#client/visuals/pill.ts";
-import { Identifier } from "#client/visuals/identifier.tsx";
 
 export const UPDATE_TYPES = [
   "major",
@@ -29,45 +24,6 @@ export const TYPE_SEVERITY: Record<string, Severity | undefined> = {
   patch: "ok",
   digest: "info",
 };
-const IMPACT_META: Record<
-  RenovateImpactLevel,
-  {
-    readonly g: string;
-    readonly label: string;
-    readonly tone: PillTone;
-    readonly rank: number;
-  }
-> = {
-  breaking: { g: "✕", label: "Breaking", tone: "error", rank: 4 },
-  high: { g: "▲", label: "High", tone: "warning", rank: 3 },
-  medium: { g: "◆", label: "Medium", tone: "info", rank: 2 },
-  low: { g: "•", label: "Low", tone: "info", rank: 1 },
-  none: { g: "✓", label: "None", tone: "ok", rank: 0 },
-};
-function ver(raw: string | null | undefined): string {
-  if (raw === null || raw === undefined || raw.length === 0) {
-    return "?";
-  }
-  return raw.startsWith("v") || raw.startsWith("sha256:") ? raw : `v${raw}`;
-}
-
-function versions(i: RenovateItem): {
-  readonly running: string | null;
-  readonly pinned: string | null;
-  readonly target: string | null;
-  readonly drifted: boolean;
-} {
-  const running = i.delta?.runningVersion ?? i.runningVersion ?? null;
-  const pinned = i.delta?.pinnedVersion ?? i.pinnedVersion ?? null;
-  const target = i.delta?.targetVersion ?? i.targetVersion ?? null;
-  return {
-    running,
-    pinned,
-    target,
-    drifted: running !== null && pinned !== null && running !== pinned,
-  };
-}
-
 function col<T>(
   key: string,
   header: string,
@@ -75,19 +31,6 @@ function col<T>(
   sortValue?: (row: T) => string | number | null | undefined,
 ): DataTableColumn<T> {
   return { key, header, render, sortValue };
-}
-
-function Pill(p: {
-  readonly tone: PillTone;
-  readonly g?: string;
-  readonly text: string;
-}): React.JSX.Element {
-  return (
-    <Chip {...toneProps(p.tone)}>
-      {p.g === undefined ? null : <span aria-hidden="true">{p.g}</span>}
-      {p.text}
-    </Chip>
-  );
 }
 
 export function ExtLink(p: {
@@ -101,110 +44,6 @@ export function ExtLink(p: {
     </a>
   );
 }
-
-export const LEGACY_UPDATE_COLUMNS: readonly DataTableColumn<RenovateItem>[] = [
-  col(
-    "package",
-    "Package & ecosystem",
-    (i) => (
-      <div className="eng-pkg-cell">
-        <span className="eng-pkg-name">
-          <Identifier value={i.packageName} />
-        </span>
-        <span className="eng-pkg-sub">
-          <Pill tone="neutral" text={i.ecosystem} />
-          <Pill tone="info" text={i.updateType} />
-        </span>
-      </div>
-    ),
-    (i) => i.packageName,
-  ),
-  col(
-    "versionDelta",
-    "Version delta",
-    (i) => {
-      const { running, pinned, target, drifted } = versions(i);
-      return (
-        <div className="eng-version-cell">
-          <span className="eng-version-arrow">{`Running ${ver(running ?? pinned)} → ${ver(target)}`}</span>
-          {drifted ? (
-            <Pill
-              tone="warning"
-              g="!"
-              text={`Pinned ${ver(pinned)} ≠ Running ${ver(running)}`}
-            />
-          ) : null}
-        </div>
-      );
-    },
-    (i) => i.delta?.versionsBehindCount ?? null,
-  ),
-  col(
-    "impact",
-    "Impact",
-    (i) => {
-      if (i.delta === undefined) return "Pending";
-      const m = IMPACT_META[i.delta.impactLevel];
-      return <Pill tone={m.tone} g={m.g} text={m.label} />;
-    },
-    (i) => (i.delta === undefined ? -1 : IMPACT_META[i.delta.impactLevel].rank),
-  ),
-  col(
-    "summary",
-    "LLM summary",
-    (i) => (
-      <p className="eng-summary-clamp">
-        {i.delta?.summary ?? "Pending enrichment"}
-      </p>
-    ),
-    (i) => i.delta?.summary ?? null,
-  ),
-  col(
-    "state",
-    "State / CI",
-    (i) => (
-      <div className="eng-pill-row">
-        <Pill tone="neutral" text={i.state} />
-        {i.checks === undefined ? null : (
-          <Pill
-            tone={
-              i.checks === "SUCCESS"
-                ? "ok"
-                : i.checks === "FAILURE"
-                  ? "error"
-                  : "warning"
-            }
-            g={
-              i.checks === "SUCCESS" ? "✓" : i.checks === "FAILURE" ? "✕" : "•"
-            }
-            text={i.checks}
-          />
-        )}
-        {i.exactHeadApproved === true ? (
-          <Pill tone="ok" g="✓" text="Approved" />
-        ) : null}
-        {i.halfUpgrade === true ? (
-          <Pill tone="warning" g="!" text="Half-upgrade" />
-        ) : null}
-      </div>
-    ),
-    (i) => i.state,
-  ),
-  col(
-    "links",
-    "Links",
-    (i) =>
-      i.prNumber === undefined ? null : (
-        <ExtLink
-          href={i.prUrl ?? `${TOOL_HOSTS.github}/pull/${String(i.prNumber)}`}
-        >
-          {`#${String(i.prNumber)}`}
-          <span className="sr-only">{` PR for ${i.packageName}`}</span>
-        </ExtLink>
-      ),
-    (i) => i.prNumber ?? null,
-  ),
-];
 
 export const DEPRECATION_COLUMNS: readonly DataTableColumn<RenovateDeprecation>[] =
   [

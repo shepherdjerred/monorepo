@@ -1,16 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { z } from "zod";
-import { TerraformSchema, useSynthesizedApp } from "#src/testing.ts";
+import {
+  TerraformSchema,
+  importedStackSchema,
+  useSynthesizedApp,
+} from "#src/testing.ts";
 
-const ConfigurationSchema = z.looseObject({
-  terraform: TerraformSchema,
-  variable: z.record(z.string(), z.unknown()),
-  resource: z.record(z.string(), z.record(z.string(), z.unknown())),
-  import: z.array(z.record(z.string(), z.unknown())),
-  moved: z.array(z.record(z.string(), z.unknown())),
-  removed: z.array(z.record(z.string(), z.unknown())),
-  output: z.record(z.string(), z.unknown()),
-});
+const ConfigurationSchema = importedStackSchema(TerraformSchema, {});
 
 const readStack = useSynthesizedApp();
 const anthropic = () => readStack("anthropic", ConfigurationSchema);
@@ -60,20 +55,10 @@ describe("anthropic", () => {
     ]);
   });
 
-  test("forgets the archived OpenRouter key instead of destroying it", () => {
+  test("keeps no moved or removed blocks after OpenRouter retirement", () => {
     const { moved, removed } = anthropic();
-    expect(moved).toEqual([
-      {
-        from: 'anthropic_api_key.managed["openrouter"]',
-        to: "anthropic_api_key.retired_openrouter",
-      },
-    ]);
-    expect(removed).toEqual([
-      {
-        from: "anthropic_api_key.retired_openrouter",
-        lifecycle: { destroy: false },
-      },
-    ]);
+    expect(moved).toBeUndefined();
+    expect(removed).toBeUndefined();
   });
 
   test("keeps the provider address and constraint its lock file records, and encrypts state", () => {

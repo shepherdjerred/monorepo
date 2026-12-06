@@ -336,7 +336,6 @@
     }
   ],
   "selfHeals": true,
-  "minecraftRecoveries": [],
   "platformRecoveries": [],
   "contentRecoveries": [],
   "recoveryIntents": [

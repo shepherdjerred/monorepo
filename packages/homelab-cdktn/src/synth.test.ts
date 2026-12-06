@@ -121,83 +121,14 @@ describe("dockerhub", () => {
       registry: imageRegistry,
       images: "${{ for image in local.registry.images : image.name => image }}",
     });
-    expect(dockerhub.import).toEqual([
-      {
-        id: "shepherdjerred/delivery",
-        to: 'docker_hub_repository.image["delivery"]',
-      },
-      {
-        id: "shepherdjerred/media",
-        to: 'docker_hub_repository.image["media"]',
-      },
-      {
-        id: "shepherdjerred/golink",
-        to: 'docker_hub_repository.image["golink"]',
-      },
-      {
-        id: "shepherdjerred/flags",
-        to: 'docker_hub_repository.image["flags"]',
-      },
-      {
-        id: "shepherdjerred/storm-stats",
-        to: 'docker_hub_repository.image["storm-stats"]',
-      },
-      {
-        id: "shepherdjerred/mail",
-        to: 'docker_hub_repository.image["mail"]',
-      },
-      {
-        id: "shepherdjerred/feeds",
-        to: 'docker_hub_repository.image["feeds"]',
-      },
-      {
-        id: "shepherdjerred/errors",
-        to: 'docker_hub_repository.image["errors"]',
-      },
-      {
-        id: "shepherdjerred/artifacts",
-        to: 'docker_hub_repository.image["artifacts"]',
-      },
-    ]);
+    expect(dockerhub.import).toBeUndefined();
     expect(dockerhub.moved).toEqual([
-      {
-        from: 'docker_hub_repository.image["discord-plays-pokemon"]',
-        to: "docker_hub_repository.retired_discord_plays_pokemon",
-      },
-      {
-        from: 'docker_hub_repository.image["discord-plays-mario-kart"]',
-        to: "docker_hub_repository.retired_discord_plays_mario_kart",
-      },
-      {
-        from: 'docker_hub_repository.image["obsidian-headless"]',
-        to: "docker_hub_repository.retired_obsidian_headless",
-      },
-      {
-        from: 'docker_hub_repository.image["birmel"]',
-        to: "docker_hub_repository.retired_birmel",
-      },
       {
         from: 'docker_hub_repository.image["trmnl-dashboard"]',
         to: "docker_hub_repository.retired_trmnl_dashboard",
       },
     ]);
     expect(dockerhub.removed).toEqual([
-      {
-        from: "docker_hub_repository.retired_discord_plays_pokemon",
-        lifecycle: { destroy: false },
-      },
-      {
-        from: "docker_hub_repository.retired_discord_plays_mario_kart",
-        lifecycle: { destroy: false },
-      },
-      {
-        from: "docker_hub_repository.retired_obsidian_headless",
-        lifecycle: { destroy: false },
-      },
-      {
-        from: "docker_hub_repository.retired_birmel",
-        lifecycle: { destroy: false },
-      },
       {
         from: "docker_hub_repository.retired_trmnl_dashboard",
         lifecycle: { destroy: false },

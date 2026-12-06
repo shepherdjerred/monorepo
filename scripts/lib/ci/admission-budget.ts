@@ -31,7 +31,6 @@ const pool = (queue: PoolQueue) =>
 /** Shared validator for the language-neutral budget used by CI and cdk8s. */
 export const PooledAdmissionBudgetSchema = AdmissionBudgetSchema.extend({
   $comment: z.string(),
-  legacyMaxWorkflows: z.number().int().nonnegative(),
   computeQuota: Quota,
   lightQuota: Quota,
   gateQuota: Quota,

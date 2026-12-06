@@ -34,7 +34,7 @@ const ConfigurationSchema = z.looseObject({
   resource: z.record(z.string(), z.record(z.string(), BlockSchema)),
   import: z.array(z.strictObject({ to: z.string(), id: z.string() })),
   moved: z.array(z.object({ from: z.string(), to: z.string() })),
-  removed: z.array(BlockSchema),
+  removed: z.array(BlockSchema).optional(),
   output: z.record(z.string(), BlockSchema),
 });
 
@@ -385,7 +385,7 @@ describe("cloudflare records and redirects", () => {
   });
 
   test("join.ts-mc.net is a tunnel hostname, not a redirect", () => {
-    const { moved, resource } = cloudflare();
+    const { resource } = cloudflare();
     const records = resource["cloudflare_dns_record"];
     expect(records?.["ts_mc_net_cname_join"]).toEqual({
       zone_id: zoneId("ts-mc.net"),
@@ -394,12 +394,6 @@ describe("cloudflare records and redirects", () => {
       type: "CNAME",
       content: tunnelCnameTarget(),
       proxied: true,
-    });
-    // The CNAME takes over the AAAA placeholder's state, so it is created
-    // after both placeholders and the redirect ruleset are destroyed.
-    expect(moved).toContainEqual({
-      from: "cloudflare_dns_record.ts_mc_net_aaaa_join",
-      to: "cloudflare_dns_record.ts_mc_net_cname_join",
     });
     for (const retired of ["ts_mc_net_aaaa_join", "ts_mc_net_a_join"])
       expect(records?.[retired], retired).toBeUndefined();

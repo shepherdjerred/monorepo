@@ -26,10 +26,12 @@ export function pipelineKind(pipeline: WoodpeckerPipeline): string {
     MAIN_PUSH_WORKFLOWS.every((name) => names.has(name))
   )
     return "main";
-  if (names.has("verify") && names.has("ci-complete")) {
-    if (pipeline.pr_draft === true) return "legacy-draft-verification";
-    if (pipeline.ref?.startsWith("refs/pull/") === true) return "ready-pr";
-  }
+  if (
+    names.has("verify") &&
+    names.has("ci-complete") &&
+    pipeline.ref?.startsWith("refs/pull/") === true
+  )
+    return "ready-pr";
   return "other";
 }
 

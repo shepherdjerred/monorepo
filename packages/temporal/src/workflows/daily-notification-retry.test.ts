@@ -42,7 +42,7 @@ const queueResult: ScoutQueueWindowsResult = {
 
 const tasknotesResult: TasknotesCanaryResult = {
   observedAt: "2026-10-10T00:00:00.000Z",
-  engine: { configSource: "vault", tasks: 100, skippedFiles: [] },
+  engine: { configSource: "postgres", tasks: 100, skippedFiles: [] },
   pods: [],
   baseline: undefined,
   evidence: { pods: "{}", baseline: undefined },

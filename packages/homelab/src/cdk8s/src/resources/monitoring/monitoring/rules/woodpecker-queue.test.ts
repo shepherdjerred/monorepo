@@ -126,12 +126,9 @@ describe("Woodpecker agent slot alerts", () => {
       "deployments=[ci.sjer.red/max-workflows]",
     );
     // The label enumeration covers every cap the budget can declare.
-    const caps = [
-      CI_ADMISSION_BUDGET.legacyMaxWorkflows,
-      ...Object.values(CI_ADMISSION_BUDGET.pools).map(
-        (pool) => pool.maxWorkflows,
-      ),
-    ];
+    const caps = Object.values(CI_ADMISSION_BUDGET.pools).map(
+      (pool) => pool.maxWorkflows,
+    );
     for (const cap of caps) {
       expect(cap).toBeLessThanOrEqual(CI_AGENT_MAX_WORKFLOWS_LABEL_LIMIT);
     }

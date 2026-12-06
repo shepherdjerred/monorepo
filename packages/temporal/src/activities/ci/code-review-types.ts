@@ -1,7 +1,4 @@
-import type {
-  WorkflowIdConflictPolicy,
-  WorkflowIdReusePolicy,
-} from "@temporalio/common";
+import type { WorkflowIdReusePolicy } from "@temporalio/common";
 import type {
   ProviderId,
   PullRequestAuthor,
@@ -43,12 +40,6 @@ export type PullRequestMetadata = {
   baseRef: string;
   headSha: string;
   author: PullRequestAuthor;
-};
-
-export type OpenMainPrRef = {
-  prNumber: number;
-  headSha: string;
-  baseRef: string;
 };
 
 export type InspectPrReviewContextInput = {
@@ -148,16 +139,6 @@ export type CodeReviewTemporalClient = {
         signalArgs: unknown[];
       },
     ) => Promise<unknown>;
-    start: (
-      workflowType: string,
-      options: {
-        taskQueue: string;
-        workflowId: string;
-        workflowIdReusePolicy: WorkflowIdReusePolicy;
-        workflowIdConflictPolicy: WorkflowIdConflictPolicy;
-        args: unknown[];
-      },
-    ) => Promise<unknown>;
   };
 };
 
@@ -170,10 +151,6 @@ export type CodeReviewActivityDeps = {
     token: string,
     params: { owner: string; repo: string; prNumber: number },
   ) => Promise<PullRequestMetadata>;
-  listOpenMainPrs?: (
-    token: string,
-    params: { owner: string; repo: string },
-  ) => Promise<OpenMainPrRef[]>;
   createCommitStatus?: (
     token: string,
     params: {

@@ -84,39 +84,6 @@ export const prWebhookSignatureFailuresTotal = new Counter({
   registers: [register],
 });
 
-// ---------------------------------------------------------------------------
-// homelab-audit workflow metrics
-// ---------------------------------------------------------------------------
-
-export const homelabAuditSubprocessDurationSeconds = new Histogram({
-  name: "homelab_audit_subprocess_duration_seconds",
-  help: "Wall-clock duration of Codex SDK runs for the homelab daily audit; the metric name is retained for time-series continuity",
-  labelNames: ["model", "exit_code"] as const,
-  buckets: [60, 300, 600, 900, 1500, 1800, 2100, 2700],
-  registers: [register],
-});
-
-export const homelabAuditSubprocessExitTotal = new Counter({
-  name: "homelab_audit_subprocess_exit_total",
-  help: "Homelab-audit Codex SDK outcomes; the metric name and exit_code label are retained for time-series continuity",
-  labelNames: ["exit_code"] as const,
-  registers: [register],
-});
-
-export const homelabAuditTokensTotal = new Counter({
-  name: "homelab_audit_tokens_total",
-  help: "Tokens consumed by the homelab-audit Codex SDK run, by model and direction",
-  labelNames: ["model", "direction"] as const,
-  registers: [register],
-});
-
-export const homelabAuditEmailSentTotal = new Counter({
-  name: "homelab_audit_email_sent_total",
-  help: "Homelab-audit emails sent via outbound Mail broker, by outcome (success | failure)",
-  labelNames: ["outcome"] as const,
-  registers: [register],
-});
-
 export const haEventBridgeStartFailuresTotal = new Counter({
   name: "ha_event_bridge_start_failures_total",
   help: "Home Assistant event bridge startup failures, by reason",

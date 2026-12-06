@@ -38,7 +38,6 @@ import {
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import {
   WOODPECKER_GRPC_PORT,
-  WOODPECKER_MAX_WORKFLOWS,
   CI_AGENT_MAX_WORKFLOWS_LABEL,
   CI_ADMISSION_BUDGET,
   type CiAgentPool,
@@ -107,10 +106,6 @@ export function createWoodpeckerAgent(chart: Chart) {
     "woodpecker-server-credentials",
   );
 
-  const deployment =
-    CI_ADMISSION_BUDGET.legacyMaxWorkflows > 0
-      ? createAgentDeployment(chart, serviceAccount, serverSecretRef)
-      : undefined;
   // `maintenance` takes only the Temporal-dispatched maintenance workflows.
   // One slot of its own keeps the golden workspace refresh from waiting
   // behind the PR backlog in the `pr` agent's first-in-first-out queue.
@@ -146,19 +141,17 @@ export function createWoodpeckerAgent(chart: Chart) {
       ],
     },
   });
-  return { deployment, serviceAccount, poolDeployments };
+  return { serviceAccount, poolDeployments };
 }
 
 function createAgentDeployment(
   chart: Chart,
   serviceAccount: KubeServiceAccount,
   serverSecretRef: ReturnType<typeof Secret.fromSecretName>,
-  pool?: CiAgentPool,
+  pool: CiAgentPool,
 ) {
-  const id =
-    pool === undefined ? "woodpecker-agent" : `woodpecker-agent-${pool}`;
-  const config =
-    pool === undefined ? undefined : CI_ADMISSION_BUDGET.pools[pool];
+  const id = `woodpecker-agent-${pool}`;
+  const config = CI_ADMISSION_BUDGET.pools[pool];
   const deployment = new Deployment(chart, id, {
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
@@ -179,7 +172,7 @@ function createAgentDeployment(
   // A Deployment label does not touch the selector or restart the pod.
   deployment.metadata.addLabel(
     CI_AGENT_MAX_WORKFLOWS_LABEL,
-    (config?.maxWorkflows ?? WOODPECKER_MAX_WORKFLOWS).toString(),
+    config.maxWorkflows.toString(),
   );
 
   // CI runs ONLY on the dedicated CI node: the toleration admits it past
@@ -209,21 +202,17 @@ function createAgentDeployment(
         ),
         // Cluster-wide, count-based concurrency bound.
         WOODPECKER_MAX_WORKFLOWS: EnvValue.fromValue(
-          (config?.maxWorkflows ?? WOODPECKER_MAX_WORKFLOWS).toString(),
+          config.maxWorkflows.toString(),
         ),
-        // Mandatory labels keep these agents idle until the generator starts
-        // routing workflows. The priority wildcard also permits its workflow
-        // label to reach clone, service and step pods in Woodpecker 3.19.
-        ...(pool === undefined || config === undefined
-          ? {}
-          : {
-              WOODPECKER_AGENT_LABELS: EnvValue.fromValue(
-                `!ci-pool=${pool},kueue.x-k8s.io/priority-class=*`,
-              ),
-              WOODPECKER_BACKEND_K8S_POD_LABELS: EnvValue.fromValue(
-                JSON.stringify({ "kueue.x-k8s.io/queue-name": config.queue }),
-              ),
-            }),
+        // Mandatory labels route each pool. The priority wildcard also permits
+        // its workflow label to reach clone, service and step pods in
+        // Woodpecker 3.19.
+        WOODPECKER_AGENT_LABELS: EnvValue.fromValue(
+          `!ci-pool=${pool},kueue.x-k8s.io/priority-class=*`,
+        ),
+        WOODPECKER_BACKEND_K8S_POD_LABELS: EnvValue.fromValue(
+          JSON.stringify({ "kueue.x-k8s.io/queue-name": config.queue }),
+        ),
 
         // Steps reference existing Kubernetes Secrets by exact key through
         // `backend_options.kubernetes.secrets`. This keeps a per-step
@@ -276,7 +265,7 @@ function createAgentDeployment(
         // workflow writes. Verify peaks above 13 GB before step scratch
         // (TMPDIR, tool homes) moves here off the node's OS disk.
         WOODPECKER_BACKEND_K8S_VOLUME_SIZE: EnvValue.fromValue(
-          config?.queue === "ci-gates" ? "1G" : CI_WORKSPACE_VOLUME_SIZE,
+          config.queue === "ci-gates" ? "1G" : CI_WORKSPACE_VOLUME_SIZE,
         ),
       },
       securityContext: {

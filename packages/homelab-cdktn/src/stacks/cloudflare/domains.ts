@@ -11,7 +11,6 @@ import {
   zoneResource,
 } from "#src/stacks/cloudflare/zones.ts";
 import type { ManagedDomain, Zones } from "#src/stacks/cloudflare/zones.ts";
-import { moved } from "#src/state-migrations.ts";
 
 /**
  * Records of the smaller zones that the platform model does not declare:
@@ -45,14 +44,6 @@ function clauderon(stack: TerraformStack, zones: Zones): void {
     },
   });
 
-  // Preserve the existing record's state identity while changing its type.
-  // This makes the CNAME-to-AAAA transition an ordered update rather than an
-  // unrelated destroy/create pair.
-  moved(
-    stack,
-    "cloudflare_dns_record.clauderon_com_cname_apex",
-    "cloudflare_dns_record.clauderon_com_apex",
-  );
   const apex = edgePlaceholder(stack, "clauderon_com_apex", zone, {
     name: "clauderon.com",
     type: "AAAA",

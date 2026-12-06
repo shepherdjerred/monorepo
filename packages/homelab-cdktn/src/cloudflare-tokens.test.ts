@@ -11,7 +11,7 @@ const ConfigurationSchema = z.looseObject({
   locals: z.record(z.string(), z.unknown()),
   resource: z.record(z.string(), z.record(z.string(), z.unknown())),
   import: z.unknown().optional(),
-  moved: z.array(z.record(z.string(), z.unknown())),
+  moved: z.unknown().optional(),
   removed: z.unknown().optional(),
   output: z.record(z.string(), z.record(z.string(), z.unknown())),
 });
@@ -54,7 +54,7 @@ async function committedTokens() {
 }
 
 describe("cloudflare-tokens", () => {
-  test("keeps the one token address, its rename and its encrypted state", () => {
+  test("keeps the one token address and its encrypted state", () => {
     const {
       resource,
       moved,
@@ -68,9 +68,7 @@ describe("cloudflare-tokens", () => {
         Object.keys(byName).map((name) => `${type}.${name}`),
       ),
     ).toEqual([MANAGED]);
-    expect(moved).toEqual([
-      { from: `${MANAGED}["buildkite"]`, to: `${MANAGED}["woodpecker"]` },
-    ]);
+    expect(moved).toBeUndefined();
     expect(removed).toBeUndefined();
     expect(imports).toBeUndefined();
     expect(terraform.required_version).toBe(">= 1.11.0");

@@ -15,9 +15,7 @@ import {
   CODE_REVIEW_GATE_CONTEXT,
   codeReviewHarvestVerdict,
   gateStatusFor,
-  harvestVerdict,
   prCodeReviewWorkflowId,
-  REQUIRED_REVIEW_GATES,
   signalCodeReviewRecheck,
   type ReviewRecheckDeps,
 } from "#lib/review/harvest.ts";
@@ -30,17 +28,6 @@ import { listReviewFeedback } from "#lib/review/feedback.ts";
 import { describeFeedback } from "#lib/review/feedback-sources.ts";
 import { resolvePrNumber } from "#lib/ci/github.ts";
 import { sanitizeText } from "#lib/ci/redaction.ts";
-import { resolveCredentials } from "#lib/credentials.ts";
-import { buildPassthroughInvocation } from "#lib/passthrough.ts";
-
-/**
- * Repository the CLI addresses when restarting a pipeline.
- *
- * `woodpecker-cli` takes a repository before the pipeline number, and accepts
- * either its numeric id or its slug. The slug is used here because it is the
- * same in every environment and needs no lookup.
- */
-const WOODPECKER_REPO = "shepherdjerred/monorepo";
 
 export type ReviewOptions = {
   repo?: string | undefined;
@@ -66,10 +53,6 @@ export function parseMaxBlockingPriority(raw: string | undefined): number {
     );
   }
   return Number.parseInt(value, 10);
-}
-
-function maxBlockingPriority(): number {
-  return parseMaxBlockingPriority(Bun.env["REVIEW_MAX_BLOCKING_PRIORITY"]);
 }
 
 function codeReviewMaxBlockingPriority(): number {
@@ -356,7 +339,6 @@ export async function reviewHarvestCommand(
   const repo = options.repo ?? DEFAULT_REPO;
   const token = requireToken();
   const numbers = prNumbers.map((value) => requirePr(value));
-  const blockingPriority = maxBlockingPriority();
   if (numbers.length === 0) {
     throw new Error("At least one pull request number is required");
   }
@@ -370,107 +352,10 @@ export async function reviewHarvestCommand(
       token,
       retry: options.all === true,
     });
-    if (handledCodeReview) {
-      continue;
-    }
-    for (const gateDefinition of REQUIRED_REVIEW_GATES) {
-      const provider = resolveProvider(gateDefinition.providerId);
-      const gate = await gateStatusFor({
-        repo,
-        ref: prHead,
-        token,
-        context: gateDefinition.context,
-      });
-      if (gate?.state !== "failure") {
-        const reason =
-          gate === null ? "no gate status" : `gate is ${gate.state}`;
-        console.log(
-          `#${String(number)} ${provider.displayName}: not retryable — ${reason}`,
-        );
-        continue;
-      }
-
-      const {
-        head: reviewedHead,
-        findings,
-        reviewState,
-      } = await listFindings({
-        repo,
-        number,
-        token,
-        provider,
-        head: prHead,
-      });
-      const verdict = harvestVerdict({
-        gate,
-        reviewedAtHead: reviewState.reviewedCommit === prHead,
-        completionSignal: reviewState.completionSignal,
-        blockingCount: findings.filter(
-          (finding) =>
-            !finding.isResolved &&
-            finding.priority !== null &&
-            finding.priority <= blockingPriority,
-        ).length,
-      });
-
-      if (!verdict.retryable) {
-        console.log(
-          `#${String(number)} ${provider.displayName}: not retryable — ${verdict.reason}`,
-        );
-        continue;
-      }
-      const latestHead = await fetchHeadSha({ repo, number, token });
-      if (reviewedHead !== prHead || latestHead !== prHead) {
-        console.log(
-          `#${String(number)} ${provider.displayName}: not retryable — PR head changed during harvest; run harvest again`,
-        );
-        continue;
-      }
-      // Retrying is a write, so it is opt-in. Printing the command by default
-      // makes the read-only run useful rather than merely safe.
-      if (options.all !== true) {
-        console.log(
-          `#${String(number)} ${provider.displayName}: retryable — toolkit woodpecker pipeline start ${WOODPECKER_REPO} ${verdict.pipelineNumber}`,
-        );
-        continue;
-      }
-      await restartCiPipeline(verdict.pipelineNumber);
+    if (!handledCodeReview) {
       console.log(
-        `#${String(number)} ${provider.displayName}: restarted pipeline ${verdict.pipelineNumber}`,
+        `#${String(number)} ${CODE_REVIEW_GATE_CONTEXT}: not retryable — no gate status`,
       );
     }
-  }
-}
-
-/**
- * Restart a whole pipeline.
- *
- * Woodpecker links a status at the pipeline and restarts at that granularity,
- * so this re-runs the gate rather than one step inside it.
- */
-async function restartCiPipeline(pipelineNumber: string): Promise<void> {
-  // Same token chain as `toolkit woodpecker` dispatch (env, config, Keychain);
-  // the invocation also supplies the WOODPECKER_SERVER default. Stderr stays
-  // piped (not spawnPassthroughInvocation's inherit) so the failure below
-  // keeps its exact text.
-  await resolveCredentials(["WOODPECKER_TOKEN"]);
-  const invocation = buildPassthroughInvocation(
-    "woodpecker",
-    ["pipeline", "start", WOODPECKER_REPO, pipelineNumber],
-    { ...Bun.env },
-  );
-  if (invocation === null) {
-    throw new Error("toolkit: unknown passthrough command: woodpecker");
-  }
-  const result = Bun.spawnSync([invocation.executable, ...invocation.args], {
-    env: invocation.env,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (result.exitCode !== 0) {
-    throw new Error(
-      `woodpecker-cli pipeline start ${pipelineNumber} failed: ${result.stderr.toString().trim()}`,
-    );
   }
 }

@@ -113,7 +113,6 @@ export const infraActivities = {
   ...tasknotesCanaryActivities,
   ...ciWorkspaceReaperActivities,
   ...ciWorkspaceGoldenActivities,
-  ...opsActivities,
   refreshBrimArchive,
   ...llmArchiveIndexActivities,
   ...renovateDeltaActivities,
@@ -124,8 +123,6 @@ export const stormWorkerActivities = {
   ...rwfRecordingArchiveActivities,
 };
 
-// Keep the legacy infra registration above to drain recorded histories.
-// This queue exposes only bounded snapshot collection/publication operations.
 export const opsWorkerActivities = {
   ...opsActivities,
   ...opsCiDashboardActivities,

@@ -246,17 +246,6 @@ describe("minecraft-tsmc runs The Storm's image", () => {
         metadata: expect.objectContaining({ name: "minecraft-tsmc-bluemap" }),
       }),
     );
-    expect(tsmcValues()["extraDeploy"]).toContainEqual(
-      expect.objectContaining({
-        kind: "ConfigMap",
-        metadata: expect.objectContaining({
-          name: "minecraft-tsmc-bluemap-migration",
-        }),
-        data: expect.objectContaining({
-          "bluemap_storage.py": expect.stringContaining("def copy("),
-        }),
-      }),
-    );
     expect(tsmcValues()["persistence"]).toMatchObject({
       dataDir: { Size: "128Gi", enabled: true },
     });
@@ -359,16 +348,7 @@ describe("minecraft-tsmc runs The Storm's image", () => {
       .record(z.string(), z.unknown())
       .parse(values["minecraftServer"]);
     expect(server["pluginUrls"]).toBeUndefined();
-    expect(values["initContainers"]).toEqual([
-      expect.objectContaining({
-        name: "migrate-bluemap",
-        image: `itzg/minecraft-server:${versions["itzg/minecraft-server"]}`,
-        volumeMounts: expect.arrayContaining([
-          { name: "datadir", mountPath: "/source", readOnly: true },
-          { name: "bluemap", mountPath: "/cache" },
-        ]),
-      }),
-    ]);
+    expect(values["initContainers"]).toBeUndefined();
     expect(values["extraVolumes"]).toEqual([
       expect.objectContaining({
         volumes: expect.arrayContaining([

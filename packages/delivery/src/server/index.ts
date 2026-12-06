@@ -11,7 +11,6 @@ import { createRecoveryInspector } from "#infrastructure/recovery.ts";
 import { createFirstReleaseNamespaceReader } from "#infrastructure/argo-recovery/first-release-native.ts";
 import { createWorkerJobsReader } from "#infrastructure/argo-recovery/test-stage-jobs.ts";
 import { createApplicationReader } from "#infrastructure/kubernetes/application-reader.ts";
-import { createMinecraftRecoveryInspector } from "#infrastructure/minecraft-recovery/inspector.ts";
 import {
   createForumBundleReader,
   createForumBundleVerifier,
@@ -116,11 +115,6 @@ const app = createApp({
     readApplication,
     readFirstReleaseNamespace: createFirstReleaseNamespaceReader(),
     readWorkerJobs: createWorkerJobsReader(),
-  }),
-  inspectMinecraftRecovery: createMinecraftRecoveryInspector({
-    controllerOrigin:
-      "http://delivery-tsmc-controller.delivery-tsmc-controller.svc.cluster.local:7356",
-    readApplication,
   }),
   config: {
     publicOrigin: bootstrap.PUBLIC_ORIGIN,

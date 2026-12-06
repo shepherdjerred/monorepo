@@ -11,12 +11,6 @@
       "to": "anthropic_api_key.managed[each.key]"
     }
   ],
-  "moved": [
-    {
-      "from": "anthropic_api_key.managed[\"openrouter\"]",
-      "to": "anthropic_api_key.retired_openrouter"
-    }
-  ],
   "output": {
     "anthropic_api_key_rotation_units": {
       "description": "Imported Anthropic API key IDs and their existing 1Password rotation units",
@@ -28,12 +22,6 @@
     }
   },
   "provider": { "anthropic": [{}] },
-  "removed": [
-    {
-      "from": "anthropic_api_key.retired_openrouter",
-      "lifecycle": { "destroy": false }
-    }
-  ],
   "resource": {
     "anthropic_api_key": {
       "managed": {

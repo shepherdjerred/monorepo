@@ -358,31 +358,12 @@ export function pooledAdmissionBudgetViolations(
   );
   // Light workflows stay in the compute proof: main runs them there.
   const computeSteps = steps.filter((step) => !gateSteps.includes(step));
-  // Before routing activates, the old agent may still hold configurations
-  // without today's concurrency groups. It must fit the reduced compute
-  // quota on its own. Activation additionally requires those configurations
-  // to have drained; the overlap proof below uses the deployed group caps.
-  if (budget.legacyMaxWorkflows > 0) {
-    violations.push(
-      ...admissionBudgetViolations(
-        computeSteps.map(({ concurrency: _concurrency, ...step }) => step),
-        {
-          maxWorkflows: budget.legacyMaxWorkflows,
-          maxServicesPerWorkflow: budget.maxServicesPerWorkflow,
-          quota: budget.computeQuota,
-        },
-      ).map((violation) => `before routing: ${violation}`),
-    );
-  }
-  // Old configurations still select the legacy agent. They retain their
-  // services while the newly routed compute workflows start, so include both
-  // caps until that agent is drained and removed from the source.
   const { shared, dedicated } = computeSlots(computeSteps, pools);
   violations.push(
     ...admissionBudgetViolations(
       shared.steps,
       {
-        maxWorkflows: budget.legacyMaxWorkflows + shared.workflows,
+        maxWorkflows: shared.workflows,
         maxServicesPerWorkflow: budget.maxServicesPerWorkflow,
         quota: budget.computeQuota,
       },

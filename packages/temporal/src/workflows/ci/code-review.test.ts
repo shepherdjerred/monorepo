@@ -179,10 +179,6 @@ function buildCoordinatorBridgeActivities(
       failureReason: null,
       description: "Clean review",
     }),
-    listOpenMainPrsForCodeReview: async () => [],
-    startPrCodeReviewWorkflow: async () => {
-      // Default test stub starts no workflow unless overridden.
-    },
     ...overrides,
   };
 }
@@ -654,42 +650,6 @@ describe("codeReviewCoordinatorWorkflow continueAsNew", () => {
         } finally {
           await terminateCoordinatorIfRunning(environment);
         }
-      },
-    });
-  }, 60_000);
-});
-
-describe("backfillOpenPrCodeReviewsWorkflow", () => {
-  test("starts prCodeReviewWorkflow for every open non-draft PR targeting main", async () => {
-    const environment = getEnvironment();
-    const startedPrs: number[] = [];
-
-    await runWorkflowWithActivityWorker(environment, {
-      workflowPath,
-      activityTaskQueue: TASK_QUEUES.CODE_REVIEW,
-      activities: buildCoordinatorBridgeActivities(environment, {
-        listOpenMainPrsForCodeReview: async () => [
-          { prNumber: 501, headSha: "sha-501", baseRef: "main" },
-          { prNumber: 502, headSha: "sha-502", baseRef: "main" },
-        ],
-        startPrCodeReviewWorkflow: async (input) => {
-          startedPrs.push(input.prNumber);
-        },
-      }),
-      execute: async () => {
-        const result = await environment.client.workflow.execute(
-          "backfillOpenPrCodeReviewsWorkflow",
-          {
-            workflowId: "backfill-open-pr-code-reviews-test",
-            taskQueue: TASK_QUEUES.WORKFLOWS,
-            args: [{ owner: "shepherdjerred", repo: "monorepo" }],
-          },
-        );
-        expect(result).toEqual({
-          startedCount: 2,
-          prNumbers: [501, 502],
-        });
-        expect(startedPrs).toEqual([501, 502]);
       },
     });
   }, 60_000);

@@ -63,7 +63,7 @@ function tasknotesResult(
 ): TasknotesCanaryResult {
   return {
     observedAt: OBSERVED_AT,
-    engine: { configSource: "vault", tasks, skippedFiles: [] },
+    engine: { configSource: "postgres", tasks, skippedFiles: [] },
     pods: [
       {
         metadata: { name: "tasknotes-1", namespace: "tasknotes" },

@@ -1,7 +1,4 @@
-import {
-  WorkflowIdConflictPolicy,
-  WorkflowIdReusePolicy,
-} from "@temporalio/common";
+import { WorkflowIdReusePolicy } from "@temporalio/common";
 import { createTemporalClient } from "#client";
 import {
   codeReviewConfig,
@@ -18,18 +15,11 @@ import {
 import {
   CODE_REVIEW_COORDINATOR_WORKFLOW_ID,
   CODE_REVIEW_STATUS_CONTEXT,
-  PrCodeReviewWorkflowInputSchema,
-  prCodeReviewWorkflowId,
-  type BackfillOpenPrCodeReviewsInput,
   type ClaimProviderSignalPayload,
-  type PrCodeReviewWorkflowInput,
   type ReportProviderOutcomePayload,
 } from "#shared/ci/code-review.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import {
-  defaultCreateCommitStatus,
-  defaultListOpenMainPrs,
-} from "./code-review-octokit.ts";
+import { defaultCreateCommitStatus } from "./code-review-octokit.ts";
 import {
   inspectPrReviewContextImpl,
   triggerAndObserveProviderImpl,
@@ -39,7 +29,6 @@ import type {
   CodeReviewActivityDeps,
   InspectPrReviewContextInput,
   InspectPrReviewContextResult,
-  OpenMainPrRef,
   PostCodeReviewCommitStatusInput,
   TriggerAndObserveProviderInput,
   TriggerAndObserveProviderResult,
@@ -52,7 +41,6 @@ export function createCodeReviewActivities(deps: CodeReviewActivityDeps = {}) {
     deps.createInstallationToken ?? createGitHubAppInstallationToken;
   const getTemporalClient = deps.getTemporalClient ?? createTemporalClient;
   const getRuntimeConfig = deps.getRuntimeConfig ?? codeReviewConfig;
-  const listOpenMainPrs = deps.listOpenMainPrs ?? defaultListOpenMainPrs;
   const createCommitStatus =
     deps.createCommitStatus ?? defaultCreateCommitStatus;
 
@@ -147,32 +135,6 @@ export function createCodeReviewActivities(deps: CodeReviewActivityDeps = {}) {
       input: VerifyAndCheckBlockingThreadsInput,
     ): Promise<VerifyAndCheckBlockingThreadsResult> {
       return await verifyAndCheckBlockingThreadsImpl(input, deps);
-    },
-
-    async listOpenMainPrsForCodeReview(
-      input: BackfillOpenPrCodeReviewsInput,
-    ): Promise<OpenMainPrRef[]> {
-      const { token } = await createInstallationToken();
-      return await listOpenMainPrs(token, input);
-    },
-
-    async startPrCodeReviewWorkflow(
-      input: PrCodeReviewWorkflowInput,
-    ): Promise<void> {
-      const validated = PrCodeReviewWorkflowInputSchema.parse(input);
-      const client = await getTemporalClient();
-      await client.workflow.start("prCodeReviewWorkflow", {
-        taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowId: prCodeReviewWorkflowId(
-          validated.owner,
-          validated.repo,
-          validated.prNumber,
-          validated.headSha,
-        ),
-        workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE,
-        workflowIdConflictPolicy: WorkflowIdConflictPolicy.USE_EXISTING,
-        args: [validated],
-      });
     },
   };
 }

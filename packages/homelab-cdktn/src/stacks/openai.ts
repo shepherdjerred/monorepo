@@ -30,7 +30,6 @@ import { ProjectServiceAccount } from "#generated/providers/openaikeys/project-s
 import { OpenaikeysProvider } from "#generated/providers/openaikeys/provider/index.ts";
 import { HomelabStack } from "#src/homelab-stack.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
-import { moved, retire } from "#src/state-migrations.ts";
 
 /** `try(each.value.<attribute>, null)`: an attribute the desired state may omit. */
 function optional(attribute: string) {
@@ -457,95 +456,6 @@ export class OpenaiStack extends HomelabStack {
       sensitive: true,
       value:
         "${{ for name, account in openai_project_service_account.service_accounts : name => { api_key = account.api_key, onepassword_targets = var.openai_service_accounts[name].onepassword_targets } }}",
-    });
-
-    this.migrateState();
-  }
-
-  /** The `moved` and `removed` blocks state still needs. */
-  private migrateState(): void {
-    // The Buildkite project became the Woodpecker project.
-    moved(
-      this,
-      'openai_project.managed["buildkite"]',
-      'openai_project.managed["woodpecker"]',
-    );
-    moved(
-      this,
-      'openai_project_spend_alert.managed["buildkite-monthly"]',
-      'openai_project_spend_alert.managed["woodpecker-monthly"]',
-    );
-    moved(
-      this,
-      'openai_project_spend_limit.managed["buildkite-monthly"]',
-      'openai_project_spend_limit.managed["woodpecker-monthly"]',
-    );
-    moved(
-      this,
-      'openai_project_model_permissions.managed["buildkite"]',
-      'openai_project_model_permissions.managed["woodpecker"]',
-    );
-
-    // OpenRouter is retired; inference calls providers directly. Its project
-    // was archived in the OpenAI dashboard, which is the terminal state a
-    // destroy would reach, so OpenTofu forgets the project instead of
-    // archiving it again.
-    //
-    // Its BYOK service account left state through `tofu state rm` instead:
-    // OpenAI rejects every read of a service account in an archived project,
-    // and OpenTofu refreshes even resources it is only forgetting.
-    retire(this, {
-      from: 'openai_project.managed["openrouter"]',
-      as: "openai_project.retired_openrouter",
-    });
-
-    // The Scout beta, Scout voice, and Scout prod projects were archived in
-    // the OpenAI dashboard, which cannot be undone. Their project ids are
-    // listed under "OpenAI" in `packages/homelab/src/tofu/README.md`. Each workload moves to a new project with the same allowlist, spend
-    // limit, and alert, and a newly dated service account writes the same
-    // 1Password field. OpenTofu forgets the archived projects and their spend
-    // controls instead of planning a destroy against them. A moved object's
-    // old key cannot stay declared, hence the new keys.
-    //
-    // Their service accounts and model allowlists left state through
-    // `tofu state rm` instead, as with OpenRouter: OpenAI rejects every read
-    // of either in an archived project. Archived projects and their spend
-    // alerts and limits stay readable.
-    retire(this, {
-      from: 'openai_project.managed["scout-beta"]',
-      as: "openai_project.retired_scout_beta",
-    });
-    retire(this, {
-      from: 'openai_project_spend_alert.managed["scout-beta-monthly"]',
-      as: "openai_project_spend_alert.retired_scout_beta_monthly",
-    });
-    retire(this, {
-      from: 'openai_project_spend_limit.managed["scout-beta-monthly"]',
-      as: "openai_project_spend_limit.retired_scout_beta_monthly",
-    });
-    retire(this, {
-      from: 'openai_project.managed["scout-active-2026-09"]',
-      as: "openai_project.retired_scout_active_2026_09",
-    });
-    retire(this, {
-      from: 'openai_project_spend_alert.managed["scout-monthly"]',
-      as: "openai_project_spend_alert.retired_scout_monthly",
-    });
-    retire(this, {
-      from: 'openai_project_spend_limit.managed["scout-active-monthly-2026-09"]',
-      as: "openai_project_spend_limit.retired_scout_active_monthly_2026_09",
-    });
-    retire(this, {
-      from: 'openai_project.managed["scout-prod-active-2026-09"]',
-      as: "openai_project.retired_scout_prod_active_2026_09",
-    });
-    retire(this, {
-      from: 'openai_project_spend_alert.managed["scout-prod-monthly"]',
-      as: "openai_project_spend_alert.retired_scout_prod_monthly",
-    });
-    retire(this, {
-      from: 'openai_project_spend_limit.managed["scout-prod-monthly"]',
-      as: "openai_project_spend_limit.retired_scout_prod_monthly",
     });
   }
 }

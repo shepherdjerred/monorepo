@@ -141,7 +141,6 @@ async function specializedIntent(
 ): Promise<string> {
   const { kind, deploymentId } = target;
   if (kind === "minecraft") {
-    this.requestMinecraftRecovery(deploymentId, input, actor);
     throw new DeliveryError(
       "INVALID",
       "Minecraft recovery was removed. Releases restart the retained volume. Scheduled Velero backups are the only backup.",

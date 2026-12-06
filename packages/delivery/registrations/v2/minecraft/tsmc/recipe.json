@@ -1,5 +1,5 @@
 {
-  "id": "minecraft-tsmc/11",
+  "id": "minecraft-tsmc/12",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -128,10 +128,6 @@
           },
           "chartComponent": "chart:minecraft",
           "artifactParameters": {
-            "initContainers[0].image": {
-              "component": "image:minecraft-server",
-              "format": "reference"
-            },
             "image.tag": {
               "component": "image:the-storm-server",
               "format": "tag-digest"

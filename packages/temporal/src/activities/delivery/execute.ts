@@ -29,7 +29,6 @@ import { acceptWorkerBaseline } from "./workers/worker-baseline.ts";
 import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { workerSourceFingerprint } from "#lib/delivery/workers/worker-source.ts";
 import { workerRolloutTarget } from "#lib/delivery/workers/worker-pool.ts";
-import { prepareMinecraftDelivery } from "./minecraft.ts";
 import { executorIdentity } from "./model/stages.ts";
 import { modelRecipe } from "#lib/delivery/model/recipe.ts";
 import { canonicalJson } from "homelab/scripts/canonical-json.ts";
@@ -74,7 +73,6 @@ function adapterFlags(current: DeploymentDetail) {
     controlPlane: current.deployment.controlPlaneSnapshot !== null,
     platform: current.deployment.platformSnapshot !== null,
     workerHosts: current.deployment.workerSnapshot !== null,
-    minecraftUpgrade: false,
     scoutSite:
       pipeline.kind === "argocd" &&
       pipeline.scoutSite !== undefined &&
@@ -90,7 +88,6 @@ export async function prepareDelivery(id: string) {
   const current = await detail(id);
   if (["succeeded", "failed", "canceled"].includes(current.deployment.status))
     return { status: "terminal" } as const;
-  prepareMinecraftDelivery(current);
   try {
     // The executor names itself on claim so ownership is never transferred
     // silently (D7); specialized proofs ride in the same body.

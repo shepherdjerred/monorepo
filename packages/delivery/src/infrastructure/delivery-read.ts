@@ -18,7 +18,6 @@ import { approvalView } from "./selection/views.ts";
 import { selfHealingApplications } from "#shared/model/recipe-view.ts";
 import type { Delivery } from "./delivery.ts";
 import { readRecoveredForumRuntime } from "./forum/recovered-runtime.ts";
-import { minecraftIntentView } from "./minecraft-recovery/requests.ts";
 import { platformIntentView } from "./platform-recovery/context.ts";
 import { contentIntentView } from "./content-recovery/context.ts";
 import {
@@ -306,9 +305,6 @@ export async function detail(this: Delivery, deploymentId: string) {
       approval: approvalView(row.approval),
       stages: row.stages,
       selfHeals: selfHealingApplications(recipe.definition, service).length > 0,
-      minecraftRecoveries: intents("minecraft").map((intent) =>
-        minecraftIntentView(intent),
-      ),
       platformRecoveries: intents("platform").map((intent) =>
         platformIntentView(intent),
       ),
