@@ -3,20 +3,20 @@ import { generateText } from "ai";
 import {
   getFriendContext,
   getStylePromptContext,
-} from "@shepherdjerred/glitter-context";
+} from "../../../../packages/glitter-context/src/index.ts";
 import {
   assertModelId,
   getModel,
   requireNativeRoute,
   type ModelEntry,
-} from "@shepherdjerred/llm-models";
+} from "../../../../packages/llm-models/src/index.ts";
 import {
   createLlmRuntime,
   mergeProviderOptions,
   providerCredentialsFromEnv,
   reasoningProviderOptions,
   type LlmRuntime,
-} from "@shepherdjerred/llm-runtime";
+} from "../../../../packages/llm-runtime/src/index.ts";
 import {
   createRateLimiter,
   parseGamesLogLine,
