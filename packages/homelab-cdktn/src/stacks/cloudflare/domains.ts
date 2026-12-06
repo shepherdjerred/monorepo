@@ -3,9 +3,14 @@ import {
   cname,
   edgePlaceholder,
   fastmailAutodiscovery,
+  wwwPlaceholders,
 } from "#src/stacks/cloudflare/records.ts";
-import { edgeRedirect } from "#src/stacks/cloudflare/zones.ts";
-import type { Zones } from "#src/stacks/cloudflare/zones.ts";
+import {
+  edgeRedirect,
+  wwwToApexRule,
+  zoneResource,
+} from "#src/stacks/cloudflare/zones.ts";
+import type { ManagedDomain, Zones } from "#src/stacks/cloudflare/zones.ts";
 import { moved } from "#src/state-migrations.ts";
 
 /**
@@ -131,4 +136,30 @@ function personalDomains(stack: TerraformStack, zones: Zones): void {
     toSjerRed("www"),
   );
   fastmailAutodiscovery(stack, shepherdjerred, "shepherdjerred_com");
+}
+
+/**
+ * Active apex domains whose `www.<domain>` hostname 301-redirects to the apex.
+ * `sjer.red` carries the same rule inside `sjer_red_redirects` (`sjer-red.ts`)
+ * because Cloudflare allows only one zone ruleset per phase.
+ */
+const WWW_APEX_REDIRECT_DOMAINS: readonly ManagedDomain[] = [
+  "better-skill-capped.com",
+  "glitter-boys.com",
+  "scout-for-lol.com",
+  "statically-typed.com",
+  "ts-mc.net",
+];
+
+/** Redirect `www.<domain>` to `https://<domain>` at the edge for active apex zones. */
+export function wwwApexRedirects(stack: TerraformStack, zones: Zones): void {
+  for (const domain of WWW_APEX_REDIRECT_DOMAINS) {
+    const zone = zones[domain];
+    const prefix = zoneResource(domain);
+    const redirect = edgeRedirect(stack, `${prefix}_www_redirect`, zone.id, {
+      rulesetName: `www.${domain} to ${domain}`,
+      ...wwwToApexRule(domain),
+    });
+    wwwPlaceholders(stack, prefix, zone, redirect);
+  }
 }

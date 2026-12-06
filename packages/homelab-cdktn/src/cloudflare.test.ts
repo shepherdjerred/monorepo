@@ -59,15 +59,15 @@ describe("cloudflare stack", () => {
       ),
     ).toEqual({
       cloudflare_ct_alerting: 10,
-      // 81 application records and 208 of the ten baselines.
-      cloudflare_dns_record: 289,
+      // 87 application records and 208 of the ten baselines.
+      cloudflare_dns_record: 295,
       cloudflare_managed_transforms: 1,
       cloudflare_r2_bucket: 4,
       cloudflare_r2_bucket_lifecycle: 4,
       cloudflare_r2_custom_domain: 2,
       cloudflare_r2_managed_domain: 4,
-      cloudflare_ruleset: 7,
-      cloudflare_tiered_cache: 3,
+      cloudflare_ruleset: 14,
+      cloudflare_tiered_cache: 5,
       cloudflare_turnstile_widget: 1,
       cloudflare_zone: 10,
       cloudflare_zone_dnssec: 10,
@@ -82,12 +82,19 @@ describe("cloudflare stack", () => {
       Object.keys(resource["cloudflare_ruleset"] ?? {}).toSorted(),
     ).toEqual([
       "better_skill_capped_com_static_cache",
+      "better_skill_capped_com_www_redirect",
       "bulk_redirects",
       "clauderon_com_redirect",
       "discord_plays_pokemon_com_redirect",
+      "glitter_boys_com_static_cache",
+      "glitter_boys_com_www_redirect",
       "scout_for_lol_com_static_cache",
+      "scout_for_lol_com_www_redirect",
       "sjer_red_redirects",
       "sjer_red_static_cache",
+      "statically_typed_com_www_redirect",
+      "ts_mc_net_static_cache",
+      "ts_mc_net_www_redirect",
     ]);
     // A bucket and the resources declared for it share its HCL name.
     for (const type of [
@@ -137,6 +144,24 @@ describe("cloudflare stack", () => {
         zone_id: zoneId(domain),
         setting_id: "tls_1_3",
         value: entry.tls13,
+      });
+      expect(
+        resource["cloudflare_zone_setting"]?.[
+          `${zone}_baseline_security_header`
+        ],
+        domain,
+      ).toEqual({
+        zone_id: zoneId(domain),
+        setting_id: "security_header",
+        value: {
+          strict_transport_security: {
+            enabled: true,
+            max_age: 31_536_000,
+            include_subdomains: true,
+            nosniff: true,
+            preload: false,
+          },
+        },
       });
       expect(
         `${zone}_baseline_wildcard_mx_primary` in records,
@@ -190,13 +215,13 @@ describe("cloudflare stack", () => {
   test("static-asset caching follows the platform model's immutable prefixes", () => {
     const { resource } = cloudflare();
     const model = immutablePathPrefixesByZone();
-    // Zones whose sites have immutable prefixes and no cache rule yet.
-    const uncached = new Set(["glitter-boys.com", "ts-mc.net"]);
-    const cached = [...model.keys()].filter((zone) => !uncached.has(zone));
+    const cached = [...model.keys()];
     expect(cached.toSorted()).toEqual([
       "better-skill-capped.com",
+      "glitter-boys.com",
       "scout-for-lol.com",
       "sjer.red",
+      "ts-mc.net",
     ]);
     expect(
       Object.keys(resource["cloudflare_tiered_cache"] ?? {}).toSorted(),
@@ -222,6 +247,12 @@ describe("cloudflare stack", () => {
     );
     expect(expression("better-skill-capped.com")).toBe(
       'starts_with(http.request.uri.path, "/assets/")',
+    );
+    expect(expression("glitter-boys.com")).toBe(
+      'starts_with(http.request.uri.path, "/_astro/")',
+    );
+    expect(expression("ts-mc.net")).toBe(
+      'starts_with(http.request.uri.path, "/_astro/")',
     );
   });
 });
@@ -253,17 +284,9 @@ describe("cloudflare records and redirects", () => {
     expect(declared.filter((hostname) => !fqdns.includes(hostname))).toEqual(
       [],
     );
-    // Tunnel records no workload is routed from, kept from before the model.
+    // Only overseerr.sjer.red remains unrouted (kept for its edge redirect).
     expect(fqdns.filter((fqdn) => !declared.includes(fqdn)).toSorted()).toEqual(
-      [
-        "better-skill-capped.com.sjer.red",
-        "bluemap.ts-mc.net.sjer.red",
-        "bugsink.shepherdjerred.com.sjer.red",
-        "discord-plays-pokemon.com.sjer.red",
-        "overseerr.sjer.red",
-        "peertube.sjer.red",
-        "ts-mc.net.sjer.red",
-      ],
+      ["overseerr.sjer.red"],
     );
   });
 
@@ -273,8 +296,8 @@ describe("cloudflare records and redirects", () => {
     const tunnel = Object.entries(records ?? {}).filter(
       ([, record]) => record["content"] === TUNNEL,
     );
-    // 46 application hostnames and each zone's MTA-STS policy host.
-    expect(tunnel).toHaveLength(56);
+    // 40 application hostnames and each zone's MTA-STS policy host.
+    expect(tunnel).toHaveLength(50);
     for (const [name, record] of tunnel)
       expect(record, name).toMatchObject({
         type: "CNAME",
@@ -427,6 +450,121 @@ describe("cloudflare records and redirects", () => {
       ],
       lifecycle: { prevent_destroy: true },
     });
+  });
+});
+
+describe("cloudflare www redirects", () => {
+  test("active apex domains 301-redirect www to apex with one ruleset per zone phase", () => {
+    const { resource } = cloudflare();
+    const records = resource["cloudflare_dns_record"] ?? {};
+    const rulesets = resource["cloudflare_ruleset"] ?? {};
+
+    // Cloudflare allows at most one zone ruleset per phase.
+    const seenZonePhases = new Set<string>();
+    for (const [name, ruleset] of Object.entries(rulesets)) {
+      if (ruleset["kind"] !== "zone") continue;
+      const key = `${String(ruleset["zone_id"])}::${String(ruleset["phase"])}`;
+      expect(seenZonePhases.has(key), `${name} duplicates ${key}`).toBe(false);
+      seenZonePhases.add(key);
+    }
+
+    // sjer.red combines overseerr_to_seerr and www_sjer_red_to_apex in one ruleset.
+    expect(rulesets["sjer_red_redirects"]).toEqual({
+      zone_id: zoneId("sjer.red"),
+      name: "sjer.red dynamic redirects",
+      kind: "zone",
+      phase: "http_request_dynamic_redirect",
+      rules: [
+        {
+          ref: "overseerr_to_seerr",
+          description:
+            "Redirect overseerr.sjer.red to seerr.sjer.red (Overseerr retired)",
+          expression: '(http.host eq "overseerr.sjer.red")',
+          action: "redirect",
+          action_parameters: {
+            from_value: {
+              status_code: 301,
+              preserve_query_string: true,
+              target_url: {
+                expression:
+                  'concat("https://seerr.sjer.red", http.request.uri.path)',
+              },
+            },
+          },
+        },
+        {
+          ref: "www_sjer_red_to_apex",
+          description: "Redirect www.sjer.red to sjer.red",
+          expression: '(http.host eq "www.sjer.red")',
+          action: "redirect",
+          action_parameters: {
+            from_value: {
+              status_code: 301,
+              preserve_query_string: true,
+              target_url: {
+                expression: 'concat("https://sjer.red", http.request.uri.path)',
+              },
+            },
+          },
+        },
+      ],
+    });
+
+    const wwwZones = [
+      ["sjer.red", "sjer_red_redirects"],
+      ["better-skill-capped.com", "better_skill_capped_com_www_redirect"],
+      ["glitter-boys.com", "glitter_boys_com_www_redirect"],
+      ["scout-for-lol.com", "scout_for_lol_com_www_redirect"],
+      ["statically-typed.com", "statically_typed_com_www_redirect"],
+      ["ts-mc.net", "ts_mc_net_www_redirect"],
+    ] as const;
+
+    for (const [domain, rulesetName] of wwwZones) {
+      const prefix = zoneResource(domain);
+      if (domain !== "sjer.red") {
+        expect(rulesets[rulesetName], domain).toEqual({
+          zone_id: zoneId(domain),
+          name: `www.${domain} to ${domain}`,
+          kind: "zone",
+          phase: "http_request_dynamic_redirect",
+          rules: [
+            {
+              ref: `www_${prefix}_to_apex`,
+              description: `Redirect www.${domain} to ${domain}`,
+              expression: `(http.host eq "www.${domain}")`,
+              action: "redirect",
+              action_parameters: {
+                from_value: {
+                  status_code: 301,
+                  preserve_query_string: true,
+                  target_url: {
+                    expression: `concat("https://${domain}", http.request.uri.path)`,
+                  },
+                },
+              },
+            },
+          ],
+        });
+      }
+      expect(records[`${prefix}_www`], `${domain} AAAA`).toEqual({
+        zone_id: zoneId(domain),
+        ttl: 1,
+        name: "www",
+        type: "AAAA",
+        content: "100::",
+        proxied: true,
+        depends_on: [`cloudflare_ruleset.${rulesetName}`],
+      });
+      expect(records[`${prefix}_www_ipv4`], `${domain} A`).toEqual({
+        zone_id: zoneId(domain),
+        ttl: 1,
+        name: "www",
+        type: "A",
+        content: "192.0.2.1",
+        proxied: true,
+        depends_on: [`cloudflare_ruleset.${rulesetName}`],
+      });
+    }
   });
 });
 

@@ -28,15 +28,8 @@ export const DEBT: Readonly<Record<RuleId, ReadonlySet<string>>> = {
 
   /** Tunnel CNAMEs that no TunnelBinding routes to a Service. */
   tunnelRecordsWithoutDefinition: new Set([
-    // Records in the sjer.red zone named after another zone's hostname.
-    "better-skill-capped.com.sjer.red",
-    "bluemap.ts-mc.net.sjer.red",
-    "bugsink.shepherdjerred.com.sjer.red",
-    "discord-plays-pokemon.com.sjer.red",
-    "ts-mc.net.sjer.red",
-    // No rendered workload serves these names.
+    // Kept for the overseerr.sjer.red -> seerr.sjer.red edge redirect.
     "overseerr.sjer.red",
-    "peertube.sjer.red",
   ]),
 
   staticSitesWithoutCaddySite: new Set(),
@@ -49,16 +42,7 @@ export const DEBT: Readonly<Record<RuleId, ReadonlySet<string>>> = {
     "ts-mc",
   ]),
 
-  /**
-   * Zones whose static sites have immutable prefixes but no static-cache
-   * rule, so Cloudflare does not honor the origin's immutable Cache-Control.
-   */
-  zonesWithMismatchedImmutableCache: new Set([
-    // glitter-boys.com: `_astro/`.
-    "glitter-boys.com",
-    // docs.ts-mc.net and public.ts-mc.net: `_astro/`.
-    "ts-mc.net",
-  ]),
+  zonesWithMismatchedImmutableCache: new Set(),
 
   tailnetServicesNotRendered: new Set(),
   tailnetDevicesWithoutDefinition: new Set(),

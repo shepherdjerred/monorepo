@@ -111,7 +111,7 @@ export class DomainBaseline extends FlattenedModule {
     this.securityHeader = this.setting("security_header", "security_header", {
       strict_transport_security: {
         enabled: true,
-        max_age: 86_400,
+        max_age: 31_536_000,
         include_subdomains: true,
         nosniff: true,
         preload: false,

@@ -10,8 +10,9 @@ import {
   fastmailAutodiscovery,
   tunnelCnames,
   txt,
+  wwwPlaceholders,
 } from "#src/stacks/cloudflare/records.ts";
-import { edgeRedirect } from "#src/stacks/cloudflare/zones.ts";
+import { edgeRedirects, wwwToApexRule } from "#src/stacks/cloudflare/zones.ts";
 import { adopt } from "#src/state-migrations.ts";
 
 /**
@@ -26,16 +27,9 @@ import { adopt } from "#src/state-migrations.ts";
  * (`seaweedfs-s3.tailnet-1a49.ts.net`).
  */
 const UNROUTED_TUNNEL_HOSTS = {
-  // Named after another zone's hostname.
-  sjer_red_cname_better_skill_capped_com: "better-skill-capped.com",
-  sjer_red_cname_bluemap_ts_mc_net: "bluemap.ts-mc.net",
-  sjer_red_cname_bugsink_shepherdjerred_com: "bugsink.shepherdjerred.com",
-  sjer_red_cname_discord_plays_pokemon_com: "discord-plays-pokemon.com",
-  sjer_red_cname_ts_mc_net: "ts-mc.net",
   // Kept for the Overseerr to Seerr redirect below. The origin is gone; the
   // edge redirect intercepts every request before the tunnel is contacted.
   sjer_red_cname_overseerr: "overseerr",
-  sjer_red_cname_peertube: "peertube",
 } as const;
 
 export function sjerRed(stack: TerraformStack, zone: Zone): void {
@@ -62,23 +56,30 @@ export function sjerRed(stack: TerraformStack, zone: Zone): void {
     proxied: false,
   });
 
-  // Overseerr was migrated to Seerr (users and request history imported into
-  // the Seerr DB, 2026-07-03). overseerr.sjer.red stays a proxied CNAME so
-  // the hostname still resolves through Cloudflare; this ruleset runs at the
-  // edge before any origin fetch and 301s every request to seerr.sjer.red
-  // (path and query preserved), so the now-routeless tunnel target is never
-  // contacted.
-  edgeRedirect(stack, "sjer_red_redirects", zone.id, {
-    rulesetName: "sjer.red dynamic redirects",
-    ref: "overseerr_to_seerr",
-    description:
-      "Redirect overseerr.sjer.red to seerr.sjer.red (Overseerr retired)",
-    expression: '(http.host eq "overseerr.sjer.red")',
-    preserveQueryString: true,
-    targetUrl: {
-      expression: 'concat("https://seerr.sjer.red", http.request.uri.path)',
-    },
+  // Cloudflare allows one zone ruleset per phase, so sjer.red's edge redirects
+  // live together here:
+  // - Overseerr was migrated to Seerr (users and request history imported into
+  //   the Seerr DB, 2026-07-03). overseerr.sjer.red stays a proxied CNAME so
+  //   the hostname still resolves through Cloudflare; this rule intercepts
+  //   every request before the now-routeless tunnel target is contacted.
+  // - www.sjer.red 301-redirects to the apex with path and query preserved.
+  const redirects = edgeRedirects(stack, "sjer_red_redirects", zone.id, {
+    name: "sjer.red dynamic redirects",
+    rules: [
+      {
+        ref: "overseerr_to_seerr",
+        description:
+          "Redirect overseerr.sjer.red to seerr.sjer.red (Overseerr retired)",
+        expression: '(http.host eq "overseerr.sjer.red")',
+        preserveQueryString: true,
+        targetUrl: {
+          expression: 'concat("https://seerr.sjer.red", http.request.uri.path)',
+        },
+      },
+      wwwToApexRule("sjer.red"),
+    ],
   });
+  wwwPlaceholders(stack, "sjer_red", zone, redirects);
 
   acmeChallenges(stack, zone);
   services(stack, zone);

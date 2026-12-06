@@ -129,8 +129,13 @@ describe("cloudflare state migrations", () => {
 
     // Old address set, mapped through the moves, equals the new one.
     const declared = declaredAddresses(resource);
+    const migratedCaches = new Set(
+      CACHED_ZONES.map((zone) => `${zoneResource(zone)}_static_cache`),
+    );
     const root = declared.filter(
-      (address) => !/_baseline_|_static_cache$/u.test(address),
+      (address) =>
+        !address.includes("_baseline_") &&
+        !migratedCaches.has(address.split(".")[1] ?? ""),
     );
     const after = [...before, ...root].map((address) => settle(address));
     expect(after.toSorted()).toEqual(declared.toSorted());

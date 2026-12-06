@@ -7,7 +7,10 @@ import { HttpProvider } from "#generated/providers/http/provider/index.ts";
 import { HomelabStack } from "#src/homelab-stack.ts";
 import { domainBaseline } from "#src/stacks/cloudflare/baseline.ts";
 import { buckets } from "#src/stacks/cloudflare/buckets.ts";
-import { smallerZones } from "#src/stacks/cloudflare/domains.ts";
+import {
+  smallerZones,
+  wwwApexRedirects,
+} from "#src/stacks/cloudflare/domains.ts";
 import {
   modelTunnelCnames,
   staticCaches,
@@ -50,8 +53,9 @@ export class CloudflareStack extends HomelabStack {
 
     const managed = zones(this, accountId);
     modelTunnelCnames(this, managed);
-    for (const cache of staticCaches(this, managed)) cache.moveIntoRoot(this);
+    staticCaches(this, managed);
     smallerZones(this, managed);
+    wwwApexRedirects(this, managed);
     sjerRed(this, managed["sjer.red"]);
     tsMcNet(this, managed["ts-mc.net"]);
     stormForumTurnstile(this, accountId);
