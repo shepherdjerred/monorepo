@@ -2,26 +2,70 @@ import type { Database } from "bun:sqlite";
 import { z } from "zod";
 import {
   OnlinePlayerSummarySchema,
-  TownSummarySnapshotSchema,
   type OnlinePlayerSummary,
-  type TownSummarySnapshot,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import {
+  TownKindSchema,
+  TownSummarySnapshotSchema,
+  type TownSummarySnapshot,
+} from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import { initializeDomainSchema } from "./schema-domains-ddl.ts";
 
 const OnlinePlayersArraySchema = z.array(OnlinePlayerSummarySchema);
 const TownsArraySchema = z.array(TownSummarySnapshotSchema);
 const NumberRecordSchema = z.record(z.string(), z.number().int().min(0));
 const RawJsonArraySchema = z.array(z.unknown());
-const RawTownKindSchema = z.looseObject({ kind: z.unknown() });
+const RawTownLooseSchema = z.looseObject({
+  name: z.string().min(1).max(80),
+  members: z.number().int().min(0),
+  claims: z.number().int().min(0),
+  kind: z.unknown(),
+});
 
-function filterPlayerTownEntries(parsed: unknown): unknown {
+function normalizeTownEntry(raw: unknown): TownSummarySnapshot | null {
+  const exact = TownSummarySnapshotSchema.safeParse(raw);
+  if (exact.success) {
+    return exact.data;
+  }
+  const loose = RawTownLooseSchema.safeParse(raw);
+  if (!loose.success) {
+    return null;
+  }
+  const rawKind = loose.data.kind === "player" ? "town" : loose.data.kind;
+  const kindParsed = TownKindSchema.safeParse(rawKind);
+  if (!kindParsed.success) {
+    return null;
+  }
+  return {
+    name: loose.data.name,
+    members: loose.data.members,
+    claims: loose.data.claims,
+    kind: kindParsed.data,
+    governorLevel: 0,
+    treasury: 0,
+    createdAt: null,
+    ownerName: null,
+    homeWorld: null,
+    homeX: null,
+    homeZ: null,
+    activeLeases: 0,
+    stargates: 0,
+  };
+}
+
+function normalizeTownEntries(parsed: unknown): TownSummarySnapshot[] {
   const arr = RawJsonArraySchema.safeParse(parsed);
   if (!arr.success) {
-    return parsed;
+    return TownsArraySchema.parse(parsed);
   }
-  return arr.data.filter((item) => {
-    const checked = RawTownKindSchema.safeParse(item);
-    return checked.success && checked.data.kind === "player";
-  });
+  const out: TownSummarySnapshot[] = [];
+  for (const item of arr.data) {
+    const normalized = normalizeTownEntry(item);
+    if (normalized !== null) {
+      out.push(normalized);
+    }
+  }
+  return out;
 }
 
 export function parseOnlinePlayersJson(raw: string): OnlinePlayerSummary[] {
@@ -31,7 +75,7 @@ export function parseOnlinePlayersJson(raw: string): OnlinePlayerSummary[] {
 
 export function parseTownsJson(raw: string): TownSummarySnapshot[] {
   const parsed: unknown = JSON.parse(raw);
-  return TownsArraySchema.parse(filterPlayerTownEntries(parsed));
+  return normalizeTownEntries(parsed);
 }
 
 export function parseNumberRecordJson(raw: string): Record<string, number> {
@@ -132,6 +176,9 @@ export type ServerStateRow = {
   readonly peak_online_all_time: number;
   readonly peak_online_at: string | null;
   readonly towns_json: string;
+  readonly health_json: string | null;
+  readonly economy_json: string | null;
+  readonly domain_captured_at: string | null;
 };
 
 const SCHEMA_DDL = `
@@ -249,7 +296,8 @@ CREATE TABLE IF NOT EXISTS combat_events (
   victim_name TEXT,
   mob_type TEXT,
   weapon TEXT NOT NULL,
-  world TEXT NOT NULL
+  world TEXT NOT NULL,
+  mob_level INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_combat_occurred ON combat_events(occurred_at DESC);
@@ -307,7 +355,10 @@ CREATE TABLE IF NOT EXISTS server_state (
   online_players_json TEXT NOT NULL DEFAULT '[]',
   peak_online_all_time INTEGER NOT NULL DEFAULT 0,
   peak_online_at TEXT,
-  towns_json TEXT NOT NULL DEFAULT '[]'
+  towns_json TEXT NOT NULL DEFAULT '[]',
+  health_json TEXT,
+  economy_json TEXT,
+  domain_captured_at TEXT
 );
 
 INSERT OR IGNORE INTO server_state (
@@ -320,11 +371,15 @@ CREATE TABLE IF NOT EXISTS online_peaks (
 );
 `;
 
-function migratePlayerGameplayColumns(db: Database): void {
+function columnNamesFor(db: Database, table: string): Set<string> {
   const cols = db
-    .query<{ name: string }, []>("PRAGMA table_info(player_gameplay)")
+    .query<{ name: string }, []>(`PRAGMA table_info(${table})`)
     .all();
-  const names = new Set(cols.map((col) => col.name));
+  return new Set(cols.map((col) => col.name));
+}
+
+function migratePlayerGameplayColumns(db: Database): void {
+  const names = columnNamesFor(db, "player_gameplay");
 
   if (names.has("coins") && !names.has("crystals")) {
     db.run(
@@ -347,6 +402,24 @@ function migratePlayerGameplayColumns(db: Database): void {
   );
 }
 
+function migrateV3Columns(db: Database): void {
+  const combatCols = columnNamesFor(db, "combat_events");
+  if (!combatCols.has("mob_level")) {
+    db.run("ALTER TABLE combat_events ADD COLUMN mob_level INTEGER;");
+  }
+
+  const stateCols = columnNamesFor(db, "server_state");
+  if (!stateCols.has("health_json")) {
+    db.run("ALTER TABLE server_state ADD COLUMN health_json TEXT;");
+  }
+  if (!stateCols.has("economy_json")) {
+    db.run("ALTER TABLE server_state ADD COLUMN economy_json TEXT;");
+  }
+  if (!stateCols.has("domain_captured_at")) {
+    db.run("ALTER TABLE server_state ADD COLUMN domain_captured_at TEXT;");
+  }
+}
+
 function scrubLegacyServerStateTowns(db: Database): void {
   const row = db
     .query<{ towns_json: string }, []>(
@@ -358,17 +431,42 @@ function scrubLegacyServerStateTowns(db: Database): void {
   }
   try {
     const rawParsed: unknown = JSON.parse(row.towns_json);
-    const rawArr = RawJsonArraySchema.safeParse(rawParsed);
-    if (!rawArr.success) {
-      return;
-    }
-    const playerOnly = TownsArraySchema.parse(
-      filterPlayerTownEntries(rawArr.data),
-    );
-    if (playerOnly.length !== rawArr.data.length) {
+    const normalized = normalizeTownEntries(rawParsed);
+    const serialized = JSON.stringify(normalized);
+    if (serialized !== row.towns_json) {
       db.query("UPDATE server_state SET towns_json = ? WHERE id = 1").run(
-        JSON.stringify(playerOnly),
+        serialized,
       );
+    }
+    const dirCount =
+      db
+        .query<{ c: number }, []>("SELECT COUNT(*) AS c FROM towns_directory")
+        .get()?.c ?? 0;
+    if (dirCount === 0 && normalized.length > 0) {
+      const insert = db.query(
+        `INSERT OR REPLACE INTO towns_directory (
+          name, members, claims, kind, governor_level, treasury,
+          created_at, owner_name, home_world, home_x, home_z,
+          active_leases, stargates
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      for (const t of normalized) {
+        insert.run(
+          t.name,
+          t.members,
+          t.claims,
+          t.kind,
+          t.governorLevel,
+          t.treasury,
+          t.createdAt,
+          t.ownerName,
+          t.homeWorld,
+          t.homeX,
+          t.homeZ,
+          t.activeLeases,
+          t.stargates,
+        );
+      }
     }
   } catch {
     db.query("UPDATE server_state SET towns_json = '[]' WHERE id = 1").run();
@@ -377,6 +475,8 @@ function scrubLegacyServerStateTowns(db: Database): void {
 
 export function initializeSchema(db: Database): void {
   db.run(SCHEMA_DDL);
+  initializeDomainSchema(db);
   migratePlayerGameplayColumns(db);
+  migrateV3Columns(db);
   scrubLegacyServerStateTowns(db);
 }

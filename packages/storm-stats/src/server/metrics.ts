@@ -24,6 +24,10 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/api/v1/players",
   "/api/v1/pvp",
   "/api/v1/gameplay",
+  "/api/v1/progression",
+  "/api/v1/economy",
+  "/api/v1/minigames",
+  "/api/v1/server-health",
   "/api/v1/ingest",
   "/api/staff/network",
   "/api/staff/bounces",
@@ -36,6 +40,9 @@ export function classifyMetricRoute(pathname: string): string {
   }
   if (/^\/api\/v1\/players\/[^/]+$/u.test(pathname)) {
     return "/api/v1/players/:id";
+  }
+  if (/^\/api\/v1\/minigames\/rwf\/matches\/[^/]+$/u.test(pathname)) {
+    return "/api/v1/minigames/rwf/matches/:id";
   }
   if (/^\/api\/staff\/players\/[^/]+\/raw$/u.test(pathname)) {
     return "/api/staff/players/:id/raw";

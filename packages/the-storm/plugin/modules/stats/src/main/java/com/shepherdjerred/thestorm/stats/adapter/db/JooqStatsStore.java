@@ -3,6 +3,8 @@ package com.shepherdjerred.thestorm.stats.adapter.db;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OPEN_SESSION;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OUTBOX;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER;
+import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER_MILESTONES;
+import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_SPELL_COUNTS;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.stats.app.PlayerStatsSummary;
@@ -12,8 +14,10 @@ import com.shepherdjerred.thestorm.stats.app.StatsWrite;
 import com.shepherdjerred.thestorm.stats.domain.EndReason;
 import com.shepherdjerred.thestorm.stats.domain.SessionLedger;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -173,11 +177,161 @@ public final class JooqStatsStore implements StatsStore {
   }
 
   @Override
+  public CompletableFuture<Void> recordSpellCast(UUID player, String spellId) {
+    var trimmed = spellId.strip().toLowerCase(Locale.ROOT);
+    if (trimmed.isEmpty()) {
+      return CompletableFuture.completedFuture(null);
+    }
+    var bounded = trimmed.length() > 64 ? trimmed.substring(0, 64) : trimmed;
+    var id = player.toString();
+    return database
+        .write(dsl ->
+            dsl.insertInto(STATS_SPELL_COUNTS)
+                .columns(
+                    STATS_SPELL_COUNTS.PLAYER_UUID,
+                    STATS_SPELL_COUNTS.SPELL_ID,
+                    STATS_SPELL_COUNTS.CASTS)
+                .values(id, bounded, 1)
+                .onConflict(STATS_SPELL_COUNTS.PLAYER_UUID, STATS_SPELL_COUNTS.SPELL_ID)
+                .doUpdate()
+                .set(STATS_SPELL_COUNTS.CASTS, STATS_SPELL_COUNTS.CASTS.plus(1))
+                .execute())
+        .thenAccept(done -> {});
+  }
+
+  @Override
+  public CompletableFuture<Void> recordHighestMobLevel(UUID player, int mobLevel) {
+    if (mobLevel <= 0) {
+      return CompletableFuture.completedFuture(null);
+    }
+    var id = player.toString();
+    return database
+        .write(dsl ->
+            dsl.insertInto(STATS_PLAYER_MILESTONES)
+                .columns(
+                    STATS_PLAYER_MILESTONES.PLAYER_UUID,
+                    STATS_PLAYER_MILESTONES.HIGHEST_MOB_LEVEL,
+                    STATS_PLAYER_MILESTONES.HIGHEST_STORM_TIER,
+                    STATS_PLAYER_MILESTONES.ARENA_RUNS,
+                    STATS_PLAYER_MILESTONES.ARENA_VICTORIES)
+                .values(id, mobLevel, 0, 0, 0)
+                .onConflict(STATS_PLAYER_MILESTONES.PLAYER_UUID)
+                .doUpdate()
+                .set(
+                    STATS_PLAYER_MILESTONES.HIGHEST_MOB_LEVEL,
+                    DSL.greatest(STATS_PLAYER_MILESTONES.HIGHEST_MOB_LEVEL, DSL.val(mobLevel)))
+                .execute())
+        .thenAccept(done -> {});
+  }
+
+  @Override
+  public CompletableFuture<Void> recordHighestStormTier(UUID player, int tier) {
+    if (tier <= 0) {
+      return CompletableFuture.completedFuture(null);
+    }
+    var id = player.toString();
+    return database
+        .write(dsl ->
+            dsl.insertInto(STATS_PLAYER_MILESTONES)
+                .columns(
+                    STATS_PLAYER_MILESTONES.PLAYER_UUID,
+                    STATS_PLAYER_MILESTONES.HIGHEST_MOB_LEVEL,
+                    STATS_PLAYER_MILESTONES.HIGHEST_STORM_TIER,
+                    STATS_PLAYER_MILESTONES.ARENA_RUNS,
+                    STATS_PLAYER_MILESTONES.ARENA_VICTORIES)
+                .values(id, 0, tier, 0, 0)
+                .onConflict(STATS_PLAYER_MILESTONES.PLAYER_UUID)
+                .doUpdate()
+                .set(
+                    STATS_PLAYER_MILESTONES.HIGHEST_STORM_TIER,
+                    DSL.greatest(STATS_PLAYER_MILESTONES.HIGHEST_STORM_TIER, DSL.val(tier)))
+                .execute())
+        .thenAccept(done -> {});
+  }
+
+  @Override
+  public CompletableFuture<Void> recordArenaRun(UUID player, boolean victory) {
+    var id = player.toString();
+    int victoryDelta = victory ? 1 : 0;
+    return database
+        .write(dsl ->
+            dsl.insertInto(STATS_PLAYER_MILESTONES)
+                .columns(
+                    STATS_PLAYER_MILESTONES.PLAYER_UUID,
+                    STATS_PLAYER_MILESTONES.HIGHEST_MOB_LEVEL,
+                    STATS_PLAYER_MILESTONES.HIGHEST_STORM_TIER,
+                    STATS_PLAYER_MILESTONES.ARENA_RUNS,
+                    STATS_PLAYER_MILESTONES.ARENA_VICTORIES)
+                .values(id, 0, 0, 1, victoryDelta)
+                .onConflict(STATS_PLAYER_MILESTONES.PLAYER_UUID)
+                .doUpdate()
+                .set(STATS_PLAYER_MILESTONES.ARENA_RUNS, STATS_PLAYER_MILESTONES.ARENA_RUNS.plus(1))
+                .set(
+                    STATS_PLAYER_MILESTONES.ARENA_VICTORIES,
+                    STATS_PLAYER_MILESTONES.ARENA_VICTORIES.plus(victoryDelta))
+                .execute())
+        .thenAccept(done -> {});
+  }
+
+  @Override
+  public CompletableFuture<PlayerCounters> readPlayerCounters(UUID player) {
+    var id = player.toString();
+    return database.read(dsl -> {
+      var spells = new LinkedHashMap<String, Integer>();
+      var spellRows =
+          dsl.select(STATS_SPELL_COUNTS.SPELL_ID, STATS_SPELL_COUNTS.CASTS)
+              .from(STATS_SPELL_COUNTS)
+              .where(STATS_SPELL_COUNTS.PLAYER_UUID.eq(id))
+              .orderBy(STATS_SPELL_COUNTS.CASTS.desc(), STATS_SPELL_COUNTS.SPELL_ID.asc())
+              .fetch();
+      for (var row : spellRows) {
+        int casts = row.value2();
+        if (casts > 0) {
+          spells.put(row.value1(), casts);
+        }
+      }
+      var milestone =
+          dsl.selectFrom(STATS_PLAYER_MILESTONES)
+              .where(STATS_PLAYER_MILESTONES.PLAYER_UUID.eq(id))
+              .fetchOne();
+      if (milestone == null) {
+        return new PlayerCounters(spells, 0, 0, 0, 0);
+      }
+      return new PlayerCounters(
+          spells,
+          Math.max(0, milestone.getHighestMobLevel()),
+          Math.max(0, milestone.getHighestStormTier()),
+          Math.max(0, milestone.getArenaRuns()),
+          Math.max(0, milestone.getArenaVictories()));
+    });
+  }
+
+  @Override
+  public CompletableFuture<Map<UUID, String>> knownPlayerNames() {
+    return database.read(dsl -> {
+      var names = new LinkedHashMap<UUID, String>();
+      var rows =
+          dsl.select(STATS_PLAYER.PLAYER_UUID, STATS_PLAYER.PLAYER_NAME)
+              .from(STATS_PLAYER)
+              .orderBy(STATS_PLAYER.LAST_SEEN_MS.desc())
+              .fetch();
+      for (var row : rows) {
+        tryParseUuid(row.value1()).ifPresent(uuid -> names.put(uuid, row.value2()));
+      }
+      return Map.copyOf(names);
+    });
+  }
+
+  @Override
   public CompletableFuture<Void> resetPlayer(UUID playerUuid) {
     var id = playerUuid.toString();
     return database
         .write(dsl -> {
           dsl.deleteFrom(STATS_OPEN_SESSION).where(STATS_OPEN_SESSION.PLAYER_UUID.eq(id)).execute();
+          dsl.deleteFrom(STATS_SPELL_COUNTS).where(STATS_SPELL_COUNTS.PLAYER_UUID.eq(id)).execute();
+          dsl.deleteFrom(STATS_PLAYER_MILESTONES)
+              .where(STATS_PLAYER_MILESTONES.PLAYER_UUID.eq(id))
+              .execute();
           dsl.deleteFrom(STATS_PLAYER).where(STATS_PLAYER.PLAYER_UUID.eq(id)).execute();
           return true;
         })

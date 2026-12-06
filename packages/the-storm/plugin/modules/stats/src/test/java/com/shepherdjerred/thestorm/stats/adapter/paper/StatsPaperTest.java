@@ -396,7 +396,7 @@ final class StatsPaperTest {
 
           // Sample while both are online: Carol's enrichment succeeds (1250), Dan's fails
           // (omitted!)
-          sampler.sample();
+          sampler.sampleAsync().get();
           customService.flush().get();
           assertThat(exportedBatches).isNotEmpty();
           var sampledSnapshots =
@@ -434,7 +434,8 @@ final class StatsPaperTest {
           // Simulate a late completion from an earlier periodic sample — must NOT overwrite quit
           // or a newer empty-server snapshot!
           var newerEmptyServer =
-              new StatsWire.ServerSnapshot(now.get().toString(), List.of(), 64, 0, List.of());
+              new StatsWire.ServerSnapshot(
+                  now.get().toString(), List.of(), 64, 0, List.of(), null, null);
           var stalePopulatedServer =
               new StatsWire.ServerSnapshot(
                   now.get().minusSeconds(15).toString(),
@@ -449,7 +450,9 @@ final class StatsPaperTest {
                           now.get().minusSeconds(50).toString())),
                   64,
                   0,
-                  List.of());
+                  List.of(),
+                  null,
+                  null);
           customService.bufferSnapshots(newerEmptyServer, List.of());
           customService.bufferSnapshots(
               stalePopulatedServer,
@@ -477,7 +480,12 @@ final class StatsPaperTest {
                       0,
                       0,
                       0,
-                      0)));
+                      0,
+                      null,
+                      null,
+                      null,
+                      null,
+                      null)));
 
           customService.flush().get();
           var quitSnapshots =
@@ -638,12 +646,12 @@ final class StatsPaperTest {
             new StatsSampler(
                 new StatsSampler.Context(server, customService, ports, reader), now::get, logger);
 
-        sampler.sample();
+        sampler.sampleAsync().get();
         customService.flush().get();
 
         assertThat(exportedBatches).hasSize(1);
         var batch = exportedBatches.getFirst();
-        assertThat(batch.schemaVersion()).isEqualTo(2);
+        assertThat(batch.schemaVersion()).isEqualTo(3);
 
         var byName =
             batch.playerSnapshots().stream()
@@ -701,7 +709,9 @@ final class StatsPaperTest {
             .contains("Aegis", "Outpost01", "Outpost26");
         assertThat(serverSnap.towns())
             .extracting(StatsWire.TownSummarySnapshot::kind)
-            .containsOnly("player");
+            .containsOnly("town");
+        var health = java.util.Objects.requireNonNull(serverSnap.health());
+        assertThat(health.worlds()).isNotEmpty();
         var aegisSummary =
             serverSnap.towns().stream()
                 .filter(t -> t.name().equals("Aegis"))

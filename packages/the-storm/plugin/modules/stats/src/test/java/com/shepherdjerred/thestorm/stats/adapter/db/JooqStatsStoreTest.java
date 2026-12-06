@@ -167,6 +167,54 @@ final class JooqStatsStoreTest {
   }
 
   @Test
+  void recordsCountersMilestonesKnownNamesAndClearsOnReset() throws Exception {
+    var store = new JooqStatsStore(database);
+    var t0 = Instant.parse("2026-11-22T12:00:00Z");
+
+    store
+        .save(
+            new StatsWrite(
+                List.of(
+                    new StatsWrite.PlayerDelta(ALICE, "Alice", t0.toEpochMilli(), 0, 0, 1, 0, 0, 0),
+                    new StatsWrite.PlayerDelta(
+                        BOB, "Bob", t0.plusSeconds(10).toEpochMilli(), 0, 0, 1, 0, 0, 0)),
+                null,
+                null,
+                List.of()))
+        .get();
+
+    store.recordSpellCast(ALICE, "blink").get();
+    store.recordSpellCast(ALICE, "blink").get();
+    store.recordSpellCast(ALICE, "geyser").get();
+    store.recordHighestMobLevel(ALICE, 25).get();
+    store.recordHighestMobLevel(ALICE, 10).get(); // must not decrease
+    store.recordHighestMobLevel(ALICE, 42).get();
+    store.recordHighestStormTier(ALICE, 2).get();
+    store.recordHighestStormTier(ALICE, 1).get(); // must not decrease
+    store.recordHighestStormTier(ALICE, 4).get();
+    store.recordArenaRun(ALICE, false).get();
+    store.recordArenaRun(ALICE, true).get();
+
+    var counters = store.readPlayerCounters(ALICE).get();
+    assertThat(counters.spellCasts()).containsEntry("blink", 2).containsEntry("geyser", 1);
+    assertThat(counters.highestMobLevel()).isEqualTo(42);
+    assertThat(counters.highestStormTier()).isEqualTo(4);
+    assertThat(counters.arenaRuns()).isEqualTo(2);
+    assertThat(counters.arenaVictories()).isEqualTo(1);
+
+    assertThat(store.readPlayerCounters(BOB).get())
+        .isEqualTo(com.shepherdjerred.thestorm.stats.app.StatsStore.PlayerCounters.EMPTY);
+
+    var names = store.knownPlayerNames().get();
+    assertThat(names).containsEntry(ALICE, "Alice").containsEntry(BOB, "Bob");
+
+    store.resetPlayer(ALICE).get();
+    assertThat(store.readPlayerCounters(ALICE).get())
+        .isEqualTo(com.shepherdjerred.thestorm.stats.app.StatsStore.PlayerCounters.EMPTY);
+    assertThat(store.knownPlayerNames().get()).doesNotContainKey(ALICE).containsEntry(BOB, "Bob");
+  }
+
+  @Test
   void trimsOutboxToConfiguredCap() throws Exception {
     var store = new JooqStatsStore(database, 3);
     var t0 = Instant.parse("2026-11-22T12:00:00Z");

@@ -1,20 +1,31 @@
 import type { Database } from "bun:sqlite";
+import type { IngestBatchAck } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   IngestBatchSchema,
   type IngestBatch,
-  type IngestBatchAck,
   type IngestEvent,
   type PlayerGameplaySnapshot,
   type ServerSnapshot,
-} from "@shepherdjerred/storm-stats/shared/contract.ts";
+} from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import {
+  applyAdvancementUnlocked,
+  applyArenaRunCompleted,
+  applyDomainSnapshots,
+  applyRwfMatchCompleted,
+  applyServerEconomySummary,
+  applyServerHealthSample,
+  applyShardUpgrade,
+  replaceTownsDirectory,
+} from "./domains.ts";
+import { applyPlayerDomainSubSnapshots } from "./player-domains.ts";
 import {
   applySessionEnded,
   applySessionInterval,
   applySessionStarted,
   ensurePlayerRow,
-} from "./ingest-sessions.ts";
-import type { ServerStateRow } from "./schema.ts";
-import { toPacificDay } from "./time.ts";
+} from "./sessions.ts";
+import type { ServerStateRow } from "@shepherdjerred/storm-stats/server/schema.ts";
+import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 
 function applyCombatKiller(
   db: Database,
@@ -115,8 +126,8 @@ function applyCombatEvent(
     `INSERT INTO combat_events (
       event_id, occurred_at, session_id, combat_kind,
       killer_uuid, killer_name, victim_uuid, victim_name,
-      mob_type, weapon, world
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      mob_type, weapon, world, mob_level
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     event.eventId,
     event.occurredAt,
@@ -129,6 +140,7 @@ function applyCombatEvent(
     event.mobType,
     event.weapon,
     event.world,
+    event.mobLevel,
   );
   applyCombatKiller(db, event, touched);
   applyCombatVictim(db, event, touched);
@@ -255,6 +267,8 @@ function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
     snap.rwfKills,
     snap.rwfDeaths,
   );
+
+  applyPlayerDomainSubSnapshots(db, snap);
 }
 
 function applyServerSnapshot(db: Database, snap: ServerSnapshot): void {
@@ -306,6 +320,55 @@ function applyServerSnapshot(db: Database, snap: ServerSnapshot): void {
     peakCount,
     peakAt,
   );
+
+  if (shouldReplaceSnapshot) {
+    replaceTownsDirectory(db, snap.towns);
+  }
+  if (snap.health !== null) {
+    applyServerHealthSample(db, snap.capturedAt, onlineCount, snap.health);
+  }
+  if (snap.economy !== null) {
+    applyServerEconomySummary(db, snap.economy, shouldReplaceSnapshot);
+  }
+}
+
+function dispatchIngestEvent(
+  db: Database,
+  event: IngestEvent,
+  touchedPlayers: Set<string>,
+): void {
+  switch (event.type) {
+    case "session_started":
+      touchedPlayers.add(event.playerUuid);
+      applySessionStarted(db, event);
+      break;
+    case "session_interval":
+      touchedPlayers.add(event.playerUuid);
+      applySessionInterval(db, event);
+      break;
+    case "session_ended":
+      touchedPlayers.add(event.playerUuid);
+      applySessionEnded(db, event);
+      break;
+    case "combat_event":
+      applyCombatEvent(db, event, touchedPlayers);
+      break;
+    case "connection_bounce":
+      applyConnectionBounce(db, event, touchedPlayers);
+      break;
+    case "rwf_match_completed":
+      applyRwfMatchCompleted(db, event);
+      break;
+    case "arena_run_completed":
+      applyArenaRunCompleted(db, event, touchedPlayers);
+      break;
+    case "shard_upgrade":
+      applyShardUpgrade(db, event, touchedPlayers);
+      break;
+    case "advancement_unlocked":
+      applyAdvancementUnlocked(db, event, touchedPlayers);
+      break;
+  }
 }
 
 export function ingestBatchInTransaction(
@@ -343,26 +406,7 @@ export function ingestBatchInTransaction(
         continue;
       }
       acceptedEvents += 1;
-      switch (event.type) {
-        case "session_started":
-          touchedPlayers.add(event.playerUuid);
-          applySessionStarted(db, event);
-          break;
-        case "session_interval":
-          touchedPlayers.add(event.playerUuid);
-          applySessionInterval(db, event);
-          break;
-        case "session_ended":
-          touchedPlayers.add(event.playerUuid);
-          applySessionEnded(db, event);
-          break;
-        case "combat_event":
-          applyCombatEvent(db, event, touchedPlayers);
-          break;
-        case "connection_bounce":
-          applyConnectionBounce(db, event, touchedPlayers);
-          break;
-      }
+      dispatchIngestEvent(db, event, touchedPlayers);
     }
 
     for (const snap of b.playerSnapshots) {
@@ -372,6 +416,10 @@ export function ingestBatchInTransaction(
 
     if (b.serverSnapshot !== null) {
       applyServerSnapshot(db, b.serverSnapshot);
+    }
+
+    if (b.domainSnapshots !== null) {
+      applyDomainSnapshots(db, b.domainSnapshots);
     }
 
     return {

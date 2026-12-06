@@ -1,0 +1,74 @@
+package com.shepherdjerred.thestorm.stats.app;
+
+import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
+import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
+import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead;
+import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
+import com.shepherdjerred.thestorm.discord.app.DiscordLinkRead;
+import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
+import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
+import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
+import com.shepherdjerred.thestorm.qol.app.QolStatsRead;
+import com.shepherdjerred.thestorm.quests.app.QuestStatsRead;
+import com.shepherdjerred.thestorm.rwf.app.store.RwfAnalyticsRead;
+import com.shepherdjerred.thestorm.rwfbots.app.RwfBotsAnalyticsRead;
+import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
+import com.shepherdjerred.thestorm.skills.app.SkillLevels;
+import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
+import com.shepherdjerred.thestorm.spells.app.SpellStatsRead;
+import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
+import com.shepherdjerred.thestorm.tracks.app.TrackStatsRead;
+import java.util.Optional;
+
+/**
+ * Pure async off-thread read ports discovered from {@link Services} for gameplay snapshots, domain
+ * snapshots, and offline backfill.
+ */
+public record StatsAnalyticsPorts(
+    Optional<Wallets> wallets,
+    Optional<EconomyStatsRead> economyStats,
+    Optional<ShopStatsRead> shopStats,
+    Optional<TownAnalyticsRead> townAnalytics,
+    Optional<CreativeStatsRead> creativeStats,
+    Optional<StargateStatsRead> stargateStats,
+    Optional<QuestStatsRead> questStats,
+    Optional<SpellStatsRead> spellStats,
+    Optional<SkillLevels> skillLevels,
+    Optional<SkillStatsRead> skillStats,
+    Optional<TrackStatsRead> trackStats,
+    Optional<ArenaCatalog> arenaCatalog,
+    Optional<ArenaRecords> arenaRecords,
+    Optional<ArenaStatsRead> arenaStats,
+    Optional<com.shepherdjerred.thestorm.rwf.app.store.StatsStore> rwfStats,
+    Optional<RwfAnalyticsRead> rwfAnalytics,
+    Optional<RwfBotsAnalyticsRead> rwfBotsAnalytics,
+    Optional<DiscordLinkRead> discordLink,
+    Optional<QolStatsRead> qolStats,
+    Optional<HomeStore> homeStore) {
+
+  public static StatsAnalyticsPorts discover(Services services) {
+    return new StatsAnalyticsPorts(
+        services.find(Wallets.class),
+        services.find(EconomyStatsRead.class),
+        services.find(ShopStatsRead.class),
+        services.find(TownAnalyticsRead.class),
+        services.find(CreativeStatsRead.class),
+        services.find(StargateStatsRead.class),
+        services.find(QuestStatsRead.class),
+        services.find(SpellStatsRead.class),
+        services.find(SkillLevels.class),
+        services.find(SkillStatsRead.class),
+        services.find(TrackStatsRead.class),
+        services.find(ArenaCatalog.class),
+        services.find(ArenaRecords.class),
+        services.find(ArenaStatsRead.class),
+        services.find(com.shepherdjerred.thestorm.rwf.app.store.StatsStore.class),
+        services.find(RwfAnalyticsRead.class),
+        services.find(RwfBotsAnalyticsRead.class),
+        services.find(DiscordLinkRead.class),
+        services.find(QolStatsRead.class),
+        services.find(HomeStore.class));
+  }
+}

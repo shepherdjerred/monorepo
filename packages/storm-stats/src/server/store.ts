@@ -1,12 +1,20 @@
 import { Database } from "bun:sqlite";
 import type {
-  IngestBatch,
   IngestBatchAck,
   OnlineActivityResponse,
   PlayersDirectoryResponse,
   ServerOverviewResponse,
   ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { IngestBatch } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import type {
+  EconomyOverviewResponse,
+  MinigamesOverviewResponse,
+  ProgressionOverviewResponse,
+  RwfMatchDetailResponse,
+  ServerHealthResponse,
+  ServerHealthWindow,
+} from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import type {
   GameplayOverviewResponse,
   PvpOverviewResponse,
@@ -18,27 +26,32 @@ import type {
   StaffPlayerOverlayResponse,
   StaffQueryResponse,
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
-import { ingestBatchInTransaction } from "./ingest.ts";
+import { ingestBatchInTransaction } from "./ingest/batch.ts";
 import { loadServerState } from "./player-activity.ts";
-import { queryOnlineActivity } from "./queries-activity.ts";
+import { queryOnlineActivity } from "./queries/activity.ts";
 import {
   queryGameplayOverview,
   queryPvpOverview,
-} from "./queries-combat-gameplay.ts";
-import { queryServerOverview } from "./queries-overview.ts";
+} from "./queries/combat-gameplay.ts";
+import { queryEconomyOverview } from "./queries/economy.ts";
+import { queryMinigamesOverview } from "./queries/minigames.ts";
+import { queryServerOverview } from "./queries/overview.ts";
+import { queryProgressionOverview } from "./queries/progression.ts";
+import { queryRwfMatchDetail } from "./queries/rwf-match.ts";
+import { queryServerHealth } from "./queries/server-health.ts";
 import {
   queryPlayerProfile,
   queryPlayersDirectory,
   type PlayersQueryOptions,
-} from "./queries-players.ts";
-import type { StaffQueryFilters } from "./queries-staff-filters.ts";
+} from "./queries/players.ts";
+import type { StaffQueryFilters } from "./queries/staff-filters.ts";
 import {
   queryStaffBounces,
   queryStaffNetwork,
   queryStaffPlayerOverlay,
   queryStaffPlayerRaw,
   queryStaffSegment,
-} from "./queries-staff.ts";
+} from "./queries/staff.ts";
 import { initializeSchema } from "./schema.ts";
 
 function resolveNowIso(now?: Date | string): string {
@@ -131,6 +144,32 @@ export class StormStatsStore {
 
   getGameplayOverview(now?: Date | string): GameplayOverviewResponse {
     return queryGameplayOverview(this.#db, resolveNowIso(now));
+  }
+
+  getProgressionOverview(now?: Date | string): ProgressionOverviewResponse {
+    return queryProgressionOverview(this.#db, resolveNowIso(now));
+  }
+
+  getEconomyOverview(now?: Date | string): EconomyOverviewResponse {
+    return queryEconomyOverview(this.#db, resolveNowIso(now));
+  }
+
+  getMinigamesOverview(now?: Date | string): MinigamesOverviewResponse {
+    return queryMinigamesOverview(this.#db, resolveNowIso(now));
+  }
+
+  getRwfMatchDetail(
+    matchId: string,
+    now?: Date | string,
+  ): RwfMatchDetailResponse | null {
+    return queryRwfMatchDetail(this.#db, matchId, resolveNowIso(now));
+  }
+
+  getServerHealth(
+    window: ServerHealthWindow = "24h",
+    now?: Date | string,
+  ): ServerHealthResponse {
+    return queryServerHealth(this.#db, window, resolveNowIso(now));
   }
 
   getStaffNetwork(now?: Date | string): StaffNetworkResponse {

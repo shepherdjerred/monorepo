@@ -3,17 +3,19 @@ package com.shepherdjerred.thestorm.stats.adapter.paper;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.towns.NamedTown;
-import com.shepherdjerred.thestorm.economy.app.AccountId;
-import com.shepherdjerred.thestorm.economy.app.CurrencyId;
-import com.shepherdjerred.thestorm.economy.app.Money;
-import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
-import com.shepherdjerred.thestorm.skills.app.SkillProgress;
+import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
+import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
+import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
+import com.shepherdjerred.thestorm.stats.app.VanillaPlayerData;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
+import com.shepherdjerred.thestorm.stats.domain.TownKind;
+import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
 import com.shepherdjerred.thestorm.towns.app.TownRead;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.tracks.app.Track;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
@@ -21,7 +23,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -31,7 +33,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Periodic main-thread sampler advancing open session intervals and assembling {@link
+ * Periodic main-thread sampler advancing open session intervals and assembling enriched v3 {@link
  * StatsWire.ServerSnapshot} and {@link StatsWire.PlayerGameplaySnapshot}s asynchronously.
  */
 public final class StatsSampler {
@@ -40,38 +42,68 @@ public final class StatsSampler {
   private static final int MAX_TOWN_PAGES = 20;
   private static final int MAX_TOWN_SUMMARIES = 200;
   private static final int MAX_ONLINE_SUMMARY = 256;
-  private static final long MAX_BALANCE = 9_000_000_000_000_000L;
+  private static final int ECONOMY_FLOW_WINDOW_DAYS = 30;
 
   private final Server server;
   private final StatsService service;
   private final StatsPaperPorts ports;
   private final PlayerStateReader stateReader;
+  private final PlayerSnapshotAssembler assembler;
+  private final ServerHealthSampler healthSampler;
   private final InstantSource time;
   private final Logger logger;
 
   public record Context(
-      Server server, StatsService service, StatsPaperPorts ports, PlayerStateReader stateReader) {}
+      Server server,
+      StatsService service,
+      StatsPaperPorts ports,
+      PlayerStateReader stateReader,
+      @Nullable PlayerSnapshotAssembler assembler,
+      @Nullable ServerHealthSampler healthSampler) {
+
+    public Context(
+        Server server, StatsService service, StatsPaperPorts ports, PlayerStateReader stateReader) {
+      this(server, service, ports, stateReader, null, null);
+    }
+  }
 
   public StatsSampler(Context context, InstantSource time, Logger logger) {
     this.server = context.server();
     this.service = context.service();
     this.ports = context.ports();
     this.stateReader = context.stateReader();
+    this.assembler =
+        context.assembler() != null
+            ? context.assembler()
+            : new PlayerSnapshotAssembler(
+                ports.analytics(), service.store(), VanillaPlayerData.empty(), logger);
+    this.healthSampler =
+        context.healthSampler() != null
+            ? context.healthSampler()
+            : new ServerHealthSampler(server, ports, () -> 0);
     this.time = time;
     this.logger = logger;
   }
 
   /** Runs on Paper's main thread every {@code snapshotIntervalSeconds}. */
   public void sample() {
+    var _ = sampleAsync();
+  }
+
+  CompletableFuture<Void> sampleAsync() {
     var capturedAt = Instant.ofEpochMilli(time.instant().toEpochMilli());
     var townsData = readTownsOnMainThread();
+    var health = healthSampler.latestOrCapture();
     var onlinePlayers = new ArrayList<StatsWire.OnlinePlayerSummary>();
-    var captures = new ArrayList<MainThreadPlayerCapture>();
+    var captures = new ArrayList<PlayerSnapshotAssembler.LiveCapture>();
+    var onlineNames = new HashMap<UUID, String>();
 
     for (var player : server.getOnlinePlayers()) {
       if (!Humans.isHuman(player)) {
         continue;
       }
+      var boundedName = CombatClassifier.boundName(player.getName());
+      onlineNames.put(player.getUniqueId(), boundedName);
       var state = stateReader.sample(player);
       service.checkpointPlayer(player.getUniqueId(), state);
       if (!PlayerVisibility.hidden(player) && onlinePlayers.size() < MAX_ONLINE_SUMMARY) {
@@ -79,7 +111,7 @@ public final class StatsSampler {
         onlinePlayers.add(
             new StatsWire.OnlinePlayerSummary(
                 player.getUniqueId().toString(),
-                CombatClassifier.boundName(player.getName()),
+                boundedName,
                 state.mode().wire(),
                 state.world().wire(),
                 state.afk(),
@@ -92,34 +124,39 @@ public final class StatsSampler {
     }
 
     int maxPlayers = Math.clamp(server.getMaxPlayers(), 1, 1000);
-    var serverSnapshot =
-        new StatsWire.ServerSnapshot(
-            capturedAt.toString(),
-            onlinePlayers,
+    var baseServer =
+        new BaseServerCapture(
+            capturedAt,
+            List.copyOf(onlinePlayers),
             maxPlayers,
-            townsData.totalTowns(),
-            townsData.summaries());
+            townsData,
+            health,
+            Map.copyOf(onlineNames));
 
-    if (captures.isEmpty()) {
-      service.bufferSnapshots(serverSnapshot, List.of());
-      return;
-    }
+    var serverFuture = enrichServerSnapshot(baseServer);
+    var playerFutures = captures.stream().map(assembler::assembleOnline).toList();
+    var allFutures = new ArrayList<CompletableFuture<?>>(playerFutures.size() + 1);
+    allFutures.add(serverFuture);
+    allFutures.addAll(playerFutures);
 
-    var futures = captures.stream().map(this::enrichOffThread).toList();
-    var _ =
-        CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
-            .whenComplete((done, failure) -> {
-              if (failure != null) {
-                logger.warn("Gameplay snapshot enrichment encountered an error", failure);
-              }
-              var completed =
-                  futures.stream()
-                      .filter(f -> f.isDone() && !f.isCompletedExceptionally())
-                      .map(f -> f.getNow(null))
-                      .filter(java.util.Objects::nonNull)
-                      .toList();
-              service.bufferSnapshots(serverSnapshot, completed);
-            });
+    return CompletableFuture.allOf(allFutures.toArray(CompletableFuture[]::new))
+        .handle((done, failure) -> {
+          if (failure != null) {
+            logger.warn("Gameplay snapshot enrichment encountered an error", failure);
+          }
+          var resolvedServer =
+              serverFuture.isDone() && !serverFuture.isCompletedExceptionally()
+                  ? serverFuture.getNow(fallbackServerSnapshot(baseServer))
+                  : fallbackServerSnapshot(baseServer);
+          var completed =
+              playerFutures.stream()
+                  .filter(f -> f.isDone() && !f.isCompletedExceptionally())
+                  .map(f -> f.getNow(null))
+                  .filter(Objects::nonNull)
+                  .toList();
+          service.bufferSnapshots(resolvedServer, completed);
+          return null;
+        });
   }
 
   /**
@@ -141,9 +178,11 @@ public final class StatsSampler {
     var capture = captureMainThreadPlayer(player, initialAt, townNamesById);
     return () -> {
       var quitAt = Instant.ofEpochMilli(time.instant().toEpochMilli());
-      var stamped = quitAt.isAfter(capture.capturedAt()) ? capture.withCapturedAt(quitAt) : capture;
+      var stamped =
+          quitAt.isAfter(capture.capturedAt()) ? withCapturedAt(capture, quitAt) : capture;
       var _ =
-          enrichOffThread(stamped)
+          assembler
+              .assembleOnline(stamped)
               .whenComplete((snapshot, failure) -> {
                 if (failure != null) {
                   logger.warn(
@@ -157,6 +196,161 @@ public final class StatsSampler {
                 }
               });
     };
+  }
+
+  private CompletableFuture<StatsWire.ServerSnapshot> enrichServerSnapshot(BaseServerCapture base) {
+    var analytics = ports.analytics();
+    if (analytics.townAnalytics().isEmpty() && analytics.economyStats().isEmpty()) {
+      return CompletableFuture.completedFuture(fallbackServerSnapshot(base));
+    }
+    var townsFuture = readEnrichedTowns(base);
+    var economyFuture = readEconomySummary(base.capturedAt());
+    return townsFuture.thenCombine(
+        economyFuture,
+        (towns, economy) ->
+            new StatsWire.ServerSnapshot(
+                base.capturedAt().toString(),
+                base.onlinePlayers(),
+                base.maxPlayers(),
+                towns.size(),
+                towns,
+                base.health(),
+                economy));
+  }
+
+  private CompletableFuture<List<StatsWire.TownSummarySnapshot>> readEnrichedTowns(
+      BaseServerCapture base) {
+    var analytics = ports.analytics();
+    if (analytics.townAnalytics().isEmpty()) {
+      return CompletableFuture.completedFuture(base.fallbackTowns().summaries());
+    }
+    var directoryFuture =
+        safe(
+            analytics.townAnalytics().orElseThrow().directory(),
+            List.<TownAnalyticsRead.TownDirectoryEntry>of(),
+            "town directory");
+    var treasuriesFuture =
+        analytics.economyStats().isEmpty()
+            ? CompletableFuture.completedFuture(Map.<UUID, Long>of())
+            : safe(
+                analytics.economyStats().orElseThrow().allTownTreasuries(),
+                Map.of(),
+                "town treasuries");
+    var gatesFuture =
+        analytics.stargateStats().isEmpty()
+            ? CompletableFuture.completedFuture(Map.<UUID, Integer>of())
+            : safe(
+                analytics.stargateStats().orElseThrow().townGateCounts(),
+                Map.of(),
+                "town stargate counts");
+    var namesFuture =
+        safe(service.store().knownPlayerNames(), Map.<UUID, String>of(), "known names");
+
+    return directoryFuture
+        .thenCombine(treasuriesFuture, DirectoryAndTreasuries::new)
+        .thenCombine(
+            gatesFuture.thenCombine(namesFuture, GatesAndNames::new),
+            (dt, gn) -> mapEnrichedTowns(dt, gn, base.onlineNames()));
+  }
+
+  private static List<StatsWire.TownSummarySnapshot> mapEnrichedTowns(
+      DirectoryAndTreasuries dt, GatesAndNames gn, Map<UUID, String> onlineNames) {
+    var names = new HashMap<>(gn.names());
+    names.putAll(onlineNames);
+    var result =
+        new ArrayList<StatsWire.TownSummarySnapshot>(
+            Math.min(dt.entries().size(), MAX_TOWN_SUMMARIES));
+    for (var entry : dt.entries()) {
+      if (result.size() >= MAX_TOWN_SUMMARIES) {
+        break;
+      }
+      var name = PlayerSnapshotAssembler.boundTownName(entry.name());
+      if (name.isEmpty()) {
+        name = "Unknown";
+      }
+      var ownerName = entry.ownerUuid() == null ? null : resolveOwnerName(entry.ownerUuid(), names);
+      result.add(
+          new StatsWire.TownSummarySnapshot(
+              name,
+              Math.max(0, entry.members()),
+              Math.max(0, entry.claims()),
+              TownKind.normalize(entry.kind()).wire(),
+              Math.max(0, entry.governorLevel()),
+              Math.max(0L, dt.treasuries().getOrDefault(entry.townId(), 0L)),
+              entry.createdAt().toString(),
+              ownerName,
+              entry.homeWorld(),
+              entry.homeX(),
+              entry.homeZ(),
+              Math.max(0, entry.activeLeases()),
+              Math.max(0, gn.gates().getOrDefault(entry.townId(), 0))));
+    }
+    return List.copyOf(result);
+  }
+
+  private static @Nullable String resolveOwnerName(UUID ownerUuid, Map<UUID, String> names) {
+    var found = names.get(ownerUuid);
+    return found == null || found.isBlank() ? null : CombatClassifier.boundName(found);
+  }
+
+  private CompletableFuture<StatsWire.@Nullable EconomySummarySnapshot> readEconomySummary(
+      Instant capturedAt) {
+    var analytics = ports.analytics();
+    if (analytics.economyStats().isEmpty()) {
+      return CompletableFuture.completedFuture(null);
+    }
+    var econ = analytics.economyStats().orElseThrow();
+    var since = capturedAt.minus(Duration.ofDays(ECONOMY_FLOW_WINDOW_DAYS));
+    var supplyFuture =
+        safe(
+            econ.supplySummary(), new EconomyStatsRead.SupplySummary(0L, 0L, 0L), "economy supply");
+    var flowsFuture =
+        safe(
+            econ.dailyLedgerFlows(since),
+            List.<EconomyStatsRead.DailyLedgerFlow>of(),
+            "economy flows");
+    var shopsFuture =
+        analytics.shopStats().isEmpty()
+            ? CompletableFuture.completedFuture(0)
+            : safe(
+                analytics
+                    .shopStats()
+                    .orElseThrow()
+                    .marketPulse(since, ECONOMY_FLOW_WINDOW_DAYS, 1, 1)
+                    .thenApply(ShopStatsRead.MarketPulse::activeChestShops),
+                0,
+                "active chest shops");
+
+    return supplyFuture
+        .thenCombine(flowsFuture, SupplyAndFlows::new)
+        .thenCombine(
+            shopsFuture,
+            (sf, activeShops) ->
+                new StatsWire.EconomySummarySnapshot(
+                    Math.max(0L, sf.supply().totalPlayerCrystals()),
+                    Math.max(0L, sf.supply().totalTownCrystals()),
+                    Math.max(0L, sf.supply().totalRwfCredits()),
+                    Math.max(0, activeShops),
+                    sf.flows().stream()
+                        .map(f ->
+                            new StatsWire.EconomyFlowSnapshot(
+                                f.day(),
+                                f.reason(),
+                                Math.max(0L, f.inflows()),
+                                Math.max(0L, f.outflows()),
+                                f.net()))
+                        .toList()));
+  }
+
+  private static StatsWire.ServerSnapshot fallbackServerSnapshot(BaseServerCapture base) {
+    return new StatsWire.ServerSnapshot(
+        base.capturedAt().toString(),
+        base.onlinePlayers(),
+        base.maxPlayers(),
+        base.fallbackTowns().totalTowns(),
+        base.fallbackTowns().summaries(),
+        base.health(),
+        null);
   }
 
   private TownsCapture readTownsOnMainThread() {
@@ -192,25 +386,32 @@ public final class StatsSampler {
   }
 
   private static StatsWire.TownSummarySnapshot toTownWire(TownRead.TownSummary summary) {
-    var name = boundTownName(summary.name());
+    var name = PlayerSnapshotAssembler.boundTownName(summary.name());
     if (name.isEmpty()) {
       name = "Unknown";
     }
     int totalClaims = Math.max(0, summary.claims() + summary.protectedChunks());
     return new StatsWire.TownSummarySnapshot(
-        name, Math.max(0, summary.members()), totalClaims, "player");
+        name,
+        Math.max(0, summary.members()),
+        totalClaims,
+        TownKind.TOWN.wire(),
+        0,
+        0L,
+        null,
+        null,
+        null,
+        null,
+        null,
+        0,
+        0);
   }
 
-  private static String boundTownName(String rawName) {
-    var stripped = rawName.strip();
-    return stripped.length() > 80 ? stripped.substring(0, 80) : stripped;
-  }
-
-  private MainThreadPlayerCapture captureMainThreadPlayer(
+  private PlayerSnapshotAssembler.LiveCapture captureMainThreadPlayer(
       Player player, Instant capturedAt, Map<UUID, String> townNamesById) {
     var uuid = player.getUniqueId();
     var affiliation = resolvePlayerAffiliation(uuid, townNamesById);
-    return new MainThreadPlayerCapture(
+    return new PlayerSnapshotAssembler.LiveCapture(
         uuid,
         CombatClassifier.boundName(player.getName()),
         capturedAt,
@@ -218,12 +419,32 @@ public final class StatsSampler {
         stateReader.primaryGroup(player),
         affiliation,
         captureTracks(player),
-        captureQuestsCompleted(uuid));
+        captureQuestsCompleted(uuid),
+        stateReader.highestEquippedStormTier(player),
+        stateReader.vanillaStats(player),
+        stateReader.advancementCounts(player));
   }
 
-  private PlayerAffiliation resolvePlayerAffiliation(UUID uuid, Map<UUID, String> townNamesById) {
+  private static PlayerSnapshotAssembler.LiveCapture withCapturedAt(
+      PlayerSnapshotAssembler.LiveCapture base, Instant updatedAt) {
+    return new PlayerSnapshotAssembler.LiveCapture(
+        base.playerUuid(),
+        base.playerName(),
+        updatedAt,
+        base.nickname(),
+        base.primaryGroup(),
+        base.affiliation(),
+        base.tracks(),
+        base.questsCompleted(),
+        base.equippedStormTier(),
+        base.vanillaStats(),
+        base.advancements());
+  }
+
+  private PlayerSnapshotAssembler.TownAffiliation resolvePlayerAffiliation(
+      UUID uuid, Map<UUID, String> townNamesById) {
     if (ports.townMembership().isEmpty()) {
-      return PlayerAffiliation.NONE;
+      return PlayerSnapshotAssembler.TownAffiliation.NONE;
     }
     var membership = ports.townMembership().orElseThrow();
     if (membership instanceof TownsState state) {
@@ -232,21 +453,23 @@ public final class StatsSampler {
     return resolveFromFallbackPorts(uuid, townNamesById);
   }
 
-  private static PlayerAffiliation resolveFromTownsState(TownsState state, UUID uuid) {
+  private static PlayerSnapshotAssembler.TownAffiliation resolveFromTownsState(
+      TownsState state, UUID uuid) {
     var residency = state.memberResidency(uuid);
     if (residency.isEmpty()) {
-      return PlayerAffiliation.NONE;
+      return PlayerSnapshotAssembler.TownAffiliation.NONE;
     }
     var found = residency.orElseThrow();
-    var townName = boundTownName(found.name());
+    var townName = PlayerSnapshotAssembler.boundTownName(found.name());
     if (townName.isEmpty()) {
-      return PlayerAffiliation.NONE;
+      return PlayerSnapshotAssembler.TownAffiliation.NONE;
     }
-    return new PlayerAffiliation(
+    return new PlayerSnapshotAssembler.TownAffiliation(
         townName, found.kind(), found.role(), Math.max(0, found.totalClaims()));
   }
 
-  private PlayerAffiliation resolveFromFallbackPorts(UUID uuid, Map<UUID, String> townNamesById) {
+  private PlayerSnapshotAssembler.TownAffiliation resolveFromFallbackPorts(
+      UUID uuid, Map<UUID, String> townNamesById) {
     int townClaims =
         ports
             .townRead()
@@ -256,18 +479,19 @@ public final class StatsSampler {
             .orElse(0);
     var townId = ports.townMembership().flatMap(m -> m.townIdOf(uuid));
     if (townId.isEmpty()) {
-      return new PlayerAffiliation(null, null, null, Math.max(0, townClaims));
+      return new PlayerSnapshotAssembler.TownAffiliation(null, null, null, Math.max(0, townClaims));
     }
     var resolvedName = townNamesById.get(townId.orElseThrow());
     if (resolvedName == null || resolvedName.isBlank()) {
-      return new PlayerAffiliation(null, null, null, Math.max(0, townClaims));
+      return new PlayerSnapshotAssembler.TownAffiliation(null, null, null, Math.max(0, townClaims));
     }
-    var townName = boundTownName(resolvedName);
+    var townName = PlayerSnapshotAssembler.boundTownName(resolvedName);
     var townRole =
         ports.townMembership().orElseThrow().manages(uuid, townId.orElseThrow())
             ? "assistant"
             : "member";
-    return new PlayerAffiliation(townName, "town", townRole, Math.max(0, townClaims));
+    return new PlayerSnapshotAssembler.TownAffiliation(
+        townName, TownKind.TOWN.wire(), townRole, Math.max(0, townClaims));
   }
 
   private @Nullable Map<String, Integer> captureTracks(Player player) {
@@ -293,169 +517,29 @@ public final class StatsSampler {
     return counted.isPresent() ? Math.max(0, counted.getAsInt()) : null;
   }
 
-  private CompletableFuture<StatsWire.PlayerGameplaySnapshot> enrichOffThread(
-      MainThreadPlayerCapture base) {
-    var balancesFuture = readBalances(base.playerUuid());
-    var skillsFuture = readSkills(base.playerUuid());
-    var wavesFuture = readArenaWaves(base.playerUuid());
-    var rwfFuture = readRwfTotals(base.playerUuid());
-
-    return balancesFuture
-        .thenCombine(skillsFuture, BalancesAndSkills::new)
-        .thenCombine(
-            wavesFuture, (bs, waves) -> new EnrichedProgress(bs.balances(), bs.skills(), waves))
-        .thenCombine(rwfFuture, (progress, rwf) -> buildPlayerSnapshot(base, progress, rwf));
-  }
-
-  private CompletableFuture<WalletBalances> readBalances(UUID playerUuid) {
-    if (ports.wallets().isEmpty()) {
-      return CompletableFuture.completedFuture(WalletBalances.ZERO);
-    }
-    var wallets = ports.wallets().orElseThrow();
-    var account = new AccountId.Player(playerUuid);
-    var crystalsFuture = wallets.balance(account, CurrencyId.CRYSTALS).thenApply(Money::amount);
-    var rwfCreditsFuture =
-        wallets.balance(account, CurrencyId.RWF_CREDITS).thenApply(Money::amount);
-    return crystalsFuture.thenCombine(rwfCreditsFuture, WalletBalances::new);
-  }
-
-  private CompletableFuture<SkillSnapshot> readSkills(UUID playerUuid) {
-    if (ports.skillLevels().isEmpty()) {
-      return CompletableFuture.completedFuture(SkillSnapshot.EMPTY);
-    }
-    return ports
-        .skillLevels()
-        .orElseThrow()
-        .progress(playerUuid)
-        .thenApply(StatsSampler::toSkillSnapshot);
-  }
-
-  private static SkillSnapshot toSkillSnapshot(SkillProgress progress) {
-    var levels = progress.levels();
-    var topEntry =
-        levels.entrySet().stream()
-            .filter(entry -> entry.getValue() > 0)
-            .max(
-                Map.Entry.<String, Integer>comparingByValue()
-                    .thenComparing(Map.Entry.comparingByKey()));
-    return new SkillSnapshot(
-        Math.max(0, progress.powerLevel()),
-        topEntry.map(Map.Entry::getKey).orElse(null),
-        topEntry.map(Map.Entry::getValue).orElse(0),
-        levels);
-  }
-
-  private CompletableFuture<Map<String, Integer>> readArenaWaves(UUID playerUuid) {
-    if (ports.arenaCatalog().isEmpty() || ports.arenaRecords().isEmpty()) {
-      return CompletableFuture.completedFuture(Map.of());
-    }
-    var records = ports.arenaRecords().orElseThrow();
-    CompletableFuture<Map<String, Integer>> acc =
-        CompletableFuture.completedFuture(new LinkedHashMap<>());
-    for (var arenaId : ports.arenaCatalog().orElseThrow().ids()) {
-      var waveFuture = records.bestWave(playerUuid, arenaId);
-      acc =
-          acc.thenCombine(
-              waveFuture,
-              (map, wave) -> {
-                if (wave.isPresent() && wave.getAsInt() > 0) {
-                  map.put(arenaId, wave.getAsInt());
-                }
-                return map;
-              });
-    }
-    return acc.thenApply(Map::copyOf);
-  }
-
-  private CompletableFuture<Optional<StatsStore.Totals>> readRwfTotals(UUID playerUuid) {
-    if (ports.rwfStats().isEmpty()) {
-      return CompletableFuture.completedFuture(Optional.empty());
-    }
-    return ports.rwfStats().orElseThrow().totals(playerUuid);
-  }
-
-  private static StatsWire.PlayerGameplaySnapshot buildPlayerSnapshot(
-      MainThreadPlayerCapture base,
-      EnrichedProgress progress,
-      Optional<StatsStore.Totals> rwfTotals) {
-    int rwfMatches = rwfTotals.map(t -> Math.max(0, t.matches())).orElse(0);
-    int rwfWins = rwfTotals.map(t -> Math.max(0, t.wins())).orElse(0);
-    int rwfLosses = rwfTotals.map(t -> Math.max(0, t.losses())).orElse(0);
-    int rwfKills = rwfTotals.map(t -> Math.max(0, t.kills())).orElse(0);
-    int rwfDeaths = rwfTotals.map(t -> Math.max(0, t.deaths())).orElse(0);
-    long clampedCrystals = Math.clamp(progress.balances().crystals(), 0L, MAX_BALANCE);
-    long clampedRwfCredits = Math.clamp(progress.balances().rwfCredits(), 0L, MAX_BALANCE);
-
-    return new StatsWire.PlayerGameplaySnapshot(
-        base.playerUuid().toString(),
-        base.playerName(),
-        base.capturedAt().toString(),
-        base.nickname(),
-        base.primaryGroup(),
-        clampedCrystals,
-        clampedRwfCredits,
-        base.affiliation().townName(),
-        base.affiliation().townKind(),
-        base.affiliation().townRole(),
-        base.affiliation().townClaims(),
-        progress.skills().powerLevel(),
-        progress.skills().topSkill(),
-        progress.skills().topSkillLevel(),
-        progress.skills().levels(),
-        base.tracks(),
-        base.questsCompleted(),
-        progress.arenaWaves(),
-        rwfMatches,
-        rwfWins,
-        rwfLosses,
-        rwfKills,
-        rwfDeaths);
+  private <T> CompletableFuture<T> safe(CompletableFuture<T> future, T fallback, String what) {
+    return future.exceptionally(failure -> {
+      logger.warn("Could not read {} for server snapshot: {}", what, failure.getMessage());
+      return fallback;
+    });
   }
 
   private record TownsCapture(
       int totalTowns, List<StatsWire.TownSummarySnapshot> summaries, Map<UUID, String> namesById) {}
 
-  private record PlayerAffiliation(
-      @Nullable String townName,
-      @Nullable String townKind,
-      @Nullable String townRole,
-      int townClaims) {
-    static final PlayerAffiliation NONE = new PlayerAffiliation(null, null, null, 0);
-  }
-
-  private record MainThreadPlayerCapture(
-      UUID playerUuid,
-      String playerName,
+  private record BaseServerCapture(
       Instant capturedAt,
-      @Nullable String nickname,
-      String primaryGroup,
-      PlayerAffiliation affiliation,
-      @Nullable Map<String, Integer> tracks,
-      @Nullable Integer questsCompleted) {
-    MainThreadPlayerCapture withCapturedAt(Instant updatedAt) {
-      return new MainThreadPlayerCapture(
-          playerUuid,
-          playerName,
-          updatedAt,
-          nickname,
-          primaryGroup,
-          affiliation,
-          tracks,
-          questsCompleted);
-    }
-  }
+      List<StatsWire.OnlinePlayerSummary> onlinePlayers,
+      int maxPlayers,
+      TownsCapture fallbackTowns,
+      StatsWire.ServerHealthSnapshot health,
+      Map<UUID, String> onlineNames) {}
 
-  private record SkillSnapshot(
-      int powerLevel, @Nullable String topSkill, int topSkillLevel, Map<String, Integer> levels) {
-    static final SkillSnapshot EMPTY = new SkillSnapshot(0, null, 0, Map.of());
-  }
+  private record DirectoryAndTreasuries(
+      List<TownAnalyticsRead.TownDirectoryEntry> entries, Map<UUID, Long> treasuries) {}
 
-  private record WalletBalances(long crystals, long rwfCredits) {
-    static final WalletBalances ZERO = new WalletBalances(0L, 0L);
-  }
+  private record GatesAndNames(Map<UUID, Integer> gates, Map<UUID, String> names) {}
 
-  private record BalancesAndSkills(WalletBalances balances, SkillSnapshot skills) {}
-
-  private record EnrichedProgress(
-      WalletBalances balances, SkillSnapshot skills, Map<String, Integer> arenaWaves) {}
+  private record SupplyAndFlows(
+      EconomyStatsRead.SupplySummary supply, List<EconomyStatsRead.DailyLedgerFlow> flows) {}
 }
