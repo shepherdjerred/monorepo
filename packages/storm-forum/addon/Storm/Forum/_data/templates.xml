@@ -42,10 +42,10 @@
   <xf:hiddenval name="_xfRedirect">{$redirect}</xf:hiddenval>
 </xf:form>
   ]]></template>
-  <template type="public" title="storm_theme_bootstrap" version_id="3000070" version_string="3.0.0"><![CDATA[
+  <template type="public" title="storm_theme_bootstrap" version_id="4010970" version_string="4.1.9"><![CDATA[
 <div id="storm-theme-root" data-storm-surface="forum" data-storm-base="{{ base_url('styles/storm/') }}" data-storm-api="{{ link('storm-theme') }}"></div>
-<link rel="stylesheet" href="{{ base_url('styles/storm/effects.css') }}" />
-<script type="module" src="{{ base_url('styles/storm/browser.js') }}"></script>
+<link rel="stylesheet" href="{{ base_url('styles/storm/effects.css') }}?v={$stormAssetsRevision}" />
+<script type="module" src="{{ base_url('styles/storm/browser.js') }}?v={$stormAssetsRevision}"></script>
   ]]></template>
   <template type="public" title="storm_account_recovery" version_id="4010070" version_string="4.1.0"><![CDATA[
 <xf:if is="$user.storm_archived">

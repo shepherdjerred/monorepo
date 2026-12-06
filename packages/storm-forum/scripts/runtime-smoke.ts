@@ -43,6 +43,16 @@ assert.deepEqual(
   forumManifest,
   "PHP and TypeScript must consume the same neutral dependency policy and product manifest",
 );
+const assetsRevisionOutput = await execute([
+  "php",
+  "-r",
+  "require '/opt/storm-forum/addon/Storm/Forum/Service/ThemeCatalog.php'; echo \\Storm\\Forum\\Service\\ThemeCatalog::assetsRevision();",
+]);
+assert.match(
+  assetsRevisionOutput.trim(),
+  /^[a-f0-9]{12}$/,
+  "Storm theme runtime asset revision must be a 12-char hex digest",
+);
 for (const [setup, expectedStatus] of [
   ["putenv('DELIVERY_FORUM_OBSERVATION_TOKEN');", 503],
   ["putenv('DELIVERY_FORUM_OBSERVATION_TOKEN=' . str_repeat('a', 40));", 401],
