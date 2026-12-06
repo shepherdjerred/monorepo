@@ -858,6 +858,7 @@ export default class Agents extends View {
             available: e.available,
             reason: e.reason ?? null,
             snapshotAge: e.snapshotAge ?? null,
+            pools: Array.isArray(e.pools) ? e.pools : null,
           }));
         }
       } catch {}

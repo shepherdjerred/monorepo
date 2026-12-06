@@ -210,6 +210,18 @@ const pct = (n) => `${Math.round(n * 10) / 10}%`;
 const usedOf = (e) => e.budgetUsed ?? e.fallbackWindow?.[1] ?? null;
 
 function stats(e) {
+  if (Array.isArray(e.pools) && e.pools.length > 1) {
+    return e.pools
+      .map((p) => {
+        if (!p.available)
+          return `${p.name} ${p.fiveHourUsed != null && p.fiveHourUsed >= 90 ? "5h full" : "limit"}`;
+        const bits = [];
+        if (p.budgetUsed != null) bits.push(pct(p.budgetUsed));
+        if (p.fiveHourUsed != null) bits.push(`5h ${pct(p.fiveHourUsed)}`);
+        return `${p.name} ${bits.join(" · ")}`;
+      })
+      .join(" | ");
+  }
   const parts = [];
   if (e.budgetUsed != null && e.budgetKind)
     parts.push(`${e.budgetKind} ${pct(e.budgetUsed)}`);

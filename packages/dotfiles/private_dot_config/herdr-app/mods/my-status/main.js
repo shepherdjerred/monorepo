@@ -28,14 +28,28 @@ const ICON = {
   muse: "icons/muse.svg",
 };
 const pct = (n) => `${Math.round(n)}%`;
+function poolLine(p) {
+  if (!p.available && p.reason) return `${p.name}: ${p.reason}`;
+  const parts = [];
+  if (p.budgetUsed != null)
+    parts.push(`${p.budgetKind ?? "budget"} ${pct(p.budgetUsed)}`);
+  if (p.fiveHourUsed != null) parts.push(`5h ${pct(p.fiveHourUsed)}`);
+  if (p.budgetResetsIn) parts.push(`resets ${p.budgetResetsIn}`);
+  return `${p.name}: ${parts.join(" · ") || "available"}`;
+}
+
 // What Brim knows about a provider, one line each: the hover card's lines.
 function details(q, out) {
+  const poolLines =
+    Array.isArray(q.pools) && q.pools.length > 0 ? q.pools.map(poolLine) : null;
   return [
     q.accountLabel && `Account: ${q.accountLabel}`,
-    q.fiveHourUsed != null && `5-hour: ${pct(q.fiveHourUsed)} used`,
-    q.budgetUsed != null &&
-      `${q.budgetKind === "monthly" ? "Monthly" : q.budgetKind === "weekly" ? "Weekly" : "Budget"}: ${pct(q.budgetUsed)} used`,
-    q.budgetResetsIn && `Resets in ${q.budgetResetsIn}`,
+    ...(poolLines ?? [
+      q.fiveHourUsed != null && `5-hour: ${pct(q.fiveHourUsed)} used`,
+      q.budgetUsed != null &&
+        `${q.budgetKind === "monthly" ? "Monthly" : q.budgetKind === "weekly" ? "Weekly" : "Budget"}: ${pct(q.budgetUsed)} used`,
+      q.budgetResetsIn && `Resets in ${q.budgetResetsIn}`,
+    ]),
     out && `At limit: ${out.reason}`,
     !out && q.reason && `Brim: ${q.reason}`,
     q.snapshotAge && `Snapshot ${q.snapshotAge}`,
@@ -43,11 +57,13 @@ function details(q, out) {
 }
 const headroom = (q, out, t) => {
   const used = [q.fiveHourUsed, q.budgetUsed].filter((n) => n != null);
+  const partialLimit =
+    Array.isArray(q.pools) && q.pools.some((p) => !p.available);
   return out
     ? t.blocked
     : !used.length
       ? t.dim
-      : Math.max(...used) >= 80
+      : partialLimit || Math.max(...used) >= 80
         ? t.working
         : t.done;
 };
