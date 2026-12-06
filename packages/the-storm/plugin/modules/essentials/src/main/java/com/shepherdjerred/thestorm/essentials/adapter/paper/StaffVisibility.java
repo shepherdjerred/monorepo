@@ -51,19 +51,6 @@ final class StaffVisibility implements Listener {
               });
         });
     tools.add(
-        "seen <username>",
-        request -> {
-          var sessions =
-              tools.state.keys("session").stream()
-                  .map(
-                      id -> tools.state.find("session", id, StaffState.Session.class).orElseThrow())
-                  .filter(session -> session.name().equalsIgnoreCase(request.word(0)))
-                  .toList();
-          if (sessions.isEmpty())
-            throw new IllegalArgumentException("No session has been recorded for that username.");
-          request.say(sessions.getFirst().name() + " last seen " + sessions.getFirst().seen());
-        });
-    tools.add(
         "whois <player>",
         request -> {
           var player = tools.player(request.actor(), request.word(0));

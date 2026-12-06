@@ -99,7 +99,21 @@ final class MotdAndListTest {
         new HostPresence.Identity(HOST_UUID, "XiguaJerred", Optional.empty(), 32, true));
     assertThat(command.visibleNames(console)).containsExactly("XiguaJerred");
 
-    server.addPlayer("Alice");
+    var alice = server.addPlayer("Alice");
     assertThat(command.visibleNames(console)).containsExactly("Alice", "XiguaJerred");
+
+    command.show(console);
+    assertThat(
+            net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(java.util.Objects.requireNonNull(console.nextComponentMessage())))
+        .startsWith("There are 2 of a max of ")
+        .endsWith("players online: Alice, XiguaJerred");
+
+    command.show(alice);
+    assertThat(
+            net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(java.util.Objects.requireNonNull(alice.nextComponentMessage())))
+        .startsWith("[Players]: There are 2 of a max of ")
+        .endsWith("players online: Alice, XiguaJerred");
   }
 }

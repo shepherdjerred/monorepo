@@ -1,6 +1,8 @@
 package com.shepherdjerred.thestorm.discord.app;
 
 import com.shepherdjerred.thestorm.discord.domain.DiscordText;
+import java.net.URI;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -9,6 +11,7 @@ import java.util.regex.Pattern;
  *
  * @param tokenEnv the environment variable holding the bot token
  * @param channelEnv the environment variable holding the bridged channel's id
+ * @param inviteUrl the public Discord invite URL shown in game on {@code /discord}
  * @param status the bot's custom status
  * @param source the label Discord messages carry in game, such as {@code D}
  * @param maxInboundLength the longest Discord message relayed into the game, in characters
@@ -20,6 +23,7 @@ import java.util.regex.Pattern;
 public record DiscordConfig(
     String tokenEnv,
     String channelEnv,
+    String inviteUrl,
     String status,
     String source,
     int maxInboundLength,
@@ -39,6 +43,7 @@ public record DiscordConfig(
   public DiscordConfig {
     requireVariable("tokenEnv", tokenEnv);
     requireVariable("channelEnv", channelEnv);
+    requireHttpUrl("inviteUrl", inviteUrl);
     if (status.isBlank() || status.length() > MAX_STATUS_LENGTH) {
       throw new IllegalArgumentException("status must be 1.." + MAX_STATUS_LENGTH + " characters");
     }
@@ -53,6 +58,21 @@ public record DiscordConfig(
   private static void requireVariable(String key, String value) {
     if (!VARIABLE.matcher(value).matches()) {
       throw new IllegalArgumentException(key + " must name an environment variable: " + value);
+    }
+  }
+
+  private static void requireHttpUrl(String key, String value) {
+    if (value.isBlank()) {
+      throw new IllegalArgumentException(key + " must be an http(s) URL");
+    }
+    var parsed = URI.create(value);
+    var scheme = parsed.getScheme();
+    if (scheme == null
+        || (!"http".equals(scheme.toLowerCase(Locale.ROOT))
+            && !"https".equals(scheme.toLowerCase(Locale.ROOT)))
+        || parsed.getHost() == null
+        || parsed.getHost().isBlank()) {
+      throw new IllegalArgumentException(key + " must be an http(s) URL: " + value);
     }
   }
 }

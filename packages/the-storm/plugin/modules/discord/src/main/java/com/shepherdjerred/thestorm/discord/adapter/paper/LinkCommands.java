@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.discord.app.Links;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -12,7 +13,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.entity.Player;
 import org.slf4j.Logger;
 
@@ -25,18 +29,20 @@ public final class LinkCommands {
   private static final String CODE = "code";
 
   private final Links links;
+  private final String inviteUrl;
   private final Executor mainThread;
   private final Logger logger;
 
-  public LinkCommands(Links links, Executor mainThread, Logger logger) {
+  public LinkCommands(Links links, String inviteUrl, Executor mainThread, Logger logger) {
     this.links = links;
+    this.inviteUrl = inviteUrl;
     this.mainThread = mainThread;
     this.logger = logger;
   }
 
   /** Registers {@code /discord}. */
   public void register(Commands commands) {
-    commands.register(discord(), "Link your Minecraft player to Discord");
+    commands.register(discord(), "Join The Storm Discord or link your account");
   }
 
   private LiteralCommandNode<CommandSourceStack> discord() {
@@ -99,14 +105,25 @@ public final class LinkCommands {
   }
 
   private int usage(CommandContext<CommandSourceStack> context) {
-    context
-        .getSource()
-        .getSender()
-        .sendMessage(
+    var sender = context.getSource().getSender();
+    sender.sendMessage(
+        HouseStyle.info(
+            "Discord",
+            Component.text("Join our Discord: ", NamedTextColor.GRAY)
+                .append(
+                    Component.text(inviteUrl, HouseStyle.BRAND)
+                        .decorate(TextDecoration.UNDERLINED)
+                        .clickEvent(ClickEvent.openUrl(inviteUrl))
+                        .hoverEvent(
+                            HoverEvent.showText(
+                                Component.text("Open The Storm Discord", NamedTextColor.GRAY))))));
+    sender.sendMessage(
+        HouseStyle.info(
+            "Discord",
             Component.text(
-                "Use /link in The Storm's Discord, then /discord link <code> here."
+                "To link your account, run /link in Discord, then /discord link <code> here."
                     + " /discord unlink and /discord dms <on|off> manage it.",
-                NamedTextColor.GRAY));
+                NamedTextColor.GRAY)));
     return Command.SINGLE_SUCCESS;
   }
 

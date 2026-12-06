@@ -38,6 +38,7 @@ final class DiscordConfigTest {
 
     assertThat(config.tokenEnv()).isEqualTo("DISCORD_BOT_TOKEN");
     assertThat(config.channelEnv()).isEqualTo("DISCORD_CHANNEL_ID");
+    assertThat(config.inviteUrl()).isEqualTo("https://discord.gg/TvTCcWnYUT");
     assertThat(config.messages().start()).isEqualTo("The Storm has woken up");
     assertThat(config.messages().stop()).isEqualTo("The Storm sleeps. Join ts-mc.net to wake it.");
     assertThat(config.hostPresence().enabled()).isTrue();
@@ -67,5 +68,14 @@ final class DiscordConfigTest {
     var yaml = Files.readString(SHIPPED).replace("maxInboundLength: 200", "maxInboundLength: 1000");
 
     assertThat(problems(parse(yaml))).contains("maxInboundLength");
+  }
+
+  @Test
+  void rejectsNonHttpInviteUrl() throws Exception {
+    var yaml =
+        Files.readString(SHIPPED)
+            .replace("https://discord.gg/TvTCcWnYUT", "ftp://discord.gg/TvTCcWnYUT");
+
+    assertThat(problems(parse(yaml))).contains("http(s) URL");
   }
 }
