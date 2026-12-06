@@ -84,6 +84,14 @@ export type StormProductStats = {
     readonly interactions: number;
     readonly uniquePlayers: number;
   }[];
+  readonly discordInvites: readonly {
+    readonly surface: string;
+    readonly category: string;
+    readonly code: string;
+    readonly totalUses: number;
+    readonly periodJoins: number;
+    readonly webClicks: number;
+  }[];
 };
 
 export type WebsiteBreakdownTables = {

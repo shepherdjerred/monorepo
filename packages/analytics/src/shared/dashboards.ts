@@ -43,10 +43,10 @@ export const BUILTIN_DASHBOARD_MAP: Readonly<
     id: "storm-product",
     name: "The Storm — Product Metrics",
     description:
-      "Production human Minecraft players: DAU/WAU/MAU, daily new vs returning players, connected & active hours (Pacific days), playtime by mode, completed & first sessions, feature interactions, and Pacific Monday cohort retention.",
+      "Production human Minecraft players: DAU/WAU/MAU, daily new vs returning players, connected & active hours (Pacific days), playtime by mode, completed & first sessions, feature interactions, Discord invites by surface, and Pacific Monday cohort retention.",
     category: "product",
     defaultDays: 90,
-    tileCount: 8,
+    tileCount: 9,
   },
   "streambot-usage": {
     id: "streambot-usage",

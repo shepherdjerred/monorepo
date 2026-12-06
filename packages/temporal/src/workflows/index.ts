@@ -427,6 +427,7 @@ import * as analyticsWorkflows from "./infra/analytics.ts";
 export const {
   runAnalyticsPinterestSyncWorkflow,
   runAnalyticsMaintenanceWorkflow,
+  runStormDiscordInvitesSyncWorkflow,
 } = { ...analyticsWorkflows };
 import { reconcileStreambotPlaybackWorkflow as reconcileStreambot } from "./streambot/streambot.ts";
 export const reconcileStreambotPlaybackWorkflow = () => reconcileStreambot();

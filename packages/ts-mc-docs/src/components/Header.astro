@@ -203,4 +203,27 @@ const api = forumActive ? `${forum}/storm-theme/` : undefined;
       );
     },
   });
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest<HTMLAnchorElement>(
+      'a[href^="https://discord.gg/"]',
+    );
+    if (link === null) return;
+    const code = link.href
+      .slice("https://discord.gg/".length)
+      .split(/[/?#]/)[0];
+    const analytics = (
+      window as {
+        sjAnalytics?: {
+          capture?: (name: string, props: Record<string, string>) => void;
+        };
+      }
+    ).sjAnalytics;
+    analytics?.capture?.("storm_discord_clicked", {
+      surface: "docs",
+      placement: "docs",
+      ...(code === undefined || code === "" ? {} : { code }),
+    });
+  });
 </script>

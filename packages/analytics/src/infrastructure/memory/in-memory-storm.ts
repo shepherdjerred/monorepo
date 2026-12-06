@@ -149,6 +149,111 @@ function recordStormEvent(
   }
 }
 
+type InviteAccum = {
+  surface: string;
+  category: string;
+  code: string;
+  minUses: number;
+  maxUses: number;
+  webClicks: number;
+};
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function recordInviteSnapshot(
+  bySurface: Map<string, InviteAccum>,
+  ev: StoredEvent,
+): void {
+  const surface = nonEmptyString(ev.properties["surface"]) ?? "untracked";
+  const category = nonEmptyString(ev.properties["category"]) ?? "external";
+  const code = nonEmptyString(ev.properties["code"]) ?? "unknown";
+  const uses = Math.max(0, Math.trunc(safeNum(ev.properties["uses"])));
+  const prev = bySurface.get(surface);
+  if (prev === undefined) {
+    bySurface.set(surface, {
+      surface,
+      category,
+      code,
+      minUses: uses,
+      maxUses: uses,
+      webClicks: 0,
+    });
+    return;
+  }
+  prev.minUses = Math.min(prev.minUses, uses);
+  prev.maxUses = Math.max(prev.maxUses, uses);
+}
+
+function recordInviteClick(
+  bySurface: Map<string, InviteAccum>,
+  ev: StoredEvent,
+): void {
+  const surface =
+    nonEmptyString(ev.properties["surface"]) ??
+    nonEmptyString(ev.properties["placement"]) ??
+    "unknown";
+  const code = nonEmptyString(ev.properties["code"]) ?? "";
+  const prev = bySurface.get(surface);
+  if (prev === undefined) {
+    bySurface.set(surface, {
+      surface,
+      category: "web",
+      code,
+      minUses: 0,
+      maxUses: 0,
+      webClicks: 1,
+    });
+    return;
+  }
+  prev.webClicks += 1;
+}
+
+function collectStormDiscordInvites(
+  store: InMemoryStore,
+  start: Date,
+  now: Date,
+  stage: string,
+): StormProductStats["discordInvites"] {
+  const bySurface = new Map<string, InviteAccum>();
+  const snapshots = filterWindowEvents(store, {
+    start,
+    end: now,
+    siteKey: "ts-mc",
+    source: "discord",
+    stage,
+  }).filter((e) => e.event === "storm_discord_invite_snapshot");
+  for (const ev of snapshots) recordInviteSnapshot(bySurface, ev);
+
+  const clickSiteKeys = new Set(["ts-mc", "landing-pages", "ts-mc-docs"]);
+  const clicks = filterWindowEvents(store, {
+    start,
+    end: now,
+    stage,
+  }).filter(
+    (e) => e.event === "storm_discord_clicked" && clickSiteKeys.has(e.siteKey),
+  );
+  for (const ev of clicks) recordInviteClick(bySurface, ev);
+
+  return [...bySurface.values()]
+    .map((entry) => ({
+      surface: entry.surface,
+      category: entry.category,
+      code: entry.code,
+      totalUses: entry.maxUses,
+      periodJoins: Math.max(0, entry.maxUses - entry.minUses),
+      webClicks: entry.webClicks,
+    }))
+    .sort(
+      (a, b) =>
+        b.periodJoins - a.periodJoins ||
+        b.totalUses - a.totalUses ||
+        b.webClicks - a.webClicks ||
+        a.surface.localeCompare(b.surface),
+    );
+}
+
 export function inMemoryStormStats(
   store: InMemoryStore,
   days: number,
@@ -259,5 +364,6 @@ export function inMemoryStormStats(
         (a, b) =>
           b.uniquePlayers - a.uniquePlayers || b.interactions - a.interactions,
       ),
+    discordInvites: collectStormDiscordInvites(store, start, now, stage),
   };
 }

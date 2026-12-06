@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import {
   createConsoleServer,
@@ -7,6 +7,8 @@ import {
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
 import type { Context } from "hono";
+import type { z } from "zod";
+import type { NormalizedEvent } from "#domain/normalize.ts";
 import {
   createAnalyticsMetrics,
   type AnalyticsMetrics,
@@ -16,6 +18,8 @@ import {
   DEFAULT_ADMIN_PORT,
   MaintenanceRequestSchema,
   PinterestSyncPayloadSchema,
+  StormDiscordInvitesSyncPayloadSchema,
+  type StormDiscordInvitesSyncPayload,
 } from "#shared/ingest-contract.ts";
 import { appRouter } from "./router.ts";
 
@@ -54,6 +58,86 @@ function verifyBearerToken(
     : { ok: false, response: c.json({ error: "unauthorized" }, 401) };
 }
 
+function buildStormDiscordInviteEvents(
+  payload: StormDiscordInvitesSyncPayload,
+): NormalizedEvent[] {
+  const occurredAt = new Date(payload.capturedAt);
+  const hourBucket = occurredAt.toISOString().slice(0, 13);
+  return payload.invites.map((invite) => ({
+    id: randomUUID(),
+    occurredAt,
+    insertId: `storm_discord_invite:${invite.code}:${hourBucket}`,
+    siteKey: "ts-mc",
+    stage: "prod",
+    source: "discord",
+    event: "storm_discord_invite_snapshot",
+    distinctId: `discord_invite_${invite.code}`,
+    sessionId: null,
+    host: null,
+    pathname: null,
+    referrerDomain: null,
+    utmSource: null,
+    utmMedium: null,
+    utmCampaign: null,
+    utmContent: null,
+    guildId: payload.guildId,
+    countryCode: null,
+    city: null,
+    browser: null,
+    os: null,
+    deviceType: null,
+    lcpMs: null,
+    inpMs: null,
+    cls: null,
+    fcpMs: null,
+    dwellMs: null,
+    maxScrollPct: null,
+    properties: {
+      surface: invite.surface,
+      category: invite.category,
+      code: invite.code,
+      uses: invite.uses,
+      ...(invite.inviter === undefined || invite.inviter === null
+        ? {}
+        : { inviter: invite.inviter }),
+    },
+  }));
+}
+
+async function parseInternalJsonBody<T extends z.ZodType>(
+  c: Context,
+  expectedToken: string | undefined,
+  schema: T,
+): Promise<
+  | { readonly ok: true; readonly data: z.infer<T> }
+  | { readonly ok: false; readonly response: Response }
+> {
+  const auth = verifyBearerToken(c, expectedToken);
+  if (!auth.ok) return auth;
+
+  let rawBody: unknown;
+  try {
+    rawBody = await c.req.json();
+  } catch {
+    return { ok: false, response: c.json({ error: "invalid_json" }, 400) };
+  }
+
+  const parsed = schema.safeParse(rawBody);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      response: c.json(
+        {
+          error: "validation_failed",
+          issues: parsed.error.issues.map((i) => i.message),
+        },
+        400,
+      ),
+    };
+  }
+  return { ok: true, data: parsed.data };
+}
+
 export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
   const metrics = deps.metrics ?? createAnalyticsMetrics();
   const sqlExplorerEnabled =
@@ -86,28 +170,14 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
     spaFallback: true,
     routes: (app) => {
       app.post("/api/v1/internal/pinterest-sync", async (c) => {
-        const auth = verifyBearerToken(c, deps.internalToken);
-        if (!auth.ok) return auth.response;
+        const body = await parseInternalJsonBody(
+          c,
+          deps.internalToken,
+          PinterestSyncPayloadSchema,
+        );
+        if (!body.ok) return body.response;
 
-        let rawBody: unknown;
-        try {
-          rawBody = await c.req.json();
-        } catch {
-          return c.json({ error: "invalid_json" }, 400);
-        }
-
-        const parsed = PinterestSyncPayloadSchema.safeParse(rawBody);
-        if (!parsed.success) {
-          return c.json(
-            {
-              error: "validation_failed",
-              issues: parsed.error.issues.map((i) => i.message),
-            },
-            400,
-          );
-        }
-
-        const result = await deps.repo.upsertPinterestSync(parsed.data);
+        const result = await deps.repo.upsertPinterestSync(body.data);
         metrics.pinterestSyncRowsTotal.inc(
           { kind: "entities" },
           result.entitiesUpserted,
@@ -159,6 +229,25 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
             partitionsCreated,
             partitionsDropped,
             rollupsRefreshed,
+          },
+          200,
+        );
+      });
+
+      app.post("/api/v1/internal/storm-discord-invites", async (c) => {
+        const body = await parseInternalJsonBody(
+          c,
+          deps.internalToken,
+          StormDiscordInvitesSyncPayloadSchema,
+        );
+        if (!body.ok) return body.response;
+
+        const events = buildStormDiscordInviteEvents(body.data);
+        const result = await deps.repo.ingestEvents(events, []);
+        return c.json(
+          {
+            inserted: result.inserted,
+            duplicates: result.duplicates,
           },
           200,
         );

@@ -57,7 +57,7 @@
   </div></div></div>
 </xf:if>
   ]]></template>
-  <template type="public" title="storm_portal" version_id="4011070" version_string="4.1.10"><![CDATA[
+  <template type="public" title="storm_portal" version_id="4011170" version_string="4.1.11"><![CDATA[
 <xf:title>The Storm</xf:title>
 <xf:h1 hidden="true" />
 <xf:css src="storm_forum.less" />
@@ -71,7 +71,7 @@
     <button type="button" class="button" data-storm-copy="{$status.connections.bedrock.port}" data-storm-copy-label="Bedrock port" data-storm-edition="bedrock" data-storm-field="port">Copy Bedrock port</button>
     <a class="button" href="https://docs.ts-mc.net/join/">How to join · Java &amp; Bedrock</a>
     <a class="button" href="https://docs.ts-mc.net/getting-started/">Your first session</a>
-    <a class="button" href="https://discord.gg/2vb6BpeZ37" rel="noopener noreferrer">Discord</a>
+    <a class="button" href="https://discord.gg/2vb6BpeZ37" data-storm-discord-surface="forum" rel="noopener noreferrer">Discord</a>
     <p class="u-muted">No forum account needed to play. Start at your own pace with /guide.</p>
     <span data-storm-copy-status role="status" aria-live="polite"></span>
   </div>

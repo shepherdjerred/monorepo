@@ -117,6 +117,17 @@ export function createTemporalWorkerDeployment(
     "temporal-bing-webmaster-secret",
     bingWebmasterItem.name,
   );
+  const stormDiscordItem = onePasswordSecret(
+    chart,
+    "temporal-storm-discord-1p",
+    "yqp25gif2grm5gkg6l44e6vmxy",
+    { name: "storm-discord-bot" },
+  );
+  const stormDiscordSecret = Secret.fromSecretName(
+    chart,
+    "temporal-storm-discord-secret",
+    stormDiscordItem.name,
+  );
   const ciGithubItem = onePasswordSecret(
     chart,
     "temporal-ci-github-credentials-1p",
@@ -413,6 +424,7 @@ export function createTemporalWorkerDeployment(
     analyticsAuthSecret,
     googleWebInsightsSecret,
     bingWebmasterSecret,
+    stormDiscordSecret,
     ciGithubSecret,
     infraServiceAccount,
     homelabAuditEnvironment: homelabAuditEnv(secret, argocdSecret),

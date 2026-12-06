@@ -111,6 +111,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   // TASK_QUEUES.INFRA
   runAnalyticsMaintenanceWorkflow: "infra",
   runAnalyticsPinterestSyncWorkflow: "infra",
+  runStormDiscordInvitesSyncWorkflow: "infra",
   runDdnsSyncWorkflow: "infra",
   runBugsinkHousekeepingWorkflow: "infra",
   runVeleroOrphanAuditWorkflow: "infra",

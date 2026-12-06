@@ -26,6 +26,7 @@ describe("workflow bundle", () => {
       "runArtifactsCleanup",
       "runAnalyticsMaintenanceWorkflow",
       "runAnalyticsPinterestSyncWorkflow",
+      "runStormDiscordInvitesSyncWorkflow",
       "agentChatWorkflow",
       "agentChatTurnReceiptWorkflow",
       "agentChatCatalogWorkflow",
