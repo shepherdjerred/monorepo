@@ -316,7 +316,12 @@ export async function prepareStaticSite(
   args: string[],
   dryRun: boolean,
   root = repoRoot(),
-): Promise<{ bucket: string; source: string; root: string } | null> {
+): Promise<{
+  bucket: string;
+  source: string;
+  root: string;
+  url: string;
+} | null> {
   const allowed = new Set([
     "--archive",
     // Retired no-op accepted until the post-#5686 woodpecker-config-extension
@@ -355,7 +360,15 @@ export async function prepareStaticSite(
   if (!dryRun && site.name === "resume") {
     // The cross-workflow handoff is the PDF only. Package the fixed public
     // entrypoints with it, never the checkout's TeX sources or guidance links.
-    const files = ["index.html", "404.html", "resume.pdf"];
+    const files = [
+      "index.html",
+      "404.html",
+      "resume.pdf",
+      "robots.txt",
+      "favicon.svg",
+      "favicon.ico",
+      "apple-touch-icon.png",
+    ];
     for (const file of files) {
       const stats = await lstat(path.join(buildDir, file));
       if (!stats.isFile())
@@ -387,7 +400,7 @@ export async function prepareStaticSite(
   await assertSiteRoot(site, distDir, dryRun);
   await assertRequiredErrorPage(site.name, distDir, dryRun);
 
-  return { bucket: site.bucket, source: distDir, root };
+  return { bucket: site.bucket, source: distDir, root, url: site.url };
 }
 
 async function assertRequiredErrorPage(
@@ -397,7 +410,11 @@ async function assertRequiredErrorPage(
 ): Promise<void> {
   if (
     dryRun ||
-    !["better-skill-capped", "cooklang-rich-preview"].includes(siteName)
+    ![
+      "better-skill-capped",
+      "cooklang-rich-preview",
+      "cross-compilers-site",
+    ].includes(siteName)
   )
     return;
   if (!(await Bun.file(path.join(distDir, "404.html")).exists())) {

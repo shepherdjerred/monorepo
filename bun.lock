@@ -644,6 +644,7 @@
       "name": "@shepherdjerred/cooklang-rich-preview",
       "version": "0.0.1",
       "dependencies": {
+        "@astrojs/sitemap": "^3.7.3",
         "@iconify-json/heroicons": "^1.2.3",
         "@tailwindcss/vite": "^4.2.4",
         "astro": "^7.3.3",
@@ -660,6 +661,7 @@
       "name": "@shepherdjerred/cross-compilers-site",
       "version": "0.0.1",
       "dependencies": {
+        "@astrojs/sitemap": "^3.7.3",
         "@iconify-json/heroicons": "^1.2.3",
         "@tailwindcss/vite": "^4.2.4",
         "astro": "^7.3.3",
@@ -1550,6 +1552,7 @@
       "version": "1.0.0",
       "dependencies": {
         "@astrojs/check": "^0.9.10",
+        "@astrojs/sitemap": "^3.7.3",
         "@fontsource-variable/lora": "^5.3.0",
         "@fontsource-variable/outfit": "^5.3.0",
         "astro": "^7.3.3",

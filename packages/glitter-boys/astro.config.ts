@@ -15,6 +15,32 @@ export default defineConfig({
     starlight({
       title: "Glitter Boys",
       favicon: "/favicon.svg",
+      head: [
+        {
+          tag: "meta",
+          attrs: { name: "theme-color", content: "#241046" },
+        },
+        {
+          tag: "link",
+          attrs: {
+            rel: "alternate icon",
+            href: "/favicon.ico",
+            sizes: "16x16 32x32",
+          },
+        },
+        {
+          tag: "link",
+          attrs: { rel: "manifest", href: "/site.webmanifest" },
+        },
+        {
+          tag: "link",
+          attrs: {
+            rel: "apple-touch-icon",
+            sizes: "180x180",
+            href: "/apple-touch-icon.png",
+          },
+        },
+      ],
       description: "Game setup guides for the Glitter Boys.",
       customCss: ["./src/styles/docs.css"],
       components: { SiteTitle: "./src/components/DocsTitle.astro" },

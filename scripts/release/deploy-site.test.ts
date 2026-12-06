@@ -198,7 +198,15 @@ test("Resume's PDF handoff packages only the served entrypoints and PDF", async 
     await mkdir(source, { recursive: true });
     const pdf = Buffer.from("%PDF-1.4\nopaque handoff bytes\n%%EOF\n");
     await Bun.write(path.join(producer, "packages/resume/resume.pdf"), pdf);
-    for (const name of ["index.html", "404.html"])
+    const resumePublicFiles = [
+      "index.html",
+      "404.html",
+      "robots.txt",
+      "favicon.svg",
+      "favicon.ico",
+      "apple-touch-icon.png",
+    ];
+    for (const name of resumePublicFiles)
       await copyFile(
         fileURLToPath(
           new URL(`../../packages/resume/${name}`, import.meta.url),
@@ -222,11 +230,20 @@ test("Resume's PDF handoff packages only the served entrypoints and PDF", async 
       bucket: "resume",
       source: path.join(source, "dist"),
       root: checkout,
+      url: "https://resume.sjer.red",
     });
     if (selected === null) throw new Error("Missing Resume selection");
     const archive = path.join(directory, "site.tar");
     const packed = await createStaticArchive(selected.source, archive);
-    expect(packed.files).toEqual(["404.html", "index.html", "resume.pdf"]);
+    expect(packed.files).toEqual([
+      "404.html",
+      "apple-touch-icon.png",
+      "favicon.ico",
+      "favicon.svg",
+      "index.html",
+      "resume.pdf",
+      "robots.txt",
+    ]);
     const restored = path.join(directory, "restored");
     await mkdir(restored);
     expect(

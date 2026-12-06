@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import sitemap from "@astrojs/sitemap";
 import { defineConfig, fontProviders } from "astro/config";
 import { server } from "./src/items/the-storm/server.ts";
 
@@ -31,11 +32,24 @@ for (const dns of [
   );
 }
 
+const EXCLUDED_SITEMAP_PATHS = new Set([
+  "/",
+  "/404/",
+  "/404",
+  "/the-storm/about/",
+  "/the-storm/about",
+]);
+
 export default defineConfig({
   devToolbar: { enabled: false },
   output: "static",
   site: "https://public.ts-mc.net",
   trailingSlash: "always",
+  integrations: [
+    sitemap({
+      filter: (page) => !EXCLUDED_SITEMAP_PATHS.has(new URL(page).pathname),
+    }),
+  ],
   // Pages are small; inline styles save the only render-blocking request.
   build: { format: "directory", inlineStylesheets: "always" },
   // Fonts come from the installed Fontsource files, so the build stays

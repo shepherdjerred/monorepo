@@ -10,11 +10,18 @@ interface Props {
   noindex?: boolean;
   /** The page's own address when it is not its path on this host. */
   canonical?: string;
+  /** Optional JSON-LD structured data payload emitted into <head>. */
+  jsonLd?: Record<string, unknown> | undefined;
 }
 
-const { pageKey, title, description, image, themeColor, noindex } = Astro.props;
+const { pageKey, title, description, image, themeColor, noindex, jsonLd } =
+  Astro.props;
 const canonical =
   Astro.props.canonical ?? new URL(Astro.url.pathname, Astro.site).href;
+const jsonLdText =
+  jsonLd === undefined
+    ? undefined
+    : JSON.stringify(jsonLd).replaceAll("<", "\\u003c");
 ---
 
 <!doctype html>
@@ -27,6 +34,9 @@ const canonical =
     <meta name="theme-color" content={themeColor} />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate icon" href="/favicon.ico" sizes="16x16 32x32" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
     <meta property="og:title" content={title} />
@@ -39,6 +49,9 @@ const canonical =
         <meta property="og:image:alt" content={image.alt} />
         <meta name="twitter:card" content="summary_large_image" />
       </>
+    )}
+    {jsonLdText !== undefined && (
+      <script type="application/ld+json" is:inline set:html={jsonLdText} />
     )}
     <script is:inline src="/posthog.js" defer></script>
     <slot name="head" />

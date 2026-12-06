@@ -10,6 +10,29 @@ const {
   title = "cross-compilers - Build macOS, iOS, and Windows apps on Linux",
   description = "Linux container images that build native macOS, iOS, Mac Catalyst, and Windows software: Swift, C, C++, Objective-C, Rust, .NET, and WinUI, with no Mac or Windows machine in the loop.",
 } = Astro.props;
+
+const siteOrigin = Astro.site?.origin ?? "https://cross-compilers.sjer.red";
+const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).href;
+const jsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "cross-compilers",
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "Linux",
+  url: canonicalUrl,
+  description,
+  license: "https://www.gnu.org/licenses/gpl-3.0.html",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  author: {
+    "@type": "Person",
+    name: "Jerred Shepherd",
+    url: "https://sjer.red",
+  },
+}).replaceAll("<", "\\u003c");
 ---
 
 <!doctype html>
@@ -18,10 +41,23 @@ const {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" sizes="16x16 32x32" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="generator" content={Astro.generator} />
     <meta name="color-scheme" content="dark light" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="cross-compilers" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <script type="application/ld+json" is:inline set:html={jsonLd} />
   </head>
   <body class="bg-white text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
     <a
