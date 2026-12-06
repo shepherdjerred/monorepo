@@ -24,6 +24,7 @@ export const GLOBAL_IMAGE_INPUTS = [
   // The push bake invocation, its build arguments and target expansion, and
   // the content-unchanged classification that discards rebuilt candidates.
   "ci/scripts/images/bake-images.ts",
+  "ci/scripts/images/prune-unaffected-targets.ts",
   "ci/scripts/images/production-bake-environment.ts",
   "ci/scripts/migration-core.ts",
   // The push lane's bake invocation.

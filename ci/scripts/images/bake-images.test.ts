@@ -8,11 +8,11 @@ import {
   execute,
   manifestDigest,
   pushImages,
-  publicationTargets,
   runSmoke,
   selectedTargets,
   type CommandExecutor,
 } from "./bake-images.ts";
+import { publicationTargets } from "./prune-unaffected-targets.ts";
 import {
   renderBakeConfig,
   runBakeConfigCli,
@@ -163,7 +163,11 @@ function commandResult(
   return { exitCode, stdout, stderr };
 }
 function qualifiedInventory(
-  entries: readonly { readonly name: string; readonly value: string }[],
+  entries: readonly {
+    readonly name: string;
+    readonly value: string;
+    readonly sourceRevision?: string;
+  }[],
 ) {
   return new Map(
     entries
@@ -178,7 +182,7 @@ function qualifiedInventory(
             ...imageIdentity(name),
             id: `original/${name}`,
             buildId: "original-build",
-            sourceRevision: "a".repeat(40),
+            sourceRevision: entry.sourceRevision ?? "a".repeat(40),
             createdAt: "2026-10-17T12:00:00.000Z",
             version,
             digest,
@@ -1402,4 +1406,36 @@ test("writes a deterministic full-build fallback report", async () => {
       "scout-for-lol": ["selector failed"],
     },
   });
+});
+
+test("selectedTargets prunes targets already built at a newer retainable revision on push", async () => {
+  const baseRev = "1".repeat(40);
+  const artifactRev = "2".repeat(40);
+  const headRev = "3".repeat(40);
+  const pinned = `sha256:${"a".repeat(64)}`;
+  const originals = qualifiedInventory([
+    {
+      name: "shepherdjerred/temporal-worker",
+      value: `2.0.0-10@${pinned}`,
+      sourceRevision: artifactRev,
+    },
+  ]);
+  const executor: CommandExecutor = async (command) => {
+    if (command.includes("--base") && command.includes(baseRev)) {
+      return commandResult(0, '["arcade","temporal-worker"]\n');
+    }
+    if (command.includes("--base") && command.includes(artifactRev)) {
+      return commandResult(0, '["arcade"]\n');
+    }
+    return commandResult();
+  };
+
+  expect(
+    await selectedTargets(
+      { affected: false, push: true, originals },
+      headRev,
+      executor,
+      async () => baseRev,
+    ),
+  ).toEqual({ targets: ["arcade"], fallbackReason: "" });
 });
