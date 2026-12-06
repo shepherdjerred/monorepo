@@ -2,7 +2,7 @@ import {
   REPORT_DELIVERY_ACTIVITY_RETRY,
   REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,
 } from "#shared/reports/report-delivery-policy.ts";
-import { proxyActivities } from "@temporalio/workflow";
+import { patched, proxyActivities } from "@temporalio/workflow";
 import type { DataDragonActivities } from "#activities/data-dragon/data-dragon.ts";
 import type {
   DataDragonVersionState,
@@ -20,13 +20,24 @@ import type {
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { reportActivityTaskQueue } from "./report-activity-queue.ts";
 
-const {
-  getDataDragonVersionState,
-  recordDataDragonSkipped,
-  recordDataDragonFailure,
-} = proxyActivities<DataDragonActivities>({
+const RECORD_EARLY_FAILURE_PATCH = "data-dragon-record-early-failure-v1";
+
+const { getDataDragonVersionState, recordDataDragonSkipped } =
+  proxyActivities<DataDragonActivities>({
+    taskQueue: TASK_QUEUES.SCOUT,
+    startToCloseTimeout: "1 minute",
+    retry: {
+      maximumAttempts: 3,
+      initialInterval: "30 seconds",
+      backoffCoefficient: 2,
+      maximumInterval: "2 minutes",
+    },
+  });
+
+const { recordDataDragonFailure } = proxyActivities<DataDragonActivities>({
   taskQueue: TASK_QUEUES.SCOUT,
   startToCloseTimeout: "1 minute",
+  scheduleToCloseTimeout: "5 minutes",
   retry: {
     maximumAttempts: 3,
     initialInterval: "30 seconds",
@@ -364,12 +375,17 @@ export async function runScoutDataDragonUpdate(
       report = dataDragonReport(startedAt, mode, state, result);
     }
   } catch (error) {
-    if (state !== undefined) {
-      await recordDataDragonFailure({
-        ...state,
-        mode,
-        reason: resolveTerminalFailureReason(error),
-      });
+    if (state !== undefined || patched(RECORD_EARLY_FAILURE_PATCH)) {
+      try {
+        await recordDataDragonFailure({
+          ...state,
+          mode,
+          reason: resolveTerminalFailureReason(error),
+        });
+      } catch {
+        // Best-effort metric recording: still deliver the failure report and
+        // rethrow the original workflow error.
+      }
     }
     await deliverActivityReport(failureReport(startedAt, mode, error, state));
     throw error;

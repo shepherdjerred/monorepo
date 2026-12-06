@@ -11,7 +11,7 @@ export const OPS_CI_DASHBOARD_SCHEDULES = [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     catchupWindow: "1 minute",
-    workflowExecutionTimeout: "45 seconds",
+    workflowExecutionTimeout: "70 seconds",
     memo: "Collect the Woodpecker queue, monorepo jobs, and Kueue admission for Hub",
   },
   {
@@ -22,7 +22,7 @@ export const OPS_CI_DASHBOARD_SCHEDULES = [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     catchupWindow: "5 minutes",
-    workflowExecutionTimeout: "2 minutes",
+    workflowExecutionTimeout: "3 minutes",
     memo: "Refresh historical Woodpecker workflow and PR completion timings for Hub",
   },
 ] satisfies readonly ScheduleSourceDefinition[];

@@ -2560,10 +2560,6 @@
       "clones": 1,
       "tokens": 82
     },
-    "packages/temporal/src/workflows/scout/data-dragon.test.ts|packages/temporal/src/workflows/scout/data-dragon.test.ts": {
-      "clones": 1,
-      "tokens": 75
-    },
     "packages/temporal/src/workflows/test-support.ts|packages/temporal/src/workflows/test-support.ts": {
       "clones": 1,
       "tokens": 76

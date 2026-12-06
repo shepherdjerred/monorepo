@@ -181,7 +181,7 @@ export const dataDragonActivities = {
   // (resolveTerminalFailureReason) so the ScoutDataDragonPrAutomationFailed
   // reason filter keeps working.
   async recordDataDragonFailure(
-    input: DataDragonVersionState & {
+    input: Partial<DataDragonVersionState> & {
       mode: DataDragonUpdateMode;
       reason: string;
     },
