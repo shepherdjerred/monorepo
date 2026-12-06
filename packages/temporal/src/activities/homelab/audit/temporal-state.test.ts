@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { msToTs } from "@temporalio/common/time";
-import { temporalFindings } from "#activities/homelab/homelab-audit-collectors.ts";
+import { temporalFindings } from "./temporal-health.ts";
 import {
   temporalFailureRecovery,
   temporalStallReasons,
