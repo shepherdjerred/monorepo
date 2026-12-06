@@ -30,7 +30,9 @@ The repository-wide link scan delegates those links to this owning-site check.
 ## Brand
 
 Flexile chrome, calendar palettes, holiday logos, scenery, and effects come from
-`@shepherdjerred/storm-theme`. `public/storm` links to its owned assets. Starlight
+`@shepherdjerred/storm-theme`, which owns the standalone site frame (`site.css`,
+`startSiteHeader`); `src/styles/custom.css` only maps
+Starlight onto it. `public/storm` links to its owned assets. Starlight
 component overrides share System appearance and saved preferences with XenForo;
 page-specific social metadata uses the forum's public calendar card endpoint.
 Production account navigation and preference synchronization activate with the

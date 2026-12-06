@@ -11,6 +11,20 @@ appearance, theme, and effects preferences through the forum's native style
 handler. The shared cookie uses the apex domain in production. Reduced motion
 disables effects; seasonal themes have no falling particles.
 
+`#storm-theme-root` names its surface with `data-storm-surface`: `forum`
+(the default) keeps XenForo's native chrome, while `docs` and `stats` are
+standalone sites. A standalone root is the site's own `.stormSiteHeader`; it may
+sync locally, shows the forum account when it syncs with the forum, and receives
+scenery, logos, and `theme-color` from the adapter. Standalone sites load
+`styles.css` then `site.css`, which owns the shared `.stormSite*` page frame,
+masthead, navigation, sidebar blocks, footer, compact drawer, and the
+`.stormSkipLink` skip link. `startSiteHeader` from `./site-header` wires that
+header's sticky masthead, menus, and drawer. It publishes the sticky navigation
+height as `--storm-nav-height` on `<html>`, which `site.css` uses as scroll
+padding so focused and linked targets clear the header; `onResize` also reports
+that height for site-specific offsets. The forum allows theme API requests from
+both standalone origins.
+
 `renderCard` produces deterministic 1200×630 PNGs using Satori, Resvg, local fonts,
 and owned artwork. The public forum endpoint chooses the operator's calendar
 theme independently of visitor preferences, checks guest visibility, and caches
