@@ -327,14 +327,8 @@ describe("bugsink, tracker, and flags facets", () => {
     });
     expect(FlagsFacetSchema.safeParse(driftedFacet).success).toBe(true);
     expect(
-      driftedFacet.namespaces
-        .filter((ns) => ns.namespace !== "justin")
-        .every((ns) => ns.prodStatus === "missing"),
+      driftedFacet.namespaces.every((ns) => ns.prodStatus === "missing"),
     ).toBe(true);
-    expect(
-      driftedFacet.namespaces.find((ns) => ns.namespace === "justin")
-        ?.prodStatus,
-    ).toBe("ok");
 
     await expect(
       collectFlagsFacet({

@@ -105,7 +105,6 @@ export const ARCADE_FLAG_KEYS = [
 export type ArcadeFlagKey = (typeof ARCADE_FLAG_KEYS)[number];
 
 export const TRACKER_BOOLEAN_FLAG_KEYS = [
-  "tracker-writes-enabled",
   "tracker-telemetry-enabled",
   "tracker-live-updates-enabled",
   "tracker-forum-enabled",
@@ -128,7 +127,6 @@ export type TrackerFlagKey = (typeof TRACKER_FLAG_KEYS)[number];
 
 export const WOODPECKER_BOOLEAN_FLAG_KEYS = [
   "woodpecker-delivery-publication-enabled",
-  "woodpecker-delivery-catalog-v2-enabled",
   "woodpecker-supersede-main-enabled",
   "woodpecker-maintenance-lanes-enabled",
   "woodpecker-source-incremental-enabled",
@@ -240,7 +238,6 @@ export type ScoutFlagKey = (typeof SCOUT_FLAG_KEYS)[number];
 
 export const STREAMBOT_BOOLEAN_FLAG_KEYS = [
   "player-card-enabled",
-  "streambot-assistant-v2-enabled",
   "streambot-audio-dialog-downmix-enabled",
   "streambot-audio-live-resync-enabled",
   "streambot-audio-loudness-normalization-enabled",

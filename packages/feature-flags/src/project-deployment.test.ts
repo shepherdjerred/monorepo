@@ -7,16 +7,14 @@ import {
 } from "./project-deployment.ts";
 
 describe("projectDeploymentFlags", () => {
-  test("Media observes capacity only for live worker stages", () => {
+  test("Media observes capacity only for live worker stage", () => {
     const flags = projectDeploymentById("media/prod");
     const key = "media-capacity-observation-enabled";
-    for (const stage of ["production", "beta"]) {
-      expect(evaluateBoolean(flags, key, { stage })).toEqual({
-        kind: "value",
-        value: true,
-      });
-    }
-    for (const stage of ["prod", "development", "test"]) {
+    expect(evaluateBoolean(flags, key, { stage: "production" })).toEqual({
+      kind: "value",
+      value: true,
+    });
+    for (const stage of ["beta", "prod", "development", "test"]) {
       expect(evaluateBoolean(flags, key, { stage })).toEqual({
         kind: "value",
         value: false,

@@ -2727,7 +2727,6 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
-    "streambot-assistant-v2-enabled",
     "the-storm-snd-bomb-effects-enabled",
     "the-storm-snd-candidate-visits-enabled",
     "the-storm-snd-carry-over-enabled",
@@ -2742,8 +2741,6 @@
     "the-storm-snd-team-chat-enabled",
     "the-storm-sndbots-bonding-enabled",
     "the-storm-sndbots-chat-enabled",
-    "the-storm-sndbots-learning-enabled",
-    "tracker-writes-enabled",
-    "woodpecker-delivery-catalog-v2-enabled"
+    "the-storm-sndbots-learning-enabled"
   ]
 }
