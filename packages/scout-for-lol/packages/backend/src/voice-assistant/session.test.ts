@@ -1,6 +1,6 @@
 import { DiscordGuildIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import {
   VOICE_WAKE_WINDOW_MS,
@@ -11,18 +11,51 @@ import {
   VOICE_FRAGMENT_TAIL_MS,
   VOICE_PRE_ROLL_MS,
 } from "#src/voice-assistant/constants.ts";
-import {
-  ScoutVoiceSession,
-  type ScoutVoiceSessionOptions,
-  type VoiceQuestionObservation,
-} from "#src/voice-assistant/session.ts";
 import { fakeLocalVoiceModels } from "#src/voice-assistant/test-helpers.ts";
 import type {
   StartedVoiceExplore,
   VoiceExploreCompletion,
 } from "#src/voice-assistant/explore-adapter.ts";
 
+const spendMocks = vi.hoisted(() => ({
+  reserveExploreAudio: vi.fn(),
+  settleExploreAudio: vi.fn(),
+  releaseExploreAudio: vi.fn(),
+}));
+
+vi.mock("#src/explore/spending/ledger.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  reserveExploreAudio: spendMocks.reserveExploreAudio,
+  settleExploreAudio: spendMocks.settleExploreAudio,
+  releaseExploreAudio: spendMocks.releaseExploreAudio,
+}));
+
+const { ExploreBudgetError } = await import("#src/explore/spending/ledger.ts");
+const { ScoutVoiceSession } = await import("#src/voice-assistant/session.ts");
+import type {
+  ScoutVoiceSessionOptions,
+  VoiceQuestionObservation,
+} from "#src/voice-assistant/session.ts";
+
 const CONVERSATION_ID = "11111111-1111-4111-8111-111111111111";
+const RUN_ID = "22222222-2222-4222-8222-222222222222";
+const SPEAKER_ID = "100000000000000010";
+const FIRST_SPEAKER_ID = "100000000000000011";
+const SECOND_SPEAKER_ID = "100000000000000012";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  spendMocks.reserveExploreAudio.mockImplementation(
+    (input: { model: string; audioMs: number }) =>
+      Promise.resolve({
+        id: `hold-${input.model}`,
+        model: input.model,
+        amount: 1,
+      }),
+  );
+  spendMocks.settleExploreAudio.mockResolvedValue(undefined);
+  spendMocks.releaseExploreAudio.mockResolvedValue(undefined);
+});
 
 function answer(content: string) {
   return ExploreMessageSchema.parse({
@@ -41,7 +74,7 @@ function completed(content: string, spokenContent = content) {
   });
 }
 
-function turn(userId = "speaker", followUp = false) {
+function turn(userId = SPEAKER_ID, followUp = false) {
   return {
     userId,
     pcm16k: new Float32Array(160),
@@ -78,7 +111,7 @@ function retryAudioHarness() {
 }
 
 type Harness = {
-  session: ScoutVoiceSession;
+  session: InstanceType<typeof ScoutVoiceSession>;
   spoken: string[];
   starts: Parameters<
     NonNullable<ScoutVoiceSessionOptions["startExplore"]>
@@ -131,6 +164,7 @@ function harness(
     startExplore: (request) => {
       starts.push(request);
       return Promise.resolve({
+        runId: RUN_ID,
         conversationId: request.conversationId ?? CONVERSATION_ID,
         completion: (input.completion ?? (() => completed("Saved answer")))(),
       });
@@ -181,9 +215,9 @@ describe("ScoutVoiceSession Explore adapter", () => {
         "second follow up",
       ],
     });
-    await h.session.handleCompletedTurn(turn("speaker"));
-    await h.session.handleCompletedTurn(turn("speaker", true));
-    await h.session.handleCompletedTurn(turn("speaker", true));
+    await h.session.handleCompletedTurn(turn(SPEAKER_ID));
+    await h.session.handleCompletedTurn(turn(SPEAKER_ID, true));
+    await h.session.handleCompletedTurn(turn(SPEAKER_ID, true));
 
     expect(h.starts).toHaveLength(3);
     expect(h.starts[0]?.conversationId).toBeNull();
@@ -203,12 +237,12 @@ describe("ScoutVoiceSession Explore adapter", () => {
     expect(h.spoken).toEqual(["I'm checking that now."]);
 
     deferred.resolve(await completed("The final saved answer"));
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(h.spoken).toEqual([
-      "I'm checking that now.",
-      "The final saved answer",
-    ]);
+    await vi.waitFor(() => {
+      expect(h.spoken).toEqual([
+        "I'm checking that now.",
+        "The final saved answer",
+      ]);
+    });
   });
 
   test("acknowledges while remote Explore setup is still pending", async () => {
@@ -225,13 +259,12 @@ describe("ScoutVoiceSession Explore adapter", () => {
       conversationId: CONVERSATION_ID,
       completion: completed("Answer after remote setup"),
     });
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(h.spoken).toEqual([
-      "I'm checking that now.",
-      "Answer after remote setup",
-    ]);
+    await vi.waitFor(() => {
+      expect(h.spoken).toEqual([
+        "I'm checking that now.",
+        "Answer after remote setup",
+      ]);
+    });
   });
 
   test("records a same-speaker rejection as busy instead of answered", async () => {
@@ -281,13 +314,12 @@ describe("ScoutVoiceSession Explore adapter", () => {
     await h.session.handleCompletedTurn(turn());
 
     deferred.resolve({ outcome: "failed", answer: null });
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(h.spoken).toEqual([
-      "I'm checking that now.",
-      "I couldn't finish that question. Please try again.",
-    ]);
+    await vi.waitFor(() => {
+      expect(h.spoken).toEqual([
+        "I'm checking that now.",
+        "I couldn't finish that question. Please try again.",
+      ]);
+    });
   });
 
   test("serializes replies from different speakers onto one connection", async () => {
@@ -317,11 +349,11 @@ describe("ScoutVoiceSession Explore adapter", () => {
       },
     });
 
-    const first = h.session.handleCompletedTurn(turn("first-speaker"));
+    const first = h.session.handleCompletedTurn(turn(FIRST_SPEAKER_ID));
     await firstSinkCreated.promise;
     expect(created).toBe(1);
 
-    const second = h.session.handleCompletedTurn(turn("second-speaker"));
+    const second = h.session.handleCompletedTurn(turn(SECOND_SPEAKER_ID));
     await Promise.resolve();
     await Promise.resolve();
     expect(created).toBe(1);
@@ -441,5 +473,141 @@ describe("ScoutVoiceSession failure handling", () => {
 
     expect(h.starts).toHaveLength(1);
     expect(h.spoken).toEqual(["I'm checking that now."]);
+  });
+});
+
+describe("ScoutVoiceSession spend guarding", () => {
+  test("holds and settles STT and TTS against the speaker's Explore spend allowance", async () => {
+    const h = harness({
+      completion: () => completed("Full answer", "Short spoken answer"),
+    });
+    await h.session.handleCompletedTurn(turn(SPEAKER_ID));
+
+    expect(spendMocks.reserveExploreAudio).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ownerId: SPEAKER_ID,
+        model: "gpt-4o-transcribe",
+        audioMs: 10,
+      }),
+    );
+    expect(spendMocks.reserveExploreAudio).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ownerId: SPEAKER_ID,
+        model: "gpt-4o-mini-tts",
+        audioMs: "Short spoken answer".length * 100,
+      }),
+    );
+    expect(spendMocks.settleExploreAudio).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "gpt-4o-transcribe" }),
+      expect.objectContaining({ audioMs: 10 }),
+    );
+    expect(spendMocks.settleExploreAudio).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "gpt-4o-mini-tts" }),
+      { audioMs: 2 / 48, runId: RUN_ID },
+    );
+  });
+
+  test("refuses STT before calling OpenAI when spend budget is exhausted", async () => {
+    const { retry, delivered, createAssistantAudio } = retryAudioHarness();
+    const transcribe = vi.fn(() => Promise.resolve("hey scout who wins"));
+    spendMocks.reserveExploreAudio.mockRejectedValueOnce(
+      new ExploreBudgetError(),
+    );
+    const h = harness({
+      createAssistantAudio,
+      overrides: {
+        feedbackClips: { retry, prompt: new Uint8Array() },
+        transcribe,
+      },
+    });
+
+    await h.session.handleCompletedTurn(turn(SPEAKER_ID));
+
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(h.starts).toHaveLength(0);
+    expect(delivered).toEqual([[7, 8]]);
+    expect(h.observations[0]?.outcome).toBe("error");
+    expect(spendMocks.releaseExploreAudio).not.toHaveBeenCalled();
+    expect(spendMocks.settleExploreAudio).not.toHaveBeenCalled();
+  });
+
+  test("refuses TTS before calling OpenAI when spend budget is exhausted and releases the speaker", async () => {
+    const { retry, delivered, createAssistantAudio } = retryAudioHarness();
+    const synthesize = vi.fn(() => Promise.resolve(new Uint8Array([1, 0])));
+    spendMocks.reserveExploreAudio.mockImplementation(
+      (input: { model: string }) =>
+        input.model === "gpt-4o-mini-tts"
+          ? Promise.reject(new ExploreBudgetError())
+          : Promise.resolve({ id: "hold-stt", model: input.model, amount: 1 }),
+    );
+    const h = harness({
+      transcripts: ["hey scout first", "hey scout second"],
+      createAssistantAudio,
+      overrides: {
+        feedbackClips: { retry, prompt: new Uint8Array() },
+        synthesize,
+      },
+    });
+
+    await h.session.handleCompletedTurn(turn(SPEAKER_ID));
+
+    expect(synthesize).not.toHaveBeenCalled();
+    expect(delivered).toEqual([[7, 8]]);
+    expect(h.observations[0]?.outcome).toBe("error");
+
+    // Speaker must be released so a follow-up turn is not treated as busy.
+    spendMocks.reserveExploreAudio.mockImplementation(
+      (input: { model: string }) =>
+        Promise.resolve({
+          id: `hold-${input.model}`,
+          model: input.model,
+          amount: 1,
+        }),
+    );
+    await h.session.handleCompletedTurn(turn(SPEAKER_ID));
+    expect(h.starts).toHaveLength(2);
+    expect(synthesize).toHaveBeenCalledTimes(1);
+  });
+
+  test("releases STT and TTS holds on provider failures without settling", async () => {
+    const { retry, createAssistantAudio } = retryAudioHarness();
+    const sttFail = harness({
+      createAssistantAudio,
+      overrides: {
+        feedbackClips: { retry, prompt: new Uint8Array() },
+        transcribe: () => Promise.reject(new Error("stt failed")),
+      },
+    });
+    await sttFail.session.handleCompletedTurn(turn(SPEAKER_ID));
+    expect(spendMocks.releaseExploreAudio).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "gpt-4o-transcribe" }),
+    );
+    expect(spendMocks.settleExploreAudio).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    spendMocks.reserveExploreAudio.mockImplementation(
+      (input: { model: string }) =>
+        Promise.resolve({
+          id: `hold-${input.model}`,
+          model: input.model,
+          amount: 1,
+        }),
+    );
+    const ttsFail = harness({
+      createAssistantAudio,
+      overrides: {
+        feedbackClips: { retry, prompt: new Uint8Array() },
+        synthesize: () => Promise.reject(new Error("tts failed")),
+      },
+    });
+    await ttsFail.session.handleCompletedTurn(turn(SPEAKER_ID));
+    expect(spendMocks.releaseExploreAudio).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "gpt-4o-mini-tts" }),
+    );
+    expect(spendMocks.settleExploreAudio).toHaveBeenCalledTimes(1);
+    expect(spendMocks.settleExploreAudio).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "gpt-4o-transcribe" }),
+      expect.anything(),
+    );
   });
 });
