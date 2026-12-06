@@ -1,10 +1,10 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { getStylePromptContext } from "@shepherdjerred/glitter-context";
+import { getStylePromptContext } from "../../../../packages/glitter-context/src/index.ts";
 import {
   generateValidatedObject,
   requireCredentialsFor,
-} from "@shepherdjerred/llm-runtime";
+} from "../../../../packages/llm-runtime/src/index.ts";
 import {
   BRIDGE_MODEL_ID,
   createGlitterLlmRuntime,

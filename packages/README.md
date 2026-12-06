@@ -86,7 +86,6 @@ hold only scoped invariants that agents must keep in context.
 | [code-review](code-review/)                       | Provider-neutral PR review-signal library (Codex, Greptile) behind the CI gate |
 | [eslint-config](eslint-config/)                   | Shared ESLint flat config used by every package                                |
 | [glitter-context](glitter-context/)               | Typed friend-group context data (people, lore, style cards)                    |
-| [iw4x-glitter-bots](iw4x-glitter-bots/)           | IW4x Bot Warfare Glitter Boys personality generator and live LLM RCon bridge   |
 | [home-assistant](home-assistant/)                 | Type-safe Home Assistant client + schema codegen                               |
 | [llm-models](llm-models/)                         | Language-neutral LLM model catalog (JSON + schema) with upstream pricing sync  |
 | [llm-observability](llm-observability/)           | LLM tracing/metrics: OTel wrappers + S3 span-body archive                      |

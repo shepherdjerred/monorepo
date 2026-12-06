@@ -1,5 +1,5 @@
-import { listStyleCardNames } from "@shepherdjerred/glitter-context";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
+import { listStyleCardNames } from "../../../../packages/glitter-context/src/index.ts";
 import {
   BRIDGE_MODEL_ID,
   buildBotReplyPrompt,
