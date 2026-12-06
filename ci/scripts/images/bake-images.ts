@@ -23,7 +23,6 @@ import {
   parseImageSelection,
 } from "../migration-core.ts";
 import {
-  CANONICAL_IMAGE_TARGETS,
   imageIdentity,
   unbuiltImageOriginals,
   type QualifiedImageInventory,
@@ -49,11 +48,14 @@ import {
   lastSuccessfulImageReleaseCommit,
   readRetainableImages,
 } from "./live-version-catalog.ts";
-import { includeMissingQualifiedImages } from "../selectors/select-image-targets-pins.ts";
 import {
   writeFallbackReport,
   type TextWriter,
 } from "./image-selection-report.ts";
+import {
+  pruneSelectedTargets,
+  publicationTargets,
+} from "./prune-unaffected-targets.ts";
 
 const registry = "docker.io/shepherdjerred";
 const selectionReport = "image-selection-report.json";
@@ -115,6 +117,8 @@ export async function selectedTargets(
     readonly affected: boolean;
     readonly push: boolean;
     readonly environment?: Readonly<Record<string, string | undefined>>;
+    readonly originals?: QualifiedImageInventory;
+    readonly owners?: PublicationOwners;
   },
   commit: string,
   executor: CommandExecutor = execute,
@@ -156,21 +160,11 @@ export async function selectedTargets(
       fallbackReason: "image selector failed",
     };
   }
-  return parseImageSelection(selection.stdout);
-}
-
-/** Push only recipes whose catalog owners admit new builds. */
-export function publicationTargets(
-  selected: readonly string[],
-  originals: QualifiedImageInventory,
-  owners: PublicationOwners,
-): string[] {
-  const eligible = CANONICAL_IMAGE_TARGETS.filter((name) =>
-    owners.imageActive(name),
+  return pruneSelectedTargets(
+    parseImageSelection(selection.stdout),
+    { ...options, base, commit },
+    executor,
   );
-  return expandTargets(
-    includeMissingQualifiedImages(selected, originals, eligible),
-  ).filter((name) => owners.imageActive(name));
 }
 
 export async function manifestDigest(
@@ -447,7 +441,15 @@ async function main(): Promise<void> {
   const originals = options.push
     ? await readRetainableImages(undefined, undefined, owners)
     : undefined;
-  const selection = await selectedTargets(options, commit, execute);
+  const selection = await selectedTargets(
+    {
+      ...options,
+      owners,
+      ...(originals === undefined ? {} : { originals }),
+    },
+    commit,
+    execute,
+  );
   const bakeTargets =
     originals === undefined
       ? expandTargets(selection.targets)

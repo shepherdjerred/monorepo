@@ -574,7 +574,6 @@ COPY --parents \
   packages/s3-signed-request \
   packages/llm-runtime \
   packages/scout-for-lol/packages/domain \
-  packages/scout-for-lol/packages/data \
   packages/scout-for-lol/packages/temporal \
   packages/ops-model \
   packages/ops-clients \

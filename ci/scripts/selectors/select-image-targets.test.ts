@@ -340,6 +340,7 @@ describe("selectImageTargets", () => {
     for (const path of [
       "docker-bake.json",
       "ci/scripts/images/bake-images.ts",
+      "ci/scripts/images/prune-unaffected-targets.ts",
       "ci/scripts/images/image-targets.ts",
       "ci/scripts/images/live-version-catalog.ts",
       "ci/scripts/migration-core.ts",
