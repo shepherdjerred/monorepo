@@ -67,6 +67,20 @@ export async function qualifyDeliveryBuilds() {
   );
 }
 
+/** Delivery owns the durable queue and atomically retries each target. */
+export async function reconcileQualifiedReferences() {
+  return await deliveryRequest(
+    "qualification/reconcile-references",
+    z
+      .object({
+        processed: z.number().int().nonnegative(),
+        waiting: z.number().int().nonnegative(),
+      })
+      .strict(),
+    {},
+  );
+}
+
 type TemporalClient = Awaited<ReturnType<typeof createTemporalClient>>;
 
 /** The Workflow type behind each executor identity a deployment may have. */

@@ -2468,10 +2468,6 @@
       "clones": 4,
       "tokens": 708
     },
-    "packages/temporal/src/workflows/delivery.ts|packages/temporal/src/workflows/replay-fixtures/delivery-dispatch-before-replication.ts": {
-      "clones": 1,
-      "tokens": 92
-    },
     "packages/temporal/src/workflows/media/cleanup.ts|packages/temporal/src/workflows/media/fixtures/cleanup-before-input.ts": {
       "clones": 2,
       "tokens": 364
