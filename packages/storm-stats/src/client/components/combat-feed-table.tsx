@@ -1,4 +1,4 @@
-import type { CombatFeedRow } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { CombatFeedRow } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import {
   formatCombatKind,
   formatDateTime,

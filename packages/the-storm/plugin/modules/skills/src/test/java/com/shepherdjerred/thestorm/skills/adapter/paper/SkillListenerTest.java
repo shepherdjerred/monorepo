@@ -19,6 +19,7 @@ import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import java.nio.file.Path;
 import java.time.InstantSource;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -75,7 +76,7 @@ final class SkillListenerTest {
         new SkillListener(
             context,
             levels,
-            new SkillsConfig(10, 60),
+            SkillsConfig.defaults(),
             new SkillListener.Hooks(sealed, levelUps::add));
   }
 
@@ -131,7 +132,17 @@ final class SkillListenerTest {
     }
 
     @Override
+    public CompletableFuture<Map<UUID, SkillProgress>> progressForAll(Collection<UUID> playerIds) {
+      return CompletableFuture.completedFuture(Map.of());
+    }
+
+    @Override
     public CompletableFuture<List<RankedSkillPlayer>> top(int limit) {
+      return CompletableFuture.completedFuture(List.of());
+    }
+
+    @Override
+    public CompletableFuture<List<RankedSkillPlayer>> topBySkill(Skill skill, int limit) {
       return CompletableFuture.completedFuture(List.of());
     }
 
