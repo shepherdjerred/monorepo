@@ -221,17 +221,26 @@ describe("Streambot voice Decisions wire contract and closed intents", () => {
     expect(request?.url).toBe("https://api.openai.com/v1/decisions");
     expect(request?.method).toBe("POST");
     expect(request?.authorization).toBe("Bearer sk-streambot-voice-test");
+    expect(request?.body).not.toHaveProperty("system");
     expect(request?.body).toMatchObject({
       model: "gpt-6-luna",
       prompt_cache_key: "streambot:voice-intent:v1",
-      system: [
+      input: [
         {
-          type: "input_text",
-          text: STATIC_VOICE_ROUTER_SYSTEM_PROMPT,
-          prompt_cache_breakpoint: true,
+          role: "developer",
+          content: [
+            {
+              type: "input_text",
+              text: STATIC_VOICE_ROUTER_SYSTEM_PROMPT,
+              prompt_cache_breakpoint: { mode: "explicit" },
+            },
+          ],
+        },
+        {
+          role: "user",
+          content: "pause",
         },
       ],
-      input: "pause",
       questions: [
         {
           type: "choice",

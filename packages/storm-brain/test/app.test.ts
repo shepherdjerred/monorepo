@@ -6,7 +6,10 @@ import type { BrainConfig } from "#src/config.ts";
 import { createBrainMetrics } from "#src/metrics.ts";
 import { ClassifyResponseSchema, OffenseSchema } from "#src/schemas.ts";
 import type { AggregateLlmUsage } from "@shepherdjerred/llm-runtime";
-import { CapturedDecisionWireSchema, triageRequestBody } from "./fixtures.ts";
+import {
+  parsePromptCachedDecisionWire,
+  triageRequestBody,
+} from "./fixtures.ts";
 
 const TOKEN = "test-bearer-token-that-is-long-enough";
 
@@ -427,11 +430,11 @@ describe("storm-brain classify decisions", () => {
     expect(cleanPayload.costMicros).toBe(2100);
 
     expect(calls[0]?.url).toBe("https://api.openai.com/v1/decisions");
-    const wire = CapturedDecisionWireSchema.parse(calls[0]?.body);
-    expect(wire.model).toBe("gpt-6-luna");
-    expect(wire.prompt_cache_key).toBe("storm-brain:classify:v1");
-    expect(wire.system[0]?.prompt_cache_breakpoint).toBe(true);
-    expect(String(wire.input)).toContain("Alice");
+    const wire = parsePromptCachedDecisionWire(
+      calls[0]?.body,
+      "storm-brain:classify:v1",
+    );
+    expect(String(wire.input[1]?.content)).toContain("Alice");
     expect(wire.questions).toHaveLength(1);
     expect(wire.questions[0]?.name).toBe("offense");
     expect(wire.questions[0]?.choices.map((choice) => choice.value)).toEqual([

@@ -378,24 +378,32 @@ function createDefaultContextualSender(
       model: decisionsModel,
       workload: "moderate",
       promptCacheKey: "storm-brain:moderate:v1",
-      system: [
-        {
-          type: "input_text",
-          text: CONTEXTUAL_MODERATION_SYSTEM_PROMPT,
-          prompt_cache_breakpoint: true,
-        },
-      ],
       input: [
         {
-          type: "input_json",
-          data: {
-            surface: request.surface,
-            audience: request.audience,
-            authorId: request.authorId,
-            authorName: request.authorName,
-            text: request.text,
-            context: request.context,
-          },
+          role: "developer",
+          content: [
+            {
+              type: "input_text",
+              text: CONTEXTUAL_MODERATION_SYSTEM_PROMPT,
+              prompt_cache_breakpoint: { mode: "explicit" },
+            },
+          ],
+        },
+        {
+          role: "user",
+          content: [
+            {
+              type: "input_json",
+              data: {
+                surface: request.surface,
+                audience: request.audience,
+                authorId: request.authorId,
+                authorName: request.authorName,
+                text: request.text,
+                context: request.context,
+              },
+            },
+          ],
         },
       ],
       questions: MODERATION_DECISION_QUESTIONS,

@@ -1,28 +1,33 @@
 import { z } from "zod";
 
+export type DecisionPromptCacheBreakpoint = {
+  readonly mode: "explicit";
+};
+const DecisionPromptCacheBreakpointObjectSchema = z.strictObject({
+  mode: z.literal("explicit"),
+});
+export const DecisionPromptCacheBreakpointSchema: z.ZodType<DecisionPromptCacheBreakpoint> =
+  DecisionPromptCacheBreakpointObjectSchema;
+
 export type DecisionTextBlock = {
   readonly type: "input_text";
   readonly text: string;
-  readonly prompt_cache_breakpoint?: boolean | undefined;
+  readonly prompt_cache_breakpoint?: DecisionPromptCacheBreakpoint | undefined;
 };
 const DecisionTextBlockObjectSchema = z.strictObject({
   type: z.literal("input_text"),
   text: z.string(),
-  prompt_cache_breakpoint: z.boolean().optional(),
+  prompt_cache_breakpoint: DecisionPromptCacheBreakpointObjectSchema.optional(),
 });
 export const DecisionTextBlockSchema: z.ZodType<DecisionTextBlock> =
   DecisionTextBlockObjectSchema;
-
-export type DecisionSystemBlock = DecisionTextBlock;
-export const DecisionSystemBlockSchema: z.ZodType<DecisionSystemBlock> =
-  DecisionTextBlockSchema;
 
 export type DecisionJsonBlock = {
   readonly type: "input_json";
   readonly data:
     | Readonly<Record<string, unknown>>
     | readonly Readonly<Record<string, unknown>>[];
-  readonly prompt_cache_breakpoint?: boolean | undefined;
+  readonly prompt_cache_breakpoint?: DecisionPromptCacheBreakpoint | undefined;
 };
 const DecisionJsonBlockObjectSchema = z.strictObject({
   type: z.literal("input_json"),
@@ -30,7 +35,7 @@ const DecisionJsonBlockObjectSchema = z.strictObject({
     z.record(z.string(), z.unknown()),
     z.array(z.record(z.string(), z.unknown())).readonly(),
   ]),
-  prompt_cache_breakpoint: z.boolean().optional(),
+  prompt_cache_breakpoint: DecisionPromptCacheBreakpointObjectSchema.optional(),
 });
 export const DecisionJsonBlockSchema: z.ZodType<DecisionJsonBlock> =
   DecisionJsonBlockObjectSchema;
@@ -39,13 +44,13 @@ export type DecisionImageBlock = {
   readonly type: "input_image";
   readonly image_url: string;
   readonly detail?: "low" | "high" | "auto" | undefined;
-  readonly prompt_cache_breakpoint?: boolean | undefined;
+  readonly prompt_cache_breakpoint?: DecisionPromptCacheBreakpoint | undefined;
 };
 const DecisionImageBlockObjectSchema = z.strictObject({
   type: z.literal("input_image"),
   image_url: z.string().min(1),
   detail: z.enum(["low", "high", "auto"]).optional(),
-  prompt_cache_breakpoint: z.boolean().optional(),
+  prompt_cache_breakpoint: DecisionPromptCacheBreakpointObjectSchema.optional(),
 });
 export const DecisionImageBlockSchema: z.ZodType<DecisionImageBlock> =
   DecisionImageBlockObjectSchema;
@@ -68,7 +73,6 @@ export const DecisionQuestionInputPartSchema: z.ZodType<DecisionQuestionInputPar
 export type DecisionConversationItem = {
   readonly role: "user" | "assistant" | "developer";
   readonly content: string | readonly DecisionInputBlock[];
-  readonly prompt_cache_breakpoint?: boolean | undefined;
 };
 export const DecisionConversationItemSchema: z.ZodType<DecisionConversationItem> =
   z.strictObject({
@@ -77,7 +81,6 @@ export const DecisionConversationItemSchema: z.ZodType<DecisionConversationItem>
       z.string(),
       z.array(DecisionInputBlockSchema).min(1).readonly(),
     ]),
-    prompt_cache_breakpoint: z.boolean().optional(),
   });
 
 export type DecisionInput =
@@ -194,7 +197,6 @@ function hasUniqueQuestionNames(
 export type DecisionRequest = {
   readonly model: string;
   readonly workload: string;
-  readonly system?: string | readonly DecisionSystemBlock[] | undefined;
   readonly input: DecisionInput;
   readonly questions: readonly DecisionQuestion[];
   readonly promptCacheKey?: string | undefined;
@@ -206,9 +208,6 @@ export const DecisionRequestSchema: z.ZodType<DecisionRequest> = z.strictObject(
   {
     model: z.string().min(1),
     workload: z.string().min(1),
-    system: z
-      .union([z.string(), z.array(DecisionSystemBlockSchema).min(1).readonly()])
-      .optional(),
     input: DecisionInputSchema,
     questions: z
       .array(DecisionQuestionSchema)

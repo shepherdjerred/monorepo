@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/bun";
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
 import { PlaybackCommandService } from "@shepherdjerred/streambot/commands/playback-command-service.ts";
 import type { PlaybackCommandServiceDeps } from "@shepherdjerred/streambot/commands/playback-command-types.ts";
@@ -263,6 +264,7 @@ export class VoiceAssistantSession {
               }
               turn.attempt.cloudOutcome("error");
               turn.attempt.finish("error", error);
+              Sentry.captureException(error);
               log.warn("voice command transaction failed", {
                 error: getErrorMessage(error),
                 captureId: turn.attempt.captureId,

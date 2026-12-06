@@ -406,7 +406,6 @@ afterEach(() => {
 const WirePayloadCheckSchema = z
   .object({
     model: z.string(),
-    system: z.unknown().optional(),
     input: z.unknown(),
     questions: z.array(z.unknown()),
     prompt_cache_key: z.string().optional(),
@@ -495,14 +494,17 @@ describe("runtime.decide answers and wire contract", () => {
     const request: DecisionRequest = {
       model: "gpt-6-luna",
       workload: "birmel.routing.decision",
-      system: [
-        {
-          type: "input_text",
-          text: "Evaluate the incoming Discord turn.",
-          prompt_cache_breakpoint: true,
-        },
-      ],
       input: [
+        {
+          role: "developer",
+          content: [
+            {
+              type: "input_text",
+              text: "Evaluate the incoming Discord turn.",
+              prompt_cache_breakpoint: { mode: "explicit" },
+            },
+          ],
+        },
         {
           role: "user",
           content: [
@@ -510,7 +512,7 @@ describe("runtime.decide answers and wire contract", () => {
             {
               type: "input_json",
               data: { channel: "ops", mentionsBot: true },
-              prompt_cache_breakpoint: true,
+              prompt_cache_breakpoint: { mode: "explicit" },
             },
             {
               type: "input_image",
@@ -563,6 +565,7 @@ describe("runtime.decide answers and wire contract", () => {
     const parsedWireBody = WirePayloadCheckSchema.parse(
       JSON.parse(seenRawBody),
     );
+    expect(Object.hasOwn(parsedWireBody, "system")).toBe(false);
     expect(parsedWireBody.model).toBe("gpt-6-luna");
     expect(parsedWireBody.prompt_cache_key).toBe("birmel:routing:v1");
     expect(parsedWireBody.prompt_cache_options).toEqual({
@@ -774,13 +777,21 @@ describe("runtime.decide OpenTelemetry and SeaweedFS archiving", () => {
         await runtime.decide({
           model: "gpt-6-luna",
           workload: "birmel.moderation.gate",
-          system: "Judge message safety carefully.",
           input: [
             {
-              type: "input_json",
-              data: [
-                { author: "alice", text: "hello world" },
-                { author: "bob", text: "all clear" },
+              role: "developer",
+              content: "Judge message safety carefully.",
+            },
+            {
+              role: "user",
+              content: [
+                {
+                  type: "input_json",
+                  data: [
+                    { author: "alice", text: "hello world" },
+                    { author: "bob", text: "all clear" },
+                  ],
+                },
               ],
             },
           ],
@@ -912,7 +923,58 @@ describe("runtime.decide validation and error handling", () => {
       }),
     ).toThrow("unique");
   });
+});
 
+describe("runtime.decide wire-contract rejections", () => {
+  test("rejects unsupported top-level system and invalid prompt_cache_breakpoint forms", () => {
+    expect(
+      DecisionRequestSchema.safeParse({
+        model: "gpt-6-luna",
+        workload: "test.top-level-system",
+        system: "Not supported by /v1/decisions",
+        input: "hello",
+        questions: [{ type: "predicate", instructions: "ok?" }],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      DecisionRequestSchema.safeParse({
+        model: "gpt-6-luna",
+        workload: "test.bool-breakpoint",
+        input: [
+          {
+            role: "developer",
+            content: [
+              {
+                type: "input_text",
+                text: "Instructions",
+                prompt_cache_breakpoint: true,
+              },
+            ],
+          },
+        ],
+        questions: [{ type: "predicate", instructions: "ok?" }],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      DecisionRequestSchema.safeParse({
+        model: "gpt-6-luna",
+        workload: "test.message-breakpoint",
+        input: [
+          {
+            role: "developer",
+            content: "Instructions",
+            prompt_cache_breakpoint: { mode: "explicit" },
+          },
+        ],
+        questions: [{ type: "predicate", instructions: "ok?" }],
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("runtime.decide error handling", () => {
   test("records failure metrics/logs and throws sanitized DecisionApiError on HTTP, transport, parse, and abort failures", async () => {
     const register = new Registry();
     const logs: LlmRuntimeLogRecord[] = [];
