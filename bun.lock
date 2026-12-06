@@ -2821,6 +2821,7 @@
         "@scout-for-lol/data": "workspace:*",
         "@scout-for-lol/temporal": "workspace:*",
         "@sentry/bun": "^11.18.0",
+        "@shepherdjerred/analytics": "workspace:*",
         "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/code-review": "workspace:*",
         "@shepherdjerred/config": "workspace:*",

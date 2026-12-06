@@ -578,6 +578,7 @@ COPY --parents \
   packages/scout-for-lol/packages/temporal \
   packages/ops-model \
   packages/ops-clients \
+  packages/analytics/src/shared \
   packages/incidents/src/shared \
   packages/console-server/src \
   packages/mail/src/sender \

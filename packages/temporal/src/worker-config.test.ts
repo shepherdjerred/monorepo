@@ -279,6 +279,8 @@ describe("Ops activity isolation", () => {
     );
     expect(activityNamesFor("infra")).toContain("collectOpsKubernetes");
     expect(activityNamesFor("infra")).toContain("syncLlmArchiveIndex");
+    expect(activityNamesFor("infra")).toContain("syncAnalyticsPinterest");
+    expect(activityNamesFor("infra")).toContain("runAnalyticsMaintenance");
   });
 });
 

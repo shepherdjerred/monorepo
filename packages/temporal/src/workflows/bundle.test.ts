@@ -24,6 +24,8 @@ describe("workflow bundle", () => {
       "runTrackerAttachmentCleanup",
       "runSeaweedfsLifecycleEnforcer",
       "runArtifactsCleanup",
+      "runAnalyticsMaintenanceWorkflow",
+      "runAnalyticsPinterestSyncWorkflow",
       "agentChatWorkflow",
       "agentChatTurnReceiptWorkflow",
       "agentChatCatalogWorkflow",

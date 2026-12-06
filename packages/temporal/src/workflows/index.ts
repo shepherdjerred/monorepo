@@ -419,6 +419,11 @@ export const {
   deliveryPlatformRecoveryWorkflow,
   deliveryHandoffWorkflow,
 } = { ...delivery };
+import * as analyticsWorkflows from "./infra/analytics.ts";
+export const {
+  runAnalyticsPinterestSyncWorkflow,
+  runAnalyticsMaintenanceWorkflow,
+} = { ...analyticsWorkflows };
 import { reconcileStreambotPlaybackWorkflow as reconcileStreambot } from "./streambot/streambot.ts";
 export const reconcileStreambotPlaybackWorkflow = () => reconcileStreambot();
 import * as mediaWorkflows from "./media/exports.ts";

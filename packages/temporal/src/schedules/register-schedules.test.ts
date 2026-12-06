@@ -324,6 +324,25 @@ test("dependency summary timeout covers every retried report phase", () => {
   );
 });
 
+test("Analytics schedules run daily in UTC on the shared Workflow queue", () => {
+  expect(findScheduleById("analytics-maintenance")).toMatchObject({
+    workflowType: "runAnalyticsMaintenanceWorkflow",
+    args: [],
+    timing: { kind: "cron", expression: "30 8 * * *", timezone: "UTC" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "20 minutes",
+  });
+  expect(findScheduleById("analytics-pinterest-sync")).toMatchObject({
+    workflowType: "runAnalyticsPinterestSyncWorkflow",
+    args: [],
+    timing: { kind: "cron", expression: "0 9 * * *", timezone: "UTC" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "40 minutes",
+  });
+});
+
 test("Feeds refresh runs every 30 minutes on the shared Workflow queue", () => {
   const schedule = findScheduleById("feeds-refresh");
   expect(schedule.workflowType).toBe("runFeedsRefreshWorkflow");
@@ -651,6 +670,10 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runDnsAudit",
   "runPqKeyExchangeProbe",
   "runDdnsSyncWorkflow",
+  // One bounded internal maintenance Activity on the infra queue.
+  "runAnalyticsMaintenanceWorkflow",
+  // One bounded Pinterest Ads v5 sync Activity on the infra queue.
+  "runAnalyticsPinterestSyncWorkflow",
   "runGitBackupWorkflow",
   "runHomelabAuditWorkflow",
   "agentTaskWorkflow",
