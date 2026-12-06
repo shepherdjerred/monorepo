@@ -505,13 +505,53 @@ describe("gcx passthrough", () => {
     expect(invocation?.env["GRAFANA_TOKEN"]).toBe("fake-grafana");
   });
 
-  test("an explicit context keeps its own server", () => {
-    const invocation = buildPassthroughInvocation(
-      "grafana",
-      ["--context", "other", "datasources", "list"],
-      {},
+  test("forwards canonical GRAFANA_URL to GRAFANA_SERVER across all gcx commands", () => {
+    for (const command of ["grafana", "prom", "loki", "tempo"] as const) {
+      const invocation = buildPassthroughInvocation(command, ["query", "up"], {
+        GRAFANA_URL:
+          "  http://prometheus-grafana.prometheus.svc.cluster.local  ",
+        GRAFANA_API_KEY: "fake-grafana",
+      });
+      expect(invocation?.env["GRAFANA_SERVER"]).toBe(
+        "http://prometheus-grafana.prometheus.svc.cluster.local",
+      );
+      expect(invocation?.env["GRAFANA_TOKEN"]).toBe("fake-grafana");
+      expect(invocation?.env["GRAFANA_ORG_ID"]).toBe("1");
+    }
+  });
+
+  test("falls back to the tailnet default when GRAFANA_URL is blank", () => {
+    for (const blank of ["", "   \t\n  "]) {
+      const invocation = buildPassthroughInvocation("prom", ["query", "up"], {
+        GRAFANA_URL: blank,
+      });
+      expect(invocation?.env["GRAFANA_SERVER"]).toBe(
+        "https://grafana.tailnet-1a49.ts.net",
+      );
+    }
+  });
+
+  test("preserves an explicit GRAFANA_SERVER over GRAFANA_URL", () => {
+    const invocation = buildPassthroughInvocation("prom", ["query", "up"], {
+      GRAFANA_URL: "http://prometheus-grafana.prometheus.svc.cluster.local",
+      GRAFANA_SERVER: "https://explicit.grafana.example",
+    });
+    expect(invocation?.env["GRAFANA_SERVER"]).toBe(
+      "https://explicit.grafana.example",
     );
-    expect(invocation?.env["GRAFANA_SERVER"]).toBeUndefined();
+  });
+
+  test("an explicit context keeps its own server even when GRAFANA_URL is set", () => {
+    for (const args of [
+      ["--context", "other", "datasources", "list"],
+      ["--context=other", "datasources", "list"],
+    ]) {
+      const invocation = buildPassthroughInvocation("grafana", args, {
+        GRAFANA_URL: "http://prometheus-grafana.prometheus.svc.cluster.local",
+      });
+      expect(invocation?.env["GRAFANA_SERVER"]).toBeUndefined();
+      expect(invocation?.env["GRAFANA_ORG_ID"]).toBeUndefined();
+    }
   });
 });
 
