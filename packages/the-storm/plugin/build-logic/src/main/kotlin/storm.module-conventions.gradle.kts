@@ -15,3 +15,15 @@ dependencies {
     implementation(project(":core"))
   }
 }
+
+val copyFile = layout.projectDirectory.file("src/main/resources/copy/${project.name}.yml")
+if (copyFile.asFile.exists()) {
+  val generateCopy =
+      tasks.register<GenerateCopy>("generateCopy") {
+        source.set(copyFile)
+        moduleName.set(project.name)
+        destination.set(layout.buildDirectory.dir("generated/sources/copy/java"))
+      }
+  sourceSets.main { java.srcDir(generateCopy.flatMap { it.destination }) }
+  tasks.compileJava { dependsOn(generateCopy) }
+}

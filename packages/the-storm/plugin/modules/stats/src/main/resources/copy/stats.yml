@@ -1,0 +1,22 @@
+# Player-facing copy for the stats module.
+label: "Stats"
+
+command:
+  description: "View server and player analytics"
+
+error:
+  load_failed: "Could not load player analytics."
+  no_stats: "No stats recorded for {target}."
+
+link:
+  overview_hover: "Open The Storm player analytics"
+  profile_hover: "Open {player}'s web profile"
+
+rich:
+  overview: "<white><server> — </white><brand><online> online</brand><dark_gray> · </dark_gray><gray><tracked> tracked players</gray><dark_gray> · </dark_gray><link>"
+  header_online: "<white><player></white><green> (online)</green>"
+  header_offline: "<white><player></white><dark_gray> (offline)</dark_gray>"
+  first_last_seen: "  <gray>First seen: </gray><white><first></white><gray> · Last seen: </gray><white><last></white>"
+  playtime: "  <gray>Playtime: </gray><brand><active> active</brand><gray> (<connected> connected) · </gray><white><sessions> sessions</white>"
+  survival_pvp: "  <gray>Survival PvP: </gray><white><kills>K / <deaths>D</white><gray> (K/D <kdr>) · Mob kills: </gray><white><mob_kills></white>"
+  web_profile: "  <gray>Web profile: </gray><link>"

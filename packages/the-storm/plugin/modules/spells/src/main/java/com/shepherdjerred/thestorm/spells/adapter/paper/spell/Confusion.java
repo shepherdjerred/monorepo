@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Harm;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Pairing;
 import org.bukkit.entity.Mob;
@@ -29,10 +30,10 @@ final class Confusion implements Spell {
 
   @Override
   public Result<Effect, CastProblem> prepare(Player caster) {
-    return Aim.hostiles(tools, caster, settings.radius(), "pair of monsters nearby")
+    return Aim.hostiles(tools, caster, settings.radius(), SpellsCopy.targetPairOfMonstersNearby())
         .flatMap(monsters ->
             monsters.size() < 2
-                ? Result.err(CastProblem.noTarget("pair of monsters nearby"))
+                ? Result.err(CastProblem.noTarget(SpellsCopy.targetPairOfMonstersNearby()))
                 : Result.ok(monsters))
         .map(monsters ->
             () -> {

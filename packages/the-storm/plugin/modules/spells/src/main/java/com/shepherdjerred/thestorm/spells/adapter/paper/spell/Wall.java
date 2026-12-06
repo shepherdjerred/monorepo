@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper.spell;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.adapter.paper.PaperNames;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellSettings;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Facing;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Shapes;
@@ -38,13 +39,13 @@ final class Wall implements Spell {
   public Result<Effect, CastProblem> prepare(Player caster) {
     var hit = tools.targets().blockInSight(caster, settings.range());
     if (hit.isEmpty()) {
-      return Result.err(CastProblem.noTarget("block in sight"));
+      return Result.err(CastProblem.noTarget(SpellsCopy.targetBlockInSight()));
     }
     var looked = hit.get();
     var face = looked.getHitBlockFace();
     var block = looked.getHitBlock();
     if (block == null || face == null) {
-      return Result.err(CastProblem.noTarget("block in sight"));
+      return Result.err(CastProblem.noTarget(SpellsCopy.targetBlockInSight()));
     }
     var base = Aim.pos(block.getRelative(face));
     var facing = Facing.fromYaw(Magic.at(caster).getYaw());
