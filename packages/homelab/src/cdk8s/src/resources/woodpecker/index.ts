@@ -1,6 +1,6 @@
 import type { Chart } from "cdk8s";
 import { tailnetService } from "homelab/src/platform-model.ts";
-import { Size } from "cdk8s";
+import { Duration, Size } from "cdk8s";
 import {
   Cpu,
   Deployment,
@@ -200,11 +200,21 @@ export function createWoodpeckerServer(chart: Chart) {
         readOnlyRootFilesystem: false,
       },
       volumeMounts: [{ path: "/var/lib/woodpecker", volume: stateVolume }],
+      // Explicit probe budgets prevent kubelet's 1s default timeout from killing
+      // woodpecker-server during brief CoreDNS/Postgres stalls; a mid-pipeline
+      // restart drops GitHub webhooks and causes agents to re-dispatch workflows
+      // into duplicate-PVC failures (INC-48).
       liveness: Probe.fromHttpGet("/healthz", {
         port: WOODPECKER_HTTP_PORT,
+        periodSeconds: Duration.seconds(15),
+        timeoutSeconds: Duration.seconds(5),
+        failureThreshold: 6,
       }),
       readiness: Probe.fromHttpGet("/healthz", {
         port: WOODPECKER_HTTP_PORT,
+        periodSeconds: Duration.seconds(10),
+        timeoutSeconds: Duration.seconds(5),
+        failureThreshold: 3,
       }),
       resources: {
         cpu: { request: Cpu.millis(100), limit: Cpu.millis(1000) },
