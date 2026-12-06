@@ -5,7 +5,6 @@ import {
   EndReasonSchema,
   PlatformSchema,
   type BounceCategory,
-  type EndReason,
   type Platform,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import type {
@@ -100,8 +99,20 @@ export function queryStaffNetwork(
               client_version,
               COUNT(DISTINCT player_uuid) AS players,
               COUNT(*) AS sessions,
-              SUM(interval_ping_sum_ms) AS ping_sum,
-              SUM(interval_ping_count) AS ping_count
+              SUM(
+                CASE
+                  WHEN interval_ping_count > 0 THEN interval_ping_sum_ms
+                  WHEN ping_avg_ms IS NOT NULL THEN ping_avg_ms
+                  ELSE 0
+                END
+              ) AS ping_sum,
+              SUM(
+                CASE
+                  WHEN interval_ping_count > 0 THEN interval_ping_count
+                  WHEN ping_avg_ms IS NOT NULL THEN 1
+                  ELSE 0
+                END
+              ) AS ping_count
        FROM sessions
        GROUP BY platform, client_version
        ORDER BY sessions DESC, platform ASC, client_version ASC`,
@@ -112,21 +123,14 @@ export function queryStaffNetwork(
     (acc, r) => acc + r.sessions,
     0,
   );
-  const clientVersions = versionRows.map((r) => {
-    const parsedPlatform = PlatformSchema.safeParse(r.platform);
-    const platform: Platform = parsedPlatform.success
-      ? parsedPlatform.data
-      : "java";
-    return {
-      platform,
-      clientVersion: r.client_version,
-      players: r.players,
-      sessions: r.sessions,
-      sharePercent: safePercent(r.sessions, totalVersionSessions),
-      pingAvgMs:
-        r.ping_count > 0 ? Math.round(r.ping_sum / r.ping_count) : null,
-    };
-  });
+  const clientVersions = versionRows.map((r) => ({
+    platform: PlatformSchema.parse(r.platform),
+    clientVersion: r.client_version,
+    players: r.players,
+    sessions: r.sessions,
+    sharePercent: safePercent(r.sessions, totalVersionSessions),
+    pingAvgMs: r.ping_count > 0 ? Math.round(r.ping_sum / r.ping_count) : null,
+  }));
 
   const endReasonRows = db
     .query<{ end_reason: string; sessions: number }, []>(
@@ -142,22 +146,11 @@ export function queryStaffNetwork(
     (acc, r) => acc + r.sessions,
     0,
   );
-  const endReasonMap = new Map<EndReason, number>();
-  for (const row of endReasonRows) {
-    const parsed = EndReasonSchema.safeParse(row.end_reason);
-    const key: EndReason = parsed.success ? parsed.data : "disconnect";
-    endReasonMap.set(key, (endReasonMap.get(key) ?? 0) + row.sessions);
-  }
-  const sessionEndReasons = [...endReasonMap.entries()]
-    .map(([endReason, sessions]) => ({
-      endReason,
-      sessions,
-      sharePercent: safePercent(sessions, totalEndedSessions),
-    }))
-    .sort(
-      (a, b) =>
-        b.sessions - a.sessions || a.endReason.localeCompare(b.endReason),
-    );
+  const sessionEndReasons = endReasonRows.map((row) => ({
+    endReason: EndReasonSchema.parse(row.end_reason),
+    sessions: row.sessions,
+    sharePercent: safePercent(row.sessions, totalEndedSessions),
+  }));
 
   return {
     generatedAt: nowIso,

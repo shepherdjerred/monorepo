@@ -5,7 +5,7 @@ import type {
   PunchcardCell,
   RetentionCohortRow,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { MONITOR_BOT_UUIDS_SQL_LIST } from "./hygiene.ts";
+import { MONITOR_BOT_UUIDS_SQL_LIST, filterHumanEntries } from "./hygiene.ts";
 import {
   loadAllPlayerActivityScores,
   summarizePlayerbaseGroups,
@@ -240,7 +240,9 @@ export function queryOnlineActivity(
     dailySeries180d: buildDailyActivitySeries(db, todayPacific, 180),
     punchcard: buildPunchcard(db),
     calendar730d: buildDailyActivitySeries(db, todayPacific, 730),
-    playerbaseGroups: summarizePlayerbaseGroups(activityScores.values()),
+    playerbaseGroups: summarizePlayerbaseGroups(
+      filterHumanEntries(activityScores),
+    ),
     retentionCohorts: buildRetentionCohorts(db, todayPacific),
     firstSessionEngagement: buildFirstSessionEngagement(db),
   };

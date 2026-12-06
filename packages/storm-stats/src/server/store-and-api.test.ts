@@ -1253,20 +1253,32 @@ test("hygiene: skips v2-UUID Citizens NPC ingest, purges legacy NPC rows on open
     expect(overview.kpis.totalPlayers).toBe(1);
     expect(overview.kpis.completedSessions30d).toBe(1);
     expect(overview.kpis.meanSessionMinutes30d).toBe(2);
+    expect(
+      overview.playerbaseGroups.regular +
+        overview.playerbaseGroups.active +
+        overview.playerbaseGroups.irregular +
+        overview.playerbaseGroups.inactive,
+    ).toBe(1);
 
     const activity = OnlineActivityResponseSchema.parse(
       await requestJson(publicApp, "/api/v1/activity"),
     );
     expect(activity.firstSessionEngagement.completedFirstSessions).toBe(1);
+    expect(
+      activity.playerbaseGroups.regular +
+        activity.playerbaseGroups.active +
+        activity.playerbaseGroups.irregular +
+        activity.playerbaseGroups.inactive,
+    ).toBe(1);
 
     const staffNetwork = StaffNetworkResponseSchema.parse(
       await requestJson(staffApp, "/api/staff/network"),
     );
-    expect(
-      staffNetwork.clientVersions.some(
-        (v) => v.platform === "java" && v.clientVersion === "1.21.9",
-      ),
-    ).toBe(true);
+    const via1219 = staffNetwork.clientVersions.find(
+      (v) => v.platform === "java" && v.clientVersion === "1.21.9",
+    );
+    expect(via1219).toBeDefined();
+    expect(via1219?.pingAvgMs).toBe(85);
     expect(
       staffNetwork.sessionEndReasons.some(
         (r) => r.endReason === "timeout" && r.sessions === 1,
