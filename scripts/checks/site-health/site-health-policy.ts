@@ -453,11 +453,6 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
     },
     {
       kind: "non-web",
-      hostname: "trmnl.sjer.red",
-      reason: "TRMNL e-ink display API service",
-    },
-    {
-      kind: "non-web",
       hostname: "woodpecker.sjer.red",
       reason: "Third-party Woodpecker CI UI and webhook receiver",
     },
