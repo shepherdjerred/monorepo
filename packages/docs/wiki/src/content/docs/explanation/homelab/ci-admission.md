@@ -272,10 +272,10 @@ limits. A regression in any layer becomes a failed step, not CI on torvalds.
 
 ## Why RAM scratch consumes admission capacity
 
-When its flag is on, the verify and browser lanes keep temporary files in
-bounded RAM storage. Verify also keeps its private Gradle home there. The
-checkout and reports remain on the workflow's persistent volume. Clone pods and
-service pods keep their existing storage.
+When its flag is on, the verify, OpenTofu validation and browser lanes keep
+temporary files in bounded RAM storage. Verify also keeps its private Gradle
+home there. The checkout and reports remain on the workflow's persistent volume.
+Clone pods and service pods keep their existing storage.
 
 RAM storage competes with compilers and test processes for container memory.
 Each lane's profile adds its entire storage allowance to the limit, so a full
@@ -318,7 +318,9 @@ at least daily, then snapshots it. A mutating admission policy gives each new
 workspace claim that snapshot as its data source. The clone costs constant
 time and writes nothing until the workflow changes a file. Checkout then
 moves the clone to the requested commit, writing only the files that differ.
-Each lane's own frozen install still decides its dependencies.
+Each lane's own frozen install still decides its dependencies. The snapshot
+also carries The Storm's locked Python environment, which verify's `uv run
+--locked` leaves untouched until its lockfile changes.
 
 The policy's parameter is a ConfigMap Temporal owns. Emptying it makes new
 workspaces start empty again; no workflow depends on a clone. Gate workspaces
