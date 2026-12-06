@@ -5,6 +5,19 @@
   // when its package is initialized more than once. Keep configs as explicit
   // entries below and let the browser lanes own their config validation.
   "playwright": false,
+  // Workspaces consume oxlint via `@shepherdjerred/oxlint-config` (`oxlint-run`)
+  // without listing `oxlint` directly in every workspace's devDependencies.
+  "oxlint": {
+    "config": ["oxlint.config.ts"]
+  },
+  // Astro workspaces keep untyped ESLint strictly for **/*.astro via
+  // `eslint.config.astro.ts` invoked automatically by `oxlint-run`.
+  "eslint": {
+    "config": [
+      "eslint.config.{js,cjs,mjs,ts,cts,mts}",
+      "eslint.config.astro.ts"
+    ]
+  },
   "workspaces": {
     ".": {
       "entry": ["ci/scripts/**/*.ts"],
@@ -201,6 +214,13 @@
         "eslint-import-resolver-node",
         "eslint-import-resolver-typescript-bun"
       ]
+    },
+    "packages/oxlint-config": {
+      // Loaded dynamically by specifier path from src/index.ts (`resolvePlugin`).
+      "entry": ["src/plugins/sonarjs-cognitive.ts"],
+      "project": ["src/**/*.ts"],
+      // Single-rule S3776 shim resolves eslint-plugin-sonarjs/package.json via createRequire.
+      "ignoreDependencies": ["eslint-plugin-sonarjs"]
     },
     "packages/astro-opengraph-images": {
       "entry": ["src/presets/render-examples.ts"],

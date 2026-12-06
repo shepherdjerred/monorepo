@@ -10,6 +10,7 @@ import { $ } from "bun";
 // Patterns to detect (case-insensitive where appropriate)
 const SUPPRESSION_PATTERNS = [
   /(?:\/\/|\/\*)\s*eslint-disable(?:-next-line|-line)?(?:\s|$)/i,
+  /(?:\/\/|\/\*)\s*oxlint-disable(?:-next-line|-line)?(?:\s|$)/i,
   /@ts-ignore/i,
   /@ts-nocheck/i,
   /@ts-expect-error/i,
