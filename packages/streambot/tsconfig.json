@@ -11,6 +11,7 @@
   "include": [
     "architecture.config.ts",
     "vite.config.ts",
+    "vitest.browser.config.ts",
     "src/**/*",
     "test/**/*",
     "integration/**/*",

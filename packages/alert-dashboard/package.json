@@ -15,6 +15,7 @@
     "migrate:deploy": "prisma migrate deploy",
     "start": "bun run src/server/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:sqlite": "bun run generate && bun --no-install --bun vitest --config ../../vitest.config.ts run ./integration/sqlite.integration.test.ts",
     "test:e2e": "bun --no-install --bun playwright test",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
@@ -82,10 +83,12 @@
     "@playwright/test": "1.64.0",
     "@vitejs/plugin-react": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",
-    "jsdom": "^31.0.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.64.0",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
-    "@vitest/coverage-istanbul": "catalog:"
+    "@vitest/coverage-istanbul": "catalog:",
+    "vitest-browser-react": "^2.3.0"
   }
 }

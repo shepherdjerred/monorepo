@@ -190,12 +190,14 @@ export function pickerOptions(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 }
 
-/** Opens the picker and picks the option with exactly this text. */
+/** Opens the picker (if not already open) and picks the option with exactly this text. */
 export async function choosePicker(
   trigger: HTMLElement,
   text: string,
 ): Promise<void> {
-  await openPicker(trigger);
+  if (trigger.getAttribute("aria-expanded") !== "true") {
+    await openPicker(trigger);
+  }
   const target = pickerOptions().find((option) => option.textContent === text);
   if (target === undefined) throw new Error(`no option "${text}"`);
   await act(async () => {

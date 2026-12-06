@@ -65,14 +65,14 @@ Engine snapshots use the same UI renderability rules. Independent snapshots, rea
 
 ## Verification
 
-| Concern                          | Standard                                                 | Status                                                   |
-| -------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
-| Unit and browser component tests | Vitest; browser mode for browser behavior                | Preferred                                                |
-| Accessibility                    | axe alongside browser tests                              | Preferred                                                |
-| Component examples               | Storybook                                                | Conditional when a project maintains a component catalog |
-| Full-application flows           | Playwright                                               | Conditional when full-app coverage is needed             |
-| Visual changes                   | Render and inspect at relevant desktop and mobile widths | Required                                                 |
-| Local and CI checks              | Package focused checks and affected E2E requirements     | Required                                                 |
+| Concern                          | Standard                                                                                          | Status                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Unit and browser component tests | Vitest; Vitest Browser Mode for all browser and DOM component tests (`jsdom`/`happy-dom` retired) | Required                                                   |
+| Accessibility                    | axe alongside browser tests                                                                       | Preferred                                                  |
+| Component examples               | Storybook as an opt-in visual catalog; Scout tests stories through Vitest Browser Mode            | Conditional when a project maintains a component catalog   |
+| Full-application flows           | Playwright, strictly for full-app server+DB flows and built-site E2E                              | Conditional when full-app or built-site coverage is needed |
+| Visual changes                   | Render and inspect at relevant desktop and mobile widths                                          | Required                                                   |
+| Local and CI checks              | Package focused checks and affected E2E requirements                                              | Required                                                   |
 
 The [CI test tiers](/reference/ci-test-tiers/) define execution and coverage of the repository's test lanes.
 

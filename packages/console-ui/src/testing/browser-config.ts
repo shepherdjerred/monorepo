@@ -17,6 +17,7 @@ import { playwright } from "@vitest/browser-playwright";
 export function browserTestConfig(
   packageName: string,
   workspaceRoot: string = process.cwd(),
+  include: readonly string[] = ["src/**/*.browser.test.{ts,tsx}"],
 ): Record<string, unknown> {
   // Vitest runs under Bun; Knip only loads this file under Node to read it.
   const reportRoot =
@@ -30,7 +31,7 @@ export function browserTestConfig(
   return {
     root: workspaceRoot,
     test: {
-      include: ["src/**/*.browser.test.{ts,tsx}"],
+      include: [...include],
       env: { TZ: "UTC" },
       reporters:
         reportRoot === undefined

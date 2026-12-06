@@ -444,6 +444,15 @@ describe("Playwright candidate promotion", () => {
       "packages/console-ui/package.json",
       "packages/toolkit/package.json",
       "packages/test-engine/package.json",
+      "packages/alert-dashboard/package.json",
+      "packages/charts/package.json",
+      "packages/ci-cache/package.json",
+      "packages/console-client/package.json",
+      "packages/flags/package.json",
+      "packages/golink/package.json",
+      "packages/mail/package.json",
+      "packages/storm-livemap/package.json",
+      "packages/streambot/package.json",
       "bun.lock",
     ]);
     expect(ciImagePromotionFiles("ci-base")).toEqual([

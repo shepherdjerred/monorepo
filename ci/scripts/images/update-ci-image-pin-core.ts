@@ -99,6 +99,51 @@ export const PLAYWRIGHT_PACKAGE_TARGETS = [
     section: "devDependencies",
     dependency: "playwright",
   },
+  {
+    path: "packages/alert-dashboard/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
+  {
+    path: "packages/charts/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
+  {
+    path: "packages/ci-cache/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
+  {
+    path: "packages/console-client/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
+  {
+    path: "packages/flags/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
+  {
+    path: "packages/golink/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
+  {
+    path: "packages/mail/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
+  {
+    path: "packages/storm-livemap/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
+  {
+    path: "packages/streambot/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
 ] as const;
 
 export type CiImagePinState = {
