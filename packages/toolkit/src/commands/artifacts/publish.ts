@@ -40,7 +40,7 @@ Options:
                             artifact, or <repo>-<yyyy-mm-dd> for several paths)
   --title <text>            Artifact title (one path only; default: file name)
   --note-file <file|->      Version note shown to the reviewer
-  --label <A|B|C>           Concept label, one per path (repeat or comma-list)
+  --label <A|B|C|D|E>       Concept label, one per path (repeat or comma-list)
   --viewport <WxH>          Fixed viewport for html/site, e.g. 1440x900
   --version-of <artifactId> Publish a new version of an existing artifact
   --kind <kind>             html|site|image|video|pdf|markdown|cast|mermaid|file
@@ -124,7 +124,7 @@ function validateCombinations(plan: Plan): void {
     );
   if (title !== undefined && paths.length > 1)
     throw usageError(
-      "--title names one artifact; with several paths each is titled after its file (use --label A,B,C to tell concepts apart).",
+      "--title names one artifact; with several paths each is titled after its file (use --label A,B,C,D,E to tell concepts apart).",
     );
   if (versionOf !== undefined && paths.length > 1)
     throw usageError("--version-of publishes one artifact: pass one path.");

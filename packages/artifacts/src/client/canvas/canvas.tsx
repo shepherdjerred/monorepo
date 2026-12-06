@@ -253,7 +253,6 @@ export function Canvas({
       {
         onSuccess: (thread) => {
           setPlacement(null);
-          leaveComment();
           onSelectThread(thread.id);
         },
       },

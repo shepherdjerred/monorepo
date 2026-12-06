@@ -15,11 +15,15 @@ export function CommentsPanel({
   state,
   scope,
   openCount,
+  header,
+  footer,
   children,
 }: {
   readonly state: PanelState;
   readonly scope: { readonly board: string } | { readonly artifactId: string };
   readonly openCount: number;
+  readonly header?: React.ReactNode;
+  readonly footer?: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
   const id = useId();
@@ -92,7 +96,13 @@ export function CommentsPanel({
           <PanelRightCloseIcon aria-hidden="true" />
         </button>
       </header>
+      {header === undefined || header === null ? null : (
+        <div className="ar-panel-header-extra">{header}</div>
+      )}
       <div className="ar-panel-body">{children}</div>
+      {footer === undefined || footer === null ? null : (
+        <div className="ar-panel-footer">{footer}</div>
+      )}
     </section>
   );
 }
