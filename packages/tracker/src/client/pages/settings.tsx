@@ -236,7 +236,6 @@ export function Settings({
                   {l.name}
                 </span>
                 <button
-                  disabled={!bootstrap.writesEnabled}
                   className="text-button danger"
                   onClick={() => {
                     void deleteLabel(teamKey, l);
@@ -263,9 +262,7 @@ export function Settings({
               setLabelName(e.target.value);
             }}
           />
-          <button disabled={!bootstrap.writesEnabled || label.isPending}>
-            Create label
-          </button>
+          <button disabled={label.isPending}>Create label</button>
         </form>
         <h3>Workflow states</h3>
         <div className="catalog-list">
@@ -311,9 +308,7 @@ export function Settings({
               <option key={type}>{type}</option>
             ))}
           </select>
-          <button disabled={!bootstrap.writesEnabled || state.isPending}>
-            Create state
-          </button>
+          <button disabled={state.isPending}>Create state</button>
         </form>
         <h3>Projects</h3>
         <div className="catalog-list">
@@ -326,7 +321,6 @@ export function Settings({
               </span>
               {p.archivedAt === null && (
                 <button
-                  disabled={!bootstrap.writesEnabled}
                   className="text-button"
                   onClick={() => {
                     void archiveProject(p);
@@ -364,9 +358,7 @@ export function Settings({
             }}
             required
           />
-          <button disabled={!bootstrap.writesEnabled || project.isPending}>
-            Create project
-          </button>
+          <button disabled={project.isPending}>Create project</button>
         </form>
       </section>
     </div>

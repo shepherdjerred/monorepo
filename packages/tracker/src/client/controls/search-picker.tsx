@@ -60,11 +60,9 @@ async function createTeamLabel(teamKey: string, name: string) {
 /** Labels: several toggle on and off from one opening. */
 function LabelsPicker({
   entry,
-  bootstrap,
   options,
 }: {
   entry: Open;
-  bootstrap: BootstrapData;
   options: (query: string) => ReturnType<typeof pickerOptions>;
 }) {
   const { request } = entry;
@@ -97,11 +95,7 @@ function LabelsPicker({
         request.pick(value, removed === undefined);
       }}
       createLabel={(name) => `Create label “${name}”`}
-      {...(bootstrap.writesEnabled
-        ? {
-            onCreate: (name: string) => createTeamLabel(request.teamKey, name),
-          }
-        : {})}
+      onCreate={(name: string) => createTeamLabel(request.teamKey, name)}
     />
   );
 }
@@ -128,9 +122,7 @@ function SearchPicker({
       },
     });
   if (request.kind === "labels") {
-    return (
-      <LabelsPicker entry={entry} bootstrap={bootstrap} options={options} />
-    );
+    return <LabelsPicker entry={entry} options={options} />;
   }
   return (
     <Combobox

@@ -43,12 +43,6 @@ export function behaviorConfig(stage: string) {
         default: true,
         names: { flag: "tracker-forum-enabled" },
       },
-      writesEnabled: {
-        schema: z.boolean(),
-        sources: ["flag", "default"],
-        default: false,
-        names: { flag: "tracker-writes-enabled" },
-      },
       telemetryEnabled: {
         schema: z.boolean(),
         sources: ["flag", "default"],
@@ -77,7 +71,6 @@ export function behaviorConfig(stage: string) {
         attributes: { stage },
         kinds: {
           forumEnabled: "boolean",
-          writesEnabled: "boolean",
           telemetryEnabled: "boolean",
           liveUpdatesEnabled: "boolean",
           attachmentMaxBytes: flagValueKind("tracker-attachment-max-bytes"),

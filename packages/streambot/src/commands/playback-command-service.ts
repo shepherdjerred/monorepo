@@ -70,15 +70,6 @@ export class PlaybackCommandService extends PlaybackControls {
     this.deps.assertCurrent?.();
   }
 
-  async isAssistantV2Enabled(userId: UserId): Promise<boolean> {
-    const scope = this.scope(userId);
-    return (
-      scope === null ||
-      this.deps.featureGate === undefined ||
-      (await this.deps.featureGate.assistantV2(scope))
-    );
-  }
-
   clarificationVersion(): number {
     return this.clarificationGeneration;
   }
@@ -312,12 +303,7 @@ export class PlaybackCommandService extends PlaybackControls {
       },
     });
     if (sports !== null) return { ...sports, sports: true };
-    const discoveryEnabled = await this.discoveryEnabled(scope);
-    if (
-      !discoveryEnabled ||
-      scope === null ||
-      this.deps.discovery === undefined
-    ) {
+    if (scope === null || this.deps.discovery === undefined) {
       return {
         source: selectBasicMediaSource(
           query,
@@ -401,14 +387,6 @@ export class PlaybackCommandService extends PlaybackControls {
   private boundedSignal(signal: AbortSignal | undefined): AbortSignal {
     const timeout = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
     return signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
-  }
-
-  private async discoveryEnabled(
-    scope: DiscoveryScope | null,
-  ): Promise<boolean> {
-    return scope === null || this.deps.featureGate === undefined
-      ? this.deps.discovery !== undefined
-      : await this.deps.featureGate.assistantV2(scope);
   }
 
   async previous(

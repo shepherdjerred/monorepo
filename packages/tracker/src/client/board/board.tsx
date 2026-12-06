@@ -67,7 +67,6 @@ import {
 type CardOptions = {
   states: readonly PickerOption[];
   hidden: ReadonlySet<RowProperty>;
-  disabled: boolean;
   manualOrder: boolean;
 };
 
@@ -91,7 +90,7 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
   const focus = () => {
     setCurrent(issue.identifier);
   };
-  const { hidden, disabled } = options;
+  const { hidden } = options;
   return (
     <article
       ref={setNodeRef}
@@ -111,12 +110,7 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
       }}
     >
       <div className="card-top">
-        <RowStatus
-          issue={issue}
-          options={options.states}
-          disabled={disabled}
-          onFocus={focus}
-        />
+        <RowStatus issue={issue} options={options.states} onFocus={focus} />
         <span className="identifier">{issue.identifier}</span>
         {issue.parent !== null && (
           <span className="row-parent" title={issue.parent.title}>
@@ -153,28 +147,13 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
       </Link>
       {!hidden.has("labels") && (
         <div className="card-labels">
-          <RowLabels
-            issue={issue}
-            disabled={disabled}
-            onFocus={focus}
-            limit={6}
-          />
+          <RowLabels issue={issue} onFocus={focus} limit={6} />
         </div>
       )}
       <div className="card-bottom">
-        <RowPriority
-          issue={issue}
-          options={priorityOptions}
-          disabled={disabled}
-          onFocus={focus}
-        />
+        <RowPriority issue={issue} options={priorityOptions} onFocus={focus} />
         {!hidden.has("effort") && issue.effort !== null && (
-          <RowEffort
-            issue={issue}
-            options={effortOptions}
-            disabled={disabled}
-            onFocus={focus}
-          />
+          <RowEffort issue={issue} options={effortOptions} onFocus={focus} />
         )}
         {!hidden.has("project") && issue.project !== null && (
           <span className="card-meta">{issue.project.name}</span>
@@ -182,7 +161,6 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
         {!hidden.has("due") && (
           <RowDue
             issue={issue}
-            disabled={disabled}
             onFocus={focus}
             open={(anchor) => {
               pickDue([issue.identifier], anchor);
@@ -202,7 +180,7 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
           </span>
         )}
         {!hidden.has("assignee") && (
-          <RowAssignee issue={issue} disabled={disabled} onFocus={focus} />
+          <RowAssignee issue={issue} onFocus={focus} />
         )}
       </div>
     </article>
@@ -327,7 +305,6 @@ export function Board({
   items: Issue[];
   states: BootstrapData["states"];
 }) {
-  const { bootstrap } = useShell();
   const [params] = useSearchParams();
   const display = readDisplay(params);
   const { hidden } = display;
@@ -343,7 +320,6 @@ export function Board({
   const options: CardOptions = {
     states: statusChoices,
     hidden,
-    disabled: !bootstrap.writesEnabled,
     manualOrder: display.boardSort === "board",
   };
   const motionOff = useMotionDisabled();

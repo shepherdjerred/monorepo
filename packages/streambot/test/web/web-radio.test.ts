@@ -65,7 +65,6 @@ function autoRadioHarness() {
     featureGate: {
       numberedChannels: () => Promise.resolve(true),
       automaticChannelRouting: () => Promise.resolve(true),
-      assistantV2: () => Promise.resolve(true),
       history: () => Promise.resolve(false),
       musicOverVoice: () => Promise.resolve(true),
       radio: () => Promise.resolve(true),
@@ -246,7 +245,6 @@ test("routes Auto-mode Discord /radio start|status|stop onto Channel 1", async (
     listSources: () => Promise.resolve([]),
     resolvePlaySource: () => Promise.reject(new Error("unused")),
     featureGate: {
-      assistantV2: () => Promise.resolve(true),
       history: () => Promise.resolve(false),
       musicOverVoice: () => Promise.resolve(true),
       automaticChannelRouting: () => Promise.resolve(true),

@@ -90,7 +90,6 @@ function appFor(changes: ChangeHub, enabled: boolean, heartbeatMs?: number) {
     collaboration,
     catalog: new Catalog(unit),
     attachments: new Attachments(suite.database, unit, memoryObjectStore()),
-    writesEnabled: () => Promise.resolve(true),
     forum: new Forum(suite.database, unit),
     forumEnabled: async () => true,
     liveUpdatesEnabled: () => Promise.resolve(enabled),

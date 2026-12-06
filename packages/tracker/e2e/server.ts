@@ -98,7 +98,6 @@ const app = createApp({
   catalog,
   collaboration: new Collaboration(suite.database, unit),
   attachments: new Attachments(suite.database, unit, memoryObjectStore()),
-  writesEnabled: () => Promise.resolve(true),
   attachmentMaxBytes: () => Promise.resolve(25 * 1024 * 1024),
   forum: new Forum(suite.database, unit),
   forumEnabled: () => Promise.resolve(true),

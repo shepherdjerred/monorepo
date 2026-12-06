@@ -11,7 +11,6 @@ import {
 import { Plus } from "lucide-react";
 import {
   BackLink,
-  Banner,
   Button,
   ConsoleShell,
   Dialog,
@@ -118,14 +117,12 @@ function PageHeader({
   heading,
   recordTitle,
   route,
-  writesEnabled,
   newIssue,
 }: {
   heading: string;
   /** The open issue's or forum thread's title, once it has loaded. */
   recordTitle: string | undefined;
   route: RouteInfo;
-  writesEnabled: boolean;
   newIssue: () => void;
 }) {
   const thread = route.view === "forum-thread";
@@ -162,7 +159,6 @@ function PageHeader({
             className="header-new-issue"
             variant="primary"
             aria-keyshortcuts="C"
-            disabled={!writesEnabled}
             onClick={newIssue}
           >
             <Plus aria-hidden="true" />
@@ -368,7 +364,6 @@ export function Shell() {
             className="ui-topbar-btn"
             aria-label="New issue"
             aria-keyshortcuts="C"
-            disabled={data?.writesEnabled !== true}
             onClick={newIssue}
           >
             <Plus aria-hidden="true" />
@@ -379,7 +374,6 @@ export function Shell() {
           heading={heading}
           recordTitle={recordTitle}
           route={route}
-          writesEnabled={data?.writesEnabled === true}
           newIssue={newIssue}
         />
         <main id="main" className="tracker-main" tabIndex={-1}>
@@ -387,14 +381,7 @@ export function Shell() {
           {context === undefined ? (
             <WorkspaceSkeleton route={route} />
           ) : (
-            <>
-              {!context.bootstrap.writesEnabled && (
-                <Banner severity="info">
-                  Tracker is read-only while migration is in progress.
-                </Banner>
-              )}
-              <Outlet context={context} />
-            </>
+            <Outlet context={context} />
           )}
         </main>
       </ConsoleShell>

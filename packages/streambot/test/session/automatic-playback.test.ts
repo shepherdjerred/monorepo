@@ -32,7 +32,6 @@ async function automaticRoom() {
             : "video",
       }),
     featureGate: {
-      assistantV2: () => Promise.resolve(true),
       history: () => Promise.resolve(false),
       musicOverVoice: () => Promise.resolve(true),
       numberedChannels: () => Promise.resolve(true),

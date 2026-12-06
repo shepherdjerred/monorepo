@@ -36,7 +36,6 @@ function fixture(number: number) {
     channelId: "100000000000000010",
     featureGate: {
       musicOverVoice: async () => false,
-      assistantV2: async () => true,
       history: async () => false,
     },
     resolvePlaySource: async (source) => {

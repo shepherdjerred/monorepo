@@ -32,7 +32,7 @@ export function uid(value: string): UserId {
 export function makeConfig(adminIds: string[], voiceEnabled = false) {
   return loadConfig({
     BOT_TOKEN: "bot-token",
-    TOKEN: "user-token",
+    USER_TOKENS: "user-token",
     GUILD_ID: GUILD,
     COMMAND_CHANNEL_ID: CHANNEL,
     VIDEO_CHANNEL_ID: CHANNEL,
@@ -191,7 +191,6 @@ export function makeHandler(over: {
       ? {}
       : {
           featureGate: {
-            assistantV2: () => Promise.resolve(true),
             history: () => Promise.resolve(true),
             musicOverVoice: () => Promise.resolve(over.musicOverVoice ?? false),
           },

@@ -155,13 +155,7 @@ function LinkThreadModal({
   );
 }
 
-export function IssueForumThreads({
-  issue,
-  disabled,
-}: {
-  issue: IssueDetailData;
-  disabled: boolean;
-}) {
+export function IssueForumThreads({ issue }: { issue: IssueDetailData }) {
   const [linking, setLinking] = useState(false);
   const viewTransition = useViewTransitions();
   const unlink = useMutation({
@@ -189,19 +183,16 @@ export function IssueForumThreads({
       {...(threads.length === 0 ? {} : { count: threads.length })}
       actions={
         <>
-          {!disabled && (
-            <ButtonLink
-              render={
-                <Link
-                  to={`/forum?compose=1&issue=${encodeURIComponent(issue.identifier)}`}
-                />
-              }
-            >
-              Start thread
-            </ButtonLink>
-          )}
+          <ButtonLink
+            render={
+              <Link
+                to={`/forum?compose=1&issue=${encodeURIComponent(issue.identifier)}`}
+              />
+            }
+          >
+            Start thread
+          </ButtonLink>
           <Button
-            disabled={disabled}
             onClick={() => {
               setLinking(true);
             }}
@@ -238,7 +229,7 @@ export function IssueForumThreads({
               <IconButton
                 icon={Trash2}
                 label={`Remove link to ${thread.identifier}`}
-                disabled={disabled || unlink.isPending}
+                disabled={unlink.isPending}
                 onClick={() => {
                   unlink.mutate(thread.identifier);
                 }}

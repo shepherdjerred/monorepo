@@ -101,7 +101,7 @@ async function main(): Promise<void> {
   const config = loadConfig({
     // Minimal valid env so loadConfig succeeds (we only use ffmpeg/ffprobe paths + metrics here).
     BOT_TOKEN: "x",
-    TOKEN: "x",
+    USER_TOKENS: "x",
     GUILD_ID: "12345678901234567",
     COMMAND_CHANNEL_ID: "12345678901234567",
     VIDEO_CHANNEL_ID: "12345678901234567",

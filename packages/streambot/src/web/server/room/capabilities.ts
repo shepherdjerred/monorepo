@@ -43,28 +43,19 @@ export async function roomCapabilities(input: {
   const gates = owner.deps.featureGate;
   const userId = session.identity.userId;
   const scope = { guildId, channelId: channelId ?? "web", userId };
-  const [
-    listen,
-    sports,
-    history,
-    radio,
-    tv,
-    advanced,
-    lol,
-    music,
-    plexPosters,
-  ] = await Promise.all([
-    gates.musicOverVoice(scope),
-    owner.sportsEnabled(session, guildId),
-    owner.historyEnabled(session, guildId),
-    gates.radio?.(scope),
-    gates.tv?.(scope),
-    // Pause, resume and play-now are the assistant-v2 controls and need a voice channel to target.
-    channelId === null ? false : gates.assistantV2(scope),
-    gates.lolEsports?.(scope),
-    musicFeatureFlags(owner.deps, session, guildId),
-    input.plexPostersEnabled(guildId, userId),
-  ]);
+  const [listen, sports, history, radio, tv, lol, music, plexPosters] =
+    await Promise.all([
+      gates.musicOverVoice(scope),
+      owner.sportsEnabled(session, guildId),
+      owner.historyEnabled(session, guildId),
+      gates.radio?.(scope),
+      gates.tv?.(scope),
+      gates.lolEsports?.(scope),
+      musicFeatureFlags(owner.deps, session, guildId),
+      input.plexPostersEnabled(guildId, userId),
+    ]);
+  // Pause, resume and play-now need a voice channel to target.
+  const advanced = channelId !== null;
   return {
     listen,
     sports,

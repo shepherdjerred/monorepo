@@ -6,30 +6,9 @@ import {
 } from "@shepherdjerred/streambot/commands/playback-command-errors.ts";
 import { voiceToolCallsTotal } from "@shepherdjerred/streambot/observability/metrics.ts";
 import { voiceToolDurationSeconds } from "@shepherdjerred/streambot/observability/voice-diagnostic-metrics.ts";
-import {
-  voiceToolSchemas,
-  type ToolName,
-} from "@shepherdjerred/streambot/voice/voice-tool-types.ts";
-
-const ADVANCED_TOOL_NAMES = new Set<ToolName>([
-  "pause",
-  "resume",
-  "restart",
-  "previous",
-  "search_media",
-  "subtitles",
-]);
-
-function isAdvancedPlay(name: ToolName, toolArguments: unknown): boolean {
-  if (name !== "play") return false;
-  const parsed = voiceToolSchemas.play.safeParse(toolArguments);
-  return parsed.success && parsed.data.placement === "now";
-}
+import type { ToolName } from "@shepherdjerred/streambot/voice/voice-tool-types.ts";
 
 export async function invokeStreambotVoiceTool(options: {
-  readonly commands: {
-    readonly isAssistantV2Enabled?: () => Promise<boolean>;
-  };
   readonly mutationGate: VoiceMutationGate;
   readonly transactionSignal: AbortSignal;
   readonly attempt: VoiceAttemptHandle;
@@ -58,17 +37,6 @@ export async function invokeStreambotVoiceTool(options: {
           outcome = "expired";
           result =
             "That voice command expired. Say Hey Streambot and try again.";
-          return result;
-        }
-        const advanced =
-          ADVANCED_TOOL_NAMES.has(name) || isAdvancedPlay(name, toolArguments);
-        if (
-          advanced &&
-          options.commands.isAssistantV2Enabled !== undefined &&
-          !(await options.commands.isAssistantV2Enabled())
-        ) {
-          outcome = "disabled";
-          result = "That advanced playback control is not enabled here.";
           return result;
         }
         if (mutating && !options.mutationGate.claim()) {

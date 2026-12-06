@@ -11,7 +11,7 @@ import { prepareStream } from "@shepherdjerred/discord-video-stream";
 
 const config = loadConfig({
   BOT_TOKEN: "bot-token",
-  TOKEN: "user-token",
+  USER_TOKENS: "user-token",
   VIDEOS_DIR: "/tmp/videos",
 });
 const video: probe.MediaInfo = {

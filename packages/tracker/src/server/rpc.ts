@@ -16,7 +16,6 @@ export type RouterContext = {
   catalog: Catalog;
   attachments: Attachments;
   requestId: string;
-  writesEnabled: () => Promise<boolean>;
   liveUpdatesEnabled: () => Promise<boolean>;
 };
 export const t = initTRPC.context<RouterContext>().create();
@@ -43,13 +42,4 @@ export const procedure = t.procedure.use(async ({ next }) => {
   }
   return result;
 });
-export const mutation = procedure
-  .input(MutationSchema)
-  .use(async ({ ctx, next }) => {
-    if (!(await ctx.writesEnabled()))
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "Tracker writes are paused",
-      });
-    return next();
-  });
+export const mutation = procedure.input(MutationSchema);

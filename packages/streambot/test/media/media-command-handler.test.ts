@@ -75,7 +75,7 @@ function makePersonalHarness(
   const deps: CommandHandlerDeps = {
     config: loadConfig({
       BOT_TOKEN: "bot-token",
-      TOKEN: "user-token",
+      USER_TOKENS: "user-token",
       GUILD_ID: GUILD,
       COMMAND_CHANNEL_ID: CHANNEL,
       VIDEO_CHANNEL_ID: CHANNEL,

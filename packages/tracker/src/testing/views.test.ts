@@ -9,7 +9,7 @@ import { memoryObjectStore } from "./memory-object-store.ts";
 import { useTrackerSuite } from "./suite.ts";
 
 const suite = useTrackerSuite("views");
-const caller = (writesEnabled = true) =>
+const caller = () =>
   appRouter.createCaller({
     issues: suite.issues,
     catalog: suite.catalog,
@@ -20,7 +20,6 @@ const caller = (writesEnabled = true) =>
       memoryObjectStore(),
     ),
     requestId: "views",
-    writesEnabled: () => Promise.resolve(writesEnabled),
     forum: new Forum(suite.database, suite.unit),
     forumEnabled: async () => true,
     liveUpdatesEnabled: () => Promise.resolve(false),
@@ -240,10 +239,4 @@ it("validates view fields and parameters structurally and honours the write gate
     api.views.update({ actor, id: every.id, teamKey: "NOPE" }),
     "BAD_REQUEST",
   );
-
-  const paused = caller(false);
-  await failure(paused.views.create(base), "FORBIDDEN");
-  await failure(paused.views.delete({ actor, id: every.id }), "FORBIDDEN");
-  await failure(paused.views.reorder({ actor, ids: [every.id] }), "FORBIDDEN");
-  expect(await paused.views.list()).toHaveLength(before + 1);
 });
