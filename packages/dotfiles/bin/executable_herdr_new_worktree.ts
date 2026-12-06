@@ -18,6 +18,9 @@ import {
   activeRun,
   createWorktree,
   fields,
+  HEADLESS_SPACE_ERROR,
+  headlessSpaceArgs,
+  parseHcRunAddress,
   parseRequest,
   resolveNamingKey,
   type Dedupe,
@@ -28,7 +31,7 @@ import {
   type Step,
 } from "./herdr_new_worktree_core.ts";
 import {
-  describeWorkerError as describe,
+  describeWorkerError,
   dispatchWorkerCli,
   errnoCode as errno,
   firstErrorLine as firstLine,
@@ -177,18 +180,22 @@ async function capture(
   argv: string[],
   env?: Record<string, string>,
 ): Promise<ExecResult> {
-  const child = Bun.spawn(argv, {
-    ...(env === undefined ? {} : { env: { ...Bun.env, ...env } }),
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { code, stdout, stderr };
+  try {
+    const child = Bun.spawn(argv, {
+      ...(env === undefined ? {} : { env: { ...Bun.env, ...env } }),
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    return { code, stdout, stderr };
+  } catch (error) {
+    return { code: 1, stdout: "", stderr: describeWorkerError(error) };
+  }
 }
 
 function decoded(value: unknown): string {
@@ -269,7 +276,7 @@ function runtime(): Runtime {
         throw new Error(
           timedOut
             ? `OpenAI didn't answer in ${String(naming.timeoutMs / 1000)} s.`
-            : `OpenAI: ${describe(error)}`,
+            : `OpenAI: ${describeWorkerError(error)}`,
           { cause: error },
         );
       }
@@ -350,16 +357,26 @@ function runtime(): Runtime {
         "space.new",
         JSON.stringify(args),
       ]);
-      if (r.code !== 0)
-        throw new Error(
-          `Herdr didn't open the space: ${firstLine(r.stderr === "" ? r.stdout : r.stderr, "no output")}`,
+      if (r.code === 0) {
+        const terminal = fields(JSON.parse(r.stdout), "space.new output").get(
+          "terminal",
         );
-      const terminal = fields(JSON.parse(r.stdout), "space.new output").get(
-        "terminal",
-      );
-      if (typeof terminal !== "string")
-        throw new TypeError("Herdr opened the space but named no terminal.");
-      return terminal;
+        if (typeof terminal !== "string")
+          throw new TypeError("Herdr opened the space but named no terminal.");
+        return terminal;
+      }
+      const herdrError = firstLine(r.stderr || r.stdout, "no output");
+      const hcArgs = HEADLESS_SPACE_ERROR.test(`${r.stderr}\n${r.stdout}`)
+        ? headlessSpaceArgs(args)
+        : null;
+      if (hcArgs === null)
+        throw new Error(`Herdr didn't open the space: ${herdrError}`);
+      const fallback = await capture([hcPath, ...hcArgs]);
+      if (fallback.code !== 0)
+        throw new Error(
+          `Herdr didn't open the space (${herdrError}) and hc run failed: ${firstLine(fallback.stderr || fallback.stdout, "no output")}`,
+        );
+      return parseHcRunAddress(fallback.stdout);
     },
     hc: async (args) => capture([hcPath, ...args]),
     sleep: async (ms) => Bun.sleep(ms),
@@ -402,6 +419,7 @@ const windowsToast = [
 ].join("; ");
 
 async function report(event: Event): Promise<void> {
+  const errText = event.error ?? "unknown error";
   // The dialog is gone, so a failure needs a notification of its own.
   if (windows) {
     if (!event.ok)
@@ -413,34 +431,24 @@ async function report(event: Event): Promise<void> {
           "-Command",
           windowsToast,
         ],
-        {
-          TOAST_TITLE: "New worktree failed",
-          TOAST_BODY: event.error ?? "unknown error",
-        },
+        { TOAST_TITLE: "New worktree failed", TOAST_BODY: errText },
       );
     return;
   }
   // Mirror to the unified log (`logger -t` alone isn't searchable there).
-  await capture([
-    "/usr/bin/logger",
-    "-t",
-    logTag,
-    "-p",
-    event.ok ? "user.notice" : "user.err",
-    summary(event),
-  ]);
-  if (!event.ok)
+  const level = event.ok ? "user.notice" : "user.err";
+  await capture(["/usr/bin/logger", "-t", logTag, "-p", level, summary(event)]);
+  if (!event.ok && process.platform === "darwin") {
+    const script =
+      "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run";
     await capture([
       "/usr/bin/osascript",
       "-e",
-      "on run argv",
-      "-e",
-      "display notification (item 2 of argv) with title (item 1 of argv)",
-      "-e",
-      "end run",
+      script,
       "New worktree failed",
-      event.error ?? "unknown error",
+      errText,
     ]);
+  }
 }
 
 async function run(json: string): Promise<number> {
@@ -489,7 +497,7 @@ async function run(json: string): Promise<number> {
     );
     Object.assign(event, outcome, { ok: true });
   } catch (error) {
-    event.error = describe(error);
+    event.error = describeWorkerError(error);
   } finally {
     try {
       await rm(activeFile, { force: true });
@@ -499,6 +507,7 @@ async function run(json: string): Promise<number> {
   }
   event.step = step;
   await recordWorkerEvent(eventsPath, event, started);
+  if (!event.ok) process.stderr.write(`${summary(event)}\n`);
   await report(event);
   return event.ok ? 0 : 1;
 }

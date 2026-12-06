@@ -2,7 +2,10 @@ import { expect, test } from "vitest";
 import {
   activeRun,
   createWorktree,
+  HEADLESS_SPACE_ERROR,
+  headlessSpaceArgs,
   launch,
+  parseHcRunAddress,
   parseRequest,
   repoName,
   resolveNamingKey,
@@ -95,6 +98,64 @@ test("requests are checked strictly", () => {
   expect(
     parseRequest(JSON.stringify({ ...base, sendMessage: undefined })),
   ).toMatchObject({ sendMessage: true });
+  expect(
+    parseRequest(JSON.stringify({ ...base, title: undefined })),
+  ).not.toHaveProperty("title");
+  expect(
+    parseRequest(JSON.stringify({ ...base, title: null })),
+  ).not.toHaveProperty("title");
+  expect(
+    parseRequest(JSON.stringify({ ...base, title: "INC-7: Storage" })),
+  ).toMatchObject({ title: "INC-7: Storage" });
+  expect(() => parseRequest(JSON.stringify({ ...base, title: "" }))).toThrow(
+    "title",
+  );
+  expect(() => parseRequest(JSON.stringify({ ...base, title: 42 }))).toThrow(
+    "title",
+  );
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, message: "   " })),
+  ).toThrow("message");
+  expect(() =>
+    parseRequest(
+      JSON.stringify({
+        ...base,
+        branch: "incident/inc-7",
+        sendMessage: true,
+        message: "   ",
+      }),
+    ),
+  ).toThrow("message");
+  expect(
+    parseRequest(
+      JSON.stringify({
+        ...base,
+        branch: "incident/inc-7",
+        sendMessage: undefined,
+        message: "",
+      }),
+    ),
+  ).toMatchObject({
+    branch: "incident/inc-7",
+    sendMessage: false,
+    message: "",
+  });
+  expect(
+    parseRequest(
+      JSON.stringify({
+        ...base,
+        branch: "incident/inc-7",
+        title: "INC-7: Storage",
+        sendMessage: true,
+        message: "  claim INC-7  ",
+      }),
+    ),
+  ).toMatchObject({
+    branch: "incident/inc-7",
+    title: "INC-7: Storage",
+    sendMessage: true,
+    message: "claim INC-7",
+  });
 });
 
 test("on Windows an agent starts as its profile wrapper, agent-safe for plan modes", () => {
@@ -316,12 +377,12 @@ test("creates a fresh branch and named space on the right machine with the defau
   ]);
 });
 
-test("an explicit branch skips naming and opens an unnamed background space", async () => {
+test("an explicit branch with omitted sendMessage skips naming and opens an unnamed background space", async () => {
   const fake = fakeRuntime({
     name: () => Promise.reject(new Error("Unexpected naming")),
   });
   const request = parseRequest(
-    JSON.stringify({ ...base, branch: "feat/keep" }),
+    JSON.stringify({ ...base, branch: "feat/keep", sendMessage: undefined }),
   );
   const outcome = await createWorktree(request, fake.runtime, (update) => {
     steps.push(update.step);
@@ -340,6 +401,139 @@ test("an explicit branch skips naming and opens an unnamed background space", as
     },
   ]);
   expect(fake.hc).toEqual([]);
+});
+
+test("an explicit branch with title and sendMessage skips naming, names the space, and sends the message", async () => {
+  const fake = fakeRuntime({
+    name: () => Promise.reject(new Error("Unexpected naming")),
+  });
+  const request = parseRequest(
+    JSON.stringify({
+      ...base,
+      provider: "claude-code",
+      branch: "incident/inc-7",
+      title: "INC-7: Storage is read-only",
+      tab: "INC-7 commander",
+      sendMessage: true,
+      message: "You are the incident commander for INC-7.",
+    }),
+  );
+  const outcome = await createWorktree(request, fake.runtime, (update) => {
+    steps.push(update.step);
+  });
+  expect(outcome).toEqual({
+    branch: "incident/inc-7",
+    title: "INC-7: Storage is read-only",
+    path: "/home/.herdr/worktrees/repo/incident-inc-7",
+    terminal: "t9",
+    messageSent: "argument",
+    dedupe: "started",
+  });
+  expect(fake.spaces).toEqual([
+    {
+      folder: "/home/.herdr/worktrees/repo/incident-inc-7",
+      machine: "",
+      focus: false,
+      name: "INC-7: Storage is read-only",
+      tab: "INC-7 commander",
+      argv: [
+        "brim",
+        "--provider",
+        "claude-code",
+        "--",
+        "--name",
+        "INC-7: Storage is read-only",
+        "--",
+      ],
+      task: "You are the incident commander for INC-7.",
+    },
+  ]);
+  expect(fake.hc).toEqual([
+    ["label", "t9", "agent.task=INC-7: Storage is read-only"],
+  ]);
+});
+
+test("headless hc run fallback matches only missing-GUI errors and builds exact arguments", () => {
+  for (const text of [
+    "no Herdr window open",
+    "connect /run/user/1000/herdr-app.sock: Connection refused",
+    "ENOENT: no such file or directory, posix_spawn '/home/u/.local/bin/herdr-app'",
+    "failed to connect to /tmp/herdr-app.sock",
+  ])
+    expect(HEADLESS_SPACE_ERROR.test(text)).toBe(true);
+
+  for (const text of ["invalid JSON payload", "permission denied", ""])
+    expect(HEADLESS_SPACE_ERROR.test(text)).toBe(false);
+
+  expect(
+    headlessSpaceArgs({
+      folder: "/home/u/.herdr/worktrees/monorepo/incident-inc-7",
+      machine: "",
+      name: "INC-7: Storage is read-only",
+      argv: ["brim", "--provider", "claude-code", "--", "--"],
+      task: "You are the incident commander.",
+    }),
+  ).toEqual([
+    "run",
+    "--bg",
+    "--json",
+    "--no-parent",
+    "--outlive-parent",
+    "--cwd",
+    "/home/u/.herdr/worktrees/monorepo/incident-inc-7",
+    "--label",
+    "agent.task=INC-7: Storage is read-only",
+    "--",
+    "brim",
+    "--provider",
+    "claude-code",
+    "--",
+    "--",
+    "You are the incident commander.",
+  ]);
+
+  expect(
+    headlessSpaceArgs({
+      folder: "/home/u/.herdr/worktrees/monorepo/incident-inc-7",
+      machine: "karpathy",
+      argv: ["brim", "--provider", "codex", "--"],
+    }),
+  ).toEqual([
+    "run",
+    "--bg",
+    "--json",
+    "--no-parent",
+    "--outlive-parent",
+    "--cwd",
+    "/home/u/.herdr/worktrees/monorepo/incident-inc-7",
+    "--on",
+    "karpathy",
+    "--",
+    "brim",
+    "--provider",
+    "codex",
+    "--",
+  ]);
+
+  expect(headlessSpaceArgs({ folder: "/repo", machine: "" })).toBeNull();
+  expect(
+    headlessSpaceArgs({ folder: "/repo", machine: "", argv: [] }),
+  ).toBeNull();
+  expect(
+    headlessSpaceArgs({ folder: "", machine: "", argv: ["brim"] }),
+  ).toBeNull();
+
+  expect(
+    parseHcRunAddress(
+      JSON.stringify({ address: "t91", agent: "brim", state: "live" }),
+    ),
+  ).toBe("t91");
+  expect(parseHcRunAddress(JSON.stringify({ address: "karpathy/t4" }))).toBe(
+    "karpathy/t4",
+  );
+  expect(() => parseHcRunAddress(JSON.stringify({ state: "live" }))).toThrow(
+    "no address",
+  );
 });
 
 test("Kimi's message is typed once it is idle, at its machine address", async () => {

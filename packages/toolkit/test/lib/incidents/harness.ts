@@ -184,6 +184,7 @@ export async function startTestHub(
       scheduler,
       spawner,
       spawnerName: "fake-spawner",
+      spawnMachine: null,
       repo: () => REPO,
       handles,
       hubUrl: hub.url,

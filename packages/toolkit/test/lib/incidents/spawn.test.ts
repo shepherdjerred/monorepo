@@ -14,8 +14,11 @@ import {
   commanderMessage,
   processSpawner,
   repoLocation,
+  spawnerCommand,
+  spawnRequest,
   type SpawnRequest,
 } from "#lib/incidents/spawn.ts";
+import { loadToolkitConfig } from "#lib/toolkit-config.ts";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -33,6 +36,8 @@ async function tempDir(): Promise<string> {
 
 const REQUEST: SpawnRequest = {
   message: "toolkit incident claim INC-7 --dispatch-handle handle-000000000001",
+  branch: "incident/inc-7",
+  title: "INC-7: Storage is read-only",
   provider: "claude-code",
   machine: null,
   repoMain: "/repo",
@@ -171,4 +176,144 @@ test("the first message carries the handle, and --hub-url only for a non-default
         "u",
       ),
     );
+});
+
+test("spawnRequest sets explicit branch, capped title, sendMessage, and optional machine", async () => {
+  const repo = {
+    repoMain: "/repo/monorepo",
+    repoTop: "/repo/monorepo",
+    root: "/home/agent/.herdr/worktrees/monorepo",
+  };
+  const dispatch = { ...LEASE, provider: "claude-code" };
+  const longTitle = `   ${"A".repeat(75)}   `;
+  const previous = Bun.env["HERDR_INCIDENT_SPAWN_MACHINE"];
+  Reflect.deleteProperty(Bun.env, "HERDR_INCIDENT_SPAWN_MACHINE");
+  try {
+    const local = spawnRequest(
+      { ...INCIDENT, title: longTitle },
+      dispatch,
+      repo,
+      null,
+    );
+    expect(local).toMatchObject({
+      branch: "incident/inc-7",
+      title: `INC-7: ${"A".repeat(60)}`,
+      provider: "claude-code",
+      machine: null,
+      tab: "INC-7 commander",
+      sendMessage: true,
+    });
+
+    expect(
+      spawnRequest(
+        INCIDENT,
+        { ...dispatch, machine: "  macbook  " },
+        repo,
+        null,
+      ).machine,
+    ).toBe("macbook");
+    expect(
+      spawnRequest(INCIDENT, { ...dispatch, machine: "   " }, repo, null)
+        .machine,
+    ).toBeNull();
+
+    Bun.env["HERDR_INCIDENT_SPAWN_MACHINE"] = " karpathy ";
+    expect(spawnRequest(INCIDENT, dispatch, repo, null).machine).toBe(
+      "karpathy",
+    );
+    expect(
+      spawnRequest(INCIDENT, { ...dispatch, machine: null }, repo, null)
+        .machine,
+    ).toBeNull();
+
+    const dir = await tempDir();
+    const configPath = path.join(dir, "config.toml");
+    const envConfig = await loadToolkitConfig({
+      environment: { HERDR_INCIDENT_SPAWN_MACHINE: "macbook" },
+      configPath,
+    });
+    expect(await envConfig.value("incidentSpawnMachine")).toBe("macbook");
+
+    const defaultConfig = await loadToolkitConfig({
+      environment: {},
+      configPath,
+    });
+    expect(await defaultConfig.value("incidentSpawnMachine")).toBe("");
+  } finally {
+    if (previous === undefined)
+      Reflect.deleteProperty(Bun.env, "HERDR_INCIDENT_SPAWN_MACHINE");
+    else Bun.env["HERDR_INCIDENT_SPAWN_MACHINE"] = previous;
+  }
+});
+
+test("spawnerCommand falls back to bun ~/bin/herdr-new-worktree.ts on win32 when not on PATH", () => {
+  expect(
+    spawnerCommand("herdr-new-worktree", {
+      platform: "win32",
+      home: String.raw`C:\Users\Jerred`,
+      which: (name) =>
+        name === "bun" ? String.raw`C:\Users\Jerred\.bun\bin\bun.exe` : null,
+    }),
+  ).toEqual([
+    String.raw`C:\Users\Jerred\.bun\bin\bun.exe`,
+    String.raw`C:\Users\Jerred\bin\herdr-new-worktree.ts`,
+    "--request-env",
+  ]);
+
+  expect(
+    spawnerCommand("herdr-new-worktree", {
+      platform: "win32",
+      home: String.raw`C:\Users\Jerred`,
+      which: () => null,
+    }),
+  ).toEqual([
+    "bun",
+    String.raw`C:\Users\Jerred\bin\herdr-new-worktree.ts`,
+    "--request-env",
+  ]);
+
+  expect(
+    spawnerCommand("herdr-new-worktree", {
+      platform: "win32",
+      home: String.raw`C:\Users\Jerred`,
+      bunExecutable: String.raw`C:\tools\bun.exe`,
+      which: () => null,
+    }),
+  ).toEqual([
+    String.raw`C:\tools\bun.exe`,
+    String.raw`C:\Users\Jerred\bin\herdr-new-worktree.ts`,
+    "--request-env",
+  ]);
+
+  expect(
+    spawnerCommand("herdr-new-worktree", {
+      platform: "win32",
+      home: String.raw`C:\Users\Jerred`,
+      which: () => String.raw`C:\Users\Jerred\bin\herdr-new-worktree.exe`,
+    }),
+  ).toEqual(["herdr-new-worktree", "--request-env"]);
+
+  expect(
+    spawnerCommand(String.raw`C:\custom\herdr-new-worktree`, {
+      platform: "win32",
+      home: String.raw`C:\Users\Jerred`,
+      which: () => null,
+    }),
+  ).toEqual([String.raw`C:\custom\herdr-new-worktree`, "--request-env"]);
+
+  expect(
+    spawnerCommand("custom-spawner", {
+      platform: "win32",
+      home: String.raw`C:\Users\Jerred`,
+      which: () => null,
+    }),
+  ).toEqual(["custom-spawner", "--request-env"]);
+
+  expect(
+    spawnerCommand("herdr-new-worktree", {
+      platform: "darwin",
+      home: "/Users/jerred",
+      which: () => null,
+    }),
+  ).toEqual(["herdr-new-worktree", "--request-env"]);
 });
