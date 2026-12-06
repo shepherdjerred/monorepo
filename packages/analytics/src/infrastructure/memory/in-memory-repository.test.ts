@@ -1,6 +1,7 @@
 import { PostHogFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { normalizeNativeEvent } from "#domain/normalize.ts";
 import { buildSitesCatalog } from "#domain/sites-config.ts";
 import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
 import { seedAnalyticsFixture } from "./fixture-seed.ts";
@@ -240,5 +241,46 @@ describe("in-memory analytics repository & fixture seed", () => {
     });
     expect(second.eventsInserted).toBe(0);
     expect(second.eventsDuplicate).toBe(1);
+  });
+});
+
+describe("organic SEO Gemini exclusion", () => {
+  it("excludes Gemini UTM-tagged Google referrals from organic SEO visitors", async () => {
+    const now = new Date("2026-12-05T18:00:00.000Z");
+    const repo = createInMemoryAnalyticsRepository();
+    const events = [
+      normalizeNativeEvent({
+        event: "$pageview",
+        distinctId: "org_1",
+        insertId: "org_1",
+        timestamp: "2026-12-05T14:00:00.000Z",
+        siteKey: "sjer-red",
+        host: "sjer.red",
+        pathname: "/blog/a",
+        referrerDomain: "www.google.com",
+      }),
+      normalizeNativeEvent({
+        event: "$pageview",
+        distinctId: "gem_utm_1",
+        insertId: "gem_utm_1",
+        timestamp: "2026-12-05T15:00:00.000Z",
+        siteKey: "sjer-red",
+        host: "sjer.red",
+        pathname: "/blog/a",
+        referrerDomain: "www.google.com",
+        utmSource: " Gemini ",
+      }),
+    ].flatMap((res) => (res.status === "accepted" ? [res.event] : []));
+    await repo.ingestEvents(events, []);
+
+    const dash = await repo.getDashboard(
+      { id: "website-metrics", days: 7, siteKey: "sjer-red", stage: "prod" },
+      now,
+    );
+    const organicTile = dash.tiles.find((t) => t.id === "organic_seo_visitors");
+    expect(organicTile?.kind).toBe("trend");
+    if (organicTile?.kind === "trend") {
+      expect(organicTile.data.series[0]?.total).toBe(1);
+    }
   });
 });

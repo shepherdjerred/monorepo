@@ -330,9 +330,10 @@ export function formatAiReferralsMarkdown(data: AiReferralsOutput): string {
       "### Top Landing Pages",
       "",
       renderMarkdownTable(
-        ["Site", "Path", "Provider", "Pageviews", "Visitors"],
+        ["Site", "Host", "Path", "Provider", "Pageviews", "Visitors"],
         data.topLandingPages.map((page) => [
           page.siteKey,
+          page.host,
           page.pathname,
           page.provider,
           formatCount(page.pageviews),

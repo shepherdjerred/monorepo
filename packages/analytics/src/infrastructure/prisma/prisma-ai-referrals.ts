@@ -52,7 +52,7 @@ function buildAiEventsCte(options: {
   const utmCase = buildUtmCaseExpr(pb);
 
   const cteSql = `
-    WITH base_pageviews AS (
+    WITH base_pageviews AS MATERIALIZED (
       SELECT
         "site_key",
         COALESCE("host", "site_key") AS host,
@@ -81,7 +81,7 @@ function buildAiEventsCte(options: {
         ${utmCase} AS utm_provider
       FROM base_pageviews
     ),
-    ai_events AS (
+    ai_events AS MATERIALIZED (
       SELECT
         "site_key",
         host,
@@ -99,6 +99,53 @@ function buildAiEventsCte(options: {
   return { cteSql, pb };
 }
 
+type SummaryAggRow = {
+  total_pageviews: string | number;
+  ai_pageviews: string | number;
+  unique_visitors: string | number;
+  sessions: string | number;
+};
+
+type ProviderAggRow = {
+  provider: string;
+  pageviews: string | number;
+  unique_visitors: string | number;
+  sessions: string | number;
+  matched_by_referrer: string | number;
+  matched_by_utm: string | number;
+};
+
+type SiteAggRow = {
+  site_key: string;
+  pageviews: string | number;
+  unique_visitors: string | number;
+  sessions: string | number;
+  top_provider: string | null;
+};
+
+type PageAggRow = {
+  site_key: string;
+  host: string;
+  pathname: string;
+  provider: string;
+  pageviews: string | number;
+  unique_visitors: string | number;
+};
+
+type DailyAggRow = {
+  day: string;
+  pageviews: string | number;
+  unique_visitors: string | number;
+};
+
+type AiReferralsAggregateRow = {
+  summary: SummaryAggRow | null;
+  by_provider: readonly ProviderAggRow[];
+  by_site: readonly SiteAggRow[];
+  top_pages: readonly PageAggRow[];
+  daily: readonly DailyAggRow[];
+};
+
 export async function prismaGetAiReferrals(
   pool: Pool,
   input: AiReferralsInput,
@@ -108,135 +155,107 @@ export async function prismaGetAiReferrals(
   const start = new Date(
     `${buckets[0] ?? now.toISOString().slice(0, 10)}T00:00:00.000Z`,
   );
-  const cteOpts = {
+  const { cteSql, pb } = buildAiEventsCte({
     start,
     end: now,
     siteKey: input.siteKey,
     stage: input.stage,
-  };
+  });
+  const pagesLimitParam = pb.add(input.limit);
 
-  const summaryCte = buildAiEventsCte(cteOpts);
-  const providerCte = buildAiEventsCte(cteOpts);
-  const siteCte = buildAiEventsCte(cteOpts);
-  const pagesCte = buildAiEventsCte(cteOpts);
-  const dailyCte = buildAiEventsCte(cteOpts);
-  const pagesLimitParam = pagesCte.pb.add(input.limit);
-
-  const [summaryRes, providerRes, siteRes, pagesRes, dailyRes] =
-    await Promise.all([
-      pool.query<{
-        total_pageviews: string;
-        ai_pageviews: string;
-        unique_visitors: string;
-        sessions: string;
-      }>(
-        `${summaryCte.cteSql}
-         SELECT
-           (SELECT COUNT(*) FROM base_pageviews) AS total_pageviews,
-           COUNT(*) AS ai_pageviews,
-           COUNT(DISTINCT "person_id") AS unique_visitors,
-           COUNT(DISTINCT "session_id") FILTER (WHERE "session_id" IS NOT NULL) AS sessions
-         FROM ai_events`,
-        summaryCte.pb.values,
-      ),
-      pool.query<{
-        provider: string;
-        pageviews: string;
-        unique_visitors: string;
-        sessions: string;
-        matched_by_referrer: string;
-        matched_by_utm: string;
-      }>(
-        `${providerCte.cteSql}
-         SELECT
-           provider,
-           COUNT(*) AS pageviews,
-           COUNT(DISTINCT "person_id") AS unique_visitors,
-           COUNT(DISTINCT "session_id") FILTER (WHERE "session_id" IS NOT NULL) AS sessions,
-           COUNT(*) FILTER (WHERE matched_by_referrer) AS matched_by_referrer,
-           COUNT(*) FILTER (WHERE matched_by_utm) AS matched_by_utm
-         FROM ai_events
-         GROUP BY provider
-         ORDER BY pageviews DESC, unique_visitors DESC, provider ASC`,
-        providerCte.pb.values,
-      ),
-      pool.query<{
-        site_key: string;
-        pageviews: string;
-        unique_visitors: string;
-        sessions: string;
-        top_provider: string | null;
-      }>(
-        `${siteCte.cteSql}
-         SELECT
-           s."site_key",
-           s.pageviews,
-           s.unique_visitors,
-           s.sessions,
-           tp.provider AS top_provider
-         FROM (
-           SELECT
-             "site_key",
-             COUNT(*) AS pageviews,
-             COUNT(DISTINCT "person_id") AS unique_visitors,
-             COUNT(DISTINCT "session_id") FILTER (WHERE "session_id" IS NOT NULL) AS sessions
-           FROM ai_events
-           GROUP BY "site_key"
-         ) s
-         LEFT JOIN (
-           SELECT DISTINCT ON ("site_key")
-             "site_key",
-             provider
-           FROM (
-             SELECT "site_key", provider, COUNT(*) AS pv
-             FROM ai_events
-             GROUP BY "site_key", provider
-           ) sp
-           ORDER BY "site_key", pv DESC, provider ASC
-         ) tp ON tp."site_key" = s."site_key"
-         ORDER BY s.pageviews DESC, s.unique_visitors DESC, s."site_key" ASC`,
-        siteCte.pb.values,
-      ),
-      pool.query<{
-        site_key: string;
-        host: string;
-        pathname: string;
-        provider: string;
-        pageviews: string;
-        unique_visitors: string;
-      }>(
-        `${pagesCte.cteSql}
+  const result = await pool.query<AiReferralsAggregateRow>(
+    `${cteSql},
+     summary_agg AS (
+       SELECT
+         (SELECT COUNT(*) FROM base_pageviews) AS total_pageviews,
+         COUNT(*) AS ai_pageviews,
+         COUNT(DISTINCT "person_id") AS unique_visitors,
+         COUNT(DISTINCT "session_id") FILTER (WHERE "session_id" IS NOT NULL) AS sessions
+       FROM ai_events
+     ),
+     provider_agg AS (
+       SELECT
+         provider,
+         COUNT(*) AS pageviews,
+         COUNT(DISTINCT "person_id") AS unique_visitors,
+         COUNT(DISTINCT "session_id") FILTER (WHERE "session_id" IS NOT NULL) AS sessions,
+         COUNT(*) FILTER (WHERE matched_by_referrer) AS matched_by_referrer,
+         COUNT(*) FILTER (WHERE matched_by_utm) AS matched_by_utm
+       FROM ai_events
+       GROUP BY provider
+     ),
+     site_agg AS (
+       SELECT
+         s."site_key",
+         s.pageviews,
+         s.unique_visitors,
+         s.sessions,
+         tp.provider AS top_provider
+       FROM (
          SELECT
            "site_key",
-           host,
-           pathname,
-           provider,
            COUNT(*) AS pageviews,
-           COUNT(DISTINCT "person_id") AS unique_visitors
+           COUNT(DISTINCT "person_id") AS unique_visitors,
+           COUNT(DISTINCT "session_id") FILTER (WHERE "session_id" IS NOT NULL) AS sessions
          FROM ai_events
-         GROUP BY "site_key", host, pathname, provider
-         ORDER BY pageviews DESC, unique_visitors DESC, "site_key" ASC, pathname ASC, provider ASC
-         LIMIT ${pagesLimitParam}`,
-        pagesCte.pb.values,
-      ),
-      pool.query<{
-        day: string;
-        pageviews: string;
-        unique_visitors: string;
-      }>(
-        `${dailyCte.cteSql}
-         SELECT
-           day,
-           COUNT(*) AS pageviews,
-           COUNT(DISTINCT "person_id") AS unique_visitors
-         FROM ai_events
-         GROUP BY day
-         ORDER BY day ASC`,
-        dailyCte.pb.values,
-      ),
-    ]);
+         GROUP BY "site_key"
+       ) s
+       LEFT JOIN (
+         SELECT DISTINCT ON ("site_key")
+           "site_key",
+           provider
+         FROM (
+           SELECT "site_key", provider, COUNT(*) AS pv
+           FROM ai_events
+           GROUP BY "site_key", provider
+         ) sp
+         ORDER BY "site_key", pv DESC, provider ASC
+       ) tp ON tp."site_key" = s."site_key"
+     ),
+     pages_agg AS (
+       SELECT
+         "site_key",
+         host,
+         pathname,
+         provider,
+         COUNT(*) AS pageviews,
+         COUNT(DISTINCT "person_id") AS unique_visitors
+       FROM ai_events
+       GROUP BY "site_key", host, pathname, provider
+       ORDER BY pageviews DESC, unique_visitors DESC, "site_key" ASC, host ASC, pathname ASC, provider ASC
+       LIMIT ${pagesLimitParam}
+     ),
+     daily_agg AS (
+       SELECT
+         day,
+         COUNT(*) AS pageviews,
+         COUNT(DISTINCT "person_id") AS unique_visitors
+       FROM ai_events
+       GROUP BY day
+     )
+     SELECT
+       (SELECT row_to_json(summary_agg) FROM summary_agg) AS summary,
+       COALESCE(
+         (SELECT json_agg(p ORDER BY p.pageviews DESC, p.unique_visitors DESC, p.provider ASC) FROM provider_agg p),
+         '[]'::json
+       ) AS by_provider,
+       COALESCE(
+         (SELECT json_agg(s ORDER BY s.pageviews DESC, s.unique_visitors DESC, s."site_key" ASC) FROM site_agg s),
+         '[]'::json
+       ) AS by_site,
+       COALESCE(
+         (SELECT json_agg(pg ORDER BY pg.pageviews DESC, pg.unique_visitors DESC, pg."site_key" ASC, pg.host ASC, pg.pathname ASC, pg.provider ASC) FROM pages_agg pg),
+         '[]'::json
+       ) AS top_pages,
+       COALESCE(
+         (SELECT json_agg(d ORDER BY d.day ASC) FROM daily_agg d),
+         '[]'::json
+       ) AS daily`,
+    pb.values,
+  );
 
-  const summaryRow = summaryRes.rows[0];
+  const row = result.rows[0];
+  const summaryRow = row?.summary ?? null;
   const aiPageviews = toNumber(summaryRow?.ai_pageviews);
   const totalPageviews = toNumber(summaryRow?.total_pageviews);
   const sharePercent =
@@ -245,7 +264,7 @@ export async function prismaGetAiReferrals(
       : 0;
 
   const dailyMap = new Map(
-    dailyRes.rows.map((r) => [
+    (row?.daily ?? []).map((r) => [
       r.day,
       {
         pageviews: toNumber(r.pageviews),
@@ -264,7 +283,7 @@ export async function prismaGetAiReferrals(
       totalPageviews,
       sharePercent,
     },
-    byProvider: providerRes.rows.map((r) => ({
+    byProvider: (row?.by_provider ?? []).map((r) => ({
       provider: r.provider,
       label: getAiReferrerLabel(r.provider),
       pageviews: toNumber(r.pageviews),
@@ -273,14 +292,14 @@ export async function prismaGetAiReferrals(
       matchedByReferrer: toNumber(r.matched_by_referrer),
       matchedByUtm: toNumber(r.matched_by_utm),
     })),
-    bySite: siteRes.rows.map((r) => ({
+    bySite: (row?.by_site ?? []).map((r) => ({
       siteKey: r.site_key,
       pageviews: toNumber(r.pageviews),
       uniqueVisitors: toNumber(r.unique_visitors),
       sessions: toNumber(r.sessions),
       topProvider: r.top_provider,
     })),
-    topLandingPages: pagesRes.rows.map((r) => ({
+    topLandingPages: (row?.top_pages ?? []).map((r) => ({
       siteKey: r.site_key,
       host: r.host,
       pathname: r.pathname,

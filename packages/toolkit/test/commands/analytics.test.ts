@@ -504,6 +504,10 @@ describe("toolkit analytics CLI AI referral attribution", () => {
     expect(aiMd).toContain("ChatGPT (`chatgpt`)");
     expect(aiMd).toContain("### By Site");
     expect(aiMd).toContain("### Top Landing Pages");
+    expect(aiMd).toContain(
+      "| Site | Host | Path | Provider | Pageviews | Visitors |",
+    );
+    expect(aiMd).toContain("| sjer-red | sjer.red |");
 
     const aiJson = AiReferralsOutputSchema.parse(
       JSON.parse(

@@ -102,8 +102,8 @@ WHERE occurred_at >= NOW() - INTERVAL '30 days'
   AND stage = 'prod'
   AND event = '$pageview'
   AND (
-    LOWER(COALESCE(referrer_domain, '')) ~ '(^|\\.)(chatgpt\\.com|chat\\.openai\\.com|perplexity\\.ai|claude\\.ai|copilot\\.microsoft\\.com|gemini\\.google\\.com|kagi\\.com|grok\\.com|x\\.ai|meta\\.ai|chat\\.mistral\\.ai|chat\\.deepseek\\.com|poe\\.com|you\\.com)$'
-    OR LOWER(COALESCE(utm_source, '')) IN ('chatgpt.com', 'chatgpt', 'openai', 'perplexity', 'perplexity.ai', 'claude', 'claude.ai', 'anthropic', 'copilot', 'copilot.microsoft.com', 'gemini', 'gemini.google.com', 'kagi', 'grok', 'grok.com', 'x.ai', 'meta.ai', 'meta_ai', 'mistral', 'chat.mistral.ai', 'deepseek', 'chat.deepseek.com', 'poe', 'poe.com', 'you.com')
+    regexp_replace(LOWER(TRIM(COALESCE(referrer_domain, ''))), ':[0-9]+$', '') ~ '(^|\\.)(chatgpt\\.com|chat\\.openai\\.com|perplexity\\.ai|claude\\.ai|copilot\\.microsoft\\.com|gemini\\.google\\.com|kagi\\.com|grok\\.com|x\\.ai|meta\\.ai|chat\\.mistral\\.ai|chat\\.deepseek\\.com|poe\\.com|you\\.com)$'
+    OR LOWER(TRIM(COALESCE(utm_source, ''))) IN ('chatgpt.com', 'chatgpt', 'openai', 'perplexity', 'perplexity.ai', 'claude', 'claude.ai', 'anthropic', 'copilot', 'copilot.microsoft.com', 'gemini', 'gemini.google.com', 'kagi', 'grok', 'grok.com', 'x.ai', 'meta.ai', 'meta_ai', 'mistral', 'chat.mistral.ai', 'deepseek', 'chat.deepseek.com', 'poe', 'poe.com', 'you.com')
   )
 GROUP BY 1, 2, 3
 ORDER BY pageviews DESC

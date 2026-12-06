@@ -9,7 +9,7 @@ export type StageFilter = z.infer<typeof StageFilterSchema>;
 
 export const PropertyFilterSchema = z.object({
   key: z.string().min(1).max(64),
-  operator: z.enum(["exact", "neq", "contains"]).default("exact"),
+  operator: z.enum(["exact", "neq", "neq_ci", "contains"]).default("exact"),
   value: z.string().max(256),
 });
 export type PropertyFilter = z.infer<typeof PropertyFilterSchema>;

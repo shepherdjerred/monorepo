@@ -453,6 +453,18 @@ function buildPgAiReferralEvents() {
     }),
     normalizeNativeEvent({
       event: "$pageview",
+      distinctId: "pg_ai_6",
+      sessionId: "pg_ai_s6",
+      insertId: "pg_ai_6",
+      timestamp: "2026-12-04T17:30:00.000Z",
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/blog/ai",
+      referrerDomain: "www.google.com",
+      utmSource: " Gemini ",
+    }),
+    normalizeNativeEvent({
+      event: "$pageview",
       distinctId: "pg_organic_1",
       sessionId: "pg_org_s1",
       insertId: "pg_org_1",
@@ -489,7 +501,7 @@ describe("analytics PostgreSQL 18 — AI referral attribution", () => {
     ]);
 
     const aiEvents = buildPgAiReferralEvents();
-    expect(aiEvents).toHaveLength(7);
+    expect(aiEvents).toHaveLength(8);
     await r.ingestEvents(aiEvents, []);
 
     const ai = await r.getAiReferrals(
@@ -497,11 +509,11 @@ describe("analytics PostgreSQL 18 — AI referral attribution", () => {
       FIXED_NOW,
     );
     expect(ai.windowDays).toBe(7);
-    expect(ai.summary.pageviews).toBe(5);
-    expect(ai.summary.uniqueVisitors).toBe(5);
-    expect(ai.summary.sessions).toBe(5);
-    expect(ai.summary.totalPageviews).toBe(7);
-    expect(ai.summary.sharePercent).toBe(71.43);
+    expect(ai.summary.pageviews).toBe(6);
+    expect(ai.summary.uniqueVisitors).toBe(6);
+    expect(ai.summary.sessions).toBe(6);
+    expect(ai.summary.totalPageviews).toBe(8);
+    expect(ai.summary.sharePercent).toBe(75);
     expect(ai.byProvider).toEqual([
       {
         provider: "chatgpt",
@@ -515,11 +527,11 @@ describe("analytics PostgreSQL 18 — AI referral attribution", () => {
       {
         provider: "gemini",
         label: "Gemini",
-        pageviews: 1,
-        uniqueVisitors: 1,
-        sessions: 1,
+        pageviews: 2,
+        uniqueVisitors: 2,
+        sessions: 2,
         matchedByReferrer: 1,
-        matchedByUtm: 0,
+        matchedByUtm: 1,
       },
       {
         provider: "perplexity",
@@ -534,9 +546,9 @@ describe("analytics PostgreSQL 18 — AI referral attribution", () => {
     expect(ai.bySite).toEqual([
       {
         siteKey: "sjer-red",
-        pageviews: 5,
-        uniqueVisitors: 5,
-        sessions: 5,
+        pageviews: 6,
+        uniqueVisitors: 6,
+        sessions: 6,
         topProvider: "chatgpt",
       },
     ]);
@@ -556,8 +568,8 @@ describe("analytics PostgreSQL 18 — AI referral attribution", () => {
     });
     expect(ai.daily.at(-2)).toEqual({
       day: "2026-12-04",
-      pageviews: 3,
-      uniqueVisitors: 3,
+      pageviews: 4,
+      uniqueVisitors: 4,
     });
 
     const dash = await r.getDashboard(

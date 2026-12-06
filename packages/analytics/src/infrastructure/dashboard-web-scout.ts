@@ -1,5 +1,27 @@
-import type { DashboardTile, StageFilter } from "#shared/contract.ts";
+import { AI_REFERRER_PROVIDERS } from "#domain/ai-referrers.ts";
+import type {
+  DashboardTile,
+  PropertyFilter,
+  StageFilter,
+} from "#shared/contract.ts";
 import type { AnalyticsRepository } from "./repository.ts";
+
+const GEMINI_SPEC = AI_REFERRER_PROVIDERS.find((p) => p.id === "gemini");
+if (GEMINI_SPEC === undefined) {
+  throw new Error("Missing gemini provider in AI_REFERRER_PROVIDERS");
+}
+const GEMINI_EXCLUSION_FILTERS: readonly PropertyFilter[] = [
+  ...GEMINI_SPEC.domains.map((value) => ({
+    key: "referrer_domain",
+    operator: "neq_ci" as const,
+    value,
+  })),
+  ...GEMINI_SPEC.utmSources.map((value) => ({
+    key: "utm_source",
+    operator: "neq_ci" as const,
+    value,
+  })),
+];
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
@@ -69,11 +91,7 @@ export async function buildWebsiteMetricsTiles(options: {
         timezone: "UTC",
         filters: [
           { key: "referrer_domain", operator: "contains", value: "google" },
-          {
-            key: "referrer_domain",
-            operator: "neq",
-            value: "gemini.google.com",
-          },
+          ...GEMINI_EXCLUSION_FILTERS,
         ],
         series: [
           {
@@ -112,7 +130,7 @@ export async function buildWebsiteMetricsTiles(options: {
       id: "organic_seo_visitors",
       title: "Organic SEO Unique Users (Google)",
       description:
-        "Daily unique visitors arriving from Google Search (excluding gemini.google.com).",
+        "Daily unique visitors arriving from Google Search (excluding Gemini referrals).",
       kind: "trend",
       display: "line",
       data: organicSearch,

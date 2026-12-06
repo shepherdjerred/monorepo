@@ -64,6 +64,9 @@ export class SqlParamBuilder {
     if (filter.operator === "neq") {
       return `(${expr} IS NULL OR ${expr} <> ${this.add(filter.value)})`;
     }
+    if (filter.operator === "neq_ci") {
+      return `LOWER(TRIM(COALESCE(${expr}, ''))) <> ${this.add(filter.value.trim().toLowerCase())}`;
+    }
     return `LOWER(COALESCE(${expr}, '')) LIKE ${this.add(`%${filter.value.toLowerCase()}%`)}`;
   }
 
