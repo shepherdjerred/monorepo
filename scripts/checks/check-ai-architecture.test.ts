@@ -529,11 +529,17 @@ describe("AI architecture guard exceptions", () => {
     expect(
       findAiArchitectureViolations([
         {
-          path: "packages/temporal/src/shared/llm-billing.ts",
+          path: "packages/temporal/src/shared/llm-billing/openai.ts",
           contents: [
             'const usage = "https://api.openai.com/v1/organization/usage/completions";',
             'const costs = "https://api.openai.com/v1/organization/costs";',
+          ].join("\n"),
+        },
+        {
+          path: "packages/temporal/src/shared/llm-billing/anthropic.ts",
+          contents: [
             'const report = "https://api.anthropic.com/v1/organizations/cost_report";',
+            'const usage = "https://api.anthropic.com/v1/organizations/usage_report/messages";',
           ].join("\n"),
         },
       ]),

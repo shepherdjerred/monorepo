@@ -230,10 +230,12 @@ const BRIM_API_BILLING_ALLOWED_URLS = new Set([
 const DIRECT_PROVIDER_URL =
   /https:\/\/(?:api\.(?:anthropic|groq|openai|x\.ai)\.com|generativelanguage\.googleapis\.com)[^"'\\\s]*/g;
 // The billed-cost reconciliation reads the OpenAI Costs/Usage and Anthropic
-// Cost Report admin APIs as the payment authority; this is not an inference
-// path.
-const LLM_BILLING_RECONCILIATION_PATH =
-  "packages/temporal/src/shared/llm-billing.ts";
+// Cost/Usage Report admin APIs as the payment authority; this is not an
+// inference path.
+const LLM_BILLING_RECONCILIATION_PATHS = new Set([
+  "packages/temporal/src/shared/llm-billing/openai.ts",
+  "packages/temporal/src/shared/llm-billing/anthropic.ts",
+]);
 // The Herdr worktree dialog names a branch and tab with one OpenAI Responses
 // call. Herdr mods are plain JS run by the Herdr app's own runtime, with no
 // npm modules or Node APIs, so @shepherdjerred/llm-runtime cannot load there.
@@ -373,7 +375,7 @@ const RULE_EXEMPTIONS: Readonly<Record<string, readonly Exemption[]>> = {
     isTestOrFixture,
     isPath(WHISPER_TRANSCRIPTION_ADAPTER),
     isPath(SUBSCRIPTION_QUOTA_ENDPOINTS),
-    isPath(LLM_BILLING_RECONCILIATION_PATH),
+    inSet(LLM_BILLING_RECONCILIATION_PATHS),
     isPath(HERDR_WORKTREE_NAMING_PATH),
     isPath(WORKLOAD_IDENTITY_MANIFEST_PATH),
     inSet(OPENAI_NATIVE_VOICE_AUDIO_PATHS),

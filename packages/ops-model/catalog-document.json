@@ -3301,7 +3301,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-anthropic/prod/1",
-      "configurationRevisionId": "tofu-anthropic/prod/1"
+      "configurationRevisionId": "tofu-anthropic/prod/2"
     },
     {
       "id": "tofu-anthropic-federation/prod",
@@ -3509,7 +3509,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "alloy-gateway/prod/2",
-      "configurationRevisionId": "alloy-gateway/prod/4"
+      "configurationRevisionId": "alloy-gateway/prod/5"
     },
     {
       "id": "promtail/prod",
