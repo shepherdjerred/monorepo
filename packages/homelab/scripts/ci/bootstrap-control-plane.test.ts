@@ -298,6 +298,18 @@ test("qualified catalog lookup cannot be replaced by a descriptor or relabeled p
       },
     }),
   ).toThrow("compatible");
+  expect(
+    BootstrapControlPlaneSchema.parse({
+      ...selected,
+      image: { ...selected.image, serviceId: "temporal-workers" },
+    }).image.serviceId,
+  ).toBe("temporal-workers");
+  expect(() =>
+    BootstrapControlPlaneSchema.parse({
+      ...selected,
+      image: { ...selected.image, serviceId: "arcade" },
+    }),
+  ).toThrow("fixed CI artifact owners");
 });
 
 test("original archive content digest is independently inspected before selection", async () => {

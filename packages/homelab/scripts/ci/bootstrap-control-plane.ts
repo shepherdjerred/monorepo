@@ -25,7 +25,8 @@ export const BootstrapControlPlaneSchema = z
   .superRefine((value, context) => {
     const { image, chart } = value;
     if (
-      image.serviceId !== "temporal" ||
+      (image.serviceId !== "temporal" &&
+        image.serviceId !== "temporal-workers") ||
       image.component !== "image:temporal-worker" ||
       image.kind !== "image" ||
       image.uri !== "docker.io/shepherdjerred/temporal-worker" ||

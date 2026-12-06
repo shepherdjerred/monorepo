@@ -54,7 +54,10 @@ export async function controlPlaneArtifact(
     where: { id: selected.buildId },
   });
   const image = kind === "image";
-  const service = image ? "temporal" : "delivery-control-plane";
+  const validService = image
+    ? selected.serviceId === "temporal" ||
+      selected.serviceId === "temporal-workers"
+    : selected.serviceId === "delivery-control-plane";
   const component = image
     ? "image:temporal-worker"
     : "chart:delivery-control-plane";
@@ -67,7 +70,7 @@ export async function controlPlaneArtifact(
   if (
     !validUri ||
     selected.kind !== kind ||
-    selected.serviceId !== service ||
+    !validService ||
     selected.component !== component ||
     selected.origin.kind !== "first-party" ||
     build.sourceKind !== "ci" ||

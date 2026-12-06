@@ -180,11 +180,21 @@ export async function inspectDeliveryWorkerImages(id: string): Promise<void> {
   // Read the control plane before the Job records its running stage: a read
   // that fails here leaves no stage behind, so it is never mistaken for an
   // unsettled native effect.
+  const centralApplication =
+    workerRolloutTarget(detail)?.application ?? "temporal";
   const central =
     detail.deployment.workerSnapshot?.target === "central"
       ? await Promise.all([
-          workerApplicationResources("temporal", "Deployment", argoRequest),
-          workerApplicationResources("temporal", "StatefulSet", argoRequest),
+          workerApplicationResources(
+            centralApplication,
+            "Deployment",
+            argoRequest,
+          ),
+          workerApplicationResources(
+            centralApplication,
+            "StatefulSet",
+            argoRequest,
+          ),
         ])
       : undefined;
   const job = await workerJob(

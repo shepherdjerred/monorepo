@@ -182,7 +182,7 @@ export async function observeDeliveryPods(
     },
   );
   const workerFamily = detail.deployment.workerSnapshot?.target;
-  if (workerFamily === "central") {
+  if (workerFamily === "central" && pipeline.application === "temporal") {
     const desired = z
       .object({ manifests: z.array(z.string()) })
       .parse(await readArgo(`${application}/manifests`));

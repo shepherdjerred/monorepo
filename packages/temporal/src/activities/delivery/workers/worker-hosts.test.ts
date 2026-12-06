@@ -475,6 +475,19 @@ describe("Independent control-plane artifact runtime", () => {
     expect(() => verifyControlPlaneArtifactPods([], artifact)).toThrow(
       "native Pod",
     );
+    const splitArtifact = { ...artifact, serviceId: "temporal-workers" };
+    expect(() =>
+      verifyControlPlaneArtifactPods(
+        [controlPlanePod(splitArtifact)],
+        splitArtifact,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      verifyControlPlaneArtifactPods([controlPlanePod(splitArtifact)], {
+        ...artifact,
+        serviceId: "arcade",
+      }),
+    ).toThrow("Missing original control-plane artifact");
   });
 });
 describe("Inactive worker incarnation retirement", () => {

@@ -14,8 +14,9 @@ import { PLAN, temporal } from "#lib/delivery/workers/model-worker-fixture.ts";
  */
 const state = vi.hoisted(() => {
   const writes: { key: string; status: string; evidence: unknown[] }[] = [];
+  const resources: string[] = [];
   const current: { value: unknown } = { value: undefined };
-  return { writes, current };
+  return { writes, resources, current };
 });
 vi.mock("@temporalio/activity", async (importOriginal) => ({
   ...(await importOriginal<typeof Activity>()),
@@ -44,7 +45,10 @@ vi.mock("#lib/delivery/client.ts", () => ({
   },
 }));
 vi.mock("#lib/delivery/workers/worker-hosts.ts", () => ({
-  workerApplicationResources: () => Promise.resolve([]),
+  workerApplicationResources: (application: string, kind: string) => {
+    state.resources.push(`${application}:${kind}`);
+    return Promise.resolve([]);
+  },
 }));
 vi.mock("#lib/delivery/job.ts", async (importOriginal) => {
   const original = await importOriginal<typeof Job>();
@@ -90,6 +94,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   state.writes.length = 0;
+  state.resources.length = 0;
 });
 
 describe("a worker rollout stage whose Job failed", () => {
@@ -124,5 +129,29 @@ describe("a worker rollout stage whose Job failed", () => {
     );
     expect(error).toMatchObject({ name: "DeliveryJobFailedError" });
     expect(state.writes.map(({ status }) => status)).not.toContain("failed");
+  });
+
+  test("inspectDeliveryWorkerImages queries the rollout's Argo application name", async () => {
+    const split = temporal([]);
+    if (split.pipeline.definition.kind !== "kubernetes-application")
+      throw new Error("Expected kubernetes-application fixture");
+    state.current.value = {
+      ...split,
+      pipeline: {
+        ...split.pipeline,
+        definition: {
+          ...split.pipeline.definition,
+          application: {
+            ...split.pipeline.definition.application,
+            name: "temporal-workers",
+          },
+        },
+      },
+    };
+    await failure(inspectDeliveryWorkerImages("deployment-1"));
+    expect(state.resources).toEqual([
+      "temporal-workers:Deployment",
+      "temporal-workers:StatefulSet",
+    ]);
   });
 });

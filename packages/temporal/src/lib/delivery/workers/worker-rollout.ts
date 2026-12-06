@@ -82,8 +82,12 @@ function rolloutOptions(
     )
   )
     throw new Error("Worker candidate is absent from the retained-host pool");
-  const application = policy.target === "central" ? "temporal" : policy.target;
-  if (policy.application !== application)
+  const validApplication =
+    policy.target === "central"
+      ? policy.application === "temporal" ||
+        policy.application === "temporal-workers"
+      : policy.application === policy.target;
+  if (!validApplication)
     throw new Error("Worker rollout target differs from its Argo application");
   return {
     ...connection,

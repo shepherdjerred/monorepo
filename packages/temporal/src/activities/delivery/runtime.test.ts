@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ArtifactVersionSchema } from "@shepherdjerred/delivery/contract";
 import {
+  ArtifactVersionSchema,
+  DeploymentDetailSchema,
+} from "@shepherdjerred/delivery/contract";
+import { temporal } from "#lib/delivery/workers/model-worker-fixture.ts";
+import {
+  observeDeliveryPods,
   verifyDeliveryPods,
   verifyCentralChartDependencies,
 } from "./runtime.ts";
@@ -117,6 +122,40 @@ function aliasFixture(changedChild = false, unknownDescriptor = false) {
     return value;
   };
   return { input, selectedArtifact, read, manifests, status };
+}
+
+function centralDetailFixture(application: string) {
+  const base = temporal([]);
+  return DeploymentDetailSchema.parse({
+    ...base,
+    deployment: {
+      ...base.deployment,
+      environmentId: `${application}/prod`,
+      serviceId: application,
+    },
+    environment: {
+      ...base.environment,
+      id: `${application}/prod`,
+      serviceId: application,
+      application,
+    },
+    versionSet: {
+      ...base.versionSet,
+      serviceId: application,
+      components: {},
+    },
+    pipeline: {
+      ...base.pipeline,
+      definition: {
+        kind: "argocd",
+        application,
+        chartRepository: "https://chartmuseum.sjer.red",
+        chartName: application,
+        chartComponent: `chart:${application}`,
+        parameters: {},
+      },
+    },
+  });
 }
 
 describe("Delivery runtime evidence", () => {
@@ -268,5 +307,23 @@ describe("Delivery runtime evidence", () => {
         [artifact],
       ),
     ).rejects.toThrow("selected image");
+  });
+  it("guards central Caddy chart dependency verification to application 'temporal' only", async () => {
+    const reads: string[] = [];
+    const readArgo = async (path: string) => {
+      reads.push(path);
+      if (path.endsWith("/resource-tree")) return { nodes: [] };
+      if (path.endsWith("/manifests")) return { manifests: [] };
+      throw new Error(`Unexpected Argo path: ${path}`);
+    };
+    await expect(
+      observeDeliveryPods(centralDetailFixture("temporal-workers"), readArgo),
+    ).resolves.toBeUndefined();
+    expect(reads).toEqual(["temporal-workers/resource-tree"]);
+    reads.length = 0;
+    await expect(
+      observeDeliveryPods(centralDetailFixture("temporal"), readArgo),
+    ).rejects.toThrow("reviewed Caddy");
+    expect(reads).toEqual(["temporal/resource-tree", "temporal/manifests"]);
   });
 });

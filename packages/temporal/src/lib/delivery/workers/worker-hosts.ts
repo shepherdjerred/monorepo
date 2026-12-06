@@ -313,7 +313,8 @@ export function verifyControlPlaneArtifactPods(
   if (
     artifact.kind !== "image" ||
     artifact.component !== "image:temporal-worker" ||
-    artifact.serviceId !== "temporal"
+    (artifact.serviceId !== "temporal" &&
+      artifact.serviceId !== "temporal-workers")
   )
     throw new Error("Missing original control-plane artifact");
   const expected = `${artifact.uri}:${artifact.version}@${artifact.digest}`;
