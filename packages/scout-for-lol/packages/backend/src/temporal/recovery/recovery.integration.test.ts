@@ -230,6 +230,10 @@ describe("readRecoveryBatch", () => {
   });
 });
 
+function processMatchId(index: number): RiotMatchId {
+  return matchId(PROCESS_ID_BASE + index);
+}
+
 describe("recovering a batch's gap", () => {
   const MATCH_COUNT = 12;
   /** The match the live pipeline reaches between the two processing pages. */
@@ -244,10 +248,6 @@ describe("recovering a batch's gap", () => {
   let secondPage: ScoutRecoveryProcessResult;
   let digested: ScoutRecoveryTransitionResult;
   let closed: ScoutRecoveryTransitionResult;
-
-  function processMatchId(index: number): RiotMatchId {
-    return matchId(PROCESS_ID_BASE + index);
-  }
 
   beforeAll(async () => {
     const seeded = await Promise.all(

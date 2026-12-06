@@ -26,7 +26,7 @@
     "test:extended:db": "bun ../../../../scripts/ci/run-ci-test.ts --group db --tier extended",
     "test:fast": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run --bail=3",
     "test:debug": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run --sequence.shuffle",
-    "lint": "NODE_OPTIONS=--max-old-space-size=8192 bun x eslint src --max-warnings=0 && check-architecture",
+    "lint": "oxlint-run -c ../../oxlint.config.ts src --max-warnings=0 && check-architecture",
     "format": "bun x oxfmt --check src",
     "format:write": "bun x oxfmt --write src",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
@@ -105,6 +105,7 @@
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
     "@types/node": "^26.1.1",
     "aws-sdk-client-mock": "^4.1.0",

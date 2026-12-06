@@ -30,6 +30,12 @@ import {
  */
 const LINT_DEBOUNCE_MS = 200;
 
+function handleBeforeMount(monaco: typeof Monaco): void {
+  registerScoutQlLanguage(monaco);
+  registerScoutQlProviders(monaco);
+  defineScoutQlThemes(monaco);
+}
+
 export default function ReportQueryEditor(props: {
   value: string;
   onChange: (value: string) => void;
@@ -77,12 +83,6 @@ export default function ReportQueryEditor(props: {
       clearTimeout(timer);
     };
   }, [props.value, refreshDiagnostics]);
-
-  const handleBeforeMount = (monaco: typeof Monaco) => {
-    registerScoutQlLanguage(monaco);
-    registerScoutQlProviders(monaco);
-    defineScoutQlThemes(monaco);
-  };
 
   const handleMount = (
     editor: Monaco.editor.IStandaloneCodeEditor,

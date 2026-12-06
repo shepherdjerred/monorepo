@@ -83,10 +83,9 @@ export function validateScreenshot(
   contentType: string,
 ): void {
   const type = ScreenshotTypeSchema.parse(contentType);
-  const prefix = [...bytes.slice(0, 12)];
   const valid =
     type === "image/png"
-      ? prefix.slice(0, 8).join(",") === "137,80,78,71,13,10,26,10"
+      ? bytes.subarray(0, 8).join(",") === "137,80,78,71,13,10,26,10"
       : type === "image/jpeg"
         ? bytes[0] === 255 &&
           bytes[1] === 216 &&

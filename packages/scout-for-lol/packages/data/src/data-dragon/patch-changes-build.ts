@@ -13,7 +13,7 @@ import {
 } from "#src/data-dragon/patch-changes-parser.ts";
 import {
   PatchAbilitySlotSchema,
-  PatchChangesSchema,
+  PatchChangeLineSchema,
   type PatchChangeLine,
   type PatchChangeSubject,
   type PatchChanges,
@@ -118,9 +118,9 @@ function toLines(
 }
 
 export function buildPatchChanges(parsed: ParsedPatchNotes): PatchChanges {
-  return PatchChangesSchema.parse(
-    parsed.changes.flatMap((change) => toLines(parsed, change)),
-  );
+  return parsed.changes
+    .flatMap((change) => toLines(parsed, change))
+    .map((line) => PatchChangeLineSchema.parse(line));
 }
 
 export async function patchChangesFromHtml(

@@ -40,11 +40,12 @@ export function RenamePlayerDialog(props: {
     validators: { onDynamic: PlayerAliasFormSchema },
     onSubmit: ({ value }) => {
       setError(null);
-      const parsed = PlayerAliasFormSchema.parse(value);
+      const parsed = PlayerAliasFormSchema.safeParse(value);
+      if (!parsed.success) return;
       mutation.mutate({
         guildId: props.guildId,
         currentAlias: props.currentAlias,
-        newAlias: parsed.alias,
+        newAlias: parsed.data.alias,
       });
     },
     onSubmitInvalid: () => {

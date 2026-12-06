@@ -70,8 +70,7 @@ async function proactiveTurn(runId: string, ownerId: string, deviceId: string) {
       initiation: true,
     },
   });
-  return turn !== null &&
-    turn.ownerId === ownerId &&
+  return turn?.ownerId === ownerId &&
     turn.deviceId === deviceId &&
     turn.initiation === COACH_PROACTIVE_INITIATION
     ? turn

@@ -140,7 +140,7 @@ describe("a failure diagnosed only after the send threw is not a definite non-se
       error = error_;
     }
     if (!(error instanceof ChannelSendError))
-      throw new Error("expected send to reject");
+      throw new TypeError("expected send to reject");
     expect(definiteChannelSendFailure(error)).toBeUndefined();
   });
 });

@@ -1,10 +1,10 @@
 {
   "scripts/generate-asset-manifest.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    },
     "custom-rules/zod-schema-naming": {
       "count": 1
+    },
+    "typescript/restrict-template-expressions": {
+      "count": 2
     },
     "unicorn/import-style": {
       "count": 1
@@ -29,7 +29,7 @@
     }
   },
   "scripts/update-changelog.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
+    "typescript/restrict-template-expressions": {
       "count": 2
     }
   },
@@ -39,20 +39,17 @@
     }
   },
   "scripts/update-data-dragon.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    },
     "max-lines": {
       "count": 1
+    },
+    "typescript/restrict-template-expressions": {
+      "count": 2
     },
     "unicorn/no-useless-undefined": {
       "count": 1
     },
     "unicorn/numeric-separators-style": {
       "count": 2
-    },
-    "unicorn/prefer-simple-condition-first": {
-      "count": 1
     }
   },
   "src/lane-priors/eval.ts": {

@@ -1,13 +1,13 @@
 {
   "scripts/verify-visual-contract.ts": {
-    "@typescript-eslint/prefer-regexp-exec": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
-    },
     "regexp/no-contradiction-with-assertion": {
       "count": 1
+    },
+    "typescript/prefer-regexp-exec": {
+      "count": 1
+    },
+    "typescript/restrict-template-expressions": {
+      "count": 3
     },
     "unicorn/import-style": {
       "count": 1

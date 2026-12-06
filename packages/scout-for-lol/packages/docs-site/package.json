@@ -13,7 +13,7 @@
     "test:flavor:prod": "PUBLIC_SCOUT_SITE_FLAVOR=prod bun --no-install --bun vitest --config ../../../../vitest.config.ts run src",
     "test:flavor:beta": "PUBLIC_SCOUT_SITE_FLAVOR=beta bun --no-install astro build --outDir node_modules/.astro-beta-dist && PUBLIC_SCOUT_SITE_FLAVOR=beta bun --no-install --bun vitest --config ../../../../vitest.config.ts run src",
     "test:ci": "bun ../../../../scripts/ci/run-ci-test.ts",
-    "lint": "astro sync && eslint --cache --max-warnings=0",
+    "lint": "astro sync && oxlint-run -c ../../oxlint.config.ts . --max-warnings=0",
     "generate": "bun run scripts/generate-render-samples.ts"
   },
   "dependencies": {
@@ -33,9 +33,9 @@
     "@astrojs/check": "^0.9.10",
     "@scout-for-lol/backend": "workspace:*",
     "@scout-for-lol/report": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@typescript/native": "npm:typescript@7.0.2",
-    "eslint": "^10.7.0",
     "typescript": "^6.0.3",
     "vitest": "5.1.2",
     "@vitest/coverage-istanbul": "5.1.2"

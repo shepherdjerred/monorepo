@@ -40,8 +40,9 @@ export function RenameConversationDialog(props: {
     validators: { onDynamic: ExploreConversationTitleFormSchema },
     onSubmit: ({ value }) => {
       if (conversation === null) return;
-      const parsed = ExploreConversationTitleFormSchema.parse(value);
-      props.onRename(conversation, parsed.title);
+      const parsed = ExploreConversationTitleFormSchema.safeParse(value);
+      if (!parsed.success) return;
+      props.onRename(conversation, parsed.data.title);
     },
     onSubmitInvalid: () => {
       focusFirstInvalid(formElement.current);

@@ -162,7 +162,7 @@ export function resolveTheme(
   calendarEnabled: boolean,
   now: Date,
 ): string {
-  SeasonChoiceSchema.parse(choice);
+  if (choice !== "auto") ThemeIdSchema.parse(choice);
   if (choice !== "auto" || !calendarEnabled)
     return choice === "auto" ? "normal" : choice;
   const parts = pacificDate.formatToParts(now);

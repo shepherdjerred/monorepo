@@ -31,7 +31,7 @@ afterAll(() => {
 
 function expectPng(image: Uint8Array): void {
   expect(image.length).toBeGreaterThan(1000);
-  expect([...image.slice(0, PNG_SIGNATURE.length)]).toEqual(PNG_SIGNATURE);
+  expect([...image.subarray(0, PNG_SIGNATURE.length)]).toEqual(PNG_SIGNATURE);
 }
 
 describe("discord screenshot renderer", () => {

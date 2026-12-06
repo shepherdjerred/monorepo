@@ -350,7 +350,7 @@ export function toArenaMatch(
         playerConfig: validatedConfig,
         placement: ArenaPlacementSchema.parse(placement),
         champion,
-        teamId: ArenaTeamIdSchema.parse(subteamId),
+        teamId: subteamId,
         teammates: arenaTeammates,
       };
     })

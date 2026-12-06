@@ -146,6 +146,9 @@ export function parseReplayArgs(args: readonly string[]): ReplayCliParseResult {
 
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
+    if (argument === undefined) {
+      throw new Error("Unknown argument ");
+    }
     switch (argument) {
       case "--help":
       case "-h":
@@ -209,12 +212,8 @@ export function parseReplayArgs(args: readonly string[]): ReplayCliParseResult {
           .filter((caseId) => caseId.length > 0);
         index += 1;
         continue;
-      // `undefined` is unreachable while the loop is bounded by `length`,
-      // but the index signature admits it, and an unhandled case here would
-      // silently skip an argument rather than refuse it.
-      case undefined:
       default:
-        throw new Error(`Unknown argument ${argument ?? ""}`);
+        throw new Error(`Unknown argument ${argument}`);
     }
   }
 

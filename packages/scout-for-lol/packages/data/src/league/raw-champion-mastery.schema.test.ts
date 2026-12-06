@@ -14,7 +14,8 @@ const masteryRow = {
 
 describe("RawChampionMastery schemas", () => {
   test("parses Riot's current shape without chestGranted", () => {
-    const rows = RawChampionMasteryListSchema.parse([masteryRow]);
+    const raw: unknown = [masteryRow];
+    const rows = RawChampionMasteryListSchema.parse(raw);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.championId).toBe(103);
   });
@@ -28,10 +29,8 @@ describe("RawChampionMastery schemas", () => {
   });
 
   test("preserves negative tokensEarned from Riot and stored snapshots", () => {
-    const rows = RawChampionMasteryListSchema.parse([
-      masteryRow,
-      { ...masteryRow, tokensEarned: -1 },
-    ]);
+    const raw: unknown = [masteryRow, { ...masteryRow, tokensEarned: -1 }];
+    const rows = RawChampionMasteryListSchema.parse(raw);
     expect(rows[1]?.tokensEarned).toBe(-1);
   });
 

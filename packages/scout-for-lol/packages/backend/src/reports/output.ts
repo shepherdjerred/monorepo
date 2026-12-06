@@ -78,11 +78,14 @@ function renderSnapshotOutput(
     params.result.visualization !== undefined
   ) {
     return {
-      content: formatTextReport(params.title, render, params.result, {
-        ...(params.playerDiscordIds === undefined
+      content: formatTextReport(
+        params.title,
+        render,
+        params.result,
+        params.playerDiscordIds === undefined
           ? {}
-          : { playerDiscordIds: params.playerDiscordIds }),
-      }),
+          : { playerDiscordIds: params.playerDiscordIds },
+      ),
       image: {
         filename: "report-table-sparklines.png",
         data: visualizationSnapshotToImage({
@@ -132,11 +135,14 @@ function renderTextOutput(
   render: Exclude<ReportRenderSpec, ChartRender>,
 ): RenderedReportOutput {
   return {
-    content: formatTextReport(params.title, render, params.result, {
-      ...(params.playerDiscordIds === undefined
+    content: formatTextReport(
+      params.title,
+      render,
+      params.result,
+      params.playerDiscordIds === undefined
         ? {}
-        : { playerDiscordIds: params.playerDiscordIds }),
-    }),
+        : { playerDiscordIds: params.playerDiscordIds },
+    ),
     image: null,
   };
 }

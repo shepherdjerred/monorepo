@@ -3,7 +3,6 @@ import * as Sentry from "@sentry/bun";
 import {
   RiotMatchIdSchema,
   LeaguePuuidSchema,
-  RegionSchema,
   type LeaguePuuid,
   type RiotMatchId,
 } from "@scout-for-lol/data";
@@ -174,7 +173,7 @@ async function ingestOneMatch(
   now: Date,
 ): Promise<InitialMatchHistoryImport> {
   const matchId = RiotMatchIdSchema.parse(matchIds[job.nextMatchIndex]);
-  const region = RegionSchema.parse(job.region);
+  const region = job.region;
   const match = await fetchInitialMatch({
     matchId,
     region,
@@ -247,7 +246,7 @@ export async function processRiotPhases(
       try {
         matchIds = await fetchInitialMatchIds({
           puuid: job.puuid,
-          region: RegionSchema.parse(job.region),
+          region: job.region,
           priority: "backfill",
         });
       } finally {
@@ -299,7 +298,7 @@ export async function processRiotPhases(
       try {
         ranks = await fetchCurrentRanks({
           puuid: job.puuid,
-          region: RegionSchema.parse(job.region),
+          region: job.region,
           priority: "backfill",
         });
       } finally {

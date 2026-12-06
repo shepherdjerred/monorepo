@@ -489,10 +489,8 @@ export async function reconcileConnectedGuildInstalls(
     if (retryDelay === undefined || pendingGuilds.length === 0) {
       return;
     }
-    if (options.waitBeforeRetry === undefined) {
-      await Bun.sleep(retryDelay);
-    } else {
-      await options.waitBeforeRetry(retryDelay);
-    }
+    await (options.waitBeforeRetry === undefined
+      ? Bun.sleep(retryDelay)
+      : options.waitBeforeRetry(retryDelay));
   }
 }

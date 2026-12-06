@@ -20,6 +20,13 @@ const ResponseSchema = z.object({
 
 const startedRoots = new WeakMap<HTMLElement, Promise<void>>();
 
+async function request(url: URL, options?: RequestInit): Promise<unknown> {
+  const response = await fetch(url, { credentials: "include", ...options });
+  if (!response.ok)
+    throw new Error(`Theme request failed: ${String(response.status)}`);
+  return response.json();
+}
+
 export async function startStormTheme(root: HTMLElement): Promise<void> {
   const existing = startedRoots.get(root);
   if (existing !== undefined) {
@@ -128,12 +135,6 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
       );
       syncControls(controls, preferences);
     }
-    async function request(url: URL, options?: RequestInit): Promise<unknown> {
-      const response = await fetch(url, { credentials: "include", ...options });
-      if (!response.ok)
-        throw new Error(`Theme request failed: ${String(response.status)}`);
-      return response.json();
-    }
     async function refresh() {
       if (!api) {
         publicTheme = resolveTheme("auto", true, new Date());
@@ -153,7 +154,22 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
     }
     async function save(next: StormPreferences) {
       if (!api) {
-        document.cookie = `${cookieName}=${encodeURIComponent(JSON.stringify(next))}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+        const value = encodeURIComponent(JSON.stringify(next));
+        if (
+          "cookieStore" in globalThis &&
+          typeof cookieStore.set === "function"
+        ) {
+          await cookieStore.set({
+            name: cookieName,
+            value,
+            path: "/",
+            expires: Date.now() + 31_536_000_000,
+            sameSite: "lax",
+          });
+        } else {
+          const targetDocument = root.ownerDocument;
+          targetDocument.cookie = `${cookieName}=${value}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+        }
         preferences = next;
         apply();
         if (status) status.textContent = "Saved.";

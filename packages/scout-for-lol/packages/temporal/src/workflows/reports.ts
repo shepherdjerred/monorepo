@@ -15,7 +15,8 @@ import { setWorkflowPhase } from "#src/workflow-ui-interceptor.ts";
 export async function scoutReportLakeWorkflow(
   rawInput: ScoutReportLakeInput,
 ): Promise<ScoutWorkflowStatus> {
-  const input = ScoutReportLakeInputSchema.parse(rawInput);
+  const raw: unknown = rawInput;
+  const input = ScoutReportLakeInputSchema.parse(raw);
   setWorkflowPhase("**Phase:** running report-lake maintenance");
   await lakeActivities(input.stage).runReportLakeJob(input);
   return "completed";
@@ -36,7 +37,8 @@ export async function scoutReportRunWorkflow(
 export async function scoutReportScheduleReconcilerWorkflow(
   rawInput: ScoutReportScheduleReconcilerInput,
 ): Promise<{ status: ScoutWorkflowStatus; processed: number }> {
-  const input = ScoutReportScheduleReconcilerInputSchema.parse(rawInput);
+  const raw: unknown = rawInput;
+  const input = ScoutReportScheduleReconcilerInputSchema.parse(raw);
   let signalled = true;
   let processed = 0;
   setHandler(reconcileReportSchedulesSignal, () => {

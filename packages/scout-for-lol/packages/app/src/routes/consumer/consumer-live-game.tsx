@@ -38,7 +38,7 @@ export function ConsumerLiveGame() {
   const friend = onlyLiveFriend(game.data);
   const record = useQuery(
     trpc.consumerChampion.compare.queryOptions(
-      friend === undefined || friend.friend === null
+      friend?.friend == null
         ? skipToken
         : {
             championId: friend.championId,

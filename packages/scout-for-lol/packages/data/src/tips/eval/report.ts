@@ -281,6 +281,10 @@ export function judgeAgreement(
   };
 }
 
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 export function buildReport(
   options: {
     model: string;
@@ -312,7 +316,6 @@ export function buildReport(
     (total, entry) => total + entry.toolCalls,
     0,
   );
-  const round2 = (value: number): number => Math.round(value * 100) / 100;
   return {
     generatedAt: options.now.toISOString(),
     model: options.model,

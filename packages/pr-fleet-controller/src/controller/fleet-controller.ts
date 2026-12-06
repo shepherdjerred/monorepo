@@ -9,16 +9,15 @@ import {
   ControllerTelemetry,
   isTelemetryCaptureError,
 } from "#runtime/telemetry.ts";
-import {
-  FleetTickReportSchema,
-  type FleetControllerConfig,
-  type FleetSnapshot,
-  type FleetTickReport,
-  type OperatorInputAnswer,
-  type OperatorInputRequest,
-  type PrState,
-  type TickTrigger,
-  type WorkerResult,
+import type {
+  FleetControllerConfig,
+  FleetSnapshot,
+  FleetTickReport,
+  OperatorInputAnswer,
+  OperatorInputRequest,
+  PrState,
+  TickTrigger,
+  WorkerResult,
 } from "#domain/schemas.ts";
 import { FleetStore } from "#domain/state.ts";
 import type { MasterControllerTools } from "./master-tools.ts";
@@ -159,10 +158,9 @@ export class FleetController implements MasterControllerTools {
     try {
       let report: FleetTickReport;
       try {
-        const result = await withTickCommandCorrelation(tickId, () =>
+        report = await withTickCommandCorrelation(tickId, () =>
           this.#workflow(trigger),
         );
-        report = FleetTickReportSchema.parse(result);
       } catch (error) {
         if (isTelemetryCaptureError(error)) throw error;
         this.#telemetry.tickFailed(tickId, error);

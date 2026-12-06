@@ -110,7 +110,7 @@ function parseIpv6Hextets(literal: string): readonly number[] | null {
   }
   if (halves.length === 1) {
     const groups = parseIpv6SegmentList(halves[0] ?? "", true);
-    return groups !== null && groups.length === 8 ? groups : null;
+    return groups?.length === 8 ? groups : null;
   }
   const leftRaw = halves[0] ?? "";
   const rightRaw = halves[1] ?? "";

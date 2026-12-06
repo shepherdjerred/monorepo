@@ -79,7 +79,7 @@ export async function createMatchImage(
       enableRankedDesigns: configuration.environment === "dev",
     });
   }
-  const svg = z.string().parse(svgData);
+  const svg = svgData;
   const image = z.instanceof(Uint8Array).parse(await svgToPng(svg));
 
   // Save both PNG and SVG to S3 (fire and forget)

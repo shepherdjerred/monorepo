@@ -357,11 +357,9 @@ export async function withScoutEffectFence<T>(
   try {
     return await database.$transaction(
       async (tx) => {
-        if (options.shared === true) {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${SCOUT_EFFECT_LOCK_NAMESPACE}), hashtext(${key}))`;
-        } else {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${SCOUT_EFFECT_LOCK_NAMESPACE}), hashtext(${key}))`;
-        }
+        await (options.shared === true
+          ? tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${SCOUT_EFFECT_LOCK_NAMESPACE}), hashtext(${key}))`
+          : tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${SCOUT_EFFECT_LOCK_NAMESPACE}), hashtext(${key}))`);
         const fence: ScoutEffectFence = {
           signal: controller.signal,
           assertHeld: async () => {

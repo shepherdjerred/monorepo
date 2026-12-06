@@ -109,20 +109,19 @@ export async function repairProductAnnouncementFollowUps(
         throw new Error(
           `Announcement ${NotificationIntentKeySchema.parse(row.intentKey)} has another subject`,
         );
-      if (record.intent.state.kind === "delivered")
-        await afterProductAnnouncementDelivered(record, database);
-      else
-        await database.$transaction(async (db) => {
-          await settleProductAnnouncementBudget(db, record.intent.key);
-          await db.matchNotificationIntent.updateMany({
-            where: {
-              intentKey: record.intent.key,
-              state: { in: ["expired", "suppressed", "permission-denied"] },
-              followUpCompletedAt: null,
-            },
-            data: { followUpCompletedAt: new Date() },
-          });
-        });
+      await (record.intent.state.kind === "delivered"
+        ? afterProductAnnouncementDelivered(record, database)
+        : database.$transaction(async (db) => {
+            await settleProductAnnouncementBudget(db, record.intent.key);
+            await db.matchNotificationIntent.updateMany({
+              where: {
+                intentKey: record.intent.key,
+                state: { in: ["expired", "suppressed", "permission-denied"] },
+                followUpCompletedAt: null,
+              },
+              data: { followUpCompletedAt: new Date() },
+            });
+          }));
     } catch (error) {
       failures.push(error);
     }

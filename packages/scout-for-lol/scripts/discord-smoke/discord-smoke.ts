@@ -168,11 +168,9 @@ async function closeSmokeDatabase(
   database: SmokeDatabase,
   databaseName: string,
 ): Promise<void> {
-  if (successful) {
-    await dropTestDatabase(database, databaseName);
-  } else {
-    await database.$disconnect();
-  }
+  await (successful
+    ? dropTestDatabase(database, databaseName)
+    : database.$disconnect());
 }
 
 async function runGatewaySmoke(): Promise<void> {

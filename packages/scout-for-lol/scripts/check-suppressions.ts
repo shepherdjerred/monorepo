@@ -11,6 +11,7 @@ import { $ } from "bun";
 const SUPPRESSION_PATTERNS = [
   /eslint-disable/i,
   /eslint-disable-next-line/i,
+  /oxlint-disable/i,
   /@ts-ignore/i,
   /@ts-nocheck/i,
   /@ts-expect-error/i,

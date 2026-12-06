@@ -1,7 +1,6 @@
 import {
   computeKda,
   LOW_SAMPLE_GAME_THRESHOLD,
-  PlayerProfileGameWindowSchema,
   PlayerProfileQueueSelectionSchema,
   type DiscordGuildId,
   type PlayerId,
@@ -367,7 +366,7 @@ export async function getConsumerPlayerProfileSummary(input: {
   const { summary, extras } = await profileSummaryForPlayer(
     player,
     {
-      games: PlayerProfileGameWindowSchema.parse(input.games),
+      games: input.games,
       ...(input.queues === undefined
         ? {}
         : { queues: PlayerProfileQueueSelectionSchema.parse(input.queues) }),

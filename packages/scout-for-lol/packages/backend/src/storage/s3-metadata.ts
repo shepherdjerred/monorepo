@@ -18,7 +18,8 @@ const TrackedPlayerCountSchema = z
 export function validateS3Metadata(
   metadata: Record<string, string>,
 ): Record<string, string> {
-  return S3MetadataSchema.parse(metadata);
+  const raw: unknown = metadata;
+  return S3MetadataSchema.parse(raw);
 }
 
 export function trackedPlayerCountMetadata(
