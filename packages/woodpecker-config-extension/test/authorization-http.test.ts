@@ -402,7 +402,6 @@ describe("signed workflow routing", () => {
       "helm-push",
       "sites",
       "scout-site-archives",
-      "trmnl-plugin-archives",
       "tofu-archives",
       "delivery-publish",
     ]) {

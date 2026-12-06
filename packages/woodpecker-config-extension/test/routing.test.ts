@@ -201,7 +201,6 @@ describe("pr-light agent pool routing", () => {
       semgrep: "pr-light",
       "alert-dashboard-sqlite": "pr",
       "resume-build": "pr",
-      "trmnl-validate": "pr-light",
       "tofu-validate": "pr",
       "docker-e2e": "pr",
       "pr-dryrun": "pr",
@@ -260,7 +259,6 @@ describe("pr-light agent pool routing", () => {
     expect(light.map((step) => step.key)).toEqual([
       "trivy",
       "semgrep",
-      "trmnl-validate",
       "draft-preflight",
     ]);
     const route = (overrides: Partial<RoutingContext>) =>

@@ -16,7 +16,6 @@ export const DELIVERY_CI_API_STEPS = [
   "helm-push",
   "delivery-publish",
   "scout-site-archives",
-  "trmnl-plugin-archives",
 ];
 
 /** buildkitd's own namespace and gRPC port, which the image lanes dial. */

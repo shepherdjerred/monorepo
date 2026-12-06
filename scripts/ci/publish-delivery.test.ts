@@ -21,15 +21,17 @@ import { imageRuntimeDigests } from "../lib/ci/image-runtime-digests.ts";
 
 const absentChartHandoffs = new Map<string, string>();
 
-/** These fixtures exercise image/chart/site handoffs; TRMNL has its own required-input suite. */
+/** These fixtures exercise image/chart/site handoffs; TRMNL has its own optional-input suite. */
 function readPublicationHandoffs(
   staticArchives: boolean,
   read: NonNullable<Parameters<typeof readProducerHandoffs>[1]>,
 ) {
   return readProducerHandoffs(staticArchives, {
-    ...read,
+    optional: (key) =>
+      key === "trmnl-plugin-artifacts"
+        ? Promise.resolve(undefined)
+        : read.optional(key),
     required: (key) =>
-      key === "trmnl-plugin-artifacts" ||
       key === "delivery-retained-image-artifacts"
         ? Promise.resolve("[]")
         : read.required(key),

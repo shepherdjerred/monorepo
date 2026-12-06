@@ -11,7 +11,6 @@ const TEST_IMAGES = {
     "aquasec/trivy": "trivy-image",
     "semgrep/semgrep": "semgrep-image",
     "texlive/texlive": "texlive-image",
-    "trmnl/trmnlp": "trmnlp-image",
     "grafana/tempo": "tempo-image",
     "mikefarah/yq": "yq-image",
     "pgsty/silo": "silo-image",

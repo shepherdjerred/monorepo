@@ -36,7 +36,6 @@ export function deliveryPublicationSteps(
         "verify",
         "images",
         "helm-push",
-        "trmnl-plugin-archives",
         "tofu-archives",
         "npm-package-archives",
         ...(staticArchives ? ["sites", "scout-site-archives"] : []),

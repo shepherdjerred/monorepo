@@ -57,7 +57,6 @@ describe("ci image resolution", () => {
       { name: "aquasec/trivy", value: "0.72.0" },
       { name: "semgrep/semgrep", value: "1.170.0" },
       { name: "texlive/texlive", value: "TL2024-historic" },
-      { name: "trmnl/trmnlp", value: "v0.11.0" },
       { name: "grafana/tempo", value: "3.0.3" },
       { name: "mikefarah/yq", value: "latest" },
       { name: "pgsty/silo", value: "RELEASE" },

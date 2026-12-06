@@ -13,7 +13,6 @@ const images = {
     "aquasec/trivy": "trivy",
     "semgrep/semgrep": "semgrep",
     "texlive/texlive": "texlive",
-    "trmnl/trmnlp": "trmnl",
     "grafana/tempo": "tempo",
     "mikefarah/yq": "yq",
     "pgsty/silo": "silo",
