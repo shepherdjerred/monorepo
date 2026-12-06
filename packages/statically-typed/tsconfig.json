@@ -4,5 +4,5 @@
     "types": ["@types/bun"],
     "noEmit": true
   },
-  "include": ["scripts/**/*.ts", "test/**/*.ts", "eslint.config.ts"]
+  "include": ["scripts/**/*.ts", "test/**/*.ts", "oxlint.config.ts"]
 }

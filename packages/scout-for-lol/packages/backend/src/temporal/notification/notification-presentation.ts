@@ -335,8 +335,9 @@ export async function settleNotificationTip(
     data: { tipKey: null, tipText: null },
   });
   if (cleared.count === 1) {
-    if (state === "delivered") await confirmTipClaim(audience, database);
-    else await releaseTipClaim(audience, database);
+    await (state === "delivered"
+      ? confirmTipClaim(audience, database)
+      : releaseTipClaim(audience, database));
   }
 }
 

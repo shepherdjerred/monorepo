@@ -86,6 +86,15 @@ export type SplitClimb = {
   reached: { index: number; label: string } | undefined;
 };
 
+function rankOrdinal(rank: Rank): number {
+  // Tier first, then division (1 is the top), then LP.
+  return (
+    SCOUT_RANKS.indexOf(rankParts(rank).rank) * 1000 -
+    rank.division * 100 +
+    rank.lp
+  );
+}
+
 function ladderMove(start: Rank, now: Rank, games: number): string {
   const count = `${games.toString()} ranked ${games === 1 ? "game" : "games"}`;
   const from = rankName(start);
@@ -95,12 +104,7 @@ function ladderMove(start: Rank, now: Rank, games: number): string {
     if (change === 0) return `Holding ${to} over ${count}.`;
     return `${change > 0 ? "Up" : "Down"} ${Math.abs(change).toString()} LP in ${count}.`;
   }
-  const ordinal = (rank: Rank): number =>
-    // Tier first, then division (1 is the top), then LP.
-    SCOUT_RANKS.indexOf(rankParts(rank).rank) * 1000 -
-    rank.division * 100 +
-    rank.lp;
-  return `${ordinal(now) > ordinal(start) ? "Climbed" : "Dropped"} from ${from} to ${to} in ${count}.`;
+  return `${rankOrdinal(now) > rankOrdinal(start) ? "Climbed" : "Dropped"} from ${from} to ${to} in ${count}.`;
 }
 
 /**

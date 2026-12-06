@@ -48,12 +48,13 @@ export function EditAccountDialog(props: {
     validators: { onDynamic: EditAccountFormSchema },
     onSubmit: ({ value }) => {
       setError(null);
-      const parsed = EditAccountFormSchema.parse(value);
+      const parsed = EditAccountFormSchema.safeParse(value);
+      if (!parsed.success) return;
       mutation.mutate({
         guildId: props.guildId,
         accountId: props.account.id,
-        alias: parsed.alias,
-        region: parsed.region,
+        alias: parsed.data.alias,
+        region: parsed.data.region,
       });
     },
     onSubmitInvalid: () => {

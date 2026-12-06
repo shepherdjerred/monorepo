@@ -25,7 +25,7 @@
   },
   "scripts": {
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "bun x eslint src --max-warnings=0 && check-architecture",
+    "lint": "oxlint-run -c ../../oxlint.config.ts src --max-warnings=0 && check-architecture",
     "format": "bun x oxfmt --check src package.json tsconfig.json",
     "test": "bun run test:ci && bun run test:extended",
     "test:bun": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run src --exclude 'src/workflows/**/*.test.ts'",
@@ -46,6 +46,7 @@
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/script-kit": "workspace:*",
     "@temporalio/activity": "1.27.0",
     "@temporalio/client": "1.27.0",
@@ -54,7 +55,6 @@
     "@types/node": "^26.1.1",
     "@typescript/native": "npm:typescript@7.0.2",
     "bun-types": "1.4.5",
-    "eslint": "^10.7.0",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"
   }

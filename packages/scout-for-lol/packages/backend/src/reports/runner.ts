@@ -1,8 +1,7 @@
-import {
-  ReportRunTriggerSchema,
-  type Report,
-  type ReportOutputFormat,
-  type ReportRunTrigger,
+import type {
+  Report,
+  ReportOutputFormat,
+  ReportRunTrigger,
 } from "@scout-for-lol/data";
 
 // The `output_format` metric label is the parsed RENDER kind, or `UNKNOWN` when
@@ -53,7 +52,7 @@ type RunReportParams = {
 export async function runReport(
   params: RunReportParams,
 ): Promise<ReportRunResult> {
-  const trigger = ReportRunTriggerSchema.parse(params.trigger);
+  const trigger = params.trigger;
   const requestedStartAt = params.now ?? new Date();
   // Duration measures real elapsed wall time. `startedAt` may be an injected
   // logical clock (the scheduled tick, or a pinned test date), and Postgres

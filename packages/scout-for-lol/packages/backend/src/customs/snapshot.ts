@@ -227,7 +227,7 @@ export async function buildCustomNightSnapshot(
     cohostDiscordIds: night.cohosts.map((cohost) => cohost.discordId),
     state: CustomNightStateSchema.parse(night.state),
     revision: night.revision,
-    viewerRole: CustomRoleSchema.parse(viewerRole),
+    viewerRole,
     participants,
     currentGame: currentGame === undefined ? null : gameSnapshot(currentGame),
     recruitmentCounts: recruitmentCounts(participants),

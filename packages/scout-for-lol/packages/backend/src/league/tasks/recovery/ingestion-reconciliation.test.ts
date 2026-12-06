@@ -155,7 +155,9 @@ describe("runIngestionReconciliation", () => {
     const firstCutoff = storedBackfilledThroughAt;
     // Only the scanned range is recorded, not the 30-minute tail it skips.
     expect(firstCutoff?.getTime()).toBe(
-      firstEnd instanceof Date ? firstEnd.getTime() - 30 * 60 * 1000 : NaN,
+      firstEnd instanceof Date
+        ? firstEnd.getTime() - 30 * 60 * 1000
+        : Number.NaN,
     );
 
     // The poll is still stalled, so downtime is still measured from the same

@@ -9,10 +9,7 @@ import {
   type Rank,
 } from "@scout-for-lol/data";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
-import {
-  RiotMatchIdSchema,
-  type RiotMatchId,
-} from "@scout-for-lol/domain/identity/brands.ts";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { Prisma } from "#generated/prisma/client/index.js";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import {
@@ -142,11 +139,11 @@ async function fetchRankedResults(
   puuid: LeaguePuuid,
   regionalRoute: RegionalRoute,
 ): Promise<RankedGameResult[]> {
-  const matchIds = z
-    .array(RiotMatchIdSchema)
-    .parse(
-      await riot.rankedMatchIds(puuid, regionalRoute, LIVE_FORM_GAME_COUNT),
-    );
+  const matchIds = await riot.rankedMatchIds(
+    puuid,
+    regionalRoute,
+    LIVE_FORM_GAME_COUNT,
+  );
   const results: RankedGameResult[] = [];
   for (const matchId of matchIds.slice(0, LIVE_FORM_GAME_COUNT)) {
     try {

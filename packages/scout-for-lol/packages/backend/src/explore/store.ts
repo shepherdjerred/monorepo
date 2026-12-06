@@ -405,20 +405,18 @@ export async function appendExploreAnswer(
   });
   // The new answer becomes the branch the owner is reading, and the touch
   // reorders the sidebar by real activity.
-  if ("expectedCurrentLeafId" in input) {
-    await prisma.exploreConversation.updateMany({
-      where: {
-        id: input.conversationId,
-        currentLeafId: input.expectedCurrentLeafId,
-      },
-      data: { currentLeafId: row.id, updatedAt: new Date() },
-    });
-  } else {
-    await prisma.exploreConversation.update({
-      where: { id: input.conversationId },
-      data: { currentLeafId: row.id, updatedAt: new Date() },
-    });
-  }
+  await ("expectedCurrentLeafId" in input
+    ? prisma.exploreConversation.updateMany({
+        where: {
+          id: input.conversationId,
+          currentLeafId: input.expectedCurrentLeafId,
+        },
+        data: { currentLeafId: row.id, updatedAt: new Date() },
+      })
+    : prisma.exploreConversation.update({
+        where: { id: input.conversationId },
+        data: { currentLeafId: row.id, updatedAt: new Date() },
+      }));
 
   const siblings = await prisma.exploreMessage.findMany({
     where: { conversationId: input.conversationId },

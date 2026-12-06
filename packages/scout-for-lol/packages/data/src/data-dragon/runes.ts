@@ -26,7 +26,8 @@ export const RuneTreeSchema = z.array(
   }),
 );
 
-export const runes = RuneTreeSchema.parse(runesData);
+const rawRunesData: unknown = runesData;
+export const runes = RuneTreeSchema.parse(rawRunesData);
 
 export const HistoricalRuneAssetSchema = z.object({
   sourceVersion: z.string().min(1),

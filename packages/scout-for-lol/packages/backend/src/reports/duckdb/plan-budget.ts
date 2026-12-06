@@ -114,6 +114,10 @@ const CRAWL_TABLES_READ: Record<PlanColumnSource, (keyof CrawlLakeFiles)[]> = {
   prematch: [],
 };
 
+function formatGib(value: number): string {
+  return (value / 1024 ** 3).toFixed(1);
+}
+
 /** Refuse a global plan whose pruned crawl files exceed the scan budget. */
 export function enforceCrawlScanBudget(
   crawl: CrawlLakeFiles,
@@ -124,9 +128,8 @@ export function enforceCrawlScanBudget(
     .flatMap((table) => crawl[table])
     .reduce((total, file) => total + file.bytes, 0);
   if (bytes > budgetBytes) {
-    const gib = (value: number) => (value / 1024 ** 3).toFixed(1);
     throw new ScanBudgetExceededError(
-      `This question would scan ${gib(bytes)} GiB of crawled matches, over the ${gib(budgetBytes)} GiB a global query may read. Narrow the time window (for example the last week or patch) and ask again.`,
+      `This question would scan ${formatGib(bytes)} GiB of crawled matches, over the ${formatGib(budgetBytes)} GiB a global query may read. Narrow the time window (for example the last week or patch) and ask again.`,
     );
   }
 }

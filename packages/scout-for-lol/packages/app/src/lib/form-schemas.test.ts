@@ -15,7 +15,8 @@ const DISCORD_USER_ID = ["123456789", "012345678"].join("");
 
 describe("Scout editable value schemas", () => {
   test("trims reusable text inputs and rejects empty feedback", () => {
-    expect(FeedbackFormSchema.parse({ body: "  useful feedback  " })).toEqual({
+    const rawFeedback: unknown = { body: "  useful feedback  " };
+    expect(FeedbackFormSchema.parse(rawFeedback)).toEqual({
       body: "useful feedback",
     });
     expect(FeedbackFormSchema.safeParse({ body: "   " }).success).toBe(false);

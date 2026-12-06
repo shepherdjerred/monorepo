@@ -95,19 +95,22 @@ describe("the generated champion tips", () => {
   });
 });
 
+function makeTip(id: string, hidden = false) {
+  return {
+    id,
+    text: "Hold Charm until she steps up.",
+    refs: [],
+    pWrong: hidden ? 0.9 : 0.1,
+    ...(hidden ? { hidden: true } : {}),
+  };
+}
+
 describe("the champion tips reader", () => {
   test("returns a champion's visible tips, hides a hidden tip, and hides a set left under the minimum", async () => {
     const directory = await mkdtemp(`${tmpdir()}/scout-champion-tips-`);
     try {
       await mkdir(`${directory}/champions`, { recursive: true });
       const hash = "a".repeat(64);
-      const tip = (id: string, hidden = false) => ({
-        id,
-        text: "Hold Charm until she steps up.",
-        refs: [],
-        pWrong: hidden ? 0.9 : 0.1,
-        ...(hidden ? { hidden: true } : {}),
-      });
       await writeFile(
         `${directory}/${championTipsPath("Ahri")}`,
         JSON.stringify({
@@ -120,7 +123,12 @@ describe("the champion tips reader", () => {
             {
               lane: "middle",
               inputHash: hash,
-              tips: [tip("a"), tip("b"), tip("c"), tip("d", true)],
+              tips: [
+                makeTip("a"),
+                makeTip("b"),
+                makeTip("c"),
+                makeTip("d", true),
+              ],
               combos: [],
             },
           ],
@@ -129,7 +137,7 @@ describe("the champion tips reader", () => {
               lane: "middle",
               opponent: "Syndra",
               inputHash: hash,
-              tips: [tip("e"), tip("f"), tip("g", true)],
+              tips: [makeTip("e"), makeTip("f"), makeTip("g", true)],
               comboRefs: [],
             },
           ],

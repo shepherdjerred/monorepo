@@ -234,9 +234,9 @@ function AnalysisControls(props: {
     validationLogic: submitThenChangeValidation,
     validators: { onDynamic: CompetitionAnalysisTimezoneFormSchema },
     onSubmit: ({ value }) => {
-      props.onSaveTimezone(
-        CompetitionAnalysisTimezoneFormSchema.parse(value).timezone,
-      );
+      const parsed = CompetitionAnalysisTimezoneFormSchema.safeParse(value);
+      if (!parsed.success) return;
+      props.onSaveTimezone(parsed.data.timezone);
     },
     onSubmitInvalid: () => {
       focusFirstInvalid(formElement.current);

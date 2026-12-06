@@ -362,32 +362,30 @@ export class GitOperations {
     }
     const owner = await this.#stackOwner(pr, worktree, signal);
     this.#recordPublicationStage(pr, intent, "submission", "started");
-    if (owner === "git-spice") {
-      await this.#mustRun(
-        "git-spice",
-        ["branch", "submit", "--update-only"],
-        worktree,
-        { timeoutMs: 600_000, signal },
-      );
-    } else {
-      // Native gh-stack or unstacked single PR: the PR already exists (the
-      // controller never opens PRs), so publish the repaired head by
-      // force-pushing the branch to its existing remote head. This is the
-      // plain-gh publication path; it is safe for a gh-stack branch because
-      // updating a branch's commits does not change the stack's parent
-      // relationships (only re-parenting would, which the controller never does).
-      await this.#mustRun(
-        "git",
-        [
-          "push",
-          "--force-with-lease",
-          "origin",
-          `HEAD:refs/heads/${pr.identity.headRefName}`,
-        ],
-        worktree,
-        { timeoutMs: 600_000, signal },
-      );
-    }
+    // Native gh-stack or unstacked single PR: the PR already exists (the
+    // controller never opens PRs), so publish the repaired head by
+    // force-pushing the branch to its existing remote head. This is the
+    // plain-gh publication path; it is safe for a gh-stack branch because
+    // updating a branch's commits does not change the stack's parent
+    // relationships (only re-parenting would, which the controller never does).
+    await (owner === "git-spice"
+      ? this.#mustRun(
+          "git-spice",
+          ["branch", "submit", "--update-only"],
+          worktree,
+          { timeoutMs: 600_000, signal },
+        )
+      : this.#mustRun(
+          "git",
+          [
+            "push",
+            "--force-with-lease",
+            "origin",
+            `HEAD:refs/heads/${pr.identity.headRefName}`,
+          ],
+          worktree,
+          { timeoutMs: 600_000, signal },
+        ));
     this.#recordPublicationStage(pr, intent, "submission", "completed");
     this.#recordPublicationStage(pr, intent, "remote-head", "started");
     const head = parseHeadSha(

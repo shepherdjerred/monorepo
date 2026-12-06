@@ -139,7 +139,8 @@ describe("RBAC guild-permission gate", () => {
       denied = error;
     }
     expect(denied).toBeInstanceOf(TRPCError);
-    if (!(denied instanceof TRPCError)) throw new Error("expected TRPCError");
+    if (!(denied instanceof TRPCError))
+      throw new TypeError("expected TRPCError");
     expect(denied.code).toBe("FORBIDDEN");
     expect(denied.cause).toMatchObject({
       missingPermission: { resource: "subscriptions", action: "create" },

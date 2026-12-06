@@ -92,7 +92,7 @@ test("script-kit source selects no image; its manifest follows the install closu
   const withHead = (head: string): SelectorInputs => ({
     toolingPackageJsons: { [path]: { base, head } },
   });
-  const tooling = base.replace('"eslint": "^10.7.0"', '"eslint": "^10.7.1"');
+  const tooling = base.replace('"vitest": "5.1.2"', '"vitest": "5.1.3"');
   expect(tooling).not.toBe(base);
   expect(await select([path], withHead(tooling))).toEqual([]);
   const dependency = base.replace('"zod": "^4.4.3"', '"zod": "^4.4.4"');

@@ -498,7 +498,7 @@ describe("Dare partial settlement", () => {
     }
 
     if (!(caught instanceof DarePartialSettlementError)) {
-      throw new Error(
+      throw new TypeError(
         `Expected a DarePartialSettlementError, got ${String(caught)}.`,
       );
     }
@@ -542,7 +542,7 @@ describe("Dare partial settlement", () => {
     }
 
     if (!(caught instanceof DarePartialSettlementError)) {
-      throw new Error(
+      throw new TypeError(
         `Expected a DarePartialSettlementError, got ${String(caught)}.`,
       );
     }

@@ -81,31 +81,40 @@ async function recordSoloGame(options: {
  * win. 1h: all three win (the viewer a pentakill). A fifth solo game by the
  * viewer's second account is no five-versus-five lobby.
  */
-function serverGames() {
-  const withMultiKill = (
-    entry: ReturnType<typeof lobby>,
-    kills: Record<string, number>,
-  ) => ({
+function withMultiKill(
+  entry: ReturnType<typeof lobby>,
+  kills: Record<string, number>,
+) {
+  return {
     ...entry,
     tracked: entry.tracked.map((fact) => ({
       ...fact,
       largestMultiKill: kills[fact.puuid] ?? 2,
     })),
-  });
-  const top = (who: typeof TIDAL, team: 100 | 200) => ({
+  };
+}
+
+function top(who: typeof TIDAL, team: 100 | 200) {
+  return {
     who,
     team,
     position: "TOP" as const,
     champion: YASUO,
     gold15: 5000,
-  });
-  const bottom = (who: typeof RIVER, team: 100 | 200) => ({
+  };
+}
+
+function bottom(who: typeof RIVER, team: 100 | 200) {
+  return {
     who,
     team,
     position: "BOTTOM" as const,
     champion: JINX,
     gold15: 5000,
-  });
+  };
+}
+
+function serverGames() {
   return [
     withMultiKill(
       lobby({

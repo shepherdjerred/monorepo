@@ -4,10 +4,12 @@ import { SECTION_HEADING } from "#src/components/live/live-classes.ts";
 import type { CompareData, RankPanel } from "#src/lib/compare/compare.ts";
 import type { RankTrack } from "#src/lib/compare/compare-rank.ts";
 
+function formatLp(side: CompareData["left"]): string {
+  return `${side.rank?.lp.toString() ?? ""} LP`;
+}
+
 function trackLabel(data: CompareData, track: RankTrack): string {
-  const lp = (side: CompareData["left"]) =>
-    `${side.rank?.lp.toString() ?? ""} LP`;
-  return `${data.left.alias} is at ${lp(data.left)} and ${data.right.alias} at ${lp(data.right)}, across ${track.divisions.join(", ")}.`;
+  return `${data.left.alias} is at ${formatLp(data.left)} and ${data.right.alias} at ${formatLp(data.right)}, across ${track.divisions.join(", ")}.`;
 }
 
 /** One track from the lower division to the higher, both people on it. */

@@ -646,7 +646,9 @@ test("shutdown rejects worker terminal telemetry persistence failures", async ()
   masterSettlement.resolve(undefined);
   await stop;
   if (!(outcome instanceof ControllerStopError)) {
-    throw new Error("shutdown unexpectedly lost its worker telemetry failure");
+    throw new TypeError(
+      "shutdown unexpectedly lost its worker telemetry failure",
+    );
   }
   expect(outcome.message).toContain("worker terminal event persistence failed");
   expect(outcome.snapshot.active).toBe(1);
@@ -683,7 +685,9 @@ test("shutdown start persistence failure still aborts and settles workers", asyn
   }
 
   if (!(outcome instanceof ControllerStopError)) {
-    throw new Error("shutdown start persistence failure was not propagated");
+    throw new TypeError(
+      "shutdown start persistence failure was not propagated",
+    );
   }
   expect(outcome.message).toContain("shutdown start persistence failed");
   expect(outcome.snapshot.active).toBe(1);

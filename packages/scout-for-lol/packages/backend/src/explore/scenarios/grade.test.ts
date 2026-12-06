@@ -41,6 +41,17 @@ function evidence(
   };
 }
 
+function runCoachTurnChecks(
+  expectation: ScenarioExpectation,
+  turn: ScenarioTurnEvidence,
+) {
+  return scenarioTurnChecks({
+    expect: expectation,
+    evidence: turn,
+    hasImage: false,
+  });
+}
+
 function check(checks: ReturnType<typeof scenarioTurnChecks>, name: string) {
   const found = checks.find((candidate) => candidate.name === name);
   if (found === undefined) throw new Error(`No check named ${name}`);
@@ -263,26 +274,23 @@ describe("scenarioTurnChecks", () => {
       },
     });
     const withoutOptions = evidence();
-    const run = (
-      expectation: ScenarioExpectation,
-      turn: ScenarioTurnEvidence,
-    ) =>
-      scenarioTurnChecks({
-        expect: expectation,
-        evidence: turn,
-        hasImage: false,
-      });
     expect(
-      check(run(required, withOptions), "coach-options:required").passed,
+      check(runCoachTurnChecks(required, withOptions), "coach-options:required")
+        .passed,
     ).toBe(true);
     expect(
-      check(run(required, withoutOptions), "coach-options:required").passed,
+      check(
+        runCoachTurnChecks(required, withoutOptions),
+        "coach-options:required",
+      ).passed,
     ).toBe(false);
     expect(
-      check(run(absent, withoutOptions), "coach-options:absent").passed,
+      check(runCoachTurnChecks(absent, withoutOptions), "coach-options:absent")
+        .passed,
     ).toBe(true);
-    expect(check(run(absent, withOptions), "coach-options:absent").passed).toBe(
-      false,
-    );
+    expect(
+      check(runCoachTurnChecks(absent, withOptions), "coach-options:absent")
+        .passed,
+    ).toBe(false);
   });
 });

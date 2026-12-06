@@ -82,7 +82,7 @@ export async function recordAudit(
       data: {
         actorDiscordId: DiscordAccountIdSchema.parse(input.actorDiscordId),
         serverId: DiscordGuildIdSchema.parse(input.serverId),
-        action: AuditActionSchema.parse(input.action),
+        action: input.action,
         targetChannelId: input.targetChannelId ?? null,
         targetPlayerId: input.targetPlayerId ?? null,
         targetAccountId: input.targetAccountId ?? null,

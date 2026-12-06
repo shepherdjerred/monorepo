@@ -313,20 +313,18 @@ describe("current-schema rebuild", () => {
               }
             },
           });
-          if (interruption === "deadline") {
-            await expect(rebuild).rejects.toMatchObject({
-              message: expect.stringMatching(
-                /45-minute deadline during writing-parquet\/raw_documents \(elapsed \d+ ms\)/u,
-              ),
-              cause: expect.objectContaining({
-                message: expect.stringContaining(
-                  "Parquet COPY failed for raw-documents.ndjson.tmp (batch 1,",
+          await (interruption === "deadline"
+            ? expect(rebuild).rejects.toMatchObject({
+                message: expect.stringMatching(
+                  /45-minute deadline during writing-parquet\/raw_documents \(elapsed \d+ ms\)/u,
                 ),
-              }),
-            });
-          } else {
-            await expect(rebuild).rejects.toBe(reason);
-          }
+                cause: expect.objectContaining({
+                  message: expect.stringContaining(
+                    "Parquet COPY failed for raw-documents.ndjson.tmp (batch 1,",
+                  ),
+                }),
+              })
+            : expect(rebuild).rejects.toBe(reason));
           expect(timeout).toHaveBeenNthCalledWith(1, 45 * 60 * 1000);
         } finally {
           timeout.mockRestore();
@@ -1004,14 +1002,12 @@ describe("compactor idempotency and schema transitions", () => {
         const buildDir = await seedCurrentLake(lakeDir, match);
         expect(await writeMatchStagingFile(lakeDir, match)).toBe(true);
         const manifestPath = path.join(buildDir, "manifest.json");
-        if (manifestState === "missing") {
-          await rm(manifestPath);
-        } else {
-          await Bun.write(
-            manifestPath,
-            manifestState === "malformed" ? "{" : "{}",
-          );
-        }
+        await (manifestState === "missing"
+          ? rm(manifestPath)
+          : Bun.write(
+              manifestPath,
+              manifestState === "malformed" ? "{" : "{}",
+            ));
         await expectIncompatibleBuildUntouched(lakeDir, buildDir);
       } finally {
         await rm(lakeDir, { recursive: true, force: true });

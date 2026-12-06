@@ -390,7 +390,7 @@
       "owner": {
         "packageJson": "packages/scout-for-lol/package.json",
         "tsconfig": "packages/scout-for-lol/tsconfig.scripts.json",
-        "eslintConfig": "packages/scout-for-lol/eslint.config.ts"
+        "oxlintConfig": "packages/scout-for-lol/oxlint.config.ts"
       },
       "tests": [
         "packages/scout-for-lol/scripts/dev/dev-web.test.ts",
@@ -405,7 +405,7 @@
       "owner": {
         "packageJson": "packages/scout-for-lol/package.json",
         "tsconfig": "packages/scout-for-lol/tsconfig.scripts.json",
-        "eslintConfig": "packages/scout-for-lol/eslint.config.ts"
+        "oxlintConfig": "packages/scout-for-lol/oxlint.config.ts"
       },
       "tests": [
         "packages/scout-for-lol/scripts/install-pkgs.test.ts",

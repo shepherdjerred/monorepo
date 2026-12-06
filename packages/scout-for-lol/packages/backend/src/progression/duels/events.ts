@@ -63,10 +63,8 @@ export async function createDuelEvent(
   db: ExtendedPrismaClient,
   options: DuelEventCreate,
 ) {
-  const format = DuelEventFormatSchema.exclude(["direct"]).parse(
-    options.format,
-  );
-  const bestOf = DuelBestOfSchema.parse(options.bestOf);
+  const format = options.format;
+  const bestOf = options.bestOf;
   const ruleset = DuelRulesetV1Schema.parse(options.ruleset);
   const matchWindowHours = validateMatchWindow(options.matchWindowHours);
   if (
@@ -94,7 +92,7 @@ export async function createDuelEvent(
       roundOverrides: {
         create: options.roundOverrides.map((override) => ({
           roundNumber: override.roundNumber,
-          bestOf: DuelBestOfSchema.parse(override.bestOf),
+          bestOf: override.bestOf,
         })),
       },
     },

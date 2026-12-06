@@ -1,6 +1,6 @@
 {
   "scripts/backfill/backfill-overdue-season-comps.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
+    "typescript/prefer-optional-chain": {
       "count": 1
     }
   },
@@ -44,34 +44,31 @@
     }
   },
   "scripts/lane-priors/lane-prior-cli.ts": {
-    "@typescript-eslint/no-deprecated": {
+    "typescript/no-deprecated": {
       "count": 1
     }
   },
   "scripts/outreach.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-template-expression": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
     },
+    "typescript/array-type": {
+      "count": 1
+    },
+    "typescript/no-confusing-void-expression": {
+      "count": 1
+    },
+    "typescript/no-unnecessary-template-expression": {
+      "count": 1
+    },
     "unicorn/no-await-expression-member": {
       "count": 1
     },
     "unicorn/no-negated-condition": {
       "count": 2
-    },
-    "unicorn/prefer-simple-condition-first": {
-      "count": 1
     },
     "unicorn/prefer-string-slice": {
       "count": 1
@@ -88,16 +85,16 @@
     }
   },
   "scripts/update-queue-windows.ts": {
-    "@typescript-eslint/no-deprecated": {
+    "custom-rules/no-parent-imports": {
       "count": 1
     },
-    "custom-rules/no-parent-imports": {
+    "custom-rules/no-relative-packages": {
       "count": 1
     },
     "custom-rules/prefer-structured-logging": {
       "count": 6
     },
-    "import/no-relative-packages": {
+    "typescript/no-deprecated": {
       "count": 1
     }
   },

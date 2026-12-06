@@ -46,11 +46,9 @@ async function collect(
   };
   for (const chunk of chunks) {
     const snapshot = SnapshotFixtureSchema.safeParse(chunk);
-    if (snapshot.success) {
-      await emitExploreAnswerSnapshot(snapshot.data.object, push, state);
-    } else {
-      await emitExploreStreamChunk(chunk, push, state);
-    }
+    await (snapshot.success
+      ? emitExploreAnswerSnapshot(snapshot.data.object, push, state)
+      : emitExploreStreamChunk(chunk, push, state));
   }
   const text = events
     .map((event) => (event.type === "answer_delta" ? event.text : ""))
