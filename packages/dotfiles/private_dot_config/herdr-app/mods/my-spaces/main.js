@@ -11,7 +11,9 @@ import {
   panes,
   terminals,
   run,
+  props,
   openOverlay,
+  closeOverlay,
   exec,
   hc,
   home,
@@ -187,6 +189,34 @@ const JOB_ID_PATTERN = /^[\w-]{1,80}$/;
 const activeDir = () => `${home()}/.local/state/herdr-worktree/active`;
 const awakeDir = () => `${home()}/.local/state/herdr-caffeinate`;
 
+const AWAKE_MODES = [
+  {
+    id: null,
+    chip: "Off",
+    label: "Allow sleep",
+    detail: "Normal macOS sleep",
+    flags: null,
+  },
+  {
+    id: "ims",
+    chip: "Awake",
+    label: "Keep Mac awake",
+    detail: "System & disk awake; display may sleep",
+    flags: "-ims",
+  },
+  {
+    id: "dims",
+    chip: "Display",
+    label: "Keep Mac & display awake",
+    detail: "Prevents display, disk, and system sleep",
+    flags: "-dims",
+  },
+];
+
+function awakeModeInfo(id) {
+  return AWAKE_MODES.find((m) => m.id === id) ?? AWAKE_MODES[0];
+}
+
 function firstLine(text) {
   return String(text ?? "")
     .trim()
@@ -244,6 +274,22 @@ export function tone(t, status) {
 
 export default class Spaces extends View {
   init(_props, cx) {
+    if (props()?.awakeMenu) {
+      this.menuHandle = cx.focus_handle();
+      this.menuAt = -1;
+      this.awakeBusy = false;
+      this.awakeMode = shared("herdr.awakeMode") ?? null;
+      this.menuHandle.focus();
+      if (!checking()) {
+        cx.spawn(async (cx) => {
+          try {
+            await this.readAwake();
+          } catch {}
+          cx.notify();
+        });
+      }
+      return;
+    }
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -266,7 +312,8 @@ export default class Spaces extends View {
     this.jobs = [];
     this.retrying = new Set();
     this.confirmDismiss = null;
-    this.awake = false;
+    this.awakeMode = null;
+    this.awakeBusy = false;
     this.folded = new Set(
       JSON.parse(localStorage.getItem("machines.folded") ?? "[]"),
     );
@@ -576,33 +623,48 @@ export default class Spaces extends View {
     );
   }
 
-  // `ps -o comm=` has to run in a shell: the trailing "=" is the header
-  // suppressor, and it has to reach ps intact.
-  async caffeinateComm(pid) {
-    const ps = await exec("sh", ["-c", 'ps -p "$0" -o comm=', String(pid)]);
-    return ps.code === 0 ? ps.stdout.trim() : "";
+  // `ps -o comm=` / `args=` have to run in a shell: the trailing "=" is the
+  // header suppressor, and it has to reach ps intact.
+  async caffeinateInfo(pid) {
+    const [comm, args] = await Promise.all([
+      exec("sh", ["-c", 'ps -p "$0" -o comm=', String(pid)]),
+      exec("sh", ["-c", 'ps -p "$0" -o args=', String(pid)]),
+    ]);
+    return {
+      comm: comm.code === 0 ? comm.stdout.trim() : "",
+      args: args.code === 0 ? args.stdout.trim() : "",
+    };
   }
 
   async readAwake() {
     const text = await readTextFile(`${awakeDir()}/pid`);
     const pid = Number.parseInt(String(text ?? "").trim(), 10);
     if (!Number.isInteger(pid) || pid <= 0) {
-      this.awake = false;
+      this.awakeMode = null;
+      setShared("herdr.awakeMode", null);
       return;
     }
-    this.awake = /(^|\/)caffeinate$/.test(await this.caffeinateComm(pid));
+    const info = await this.caffeinateInfo(pid);
+    if (!/(^|\/)caffeinate$/.test(info.comm)) {
+      this.awakeMode = null;
+      setShared("herdr.awakeMode", null);
+      return;
+    }
+    const hasDisplay = /(?:^|\s)-[a-z]*d[a-z]*(?:\s|$)/.test(info.args);
+    this.awakeMode = hasDisplay ? "dims" : "ims";
+    setShared("herdr.awakeMode", this.awakeMode);
   }
 
-  async startAwake() {
-    await this.readAwake();
-    if (this.awake) return;
+  async startAwake(flags) {
+    await this.stopAwake();
     const dir = awakeDir();
-    // setsid, then exec, so the pid file is caffeinate itself and the shell
-    // exits. A backgrounded nohup records the wrapper, which is not caffeinate.
+    // Fork and setsid inside perl, then wait briefly until the child execs
+    // /usr/bin/caffeinate so readAwake() never races perl startup.
     await exec("sh", [
       "-c",
-      'mkdir -p "$0" && chmod 700 "$0"; perl -MPOSIX -e \'POSIX::setsid(); exec "caffeinate", "-i" or die\' >/dev/null 2>&1 & echo $! > "$0/pid"; chmod 600 "$0/pid"',
+      'mkdir -p "$0" && chmod 700 "$0"; pid=$(perl -MPOSIX -e \'my $p=fork(); die unless defined $p; if ($p==0) { POSIX::setsid(); open STDIN,"<","/dev/null"; open STDOUT,">","/dev/null"; open STDERR,">","/dev/null"; exec "/usr/bin/caffeinate", @ARGV or POSIX::_exit(1); } print $p;\' "$1"); [ -n "$pid" ] || exit 1; i=0; while [ "$i" -lt 20 ]; do comm=$(ps -p "$pid" -o comm=); case "$comm" in *caffeinate) break ;; esac; sleep 0.025; i=$((i+1)); done; printf "%s\n" "$pid" > "$0/pid" && chmod 600 "$0/pid"',
       dir,
+      flags,
     ]);
   }
 
@@ -611,22 +673,122 @@ export default class Spaces extends View {
     const text = await readTextFile(pidfile);
     const pid = Number.parseInt(String(text ?? "").trim(), 10);
     if (Number.isInteger(pid) && pid > 0) {
-      if (/(^|\/)caffeinate$/.test(await this.caffeinateComm(pid)))
+      const info = await this.caffeinateInfo(pid);
+      if (/(^|\/)caffeinate$/.test(info.comm))
         await exec("kill", [String(pid)]);
     }
     await exec("rm", ["-f", pidfile]);
   }
 
-  toggleAwake(cx) {
+  setAwakeMode(id, cx, closeOnDone = false) {
+    if (this.awakeBusy) return;
+    const mode = awakeModeInfo(id);
+    this.awakeBusy = true;
+    cx.notify();
     cx.spawn(async (cx) => {
       try {
-        await this.readAwake();
-        if (this.awake) await this.stopAwake();
-        else await this.startAwake();
+        if (mode.flags) await this.startAwake(mode.flags);
+        else await this.stopAwake();
         await this.readAwake();
       } catch {}
+      this.awakeBusy = false;
+      if (closeOnDone) closeOverlay(props()?.overlay);
       cx.notify();
     });
+  }
+
+  openAwakeMenu() {
+    openOverlay({
+      mod: "my-spaces",
+      kind: "popup",
+      width: 270,
+      height: 174,
+      props: { awakeMenu: true },
+    });
+  }
+
+  awakeMenu(t) {
+    const current = shared("herdr.awakeMode") ?? this.awakeMode ?? null;
+    const pick = (mode, cx) => this.setAwakeMode(mode.id, cx, true);
+    return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") {
+          closeOverlay(props()?.overlay);
+          cx.stop_propagation();
+          return;
+        }
+        const n = AWAKE_MODES.length;
+        if (e.key === "down" || e.key === "up") {
+          this.menuAt =
+            this.menuAt < 0
+              ? e.key === "down"
+                ? 0
+                : n - 1
+              : (this.menuAt + (e.key === "down" ? 1 : n - 1)) % n;
+          cx.stop_propagation();
+          cx.notify();
+        } else if (e.key === "enter" && this.menuAt >= 0) {
+          pick(AWAKE_MODES[this.menuAt], cx);
+          cx.stop_propagation();
+        }
+      })
+      .w_full()
+      .p(5)
+      .bg(t.popover)
+      .text_size(12.5)
+      .child(
+        div()
+          .px(8)
+          .pt(4)
+          .pb(6)
+          .text_size(11)
+          .text_color(t.dim)
+          .child("Keep Mac awake (caffeinate)"),
+      )
+      .children(
+        AWAKE_MODES.map((mode, i) => {
+          const active = current === mode.id;
+          return h_flex()
+            .id(`awake-mode-${mode.id ?? "off"}`)
+            .h(42)
+            .px(8)
+            .gap(8)
+            .rounded(7)
+            .items_center()
+            .cursor_pointer()
+            .when(i === this.menuAt, (el) => el.bg(t.selected))
+            .when(i !== this.menuAt, (el) => el.hover((s) => s.bg(t.hover)))
+            .on_click((_e, cx) => pick(mode, cx))
+            .child(
+              v_flex()
+                .flex_1()
+                .min_w(0)
+                .child(
+                  div()
+                    .truncate()
+                    .text_color(active && mode.id ? t.accent : t.foreground)
+                    .when(active, (el) => el.font_semibold())
+                    .child(mode.label),
+                )
+                .child(
+                  div()
+                    .truncate()
+                    .text_size(11)
+                    .text_color(t.dim)
+                    .child(mode.detail),
+                ),
+            )
+            .when(active, (el) =>
+              el.child(
+                svg("mods/workspace-chrome/check.svg")
+                  .size(14)
+                  .flex_none()
+                  .text_color(mode.id ? t.accent : t.foreground),
+              ),
+            );
+        }),
+      );
   }
 
   // One look at a time, each place once however often it was asked for meanwhile.
@@ -1084,51 +1246,45 @@ export default class Spaces extends View {
                   .child((machine?.state ?? "asleep").replace(/_/g, " ")),
               ),
             )
-            .when(connected && this.caffeinateHere(m), (el) =>
-              el.child(
+            .when(connected && this.caffeinateHere(m), (el) => {
+              const mode = awakeModeInfo(
+                shared("herdr.awakeMode") ?? this.awakeMode,
+              );
+              const on = mode.id !== null;
+              return el.child(
                 h_flex()
                   .id("machine-awake")
                   .flex_none()
-                  .gap(5)
-                  .px(3)
+                  .gap(3)
+                  .px(6)
                   .py(1)
                   .rounded(5)
                   .items_center()
+                  .border(1)
+                  .border_color(on ? t.accent : t.border)
+                  .bg(on ? t.accent + "1a" : t.background)
                   .cursor_pointer()
-                  .hover((s) => s.text_color(t.foreground))
-                  .tooltip(
-                    this.awake ? "Keeping this Mac awake" : "Allow sleep",
-                  )
+                  .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                  .tooltip(`${mode.label} — ${mode.detail}`)
                   .on_click((_e, cx) => {
                     cx.stop_propagation();
-                    this.toggleAwake(cx);
+                    this.openAwakeMenu();
                   })
                   .child(
                     div()
-                      .text_color(this.awake ? t.accent : t.dim)
-                      .child(this.awake ? "Awake" : "Off"),
+                      .text_size(10.5)
+                      .text_color(on ? t.accent : t.dim)
+                      .when(on, (el) => el.font_semibold())
+                      .child(mode.chip),
                   )
                   .child(
-                    h_flex()
-                      .w(26)
-                      .h(14)
-                      .rounded(7)
-                      .px(2)
-                      .items_center()
-                      .flex_none()
-                      .border(1)
-                      .border_color(this.awake ? t.accent : t.input)
-                      .bg(this.awake ? t.accent : t.background)
-                      .when(this.awake, (track) => track.justify_end())
-                      .child(
-                        div()
-                          .size(8)
-                          .rounded(4)
-                          .bg(this.awake ? t.accent_foreground : t.muted),
-                      ),
+                    div()
+                      .text_size(9.5)
+                      .text_color(on ? t.accent : t.dim)
+                      .child("\u25be"),
                   ),
-              ),
-            )
+              );
+            })
             .when(connected, (el) =>
               el.child(
                 div()
@@ -1316,6 +1472,7 @@ export default class Spaces extends View {
 
   render() {
     const t = theme();
+    if (props()?.awakeMenu) return this.awakeMenu(t);
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
