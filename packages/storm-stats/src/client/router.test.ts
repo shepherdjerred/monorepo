@@ -118,7 +118,7 @@ describe("client router and API URL builders", () => {
   test("formats document titles and encodes player endpoint paths", () => {
     expect(
       formatDocumentTitle(getRoutePageTitle({ kind: "player", id: "Jerred" })),
-    ).toBe("Jerred · Player Profile · The Storm Analytics");
+    ).toBe("Jerred · Player Profile · The Storm Stats");
     expect(playerProfilePath("Name With Spaces")).toBe(
       "/player/Name%20With%20Spaces",
     );

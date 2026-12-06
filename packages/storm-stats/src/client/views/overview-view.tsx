@@ -7,16 +7,16 @@ import {
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatActiveRatio,
+  formatCount,
   formatDateTime,
   formatDurationMs,
   formatHours,
   formatInt,
   formatMinutes,
-  formatModeLabel,
   formatPercent,
   formatPing,
   formatRelativeTime,
-  formatWorldLabel,
+  formatWorldMode,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { playerProfilePath } from "@shepherdjerred/storm-stats/client/router.ts";
 import {
@@ -77,6 +77,13 @@ function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
 
   return (
     <div className="stack-lg">
+      <OnlineRosterPanel
+        onlineNow={data.onlineNow}
+        maxPlayers={data.maxPlayers}
+        players={data.onlinePlayers}
+        referenceNowMs={refNowMs}
+      />
+
       <section aria-label="Key server metrics" className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-label">
@@ -129,7 +136,7 @@ function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
           <div className="kpi-detail">
             Mean active:{" "}
             <strong>{formatMinutes(kpis.meanActiveMinutes30d)}</strong> ·{" "}
-            {formatInt(kpis.completedSessions30d)} sessions
+            {formatCount(kpis.completedSessions30d, "session")}
           </div>
         </div>
 
@@ -150,13 +157,6 @@ function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
           </div>
         </div>
       </section>
-
-      <OnlineRosterPanel
-        onlineNow={data.onlineNow}
-        maxPlayers={data.maxPlayers}
-        players={data.onlinePlayers}
-        referenceNowMs={refNowMs}
-      />
 
       <div className="grid-2">
         <div className="panel">
@@ -203,7 +203,7 @@ function OverviewContent({ data }: { readonly data: ServerOverviewResponse }) {
             key: item.mode,
             label: item.label,
             sharePercent: item.sharePercent,
-            detail: `${formatHours(item.activeHours)} · ${formatInt(item.uniquePlayers)} players`,
+            detail: `${formatHours(item.activeHours)} · ${formatCount(item.uniquePlayers, "player")}`,
           }))}
         />
       </div>
@@ -267,8 +267,7 @@ function OnlineRosterPanel({
                       <strong>{player.name}</strong>
                     </div>
                     <div className="panel-subtitle">
-                      {formatWorldLabel(player.world)} ·{" "}
-                      {formatModeLabel(player.mode)}
+                      {formatWorldMode(player.world, player.mode)}
                     </div>
                   </div>
                 </div>
@@ -278,12 +277,12 @@ function OnlineRosterPanel({
                       <span className="pill pill-irregular">AFK</span>
                     ) : (
                       <span className="pill pill-regular">
-                        {formatDurationMs(durationMs)}
+                        Session {formatDurationMs(durationMs)}
                       </span>
                     )}
                   </div>
                   <div className="panel-subtitle mono">
-                    {formatPing(player.pingMs)}
+                    Ping {formatPing(player.pingMs)}
                   </div>
                 </div>
               </SpaLink>

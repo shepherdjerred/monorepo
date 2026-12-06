@@ -91,7 +91,7 @@ function StaffOverlayDetails({
               <tbody>
                 {overlay.joinAddresses.map((entry) => (
                   <tr key={entry.joinAddress}>
-                    <th scope="row" className="mono">
+                    <th scope="row" className="mono-code">
                       {entry.joinAddress}
                     </th>
                     <td data-label="Sessions" className="num-col">
@@ -215,7 +215,7 @@ function StaffOverlayDetails({
                     <td data-label="Reason">
                       {bounce.reason.length === 0 ? "—" : bounce.reason}
                     </td>
-                    <td data-label="Address" className="mono">
+                    <td data-label="Address" className="mono-code">
                       {bounce.joinAddress ?? "—"}
                     </td>
                   </tr>

@@ -1,10 +1,13 @@
 import {
   Children,
   isValidElement,
+  useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import {
@@ -39,6 +42,36 @@ function collectSortableHeaders(node: ReactNode, out: SortableThProps[]): void {
   }
 }
 
+/**
+ * True while the element scrolls horizontally. A scrolling table region must
+ * be focusable so keyboard users can scroll it, but at card widths it does not
+ * scroll and a tab stop there would be an empty extra stop.
+ */
+export function useHorizontalOverflow(
+  ref: RefObject<HTMLElement | null>,
+): boolean {
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (element === null) {
+      return;
+    }
+    const measure = (): void => {
+      setOverflows(element.scrollWidth > element.clientWidth + 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    for (const child of element.children) {
+      observer.observe(child);
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref]);
+  return overflows;
+}
+
 export function ResponsiveTable({
   caption,
   compact = false,
@@ -56,10 +89,15 @@ export function ResponsiveTable({
     (col) => col.direction !== undefined,
   );
   const activeCol = sortableHeaders.find((col) => col.direction !== undefined);
+  const activeDirectionText =
+    activeCol?.direction === "ascending" ? "Asc" : "Desc";
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const scrollable = useHorizontalOverflow(wrapperRef);
 
   return (
     <div
-      tabIndex={0}
+      ref={wrapperRef}
+      tabIndex={scrollable ? 0 : undefined}
       role="region"
       aria-labelledby={captionId}
       className="table-wrapper"
@@ -102,12 +140,10 @@ export function ResponsiveTable({
               type="button"
               className="btn mobile-sort-dir-btn"
               onClick={activeCol.onActivate}
-              aria-label={`Toggle ${activeCol.label} sort direction (currently ${activeCol.direction ?? "ascending"})`}
+              aria-label={`${activeDirectionText} — toggle ${activeCol.label} sort direction`}
             >
               <SortIcon direction={activeCol.direction} />
-              <span>
-                {activeCol.direction === "ascending" ? "Asc" : "Desc"}
-              </span>
+              <span>{activeDirectionText}</span>
             </button>
           )}
         </div>

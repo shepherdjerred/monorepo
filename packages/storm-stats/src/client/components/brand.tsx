@@ -4,6 +4,7 @@ import type {
   Platform,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
+  activityGroupDescription,
   activityGroupLabel,
   activityGroupPillClass,
   buildAvatarDescriptor,
@@ -14,31 +15,6 @@ import { playerProfilePath } from "@shepherdjerred/storm-stats/client/router.ts"
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { SpaLink } from "./spa-link.tsx";
-
-export function StormLogoMark({ size = 34 }: { readonly size?: number }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      fill="none"
-    >
-      <rect width="64" height="64" rx="14" fill="#132229" />
-      <path
-        d="M47.5 23.5a10.5 10.5 0 0 0-8.8-8.2A13.5 13.5 0 0 0 13 21.5c0 .7.05 1.4.16 2.08A9.5 9.5 0 0 0 17.5 41.5h29a9 9 0 0 0 1-18Z"
-        fill="#ecf4f6"
-      />
-      <polygon
-        points="35,14 21,34 30,34 25,51 43,29 33.5,29"
-        fill="#00d0c6"
-        stroke="#0d181d"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 export function PlayerAvatar({
   seed,
@@ -134,7 +110,10 @@ export function ActivityGroupBadge({
   readonly index?: number | undefined;
 }) {
   return (
-    <span className={activityGroupPillClass(group)}>
+    <span
+      className={activityGroupPillClass(group)}
+      title={`${activityGroupLabel(group)}: ${activityGroupDescription(group)}`}
+    >
       <span>{activityGroupLabel(group)}</span>
       {index === undefined ? null : (
         <span className="mono">· {formatDecimal(index, 2)}</span>
@@ -190,13 +169,22 @@ export function QueryPendingPanel({ label }: { readonly label: string }) {
   );
 }
 
+export type QueryGateView = {
+  /**
+   * The data belongs to the previous sort, page, or filter while the next one
+   * loads (useApiQuery's keepPreviousData). Render it dimmed and aria-busy.
+   */
+  readonly stale: boolean;
+};
+
 export function renderQueryGate<T>(
   query: {
     readonly state: Loaded<T>;
     readonly refetch: () => void;
+    readonly isPlaceholderData?: boolean;
   },
   loadingLabel: string,
-  renderSuccess: (data: T) => React.ReactNode,
+  renderSuccess: (data: T, view: QueryGateView) => React.ReactNode,
 ): React.ReactNode {
   return (
     <LoadingBlock
@@ -222,7 +210,7 @@ export function renderQueryGate<T>(
               </button>
             </div>
           ) : null}
-          {renderSuccess(data)}
+          {renderSuccess(data, { stale: query.isPlaceholderData === true })}
         </>
       )}
     </LoadingBlock>
