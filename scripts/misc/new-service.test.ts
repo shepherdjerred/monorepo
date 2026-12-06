@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import prettier from "prettier";
+import { format } from "oxfmt";
 import { z } from "zod";
 import {
   formatChecklist,
@@ -418,7 +418,7 @@ describe("scaffoldService with --console", () => {
     expect(await read("Dockerfile")).toContain("packages/console-ui");
   });
 
-  test("every generated source file is prettier-formatted", async () => {
+  test("every generated source file is oxfmt-formatted", async () => {
     const root = await fixtureTree();
     const files = await scaffoldService(root, CONSOLE);
     const sources = files.filter(
@@ -430,13 +430,12 @@ describe("scaffoldService with --console", () => {
     for (const file of sources) {
       const configured = path.join(REPOSITORY_ROOT, file);
       const text = await Bun.file(path.join(root, file)).text();
-      expect(
-        await prettier.check(text, {
-          ...(await prettier.resolveConfig(configured)),
-          filepath: configured,
-        }),
-        file,
-      ).toBe(true);
+      const result = await format(configured, text, {
+        printWidth: 80,
+        sortPackageJson: false,
+      });
+      expect(result.errors, file).toEqual([]);
+      expect(result.code, file).toBe(text);
     }
   });
 

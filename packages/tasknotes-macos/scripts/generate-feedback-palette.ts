@@ -58,10 +58,10 @@ export async function paletteOutputs(
     const formatter = Bun.spawn(
       [
         fileURLToPath(
-          new URL("../../../node_modules/.bin/prettier", import.meta.url),
+          new URL("../../../node_modules/.bin/oxfmt", import.meta.url),
         ),
-        "--parser",
-        "json",
+        "--stdin-filepath",
+        "palette.json",
       ],
       {
         stdin: new TextEncoder().encode(JSON.stringify(value)),

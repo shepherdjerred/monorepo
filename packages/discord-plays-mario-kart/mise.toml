@@ -5,7 +5,7 @@ run = "bun install"
 
 [tasks.check]
 description = "Run all checks"
-run = ["bun run prettier", "bun run build", "bun run test"]
+run = ["bun run format:check", "bun run build", "bun run test"]
 
 [tasks.build]
 description = "Build all packages"

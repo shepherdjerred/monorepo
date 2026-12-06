@@ -350,10 +350,10 @@ async function main(): Promise<void> {
   await mkdir(OUTPUT_DIRECTORY, { recursive: true });
   const output = new URL(`lcu-postgame-${config.name}.json`, OUTPUT_DIRECTORY);
   await Bun.write(output, `${JSON.stringify(fixture, null, 2)}\n`);
-  // The repository formats committed JSON with Prettier.
-  const prettier = Bun.spawn(["bunx", "prettier", "--write", output.pathname]);
-  if ((await prettier.exited) !== 0) {
-    throw new Error(`prettier failed on ${output.pathname}`);
+  // The repository formats committed JSON with oxfmt.
+  const formatter = Bun.spawn(["bunx", "oxfmt", "--write", output.pathname]);
+  if ((await formatter.exited) !== 0) {
+    throw new Error(`oxfmt failed on ${output.pathname}`);
   }
   await Bun.stdout.write(`Wrote ${output.pathname}\n`);
 }

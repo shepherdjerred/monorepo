@@ -27,6 +27,7 @@ describe("hasSuppressionPattern", () => {
 
   test("continues to detect non-ESLint suppressions", () => {
     expect(hasSuppressionPattern("// @ts-expect-error")).toBe(true);
+    expect(hasSuppressionPattern("// oxfmt-ignore")).toBe(true);
     expect(hasSuppressionPattern("command || true")).toBe(true);
   });
 });

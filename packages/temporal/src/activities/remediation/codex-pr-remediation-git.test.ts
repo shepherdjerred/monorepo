@@ -76,16 +76,16 @@ describe("remediationAgentEnv and remediationDenyReadPaths", () => {
 });
 
 describe("formatAndFilterAllowedFiles environment isolation", () => {
-  test("sanitizes subprocess env across both initial prettier and formatting-only baseline comparison", async () => {
+  test("sanitizes subprocess env across both initial oxfmt and formatting-only baseline comparison", async () => {
     const repo = await createGitHelperRepo();
     try {
       await Bun.write(
-        `${repo.repoDir}/node_modules/.bin/prettier`,
+        `${repo.repoDir}/node_modules/.bin/oxfmt`,
         "#!/bin/sh\nexit 0\n",
       );
       await Bun.write(`${repo.repoDir}/README.md`, "# Hello\nUpdated link\n");
 
-      const prettierEnvs: Record<string, string | undefined>[] = [];
+      const formatterEnvs: Record<string, string | undefined>[] = [];
       await formatAndFilterAllowedFiles({
         repoDir: repo.repoDir,
         changedFiles: ["README.md"],
@@ -98,16 +98,16 @@ describe("formatAndFilterAllowedFiles environment isolation", () => {
           WOODPECKER_TOKEN: "dummy-woodpecker-secret",
         },
         commandRunner: (command, options) => {
-          if (command[0] === "bunx" && command[2] === "prettier") {
-            prettierEnvs.push({ ...options.env });
+          if (command[0] === "bunx" && command[2] === "oxfmt") {
+            formatterEnvs.push({ ...options.env });
             return Promise.resolve("");
           }
           return runCommand(command, options);
         },
       });
 
-      expect(prettierEnvs).toHaveLength(2);
-      for (const env of prettierEnvs) {
+      expect(formatterEnvs).toHaveLength(2);
+      for (const env of formatterEnvs) {
         expect("OPENAI_API_KEY" in env).toBe(true);
         expect(env["OPENAI_API_KEY"]).toBeUndefined();
         expect("FLAGS_MACHINE_TOKEN" in env).toBe(true);

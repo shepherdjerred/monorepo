@@ -1,8 +1,8 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { parseDocument } from "htmlparser2";
-import { format } from "prettier";
 import { z } from "zod";
+import { writeFormattedJson } from "./format-json.ts";
 import {
   archiveBBCode,
   findAll,
@@ -282,10 +282,7 @@ addRevival({
 });
 history.version = 3;
 const validated = HistorySchema.parse(history);
-await Bun.write(
-  destination,
-  await format(JSON.stringify(validated), { parser: "json" }),
-);
+await writeFormattedJson(destination, validated);
 process.stdout.write(
   `${String(validated.threads.length)} discussions, ${String(validated.threads.reduce((total, thread) => total + thread.posts.length, 0))} posts; ${String(validated.threads.filter((thread) => thread.poll !== undefined).length)} captured polls, ${String(validated.threads.flatMap((thread) => thread.posts).filter((post) => post.ratings !== undefined).length)} captured rating summaries.\n`,
 );

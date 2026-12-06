@@ -145,7 +145,7 @@ Each worker receives:
   `write_file` (full-file create/overwrite) are the preferred edit surface, with
   `apply_patch` (unified diff) retained as a fallback — all path-contained and
   gated on the stack-write lease;
-- explicit-path formatting through the repository's pinned Prettier, for
+- explicit-path formatting through the repository's pinned oxfmt, for
   repairing a formatting-hook failure without exposing a general command;
 - serial worktree setup;
 - setup, heavy-command, and stack-write lease requests;

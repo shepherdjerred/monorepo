@@ -381,7 +381,7 @@ try {
   await $`typeshare ${protocolDir} --lang=swift --output-file=${tempSwiftPath}`.quiet();
 
   await runCommand(
-    ["bunx", "--no-install", "prettier", "--write", tempTsPath],
+    ["bunx", "--no-install", "oxfmt", "--write", tempTsPath],
     root,
   );
   const tsContent = await Bun.file(tempTsPath).text();

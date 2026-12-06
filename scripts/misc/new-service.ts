@@ -20,7 +20,7 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { $ } from "bun";
-import prettier from "prettier";
+import { format } from "oxfmt";
 import {
   formatChecklist,
   loadImageTargets,
@@ -52,16 +52,22 @@ const DOCKERFILE_MODEL = "packages/tracker/Dockerfile";
 const FORMATTED = /\.(?:tsx?|json|html)$/u;
 
 /**
- * Formats with this checkout's prettier configuration, whichever root the
+ * Formats with this repository's oxfmt configuration, whichever root the
  * file is written under.
  */
 async function formatted(file: string, text: string): Promise<string> {
   if (file === DEFAULT_BAKE_PATH || !FORMATTED.test(file)) return text;
   const configured = path.join(REPOSITORY_ROOT, file);
-  return prettier.format(text, {
-    ...(await prettier.resolveConfig(configured)),
-    filepath: configured,
+  const result = await format(configured, text, {
+    printWidth: 80,
+    sortPackageJson: false,
   });
+  if (result.errors.length > 0) {
+    throw new Error(
+      `oxfmt failed on ${file}: ${result.errors[0]?.message ?? "unknown error"}`,
+    );
+  }
+  return result.code;
 }
 
 async function basePins(root: string) {

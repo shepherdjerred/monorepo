@@ -71,7 +71,7 @@ const RULES: GrepRule[] = [
   },
   {
     key: "prettier-ignore",
-    pattern: String.raw`^\s*(//|/\*)\s*prettier-ignore`,
+    pattern: String.raw`^\s*(//|/\*)\s*(prettier|oxfmt)-ignore`,
     searchPaths: ["packages/"],
     includes: ["*.ts", "*.tsx", "*.js", "*.jsx", "*.css", "*.json"],
     excludeDirs: QUALITY_RATCHET_EXCLUDED_DIRECTORIES,

@@ -53,7 +53,7 @@
     "test:e2e": "bun --no-install --bun playwright test",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "lint": "bun x --no-install eslint src scripts e2e .storybook --max-warnings=0",
-    "format": "bun x --no-install prettier --check ."
+    "format": "bun x --no-install oxfmt --check ."
   },
   "dependencies": {
     "@shepherdjerred/loaded": "workspace:*",
@@ -98,7 +98,7 @@
     "@vitest/coverage-istanbul": "5.1.2",
     "ajv": "^8.20.0",
     "eslint": "^10.7.0",
-    "prettier": "^3.9.9",
+    "oxfmt": "catalog:",
     "storybook": "^10.6.0",
     "typescript": "^6.0.3",
     "vite": "^8.0.11",

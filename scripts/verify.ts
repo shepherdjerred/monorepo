@@ -2,7 +2,6 @@ import { readdir } from "node:fs/promises";
 import nodePath from "node:path";
 import { z } from "zod";
 import { rootCheckEnvironment } from "./ci/root-check-inputs.ts";
-import { prettierChangedEnvironment } from "./ci/run-shard-check.ts";
 
 const turboTasks = [
   "build",
@@ -25,10 +24,7 @@ const turboTasks = [
   "check-test-standardization",
   "script-coverage",
   "markdownlint",
-  "prettier-scout",
-  "prettier-homelab",
-  "prettier-packages",
-  "prettier-root",
+  "format:check",
   "shellcheck",
   "hadolint",
   "knip",
@@ -371,7 +367,6 @@ export async function main(
       stderr: "inherit",
       env: {
         ...(await rootCheckEnvironment(environment)),
-        ...(await prettierChangedEnvironment(environment)),
         CI_VITEST_MAX_WORKERS:
           environment["CI_VITEST_MAX_WORKERS"] ??
           String(VERIFY_VITEST_MAX_WORKERS),

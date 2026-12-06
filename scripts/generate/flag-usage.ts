@@ -37,7 +37,7 @@
 
 import { readdir } from "node:fs/promises";
 import path from "node:path";
-import prettier from "prettier";
+import { format } from "oxfmt";
 import { z } from "zod";
 
 import { managedFlagInventory } from "../../packages/feature-flags/src/managed-flag-inventory.ts";
@@ -289,17 +289,22 @@ export async function collectFlagUsageIndex(
   return buildFlagUsageIndex(managedFlagInventory.flags, scopes, files);
 }
 
-/** The exact committed text: prettier-formatted JSON with a final newline. */
+/** The exact committed text: oxfmt-formatted JSON with a final newline. */
 export async function renderFlagUsageIndex(
   index: FlagUsageIndex,
   root: string = REPOSITORY_ROOT,
 ): Promise<string> {
   const outputFile = path.join(root, OUTPUT_PATH);
-  const options = (await prettier.resolveConfig(outputFile)) ?? {};
-  return prettier.format(JSON.stringify(index), {
-    ...options,
-    filepath: outputFile,
+  const result = await format(outputFile, JSON.stringify(index), {
+    printWidth: 80,
+    sortPackageJson: false,
   });
+  if (result.errors.length > 0) {
+    throw new Error(
+      `oxfmt failed on ${outputFile}: ${result.errors[0]?.message ?? "unknown error"}`,
+    );
+  }
+  return result.code;
 }
 
 if (import.meta.main) {

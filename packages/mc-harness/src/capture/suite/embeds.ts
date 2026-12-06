@@ -58,13 +58,7 @@ export async function syncEmbeds(
   }
   if (formatted.length + changed.length > 0)
     await command(
-      [
-        "bun",
-        path.join(repoRoot, "node_modules/prettier/bin/prettier.cjs"),
-        "--write",
-        ...formatted,
-        ...changed,
-      ],
+      ["bunx", "--no-install", "oxfmt", "--write", ...formatted, ...changed],
       undefined,
       { cwd: repoRoot },
     );

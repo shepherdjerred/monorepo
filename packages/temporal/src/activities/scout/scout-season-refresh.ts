@@ -58,7 +58,11 @@ export type ScoutSeasonRefreshInput = {
 };
 
 export type ScoutSeasonRefreshOutcome =
-  "no-drift" | "pr-created" | "pr-skipped-dry-run" | "partial" | "failed";
+  | "no-drift"
+  | "pr-created"
+  | "pr-skipped-dry-run"
+  | "partial"
+  | "failed";
 
 export type ScoutSeasonRefreshResult = {
   outcome: ScoutSeasonRefreshOutcome;
@@ -362,14 +366,14 @@ async function run(
     const sentinelText = agent.resultText.trim();
     let files = await changedFilesInPaths(workdir.repoDir, SEASON_PATHS);
     if (files.includes(CHANGELOG_FILE)) {
-      // The prettier gate covers changelog.tsx, so normalize the agent's edit or
+      // The formatting gate covers changelog.tsx, so normalize the agent's edit or
       // the PR fails CI (same pattern as llm-catalog-refresh.ts). Only
       // runs on the rare new-season drift, so the frozen install is negligible.
       // Hook-free: a plain root install would run `lefthook install` and arm
       // the dev pre-commit suite for the later bot commit (the June/July 2026
       // weekly failures).
       await rootInstallWithoutHooks(workdir.repoDir);
-      await runCommand(["bunx", "prettier", "--write", CHANGELOG_FILE], {
+      await runCommand(["bunx", "oxfmt", "--write", CHANGELOG_FILE], {
         cwd: workdir.repoDir,
       });
       files = await changedFilesInPaths(workdir.repoDir, SEASON_PATHS);

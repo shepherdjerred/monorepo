@@ -7,7 +7,7 @@ test("root migration entrypoints load without running", async () => {
     import("../checks/check-merge-conflicts.ts"),
     import("../checks/compliance-check.ts"),
     import("./new-package.ts"),
-    import("../tools/prettier-staged.ts"),
+    import("../tools/format-staged.ts"),
     import("../tools/pyright-check.ts"),
     import("../tools/shellcheck.ts"),
     import("../tools/hadolint.ts"),

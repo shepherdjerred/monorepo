@@ -1,4 +1,4 @@
-import { format } from "prettier";
+import { format } from "oxfmt";
 import inventory from "@shepherdjerred/feature-flags/managed-flag-inventory.json" with { type: "json" };
 import { ManagedFlagInventorySchema } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 
@@ -129,8 +129,15 @@ export async function generateFlagTypesSource(): Promise<string> {
   );
   lines.push("");
 
-  const formatted = await format(lines.join("\n"), { parser: "typescript" });
-  return formatted;
+  const { code, errors } = await format(
+    "managed-flag-keys.generated.ts",
+    lines.join("\n"),
+    { printWidth: 80, sortPackageJson: false },
+  );
+  if (errors.length > 0) {
+    throw new Error(errors[0]?.message ?? "oxfmt failed for flag keys");
+  }
+  return code;
 }
 
 /**
@@ -141,9 +148,15 @@ export async function generateFlagTypesSource(): Promise<string> {
 export async function generateFlagValueSchemasJson(): Promise<string> {
   const { flagValueJsonSchemas } =
     await import("@shepherdjerred/feature-flags/flag-value-schemas.ts");
-  return await format(JSON.stringify(flagValueJsonSchemas()), {
-    parser: "json",
-  });
+  const { code, errors } = await format(
+    "flag-value-schemas.generated.json",
+    JSON.stringify(flagValueJsonSchemas()),
+    { printWidth: 80, sortPackageJson: false },
+  );
+  if (errors.length > 0) {
+    throw new Error(errors[0]?.message ?? "oxfmt failed for flag schemas");
+  }
+  return code;
 }
 
 async function main(): Promise<void> {

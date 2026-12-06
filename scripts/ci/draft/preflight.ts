@@ -1,7 +1,9 @@
 import { lstat } from "node:fs/promises";
-import { check, getFileInfo, resolveConfig } from "prettier";
+import path from "node:path";
 import { run } from "../../lib/run.ts";
 import { checkMergeConflicts } from "../../checks/check-merge-conflicts.ts";
+
+const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 
 export function parseChangedPaths(output: string): string[] {
   return output.split("\0").filter((file) => file !== "");
@@ -16,30 +18,65 @@ export function needsLockfileCheck(files: readonly string[]): boolean {
   );
 }
 
+async function runOxfmtListDifferent(
+  files: readonly string[],
+): Promise<{ exitCode: number; stdout: string }> {
+  const child = Bun.spawn(
+    [
+      "bunx",
+      "--no-install",
+      "oxfmt",
+      "--list-different",
+      "--no-error-on-unmatched-pattern",
+      "--",
+      ...files,
+    ],
+    {
+      cwd: REPO_ROOT,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  const [exitCode, stdout] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+  ]);
+  return { exitCode, stdout };
+}
+
 export async function checkDraftFormatting(
   files: readonly string[],
 ): Promise<void> {
-  const unformatted: string[] = [];
+  const regularFiles: string[] = [];
   for (const file of files) {
     const status = await lstat(file);
-    if (!status.isFile()) continue;
-    const info = await getFileInfo(file, { ignorePath: ".prettierignore" });
-    if (info.ignored || info.inferredParser === null) continue;
-    const options = await resolveConfig(file, { editorconfig: true });
-    let formatted: boolean;
-    try {
-      formatted = await check(await Bun.file(file).text(), {
-        ...options,
-        filepath: file,
-      });
-    } catch {
-      // Parser errors can include source snippets. Report the file only.
+    if (status.isFile()) regularFiles.push(file);
+  }
+  if (regularFiles.length === 0) return;
+
+  const result = await runOxfmtListDifferent(regularFiles);
+  if (result.exitCode === 0) return;
+
+  if (result.exitCode === 1) {
+    const unformatted = result.stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+    throw new Error(
+      `Formatting required:\n${(unformatted.length > 0 ? unformatted : regularFiles).join("\n")}`,
+    );
+  }
+
+  // Parser errors can include source snippets. Probe individually and report
+  // the failing file path only.
+  for (const file of regularFiles) {
+    const single = await runOxfmtListDifferent([file]);
+    if (single.exitCode !== 0 && single.exitCode !== 1) {
       throw new Error(`Could not check formatting: ${file}`);
     }
-    if (!formatted) unformatted.push(file);
   }
-  if (unformatted.length > 0)
-    throw new Error(`Formatting required:\n${unformatted.join("\n")}`);
+  throw new Error(`Could not check formatting: ${regularFiles.join(", ")}`);
 }
 
 export async function draftPreflight(base: string): Promise<void> {

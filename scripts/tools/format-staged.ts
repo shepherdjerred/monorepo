@@ -12,8 +12,8 @@ export async function formattingFiles(
       return { path, symbolicLink: metadata.isSymbolicLink() };
     }),
   );
-  // Like the CI shard resolver, check the regular source rather than passing
-  // aliases to Prettier: explicitly named symbolic links are rejected by its CLI.
+  // Check regular source files rather than passing symlink aliases
+  // (such as CLAUDE.md -> AGENTS.md) directly to the formatter CLI.
   return checks
     .filter(({ symbolicLink }) => !symbolicLink)
     .map(({ path }) => path);
@@ -25,10 +25,17 @@ export async function checkStagedFormatting(
 ): Promise<void> {
   const files = await formattingFiles(paths);
   if (files.length === 0) {
-    console.log("prettier-staged: no existing staged files to check");
+    console.log("format-staged: no existing staged files to check");
     return;
   }
-  await runner(["bunx", "prettier", "--check", ...files]);
+  await runner([
+    "bunx",
+    "--no-install",
+    "oxfmt",
+    "--check",
+    "--no-error-on-unmatched-pattern",
+    ...files,
+  ]);
 }
 
 if (import.meta.main) {

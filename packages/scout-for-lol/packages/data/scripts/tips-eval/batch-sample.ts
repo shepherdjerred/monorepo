@@ -9,7 +9,7 @@
 //                   [--judge claude-sonnet-5-5]
 
 import { parseArgs } from "node:util";
-import { format, resolveConfig } from "prettier";
+import { format } from "oxfmt";
 import { currentLanePriors } from "#src/lane-priors/current.ts";
 import { checkMatchupDraft } from "#src/tips/check-draft.ts";
 import { JudgeDraftSchema, buildJudgePrompt } from "#src/tips/eval/judge.ts";
@@ -272,11 +272,16 @@ async function main(): Promise<void> {
     judging: stage("judging", values.judge, judged, judgeSeconds),
     spentUsd: Math.round(budget.spentUsd * 1e6) / 1e6,
   };
-  const config = await resolveConfig(OUTPUT_PATH);
-  await Bun.write(
-    OUTPUT_PATH,
-    await format(JSON.stringify(report), { ...config, filepath: OUTPUT_PATH }),
-  );
+  const formatted = await format(OUTPUT_PATH, JSON.stringify(report), {
+    printWidth: 80,
+    sortPackageJson: false,
+  });
+  if (formatted.errors.length > 0) {
+    throw new Error(
+      `oxfmt failed for ${OUTPUT_PATH}: ${formatted.errors.map((error) => error.message).join("; ")}`,
+    );
+  }
+  await Bun.write(OUTPUT_PATH, formatted.code);
   console.log(JSON.stringify(report, null, 2));
   console.log(`MATCHUP_SCHEMA_NAME ${MATCHUP_SCHEMA_NAME}`);
 }

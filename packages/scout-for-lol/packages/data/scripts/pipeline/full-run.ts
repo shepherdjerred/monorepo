@@ -16,7 +16,7 @@
 
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { format, resolveConfig } from "prettier";
+import { format } from "oxfmt";
 import { z } from "zod";
 import { currentLanePriors } from "#src/lane-priors/current.ts";
 import { latestVersion } from "#src/data-dragon/version.ts";
@@ -184,13 +184,17 @@ function plannedUnits(): PlannedUnit[] {
   ].toSorted((left, right) => right.games - left.games);
 }
 
-const prettierJson = async (path: string, value: unknown): Promise<string> => {
-  const config = await resolveConfig(path);
-  return format(JSON.stringify(value), {
-    ...config,
-    parser: "json",
-    filepath: path,
+const formatJson = async (path: string, value: unknown): Promise<string> => {
+  const result = await format(path, JSON.stringify(value), {
+    printWidth: 80,
+    sortPackageJson: false,
   });
+  if (result.errors.length > 0) {
+    throw new Error(
+      `oxfmt failed for ${path}: ${result.errors.map((error) => error.message).join("; ")}`,
+    );
+  }
+  return result.code;
 };
 
 export async function readChunks(): Promise<Chunk[]> {
@@ -289,7 +293,7 @@ export async function writeOutputs(
   const bytes = new Map<string, number>();
   await mkdir(`${GENERATED}/champions`, { recursive: true });
   for (const [key, file] of files) {
-    const text = await prettierJson(
+    const text = await formatJson(
       `${GENERATED}/${championTipsPath(key)}`,
       file,
     );
@@ -303,7 +307,7 @@ export async function writeOutputs(
   }
   await Bun.write(
     `${GENERATED}/${CHAMPION_TIPS_INDEX_PATH}`,
-    await prettierJson(
+    await formatJson(
       `${GENERATED}/${CHAMPION_TIPS_INDEX_PATH}`,
       buildIndex(files, bytes, meta),
     ),
@@ -362,7 +366,7 @@ async function main(): Promise<void> {
 
   const glossaryStore = createTipStore({
     directory: GENERATED,
-    format: prettierJson,
+    format: formatJson,
   });
   const known = new Map(await glossaryStore.glossary());
   for (const chunk of prior) {
@@ -552,7 +556,7 @@ async function main(): Promise<void> {
     outputBytes: output.bytes,
     stats: Object.fromEntries(stats),
   };
-  await Bun.write(REPORT_PATH, await prettierJson(REPORT_PATH, report));
+  await Bun.write(REPORT_PATH, await formatJson(REPORT_PATH, report));
   console.log(JSON.stringify(report, null, 2));
   if (stopReason !== undefined) {
     console.log(`STOPPED: ${stopReason}`);

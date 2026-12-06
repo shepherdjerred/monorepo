@@ -1,5 +1,5 @@
 import path from "node:path";
-import { format } from "prettier";
+import { format } from "oxfmt";
 import { z } from "zod";
 
 const PositiveIntegerSchema = z.number().int().positive();
@@ -64,10 +64,17 @@ const contractLiteral = JSON.stringify(contract).replace(
   /:(\d{5,})(?=[,}])/g,
   addNumericSeparators,
 );
-const generated = await format(
+const formatResult = await format(
+  outputPath,
   `// Generated from protocol.contract.json. Do not edit.\nexport const SCOUT_CLIENT_PROTOCOL_CONTRACT = ${contractLiteral} as const;\n`,
-  { parser: "typescript" },
+  { printWidth: 80, sortPackageJson: false },
 );
+if (formatResult.errors.length > 0) {
+  throw new Error(
+    `oxfmt failed for ${outputPath}: ${formatResult.errors.map((error) => error.message).join("; ")}`,
+  );
+}
+const generated = formatResult.code;
 
 if (Bun.argv.includes("--write")) {
   await Bun.write(outputPath, generated);

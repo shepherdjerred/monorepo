@@ -30,7 +30,7 @@
     "astro": "astro",
     "build": "bun run scripts/optimize-showcase-images.ts && astro build && bun run scripts/emit-shared-assets.ts",
     "dev": "bun scripts/dev.ts",
-    "format": "prettier --check .",
+    "format": "oxfmt --check .",
     "lint": "astro check && eslint src --max-warnings=0 && check-architecture",
     "preview": "astro preview",
     "refresh-champion-meta": "bun run scripts/refresh-champion-meta.ts",

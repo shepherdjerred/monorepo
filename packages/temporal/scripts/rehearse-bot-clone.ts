@@ -31,7 +31,7 @@
  *                catches it sneaking back in), a simulated agentic
  *                `bunx lefthook install` (what AGENTS.md tells every dev
  *                session to run) arms them, `disarmGitHooks` removes them
- *                again, prettier (with plugins) formats the season changelog
+ *                again, oxfmt formats the season changelog
  *                byte-stably, and a bot-style `git commit` of a scout file
  *                succeeds without any pre-commit hook running
  *                (scout-season-refresh-weekly).
@@ -205,7 +205,7 @@ async function rehearseGlitterContextRefresh(repoDir: string): Promise<void> {
   await runCommand(
     [
       "bunx",
-      "prettier",
+      "oxfmt",
       "--write",
       "data/generation-state.json",
       "src/generated-data.ts",
@@ -218,7 +218,7 @@ async function rehearseGlitterContextRefresh(repoDir: string): Promise<void> {
   await runCommand(
     [
       "bunx",
-      "prettier",
+      "oxfmt",
       "--write",
       "data/generation-state.json",
       "src/generated-data.ts",
@@ -354,8 +354,8 @@ async function rehearseHookFreeCommit(repoDir: string): Promise<void> {
   }
   console.error("[rehearsal] hooks: disarmGitHooks removed the armed hooks");
 
-  console.error("[rehearsal] hooks: prettier --write on the season changelog");
-  await runCommand(["bunx", "prettier", "--write", CHANGELOG_FILE], {
+  console.error("[rehearsal] hooks: oxfmt --write on the season changelog");
+  await runCommand(["bunx", "oxfmt", "--write", CHANGELOG_FILE], {
     cwd: repoDir,
   });
   const changelogStatus = await runCommand(
@@ -364,7 +364,7 @@ async function rehearseHookFreeCommit(repoDir: string): Promise<void> {
   );
   if (changelogStatus !== "") {
     throw new Error(
-      `prettier is not byte-stable on ${CHANGELOG_FILE}: ${changelogStatus}`,
+      `oxfmt is not byte-stable on ${CHANGELOG_FILE}: ${changelogStatus}`,
     );
   }
 

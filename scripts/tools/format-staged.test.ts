@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { existingFiles } from "../misc/migration-core.ts";
-import { checkStagedFormatting, formattingFiles } from "./prettier-staged.ts";
+import { checkStagedFormatting, formattingFiles } from "./format-staged.ts";
 
 test("existingFiles omits missing paths while preserving input order", async () => {
   const currentFile = fileURLToPath(import.meta.url);
@@ -15,7 +15,7 @@ test("existingFiles omits missing paths while preserving input order", async () 
 });
 
 test("formattingFiles checks sources and omits symlink aliases and deleted paths", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "prettier-staged-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "format-staged-"));
   try {
     const source = path.join(directory, "schema.json");
     const alias = path.join(directory, "schema-alias.json");
@@ -45,10 +45,10 @@ test("checkStagedFormatting does not invoke a tool for deleted staged files", as
     );
     expect(runner).not.toHaveBeenCalled();
     expect(message).toHaveBeenCalledWith(
-      "prettier-staged: no existing staged files to check",
+      "format-staged: no existing staged files to check",
     );
     expect(messages).toEqual([
-      ["prettier-staged: no existing staged files to check"],
+      ["format-staged: no existing staged files to check"],
     ]);
   } finally {
     message.mockRestore();
@@ -56,7 +56,7 @@ test("checkStagedFormatting does not invoke a tool for deleted staged files", as
 });
 
 test("checkStagedFormatting forwards regular sources in order and preserves tool failures", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "prettier-staged-run-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "format-staged-run-"));
   try {
     const first = path.join(directory, "first.ts");
     const second = path.join(directory, "second.ts");
@@ -71,18 +71,22 @@ test("checkStagedFormatting forwards regular sources in order and preserves tool
     );
     expect(runner).toHaveBeenCalledExactlyOnceWith([
       "bunx",
-      "prettier",
+      "--no-install",
+      "oxfmt",
       "--check",
+      "--no-error-on-unmatched-pattern",
       second,
       first,
     ]);
-    const failure = new Error("Prettier rejected the source");
+    const failure = new Error("oxfmt rejected the source");
     runner.mockRejectedValueOnce(failure);
     await expect(checkStagedFormatting([first], runner)).rejects.toBe(failure);
     expect(runner).toHaveBeenLastCalledWith([
       "bunx",
-      "prettier",
+      "--no-install",
+      "oxfmt",
       "--check",
+      "--no-error-on-unmatched-pattern",
       first,
     ]);
   } finally {

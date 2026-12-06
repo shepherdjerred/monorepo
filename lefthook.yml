@@ -149,19 +149,18 @@ pre-commit:
                   glob: "**/package.json"
                   run: bun install --frozen-lockfile --dry-run
 
-                # Formatting is intentionally staged-file-only locally. CI runs the
-                # sharded `//#prettier-*` tasks over the whole repository
-                # (scripts/ci/repo-shards.ts).
-                - name: prettier
-                  glob: "**/*.{ts,tsx,js,jsx,json,jsonc,yaml,yml,md,css,astro,html,graphql}"
+                # Formatting is intentionally staged-file-only locally. CI runs
+                # `//#format:check` over the whole repository via oxfmt.
+                - name: oxfmt
+                  glob: "**/*.{ts,tsx,js,jsx,json,jsonc,yaml,yml,md,mdx,css,astro,html,graphql,vue}"
                   exclude:
                     - "sandbox/archive/**"
                     - "**/node_modules/**"
                     - "**/generated/**"
-                    # CLAUDE.md is a symlink to AGENTS.md everywhere; prettier
-                    # errors on explicitly-passed symlinks. AGENTS.md is linted.
+                    # CLAUDE.md is a symlink to AGENTS.md everywhere; filter
+                    # symlinks so only the underlying file is checked.
                     - "**/CLAUDE.md"
-                  run: bun scripts/tools/prettier-staged.ts {staged_files}
+                  run: bun scripts/tools/format-staged.ts {staged_files}
                   stage_fixed: true
 
           # After safety (and prettier restage). Package-scoped, not

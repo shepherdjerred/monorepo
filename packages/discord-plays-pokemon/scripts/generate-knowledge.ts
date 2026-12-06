@@ -78,16 +78,16 @@ await Promise.all([
   }),
 ]);
 
-const prettier = Bun.spawn(
-  ["bunx", "prettier", "--write", generatedPath, walkthroughPath],
+const oxfmt = Bun.spawn(
+  ["bunx", "oxfmt", "--write", generatedPath, walkthroughPath],
   {
     stdout: "inherit",
     stderr: "inherit",
   },
 );
-const prettierExit = await prettier.exited;
-if (prettierExit !== 0) {
-  throw new Error(`prettier exited with code ${String(prettierExit)}`);
+const oxfmtExit = await oxfmt.exited;
+if (oxfmtExit !== 0) {
+  throw new Error(`oxfmt exited with code ${String(oxfmtExit)}`);
 }
 
 console.log(

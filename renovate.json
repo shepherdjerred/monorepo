@@ -358,10 +358,10 @@
       "matchDepNames": ["eslint"]
     },
     {
-      "description": "Bundle every package.json's prettier bump into one PR instead of ~60 separate ones",
-      "groupName": "prettier",
+      "description": "Bundle Oxc toolchain bumps (oxfmt, oxlint, oxlint-tsgolint) into one PR",
+      "groupName": "oxc",
       "matchManagers": ["bun", "npm"],
-      "matchDepNames": ["prettier"]
+      "matchDepNames": ["oxfmt", "oxlint", "oxlint-tsgolint"]
     },
     {
       "description": "Ignore architecture-specific Plex tags (armhf, arm64)",

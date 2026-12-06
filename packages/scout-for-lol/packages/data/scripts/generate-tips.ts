@@ -13,7 +13,7 @@
 // and reported, never written.
 
 import { parseArgs } from "node:util";
-import { format, resolveConfig } from "prettier";
+import { format } from "oxfmt";
 import { currentLanePriors } from "#src/lane-priors/current.ts";
 import { type GenerationReport, runGeneration } from "#src/tips/generate.ts";
 import { estimateWork } from "#src/tips/estimate.ts";
@@ -137,17 +137,21 @@ export function parseGenerateArgs(argv: readonly string[]): GenerateArgs {
   };
 }
 
-/** JSON files are formatted the way Prettier (and so the format check) wants them. */
-const prettierJson =
+/** JSON files are formatted the way oxfmt (and so the format check) wants them. */
+const formatJson =
   (directory: string): FormatJson =>
   async (path, value) => {
     const filepath = `${directory}/${path}`;
-    const config = await resolveConfig(filepath);
-    return format(JSON.stringify(value), {
-      ...config,
-      parser: "json",
-      filepath,
+    const result = await format(filepath, JSON.stringify(value), {
+      printWidth: 80,
+      sortPackageJson: false,
     });
+    if (result.errors.length > 0) {
+      throw new Error(
+        `oxfmt failed for ${filepath}: ${result.errors.map((error) => error.message).join("; ")}`,
+      );
+    }
+    return result.code;
   };
 
 function printReport(report: GenerationReport, budgetSummary: unknown): void {
@@ -185,7 +189,7 @@ async function main(): Promise<void> {
     : createWikiClient({ cacheDirectory: WIKI_CACHE_DIRECTORY });
   const store = createTipStore({
     directory: args.directory,
-    format: prettierJson(args.directory),
+    format: formatJson(args.directory),
   });
   console.log(
     `plan source: ${plan.source}\nfull plan: ${plan.counts.championLanes.toString()} general sets, ${plan.counts.units.toString()} matchup units (${plan.counts.orderedSets.toString()} ordered sets)\nselected: ${work.general.length.toString()} general, ${work.matchups.length.toString()} matchup units; model ${args.model}, prompt ${args.promptVersion}`,

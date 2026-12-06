@@ -10,7 +10,7 @@
 //                   [--generator claude-sonnet-5-5] [--judge claude-sonnet-5-5]
 
 import { parseArgs } from "node:util";
-import { format, resolveConfig } from "prettier";
+import { format } from "oxfmt";
 import { currentLanePriors } from "#src/lane-priors/current.ts";
 import { GenerationBudget } from "#src/tips/model.ts";
 import { planTips } from "#src/tips/plan.ts";
@@ -137,11 +137,16 @@ async function main(): Promise<void> {
     spentUsd: result.spentUsd,
   };
   const path = outputPath(values.generator);
-  const config = await resolveConfig(path);
-  await Bun.write(
-    path,
-    await format(JSON.stringify(report), { ...config, filepath: path }),
-  );
+  const formatted = await format(path, JSON.stringify(report), {
+    printWidth: 80,
+    sortPackageJson: false,
+  });
+  if (formatted.errors.length > 0) {
+    throw new Error(
+      `oxfmt failed for ${path}: ${formatted.errors.map((error) => error.message).join("; ")}`,
+    );
+  }
+  await Bun.write(path, formatted.code);
   console.log(
     `wrote ${path}; spent $${report.spentUsd.toFixed(4)} (generation $${report.generation.costUsd.toFixed(4)}, sonnet $${report.sonnet.costUsd.toFixed(4)}, decisions $${report.decisions.costUsd.toFixed(4)})`,
   );

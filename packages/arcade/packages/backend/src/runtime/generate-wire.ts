@@ -82,20 +82,17 @@ await Bun.write(
 for (const [name, value] of Object.entries(wire.input))
   header.push(`inline constexpr uint32_t Input_${name} = ${String(value)};`);
 // Format in memory and swap the finished file in with a rename: the root
-// Prettier check runs alongside generate, so the file must never exist on disk
+// oxfmt check runs alongside generate, so the file must never exist on disk
 // in an unformatted state.
 const contract = path.join(root, "packages/common/src/wire.generated.ts");
-const formatter = Bun.spawn(
-  ["bunx", "prettier", "--stdin-filepath", contract],
-  {
-    cwd: path.resolve(root, "../.."),
-    stdin: new Blob([
-      `// Generated from runtimes/wire.json. Run the Arcade generate task.\nexport const wire = ${JSON.stringify(wire, null, 2).replaceAll(/\b\d{5,}\b/g, (value) => value.replaceAll(/\B(?=(?:\d{3})+(?!\d))/g, "_"))} as const;\n`,
-    ]),
-    stdout: "pipe",
-    stderr: "inherit",
-  },
-);
+const formatter = Bun.spawn(["bunx", "oxfmt", "--stdin-filepath", contract], {
+  cwd: path.resolve(root, "../.."),
+  stdin: new Blob([
+    `// Generated from runtimes/wire.json. Run the Arcade generate task.\nexport const wire = ${JSON.stringify(wire, null, 2).replaceAll(/\b\d{5,}\b/g, (value) => value.replaceAll(/\B(?=(?:\d{3})+(?!\d))/g, "_"))} as const;\n`,
+  ]),
+  stdout: "pipe",
+  stderr: "inherit",
+});
 const formatted = await new Response(formatter.stdout).text();
 if ((await formatter.exited) !== 0)
   throw new Error("Could not format the generated wire contract");

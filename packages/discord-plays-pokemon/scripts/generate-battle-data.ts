@@ -11,7 +11,12 @@ type Catalog = {
 };
 
 export type ItemBattleUse =
-  "unavailable" | "direct" | "escape" | "party" | "move" | "poke-ball";
+  | "unavailable"
+  | "direct"
+  | "escape"
+  | "party"
+  | "move"
+  | "poke-ball";
 
 type RenderCatalogOptions = {
   sourceRef: string;
@@ -410,13 +415,13 @@ async function fetchText(rawRoot: string, path: string): Promise<string> {
 }
 
 async function formatGeneratedFiles(paths: string[]): Promise<void> {
-  const process = Bun.spawn(["bunx", "prettier", "--write", ...paths], {
+  const process = Bun.spawn(["bunx", "oxfmt", "--write", ...paths], {
     stdout: "inherit",
     stderr: "inherit",
   });
   const exitCode = await process.exited;
   if (exitCode !== 0) {
-    throw new Error(`prettier exited with code ${String(exitCode)}`);
+    throw new Error(`oxfmt exited with code ${String(exitCode)}`);
   }
 }
 

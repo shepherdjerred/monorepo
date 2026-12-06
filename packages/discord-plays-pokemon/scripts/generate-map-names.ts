@@ -138,15 +138,14 @@ lines.push("");
 
 await Bun.write(OUT, lines.join("\n"));
 
-// Format with Prettier (same as generate-species-data.ts) so regeneration is
-// byte-stable against the committed, prettier-formatted file — without this
+// Format with oxfmt (same as generate-species-data.ts) so regeneration is
+// byte-stable against the committed, oxfmt-formatted file — without this
 // the daily drift check would see permanent formatting-only phantom drift.
-const fmt = Bun.spawn(["bunx", "prettier", "--write", OUT], {
+const fmt = Bun.spawn(["bunx", "oxfmt", "--write", OUT], {
   stdout: "inherit",
   stderr: "inherit",
 });
 const fmtExit = await fmt.exited;
-if (fmtExit !== 0)
-  throw new Error(`prettier exited with code ${String(fmtExit)}`);
+if (fmtExit !== 0) throw new Error(`oxfmt exited with code ${String(fmtExit)}`);
 
 console.log(`wrote ${OUT} (${String(data.group_order.length)} groups)`);

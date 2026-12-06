@@ -1,8 +1,7 @@
 /**
- * Path shards for the repo-wide root checks (prettier, line-endings,
- * large-files). Each check runs once per shard so a typical change re-runs
- * only the shard(s) it touched instead of paying the whole-tree check on
- * every commit (the old `//#prettier` alone was ~1 min of every verify).
+ * Path shards for the repo-wide root checks (line-endings, large-files).
+ * Each check runs once per shard so a typical change re-runs only the shard(s)
+ * it touched instead of paying the whole-tree check on every commit.
  *
  * The same partition is encoded three ways, kept in lockstep:
  * - `matchShard` — the executable definition;
