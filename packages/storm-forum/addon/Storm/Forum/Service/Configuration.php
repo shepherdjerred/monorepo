@@ -165,7 +165,12 @@ final class Configuration extends \XF\Service\AbstractService
             || $this->db()->fetchOne('SELECT COUNT(*) FROM xf_thread WHERE node_id = 2')
             || $this->db()->fetchOne('SELECT COUNT(*) FROM xf_node WHERE parent_node_id IN (1, 2) AND node_id <> 2')) { return; }
         $category->display_in_list = false; $category->save();
-        $forum->display_in_list = false; $forum->save();
+        $forum->display_in_list = false;
+        if ($forum->Data) { $forum->Data->allow_index = 'deny'; $forum->Data->save(); }
+        $forum->save();
+        foreach ([1, 2] as $nodeId) {
+            $this->permissions(1, ['general' => ['viewNode' => 'reset']], $nodeId);
+        }
     }
 
     private function options(array $manifest, string $stage): void
@@ -173,6 +178,7 @@ final class Configuration extends \XF\Service\AbstractService
         $url = $manifest['stages'][$stage]['url'];
         $updates = [
             'boardTitle' => $manifest['title'], 'boardUrl' => $url,
+            'boardMetaDescription' => $manifest['description'] ?? '',
             'indexRoute' => 'storm-home/', 'useFriendlyUrls' => true,
             'defaultEmailAddress' => $manifest['sender'], 'contactEmailAddress' => $manifest['sender'],
             'registrationTimer' => $manifest['registration']['timerSeconds'],

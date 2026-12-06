@@ -1,5 +1,5 @@
 ---
-title: How players, accounts, and subscriptions relate
+title: Players, accounts, and subscriptions
 description: Why Scout separates the person, the League account, and the delivery — and what goes wrong when they get conflated.
 sidebar:
   order: 2

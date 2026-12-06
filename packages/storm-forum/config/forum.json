@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "The Storm",
+  "description": "The Storm — Minecraft Java & Bedrock survival community with towns, quests, player economy, and Storm Shard upgrades. Join at ts-mc.net.",
   "joinAddress": "ts-mc.net",
   "smtpHost": "mail.mail.svc.cluster.local",
   "smtpPort": 25,
@@ -76,6 +77,7 @@
     {
       "key": "news",
       "title": "News & Announcements",
+      "description": "Official updates, changelogs, events, and server announcements for The Storm Minecraft community.",
       "parent": "official",
       "type": "Forum",
       "access": "public",
@@ -84,6 +86,7 @@
     {
       "key": "rules",
       "title": "Rules & Getting Started",
+      "description": "Server rules, gameplay guidelines, and getting-started guides for new and returning players on The Storm.",
       "parent": "official",
       "type": "Forum",
       "access": "public"
@@ -92,6 +95,7 @@
     {
       "key": "general",
       "title": "General",
+      "description": "General discussion about The Storm Minecraft server, builds, survival stories, and community life.",
       "parent": "community",
       "type": "Forum",
       "access": "public"
@@ -99,6 +103,7 @@
     {
       "key": "feedback",
       "title": "Suggestions & Feedback",
+      "description": "Share ideas, feature requests, and feedback to help shape The Storm's gameplay and community.",
       "parent": "community",
       "type": "Forum",
       "access": "public"
@@ -106,6 +111,7 @@
     {
       "key": "voting",
       "title": "Community Voting",
+      "description": "Vote on community polls, server proposals, and upcoming changes for The Storm.",
       "parent": "feedback",
       "type": "Forum",
       "access": "public"
@@ -113,6 +119,7 @@
     {
       "key": "bugs",
       "title": "Bug Reports",
+      "description": "Report server bugs, plugin glitches, and website issues so staff can investigate and fix them.",
       "parent": "feedback",
       "type": "Forum",
       "access": "public"
@@ -120,6 +127,7 @@
     {
       "key": "towns",
       "title": "Towns",
+      "description": "Recruit residents, showcase builds, and discuss player-run towns across The Storm.",
       "parent": "community",
       "type": "Forum",
       "access": "public"
@@ -127,6 +135,7 @@
     {
       "key": "lysergia",
       "title": "Lysergia",
+      "description": "News, projects, and community discussion for the town of Lysergia on The Storm.",
       "parent": "towns",
       "type": "Forum",
       "access": "public"
@@ -134,6 +143,7 @@
     {
       "key": "boomerville",
       "title": "Boomerville",
+      "description": "News, projects, and community discussion for the town of Boomerville on The Storm.",
       "parent": "towns",
       "type": "Forum",
       "access": "public"
@@ -141,6 +151,7 @@
     {
       "key": "keystone",
       "title": "Keystone",
+      "description": "News, projects, and community discussion for the town of Keystone on The Storm.",
       "parent": "towns",
       "type": "Forum",
       "access": "public"
@@ -148,6 +159,7 @@
     {
       "key": "marketplace",
       "title": "Marketplace",
+      "description": "Buy, sell, and trade items, builds, and services in The Storm's player-run marketplace.",
       "parent": "community",
       "type": "Forum",
       "access": "public"
@@ -156,6 +168,7 @@
     {
       "key": "chaos",
       "title": "Chaos",
+      "description": "Anything-goes off-topic chat, memes, and lighthearted banter outside Minecraft.",
       "parent": "offtopic",
       "type": "Forum",
       "access": "public",
@@ -164,6 +177,7 @@
     {
       "key": "games",
       "title": "Forum Games",
+      "description": "Play text-based forum games, word chains, and community challenges with fellow players.",
       "parent": "offtopic",
       "type": "Forum",
       "access": "public",

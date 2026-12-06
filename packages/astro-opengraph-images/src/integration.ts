@@ -20,13 +20,18 @@ export function astroOpenGraphImages({
   pathFilter,
 }: IntegrationInput): AstroIntegration {
   const optionsWithDefaults: IntegrationOptions = { ...defaults, ...options };
+  let base = "/";
 
   return {
     name: "astro-opengraph-images",
     hooks: {
+      "astro:config:done": ({ config }) => {
+        base = config.base;
+      },
       "astro:build:done": async (entry: AstroBuildDoneHookInput) => {
         return buildDoneHook({
           ...entry,
+          base,
           options: optionsWithDefaults,
           render,
           filter,

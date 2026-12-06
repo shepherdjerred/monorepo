@@ -3,6 +3,11 @@ import font from "../assets/fonts/LuckiestGuy-Latin.woff2?url";
 import Wordmark from "../components/Wordmark.astro";
 import "../styles/brand.css";
 
+const ogImageUrl = new URL(
+  "/index.png",
+  Astro.site ?? "https://glitter-boys.com",
+).href;
+
 const glints = Array.from({ length: 32 }, (_, i) => ({
   x: 4 + ((i * 47) % 92),
   y: 5 + ((i * 61) % 90),
@@ -28,9 +33,13 @@ const glints = Array.from({ length: 32 }, (_, i) => ({
     <meta property="og:title" content="Glitter Boys" />
     <meta property="og:description" content="Glitter Boys." />
     <meta property="og:url" content="https://glitter-boys.com/" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Glitter Boys" />
     <meta name="twitter:description" content="Glitter Boys." />
+    <meta name="twitter:image" content={ogImageUrl} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate icon" href="/favicon.ico" sizes="16x16 32x32" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />

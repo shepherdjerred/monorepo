@@ -58,8 +58,9 @@
 </xf:if>
   ]]></template>
   <template type="public" title="storm_portal" version_id="4011170" version_string="4.1.11"><![CDATA[
-<xf:title>The Storm</xf:title>
+<xf:title>Minecraft Java &amp; Bedrock Survival</xf:title>
 <xf:h1 hidden="true" />
+<xf:macro id="metadata_macros::metadata" arg-description="{$xf.options.boardMetaDescription}" arg-canonicalUrl="{{ link('canonical:storm-home', null, {'page': $page}) }}" />
 <xf:css src="storm_forum.less" />
 <script defer src="{{ base_url('styles/storm/analytics.js') }}"></script>
 <script defer src="{{ base_url('styles/storm/pinterest.js') }}"></script>
