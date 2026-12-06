@@ -48,8 +48,6 @@ export const BotBehaviorSchema = z.object({
   skillBase: z.number().int().min(1).max(7),
 });
 
-export type BotBehavior = z.infer<typeof BotBehaviorSchema>;
-
 export const SignatureLoadoutSchema = z.object({
   primaries: z.array(z.string().min(1)).min(1),
   secondaries: z.array(z.string().min(1)).min(1),
@@ -57,14 +55,10 @@ export const SignatureLoadoutSchema = z.object({
   perks: z.array(z.string().min(1)).default([]),
 });
 
-export type SignatureLoadout = z.infer<typeof SignatureLoadoutSchema>;
-
 export const PhraseBankSchema = z.record(
   SituationCategorySchema,
   z.array(z.string().min(1)).min(1),
 );
-
-export type PhraseBank = Record<SituationCategory, readonly string[]>;
 
 export const GlitterBotPersonaSchema = z.object({
   /** Matches the style card / person ID in @shepherdjerred/glitter-context. */
