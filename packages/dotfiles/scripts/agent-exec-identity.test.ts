@@ -139,6 +139,8 @@ test("exports agent identity, fresh lowercase launch UUIDs, and scrubs API keys 
   const harness = await createHarness("kimi");
   const first = harness.run({
     AGENT_LAUNCH_ID: "stale-parent-uuid",
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: "0",
+    GROK_MEMORY: "1",
     GH_CONFIG_DIR: "/stale/gh-agent",
   });
   const second = harness.run();

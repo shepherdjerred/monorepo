@@ -22,15 +22,17 @@ function Set-TomlSectionKey {
     }
 
     $sectionHeader = "[$Section]"
+    $sectionPattern = '^' + [regex]::Escape($sectionHeader) + '(\s*(#.*)?)?$'
+    $anyHeaderPattern = '^\[.+\](\s*(#.*)?)?$'
     $sectionStart = -1
     $sectionEnd = $lines.Count
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $trimmed = $lines[$i].Trim()
         if ($sectionStart -eq -1) {
-            if ($trimmed -eq $sectionHeader) {
+            if ($trimmed -match $sectionPattern) {
                 $sectionStart = $i
             }
-        } elseif ($trimmed -match '^\[.*\]$') {
+        } elseif ($trimmed -match $anyHeaderPattern) {
             $sectionEnd = $i
             break
         }
