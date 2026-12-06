@@ -1,5 +1,8 @@
-import { expect, test } from "vitest";
-import { collectExperiments } from "./collector.ts";
+import { expect, test, vi } from "vitest";
+import {
+  collectExperiments,
+  EXPERIMENTS_COLLECTOR_TIMEOUT_MS,
+} from "./collector.ts";
 
 test("links one aggregate review signal to the native Hub queue", async () => {
   const result = await collectExperiments(
@@ -43,4 +46,21 @@ test("an unavailable or invalid source fails collection", async () => {
       Promise.resolve(Response.json({ dueCount: -1 })),
     ),
   ).rejects.toThrow();
+});
+
+test("uses the 15s collector timeout budget and disables redirects", async () => {
+  const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
+  try {
+    let receivedInit: RequestInit | undefined;
+    await collectExperiments("http://experiments:7408", (_input, init) => {
+      receivedInit = init;
+      return Promise.resolve(Response.json({ dueCount: 0 }));
+    });
+    expect(EXPERIMENTS_COLLECTOR_TIMEOUT_MS).toBe(15_000);
+    expect(timeoutSpy).toHaveBeenCalledWith(EXPERIMENTS_COLLECTOR_TIMEOUT_MS);
+    expect(receivedInit?.redirect).toBe("error");
+    expect(receivedInit?.signal).toBeInstanceOf(AbortSignal);
+  } finally {
+    timeoutSpy.mockRestore();
+  }
 });

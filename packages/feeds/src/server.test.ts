@@ -1,10 +1,15 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import {
   PollRunSummarySchema,
   SummaryResponseSchema,
 } from "./shared/contract.ts";
-import { startServer, type FeedsServer } from "./server.ts";
+import {
+  CONSOLE_SERVER_IDLE_TIMEOUT_SECONDS,
+  READER_SERVER_IDLE_TIMEOUT_SECONDS,
+  startServer,
+  type FeedsServer,
+} from "./server.ts";
 
 const SubscriptionsBodySchema = z.object({
   subscriptions: z.array(z.object({ id: z.string() })),
@@ -155,6 +160,28 @@ describe("feeds dual-listener isolation and end-to-end HTTP surfaces", () => {
     expect(metricsText).toContain(
       'surface="console",route="internal_refresh",status="200"',
     );
+  });
+
+  test("configures Bun.serve idleTimeout for console refresh and public reader listeners", async () => {
+    const serveSpy = vi.spyOn(Bun, "serve");
+    try {
+      await bootDualListenerServer();
+      expect(CONSOLE_SERVER_IDLE_TIMEOUT_SECONDS).toBe(255);
+      expect(READER_SERVER_IDLE_TIMEOUT_SECONDS).toBe(60);
+      expect(serveSpy).toHaveBeenCalledTimes(2);
+      expect(serveSpy.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({
+          idleTimeout: CONSOLE_SERVER_IDLE_TIMEOUT_SECONDS,
+        }),
+      );
+      expect(serveSpy.mock.calls[1]?.[0]).toEqual(
+        expect.objectContaining({
+          idleTimeout: READER_SERVER_IDLE_TIMEOUT_SECONDS,
+        }),
+      );
+    } finally {
+      serveSpy.mockRestore();
+    }
   });
 });
 

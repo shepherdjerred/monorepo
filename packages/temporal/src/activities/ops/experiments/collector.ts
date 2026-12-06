@@ -7,7 +7,8 @@ import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import type { OpsCollection } from "#activities/ops/ops-types.ts";
 
 const ReviewSummary = z.strictObject({ dueCount: z.int().nonnegative() });
-const TIMEOUT_MS = 5000;
+/** Matches `ops-clients` default HTTP timeout (15 s), well within the 60 s ops collector activity budget. */
+export const EXPERIMENTS_COLLECTOR_TIMEOUT_MS = 15_000;
 
 export async function collectExperiments(
   baseUrl: string,
@@ -15,7 +16,10 @@ export async function collectExperiments(
 ): Promise<OpsCollection> {
   const response = await fetchImpl(
     new URL("/internal/v1/review-summary", baseUrl),
-    { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" },
+    {
+      signal: AbortSignal.timeout(EXPERIMENTS_COLLECTOR_TIMEOUT_MS),
+      redirect: "error",
+    },
   );
   if (!response.ok) {
     throw new Error(
