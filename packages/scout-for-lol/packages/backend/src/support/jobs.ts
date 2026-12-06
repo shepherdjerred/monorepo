@@ -23,7 +23,7 @@ export const SUPPORT_NOTIFICATION_RECIPIENT =
 
 type SupportJobRecovery = Pick<
   SupportJob,
-  "id" | "kind" | "replyId" | "attachmentId"
+  "id" | "kind" | "feedbackId" | "attachmentId"
 >;
 
 async function settleFailedSupportJob(
@@ -53,10 +53,13 @@ async function settleFailedSupportJob(
       where: { id: job.attachmentId },
       data: { status: options.attachmentStatus },
     });
-  if (options.settleReply && job.replyId !== null)
-    await tx.feedbackReply.updateMany({
-      where: { id: job.replyId, status: { in: ["QUEUED", "SENDING"] } },
-      data: { status: "FAILED", completedAt: new Date() },
+  if (options.settleReply && job.feedbackId !== null)
+    await tx.feedback.updateMany({
+      where: {
+        id: job.feedbackId,
+        deliveryStatus: { in: ["QUEUED", "SENDING"] },
+      },
+      data: { deliveryStatus: "FAILED", deliveryCompletedAt: new Date() },
     });
 }
 
@@ -108,15 +111,15 @@ async function supportNotificationText(
         : "";
     return `Thanks — your message is saved in Scout's private support inbox. This is an automatic receipt, not an AI answer. A person may reply here; replies are always available at ${getFeedbackUrl()}.${screenshotNote} You can send more details in this DM.`;
   }
-  if (job.replyId === null)
+  if (job.feedbackId === null)
     throw new Error("Support reply job has no reply reference");
-  const reply = await tx.feedbackReply.findUnique({
-    where: { id: job.replyId },
+  const reply = await tx.feedback.findUnique({
+    where: { id: job.feedbackId },
   });
   if (reply === null) return null;
-  await tx.feedbackReply.update({
+  await tx.feedback.update({
     where: { id: reply.id },
-    data: { status: "SENDING" },
+    data: { deliveryStatus: "SENDING" },
   });
   return reply.body.length <= 1600
     ? `Scout team replied:\n\n${reply.body}\n\nView your conversation: ${getFeedbackUrl()}`
@@ -146,17 +149,17 @@ async function recordSupportDelivery(
             : "delivery-unconfirmed",
     },
   });
-  if (job.replyId !== null)
-    await tx.feedbackReply.updateMany({
-      where: { id: job.replyId },
+  if (job.feedbackId !== null)
+    await tx.feedback.updateMany({
+      where: { id: job.feedbackId },
       data: {
-        status:
+        deliveryStatus:
           outcome === "sent"
             ? "SENT"
             : outcome === "dm_disabled"
               ? "DM_DISABLED"
               : "FAILED",
-        completedAt: new Date(),
+        deliveryCompletedAt: new Date(),
       },
     });
 }
@@ -183,10 +186,10 @@ async function deliverSupportNotification(job: SupportJob): Promise<void> {
           where: { id: job.id },
           data: { status: "SKIPPED" },
         });
-        if (job.replyId !== null)
-          await tx.feedbackReply.updateMany({
-            where: { id: job.replyId, status: "QUEUED" },
-            data: { status: "FAILED", completedAt: new Date() },
+        if (job.feedbackId !== null)
+          await tx.feedback.updateMany({
+            where: { id: job.feedbackId, deliveryStatus: "QUEUED" },
+            data: { deliveryStatus: "FAILED", deliveryCompletedAt: new Date() },
           });
         return;
       }
@@ -258,7 +261,7 @@ async function recordSupportFailure(job: SupportJob): Promise<void> {
       ...(job.kind === "ARCHIVE"
         ? { attachmentStatus: terminal ? "FAILED" : "PENDING" }
         : {}),
-      settleReply: job.replyId !== null,
+      settleReply: job.feedbackId !== null,
     });
   });
   logger.warn("Support job needs recovery", { jobId: job.id, kind: job.kind });
@@ -293,7 +296,7 @@ export async function drainSupportJobs(): Promise<void> {
     select: {
       id: true,
       kind: true,
-      replyId: true,
+      feedbackId: true,
       attachmentId: true,
       attempts: true,
     },
@@ -311,7 +314,7 @@ export async function drainSupportJobs(): Promise<void> {
         ...(job.kind === "ARCHIVE"
           ? { attachmentStatus: terminal ? "FAILED" : "PENDING" }
           : {}),
-        settleReply: !repeatable && job.replyId !== null,
+        settleReply: !repeatable && job.feedbackId !== null,
       });
     });
   const orphans = await prisma.supportAttachment.findMany({

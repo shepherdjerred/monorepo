@@ -1,7 +1,8 @@
-import { DiscordAPIError } from "discord.js";
+import { AttachmentBuilder, DiscordAPIError } from "discord.js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { NotificationIntentKeySchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { DiscordChannelIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
+import { deliveryAttemptNonce } from "#src/durable/match/delivery-intents.ts";
 import { ChannelSendError } from "#src/league/discord/channel.ts";
 import { attemptRef } from "#src/temporal/notification-lane/notification-delivery.test-fixtures.ts";
 
@@ -148,5 +149,198 @@ describe("a product announcement to a channel Scout lost access to", () => {
       failure: { classification: "retryable", reason: "service-unavailable" },
     });
     expect(stubs.send).not.toHaveBeenCalled();
+  });
+});
+
+function reportRunRecord(additionalMessages?: readonly string[]): unknown {
+  const announcementId = "report-run:404";
+  const intentKey = NotificationIntentKeySchema.parse(
+    `product-discord:${announcementId}:channel:${CHANNEL_ID}`,
+  );
+  return {
+    announcementId,
+    intent: {
+      key: intentKey,
+      kind: "product-announcement",
+      origin: { kind: "live" },
+      createdAt: "2026-11-09T08:00:00.000Z",
+      target: { kind: "channel", channelId: CHANNEL_ID },
+      announcement: {
+        kind: "scout-product-announcement",
+        version: 1,
+        data: {
+          announcementId,
+          guildId: GUILD_ID,
+          messageJson: JSON.stringify({ version: 1, content: "Part 1" }),
+          ...(additionalMessages === undefined ? {} : { additionalMessages }),
+          artifacts: [],
+          effect: {
+            kind: "report-run",
+            reportId: 12,
+            reportRunId: 404,
+          },
+        },
+      },
+    },
+  };
+}
+
+function reportRunAttemptRef() {
+  return {
+    ...attemptRef(),
+    intentKey: NotificationIntentKeySchema.parse(
+      `product-discord:report-run:404:channel:${CHANNEL_ID}`,
+    ),
+  };
+}
+
+describe("single-chunk and multi-chunk report-run product announcements", () => {
+  test("delivers a single-chunk report with attachment and attempt nonce", async () => {
+    const attachment = new AttachmentBuilder(Buffer.from("png-bytes"), {
+      name: "report-bar-chart.png",
+    });
+    stubs.requireIntentRecord.mockResolvedValue(reportRunRecord());
+    stubs.fetchChannelForDelivery.mockResolvedValue({ guildId: GUILD_ID });
+    stubs.buildProductAnnouncementMessage.mockResolvedValue({
+      content: "**Win Rate**",
+      files: [attachment],
+      allowedMentions: { parse: [] },
+    });
+    stubs.send.mockResolvedValueOnce({ id: "200000000000000001" });
+
+    const ref = reportRunAttemptRef();
+    expect(await deliverNotification(ref)).toEqual({
+      outcome: "delivered",
+      messageId: "200000000000000001",
+    });
+    expect(stubs.send).toHaveBeenCalledTimes(1);
+    expect(stubs.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: "**Win Rate**",
+        files: [attachment],
+        nonce: deliveryAttemptNonce(ref.attemptNonce),
+        enforceNonce: true,
+      }),
+      CHANNEL_ID,
+      GUILD_ID,
+    );
+  });
+
+  test("delivers multi-chunk report sequentially with attachment only on chunk 0 and deterministic per-chunk nonces", async () => {
+    const attachment = new AttachmentBuilder(Buffer.from("png-bytes"), {
+      name: "report-table-sparklines.png",
+    });
+    stubs.requireIntentRecord.mockResolvedValue(
+      reportRunRecord(["Part 2", "Part 3"]),
+    );
+    stubs.fetchChannelForDelivery.mockResolvedValue({ guildId: GUILD_ID });
+    stubs.buildProductAnnouncementMessage.mockResolvedValue({
+      content: "Part 1",
+      files: [attachment],
+      allowedMentions: { parse: [] },
+    });
+    const order: string[] = [];
+    stubs.send.mockImplementation(async (options: { content?: string }) => {
+      order.push(`start:${options.content ?? ""}`);
+      await Promise.resolve();
+      order.push(`end:${options.content ?? ""}`);
+      const index = order.length / 2;
+      return { id: `20000000000000000${index.toString()}` };
+    });
+
+    const ref = reportRunAttemptRef();
+    expect(await deliverNotification(ref)).toEqual({
+      outcome: "delivered",
+      messageId: "200000000000000001",
+    });
+    expect(order).toEqual([
+      "start:Part 1",
+      "end:Part 1",
+      "start:Part 2",
+      "end:Part 2",
+      "start:Part 3",
+      "end:Part 3",
+    ]);
+    expect(stubs.send).toHaveBeenCalledTimes(3);
+    expect(stubs.send).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        content: "Part 1",
+        files: [attachment],
+        allowedMentions: { parse: [] },
+        nonce: deliveryAttemptNonce(ref.attemptNonce),
+        enforceNonce: true,
+      }),
+      CHANNEL_ID,
+      GUILD_ID,
+    );
+    expect(stubs.send).toHaveBeenNthCalledWith(
+      2,
+      {
+        content: "Part 2",
+        allowedMentions: { parse: [] },
+        nonce: deliveryAttemptNonce(`${ref.attemptNonce}:1`),
+        enforceNonce: true,
+      },
+      CHANNEL_ID,
+      GUILD_ID,
+    );
+    expect(stubs.send).toHaveBeenNthCalledWith(
+      3,
+      {
+        content: "Part 3",
+        allowedMentions: { parse: [] },
+        nonce: deliveryAttemptNonce(`${ref.attemptNonce}:2`),
+        enforceNonce: true,
+      },
+      CHANNEL_ID,
+      GUILD_ID,
+    );
+  });
+
+  test("chunk 0 permission denial returns terminal failed and skips subsequent chunks", async () => {
+    stubs.requireIntentRecord.mockResolvedValue(
+      reportRunRecord(["Part 2", "Part 3"]),
+    );
+    stubs.fetchChannelForDelivery.mockResolvedValue({ guildId: GUILD_ID });
+    stubs.buildProductAnnouncementMessage.mockResolvedValue({
+      content: "Part 1",
+      allowedMentions: { parse: [] },
+    });
+    stubs.send.mockRejectedValueOnce(
+      new ChannelSendError("Missing Access", CHANNEL_ID, true, missingAccess()),
+    );
+
+    expect(await deliverNotification(reportRunAttemptRef())).toEqual({
+      outcome: "failed",
+      failure: { classification: "terminal", reason: "permission-denied" },
+    });
+    expect(stubs.send).toHaveBeenCalledTimes(1);
+  });
+
+  test("failure on a follow-up chunk after chunk 0 landed returns unknown and stops", async () => {
+    stubs.requireIntentRecord.mockResolvedValue(
+      reportRunRecord(["Part 2", "Part 3"]),
+    );
+    stubs.fetchChannelForDelivery.mockResolvedValue({ guildId: GUILD_ID });
+    stubs.buildProductAnnouncementMessage.mockResolvedValue({
+      content: "Part 1",
+      allowedMentions: { parse: [] },
+    });
+    stubs.send
+      .mockResolvedValueOnce({ id: "200000000000000001" })
+      .mockRejectedValueOnce(
+        new ChannelSendError(
+          "Missing Access",
+          CHANNEL_ID,
+          true,
+          missingAccess(),
+        ),
+      );
+
+    expect(await deliverNotification(reportRunAttemptRef())).toEqual({
+      outcome: "unknown",
+    });
+    expect(stubs.send).toHaveBeenCalledTimes(2);
   });
 });

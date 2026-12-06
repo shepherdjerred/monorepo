@@ -1271,11 +1271,6 @@ model GuildInstall {
   analyticsLifecycleTracked Boolean   @default(true)
   firstSubscriptionAt       DateTime?
   firstCoreOutputAt         DateTime?
-  // Legacy one-shot markers, kept for one release so a rollback can still read
-  // them. No longer written; DmAuditLog is the source of truth.
-  outreach3dSentAt          DateTime?
-  outreach14dSentAt         DateTime?
-  outreach30dSentAt         DateTime?
 
   // Outreach budget, ladder position, and "have we asked for feedback?" are
   // NOT stored here. They are derived from DmAuditLog rows created after
@@ -1284,9 +1279,6 @@ model GuildInstall {
   // A derived counter cannot drift from reality when a write fails, cannot
   // disagree with the "Message N of 3" text it produces, and makes a re-install
   // reset the whole ladder for free by simply moving `installedAt` forward.
-
-  // Set once the one-time email nudge has been sent (see the email channel).
-  emailNudgeSentAt DateTime?
 
   // Set when guildDelete confirms a removal; cleared on the next install.
   // This is the ONLY signal that distinguishes a genuine re-install (which
@@ -1328,26 +1320,27 @@ model InstallAttributionToken {
 /// Private support messages from the web dashboard and bot DMs.
 /// Message contents are immutable; operators may mark them read and append replies.
 model Feedback {
-  id               Int                  @id @default(autoincrement())
-  discordId        String // Sender; bot DMs do not require a web account
-  serverId         String? // Guild in context when submitted, when known
-  rating           Int? // Optional 1-5 sentiment
-  body             String
-  createdAt        DateTime             @default(now())
-  source           FeedbackSource       @default(WEB)
-  submissionId     String?              @unique
-  discordMessageId String?              @unique
-  discordChannelId String?
-  discordUsername  String?
-  attachments      Json                 @default("[]")
-  readAt           DateTime?
-  conversationId   String?
-  conversation     SupportConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  direction        SupportDirection     @default(INBOUND)
-  authorDiscordId  String?
-  context          Json                 @default("{}")
-  screenshots      SupportAttachment[]
-  replies          FeedbackReply[]
+  id                  Int                  @id @default(autoincrement())
+  discordId           String // Sender; bot DMs do not require a web account
+  serverId            String? // Guild in context when submitted, when known
+  rating              Int? // Optional 1-5 sentiment
+  body                String
+  createdAt           DateTime             @default(now())
+  source              FeedbackSource       @default(WEB)
+  submissionId        String?              @unique
+  discordMessageId    String?              @unique
+  discordChannelId    String?
+  discordUsername     String?
+  readAt              DateTime?
+  conversationId      String?
+  conversation        SupportConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  direction           SupportDirection     @default(INBOUND)
+  authorDiscordId     String?
+  context             Json                 @default("{}")
+  deliveryStatus      FeedbackReplyStatus?
+  deliveryCompletedAt DateTime?
+  screenshots         SupportAttachment[]
+  jobs                SupportJob[]
 
   @@index([createdAt])
   @@index([discordId, createdAt])
@@ -1367,20 +1360,6 @@ enum FeedbackReplyStatus {
   SENT
   FAILED
   DM_DISABLED
-}
-
-/// A reply is reserved before contacting Discord; the request id prevents resends.
-model FeedbackReply {
-  id                String              @id
-  feedbackId        Int
-  feedback          Feedback            @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
-  operatorDiscordId String
-  body              String
-  status            FeedbackReplyStatus @default(SENDING)
-  createdAt         DateTime            @default(now())
-  completedAt       DateTime?
-
-  @@index([feedbackId, createdAt])
 }
 
 enum SupportDirection {
@@ -1407,12 +1386,9 @@ model SupportConversation {
   status            SupportConversationStatus @default(OPEN)
   category          SupportCategory?
   muted             Boolean                   @default(false)
-  operatorReadAt    DateTime?
   userReadAt        DateTime?
   userReadMessageId Int                       @default(0)
   lastMessageAt     DateTime                  @default(now())
-  lastAlertAt       DateTime?
-  lastReceiptAt     DateTime?
   createdAt         DateTime                  @default(now())
   messages          Feedback[]
   attachments       SupportAttachment[]
@@ -1484,7 +1460,8 @@ model SupportJob {
   conversation   SupportConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   attachmentId   String?
   attachment     SupportAttachment?   @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
-  replyId        String?
+  feedbackId     Int?
+  feedback       Feedback?            @relation(fields: [feedbackId], references: [id], onDelete: SetNull)
   objectKey      String?
   attempts       Int                  @default(0)
   errorCode      String?
@@ -1492,6 +1469,7 @@ model SupportJob {
   updatedAt      DateTime             @updatedAt
 
   @@index([status, createdAt])
+  @@index([feedbackId])
 }
 
 /// Anonymous support funnel evidence; identifiers deduplicate delivery/interaction events.

@@ -4,14 +4,12 @@ import {
   OperationsMachineErrorSchema,
   OperationsMachineSubmitResponseSchema,
   OperationsQueuesSchema,
-  OperationsReportDeliveriesSchema,
   type OperationsIntentStatus,
   type OperationsMachineError,
   type OperationsMachineSubmitRequest,
   type OperationsMachineSubmitResponse,
   type OperationsQueueName,
   type OperationsQueues,
-  type OperationsReportDeliveries,
 } from "@scout-for-lol/data/model/operations/operations-machine-api.ts";
 import type { OperationsIntentPayload } from "@scout-for-lol/data/model/operations/operations-intent.ts";
 import { z } from "zod";
@@ -67,7 +65,6 @@ export type ScoutOperationsClient = {
     limit?: number | undefined;
     after?: Partial<Record<OperationsQueueName, string>> | undefined;
   }) => Promise<OperationsQueues>;
-  readonly reportDeliveries: () => Promise<OperationsReportDeliveries>;
   readonly intentStatus: (intentId: string) => Promise<OperationsIntentStatus>;
   readonly submit: (
     request: OperationsMachineSubmitRequest,
@@ -128,8 +125,6 @@ export function scoutOperationsClient(options: {
       const query = params.size === 0 ? "" : `?${params.toString()}`;
       return await request(`/queues${query}`, OperationsQueuesSchema);
     },
-    reportDeliveries: async () =>
-      await request("/report-deliveries", OperationsReportDeliveriesSchema),
     intentStatus: async (intentId) =>
       await request(
         `/intents/${encodeURIComponent(intentId)}`,

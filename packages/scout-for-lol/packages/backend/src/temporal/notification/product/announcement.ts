@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { MessageCreateOptions } from "discord.js";
+import { ReportIdSchema, ReportRunIdSchema } from "@scout-for-lol/data";
 import { defineVersionedCodec } from "@scout-for-lol/domain/codec/versioned.ts";
 import {
   IsoInstantSchema,
@@ -58,6 +59,11 @@ export const ProductAnnouncementEffectSchema = z.discriminatedUnion("kind", [
     /** The last successful poll before the outage; names the outage. */
     outageStartedAt: IsoInstantSchema,
   }),
+  z.strictObject({
+    kind: z.literal("report-run"),
+    reportId: ReportIdSchema,
+    reportRunId: ReportRunIdSchema,
+  }),
 ]);
 export type ProductAnnouncementEffect = z.infer<
   typeof ProductAnnouncementEffectSchema
@@ -84,6 +90,7 @@ export const productAnnouncementCodec = defineVersionedCodec({
     announcementId: z.string().min(1),
     guildId: DiscordGuildIdSchema,
     messageJson: MessageJsonSchema,
+    additionalMessages: z.array(z.string().min(1).max(2000)).max(50).optional(),
     artifacts: z.array(FrozenAnnouncementArtifactSchema).max(10),
     effect: ProductAnnouncementEffectSchema,
   }),
@@ -110,6 +117,10 @@ export function productAnnouncementOf(
   }
 }
 
+export function reportRunAnnouncementId(reportRunId: number): string {
+  return `report-run:${reportRunId.toString()}`;
+}
+
 export function productAnnouncementIntentKey(
   announcementId: string,
   target: NotificationTarget,
@@ -127,6 +138,7 @@ export async function mintProductAnnouncement(
     guildId: z.infer<typeof DiscordGuildIdSchema>;
     target: NotificationTarget;
     message: Pick<MessageCreateOptions, "content" | "embeds" | "components">;
+    additionalMessages?: readonly string[];
     artifacts?: readonly FrozenAnnouncementArtifact[];
     effect: ProductAnnouncementEffect;
     occurredAt: Date;
@@ -151,10 +163,14 @@ export async function mintProductAnnouncement(
       ? "confirmed-unsent"
       : "existing";
   }
+  const additionalMessages = input.additionalMessages;
   const announcement = productAnnouncementCodec.serialize({
     announcementId: input.announcementId,
     guildId: input.guildId,
     messageJson: JSON.stringify({ version: 1, ...input.message }),
+    ...(additionalMessages !== undefined && additionalMessages.length > 0
+      ? { additionalMessages: [...additionalMessages] }
+      : {}),
     artifacts: [...(input.artifacts ?? [])],
     effect: input.effect,
   });

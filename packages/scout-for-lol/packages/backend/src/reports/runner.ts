@@ -1,4 +1,6 @@
 import {
+  DiscordChannelIdSchema,
+  DiscordGuildIdSchema,
   ReportRunTriggerSchema,
   type Report,
   type ReportOutputFormat,
@@ -29,10 +31,18 @@ import {
   type RenderedReportOutput,
 } from "#src/reports/output.ts";
 import { loadPlayerDiscordIds } from "#src/reports/alias-mentions.ts";
+import { splitMessageIntoChunks } from "#src/discord/utils/message.ts";
 import {
   saveReportRunImage,
   saveReportRunVisualization,
 } from "#src/storage/s3-report-run.ts";
+import {
+  mintProductAnnouncement,
+  reportRunAnnouncementId,
+} from "#src/temporal/notification/product/announcement.ts";
+import { freezeAnnouncementArtifact } from "#src/temporal/notification/product/artifacts.ts";
+
+const REPORT_DELIVERY_FRESHNESS_MS = 24 * 60 * 60 * 1000;
 
 export type ReportRunResult = {
   runId: number;
@@ -139,34 +149,72 @@ export async function runReport(
       run.id,
       result.visualization,
     );
+    const frozenArtifact =
+      params.deliveryRequested === true && output.image !== null
+        ? await freezeAnnouncementArtifact(
+            output.image.data,
+            output.image.filename,
+          )
+        : null;
 
-    await params.prisma.reportRun.update({
-      where: { id: run.id },
-      data: {
-        status: "SUCCESS",
-        completedAt,
-        durationMs,
-        rowsReturned: result.rows.length,
-        rowsScanned: result.rowsScanned,
-        renderedContent: output.content,
-        imageS3Key,
-        imageByteSize: output.image?.data.length ?? null,
-        visualizationS3Key: visualizationArtifact?.key ?? null,
-        visualizationByteSize: visualizationArtifact?.size ?? null,
-        deliveryState:
-          params.deliveryRequested === true ? "PENDING" : "NOT_REQUESTED",
-        deliveryError: null,
-        deliveredAt: null,
-      },
-    });
-    await params.prisma.report.update({
-      where: { id: params.report.id },
-      data: {
-        lastRunStatus: "SUCCESS",
-        lastRunError: null,
-        ...(trigger === "SCHEDULED" ? { lastScheduledRunAt: startedAt } : {}),
-        updatedTime: completedAt,
-      },
+    await params.prisma.$transaction(async (tx) => {
+      await tx.reportRun.update({
+        where: { id: run.id },
+        data: {
+          status: "SUCCESS",
+          completedAt,
+          durationMs,
+          rowsReturned: result.rows.length,
+          rowsScanned: result.rowsScanned,
+          renderedContent: output.content,
+          imageS3Key,
+          imageByteSize: output.image?.data.length ?? null,
+          visualizationS3Key: visualizationArtifact?.key ?? null,
+          visualizationByteSize: visualizationArtifact?.size ?? null,
+          deliveryState:
+            params.deliveryRequested === true ? "PENDING" : "NOT_REQUESTED",
+          deliveryError: null,
+          deliveredAt: null,
+        },
+      });
+      await tx.report.update({
+        where: { id: params.report.id },
+        data: {
+          lastRunStatus: "SUCCESS",
+          lastRunError: null,
+          ...(trigger === "SCHEDULED" ? { lastScheduledRunAt: startedAt } : {}),
+          updatedTime: completedAt,
+        },
+      });
+      if (params.deliveryRequested === true) {
+        const chunks = splitMessageIntoChunks(output.content);
+        const primaryContent = chunks[0] ?? "";
+        const additionalMessages = chunks.slice(1);
+        await mintProductAnnouncement(tx, {
+          announcementId: reportRunAnnouncementId(run.id),
+          guildId: DiscordGuildIdSchema.parse(
+            run.deliveryServerId ?? params.report.serverId,
+          ),
+          target: {
+            kind: "channel",
+            channelId: DiscordChannelIdSchema.parse(
+              run.deliveryChannelId ?? params.report.channelId,
+            ),
+          },
+          message: { content: primaryContent },
+          ...(additionalMessages.length > 0 ? { additionalMessages } : {}),
+          ...(frozenArtifact === null ? {} : { artifacts: [frozenArtifact] }),
+          effect: {
+            kind: "report-run",
+            reportId: params.report.id,
+            reportRunId: run.id,
+          },
+          occurredAt: completedAt,
+          freshnessDeadline: new Date(
+            completedAt.getTime() + REPORT_DELIVERY_FRESHNESS_MS,
+          ),
+        });
+      }
     });
     recordReportMetrics({
       report: params.report,

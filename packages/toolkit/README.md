@@ -1373,13 +1373,9 @@ PinchTab credentials or config.
 
   ```bash
   toolkit scout ops queues --environment prod --json
-  toolkit scout ops report-deliveries --environment prod --json
   toolkit scout ops status <INTENT_ID> --environment prod
   toolkit scout ops resolve-unknown --environment prod --intent-key KEY \
     --nonce NONCE --not-delivered --note "No unowned bot post in the window"
-  toolkit scout ops resolve-report --environment prod --run-id N \
-    --channel-id ID --chunk-index N --nonce NONCE \
-    --delivered --message-id ID --delivered-at ISO --note "Matched post"
   toolkit scout ops submit --environment beta --file payload.json --note "..."
   ```
 

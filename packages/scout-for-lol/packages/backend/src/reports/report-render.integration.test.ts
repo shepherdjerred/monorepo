@@ -28,11 +28,24 @@ import {
 import { runReport } from "#src/reports/runner.ts";
 import { loadPlayerDiscordIds } from "#src/reports/alias-mentions.ts";
 import { guildScope } from "#src/reports/duckdb/scope.ts";
+import {
+  productAnnouncementIntentKey,
+  reportRunAnnouncementId,
+} from "#src/temporal/notification/product/announcement.ts";
 
 vi.mock("#src/storage/s3-report-run.ts", () => ({
   saveReportRunImage: () => Promise.resolve("test-report.png"),
   saveReportRunVisualization: () =>
     Promise.resolve({ key: "test-report.visualization.json", size: 1 }),
+}));
+vi.mock("#src/temporal/notification/product/artifacts.ts", () => ({
+  freezeAnnouncementArtifact: (bytes: Uint8Array, name: string) =>
+    Promise.resolve({
+      key: `product-announcements/${"a".repeat(64)}`,
+      digest: "a".repeat(64),
+      bytes: bytes.length,
+      name,
+    }),
 }));
 
 // End-to-end coverage of the report DSL's declarative `RENDER` clause: real
@@ -751,6 +764,22 @@ describe("RENDER clause — full runner pipeline", () => {
     }
     expect(run.visualizationS3Key.endsWith(".visualization.json")).toBe(true);
     expect(run.visualizationByteSize).toBeGreaterThan(0);
+
+    const intentKey = productAnnouncementIntentKey(
+      reportRunAnnouncementId(run.id),
+      { kind: "channel", channelId: report.channelId },
+    );
+    const intent = await prisma.matchNotificationIntent.findUniqueOrThrow({
+      where: { intentKey },
+    });
+    expect(intent.kind).toBe("product-announcement");
+    expect(intent.state).toBe("pending");
+    expect(intent.targetId).toBe(report.channelId);
+    expect(
+      await prisma.scoutWorkflowStart.count({
+        where: { requestSource: "product-announcement:report-run" },
+      }),
+    ).toBe(1);
     // 180s: the CI lint+typecheck+test bundle runs phases in parallel in one
     // CPU-limited container, so this satori/resvg render (2.7s on idle cores)
     // can be timeshared into minutes (5.0s in build 5027, >60s in 5028).
@@ -793,6 +822,8 @@ describe("RENDER clause — full runner pipeline", () => {
 });
 
 async function cleanup(): Promise<void> {
+  await deleteIfExists(() => prisma.matchNotificationIntent.deleteMany());
+  await deleteIfExists(() => prisma.scoutWorkflowStart.deleteMany());
   await deleteIfExists(() => prisma.reportRun.deleteMany());
   await deleteIfExists(() => prisma.report.deleteMany());
   await deleteIfExists(() => prisma.player.deleteMany());

@@ -3,7 +3,6 @@ import {
   runDueReports,
   runScheduledReportOccurrence,
 } from "#src/reports/schedule/scheduler.ts";
-import { deliverPendingReportDispatches } from "#src/reports/discord-dispatcher.ts";
 import { runScoutReportActivity } from "#src/temporal/report-activity.ts";
 import { scoutScheduledReportLastSuccessTimestamp } from "#src/metrics/reports/report-runs.ts";
 import {
@@ -17,15 +16,6 @@ import {
 } from "#src/testing/test-ids.ts";
 
 const { prisma } = createTestDatabase("scheduler-test");
-
-/**
- * Scout is not installed in the report's guild.
- *
- * Injected rather than left to the real port, which confirms a missing install
- * row against the Discord REST API — the property that makes it safe in
- * production and exactly the reason a test must not reach it.
- */
-const notInstalled = () => Promise.resolve(false);
 
 beforeEach(async () => {
   await cleanup();
@@ -205,61 +195,6 @@ describe("runDueReports", () => {
       await prisma.reportRun.count({ where: { reportId: report.id } }),
     ).toBe(2);
   });
-});
-
-test("keeps an undeliverable intent pending and isolates backlog repair", async () => {
-  const now = new Date("2026-08-24T12:00:00.000Z");
-  const report = await prisma.report.create({
-    data: {
-      ...REPORT_DEFAULTS,
-      title: "Durable delivery",
-      nextScheduledRunAt: new Date(now.getTime() + 60_000),
-      createdTime: now,
-      updatedTime: now,
-    },
-  });
-  const run = await prisma.reportRun.create({
-    data: {
-      reportId: report.id,
-      serverId: report.serverId,
-      trigger: "SCHEDULED",
-      status: "SUCCESS",
-      startedAt: now,
-      completedAt: now,
-      renderedContent: "**Durable delivery**",
-      deliveryState: "PENDING",
-    },
-  });
-
-  await expect(
-    deliverPendingReportDispatches(
-      { reportId: report.id, trigger: "SCHEDULED", isInstalled: notInstalled },
-      prisma,
-    ),
-  ).rejects.toThrow("bot is not a member");
-  const pending = await prisma.reportRun.findUniqueOrThrow({
-    where: { id: run.id },
-  });
-  expect(pending.deliveryState).toBe("PENDING");
-  expect(pending.deliveredAt).toBeNull();
-  expect(pending.deliveryError).toContain("bot is not a member");
-
-  await expect(
-    deliverPendingReportDispatches(
-      {
-        reportId: report.id,
-        trigger: "SCHEDULED",
-        failureMode: "isolate",
-        isInstalled: notInstalled,
-      },
-      prisma,
-    ),
-  ).resolves.toBeUndefined();
-  expect(
-    await prisma.reportRun.count({
-      where: { id: run.id, deliveryState: "DELIVERED" },
-    }),
-  ).toBe(0);
 });
 
 test("retries a claimed Temporal occurrence without creating a second run", async () => {

@@ -113,6 +113,7 @@ async function replaySupportMessage(
     select: { id: true },
   });
   const stored = [
+    existing.direction,
     existing.discordId,
     existing.body,
     existing.source,
@@ -125,6 +126,7 @@ async function replaySupportMessage(
       : null,
   ];
   const requested = [
+    "INBOUND",
     input.discordId,
     input.body,
     input.source,
@@ -287,8 +289,6 @@ async function finishSupportIntake(
     data: {
       status: "OPEN",
       lastMessageAt: now,
-      ...(alert ? { lastAlertAt: now } : {}),
-      ...(receipt ? { lastReceiptAt: now } : {}),
     },
   });
   if (alert)
@@ -406,6 +406,8 @@ export async function readConversation(
       direction: true,
       createdAt: true,
       context: true,
+      submissionId: true,
+      deliveryStatus: true,
       screenshots: {
         select: {
           id: true,
@@ -415,14 +417,17 @@ export async function readConversation(
           contentType: true,
         },
       },
-      replies: {
-        select: { id: true, status: true },
-        orderBy: { createdAt: "desc" },
-        take: 1,
-      },
     },
   });
-  const messages = z.array(SupportMessageViewSchema).parse(rows.slice(0, 50));
+  const messages = z.array(SupportMessageViewSchema).parse(
+    rows.slice(0, 50).map(({ submissionId, deliveryStatus, ...row }) => ({
+      ...row,
+      replies:
+        deliveryStatus === null
+          ? []
+          : [{ id: submissionId ?? row.id.toString(), status: deliveryStatus }],
+    })),
+  );
   const last = messages.at(-1);
   return {
     messages: messages.reverse(),
@@ -476,9 +481,6 @@ export async function deleteSupportConversation(
           category: null,
           username: null,
           status: "RESOLVED",
-          lastAlertAt: null,
-          lastReceiptAt: null,
-          operatorReadAt: null,
           userReadAt: null,
           userReadMessageId: 0,
         },
