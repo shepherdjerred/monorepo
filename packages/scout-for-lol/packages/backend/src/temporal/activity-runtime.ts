@@ -1,12 +1,15 @@
 import configuration from "#src/configuration.ts";
+import { createLogger } from "#src/logger.ts";
 import { ScoutBackgroundJobInputSchema } from "@scout-for-lol/temporal";
 import type {
   ScoutQueueCanaryProbeInput,
   ScoutQueueCanaryProbeResult,
 } from "@scout-for-lol/temporal/contracts";
 import { Context } from "@temporalio/activity";
-import { ApplicationFailure } from "@temporalio/common";
+import { ApplicationFailure, CancelledFailure } from "@temporalio/common";
 import type { z } from "zod";
+
+const logger = createLogger("scout-temporal-activity-runtime");
 
 export function unavailable(activity: string): never {
   throw ApplicationFailure.nonRetryable(
@@ -70,27 +73,278 @@ function heartbeatIntervalMs(heartbeatTimeoutMs: number | undefined): number {
       );
 }
 
+/**
+ * Maximum delay safe for JS timers (`2^31 - 1` ms, ~24.8 days). Delays larger
+ * than this overflow signed 32-bit timer internals and fire immediately.
+ */
+const MAX_SAFE_TIMER_MS = 2_147_483_647;
+
+function finiteStartToCloseTimeoutMs(
+  startToCloseTimeoutMs: number | undefined,
+): number | undefined {
+  if (
+    startToCloseTimeoutMs === undefined ||
+    !Number.isFinite(startToCloseTimeoutMs) ||
+    startToCloseTimeoutMs <= 0 ||
+    startToCloseTimeoutMs > MAX_SAFE_TIMER_MS
+  ) {
+    return undefined;
+  }
+  return startToCloseTimeoutMs;
+}
+
+function cancellationErrorFromSignal(signal: AbortSignal): Error {
+  if (signal.reason instanceof Error) {
+    return signal.reason;
+  }
+  return new CancelledFailure(
+    signal.reason === undefined ? "Activity cancelled" : String(signal.reason),
+  );
+}
+
+function isCancellationError(error: unknown): boolean {
+  if (error instanceof CancelledFailure) {
+    return true;
+  }
+  return error instanceof Error && error.name === "AbortError";
+}
+
+function activityMeta(context: Context): {
+  activityType: string;
+  taskQueue: string;
+} {
+  const activityType =
+    typeof context.info.activityType === "string" &&
+    context.info.activityType.length > 0
+      ? context.info.activityType
+      : "unknown";
+  const taskQueue =
+    typeof context.info.taskQueue === "string" &&
+    context.info.taskQueue.length > 0
+      ? context.info.taskQueue
+      : "unknown";
+  return { activityType, taskQueue };
+}
+
+async function ignoreRejection(promise: Promise<unknown>): Promise<void> {
+  try {
+    await promise;
+  } catch {
+    // Rejection is observed by a sibling racer or intentionally discarded.
+  }
+}
+
+async function deferTwoMicrotasks(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+async function deferredAbortError(signal: AbortSignal): Promise<never> {
+  await deferTwoMicrotasks();
+  throw cancellationErrorFromSignal(signal);
+}
+
+async function awaitCancelled(
+  cancelled: Promise<never>,
+  onCancel: () => void,
+): Promise<never> {
+  try {
+    return await cancelled;
+  } catch (error) {
+    onCancel();
+    throw error;
+  }
+}
+
+async function observeAbandonedRejection(
+  actionPromise: Promise<unknown>,
+  onAbandonedError: (error: unknown) => void,
+): Promise<void> {
+  try {
+    await actionPromise;
+  } catch (error) {
+    onAbandonedError(error);
+  }
+}
+
+function createCancellationRacers(
+  context: Context,
+  onCancel: () => void,
+): { racers: Promise<never>[]; cleanup: () => void } {
+  const { cancellationSignal } = context;
+  const abortDeferred = Promise.withResolvers<never>();
+  void ignoreRejection(abortDeferred.promise);
+
+  const rejectAfterCancellationMicrotasks = async (): Promise<void> => {
+    await deferTwoMicrotasks();
+    abortDeferred.reject(cancellationErrorFromSignal(cancellationSignal));
+  };
+
+  const onAbort = (): void => {
+    onCancel();
+    // Defer the signal-derived rejection by two microtasks so `context.cancelled`
+    // (carrying Temporal's exact `CancelledFailure`) wins `Promise.race` when
+    // both fire in the same turn, while still settling promptly if only
+    // `cancellationSignal` aborted.
+    void rejectAfterCancellationMicrotasks();
+  };
+  cancellationSignal.addEventListener("abort", onAbort, { once: true });
+
+  const cancelledRace = awaitCancelled(context.cancelled, onCancel);
+  void ignoreRejection(cancelledRace);
+
+  return {
+    racers: [cancelledRace, abortDeferred.promise],
+    cleanup: () => {
+      cancellationSignal.removeEventListener("abort", onAbort);
+    },
+  };
+}
+
+function createDeadlineRacer(
+  context: Context,
+  onExpire: () => void,
+): { promise: Promise<never>; clear: () => void } | undefined {
+  const startToCloseTimeoutMs = finiteStartToCloseTimeoutMs(
+    context.info.startToCloseTimeoutMs,
+  );
+  if (startToCloseTimeoutMs === undefined) {
+    return undefined;
+  }
+  const deferred = Promise.withResolvers<never>();
+  void ignoreRejection(deferred.promise);
+  const timer = setTimeout(() => {
+    onExpire();
+    const { activityType, taskQueue } = activityMeta(context);
+    logger.warn(
+      "Temporal activity exceeded startToCloseTimeoutMs; stopping heartbeats and releasing worker slot",
+      {
+        activityType,
+        taskQueue,
+        startToCloseTimeoutMs,
+      },
+    );
+    deferred.reject(
+      ApplicationFailure.retryable(
+        `Temporal activity ${activityType} exceeded startToCloseTimeoutMs (${String(startToCloseTimeoutMs)}ms)`,
+        "ActivityStartToCloseDeadlineExceeded",
+        {
+          activityType,
+          taskQueue,
+          startToCloseTimeoutMs,
+        },
+      ),
+    );
+  }, startToCloseTimeoutMs);
+  return {
+    promise: deferred.promise,
+    clear: () => {
+      clearTimeout(timer);
+    },
+  };
+}
+
 export type HeartbeatDetailsUpdater = (
   nextDetails: Record<string, unknown>,
 ) => void;
 
+/**
+ * Heartbeat a Temporal Activity while `action` runs, bounding both heartbeats
+ * and the Activity's worker slot against hung I/O Promises.
+ *
+ * Single-slot queues (`background`, `lake`, `crawl`) wedge indefinitely if an
+ * Activity's inner Promise never settles: an unguarded `setInterval` keeps
+ * heartbeating forever, and even after Temporal cancels or times out the
+ * Activity the worker cannot reclaim the slot until this Promise settles.
+ * Racing `action` against `context.cancelled`, `context.cancellationSignal`,
+ * and an in-process `startToCloseTimeoutMs` ceiling guarantees heartbeats stop
+ * and the slot is freed.
+ */
 export async function heartbeatWhile<T>(
   details: Record<string, unknown>,
   action: (updateDetails: HeartbeatDetailsUpdater) => Promise<T>,
 ): Promise<T> {
   const context = Context.current();
+  const { cancellationSignal } = context;
+
+  if (cancellationSignal.aborted) {
+    const abortFallback = deferredAbortError(cancellationSignal);
+    void ignoreRejection(abortFallback);
+    return await Promise.race([context.cancelled, abortFallback]);
+  }
+
   let currentDetails = details;
+  let settled = false;
+  let racedOut = false;
+  let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
+  let deadline: { promise: Promise<never>; clear: () => void } | undefined;
+
+  const stopTimers = (): void => {
+    settled = true;
+    if (heartbeatTimer !== undefined) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = undefined;
+    }
+    if (deadline !== undefined) {
+      deadline.clear();
+      deadline = undefined;
+    }
+  };
+
+  const markAbandonedAndStop = (): void => {
+    if (settled) {
+      return;
+    }
+    racedOut = true;
+    stopTimers();
+  };
+
   const updateDetails: HeartbeatDetailsUpdater = (nextDetails) => {
+    if (settled || cancellationSignal.aborted) {
+      return;
+    }
     currentDetails = nextDetails;
     context.heartbeat(currentDetails);
   };
+
+  const cancellation = createCancellationRacers(context, markAbandonedAndStop);
+  deadline = createDeadlineRacer(context, markAbandonedAndStop);
+  const racers: Promise<T>[] =
+    deadline === undefined
+      ? cancellation.racers
+      : [...cancellation.racers, deadline.promise];
+
   context.heartbeat(currentDetails);
-  const timer = setInterval(() => {
+  heartbeatTimer = setInterval(() => {
+    if (settled || cancellationSignal.aborted) {
+      stopTimers();
+      return;
+    }
     context.heartbeat(currentDetails);
   }, heartbeatIntervalMs(context.info.heartbeatTimeoutMs));
+
   try {
-    return await action(updateDetails);
+    const actionPromise = action(updateDetails);
+    void observeAbandonedRejection(actionPromise, (error) => {
+      if (!racedOut) {
+        return;
+      }
+      if (cancellationSignal.aborted && isCancellationError(error)) {
+        return;
+      }
+      const { activityType, taskQueue } = activityMeta(context);
+      logger.warn(
+        "Abandoned Temporal activity action rejected after settlement",
+        {
+          activityType,
+          taskQueue,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
+    });
+    return await Promise.race([actionPromise, ...racers]);
   } finally {
-    clearInterval(timer);
+    stopTimers();
+    cancellation.cleanup();
   }
 }
