@@ -109,7 +109,8 @@ final class ModerationCommands {
                                     .executes(
                                         context -> tempban(context, Cmd.string(context, REASON))))))
             .build(),
-        "Ban a player for a while, for example /tempban name 3d griefing");
+        "Ban a player for a while, for example /tempban name 3d griefing",
+        List.of("tban"));
     registerListings(commands);
   }
 
@@ -120,7 +121,8 @@ final class ModerationCommands {
             .requires(Cmd.permission(EssentialsPermissions.BAN))
             .executes(this::banlist)
             .build(),
-        "List the bans in force");
+        "List the bans in force",
+        List.of("bans"));
     commands.register(
         literal("history")
             .requires(Cmd.permission(EssentialsPermissions.HISTORY))

@@ -52,7 +52,7 @@ final class SpellsCommand {
   }
 
   void register(Commands commands) {
-    commands.register(node(), SpellsCopy.commandDescription());
+    commands.register(node(), SpellsCopy.commandDescription(), List.of("spell", "magic"));
   }
 
   private LiteralCommandNode<CommandSourceStack> node() {

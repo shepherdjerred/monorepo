@@ -73,7 +73,9 @@ final class StaffCommands {
 
   record Pending(String input, List<String> targets, Instant expires) {}
 
-  record Definition(String usage, Consumer<Request> handler) {}
+  record Definition(String usage, List<String> aliases, Consumer<Request> handler) {}
+
+  record Shortcut(String targetCommand, String fixedArgs, String usage) {}
 
   record Request(
       StaffCommands tools,
@@ -159,6 +161,7 @@ final class StaffCommands {
   private final Protection protection;
   private final SealedWorlds sealed;
   private final Map<String, Definition> definitions = new HashMap<>();
+  private final Map<String, Shortcut> shortcuts = new HashMap<>();
   private final Map<CommandSender, Pending> pending = new HashMap<>();
   private final List<Permission> permissions = new ArrayList<>();
 
@@ -172,11 +175,20 @@ final class StaffCommands {
   }
 
   void add(String usage, Consumer<Request> handler) {
+    add(usage, List.of(), handler);
+  }
+
+  void add(String usage, List<String> aliases, Consumer<Request> handler) {
     var name = usage.split(" ", 2)[0];
-    if (definitions.putIfAbsent(name, new Definition(usage, handler)) != null)
+    if (definitions.putIfAbsent(name, new Definition(usage, List.copyOf(aliases), handler)) != null)
       throw new IllegalStateException("Duplicate command: " + name);
     permission(name);
     permission(name + ".others");
+  }
+
+  void shortcut(String alias, String targetCommand, String fixedArgs, String usage) {
+    if (shortcuts.putIfAbsent(alias, new Shortcut(targetCommand, fixedArgs, usage)) != null)
+      throw new IllegalStateException("Duplicate shortcut: " + alias);
   }
 
   void permission(String suffix) {
@@ -198,13 +210,42 @@ final class StaffCommands {
                 .executes(command -> invoke(command.getSource().getSender(), name, ""))
                 .then(
                     argument("arguments", greedyString())
+                        .suggests(StaffSuggestions.forUsage(definition.usage()))
                         .executes(command ->
                             invoke(
                                 command.getSource().getSender(),
                                 name,
                                 command.getArgument("arguments", String.class))))
                 .build(),
-            definition.usage()));
+            definition.usage(),
+            definition.aliases()));
+    shortcuts.forEach((alias, shortcut) ->
+        commands.register(
+            literal(alias)
+                .requires(source ->
+                    state.ready()
+                        && source
+                            .getSender()
+                            .hasPermission("thestorm.essentials." + shortcut.targetCommand()))
+                .executes(command ->
+                    invoke(
+                        command.getSource().getSender(),
+                        shortcut.targetCommand(),
+                        shortcut.fixedArgs()))
+                .then(
+                    argument("arguments", greedyString())
+                        .suggests(StaffSuggestions.forUsage(shortcut.usage()))
+                        .executes(command -> {
+                          var extra = command.getArgument("arguments", String.class);
+                          var combined =
+                              extra.isBlank()
+                                  ? shortcut.fixedArgs()
+                                  : shortcut.fixedArgs() + " " + extra;
+                          return invoke(
+                              command.getSource().getSender(), shortcut.targetCommand(), combined);
+                        }))
+                .build(),
+            shortcut.usage()));
   }
 
   void stop() {

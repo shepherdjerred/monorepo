@@ -86,6 +86,12 @@ final class CampCommands {
                 .executes(context -> TownCommands.asPlayer(context, player -> delete(player, "")))
                 .then(
                     Commands.argument("confirm", word())
+                        .suggests((context, builder) -> {
+                          if ("delete".startsWith(builder.getRemainingLowerCase())) {
+                            builder.suggest("delete");
+                          }
+                          return builder.buildFuture();
+                        })
                         .executes(context ->
                             TownCommands.asPlayer(
                                 context, player -> delete(player, getString(context, "confirm"))))))
@@ -133,6 +139,7 @@ final class CampCommands {
     return Commands.literal("join")
         .then(
             Commands.argument("owner", word())
+                .suggests(TownCommands::suggestOnline)
                 .executes(context ->
                     TownCommands.asPlayer(
                         context, player -> join(player, getString(context, "owner")))));

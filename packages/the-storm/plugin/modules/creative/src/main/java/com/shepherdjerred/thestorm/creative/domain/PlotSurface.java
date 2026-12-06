@@ -105,6 +105,27 @@ public record PlotSurface(Optional<String> floor, Optional<String> wall, Optiona
     return require(stored, BIOMES, "biome");
   }
 
+  public static java.util.List<String> floorNames() {
+    return java.util.List.of("grass", "dirt", "stone", "cobblestone", "oak", "sand", "podzol");
+  }
+
+  public static java.util.List<String> wallNames() {
+    return java.util.List.of(
+        "stone", "cobblestone", "stone_bricks", "oak_log", "oak_planks", "quartz");
+  }
+
+  public static java.util.List<String> biomeNames() {
+    return java.util.List.of(
+        "plains",
+        "forest",
+        "birch_forest",
+        "desert",
+        "savanna",
+        "meadow",
+        "jungle",
+        "snowy_plains");
+  }
+
   public static String floors() {
     return "grass, dirt, stone, cobblestone, oak, sand, or podzol";
   }

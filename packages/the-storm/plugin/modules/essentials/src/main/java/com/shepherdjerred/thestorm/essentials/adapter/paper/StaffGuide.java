@@ -29,6 +29,14 @@ final class StaffGuide {
             .then(
                 Commands.argument(
                         "command", com.mojang.brigadier.arguments.StringArgumentType.word())
+                    .suggests((command, builder) -> {
+                      var prefix = builder.getRemainingLowerCase();
+                      var sender = command.getSource().getSender();
+                      guide(sender, false, false).keySet().stream()
+                          .filter(name -> name.startsWith(prefix))
+                          .forEach(builder::suggest);
+                      return builder.buildFuture();
+                    })
                     .executes(command -> {
                       show(
                           command.getSource().getSender(),

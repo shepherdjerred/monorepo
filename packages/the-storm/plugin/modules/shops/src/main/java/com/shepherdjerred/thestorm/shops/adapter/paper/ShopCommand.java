@@ -4,6 +4,8 @@ import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
@@ -12,7 +14,10 @@ import com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
@@ -57,8 +62,14 @@ final class ShopCommand {
   }
 
   void register(Commands commands) {
-    commands.register(node(), "Shows your chest shops, or opens an NPC shop (admins)");
-    commands.register(itemInfoCommand(), "Describes the item you hold, or a named material");
+    commands.register(
+        node(),
+        "Shows your chest shops, or opens an NPC shop (admins)",
+        List.of("shops", "chestshop"));
+    commands.register(
+        itemInfoCommand(),
+        "Describes the item you hold, or a named material",
+        List.of("ii", "itemdb"));
     commands.register(
         Commands.literal("shopinfo")
             .executes(context -> info(context.getSource().getSender()))
@@ -80,13 +91,18 @@ final class ShopCommand {
                 .executes(context -> heldItem(context.getSource().getSender()))
                 .then(
                     Commands.argument(ITEM, word())
+                        .suggests((context, builder) -> suggestItems(builder))
                         .executes(context ->
                             namedItem(context.getSource().getSender(), getString(context, ITEM)))))
         .then(
             Commands.argument(CATALOG, word())
                 .requires(source -> source.getSender().hasPermission(ShopsPermissions.OPEN_CATALOG))
                 .suggests((context, builder) -> {
-                  serverShops.catalogIds().stream().sorted().forEach(builder::suggest);
+                  var prefix = builder.getRemainingLowerCase();
+                  serverShops.catalogIds().stream()
+                      .filter(id -> id.toLowerCase(Locale.ROOT).startsWith(prefix))
+                      .sorted()
+                      .forEach(builder::suggest);
                   return builder.buildFuture();
                 })
                 .executes(
@@ -144,9 +160,21 @@ final class ShopCommand {
         .executes(context -> heldItem(context.getSource().getSender()))
         .then(
             Commands.argument(ITEM, word())
+                .suggests((context, builder) -> suggestItems(builder))
                 .executes(context ->
                     namedItem(context.getSource().getSender(), getString(context, ITEM))))
         .build();
+  }
+
+  private static CompletableFuture<Suggestions> suggestItems(SuggestionsBuilder builder) {
+    var prefix = builder.getRemainingLowerCase();
+    Arrays.stream(Material.values())
+        .filter(material -> !material.isLegacy() && material.isItem())
+        .map(material -> material.name().toLowerCase(Locale.ROOT))
+        .filter(name -> name.startsWith(prefix))
+        .sorted()
+        .forEach(builder::suggest);
+    return builder.buildFuture();
   }
 
   private int toggle(CommandSender sender) {

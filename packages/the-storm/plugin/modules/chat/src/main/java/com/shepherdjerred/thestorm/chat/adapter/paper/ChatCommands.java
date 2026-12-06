@@ -60,10 +60,14 @@ public final class ChatCommands {
             "Talk in " + channel.displayName() + " chat, or send one message there");
       }
     }
-    commands.register(emoteCommand(), "Act something out in your channel");
+    commands.register(
+        emoteCommand(), "Act something out in your channel", List.of("action", "emote"));
     commands.register(ignoreCommand(), "Ignore a player's chat, or list who you ignore");
     commands.register(unignoreCommand(), "Stop ignoring a player");
-    commands.register(channelsCommand(), "List chat channels, or hide and show them");
+    commands.register(
+        channelsCommand(),
+        "List chat channels, or hide and show them",
+        List.of("ch", "channel", "chat"));
   }
 
   /** The main command that switches to {@code channel}. */
@@ -77,10 +81,10 @@ public final class ChatCommands {
    */
   static List<String> labels(ChannelKey channel) {
     return switch (channel) {
-      case GLOBAL -> List.of("g");
+      case GLOBAL -> List.of("g", "global");
       case WAR -> List.of("war", "wc");
-      case STAFF -> List.of("sc");
-      case TOWN -> List.of("tc");
+      case STAFF -> List.of("sc", "staffchat", "ac", "adminchat");
+      case TOWN -> List.of("tc", "townchat");
       case TEAM -> List.of("t");
       case DEAD -> List.of("dead");
     };

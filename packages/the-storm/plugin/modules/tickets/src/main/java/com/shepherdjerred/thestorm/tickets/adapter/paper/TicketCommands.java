@@ -66,7 +66,8 @@ public final class TicketCommands {
 
   /** Registers {@code /ticket} and {@code /tickets}. */
   public void register(Commands commands) {
-    commands.register(ticket(), "File and work player report tickets");
+    commands.register(
+        ticket(), "File and work player report tickets", List.of("report", "modreq", "helpop"));
     commands.register(tickets(), "List report tickets");
   }
 

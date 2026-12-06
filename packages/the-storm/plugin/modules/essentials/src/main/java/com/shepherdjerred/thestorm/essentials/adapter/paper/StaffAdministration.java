@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.core.paper.Invulnerability;
+import java.util.List;
 import java.util.Locale;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
@@ -53,6 +54,7 @@ final class StaffAdministration {
         });
     tools.add(
         "feed [player]",
+        List.of("eat"),
         request -> {
           var player = target(request, 0);
           player.setFoodLevel(20);
@@ -70,11 +72,16 @@ final class StaffAdministration {
         });
     tools.add(
         "gamemode <survival|creative|adventure|spectator> [player]",
+        List.of("gm"),
         request -> {
           var player = target(request, 1);
-          player.setGameMode(GameMode.valueOf(request.word(0).toUpperCase(Locale.ROOT)));
+          player.setGameMode(parseGameMode(request.word(0)));
           request.say("Game mode set.");
         });
+    tools.shortcut("gms", "gamemode", "survival", "gms [player]");
+    tools.shortcut("gmc", "gamemode", "creative", "gmc [player]");
+    tools.shortcut("gma", "gamemode", "adventure", "gma [player]");
+    tools.shortcut("gmsp", "gamemode", "spectator", "gmsp [player]");
     tools.add(
         "rest [player]",
         request -> {
@@ -98,7 +105,11 @@ final class StaffAdministration {
           request.self().getWorld().setTime(ticks);
           request.say("World time set.");
         });
+    tools.shortcut("day", "time", "day", "day");
+    tools.shortcut("night", "time", "night", "night");
     tools.add("weather <clear|rain> [seconds]", this::weather);
+    tools.shortcut("sun", "weather", "clear", "sun [seconds]");
+    tools.shortcut("rain", "weather", "rain", "rain [seconds]");
     tools.add(
         "thunder <on|off> [seconds]",
         request -> {
@@ -134,6 +145,7 @@ final class StaffAdministration {
   private void announcements() {
     tools.add(
         "broadcast <text>",
+        List.of("bc"),
         request -> {
           request.word(0);
           var message = Component.text("[Announcement] " + request.input());
@@ -163,6 +175,7 @@ final class StaffAdministration {
         "ping [player]", request -> request.say("Ping: " + target(request, 0).getPing() + " ms"));
     tools.add(
         "list",
+        List.of("who", "online", "players"),
         request ->
             request.say(
                 "Online: "
@@ -177,6 +190,7 @@ final class StaffAdministration {
                             .toList())));
     tools.add(
         "gc",
+        List.of("lag", "mem", "memory"),
         request -> {
           var runtime = Runtime.getRuntime();
           request.say(
@@ -188,7 +202,9 @@ final class StaffAdministration {
                   + java.util.Arrays.toString(tools.context.plugin().getServer().getTPS()));
         });
     tools.add(
-        "getpos [player]", request -> request.say(Positions.of(target(request, 0)).describe()));
+        "getpos [player]",
+        List.of("coords", "whereami"),
+        request -> request.say(Positions.of(target(request, 0)).describe()));
     tools.add(
         "compass",
         request ->
@@ -222,6 +238,17 @@ final class StaffAdministration {
                   + tools.state.ready()
                   + "; runtime settings stored in SQLite; config files remain repository-owned.");
         });
+  }
+
+  static GameMode parseGameMode(String input) {
+    return switch (input.toLowerCase(Locale.ROOT)) {
+      case "0", "s", "survival" -> GameMode.SURVIVAL;
+      case "1", "c", "creative" -> GameMode.CREATIVE;
+      case "2", "a", "adventure" -> GameMode.ADVENTURE;
+      case "3", "sp", "spectator" -> GameMode.SPECTATOR;
+      default ->
+          throw new IllegalArgumentException("Use survival, creative, adventure or spectator.");
+    };
   }
 
   private Player target(StaffCommands.Request request, int index) {

@@ -83,14 +83,16 @@ final class TeleportCommands {
             .requires(Cmd.permission(EssentialsPermissions.SPAWN))
             .executes(context -> Cmd.asPlayer(context, this::spawn))
             .build(),
-        "Teleport to spawn");
+        "Teleport to spawn",
+        List.of("hub", "lobby"));
     registerHomes(commands);
     commands.register(
         literal("back")
             .requires(Cmd.permission(EssentialsPermissions.BACK))
             .executes(context -> Cmd.asPlayer(context, this::back))
             .build(),
-        "Return to where you last teleported from or died");
+        "Return to where you last teleported from or died",
+        List.of("return"));
     registerWarps(commands);
   }
 
@@ -128,7 +130,8 @@ final class TeleportCommands {
                                     Cmd.string(context, "name"),
                                     name -> setHome(player, name)))))
             .build(),
-        "Set a home where you stand");
+        "Set a home where you stand",
+        List.of("createhome"));
     commands.register(
         literal("delhome")
             .requires(Cmd.permission(EssentialsPermissions.HOME))
@@ -144,7 +147,8 @@ final class TeleportCommands {
                                     Cmd.string(context, "name"),
                                     name -> deleteHome(player, name)))))
             .build(),
-        "Delete one of your homes");
+        "Delete one of your homes",
+        List.of("remhome", "rmhome", "deletehome"));
     commands.register(
         literal("homes")
             .requires(Cmd.permission(EssentialsPermissions.HOME))
@@ -168,7 +172,8 @@ final class TeleportCommands {
                                 withName(
                                     player, Cmd.string(context, "name"), n -> warp(player, n)))))
             .build(),
-        "Teleport to a warp");
+        "Teleport to a warp",
+        List.of("warps"));
     commands.register(
         literal("setwarp")
             .requires(Cmd.permission(EssentialsPermissions.SET_WARP))
@@ -181,7 +186,8 @@ final class TeleportCommands {
                                 withName(
                                     player, Cmd.string(context, "name"), n -> setWarp(player, n)))))
             .build(),
-        "Set a warp where you stand");
+        "Set a warp where you stand",
+        List.of("createwarp"));
     commands.register(
         literal("delwarp")
             .requires(Cmd.permission(EssentialsPermissions.DEL_WARP))
@@ -197,7 +203,8 @@ final class TeleportCommands {
                                     Cmd.string(context, "name"),
                                     n -> deleteWarp(player, n)))))
             .build(),
-        "Delete a warp");
+        "Delete a warp",
+        List.of("remwarp", "rmwarp", "deletewarp"));
   }
 
   private void spawn(Player player) {

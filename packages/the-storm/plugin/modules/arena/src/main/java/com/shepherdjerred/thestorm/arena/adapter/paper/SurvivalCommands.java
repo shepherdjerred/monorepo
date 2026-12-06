@@ -83,6 +83,15 @@ final class SurvivalCommands {
                 Commands.literal("give")
                     .then(
                         Commands.argument("player", StringArgumentType.word())
+                            .suggests((c, builder) -> {
+                              var prefix = builder.getRemainingLowerCase();
+                              c.getSource().getSender().getServer().getOnlinePlayers().stream()
+                                  .map(Player::getName)
+                                  .filter(name ->
+                                      name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix))
+                                  .forEach(builder::suggest);
+                              return builder.buildFuture();
+                            })
                             .then(
                                 Commands.argument("item", StringArgumentType.word())
                                     .then(

@@ -52,7 +52,10 @@ final class SkillsCommands {
                         detail(source.getSource().getSender(), getString(source, "skill"))))
             .build(),
         "Shows your skill progression and power-level leaderboard",
-        List.of("mcmmo"));
+        List.of("mcmmo", "skill", "mcstats"));
+    commands.register(
+        Commands.literal("mctop").executes(source -> top(source.getSource().getSender())).build(),
+        "Shows the skill power-level leaderboard");
   }
 
   private int overview(CommandSender sender) {

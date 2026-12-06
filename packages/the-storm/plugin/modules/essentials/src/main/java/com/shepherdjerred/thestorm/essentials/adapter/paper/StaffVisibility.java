@@ -37,6 +37,7 @@ final class StaffVisibility implements Listener {
     tools.permission("vanish.see");
     tools.add(
         "vanish",
+        List.of("v"),
         request -> {
           var player = request.self();
           var hidden = !PlayerVisibility.hidden(player);
