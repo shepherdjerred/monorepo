@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +72,7 @@ final class StaffGuide {
                               return 1;
                             })))
             .build(),
-        "Show The Storm command guide",
+        EssentialsCopy.commandHelpDescription(),
         List.of("?"));
   }
 

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.app;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -49,8 +50,8 @@ public interface TownRead {
           claims,
           com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite.Kind.PLAYER,
           0,
-          "Player town",
-          "Player claims");
+          TownsCopy.townSummaryPlayerTown(),
+          TownsCopy.townSummaryPlayerClaims());
     }
 
     public boolean isPlayerTown() {

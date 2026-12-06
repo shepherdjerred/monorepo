@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.app;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
@@ -24,7 +25,7 @@ public final class MapSync implements TownEvents {
   private final Function<UUID, String> names;
 
   public MapSync(TownsState state, TownMap map) {
-    this(state, map, id -> "a player");
+    this(state, map, id -> TownsCopy.commonUnknownPlayer());
   }
 
   public MapSync(TownsState state, TownMap map, Function<UUID, String> names) {
@@ -56,7 +57,10 @@ public final class MapSync implements TownEvents {
                       ClaimOutlines.of(List.of(claim.chunk()))))
               .toList();
       map.drawCamp(
-          townId, "Camp " + names.apply(town.get().owner()), ClaimOutlines.of(chunks), personal);
+          townId,
+          TownsCopy.mapCampLabel(names.apply(town.get().owner())),
+          ClaimOutlines.of(chunks),
+          personal);
       return;
     }
     map.draw(townId, town.get().name(), ClaimOutlines.of(chunks));
@@ -83,7 +87,7 @@ public final class MapSync implements TownEvents {
             map.draw(
                 UUID.nameUUIDFromBytes(
                     ("heritage:" + site.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                site.name() + " (" + site.kind() + "; permanently protected)",
+                TownsCopy.mapHeritageLabel(site.name(), site.kind()),
                 heritageOutlines(site)));
     state
         .parcels()
@@ -95,7 +99,7 @@ public final class MapSync implements TownEvents {
                       UUID.nameUUIDFromBytes(
                           ("holding:" + def.id())
                               .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                      def.name() + " (" + def.kind() + ")",
+                      TownsCopy.mapHoldingLabel(def.name(), def.kind()),
                       Map.of(area.world(), List.of(outline(area))));
                 }));
   }

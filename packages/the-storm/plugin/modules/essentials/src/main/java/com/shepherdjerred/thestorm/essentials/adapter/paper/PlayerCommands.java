@@ -5,6 +5,7 @@ import static io.papermc.paper.command.brigadier.Commands.literal;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.essentials.app.AfkTracker;
 import com.shepherdjerred.thestorm.essentials.app.store.KitClaimStore;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.config.KitSettings;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
@@ -49,27 +50,30 @@ final class PlayerCommands {
                           .interaction(player.getUniqueId(), ProductAnalytics.Action.GUIDE_OPENED);
                     }))
             .build(),
-        "Read the first-session guide",
+        EssentialsCopy.commandGuideDescription(),
         List.of("tutorial", "gettingstarted"));
     commands.register(
         literal("rules")
             .requires(Cmd.permission(EssentialsPermissions.RULES))
             .executes(context -> Cmd.asPlayer(context, player -> player.openBook(rules)))
             .build(),
-        "Read the server rules",
+        EssentialsCopy.commandRulesDescription(),
         List.of("rule"));
     commands.register(
         literal("afk")
             .requires(Cmd.permission(EssentialsPermissions.AFK))
             .executes(context -> Cmd.asPlayer(context, this::toggleAfk))
             .build(),
-        "Mark yourself away, or back",
+        EssentialsCopy.commandAfkDescription(),
         List.of("away"));
   }
 
   /** Announces that {@code player} is now away or back. */
   void announceAfk(Player player, boolean away) {
-    var message = player.getName() + (away ? " is now AFK." : " is no longer AFK.");
+    var message =
+        away
+            ? EssentialsCopy.afkNowAway(player.getName())
+            : EssentialsCopy.afkNoLongerAway(player.getName());
     runtime.server().getOnlinePlayers().forEach(online -> Say.info(online, Say.AFK, message));
   }
 

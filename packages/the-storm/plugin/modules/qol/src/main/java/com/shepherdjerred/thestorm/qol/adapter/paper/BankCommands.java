@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
@@ -86,7 +87,7 @@ final class BankCommands {
             .then(Commands.literal("check").executes(context -> player(context, banks::check)))
             .then(Commands.literal("reload").executes(context -> player(context, banks::reload)))
             .then(access);
-    commands.register(root.build(), "Deposit banks", List.of("mondo"));
+    commands.register(root.build(), QolCopy.bankCommandDescription(), List.of("mondo"));
   }
 
   private static CompletableFuture<Suggestions> suggestOnline(
@@ -128,7 +129,7 @@ final class BankCommands {
       action.accept(player);
       return Command.SINGLE_SUCCESS;
     }
-    Say.error(context.getSource().getSender(), Banks.LABEL, "Only players can do that.");
+    Say.error(context.getSource().getSender(), Banks.LABEL, QolCopy.commandPlayersOnly());
     return 0;
   }
 }

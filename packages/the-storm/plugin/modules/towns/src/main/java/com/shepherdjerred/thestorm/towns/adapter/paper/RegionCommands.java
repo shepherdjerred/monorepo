@@ -7,6 +7,7 @@ import static java.util.stream.Collectors.joining;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.region.AdminRegion;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionAllowance;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -32,7 +33,7 @@ final class RegionCommands {
   }
 
   void register(Commands commands) {
-    commands.register(region(), "Lists and describes admin regions");
+    commands.register(region(), TownsCopy.adminRegionCommandDescription());
   }
 
   private LiteralCommandNode<CommandSourceStack> region() {
@@ -58,21 +59,21 @@ final class RegionCommands {
 
   private int list(CommandSender sender) {
     if (state.regions().all().isEmpty()) {
-      sender.sendMessage(Notices.info(Notices.PROTECTION, "No admin regions are defined."));
+      sender.sendMessage(Notices.info(Notices.PROTECTION, TownsCopy.adminRegionListEmpty()));
       return Command.SINGLE_SUCCESS;
     }
-    sender.sendMessage(
-        Notices.info(Notices.PROTECTION, "Admin regions, first listed wins where they overlap:"));
+    sender.sendMessage(Notices.info(Notices.PROTECTION, TownsCopy.adminRegionListHeader()));
     for (var region : state.regions().all()) {
       sender.sendMessage(
-          Notices.info(Notices.PROTECTION, region.id() + " (" + region.name() + ")"));
+          Notices.info(
+              Notices.PROTECTION, TownsCopy.adminRegionListEntry(region.id(), region.name())));
     }
     return Command.SINGLE_SUCCESS;
   }
 
   private int here(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Notices.error(Notices.PROTECTION, "Name a region: /region info <id>"));
+      sender.sendMessage(Notices.error(Notices.PROTECTION, TownsCopy.adminRegionInfoUsage()));
       return Command.SINGLE_SUCCESS;
     }
     var location = Guard.position(player);
@@ -87,7 +88,7 @@ final class RegionCommands {
             region -> describe(sender, region),
             () ->
                 sender.sendMessage(
-                    Notices.info(Notices.PROTECTION, "You are not in an admin region.")));
+                    Notices.info(Notices.PROTECTION, TownsCopy.adminRegionInfoNone())));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -99,20 +100,22 @@ final class RegionCommands {
             region -> describe(sender, region),
             () ->
                 sender.sendMessage(
-                    Notices.error(Notices.PROTECTION, "No admin region has the id " + id + ".")));
+                    Notices.error(Notices.PROTECTION, TownsCopy.adminRegionInfoUnknown(id))));
     return Command.SINGLE_SUCCESS;
   }
 
   private static void describe(CommandSender sender, AdminRegion region) {
-    sender.sendMessage(Notices.info(Notices.PROTECTION, region.name() + " (" + region.id() + ")"));
+    sender.sendMessage(
+        Notices.info(
+            Notices.PROTECTION, TownsCopy.adminRegionInfoHeader(region.name(), region.id())));
     for (var area : region.areas().all()) {
-      sender.sendMessage(Notices.info(Notices.PROTECTION, "Area: " + area));
+      sender.sendMessage(Notices.info(Notices.PROTECTION, TownsCopy.adminRegionInfoArea(area)));
     }
     var allowed =
         region.allow().isEmpty()
-            ? "nothing"
+            ? TownsCopy.adminRegionInfoAllowedNothing()
             : region.allow().stream().map(RegionCommands::allowance).collect(joining("; "));
-    sender.sendMessage(Notices.info(Notices.PROTECTION, "Players may: " + allowed));
+    sender.sendMessage(Notices.info(Notices.PROTECTION, TownsCopy.adminRegionInfoAllowed(allowed)));
   }
 
   private static String allowance(RegionAllowance allowance) {
@@ -121,6 +124,7 @@ final class RegionCommands {
             .map(subject -> subject.name().toLowerCase(Locale.ROOT))
             .sorted()
             .collect(joining(", "));
-    return allowance.action().name().toLowerCase(Locale.ROOT) + " (" + subjects + ")";
+    return TownsCopy.adminRegionInfoAllowance(
+        allowance.action().name().toLowerCase(Locale.ROOT), subjects);
   }
 }

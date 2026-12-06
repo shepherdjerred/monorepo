@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.shops.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.shop.BlockPos;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner;
@@ -114,7 +115,7 @@ final class WorldShopData {
       var stored = templates.decode(encoded);
       var original =
           stored.bundleDeal()
-              ? "Bundle deal"
+              ? ShopsCopy.signBundleDeal()
               : ItemNames.signLabel(stored.material(), stored.special());
       if (label.equals(original)) return Optional.of(stored);
     }

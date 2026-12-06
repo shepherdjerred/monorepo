@@ -1,0 +1,209 @@
+# Human-visible copy for the qol module.
+label:
+  graves: "Graves"
+  combat: "Combat"
+  sleep: "Sleep"
+  sort: "Sort"
+  storm: "The Storm"
+  bank: "Bank"
+
+command:
+  players_only: "Only players can do that."
+
+duration:
+  days_hours: "{days}d {hours}h"
+  days: "{days}d"
+  hours_minutes: "{hours}h {minutes}m"
+  hours: "{hours}h"
+  minutes_seconds: "{minutes}m {seconds}s"
+  minutes: "{minutes}m"
+  seconds: "{seconds}s"
+
+bluemap:
+  grave_marker: "{owner}'s grave · {pos}"
+
+arrival:
+  title: "Welcome to The Storm!"
+  body: "Choose a biome, or explore spawn."
+  exit_button: "Explore Spawn"
+  biome_tooltip: "Find a safe spot in {biome}"
+
+compass:
+  item:
+    name: "Choose a Biome"
+    lore: "Left- or right-click to choose a biome. {remaining} trips left."
+  action_bar:
+    inventory_full: "Free an inventory slot for your travel compass."
+    discard_failed: "Could not discard your compass. Try again."
+
+rtp:
+  command:
+    description: "Teleport far from claims"
+  destination_description: "wilderness in {world}"
+  live_map_label: "LiveMap"
+  info:
+    searching: "Looking for a place..."
+  error:
+    no_free_trips: "You have no free trips left."
+    cooldown: "You can search again in a moment."
+    left_early: "You left before the search started."
+    load_failed: "Could not load the destination. Try again later."
+    no_safe_spot: "Couldn't find a safe spot. Try again."
+    no_safe_biome_spot: "Couldn't find a safe {biome} spot right now. Try another biome or run /rtp for any wilderness."
+    sealed_origin: "You can't random teleport out of this world."
+    world_closed: "That world is not open for a random teleport."
+    unknown_biome: "Unknown biome {biome}."
+
+travel:
+  command:
+    description: "Travel to another world"
+  dialog:
+    title: "Travel"
+    body: "{primary} is where most survival happens. /spawn always brings you back to the main spawn."
+    exit_button: "Stay"
+  error:
+    sealed_origin: "You can't travel out of this world."
+    multiverse_unavailable: "Multiverse-Core is not available."
+    unknown_world: 'Unknown world "{world}". Available worlds: {available} (or /spawn for Spawn Town).'
+
+combat:
+  tagged: "You are in combat. Teleports are blocked."
+  tagged_kill_on_logout: "You are in combat. Teleports are blocked, and logging out now kills you."
+  ended: "You are no longer in combat."
+  countdown: "In combat: {remaining}"
+  error:
+    teleport_blocked: "You cannot teleport while in combat ({remaining} left)."
+
+graves:
+  command:
+    description: "List your graves and where they are"
+  position: "{x}, {y}, {z} in {world}"
+  whose:
+    your: "your"
+    other: "{owner}'s"
+  status:
+    locked_self: "only you can open it for {remaining}"
+    locked_other: "only {owner} can open it for {remaining}"
+    open: "anyone can open it; it breaks open in {remaining}"
+    breaking_open: "it is breaking open"
+    expired_nearby: "it breaks open when someone is next nearby"
+  info:
+    none: "You have no graves."
+    list_header: "Your graves:"
+    list_entry: "{number}. {pos}: {status}"
+    protected_land: "This land is protected; your items and experience stay with you."
+    created: "Your items are in a grave at {pos}. Only you can open it for the next {duration}. /graves lists your graves."
+    still_being_dug: "This grave is still being dug."
+    still_being_dug_wait: "This grave is still being dug; try again in a moment."
+    empty: "This grave is empty."
+    expired_breaking_open: "This grave has expired and is breaking open."
+    describe: "{owner}'s grave holds {stacks} stacks: {status}. Right-click to open it."
+    overflow_dropped: "{stacks} stacks fell at your feet."
+  taken:
+    summary: "You took {stacks} stacks from {whose} grave.{left}{dropped}"
+    left_suffix: " {remaining} are left in it."
+    dropped_suffix: " What did not fit fell at your feet."
+  notice:
+    expired: "Your grave at {pos} broke open after {duration}; what was left in it lies on the ground there."
+  error:
+    loading: "Graves are still loading; try again in a moment."
+    still_settling: "Your earlier grave is still settling; these items dropped here."
+    no_room: "There was no room for a grave, so your items dropped."
+    waiting_for_storage: "Your grave is waiting for storage; your items are safe and will be retried on join."
+    locked: "This is {owner}'s grave. It opens to everyone in {remaining}."
+    inventory_full: "Your inventory is full."
+    transfer_settling: "Your previous grave transfer is still settling."
+    already_opening: "Someone is already opening this grave."
+    open_failed: "The grave could not be opened; try again."
+    inventory_changed: "Your inventory changed; try opening the grave again."
+    waiting_for_save: "Your grave transfer is waiting for a safe save."
+    retry_on_join: "Your grave transfer will retry on join."
+
+sort:
+  command:
+    description: "Sorting settings and commands"
+  menu:
+    title: "Sorting"
+    item: "{label}: {state}"
+    state_on: "on"
+    state_off: "off"
+    labels:
+      - "Automatic chests"
+      - "Automatic inventory"
+      - "Middle-click"
+      - "Shift-click"
+      - "Double-click"
+      - "Shift-right-click"
+      - "Dump outside"
+      - "Take outside"
+      - "Left-click a container"
+  success:
+    sorted: "Sorted."
+    containers_on: "Chests sort automatically."
+    containers_off: "Chests stay as they are."
+    hotkeys_on: "Click hotkeys are on."
+    hotkeys_off: "Click hotkeys are off."
+    inventory_sorted: "Inventory sorted."
+    hotbar_sorted: "Hotbar sorted."
+    all_sorted: "Inventory and hotbar sorted."
+  error:
+    look_at_container: "Look at a chest, barrel, shulker box or ender chest within reach, then /sort."
+    container_locked: "That container is locked."
+    loading: "Sorting settings are still loading."
+
+bank:
+  command:
+    description: "Deposit banks"
+  info:
+    already_on_shelf: "{item} is already on that shelf."
+    shelf_removed: "Shelf removed."
+    bank_removed: "Bank removed."
+    find_none: "None of that within {radius} blocks."
+    find_header: "Found {item}:"
+    find_entry: "{count} {item} at {x} {y} {z}"
+    help: "Look at a bank, or use /bank add, find, list, access or quit."
+    describe: "Bank at {x} {y} {z} with {shelves} shelves."
+    access_empty: "Nobody else is listed. Everyone else is {role}."
+    access_header: "Access list:"
+    access_entry: "{player}: {role}"
+  success:
+    shelf_accepts: "That shelf now accepts {item}."
+    shelf_linked_command: "Shelf linked to your bank."
+    granted: "{player} may {role}."
+    revoked: "{player} was removed."
+    left_bank: "You left the bank."
+    created: "Bank created."
+    shelf_linked: "Shelf linked."
+    shelf_updated: "Shelf updated."
+  error:
+    shelf_line_invalid: "A shelf line must name an item, or say restack."
+    cannot_add_to_shelf: "You cannot add items to that shelf."
+    cannot_break: "You cannot break that bank."
+    look_at_container: "Look at a chest, barrel, copper chest or dispenser within reach."
+    unknown_item: "Unknown item: {item}"
+    look_at_openable: "Look at a bank you can open."
+    look_at_managed: "Look at a bank you manage."
+    invalid_role: "Role is open, add, remove or manage."
+    no_longer_managed: "You can no longer manage that bank."
+    owner_always_allowed: "The owner is always allowed."
+    no_such_player: "No player named {player}."
+    not_on_bank: "{player} is not on this bank."
+    look_at_bank: "Look at a bank."
+    you_own_bank: "You own this bank."
+    you_are_not_on_bank: "You are not on this bank."
+    sign_needs_container: "That sign needs a chest, barrel, copper chest or dispenser."
+    limit_reached: "You already have {limit} banks."
+    not_a_container: "That is not a container."
+    no_bank_in_range: "No bank you can add to is within range."
+    already_the_bank: "That container is already the bank."
+    shelf_limit_reached: "That bank already has its shelves."
+    not_a_shelf: "That is not a shelf."
+    cannot_change_shelf: "You cannot change that shelf."
+    container_occupied: "That container is already a shop, a bank or a shelf."
+    not_permitted: "You cannot do that."
+    loading: "Banks are still loading."
+
+admin:
+  bank_check_dropped: "Dropped {count} missing banks and shelves."
+  bank_reload_success: "Loaded {count} banks."
+  bank_reload_failed: "Banks could not be reloaded."

@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.qol.app.GraveRegistry;
 import com.shepherdjerred.thestorm.qol.app.store.GraveStore;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.grave.Grave;
 import com.shepherdjerred.thestorm.qol.domain.grave.GraveContents;
 import com.shepherdjerred.thestorm.qol.domain.grave.GraveItem;
@@ -67,11 +68,11 @@ final class GraveOpening {
 
   void open(Player player, Block block, UUID id) {
     if (!registry.isLoaded()) {
-      Say.error(player, Say.GRAVES, "Graves are still loading; try again in a moment.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorLoading());
       return;
     }
     if (registry.isPending(id)) {
-      Say.info(player, Say.GRAVES, "This grave is still being dug; try again in a moment.");
+      Say.info(player, Say.GRAVES, QolCopy.gravesInfoStillBeingDugWait());
       return;
     }
     var found = registry.get(id);
@@ -80,13 +81,13 @@ final class GraveOpening {
       if (!protection.isPreserved(block.getLocation())) {
         GraveBlocks.clear(block, id, runtime.server().createBlockData(Material.AIR), changes);
       }
-      Say.info(player, Say.GRAVES, "This grave is empty.");
+      Say.info(player, Say.GRAVES, QolCopy.gravesInfoEmpty());
       return;
     }
     var contents = found.orElseThrow();
     var grave = contents.grave();
     if (upkeep.expireIfDue(id)) {
-      Say.info(player, Say.GRAVES, "This grave has expired and is breaking open.");
+      Say.info(player, Say.GRAVES, QolCopy.gravesInfoExpiredBreakingOpen());
       return;
     }
     switch (policy.access(grave, opener(player, grave), runtime.time().instant())) {
@@ -94,11 +95,7 @@ final class GraveOpening {
           Say.error(
               player,
               Say.GRAVES,
-              "This is "
-                  + grave.ownerName()
-                  + "'s grave. It opens to everyone in "
-                  + DurationText.of(remaining)
-                  + ".");
+              QolCopy.gravesErrorLocked(grave.ownerName(), DurationText.of(remaining)));
       case Access.Everything() -> take(player, contents, fitting(player, contents), true);
       case Access.WhatFits() -> take(player, contents, fitting(player, contents), false);
     }
@@ -106,37 +103,31 @@ final class GraveOpening {
 
   void describe(Player player, UUID id) {
     if (registry.isPending(id)) {
-      Say.info(player, Say.GRAVES, "This grave is still being dug.");
+      Say.info(player, Say.GRAVES, QolCopy.gravesInfoStillBeingDug());
       return;
     }
     var found = registry.get(id);
     if (found.isEmpty()) {
-      Say.info(player, Say.GRAVES, "This grave is empty.");
+      Say.info(player, Say.GRAVES, QolCopy.gravesInfoEmpty());
       return;
     }
     var contents = found.orElseThrow();
     var grave = contents.grave();
     if (upkeep.expireIfDue(id)) {
-      Say.info(player, Say.GRAVES, "This grave has expired and is breaking open.");
+      Say.info(player, Say.GRAVES, QolCopy.gravesInfoExpiredBreakingOpen());
       return;
     }
     var state =
         switch (policy.status(grave, runtime.time().instant())) {
           case Status.Locked(var remaining) ->
-              "only " + grave.ownerName() + " can open it for " + DurationText.of(remaining);
-          case Status.Open(var remaining) ->
-              "anyone can open it; it breaks open in " + DurationText.of(remaining);
-          case Status.Expired() -> "it is breaking open";
+              QolCopy.gravesStatusLockedOther(grave.ownerName(), DurationText.of(remaining));
+          case Status.Open(var remaining) -> QolCopy.gravesStatusOpen(DurationText.of(remaining));
+          case Status.Expired() -> QolCopy.gravesStatusBreakingOpen();
         };
     Say.info(
         player,
         Say.GRAVES,
-        grave.ownerName()
-            + "'s grave holds "
-            + contents.items().size()
-            + " stacks: "
-            + state
-            + ". Right-click to open it.");
+        QolCopy.gravesInfoDescribe(grave.ownerName(), contents.items().size(), state));
   }
 
   private Opener opener(Player player, Grave grave) {
@@ -155,18 +146,18 @@ final class GraveOpening {
         upkeep.offerOverflow(player, contents.grave(), overflow);
         return;
       }
-      Say.error(player, Say.GRAVES, "Your inventory is full.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorInventoryFull());
       return;
     }
     if (recovering.contains(player.getUniqueId())
         || GraveHandoff.receipt(player).isPresent()
         || !receiving.add(player.getUniqueId())) {
-      Say.error(player, Say.GRAVES, "Your previous grave transfer is still settling.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorTransferSettling());
       return;
     }
     if (!registry.tryLock(id)) {
       receiving.remove(player.getUniqueId());
-      Say.error(player, Say.GRAVES, "Someone is already opening this grave.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorAlreadyOpening());
       return;
     }
     var taker = player.getUniqueId();
@@ -181,7 +172,7 @@ final class GraveOpening {
           receiving.remove(taker);
           var online = runtime.server().getPlayer(taker);
           if (online != null) {
-            Say.error(online, Say.GRAVES, "The grave could not be opened; try again.");
+            Say.error(online, Say.GRAVES, QolCopy.gravesErrorOpenFailed());
           }
         });
   }
@@ -281,7 +272,7 @@ final class GraveOpening {
     }
     if (claim.items().isEmpty() || !give(player, claim.items(), transfer.all())) {
       release(claim);
-      Say.error(player, Say.GRAVES, "Your inventory changed; try opening the grave again.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorInventoryChanged());
       return;
     }
     GraveHandoff.receipt(player, claim.token());
@@ -289,7 +280,7 @@ final class GraveOpening {
       hooks.saveData().accept(player);
     } catch (RuntimeException failure) {
       runtime.report("saving grave claim to player data", failure);
-      Say.error(player, Say.GRAVES, "Your grave transfer is waiting for a safe save.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorWaitingForSave());
       return;
     }
     finish(transfer, player);
@@ -371,7 +362,7 @@ final class GraveOpening {
           completed(transfer, player, taken);
           settled.run();
         },
-        failure -> Say.error(player, Say.GRAVES, "Your grave transfer will retry on join."));
+        failure -> Say.error(player, Say.GRAVES, QolCopy.gravesErrorRetryOnJoin()));
   }
 
   private void completed(Transfer transfer, Player player, GraveStore.Taken taken) {
@@ -430,15 +421,13 @@ final class GraveOpening {
   }
 
   private static void tell(Player player, Grave grave, GraveStore.Taken taken, boolean dropped) {
-    var whose = player.getUniqueId().equals(grave.owner()) ? "your" : grave.ownerName() + "'s";
-    var message =
-        "You took "
-            + taken.items().size()
-            + " stacks from "
-            + whose
-            + " grave."
-            + (taken.remaining() > 0 ? " " + taken.remaining() + " are left in it." : "")
-            + (dropped ? " What did not fit fell at your feet." : "");
+    var whose =
+        player.getUniqueId().equals(grave.owner())
+            ? QolCopy.gravesWhoseYour()
+            : QolCopy.gravesWhoseOther(grave.ownerName());
+    var left = taken.remaining() > 0 ? QolCopy.gravesTakenLeftSuffix(taken.remaining()) : "";
+    var fell = dropped ? QolCopy.gravesTakenDroppedSuffix() : "";
+    var message = QolCopy.gravesTakenSummary(taken.items().size(), whose, left, fell);
     Say.success(player, Say.GRAVES, message);
   }
 

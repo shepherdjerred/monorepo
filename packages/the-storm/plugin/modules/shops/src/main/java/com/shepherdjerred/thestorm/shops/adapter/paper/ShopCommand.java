@@ -9,6 +9,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.shops.app.ServerShops;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopLimits;
 import com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner;
 import com.shepherdjerred.thestorm.shops.domain.shop.SignShop;
@@ -62,19 +63,14 @@ final class ShopCommand {
   }
 
   void register(Commands commands) {
+    commands.register(node(), ShopsCopy.commandShopDescription(), List.of("shops", "chestshop"));
     commands.register(
-        node(),
-        "Shows your chest shops, or opens an NPC shop (admins)",
-        List.of("shops", "chestshop"));
-    commands.register(
-        itemInfoCommand(),
-        "Describes the item you hold, or a named material",
-        List.of("ii", "itemdb"));
+        itemInfoCommand(), ShopsCopy.commandIteminfoDescription(), List.of("ii", "itemdb"));
     commands.register(
         Commands.literal("shopinfo")
             .executes(context -> info(context.getSource().getSender()))
             .build(),
-        "Describes the shop sign you are looking at",
+        ShopsCopy.commandShopinfoDescription(),
         List.of());
   }
 
@@ -112,11 +108,11 @@ final class ShopCommand {
 
   private int status(CommandSender sender) {
     if (!registry.isReady()) {
-      sender.sendMessage(Replies.error("Shops are still loading; try again shortly."));
+      sender.sendMessage(Replies.error(ShopsCopy.errorStillLoading()));
       return 0;
     }
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Replies.error("Only players own chest shops."));
+      sender.sendMessage(Replies.error(ShopsCopy.commandOnlyPlayersOwn()));
       return 0;
     }
     var level = ShopsPermissions.shopkeeperLevel(player);
@@ -124,14 +120,8 @@ final class ShopCommand {
     player.sendMessage(
         Replies.info(
             level == 0
-                ? "You own " + owned + " chest shops. Train as a Shopkeeper to open your own."
-                : "You own "
-                    + owned
-                    + " of the "
-                    + limits.allowed(level)
-                    + " chest shops Shopkeeper "
-                    + level
-                    + " allows."));
+                ? ShopsCopy.commandStatusUntrained(owned)
+                : ShopsCopy.commandStatusTrained(owned, limits.allowed(level), level)));
     if (player.hasPermission(ShopsPermissions.OPEN_CATALOG)) {
       registry
           .closed()
@@ -141,16 +131,8 @@ final class ShopCommand {
                   .ifPresent(shop ->
                       player.sendMessage(
                           Replies.error(
-                              "Admin shop "
-                                  + id
-                                  + " at "
-                                  + shop.sign().x()
-                                  + " "
-                                  + shop.sign().y()
-                                  + " "
-                                  + shop.sign().z()
-                                  + " is closed: "
-                                  + why))));
+                              ShopsCopy.adminClosedShop(
+                                  id, shop.sign().x(), shop.sign().y(), shop.sign().z(), why)))));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -179,41 +161,40 @@ final class ShopCommand {
 
   private int toggle(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Replies.error("Only players receive shop trade messages."));
+      sender.sendMessage(Replies.error(ShopsCopy.commandOnlyPlayersToggle()));
       return 0;
     }
     var muted = notices.toggleQuiet(player.getUniqueId());
-    player.sendMessage(Replies.info("Shop trade messages are " + (muted ? "off" : "on") + "."));
+    player.sendMessage(
+        Replies.info(
+            muted ? ShopsCopy.commandTradeMessagesOff() : ShopsCopy.commandTradeMessagesOn()));
     return Command.SINGLE_SUCCESS;
   }
 
   private int access(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Replies.error("Only players trade at shops."));
+      sender.sendMessage(Replies.error(ShopsCopy.commandOnlyPlayersAccess()));
       return 0;
     }
     var on = this.access.toggle(player.getUniqueId());
     player.sendMessage(
-        Replies.info(
-            on
-                ? "You can trade at shops whose stock you may open."
-                : "You manage your own shops again."));
+        Replies.info(on ? ShopsCopy.commandAccessEnabled() : ShopsCopy.commandAccessDisabled()));
     return Command.SINGLE_SUCCESS;
   }
 
   private int info(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Replies.error("Only players can look at a shop."));
+      sender.sendMessage(Replies.error(ShopsCopy.commandOnlyPlayersInfo()));
       return 0;
     }
     var block = player.getTargetBlockExact(5, FluidCollisionMode.NEVER);
     if (block == null) {
-      player.sendMessage(Replies.error("Look at a shop sign."));
+      player.sendMessage(Replies.error(ShopsCopy.commandLookAtSign()));
       return 0;
     }
     var shop = blocks.shopAtSign(block);
     if (shop.isEmpty()) {
-      player.sendMessage(Replies.error("That is not a shop."));
+      player.sendMessage(Replies.error(ShopsCopy.commandNotAShop()));
       return 0;
     }
     var found = shop.orElseThrow();
@@ -224,7 +205,8 @@ final class ShopCommand {
         .ifPresent(bundle -> {
           for (var item : new ItemTemplates().bundleItems(bundle)) {
             player.sendMessage(
-                net.kyori.adventure.text.Component.text(item.getAmount() + " × ")
+                net.kyori.adventure.text.Component.text(
+                        ShopsCopy.commandBundleItemPrefix(item.getAmount()))
                     .append(item.displayName())
                     .hoverEvent(item.asHoverEvent()));
           }
@@ -234,12 +216,12 @@ final class ShopCommand {
 
   private int heldItem(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Replies.error("Name an item: /iteminfo coal."));
+      sender.sendMessage(Replies.error(ShopsCopy.commandIteminfoNameItem()));
       return 0;
     }
     var held = player.getInventory().getItemInMainHand();
     if (held.getType().isAir()) {
-      player.sendMessage(Replies.error("Hold an item, or name one: /iteminfo coal."));
+      player.sendMessage(Replies.error(ShopsCopy.commandIteminfoHoldOrName()));
       return 0;
     }
     return tellItem(player, held.getType());
@@ -248,7 +230,7 @@ final class ShopCommand {
   private int namedItem(CommandSender sender, String name) {
     var material = ItemTemplates.item(name);
     if (material.isEmpty()) {
-      sender.sendMessage(Replies.error("There is no item called \"" + name + "\"."));
+      sender.sendMessage(Replies.error(ShopsCopy.commandUnknownItem(name)));
       return 0;
     }
     if (sender instanceof Player player) {
@@ -264,10 +246,10 @@ final class ShopCommand {
   }
 
   private static String describeItem(Material material) {
-    return material.name().toLowerCase(java.util.Locale.ROOT)
-        + " stacks to "
-        + material.getMaxStackSize()
-        + (material.isBlock() ? " and can be placed." : ".");
+    var name = material.name().toLowerCase(java.util.Locale.ROOT);
+    return material.isBlock()
+        ? ShopsCopy.commandItemStacksPlaceable(name, material.getMaxStackSize())
+        : ShopsCopy.commandItemStacks(name, material.getMaxStackSize());
   }
 
   private String describe(SignShop shop) {
@@ -280,38 +262,35 @@ final class ShopCommand {
     var item =
         shop.item()
             .map(found -> found.material().toLowerCase(java.util.Locale.ROOT))
-            .orElse("unset");
-    var buy = shop.prices().buy().map(price -> Long.toString(price.crystals())).orElse("none");
-    var sell = shop.prices().sell().map(price -> Long.toString(price.crystals())).orElse("none");
-    return owner
-        + " sells "
-        + shop.quantity()
-        + " "
-        + item
-        + " for "
-        + buy
-        + " crystals and buys them for "
-        + sell
-        + ".";
+            .orElseGet(ShopsCopy::commandInfoItemUnset);
+    var buy =
+        shop.prices()
+            .buy()
+            .map(price -> Long.toString(price.crystals()))
+            .orElseGet(ShopsCopy::commandInfoPriceNone);
+    var sell =
+        shop.prices()
+            .sell()
+            .map(price -> Long.toString(price.crystals()))
+            .orElseGet(ShopsCopy::commandInfoPriceNone);
+    return ShopsCopy.commandInfoDescribe(owner, shop.quantity(), item, buy, sell);
   }
 
   private int open(CommandSender sender, String catalog) {
     if (!registry.isReady()) {
-      sender.sendMessage(Replies.error("Shops are still loading; try again shortly."));
+      sender.sendMessage(Replies.error(ShopsCopy.errorStillLoading()));
       return 0;
     }
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Replies.error("Only players can open a shop."));
+      sender.sendMessage(Replies.error(ShopsCopy.adminOnlyPlayersOpen()));
       return 0;
     }
     if (!serverShops.has(catalog)) {
       player.sendMessage(
           Replies.error(
-              "No shop called "
-                  + catalog
-                  + ". Shops: "
-                  + String.join(", ", serverShops.catalogIds().stream().sorted().toList())
-                  + "."));
+              ShopsCopy.adminNoSuchCatalog(
+                  catalog,
+                  String.join(", ", serverShops.catalogIds().stream().sorted().toList()))));
       return 0;
     }
     serverShops.open(player, catalog);

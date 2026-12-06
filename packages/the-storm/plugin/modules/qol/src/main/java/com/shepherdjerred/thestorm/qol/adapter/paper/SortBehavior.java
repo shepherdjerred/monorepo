@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.qol.app.SortBook;
 import com.shepherdjerred.thestorm.qol.app.store.SortStore;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.config.QolConfig;
 import com.shepherdjerred.thestorm.qol.domain.sort.SortSwitches;
 import java.time.Duration;
@@ -40,17 +41,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class SortBehavior implements Listener {
 
-  private static final List<String> LABELS =
-      List.of(
-          "Automatic chests",
-          "Automatic inventory",
-          "Middle-click",
-          "Shift-click",
-          "Double-click",
-          "Shift-right-click",
-          "Dump outside",
-          "Take outside",
-          "Left-click a container");
+  private static final List<String> LABELS = QolCopy.sortMenuLabels();
 
   private static final Duration OUTSIDE_CLICK = Duration.ofMillis(200);
 
@@ -84,7 +75,8 @@ final class SortBehavior implements Listener {
       return;
     }
     var screen = new SortScreen();
-    var inventory = runtime.server().createInventory(screen, 9, Component.text("Sorting"));
+    var inventory =
+        runtime.server().createInventory(screen, 9, Component.text(QolCopy.sortMenuTitle()));
     screen.attach(inventory);
     paint(player, inventory);
     player.openInventory(inventory);
@@ -103,7 +95,10 @@ final class SortBehavior implements Listener {
           default -> throw new IllegalArgumentException("unknown sort mode " + mode);
         };
     save(player, current.withContainers(on));
-    Say.success(player, Say.SORT, on ? "Chests sort automatically." : "Chests stay as they are.");
+    Say.success(
+        player,
+        Say.SORT,
+        on ? QolCopy.sortSuccessContainersOn() : QolCopy.sortSuccessContainersOff());
   }
 
   void hotkeys(Player player) {
@@ -113,7 +108,9 @@ final class SortBehavior implements Listener {
     var next = book.get(player.getUniqueId()).toggleHotkeys();
     save(player, next);
     Say.success(
-        player, Say.SORT, next.middleClick() ? "Click hotkeys are on." : "Click hotkeys are off.");
+        player,
+        Say.SORT,
+        next.middleClick() ? QolCopy.sortSuccessHotkeysOn() : QolCopy.sortSuccessHotkeysOff());
   }
 
   void inventory(Player player) {
@@ -121,7 +118,7 @@ final class SortBehavior implements Listener {
       return;
     }
     InventorySorter.sortRange(player.getInventory(), 9, 35);
-    Say.success(player, Say.SORT, "Inventory sorted.");
+    Say.success(player, Say.SORT, QolCopy.sortSuccessInventorySorted());
   }
 
   void hotbar(Player player) {
@@ -129,7 +126,7 @@ final class SortBehavior implements Listener {
       return;
     }
     InventorySorter.sortRange(player.getInventory(), 0, 8);
-    Say.success(player, Say.SORT, "Hotbar sorted.");
+    Say.success(player, Say.SORT, QolCopy.sortSuccessHotbarSorted());
   }
 
   void all(Player player) {
@@ -137,7 +134,7 @@ final class SortBehavior implements Listener {
       return;
     }
     InventorySorter.sortRange(player.getInventory(), 0, 35);
-    Say.success(player, Say.SORT, "Inventory and hotbar sorted.");
+    Say.success(player, Say.SORT, QolCopy.sortSuccessAllSorted());
   }
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -345,7 +342,10 @@ final class SortBehavior implements Listener {
       if (meta == null) {
         throw new IllegalStateException("a dye has no item meta");
       }
-      meta.displayName(Component.text(LABELS.get(slot) + ": " + (on ? "on" : "off")));
+      meta.displayName(
+          Component.text(
+              QolCopy.sortMenuItem(
+                  LABELS.get(slot), on ? QolCopy.sortMenuStateOn() : QolCopy.sortMenuStateOff())));
       item.setItemMeta(meta);
       inventory.setItem(slot, item);
     }
@@ -444,7 +444,7 @@ final class SortBehavior implements Listener {
     if (book.isLoaded()) {
       return true;
     }
-    Say.error(player, Say.SORT, "Sorting settings are still loading.");
+    Say.error(player, Say.SORT, QolCopy.sortErrorLoading());
     return false;
   }
 

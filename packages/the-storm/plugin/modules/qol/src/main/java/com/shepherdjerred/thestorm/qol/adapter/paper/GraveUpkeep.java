@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.qol.app.GraveRegistry;
 import com.shepherdjerred.thestorm.qol.app.store.GraveStore;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.grave.Grave;
 import com.shepherdjerred.thestorm.qol.domain.grave.GraveContents;
 import com.shepherdjerred.thestorm.qol.domain.grave.GravePlacement;
@@ -291,7 +292,7 @@ final class GraveUpkeep {
           }
           registry.unlock(grave.id());
           if (player.isOnline()) {
-            Say.info(player, Say.GRAVES, drops.size() + " stacks fell at your feet.");
+            Say.info(player, Say.GRAVES, QolCopy.gravesInfoOverflowDropped(drops.size()));
           }
         },
         failure -> registry.unlock(grave.id()));
@@ -303,11 +304,7 @@ final class GraveUpkeep {
       return;
     }
     var message =
-        "Your grave at "
-            + grave.pos().describe()
-            + " broke open after "
-            + DurationText.of(policy.expireAfter())
-            + "; what was left in it lies on the ground there.";
+        QolCopy.gravesNoticeExpired(grave.pos().describe(), DurationText.of(policy.expireAfter()));
     var world = runtime.server().getWorld(grave.pos().world());
     if (world == null) {
       registry.unlock(grave.id());
