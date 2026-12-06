@@ -2,7 +2,6 @@ import { chmod, lstat, readdir } from "node:fs/promises";
 import path from "node:path";
 import {
   RunArtifactSchema,
-  RunArtifactsV2Schema,
   type RunArtifact,
   type RunArtifactsV1,
   type RunArtifactsV2,
@@ -47,9 +46,9 @@ export async function describeRunArtifact(file: string): Promise<RunArtifact> {
 export async function describeRunArtifacts(paths: {
   spans: string;
 }): Promise<RunArtifactsV2> {
-  return RunArtifactsV2Schema.parse({
+  return {
     spans: await describeRunArtifact(paths.spans),
-  });
+  };
 }
 
 async function verifyRunArtifact(

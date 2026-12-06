@@ -44,6 +44,13 @@ function stated(row: Record<string, unknown>) {
   );
 }
 
+function nullColumns(rows: readonly Record<string, unknown>[]) {
+  const first = rows[0] ?? {};
+  return Object.keys(first).filter((column) =>
+    rows.every((row) => row[column] === null),
+  );
+}
+
 describe("the end-of-game record in storage and the lake", () => {
   test("round-trips through stored JSON as the end-of-game record", () => {
     const text = JSON.stringify(endOfGame);
@@ -81,7 +88,8 @@ describe("the end-of-game record in storage and the lake", () => {
 
     expect(rows).toHaveLength(10);
     for (const row of rows) {
-      expect(MatchLakeRowSchema.parse(row)).toEqual(row);
+      const rawRow: unknown = row;
+      expect(MatchLakeRowSchema.parse(rawRow)).toEqual(row);
       expect(row).toMatchObject({
         coverage: "end_of_game",
         data_source: "SCOUT_CLIENT",
@@ -115,7 +123,8 @@ describe("the end-of-game record in storage and the lake", () => {
 
     expect(rows).toHaveLength(2);
     for (const row of rows) {
-      expect(MatchTeamLakeRowSchema.parse(row)).toEqual(row);
+      const rawRow: unknown = row;
+      expect(MatchTeamLakeRowSchema.parse(rawRow)).toEqual(row);
       expect(row).toMatchObject({
         rift_herald_kills: null,
         first_rift_herald: null,
@@ -148,12 +157,6 @@ describe("the end-of-game record in storage and the lake", () => {
   });
 
   test("the columns a Dare cannot read on this game are exactly the ones its rows leave NULL", () => {
-    function nullColumns(rows: readonly Record<string, unknown>[]) {
-      const first = rows[0] ?? {};
-      return Object.keys(first).filter((column) =>
-        rows.every((row) => row[column] === null),
-      );
-    }
     const eog = [
       ...nullColumns(flattenMatch(endOfGame)),
       ...nullColumns(flattenMatchTeams(endOfGame)),

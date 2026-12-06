@@ -26,7 +26,8 @@ import { z } from "zod";
 export async function scoutQueueCanaryWorkflow(
   rawInput: ScoutQueueCanaryInput,
 ): Promise<ScoutQueueCanaryProbeResult[]> {
-  const input = ScoutQueueCanaryInputSchema.parse(rawInput);
+  const raw: unknown = rawInput;
+  const input = ScoutQueueCanaryInputSchema.parse(raw);
   const backgroundJobKind = patched("scout-queue-canary-background-kinds-v4")
     ? ScoutActiveBackgroundJobKindSchema
     : patched("scout-queue-canary-background-kinds-v3")

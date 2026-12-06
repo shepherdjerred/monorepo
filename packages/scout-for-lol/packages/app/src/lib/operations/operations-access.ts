@@ -58,24 +58,17 @@ export function resolveOperationsAccess(probe: {
     return { kind: "loading" };
   }
   const code = TrpcErrorSchema.safeParse(probe.error).data?.data.code;
-  switch (code) {
-    case "NOT_FOUND":
-      return { kind: "hidden" };
-    case "FORBIDDEN":
-      return { kind: "not-authorized" };
-    case "UNAUTHORIZED":
-      return { kind: "signed-out" };
-    // A thrown value with no tRPC code at all, and every code that is not one
-    // of the three answers above: both are failures rather than verdicts.
-    case undefined:
-    default:
-      return {
-        kind: "unreadable",
-        message:
-          ErrorMessageSchema.safeParse(probe.error).data?.message ??
-          "Scout could not check whether operations are available.",
-      };
-  }
+  if (code === "NOT_FOUND") return { kind: "hidden" };
+  if (code === "FORBIDDEN") return { kind: "not-authorized" };
+  if (code === "UNAUTHORIZED") return { kind: "signed-out" };
+  // A thrown value with no tRPC code at all, and every code that is not one
+  // of the three answers above: both are failures rather than verdicts.
+  return {
+    kind: "unreadable",
+    message:
+      ErrorMessageSchema.safeParse(probe.error).data?.message ??
+      "Scout could not check whether operations are available.",
+  };
 }
 
 /**

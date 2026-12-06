@@ -104,7 +104,7 @@ export function heroLines(ladder: readonly ServerRung[]): ServerHeroLines {
       : `${first.isYou ? "You lead" : `${first.alias} leads`} the server at ${rankLabel(first.rank)}.`;
   const count = `${ladder.length.toString()} ${ladder.length === 1 ? "player" : "players"}.`;
   const viewer = ladder.find((rung) => rung.isYou);
-  if (viewer === undefined || viewer.rank === null) {
+  if (viewer?.rank == null) {
     return { lead, sub: count };
   }
   if (viewer.place === 1) return { lead, sub: `${count} You're 1st.` };

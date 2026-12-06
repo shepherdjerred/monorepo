@@ -148,27 +148,30 @@ const defaults: Checks = {
   },
 };
 
+function buildEditionStatus(
+  state: MinecraftStatus["state"],
+  prior?: MinecraftStatus["java"],
+): MinecraftStatus["java"] {
+  return {
+    state,
+    ...(prior?.version === undefined
+      ? {}
+      : { version: prior.version, verifiedAt: prior.verifiedAt }),
+  };
+}
+
 export async function refreshMinecraftStatus(
   checks: Partial<Checks> = {},
   previous?: MinecraftStatus,
 ): Promise<MinecraftStatus> {
   const run = { ...defaults, ...checks };
   const checkedAt = Math.floor(Date.now() / 1000);
-  const edition = (
-    state: MinecraftStatus["state"],
-    prior?: MinecraftStatus["java"],
-  ): MinecraftStatus["java"] => ({
-    state,
-    ...(prior?.version === undefined
-      ? {}
-      : { version: prior.version, verifiedAt: prior.verifiedAt }),
-  });
   const result: MinecraftStatus = {
     schemaVersion: 3,
     state: "unavailable",
     checkedAt,
-    java: edition("unavailable", previous?.java),
-    bedrock: edition("unavailable", previous?.bedrock),
+    java: buildEditionStatus("unavailable", previous?.java),
+    bedrock: buildEditionStatus("unavailable", previous?.bedrock),
   };
   try {
     const workload = await run.replicas();

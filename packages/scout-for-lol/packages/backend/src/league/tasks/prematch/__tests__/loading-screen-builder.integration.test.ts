@@ -58,6 +58,10 @@ async function loadSpectatorPayload(path: string) {
   return RawCurrentGameInfoSchema.parse(json);
 }
 
+function laneOf(participant: { lane?: Lane | undefined }): Lane | "MISSING" {
+  return participant.lane ?? "MISSING";
+}
+
 function makeArenaParticipants(
   baseGameInfo: Awaited<ReturnType<typeof loadSpectatorPayload>>,
   teamCount: number,
@@ -125,9 +129,6 @@ describe("buildLoadingScreenData with real spectator payload", () => {
     // `lane` is optional on the participant so a sub-five custom side can omit
     // it; "MISSING" makes an absent lane fail this assertion loudly rather than
     // comparing as undefined. A full five must always carry all five lanes.
-    const laneOf = (participant: {
-      lane?: Lane | undefined;
-    }): Lane | "MISSING" => participant.lane ?? "MISSING";
     expect(blueTeam.map((p) => laneOf(p)).toSorted()).toEqual(
       expectedLanes.toSorted(),
     );

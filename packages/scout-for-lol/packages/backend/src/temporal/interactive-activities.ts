@@ -5,7 +5,7 @@ import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   ExploreActiveRunSchema,
-  ExploreRunOutcomeSchema,
+  type ExploreRunOutcomeSchema,
   ExploreTraceEntrySchema,
   ReportAiEditRequestSchema,
   ReportAiStreamEventSchema,
@@ -341,7 +341,7 @@ async function runExploreActivity(
       select: { partialOutput: true },
     });
     return mapExploreOutcome(
-      ExploreRunOutcomeSchema.parse(outcome),
+      outcome,
       (persisted.partialOutput?.length ?? 0) > 0,
     );
   } finally {

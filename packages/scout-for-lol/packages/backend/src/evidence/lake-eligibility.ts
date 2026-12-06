@@ -46,10 +46,10 @@ async function restrictRelation(
     (row) => z.object({ match_id: RiotMatchIdSchema }).parse(row).match_id,
   );
   const eligible = await selectEligible(ids);
-  if (eligible.length === 0) await session.run(`DELETE FROM ${table}`);
-  else
-    await session.run(
-      `DELETE FROM ${table} WHERE match_id NOT IN (SELECT unnest(?))`,
-      [session.list([...eligible])],
-    );
+  await (eligible.length === 0
+    ? session.run(`DELETE FROM ${table}`)
+    : session.run(
+        `DELETE FROM ${table} WHERE match_id NOT IN (SELECT unnest(?))`,
+        [session.list([...eligible])],
+      ));
 }

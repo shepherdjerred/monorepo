@@ -332,11 +332,9 @@ function createLakeActivities(): ScoutTemporalActivityGroups["lake"] {
             Context.current().heartbeat({ kind: input.kind, ...progress });
           },
         };
-        if (input.kind === "fold") {
-          await runReportLakeFold(options);
-        } else {
-          await runReportLakeRebuild(options);
-        }
+        await (input.kind === "fold"
+          ? runReportLakeFold(options)
+          : runReportLakeRebuild(options));
       });
       Context.current().heartbeat({ kind: input.kind, phase: "complete" });
     },

@@ -242,6 +242,7 @@
       "ignoreDependencies": [
         "@eslint/js",
         "@typescript-eslint/utils",
+        "eslint",
         "typescript-eslint",
         "@iconify-json/mdi",
         "@resvg/resvg-js"

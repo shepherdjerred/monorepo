@@ -11,7 +11,6 @@ import { getRankByPuuid } from "#src/league/model/rank.ts";
 import {
   DareActivationSnapshotSchema,
   DareSqlCompilationSchema,
-  RegionSchema,
   rankForQueue,
   rankToLeaguePoints,
   type DareActivationSnapshot,
@@ -121,10 +120,7 @@ async function rankSnapshot(
     }
     const ranked: { rank: Rank; puuid: LeaguePuuid }[] = [];
     for (const account of targetAccounts) {
-      const result = await dependencies.getRank(
-        account.puuid,
-        RegionSchema.parse(account.region),
-      );
+      const result = await dependencies.getRank(account.puuid, account.region);
       if (result.status === "error") {
         throw new TransientActivationError(
           `Riot rank lookup failed for ${target.key}.`,

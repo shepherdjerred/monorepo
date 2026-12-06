@@ -15,7 +15,8 @@
     "dist",
     "playwright-report",
     "test-results",
-    "eslint.config.ts",
+    "oxlint.config.ts",
+    "eslint.config.astro.ts",
     "astro.config.ts"
   ]
 }

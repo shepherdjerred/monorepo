@@ -171,7 +171,7 @@ describe("NdjsonFileWriter", () => {
 function quilErrorMessage(error: unknown): string {
   expect(error).toBeInstanceOf(Error);
   if (!(error instanceof Error)) {
-    throw new Error("expected the write failure to be an Error");
+    throw new TypeError("expected the write failure to be an Error");
   }
   return error.message;
 }

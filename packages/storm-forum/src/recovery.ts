@@ -121,8 +121,9 @@ export async function recoverForumRelease(): Promise<void> {
       },
     );
   }
-  if (action === "inspect") await inspectForumJournal(journal);
-  else await repairForumJournal(file, journal);
+  await (action === "inspect"
+    ? inspectForumJournal(journal)
+    : repairForumJournal(file, journal));
   let safe = true;
   try {
     forumResumeStep(journal);

@@ -94,7 +94,7 @@ export function normalizeBrowserChampionKey(value: string | number): string {
       decoded = decodeURIComponent(value);
     } catch (error) {
       if (error instanceof URIError) {
-        throw new Error(`Unknown champion key ${value}`, { cause: error });
+        throw new TypeError(`Unknown champion key ${value}`, { cause: error });
       }
       throw error;
     }

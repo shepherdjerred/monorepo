@@ -703,6 +703,11 @@ describe("MatchRecoveryBatch constraints", () => {
   });
 });
 
+/** A fresh, valid request key per row: the key is the primary key now. */
+function withKey(values: Record<string, string>): Record<string, string> {
+  return { ...values, requestId: `'${crypto.randomUUID()}'` };
+}
+
 describe("ScoutWorkflowStart constraints", () => {
   const valid: Record<string, string> = {
     requestId: "'6f1e7f1a-2b3c-4d5e-8f90-0123456789ab'",
@@ -713,10 +718,6 @@ describe("ScoutWorkflowStart constraints", () => {
     requestedAt: NOW,
     updatedAt: NOW,
   };
-  /** A fresh, valid request key per row: the key is the primary key now. */
-  function withKey(values: Record<string, string>): Record<string, string> {
-    return { ...values, requestId: `'${crypto.randomUUID()}'` };
-  }
 
   test("accepts a valid row", async () => {
     await prisma.$executeRawUnsafe(insertSql("ScoutWorkflowStart", valid));

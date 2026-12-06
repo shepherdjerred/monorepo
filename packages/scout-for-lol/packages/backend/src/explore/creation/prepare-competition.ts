@@ -89,12 +89,11 @@ export async function prepareCompetitionCreation(
 
   const dates = WebCompetitionDatesSchema.parse(parsed.dates);
   const write: CompetitionWrite = { ...parsed, dates };
-  try {
-    CompetitionDatesSchema.parse(dates);
-  } catch (error) {
+  const validatedDates = CompetitionDatesSchema.safeParse(dates);
+  if (!validatedDates.success) {
     return creationRefusal(
       "invalid",
-      `Those competition dates are not usable: ${failureMessage(error)}. Ask the user for a window that starts before it ends and runs at most 90 days.`,
+      `Those competition dates are not usable: ${failureMessage(validatedDates.error)}. Ask the user for a window that starts before it ends and runs at most 90 days.`,
     );
   }
   try {

@@ -16,9 +16,9 @@ switch (command) {
     break;
   }
   case "release": {
-    if ((Bun.env["FORUM_RECOVERY_INTENT_ID"] ?? "").length > 0)
-      await recoverForumRelease();
-    else await releaseForum(StageSchema.parse(Bun.env["STORM_FORUM_STAGE"]));
+    await ((Bun.env["FORUM_RECOVERY_INTENT_ID"] ?? "").length > 0
+      ? recoverForumRelease()
+      : releaseForum(StageSchema.parse(Bun.env["STORM_FORUM_STAGE"])));
 
     break;
   }

@@ -5,7 +5,6 @@ import {
   DiscordGuildIdSchema,
   LeaguePuuidSchema,
   RawClashTournamentPhaseSchema,
-  RegionSchema,
   type LeaguePuuid,
   type PlatformRoute,
   type RawClashTeam,
@@ -110,7 +109,7 @@ export async function replaceRegistrationsForAccount(input: {
   fetchedAt: Date;
 }): Promise<void> {
   const puuid = LeaguePuuidSchema.parse(input.puuid);
-  const region = RegionSchema.parse(input.region);
+  const region = input.region;
   const keepTournamentIds = input.registrations.map(
     (registration) => registration.tournamentId,
   );

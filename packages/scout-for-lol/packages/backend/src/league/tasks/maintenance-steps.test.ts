@@ -66,7 +66,7 @@ describe("runMaintenanceSteps", () => {
     ]);
     expect(thrown).toBeInstanceOf(AggregateError);
     if (!(thrown instanceof AggregateError)) {
-      throw new Error("expected an AggregateError");
+      throw new TypeError("expected an AggregateError");
     }
     expect(thrown.errors).toEqual([first, second]);
     expect(thrown.message).toBe("2 post-match maintenance steps failed");

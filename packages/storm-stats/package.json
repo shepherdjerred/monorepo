@@ -16,7 +16,7 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "bunx eslint --cache . --max-warnings=0"
+    "lint": "oxlint-run . --max-warnings=0"
   },
   "dependencies": {
     "@shepherdjerred/config": "workspace:*",
@@ -31,7 +31,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@shepherdjerred/storm-theme": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/react": "^19.3.0",
@@ -39,7 +39,6 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-istanbul": "5.1.2",
-    "eslint": "^10.7.0",
     "typescript": "^6.0.3",
     "vite": "^8.0.11",
     "vitest": "5.1.2"

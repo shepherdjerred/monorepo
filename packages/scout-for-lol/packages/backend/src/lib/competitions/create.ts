@@ -230,21 +230,19 @@ export async function createCompetitionForActor(
     analysisTimezone: input.analysisTimezone,
     scheduledUpdates: input.scheduledUpdates,
   });
-  if (input.visibility === "SERVER_WIDE") {
-    await bulkEnrollTrackedPlayers({
-      prisma: db,
-      competitionId: competition.id,
-      guildId,
-    });
-  } else {
-    await enrollInitialPlayers({
-      prisma: db,
-      competitionId: competition.id,
-      guildId,
-      playerIds: input.initialPlayerIds,
-      maxParticipants: input.maxParticipants,
-    });
-  }
+  await (input.visibility === "SERVER_WIDE"
+    ? bulkEnrollTrackedPlayers({
+        prisma: db,
+        competitionId: competition.id,
+        guildId,
+      })
+    : enrollInitialPlayers({
+        prisma: db,
+        competitionId: competition.id,
+        guildId,
+        playerIds: input.initialPlayerIds,
+        maxParticipants: input.maxParticipants,
+      }));
   return { kind: "created", competition };
 }
 

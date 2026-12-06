@@ -222,9 +222,5 @@ export async function riotHistoryAnchorAllowed(
   const admission = await prisma.matchEvidenceAdmission.findUnique({
     where: { riotMatchId: matchId },
   });
-  return (
-    admission !== null &&
-    admission.policy === "FULL" &&
-    admission.riotHistoryListed
-  );
+  return admission?.policy === "FULL" && admission.riotHistoryListed;
 }

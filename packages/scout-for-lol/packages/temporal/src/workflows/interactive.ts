@@ -15,7 +15,8 @@ import { setWorkflowPhase } from "#src/workflow-ui-interceptor.ts";
 export async function scoutInteractiveRunWorkflow(
   rawInput: ScoutInteractiveRunInput,
 ): Promise<InteractiveOutcome> {
-  const input = ScoutInteractiveRunInputSchema.parse(rawInput);
+  const raw: unknown = rawInput;
+  const input = ScoutInteractiveRunInputSchema.parse(raw);
   const activities = interactiveActivities(input.stage);
   let stopRequested = false;
   let cancelActivity: (() => void) | undefined;

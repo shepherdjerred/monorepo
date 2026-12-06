@@ -22,6 +22,16 @@ export type PrivateImageRequest =
  * send now (wrong method, signed out, malformed id) or the signed-in user and
  * the requested id, for the route to look up and serve.
  */
+function respondPrivateImage(
+  body: string,
+  status: number,
+): PrivateImageRequest {
+  return {
+    kind: "response",
+    response: new Response(body, { status, headers: PRIVATE_IMAGE_HEADERS }),
+  };
+}
+
 export async function authorizePrivateImageRequest(
   request: Request,
   url: URL,
@@ -29,16 +39,13 @@ export async function authorizePrivateImageRequest(
 ): Promise<PrivateImageRequest | null> {
   const match = path.exec(url.pathname);
   if (match === null) return null;
-  const respond = (body: string, status: number): PrivateImageRequest => ({
-    kind: "response",
-    response: new Response(body, { status, headers: PRIVATE_IMAGE_HEADERS }),
-  });
-  if (request.method !== "GET") return respond("Method not allowed", 405);
+  if (request.method !== "GET")
+    return respondPrivateImage("Method not allowed", 405);
   const ctx = await createContext(request);
   if (ctx.user === null || ctx.webSession === null)
-    return respond("Sign in required", 401);
+    return respondPrivateImage("Sign in required", 401);
   const id = z.uuid().safeParse(match[1]);
   return id.success
     ? { kind: "authorized", user: ctx.user, id: id.data }
-    : respond("Not found", 404);
+    : respondPrivateImage("Not found", 404);
 }

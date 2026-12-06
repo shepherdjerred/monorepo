@@ -27,11 +27,9 @@ async function reportFailure(interaction: Interaction): Promise<void> {
   const content =
     "Something went wrong running that command. It's been logged.";
   try {
-    if (interaction.deferred || interaction.replied) {
-      await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
-    } else {
-      await interaction.reply({ content, flags: MessageFlags.Ephemeral });
-    }
+    await (interaction.deferred || interaction.replied
+      ? interaction.followUp({ content, flags: MessageFlags.Ephemeral })
+      : interaction.reply({ content, flags: MessageFlags.Ephemeral }));
   } catch (error) {
     // The interaction token can expire (3s to acknowledge, 15min to follow
     // up). Nothing further to do; the original error is already captured.

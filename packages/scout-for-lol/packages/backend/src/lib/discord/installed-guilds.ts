@@ -93,7 +93,7 @@ async function hasLiveInstallRow(
     where: { serverId: guildId },
     select: { removedAt: true },
   });
-  return install !== null && install.removedAt === null;
+  return install?.removedAt === null;
 }
 
 /**

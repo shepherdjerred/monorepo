@@ -194,7 +194,8 @@ function nextHistoryInput(
 export async function scoutIngestionReconciliationWorkflow(
   rawInput: ScoutIngestionReconciliationInput,
 ): Promise<ScoutWorkflowStatus> {
-  const input = ScoutIngestionReconciliationInputSchema.parse(rawInput);
+  const raw: unknown = rawInput;
+  const input = ScoutIngestionReconciliationInputSchema.parse(raw);
   setWorkflowPhase("**Phase:** reconciling ingestion state");
   const reconciliation = await backgroundActivities(
     input.stage,
@@ -324,7 +325,8 @@ type DetachedWork = {
 export async function scoutBackgroundJobWorkflow(
   rawInput: ScoutBackgroundJobInput,
 ): Promise<ScoutWorkflowStatus> {
-  const input = ScoutBackgroundJobInputSchema.parse(rawInput);
+  const raw: unknown = rawInput;
+  const input = ScoutBackgroundJobInputSchema.parse(raw);
   setWorkflowPhase("**Phase:** running background work");
   await backgroundActivities(input.stage).runBackgroundJob(input);
   return "completed";
@@ -333,7 +335,8 @@ export async function scoutBackgroundJobWorkflow(
 export async function scoutDetachedWorkWorkflow(
   rawInput: ScoutDetachedWorkInput,
 ): Promise<ScoutWorkflowStatus> {
-  const input = ScoutDetachedWorkInputSchema.parse(rawInput);
+  const raw: unknown = rawInput;
+  const input = ScoutDetachedWorkInputSchema.parse(raw);
   setWorkflowPhase("**Phase:** running detached work");
   await backgroundActivities(input.stage).runDetachedBackgroundWork(input);
   return "completed";

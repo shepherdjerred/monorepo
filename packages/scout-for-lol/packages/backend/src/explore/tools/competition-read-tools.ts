@@ -3,7 +3,6 @@ import { tool } from "ai";
 import { z } from "zod";
 import {
   CompetitionIdSchema,
-  CompetitionStatusSchema,
   DiscordGuildIdSchema,
   getCompetitionStatus,
   type CompetitionWithCriteria,
@@ -51,7 +50,7 @@ function competitionSummary(
     server,
     title: competition.title,
     description: competition.description,
-    status: CompetitionStatusSchema.parse(getCompetitionStatus(competition)),
+    status: getCompetitionStatus(competition),
     scoring: competition.criteria.type,
     startDate: competition.startDate?.toISOString() ?? null,
     endDate: competition.endDate?.toISOString() ?? null,

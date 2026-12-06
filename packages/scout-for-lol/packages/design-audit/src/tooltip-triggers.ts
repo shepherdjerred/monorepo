@@ -61,11 +61,7 @@ export async function assertTooltipTriggers(page: Page): Promise<void> {
     expect(name, `${fact} names its tooltip`).not.toBeNull();
     await trigger.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
-    if (isPhone(page)) {
-      await trigger.tap();
-    } else {
-      await trigger.hover();
-    }
+    await (isPhone(page) ? trigger.tap() : trigger.hover());
     const dialog = page.getByRole("dialog", { name: name ?? "", exact: true });
     await expect(
       dialog,
