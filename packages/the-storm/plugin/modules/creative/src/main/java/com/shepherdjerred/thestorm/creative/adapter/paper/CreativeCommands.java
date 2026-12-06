@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.creative.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import io.papermc.paper.command.brigadier.Commands;
+import java.util.List;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -29,7 +30,10 @@ public final class CreativeCommands {
                     .requires(source -> source.getSender() instanceof Player)
                     .executes(command -> sessions.leave((Player) command.getSource().getSender())));
     plots.attach(root);
-    commands.register(root.build(), "Enter, leave, or claim a creative plot");
+    commands.register(
+        root.build(),
+        "Enter, leave, or claim a creative plot",
+        List.of("plots", "plotme", "p", "p2"));
   }
 
   private int enter(CommandSender sender) {

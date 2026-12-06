@@ -30,11 +30,15 @@ final class StaffIp {
   }
 
   void register() {
-    tools.add("banip <address|online-player> <reason>", request -> gated(request, false));
+    tools.add(
+        "banip <address|online-player> <reason>",
+        List.of("ipban"),
+        request -> gated(request, false));
     tools.add(
         "tempbanip <address|online-player> <duration> <reason>", request -> gated(request, true));
     tools.add(
         "unbanip <address>",
+        List.of("pardonip"),
         request -> {
           var address =
               ForwardedClients.publicAddress(request.word(0))

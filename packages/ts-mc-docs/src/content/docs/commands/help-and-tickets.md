@@ -3,15 +3,15 @@ title: Help and tickets commands
 description: Find help and contact staff in game.
 ---
 
-| Command                                            | Action                                                                                        |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `/help [command]`                                  | Show help or look up a command.                                                               |
-| `/guide`, `/rules`                                 | Open the welcome guide or read the rules.                                                     |
-| `/crier`, `/crier digest`                          | Hear main-world weather and history, or today's activity digest. Use these in the main world. |
-| `/ticket <what happened>`                          | Create a ticket for staff.                                                                    |
-| `/ticket`                                          | Show ticket command help.                                                                     |
-| `/ticket view <id>`, `/ticket comment <id> <text>` | View or add a comment to your ticket.                                                         |
-| `/tickets`                                         | View your tickets and in-game options.                                                        |
+| Command                                                       | Action                                                                                        |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `/help [command]`                                             | Show help or look up a command.                                                               |
+| `/guide` (`/tutorial`, `/gettingstarted`), `/rules` (`/rule`) | Open the welcome guide or read the rules.                                                     |
+| `/crier`, `/crier digest`                                     | Hear main-world weather and history, or today's activity digest. Use these in the main world. |
+| `/ticket <what happened>` (`/report`, `/modreq`, `/helpop`)   | Create a ticket for staff.                                                                    |
+| `/ticket`                                                     | Show ticket command help.                                                                     |
+| `/ticket view <id>`, `/ticket comment <id> <text>`            | View or add a comment to your ticket.                                                         |
+| `/tickets`                                                    | View your tickets and in-game options.                                                        |
 
 <div><storm-media data-manifest="/media/help-mail/media.json"><figure><img alt="Use /help followed by a command to see its syntax." src="/media/help-mail/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Use /help followed by a command to see its syntax.</figcaption></figure></storm-media></div>
 <p><a href="/media/help-mail/annotated.webp" download>Download annotated image</a></p>

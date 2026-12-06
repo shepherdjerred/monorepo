@@ -61,6 +61,14 @@ final class Stats {
                 .executes(ctx -> RwfCommands.asPlayer(ctx, this::own))
                 .then(
                     Commands.argument("player", StringArgumentType.word())
+                        .suggests((ctx, builder) -> {
+                          var prefix = builder.getRemainingLowerCase();
+                          ctx.getSource().getSender().getServer().getOnlinePlayers().stream()
+                              .map(Player::getName)
+                              .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
+                              .forEach(builder::suggest);
+                          return builder.buildFuture();
+                        })
                         .executes(ctx -> {
                           of(
                               ctx.getSource().getSender(),

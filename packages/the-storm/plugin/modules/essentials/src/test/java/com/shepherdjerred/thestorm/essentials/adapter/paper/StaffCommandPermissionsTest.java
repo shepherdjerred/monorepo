@@ -5,11 +5,27 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.Proxy;
 import java.util.Set;
+import org.bukkit.GameMode;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
 final class StaffCommandPermissionsTest {
+  @Test
+  void gameModeShorthandsParseClassicEssentialsInputs() {
+    assertThat(StaffAdministration.parseGameMode("0")).isEqualTo(GameMode.SURVIVAL);
+    assertThat(StaffAdministration.parseGameMode("s")).isEqualTo(GameMode.SURVIVAL);
+    assertThat(StaffAdministration.parseGameMode("survival")).isEqualTo(GameMode.SURVIVAL);
+    assertThat(StaffAdministration.parseGameMode("1")).isEqualTo(GameMode.CREATIVE);
+    assertThat(StaffAdministration.parseGameMode("c")).isEqualTo(GameMode.CREATIVE);
+    assertThat(StaffAdministration.parseGameMode("2")).isEqualTo(GameMode.ADVENTURE);
+    assertThat(StaffAdministration.parseGameMode("a")).isEqualTo(GameMode.ADVENTURE);
+    assertThat(StaffAdministration.parseGameMode("3")).isEqualTo(GameMode.SPECTATOR);
+    assertThat(StaffAdministration.parseGameMode("sp")).isEqualTo(GameMode.SPECTATOR);
+    assertThatThrownBy(() -> StaffAdministration.parseGameMode("bogus"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   @Test
   void changingAnotherPlayersJailStateRequiresTheCommandSpecificOthersPermission() {
     var actor = sender(Set.of("thestorm.essentials.jail"));

@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import io.papermc.paper.command.brigadier.Commands;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -69,7 +70,8 @@ public final class IdentityCommands implements Listener {
                       return 1;
                     }))
             .build(),
-        "Set your plain-text nickname: /nick <name|off>");
+        "Set your plain-text nickname: /nick <name|off>",
+        List.of("nickname"));
     registerToggle(commands, "msgtoggle", Identity::toggleMessages, ManagedGameplay.IDENTITY);
     registerToggle(commands, "rtoggle", Identity::toggleReplies, ManagedGameplay.IDENTITY);
     registerToggle(commands, "socialspy", Identity::toggleSpy, ManagedGameplay.STAFF);
@@ -89,7 +91,8 @@ public final class IdentityCommands implements Listener {
                       return 1;
                     }))
             .build(),
-        "Find the real username behind a nickname");
+        "Find the real username behind a nickname",
+        List.of("rn"));
   }
 
   private void realName(Player sender, String name) {

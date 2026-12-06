@@ -81,7 +81,11 @@ final class RenderingTest {
   void channelCommandsAreDistinct() {
     assertThat(Arrays.stream(ChannelKey.values()).map(ChatCommands::label))
         .containsExactly("g", "war", "sc", "tc", "t", "dead");
+    assertThat(ChatCommands.labels(ChannelKey.GLOBAL)).containsExactly("g", "global");
     assertThat(ChatCommands.labels(ChannelKey.WAR)).containsExactly("war", "wc");
+    assertThat(ChatCommands.labels(ChannelKey.STAFF))
+        .containsExactly("sc", "staffchat", "ac", "adminchat");
+    assertThat(ChatCommands.labels(ChannelKey.TOWN)).containsExactly("tc", "townchat");
   }
 
   @Test
@@ -99,7 +103,8 @@ final class RenderingTest {
     var channelLabels =
         Arrays.stream(ChannelKey.values()).flatMap(key -> ChatCommands.labels(key).stream());
 
-    assertThat(PrivateCommands.MESSAGE_LABELS).containsExactly("msg", "tell", "whisper", "w");
+    assertThat(PrivateCommands.MESSAGE_LABELS)
+        .containsExactly("msg", "tell", "whisper", "w", "m", "pm", "dm", "message");
     assertThat(channelLabels).doesNotContainAnyElementsOf(PrivateCommands.MESSAGE_LABELS);
   }
 

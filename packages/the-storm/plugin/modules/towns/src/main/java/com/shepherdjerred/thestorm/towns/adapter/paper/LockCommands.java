@@ -84,16 +84,52 @@ final class LockCommands {
   }
 
   void register(Commands commands) {
-    commands.register(lockCommand(), "Locks the container you look at, or manages its lock");
+    commands.register(
+        lockCommand(), "Locks the container you look at, or manages its lock", List.of("lwc"));
     commands.register(
         Commands.literal("unlock").executes(context -> onTarget(context, this::unlock)).build(),
-        "Removes your lock from the container you look at");
+        "Removes your lock from the container you look at",
+        List.of("cunlock"));
     commands.register(
         Commands.literal("cprivate")
             .executes(context ->
                 onTarget(context, (player, block) -> typed(player, block, LockType.PRIVATE, "")))
             .build(),
         "Locks the container you look at as private");
+    commands.register(
+        Commands.literal("cpublic")
+            .executes(context ->
+                onTarget(context, (player, block) -> typed(player, block, LockType.PUBLIC, "")))
+            .build(),
+        "Locks the container you look at as public");
+    commands.register(
+        Commands.literal("cdonation")
+            .executes(context ->
+                onTarget(context, (player, block) -> typed(player, block, LockType.DONATION, "")))
+            .build(),
+        "Locks the container you look at as a donation box");
+    commands.register(
+        Commands.literal("cpassword")
+            .then(
+                Commands.argument("password", word())
+                    .executes(context ->
+                        onTarget(
+                            context,
+                            (player, block) ->
+                                typed(
+                                    player,
+                                    block,
+                                    LockType.PASSWORD,
+                                    getString(context, "password")))))
+            .build(),
+        "Locks the container you look at with a password");
+    commands.register(
+        Commands.literal("cpersist")
+            .executes(context ->
+                TownCommands.asPlayer(
+                    context, player -> toggleMode(player, LockModes.Mode.PERSIST)))
+            .build(),
+        "Toggles lock persist mode");
     commands.register(
         Commands.literal("cinfo").executes(context -> onTarget(context, this::info)).build(),
         "Shows the lock on the container you look at");
@@ -231,6 +267,7 @@ final class LockCommands {
             Commands.literal("find")
                 .then(
                     Commands.argument(PLAYER, word())
+                        .suggests(TownCommands::suggestOnline)
                         .executes(context ->
                             TownCommands.asPlayer(
                                 context, player -> find(player, getString(context, PLAYER))))))
@@ -238,6 +275,7 @@ final class LockCommands {
             Commands.literal("purge")
                 .then(
                     Commands.argument(PLAYER, word())
+                        .suggests(TownCommands::suggestOnline)
                         .executes(context ->
                             TownCommands.asPlayer(
                                 context, player -> askPurge(player, getString(context, PLAYER))))))
@@ -245,6 +283,7 @@ final class LockCommands {
             Commands.literal("owner")
                 .then(
                     Commands.argument(PLAYER, word())
+                        .suggests(TownCommands::suggestOnline)
                         .executes(context ->
                             onTarget(
                                 context,
