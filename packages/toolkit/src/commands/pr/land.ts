@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { GitHubRateLimitError } from "@shepherdjerred/code-review/github-request";
 import { GitHubClient, resolvePrNumber } from "#lib/ci/github.ts";
-import { RESUME_SPREAD_MS } from "#lib/ci/github/budget.ts";
-import { sleep } from "#lib/ci/wait/sleep.ts";
 import { githubToken } from "#lib/ci/process.ts";
 import { loadWoodpeckerConfig } from "#lib/woodpecker/ci.ts";
 import { CiObserver } from "#lib/ci/observer.ts";
-import { EXIT_CODES, type Snapshot, type Verdict } from "#lib/ci/readiness.ts";
+import {
+  EXIT_CODES,
+  type MainPolicy,
+  type Snapshot,
+  type Verdict,
+} from "#lib/ci/readiness.ts";
 import { timeoutResult, type WaitResult } from "#lib/ci/wait/wait.ts";
 import {
   formatResult,
@@ -22,11 +25,50 @@ import {
 import { waitForPr, withCancellation } from "#commands/ci.ts";
 import {
   createLiveGitSpiceHooks,
-  formatMergeStderr,
   spawnGitSpiceMergeProcess,
   type MergePreparation,
   type MergeTarget,
 } from "./land-git-spice.ts";
+import {
+  authorizeRedMainMerge,
+  defaultCheckRedMainAuthorization,
+  defaultWaitForMainIncident,
+  handleRedMainWait,
+  resolveRedMainPolicy,
+  type CheckRedMainAuthorization,
+  type ResolvedRedMainPolicy,
+  type WaitForMainIncident,
+} from "./land-incidents.ts";
+import {
+  canRetryTransportFailure,
+  failedOutcome,
+  landed,
+  mergedOutcome,
+  normalizeMergeResult,
+  pauseBeforeRetry,
+  pauseForQuota,
+  type Attempt,
+  type LandOutcome,
+  type MergeResult,
+  type PauseForQuota,
+  type RetryState,
+} from "./land-quota.ts";
+
+export const MERGE_GRAPHQL_RESERVE = 200;
+
+export async function mergeQuota(
+  github: GitHubClient,
+  signal: AbortSignal,
+  fresh: boolean,
+): Promise<number | null> {
+  try {
+    const bucket = await github.graphqlBudget(signal, fresh ? 0 : 30_000);
+    return bucket.remaining < MERGE_GRAPHQL_RESERVE ? bucket.resetAt : null;
+  } catch (error) {
+    if (error instanceof GitHubRateLimitError) return error.resumeAt;
+    throw error;
+  }
+}
 
 export type LandOptions = {
   json: boolean;
@@ -34,9 +76,10 @@ export type LandOptions = {
   timeoutMs?: number | undefined;
   allowRedMain: boolean;
   allowStaleBase?: boolean | undefined;
+  incident?: string | undefined;
+  forceAllowRedMain?: boolean | undefined;
+  reason?: string | undefined;
 };
-export type MergeResult =
-  number | { code: number; stderr?: string | undefined };
 export type MergeBranch = (
   branch: string,
   signal: AbortSignal,
@@ -70,10 +113,6 @@ const HeadSchema = z.object({
   head: z.object({ ref: z.string(), sha: z.string() }),
   base: z.object({ ref: z.string() }).optional(),
 });
-function landed(result: WaitResult, verdict: Verdict): WaitResult {
-  return { ...result, verdict };
-}
-export const MERGE_GRAPHQL_RESERVE = 200;
 
 export type LandDependencies = {
   wait: typeof waitForPr;
@@ -83,12 +122,10 @@ export type LandDependencies = {
     | ((target: MergeTarget, signal: AbortSignal) => Promise<MergePreparation>)
     | undefined;
   quota?: (signal: AbortSignal, fresh: boolean) => Promise<number | null>;
-  pause?: (
-    resumeAt: number,
-    signal: AbortSignal,
-    deadline: number | null,
-  ) => Promise<void>;
+  pause?: PauseForQuota;
   staleBase?: StaleBaseEvaluator | undefined;
+  waitForMainIncident?: WaitForMainIncident | undefined;
+  checkRedMainAuthorization?: CheckRedMainAuthorization | undefined;
   stateDir?: string | undefined;
   secrets?: readonly string[] | undefined;
 };
@@ -99,49 +136,6 @@ export type LandRequest = {
   signal: AbortSignal;
 };
 
-export async function mergeQuota(
-  github: GitHubClient,
-  signal: AbortSignal,
-  fresh: boolean,
-): Promise<number | null> {
-  try {
-    const bucket = await github.graphqlBudget(signal, fresh ? 0 : 30_000);
-    return bucket.remaining < MERGE_GRAPHQL_RESERVE ? bucket.resetAt : null;
-  } catch (error) {
-    if (error instanceof GitHubRateLimitError) return error.resumeAt;
-    throw error;
-  }
-}
-
-async function pauseForQuota(
-  resumeAt: number,
-  signal: AbortSignal,
-  deadline: number | null,
-): Promise<void> {
-  const spread = resumeAt + Math.floor(Math.random() * RESUME_SPREAD_MS);
-  const at = deadline === null ? spread : Math.min(spread, deadline);
-  console.error(
-    `GitHub GraphQL budget cannot cover a merge; resuming at ${new Date(at).toISOString()} and re-checking readiness. This does not mean CI failed.`,
-  );
-  await sleep(Math.max(0, at - Date.now()), signal);
-}
-
-const GIT_SPICE_TRANSPORT_ERROR =
-  /connection reset by peer|ECONNRESET|ETIMEDOUT|TLS handshake timeout|unexpected EOF/iu;
-const MAX_MERGE_TRANSPORT_RETRIES = 2;
-
-type LandOutcome = { result: WaitResult; mergeCommitSha: string | null };
-
-type Attempt =
-  | { done: LandOutcome }
-  | { retryAt: number; kind: "budget" | "refused"; otherwise: LandOutcome }
-  | {
-      retryDelayMs: number;
-      kind: "transport";
-      attemptNumber: number;
-      otherwise: LandOutcome;
-    };
-
 type LandContext = {
   number: number;
   observer: CiObserver;
@@ -149,92 +143,12 @@ type LandContext = {
   dependencies: LandDependencies;
   quota: NonNullable<LandDependencies["quota"]>;
   staleBase: NonNullable<LandDependencies["staleBase"]>;
+  checkRedMainAuthorization: CheckRedMainAuthorization;
+  redMainPolicy: ResolvedRedMainPolicy;
   allowStaleBase: boolean;
   deadline: number | null;
   started: number;
 };
-
-type RetryState = {
-  quotaRetried: boolean;
-  transportRetries: number;
-};
-
-function normalizeMergeResult(outcome: MergeResult): {
-  code: number;
-  stderr: string;
-} {
-  return typeof outcome === "number"
-    ? { code: outcome, stderr: "" }
-    : { code: outcome.code, stderr: outcome.stderr ?? "" };
-}
-
-function mergedOutcome(
-  number: number,
-  result: WaitResult,
-  mergeCommitSha: string | null | undefined,
-  exitCode = 0,
-): LandOutcome {
-  const postMergeWarning =
-    exitCode === 0
-      ? null
-      : `git-spice branch merge exited ${String(exitCode)} during post-merge local trunk sync after GitHub merged PR #${String(number)}.`;
-  if (postMergeWarning !== null) console.error(postMergeWarning);
-  return {
-    result: landed(result, {
-      outcome: "merged",
-      reasons: [
-        `Merged PR #${String(number)} as ${mergeCommitSha ?? "an unknown commit"}.`,
-        ...(postMergeWarning === null ? [] : [postMergeWarning]),
-      ],
-      commands:
-        mergeCommitSha === undefined || mergeCommitSha === null
-          ? []
-          : [`toolkit ci wait --main --head ${mergeCommitSha}`],
-    }),
-    mergeCommitSha: mergeCommitSha ?? null,
-  };
-}
-
-function failedOutcome(
-  number: number,
-  result: WaitResult,
-  code: number,
-  stderr = "",
-): LandOutcome {
-  const detail = formatMergeStderr(stderr);
-  return {
-    result: landed(result, {
-      outcome: "merge_failed",
-      reasons: [
-        `Toolkit reported PR #${String(number)} ready, but git-spice branch merge exited ${String(code)} and the PR is not merged. Its output is above on stderr.`,
-        ...(detail === null ? [] : [detail]),
-      ],
-      commands: [
-        `toolkit pr health ${String(number)}`,
-        `toolkit pr land ${String(number)}`,
-      ],
-    }),
-    mergeCommitSha: null,
-  };
-}
-
-function canRetryTransportFailure(options: {
-  code: number;
-  stderr: string;
-  after: { merged: boolean; state: string; head: { sha: string } };
-  expectedHeadSha: string;
-  transportRetries: number;
-}): boolean {
-  const { code, stderr, after, expectedHeadSha, transportRetries } = options;
-  return (
-    code !== 0 &&
-    !after.merged &&
-    after.state === "open" &&
-    after.head.sha === expectedHeadSha &&
-    transportRetries < MAX_MERGE_TRANSPORT_RETRIES &&
-    GIT_SPICE_TRANSPORT_ERROR.test(stderr)
-  );
-}
 
 async function evaluatePreMergeBlocker(
   context: LandContext,
@@ -252,12 +166,28 @@ async function evaluatePreMergeBlocker(
     };
     return { done: { result: landed(result, verdict), mergeCommitSha: null } };
   }
+  const redMainCheck = await authorizeRedMainMerge({
+    prNumber: number,
+    policy: context.redMainPolicy,
+    ready,
+    check: context.checkRedMainAuthorization,
+    signal,
+  });
+  if (redMainCheck.blocker !== null) {
+    return {
+      done: {
+        result: landed(result, redMainCheck.blocker),
+        mergeCommitSha: null,
+      },
+    };
+  }
   const staleVerdict = await gateSnapshotStaleBase({
     pr: number,
     ready,
     evaluate: context.staleBase,
     allowStaleBase: context.allowStaleBase,
     signal,
+    receiptContext: redMainCheck.receiptContext,
     secrets: dependencies.secrets,
     stateDir: dependencies.stateDir,
   });
@@ -360,73 +290,98 @@ async function attemptMerge(
     : { retryAt: refused, kind: "refused", otherwise: failed };
 }
 
-async function pauseBeforeRetry(
-  context: LandContext,
-  attempt: Exclude<Attempt, { done: LandOutcome }>,
-  retryState: RetryState,
-  pause: NonNullable<LandDependencies["pause"]>,
-): Promise<boolean> {
-  const { number, deadline, signal } = context;
-  if (attempt.kind === "transport") {
-    retryState.transportRetries = attempt.attemptNumber;
-    if (deadline !== null && Date.now() >= deadline) return false;
-    console.error(
-      `git-spice branch merge hit a transient GitHub transport error on PR #${String(number)} (retry ${String(attempt.attemptNumber)}/${String(MAX_MERGE_TRANSPORT_RETRIES)}); re-checking readiness before retrying.`,
-    );
-    const waitMs =
-      deadline === null
-        ? attempt.retryDelayMs
-        : Math.max(0, Math.min(attempt.retryDelayMs, deadline - Date.now()));
-    await sleep(waitMs, signal);
-    return deadline === null || Date.now() < deadline;
-  }
-  if (attempt.kind === "refused") retryState.quotaRetried = true;
-  return pauseWithin(attempt.retryAt, deadline, signal, pause);
-}
-
-export async function landPr(
+function buildLandContext(
   { number, observer, signal }: LandRequest,
   options: LandOptions,
   dependencies: LandDependencies,
-): Promise<LandOutcome> {
+): LandContext {
   const started = Date.now();
-  const deadline =
-    options.timeoutMs === undefined ? null : started + options.timeoutMs;
-  const quota =
-    dependencies.quota ??
-    ((read, fresh) => mergeQuota(observer.github, read, fresh));
-  const staleBase =
-    dependencies.staleBase ??
-    defaultStaleBaseEvaluator(observer.github, number);
-  const context: LandContext = {
+  return {
     number,
     observer,
     signal,
     dependencies,
-    quota,
-    staleBase,
+    quota:
+      dependencies.quota ??
+      ((read, fresh) => mergeQuota(observer.github, read, fresh)),
+    staleBase:
+      dependencies.staleBase ??
+      defaultStaleBaseEvaluator(observer.github, number),
+    checkRedMainAuthorization:
+      dependencies.checkRedMainAuthorization ??
+      defaultCheckRedMainAuthorization,
+    redMainPolicy: resolveRedMainPolicy(options),
     allowStaleBase: options.allowStaleBase === true,
-    deadline,
+    deadline:
+      options.timeoutMs === undefined ? null : started + options.timeoutMs,
     started,
   };
+}
+
+function remainingTimeoutMs(deadline: number | null): number | undefined {
+  return deadline === null ? undefined : Math.max(0, deadline - Date.now());
+}
+
+function shouldWaitForMainIncident(
+  context: LandContext,
+  result: WaitResult,
+): boolean {
+  return (
+    result.snapshot !== null &&
+    !context.redMainPolicy.allowRedMain &&
+    result.verdict.outcome === "main_red"
+  );
+}
+
+export async function landPr(
+  request: LandRequest,
+  options: LandOptions,
+  dependencies: LandDependencies,
+): Promise<LandOutcome> {
+  const context = buildLandContext(request, options, dependencies);
   const pause = dependencies.pause ?? pauseForQuota;
-  const mainPolicy = options.allowRedMain ? "ignore" : "require";
+  const defaultMainPolicy: MainPolicy = context.redMainPolicy.allowRedMain
+    ? "ignore"
+    : "report";
+  let mainPolicy: MainPolicy = defaultMainPolicy;
   const retryState: RetryState = { quotaRetried: false, transportRetries: 0 };
-  await dependencies.preflight?.(signal);
+  await dependencies.preflight?.(context.signal);
   let head = options.head;
   for (;;) {
-    const timeoutMs =
-      deadline === null ? undefined : Math.max(0, deadline - Date.now());
     const result = await dependencies.wait(
-      number,
-      observer,
-      { head, timeoutMs, until: "first-failure", mainPolicy },
-      signal,
+      context.number,
+      context.observer,
+      {
+        head,
+        timeoutMs: remainingTimeoutMs(context.deadline),
+        until: "first-failure",
+        mainPolicy,
+      },
+      context.signal,
     );
     const ready = result.snapshot;
+    if (ready !== null && shouldWaitForMainIncident(context, result)) {
+      head = ready.pr.head.sha;
+      const followUp = await handleRedMainWait({
+        prNumber: context.number,
+        result,
+        ready,
+        deadline: context.deadline,
+        started: context.started,
+        signal: context.signal,
+        secrets: dependencies.secrets,
+        waitForMainIncident: dependencies.waitForMainIncident,
+      });
+      if (followUp.action === "stop") {
+        return { result: followUp.result, mergeCommitSha: null };
+      }
+      mainPolicy = followUp.nextMainPolicy;
+      continue;
+    }
     if (ready === null || result.verdict.outcome !== "ready") {
       return { result, mergeCommitSha: null };
     }
+    mainPolicy = defaultMainPolicy;
     head = ready.pr.head.sha;
     const attempt = await attemptMerge(context, result, ready, retryState);
     if ("done" in attempt) return attempt.done;
@@ -434,21 +389,6 @@ export async function landPr(
       return attempt.otherwise;
     }
   }
-}
-
-async function pauseWithin(
-  retryAt: number,
-  deadline: number | null,
-  signal: AbortSignal,
-  pause: NonNullable<LandDependencies["pause"]>,
-): Promise<boolean> {
-  if (deadline === null) {
-    await pause(retryAt, signal, null);
-    return true;
-  }
-  if (retryAt > deadline) return false;
-  await pause(retryAt, signal, deadline);
-  return Date.now() < deadline;
 }
 
 export async function landCommand(
@@ -474,6 +414,8 @@ export async function landCommand(
         {
           wait: waitForPr,
           merge: merger,
+          waitForMainIncident: defaultWaitForMainIncident,
+          checkRedMainAuthorization: defaultCheckRedMainAuthorization,
           secrets,
           ...(merge === undefined
             ? createLiveGitSpiceHooks(number, observer, mergeEnv)

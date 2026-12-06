@@ -37,7 +37,6 @@ const ROOT_SCRIPTS_PACKAGE = "@shepherdjerred/root-scripts";
 
 const EXACT_GLOBAL_ROOT_INPUTS = new Set([
   "package.json",
-  "bun.lock",
   "bunfig.toml",
   "turbo.json",
   ".mise.toml",
@@ -50,6 +49,7 @@ const EXACT_GLOBAL_ROOT_INPUTS = new Set([
 ]);
 
 const GLOBAL_ROOT_PREFIXES = ["patches/", "ci/", "scripts/"] as const;
+const NON_GLOBAL_ROOT_DOC_OR_TEST = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
 
 export const SYNTHESIS_WORKSPACES = new Set([
   "homelab",
@@ -220,11 +220,21 @@ function pathMatchesInput(filePath: string, input: string): boolean {
   return input.endsWith("/") ? filePath.startsWith(input) : filePath === input;
 }
 
+function isExcludedGlobalRootDocOrTest(filePath: string): boolean {
+  return (
+    (filePath.startsWith("ci/") || filePath.startsWith("scripts/")) &&
+    (NON_GLOBAL_ROOT_DOC_OR_TEST.test(filePath) ||
+      filePath.endsWith("/README.md") ||
+      filePath === "README.md")
+  );
+}
+
 export function isGlobalRootInput(filePath: string): boolean {
   return (
-    EXACT_GLOBAL_ROOT_INPUTS.has(filePath) ||
-    (!filePath.includes("/") && filePath.startsWith(".jscpd")) ||
-    GLOBAL_ROOT_PREFIXES.some((prefix) => filePath.startsWith(prefix))
+    !isExcludedGlobalRootDocOrTest(filePath) &&
+    (EXACT_GLOBAL_ROOT_INPUTS.has(filePath) ||
+      (!filePath.includes("/") && filePath.startsWith(".jscpd")) ||
+      GLOBAL_ROOT_PREFIXES.some((prefix) => filePath.startsWith(prefix)))
   );
 }
 

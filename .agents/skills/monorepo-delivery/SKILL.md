@@ -101,16 +101,13 @@ Each ready transition and push to a ready PR starts a full pipeline.
 
 - Wait exits distinguish CI failure (1), errors (2), human intervention (3),
   head changes (4), PR ready but main red (5), timeout (6), and closed/merged
-  PRs (7). `pr land` adds 0 for merged and 8 for a failed merge. A red main
-  never ends a wait early. If `main` or Delivery is red, the wait report names
-  the open incident; follow `incident-response`: `toolkit incident take` when
-  you caused it (mandatory), otherwise hold `toolkit incident wait` rather than
-  duplicating recovery, and declare it when nothing is open. Resolve with
-  authoritative CI or Delivery evidence (`delivery-recovery` for Delivery).
-  Otherwise continue your assigned work. A timeout is not CI failure.
-  A changed head requires an explicit new wait.
-  Use `--until settled` when collecting all blocking results is useful.
-  Full command and credential details live in `packages/toolkit/README.md`.
+  PRs (7). `pr land` adds 0 for merged and 8 for a failed merge. If `main` or
+  Delivery is red, follow `incident-response`: `toolkit incident take` when you
+  caused it (mandatory), otherwise hold `toolkit incident wait` rather than
+  duplicating recovery, and declare when nothing is open (`delivery-recovery`
+  for Delivery). A timeout is not CI failure; a changed head requires a new
+  wait; use `--until settled` for all blocking results. Full CLI and credential
+  details live in `packages/toolkit/README.md`.
 - Use `toolkit pr review list <PR> --json` for authors, priority, full feedback,
   and raw GitHub API commands. Do not infer CI status from GitHub Actions.
 - Verify the exact PR head; a prior build or green sibling branch is no evidence.
@@ -125,23 +122,24 @@ Each ready transition and push to a ready PR starts a full pipeline.
 
 Upload `Demo` media with `toolkit pr asset [PR] <path...> --markdown`
 (omitting `PR` infers the current branch's open PR) and embed the printed
-markdown in the PR body's `## Demo` section before marking ready. A `.cast`
-renders as an inline GIF linked to the full player; a directory with root
-`index.html` uploads as a static demo site. Every PR reaches review with a
-human-skimmable `## Demo` ("the diff is small" or "no client change" is not a
-reason to omit it; test pass counts stay in `## Verification`, alongside any
-unperformed live or production checks).
+markdown in `## Demo` before marking ready. `.cast` renders as an inline GIF
+linked to the player; a dir with root `index.html` uploads as a static demo
+site. Every PR needs a human-skimmable `## Demo` (test counts and unperformed
+live checks stay in `## Verification`).
 
-Complex work may use several commits inside this one branch. Use multiple
-git-spice stacked PRs only when each branch is independently landable and the
-requested scope permits more than one PR. Those stacks are still git-spice
-stacks.
+Complex work may use several commits in one branch; use stacked git-spice PRs
+only when each branch is independently landable and scope permits.
 
 ## Merge when authorized
 
-Do not merge a PR unless the task authorizes it. For an authorized merge, use
-`toolkit pr land <PR> --json`. It waits for exact-head readiness, then runs
-`toolkit git-spice branch merge --method squash` for you.
+Merge only when authorized via `toolkit pr land <PR> --json` (exact-head
+readiness, stale-base guard, then `toolkit git-spice branch merge --method squash`).
+On a ready PR with red `main`, `pr land` auto-joins `main-ci` incident wait
+(with auto-dispatch) and merges once `main` recovers (exiting `5` only if you
+are suspect/commander or `--allow-red-main` is denied). `--allow-red-main`
+(optional `--incident <INC-N>`) requires active `main-ci` commandership;
+emergency overrides require `--force-allow-red-main --reason <text>`. Never use
+`gh pr merge --admin` as a routine bypass (only on explicit user instruction).
 
 ## Close out
 

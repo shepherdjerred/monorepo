@@ -10,7 +10,7 @@ import { nothingOpenText, summaryLine } from "#lib/incidents/guidance.ts";
 import { holdStream } from "#lib/incidents/stream.ts";
 import { waitForIncident, type WaitResult } from "#lib/incidents/wait.ts";
 import { result, type IncidentResult } from "./format.ts";
-import type { IncidentCommandContext } from "./record.ts";
+import type { IncidentRuntime as IncidentCommandContext } from "#lib/incidents/runtime.ts";
 import {
   INCIDENT_EXIT,
   IncidentUsageError,

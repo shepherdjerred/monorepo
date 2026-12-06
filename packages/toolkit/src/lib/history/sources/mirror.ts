@@ -89,6 +89,33 @@ function unavailable(name: HistorySourceName): HistorySourceResult {
   };
 }
 
+type MirrorAccumulator = {
+  readonly documents: HistoryDocument[];
+  readonly sourceIds: string[];
+  readonly fingerprints: string[];
+  readonly warnings: string[];
+  complete: boolean;
+};
+
+function mergeRootScan(
+  spec: MirrorSourceSpec,
+  root: MirrorRoot,
+  result: HistorySourceResult,
+  acc: MirrorAccumulator,
+): void {
+  acc.complete &&= result.complete;
+  acc.fingerprints.push(`${root.key}:${result.fingerprint}`);
+  for (const warning of result.warnings ?? []) {
+    acc.warnings.push(`${root.key}: ${warning}`);
+  }
+  for (const document of result.documents) {
+    acc.documents.push(relabel(spec, root, document));
+  }
+  for (const id of result.sourceIds) {
+    acc.sourceIds.push(`${root.key}/${id}`);
+  }
+}
+
 export function createMirrorSource(spec: MirrorSourceSpec): HistorySource {
   const bases = new Map<string, HistorySource>();
   const baseFor = (key: string): HistorySource => {
@@ -111,36 +138,35 @@ export function createMirrorSource(spec: MirrorSourceSpec): HistorySource {
     }
     if (index === null) return unavailable(spec.name);
     const roots = rootsFor(spec, index.machines, paths);
-    const documents: HistoryDocument[] = [];
-    const sourceIds: string[] = [];
-    const fingerprints: string[] = [];
-    let complete = true;
+    const acc: MirrorAccumulator = {
+      documents: [],
+      sourceIds: [],
+      fingerprints: [],
+      warnings: [],
+      complete: true,
+    };
     for (const root of roots) {
       const result = await baseFor(root.key).scan(root.paths, options);
       if (result.error !== null) {
         return failedScanResult(
           spec.name,
-          sha256Hex(fingerprints.join("\n")),
+          sha256Hex(acc.fingerprints.join("\n")),
           new Error(`${root.key}: ${result.error}`),
         );
       }
       if (!result.available) continue;
-      complete &&= result.complete;
-      fingerprints.push(`${root.key}:${result.fingerprint}`);
-      for (const document of result.documents) {
-        documents.push(relabel(spec, root, document));
-      }
-      for (const id of result.sourceIds) sourceIds.push(`${root.key}/${id}`);
+      mergeRootScan(spec, root, result, acc);
     }
-    if (fingerprints.length === 0) return unavailable(spec.name);
+    if (acc.fingerprints.length === 0) return unavailable(spec.name);
     return {
       source: spec.name,
       available: true,
-      documents,
-      fingerprint: sha256Hex(fingerprints.join("\n")),
+      documents: acc.documents,
+      fingerprint: sha256Hex(acc.fingerprints.join("\n")),
       error: null,
-      complete,
-      sourceIds: complete ? sourceIds : sourceIds.toSorted(),
+      complete: acc.complete,
+      sourceIds: acc.complete ? acc.sourceIds : acc.sourceIds.toSorted(),
+      ...(acc.warnings.length === 0 ? {} : { warnings: acc.warnings }),
     };
   }
 

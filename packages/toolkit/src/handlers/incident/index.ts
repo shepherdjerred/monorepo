@@ -1,26 +1,14 @@
 import { TRPCClientError } from "@trpc/client";
 import { ZodError } from "zod";
-import path from "node:path";
+import { incidentRefusal } from "#lib/incidents/client.ts";
 import {
-  incidentActor,
-  incidentRefusal,
-  incidentsApi,
-  hubBaseUrl,
-} from "#lib/incidents/client.ts";
-import { realScheduler } from "#lib/incidents/scheduler.ts";
-import { processSpawner, repoLocation } from "#lib/incidents/spawn.ts";
-import { incidentStream } from "#lib/incidents/stream.ts";
+  buildIncidentRuntime,
+  type IncidentRuntime as IncidentCommandContext,
+} from "#lib/incidents/runtime.ts";
 import { agentWaitHint } from "#lib/ci/wait/agent-hint.ts";
-import {
-  loadToolkitConfig,
-  TOOLKIT_CONFIG_DEFINITION,
-} from "#lib/toolkit-config.ts";
-import { fileDispatchHandles } from "#lib/incidents/dispatch-handles.ts";
-import { sessionActor } from "#lib/tracker/context.ts";
 import {
   incidentRecordCommand,
   refusalResult,
-  type IncidentCommandContext,
 } from "#commands/incident/record.ts";
 import { incidentClaimCommand } from "#commands/incident/command.ts";
 import type { IncidentResult } from "#commands/incident/format.ts";
@@ -114,46 +102,17 @@ function cancellation(): Cancellation {
   return state;
 }
 
-async function buildContext(
+function buildContext(
   options: IncidentOptions,
   signal: AbortSignal | undefined,
 ): Promise<IncidentCommandContext> {
-  const config = await loadToolkitConfig();
-  const url = hubBaseUrl(
-    options["hub-url"] ?? (await config.value("opsDashboardUrl")),
-  );
-  const spawner = await config.value("incidentSpawner");
-  const spawnMachine = await config.value("incidentSpawnMachine");
-  return {
-    url,
-    api: incidentsApi(url),
-    actor: async () =>
-      incidentActor(
-        await sessionActor(
-          {
-            "actor-key": options["actor-key"],
-            "actor-kind": options["actor-kind"],
-            "actor-name": options["actor-name"],
-          },
-          config,
-        ),
-      ),
-    stream: incidentStream(url),
-    scheduler: realScheduler,
-    spawner: processSpawner(spawner),
-    spawnerName: path.basename(spawner),
-    spawnMachine: spawnMachine === "" ? null : spawnMachine,
-    repo: () => repoLocation(),
-    handles: fileDispatchHandles(),
-    hubUrl:
-      url === hubBaseUrl(TOOLKIT_CONFIG_DEFINITION.opsDashboardUrl.default)
-        ? null
-        : url,
-    log: (line) => {
-      console.error(line);
-    },
+  return buildIncidentRuntime({
+    hubUrl: options["hub-url"],
+    actorKey: options["actor-key"],
+    actorKind: options["actor-kind"],
+    actorName: options["actor-name"],
     signal,
-  };
+  });
 }
 
 type ContextFactory = (

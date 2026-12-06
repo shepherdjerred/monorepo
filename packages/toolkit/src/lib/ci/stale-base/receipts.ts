@@ -43,8 +43,21 @@ export const PrLandReceiptSchema = z.object({
   verdict: StaleBaseVerdictSchema,
   bypassed: z.boolean(),
   reasons: z.array(z.string()),
+  allowRedMain: z.boolean().optional(),
+  forcedRedMain: z.boolean().optional(),
+  forceReason: z.string().optional(),
+  incidentId: z.string().nullable().optional(),
+  mainState: z.string().optional(),
 });
 export type PrLandReceipt = z.infer<typeof PrLandReceiptSchema>;
+
+export type PrLandReceiptContext = {
+  readonly allowRedMain?: boolean | undefined;
+  readonly forcedRedMain?: boolean | undefined;
+  readonly forceReason?: string | undefined;
+  readonly incidentId?: string | null | undefined;
+  readonly mainState?: string | undefined;
+};
 
 export function toolkitStateDirectory(
   environment: Readonly<Record<string, string | undefined>> = Bun.env,
@@ -65,6 +78,7 @@ export async function appendPrLandReceipt(options: {
   readonly pr: number;
   readonly report: StaleBaseReport;
   readonly bypassed: boolean;
+  readonly context?: PrLandReceiptContext | undefined;
   readonly secrets?: readonly string[] | undefined;
   readonly stateDir?: string | undefined;
   readonly environment?:
@@ -72,6 +86,7 @@ export async function appendPrLandReceipt(options: {
   readonly now?: (() => Date) | undefined;
 }): Promise<void> {
   const secrets = options.secrets ?? [];
+  const ctx = options.context;
   const receipt: PrLandReceipt = {
     timestamp: (options.now ?? (() => new Date()))().toISOString(),
     pr: options.pr,
@@ -84,6 +99,26 @@ export async function appendPrLandReceipt(options: {
     reasons: options.report.reasons.map((reason) =>
       sanitizeText(reason, secrets),
     ),
+    ...(ctx?.allowRedMain === undefined
+      ? {}
+      : { allowRedMain: ctx.allowRedMain }),
+    ...(ctx?.forcedRedMain === undefined
+      ? {}
+      : { forcedRedMain: ctx.forcedRedMain }),
+    ...(ctx?.forceReason === undefined
+      ? {}
+      : { forceReason: sanitizeText(ctx.forceReason, secrets) }),
+    ...(ctx?.incidentId === undefined
+      ? {}
+      : {
+          incidentId:
+            ctx.incidentId === null
+              ? null
+              : sanitizeText(ctx.incidentId, secrets),
+        }),
+    ...(ctx?.mainState === undefined
+      ? {}
+      : { mainState: sanitizeText(ctx.mainState, secrets) }),
   };
   const directory =
     options.stateDir ?? toolkitStateDirectory(options.environment);
@@ -104,6 +139,7 @@ export async function recordAndGateStaleBase(options: {
   readonly baseRef: string;
   readonly report: StaleBaseReport;
   readonly allowStaleBase: boolean;
+  readonly receiptContext?: PrLandReceiptContext | undefined;
   readonly secrets?: readonly string[] | undefined;
   readonly stateDir?: string | undefined;
 }): Promise<Verdict | null> {
@@ -112,6 +148,7 @@ export async function recordAndGateStaleBase(options: {
     pr,
     report,
     bypassed: allowStaleBase && report.stale,
+    context: options.receiptContext,
     secrets: options.secrets,
     stateDir: options.stateDir,
   });
@@ -137,6 +174,7 @@ export async function gateSnapshotStaleBase(options: {
   readonly evaluate: StaleBaseEvaluator;
   readonly allowStaleBase: boolean;
   readonly signal: AbortSignal;
+  readonly receiptContext?: PrLandReceiptContext | undefined;
   readonly secrets?: readonly string[] | undefined;
   readonly stateDir?: string | undefined;
 }): Promise<Verdict | null> {
@@ -151,6 +189,7 @@ export async function gateSnapshotStaleBase(options: {
     baseRef: options.ready.pr.base.ref,
     report,
     allowStaleBase: options.allowStaleBase,
+    receiptContext: options.receiptContext,
     secrets: options.secrets,
     stateDir: options.stateDir,
   });

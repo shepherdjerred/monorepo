@@ -212,13 +212,43 @@ async function parseRolloutDocument(
   );
 }
 
+const MAX_CORRUPT_DIAGNOSTIC_SAMPLES = 5;
+
+type CorruptRolloutFile = {
+  readonly relativePath: string;
+  readonly message: string;
+  readonly error: unknown;
+};
+
+function formatCorruptRolloutWarning(
+  corruptFiles: readonly CorruptRolloutFile[],
+): string {
+  const sample = corruptFiles
+    .slice(0, MAX_CORRUPT_DIAGNOSTIC_SAMPLES)
+    .map((entry) => `${entry.relativePath} (${entry.message})`)
+    .join("; ");
+  const extra =
+    corruptFiles.length > MAX_CORRUPT_DIAGNOSTIC_SAMPLES
+      ? ` (+${String(corruptFiles.length - MAX_CORRUPT_DIAGNOSTIC_SAMPLES)} more)`
+      : "";
+  return `Skipped ${String(corruptFiles.length)} corrupt Codex rollout file(s): ${sample}${extra}`;
+}
+
 async function scanRollouts(
   paths: HistoryPaths,
   previous: ReadonlyMap<string, string> | null,
   force: boolean,
 ): Promise<StagedScan<ReadonlyMap<string, string>>> {
   const sessionsDir = paths.codexSessionsDir;
-  const files = await filesUnder(sessionsDir, ".jsonl");
+  let files: string[];
+  try {
+    files = await filesUnder(sessionsDir, ".jsonl");
+  } catch (error: unknown) {
+    return {
+      result: failedScanResult(NAME, "unreadable-dir", error),
+      staged: null,
+    };
+  }
   if (files.length === 0) {
     return {
       result: await sourceResult(NAME, files, () => []),
@@ -226,24 +256,50 @@ async function scanRollouts(
     };
   }
   const plan = await planFileScan(files, previous, force);
-  try {
-    const documents: HistoryDocument[] = [];
-    for (const file of plan.parseFiles) {
+  const documents: HistoryDocument[] = [];
+  const corruptFiles: CorruptRolloutFile[] = [];
+  const healthySignatures =
+    previous === null || plan.full
+      ? new Map<string, string>()
+      : new Map<string, string>(previous);
+  for (const file of plan.parseFiles) {
+    try {
       documents.push(await parseRolloutDocument(file, sessionsDir));
+      const signature = plan.signatures.get(file);
+      if (signature !== undefined) {
+        healthySignatures.set(file, signature);
+      }
+    } catch (error: unknown) {
+      healthySignatures.delete(file);
+      corruptFiles.push({
+        relativePath: path.relative(sessionsDir, file),
+        message: error instanceof Error ? error.message : String(error),
+        error,
+      });
     }
-    const sourceIds = files.map((file) => path.relative(sessionsDir, file));
+  }
+  if (healthySignatures.size === 0 && corruptFiles.length > 0) {
     return {
-      result: plan.full
-        ? fullScanResult(NAME, documents, sourceIds, plan.fingerprint)
-        : incrementalResult(NAME, documents, sourceIds, plan.fingerprint),
-      staged: plan.signatures,
-    };
-  } catch (error: unknown) {
-    return {
-      result: failedScanResult(NAME, plan.fingerprint, error),
+      result: failedScanResult(NAME, plan.fingerprint, corruptFiles[0]?.error),
       staged: null,
     };
   }
+  const sourceIds = [...healthySignatures.keys()]
+    .map((file) => path.relative(sessionsDir, file))
+    .sort((a, b) => a.localeCompare(b));
+  const baseResult = plan.full
+    ? fullScanResult(NAME, documents, sourceIds, plan.fingerprint)
+    : incrementalResult(NAME, documents, sourceIds, plan.fingerprint);
+  return {
+    result:
+      corruptFiles.length === 0
+        ? baseResult
+        : {
+            ...baseResult,
+            warnings: [formatCorruptRolloutWarning(corruptFiles)],
+          },
+    staged: healthySignatures,
+  };
 }
 
 async function readRollouts(

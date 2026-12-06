@@ -20,16 +20,20 @@ function printHealthUsage(): void {
   console.log("Usage: toolkit pr health [PR_NUMBER] [--json]");
 }
 
-const LAND_USAGE = `Usage: toolkit pr land [PR] [--head <SHA>] [--timeout <duration>] [--allow-red-main] [--allow-stale-base] [--json]
+const LAND_USAGE = `Usage: toolkit pr land [PR] [--head <SHA>] [--timeout <duration>] [--allow-red-main [--incident <INC-N>]] [--force-allow-red-main --reason <text>] [--allow-stale-base] [--json]
 
 Wait for exact-head merge readiness, verify that main has not advanced with
 overlapping workspace or global changes since merge-base, then squash-merge
-with git-spice. Merge only when the task authorizes it. A red main keeps the
-wait open until main recovers unless --allow-red-main is passed;
+with git-spice. Merge only when the task authorizes it. When the PR is ready
+but main is red, pr land automatically joins main-ci incident wait (with
+auto-dispatch) until main recovers and then merges. --allow-red-main requires
+active main-ci incident commandership (optionally pinned with --incident);
+--force-allow-red-main requires --reason <text> for emergency overrides.
 --allow-stale-base bypasses the merge-time overlap freshness guard.
 
 Exits: 0 merged, 1 check failure/conflict/stale overlap, 2 upstream/usage error,
-3 human intervention, 4 head changed, 6 timeout, 7 PR closed/merged, 8 merge
+3 human intervention, 4 head changed, 5 main red (caller is suspect/commander
+or --allow-red-main unauthorized), 6 timeout, 7 PR closed/merged, 8 merge
 command failed after readiness. After a fix and push, run pr land again.`;
 
 function printAssetUsage(): void {
@@ -87,7 +91,7 @@ function reportLandError(
   process.exitCode = 2;
 }
 
-function parseLandRequest(args: string[]): {
+export function parseLandRequest(args: string[]): {
   pr: string | undefined;
   options: Parameters<typeof landCommand>[1];
 } {
@@ -98,6 +102,9 @@ function parseLandRequest(args: string[]): {
       head: { type: "string" },
       timeout: { type: "string" },
       "allow-red-main": { type: "boolean", default: false },
+      incident: { type: "string" },
+      "force-allow-red-main": { type: "boolean", default: false },
+      reason: { type: "string" },
       "allow-stale-base": { type: "boolean", default: false },
     },
     allowPositionals: true,
@@ -108,6 +115,13 @@ function parseLandRequest(args: string[]): {
     throw new Error("--head must be a full 40-character commit SHA");
   if (positionals[0] !== undefined && !/^[1-9]\d*$/.test(positionals[0]))
     throw new Error("PR must be a positive number");
+  const incident = values.incident?.trim();
+  if (incident === "")
+    throw new Error("--incident must be a non-empty incident identifier");
+  const forceAllowRedMain = values["force-allow-red-main"];
+  const reason = values.reason?.trim();
+  if (forceAllowRedMain && (reason === undefined || reason.length === 0))
+    throw new Error("--force-allow-red-main requires a non-empty --reason");
   return {
     pr: positionals[0],
     options: {
@@ -115,7 +129,10 @@ function parseLandRequest(args: string[]): {
       head: values.head?.toLowerCase(),
       timeoutMs:
         values.timeout === undefined ? undefined : parseTimeout(values.timeout),
-      allowRedMain: values["allow-red-main"],
+      allowRedMain: values["allow-red-main"] || forceAllowRedMain,
+      incident,
+      forceAllowRedMain,
+      reason,
       allowStaleBase: values["allow-stale-base"],
     },
   };
@@ -267,7 +284,11 @@ Options:
   --json                Output as JSON
   --head <SHA>          (land) Pin the full PR head SHA
   --timeout <duration>  (land) Optional deadline (e.g. 2h); default: unlimited
-  --allow-red-main      (land) Merge while main is red instead of waiting
+  --allow-red-main      (land) Merge while main is red (requires active main-ci
+                        incident commandership)
+  --incident <INC-N>    (land) Pin the incident verified for --allow-red-main
+  --force-allow-red-main (land) Emergency override of commander check (requires --reason)
+  --reason <text>       (land) Audit reason for --force-allow-red-main
   --allow-stale-base    (land) Bypass merge-time stale-base overlap check
   --markdown            (asset) Emit type-appropriate markdown (inline image
                         tags for images, an inline GIF linked to the player

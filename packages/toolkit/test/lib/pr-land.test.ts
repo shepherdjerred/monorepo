@@ -12,18 +12,17 @@ import {
 } from "#commands/pr/land.ts";
 import type { waitForPr } from "#commands/ci.ts";
 import { GitHubClient } from "#lib/ci/github.ts";
-import { CiObserver } from "#lib/ci/observer.ts";
 import { EXIT_CODES } from "#lib/ci/readiness.ts";
 import { PrLandReceiptSchema } from "#lib/ci/stale-base/receipts.ts";
-import type { WaitResult } from "#lib/ci/wait/wait.ts";
-import { ciFixture, CI_HEAD } from "./ci/fixtures.ts";
+import { CI_HEAD } from "./ci/fixtures.ts";
+import {
+  landTestObserver as observer,
+  NO_MERGE_QUOTA as noQuota,
+  readyWaitResult as ready,
+  stubPrForLand as stubPr,
+  TEST_MERGE_SHA as MERGE_SHA,
+} from "./pr/pr-land-fixtures.ts";
 
-const MERGE_SHA = "c".repeat(40);
-const config = {
-  baseUrl: "https://woodpecker.sjer.red",
-  token: "test",
-  repoId: 1,
-};
 const options: LandOptions = { json: true, allowRedMain: false };
 
 let isolatedStateDir = "";
@@ -32,49 +31,6 @@ beforeEach(async () => {
   vi.stubEnv("TOOLKIT_STATE_DIR", isolatedStateDir);
 });
 
-function ready(): WaitResult {
-  return {
-    snapshot: ciFixture(),
-    verdict: { outcome: "ready", reasons: [], commands: [] },
-    elapsedMs: 1,
-  };
-}
-
-/** GitHub serves the PR; it reads as merged once `merged.value` is set. */
-function stubPr(merged: { value: boolean }, headSha = CI_HEAD): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: URL) => {
-      const url = new URL(input);
-      if (url.pathname.includes("/compare/")) {
-        return Response.json({
-          status: "identical",
-          ahead_by: 0,
-          behind_by: 0,
-          total_commits: 0,
-          base_commit: { sha: headSha },
-          merge_base_commit: { sha: headSha },
-          commits: [],
-          files: [],
-        });
-      }
-      if (!url.pathname.endsWith("/pulls/99"))
-        throw new Error(`Unexpected request ${url.pathname}`);
-      const pr = ciFixture().pr;
-      return Response.json({
-        ...pr,
-        merged: merged.value,
-        state: merged.value ? "closed" : "open",
-        merge_commit_sha: merged.value ? MERGE_SHA : null,
-        head: { sha: headSha, ref: "feature" },
-      });
-    }),
-  );
-}
-
-const observer = () => new CiObserver(new GitHubClient("test"), config);
-/** The GraphQL bucket can always afford a merge. */
-const noQuota = async () => null;
 afterEach(async () => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -111,7 +67,7 @@ test("a ready PR is merged by branch and confirmed against GitHub", async () => 
   expect(result.verdict.commands).toEqual([
     `toolkit ci wait --main --head ${MERGE_SHA}`,
   ]);
-  expect(wait.mock.calls[0]?.[2]).toMatchObject({ mainPolicy: "require" });
+  expect(wait.mock.calls[0]?.[2]).toMatchObject({ mainPolicy: "report" });
 });
 
 test("--allow-red-main waits with the ignore policy", async () => {
