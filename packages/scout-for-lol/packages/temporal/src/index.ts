@@ -1,11 +1,10 @@
 export {
-  DETACHED_WORK_MAX_ATTEMPTS,
   InitialHistoryPageResultSchema,
   InteractiveOutcomeSchema,
   ReportScheduleDrainResultSchema,
   ScoutBackgroundJobInputSchema,
   ScoutActiveBackgroundJobKindSchema,
-  ScoutDetachedWorkInputSchema,
+  ScoutChampionMasteryRefreshInputSchema,
   ScoutIngestionReconciliationInputSchema,
   ScoutInitialHistoryInputSchema,
   ScoutExploreHistoryInputSchema,
@@ -44,7 +43,7 @@ export type {
   InteractiveOutcome,
   ReportScheduleDrainResult,
   ScoutBackgroundJobInput,
-  ScoutDetachedWorkInput,
+  ScoutChampionMasteryRefreshInput,
   ScoutIngestionReconciliationInput,
   ScoutInitialHistoryInput,
   ScoutExploreHistoryInput,
@@ -79,7 +78,7 @@ export type {
 export {
   SCOUT_WORKFLOW_NAMES,
   scoutFixedScheduleId,
-  scoutDetachedWorkWorkflowId,
+  scoutChampionMasteryRefreshWorkflowId,
   scoutIngestionReconciliationGatewayReadyWorkflowId,
   scoutInitialHistoryWorkflowId,
   scoutExploreHistoryWorkflowId,
@@ -122,5 +121,4 @@ export type {
   ScoutReusePolicy,
   ScoutPipelineWorkflowName,
 } from "./identifiers.ts";
-export * from "./customs-contracts.ts";
 export * from "./rank-refresh-contracts.ts";

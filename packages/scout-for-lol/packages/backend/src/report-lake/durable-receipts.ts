@@ -9,7 +9,6 @@ import { createLogger } from "#src/logger.ts";
 import {
   countDurableWrite,
   countDurableWriteFailure,
-  insideDurableWrite,
   type DurableWriteKind,
 } from "#src/durable/match/durable-facts.ts";
 import { defineVersionedCodec } from "@scout-for-lol/domain/codec/versioned.ts";
@@ -340,14 +339,6 @@ export async function recordReceiptFailOpen(args: {
   writeKind: DurableWriteKind;
   db?: Db;
 }): Promise<ReceiptRecordOutcome> {
-  if (insideDurableWrite()) {
-    // Both wrappers count a completed write, so nesting them would record one
-    // fact twice. The receipted doors run alongside the durable services, never
-    // inside them; a caller that nests them is a bug, not a degraded mode.
-    throw new Error(
-      `Refusing to record the ${args.record.receipt.kind} receipt for ${args.record.matchId} from inside a durable write: it would double-count scout_durable_dualwrite_records_total`,
-    );
-  }
   try {
     const result = await recordReceipt(args.db ?? prisma, args.record);
     countDurableWrite(args.writeKind, result.outcome);

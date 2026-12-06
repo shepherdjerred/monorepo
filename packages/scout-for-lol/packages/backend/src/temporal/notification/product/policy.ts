@@ -45,10 +45,6 @@ export async function productAnnouncementSuppression(
   )
     return "recipient-preference";
   switch (effect.kind) {
-    case "customs-recruitment":
-      // Customs live nights were retired with the Discord Activity. Retained
-      // recruitment intents still parse, but none may announce a night.
-      return "feature-disabled";
     case "competition":
       return await competitionSuppression(record, effect, guildId);
     case "outreach":

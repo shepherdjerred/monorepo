@@ -13,7 +13,6 @@ import {
   scoutNotificationWorkflowId,
   scoutPrematchGameWorkflowId,
 } from "#src/identifiers.ts";
-import { SCOUT_PREMATCH_DELIVERY_PATCH } from "./prematch.ts";
 import {
   scoutPrematchDiscoveryWorkflow,
   scoutPrematchGameWorkflow,
@@ -467,8 +466,4 @@ describe("V2 prematch delivery", () => {
     // One child read, for the one intent V2 owed: nobody was told twice.
     expect(store.childReads).toEqual([v2Key]);
   }, 90_000);
-
-  test("the delivery patch id is the one recorded histories will name", () => {
-    expect(SCOUT_PREMATCH_DELIVERY_PATCH).toBe("scout-v2-prematch-delivery");
-  });
 });

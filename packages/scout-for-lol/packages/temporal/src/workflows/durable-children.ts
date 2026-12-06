@@ -19,7 +19,6 @@ import {
   scoutNotificationInputCodec,
   scoutRecoveryBatchInputCodec,
 } from "#src/workflow-contracts.ts";
-import { IMPLEMENTED_FAN_OUT_WORKFLOWS } from "./match-fan-out.ts";
 import { issuedWorkflowType } from "./generation-rename.ts";
 
 /**
@@ -60,34 +59,6 @@ export function emptyReconciliationChildCounts(): ScoutReconciliationChildCounts
     recoveryBatches: 0,
   };
 }
-
-/**
- * Which V2 Workflow Types the reconciliation sweep may start.
- *
- * The gate exists because starting a Workflow whose body is still an
- * `unimplementedWorkflow` stub would not defer the work, it would destroy
- * it: the stub fails NON-RETRYABLY, and every ID below is derived from the
- * work itself, so the failed execution would own the ID that every later sweep
- * computes for the same work.
- *
- * DERIVED from `IMPLEMENTED_FAN_OUT_WORKFLOWS` rather than restating it, so
- * the two start sites cannot drift. That list answers a narrower question —
- * which of the two children a MATCH fans out to has a body — and is typed by
- * `ScoutMatchFanOutChild["workflowType"]` accordingly, so it could never
- * name the other two types this sweep starts. Spreading it and adding those
- * two keeps one source of truth for the overlap: a lane that lands a
- * notification or lake body edits the allowlist, and the sweep follows without
- * anyone remembering to edit a second list.
- *
- * Match processing and recovery batches are named here because nothing fans
- * out to them; the sweep is their only automated starter.
- */
-const RECONCILIATION_STARTABLE: ReadonlySet<ScoutRenamedWorkflowName> =
-  new Set<ScoutRenamedWorkflowName>([
-    ...IMPLEMENTED_FAN_OUT_WORKFLOWS,
-    SCOUT_WORKFLOW_NAMES.matchProcessing,
-    SCOUT_WORKFLOW_NAMES.recoveryBatch,
-  ]);
 
 /**
  * Why a family reuses IDs the way it does is answered by
@@ -161,7 +132,6 @@ async function startReconciliationChild(
   stage: ScoutStage,
   child: ReconciliationChild,
 ): Promise<boolean> {
-  if (!RECONCILIATION_STARTABLE.has(child.workflowType)) return false;
   try {
     await startChild(issuedWorkflowType(child.workflowType), {
       workflowId: child.workflowId,
