@@ -357,7 +357,9 @@ describe("LitterRobotHomeAssistantClient discovery", () => {
           attributes: {},
         });
       }
-      if (url.endsWith("/api/diagnostics/config_entry/config-entry-secret-id")) {
+      if (
+        url.endsWith("/api/diagnostics/config_entry/config-entry-secret-id")
+      ) {
         if (failDiagnostics) {
           return new Response("upstream error", { status: 502 });
         }
