@@ -83,3 +83,25 @@ describe("SeaweedFS ci-handoff bucket", () => {
     expect(resource.triggers_replace).toEqual(resource.input);
   });
 });
+
+describe("SeaweedFS test-engine bucket", () => {
+  test("expires runs/ artifacts after 180 days and replaces when lifecycle inputs change", async () => {
+    const resource = await lifecycleResource("test_engine_lifecycle");
+
+    expect(resource.input["bucket"]).toBe("${aws_s3_bucket.test_engine.id}");
+    expect(resource.input["expire_days"]).toBe(180);
+    expect(resource.triggers_replace).toEqual(resource.input);
+    expect(
+      lifecycleConfiguration(
+        resource.provisioner[0]?.["local-exec"].command ?? "",
+      ).Rules,
+    ).toEqual([
+      {
+        ID: "expire-test-engine-runs",
+        Status: "Enabled",
+        Filter: { Prefix: "runs/" },
+        Expiration: { Days: "expire_days" },
+      },
+    ]);
+  });
+});

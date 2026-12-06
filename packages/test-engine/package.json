@@ -1,0 +1,60 @@
+{
+  "name": "@shepherdjerred/test-engine",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./*": "./src/*"
+  },
+  "imports": {
+    "#generated/*": "./generated/*"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate:deploy": "prisma migrate deploy",
+    "build": "vite build",
+    "dev": "bun --watch src/index.ts",
+    "dev:client": "vite",
+    "start": "bun src/index.ts",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
+    "lint": "eslint . --max-warnings=0"
+  },
+  "dependencies": {
+    "@hono/bun": "catalog:",
+    "@prisma/adapter-pg": "catalog:",
+    "@prisma/client": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "@trpc/tanstack-react-query": "catalog:",
+    "hono": "catalog:",
+    "lucide-react": "catalog:",
+    "prisma": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/console-ui": "workspace:*",
+    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/test-postgres": "workspace:*",
+    "@types/bun": "1.4.5",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/browser-playwright": "5.1.2",
+    "@vitest/coverage-istanbul": "catalog:",
+    "eslint": "^10.7.0",
+    "playwright": "1.64.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vitest-browser-react": "^2.3.0"
+  }
+}

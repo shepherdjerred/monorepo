@@ -507,6 +507,26 @@ const commands: Record<string, SmokeCommand> = {
       ANALYTICS_INGEST_PORT: "17461",
     },
   },
+  "test-engine": {
+    command: [
+      "set -eu",
+      "cd /app/packages/test-engine",
+      "bun src/index.ts >/tmp/test-engine-smoke.log 2>&1 &",
+      "pid=$!",
+      "trap 'if kill -0 $pid; then kill $pid; wait $pid || test $? -eq 143; fi' EXIT",
+      "for _ in $(seq 1 30); do",
+      `  if bun -e 'const health = await fetch("http://127.0.0.1:17420/healthz"); if (!health.ok) process.exit(1);'; then exit 0; fi`,
+      "  if ! kill -0 $pid; then cat /tmp/test-engine-smoke.log; exit 1; fi",
+      "  sleep 1",
+      "done",
+      "cat /tmp/test-engine-smoke.log",
+      "exit 1",
+    ].join("\n"),
+    env: {
+      HOST: "127.0.0.1",
+      PORT: "17420",
+    },
+  },
 };
 
 /** The command and environment the in-image runner executes for `target`. */

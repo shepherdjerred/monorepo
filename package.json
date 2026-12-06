@@ -202,6 +202,7 @@
     "packages/temporal",
     "packages/temporal-observability",
     "packages/terraform-provider-asuswrt",
+    "packages/test-engine",
     "packages/test-postgres",
     "packages/text",
     "packages/the-storm",

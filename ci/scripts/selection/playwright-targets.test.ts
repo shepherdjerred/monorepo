@@ -51,6 +51,10 @@ const workspaces = new Map<string, WorkspacePackage>([
     { dir: "packages/console-ui/", workspaceDependencies: [] },
   ],
   [
+    "@shepherdjerred/test-engine",
+    { dir: "packages/test-engine/", workspaceDependencies: [] },
+  ],
+  [
     "@shepherdjerred/config",
     { dir: "packages/config/", workspaceDependencies: [] },
   ],

@@ -65,6 +65,11 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
     reportDirectory: "shepherdjerred__console-ui",
     task: "test:browser",
   },
+  {
+    package: "@shepherdjerred/test-engine",
+    reportDirectory: "shepherdjerred__test-engine",
+    task: "test:browser",
+  },
 ] as const;
 
 const ALL_TARGET_INPUTS = [

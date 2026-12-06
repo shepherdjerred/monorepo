@@ -1,0 +1,6 @@
+apiVersion: v2
+name: test-engine
+description: Test Engine
+type: application
+version: "$version"
+appVersion: "$appVersion"

@@ -47,6 +47,7 @@ export const IMAGE_TARGET_REGISTRY: Readonly<
   artifacts: { owner: "@shepherdjerred/artifacts" },
   experiments: { owner: "@shepherdjerred/experiments" },
   analytics: { owner: "@shepherdjerred/analytics" },
+  "test-engine": { owner: "@shepherdjerred/test-engine" },
 } as const satisfies Readonly<Record<string, ImageTargetRegistration>>;
 
 export const IMAGE_TARGET_OWNERS: Readonly<Record<string, string>> =

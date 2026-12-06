@@ -143,6 +143,7 @@ function browserStep(
         "packages/docs/wiki/**",
         "packages/alert-dashboard/**",
         "packages/console-ui/**",
+        "packages/test-engine/**",
         "packages/media/**",
         "packages/tracker/**",
         "packages/scout-for-lol/**",

@@ -33,6 +33,7 @@ hold only scoped invariants that agents must keep in context.
 | [macos-machine-vitals](macos-machine-vitals/)                   | Native macOS menu bar app for machine vitals and process diagnostics                                      |
 | [macos-cross-compiler](macos-cross-compiler/)                   | Public Docker images that build macOS, iOS, and Catalyst apps on Linux                                    |
 | [temporal](temporal/)                                           | Temporal worker: scheduled automation, agent tasks, homelab audits, PR-opening refreshes                  |
+| [test-engine](test-engine/)                                     | Test analytics console and ingestion service for CI test runs, flakiness, and coverage                    |
 | [storm-brain](storm-brain/)                                     | LLM classify/triage brain for The Storm's AI staff agent (Bun + Hono)                                     |
 | [storm-forum](storm-forum/)                                     | XenForo runtime, owned community portal, release configuration and Activity worker                        |
 | [storm-livemap](storm-livemap/)                                 | First-party Concept C LiveMap UI driving BlueMap 5.29's WebGL engine with Storm theme and auto-locate     |

@@ -945,6 +945,17 @@
           "argoApp": "analytics"
         }
       ]
+    },
+    {
+      "id": "test-engine",
+      "rootReleaseExclusions": { "test-engine": "inactive" },
+      "images": ["test-engine"],
+      "charts": ["test-engine"],
+      "title": "Test Engine",
+      "kind": "product",
+      "package": "test-engine",
+      "namespaces": ["test-engine"],
+      "argoApps": []
     }
   ]
 }
