@@ -370,7 +370,11 @@ export function defaultDeps(): UpdateDeps {
     homeDir: () => Bun.env["USERPROFILE"] ?? os.homedir(),
     localAppDataDir: () =>
       Bun.env["LOCALAPPDATA"] ??
-      path.join(Bun.env["USERPROFILE"] ?? os.homedir(), "AppData", "Local"),
+      path.win32.join(
+        Bun.env["USERPROFILE"] ?? os.homedir(),
+        "AppData",
+        "Local",
+      ),
     log: (message) => {
       console.log(message);
     },

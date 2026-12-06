@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 
 import path from "node:path";
+
+const winPath = path.win32;
 import {
   SHIMMED_WINGET_PACKAGES,
   WINGET_NO_APPLICABLE_UPDATE,
@@ -212,8 +214,8 @@ async function updateMsys2AndFish(
   deps: UpdateDeps,
   options: UpdateOptions,
 ): Promise<void> {
-  const bashExe = path.join(MSYS_ROOT, "usr", "bin", "bash.exe");
-  const fishExe = path.join(MSYS_ROOT, "usr", "bin", "fish.exe");
+  const bashExe = winPath.join(MSYS_ROOT, "usr", "bin", "bash.exe");
+  const fishExe = winPath.join(MSYS_ROOT, "usr", "bin", "fish.exe");
 
   if (await deps.fileExists(bashExe)) {
     await runPacmanUpgrade(deps, options, bashExe);
@@ -241,12 +243,12 @@ async function collectAgentCliCommands(
   const localAppData = deps.localAppDataDir();
   const commands: Command[] = [];
 
-  const grokExe = path.join(home, ".grok", "bin", "grok.exe");
+  const grokExe = winPath.join(home, ".grok", "bin", "grok.exe");
   if (await deps.fileExists(grokExe)) {
     commands.push({ executable: grokExe, args: ["update"] });
   }
 
-  const cursorAgentPs1 = path.join(
+  const cursorAgentPs1 = winPath.join(
     localAppData,
     "cursor-agent",
     "cursor-agent.ps1",
@@ -267,7 +269,7 @@ async function collectAgentCliCommands(
   }
 
   // Fallback to native `claude update` only if Anthropic.ClaudeCode is not in packages.yaml.
-  const claudeExe = path.join(home, ".local", "bin", "claude.exe");
+  const claudeExe = winPath.join(home, ".local", "bin", "claude.exe");
   const claudeManagedByWinget = manifest.winget.some(
     (id) => id.toLowerCase() === "anthropic.claudecode",
   );
@@ -282,10 +284,10 @@ async function hasNvimInitConfig(deps: UpdateDeps): Promise<boolean> {
   const home = deps.homeDir();
   const localAppData = deps.localAppDataDir();
   const candidates = [
-    path.join(localAppData, "nvim", "init.lua"),
-    path.join(localAppData, "nvim", "init.vim"),
-    path.join(home, ".config", "nvim", "init.lua"),
-    path.join(home, ".config", "nvim", "init.vim"),
+    winPath.join(localAppData, "nvim", "init.lua"),
+    winPath.join(localAppData, "nvim", "init.vim"),
+    winPath.join(home, ".config", "nvim", "init.lua"),
+    winPath.join(home, ".config", "nvim", "init.vim"),
   ];
   const results = await Promise.all(
     candidates.map((candidate) => deps.fileExists(candidate)),
@@ -319,9 +321,9 @@ async function runParallelMaintenance(
   }
 
   if (!options.skipToolkit) {
-    const monorepoRoot = path.resolve(sourceDir, "..", "..");
-    const toolkitDir = path.join(monorepoRoot, "packages", "toolkit");
-    if (await deps.fileExists(path.join(toolkitDir, "package.json"))) {
+    const monorepoRoot = winPath.resolve(sourceDir, "..", "..");
+    const toolkitDir = winPath.join(monorepoRoot, "packages", "toolkit");
+    if (await deps.fileExists(winPath.join(toolkitDir, "package.json"))) {
       tasks.push(
         runOrLog(deps, options, {
           executable: "bun",
@@ -361,7 +363,7 @@ async function reportWingetDrift(
   deps: UpdateDeps,
   manifest: PackagesManifest,
 ): Promise<void> {
-  const exportPath = path.join(
+  const exportPath = winPath.join(
     deps.tempDir(),
     `winget-drift-${process.pid.toString()}-${Date.now().toString()}.json`,
   );
@@ -409,7 +411,7 @@ export async function main(
   }
 
   const sourceDir = await resolveSourceDir(deps, options);
-  const manifestPath = path.join(sourceDir, ".chezmoidata", "packages.yaml");
+  const manifestPath = winPath.join(sourceDir, ".chezmoidata", "packages.yaml");
   const manifest = parsePackagesManifest(await deps.readTextFile(manifestPath));
 
   // Phase 2: Targeted non-game winget upgrades + portable CLI shim refresh.

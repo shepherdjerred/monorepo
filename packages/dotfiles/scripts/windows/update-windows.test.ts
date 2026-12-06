@@ -65,11 +65,17 @@ function createMockDeps(options?: {
   const capturedCommands: Command[] = [];
   const logs: string[] = [];
   const existingSet = new Set(
-    (options?.existingFiles ?? []).map((p) => path.normalize(p).toLowerCase()),
+    (options?.existingFiles ?? []).map((p) =>
+      path.win32.normalize(p).toLowerCase(),
+    ),
   );
   const createdTempFiles = new Map<string, string>();
   const sourceDir = String.raw`C:\Users\Jerred\Git\monorepo\packages\dotfiles-windows`;
-  const manifestPath = path.join(sourceDir, ".chezmoidata", "packages.yaml");
+  const manifestPath = path.win32.join(
+    sourceDir,
+    ".chezmoidata",
+    "packages.yaml",
+  );
 
   const deps: UpdateDeps = {
     isElevated: async () => options?.elevated ?? true,
@@ -108,7 +114,7 @@ function createMockDeps(options?: {
         const exportFile = outIdx === -1 ? undefined : command.args[outIdx + 1];
         if (exportFile !== undefined) {
           createdTempFiles.set(
-            path.normalize(exportFile).toLowerCase(),
+            path.win32.normalize(exportFile).toLowerCase(),
             JSON.stringify({
               Sources: [
                 {
@@ -135,12 +141,12 @@ function createMockDeps(options?: {
       return { stdout: "", stderr: "", exitCode: 0 };
     },
     fileExists: async (filePath) => {
-      const normalized = path.normalize(filePath).toLowerCase();
+      const normalized = path.win32.normalize(filePath).toLowerCase();
       return existingSet.has(normalized) || createdTempFiles.has(normalized);
     },
     readTextFile: async (filePath) => {
-      const normalized = path.normalize(filePath).toLowerCase();
-      if (normalized === path.normalize(manifestPath).toLowerCase()) {
+      const normalized = path.win32.normalize(filePath).toLowerCase();
+      if (normalized === path.win32.normalize(manifestPath).toLowerCase()) {
         return options?.manifestYaml ?? SAMPLE_MANIFEST_YAML;
       }
       const tempContent = createdTempFiles.get(normalized);
@@ -150,7 +156,7 @@ function createMockDeps(options?: {
       throw new Error(`Unexpected readTextFile: ${filePath}`);
     },
     deleteFile: async (filePath) => {
-      createdTempFiles.delete(path.normalize(filePath).toLowerCase());
+      createdTempFiles.delete(path.win32.normalize(filePath).toLowerCase());
     },
     tempDir: () => String.raw`C:\Temp`,
     homeDir: () => String.raw`C:\Users\Jerred`,
@@ -348,7 +354,7 @@ test("upgrades managed non-game winget packages, refreshes shims, updates CLIs a
   expect(ranCommands).toContainEqual({
     executable: "bun",
     args: ["run", "install:local"],
-    cwd: path.join(
+    cwd: path.win32.join(
       String.raw`C:\Users\Jerred\Git\monorepo`,
       "packages",
       "toolkit",
