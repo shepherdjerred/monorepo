@@ -50,7 +50,11 @@ export function countSurroundingControlled(
   const center = getHexDef(centerHexId);
   let count = 0;
   for (const nbId of Object.values(center.neighbors)) {
-    if (controlled.has(nbId)) {
+    if (
+      controlled.has(nbId) &&
+      (state.config.printedCardRules === false ||
+        getHexDef(nbId).terrain !== "home")
+    ) {
       count++;
     }
   }
@@ -67,6 +71,9 @@ function countControlledTerrain(
   ).length;
 }
 
+function stockpileProgress(pile: { count: number; types: number }) {
+  return Math.min(9, pile.count) + pile.types;
+}
 export const OBJECTIVE_CARDS_PART_A: readonly ObjectiveCardDef[] = [
   {
     id: 1,
@@ -129,41 +136,41 @@ export const OBJECTIVE_CARDS_PART_A: readonly ObjectiveCardDef[] = [
   {
     id: 5,
     name: "King of the Hill",
-    description: "Control the Factory and have the most Power (no ties).",
+    description:
+      "Control the Factory with power at least as high as every rival.",
     evaluate: (state, seat) => {
       const controlsFactory = getControlledHexIds(state, seat).includes(
         FACTORY_HEX_ID,
       );
       const myPower = getPlayerOrFail(state, seat).power;
-      const strictlyStrongest = state.players.every(
-        (p) => p.seatIndex === seat || myPower > p.power,
-      );
-      const satisfied = controlsFactory && strictlyStrongest;
+      const highestPower = Math.max(...state.players.map((p) => p.power));
+      const satisfied = controlsFactory && myPower === highestPower;
       return {
         satisfied,
         current: satisfied ? 1 : 0,
         target: 1,
-        summary: controlsFactory
-          ? strictlyStrongest
-            ? "Factory + strongest"
-            : "Need strictly highest Power"
-          : "Need Factory control",
+        summary: `${controlsFactory ? "Factory controlled" : "Factory needed"} · Power ${String(myPower)} of ${String(highestPower)}`,
       };
     },
   },
   {
     id: 6,
     name: "Send One Back as a Warning",
-    description: "Have won at least 1 combat and have at least 7 Power.",
+    description:
+      "Make an enemy worker retreat on your turn and retain at least 7 power.",
     evaluate: (state, seat) => {
       const p = getPlayerOrFail(state, seat);
-      const wonCombat = p.stars.includes("combat");
-      const satisfied = wonCombat && p.power >= 7;
+      const retreat =
+        (state.turn.activeSeat === seat &&
+          state.turn.forcedWorkerRetreat === true) ||
+        (state.turn.overlapPriorSeat === seat &&
+          state.turn.overlapPriorForcedWorkerRetreat === true);
+      const satisfied = retreat && p.power >= 7;
       return {
         satisfied,
         current: p.power,
         target: 7,
-        summary: `${wonCombat ? "Combat won" : "Need combat win"}, ${String(p.power)}/7 Power`,
+        summary: `${retreat ? "Enemy worker retreated" : "Enemy worker retreat needed this turn"} · Power ${String(p.power)} of 7`,
       };
     },
   },
@@ -182,7 +189,7 @@ export const OBJECTIVE_CARDS_PART_A: readonly ObjectiveCardDef[] = [
         satisfied,
         current: satisfied ? 1 : 0,
         target: 1,
-        summary: `Factory:${hasFactory ? "yes" : "no"} Mechs:${String(mechs)} Workers:${String(workers)}<=3`,
+        summary: `${hasFactory ? "Factory card held" : "Factory card needed"} · Mechs ${String(mechs)} of 1 · Workers ${String(workers)} (maximum 3)`,
       };
     },
   },
@@ -199,29 +206,38 @@ export const OBJECTIVE_CARDS_PART_A: readonly ObjectiveCardDef[] = [
         satisfied,
         current: satisfied ? 1 : 0,
         target: 1,
-        summary: `$${String(p.coins)}<=2 Workers:${String(workers)}/4 Pop:${String(p.popularity)}/7`,
+        summary: `$${String(p.coins)} (maximum $2) · Workers ${String(workers)} of 4 · Popularity ${String(p.popularity)} of 7`,
       };
     },
   },
   {
     id: 9,
-    name: "Divide and Conquer",
+    name: "Winter Stockpile",
     description:
-      "Control at least 9 territories that each contain at least 1 Resource.",
+      "Gather at least 9 resource tokens on one territory you control, including all 4 resource types.",
     evaluate: (state, seat) => {
-      const current = getControlledHexIds(state, seat).filter((hexId) => {
-        const hex = getHexDef(hexId);
-        return (
-          hex.terrain !== "lake" &&
-          hex.terrain !== "home" &&
-          getResourcesOnHex(state, hexId).length > 0
-        );
-      }).length;
+      const piles = getControlledHexIds(state, seat)
+        .filter((id) => getHexDef(id).terrain !== "home")
+        .map((id) => {
+          const tokens = getResourcesOnHex(state, id);
+          return {
+            count: tokens.length,
+            types: new Set(tokens.map((r) => r.type)).size,
+          };
+        });
+      // Show a single real territory, favoring the pile closest to both requirements.
+      const best = piles.reduce(
+        (a, b) => (stockpileProgress(b) > stockpileProgress(a) ? b : a),
+        {
+          count: 0,
+          types: 0,
+        },
+      );
       return {
-        satisfied: current >= 9,
-        current,
+        satisfied: best.count >= 9 && best.types === 4,
+        current: best.count,
         target: 9,
-        summary: `${String(current)}/9 resource territories`,
+        summary: `Best territory: ${String(best.count)} of 9 resource tokens · ${String(best.types)} of 4 types`,
       };
     },
   },

@@ -36,7 +36,7 @@ export type ViewerPlayerState = {
   readonly objectiveCount: number;
   readonly secretObjectiveIds: readonly number[] | null;
   readonly secretObjectiveProgress: Readonly<
-    Record<number, ObjectiveEvaluation>
+    Record<number, ObjectiveEvaluation & { readonly claimable: boolean }>
   > | null;
   readonly completedObjectiveIds: readonly number[];
   readonly factoryCardId: number | null;

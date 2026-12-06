@@ -1,5 +1,7 @@
-import { getObjectiveCard } from "#engine/data/objectives.ts";
-import type { ObjectiveEvaluation } from "#engine/types/effects.ts";
+import {
+  canClaimObjectiveNow,
+  getObjectiveCard,
+} from "#engine/data/objectives.ts";
 import type {
   ViewerCombatState,
   ViewerGameState,
@@ -15,15 +17,20 @@ function projectPlayer(
   const revealSecrets =
     state.phase === "game_over" || viewerSeat === player.seatIndex;
 
-  let objectiveProgress: Record<number, ObjectiveEvaluation> | null = null;
+  let objectiveProgress: ViewerPlayerState["secretObjectiveProgress"] = null;
   if (revealSecrets) {
-    objectiveProgress = {};
-    for (const objId of player.secretObjectiveIds) {
-      objectiveProgress[objId] = getObjectiveCard(objId).evaluate(
-        state,
-        player.seatIndex,
-      );
-    }
+    objectiveProgress = Object.fromEntries(
+      player.secretObjectiveIds.map((id) => [
+        id,
+        {
+          ...getObjectiveCard(id, state.config.printedCardRules).evaluate(
+            state,
+            player.seatIndex,
+          ),
+          claimable: canClaimObjectiveNow(state, player.seatIndex, id),
+        },
+      ]),
+    );
   }
 
   return {

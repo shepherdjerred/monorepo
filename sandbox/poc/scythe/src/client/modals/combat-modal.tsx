@@ -1,3 +1,6 @@
+import { CombatPowerWheel } from "./combat-power-wheel.tsx";
+import { DecisionDialog } from "#client/modals/game-dialog.tsx";
+import { CombatCardChoice } from "./playing-card.tsx";
 import { useId, useState, type ReactElement } from "react";
 import { useAssets } from "#client/app/asset-context.tsx";
 import { useTriggerSfx } from "#client/app/audio-engine.ts";
@@ -18,8 +21,6 @@ type CombatModalProps = {
   readonly onSwitchHotseatSeat: (seatIndex: number) => void;
   readonly onCommand: (command: ScytheCommand) => void;
 };
-
-const WHEEL_NOTCHES = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
 function computeMaxCombatCards(
   state: ViewerGameState,
@@ -174,120 +175,6 @@ function CombatDuelBanner({
   );
 }
 
-function CombatPowerWheel({
-  baseId,
-  dialValue,
-  maxDial,
-  availablePower,
-  onSelectDial,
-}: {
-  readonly baseId: string;
-  readonly dialValue: number;
-  readonly maxDial: number;
-  readonly availablePower: number;
-  readonly onSelectDial: (next: number) => void;
-}): ReactElement {
-  const { mode, getAssetUrl } = useAssets();
-  const wheelUrl = mode === "steam" ? getAssetUrl("ui/combat_wheel") : null;
-  const rotationDeg = dialValue * -45;
-
-  return (
-    <div className="combat-wheel-row">
-      <div className="combat-wheel-frame">
-        {wheelUrl === null ? null : (
-          <img
-            src={wheelUrl}
-            alt=""
-            className="combat-wheel-disc"
-            style={{ transform: `rotate(${String(rotationDeg)}deg)` }}
-          />
-        )}
-        <div className="combat-wheel-readout">
-          <span className="combat-wheel-badge">{String(dialValue)}</span>
-        </div>
-      </div>
-      <div
-        style={{
-          flex: "1 1 240px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "0.5rem",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: "0.5rem",
-          }}
-        >
-          <label
-            htmlFor={`${baseId}-dial`}
-            style={{ fontWeight: 700, fontSize: "0.86rem" }}
-          >
-            Power Wheel: {String(dialValue)} / {String(maxDial)} (Pool:{" "}
-            {String(availablePower)})
-          </label>
-          <div style={{ display: "inline-flex", gap: "0.3rem" }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              aria-label="Decrease power dial"
-              disabled={dialValue <= 0}
-              onClick={() => {
-                onSelectDial(Math.max(0, dialValue - 1));
-              }}
-            >
-              -
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              aria-label="Increase power dial"
-              disabled={dialValue >= maxDial}
-              onClick={() => {
-                onSelectDial(Math.min(maxDial, dialValue + 1));
-              }}
-            >
-              +
-            </button>
-          </div>
-        </div>
-        <input
-          id={`${baseId}-dial`}
-          type="range"
-          min={0}
-          max={maxDial}
-          value={dialValue}
-          onChange={(e) => {
-            onSelectDial(Number(e.target.value));
-          }}
-        />
-        <div
-          className="pill-list"
-          role="group"
-          aria-label="Power wheel notches"
-        >
-          {WHEEL_NOTCHES.map((notch) => (
-            <button
-              key={notch}
-              type="button"
-              disabled={notch > maxDial}
-              className={`pill-toggle ${dialValue === notch ? "is-checked" : ""}`}
-              onClick={() => {
-                onSelectDial(notch);
-              }}
-            >
-              {String(notch)}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function CombatBidSection({
   baseId,
   combat,
@@ -305,7 +192,6 @@ function CombatBidSection({
   readonly isMutating: boolean;
   readonly onCommand: (command: ScytheCommand) => void;
 }): ReactElement {
-  const { mode, getAssetUrl } = useAssets();
   const triggerSfx = useTriggerSfx();
   const [powerDial, setPowerDial] = useState(0);
   const [selectedCardIds, setSelectedCardIds] = useState<readonly number[]>([]);
@@ -332,8 +218,6 @@ function CombatBidSection({
     (sum, id) => sum + getCombatCardPower(id),
     0,
   );
-  const cardIconUrl =
-    mode === "steam" ? getAssetUrl("icons/combat_card") : null;
 
   const handleSelectDial = (next: number): void => {
     const clamped = Math.max(0, Math.min(maxDial, next));
@@ -367,29 +251,22 @@ function CombatBidSection({
         <span style={{ fontSize: "0.84rem", color: "var(--text-secondary)" }}>
           Combat Cards (select up to {String(maxCards)}):
         </span>
-        <div className="pill-list" style={{ marginTop: "0.4rem" }}>
+        <div className="combat-hand" style={{ marginTop: "0.4rem" }}>
           {hand.length === 0 ? (
             <span style={{ color: "var(--text-muted)", fontSize: "0.82rem" }}>
               No combat cards in hand.
             </span>
           ) : (
             hand.map((cardId) => (
-              <button
+              <CombatCardChoice
                 key={cardId}
-                type="button"
-                className={`pill-toggle ${selectedCardIds.includes(cardId) ? "is-checked" : ""}`}
-                onClick={() => {
+                id={cardId}
+                selected={selectedCardIds.includes(cardId)}
+                disabled={isMutating || maxCards === 0}
+                onChoose={() => {
                   toggleCard(cardId);
                 }}
-              >
-                {cardIconUrl === null ? null : (
-                  <img src={cardIconUrl} alt="" width={16} height={16} />
-                )}
-                <strong>+{String(getCombatCardPower(cardId))}</strong>
-                <span style={{ color: "var(--text-muted)" }}>
-                  (#{String(cardId)})
-                </span>
-              </button>
+              />
             ))
           )}
         </div>
@@ -454,16 +331,9 @@ export function CombatModal({
     (actingPlayer?.power ?? 0) >= 1;
 
   return (
-    <dialog
+    <DecisionDialog
       aria-labelledby={`${baseId}-title`}
-      onCancel={(e) => {
-        e.preventDefault();
-      }}
-      ref={(el) => {
-        if (el !== null && !el.open) {
-          el.showModal();
-        }
-      }}
+      resumeLabel="Resume combat"
     >
       <div className="dialog-header">
         <h1 id={`${baseId}-title`}>Combat on {formatHexLabel(combat.hexId)}</h1>
@@ -536,6 +406,7 @@ export function CombatModal({
         ) : null}
         {isParticipant && combat.stage === "sealed_bid" ? (
           <CombatBidSection
+            key={actingSeat}
             baseId={baseId}
             combat={combat}
             actingSeat={actingSeat}
@@ -552,6 +423,6 @@ export function CombatModal({
           </p>
         ) : null}
       </div>
-    </dialog>
+    </DecisionDialog>
   );
 }

@@ -145,6 +145,7 @@ describe("auction, async combat, simultaneous overlap, undo barriers & fuzz repl
     }).nextState;
 
     expect(state.turn.activeCombat).toBeNull();
+    expect(state.turn.forcedWorkerRetreat).toBe(true);
     // Loser spent 1 card and gained 1 consolation card (because powerDial >= 1)
     expect(must(state.players[1]).combatCardIds.length).toBe(defCardsBefore);
     // Polania without Camaraderie loses 1 popularity for forcing Saxony's worker to retreat
@@ -206,6 +207,7 @@ describe("faction combat edge cases", () => {
       ],
     }).nextState;
     expect(must(s1.players[0]).popularity).toBe(4);
+    expect(s1.turn.forcedWorkerRetreat).toBe(true);
 
     // Case B: Rusviet WITH People's Army cannot play extra Combat Card without a Worker on the combat hex
     const extraCards = start.combatDrawPile.slice(0, 4);

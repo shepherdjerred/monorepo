@@ -24,7 +24,7 @@ export const ENCOUNTER_CARDS_PART_B: readonly EncounterCardDef[] = [
       },
       {
         optionIndex: 1,
-        label: "Pay $2 -> Gain 1 Worker and 2 Wood",
+        label: "Pay $2 for 1 worker and 3 food",
         cost: { kind: "coin", amount: 2 },
         effect: {
           kind: "sequence",
@@ -32,8 +32,8 @@ export const ENCOUNTER_CARDS_PART_B: readonly EncounterCardDef[] = [
             { kind: "gainWorker", amount: 1, placement: "characterHex" },
             {
               kind: "gainResource",
-              resourceType: "wood",
-              amount: 2,
+              resourceType: "food",
+              amount: 3,
               placement: "characterHex",
             },
           ],

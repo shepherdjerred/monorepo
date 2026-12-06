@@ -52,10 +52,24 @@ export function drawEncounterForHex(
   };
 }
 
+function finishEncounter(state: CanonicalGameState, cardId: number) {
+  return {
+    encounterFinished: true,
+    nextState: {
+      ...state,
+      encounterDiscardPile: [...state.encounterDiscardPile, cardId],
+      turn: { ...state.turn, pendingEncounter: null },
+    },
+  };
+}
+
 export function executeEncounterChoice(
   state: CanonicalGameState,
   seatIndex: number,
-  command: Extract<ScytheCommand, { readonly type: "RESOLVE_ENCOUNTER" }>,
+  command: Extract<
+    ScytheCommand,
+    { readonly type: "RESOLVE_ENCOUNTER" | "FINISH_ENCOUNTER" }
+  >,
   deltas: LedgerDelta[],
 ): {
   readonly nextState: CanonicalGameState;
@@ -66,6 +80,11 @@ export function executeEncounterChoice(
     throw new Error("No pending encounter to resolve");
   }
   const player = getPlayer(state, seatIndex);
+  if (command.type === "FINISH_ENCOUNTER") {
+    if (player.faction !== "polania" || pending.chosenOptions.length !== 1)
+      throw new Error("Only Polania may finish after one encounter option");
+    return finishEncounter(state, pending.cardId);
+  }
   if (pending.chosenOptions.includes(command.optionIndex)) {
     throw new Error("Cannot pick the same encounter option twice");
   }
@@ -74,7 +93,7 @@ export function executeEncounterChoice(
     throw new Error("Encounter option limit already reached");
   }
 
-  const card = getEncounterCard(pending.cardId);
+  const card = getEncounterCard(pending.cardId, state.config.printedCardRules);
   const opt = card.options[command.optionIndex];
   const reason = `Encounter #${String(card.id)}`;
   let next = payCostExpr(
@@ -117,17 +136,7 @@ export function executeEncounterChoice(
     };
   }
 
-  return {
-    encounterFinished: true,
-    nextState: {
-      ...next,
-      encounterDiscardPile: [...next.encounterDiscardPile, pending.cardId],
-      turn: {
-        ...next.turn,
-        pendingEncounter: null,
-      },
-    },
-  };
+  return finishEncounter(next, pending.cardId);
 }
 
 export function executeClaimFactoryCard(
@@ -202,11 +211,21 @@ export function executeClaimObjective(
     throw new Error(`Objective #${String(objectiveId)} cannot be claimed now`);
   }
   const p = getPlayer(state, seatIndex);
+  const remaining = p.secretObjectiveIds.filter((id) => id !== objectiveId);
   let next = replacePlayer(state, {
     ...p,
-    secretObjectiveIds: [],
+    secretObjectiveIds:
+      p.faction === "saxony" && state.config.printedCardRules !== false
+        ? remaining
+        : [],
     completedObjectiveIds: [...p.completedObjectiveIds, objectiveId],
   });
+  if (p.faction !== "saxony") {
+    next = {
+      ...next,
+      objectiveDrawPile: [...next.objectiveDrawPile, ...remaining],
+    };
+  }
   next = replacePlayer(
     next,
     grantStarIfEligible(getPlayer(next, seatIndex), "objective", deltas),

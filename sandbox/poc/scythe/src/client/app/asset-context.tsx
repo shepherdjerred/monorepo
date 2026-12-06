@@ -18,10 +18,11 @@ export type AssetMode = AssetManifest["mode"];
 export type AssetContextValue = {
   readonly mode: AssetMode;
   readonly manifest: AssetManifest;
-  readonly has3dModels: boolean;
   readonly boardMeta: BoardMeta | null;
-  readonly getAssetUrl: (key: string) => string | null;
-  readonly getModelUrl: (key: string) => string | null;
+  readonly getAssetUrl: (
+    key: string,
+    quality?: "standard" | "high",
+  ) => string | null;
   readonly getAudioUrl: (key: string) => string | null;
 };
 
@@ -59,23 +60,16 @@ export function AssetProvider({
   const manifest = Loaded.getOrElse(loadedManifest, FALLBACK_MANIFEST);
 
   const value = useMemo<AssetContextValue>(() => {
-    const has3dModels =
-      manifest.mode === "steam" &&
-      manifest.models !== undefined &&
-      Object.keys(manifest.models).length > 0;
-
     return {
       mode: manifest.mode,
       manifest,
-      has3dModels,
       boardMeta: manifest.boardMeta ?? null,
-      getAssetUrl: (key: string) => {
+      getAssetUrl: (key: string, quality = "high") => {
         const entry = manifest.assets[key];
-        return entry === undefined ? null : entry.url;
-      },
-      getModelUrl: (key: string) => {
-        const entry = manifest.models?.[key];
-        return entry === undefined ? null : entry.url;
+        if (!entry) return null;
+        return quality === "standard" && entry.standard
+          ? entry.standard.url
+          : entry.url;
       },
       getAudioUrl: (key: string) => {
         const entry = manifest.audio?.[key];

@@ -1,648 +1,479 @@
-import type { KeyboardEvent, ReactElement } from "react";
+import { ruleLinks } from "#client/modals/rule-links.ts";
+import type { CSSProperties, ReactNode } from "react";
 import { useAssets } from "#client/app/asset-context.tsx";
-import {
-  ActionPawnToken,
-  EnlistCylinderGlyph,
-  MatIcon,
-  MatIdentityPlaque,
-  MineTunnelGlyph,
-  ProduceHexGlyph,
-  RecruitSilhouettesGlyph,
-  StructureBonusSlot,
-  UpgradeSlotSquare,
-} from "#client/mat/mat-board-glyphs.tsx";
+import { InspectTrigger, useInspection } from "#client/app/inspection.tsx";
 import { FACTIONS } from "#engine/data/factions.ts";
 import {
   BOTTOM_RESOURCE_COST_TYPE,
   PLAYER_MATS,
   type PlayerMatSectionDef,
 } from "#engine/data/player-mats.ts";
+import {
+  availableUpgradeDestinations,
+  topSocketOpen,
+  TOP_SOCKETS,
+  SOCKET_EFFECT,
+  bottomQuote,
+} from "#engine/rules/mat-upgrades.ts";
 import type {
   ViewerGameState,
   ViewerPlayerState,
 } from "#engine/types/projection.ts";
-import type {
-  BottomActionId,
-  RecruitBonusKind,
-  StructureKind,
-  TopActionId,
-} from "#engine/types/state.ts";
-
-export type UpgradePreviewTarget = {
-  readonly topSectionIndex: number;
-  readonly bottomSectionIndex: number;
-} | null;
-
-type MatPhysicalColumnsProps = {
-  readonly state: ViewerGameState;
-  readonly player: ViewerPlayerState;
-  readonly activeNumericSection: number | null;
-  readonly canSelect: boolean;
-  readonly canSwitch: boolean;
-  readonly isMutating: boolean;
-  readonly upgradePreview: UpgradePreviewTarget;
-  readonly onChoose: (sectionIndex: 0 | 1 | 2 | 3) => void;
-  readonly onSwitch: (sectionIndex: 0 | 1 | 2 | 3) => void;
-};
-
-const TOP_LABELS: Readonly<Record<TopActionId, string>> = {
-  move_gain: "MOVE / GAIN",
-  bolster: "BOLSTER",
-  trade: "TRADE",
-  produce: "PRODUCE",
-};
-
-const BOTTOM_LABELS: Readonly<Record<BottomActionId, string>> = {
-  upgrade: "UPGRADE",
-  deploy: "DEPLOY",
-  build: "BUILD",
-  enlist: "ENLIST",
-};
-
-const BOTTOM_ACTION_ICON: Readonly<Record<BottomActionId, string>> = {
-  upgrade: "upgrade_gear",
-  deploy: "mech",
-  build: "build_house",
-  enlist: "enlist_icon",
-};
-
-const COLUMN_RECRUIT_REWARD: Readonly<
-  Record<
-    BottomActionId,
-    {
-      readonly kind: RecruitBonusKind;
-      readonly icon: string;
-      readonly label: string;
+import {
+  TOP_LABELS,
+  BOTTOM_LABELS,
+  STRUCTURE_HINTS,
+  ABILITY_HINTS,
+  RECRUIT_BONUSES,
+} from "./mat-action-options.tsx";
+import { MatPiece, type MatPieceKind } from "./mat-board-glyphs.tsx";
+import {
+  COLUMN_EDGES,
+  RECRUIT_X,
+  COST_X,
+  structureCenter,
+  STRUCTURE_FOR,
+  topCenter,
+} from "./mat-layout.ts";
+import { useMatTools, costKey, cubeKey } from "./mat-pieces.tsx";
+import { pawnSection } from "./public-mat.ts";
+type Props = {
+  children?: ReactNode;
+  state: ViewerGameState;
+  player: ViewerPlayerState;
+} & (
+  | { readOnly: true }
+  | {
+      readOnly?: false;
+      activeNumericSection: number | null;
+      canSelect: boolean;
+      canSwitch: boolean;
+      isMutating: boolean;
+      onChoose: (idx: 0 | 1 | 2 | 3) => void;
+      onSwitch: (idx: 0 | 1 | 2 | 3) => void;
     }
-  >
-> = {
-  upgrade: {
-    kind: "power",
-    icon: "power",
-    label: "Ongoing: +1 Power when you or neighbors Upgrade",
-  },
-  deploy: {
-    kind: "coin",
-    icon: "coin",
-    label: "Ongoing: +$1 when you or neighbors Deploy",
-  },
-  build: {
-    kind: "popularity",
-    icon: "popularity",
-    label: "Ongoing: +1 Popularity when you or neighbors Build",
-  },
-  enlist: {
-    kind: "combat_card",
-    icon: "combat_card",
-    label: "Ongoing: +1 Combat Card when you or neighbors Enlist",
-  },
+);
+type Spot = {
+  key: string;
+  x: number;
+  y: number;
+  size: number;
+  label: string;
+  detail: string;
+  token?: MatPieceKind | undefined;
+  glyph?: string;
 };
-
-const UPKEEP_SLOTS: readonly {
-  readonly workerNum: number;
-  readonly icon: string | null;
-  readonly label: string;
-}[] = [
-  { workerNum: 3, icon: null, label: "3rd worker: Free" },
-  { workerNum: 4, icon: "power", label: "4th worker: -1 Power upkeep" },
-  { workerNum: 5, icon: null, label: "5th worker: Free" },
-  {
-    workerNum: 6,
-    icon: "popularity",
-    label: "6th worker: -1 Popularity upkeep",
-  },
-  { workerNum: 7, icon: null, label: "7th worker: Free" },
-  { workerNum: 8, icon: "coin", label: "8th worker: -1 Coin upkeep" },
-];
-
-function getSectionUpgrades(
-  player: ViewerPlayerState,
-  idx: number,
-  slot: 0 | 1,
-): number {
-  return player.upgradesDone.filter((u) => Number(u.split(":")[slot]) === idx)
-    .length;
-}
-
-function ProduceTopContent({
-  topUps,
-  deployedWorkers,
-  millBuilt,
-  previewTop,
-}: {
-  readonly topUps: number;
-  readonly deployedWorkers: number;
-  readonly millBuilt: boolean;
-  readonly previewTop: boolean;
-}): ReactElement {
-  return (
-    <div className="phys-top-inner">
-      <div
-        className="phys-upkeep-strip"
-        title="Worker upkeep slots uncovered as workers deploy"
-      >
-        {UPKEEP_SLOTS.map((slot) => {
-          const uncovered = deployedWorkers >= slot.workerNum;
-          return (
-            <span
-              key={slot.workerNum}
-              className={`phys-upkeep-cell ${uncovered ? "is-uncovered" : ""}`}
-              title={slot.label}
-            >
-              {uncovered ? (
-                slot.icon === null ? (
-                  <span className="phys-upkeep-free">·</span>
-                ) : (
-                  <MatIcon fallback="-1" iconKey={slot.icon} size={11} />
-                )
-              ) : (
-                <MatIcon fallback="W" iconKey="worker" size={11} />
-              )}
-            </span>
-          );
-        })}
-      </div>
-      <div className="phys-produce-row">
-        <div className="phys-tile-olive phys-produce-hexes">
-          <span className="phys-slot-square is-open is-hex-slot">
-            <ProduceHexGlyph />
-          </span>
-          <span className="phys-slot-square is-open is-hex-slot">
-            <ProduceHexGlyph />
-          </span>
-          <span
-            className={`phys-slot-square is-upgradeable is-hex-slot ${topUps >= 2 ? "is-open" : "is-covered"} ${previewTop && topUps < 2 ? "is-preview-lift" : ""}`}
-            title={
-              topUps >= 2
-                ? "3rd Produce hex unlocked"
-                : "Unlock 3rd Produce hex at 2 top upgrades"
-            }
-          >
-            <span aria-hidden="true" className="phys-upgrade-pip" />
-            <ProduceHexGlyph />
-            {topUps >= 2 ? null : <span className="phys-wood-cube" />}
-          </span>
-        </div>
-        <StructureBonusSlot
-          bonusText="+Hex"
-          built={millBuilt}
-          extraGlyph={<ProduceHexGlyph hasMillBonus={millBuilt} />}
-          kind="mill"
-          label="MILL"
-        />
-      </div>
-    </div>
-  );
-}
-
-function TopRowContent({
-  action,
-  topUps,
-  deployedWorkers,
-  builtKinds,
-  previewTop,
-}: {
-  readonly action: TopActionId;
-  readonly topUps: number;
-  readonly deployedWorkers: number;
-  readonly builtKinds: ReadonlySet<StructureKind>;
-  readonly previewTop: boolean;
-}): ReactElement {
-  if (action === "bolster") {
-    return (
-      <div className="phys-top-inner">
-        <div className="phys-action-strip">
-          <span className="phys-tile-crimson" title="Pay $1 Coin">
-            <span className="phys-pay-word">PAY</span>
-            <span className="phys-slot-square is-open">
-              <MatIcon fallback="$1" iconKey="coin" size={11} />
-            </span>
-          </span>
-          <div className="phys-tile-olive">
-            <span className="phys-slot-square is-open">
-              <MatIcon fallback="⚡" iconKey="power" size={12} />
-            </span>
-            <span className="phys-slot-square is-open">
-              <MatIcon fallback="⚡" iconKey="power" size={12} />
-            </span>
-            <UpgradeSlotSquare
-              fallback="⚡"
-              iconKey="power"
-              previewing={previewTop && topUps === 0}
-              unlocked={topUps >= 1}
-            />
-            <span className="phys-slash">/</span>
-            <span className="phys-slot-square is-open">
-              <MatIcon fallback="🃏" iconKey="combat_card" size={12} />
-            </span>
-            <UpgradeSlotSquare
-              fallback="🃏"
-              iconKey="combat_card"
-              previewing={previewTop && topUps === 1}
-              unlocked={topUps >= 2}
-            />
-          </div>
-        </div>
-        <StructureBonusSlot
-          bonusText="+1 ♥"
-          built={builtKinds.has("monument")}
-          kind="monument"
-          label="MONUMENT"
-        />
-      </div>
-    );
-  }
-  if (action === "produce") {
-    return (
-      <ProduceTopContent
-        deployedWorkers={deployedWorkers}
-        millBuilt={builtKinds.has("mill")}
-        previewTop={previewTop}
-        topUps={topUps}
-      />
-    );
-  }
-  if (action === "move_gain") {
-    return (
-      <div className="phys-top-inner">
-        <div className="phys-action-strip">
-          <div className="phys-tile-olive">
-            <span className="phys-slot-square is-open">
-              <MatIcon fallback="M" iconKey="move" size={12} />
-            </span>
-            <span className="phys-slot-square is-open">
-              <MatIcon fallback="M" iconKey="move" size={12} />
-            </span>
-            <UpgradeSlotSquare
-              fallback="M"
-              iconKey="move"
-              previewing={previewTop && topUps === 1}
-              unlocked={topUps >= 2}
-            />
-            <span className="phys-slash">/</span>
-            <span className="phys-slot-square is-open">
-              <MatIcon fallback="$1" iconKey="coin" size={12} />
-            </span>
-            <UpgradeSlotSquare
-              fallback="$1"
-              iconKey="coin"
-              previewing={previewTop && topUps === 0}
-              unlocked={topUps >= 1}
-            />
-          </div>
-        </div>
-        <StructureBonusSlot
-          bonusText="Tunnel"
-          built={builtKinds.has("mine")}
-          extraGlyph={<MineTunnelGlyph />}
-          kind="mine"
-          label="MINE"
-        />
-      </div>
-    );
-  }
-  return (
-    <div className="phys-top-inner">
-      <div className="phys-action-strip">
-        <span className="phys-tile-crimson" title="Pay $1 Coin">
-          <span className="phys-pay-word">PAY</span>
-          <span className="phys-slot-square is-open">
-            <MatIcon fallback="$1" iconKey="coin" size={11} />
-          </span>
-        </span>
-        <div className="phys-tile-olive">
-          <span className="phys-slot-square is-open">
-            <MatIcon fallback="R" iconKey="trade_wheel" size={12} />
-          </span>
-          <span className="phys-slot-square is-open">
-            <MatIcon fallback="R" iconKey="trade_wheel" size={12} />
-          </span>
-          <span className="phys-slash">/</span>
-          <span className="phys-slot-square is-open">
-            <MatIcon fallback="♥" iconKey="popularity" size={12} />
-          </span>
-          <UpgradeSlotSquare
-            fallback="♥"
-            iconKey="popularity"
-            previewing={previewTop && topUps === 0}
-            unlocked={topUps >= 1}
-          />
-        </div>
-      </div>
-      <StructureBonusSlot
-        bonusText="+1 ⚡"
-        built={builtKinds.has("armory")}
-        extraGlyph={<RecruitSilhouettesGlyph />}
-        kind="armory"
-        label="ARMORY"
-      />
-    </div>
-  );
-}
-
-function BottomRowContent({
-  sec,
-  player,
-  botUps,
-  previewBot,
-  factionColor,
-}: {
-  readonly sec: PlayerMatSectionDef;
-  readonly player: ViewerPlayerState;
-  readonly botUps: number;
-  readonly previewBot: boolean;
-  readonly factionColor: string;
-}): ReactElement {
-  const resType = BOTTOM_RESOURCE_COST_TYPE[sec.bottom.action];
-  const activeCost = Math.max(sec.bottom.minCost, sec.bottom.baseCost - botUps);
-  const enlisted = player.enlistedBonuses.includes(sec.bottom.action);
-  const reward = COLUMN_RECRUIT_REWARD[sec.bottom.action];
-  const previewSquareIdx =
-    previewBot && botUps < sec.bottom.maxUpgrades
-      ? sec.bottom.baseCost - botUps - 1
-      : -1;
-
-  return (
-    <div className="phys-bot-inner">
-      <div className="phys-bot-main">
-        <div className="phys-tile-crimson phys-bot-pay">
-          <span className="phys-pay-word">PAY</span>
-          {Array.from({ length: sec.bottom.baseCost }, (_, idx) => {
-            const coveredByCube = idx >= activeCost;
-            const hasSocket = idx >= sec.bottom.minCost;
-            const isPreview = idx === previewSquareIdx;
-            return (
-              <span
-                key={idx}
-                className={`phys-cost-square ${hasSocket ? "has-socket" : ""} ${coveredByCube ? "is-covered" : ""} ${isPreview ? "is-preview-cube" : ""}`}
-              >
-                <MatIcon
-                  fallback={resType[0] ?? "R"}
-                  iconKey={resType}
-                  size={12}
-                />
-                {coveredByCube ? (
-                  <span
-                    className="phys-wood-cube"
-                    title="Cost reduced by upgrade cube"
-                  />
-                ) : null}
-              </span>
-            );
-          })}
-        </div>
-        <div className="phys-tile-olive phys-bot-gain">
-          <span className="phys-slot-square is-open phys-bot-action-icon">
-            <MatIcon
-              fallback={BOTTOM_LABELS[sec.bottom.action]}
-              iconKey={BOTTOM_ACTION_ICON[sec.bottom.action]}
-              size={13}
-            />
-          </span>
-          {sec.bottom.coinReward === 0 ? (
-            <span className="phys-no-coin">$0</span>
-          ) : (
-            Array.from({ length: sec.bottom.coinReward }, (_, idx) => (
-              <span
-                key={idx}
-                className="phys-coin-tile"
-                title="+$1 Coin reward"
-              >
-                <MatIcon fallback="$1" iconKey="coin" size={12} />
-              </span>
-            ))
-          )}
-        </div>
-      </div>
-
-      <div className="phys-recruit-medallion" title={reward.label}>
-        <div
-          className={`phys-recruit-top-ring ${enlisted ? "is-enlisted" : ""}`}
-        >
-          <EnlistCylinderGlyph colorHex={factionColor} enlisted={enlisted} />
-        </div>
-        <div aria-hidden="true" className="phys-recruit-link" />
-        <div
-          className={`phys-recruit-bottom-disk ${enlisted ? "is-enlisted" : ""}`}
-        >
-          <MatIcon fallback={reward.kind} iconKey={reward.icon} size={13} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function buildColumnAriaLabel(params: {
-  readonly topLabel: string;
-  readonly bottomLabel: string;
-  readonly isSelected: boolean;
-  readonly blocked: boolean;
-  readonly canSwitch: boolean;
-}): string {
-  const { topLabel, bottomLabel, isSelected, blocked, canSwitch } = params;
-  if (isSelected) {
-    return `${topLabel} and ${bottomLabel} — active column`;
-  }
-  if (blocked) {
-    return `${topLabel} and ${bottomLabel} — locked (played last turn)`;
-  }
-  return `${canSwitch ? "Switch to" : "Choose"} ${topLabel} and ${bottomLabel}`;
-}
-
-function ColumnHeadIndicator({
-  isSelected,
-  blocked,
-  colorHex,
-  factionName,
-}: {
-  readonly isSelected: boolean;
-  readonly blocked: boolean;
-  readonly colorHex: string;
-  readonly factionName: string;
-}): ReactElement | null {
-  if (isSelected) {
-    return <ActionPawnToken colorHex={colorHex} factionName={factionName} />;
-  }
-  if (blocked) {
-    return (
-      <span className="phys-locked-stamp" title="Locked — chosen last turn">
-        ⊘
-      </span>
-    );
-  }
-  return null;
-}
-
-function PhysicalColumnCard({
-  sec,
-  player,
-  deployedWorkers,
-  builtKinds,
-  activeNumericSection,
-  canSelect,
-  canSwitch,
-  isMutating,
-  upgradePreview,
-  onChoose,
-  onSwitch,
-}: {
-  readonly sec: PlayerMatSectionDef;
-  readonly player: ViewerPlayerState;
-  readonly deployedWorkers: number;
-  readonly builtKinds: ReadonlySet<StructureKind>;
-  readonly activeNumericSection: number | null;
-  readonly canSelect: boolean;
-  readonly canSwitch: boolean;
-  readonly isMutating: boolean;
-  readonly upgradePreview: UpgradePreviewTarget;
-  readonly onChoose: (sectionIndex: 0 | 1 | 2 | 3) => void;
-  readonly onSwitch: (sectionIndex: 0 | 1 | 2 | 3) => void;
-}): ReactElement {
-  const faction = FACTIONS[player.faction];
-  const topUps = getSectionUpgrades(player, sec.sectionIndex, 0);
-  const botUps = getSectionUpgrades(player, sec.sectionIndex, 1);
-  const isSelected = activeNumericSection === sec.sectionIndex;
-  const blocked =
-    player.faction !== "rusviet" &&
-    player.lastSectionIndex === sec.sectionIndex;
-  const clickable =
-    !blocked && !isMutating && (canSelect || (canSwitch && !isSelected));
-  const topLabel = TOP_LABELS[sec.top.action];
-  const bottomLabel = BOTTOM_LABELS[sec.bottom.action];
-  const colClass = `mat-section-col phys-col ${isSelected ? "is-selected" : ""} ${blocked ? "is-blocked" : ""} ${clickable ? "is-clickable" : ""}`;
-  const slotClass = isSelected ? "is-active-slot" : "";
-
-  const activateColumn = (): void => {
-    if (!clickable) {
-      return;
-    }
-    if (canSwitch && !isSelected) {
-      onSwitch(sec.sectionIndex);
-      return;
-    }
-    onChoose(sec.sectionIndex);
+function spotStyle(
+  [x, y, w, h]: readonly [number, number, number, number],
+  faction: boolean,
+): CSSProperties {
+  const width = faction ? 1446 : 1619,
+    height = faction ? 522 : 638;
+  return {
+    left: String((x / width) * 100) + "%",
+    top: String((y / height) * 100) + "%",
+    width: String((w / width) * 100) + "%",
+    height: String((h / height) * 100) + "%",
   };
-
-  const handleKeyDown = (ev: KeyboardEvent<HTMLDivElement>): void => {
-    if (ev.key === "Enter" || ev.key === " ") {
-      ev.preventDefault();
-      activateColumn();
-    }
+}
+function Slot({
+  spot,
+  faction,
+  pieceFaction,
+  locked,
+}: {
+  spot: Spot;
+  faction: boolean;
+  pieceFaction: ViewerPlayerState["faction"];
+  locked: boolean;
+}) {
+  const { picker } = useMatTools();
+  const inspect = useInspection();
+  const canPick = !locked && picker?.eligible.includes(spot.key) === true;
+  const entry = {
+    title: spot.label,
+    detail: spot.detail,
+    links: ruleLinks(spot.label + " " + spot.detail),
   };
-
-  return (
-    <div
-      aria-disabled={!clickable}
-      aria-label={buildColumnAriaLabel({
-        topLabel,
-        bottomLabel,
-        isSelected,
-        blocked,
-        canSwitch,
-      })}
-      aria-pressed={isSelected}
-      className={colClass}
-      data-section={sec.sectionIndex}
-      onClick={activateColumn}
-      onKeyDown={handleKeyDown}
-      role="button"
-      tabIndex={clickable ? 0 : -1}
+  const className =
+    "physical-socket " +
+    (canPick ? "pickable " : "") +
+    (picker?.selected === spot.key ? "lifted " : "");
+  const token = picker?.placed === spot.key ? "cube" : spot.token;
+  const content = (
+    <>
+      {token === undefined ? (
+        <i className="empty-socket">{spot.glyph}</i>
+      ) : (
+        <MatPiece kind={token} faction={pieceFaction} />
+      )}
+    </>
+  );
+  const style = spotStyle([spot.x, spot.y, spot.size, spot.size], faction);
+  return canPick ? (
+    <button
+      type="button"
+      className={className}
+      style={style}
+      aria-label={spot.label}
+      onPointerDown={(e) => {
+        inspect.hold(e, (anchor) => {
+          inspect.inspect(entry, anchor);
+        });
+      }}
+      onClick={() => {
+        picker.pick(spot.key);
+      }}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "touch") inspect.preview(entry, e.currentTarget);
+      }}
+      onPointerLeave={inspect.exit}
     >
-      <div className="mat-section-head phys-col-head">
-        <span className="phys-top-title">{topLabel}</span>
-        <ColumnHeadIndicator
-          blocked={blocked}
-          colorHex={faction.colorHex}
-          factionName={faction.name}
-          isSelected={isSelected}
-        />
-      </div>
-
-      <div className={`mat-section-top phys-top-box ${slotClass}`}>
-        <TopRowContent
-          action={sec.top.action}
-          builtKinds={builtKinds}
-          deployedWorkers={deployedWorkers}
-          previewTop={upgradePreview?.topSectionIndex === sec.sectionIndex}
-          topUps={topUps}
-        />
-      </div>
-
-      <div className="phys-middle-art-window">
-        {sec.sectionIndex === 3 ? <MatIdentityPlaque player={player} /> : null}
-      </div>
-
-      <div className={`mat-section-bottom phys-bot-box ${slotClass}`}>
-        <div className="phys-bot-title-row">
-          <span>{bottomLabel}</span>
-          {clickable ? (
-            <span className="phys-col-cue">
-              {canSwitch ? "Switch" : "Click"}
-            </span>
-          ) : null}
-        </div>
-        <BottomRowContent
-          botUps={botUps}
-          factionColor={faction.colorHex}
-          player={player}
-          previewBot={upgradePreview?.bottomSectionIndex === sec.sectionIndex}
-          sec={sec}
-        />
-      </div>
-    </div>
+      {content}
+    </button>
+  ) : (
+    <InspectTrigger
+      entry={entry}
+      aria-label={spot.label}
+      className={className}
+      style={style}
+    >
+      {content}
+    </InspectTrigger>
   );
 }
-
-export function MatPhysicalColumns({
-  state,
-  player,
-  activeNumericSection,
-  canSelect,
-  canSwitch,
-  isMutating,
-  upgradePreview,
-  onChoose,
-  onSwitch,
-}: MatPhysicalColumnsProps): ReactElement {
-  const { mode, getAssetUrl } = useAssets();
-  const mat = PLAYER_MATS[player.playerMat];
-  const matBgUrl =
-    mode === "steam" ? getAssetUrl(`mats/player_${player.playerMat}`) : null;
-  const deployedWorkers = Object.values(state.units).filter(
+function sectionSpots(
+  { state, player }: Props,
+  sec: PlayerMatSectionDef,
+): Spot[] {
+  const idx = sec.sectionIndex,
+    mat = player.playerMat;
+  const top = TOP_SOCKETS[sec.top.action].map<Spot>((sourceSocket) => {
+    const [x, y] = topCenter(mat, sourceSocket),
+      opened = topSocketOpen(player, sec, sourceSocket, state.config);
+    return {
+      key: cubeKey({ topSectionIndex: idx, sourceSocket }),
+      x,
+      y,
+      size: 48,
+      label: SOCKET_EFFECT[sourceSocket],
+      detail: opened
+        ? "This benefit is uncovered."
+        : "Move this cube to a bracketed red cost to uncover this benefit.",
+      token: opened ? undefined : "cube",
+    };
+  });
+  const open = availableUpgradeDestinations(player);
+  const current = bottomQuote(player, sec, state.config),
+    resource = BOTTOM_RESOURCE_COST_TYPE[current.action];
+  const costs = (COST_X[mat][idx] ?? []).map<Spot>((x, destinationSocket) => {
+    const key = costKey({ bottomSectionIndex: idx, destinationSocket });
+    const vacant = open.some((d) => costKey(d) === key);
+    return {
+      key,
+      x,
+      y: 500,
+      size: 48,
+      label:
+        (vacant ? "Reduce " : "Reduced ") +
+        BOTTOM_LABELS[sec.bottom.action] +
+        " cost",
+      detail: vacant
+        ? "Cover this space to pay " +
+          String(current.cost - 1) +
+          " " +
+          resource +
+          " instead of " +
+          String(current.cost) +
+          "."
+        : "This cube is in place. The current cost is " +
+          String(current.cost) +
+          " " +
+          resource +
+          ".",
+      token: vacant ? undefined : "cube",
+    };
+  });
+  const structure = STRUCTURE_FOR[sec.top.action],
+    [x, y] = structureCenter(mat, sec.top.action);
+  const built = Object.values(state.structures).some(
+    (s) =>
+      s.ownerSeat === player.seatIndex &&
+      s.kind === structure &&
+      s.location !== null,
+  );
+  const enlisted = player.enlistedBonuses.includes(sec.bottom.action);
+  const income = {
+    upgrade: "power",
+    deploy: "coin",
+    build: "popularity",
+    enlist: "combat card",
+  }[sec.bottom.action];
+  return [
+    ...top,
+    ...costs,
+    {
+      key: "structure-" + structure,
+      x,
+      y,
+      size: 68,
+      label: STRUCTURE_HINTS[structure].label,
+      detail: STRUCTURE_HINTS[structure].hint,
+      token: built ? undefined : structure,
+    },
+    {
+      key: "recruit-" + sec.bottom.action,
+      x: RECRUIT_X[idx],
+      y: 567,
+      size: 74,
+      label: "Recruit from " + BOTTOM_LABELS[sec.bottom.action],
+      detail:
+        "Gain 1 " +
+        income +
+        " whenever you or a neighbor takes this bottom action.",
+      token: enlisted ? undefined : "recruit",
+    },
+  ];
+}
+function workerSpots({ state, player }: Props): Spot[] {
+  const deployed = Object.values(state.units).filter(
     (u) =>
       u.ownerSeat === player.seatIndex &&
       u.kind === "worker" &&
       u.location !== null,
   ).length;
-  const builtKinds = new Set<StructureKind>(
-    Object.values(state.structures).flatMap((s) =>
-      s.ownerSeat === player.seatIndex && s.location !== null ? [s.kind] : [],
-    ),
+  const [center] = topCenter(player.playerMat, "produce");
+  return Array.from({ length: 6 }, (_, i) => ({
+    key: "worker-" + String(i),
+    x: center - 161 + i * 54,
+    y: 64,
+    size: 49,
+    label: "Worker " + String(i + 3),
+    detail:
+      [
+        "No additional production cost.",
+        "Adds 1 power to production.",
+        "No additional production cost.",
+        "Adds 1 popularity to production.",
+        "No additional production cost.",
+        "Adds 1 coin to production.",
+      ][i] ?? "",
+    token: i + 3 > deployed ? "worker" : undefined,
+  }));
+}
+function factionSpots({ state, player }: Props): Spot[] {
+  const mechs = FACTIONS[player.faction].mechAbilities.map<Spot>(
+    (ability, i) => {
+      const deployed = Object.values(state.units).some(
+        (u) =>
+          u.ownerSeat === player.seatIndex &&
+          u.kind === "mech" &&
+          u.mechIndex === i &&
+          u.location !== null,
+      );
+      return {
+        key: "mech-" + String(i),
+        x: 756 + i * 187,
+        y: 372,
+        size: 112,
+        label: ability.replaceAll("_", " "),
+        detail: ABILITY_HINTS[ability],
+        token: deployed ? undefined : "mech",
+      };
+    },
   );
-
+  const bonuses = RECRUIT_BONUSES.map<Spot>((bonus, i) => ({
+    key: "reward-" + bonus.kind,
+    x: 73 + i * 103,
+    y: 418,
+    size: 77,
+    label: bonus.label,
+    detail: "Gain this one-time bonus when you enlist.",
+    token: player.recruitClaimedTypes.includes(bonus.kind)
+      ? "recruit"
+      : undefined,
+  }));
+  return [...mechs, ...bonuses];
+}
+function ColumnButton({
+  props,
+  sec,
+}: {
+  props: Props;
+  sec: PlayerMatSectionDef;
+}) {
+  const { player } = props;
+  const { picker } = useMatTools();
+  const idx = sec.sectionIndex,
+    selected = props.readOnly !== true && props.activeNumericSection === idx,
+    repeat = player.lastSectionIndex === idx && player.faction !== "rusviet";
+  const enabled =
+    props.readOnly !== true &&
+    !picker &&
+    !props.isMutating &&
+    !selected &&
+    !repeat &&
+    (props.canSelect || props.canSwitch);
+  const start = COLUMN_EDGES[idx],
+    end = COLUMN_EDGES[idx + 1] ?? 1600;
+  const text =
+    TOP_LABELS[sec.top.action] + " / " + BOTTOM_LABELS[sec.bottom.action];
+  const pawn = pawnSection(props.state.turn, player);
   return (
-    <div className="phys-mat-board" data-faction={player.faction}>
-      {matBgUrl === null ? null : (
-        <img alt="" className="phys-mat-panorama" src={matBgUrl} />
+    <div
+      className={
+        "physical-column" +
+        (selected ? " selected" : "") +
+        (repeat && props.readOnly !== true ? " blocked" : "")
+      }
+      style={{
+        left: String((start / 1619) * 100) + "%",
+        width: String(((end - start) / 1619) * 100) + "%",
+      }}
+    >
+      {props.readOnly === true ? (
+        <span className="physical-column-label">{text}</span>
+      ) : (
+        <button
+          type="button"
+          className="physical-column-choice"
+          disabled={!enabled}
+          aria-label={text}
+          aria-pressed={selected}
+          onClick={() => {
+            if (props.canSwitch) props.onSwitch(idx);
+            else props.onChoose(idx);
+          }}
+        >
+          <span>
+            {TOP_LABELS[sec.top.action]}
+            <b>{BOTTOM_LABELS[sec.bottom.action]}</b>
+          </span>
+        </button>
       )}
-      <div className="mat-sections-grid phys-mat-columns">
-        {mat.sections.map((sec) => (
-          <PhysicalColumnCard
-            key={sec.sectionIndex}
-            activeNumericSection={activeNumericSection}
-            builtKinds={builtKinds}
-            canSelect={canSelect}
-            canSwitch={canSwitch}
-            deployedWorkers={deployedWorkers}
-            isMutating={isMutating}
-            onChoose={onChoose}
-            onSwitch={onSwitch}
-            player={player}
-            sec={sec}
-            upgradePreview={upgradePreview}
-          />
-        ))}
-      </div>
+      {pawn === idx && (
+        <span
+          role="img"
+          aria-label={FACTIONS[player.faction].name + " action pawn"}
+          className="phys-action-pawn"
+        >
+          <MatPiece kind="pawn" faction={player.faction} />
+        </span>
+      )}
     </div>
   );
+}
+export function MatPhysicalColumns(props: Props) {
+  const { player } = props,
+    { face } = useMatTools(),
+    faction = face === "faction",
+    { manifest } = useAssets();
+  const matArt =
+    manifest.assets[
+      "physical_mats/" +
+        face +
+        "_" +
+        (faction ? player.faction : player.playerMat)
+    ];
+  const url = matArt?.url ?? null;
+  const mat = PLAYER_MATS[player.playerMat];
+  const spots = faction
+    ? factionSpots(props)
+    : [
+        ...mat.sections.flatMap((sec) => sectionSpots(props, sec)),
+        ...workerSpots(props),
+      ];
+  const style: CSSProperties & { "--wood": string } = {
+    "--wood": FACTIONS[player.faction].colorHex,
+  };
+  return (
+    <div
+      className={
+        "printed-mat " +
+        (faction ? "faction-face" : "player-face") +
+        (url === null ? " schematic" : "")
+      }
+      style={style}
+    >
+      {url !== null && (
+        <img
+          className="printed-mat-art"
+          src={url}
+          srcSet={
+            matArt?.standard
+              ? matArt.standard.url +
+                " " +
+                String(matArt.standard.width) +
+                "w, " +
+                matArt.url +
+                " " +
+                String(matArt.width) +
+                "w"
+              : undefined
+          }
+          sizes="(min-width: 900px) 55vw, 95vw"
+          alt={
+            (faction ? FACTIONS[player.faction].name : mat.name) +
+            " printed mat"
+          }
+        />
+      )}
+      {!faction &&
+        mat.sections.map((sec) => (
+          <ColumnButton key={sec.sectionIndex} props={props} sec={sec} />
+        ))}
+      {url === null && faction && (
+        <span className="schematic-title">{FACTIONS[player.faction].name}</span>
+      )}
+      {faction && (
+        <span
+          className="faction-star-reserve"
+          role="img"
+          aria-label={String(6 - player.stars.length) + " stars in reserve"}
+        >
+          {Array.from({ length: 6 - player.stars.length }, (_, idx) => (
+            <MatPiece kind="star" faction={player.faction} key={idx} />
+          ))}
+        </span>
+      )}
+      {spots.map((spot) => (
+        <Slot
+          key={spot.key}
+          spot={spot}
+          faction={faction}
+          pieceFaction={player.faction}
+          locked={props.readOnly === true || props.isMutating}
+        />
+      ))}
+      {!faction && props.children}
+      {url === null && <SchematicLabels spots={spots} faction={faction} />}
+    </div>
+  );
+}
+function SchematicLabels({
+  spots,
+  faction,
+}: {
+  spots: readonly Spot[];
+  faction: boolean;
+}): ReactNode {
+  return spots
+    .filter(
+      (s) =>
+        s.key.startsWith("cube-") ||
+        s.key.startsWith("mech-") ||
+        s.key.startsWith("reward-"),
+    )
+    .map((s) => (
+      <span
+        key={s.key}
+        className="schematic-label"
+        style={spotStyle(
+          [s.x, s.y + s.size * 0.68, faction ? 145 : 100, 20],
+          faction,
+        )}
+      >
+        {s.key.startsWith("cube-") ? s.key.slice(5) : s.label}
+      </span>
+    ));
 }

@@ -8,14 +8,14 @@ import type {
 } from "#engine/types/state.ts";
 
 export function getUnitsOnHex(
-  state: CanonicalGameState,
+  state: Pick<CanonicalGameState, "units">,
   hexId: HexId,
 ): readonly UnitEntity[] {
   return Object.values(state.units).filter((u) => u.location === hexId);
 }
 
 export function getStructureOnHex(
-  state: CanonicalGameState,
+  state: Pick<CanonicalGameState, "structures">,
   hexId: HexId,
 ): StructureEntity | null {
   for (const s of Object.values(state.structures)) {
@@ -34,7 +34,14 @@ export function getResourcesOnHex(
 }
 
 export function getHexController(
-  state: CanonicalGameState,
+  state: Pick<CanonicalGameState, "units" | "structures"> & {
+    readonly turn: {
+      readonly activeCombat: Pick<
+        NonNullable<CanonicalGameState["turn"]["activeCombat"]>,
+        "hexId" | "defenderSeat"
+      > | null;
+    };
+  },
   hexId: HexId,
 ): number | null {
   const units = getUnitsOnHex(state, hexId);
@@ -80,10 +87,9 @@ export function getControlledTerritoriesForScoring(
   state: CanonicalGameState,
   seatIndex: number,
 ): readonly HexId[] {
-  return getControlledHexIds(state, seatIndex).filter((hexId) => {
-    const hex = getHexDef(hexId);
-    return hex.terrain !== "lake" && hex.terrain !== "home";
-  });
+  return getControlledHexIds(state, seatIndex).filter(
+    (hexId) => getHexDef(hexId).terrain !== "home",
+  );
 }
 
 export function getControlledResources(
@@ -115,7 +121,7 @@ export function getPlayerDeployedUnits(
 }
 
 export function getPlayerBuiltStructures(
-  state: CanonicalGameState,
+  state: Pick<CanonicalGameState, "structures">,
   seatIndex: number,
 ): readonly StructureEntity[] {
   return Object.values(state.structures).filter(

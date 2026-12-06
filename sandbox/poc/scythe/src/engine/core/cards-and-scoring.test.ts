@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "#engine/core/apply.ts";
+import { HOME_BASE_BY_FACTION, LAKE_HEX_IDS } from "#engine/data/board.ts";
 import { ENCOUNTER_CARDS } from "#engine/data/encounters.ts";
 import { FACTORY_CARDS } from "#engine/data/factory-cards.ts";
 import {
@@ -7,6 +8,7 @@ import {
   canClaimObjectiveNow,
 } from "#engine/data/objectives.ts";
 import { BASE_STRUCTURE_BONUS_IDS } from "#engine/data/structure-bonuses.ts";
+import { getControlledTerritoriesForScoring } from "#engine/rules/control.ts";
 import { executeEffectExpr, payCostExpr } from "#engine/rules/effects.ts";
 import { assertConservationInvariants } from "#engine/rules/invariants.ts";
 import {
@@ -76,6 +78,29 @@ function richTestState(): CanonicalGameState {
     resources: extraResources,
   };
 }
+
+it("scores an occupied lake at the player's territory rate and excludes the home base", () => {
+  const state = richTestState();
+  const lake = must(LAKE_HEX_IDS[0]);
+  const home = HOME_BASE_BY_FACTION.polania;
+  const placeCharacter = (location: string): CanonicalGameState => ({
+    ...state,
+    units: {
+      ...state.units,
+      u_0_char: { ...must(state.units["u_0_char"]), location },
+    },
+  });
+  const atHome = placeCharacter(home);
+  const onLake = placeCharacter(lake);
+  expect(getControlledTerritoriesForScoring(atHome, 0)).not.toContain(home);
+  expect(getControlledTerritoriesForScoring(onLake, 0)).toContain(lake);
+  const score = (board: CanonicalGameState) =>
+    must(computeFinalScores(board).scores.find((p) => p.seatIndex === 0));
+  expect(score(onLake)).toMatchObject({
+    territoriesCount: score(atHome).territoriesCount + 1,
+    territoryCoins: score(atHome).territoryCoins + 3,
+  });
+});
 
 describe("all 28 Encounters, 18 Factory cards, 23 Objectives, and 6 Structure Bonuses", () => {
   it("executes every single option (84/84) across all 28 base Encounter cards without breaking conservation", () => {

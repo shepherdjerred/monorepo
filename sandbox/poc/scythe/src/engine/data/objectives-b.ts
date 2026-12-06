@@ -1,4 +1,4 @@
-import { BOARD_HEXES, FACTORY_HEX_ID } from "#engine/data/board.ts";
+import { BOARD_HEXES, FACTORY_HEX_ID, getHexDef } from "#engine/data/board.ts";
 import {
   countSurroundingControlled,
   getCharacterHexId,
@@ -6,7 +6,6 @@ import {
   type ObjectiveCardDef,
 } from "#engine/data/objectives-a.ts";
 import {
-  getControlledHexIds,
   getControlledResources,
   getPlayerBuiltStructures,
   getPlayerDeployedUnits,
@@ -18,17 +17,28 @@ export const OBJECTIVE_CARDS_PART_B: readonly ObjectiveCardDef[] = [
   {
     id: 13,
     name: "Foundations of the Empire",
-    description: "Control at least 6 territories containing Encounter tokens.",
+    description:
+      "Group 6 of your pieces on one territory. Characters, workers, mechs and structures count.",
     evaluate: (state, seat) => {
-      const tokenSet = new Set(state.encounterTokens);
-      const current = getControlledHexIds(state, seat).filter((hexId) =>
-        tokenSet.has(hexId),
-      ).length;
+      const counts = new Map<string, number>();
+      const pieces = [
+        ...getPlayerDeployedUnits(state, seat),
+        ...getPlayerBuiltStructures(state, seat),
+      ];
+      for (const piece of pieces) {
+        if (
+          piece.location !== null &&
+          getHexDef(piece.location).terrain !== "home"
+        ) {
+          counts.set(piece.location, (counts.get(piece.location) ?? 0) + 1);
+        }
+      }
+      const current = Math.max(0, ...counts.values());
       return {
         satisfied: current >= 6,
         current,
         target: 6,
-        summary: `${String(current)}/6 encounter territories`,
+        summary: `Largest group: ${String(current)} of 6 pieces on one territory`,
       };
     },
   },
@@ -40,11 +50,10 @@ export const OBJECTIVE_CARDS_PART_B: readonly ObjectiveCardDef[] = [
     evaluate: (state, seat) => {
       const p = getPlayerOrFail(state, seat);
       const res = getControlledResources(state, seat);
-      const hasAllRes =
-        res.some((r) => r.type === "food") &&
-        res.some((r) => r.type === "wood") &&
-        res.some((r) => r.type === "metal") &&
-        res.some((r) => r.type === "oil");
+      const missingResources = ["food", "wood", "metal", "oil"].filter(
+        (type) => !res.some((r) => r.type === type),
+      );
+      const hasAllRes = missingResources.length === 0;
       const hasMech = getPlayerDeployedUnits(state, seat, "mech").length > 0;
       const hasStruct = getPlayerBuiltStructures(state, seat).length > 0;
       const hasRecruit = p.enlistedBonuses.length > 0;
@@ -59,7 +68,15 @@ export const OBJECTIVE_CARDS_PART_B: readonly ObjectiveCardDef[] = [
         satisfied: count === 5,
         current: count,
         target: 5,
-        summary: `${String(count)}/5 pillars`,
+        summary: [
+          hasAllRes
+            ? "All four resources controlled"
+            : "Resources needed: " + missingResources.join(", "),
+          hasUpgrade ? "Upgrade complete" : "Upgrade needed",
+          hasMech ? "Mech deployed" : "Mech needed",
+          hasStruct ? "Structure built" : "Structure needed",
+          hasRecruit ? "Recruit enlisted" : "Recruit needed",
+        ].join(" · "),
       };
     },
   },
@@ -76,7 +93,7 @@ export const OBJECTIVE_CARDS_PART_B: readonly ObjectiveCardDef[] = [
         satisfied: recruits === workers,
         current: recruits,
         target: workers,
-        summary: `Recruits ${String(recruits)} == Workers ${String(workers)}`,
+        summary: `Match the counts: ${String(recruits)} recruits and ${String(workers)} workers`,
       };
     },
   },
@@ -105,7 +122,7 @@ export const OBJECTIVE_CARDS_PART_B: readonly ObjectiveCardDef[] = [
         satisfied: mechs === 1 && workers === 1 && resources >= 5,
         current: resources,
         target: 5,
-        summary: `M:${String(mechs)}/1 W:${String(workers)}/1 Res:${String(resources)}/5`,
+        summary: `Mechs ${String(mechs)} (need exactly 1) · Workers ${String(workers)} (need exactly 1) · Resources ${String(resources)} of 5`,
       };
     },
   },
@@ -144,7 +161,7 @@ export const OBJECTIVE_CARDS_PART_B: readonly ObjectiveCardDef[] = [
         satisfied: p.power === 0 && p.popularity >= 13 && workers >= 5,
         current: p.popularity,
         target: 13,
-        summary: `Pow:${String(p.power)}==0 Pop:${String(p.popularity)}/13 W:${String(workers)}/5`,
+        summary: `Power ${String(p.power)} (need 0) · Popularity ${String(p.popularity)} of 13 · Workers ${String(workers)} of 5`,
       };
     },
   },
@@ -181,7 +198,7 @@ export const OBJECTIVE_CARDS_PART_B: readonly ObjectiveCardDef[] = [
         satisfied: structures >= 3 && p.popularity >= 7 && mechs === 0,
         current: structures,
         target: 3,
-        summary: `Struct:${String(structures)}/3 Pop:${String(p.popularity)}/7 Mechs:${String(mechs)}==0`,
+        summary: `Structures ${String(structures)} of 3 · Popularity ${String(p.popularity)} of 7 · Mechs ${String(mechs)} (need 0)`,
       };
     },
   },
@@ -216,7 +233,7 @@ export const OBJECTIVE_CARDS_PART_B: readonly ObjectiveCardDef[] = [
         satisfied,
         current: satisfied ? 1 : 0,
         target: 1,
-        summary: `Factory:${hasFactory ? "yes" : "no"} Upgrades:${String(p.upgradesDone.length)}==0`,
+        summary: `${hasFactory ? "Factory card held" : "Need a Factory card"} · Upgrades ${String(p.upgradesDone.length)} (need 0)`,
       };
     },
   },
@@ -232,7 +249,7 @@ export const OBJECTIVE_CARDS_PART_B: readonly ObjectiveCardDef[] = [
         satisfied: cards >= 8 && hasCombatStar,
         current: cards,
         target: 8,
-        summary: `Cards:${String(cards)}/8 CombatStar:${hasCombatStar ? "yes" : "no"}`,
+        summary: `Combat cards ${String(cards)} of 8 · ${hasCombatStar ? "Combat star earned" : "No combat star"}`,
       };
     },
   },

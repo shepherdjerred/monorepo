@@ -287,6 +287,11 @@ export const scytheMachine = setup({
                   actions: "applyGameCommand",
                   target: "#scythe.playing.routeState",
                 },
+                FINISH_ENCOUNTER: {
+                  guard: "isValidCommand",
+                  actions: "applyGameCommand",
+                  target: "#scythe.playing.routeState",
+                },
               },
             },
             factoryClaim: {
@@ -316,6 +321,11 @@ export const scytheMachine = setup({
                   target: "#scythe.playing.routeState",
                 },
                 BOTTOM_ENLIST: {
+                  guard: "isValidCommand",
+                  actions: "applyGameCommand",
+                  target: "#scythe.playing.routeState",
+                },
+                BOTTOM_REWARDS_ONLY: {
                   guard: "isValidCommand",
                   actions: "applyGameCommand",
                   target: "#scythe.playing.routeState",
@@ -405,6 +415,11 @@ export const scytheMachine = setup({
               target: "#scythe.playing.routeState",
             },
             BOTTOM_ENLIST: {
+              guard: "isValidCommand",
+              actions: "applyGameCommand",
+              target: "#scythe.playing.routeState",
+            },
+            BOTTOM_REWARDS_ONLY: {
               guard: "isValidCommand",
               actions: "applyGameCommand",
               target: "#scythe.playing.routeState",

@@ -33,6 +33,9 @@ import {
 } from "#shared/contract.ts";
 
 export const StoredGameConfigSchema = GameConfigSchema.extend({
+  matRulesVersion: z.union([z.literal(1), z.literal(2)]).default(1),
+  printedStructureBonuses: z.boolean().default(false),
+  printedCardRules: z.boolean().default(false),
   seatInputs: z.array(SeatSetupInputSchema).optional(),
 });
 
@@ -107,6 +110,9 @@ export const CanonicalGameStateSchema: z.ZodType<CanonicalGameState> = z.object(
       s3: z.number(),
     }),
     config: z.object({
+      matRulesVersion: z.union([z.literal(1), z.literal(2)]).default(1),
+      printedStructureBonuses: z.boolean().default(false),
+      printedCardRules: z.boolean().default(false),
       playerCount: z.union([
         z.literal(2),
         z.literal(3),
@@ -209,6 +215,8 @@ export const CanonicalGameStateSchema: z.ZodType<CanonicalGameState> = z.object(
         })
         .nullable(),
       pendingFactoryClaim: z.boolean(),
+      forcedWorkerRetreat: z.boolean().default(false),
+      overlapPriorForcedWorkerRetreat: z.boolean().default(false),
       overlapPriorSeat: z.number().int().nullable(),
       overlapPriorSectionIndex: z.number().int().nullable(),
       overlapPriorBottomDone: z.boolean(),
@@ -363,12 +371,19 @@ export function generateSeed(): number {
 }
 
 export function toEngineConfig(
-  config: ContractGameConfig,
+  config: ContractGameConfig & {
+    readonly matRulesVersion?: 1 | 2;
+    readonly printedStructureBonuses?: boolean;
+    readonly printedCardRules?: boolean;
+  },
 ): CreateGameInput["config"] {
   const pc = config.playerCount;
   const playerCount = pc === 2 || pc === 3 || pc === 4 || pc === 5 ? pc : 2;
   return {
     playerCount,
+    matRulesVersion: config.matRulesVersion ?? 2,
+    printedStructureBonuses: config.printedStructureBonuses ?? true,
+    printedCardRules: config.printedCardRules ?? true,
     banBrokenCombos: config.banBrokenCombos,
     enableCoinAuction: config.enableCoinAuction,
     allowSimultaneousOverlap: config.allowSimultaneousOverlap,

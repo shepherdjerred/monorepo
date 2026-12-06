@@ -125,7 +125,7 @@ export const ENCOUNTER_CARDS_PART_C: readonly EncounterCardDef[] = [
       },
       {
         optionIndex: 2,
-        label: "Pay 2 Popularity -> Gain 1 Worker and 3 Wood",
+        label: "Pay 2 popularity for 1 worker and 3 food",
         cost: { kind: "popularity", amount: 2 },
         effect: {
           kind: "sequence",
@@ -133,7 +133,7 @@ export const ENCOUNTER_CARDS_PART_C: readonly EncounterCardDef[] = [
             { kind: "gainWorker", amount: 1, placement: "characterHex" },
             {
               kind: "gainResource",
-              resourceType: "wood",
+              resourceType: "food",
               amount: 3,
               placement: "characterHex",
             },

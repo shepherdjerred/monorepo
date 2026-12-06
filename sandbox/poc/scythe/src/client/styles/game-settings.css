@@ -1,0 +1,113 @@
+.game-shell .turn-settings[open] > div {
+  width: min(17.5rem, calc(100vw - 1.1rem));
+  padding: 0.85rem;
+  gap: 0.8rem;
+  border: 1px solid #ad966a;
+  background: #282c26;
+  box-shadow: 0 0.45rem 1.3rem #0e100e88;
+}
+.turn-settings :is(.map-settings, .sound-settings) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  border: 0;
+  padding: 0 0 0.72rem;
+  margin: 0;
+  border-block-end: 1px solid #685f4b;
+}
+.turn-settings :is(.map-settings, .sound-settings) legend {
+  color: #f1dbab;
+  padding: 0;
+  margin: 0 0 0.48rem;
+  font: 650 1rem/1.25 var(--font-display);
+}
+.map-angle,
+.map-zoom {
+  display: grid;
+  gap: 0.25rem;
+}
+.map-angle {
+  grid-template-columns: repeat(2, 1fr);
+}
+.map-zoom {
+  grid-template-columns: 1fr 2.25rem 2.25rem;
+}
+.map-settings :is(.map-angle, .map-zoom) button,
+.sound-mute {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.1rem;
+  background: #222721;
+  color: #e9e1cf;
+  border: 1px solid #746c56;
+  border-radius: 0.17rem;
+  cursor: pointer;
+  font: 600 0.81rem/1.1 var(--font-sans);
+}
+.map-angle button[aria-pressed="true"],
+.sound-mute[aria-pressed="true"] {
+  color: #ffe7b1;
+  background: #4a4836;
+  border-color: #c0a368;
+}
+.map-grid-switch,
+.sound-level {
+  display: grid;
+  align-items: center;
+  min-height: 1.85rem;
+  gap: 0.65rem;
+  color: #e8e0cd;
+  font: 500 0.81rem/1.2 var(--font-sans);
+}
+.map-grid-switch {
+  grid-template-columns: 1fr auto;
+  cursor: pointer;
+}
+.map-grid-switch input {
+  appearance: none;
+  display: grid;
+  align-items: center;
+  width: 2rem;
+  height: 1.05rem;
+  margin: 0;
+  padding: 1px;
+  border: 1px solid #9b927c;
+  border-radius: 1rem;
+  background: #181c18;
+  cursor: pointer;
+}
+.map-grid-switch input::before {
+  content: "";
+  width: 0.73rem;
+  height: 0.73rem;
+  border-radius: 50%;
+  background: #c9c3b3;
+}
+.map-grid-switch input:checked {
+  background: #6e623c;
+  border-color: #ddc281;
+}
+.map-grid-switch input:checked::before {
+  justify-self: end;
+  background: #ffedbc;
+}
+.sound-level {
+  grid-template-columns: 3.3rem minmax(0, 1fr) 2.55rem;
+}
+.sound-level input {
+  width: 100%;
+  accent-color: #dcc186;
+  margin: 0;
+  cursor: pointer;
+}
+.sound-level span:last-child {
+  text-align: end;
+  color: #f2e5c9;
+  font-variant-numeric: tabular-nums;
+}
+.turn-settings :is(button, input, select):focus-visible {
+  outline: 2px solid #efce88;
+  outline-offset: 2px;
+}

@@ -1,10 +1,22 @@
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 import { useAssets } from "#client/app/asset-context.tsx";
-import { useUiSelector } from "#client/app/ui-store.ts";
+import { uiStore, useUiSelector } from "#client/app/ui-store.ts";
 import type { ViewerGameState } from "#engine/types/projection.ts";
 
 function clampVolume(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+}
+
+const playingEffects = new Set<HTMLAudioElement>();
+
+function setEffectVolume(volume: number): void {
+  for (const sound of playingEffects) {
+    sound.volume = volume;
+    if (volume === 0) {
+      stopAudio(sound);
+      playingEffects.delete(sound);
+    }
+  }
 }
 
 async function tryPlayAudio(
@@ -35,7 +47,13 @@ export function playSfx(
     audio.preload = "none";
     audio.volume = safeVol;
     audio.src = url;
-    void tryPlayAudio(audio);
+    const release = () => {
+      playingEffects.delete(audio);
+    };
+    playingEffects.add(audio);
+    audio.addEventListener("ended", release, { once: true });
+    audio.addEventListener("error", release, { once: true });
+    void tryPlayAudio(audio, release);
   } catch {
     // Ignore browser autoplay or headless Audio restrictions.
   }
@@ -60,14 +78,13 @@ function resolveMusicKey(state: ViewerGameState | null): string | null {
 
 export function useTriggerSfx(): (key: string) => void {
   const { getAudioUrl } = useAssets();
-  const audioMuted = useUiSelector((s) => s.context.audioMuted);
-  const sfxVolume = useUiSelector((s) => s.context.sfxVolume);
 
   return useCallback(
     (key: string) => {
-      playSfx(getAudioUrl(key), sfxVolume, audioMuted);
+      const mix = uiStore.getSnapshot().context.audio;
+      playSfx(getAudioUrl(key), mix.master * mix.effects, mix.muted);
     },
-    [getAudioUrl, sfxVolume, audioMuted],
+    [getAudioUrl],
   );
 }
 
@@ -159,6 +176,7 @@ function subscribeMusicLifecycle(_onStoreChange: () => void): () => void {
   return () => {
     channel.subscribers = Math.max(0, channel.subscribers - 1);
     if (channel.subscribers === 0) {
+      setEffectVolume(0);
       if (channel.intervalId !== null) {
         globalThis.clearInterval(channel.intervalId);
         channel.intervalId = null;
@@ -187,20 +205,34 @@ function syncMusicDesired(
   targetVolume: number,
 ): void {
   channel.targetVolume = targetVolume;
+  if (targetVolume === 0 || targetUrl === null) {
+    if (channel.currentAudio) stopAudio(channel.currentAudio);
+    for (const track of channel.fadingOut) stopAudio(track);
+    channel.currentAudio = null;
+    channel.currentUrl = null;
+    channel.fadingOut = [];
+    channel.blockedAutoplay = false;
+    return;
+  }
+  if (channel.currentAudio)
+    channel.currentAudio.volume = Math.min(
+      targetVolume,
+      channel.currentAudio.volume,
+    );
+  for (const track of channel.fadingOut)
+    track.volume = Math.min(targetVolume, track.volume);
   if (channel.currentUrl !== targetUrl) {
     if (channel.currentAudio !== null) {
       channel.fadingOut.push(channel.currentAudio);
       channel.currentAudio = null;
     }
     channel.currentUrl = targetUrl;
-    if (targetUrl !== null) {
-      const nextAudio = createLoopTrack(targetUrl);
-      if (nextAudio !== null) {
-        channel.currentAudio = nextAudio;
-        void tryPlayAudio(nextAudio, () => {
-          channel.blockedAutoplay = true;
-        });
-      }
+    const nextAudio = createLoopTrack(targetUrl);
+    if (nextAudio !== null) {
+      channel.currentAudio = nextAudio;
+      void tryPlayAudio(nextAudio, () => {
+        if (channel.currentAudio === nextAudio) channel.blockedAutoplay = true;
+      });
     }
   }
 }
@@ -209,8 +241,7 @@ export function useScytheAudio(state: ViewerGameState | null): {
   readonly triggerSfx: (key: string) => void;
 } {
   const { getAudioUrl } = useAssets();
-  const audioMuted = useUiSelector((s) => s.context.audioMuted);
-  const musicVolume = useUiSelector((s) => s.context.musicVolume);
+  const mix = useUiSelector((s) => s.context.audio);
   const triggerSfx = useTriggerSfx();
 
   useSyncExternalStore(
@@ -220,13 +251,15 @@ export function useScytheAudio(state: ViewerGameState | null): {
   );
 
   const targetKey = resolveMusicKey(state);
-  const targetVolume = audioMuted ? 0 : clampVolume(musicVolume);
+  const targetVolume = mix.muted ? 0 : clampVolume(mix.master * mix.music);
+  const effectVolume = mix.muted ? 0 : clampVolume(mix.master * mix.effects);
   const targetUrl =
     targetKey === null || targetVolume <= 0 ? null : getAudioUrl(targetKey);
 
   useLayoutEffect(() => {
+    setEffectVolume(effectVolume);
     syncMusicDesired(targetUrl, targetVolume);
-  }, [targetUrl, targetVolume]);
+  }, [effectVolume, targetUrl, targetVolume]);
 
   return { triggerSfx };
 }

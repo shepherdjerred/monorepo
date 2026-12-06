@@ -1,6 +1,10 @@
 import { getHexDef } from "#engine/data/board.ts";
 import { FACTIONS } from "#engine/data/factions.ts";
-import { PLAYER_MATS } from "#engine/data/player-mats.ts";
+import {
+  resolveUpgradePair,
+  upgradeEffect,
+  type UpgradePair,
+} from "#engine/rules/mat-upgrades.ts";
 import {
   getControlledHexIds,
   getControlledResources,
@@ -229,47 +233,27 @@ export function applyEnlistUnlock(
 export function applyUpgradeUnlock(
   state: CanonicalGameState,
   seatIndex: number,
-  params: {
-    readonly topSectionIndex: number;
-    readonly bottomSectionIndex: number;
-  },
+  params: UpgradePair,
   deltas: LedgerDelta[],
 ): CanonicalGameState {
   const p = getPlayer(state, seatIndex);
-  const mat = PLAYER_MATS[p.playerMat];
-  const topSec = mat.sections[params.topSectionIndex];
-  const bottomSec = mat.sections[params.bottomSectionIndex];
-  if (topSec === undefined || bottomSec === undefined) {
-    throw new Error("Invalid section index for Upgrade");
-  }
-  const topUpgradesDone = p.upgradesDone.filter(
-    (u) => Number(u.split(":")[0]) === params.topSectionIndex,
-  ).length;
-  const maxTopUpgrades = topSec.top.action === "trade" ? 1 : 2;
-  if (topUpgradesDone >= maxTopUpgrades) {
-    throw new Error(
-      `Top section ${String(params.topSectionIndex)} already fully upgraded`,
-    );
-  }
-  const bottomUpgradesDone = p.upgradesDone.filter(
-    (u) => Number(u.split(":")[1]) === params.bottomSectionIndex,
-  ).length;
-  if (bottomUpgradesDone >= bottomSec.bottom.maxUpgrades) {
-    throw new Error(
-      `Bottom section ${String(params.bottomSectionIndex)} already fully upgraded`,
-    );
-  }
+  const pair = resolveUpgradePair(p, state.config, params);
+  const columns = [pair.topSectionIndex, pair.bottomSectionIndex];
+  const key =
+    state.config.matRulesVersion === 1
+      ? columns.join(":")
+      : [...columns, pair.sourceSocket, pair.destinationSocket].join(":");
   const next = replacePlayer(state, {
     ...p,
-    upgradesDone: [
-      ...p.upgradesDone,
-      `${String(params.topSectionIndex)}:${String(params.bottomSectionIndex)}`,
-    ],
+    upgradesDone: [...p.upgradesDone, key],
   });
   deltas.push({
     kind: "upgrade",
     seatIndex,
-    description: `${p.displayName} upgraded top#${String(params.topSectionIndex)} / bottom#${String(params.bottomSectionIndex)}`,
+    description:
+      p.displayName +
+      " upgraded: " +
+      upgradeEffect(p, pair, pair, state.config),
   });
   return replacePlayer(
     next,

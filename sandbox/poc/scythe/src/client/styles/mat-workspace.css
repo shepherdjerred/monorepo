@@ -1,0 +1,293 @@
+.game-shell .mat-dock-shell.physical-dock {
+  padding: 0;
+  gap: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.mat-edge-tabs {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: end;
+  gap: 0.25rem;
+  padding-inline: 0.25rem;
+}
+.mat-edge-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.25rem 0.52rem 0.25rem 0.28rem;
+  min-height: 2.05rem;
+  color: #ded0b1;
+  background: linear-gradient(#39382c, #252820);
+  border: 1px solid #978160;
+  border-bottom: 0;
+  border-radius: 0.22rem 0.22rem 0 0;
+  cursor: pointer;
+  font: 650 0.79rem/1.02 var(--font-display);
+  text-align: left;
+}
+.mat-edge-tabs button[aria-pressed="true"] {
+  background: linear-gradient(#6f6043, #433b2a);
+  color: #fff0ca;
+}
+.mat-edge-tabs button > img,
+.mat-edge-tabs button > svg {
+  width: 2.55rem;
+  height: 1.55rem;
+  object-fit: cover;
+  border: 1px solid #9d8969;
+  border-radius: 0.1rem;
+}
+.mat-edge-tabs small {
+  display: block;
+  font: 500 0.64rem/1.2 var(--font-sans);
+  color: #e1d5bb;
+}
+.mat-edge-tabs .mat-hand-tab {
+  margin-inline-start: 0.2rem;
+  padding-inline: 0.5rem;
+}
+.mat-hand-fan {
+  position: relative;
+  width: 1.75rem;
+  height: 1.55rem;
+}
+.mat-hand-fan img {
+  position: absolute;
+  height: 100%;
+  width: 59%;
+  left: 25%;
+  top: 0;
+  border: 1px solid #c0a375;
+  border-radius: 2px;
+  object-fit: cover;
+  transform-origin: 50% 95%;
+  transform: rotate(-19deg);
+}
+.mat-hand-fan img:nth-child(2) {
+  transform: rotate(0deg);
+}
+.mat-hand-fan img:nth-child(3) {
+  transform: rotate(19deg);
+}
+.mat-hand-fan svg {
+  width: 100%;
+  height: 100%;
+}
+.mat-tableau {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.mat-tableau .printed-mat {
+  border: 1px solid #917750;
+}
+.mat-tableau :is(.action-composer-green, .action-composer-red) {
+  --panel-width: clamp(11.9rem, 24.7%, 14.4rem);
+  position: absolute;
+  z-index: 5;
+  inset-inline-start: clamp(
+    0.35%,
+    calc(var(--column-center) - var(--panel-width) / 2),
+    calc(99.65% - var(--panel-width))
+  );
+  width: var(--panel-width);
+  padding: 0.38rem 0.45rem;
+  border: 1px solid #7f6c48;
+  border-radius: 0.22rem;
+  box-shadow:
+    0 0.12rem 0.32rem #201809a6,
+    inset 0 0 0 2px #e9d9ab5c;
+  background: linear-gradient(125deg, #f1e7cf, #dfceb0);
+  color: #342c20;
+  gap: 0.24rem;
+  font: 550 0.75rem/1.2 var(--font-sans);
+}
+.mat-tableau .action-composer-green {
+  inset-block-start: 1.8%;
+}
+.mat-tableau .action-composer-red {
+  inset-block-end: 1.4%;
+  --panel-width: clamp(14rem, 33%, 22rem);
+}
+.mat-tableau:has(.physical-socket.pickable) .action-composer-red {
+  --panel-width: clamp(14rem, 51%, 27rem);
+  inset-block-start: 43%;
+  inset-block-end: auto;
+}
+.mat-tableau.faction-tableau .action-composer-red {
+  inset-block-start: 1.5%;
+  inset-block-end: auto;
+}
+.mat-tableau.faction-tableau .action-composer-green {
+  display: none;
+}
+.mat-tableau .turn-actions,
+.mat-tableau .socket-instruction {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.23rem 0.45rem;
+}
+.mat-tableau :is(.turn-actions, .socket-instruction) p {
+  margin: 0;
+}
+.mat-tableau .turn-actions small {
+  color: #52422b;
+}
+.mat-tableau :is(.btn, .turn-link) {
+  color: #45351f;
+  font: 600 0.73rem/1.1 var(--font-sans);
+  min-height: 1.55rem;
+  padding: 0.16rem 0.35rem;
+}
+.mat-tableau .btn {
+  border: 1px solid #9e8c68;
+  background: #f4e8cc;
+}
+.mat-tableau .btn-primary {
+  color: #f9eed1;
+  background: #384b37;
+  border-color: #45533c;
+}
+.mat-tableau .turn-link {
+  background: transparent;
+}
+.mat-tableau .turn-price {
+  border: 0;
+  padding: 0;
+  font-weight: 700;
+}
+.mat-tableau .action-composer-red .mat-price {
+  color: #653b2c;
+  font-size: 0.84rem;
+}
+.mat-tableau
+  :is(
+    .mat-price,
+    .mat-trade-draft header,
+    .mat-goods-slots,
+    .mat-goods-choice,
+    .mat-draft-prompt
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+.mat-trade-draft {
+  display: grid;
+  gap: 0.25rem;
+}
+.mat-trade-draft header,
+.mat-draft-prompt {
+  justify-content: space-between;
+}
+.mat-trade-draft header strong {
+  font: 700 0.96rem/1 var(--font-display);
+}
+.mat-goods-slots {
+  justify-content: center;
+}
+.mat-goods-slots button,
+.mat-goods-choice button {
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  background: #f1e4c7;
+  border: 1px solid #8c7857;
+  color: #382f23;
+  border-radius: 0.24rem;
+}
+.mat-goods-slots button {
+  width: 2.2rem;
+  height: 1.65rem;
+  line-height: 1;
+  background: #d8c7a4;
+}
+.mat-goods-slots button[aria-pressed="true"] {
+  border-color: #4e653f;
+  outline: 2px solid #627249;
+  outline-offset: -2px;
+}
+.mat-goods-choice {
+  justify-content: center;
+}
+.mat-goods-choice button {
+  font: 600 0.65rem/1 var(--font-sans);
+  min-height: 2rem;
+  min-width: 1.95rem;
+  gap: 0.08rem;
+  padding: 0.13rem;
+}
+.mat-draft-prompt small {
+  font-size: 0.72rem;
+}
+.mat-tableau .mat-goods-choice button:hover,
+.mat-tableau .mat-goods-slots button:hover {
+  background: #fcf1d7;
+}
+.mat-tableau :focus-visible,
+.mat-edge-tabs :focus-visible {
+  outline: 2px solid #bf842e;
+  outline-offset: 1px;
+}
+@container (max-width:37rem) {
+  .mat-tableau :is(.action-composer-green, .action-composer-red) {
+    --panel-width: min(67%, 16rem);
+    padding: 0.23rem 0.34rem;
+    font-size: 0.67rem;
+  }
+  .mat-tableau .printed-skip {
+    top: 68%;
+  }
+  .mat-trade-draft {
+    gap: 0.12rem;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .mat-trade-draft header {
+    justify-content: start;
+    gap: 0.32rem;
+  }
+  .mat-goods-choice,
+  .mat-draft-prompt {
+    grid-column: 1/-1;
+  }
+  .mat-tableau .mat-draft-prompt small {
+    font-size: 0.64rem;
+  }
+  .mat-tableau:has(.physical-socket.pickable) .action-composer-red {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    border-radius: 0 0 0.22rem 0.22rem;
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  .mat-edge-tabs button {
+    font-size: 0.73rem;
+    gap: 0.22rem;
+    padding: 0.2rem 0.3rem;
+    min-height: 2rem;
+  }
+  .mat-edge-tabs button > img,
+  .mat-edge-tabs button > svg {
+    width: 1.8rem;
+    height: 1.25rem;
+  }
+  .mat-edge-tabs small {
+    font-size: 0.57rem;
+  }
+  .mat-edge-tabs .mat-hand-tab {
+    padding-inline: 0.2rem;
+  }
+  .mat-hand-fan {
+    width: 1.45rem;
+    height: 1.3rem;
+  }
+}

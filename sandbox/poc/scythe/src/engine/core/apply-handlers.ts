@@ -2,6 +2,7 @@ import {
   executeBottomBuild,
   executeBottomDeploy,
   executeBottomEnlist,
+  executeBottomRewards,
   executeBottomFactoryMove,
   executeBottomUpgrade,
 } from "#engine/actions/bottom-row.ts";
@@ -41,6 +42,7 @@ type BottomCommand = Extract<
       | "BOTTOM_UPGRADE"
       | "BOTTOM_DEPLOY"
       | "BOTTOM_BUILD"
+      | "BOTTOM_REWARDS_ONLY"
       | "BOTTOM_ENLIST"
       | "BOTTOM_FACTORY_MOVE";
   }
@@ -90,6 +92,8 @@ export function advanceTurnToNextPlayer(
       ...updatedPrev.turn,
       roundNumber: nextRound,
       activeSeat: nextSeat,
+      forcedWorkerRetreat: false,
+      overlapPriorForcedWorkerRetreat: false,
       selectedSectionIndex: null,
       topRowCompleted: false,
       bottomRowCompleted: false,
@@ -228,6 +232,7 @@ export function extractBottomCommand(
     command.type === "BOTTOM_DEPLOY" ||
     command.type === "BOTTOM_BUILD" ||
     command.type === "BOTTOM_ENLIST" ||
+    command.type === "BOTTOM_REWARDS_ONLY" ||
     command.type === "BOTTOM_FACTORY_MOVE"
     ? command
     : null;
@@ -240,6 +245,8 @@ function applyStandardBottom(
   deltas: LedgerDelta[],
 ): CanonicalGameState {
   switch (command.type) {
+    case "BOTTOM_REWARDS_ONLY":
+      return executeBottomRewards(state, command, sectionIndex, deltas);
     case "BOTTOM_UPGRADE":
       return executeBottomUpgrade(
         state,
@@ -324,11 +331,6 @@ export function handleInterruptCommand(
   deltas: LedgerDelta[],
 ): StepOutcome | null {
   if (command.type === "CLAIM_OBJECTIVE") {
-    assertActiveSeat(
-      state,
-      command.seatIndex,
-      "Only the active player can claim an Objective",
-    );
     return {
       nextState: executeClaimObjective(
         state,
@@ -382,7 +384,10 @@ export function handleInterruptCommand(
       undoBarrier: post.undoBarrier ?? "COMBAT_STARTED",
     };
   }
-  if (command.type === "RESOLVE_ENCOUNTER") {
+  if (
+    command.type === "RESOLVE_ENCOUNTER" ||
+    command.type === "FINISH_ENCOUNTER"
+  ) {
     assertActiveSeat(
       state,
       command.seatIndex,
@@ -452,6 +457,9 @@ export function handleOverlapHandoffOrPrior(
           overlapPriorBottomDone: false,
           overlapNextActionTaken: false,
           activeSeat: nextSeat,
+          forcedWorkerRetreat: false,
+          overlapPriorForcedWorkerRetreat:
+            state.turn.forcedWorkerRetreat === true,
           selectedSectionIndex: null,
           topRowCompleted: false,
           bottomRowCompleted: false,

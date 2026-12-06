@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { MapControls } from "three/examples/jsm/controls/MapControls.js";
+import { frameClearance } from "#client/board/frame-clearance.ts";
 import {
   BOARD_HEXES,
-  FACTORY_HEX_ID,
   HEX_RADIUS,
   getHexPixelCenter,
   getHexPolygonPoints,
@@ -37,21 +37,21 @@ export const PLAYABLE_BOARD_METRICS = {
 } as const;
 
 export type CameraPreset = "civ" | "top" | "fit";
-export type CameraViewMode = "3d" | "2d";
 
 export type BoardCameraController = {
   readonly controls: MapControls;
   readonly applyPreset: (params: {
     readonly preset: CameraPreset;
-    readonly mode: CameraViewMode;
     readonly aspect: number;
     readonly immediate?: boolean | undefined;
   }) => void;
-  readonly setMode: (params: {
-    readonly mode: CameraViewMode;
-    readonly aspect: number;
-  }) => void;
   readonly zoomBy: (factor: number) => void;
+  readonly focusArea: (area: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }) => void;
   readonly update: (deltaSec: number) => void;
   readonly dispose: () => void;
 };
@@ -174,6 +174,7 @@ export function addHexRing(
     }),
   );
   const pos = hexToWorldXZ(hexId);
+  mesh.name = hexId;
   mesh.position.set(pos.x, style.y, pos.z);
   group.add(mesh);
 }
@@ -186,20 +187,6 @@ export function createHexGridGroup(): THREE.Group {
       opacity: 0.22,
       y: 0.011,
     });
-    if (hex.isTunnel) {
-      addHexRing(group, hex.id, [HEX_WORLD_R * 0.42, HEX_WORLD_R * 0.51], {
-        color: "#f59e0b",
-        opacity: 0.78,
-        y: 0.013,
-      });
-    }
-    if (hex.id === FACTORY_HEX_ID) {
-      addHexRing(group, hex.id, [HEX_WORLD_R * 0.64, HEX_WORLD_R * 0.76], {
-        color: "#fbbf24",
-        opacity: 0.86,
-        y: 0.014,
-      });
-    }
   }
   return group;
 }
@@ -274,6 +261,7 @@ export function createProceduralBoardGroup(): THREE.Group {
     const pos = hexToWorldXZ(hex.id);
     tile.position.set(pos.x, 0.004, pos.z);
     tile.receiveShadow = true;
+    if (hex.homeFaction !== null) tile.name = `home-${hex.homeFaction}`;
     group.add(tile);
     addProceduralHexRivers({
       group,
@@ -394,6 +382,7 @@ export function createTabletopLightsAndSlab(
 export function disposeObjectSubtree(root: THREE.Object3D): void {
   root.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return;
+    if (child instanceof THREE.InstancedMesh) child.dispose();
     const geo: unknown = child.geometry;
     if (geo instanceof THREE.BufferGeometry) geo.dispose();
     const rawMat: unknown = child.material;
@@ -450,7 +439,6 @@ export function createBoardCameraController(params: {
   controls.rotateSpeed = 0.72;
 
   let activeTween: CameraTween | null = null;
-  let currentMode: CameraViewMode = "3d";
   const handleControlStart = (): void => {
     activeTween = null;
   };
@@ -481,14 +469,15 @@ export function createBoardCameraController(params: {
 
   const applyPreset: BoardCameraController["applyPreset"] = ({
     preset,
-    mode,
     aspect,
     immediate = false,
   }) => {
-    currentMode = mode;
-    controls.enableRotate = mode === "3d";
     const polarAngle =
-      preset === "top" || mode === "2d" ? TOP_POLAR_ANGLE : CIV_POLAR_ANGLE;
+      preset === "fit"
+        ? controls.getPolarAngle()
+        : preset === "top"
+          ? TOP_POLAR_ANGLE
+          : CIV_POLAR_ANGLE;
     const endTarget = new THREE.Vector3(
       PLAYABLE_BOARD_METRICS.centerX,
       0,
@@ -512,17 +501,6 @@ export function createBoardCameraController(params: {
       }),
       endTarget,
       immediate,
-    });
-  };
-
-  const setMode: BoardCameraController["setMode"] = ({ mode, aspect }) => {
-    if (mode === currentMode && controls.enableRotate === (mode === "3d"))
-      return;
-    applyPreset({
-      preset: mode === "2d" ? "top" : "civ",
-      mode,
-      aspect,
-      immediate: false,
     });
   };
 
@@ -572,5 +550,38 @@ export function createBoardCameraController(params: {
     controls.dispose();
   };
 
-  return { controls, applyPreset, setMode, zoomBy, update, dispose };
+  const focusArea: BoardCameraController["focusArea"] = (area) => {
+    const target = new THREE.Vector3(
+      area.x * WORLD_SCALE,
+      0,
+      area.y * WORLD_SCALE,
+    );
+    const halfTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const distance = THREE.MathUtils.clamp(
+      Math.max(
+        (area.width * WORLD_SCALE) / (2 * halfTan * camera.aspect),
+        (area.height * WORLD_SCALE) / (1.5 * halfTan),
+      ),
+      MIN_DISTANCE,
+      MAX_DISTANCE,
+    );
+    const azimuth = controls.getAzimuthalAngle();
+    const shift =
+      (frameClearance(domElement) * 2 * distance * halfTan) /
+      Math.max(1, domElement.clientHeight);
+    target.x -= Math.cos(azimuth) * shift;
+    target.z += Math.sin(azimuth) * shift;
+    clampTarget(target);
+    schedulePose({
+      endTarget: target,
+      endPos: positionFromSpherical({
+        target,
+        distance,
+        polarAngle: controls.getPolarAngle(),
+        azimuthAngle: azimuth,
+      }),
+      immediate: true,
+    });
+  };
+  return { controls, applyPreset, zoomBy, focusArea, update, dispose };
 }

@@ -102,6 +102,7 @@ export function buildPlayersAndPieces(
   }[],
   combatPile: number[],
   objectivePile: number[],
+  matRulesVersion: 1 | 2 = 2,
 ): {
   readonly players: readonly PlayerState[];
   readonly units: Readonly<Record<string, UnitEntity>>;
@@ -128,7 +129,10 @@ export function buildPlayersAndPieces(
       aiDifficulty: item.aiDifficulty ?? null,
       faction: item.faction,
       playerMat: item.playerMat,
-      turnOrderPriority: matDef.turnOrderPriority,
+      turnOrderPriority:
+        matRulesVersion === 1
+          ? matDef.turnOrderPriority
+          : BASE_PLAYER_MAT_IDS.indexOf(item.playerMat) + 1,
       auctionBidCoins: item.auctionBidCoins,
       coins: matDef.startingCoins,
       power: factionDef.startingPower,
@@ -202,7 +206,13 @@ export function buildPlayersAndPieces(
 export function createInitialGameState(
   input: CreateGameInput,
 ): CanonicalGameState {
-  const { config, seats, seed } = input;
+  const { seats, seed } = input;
+  const config = {
+    ...input.config,
+    matRulesVersion: input.config.matRulesVersion ?? (2 as const),
+    printedStructureBonuses: input.config.printedStructureBonuses ?? true,
+    printedCardRules: input.config.printedCardRules ?? true,
+  };
   if (seats.length !== config.playerCount) {
     throw new Error(
       `Expected ${String(config.playerCount)} seats, got ${String(seats.length)}`,
@@ -269,6 +279,7 @@ export function createInitialGameState(
       })),
       combatPile,
       objectivePile,
+      config.matRulesVersion,
     );
     return {
       seed,
@@ -329,6 +340,7 @@ export function createInitialGameState(
     })),
     combatPile,
     objectivePile,
+    config.matRulesVersion,
   );
 
   return {

@@ -535,7 +535,7 @@ export function planEncounterChoice(
   const pending = state.turn.pendingEncounter;
   if (pending === null) throw new Error("No pending encounter");
   const player = getPlayer(state, seatIndex);
-  const card = getEncounterCard(pending.cardId);
+  const card = getEncounterCard(pending.cardId, state.config.printedCardRules);
 
   const scored = card.options
     .filter((opt) => !pending.chosenOptions.includes(opt.optionIndex))
@@ -551,14 +551,14 @@ export function planEncounterChoice(
     .toSorted((a, b) => b.score - a.score);
 
   const best = scored[0];
-  if (best === undefined) throw new Error("No encounter options available");
-  const second = scored[1];
-  const canPickSecond =
+  if (
     player.faction === "polania" &&
-    pending.chosenOptions.length === 0 &&
-    second !== undefined &&
-    second.evalRes.feasible &&
-    second.score > 1;
+    pending.chosenOptions.length === 1 &&
+    (best?.evalRes.feasible !== true || best.score <= 1)
+  ) {
+    return { type: "FINISH_ENCOUNTER", seatIndex };
+  }
+  if (best === undefined) throw new Error("No encounter options available");
   const payment = collectCostPayment(state, seatIndex, best.opt.cost);
   return {
     type: "RESOLVE_ENCOUNTER",
@@ -567,7 +567,8 @@ export function planEncounterChoice(
     paidResourceIds: [...payment.paidResourceIds],
     paidCombatCardIds: [...payment.paidCombatCardIds],
     choices: best.evalRes.choices,
-    finishPolaniaEncounter: !canPickSecond,
+    finishPolaniaEncounter:
+      player.faction !== "polania" || pending.chosenOptions.length > 0,
   };
 }
 

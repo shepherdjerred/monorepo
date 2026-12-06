@@ -1,11 +1,4 @@
-import {
-  Assets,
-  Container,
-  Graphics,
-  Sprite,
-  Text,
-  type Texture,
-} from "pixi.js";
+import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import {
   BOARD_HEXES,
   HEX_RADIUS,
@@ -13,18 +6,21 @@ import {
   getHexPolygonPoints,
   isRiverBetween,
 } from "#engine/data/board.ts";
+import type { BoardPicker } from "#client/app/board-interaction.ts";
+import {
+  previewMoves,
+  reachableForDraft,
+  movementSegments,
+} from "#client/board/board-decisions.ts";
 import { FACTIONS } from "#engine/data/factions.ts";
-import { PLAYER_MATS } from "#engine/data/player-mats.ts";
+import { toBoardStateForMovement } from "#client/board/board-state.ts";
 import {
   getHexController,
   getResourcesOnHex,
   getStructureOnHex,
   getUnitsOnHex,
 } from "#engine/rules/control.ts";
-import {
-  type ReachableDestination,
-  computeReachableHexes,
-} from "#engine/rules/movement.ts";
+import { type ReachableDestination } from "#engine/rules/movement.ts";
 import type { MoveStepInput } from "#engine/types/commands.ts";
 import type { ResourceType } from "#engine/types/effects.ts";
 import type { ViewerGameState } from "#engine/types/projection.ts";
@@ -34,10 +30,22 @@ import type {
   FactionId,
   HexDef,
   HexId,
-  StructureKind,
   TerrainId,
   UnitEntity,
 } from "#engine/types/state.ts";
+
+import {
+  PRINT_BOUNDS,
+  LOWER_CHIP_Y,
+  ENCOUNTER_DIAMETER,
+  type BoardInk,
+} from "#client/board/board-print.ts";
+import { homeArtPatches } from "#client/board/home-art.ts";
+import {
+  destinationColor,
+  draftFootprint,
+  outerEdges,
+} from "#client/board/board-footprint.ts";
 
 export const BOARD_WORLD_BOUNDS = {
   width: 1520,
@@ -48,6 +56,12 @@ export const BOARD_WORLD_BOUNDS = {
 
 export type BoardSceneLayers = {
   readonly root: Container;
+  terrainCache?: {
+    readonly mode: BoardRenderInput["mode"];
+    readonly textures: BoardRenderInput["textures"];
+    readonly roster: string;
+    readonly print: BoardInk;
+  };
   readonly backdropLayer: Container;
   readonly terrainLayer: Container;
   readonly riverLayer: Container;
@@ -66,6 +80,8 @@ export type UnitHitTarget = {
 };
 
 export type BoardRenderInput = {
+  readonly moving: boolean;
+  readonly picker: BoardPicker | null;
   readonly state: ViewerGameState;
   readonly activeSeat: number;
   readonly selectedHexId: HexId | null;
@@ -74,13 +90,8 @@ export type BoardRenderInput = {
   readonly pendingCarriedWorkerIds: readonly string[];
   readonly pendingCarriedResourceIds: readonly string[];
   readonly mode: "steam" | "procedural";
+  readonly print: BoardInk;
   readonly textures: ReadonlyMap<string, Texture>;
-};
-
-export type MoveModeContext = {
-  readonly isMoveMode: boolean;
-  readonly isFactoryMove: boolean;
-  readonly maxUnits: number;
 };
 
 const TERRAIN_FILL_COLORS: Readonly<Record<TerrainId, string>> = {
@@ -103,24 +114,6 @@ const TERRAIN_ACCENT_COLORS: Readonly<Record<TerrainId, string>> = {
   factory: "#e3ac46",
   home: "#d9c7a3",
 };
-const RESOURCE_COLORS: Readonly<Record<ResourceType, string>> = {
-  food: "#d97706",
-  wood: "#7c4a24",
-  metal: "#94a3b8",
-  oil: "#1e293b",
-};
-const RESOURCE_SHORT: Readonly<Record<ResourceType, string>> = {
-  food: "F",
-  wood: "W",
-  metal: "M",
-  oil: "O",
-};
-const STRUCTURE_SHORT: Readonly<Record<StructureKind, string>> = {
-  mill: "ML",
-  mine: "MN",
-  monument: "MO",
-  armory: "AR",
-};
 const EDGE_VERTEX_INDEX: Readonly<Record<EdgeDir, readonly [number, number]>> =
   {
     E: [0, 1],
@@ -139,98 +132,10 @@ const STEAM_TEXTURE_KEYS: readonly string[] = [
   "factions/crimea",
   "factions/rusviet",
   "factions/nordic",
-  "icons/encounter",
-  "icons/food",
-  "icons/wood",
-  "icons/metal",
-  "icons/oil",
-  "icons/mill",
-  "icons/mine",
-  "icons/monument",
-  "icons/armory",
-  "icons/worker",
-  "icons/factory",
 ];
 
 export function getFactionColorHex(faction: FactionId): string {
   return FACTIONS[faction].colorHex;
-}
-
-/** Adapts `ViewerGameState` to `CanonicalGameState` for engine movement/control queries. */
-export function toBoardStateForMovement(
-  viewer: ViewerGameState,
-): CanonicalGameState {
-  return {
-    ...viewer,
-    seed: 0,
-    prng: { s0: 0, s1: 0, s2: 0, s3: 0 },
-    players: viewer.players.map((p) => ({
-      ...p,
-      combatCardIds: p.secretCombatCardIds ?? [],
-      secretObjectiveIds: p.secretObjectiveIds ?? [],
-    })),
-    combatDrawPile: [],
-    combatDiscardPile: [],
-    encounterDrawPile: [],
-    encounterDiscardPile: [],
-    objectiveDrawPile: [],
-    factoryPool: [],
-    unusedFactoryPool: [],
-    turn: {
-      ...viewer.turn,
-      activeCombat:
-        viewer.turn.activeCombat === null
-          ? null
-          : {
-              ...viewer.turn.activeCombat,
-              autoAbilitiesApplied: false,
-              attackerBid: null,
-              defenderBid: null,
-            },
-      lastTurnStartSeq: 0,
-      lastUndoBarrierSeq: 0,
-    },
-  };
-}
-
-export function computeMoveContext(
-  state: ViewerGameState,
-  seatIndex: number,
-): MoveModeContext {
-  const blocked =
-    state.phase !== "playing" ||
-    state.turn.activeSeat !== seatIndex ||
-    state.turn.activeCombat !== null ||
-    state.turn.pendingCombats.length > 0 ||
-    state.turn.pendingEncounter !== null ||
-    state.turn.pendingFactoryClaim;
-  if (blocked) return { isMoveMode: false, isFactoryMove: false, maxUnits: 0 };
-
-  const secIdx = state.turn.selectedSectionIndex;
-  if (secIdx === "factory") {
-    return state.turn.topRowCompleted && !state.turn.bottomRowCompleted
-      ? { isMoveMode: true, isFactoryMove: true, maxUnits: 1 }
-      : { isMoveMode: false, isFactoryMove: false, maxUnits: 0 };
-  }
-  if (secIdx === null || state.turn.topRowCompleted)
-    return { isMoveMode: false, isFactoryMove: false, maxUnits: 0 };
-
-  const player = state.players[seatIndex];
-  const section =
-    player === undefined
-      ? undefined
-      : PLAYER_MATS[player.playerMat].sections[secIdx];
-  if (player === undefined || section?.top.action !== "move_gain") {
-    return { isMoveMode: false, isFactoryMove: false, maxUnits: 0 };
-  }
-  const upgrades = player.upgradesDone.filter(
-    (entry) => Number(entry.split(":")[0]) === secIdx,
-  ).length;
-  return {
-    isMoveMode: true,
-    isFactoryMove: false,
-    maxUnits: upgrades >= 2 ? 3 : 2,
-  };
 }
 
 function isPointInHex(x: number, y: number, hexId: HexId): boolean {
@@ -251,9 +156,13 @@ function isPointInHex(x: number, y: number, hexId: HexId): boolean {
   return inside;
 }
 
-export function findHexAtWorldPoint(x: number, y: number): HexId | null {
+export function findHexAtWorldPoint(
+  x: number,
+  y: number,
+  visible: ReadonlySet<string>,
+): HexId | null {
   for (const hex of BOARD_HEXES) {
-    if (isPointInHex(x, y, hex.id)) return hex.id;
+    if (visible.has(hex.id) && isPointInHex(x, y, hex.id)) return hex.id;
   }
   return null;
 }
@@ -274,13 +183,17 @@ export function findUnitHitAtWorldPoint(
 
 export async function loadBoardTextures(
   mode: "steam" | "procedural",
-  getAssetUrl: (key: string) => string | null,
+  getAssetUrl: (key: string, quality?: "standard" | "high") => string | null,
 ): Promise<ReadonlyMap<string, Texture>> {
   const loaded = new Map<string, Texture>();
   if (mode !== "steam") return loaded;
+  const compact = globalThis.matchMedia("(max-width: 600px)").matches;
   await Promise.allSettled(
     STEAM_TEXTURE_KEYS.map(async (key) => {
-      const url = getAssetUrl(key);
+      const url = getAssetUrl(
+        key,
+        !compact && key.startsWith("board/") ? "high" : "standard",
+      );
       if (url === null) return;
       const texture: Texture = await Assets.load(url);
       loaded.set(key, texture);
@@ -339,9 +252,45 @@ function drawBadgeText(
   layer.addChild(txt);
 }
 
+const paintedMasks = new WeakMap<Texture, ReturnType<typeof buildMasks>>();
+function buildMasks(texture: Texture, layout: "main" | "center") {
+  const image: unknown = texture.source.resource;
+  if (!(image instanceof HTMLImageElement || image instanceof ImageBitmap))
+    throw new TypeError("Expected Pixi to load the board as an image");
+  return homeArtPatches(image, texture.width, texture.height, layout).map(
+    (p) => ({
+      ...p,
+      texture: Texture.from(p.canvas),
+    }),
+  );
+}
+function coverHomes(
+  layer: Container,
+  sprite: Sprite,
+  layout: "main" | "center",
+  active: readonly string[],
+) {
+  const tex = sprite.texture;
+  const patches = paintedMasks.get(tex) ?? buildMasks(tex, layout);
+  paintedMasks.set(tex, patches);
+  for (const p of patches) {
+    if (active.includes(p.faction)) continue;
+    const cover = new Sprite(p.texture);
+    cover.anchor.set(0.5);
+    cover.position.set(
+      sprite.x + p.u * sprite.width,
+      sprite.y + p.v * sprite.height,
+    );
+    cover.width = p.width * sprite.width;
+    cover.height = p.height * sprite.height;
+    cover.alpha = sprite.alpha;
+    layer.addChild(cover);
+  }
+}
 function drawSteamBackdrop(
   layer: Container,
   textures: ReadonlyMap<string, Texture>,
+  active: readonly string[],
 ): void {
   const bg = new Graphics();
   bg.rect(-400, -400, 2400, 1900).fill({ color: "#161411" });
@@ -350,17 +299,20 @@ function drawSteamBackdrop(
   const mainTex = textures.get("board/map_main");
   if (mainTex !== undefined) {
     const mainSprite = new Sprite(mainTex);
-    mainSprite.scale.set(4.3254, 4.3254);
+    mainSprite.setSize(2560 * 4.3254, 1280 * 4.3254);
     mainSprite.position.set(-4852, -2236);
     mainSprite.alpha = 0.72;
     layer.addChild(mainSprite);
+    if (!textures.has("board/map_center"))
+      coverHomes(layer, mainSprite, "main", active);
   }
   const centerTex = textures.get("board/map_center");
   if (centerTex !== undefined) {
     const centerSprite = new Sprite(centerTex);
-    centerSprite.scale.set(0.7667, 0.768);
+    centerSprite.setSize(2048 * 0.7667, 2048 * 0.768);
     centerSprite.position.set(-44, -245);
     layer.addChild(centerSprite);
+    coverHomes(layer, centerSprite, "center", active);
   }
 }
 
@@ -389,15 +341,8 @@ function drawTerrainMotif(
         .stroke({ width: 3, color: accent, alpha: 0.85 });
       break;
     }
-    case "factory": {
-      g.circle(center.x, center.y, 24).stroke({
-        width: 3,
-        color: accent,
-        alpha: 0.9,
-      });
-      g.circle(center.x, center.y, 10).fill({ color: accent, alpha: 0.85 });
+    case "factory":
       break;
-    }
     case "lake": {
       g.moveTo(center.x - 18, center.y - 4)
         .lineTo(center.x + 18, center.y - 4)
@@ -442,21 +387,21 @@ function drawHomeEmblem(
 function drawHexTile(
   layer: Container,
   hex: HexDef,
-  isSteam: boolean,
-  textures: ReadonlyMap<string, Texture>,
+  input: BoardRenderInput,
+  active: readonly string[],
 ): void {
   const flatPts = getHexPolygonPoints(hex.id, HEX_RADIUS).flatMap((pt) => [
     pt.x,
     pt.y,
   ]);
   const g = new Graphics();
-  if (isSteam) {
+  if (input.mode === "steam") {
     g.poly(flatPts, true).stroke({ width: 1.5, color: "#e6d4b3", alpha: 0.28 });
     layer.addChild(g);
     return;
   }
   const fillColor =
-    hex.terrain === "home" && hex.homeFaction !== null
+    hex.homeFaction !== null && active.includes(hex.homeFaction)
       ? getFactionColorHex(hex.homeFaction)
       : TERRAIN_FILL_COLORS[hex.terrain];
   g.poly(flatPts, true)
@@ -465,8 +410,8 @@ function drawHexTile(
   const center = getHexPixelCenter(hex.id);
   drawTerrainMotif(g, hex, center);
   layer.addChild(g);
-  if (hex.terrain === "home" && hex.homeFaction !== null)
-    drawHomeEmblem(layer, hex.homeFaction, center, textures);
+  if (hex.homeFaction !== null && active.includes(hex.homeFaction))
+    drawHomeEmblem(layer, hex.homeFaction, center, input.textures);
 }
 
 function drawSingleRiverEdge(params: {
@@ -513,10 +458,23 @@ function drawSingleRiverEdge(params: {
     });
 }
 
-function drawRiverEdges(layer: Container, isSteam: boolean): void {
+function drawRiverEdges(
+  layer: Container,
+  isSteam: boolean,
+  visible: ReadonlySet<string>,
+): void {
   const g = new Graphics();
+  for (const [a, b] of outerEdges(visible)) {
+    g.moveTo(a.x, a.y)
+      .lineTo(b.x, b.y)
+      .stroke({ color: "#392e21", width: 7, cap: "round" });
+    g.moveTo(a.x, a.y)
+      .lineTo(b.x, b.y)
+      .stroke({ color: "#deca94", width: 3, cap: "round" });
+  }
   const drawn = new Set<string>();
   for (const hex of BOARD_HEXES) {
+    if (!visible.has(hex.id)) continue;
     for (const dir of EDGE_DIRS)
       drawSingleRiverEdge({ g, hex, dir, drawn, isSteam });
   }
@@ -530,11 +488,7 @@ function drawReachableOverlay(
   const flatPts = getHexPolygonPoints(dest.hexId, HEX_RADIUS - 4).flatMap(
     (pt) => [pt.x, pt.y],
   );
-  const color = dest.triggersCombat
-    ? "#ef4444"
-    : dest.retreatsEnemyWorkers > 0
-      ? "#f59e0b"
-      : "#22c55e";
+  const color = destinationColor(dest);
   const g = new Graphics();
   g.poly(flatPts, true)
     .fill({ color, alpha: 0.24 })
@@ -601,23 +555,29 @@ function drawHighlights(
   input: BoardRenderInput,
 ): void {
   drawControllerAndCombatRims(layer, boardState, input.state);
-  if (input.selectedUnitId !== null) {
-    const moveCtx = computeMoveContext(input.state, input.activeSeat);
-    const hasCargo =
-      input.pendingCarriedWorkerIds.length > 0 ||
-      input.pendingCarriedResourceIds.length > 0;
-    const reachable = computeReachableHexes(
-      boardState,
-      input.activeSeat,
-      input.selectedUnitId,
-      {
-        isFactoryMove: moveCtx.isFactoryMove,
-        hasCarryCargo: hasCargo,
-      },
+  for (const hexId of new Set([
+    ...(input.picker?.eligibleHexIds ?? []),
+    ...(input.picker?.selectedHexIds ?? []),
+  ])) {
+    const picked = input.picker?.selectedHexIds?.includes(hexId) ?? false;
+    layer.addChild(
+      new Graphics()
+        .poly(
+          getHexPolygonPoints(hexId, HEX_RADIUS - 6).flatMap((p) => [p.x, p.y]),
+          true,
+        )
+        .fill({ color: picked ? "#eed077" : "#9ddfc7", alpha: 0.22 })
+        .stroke({ color: picked ? "#fff2ac" : "#9fe6c9", width: 4 }),
     );
+  }
+  if (input.moving && input.selectedUnitId !== null) {
+    const reachable = reachableForDraft(input);
     for (const dest of reachable.values()) drawReachableOverlay(layer, dest);
   }
-  if (input.selectedHexId !== null) {
+  if (
+    input.selectedHexId !== null &&
+    draftFootprint(input).has(input.selectedHexId)
+  ) {
     const selG = new Graphics();
     selG
       .poly(
@@ -645,69 +605,56 @@ function addCenteredSprite(
   layer.addChild(sp);
 }
 
+const printTextures = new WeakMap<HTMLCanvasElement, Texture>();
+function printTexture(canvas: HTMLCanvasElement) {
+  const cached = printTextures.get(canvas);
+  if (cached) return cached;
+  const texture = Texture.from(canvas);
+  printTextures.set(canvas, texture);
+  return texture;
+}
+function drawBoardInk(layer: Container, ink: BoardInk) {
+  const sprite = new Sprite(printTexture(ink.surface));
+  sprite.position.set(PRINT_BOUNDS.left, PRINT_BOUNDS.top);
+  sprite.width = PRINT_BOUNDS.width;
+  sprite.height = PRINT_BOUNDS.height;
+  layer.addChild(sprite);
+}
 function drawStructureAndEncounter(
   layer: Container,
   boardState: CanonicalGameState,
   hex: HexDef,
-  textures: ReadonlyMap<string, Texture>,
+  input: BoardRenderInput,
 ): void {
   const center = getHexPixelCenter(hex.id);
   if (boardState.encounterTokens.includes(hex.id)) {
-    const encTex = textures.get("icons/encounter");
-    const pos = { x: center.x - 34, y: center.y - 28 };
-    if (encTex === undefined) {
-      const eg = new Graphics();
-      eg.circle(pos.x, pos.y, 11)
-        .fill({ color: "#14532d" })
-        .stroke({ width: 2, color: "#facc15" });
-      layer.addChild(eg);
-      drawBadgeText(layer, "?", pos, "#fef08a");
-    } else {
-      addCenteredSprite(layer, encTex, pos, 24);
-    }
+    addCenteredSprite(
+      layer,
+      printTexture(input.print.encounter),
+      { x: center.x, y: center.y + HEX_RADIUS * LOWER_CHIP_Y },
+      HEX_RADIUS * ENCOUNTER_DIAMETER,
+    );
   }
   const structure = getStructureOnHex(boardState, hex.id);
   if (structure === null) return;
   const owner = boardState.players[structure.ownerSeat];
-  const sg = new Graphics();
-  sg.roundRect(center.x + 19, center.y - 39, 24, 24, 5)
-    .fill({ color: "#18181b", alpha: 0.9 })
-    .stroke({
-      width: 2.2,
-      color:
-        owner === undefined ? "#e5e7eb" : getFactionColorHex(owner.faction),
-    });
-  layer.addChild(sg);
-  const structTex = textures.get(`icons/${structure.kind}`);
-  const sPos = { x: center.x + 31, y: center.y - 27 };
-  if (structTex === undefined) {
-    drawBadgeText(layer, STRUCTURE_SHORT[structure.kind], sPos, "#fafaf9");
-  } else {
-    addCenteredSprite(layer, structTex, sPos, 18);
-  }
+  if (!owner) throw new Error(`Missing faction for ${structure.id}`);
+  addCenteredSprite(
+    layer,
+    printTexture(input.print.pieceFace(structure.kind, owner.faction)),
+    { x: center.x + 31, y: center.y - 21 },
+    24,
+  );
 }
 
 function drawHexEnvironmentTokens(
   layer: Container,
   boardState: CanonicalGameState,
   hex: HexDef,
-  textures: ReadonlyMap<string, Texture>,
+  input: BoardRenderInput,
 ): void {
   const center = getHexPixelCenter(hex.id);
-  if (hex.isTunnel) {
-    const tg = new Graphics();
-    tg.circle(center.x - 36, center.y + 32, 10)
-      .fill({ color: "#1e293b", alpha: 0.92 })
-      .stroke({ width: 1.5, color: "#cbd5e1" });
-    layer.addChild(tg);
-    drawBadgeText(
-      layer,
-      "T",
-      { x: center.x - 36, y: center.y + 32 },
-      "#f8fafc",
-    );
-  }
-  drawStructureAndEncounter(layer, boardState, hex, textures);
+  drawStructureAndEncounter(layer, boardState, hex, input);
   const resources = getResourcesOnHex(boardState, hex.id);
   if (resources.length === 0) return;
   const counts = new Map<ResourceType, number>();
@@ -717,24 +664,21 @@ function drawHexEnvironmentTokens(
   const startX = center.x - ((entries.length - 1) * 20) / 2;
   for (const [idx, [kind, count]] of entries.entries()) {
     const rx = startX + idx * 20;
-    const ry = center.y + 36;
-    const rg = new Graphics();
-    rg.roundRect(rx - 9, ry - 9, 18, 18, 4)
-      .fill({ color: RESOURCE_COLORS[kind] })
-      .stroke({ width: 1.5, color: "#fef3c7" });
-    layer.addChild(rg);
-    drawBadgeText(
+    const ry =
+      center.y +
+      (hex.isTunnel || boardState.encounterTokens.includes(hex.id) ? 17 : 36);
+    addCenteredSprite(
       layer,
-      `${RESOURCE_SHORT[kind]}${String(count)}`,
+      printTexture(input.print.pieceFace(kind, undefined, count)),
       { x: rx, y: ry },
-      "#ffffff",
+      22,
     );
   }
 }
 
 function getUnitRadius(kind: UnitEntity["kind"]): number {
   if (kind === "character") return 14;
-  return kind === "mech" ? 12 : 9;
+  return kind === "mech" ? 13 : 11;
 }
 
 function drawSingleUnitToken(
@@ -745,9 +689,19 @@ function drawSingleUnitToken(
 ): UnitHitTarget {
   const radius = getUnitRadius(unit.kind);
   const owner = input.state.players[unit.ownerSeat];
-  const factionColor =
-    owner === undefined ? "#e5e7eb" : getFactionColorHex(owner.faction);
   const ug = new Graphics();
+  const staged = input.pendingMoveSteps.some(
+    (step) =>
+      step.unitId === unit.id || step.carriedWorkerIds.includes(unit.id),
+  );
+  if (
+    !staged &&
+    input.moving &&
+    input.selectedUnitId === null &&
+    unit.ownerSeat === input.activeSeat
+  ) {
+    ug.circle(pos.x, pos.y, radius + 5).stroke({ width: 3, color: "#8be3f6" });
+  }
   if (unit.id === input.selectedUnitId) {
     ug.circle(pos.x, pos.y, radius + 5).stroke({ width: 3, color: "#38bdf8" });
   } else if (input.pendingCarriedWorkerIds.includes(unit.id)) {
@@ -756,26 +710,13 @@ function drawSingleUnitToken(
       color: "#fbbf24",
     });
   }
-  if (unit.kind === "mech") {
-    ug.roundRect(pos.x - radius, pos.y - radius, radius * 2, radius * 2, 4)
-      .fill({ color: factionColor })
-      .stroke({ width: 2.2, color: "#0f172a" });
-  } else {
-    ug.circle(pos.x, pos.y, radius)
-      .fill({ color: factionColor })
-      .stroke({
-        width: unit.kind === "character" ? 2.8 : 1.8,
-        color: unit.kind === "character" ? "#fbbf24" : "#f8fafc",
-      });
-  }
   layer.addChild(ug);
-  const glyph =
-    unit.kind === "character" ? "C" : unit.kind === "mech" ? "M" : "W";
-  drawBadgeText(
+  if (!owner) throw new Error(`Missing faction for ${unit.id}`);
+  addCenteredSprite(
     layer,
-    glyph,
+    printTexture(input.print.pieceFace(unit.kind, owner.faction)),
     pos,
-    owner?.faction === "polania" ? "#111827" : "#ffffff",
+    radius * 2,
   );
   return {
     unitId: unit.id,
@@ -822,11 +763,9 @@ function drawMoveArrows(
   steps: readonly MoveStepInput[],
 ): void {
   const g = new Graphics();
-  for (const step of steps) {
-    const unit = state.units[step.unitId];
-    if (unit?.location === null || unit?.location === undefined) continue;
-    const from = getHexPixelCenter(unit.location);
-    const to = getHexPixelCenter(step.toHexId);
+  for (const segment of movementSegments(state, steps)) {
+    const from = getHexPixelCenter(segment.from);
+    const to = getHexPixelCenter(segment.to);
     const angle = Math.atan2(to.y - from.y, to.x - from.x);
     const tipX = to.x - Math.cos(angle) * 18;
     const tipY = to.y - Math.sin(angle) * 18;
@@ -853,37 +792,56 @@ export function renderBoardScene(
   input: BoardRenderInput,
 ): readonly UnitHitTarget[] {
   for (const layer of [
-    layers.backdropLayer,
-    layers.terrainLayer,
-    layers.riverLayer,
     layers.highlightLayer,
     layers.tokenLayer,
     layers.arrowLayer,
   ]) {
     clearLayer(layer);
   }
-  const isSteam = input.mode === "steam";
-  if (isSteam) {
-    drawSteamBackdrop(layers.backdropLayer, input.textures);
-  } else {
-    layers.backdropLayer.addChild(
-      new Graphics().rect(-400, -400, 2400, 1900).fill({ color: "#1b1915" }),
-    );
+  const active = input.state.players.map((p) => p.faction);
+  const visible = draftFootprint(input);
+  const roster = [active.join(","), ...visible].join("|");
+  if (
+    layers.terrainCache?.roster !== roster ||
+    layers.terrainCache.mode !== input.mode ||
+    layers.terrainCache.print !== input.print ||
+    layers.terrainCache.textures !== input.textures
+  ) {
+    layers.terrainCache = {
+      mode: input.mode,
+      textures: input.textures,
+      roster,
+      print: input.print,
+    };
+    for (const layer of [
+      layers.backdropLayer,
+      layers.terrainLayer,
+      layers.riverLayer,
+    ])
+      clearLayer(layer);
+    const isSteam = input.mode === "steam";
+    if (isSteam) {
+      drawSteamBackdrop(layers.backdropLayer, input.textures, active);
+    } else {
+      layers.backdropLayer.addChild(
+        new Graphics().rect(-400, -400, 2400, 1900).fill({ color: "#1b1915" }),
+      );
+    }
+    for (const hex of BOARD_HEXES)
+      if (visible.has(hex.id))
+        drawHexTile(layers.terrainLayer, hex, input, active);
+    drawRiverEdges(layers.riverLayer, isSteam, visible);
+    drawBoardInk(layers.riverLayer, input.print);
   }
-  for (const hex of BOARD_HEXES)
-    drawHexTile(layers.terrainLayer, hex, isSteam, input.textures);
-  drawRiverEdges(layers.riverLayer, isSteam);
-  const boardState = toBoardStateForMovement(input.state);
+  const boardState =
+    input.moving && input.pendingMoveSteps.length > 0
+      ? previewMoves(input).board
+      : toBoardStateForMovement(input.state);
   drawHighlights(layers.highlightLayer, boardState, input);
 
   const allTargets: UnitHitTarget[] = [];
   for (const hex of BOARD_HEXES) {
-    drawHexEnvironmentTokens(
-      layers.tokenLayer,
-      boardState,
-      hex,
-      input.textures,
-    );
+    drawHexEnvironmentTokens(layers.tokenLayer, boardState, hex, input);
     allTargets.push(
       ...drawUnitsOnHex(layers.tokenLayer, boardState, hex.id, input),
     );

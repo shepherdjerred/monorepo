@@ -1,3 +1,5 @@
+import { productionMill, TERRAIN_OUTPUT } from "#engine/rules/production.ts";
+import { bottomQuote, topSocketOpen } from "#engine/rules/mat-upgrades.ts";
 import { BOARD_HEXES, FACTORY_HEX_ID, getHexDef } from "#engine/data/board.ts";
 import {
   BOTTOM_RESOURCE_COST_TYPE,
@@ -68,14 +70,7 @@ export function getBottomCost(
   const sec = PLAYER_MATS[player.playerMat].sections[sectionIndex];
   if (sec === undefined)
     throw new Error(`Invalid sectionIndex ${String(sectionIndex)}`);
-  const done = player.upgradesDone.filter(
-    (u) => Number(u.split(":")[1]) === sectionIndex,
-  ).length;
-  return {
-    action: sec.bottom.action,
-    cost: Math.max(sec.bottom.minCost, sec.bottom.baseCost - done),
-    coinReward: sec.bottom.coinReward,
-  };
+  return bottomQuote(player, sec, state.config);
 }
 
 export function getTopUpgradeCount(
@@ -562,8 +557,10 @@ export function planTopMove(
   sectionIndex: number,
   difficulty: AiDifficulty,
 ): ScytheCommand {
+  const player = getPlayer(state, seatIndex);
+  const section = PLAYER_MATS[player.playerMat].sections[sectionIndex];
   const maxUnits =
-    getTopUpgradeCount(state, seatIndex, sectionIndex) >= 2 ? 3 : 2;
+    section && topSocketOpen(player, section, "move", state.config) ? 3 : 2;
   const demand = getNeededResourceDemand(state, seatIndex);
   const blocked = getOverlapBlockedHexes(state, seatIndex);
   const candidates: {
@@ -596,7 +593,6 @@ export function planTopMove(
   );
   if (chosenSteps.length === 0)
     return { type: "TOP_MOVE", seatIndex, mode: "gain_coin", steps: [] };
-  const player = getPlayer(state, seatIndex);
   const charId = getPlayerUnits(state, seatIndex, "character")[0]?.id;
   const charTrigger = chosenSteps.some(
     (s) =>
@@ -627,10 +623,16 @@ export function planTopProduce(
   ) {
     return null;
   }
-  const workerHexes = getPlayerWorkerHexIds(state, seatIndex);
-  if (workerHexes.length === 0) return null;
+  const mill = productionMill(state, seatIndex);
+  const workerHexes = getPlayerWorkerHexIds(state, seatIndex).filter(
+    (id) =>
+      state.config.matRulesVersion === 1 ||
+      (id !== mill && TERRAIN_OUTPUT[getHexDef(id).terrain] !== undefined),
+  );
+  if (mill === null && workerHexes.length === 0) return null;
+  const section = PLAYER_MATS[player.playerMat].sections[sectionIndex];
   const maxHexes =
-    getTopUpgradeCount(state, seatIndex, sectionIndex) >= 2 ? 3 : 2;
+    section && topSocketOpen(player, section, "produce", state.config) ? 3 : 2;
   const demand = getNeededResourceDemand(state, seatIndex);
   const delay8 =
     deployedWorkers >= 4 &&
@@ -669,7 +671,7 @@ export function planTopProduce(
     .slice(0, maxHexes)
     .map((item) => item.hexId);
 
-  return scored.length === 0
+  return mill === null && scored.length === 0
     ? null
     : { type: "TOP_PRODUCE", seatIndex, hexIds: scored };
 }

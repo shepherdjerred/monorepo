@@ -1,4 +1,5 @@
 import { useId, useState, type ReactElement } from "react";
+import { DecisionDialog } from "./game-dialog.tsx";
 import { useAssets } from "#client/app/asset-context.tsx";
 import { BASE_FACTION_IDS, FACTIONS } from "#engine/data/factions.ts";
 import { PLAYER_MATS } from "#engine/data/player-mats.ts";
@@ -35,13 +36,10 @@ export function AuctionModal({
   const isMyBidTurn = actingSeat === auction.currentBidderSeat;
 
   return (
-    <main
-      className="lobby-shell"
-      style={{
-        paddingTop: "5.25rem",
-        overflowY: "auto",
-        maxBlockSize: "100dvh",
-      }}
+    <DecisionDialog
+      className="auction-dialog"
+      aria-labelledby={`${baseId}-heading`}
+      resumeLabel="Resume auction"
     >
       <section className="card-panel" aria-labelledby={`${baseId}-heading`}>
         <div
@@ -266,6 +264,6 @@ export function AuctionModal({
           })}
         </div>
       </section>
-    </main>
+    </DecisionDialog>
   );
 }
