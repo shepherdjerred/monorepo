@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.discord.adapter.discord;
 import com.shepherdjerred.thestorm.discord.app.DiscordCommand;
 import com.shepherdjerred.thestorm.discord.app.DiscordReadCommands;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
+import com.shepherdjerred.thestorm.discord.app.HostPresenceService;
 import com.shepherdjerred.thestorm.discord.app.Links;
 import com.shepherdjerred.thestorm.discord.domain.InboundMessage;
 import java.util.HashMap;
@@ -12,6 +13,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
@@ -33,8 +35,10 @@ final class JdaListener extends ListenerAdapter {
    *
    * @param commands the read-only commands
    * @param links account linking
+   * @param hostPresence waking-hours host DM handler, if enabled
    */
-  record Handlers(DiscordReadCommands commands, Links links) {}
+  record Handlers(
+      DiscordReadCommands commands, Links links, @Nullable HostPresenceService hostPresence) {}
 
   JdaListener(JdaBridge bridge, DiscordRelay relay, Handlers handlers, long channelId) {
     this.bridge = bridge;
@@ -50,6 +54,18 @@ final class JdaListener extends ListenerAdapter {
 
   @Override
   public void onMessageReceived(MessageReceivedEvent event) {
+    if (event.isFromType(ChannelType.PRIVATE)) {
+      var message = event.getMessage();
+      var host = handlers.hostPresence();
+      if (host != null && !message.getAuthor().isBot() && !message.isWebhookMessage()) {
+        host.onOwnerDm(
+            message.getAuthor().getIdLong(),
+            event.getChannel().getIdLong(),
+            message.getIdLong(),
+            message.getContentDisplay());
+      }
+      return;
+    }
     if (event.getChannel().getIdLong() != channelId) {
       return;
     }

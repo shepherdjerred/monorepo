@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
  * @param messages what the bot posts
  * @param lobbyPing who a minigame lobby post may ping
  * @param milestones which town and skill milestones are posted
+ * @param hostPresence waking-hours host presence, LLM welcome, and Discord DM bridge
  */
 public record DiscordConfig(
     String tokenEnv,
@@ -24,7 +25,8 @@ public record DiscordConfig(
     int maxInboundLength,
     DiscordMessages messages,
     LobbyPing lobbyPing,
-    Milestones milestones) {
+    Milestones milestones,
+    HostPresenceConfig hostPresence) {
 
   /** Discord's limit on a custom status. */
   public static final int MAX_STATUS_LENGTH = 128;

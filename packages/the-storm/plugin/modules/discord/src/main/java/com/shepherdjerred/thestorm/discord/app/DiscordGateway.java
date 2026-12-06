@@ -34,8 +34,20 @@ public interface DiscordGateway {
   void presence(String text);
 
   /**
-   * Sends {@code text} to {@code discordUser} by direct message, with mentions disabled. Dropped
-   * with a log line when they do not accept DMs from the bot or it is not connected.
+   * Sends {@code text} to {@code discordUser} by direct message, with mentions disabled and
+   * notifications suppressed. Dropped with a log line when they do not accept DMs from the bot or
+   * it is not connected.
    */
   void dm(long discordUser, String text);
+
+  /**
+   * Sends {@code text} to {@code discordUser} by direct message with push/desktop notifications
+   * enabled (mentions still disabled).
+   */
+  default void dmNotify(long discordUser, String text) {
+    dm(discordUser, text);
+  }
+
+  /** Adds a unicode emoji reaction to a Discord message (best-effort confirmation). */
+  default void react(long channelId, long messageId, String unicodeEmoji) {}
 }

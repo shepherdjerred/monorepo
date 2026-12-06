@@ -10,13 +10,18 @@ import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.discord.adapter.db.JooqHostWelcomeStore;
 import com.shepherdjerred.thestorm.discord.adapter.db.JooqLinkStore;
 import com.shepherdjerred.thestorm.discord.adapter.discord.JdaBridge;
+import com.shepherdjerred.thestorm.discord.adapter.http.HttpWelcomeClient;
 import com.shepherdjerred.thestorm.discord.adapter.paper.DiscordMail;
+import com.shepherdjerred.thestorm.discord.adapter.paper.HostPresenceListener;
+import com.shepherdjerred.thestorm.discord.adapter.paper.HostProfileResolver;
 import com.shepherdjerred.thestorm.discord.adapter.paper.LinkCommands;
 import com.shepherdjerred.thestorm.discord.adapter.paper.PaperOnlinePlayers;
 import com.shepherdjerred.thestorm.discord.adapter.paper.ServerEventsListener;
@@ -25,6 +30,8 @@ import com.shepherdjerred.thestorm.discord.adapter.paper.VanillaPlainText;
 import com.shepherdjerred.thestorm.discord.app.DiscordConfig;
 import com.shepherdjerred.thestorm.discord.app.DiscordReadCommands;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
+import com.shepherdjerred.thestorm.discord.app.HostPresenceConfig;
+import com.shepherdjerred.thestorm.discord.app.HostPresenceService;
 import com.shepherdjerred.thestorm.discord.app.Links;
 import com.shepherdjerred.thestorm.discord.domain.DiscordCredentials;
 import com.shepherdjerred.thestorm.discord.domain.PendingLinks;
@@ -98,10 +105,7 @@ public final class DiscordModule implements StormModule {
             new PendingLinks(LINK_CODE_LIFETIME),
             context.time(),
             context.random());
-    context
-        .services()
-        .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
-        .register(id(), player -> links.unlink(player).thenAccept(removed -> {}));
+    var welcomeStore = new JooqHostWelcomeStore(context.database());
     var _ =
         links
             .load()
@@ -111,12 +115,12 @@ public final class DiscordModule implements StormModule {
               }
             });
     var bridge = new JdaBridge(context.logger());
+    var onlinePlayers = new PaperOnlinePlayers(server);
     var relay =
         new DiscordRelay(
             config,
             bridge,
-            new DiscordRelay.Game(
-                chat, context.scheduler(), new PaperOnlinePlayers(server), context.time()),
+            new DiscordRelay.Game(chat, context.scheduler(), onlinePlayers, context.time()),
             links);
     context.services().provide(DiscordRelay.class, relay);
     context
@@ -149,6 +153,7 @@ public final class DiscordModule implements StormModule {
         .registerEventHandler(
             LifecycleEvents.COMMANDS, event -> linkCommands.register(event.registrar()));
     var settings = context.services().require(ExpansionSettings.class);
+    var gameplay = context.services().require(ManagedGameplay.class);
     relay.addCommand(
         new DiscordMail(
                 new DiscordMail.Ports(
@@ -157,7 +162,7 @@ public final class DiscordModule implements StormModule {
                         settings.letterLength(),
                         settings.letterIntervalSeconds(),
                         settings.inboxLimit()),
-                    context.services().require(ManagedGameplay.class),
+                    gameplay,
                     context.services().require(MessagingPolicy.class),
                     context.services().require(PlayerDirectory.class)),
                 new DiscordMail.Side(
@@ -167,8 +172,81 @@ public final class DiscordModule implements StormModule {
                     context.random(),
                     context.logger()))
             .command());
-    bridge.start(credentials, relay, commands, links);
-    running = new Running(bridge, relay, subscription, towns);
+    var hostConfig = config.hostPresence();
+    @Nullable HttpWelcomeClient welcomeClient = null;
+    @Nullable HostPresenceService hostService = null;
+    @Nullable Subscription hostChatSubscription = null;
+    if (hostConfig.enabled()) {
+      var brainToken = brainToken(hostConfig, environment);
+      welcomeClient =
+          new HttpWelcomeClient(
+              java.net.URI.create(hostConfig.brainBaseUrl()),
+              brainToken,
+              hostConfig.brainTimeout());
+      var hostPresence = context.services().find(HostPresence.class).orElseGet(HostPresence::new);
+      hostService =
+          new HostPresenceService(
+              hostConfig,
+              new HostPresenceService.Ports(
+                  hostPresence, welcomeStore, welcomeClient, bridge, chat, context.logger()),
+              new HostPresenceService.Game() {
+                @Override
+                public boolean isPlayerOnline(java.util.UUID playerId) {
+                  return server.getPlayer(playerId) != null;
+                }
+
+                @Override
+                public List<String> visibleHumanNames() {
+                  return onlinePlayers.names();
+                }
+
+                @Override
+                public com.shepherdjerred.thestorm.core.schedule.Scheduler scheduler() {
+                  return context.scheduler();
+                }
+
+                @Override
+                public java.time.InstantSource time() {
+                  return context.time();
+                }
+
+                @Override
+                public java.util.random.RandomGenerator random() {
+                  return context.random();
+                }
+
+                @Override
+                public java.util.concurrent.CompletableFuture<Boolean> flagEnabled(
+                    java.util.UUID actor) {
+                  return gameplay.enabled(ManagedGameplay.HOST_PRESENCE, actor);
+                }
+              });
+      server
+          .getPluginManager()
+          .registerEvents(new HostPresenceListener(hostService), context.plugin());
+      hostChatSubscription = chat.subscribe(guardingHidden(hostService::onChatLine));
+      hostService.start();
+      HostProfileResolver.fetchAsync(server, hostConfig, hostService::updateSkin, context.logger());
+    }
+    var activeHostService = hostService;
+    context
+        .services()
+        .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
+        .register(
+            id(),
+            player ->
+                links
+                    .unlink(player)
+                    .thenCompose(ignored -> welcomeStore.reset(player))
+                    .thenRun(() -> {
+                      if (activeHostService != null) {
+                        activeHostService.forget(player);
+                      }
+                    }));
+    bridge.start(credentials, relay, new JdaBridge.Handlers(commands, links, hostService));
+    running =
+        new Running(
+            bridge, relay, subscription, towns, hostService, hostChatSubscription, welcomeClient);
   }
 
   @Override
@@ -177,6 +255,15 @@ public final class DiscordModule implements StormModule {
     running = null;
     if (current != null) {
       // Discord stops reaching the game first; then the goodbye; then the connection closes.
+      if (current.hostService() != null) {
+        current.hostService().stop();
+      }
+      if (current.hostChatSubscription() != null) {
+        current.hostChatSubscription().cancel();
+      }
+      if (current.welcomeClient() != null) {
+        current.welcomeClient().close();
+      }
       current.relay().stopRelaying();
       current.subscription().cancel();
       current.towns().close();
@@ -208,9 +295,26 @@ public final class DiscordModule implements StormModule {
     };
   }
 
+  static String brainToken(
+      HostPresenceConfig config, Function<String, Optional<String>> environment) {
+    return environment
+        .apply(config.brainBearerTokenEnv())
+        .map(String::trim)
+        .filter(value -> !value.isEmpty())
+        .orElseThrow(() ->
+            new IllegalStateException(
+                "The discord hostPresence feature cannot start: "
+                    + config.brainBearerTokenEnv()
+                    + " is not set. Wire the secret or set hostPresence.enabled: false in"
+                    + " discord.yml."));
+  }
+
   private record Running(
       JdaBridge bridge,
       DiscordRelay relay,
       Subscription subscription,
-      TownMilestones.Subscription towns) {}
+      TownMilestones.Subscription towns,
+      @Nullable HostPresenceService hostService,
+      @Nullable Subscription hostChatSubscription,
+      @Nullable HttpWelcomeClient welcomeClient) {}
 }

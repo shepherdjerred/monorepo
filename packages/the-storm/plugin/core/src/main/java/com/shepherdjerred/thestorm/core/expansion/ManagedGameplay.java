@@ -36,6 +36,7 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String ASYNC_CHAT_MODERATION = "the-storm-async-chat-moderation-enabled";
   public static final String ANTICHEAT_CORRECTIONS = "the-storm-anticheat-corrections-enabled";
   public static final String STATS_EXPORT = "the-storm-stats-export-enabled";
+  public static final String HOST_PRESENCE = "the-storm-host-presence-enabled";
   private final BiFunction<String, UUID, CompletableFuture<Boolean>> reader;
   private final Runnable stop;
   private final InstantSource time;
@@ -85,7 +86,8 @@ public final class ManagedGameplay implements AutoCloseable {
         new OutageDefaults(
             !prod,
             prod
-                ? Set.of(STAFF, IDENTITY, LETTERS, ASYNC_CHAT_MODERATION, STATS_EXPORT)
+                ? Set.of(
+                    STAFF, IDENTITY, LETTERS, ASYNC_CHAT_MODERATION, STATS_EXPORT, HOST_PRESENCE)
                 : Set.of(ASYNC_CHAT_MODERATION)));
   }
 

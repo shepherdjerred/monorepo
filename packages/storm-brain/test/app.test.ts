@@ -81,6 +81,15 @@ function dependencies(overrides: Partial<BrainAppDependencies> = {}) {
           },
           usage: usage(),
         }),
+        welcome: async () => ({
+          response: {
+            message:
+              "hey Alice, welcome to the storm! lmk in chat if you hit any bugs or need help with anything",
+            model: "gpt-5.6-luna",
+            costMicros: 12,
+          },
+          usage: usage(),
+        }),
       },
       logger: {
         info: (message: string) => {
@@ -105,6 +114,13 @@ const classifyBody = {
 };
 
 const triageBody = triageRequestBody();
+
+const welcomeBody = {
+  player: { id: "f47ac10b-58cc-4372-a567-0e02b2c3d479", name: "Alice" },
+  onlinePlayers: ["Bob"],
+  isRejoin: false,
+  recentWelcomes: ["hey Charlie, welcome to the storm!"],
+};
 
 function post(body: unknown, token: string | null = TOKEN) {
   return {
@@ -187,6 +203,30 @@ describe("storm-brain app", () => {
     });
   });
 
+  test("welcome generates a casual greeting and records metrics", async () => {
+    const { app, metrics } = dependencies();
+    const response = await app.request("/v1/welcome", post(welcomeBody));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      message:
+        "hey Alice, welcome to the storm! lmk in chat if you hit any bugs or need help with anything",
+      model: "gpt-5.6-luna",
+      costMicros: 12,
+    });
+    expect(
+      await counter(metrics, "storm_brain_requests_total", {
+        flow: "welcome",
+        outcome: "success",
+      }),
+    ).toBe(1);
+    const bad = await app.request(
+      "/v1/welcome",
+      post({ ...welcomeBody, extra: true }),
+    );
+    expect(bad.status).toBe(400);
+  });
+
   test("rejects missing and wrong bearer tokens", async () => {
     const { app } = dependencies();
     const missing = await app.request("/v1/classify", post(classifyBody, null));
@@ -252,6 +292,9 @@ describe("storm-brain app", () => {
         triage: async () => {
           throw new BrainUpstreamError("unreachable", undefined);
         },
+        welcome: async () => {
+          throw new BrainUpstreamError("unreachable", undefined);
+        },
       },
     });
     const billed = await app.request("/v1/classify", post(classifyBody));
@@ -281,6 +324,9 @@ describe("storm-brain app", () => {
           throw new Error("boom");
         },
         triage: async () => {
+          throw new Error("boom");
+        },
+        welcome: async () => {
           throw new Error("boom");
         },
       },

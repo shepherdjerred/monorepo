@@ -1,9 +1,14 @@
 package com.shepherdjerred.thestorm.chat.app;
 
+import com.shepherdjerred.thestorm.chat.domain.AcceptedMessage;
+import com.shepherdjerred.thestorm.chat.domain.ChannelKey;
 import com.shepherdjerred.thestorm.chat.domain.ChatText;
+import com.shepherdjerred.thestorm.chat.domain.Speaker;
 import java.time.InstantSource;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
@@ -58,6 +63,37 @@ public final class GlobalChatHub implements GlobalChat {
             time.instant(),
             new ChatAuthor.External(ChatText.clean(source), ChatText.clean(author)),
             cleaned));
+  }
+
+  @Override
+  public void broadcastAsPlayer(UUID playerId, String playerName, String text) {
+    if (!service.ready()) {
+      return;
+    }
+    var cleaned = ChatText.clean(text);
+    if (cleaned.isEmpty()) {
+      throw new IllegalArgumentException("player messages must not be blank");
+    }
+    var now = time.instant();
+    var speaker = new Speaker(playerId, ChatText.clean(playerName), true, true);
+    var outgoing =
+        new OutgoingLine(
+            ChannelKey.GLOBAL,
+            speaker,
+            new AcceptedMessage(cleaned, now, false),
+            Set.of(),
+            false,
+            Optional.empty(),
+            Optional.empty());
+    output.deliverPlayerLine(outgoing);
+    notify(
+        new ChatLine(
+            now,
+            new ChatAuthor.InGame(speaker.id(), speaker.name()),
+            cleaned,
+            true,
+            Optional.empty(),
+            ChatChannel.GLOBAL));
   }
 
   /**

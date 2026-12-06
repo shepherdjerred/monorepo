@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.chat.app.Correspondent;
 import com.shepherdjerred.thestorm.chat.app.PrivateLine;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
+import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.safety.ContentPublication;
@@ -34,11 +35,18 @@ public final class PrivateCommands {
   private final ChatService service;
   private final PaperChatOutput output;
   private final Server server;
+  private final HostPresence hostPresence;
 
   public PrivateCommands(ChatService service, PaperChatOutput output, Server server) {
+    this(service, output, server, new HostPresence());
+  }
+
+  public PrivateCommands(
+      ChatService service, PaperChatOutput output, Server server, HostPresence hostPresence) {
     this.service = service;
     this.output = output;
     this.server = server;
+    this.hostPresence = hostPresence;
   }
 
   /** Registers {@code /msg}, its other labels, and {@code /r}. */
@@ -62,6 +70,11 @@ public final class PrivateCommands {
                       builder.suggest(player.getName());
                     }
                   }
+                  hostPresence
+                      .active()
+                      .filter(host -> server.getPlayer(host.uuid()) == null)
+                      .filter(host -> host.name().toLowerCase(Locale.ROOT).startsWith(prefix))
+                      .ifPresent(host -> builder.suggest(host.name()));
                   return builder.buildFuture();
                 })
                 .then(
@@ -69,14 +82,22 @@ public final class PrivateCommands {
                         .executes(context -> {
                           var sender = sender(context);
                           var name = StringArgumentType.getString(context, PLAYER);
+                          var text = StringArgumentType.getString(context, MESSAGE);
                           var recipient = PlayerHandles.online(server, name).orElse(null);
-                          if (recipient == null) {
-                            rejectPublication(sender);
-                            sender.sendMessage(Feedback.error(name + " is not online."));
-                            return Command.SINGLE_SUCCESS;
+                          if (recipient != null) {
+                            return send(sender, recipient, text);
                           }
-                          return send(
-                              sender, recipient, StringArgumentType.getString(context, MESSAGE));
+                          var virtualHost =
+                              hostPresence
+                                  .active()
+                                  .filter(host -> host.name().equalsIgnoreCase(name))
+                                  .orElse(null);
+                          if (virtualHost != null) {
+                            return sendToVirtualHost(sender, virtualHost, text);
+                          }
+                          rejectPublication(sender);
+                          sender.sendMessage(Feedback.error(name + " is not online."));
+                          return Command.SINGLE_SUCCESS;
                         })))
         .build();
   }
@@ -99,12 +120,37 @@ public final class PrivateCommands {
       return Command.SINGLE_SUCCESS;
     }
     var recipient = server.getPlayer(target.get().id());
-    if (recipient == null) {
-      rejectPublication(sender);
-      sender.sendMessage(Feedback.error(target.get().name() + " is not online."));
-      return Command.SINGLE_SUCCESS;
+    if (recipient != null) {
+      return send(sender, recipient, message);
     }
-    return send(sender, recipient, message);
+    var virtualHost =
+        hostPresence.active().filter(host -> host.uuid().equals(target.get().id())).orElse(null);
+    if (virtualHost != null) {
+      return sendToVirtualHost(sender, virtualHost, message);
+    }
+    rejectPublication(sender);
+    sender.sendMessage(Feedback.error(target.get().name() + " is not online."));
+    return Command.SINGLE_SUCCESS;
+  }
+
+  private int sendToVirtualHost(Player sender, HostPresence.Identity host, String message) {
+    var to = new Correspondent(host.uuid(), host.name());
+    switch (service.preparePrivate(Speakers.of(sender), to, message)) {
+      case Result.Ok<PrivateLine, List<ChatDenial>>(var line) -> {
+        ContentPublication.commandContext(sender.getUniqueId())
+            .ifPresent(ContentPublication.CommandContext::markDelivered);
+        output.deliverPrivateToVirtualHost(line, sender);
+        hostPresence.deliverPrivateMessage(
+            new HostPresence.PrivateMessage(
+                sender.getUniqueId(), sender.getName(), line.message().text()));
+        Feedback.noticeCalmed(sender, line.message(), service.capsNotice());
+      }
+      case Result.Err<PrivateLine, List<ChatDenial>>(var denials) -> {
+        rejectPublication(sender);
+        sender.sendMessage(Feedback.denials(denials));
+      }
+    }
+    return Command.SINGLE_SUCCESS;
   }
 
   private int send(Player sender, Player recipient, String message) {

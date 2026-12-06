@@ -131,3 +131,30 @@ export const TriageResponseSchema = TriageDraftSchema.extend({
 });
 
 export type TriageResponse = z.infer<typeof TriageResponseSchema>;
+
+export const WelcomeRequestSchema = z.strictObject({
+  player: z.strictObject({
+    id: z.uuid(),
+    name: z.string().min(1).max(32),
+  }),
+  onlinePlayers: z.array(z.string().min(1).max(32)).max(50),
+  isRejoin: z.boolean(),
+  recentWelcomes: z.array(z.string().min(1).max(256)).max(10),
+});
+
+export type WelcomeRequest = z.infer<typeof WelcomeRequestSchema>;
+
+/**
+ * What the model produces for a casual new-player Global welcome.
+ * The service adds `model` and `costMicros`.
+ */
+export const WelcomeDraftSchema = z.strictObject({
+  message: z.string().min(1).max(220),
+});
+
+export const WelcomeResponseSchema = WelcomeDraftSchema.extend({
+  model: z.string().min(1).max(200),
+  costMicros: z.number().int().nonnegative(),
+});
+
+export type WelcomeResponse = z.infer<typeof WelcomeResponseSchema>;

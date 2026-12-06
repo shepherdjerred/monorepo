@@ -37,4 +37,17 @@ public interface GlobalChat {
    * @param text the message; must not be blank once cleaned
    */
   void broadcastExternal(String source, String author, String text);
+
+  /**
+   * Shows a message in Global rendered identically to an online player typing in game, and
+   * publishes it to listeners as a pre-screened {@link ChatAuthor.InGame} line. Must be called on
+   * the main thread.
+   *
+   * @param playerId the player's UUID
+   * @param playerName the player's Minecraft username
+   * @param text the message; must not be blank once cleaned
+   */
+  default void broadcastAsPlayer(java.util.UUID playerId, String playerName, String text) {
+    broadcastExternal("P", playerName, text);
+  }
 }

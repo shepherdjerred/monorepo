@@ -40,6 +40,11 @@ final class DiscordConfigTest {
     assertThat(config.channelEnv()).isEqualTo("DISCORD_CHANNEL_ID");
     assertThat(config.messages().start()).isEqualTo("The Storm has woken up");
     assertThat(config.messages().stop()).isEqualTo("The Storm sleeps. Join ts-mc.net to wake it.");
+    assertThat(config.hostPresence().enabled()).isTrue();
+    assertThat(config.hostPresence().playerName()).isEqualTo("XiguaJerred");
+    assertThat(config.hostPresence().discordUserIdLong()).isEqualTo(160509172704739328L);
+    assertThat(config.hostPresence().startTime()).isEqualTo("10:00");
+    assertThat(config.hostPresence().endTime()).isEqualTo("23:00");
   }
 
   @Test
