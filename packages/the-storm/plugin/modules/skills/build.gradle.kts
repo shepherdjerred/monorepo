@@ -1,4 +1,15 @@
 plugins { id("storm.jooq-conventions") }
 
-// Level milestones are announced through the discord module's relay port.
-dependencies { implementation(project(":discord")) }
+// Cross-module hooks (all accessed only through each module's app package and optional service lookup).
+dependencies {
+  implementation(project(":arena"))
+  implementation(project(":discord"))
+  implementation(project(":economy"))
+  implementation(project(":mobs"))
+  implementation(project(":quests"))
+  implementation(project(":rwf"))
+  implementation(project(":shards"))
+  implementation(project(":spells"))
+  implementation(project(":towns"))
+  implementation(project(":tracks"))
+}

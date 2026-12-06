@@ -9,6 +9,8 @@ import com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillLoadoutStore;
 import com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillPreferencesStore;
 import com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillStatsRead;
 import com.shepherdjerred.thestorm.skills.adapter.discord.SkillDiscordPosts;
+import com.shepherdjerred.thestorm.skills.adapter.integrations.SkillIntegrations;
+import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillsPaper;
 import com.shepherdjerred.thestorm.skills.app.MilestoneClaimStore;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
@@ -62,5 +64,6 @@ public final class SkillsModule implements StormModule {
         .ifPresent(posts -> signals.subscribe(posts::accept));
     context.services().provide(SkillSignals.class, signals);
     SkillsPaper.install(context, levels, config, signals::publish);
+    SkillIntegrations.install(context, context.services().require(SkillRuntime.class), signals);
   }
 }
