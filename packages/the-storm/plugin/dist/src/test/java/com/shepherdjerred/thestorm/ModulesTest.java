@@ -53,6 +53,7 @@ final class ModulesTest {
           "stargates",
           "stats",
           "tickets",
+          "titles",
           "towns",
           "tracks",
           "world");
@@ -82,7 +83,7 @@ final class ModulesTest {
     var config = ConfigFiles.load(SHIPPED_CONFIG, PluginConfig.class);
     var registered = ModuleRegistry.ids(Modules.all());
 
-    assertThat(registered).hasSize(32);
+    assertThat(registered).hasSize(33);
     assertThat(config.modules().keySet()).containsExactlyInAnyOrderElementsOf(registered);
     assertThat(
             config.modules().entrySet().stream()

@@ -30,6 +30,7 @@ import com.shepherdjerred.thestorm.skytravel.SkytravelModule;
 import com.shepherdjerred.thestorm.spells.SpellsModule;
 import com.shepherdjerred.thestorm.stats.StatsModule;
 import com.shepherdjerred.thestorm.tickets.TicketsModule;
+import com.shepherdjerred.thestorm.titles.TitlesModule;
 import com.shepherdjerred.thestorm.towns.TownsModule;
 import com.shepherdjerred.thestorm.tracks.TracksModule;
 import com.shepherdjerred.thestorm.world.WorldModule;
@@ -85,6 +86,7 @@ final class Modules {
         new SkytravelModule(),
         new ResetModule(),
         new AdvancementsModule(),
+        new TitlesModule(),
         new StatsModule());
   }
 }
