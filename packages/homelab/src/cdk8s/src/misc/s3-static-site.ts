@@ -97,6 +97,13 @@ export type StaticSiteConfig = {
   reverseProxies?: StaticSiteReverseProxy[];
   spaFallbacks?: StaticSiteSpaFallback[];
   /**
+   * When true, discourages search-engine crawling and indexing by serving a
+   * disallow-all `/robots.txt` and adding `X-Robots-Tag: noindex, nofollow`
+   * (unless overridden in `responseHeaders`). Also omits the IndexNow key
+   * verification route.
+   */
+  disallowCrawlers?: boolean;
+  /**
    * Per-site response-header overrides. Merged on top of `defaultResponseHeaders`
    * in `static-site-headers.ts` (which apply to every site). Set a value to override; set to `null` to delete
    * a default (rendered as `-HeaderName` in the Caddyfile).
@@ -114,14 +121,14 @@ export type S3StaticSitesProps = {
   s3Endpoint: string;
   s3Region?: string;
   credentialsSecretName: string;
+  /** Public IndexNow key served at `/<key>.txt` on indexable sites. */
+  indexNowKey?: string;
 };
 
-export type CaddyfileGeneratorProps = {
-  sites: StaticSiteConfig[];
-  mailPolicies?: MailPolicyHost[];
-  s3Endpoint: string;
-  s3Region?: string;
-};
+export type CaddyfileGeneratorProps = Omit<
+  S3StaticSitesProps,
+  "credentialsSecretName"
+>;
 
 export const STATIC_SITE_HTTP_PORT = 8080;
 export const STATIC_SITE_METRICS_PORT = 9180;
@@ -151,139 +158,123 @@ function servedHosts(site: StaticSiteConfig): ServedHost[] {
   ];
 }
 
+function validateIndexNowKey(key: string | undefined): string | undefined {
+  if (key === undefined || key === "") return undefined;
+  if (!/^[a-z0-9-]+$/i.test(key)) {
+    throw new Error(
+      `Invalid indexNowKey '${key}': must contain only ASCII letters, digits, and hyphens.`,
+    );
+  }
+  return key;
+}
+
+function renderControlBlock(
+  disallowCrawlers: boolean,
+  indexNowKey: string | undefined,
+): string {
+  if (disallowCrawlers) {
+    return `\thandle /robots.txt {\n\t\theader Content-Type "text/plain; charset=utf-8"\n\t\trespond \`User-agent: *\nDisallow: /\n\` 200\n\t}`;
+  }
+  if (indexNowKey !== undefined) {
+    return `\thandle /${indexNowKey}.txt {\n\t\theader Content-Type "text/plain; charset=utf-8"\n\t\trespond "${indexNowKey}" 200\n\t}`;
+  }
+  return "";
+}
+
+function renderSiteBlock(
+  { site, hostname, rootPath }: ServedHost,
+  region: string,
+  endpoint: string,
+  indexNowKey: string | undefined,
+): string {
+  const indexFile = site.indexFile ?? "index.html";
+  const notFoundPage = site.notFoundPage ?? "404.html";
+  const address = hostname.includes("://") ? hostname : `http://${hostname}`;
+  const disallowCrawlers = site.disallowCrawlers === true;
+
+  // `handle` blocks evaluate in registration order, not by specificity.
+  // Sort by literal path length descending so narrower paths win over broader prefixes.
+  const proxies = (site.reverseProxies ?? []).toSorted(
+    (a, b) => b.path.length - a.path.length,
+  );
+  const proxyBlocks = proxies
+    .map((proxy) => {
+      const rewriteLine =
+        proxy.rewriteTo === undefined
+          ? ""
+          : `\t\trewrite * ${proxy.rewriteTo}\n`;
+      return `\thandle ${proxy.path} {\n${rewriteLine}\t\treverse_proxy ${proxy.upstream} {\n\t\t\tlb_policy round_robin\n\t\t\tlb_try_duration 5s\n\t\t}\n\t}`;
+    })
+    .join("\n\n");
+
+  const renderS3Proxy = (notFound: string): string =>
+    `\t\ts3proxy {\n\t\t\tbucket ${site.bucket}\n\t\t\tregion ${region}\n\t\t\tindex ${indexFile}\n\t\t\terrors 404 ${notFound}\n\t\t\tendpoint ${endpoint}\n\t\t\tforce_path_style\n\t\t}`;
+
+  const spaBlocks = (site.spaFallbacks ?? [])
+    .map((spa) => {
+      const routeHeaders = renderHeaderValues(
+        new Map(Object.entries(spa.responseHeaders ?? {})),
+        2,
+        false,
+      );
+      return `\thandle ${spa.pathPrefix} {\n${routeHeaders ? `${routeHeaders}\n` : ""}\t\t@spaDocument {\n\t\t\tnot path_regexp \\.[^/]+$\n\t\t}\n\t\trewrite @spaDocument ${spa.fallbackPath}\n${renderS3Proxy(spa.fallbackPath)}\n\t}`;
+    })
+    .join("\n\n");
+
+  // Caddy's `redir` has a lower ordinal than `handle`; exclude handle-owned paths.
+  const exclusionPaths = [
+    ...proxies.map((p) => p.path),
+    ...(site.spaFallbacks ?? []).map((s) => s.pathPrefix),
+  ];
+  const noTrailingSlashMatcher =
+    exclusionPaths.length === 0
+      ? `\t@noTrailingSlash path_regexp ^/[^.]*[^/]$`
+      : `\t@noTrailingSlash {\n\t\tpath_regexp ^/[^.]*[^/]$\n\t\tnot path ${exclusionPaths.join(" ")}\n\t}`;
+
+  const effectiveHeaders = disallowCrawlers
+    ? { "X-Robots-Tag": "noindex, nofollow", ...site.responseHeaders }
+    : site.responseHeaders;
+  const headerBlock = renderHeaderBlock(effectiveHeaders);
+  const controlBlock = renderControlBlock(disallowCrawlers, indexNowKey);
+  const rootRewrite =
+    rootPath === undefined
+      ? ""
+      : `\n\t# Serve ${rootPath} at the root of this hostname, without a redirect\n\trewrite / ${rootPath}\n`;
+
+  return `${address} {
+${headerBlock ? `${headerBlock}\n\n` : ""}\t# Redirect directory-style paths to include trailing slash
+\t# Matches paths like /foo/bar but not /foo/bar/ or /foo/bar.html
+${noTrailingSlashMatcher}
+\tredir @noTrailingSlash {uri}/ 301
+${rootRewrite}${controlBlock ? `\n${controlBlock}\n` : ""}${proxyBlocks ? `\n${proxyBlocks}\n` : ""}${spaBlocks ? `\n${spaBlocks}\n` : ""}
+\thandle {
+${renderS3Proxy(notFoundPage)}
+\t}
+}
+`;
+}
+
 /**
  * Generates a Caddyfile for S3 static sites.
  * Exported for testing/validation purposes.
  */
 export function generateCaddyfile(props: CaddyfileGeneratorProps): string {
-  const blocks: string[] = [];
+  const indexNowKey = validateIndexNowKey(props.indexNowKey);
+  const region = `{$S3_REGION:${props.s3Region ?? "us-east-1"}}`;
+  const endpoint = `{$S3_ENDPOINT:${props.s3Endpoint}}`;
 
-  blocks.push(`{
-	order s3proxy last
-	auto_https off
-	http_port ${STATIC_SITE_HTTP_PORT.toString()}
-	metrics
-}
-
-:${STATIC_SITE_METRICS_PORT.toString()} {
-	metrics /metrics
-}
-`);
-
-  for (const { site, hostname, rootPath } of props.sites.flatMap((entry) =>
-    servedHosts(entry),
-  )) {
-    const indexFile = site.indexFile ?? "index.html";
-    const notFoundPage = site.notFoundPage ?? "404.html";
-    const address = hostname.includes("://") ? hostname : `http://${hostname}`;
-
-    // `handle` blocks evaluate in registration order, not by specificity.
-    // Sort by literal path length descending so longer/narrower paths
-    // (e.g. `/api/healthz`, 12 chars) emit before broader prefixes
-    // (e.g. `/api/*`, 6 chars) that would otherwise shadow them.
-    const proxies = (site.reverseProxies ?? []).toSorted(
-      (a, b) => b.path.length - a.path.length,
-    );
-    const proxyBlocks = proxies
-      .map((proxy) => {
-        const rewriteLine =
-          proxy.rewriteTo === undefined
-            ? ""
-            : `\t\trewrite * ${proxy.rewriteTo}\n`;
-        return `\thandle ${proxy.path} {
-${rewriteLine}\t\treverse_proxy ${proxy.upstream} {
-\t\t\tlb_policy round_robin
-\t\t\tlb_try_duration 5s
-\t\t}
-\t}`;
-      })
-      .join("\n\n");
-
-    const region = `{$S3_REGION:${props.s3Region ?? "us-east-1"}}`;
-    const endpoint = `{$S3_ENDPOINT:${props.s3Endpoint}}`;
-    const renderS3Proxy = (notFound: string): string => `\t\ts3proxy {
-\t\t\tbucket ${site.bucket}
-\t\t\tregion ${region}
-\t\t\tindex ${indexFile}
-\t\t\terrors 404 ${notFound}
-\t\t\tendpoint ${endpoint}
-\t\t\tforce_path_style
-\t\t}`;
-
-    const spaBlocks = (site.spaFallbacks ?? [])
-      .map((spa) => {
-        const routeHeaders = renderHeaderValues(
-          new Map(Object.entries(spa.responseHeaders ?? {})),
-          2,
-          false,
-        );
-        return `\thandle ${spa.pathPrefix} {
-${routeHeaders ? `${routeHeaders}\n` : ""}\t\t@spaDocument {
-\t\t\tnot path_regexp \\.[^/]+$
-\t\t}
-\t\trewrite @spaDocument ${spa.fallbackPath}
-${renderS3Proxy(spa.fallbackPath)}
-\t}`;
-      })
-      .join("\n\n");
-
-    // Caddy's `redir` directive has a lower ordinal than `handle`, so without
-    // an exclusion the trailing-slash redirect would 301 paths like
-    // `/api/healthz` to `/api/healthz/` BEFORE any `handle` block fires —
-    // shadowing the proxy rewrite and breaking blackbox probes. Exclude every
-    // path owned by a `handle` block from the redirect matcher.
-    const exclusionPaths = [
-      ...proxies.map((p) => p.path),
-      ...(site.spaFallbacks ?? []).map((s) => s.pathPrefix),
-    ];
-    const noTrailingSlashMatcher =
-      exclusionPaths.length === 0
-        ? `\t@noTrailingSlash path_regexp ^/[^.]*[^/]$`
-        : `\t@noTrailingSlash {
-\t\tpath_regexp ^/[^.]*[^/]$
-\t\tnot path ${exclusionPaths.join(" ")}
-\t}`;
-
-    const headerBlock = renderHeaderBlock(site.responseHeaders);
-
-    // `rewrite` runs after `redir` and before `handle`, and `/` matches only
-    // the root, so the bucket lookup sees `rootPath` while the visitor keeps
-    // the alias's own address and query string.
-    const rootRewrite =
-      rootPath === undefined
-        ? ""
-        : `\n\t# Serve ${rootPath} at the root of this hostname, without a redirect\n\trewrite / ${rootPath}\n`;
-
-    blocks.push(`${address} {
-${headerBlock ? `${headerBlock}\n\n` : ""}\t# Redirect directory-style paths to include trailing slash
-	# Matches paths like /foo/bar but not /foo/bar/ or /foo/bar.html
-${noTrailingSlashMatcher}
-	redir @noTrailingSlash {uri}/ 301
-${rootRewrite}${proxyBlocks ? `\n${proxyBlocks}\n` : ""}${spaBlocks ? `\n${spaBlocks}\n` : ""}
-	handle {
-${renderS3Proxy(notFoundPage)}
-	}
-}
-`);
-  }
+  const blocks: string[] = [
+    `{\n\torder s3proxy last\n\tauto_https off\n\thttp_port ${STATIC_SITE_HTTP_PORT.toString()}\n\tmetrics\n}\n\n:${STATIC_SITE_METRICS_PORT.toString()} {\n\tmetrics /metrics\n}\n`,
+    ...props.sites
+      .flatMap((entry) => servedHosts(entry))
+      .map((host) => renderSiteBlock(host, region, endpoint, indexNowKey)),
+  ];
 
   for (const host of props.mailPolicies ?? []) {
     const policy = mailPolicyText(host.policy);
-    blocks.push(`http://${host.hostname} {
-\theader {
-\t\tContent-Type "text/plain; charset=utf-8"
-\t\tCache-Control "no-store"
-\t\tX-Content-Type-Options "nosniff"
-\t\t-Server
-\t}
-\thandle /.well-known/mta-sts.txt {
-\t\trespond \`${policy}\` 200
-\t}
-\thandle {
-\t\trespond "Not found" 404
-\t}
-}
-`);
+    blocks.push(
+      `http://${host.hostname} {\n\theader {\n\t\tContent-Type "text/plain; charset=utf-8"\n\t\tCache-Control "no-store"\n\t\tX-Content-Type-Options "nosniff"\n\t\t-Server\n\t}\n\thandle /.well-known/mta-sts.txt {\n\t\trespond \`${policy}\` 200\n\t}\n\thandle {\n\t\trespond "Not found" 404\n\t}\n}\n`,
+    );
   }
 
   return blocks.join("\n");
@@ -476,72 +467,25 @@ export class S3StaticSites extends Construct {
       matchLabels: serviceLabels,
     });
 
-    for (const host of props.mailPolicies ?? []) {
-      // Each policy has a body-aware public Probe below; the backend health is
-      // already covered by the static-site fleet served by this same Caddy.
-      createCloudflareTunnelBinding(
-        this,
-        `tunnel-${hostnameSlug(host.hostname)}`,
-        {
-          serviceName: this.service.name,
-          namespace,
-          hostname: originRoute(host.hostname),
-          disableDnsUpdates: true,
-          disableProbe: true,
-          port: 80,
-        },
-      );
-
-      new Probe(this, `probe-${hostnameSlug(host.hostname)}`, {
-        metadata: {
-          name: `static-site-${hostnameSlug(host.hostname)}`,
-          namespace,
-          labels: { release: "prometheus" },
-        },
-        spec: {
-          jobName: `static-site-${host.hostname}`,
-          interval: "60s",
-          module: "mta_sts_policy",
-          prober: {
-            url: "prometheus-prometheus-blackbox-exporter.prometheus:9115",
-          },
-          targets: {
-            staticConfig: {
-              static: [`https://${host.hostname}/.well-known/mta-sts.txt`],
-              labels: {
-                endpoint: "mta-sts",
-                path: "/.well-known/mta-sts.txt",
-                site: host.hostname,
-              },
-            },
-          },
-        },
-      });
-    }
-
-    for (const { site, hostname, alias } of props.sites.flatMap((entry) =>
-      servedHosts(entry),
-    )) {
-      // DNS is managed by OpenTofu — operator must not touch DNS records.
+    const bindAndProbe = (
+      hostname: string,
+      probes: readonly Required<StaticSiteProbeConfig>[],
+      omitSuffix = false,
+    ) => {
       createCloudflareTunnelBinding(this, `tunnel-${hostnameSlug(hostname)}`, {
         serviceName: this.service.name,
         namespace,
         hostname: originRoute(hostname),
         disableDnsUpdates: true,
-        port: 80,
-        // Static sites already get bespoke Probe coverage below (per-site,
-        // per-endpoint, with SSL-expiry and slow-response checks) — the
-        // generic auto-registered probe would just be a redundant duplicate.
         disableProbe: true,
+        port: 80,
       });
 
-      for (const probe of alias ? ALIAS_PROBES : probeConfigs(site)) {
-        const nameSuffix =
-          probe.endpoint === "root"
-            ? hostnameSlug(hostname)
-            : `${hostnameSlug(hostname)}-${probe.endpoint}`;
-
-        // Create Probe for HTTP monitoring via blackbox-exporter
+      for (const probe of probes) {
+        const bare = omitSuffix || probe.endpoint === "root";
+        const nameSuffix = bare
+          ? hostnameSlug(hostname)
+          : `${hostnameSlug(hostname)}-${probe.endpoint}`;
         new Probe(this, `probe-${nameSuffix}`, {
           metadata: {
             name: `static-site-${nameSuffix}`,
@@ -549,10 +493,9 @@ export class S3StaticSites extends Construct {
             labels: { release: "prometheus" },
           },
           spec: {
-            jobName:
-              probe.endpoint === "root"
-                ? `static-site-${hostname}`
-                : `static-site-${hostname}-${probe.endpoint}`,
+            jobName: bare
+              ? `static-site-${hostname}`
+              : `static-site-${hostname}-${probe.endpoint}`,
             interval: "60s",
             module: probe.module,
             prober: {
@@ -571,6 +514,26 @@ export class S3StaticSites extends Construct {
           },
         });
       }
+    };
+
+    for (const host of props.mailPolicies ?? []) {
+      bindAndProbe(
+        host.hostname,
+        [
+          {
+            endpoint: "mta-sts",
+            path: "/.well-known/mta-sts.txt",
+            module: "mta_sts_policy",
+          },
+        ],
+        true,
+      );
+    }
+
+    for (const { site, hostname, alias } of props.sites.flatMap((entry) =>
+      servedHosts(entry),
+    )) {
+      bindAndProbe(hostname, alias ? ALIAS_PROBES : probeConfigs(site));
     }
   }
 }

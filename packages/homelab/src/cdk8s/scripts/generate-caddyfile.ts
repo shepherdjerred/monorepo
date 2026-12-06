@@ -8,12 +8,14 @@ import { mailPolicyHosts } from "homelab/src/domain-registry.ts";
 import {
   staticSites,
   S3_ENDPOINT,
+  INDEXNOW_KEY,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/s3-static-sites/sites.ts";
 
 const caddyfile = generateCaddyfile({
   sites: staticSites,
   mailPolicies: mailPolicyHosts,
   s3Endpoint: S3_ENDPOINT,
+  indexNowKey: INDEXNOW_KEY,
 });
 
 // Write the Caddyfile to stdout or a file
