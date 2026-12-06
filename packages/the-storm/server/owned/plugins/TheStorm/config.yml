@@ -37,4 +37,5 @@ modules:
   rwf: true
   rwfbots: true
   advancements: true
+  titles: true
   stats: true
