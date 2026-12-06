@@ -409,6 +409,36 @@ describe("rendered-on-both-sides rules", () => {
     expect(violations(agreed)).toEqual({});
   });
 
+  test("external-consumer scoped credentials do not require a Kubernetes OnePasswordItem", () => {
+    const withExternal: Sides = {
+      ...agreed,
+      definitions: {
+        ...definitions,
+        scopedCredentials: [
+          ...definitions.scopedCredentials,
+          {
+            itemTitle: "toolkit-cli-token",
+            writer: { stack: "tokens", resource: "onepassword_item.cli" },
+            consumer: "external",
+          },
+        ],
+      },
+      openTofu: {
+        ...openTofu,
+        onePasswordItems: [
+          ...openTofu.onePasswordItems,
+          {
+            stack: "tokens",
+            resource: "onepassword_item.cli",
+            title: "toolkit-cli-token",
+            vault: model.onePassword.vaultId,
+          },
+        ],
+      },
+    };
+    expect(violations(withExternal)).toEqual({});
+  });
+
   test.each(DISAGREEMENTS)("%s", (_name, sides, expected) => {
     expect(violations(sides)).toEqual(expected);
   });

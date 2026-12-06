@@ -85,7 +85,9 @@ export type TailnetService = z.infer<typeof TailnetServiceSchema>;
 /**
  * A credential an OpenTofu stack mints and writes to a 1Password item, which
  * workloads read by item title. `namespace` is set when the credential is
- * issued for one namespace.
+ * issued for one namespace. `consumer: "external"` marks a credential read
+ * outside Kubernetes (for example, by the local `toolkit` CLI), so it is not
+ * expected to have a cluster `OnePasswordItem`.
  */
 export const ScopedCredentialSchema = z.strictObject({
   itemTitle: onePasswordItemTitle,
@@ -95,6 +97,7 @@ export const ScopedCredentialSchema = z.strictObject({
     resource: z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/),
   }),
   namespace: dnsLabel.optional(),
+  consumer: z.enum(["kubernetes", "external"]).optional(),
 });
 export type ScopedCredential = z.infer<typeof ScopedCredentialSchema>;
 
@@ -237,8 +240,12 @@ const WorkloadCredentialsSchema = z.record(
     namespace: dnsLabel.optional(),
   }),
 );
+const GoogleWebInsightsSchema = z.looseObject({
+  onepassword_item_title: onePasswordItemTitle,
+});
 const GoogleDesiredStateSchema = z.looseObject({
   google_workloads: WorkloadCredentialsSchema,
+  google_web_insights: GoogleWebInsightsSchema.nullable().optional(),
 });
 const AnthropicFederationDesiredStateSchema = z.looseObject({
   anthropic_federation_workloads: WorkloadCredentialsSchema,
@@ -390,12 +397,27 @@ export function scopedCredentials(
         ? {}
         : { namespace: workload.namespace }),
     }));
+  const parsedGoogle = GoogleDesiredStateSchema.parse(googleDesiredState);
+  const webInsightsCredentials: ScopedCredential[] =
+    parsedGoogle.google_web_insights == null
+      ? []
+      : [
+          {
+            itemTitle: parsedGoogle.google_web_insights.onepassword_item_title,
+            writer: {
+              stack: "google",
+              resource: "onepassword_item.web_insights",
+            },
+            consumer: "external",
+          },
+        ];
   const credentials: ScopedCredential[] = [
     ...model.scopedCredentials,
-    ...fromDesiredState(
-      GoogleDesiredStateSchema.parse(googleDesiredState).google_workloads,
-      { stack: "google", resource: "onepassword_item.gemini" },
-    ),
+    ...fromDesiredState(parsedGoogle.google_workloads, {
+      stack: "google",
+      resource: "onepassword_item.gemini",
+    }),
+    ...webInsightsCredentials,
     ...fromDesiredState(
       AnthropicFederationDesiredStateSchema.parse(
         anthropicFederationDesiredState,

@@ -45,6 +45,28 @@ describe("screenshot package registry", () => {
           ? pkgJson.scripts
           : {};
       expect(Object.keys(scripts)).toContain(script);
+
+      for (const extraCommand of [entry.buildCommand, entry.previewCommand]) {
+        if (extraCommand === undefined) continue;
+        const [extraRunner, extraSub, extraScript] = extraCommand;
+        expect(extraRunner).toBe("bun");
+        expect(extraSub).toBe("run");
+        if (extraScript === undefined) {
+          throw new Error(`${entry.alias}: command is missing a script name`);
+        }
+        expect(Object.keys(scripts)).toContain(extraScript);
+      }
+    }
+  });
+
+  test("every Astro entry defines buildCommand and previewCommand", () => {
+    const astroEntries = PACKAGES.filter(
+      (entry) => entry.devRunner === "astro",
+    );
+    expect(astroEntries.length).toBeGreaterThanOrEqual(8);
+    for (const entry of astroEntries) {
+      expect(entry.buildCommand).toEqual(["bun", "run", "build"]);
+      expect(entry.previewCommand).toEqual(["bun", "run", "preview"]);
     }
   });
 
@@ -76,6 +98,28 @@ describe("screenshot package registry", () => {
       alias: "docs-wiki",
       cwd: "packages/docs/wiki",
       devCommand: ["bun", "run", "dev"],
+      buildCommand: ["bun", "run", "build"],
+      previewCommand: ["bun", "run", "preview"],
+      devRunner: "astro",
+      expectedPort: 4321,
+      defaultRoute: "/",
+    });
+    expect(resolvePackage("ts-mc-docs")).toMatchObject({
+      alias: "ts-mc-docs",
+      cwd: "packages/ts-mc-docs",
+      devCommand: ["bun", "run", "dev"],
+      buildCommand: ["bun", "run", "build"],
+      previewCommand: ["bun", "run", "preview"],
+      devRunner: "astro",
+      expectedPort: 4321,
+      defaultRoute: "/",
+    });
+    expect(resolvePackage("landing-pages")).toMatchObject({
+      alias: "landing-pages",
+      cwd: "packages/landing-pages",
+      devCommand: ["bun", "run", "dev"],
+      buildCommand: ["bun", "run", "build"],
+      previewCommand: ["bun", "run", "preview"],
       devRunner: "astro",
       expectedPort: 4321,
       defaultRoute: "/",

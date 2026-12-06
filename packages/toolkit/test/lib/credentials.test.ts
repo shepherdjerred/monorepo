@@ -371,6 +371,46 @@ describe("credential resolver backends", () => {
       },
     });
   });
+
+  test("registers web insights, Bing, and IndexNow credentials and command mappings", () => {
+    const homelabVault = "op://v64ocnykdqju4ui6j6pua56xw4";
+    expect(CREDENTIAL_REGISTRY["GSC_SERVICE_ACCOUNT_JSON"]?.source).toEqual({
+      kind: "op",
+      ref: `${homelabVault}/toolkit-google-web-insights/credentials/GSC_SERVICE_ACCOUNT_JSON`,
+    });
+    expect(CREDENTIAL_REGISTRY["GOOGLE_WEB_INSIGHTS_API_KEY"]?.source).toEqual({
+      kind: "op",
+      ref: `${homelabVault}/toolkit-google-web-insights/credentials/GOOGLE_WEB_INSIGHTS_API_KEY`,
+    });
+    expect(CREDENTIAL_REGISTRY["BING_WEBMASTER_API_KEY"]?.source).toEqual({
+      kind: "op",
+      ref: `${homelabVault}/toolkit-bing-webmaster/credentials/BING_WEBMASTER_API_KEY`,
+    });
+    expect(CREDENTIAL_REGISTRY["INDEXNOW_KEY"]?.source).toEqual({
+      kind: "op",
+      ref: `${homelabVault}/toolkit-bing-webmaster/credentials/INDEXNOW_KEY`,
+    });
+    expect(requiredCredentialsFor("gsc", "query", {})).toEqual([
+      "GSC_SERVICE_ACCOUNT_JSON",
+    ]);
+    expect(requiredCredentialsFor("edge", "bots", {})).toEqual([
+      "CF_API_TOKEN",
+    ]);
+    expect(requiredCredentialsFor("perf", "psi", {})).toEqual([
+      "GOOGLE_WEB_INSIGHTS_API_KEY",
+    ]);
+    expect(requiredCredentialsFor("perf", "local", {})).toEqual([]);
+    expect(requiredCredentialsFor("bing", "queries", {})).toEqual([
+      "BING_WEBMASTER_API_KEY",
+    ]);
+    expect(requiredCredentialsFor("bing", "indexnow", {}, [])).toEqual([
+      "INDEXNOW_KEY",
+    ]);
+    expect(
+      requiredCredentialsFor("bing", "indexnow", {}, ["--key", "abc"]),
+    ).toEqual([]);
+    expect(requiredCredentialsFor("seo", "check", {})).toEqual([]);
+  });
 });
 
 /**

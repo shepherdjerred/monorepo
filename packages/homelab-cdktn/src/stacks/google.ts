@@ -14,6 +14,7 @@ import { Project } from "#generated/providers/google/project/index.ts";
 import { ProjectService } from "#generated/providers/google/project-service/index.ts";
 import { GoogleProvider } from "#generated/providers/google/provider/index.ts";
 import { ServiceAccount } from "#generated/providers/google/service-account/index.ts";
+import { ServiceAccountKey } from "#generated/providers/google/service-account-key/index.ts";
 import { OnepasswordProvider } from "#generated/providers/onepassword/provider/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack } from "#src/homelab-stack.ts";
@@ -21,6 +22,8 @@ import { onePasswordWrite } from "#src/onepassword.ts";
 import { retire } from "#src/state-migrations.ts";
 
 const GEMINI_API = "generativelanguage.googleapis.com";
+const PAGESPEED_API = "pagespeedonline.googleapis.com";
+const CRUX_API = "chromeuxreport.googleapis.com";
 
 /**
  * APIs enabled on every workload project. Monitoring is there because the
@@ -32,6 +35,26 @@ const PROJECT_SERVICES = [
   GEMINI_API,
   "monitoring.googleapis.com",
 ];
+
+/**
+ * APIs enabled on the Web Insights project (Search Console, PageSpeed Insights,
+ * and Chrome UX Report).
+ */
+const WEB_INSIGHTS_SERVICES = [
+  "apikeys.googleapis.com",
+  CRUX_API,
+  "iam.googleapis.com",
+  PAGESPEED_API,
+  "searchconsole.googleapis.com",
+];
+
+const WEB_INSIGHTS_TYPE = `object({
+  project_id = string
+  display_name = string
+  service_account_key_revision = number
+  api_key_revision = number
+  onepassword_item_title = string
+})`;
 
 const WORKLOADS_TYPE = `map(object({
   project_id = string
@@ -143,6 +166,19 @@ export class GoogleStack extends HomelabStack {
         "ai_studio_spend_cap_usd must not exceed monthly_budget_usd.",
     });
 
+    const webInsights = new TerraformVariable(this, "google_web_insights", {
+      description:
+        "Optional GCP project for Web Insights (Search Console, PageSpeed Insights, CrUX)",
+      type: WEB_INSIGHTS_TYPE,
+      nullable: true,
+      default: null,
+    });
+    webInsights.addValidation({
+      condition:
+        "${var.google_web_insights == null ? true : length(var.google_web_insights.project_id) >= 6 && length(var.google_web_insights.project_id) <= 30}",
+      errorMessage: "Google project IDs must be 6 to 30 characters.",
+    });
+
     // Operator-applied with the operator's own Application Default
     // Credentials (`gcloud auth application-default login`), never planned in
     // CI.
@@ -179,9 +215,26 @@ export class GoogleStack extends HomelabStack {
       "gemini_quota_limits",
       GEMINI_QUOTA_LIMITS,
     );
+    const webInsightsInstances = new TerraformLocal(
+      this,
+      "web_insights_instances",
+      "${var.google_web_insights == null ? {} : { default = var.google_web_insights }}",
+    );
+    new TerraformLocal(
+      this,
+      "web_insights_services",
+      `\${toset(${JSON.stringify(WEB_INSIGHTS_SERVICES)})}`,
+    );
+    const webInsightsProjectServices = new TerraformLocal(
+      this,
+      "web_insights_project_services",
+      '${{ for pair in setproduct(keys(local.web_insights_instances), local.web_insights_services) : "${pair[0]}/${pair[1]}" => { instance = pair[0], service = pair[1] } }}',
+    );
 
     const byWorkload = (): TerraformIterator =>
       TerraformIterator.fromMap(Token.asAnyMap(workloads.value));
+    const byWebInsights = (): TerraformIterator =>
+      TerraformIterator.fromMap(webInsightsInstances.asAnyMap);
 
     // Several resource types share the HCL names `workload` and `gemini`,
     // but construct ids are unique per scope, so each takes a distinct id
@@ -328,6 +381,83 @@ export class GoogleStack extends HomelabStack {
         "Per-workload project and the AI Studio spend cap to set by hand",
       value:
         "${{ for key, project in google_project.workload : key => { project_id = project.project_id, ai_studio_spend_cap_usd = var.google_workloads[key].ai_studio_spend_cap_usd, onepassword_item_title = onepassword_item.gemini[key].title } }}",
+    });
+
+    // Dedicated GCP project for toolkit Web Insights: read-only Search Console
+    // via service account JSON, and PageSpeed Insights / CrUX via a restricted
+    // API key. Both credentials land in one 1Password item.
+    const webInsightsProject = byWebInsights();
+    new Project(this, "project_web_insights", {
+      forEach: webInsightsProject,
+      projectId: webInsightsProject.getString("project_id"),
+      name: webInsightsProject.getString("display_name"),
+      billingAccount: billingAccount.stringValue,
+      deletionPolicy: "PREVENT",
+    }).overrideLogicalId("web_insights");
+
+    const webInsightsService = TerraformIterator.fromMap(
+      webInsightsProjectServices.asAnyMap,
+    );
+    const webInsightsServices = new ProjectService(
+      this,
+      "project_service_web_insights",
+      {
+        forEach: webInsightsService,
+        project:
+          "${google_project.web_insights[each.value.instance].project_id}",
+        service: webInsightsService.getString("service"),
+        disableOnDestroy: false,
+      },
+    );
+    webInsightsServices.overrideLogicalId("web_insights");
+
+    new ServiceAccount(this, "service_account_gsc_reader", {
+      forEach: byWebInsights(),
+      project: "${google_project.web_insights[each.key].project_id}",
+      accountId: "gsc-reader",
+      displayName: "Toolkit Google Search Console read-only reader",
+      dependsOn: [webInsightsServices],
+    }).overrideLogicalId("gsc_reader");
+
+    new ServiceAccountKey(this, "service_account_key_gsc_reader", {
+      forEach: byWebInsights(),
+      serviceAccountId: "${google_service_account.gsc_reader[each.key].name}",
+      keepers: {
+        revision: "${tostring(each.value.service_account_key_revision)}",
+      },
+    }).overrideLogicalId("gsc_reader");
+
+    new ApikeysKey(this, "apikeys_key_web_insights", {
+      forEach: byWebInsights(),
+      project: "${google_project.web_insights[each.key].project_id}",
+      name: "web-insights-r${each.value.api_key_revision}",
+      displayName:
+        "Toolkit Web Insights API key (revision ${each.value.api_key_revision})",
+      restrictions: {
+        apiTargets: [{ service: PAGESPEED_API }, { service: CRUX_API }],
+      },
+      lifecycle: { createBeforeDestroy: true },
+      dependsOn: [webInsightsServices],
+    }).overrideLogicalId("web_insights");
+
+    const webInsightsItem = byWebInsights();
+    onePasswordWrite(this, "onepassword_item_web_insights", {
+      forEach: webInsightsItem,
+      title: webInsightsItem.getString("onepassword_item_title"),
+      category: "secure_note",
+      section: "credentials",
+      fields: {
+        GSC_SERVICE_ACCOUNT_JSON:
+          "${base64decode(google_service_account_key.gsc_reader[each.key].private_key)}",
+        GOOGLE_WEB_INSIGHTS_API_KEY:
+          "${google_apikeys_key.web_insights[each.key].key_string}",
+      },
+    }).overrideLogicalId("web_insights");
+
+    new TerraformOutput(this, "google_web_insights_service_account_email", {
+      description:
+        "Service account email to grant read-only access in Google Search Console",
+      value: '${try(google_service_account.gsc_reader["default"].email, null)}',
     });
 
     // Birmel was retired. Its GCP project carries deletion_policy = "PREVENT",
