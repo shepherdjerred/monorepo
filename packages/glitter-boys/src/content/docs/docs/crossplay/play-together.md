@@ -16,9 +16,10 @@ hosting is a separate test. Begin with a base-game map before adding mods.
 
 ## Modern Warfare 2
 
-Everyone runs IW4x. Agree on the complete server name and game mode, then use
-the in-game server browser to join that exact server. Confirm both Mac and
-Windows players appear in the same match before choosing teams.
+Everyone runs IW4x. Follow [Join the Glitter Boys server](/docs/iw4/#5-join-the-glitter-boys-server)
+to join the group's private server (`iw4x.sjer.red:28961`) via the server browser or
+console. Confirm both Mac and Windows players appear in the same match before
+choosing teams.
 
 ## Black Ops I and II
 

@@ -1,0 +1,231 @@
+import { GSC_RUNTIME_CHAT } from "./gsc/runtime-chat.ts";
+import { GSC_RUNTIME_COMBAT } from "./gsc/runtime-combat.ts";
+import { GSC_RUNTIME_CORE } from "./gsc/runtime-core.ts";
+import { GSC_RUNTIME_MATCH } from "./gsc/runtime-match.ts";
+import {
+  dedupePhrases,
+  escapeGscString,
+  sanitizeBotName,
+  sanitizeClanTag,
+  sanitizeIw4xChatLine,
+} from "./sanitize.ts";
+import {
+  SITUATION_CATEGORIES,
+  type GlitterBotPersona,
+  type PairBanter,
+} from "./schema.ts";
+
+export type GeneratedModArtifacts = {
+  botsTxt: string;
+  chatFiles: Record<string, string>;
+  gscSource: string;
+};
+
+type SanitizedPersona = {
+  id: string;
+  botName: string;
+  botNameLower: string;
+  clanTag: string;
+  persona: GlitterBotPersona;
+};
+
+function preparePersonas(
+  personas: readonly GlitterBotPersona[],
+): SanitizedPersona[] {
+  const seenNames = new Set<string>();
+  const seenIds = new Set<string>();
+  const result: SanitizedPersona[] = [];
+
+  for (const persona of personas) {
+    const cleanId = sanitizeIw4xChatLine(persona.id).toLocaleLowerCase();
+    if (cleanId.length === 0 || seenIds.has(cleanId)) {
+      continue;
+    }
+    const botName = sanitizeBotName(persona.botName);
+    const botNameLower = botName.toLocaleLowerCase();
+    if (seenNames.has(botNameLower)) {
+      continue;
+    }
+    seenIds.add(cleanId);
+    seenNames.add(botNameLower);
+    result.push({
+      id: cleanId,
+      botName,
+      botNameLower,
+      clanTag: sanitizeClanTag(persona.clanTag),
+      persona,
+    });
+  }
+
+  return result;
+}
+
+function buildBotsTxt(personas: readonly SanitizedPersona[]): string {
+  const lines = personas.map((entry) =>
+    entry.clanTag.length > 0
+      ? `${entry.botName},${entry.clanTag}`
+      : entry.botName,
+  );
+  return lines.length > 0 ? `${lines.join("\n")}\n` : "";
+}
+
+function populatePersonaChatFiles(
+  entry: SanitizedPersona,
+  chatFiles: Record<string, string>,
+): void {
+  for (const category of SITUATION_CATEGORIES) {
+    const deduped = dedupePhrases(entry.persona.phrases[category]);
+    if (deduped.length > 0) {
+      chatFiles[`${entry.id}__${category}.txt`] = `${deduped.join("\n")}\n`;
+    }
+  }
+}
+
+function populatePairChatFiles(
+  pairBanter: readonly PairBanter[],
+  chatFiles: Record<string, string>,
+): void {
+  const grouped = new Map<string, string[]>();
+
+  for (const entry of pairBanter) {
+    const speakerId = sanitizeIw4xChatLine(entry.speakerId).toLocaleLowerCase();
+    const targetId = sanitizeIw4xChatLine(entry.targetId).toLocaleLowerCase();
+    if (speakerId.length === 0 || targetId.length === 0) {
+      continue;
+    }
+    const filename = `pair__${speakerId}__${targetId}__${entry.event}.txt`;
+    const bucket = grouped.get(filename) ?? [];
+    bucket.push(...entry.lines);
+    grouped.set(filename, bucket);
+  }
+
+  for (const [filename, rawLines] of grouped.entries()) {
+    const deduped = dedupePhrases(rawLines);
+    if (deduped.length > 0) {
+      chatFiles[filename] = `${deduped.join("\n")}\n`;
+    }
+  }
+}
+
+function emitPersonaRegistrationBlock(entry: SanitizedPersona): string {
+  const { id, botName, botNameLower, clanTag, persona } = entry;
+  const b = persona.behavior;
+  const primaries = persona.loadout?.primaries.join(",") ?? "";
+  const secondaries = persona.loadout?.secondaries.join(",") ?? "";
+  const offhands = persona.loadout?.offhands.join(",") ?? "";
+  const hasLoadout = persona.loadout !== undefined && primaries.length > 0;
+
+  // Keep per-persona state flat (scalar fields only) so GSC child script variable
+  // usage stays tiny alongside Bot Warfare waypoints and custom maps.
+  const lines: string[] = [
+    `\tp = spawnStruct();`,
+    `\tp.id = "${escapeGscString(id)}";`,
+    `\tp.botName = "${escapeGscString(botName)}";`,
+    `\tp.botNameLower = "${escapeGscString(botNameLower)}";`,
+    `\tp.clanTag = "${escapeGscString(clanTag)}";`,
+    `\tp.camp = ${String(b.camp)};`,
+    `\tp.follow = ${String(b.follow)};`,
+    `\tp.sprint = ${String(b.sprint)};`,
+    `\tp.jump = ${String(b.jump)};`,
+    `\tp.strafe = ${String(b.strafe)};`,
+    `\tp.crouch = ${String(b.crouch)};`,
+    `\tp.nade = ${String(b.nade)};`,
+    `\tp.switchWeapon = ${String(b.switchWeapon)};`,
+    `\tp.quickscope = ${b.quickscope ? "true" : "false"};`,
+    `\tp.skillBase = ${String(b.skillBase)};`,
+    `\tp.hasLoadout = ${hasLoadout ? "true" : "false"};`,
+    `\tp.primaries = "${escapeGscString(primaries)}";`,
+    `\tp.secondaries = "${escapeGscString(secondaries)}";`,
+    `\tp.offhands = "${escapeGscString(offhands)}";`,
+    `\tlevel.glitterPersonas[p.botNameLower] = p;`,
+    `\tlevel.glitterPersonaCount++;`,
+  ];
+
+  return lines.join("\n");
+}
+
+function buildGscHeader(personas: readonly SanitizedPersona[]): string {
+  const personaBlocks = personas
+    .map((entry) => emitPersonaRegistrationBlock(entry))
+    .join("\n\n");
+  const registrationBody = personaBlocks.length > 0 ? `${personaBlocks}\n` : "";
+
+  return `/*
+\tglitter_personalities.gsc
+\tGenerated by @shepherdjerred/iw4x-glitter-bots for IW4x + Bot Warfare v2.3.0
+*/
+
+#include common_scripts\\utility;
+#include maps\\mp\\_utility;
+
+init()
+{
+\tif (getDvar("glitter_chat_rate") == "")
+\t{
+\t\tsetDvar("glitter_chat_rate", "1.0");
+\t}
+\tif (getDvar("glitter_custom_loadouts") == "")
+\t{
+\t\tsetDvar("glitter_custom_loadouts", "1");
+\t}
+\tif (getDvar("glitter_say") == "")
+\t{
+\t\tsetDvar("glitter_say", "");
+\t}
+
+\tlevel.glitterPersonas = [];
+\tlevel.glitterPersonaCount = 0;
+\tlevel.glitterFirstBloodDone = false;
+\tlevel.glitterLastGlobalChat = 0;
+\tlevel.glitterGlobalCooldownMs = 3500;
+\tlevel.glitterBotCooldownMs = 6000;
+
+\tglitterRegisterPersonas();
+
+\tlevel thread glitterOnBotConnected();
+\tlevel thread glitterWatchPrematch();
+\tlevel thread glitterWatchGameEnd();
+\tlevel thread glitterWatchNuke();
+\tlevel thread glitterWatchRconSay();
+
+\tprintconsole("GlitterBot: initialized " + level.glitterPersonaCount + " personas (lazy chat)\\n");
+}
+
+glitterRegisterPersonas()
+{
+${registrationBody}}`;
+}
+
+function buildGscSource(personas: readonly SanitizedPersona[]): string {
+  return (
+    [
+      buildGscHeader(personas),
+      GSC_RUNTIME_CORE,
+      GSC_RUNTIME_CHAT,
+      GSC_RUNTIME_COMBAT,
+      GSC_RUNTIME_MATCH,
+    ].join("\n\n") + "\n"
+  );
+}
+
+export function generateModArtifacts(
+  personas: readonly GlitterBotPersona[],
+  pairBanter: readonly PairBanter[],
+): GeneratedModArtifacts {
+  const prepared = preparePersonas(personas);
+  const botsTxt = buildBotsTxt(prepared);
+  const chatFiles: Record<string, string> = {};
+
+  for (const entry of prepared) {
+    populatePersonaChatFiles(entry, chatFiles);
+  }
+  populatePairChatFiles(pairBanter, chatFiles);
+
+  const gscSource = buildGscSource(prepared);
+
+  return {
+    botsTxt,
+    chatFiles,
+    gscSource,
+  };
+}
