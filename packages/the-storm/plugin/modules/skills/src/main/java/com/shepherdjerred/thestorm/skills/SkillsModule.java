@@ -3,18 +3,24 @@ package com.shepherdjerred.thestorm.skills;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
+import com.shepherdjerred.thestorm.skills.adapter.db.JooqMilestoneClaimStore;
 import com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillLevels;
+import com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillLoadoutStore;
+import com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillPreferencesStore;
 import com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillStatsRead;
 import com.shepherdjerred.thestorm.skills.adapter.discord.SkillDiscordPosts;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillsPaper;
+import com.shepherdjerred.thestorm.skills.app.MilestoneClaimStore;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
+import com.shepherdjerred.thestorm.skills.app.SkillLoadoutStore;
+import com.shepherdjerred.thestorm.skills.app.SkillPreferencesStore;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
 import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 
 /**
- * Eleven retro skills with persistent 1–1000 progression and a power-level ranking. When the
- * discord module is on, level milestones are announced there.
+ * Twenty skills with persistent 1–1000 progression, loadouts, preferences, milestones, and
+ * rankings. When the discord module is on, level milestones are announced there.
  */
 public final class SkillsModule implements StormModule {
 
@@ -35,6 +41,18 @@ public final class SkillsModule implements StormModule {
     SkillLevels levels = store;
     context.services().provide(SkillLevels.class, levels);
     context.services().provide(SkillStatsRead.class, new JooqSkillStatsRead(context.database()));
+    context
+        .services()
+        .provide(SkillPreferencesStore.class, new JooqSkillPreferencesStore(context.database()));
+    context
+        .services()
+        .provide(
+            SkillLoadoutStore.class, new JooqSkillLoadoutStore(context.database(), context.time()));
+    context
+        .services()
+        .provide(
+            MilestoneClaimStore.class,
+            new JooqMilestoneClaimStore(context.database(), context.time()));
     var signals = new SkillSignals();
     var server = context.plugin().getServer();
     context

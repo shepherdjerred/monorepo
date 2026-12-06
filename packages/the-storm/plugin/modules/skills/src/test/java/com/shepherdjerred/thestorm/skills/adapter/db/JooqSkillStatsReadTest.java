@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.skills.adapter.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -51,9 +52,13 @@ final class JooqSkillStatsReadTest {
     store.award(ALICE, "Alice", Skill.FISHING, 100).join();
     store.award(BOB, "Bob", Skill.SWORDS, 100).join();
 
+    int miningLevel = Experience.level(120);
+    int fishingLevel = Experience.level(100);
     var alice = stats.detailedProgress(ALICE).join();
-    assertThat(alice.powerLevel()).isEqualTo(2);
-    assertThat(alice.levels()).containsEntry("mining", 1).containsEntry("fishing", 1);
+    assertThat(alice.powerLevel()).isEqualTo(miningLevel + fishingLevel);
+    assertThat(alice.levels())
+        .containsEntry("mining", miningLevel)
+        .containsEntry("fishing", fishingLevel);
     assertThat(alice.levels()).containsEntry("swords", 0);
     assertThat(alice.experience()).containsEntry("mining", 120L).containsEntry("fishing", 100L);
     assertThat(alice.experience()).containsEntry("swords", 0L);

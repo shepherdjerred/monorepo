@@ -3,10 +3,9 @@ package com.shepherdjerred.thestorm.skills.app;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
-/** Immutable view of a player's progress in all eleven skills. */
+/** Immutable view of a player's progress in all twenty skills. */
 public record SkillProgress(Map<Skill, Long> experience) {
   public SkillProgress {
     experience = Map.copyOf(experience);
@@ -20,7 +19,7 @@ public record SkillProgress(Map<Skill, Long> experience) {
   public Map<String, Integer> levels() {
     var levels = new LinkedHashMap<String, Integer>();
     for (var skill : Skill.values()) {
-      levels.put(skill.name().toLowerCase(Locale.ROOT), level(skill));
+      levels.put(skill.id(), level(skill));
     }
     return Map.copyOf(levels);
   }
