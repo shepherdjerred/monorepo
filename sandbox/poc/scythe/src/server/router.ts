@@ -2,7 +2,6 @@ import { initTRPC } from "@trpc/server";
 import { z } from "zod";
 import type { LedgerDelta } from "#engine/types/ledger.ts";
 import type { ViewerGameState } from "#engine/types/projection.ts";
-import { loadAssetManifest } from "#server/assets.ts";
 import type { ScytheNotifier } from "#server/notifications.ts";
 import type { ScytheRepository } from "#server/repo-types.ts";
 import {
@@ -11,6 +10,7 @@ import {
   ReplayStateRequestSchema,
   SubmitCommandRequestSchema,
   UndoRequestSchema,
+  type AssetManifest,
   type GameSummary,
   type SessionInfo,
 } from "#shared/contract.ts";
@@ -18,10 +18,16 @@ import {
 export type TrpcContext = {
   readonly repo: ScytheRepository;
   readonly assetsDir?: string | undefined;
+  readonly loadManifest?: () => Promise<AssetManifest>;
   readonly notifier: ScytheNotifier;
   readonly session: SessionInfo;
   readonly hotseatSeatOverride: number | null;
   readonly setSessionCookie: (session: SessionInfo) => void;
+};
+
+const PROCEDURAL_MANIFEST: AssetManifest = {
+  mode: "procedural",
+  assets: {},
 };
 
 const t = initTRPC.context<TrpcContext>().create();
@@ -203,8 +209,10 @@ export const appRouter = router({
   }),
 
   assets: router({
-    manifest: publicProcedure.query(({ ctx }) =>
-      loadAssetManifest(ctx.assetsDir),
+    manifest: publicProcedure.query(async ({ ctx }) =>
+      ctx.loadManifest === undefined
+        ? PROCEDURAL_MANIFEST
+        : await ctx.loadManifest(),
     ),
   }),
 });

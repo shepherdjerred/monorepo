@@ -1,4 +1,8 @@
 import { useCallback, useSyncExternalStore } from "react";
+import {
+  IS_STANDALONE,
+  subscribeStandaloneGame,
+} from "#client/app/standalone-backend.ts";
 import { trpc, queryClient } from "#client/app/trpc.ts";
 import { GameSseEventSchema } from "#shared/contract.ts";
 
@@ -14,6 +18,7 @@ type GameChannel = {
   snapshot: GameSyncSnapshot;
   listeners: Set<() => void>;
   source: EventSource | null;
+  unsubscribe: (() => void) | null;
 };
 
 const IDLE_SNAPSHOT: GameSyncSnapshot = {
@@ -103,6 +108,25 @@ function startEventSource(gameId: string, channel: GameChannel): void {
   });
 }
 
+function startStandaloneSync(gameId: string, channel: GameChannel): void {
+  channel.snapshot = { ...channel.snapshot, status: "connected" };
+  channel.unsubscribe = subscribeStandaloneGame(gameId, (event) => {
+    if (event.gameId !== gameId) return;
+    channel.snapshot = {
+      status: "connected",
+      lastSeq: event.seq,
+      lastVersion: event.version,
+    };
+    notifyChannel(channel);
+    void queryClient.invalidateQueries(
+      trpc.games.getView.queryFilter({ gameId }),
+    );
+    void queryClient.invalidateQueries(
+      trpc.games.getLedger.queryFilter({ gameId }),
+    );
+  });
+}
+
 function getOrCreateChannel(gameId: string): GameChannel {
   const existing = channels.get(gameId);
   if (existing !== undefined) {
@@ -112,6 +136,7 @@ function getOrCreateChannel(gameId: string): GameChannel {
     snapshot: CONNECTING_SNAPSHOT,
     listeners: new Set(),
     source: null,
+    unsubscribe: null,
   };
   channels.set(gameId, created);
   return created;
@@ -133,7 +158,11 @@ export function useGameSync(gameId: string | null): GameSyncSnapshot {
       }
       const channel = getOrCreateChannel(gameId);
       channel.listeners.add(onStoreChange);
-      if (channel.source === null) {
+      if (IS_STANDALONE) {
+        if (channel.unsubscribe === null) {
+          startStandaloneSync(gameId, channel);
+        }
+      } else if (channel.source === null) {
         startEventSource(gameId, channel);
       }
       return () => {
@@ -141,6 +170,8 @@ export function useGameSync(gameId: string | null): GameSyncSnapshot {
         if (channel.listeners.size === 0) {
           channel.source?.close();
           channel.source = null;
+          channel.unsubscribe?.();
+          channel.unsubscribe = null;
           channels.delete(gameId);
         }
       };

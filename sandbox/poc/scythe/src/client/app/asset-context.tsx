@@ -6,6 +6,10 @@ import {
   type ReactNode,
 } from "react";
 import { Loaded } from "#client/app/loaded.tsx";
+import {
+  IS_STANDALONE,
+  fetchStandaloneAssetManifest,
+} from "#client/app/standalone-backend.ts";
 import { useQuery } from "@tanstack/react-query";
 import {
   type AssetManifest,
@@ -34,6 +38,9 @@ const FALLBACK_MANIFEST: AssetManifest = {
 const AssetContext = createContext<AssetContextValue | null>(null);
 
 async function fetchAssetManifest(): Promise<AssetManifest> {
+  if (IS_STANDALONE) {
+    return fetchStandaloneAssetManifest();
+  }
   const response = await fetch("/api/assets/manifest");
   if (!response.ok) {
     throw new Error(
