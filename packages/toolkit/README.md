@@ -1167,20 +1167,39 @@ and 143. The command does not merge or mutate the PR.
 
 ### Wait, then merge
 
-`toolkit pr land [PR] [--head <SHA>] [--timeout <duration>] [--allow-red-main] [--allow-stale-base] [--json]`
+`toolkit pr land [PR] [--head <SHA>] [--timeout <duration>] [--allow-red-main [--incident <INC-N>]] [--force-allow-red-main --reason <text>] [--allow-stale-base] [--json]`
 merges, so run it only when the task authorizes merging. It runs the same
-pinned wait as `ci wait`, but treats a red main as a reason to keep waiting
-rather than a result. `--allow-red-main` merges while main is red. When the PR
-is ready, it rechecks the head, evaluates asymmetric workspace and global-input
-overlap between the PR diff and `merge-base(head, main)..main` (appending a
-sanitized receipt to `${TOOLKIT_STATE_DIR:-~/.local/state/toolkit}/pr-land.ndjson`),
-checks the shared GraphQL budget, and runs
+pinned wait as `ci wait`. When the PR itself is ready (checks, review, and
+mergeability are green) and `main` is red, `pr land` automatically joins the
+`main-ci` incident wait (with commander auto-dispatch enabled) until `main`
+recovers, then re-verifies PR readiness and merges automatically. If no
+`main-ci` incident is open yet or Hub Incidents is unreachable, it falls back
+to waiting on `main` CI directly. If this session caused the incident
+(`suspect`) or already holds/took command (`commander`), `pr land` exits `5`
+(`main_red`) immediately with `toolkit incident` commands so this session fixes
+`main`.
+
+`--allow-red-main` permits merging while `main` is red **only** when the
+caller's session actor is the active commander of the open `main-ci` incident
+(optionally pinned with `--incident <INC-N>`); otherwise `pr land` refuses with
+exit `5` (`main_red`). Emergency non-commander overrides require
+`--force-allow-red-main --reason <text>`, which is audited in the land receipt.
+When `main` is not red, `--allow-red-main` is a no-op.
+
+When the PR is ready, `pr land` rechecks the head, evaluates asymmetric
+workspace and global-input overlap between the PR diff and
+`merge-base(head, main)..main` (appending a sanitized receipt to
+`${TOOLKIT_STATE_DIR:-~/.local/state/toolkit}/pr-land.ndjson`), checks the
+shared GraphQL budget, and runs
 `git-spice branch merge --method squash --ready-timeout 0 --branch <head>`.
-If `main` advanced with overlapping workspace dependencies, shared synthesis
-inputs, global root verification files, or same-directory file additions, `pr land`
-exits `1` (`outcome: "failure"`) with git-spice restack commands so callers
-restack and re-verify before merging; `--allow-stale-base` bypasses that guard
-when authorized.
+`bun.lock` changes are attributed per PR workspace dependency closure (failing
+closed if unreadable or changed), and test/doc files (`*.test.*`, `*.spec.*`,
+`README.md`) under `ci/` and `scripts/` do not invalidate unrelated application
+PRs. If `main` advanced with overlapping workspace dependencies, affected
+`bun.lock` closures, shared synthesis inputs, global root verification files,
+or same-directory file additions, `pr land` exits `1` (`outcome: "failure"`)
+with git-spice restack commands so callers restack and re-verify before
+merging; `--allow-stale-base` bypasses that guard when authorized.
 When fewer than 200 GraphQL points remain, it waits for the reset and proves
 readiness again before merging. A merge that fails while the bucket is
 exhausted is retried once after the reset, again after a fresh readiness
@@ -1189,11 +1208,12 @@ git-spice output goes to stderr, so `--json` keeps stdout for one report. The
 report includes `mergeCommitSha` and a `ci wait --main --head` command for the
 merge commit.
 
-| Land exit | Meaning                                                      |
-| --------- | ------------------------------------------------------------ |
-| 0         | Merged, confirmed on GitHub                                  |
-| 1–4, 6, 7 | As for `ci wait` (plus `1` for stale-base overlap); unmerged |
-| 8         | Ready, but `git-spice branch merge` failed or did not merge  |
+| Land exit | Meaning                                                                             |
+| --------- | ----------------------------------------------------------------------------------- |
+| 0         | Merged, confirmed on GitHub                                                         |
+| 1–4, 6, 7 | As for `ci wait` (plus `1` for stale-base overlap); unmerged                        |
+| 5         | PR ready, but caller is suspect/commander of `main-ci` or `--allow-red-main` denied |
+| 8         | Ready, but `git-spice branch merge` failed or did not merge                         |
 
 Run `pr land` from a checkout where git-spice tracks the PR branch. To get a PR
 green and then merge, run `pr land`, fix whatever it reports, push, and run it

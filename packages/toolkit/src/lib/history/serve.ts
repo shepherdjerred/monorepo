@@ -230,6 +230,9 @@ export async function runHistoryDaemon(): Promise<void> {
             ? result.sourceIds.length
             : result.documents.length,
           error: result.error,
+          ...(result.warnings === undefined
+            ? {}
+            : { warnings: result.warnings }),
         })),
       });
       await refreshMetrics();

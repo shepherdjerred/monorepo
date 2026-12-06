@@ -19,7 +19,7 @@ import {
   type IncidentSystem,
 } from "@shepherdjerred/incidents/contract";
 import { textInput } from "#commands/tracker/options.ts";
-import type { IncidentsApi, IncidentRefusal } from "#lib/incidents/client.ts";
+import type { IncidentRefusal, IncidentsApi } from "#lib/incidents/client.ts";
 import {
   isBlocking,
   nextCommand,
@@ -30,10 +30,7 @@ import {
   summaryLine,
   type CheckedIncident,
 } from "#lib/incidents/guidance.ts";
-import type { DispatchHandles } from "#lib/incidents/dispatch-handles.ts";
-import type { Scheduler } from "#lib/incidents/scheduler.ts";
-import type { RepoLocation, Spawner } from "#lib/incidents/spawn.ts";
-import type { IncidentStream } from "#lib/incidents/stream.ts";
+import type { IncidentRuntime as IncidentCommandContext } from "#lib/incidents/runtime.ts";
 import {
   formatChange,
   formatDetail,
@@ -53,26 +50,6 @@ import {
   systemsOf,
   type IncidentOptions,
 } from "./options.ts";
-
-export type IncidentCommandContext = {
-  readonly url: string;
-  readonly api: IncidentsApi;
-  /** The native session actor; throws when the session has no identity. */
-  readonly actor: () => Promise<ActorInput>;
-  readonly stream: IncidentStream;
-  readonly scheduler: Scheduler;
-  readonly spawner: Spawner;
-  readonly spawnerName: string;
-  readonly spawnMachine?: string | null | undefined;
-  readonly repo: () => RepoLocation;
-  /** Dispatch tokens waiting for spawned sessions (never on a command line). */
-  readonly handles: DispatchHandles;
-  /** The Hub URL when it is not the default one, so spawned sessions target it too. */
-  readonly hubUrl: string | null;
-  /** Progress lines (stderr). */
-  readonly log: (line: string) => void;
-  readonly signal?: AbortSignal | undefined;
-};
 
 function parsed<T>(
   schema: {

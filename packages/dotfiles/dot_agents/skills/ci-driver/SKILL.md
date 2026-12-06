@@ -70,6 +70,11 @@ pushes, and review findings. `packages/toolkit/README.md` defines the exit codes
      else: stop and report.
    - **Human action (3), main red (5), overall budget exhausted on timeout (6),
      closed (7), merge failed (8):** stop and report. Never try to fix main.
+     Note that plain `toolkit pr land <PR>` automatically joins `main-ci`
+     incident wait (with auto-dispatch) when `main` is red and merges once
+     `main` recovers — do not pass `--allow-red-main` (which requires active
+     `main-ci` incident commandership) and never use `gh pr merge --admin` as a
+     routine bypass.
 3. Stop and report after two fix attempts that leave the same failure, and on
    infrastructure failures such as killed pipelines or runner loss. Do not
    blindly restart pipelines. The main chat or the user decides how to

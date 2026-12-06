@@ -15,7 +15,8 @@ import {
   result,
   type IncidentResult,
 } from "./format.ts";
-import { currentRevision, type IncidentCommandContext } from "./record.ts";
+import type { IncidentRuntime as IncidentCommandContext } from "#lib/incidents/runtime.ts";
+import { currentRevision } from "./record.ts";
 import {
   INCIDENT_EXIT,
   IncidentUsageError,

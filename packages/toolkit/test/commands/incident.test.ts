@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import type { ActorInput } from "@shepherdjerred/incidents/contract";
-import type { IncidentCommandContext } from "#commands/incident/record.ts";
+import type { IncidentRuntime as IncidentCommandContext } from "#lib/incidents/runtime.ts";
 import {
   IncidentUsageError,
   parseIncidentArgs,

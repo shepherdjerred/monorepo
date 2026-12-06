@@ -147,6 +147,8 @@ export type HistorySourceResult = {
   readonly error: string | null;
   readonly complete: boolean;
   readonly sourceIds: readonly string[];
+  /** Non-fatal per-file diagnostics (e.g. corrupt mirrored files skipped). */
+  readonly warnings?: readonly string[];
 };
 
 export type HistoryScanOptions = {

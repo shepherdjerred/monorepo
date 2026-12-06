@@ -10,6 +10,8 @@ import {
   touchesSynthesisGroup,
   type WorkspaceGraph,
 } from "./workspaces.ts";
+import { compareBunLockClosures, forwardWorkspaceDirs } from "./lockfile.ts";
+import { readRepoFileAtRef } from "./git-file.ts";
 
 export const StaleBaseVerdictSchema = z.enum([
   "up_to_date",
@@ -130,6 +132,11 @@ function truncationReasons(input: {
   return reasons;
 }
 
+export type LockfileTexts = {
+  readonly base: string | null;
+  readonly head: string | null;
+};
+
 export type OverlapEvaluationInput = {
   readonly headSha: string;
   readonly mergeBaseSha: string;
@@ -140,7 +147,72 @@ export type OverlapEvaluationInput = {
   readonly prFiles: readonly DiffFile[];
   readonly mainFiles: readonly DiffFile[];
   readonly graph: WorkspaceGraph;
+  readonly lockfile?: LockfileTexts | undefined;
 };
+
+function lockfileOverlapReasons(input: {
+  readonly prPaths: readonly string[];
+  readonly mainPaths: readonly string[];
+  readonly hasOtherGlobalInputs: boolean;
+  readonly prDirect: ReadonlySet<string>;
+  readonly prReverse: ReadonlySet<string>;
+  readonly graph: WorkspaceGraph;
+  readonly lockfile?: LockfileTexts | undefined;
+}): string[] {
+  if (!input.mainPaths.includes("bun.lock")) {
+    return [];
+  }
+  if (input.prPaths.includes("bun.lock")) {
+    return ["both PR and main modified bun.lock"];
+  }
+  if (input.hasOtherGlobalInputs) {
+    return [];
+  }
+  if (input.prDirect.size === 0 && input.prReverse.size === 0) {
+    return [];
+  }
+  const workspaceDirs = forwardWorkspaceDirs(
+    new Set<string>([...input.prDirect, ...input.prReverse]),
+    input.graph,
+  );
+  if (workspaceDirs.length === 0) {
+    return [];
+  }
+  if (
+    input.lockfile === undefined ||
+    input.lockfile.base === null ||
+    input.lockfile.head === null
+  ) {
+    return [
+      "main modified bun.lock and closure comparison could not read bun.lock at merge-base/main (failing closed)",
+    ];
+  }
+  try {
+    const comparison = compareBunLockClosures({
+      baseText: input.lockfile.base,
+      headText: input.lockfile.head,
+      workspaceDirs,
+    });
+    if (
+      comparison.kind === "no_lockfile_workspaces" ||
+      comparison.kind === "unchanged"
+    ) {
+      return [];
+    }
+    return comparison.sentinelChanged
+      ? [
+          "main modified bun.lock global resolution settings (lockfileVersion/configVersion/overrides/patchedDependencies/trustedDependencies)",
+        ]
+      : [
+          `main modified bun.lock with resolved dependency closure changes affecting: ${summarizeList(comparison.changedDirs)}`,
+        ];
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return [
+      `main modified bun.lock and lockfile closure parsing failed (${detail}; failing closed)`,
+    ];
+  }
+}
 
 export function computeStaleBaseOverlap(
   input: OverlapEvaluationInput,
@@ -179,6 +251,18 @@ export function computeStaleBaseOverlap(
   const mainDirect = directWorkspaces(mainPaths, input.graph);
   const prReverse = reverseClosureForPaths(prPaths, input.graph);
   const mainReverse = reverseClosureForPaths(mainPaths, input.graph);
+
+  reasons.push(
+    ...lockfileOverlapReasons({
+      prPaths,
+      mainPaths,
+      hasOtherGlobalInputs: globalInputs.length > 0,
+      prDirect,
+      prReverse,
+      graph: input.graph,
+      lockfile: input.lockfile,
+    }),
+  );
 
   const prHitByMain = intersectSorted(prDirect, mainReverse);
   const mainHitByPr = intersectSorted(mainDirect, prReverse);
@@ -261,8 +345,58 @@ export type EvaluateStaleBaseOptions = {
   readonly mainHeadSha?: string | undefined;
   readonly repoRoot?: string | undefined;
   readonly graph?: WorkspaceGraph | undefined;
+  readonly readFileAtRef?:
+    | ((
+        sha: string,
+        filePath: string,
+        signal?: AbortSignal,
+      ) => Promise<string | null>)
+    | undefined;
   readonly signal?: AbortSignal | undefined;
 };
+
+async function maybeLoadBunLockPair(options: {
+  readonly github: GitHubClient;
+  readonly graph: WorkspaceGraph;
+  readonly prFiles: readonly DiffFile[];
+  readonly mainFiles: readonly DiffFile[];
+  readonly mergeBaseSha: string;
+  readonly mainHeadSha: string;
+  readonly readFileAtRef?: EvaluateStaleBaseOptions["readFileAtRef"];
+  readonly signal?: AbortSignal | undefined;
+}): Promise<LockfileTexts | undefined> {
+  const mainPaths = diffPaths(options.mainFiles);
+  if (!mainPaths.includes("bun.lock")) {
+    return undefined;
+  }
+  const prPaths = diffPaths(options.prFiles);
+  if (
+    prPaths.includes("bun.lock") ||
+    mainPaths.some((filePath) => isGlobalRootInput(filePath))
+  ) {
+    return undefined;
+  }
+  const prDirect = directWorkspaces(prPaths, options.graph);
+  const prReverse = reverseClosureForPaths(prPaths, options.graph);
+  if (prDirect.size === 0 && prReverse.size === 0) {
+    return undefined;
+  }
+  const readAt =
+    options.readFileAtRef ??
+    ((sha: string, filePath: string, signal?: AbortSignal) =>
+      readRepoFileAtRef({
+        github: options.github,
+        repoRoot: options.graph.repoRoot,
+        sha,
+        filePath,
+        signal,
+      }));
+  const [base, head] = await Promise.all([
+    readAt(options.mergeBaseSha, "bun.lock", options.signal),
+    readAt(options.mainHeadSha, "bun.lock", options.signal),
+  ]);
+  return { base, head };
+}
 
 export async function evaluateStaleBase(
   options: EvaluateStaleBaseOptions,
@@ -297,6 +431,17 @@ export async function evaluateStaleBase(
       : Promise.resolve(options.graph),
   ]);
 
+  const lockfile = await maybeLoadBunLockPair({
+    github: options.github,
+    graph,
+    prFiles,
+    mainFiles: compare.files,
+    mergeBaseSha: compare.merge_base_commit.sha,
+    mainHeadSha,
+    readFileAtRef: options.readFileAtRef,
+    signal: options.signal,
+  });
+
   return computeStaleBaseOverlap({
     headSha: options.headSha,
     mergeBaseSha: compare.merge_base_commit.sha,
@@ -307,6 +452,7 @@ export async function evaluateStaleBase(
     prFiles,
     mainFiles: compare.files,
     graph,
+    lockfile,
   });
 }
 
