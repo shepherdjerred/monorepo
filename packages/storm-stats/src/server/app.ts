@@ -9,6 +9,12 @@ import {
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { MAX_INGEST_BODY_BYTES, verifyBearerToken } from "./config.ts";
+import { readBoundedBodyText } from "./http-body.ts";
+import type { LiveMapPresenceCache } from "./livemap-presence.ts";
+import {
+  registerLiveMapLocateRoutes,
+  registerLiveMapPresenceIngestRoute,
+} from "./livemap-routes.ts";
 import {
   classifyMetricRoute,
   createStormStatsMetrics,
@@ -30,6 +36,9 @@ export type ReadAppDependencies = {
   readonly metrics?: StormStatsMetrics;
   readonly clientRoot?: string;
   readonly now?: () => Date;
+  readonly liveMapPresence?: LiveMapPresenceCache;
+  readonly liveMapHmacSecret?: string;
+  readonly allowDevCors?: boolean;
 };
 
 export type IngestAppDependencies = {
@@ -38,6 +47,8 @@ export type IngestAppDependencies = {
   readonly ingestEnabled: () => Promise<boolean>;
   readonly metrics?: StormStatsMetrics;
   readonly maxBodyBytes?: number;
+  readonly liveMapPresence?: LiveMapPresenceCache;
+  readonly now?: () => Date;
 };
 
 function attachRequestMetrics(
@@ -314,12 +325,25 @@ export function createPublicApp(deps: ReadAppDependencies): Hono {
   const app = new Hono();
   const metrics = deps.metrics ?? createStormStatsMetrics();
   const clientRoot = deps.clientRoot ?? DEFAULT_CLIENT_ROOT;
+  const nowFn = deps.now ?? (() => new Date());
 
   attachErrorHandler(app);
   attachRequestMetrics(app, metrics, "public");
   app.use("*", createStormStatsSecurityHeaders());
 
   registerObservabilityRoutes(app, deps.store, metrics);
+  registerLiveMapLocateRoutes(app, {
+    ...(deps.liveMapPresence === undefined
+      ? {}
+      : { liveMapPresence: deps.liveMapPresence }),
+    ...(deps.liveMapHmacSecret === undefined
+      ? {}
+      : { liveMapHmacSecret: deps.liveMapHmacSecret }),
+    ...(deps.allowDevCors === undefined
+      ? {}
+      : { allowDevCors: deps.allowDevCors }),
+    now: nowFn,
+  });
   registerV1ReadRoutes(app, deps, "public");
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
@@ -387,48 +411,6 @@ export function createStaffApp(deps: ReadAppDependencies): Hono {
   return app;
 }
 
-type BoundedBodyResult =
-  | { readonly kind: "ok"; readonly text: string }
-  | { readonly kind: "too_large" };
-
-async function readBoundedBodyText(
-  request: Request,
-  maxBytes: number,
-): Promise<BoundedBodyResult> {
-  const contentLength = request.headers.get("content-length");
-  if (contentLength !== null) {
-    const declared = Number(contentLength);
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      return { kind: "too_large" };
-    }
-  }
-  if (request.body === null) {
-    return { kind: "ok", text: "" };
-  }
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  const decodedSegments: string[] = [];
-  let received = 0;
-  try {
-    for (
-      let step = await reader.read();
-      !step.done;
-      step = await reader.read()
-    ) {
-      received += step.value.byteLength;
-      if (received > maxBytes) {
-        await reader.cancel();
-        return { kind: "too_large" };
-      }
-      decodedSegments.push(decoder.decode(step.value, { stream: true }));
-    }
-    decodedSegments.push(decoder.decode());
-  } finally {
-    reader.releaseLock();
-  }
-  return { kind: "ok", text: decodedSegments.join("") };
-}
-
 /**
  * Internal cluster-only bearer-authenticated ingest listener (`:7422`).
  */
@@ -436,11 +418,22 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
   const app = new Hono();
   const metrics = deps.metrics ?? createStormStatsMetrics();
   const maxBytes = deps.maxBodyBytes ?? MAX_INGEST_BODY_BYTES;
+  const nowFn = deps.now ?? (() => new Date());
 
   attachErrorHandler(app);
   attachRequestMetrics(app, metrics, "ingest");
 
   app.get("/healthz", (c) => c.text("ok", 200));
+
+  registerLiveMapPresenceIngestRoute(app, {
+    ingestToken: deps.ingestToken,
+    ingestEnabled: deps.ingestEnabled,
+    maxBytes,
+    ...(deps.liveMapPresence === undefined
+      ? {}
+      : { liveMapPresence: deps.liveMapPresence }),
+    now: nowFn,
+  });
 
   app.post("/api/v1/ingest", async (c) => {
     const authorized = verifyBearerToken(

@@ -11,7 +11,7 @@ Player-facing pages cover joining and the first session, survival worlds and
 travel, homes, trading, progression, adventures, games, creative building,
 community, and world downloads. Accuracy fixes applied during the port:
 
-- LiveMap links use `bluemap.ts-mc.net`.
+- LiveMap links use `livemap.ts-mc.net`.
 - World border radii are sourced from the native circular borders in
   `packages/the-storm/server/owned/plugins/TheStorm/world.yml`, where sizes
   are diameters. The stale Amplified section was dropped.

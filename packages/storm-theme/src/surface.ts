@@ -4,7 +4,7 @@ import type { StormPreferences } from "./preferences.ts";
 
 type Theme = (typeof themeCatalog.themes)[number];
 /** The forum styles itself natively; the other surfaces are standalone sites. */
-export const SurfaceSchema = z.enum(["forum", "docs", "stats"]);
+export const SurfaceSchema = z.enum(["forum", "docs", "stats", "livemap"]);
 export type Surface = z.infer<typeof SurfaceSchema>;
 
 export function applySurface(

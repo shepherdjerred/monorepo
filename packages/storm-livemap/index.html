@@ -1,0 +1,48 @@
+<!doctype html>
+<html
+  lang="en"
+  data-storm-surface="livemap"
+  data-storm-theme="normal"
+  data-storm-mode="light"
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>LiveMap</title>
+    <meta
+      name="description"
+      content="Explore The Storm Minecraft worlds in interactive 3D and 2D — live players, towns, creative plots, camps, and landmarks."
+    />
+    <link rel="icon" type="image/svg+xml" href="./storm/brand/favicon.svg" />
+  </head>
+  <body>
+    <div id="map-container"></div>
+    <div
+      id="storm-theme-root"
+      data-storm-surface="livemap"
+      data-storm-base="./storm/"
+      data-storm-api="https://ts-mc.net/storm-theme/"
+      data-storm-sync="forum"
+      data-storm-effects="off"
+      data-storm-locate-api="https://stats.ts-mc.net/api/v1/livemap/locate-me"
+    >
+      <div data-storm-account hidden aria-hidden="true"></div>
+      <form data-storm-preferences hidden aria-hidden="true">
+        <select name="storm_mode">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+        <select name="storm_theme">
+          <option value="auto">Follow calendar</option>
+        </select>
+        <input type="checkbox" name="storm_effects" checked />
+        <button type="submit">Save</button>
+        <p role="status" data-storm-status></p>
+      </form>
+      <div id="app"></div>
+    </div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

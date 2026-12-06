@@ -39,9 +39,10 @@ import {
 
 import { GLOBAL_IMAGE_INPUTS } from "./select-image-targets-inputs.ts";
 
-// These files shape every application solve, but none of the self-contained
-// infrastructure image contexts. Keep them separate from GLOBAL_IMAGE_INPUTS
-// so a harness or root workspace-config edit does not rebuild infra.
+// These files shape every application solve. Application-only harness and
+// bin-link files stay separate from GLOBAL_IMAGE_INPUTS so editing them does
+// not rebuild infra; root workspace inputs that the-storm-server's
+// _storm-livemap-ui stage also reads are additionally listed under infra below.
 const SHARED_APPLICATION_IMAGE_INPUTS = [
   "ci/application-image-smoke.Dockerfile",
   "ci/scripts/images/application-image-runtime.ts",
@@ -118,10 +119,19 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/the-storm/plugin/",
       "packages/the-storm/server/",
       "packages/the-storm/public-status.json",
-      // The Dockerfile also reads these named contexts during plugin compilation.
+      // The Dockerfile also reads these named contexts during plugin compilation
+      // and the storm-livemap UI build stage.
       "packages/feature-flags/src/managed-flag-inventory.json",
       "packages/mc-harness/src/protocol/evidence-contract.json",
       "packages/storm-brain/contracts/content-moderation.json",
+      "packages/storm-livemap/",
+      "packages/storm-theme/",
+      "packages/loaded/",
+      // _storm-livemap-ui builds from the root Bun workspace context.
+      "ci/scripts/images/workspace-manifests.ts",
+      ".dockerignore",
+      "bunfig.toml",
+      "tsconfig.base.json",
       // glitter-boys-launcher's context is its package; the image compiles the
       // Cargo workspace there.
       "packages/glitter-boys-launcher/.dockerignore",

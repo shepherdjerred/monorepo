@@ -71,7 +71,7 @@ promote it to live.
 
 - `toolkit mc info` lists the world.
 - `/rtp <name>` lands inside its border.
-- The live map at [bluemap.ts-mc.net](https://bluemap.ts-mc.net) shows it.
+- The live map at [livemap.ts-mc.net](https://livemap.ts-mc.net) shows it.
 - The hub portal and `/worlds` reach it.
 - Update the player page
   [docs.ts-mc.net/survival/worlds](https://docs.ts-mc.net/survival/worlds/);

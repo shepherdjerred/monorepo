@@ -45,43 +45,47 @@ export function startViewer(root: HTMLElement, api: URL): void {
         cache: "no-store",
       });
       if (!response.ok) throw new Error("Account request failed");
-      const { viewer, links } = ViewerResponse.parse(await response.json());
+      const parsed = ViewerResponse.parse(await response.json());
+      const { viewer, links } = parsed;
       account.replaceChildren();
       if (viewer === null) {
         account.append(link("Log in", links.login));
         if (links.register !== undefined && links.register !== null) {
           account.append(link("Register", links.register));
         }
-        return;
+      } else {
+        const menu = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = viewer.username;
+        if (viewer.avatar !== null) {
+          const url = new URL(viewer.avatar);
+          if (url.origin !== api.origin)
+            throw new Error("Unexpected avatar origin");
+          const avatar = document.createElement("img");
+          avatar.src = url.href;
+          avatar.alt = "";
+          avatar.width = 20;
+          avatar.height = 20;
+          summary.prepend(avatar);
+        }
+        const entries = document.createElement("div");
+        entries.className = "stormAccountMenu";
+        entries.append(
+          link("Your profile", viewer.profile),
+          link("Account", links.account),
+          link(`Alerts (${String(viewer.alerts)})`, links["account/alerts"]),
+          link(
+            `Conversations (${String(viewer.conversations)})`,
+            links.conversations,
+          ),
+          link("Log out", links.logout),
+        );
+        menu.append(summary, entries);
+        account.append(menu);
       }
-      const menu = document.createElement("details");
-      const summary = document.createElement("summary");
-      summary.textContent = viewer.username;
-      if (viewer.avatar !== null) {
-        const url = new URL(viewer.avatar);
-        if (url.origin !== api.origin)
-          throw new Error("Unexpected avatar origin");
-        const avatar = document.createElement("img");
-        avatar.src = url.href;
-        avatar.alt = "";
-        avatar.width = 20;
-        avatar.height = 20;
-        summary.prepend(avatar);
-      }
-      const entries = document.createElement("div");
-      entries.className = "stormAccountMenu";
-      entries.append(
-        link("Your profile", viewer.profile),
-        link("Account", links.account),
-        link(`Alerts (${String(viewer.alerts)})`, links["account/alerts"]),
-        link(
-          `Conversations (${String(viewer.conversations)})`,
-          links.conversations,
-        ),
-        link("Log out", links.logout),
+      root.ownerDocument.dispatchEvent(
+        new CustomEvent("storm:viewer-loaded", { detail: parsed }),
       );
-      menu.append(summary, entries);
-      account.append(menu);
     } catch {
       const retry = document.createElement("button");
       retry.type = "button";
