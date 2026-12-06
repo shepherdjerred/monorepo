@@ -278,7 +278,7 @@ test("asks Modrinth for the Minecraft version each server runs", async () => {
     .object({
       customDatasources: z.record(
         z.string(),
-        z.object({ transformTemplates: z.array(z.string()) }),
+        z.object({ transformTemplates: z.array(z.string()).optional() }),
       ),
     })
     .parse(await Bun.file(`${root}/renovate.json`).json()).customDatasources;
@@ -541,7 +541,7 @@ test("leaves only catalog entries without a usable datasource unmanaged", async 
     expect(entry.notes?.length, entry.name).toBeGreaterThan(0);
   }
 
-  // The tracked plugin-git image names its untracked macOS release twin.
+  // The tracked plugin-git image names its separately tracked macOS release twin.
   const config = await loadRenovateConfig();
   const twin = config.packageRules
     .filter((rule) => rule.matchDepNames?.includes("woodpeckerci/plugin-git"))
