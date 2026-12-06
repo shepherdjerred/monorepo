@@ -1,12 +1,14 @@
 import type { ReactElement } from "react";
 import {
   Outlet,
+  createHashHistory,
   createRootRoute,
   createRoute,
   createRouter,
   useParams,
 } from "@tanstack/react-router";
 import { GameViewPage } from "#client/app/app.tsx";
+import { IS_STANDALONE } from "#client/app/standalone-backend.ts";
 import { JoinGamePage } from "#client/lobby/join-game-page.tsx";
 import { LobbyPage } from "#client/lobby/lobby-page.tsx";
 
@@ -40,6 +42,7 @@ const routeTree = rootRoute.addChildren([lobbyRoute, joinRoute, gameRoute]);
 
 export const router = createRouter({
   routeTree,
+  ...(IS_STANDALONE ? { history: createHashHistory() } : {}),
 });
 
 function JoinRouteView(): ReactElement {

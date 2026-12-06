@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { canUseArtillery } from "#engine/combat/combat.ts";
@@ -353,11 +352,24 @@ export type ScytheRepository = {
 
 const INVITE_CHARS = ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ", "23456789"].join("");
 
+function secureRandomInt(min: number, maxExclusive: number): number {
+  const span = maxExclusive - min;
+  const maxUint32 = 0x1_0000_0000;
+  const limit = maxUint32 - (maxUint32 % span);
+  const buf = new Uint32Array(1);
+  let value = 0;
+  do {
+    crypto.getRandomValues(buf);
+    value = buf[0] ?? 0;
+  } while (value >= limit);
+  return min + (value % span);
+}
+
 export function generateInviteCode(existing?: ReadonlySet<string>): string {
   for (let attempt = 0; attempt < 20; attempt++) {
     let code = "";
     for (let i = 0; i < 6; i++) {
-      code += INVITE_CHARS[randomInt(0, INVITE_CHARS.length)] ?? "S";
+      code += INVITE_CHARS[secureRandomInt(0, INVITE_CHARS.length)] ?? "S";
     }
     if (existing?.has(code) !== true) {
       return code;
@@ -367,7 +379,7 @@ export function generateInviteCode(existing?: ReadonlySet<string>): string {
 }
 
 export function generateSeed(): number {
-  return randomInt(1, 2_147_483_647);
+  return secureRandomInt(1, 2_147_483_647);
 }
 
 export function toEngineConfig(

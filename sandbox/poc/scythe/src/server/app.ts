@@ -2,7 +2,7 @@ import path from "node:path";
 import { serveStatic } from "@hono/bun";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
-import { registerAssetRoutes } from "#server/assets.ts";
+import { loadAssetManifest, registerAssetRoutes } from "#server/assets.ts";
 import {
   parseHotseatSeatHeader,
   resolveSessionFromRequest,
@@ -79,6 +79,7 @@ export function createScytheApp(options: CreateScytheAppOptions): Hono {
         return {
           repo: options.repo,
           assetsDir: options.assetsDir,
+          loadManifest: () => loadAssetManifest(options.assetsDir),
           notifier,
           session,
           hotseatSeatOverride: parseHotseatSeatHeader(req),

@@ -271,26 +271,30 @@ export async function resolveAssetFilePath(
   }
 }
 
-function assetUrl(item: {
-  path: string;
-  sha256?: string | undefined;
-}): string | null {
+function assetUrl(
+  item: {
+    path: string;
+    sha256?: string | undefined;
+  },
+  urlPrefix = "/api/assets/",
+): string | null {
   const normalized = sanitizeRelPath(item.path);
   if (normalized === null) return null;
   const version =
     item.sha256 === undefined ? "" : "?v=" + encodeURIComponent(item.sha256);
-  return "/api/assets/" + normalized + version;
+  return urlPrefix + normalized + version;
 }
 
 function mapAssetEntries(
   entries: Readonly<Record<string, z.infer<typeof RawAssetEntrySchema>>>,
+  urlPrefix = "/api/assets/",
 ): Record<string, AssetEntry> {
   const mapped: Record<string, AssetEntry> = {};
   for (const [key, item] of Object.entries(entries)) {
-    const url = assetUrl(item);
+    const url = assetUrl(item, urlPrefix);
     if (url === null) continue;
     const standard = item.standard;
-    const standardUrl = standard && assetUrl(standard);
+    const standardUrl = standard && assetUrl(standard, urlPrefix);
     mapped[key] = {
       url,
       width: item.width,
@@ -312,11 +316,12 @@ function mapAssetEntries(
 function mapModels(
   models:
     Readonly<Record<string, z.infer<typeof RawModelEntrySchema>>> | undefined,
+  urlPrefix = "/api/assets/",
 ): Record<string, ModelAssetEntry> | undefined {
   if (models === undefined) return undefined;
   const mapped: Record<string, ModelAssetEntry> = {};
   for (const [key, item] of Object.entries(models)) {
-    const url = assetUrl(item);
+    const url = assetUrl(item, urlPrefix);
     if (url === null) continue;
     mapped[key] = {
       url,
@@ -329,6 +334,7 @@ function mapModels(
 function mapAudio(
   audio:
     Readonly<Record<string, z.infer<typeof RawAudioEntrySchema>>> | undefined,
+  urlPrefix = "/api/assets/",
 ): Record<string, AudioAssetEntry> | undefined {
   if (audio === undefined) return undefined;
   const mapped: Record<string, AudioAssetEntry> = {};
@@ -336,7 +342,7 @@ function mapAudio(
     const normalized = sanitizeRelPath(item.path);
     if (normalized === null) continue;
     mapped[key] = {
-      url: `/api/assets/${normalized}`,
+      url: `${urlPrefix}${normalized}`,
       kind: item.kind,
     };
   }
@@ -345,6 +351,7 @@ function mapAudio(
 
 export async function loadAssetManifest(
   overrideDir?: string,
+  urlPrefix = "/api/assets/",
 ): Promise<AssetManifest> {
   const dir = await resolveAssetsRoot(overrideDir);
   if (dir === null) {
@@ -364,11 +371,11 @@ export async function loadAssetManifest(
     }
     const structured = StructuredManifestSchema.safeParse(parsed.data);
     if (structured.success) {
-      const models = mapModels(structured.data.models);
-      const audio = mapAudio(structured.data.audio);
+      const models = mapModels(structured.data.models, urlPrefix);
+      const audio = mapAudio(structured.data.audio, urlPrefix);
       return {
         mode: "steam",
-        assets: mapAssetEntries(structured.data.assets),
+        assets: mapAssetEntries(structured.data.assets, urlPrefix),
         ...(structured.data.cardText
           ? { cardText: structured.data.cardText }
           : {}),
@@ -381,7 +388,10 @@ export async function loadAssetManifest(
     }
     return {
       mode: "steam",
-      assets: mapAssetEntries(RawAssetRecordSchema.parse(parsed.data)),
+      assets: mapAssetEntries(
+        RawAssetRecordSchema.parse(parsed.data),
+        urlPrefix,
+      ),
     };
   } catch {
     return { mode: "procedural", assets: {} };
