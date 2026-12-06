@@ -1,4 +1,12 @@
-import { readConfirmationIntentPayload } from "#src/lib/confirmation-intent/payload.ts";
+import {
+  asCreationIntentPayload,
+  asDareIntentPayload,
+  readConfirmationIntentPayload,
+} from "#src/lib/confirmation-intent/payload.ts";
+import {
+  ConfirmationIntentPayloadSchema,
+  type ConfirmationIntentPayload,
+} from "@scout-for-lol/data";
 import { describe, expect, test } from "vitest";
 
 const row = (kind: string, payload: string) => ({
@@ -33,5 +41,34 @@ describe("readConfirmationIntentPayload", () => {
     expect(() =>
       readConfirmationIntentPayload(row("dare_publish", '{"kind":"nonsense"}')),
     ).toThrow();
+  });
+});
+
+describe("confirmation intent payload narrowing", () => {
+  const darePayload: ConfirmationIntentPayload =
+    ConfirmationIntentPayloadSchema.parse({ kind: "dare_accept" });
+  const creationPayload: ConfirmationIntentPayload =
+    ConfirmationIntentPayloadSchema.parse({
+      kind: "report_update",
+      guildId: "100000000000000001",
+      reportId: 1,
+      title: "Updated title",
+    });
+  const opsPayload: ConfirmationIntentPayload =
+    ConfirmationIntentPayloadSchema.parse({
+      kind: "ops_reconcile_pipeline",
+      version: 1,
+    });
+
+  test("asCreationIntentPayload returns creation payloads and null for dare and ops payloads", () => {
+    expect(asCreationIntentPayload(creationPayload)).toEqual(creationPayload);
+    expect(asCreationIntentPayload(darePayload)).toBeNull();
+    expect(asCreationIntentPayload(opsPayload)).toBeNull();
+  });
+
+  test("asDareIntentPayload returns dare payloads and null for creation and ops payloads", () => {
+    expect(asDareIntentPayload(darePayload)).toEqual(darePayload);
+    expect(asDareIntentPayload(creationPayload)).toBeNull();
+    expect(asDareIntentPayload(opsPayload)).toBeNull();
   });
 });

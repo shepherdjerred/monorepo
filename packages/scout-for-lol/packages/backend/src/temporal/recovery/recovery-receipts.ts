@@ -19,7 +19,7 @@ import { RECEIPT_VERSION } from "#src/report-lake/durable-receipts.ts";
  *
  * ## Why this is a receipt and not an operator audit event
  *
- * `ScoutOperatorAuditEvent` requires an `actorDiscordId`, because it records
+ * `AuditLog` requires an `actorDiscordId`, because it records
  * what a PERSON did. A recovery conflict is something a batch noticed, and
  * there is no honest actor to name: the bot's `APPLICATION_ID` is not
  * guaranteed to be a snowflake — the repository's own `test.env` and

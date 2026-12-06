@@ -620,10 +620,6 @@ model DmAuditLog {
   @@index([guildId, createdAt])
 }
 
-// =============================================================================
-// Desktop Voice Notification System
-// =============================================================================
-
 model User {
   discordId           String    @id // Discord snowflake ID
   discordUsername     String
@@ -2691,23 +2687,6 @@ model ScoutWorkflowStart {
 
   @@index([workflowType, requestedAt])
   @@index([requestedWorkflowId, acceptedAt])
-}
-
-/// Append-only operator audit trail for the durable pipeline. No update path:
-/// rows are only ever inserted and read. `idempotencyKey` lets a retried
-/// Temporal activity replay its append without double-writing the trail.
-model ScoutOperatorAuditEvent {
-  id             BigInt   @id @default(autoincrement())
-  actorDiscordId String
-  action         String
-  subjectKind    String
-  subjectId      String
-  detail         String // JSON, opaque to SQL
-  idempotencyKey String?  @unique
-  createdAt      DateTime @default(now())
-
-  @@index([subjectKind, subjectId, createdAt])
-  @@index([actorDiscordId, createdAt])
 }
 
 /// Archived old→new PUUID evidence from the completed Riot API-key cutover.

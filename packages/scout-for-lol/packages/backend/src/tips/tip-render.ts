@@ -28,7 +28,7 @@ function toApiEmbed(embed: APIEmbed | JSONEncodable<APIEmbed>): APIEmbed {
  * delivered to every subscribed guild, so writing in place would leak one
  * guild's tip into the next guild's copy.
  */
-export function withFeatureTipOnEmbed(
+function withFeatureTipOnEmbed(
   embed: EmbedBuilder,
   tip: FeatureTip,
 ): EmbedBuilder | undefined {

@@ -29,9 +29,9 @@ export type VoiceReceiverBridgeOptions = {
   /** Where each received Opus packet goes: the session's audio lifecycle. */
   readonly accept: (audio: VoiceAudioInput) => void;
   /**
-   * Bot audio never reaches the wake detector: the assistant's own replies,
-   * sound-engine alerts, and other bots' output would otherwise be able to
-   * trigger wakes attributed to their user ids.
+   * Bot audio never reaches the wake detector: the assistant's own replies
+   * and other bots' output would otherwise be able to trigger wakes
+   * attributed to their user ids.
    */
   readonly isHumanUser: (userId: string) => boolean;
 };
