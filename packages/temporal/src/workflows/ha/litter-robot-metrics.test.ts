@@ -31,10 +31,11 @@ describe("runLitterRobotMetricsPoll", () => {
       taskQueue: TASK_QUEUES.HOME,
       workflowsPath: new URL("../index.ts", import.meta.url).pathname,
       activities: {
-        pollLitterRobotMetrics: async (): Promise<LitterRobotMetricsPollResult> => {
-          calls += 1;
-          return expected;
-        },
+        pollLitterRobotMetrics:
+          async (): Promise<LitterRobotMetricsPollResult> => {
+            calls += 1;
+            return expected;
+          },
       },
     });
 

@@ -113,7 +113,9 @@ export class LitterRobotHomeAssistantClient implements LitterRobotClient {
     this.rest = new HomeAssistantRestClient({ baseUrl, token });
   }
 
-  public getStates(options?: LitterRobotRequestOptions): Promise<EntityState[]> {
+  public getStates(
+    options?: LitterRobotRequestOptions,
+  ): Promise<EntityState[]> {
     return this.rest.getStates(options);
   }
 
