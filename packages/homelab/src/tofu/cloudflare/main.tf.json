@@ -4657,6 +4657,7 @@
         "managed_request_headers": [
           { "enabled": true, "id": "add_visitor_location_headers" }
         ],
+        "managed_response_headers": [],
         "zone_id": "${cloudflare_zone.sjer_red.id}"
       }
     },

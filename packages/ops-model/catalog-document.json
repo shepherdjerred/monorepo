@@ -3350,7 +3350,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-cloudflare-tokens/prod/1",
-      "configurationRevisionId": "tofu-cloudflare-tokens/prod/3"
+      "configurationRevisionId": "tofu-cloudflare-tokens/prod/4"
     },
     {
       "id": "tofu-discord/prod",

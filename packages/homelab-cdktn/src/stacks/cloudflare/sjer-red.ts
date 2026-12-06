@@ -130,5 +130,6 @@ function settings(stack: TerraformStack, zone: Zone): void {
     managedRequestHeaders: [
       { id: "add_visitor_location_headers", enabled: true },
     ],
+    managedResponseHeaders: [],
   });
 }
