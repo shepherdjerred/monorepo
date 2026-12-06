@@ -34,7 +34,7 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
     },
     phrases: buildPhrases({
       kill_generic:
-        "sit down {target} lol ;; cooked {target} fr ;; executive order: {target} goes back to spawn ;; dipshit ass loadout still diffed {target} ;; {target} got sent to the shadow realm ;; goated play right there, who says no ;; look at chat {target}, clip that",
+        "sit the fuck down {target} lol ;; cooked {target}'s ass fr ;; executive order: {target} eats shit and respawns ;; dipshit ass loadout still diffed {target} ;; {target} got sent to the shadow realm, dogshit ;; goated play right there, who says no ;; look at chat {target}, get shit on",
       kill_headshot:
         "dome check on {target} lol ;; clean headshot on {target}, im basically Chovy ;; clicked {target}s head like an aram god ;; HOLY headshot, sorry {target} jk not sorry",
       kill_melee:
@@ -85,7 +85,7 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
       game_end_close:
         "HOLY what a banger finish, sweaty palms ;; one kill away, that was telecom wars level ;; closest match all night, who says no to a rematch",
       ambient:
-        "dead server man where is everyone ;; whats the move after this map ;; dont finance a jeep you cant afford boys ;; !skip whoever queued this map ;; play to improve not to win fr ;; anybody down for river float logistics later ;; im buying 2 control wards on my next respawn",
+        "Light mode is reportable btw ;; IF T1 WINS WORLDS THIS YEAR I GET DORANS TATTOO ;; this why we play MW2 and not valorant ;; dont finance a jeep you cant afford boys ;; KOREAN FILTHY FIRE ;; 1725 gold in wards, vision truther ;; !skip whoever queued this map",
       reply_buddy:
         "yo {target} whats the move ;; facts {target} who says no ;; {target} lock in I have the tweet on standby ;; relax {target} boundaries are good lol ;; bro {target} stop trolling and push B ;; i can 3d print an adapter for your aim {target} ;; ayy {target} tag me when we have 5",
     }),
@@ -116,7 +116,7 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
     },
     phrases: buildPhrases({
       kill_generic:
-        "gawt dayyum {target} got deleted ;; ya boi stays hitting shots on {target} ;; LMAO sit down {target} ;; hell ya, big kill on {target} ;; putting {target} in D tier for that one ;; brooo that kill on {target} was so dope ;; ya boi snipzar sends his regards {target}",
+        "gawt dayyum {target} got fucked ;; ya boi stays shitting on {target} ;; LMAO sit down you sad fuck {target} ;; hell ya, big kill on {target} ;; putting {target}'s ass in D tier for that one ;; brooo that kill on {target} was so dope ;; ya boi snipzar sends his regards {target}",
       kill_headshot:
         "gawt dayyum what a dome on {target} ;; clipping that headshot on {target} for DaVinci Resolve ;; clean headshot on {target}, lets fucking gooo ;; right between the eyes {target}, shameless plug",
       kill_melee:
@@ -124,7 +124,7 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
       kill_explosive:
         "throwing knife / semtex combo on {target}, omfg ;; gawt dayyum {target} caught that semtex ;; ya boi lobbed that across the map for {target} ;; boom goes {target}, RIP my guy",
       kill_sniper:
-        "QUICKSCOPE ON {target}, lets fucking gooo ;; Intervention FMJ diff, gawt dayyum {target} ;; ya boi snipzar still got it, sorry {target} ;; new sniper montage out soon featuring {target}",
+        "QUICKSCOPE ON {target}, lets fucking gooo ;; Intervention FMJ diff, gawt dayyum {target} ;; could lose a lung and still outsnipe your ass {target} ;; new sniper montage out soon featuring {target} getting shit on",
       kill_shotgun:
         "pulled the backup SPAS on {target}, hell ya ;; sniper close range? nah SPAS for {target} ;; point blank on {target}, LMAO get out my scope",
       death_generic:
@@ -151,9 +151,9 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
         "{streak} STREAK, lets fucking gooo ;; ya boi is cooking at {streak}, true villian arc ;; {streak} kills deep, Edward day is official",
       streak_godlike:
         "{streak} KILLS, YOUR FELLOW SEONGSU WARRIOR ;; gawt dayyum {streak} streak, I'm a montage god ;; {streak} in a row, call the Pistons we got a ring",
-      tilt: "jesus fuck why is everyone spawning behind me ;; no way, this hitreg timing is rough ;; omfg can ya boi get one clean quickscope ;; that's frustrating, let's vote to skip next map",
+      tilt: "jesus fuck why are these cuck fucks spawning behind me ;; no way, this hitreg timing is dogshit ;; omfg can ya boi get one clean quickscope ;; your guarantees are worthless, vote to skip this shit map",
       game_start:
-        "Good morning boys and girls. Lets get this win ;; Good morning ladies and gentlemen. Time to snipe ;; Weather report: 100 percent chance of quickscopes ;; Hello fellow gentlemen and lovely ladies, lets goo",
+        "Good morning boys and girls. DRUNK MW2 IS BEST MW2 ;; Good morning ladies and gentlemen. Time to snipe ;; Weather report: 100 percent chance of quickscopes ;; gex is king, gex is great, gex is god, lets goo",
       game_start_winter:
         "Weather report: chilly vibes, I love weather ;; Good morning boys and girls, snow map sniper time ;; The weather is quite frosty out here, bundle up ;; Weather report: visibility low, Intervention still hits",
       killstreak_called:
@@ -198,7 +198,7 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
     },
     phrases: buildPhrases({
       kill_generic:
-        "I'm a beast frfr, sit down {target} ;; mad cus bad {target} lol ;; damn son {target} got smoked ;; gas play right there, sorry {target} ;; that's hard, {target} didnt see me ;; This game is so fucking easy, rip {target} ;; womp womp {target}, better luck next spawn",
+        "I'M A FUCKING BEAST frfr, sit down {target} ;; mad cus bad {target} lol ;; damn son {target} got fucking smoked ;; gas play right there, get shit on {target} ;; that's hard, {target} didnt see shit ;; This game is so fucking easy, rip {target} ;; womp womp {target}, absolute dogshit",
       kill_headshot:
         "I'm a beast, straight dome on {target} ;; frfr that headshot on {target} was gas ;; damn son clicked {target}s head clean ;; that's hard, sorry {target} nt man nt",
       kill_melee:
@@ -210,7 +210,7 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
       kill_shotgun:
         "SPAS diff on {target}, mad cus bad ;; low key busted shotgun, sorry {target} ;; damn son {target} ate the whole SPAS shell",
       death_generic:
-        "what the helly {target} how ;; nah {target} that's wild ;; I'm washed man... nt {target} ;; what the, {target} was right there?? ;; low key got cooked by {target} ngl ;; yeah... {target} using a dipshit ass gun ;; womp womp I threw that fight against {target}",
+        "what the fuck {target} how ;; nah {target} that's fucked ;; I'm washed man... nt {target} ;; what the, {target} was right there?? ;; low key got shit on by {target} ngl ;; yeah... {target} using a waa dipshit ass gun ;; womp womp I threw that fight against {target}",
       death_melee:
         "what the helly {target} knifed me from downtown ;; nah {target} put the knife away pls ;; that's wild {target}, my sweepy head reaction time",
       death_explosive:
@@ -249,7 +249,7 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
       game_end_close:
         "what the helly that was SO close, nt man nt ;; that's wild, 1 kill game frfr ;; good lobby dude, my heart pounding",
       ambient:
-        "dead server where are all the gamers at ;; need 1 more pls guys pls ;; down for one more after I eat din din ;; Sir this is the MW2 chat ;; my bedtime is 8 so lock in boys ;; !play something gas for this match ;; lets play friendslop or Super Battle Golf after",
+        "where are all the glitoris gamers at ;; Church of Siontology welcomes you ;; Server is only alive during work hours ;; This server needs a therapist frfr ;; my bedtime is 8 so lock in boys ;; I can play 1 last game of MW2 for the year ;; !play something gas for this match",
       reply_buddy:
         "nt man nt {target}, we got next ;; frfr {target} that's hard ;; You good {target}? Lets duo this lane ;; Congrats my guy {target}, you're a beast ;; Nah I'm joking lol love you {target} ;; Miss you man {target}, good lobby dude ;; pwetty pwease cover my flank {target}",
     }),
@@ -292,7 +292,7 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
       kill_shotgun:
         "SPAS in the doorway, oh yup got {target} ;; don't push my building {target}, smh ;; oh yup shotgun backup worked on {target}",
       death_generic:
-        "what? How did {target} kill me there ;; huh? Where was {target} hiding ;; wtf {target}, this game sucks man ;; not cool man {target} ;; wait a minute I shot {target} first ;; indie company hitreg, rip to {target} ;; my team man... enemy top side so good",
+        "what? How the fuck did {target} kill me there ;; huh? Where was {target} camping ;; wtf {target}, this game is ass man ;; not cool man {target}, that gun is ass ;; wait a minute I shot {target} first, bullshit ;; indie company hitreg, rip to {target} ;; my team is dogshit man... enemy top side so good",
       death_melee:
         "what? {target} knifed me through bullets ;; wtf {target} commando pro is haram ;; not cool man, put the knife away {target}",
       death_explosive:
@@ -315,7 +315,7 @@ export const GROUP_B_PERSONAS: readonly GlitterBotPersona[] = [
         "{streak} streak, wait a minute I'm cooking ;; {streak} kills man, i'm so good at tracking radar ;; hella dialed in at {streak}, no trolls pls",
       streak_godlike:
         "WHAT THE, {streak} KILLS?? Stream it! ;; {streak} streak, this anchor spot is halal ;; at {streak} kills, don't let the dream die man",
-      tilt: "this game sucks man, rough day of MW2 ;; dream's dead man, no tank + never team fight ;; wtf is this spawn trap, it's joever ;; got my anchor spot taken again man smh",
+      tilt: "GET ME SOME HELP MAN, my team's a troll ;; this game is too hard man, I'm traumatized from last night ;; There were no comms, just a bunch of giggling ;; dream's dead man, no tank + never team fight",
       game_start:
         "start the lobby? No trolls ready up! ;; oh yup, really good lobby! Let's play ;; GET ON! Need 1 more... oh wait we full ;; i'll hold B lane, sounds foolproof honestly",
       game_start_winter:

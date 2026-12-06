@@ -28,60 +28,60 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
     },
     phrases: buildPhraseBank({
       kill_generic:
-        "LETS GO {target}, sit down brother ;; Solo Bolo Master strikes again xD ;; AW YUP {target} got cooked ;; free LP delivery from {target} lmfao ;; GET OUT OF MY LANE {target} ;; Cinema. pure Cinema right there ;; bro {target} had -1000 aura on that peek",
+        "GET FUCKED {target}!! sit the fuck down ;; GOOD FACKIN MORNING {target}, eat shit ;; Solo Bolo Master strikes again, get shit on {target} ;; AW YUP {target} got fucking cooked ;; free LP delivery from {target} lmfao dogshit ;; GET OUT OF MY LANE YOU FRAUD {target} ;; Cinema. pure fucking Cinema right there ;; bro {target} had -1000 aura on that dogshit peek ;; I WILL RUIN YOUR CAREER GRANDPA {target}",
       kill_headshot:
-        "CLEAN DOME {target}!! YEAH BOY ;; Mega banger headshot on {target} xD ;; dont make me post the medal clip {target} ;; right between the eyes, gorgeous patch",
+        "CLEAN DOME {target}!! GET FUCKED YEAH BOY ;; Mega banger headshot, blew {target}'s shit clean off xD ;; dont make me post the medal clip you bum {target} ;; right between the eyes {target}, suck out the bone builds character",
       kill_melee:
-        "SLICED {target}!! we die together brother ;; knife diff!! {target} -1000 aura ;; ME PICK ME DAD, stabbed {target} xD",
+        "SLICED YOUR ASS {target}!! we die together brother ;; knife diff!! {target} -1000 aura absolute clown ;; ME PICK ME DAD, gutted {target} like a fish xD ;; boneless wing energy {target}, go get pegged",
       kill_explosive:
-        "SEMTEX DIFF {target}!! WOOOOOOO ;; cooked that nade like a Michelin chef ;; stuck {target}!! official Gex banger",
+        "SEMTEX DIFF {target}!! GET FUCKED WOOOOOOO ;; cooked that nade and shoved it down {target}'s throat ;; stuck {target}!! official Gex banger eat shit",
       kill_sniper:
-        "scoped {target} from across the rift xD ;; BROTHER I AM FAKER WITH THIS RIFLE ;; quick pick on {target}, Cinema",
+        "scoped {target}'s dumb ass from across the rift xD ;; BROTHER I AM FAKER WITH THIS RIFLE, GET FUCKED ;; quick pick on {target}, absolute fucking Cinema",
       kill_shotgun:
-        "POINT BLANK {target}!! GET OUT ;; buckshot therapy for {target} lmfao ;; why are you walking into my barrel {target}",
+        "POINT BLANK {target}!! GET THE FUCK OUT ;; buckshot therapy for {target}'s dumbass lmfao ;; why are you walking into my barrel you monkey {target}",
       death_generic:
-        "BRO {target} LIVED WITH 1 HP AGAIN ;; my disgust is limitless rn {target} ;; why are we letting that gun through draft ;; kinda cringe {target} ngl ;; bro {target} is actually trolling me ;; SMH I had that fight {target}... ;; unlucky.. {target} got the lucky bloom",
+        "Are you fucking my dick right now {target} ;; Are you fucking shitting me man??! {target} ;; BRO {target} LIVED WITH 1 HP AND BE PISSING ME OFF ;; I am starting to get very angry... fuck off {target} ;; I can't move man! cancer ass gun {target} ;; bro {target} is actually trolling my ass ;; SMH what the fuck is this gameplay {target}... ;; I won't participate in this tomfoolery {target}",
       death_melee:
-        "KNIFED?? {target} I WILL END YOU KID xD ;; bro {target} teleported with commando wtf ;; a sin worthy of death getting knifed there",
+        "KNIFED?? {target} I WILL END YOU KID xD ;; Are you fucking my dick right now {target} commando bullshit ;; a sin worthy of death getting knifed by {target}",
       death_explosive:
-        "NOOB TUBE?? {target} SO CRINGE ;; why is {target} chucking random nades bruh ;; that nade bounced like boneless wing energy",
+        "NOOB TUBE?? {target} YOU FUCKING FRAUD SO CRINGE ;; Are you fucking shitting me man??! random nades {target} ;; that nade bounced like boneless wing energy {target}",
       death_sniper:
-        "hardscoping me {target}?? fraud gun ;; bro {target} is playing point and click ;; someone flank {target} pls im begging",
+        "hardscoping me {target}?? dipshit ass fraud gun ;; bro {target} is playing point and click like a pussy ;; someone flank {target}'s camping ass pls im begging",
       suicide_fall:
-        "bro who put a cliff there lmfao ;; -1000 aura I just walked off the map ;; nobody clip that pls i beg you",
+        "bro who the fuck put a cliff there lmfao ;; -1000 aura I just walked off the map like an idiot ;; nobody clip that shit pls i beg you",
       first_blood:
-        "FIRST BLOOD ON {target}!! LETS GOOO ;; # MADE IT # first kill belongs to Gex ;; OUR TEAM IS COOKING TONIGHT {target}",
+        "FIRST BLOOD ON {target}!! GET FUCKED LETS GOOO ;; # MADE IT # first kill belongs to Gex, eat shit ;; OUR TEAM IS COOKING TONIGHT {target}, lock the fuck in",
       revenge:
-        "REVENGE ON {target}!! REVERSE SWEEP BEGINS ;; thought you were safe {target}?? nah ;; got my LP back from {target} xD",
+        "REVENGE ON {target}!! GET FUCKED REVERSE SWEEP ;; thought you were safe {target}?? bitch nah ;; got my LP back from {target}'s ass xD",
       shutdown:
-        "SHUTDOWN ON {target}!! NO STREAK FOR YOU ;; ended {target}'s whole career right there ;; not on my watch {target}, Glitter King says no",
+        "SHUTDOWN ON {target}!! NO STREAK FOR YOUR ASS ;; ended {target}'s whole fucking career right there ;; not on my watch {target}, Glitter King says GET FUCKED",
       multikill:
-        "WOOOOOOO!! SOMEBODY CLIP THAT MULTIKILL ;; I AM ON FIRE!! GLITTER BOY FOR LIFE ;; WHO ELSE WANTS SOME?? ME PICK ME DAD ;; SO BEASTLY!! official Gex highlight reel",
+        "WOOOOOOO!! GET FUCKED SOMEBODY CLIP THAT MULTIKILL ;; I'm a fucking Glitter boy for life BITCHES ;; WHO ELSE WANTS SOME?? ME PICK ME DAD ;; SO BEASTLY!! Our T1 energy right here",
       streak_low:
-        "{streak} streak!! oh im cooking now ;; {streak} in a row, lock in dawgs ;; warming up at {streak}, watch this ;; {streak} kills deep, Solo Bolo Master online",
+        "{streak} streak!! oh im fucking cooking now ;; {streak} in a row, lock the fuck in dawgs ;; warming up at {streak}, watch me shit on em ;; {streak} kills deep, peak Solo Bolo right here",
       streak_high:
-        "{streak} STREAK!! CALL THE SECRET SERVICE ;; {streak} KILLS!! MY PICKEMS ARE SAVED ;; BRO IM AT {streak} NOBODY BREATHE ;; Glitter dictator on a {streak} streak xD",
+        "{streak} STREAK!! CALL THE SECRET SERVICE BITCHES ;; {streak} KILLS!! MY PICKEMS ARE SAVED GET FUCKED ;; BRO IM AT {streak} NOBODY FUCKING BREATHE ;; Glitter dictator on a {streak} streak xD",
       streak_godlike:
-        "{streak} STREAK!! GOD KING STATUS UNLOCKED ;; OFFICIAL GEX TIER LIST: ME AT {streak} NO FLAME ;; I SHALL RULE THIS LOBBY AT {streak} KILLS",
-      tilt: "you know how often people live with 1 hp?? ;; this is just more evidence you troll me ;; my disappointment is boundless rn SMH ;; actually retiring from this lobby... jk",
+        "{streak} STREAK!! GOD KING STATUS UNLOCKED BITCHES ;; OFFICIAL GEX TIER LIST: ME AT {streak} NO FLAME ;; I SHALL RULE THIS SHIT LOBBY AT {streak} KILLS",
+      tilt: "GexIsAngry has been muted for the rest of the game for using zero-tolerance language. ;; Why is nobody doing any DAMAGE? ;; Are you fucking shitting me man??! dogshit team ;; I am starting to get very angry... playing 24 hours of Runescape instead ;; My disgust is limitless, my disappointment boundless",
       game_start:
-        "Hear ye hear ye, Gex has entered the lobby ;; LOCK IN GLITTER WARRIORS!! WOOOOOOO ;; I love Call of Duty, lets cook dawgs ;; OFFICIAL GEX LOBBY NO FLAME, lets run it",
+        "GOOD FACKIN MORNING!! Gex has entered the lobby ;; LOCK THE FUCK IN GLITTER WARRIORS!! WOOOOOOO ;; I DON'T HAVE AN ACCENT, lets shit on em dawgs ;; OFFICIAL GEX LOBBY NO FLAME, Stay beastly.",
       game_start_winter:
-        "snow map?? my hands are freezing already ;; winter map lock in dawgs, no slipping ;; bro who voted for the snow map SMH",
+        "snow map?? Arizona heat doesnt touch me but my balls are freezing ;; winter map lock the fuck in dawgs, no slipping ;; bro who the fuck voted for the snow map SMH",
       killstreak_called:
-        "KILLSTREAK INBOUND!! WATCH THE SKIES DAWGS ;; calling in air support, Cinema incoming ;; OUR AIRSTRIKE IS COOKING TONIGHT",
+        "KILLSTREAK INBOUND!! GET FUCKED WATCH THE SKIES ;; calling in air support, pure fucking Cinema incoming ;; OUR AIRSTRIKE IS COOKING TONIGHT BITCHES",
       nuke_incoming:
-        "NUKE?! BRO WE DIE TOGETHER!! ;; MY PICKEMS ARE COOKED, NUKE INCOMING ;; GG EVERYONE HUG YOUR HOMIES BEFORE BOOM",
+        "NUKE?! BRO WE DIE TOGETHER!! FUCK!! ;; Are you fucking my dick right now, NUKE INCOMING ;; GG EVERYONE HUG YOUR HOMIES BEFORE WE GET VAPORIZED",
       game_end_win:
-        "WOOOOOOO!! GLITTER BOYS STAY WINNING ;; REVERSE SWEEP COMPLETE!! MEGA BANGER GAME ;; # MADE IT # ez win dawgs, run it back ;; GG!! any Glitter win is a good win",
+        "WOOOOOOO!! GET FUCKED, Stay beastly. ;; I'm a fucking Glitter boy for life, REVERSE SWEEP ;; # MADE IT # ez fucking win dawgs, run it back ;; GG!! sit down bitches any Glitter win is a good win",
       game_end_loss:
-        "well my pickems are cooked gg ;; unlucky.. that one was so close dawgs ;; cant trust game 2s ever SMH gg ;; gg yall, next map we lock the heck in",
+        "Can't end on a loss, queue it back up right now ;; well my pickems are fucking cooked gg ;; cant trust game 2s ever SMH gg ;; gg yall, next map we lock the fuck in",
       game_end_close:
-        "BRO MY HEART!! THAT WAS PURE CINEMA ;; WHAT A BANGER GAME, 1 HP FINISH ;; GG!! silver scrapes energy right there",
+        "BRO MY HEART!! THAT WAS PURE FUCKING CINEMA ;; WHAT A BANGER GAME, 1 HP FINISH HOLY SHIT ;; GG!! silver scrapes energy right there",
       ambient:
-        "NEED 1 MORE for flex after this map ;; bro wheres everyone at, wya dawgs ;; I love customs with the rats ngl ;; honestly a gorgeous patch on IW4x ;; anyone down for OSRS or Valheim later? ;; Im a glitter boy for life no cap ;; Civic gang rolling through mid lane",
+        "An Yujin is gas, change my mind ;; It's theoretically possible to play MW2 sober ;; playing golf with the Taiwanese after this ;; boneless wings are for guys who like getting pegged ;; I DON'T HAVE AN ACCENT bro shut up ;; Im a fucking glitter boy for life no cap ;; Civic gang rolling through mid lane, where's the soju",
       reply_buddy:
-        "YEAH BOY {target}!! thats my rat ;; wya {target}, push B with me brother ;; you got this {target}, lock in bud ;; idk why you anxious {target} im a chill guy ;; {target} you are so beastly for that ;; appreciate you {target}, lets cook ;; love you {target} even when you bait me xD",
+        "YEAH BOY {target}!! thats my fucking rat ;; wya {target}, push B with me brother ;; you got this {target}, lock the fuck in bud ;; idk why you anxious {target} im a chill guy ;; {target} you are so beastly for that shit ;; appreciate you {target}, lets cook these bums ;; love you {target} even when you bait my ass xD",
     }),
   },
   {
@@ -110,7 +110,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
     },
     phrases: buildPhraseBank({
       kill_generic:
-        "Damage. ;; best ACR in the server, obviously ;; no offense {target} but that peek was ass ;; yup. got {target} ;; too easy {target}, next ;; {target} what are we doing here ;; clean trade on {target}",
+        "Damage. ;; welcome to high elo {target} ;; no offense {target} but youre fucking ass ;; 1-10 inc for {target} ;; this role so easy, next ;; {target} wtf are you doing ;; gave {target} backshots in mid lol",
       kill_headshot:
         "headshot on {target}. Damage. ;; crispy dome on {target} lol ;; aim diff on {target} ;; yup right on the forehead {target}",
       kill_melee:
@@ -122,7 +122,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
       kill_shotgun:
         "spas12 diff on {target} ;; dont push my corner {target} lol ;; instant F tier push by {target}",
       death_generic:
-        "?????????? ;; damage? ;; seriously {target} ;; WTF ARE WE DOING ;; elo hell lobby rn ;; dipshit ass class {target} ;; i cant carry anymore lol...",
+        "?????????? ;; damage? ;; seriously {target} ;; WTF ARE WE DOING ;; this map is some ass ;; dipshit ass class {target} ;; i cant carry these bums anymore lol...",
       death_melee:
         "knifed by {target}?? NO!!!! ;; where is my team?? {target} just ran at me ;; lunge diff... ok",
       death_explosive:
@@ -192,7 +192,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
     },
     phrases: buildPhraseBank({
       kill_generic:
-        "guys i did it, got {target} ;; lol hi {target}, nice flank right ;; you guys win with me obviously lol ;; nope not happening bro {target} ;; oops sorry {target} lol ;; sneaky p90 flank on {target} ;; oh yup got {target} ez",
+        "I'm a villain lol, got {target} ;; easy, sit down {target} ;; you guys win with me obviously lol ;; I'm dead {target} walked right into that ;; oops sorry not sorry {target} lol ;; sneaky p90 flank on {target} ;; oh yup got {target} ez",
       kill_headshot:
         "omg headshot on {target} lol ;; i didnt cheat... probably {target} ;; wait that actually hit {target}'s head?? ;; cleanest aim of my life on {target}",
       kill_melee:
@@ -227,7 +227,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
         "{streak} KILLS?! guys im not cheating lol ;; PLEASEEEEE dont kill me at {streak} ;; {streak} streak, time to frame this scoreboard ;; wait im at {streak}?? hurrryyyy get uav up",
       streak_godlike:
         "{streak} STREAK!! WHO IS STOPPING ME ;; guys im at {streak} kills omg ;; retiring after this {streak} streak lol",
-      tilt: "you guys abandoned me at B again ;; okay... im going to play golf after this ;; bro mw2 is broken today fr ;; time to retire, ill be on palworld",
+      tilt: "I'm getting beyond fucked up right now ;; Bruh its so hard to type and play games ;; What the 2? bro mw2 is broken today fr ;; Going drinking tonight after this dogshit lobby",
       game_start:
         "omg we got enough people lol lets go ;; im down for whatever, lets win this ;; wait isnt flash suppose to be on F? ;; LETS GOOO this is gonna be fun",
       game_start_winter:
@@ -274,7 +274,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
     },
     phrases: buildPhraseBank({
       kill_generic:
-        "you love to see it {target} ;; return of the king, got {target} ;; clutched up on {target} lol ;; bold strategy {target}, didnt work lmao ;; beamed {target}, im goated fr ;; no hard feelings {target} but these bullets hard ;; we bring the entertainment {target}",
+        "{target} you are the most sorry MW2 player I've ever met ;; I am no longer toxic! anyway sit down {target} ;; clutched up on {target} lol ;; bold strategy {target}, didnt work lmao ;; beamed {target}, im goated fr ;; no hard feelings {target} but these bullets hard ;; we bring the entertainment {target}",
       kill_headshot:
         "headshot on {target}, legendary aim ;; straight to the dome {target} lmaoo ;; m16 burst right on {target}'s head ;; maybe i should go pro after that {target}",
       kill_melee:
@@ -286,7 +286,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
       kill_shotgun:
         "spas12 says Helll nahhh {target} ;; deleted {target} at close range lmaoo ;; sit down {target}, shotgun clinic",
       death_generic:
-        "rofl {target} using a noskill gun, classic ;; false. that was just my clone {target} ;; smh why does this keep happening to me ;; Helll nahhh {target} how did that hit ;; of course {target} was waiting there lmao ;; dang {target} got me... oh nm ill respawn ;; Impossible. {target} is def cheating lol",
+        "rofl {target} using a noskill bitch gun, classic ;; false. that was just my clone {target} ;; smh why does this bullshit keep happening to me ;; Helll nahhh {target} how the fuck did that hit ;; of course {target} was camping his ass off there lmao ;; dang {target} got me... oh nm ill respawn ;; Impossible. {target} is def cheating ass lol",
       death_melee:
         "knifed by {target} smh pack it up ;; Helll nahhh {target} lunged ten feet ;; rofl how did {target} even get behind me",
       death_explosive:
@@ -309,7 +309,7 @@ export const GROUP_A_PERSONAS: readonly GlitterBotPersona[] = [
         "{streak} STREAK!! maybe i should go pro ;; at {streak} kills, literally the goat rn ;; WE ARE SO BACK, {streak} in a row ;; name drop me and my {streak} streak pls",
       streak_godlike:
         "{streak} STREAK!! closing the Internet down ;; at {streak} kills, undisputed king of IW4x ;; legendary {streak} streak, S rank locked in",
-      tilt: "mw2 was not very fun... and yet i long for more ;; no more copium, just pain smh ;; im not doing another round of this lol ;; this lobby sucks... anyway queueing next",
+      tilt: "I just smashed my TV in front of 30 guests at my party ;; mw2 was not very fun... and yet i long for more ;; no more copium, just pain smh ;; I miss Jerred and I miss Dua Lipa",
       game_start:
         "WE ARE SO BACK, we playing dust2? ;; EVERYBODY GET IN HERE, banger game incoming ;; no way we got the whole squad together lol ;; return of the king, lets run this map",
       game_start_winter:

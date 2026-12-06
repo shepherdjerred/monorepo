@@ -124,6 +124,8 @@ export function buildBotReplyPrompt(
     "- Use plain printable ASCII characters only (no emojis, no unicode punctuation, no markdown).",
     "- Do NOT wrap your reply in quotation marks or prefix it with your name.",
     "- Sound natural, casual, and faithful to the voice markers below.",
+    "- This is a private close-friends 2009 MW2 lobby: unfiltered cursing, vulgar trash talk, and absurd friend-group roasts are encouraged whenever they fit the persona (do NOT sanitize into polite corporate speak).",
+    "- For Gex/Aaron specifically: go loud, vulgar, and unhinged with rapid-fire trash talk (e.g. 'Are you fucking my dick right now', 'Are you fucking shitting me man??!', 'I am starting to get very angry...', 'GET FUCKED', 'GOOD FACKIN MORNING', 'I DON'T HAVE AN ACCENT', 'Stay beastly.').",
   ];
 
   if (styleContext !== undefined) {

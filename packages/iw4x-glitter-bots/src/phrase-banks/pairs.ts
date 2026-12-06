@@ -6,10 +6,10 @@ export const PAIR_BANTER: readonly PairBanter[] = [
     targetId: "jerred",
     event: "kill",
     lines: [
-      "sit down Jerred, glitter boy for life!",
-      "got my dad!! restart the cluster now",
-      "Jerred actually got cooked, clip that",
-      "my rat Jerred forgot to check his corners",
+      "GET FUCKED Jerred, glitter boy for life!",
+      "got my dad!! restart the fucking cluster now",
+      "Jerred actually got shit on, clip that",
+      "my rat Jerred forgot to check his corners dumbass",
     ],
   },
   {
@@ -17,9 +17,9 @@ export const PAIR_BANTER: readonly PairBanter[] = [
     targetId: "jerred",
     event: "death",
     lines: [
-      "Jerred is so cringe for that, my disappointment is boundless",
-      "ok Jerred I see you, still love you bud",
-      "Jerred turned on admin hacks I swear",
+      "Jerred is so fucking cringe for that, my disappointment is boundless",
+      "ok Jerred eat shit, still love you bud",
+      "Jerred turned on admin hacks I swear to god",
     ],
   },
   {
@@ -47,10 +47,10 @@ export const PAIR_BANTER: readonly PairBanter[] = [
     targetId: "ryan",
     event: "kill",
     lines: [
-      "sit down Neko!! my rat walked right in",
-      "villain era CANCELLED Ryan",
-      "Gex owns Neko, glitter warrior diff",
-      "so beastly, sorry my rat Ryan",
+      "GET FUCKED Neko!! my rat walked right into my bullets",
+      "villain era CANCELLED Ryan, sit the fuck down",
+      "Gex owns Neko's ass, glitter warrior diff",
+      "I'll fight you Ryan, get shit on my rat xD",
     ],
   },
   {
@@ -58,9 +58,9 @@ export const PAIR_BANTER: readonly PairBanter[] = [
     targetId: "ryan",
     event: "death",
     lines: [
-      "RYAN STOP SPRINTING AT ME",
-      "my disgust is limitless Ryan, nice shot",
-      "ok Neko is actually unshackled today",
+      "RYAN STOP FUCKING SPRINTING AT ME",
+      "my disgust is limitless Ryan, fuck off nice shot",
+      "ok Neko is actually unshackled bullshit today",
     ],
   },
   {
@@ -118,9 +118,9 @@ export const PAIR_BANTER: readonly PairBanter[] = [
     targetId: "jerred",
     event: "kill",
     lines: [
-      "Good morning Jerred, ya boi got the drop on you",
-      "Weather report for Jerred: cloudy with a chance of L",
-      "Got the server admin! Lets goo boys",
+      "Good morning Jerred, ya boi just shit on the server admin",
+      "stop circle jerking Jerred and shoot back LMAO",
+      "Weather report for Jerred: 100% chance of getting fucked",
     ],
   },
   {
@@ -251,8 +251,8 @@ export const PAIR_BANTER: readonly PairBanter[] = [
     targetId: "danny",
     event: "kill",
     lines: [
-      "no trolls please Danny, sit down",
-      "best player in the server vs Danny, easy",
+      "no trolls please Danny, youre fucking ass",
+      "best player in the server shitting on Danny, easy",
       "dipshit ass rush Danny, duo after this?",
     ],
   },

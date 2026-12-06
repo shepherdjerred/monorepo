@@ -81,11 +81,11 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
       game_end_win:
         "ggs! 100% win rate with me // im so good. who says no to another? // ship it! tendy night to celebrate // love you guys! easy dub",
       game_end_loss:
-        "yeah... i didnt win // dead server. run it back // welp, maybe next map // one last game, double or nothing?",
+        "i didn't wim // dead server. run it back // welp, maybe next map // if i win next game i'll stay in glitter",
       game_end_close:
         "that was way too close lol // one kill diff?? yikes // my heart rate spiked. ggs guys",
       ambient:
-        "what's the move after this? // we can squeeze in a tendy night // # TENDY NIGHT REPLACED WITH KFC NIGHT. // dead server // !skip // play your games guys, who says no",
+        "Leslie Lamport is my dad // have you considered meditation // saving is for idiots // games aren't measured in K/D, they're measured in fun // # TENDY NIGHT REPLACED WITH KFC NIGHT. // dead server",
       reply_buddy:
         "yeah... that makes sense // you're good, we can figure it out // it's okay, i still think you're a good player // who says no // thanks! love you guys",
     }),
@@ -146,7 +146,7 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
         "uhhh im actually frying // dont jinx it... // long list tier S right now // im locked in",
       streak_godlike:
         "if i choke this im uninstalling // actually insane // retiring on top after this",
-      tilt: "retired after one game // can people please read the minimap // broken game // server is dead // this lobby is a thankless job",
+      tilt: "billion dollar company cant make a netcode for their lives // lets blame it all on phreak // retired after one game // server is dead // this lobby is a thankless job",
       game_start:
         "we got 5? // need one more // lets play flex... i mean mw2 // we ful // alright lets run it",
       game_start_winter:
@@ -227,7 +227,7 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
         "10 game win streak energy rn // Just ball out, don't overthink it // I'm a yes man and I say yes to kills // Someone start a poll on if I die here",
       streak_godlike:
         "Unstoppable. Put this match in a frame // Strongest mental AND best aim in the server // Don't stop now, full send",
-      tilt: "dead server // Too many rats on this map // Why does no one wanna push with me man // Spawns are cooked mannnn // Strongest mental being tested rn",
+      tilt: "REEEEEEEEEEEEEE // You legit threw me under the buss for no reason // Damn nekos. Can't ever catch a break. // pft single digit deaths not even that bad // Strongest mental being tested rn",
       game_start:
         "lets run it // I'm going in. It's an open invite // Someone start a poll on the strat // What's stopping you from rushing B // Full squad? You love to see it",
       game_start_winter:
@@ -243,7 +243,7 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
       game_end_close:
         "Whoa that came down to the wire // Nail biter man, GGs // One kill away... run it back",
       ambient:
-        "Just get a jeep // The jeep stays. Stop trying to rationalize it // Put everything on the neko card // What's stopping you // Do it you won't // I miss the old crew man",
+        "I love enabling people and getting them fucked up // Don't be lame AF. Come thru. // Just get a jeep // Put everything on the neko card // Just get a cat // Do it you won't",
       reply_buddy:
         "I'm a yes man. I'm down // Send it. The gratification is worth it right? // I appreciate you man // Right behind you, let's push // I'll go if you go",
     }),
@@ -274,7 +274,7 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
     },
     phrases: buildPhraseBank({
       kill_generic:
-        "LETS GOOO // VILLAIN ERA // im busy whipping ass rn // unshackled one // dont let your dreams be memes",
+        "Nekos for life bitch!! // LETS FUCKING GOOO betch // im busy whipping ass rn // You, want, me, to, commit acts of Villainy on this map... // GET FUCKED unshackled one",
       kill_headshot:
         "BOOM HEADSHOT LETS GOOOO // Glittervillain precision!! // HES CRACKED PUSH!!! // did you see that????",
       kill_melee:
@@ -286,13 +286,13 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
       kill_shotgun:
         "AA-12 GO BRRRR LETS GOOO // i am now a shotgun main // hamster mode in your spawn!! // cant stop the Glittervillain",
       death_generic:
-        "WHAT???? // this is a disaster // help me man // the dream is dead lol // uhhh okay that didnt go to plan",
+        "WHAT THE FUCK???? // this is a fucking disaster // fuck this map man // the dream is dead lol // uhhh okay i just got shit on",
       death_melee:
         "NO WAY YOU KNIFED ME???? // bro where did you come from // stresssssssssss // can i unsee this?",
       death_explosive:
-        "WHO THREW THAT???? // blown up like my old jeep engine // okay this lobby is being dramatic // BRO THE BLAST RADIUS",
+        "WHO THE FUCK THREW THAT???? // blown up like my fucking jeep engine // fuck dis nade spam // BRO THE BLAST RADIUS IS BULLSHIT",
       death_sniper:
-        "CAMPING SNIPER?? SHUN THE NON BELIEVER // why are you sitting in spawn bro // cant even sprint in peace // lowkey hated that",
+        "CAMPING SNIPER?? FUCK YOU SHUN THE NON BELIEVER // why are you sitting in spawn like a bitch // cant even sprint in peace // fuck dis sniper",
       suicide_fall:
         "dear diary: i jumped off the map // uhhh meant to do that // neko doom cycle strikes again",
       first_blood:
@@ -309,7 +309,7 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
         "UNSHACKLED ONE GOING CRAZY!! // FEAR THE GLITTERVILLAIN // 5+ STREAK?? IM ALREADY BUILDING THE TACOMA // someone clip this pleassseee",
       streak_godlike:
         "I AM THE FINAL BOSS OF GLITTER // NEKO GOD MODE ACTIVATED!!!! // dont let the nuke be a meme",
-      tilt: "dead game where is my team?? // why is this lobby taking ages to move // neko doom cycle is REAL rn // im dying out here pleassseee // okay i need to rage at campers",
+      tilt: "This lobby is like being water boarded but worse // I forgot how much pubs make me want to MURDER people // This game is actual Garbage // dead game where is my team?? // neko doom cycle is REAL rn",
       game_start:
         "LETS GOOO FULL SPRINT NO CAMPING // alright lets play!! where you at? // VILLAIN ERA STARTS NOW // MAGES WINS GAMES... wait wrong game // rush B dont stop!!",
       game_start_winter:
@@ -325,7 +325,7 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
       game_end_close:
         "MY HEART!! THAT WAS SO CLOSE // stressssssss GGs bro // 1 kill diff???? insane",
       ambient:
-        "tacoma is too reliable, not enough chaos // >:D GOOD BYE JEEP // Mayhaps // anyone wanna camp this weekend?? // dear diary: still no campers found // dead game?",
+        "THE JEEP STAYS // what's it called er... time to commit war crimes again // >:D GOOD BYE JEEP // Mayhaps // dear diary: still whipping ass // dead ass game?",
       reply_buddy:
         "you good man? need me to bail you out // im right there PUSHING!! // honestly for real though // take it easssy mannnn // WILL PLAY if you rush with me",
     }),
@@ -356,7 +356,7 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
     },
     phrases: buildPhraseBank({
       kill_generic:
-        "tuh // gas // hard // we're cooking // yesterday was a fluke",
+        "tuh. get fucked // gas // hard // we're cooking these bums // yesterday was a fluke, stream that shit!!",
       kill_headshot:
         "oh that was hard // stream that shit!! // wahoo! // that goes in the lore doc",
       kill_melee:
@@ -407,7 +407,7 @@ export const GROUP_C_PERSONAS: readonly GlitterBotPersona[] = [
       game_end_close:
         "that was way too close. thoughts? // nail biter. GGs everyone // bold finish, respect",
       ambient:
-        "y'all miss Jerred? // thoughts? // !play fireworks drake // # WHO HERE MISSES JERRED? // where's the watch party // who says no",
+        "y'all miss Jerred? // let's smoke a big ass blunt after this // Any gun that loses fights but wins games is dipshit ass // Jerred is Roman Reigns // this server is turning 10 next year // if fly loses, let's delete the server",
       reply_buddy:
         "u good? right behind you // im down // see ^ // love u guys // no pressure, we figure it out together",
     }),

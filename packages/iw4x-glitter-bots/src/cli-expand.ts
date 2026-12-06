@@ -36,6 +36,7 @@ function buildExpansionPrompt(
     "- Each line must be concise (<= 14 words), plain printable ASCII only (no emojis, no smart quotes).",
     "- Optional placeholders: {target} for another player's name, {streak} for a streak number.",
     "- Never include pipe '|' characters.",
+    "- This is a private close-friends 2009 MW2 lobby: authentic cursing, vulgar trash talk, and over-the-top roasts matching the persona's voice are encouraged (do NOT sanitize into polite HR speak).",
     `Summary: ${formatSummary(styleContext.summary)}`,
     `Voice: ${styleContext.voice.join("; ")}`,
     `Style markers: ${styleContext.style_markers.join("; ")}`,
