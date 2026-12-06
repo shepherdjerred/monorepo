@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillSay;
 import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
 import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
@@ -150,8 +152,13 @@ public final class AbilityManager implements Listener {
                 Duration.ofSeconds(ARMED_WINDOW_SECONDS),
                 () -> expireArmed(player, skill, expiresAt));
     armed.put(id, new ArmedState(skill, ability, expiresAt, timeout));
+    var readyText =
+        Component.text(
+            "Readied " + ability.name() + " (" + ARMED_WINDOW_SECONDS + "s)", NamedTextColor.GOLD);
+    runtime.hud().showAbilityCue(player, readyText, Duration.ofSeconds(ARMED_WINDOW_SECONDS));
+    runtime.fx().onAbilityReady(player);
     player.sendMessage(
-        Component.text("Readied " + ability.name() + " (" + ARMED_WINDOW_SECONDS + "s)."));
+        SkillSay.info("Readied " + ability.name() + " (" + ARMED_WINDOW_SECONDS + "s)."));
     return true;
   }
 
@@ -209,8 +216,13 @@ public final class AbilityManager implements Listener {
         .computeIfAbsent(id, _ -> new EnumMap<>(Skill.class))
         .put(skill, new RunningAbility(ability, new TimeSpan(now, endsAt), bossBar, ticker));
     AbilityEffects.apply(player, ability, durationSeconds);
+    var activeText =
+        Component.text(
+            "Activated " + ability.name() + " (" + durationSeconds + "s)", NamedTextColor.GREEN);
+    runtime.hud().showAbilityCue(player, activeText, Duration.ofSeconds(3));
+    runtime.fx().onAbilityActivate(player);
     player.sendMessage(
-        Component.text("Activated " + ability.name() + " for " + durationSeconds + "s!"));
+        SkillSay.success("Activated " + ability.name() + " for " + durationSeconds + "s!"));
     return Optional.of(ability);
   }
 
