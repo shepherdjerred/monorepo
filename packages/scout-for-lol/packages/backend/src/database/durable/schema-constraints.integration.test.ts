@@ -43,8 +43,7 @@ test("the migration created every durable operational table", async () => {
     `SELECT table_name FROM information_schema.tables
       WHERE table_schema = 'public' AND table_name IN (
         'MatchObservation', 'MatchTrackedAccount', 'MatchProcessingReceipt',
-        'MatchNotificationIntent', 'MatchRecoveryBatch', 'ScoutWorkflowStart',
-        'ScoutOperatorAuditEvent'
+        'MatchNotificationIntent', 'MatchRecoveryBatch', 'ScoutWorkflowStart'
       ) ORDER BY table_name`,
   );
   const names = z
@@ -57,7 +56,6 @@ test("the migration created every durable operational table", async () => {
     "MatchProcessingReceipt",
     "MatchRecoveryBatch",
     "MatchTrackedAccount",
-    "ScoutOperatorAuditEvent",
     "ScoutWorkflowStart",
   ]);
 });
@@ -797,42 +795,5 @@ describe("ScoutWorkflowStart constraints", () => {
     ],
   ])("rejects %s", async (_name, values, constraint) => {
     await expectRejected(insertSql("ScoutWorkflowStart", values), constraint);
-  });
-});
-
-describe("ScoutOperatorAuditEvent constraints", () => {
-  const valid: Record<string, string> = {
-    actorDiscordId: "'200000000000000001'",
-    action: "'recovery-policy-released'",
-    subjectKind: "'recovery-batch'",
-    subjectId: "'rb-1'",
-    detail: "'{}'",
-  };
-
-  test("accepts a valid row", async () => {
-    await prisma.$executeRawUnsafe(insertSql("ScoutOperatorAuditEvent", valid));
-  });
-
-  test.each([
-    [
-      "an actor that is not a Discord snowflake",
-      { ...valid, actorDiscordId: "'abc'" },
-      "ScoutOperatorAuditEvent_text_shape_check",
-    ],
-    [
-      "an empty action",
-      { ...valid, action: "''" },
-      "ScoutOperatorAuditEvent_text_shape_check",
-    ],
-    [
-      "an empty idempotency key",
-      { ...valid, idempotencyKey: "''" },
-      "ScoutOperatorAuditEvent_text_shape_check",
-    ],
-  ])("rejects %s", async (_name, values, constraint) => {
-    await expectRejected(
-      insertSql("ScoutOperatorAuditEvent", values),
-      constraint,
-    );
   });
 });

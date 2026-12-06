@@ -14,9 +14,11 @@ import {
 } from "#src/dares/lifecycle/dare-publish-consent.ts";
 import type { Db } from "#src/database/index.ts";
 import { claimAndExecute } from "#src/lib/confirmation-intent/claim.ts";
-import { readConfirmationIntentPayload } from "#src/lib/confirmation-intent/payload.ts";
 import {
-  type ConfirmationIntentPayload,
+  asDareIntentPayload,
+  readConfirmationIntentPayload,
+} from "#src/lib/confirmation-intent/payload.ts";
+import {
   type DareIntentPayload,
   type DiscordAccountId,
   type DiscordGuildId,
@@ -24,32 +26,6 @@ import {
 
 /** The dare an intent acts on, together with the revision it was minted for. */
 type DareIntentTarget = { dareId: number; revision: number };
-
-function asDarePayload(
-  payload: ConfirmationIntentPayload,
-): DareIntentPayload | null {
-  switch (payload.kind) {
-    case "dare_publish":
-    case "dare_accept":
-    case "dare_decline":
-    case "dare_cancel": {
-      return payload;
-    }
-    case "report":
-    case "subscription":
-    case "competition":
-    case "report_update":
-    case "ops_reconcile_pipeline":
-    case "ops_retry_notification":
-    case "ops_suppress_stale_notification":
-    case "ops_resolve_unknown_delivery":
-    case "ops_resolve_report_delivery":
-    case "ops_repair_projection":
-    case "ops_release_recovery_policy": {
-      return null;
-    }
-  }
-}
 
 function needsFeature(payload: DareIntentPayload): boolean {
   return payload.kind === "dare_publish" || payload.kind === "dare_accept";
@@ -120,7 +96,7 @@ export async function consumeDareConfirmationIntent(
   if (intent.actorDiscordId !== input.actorDiscordId) {
     return { kind: "forbidden" } as const;
   }
-  const payload = asDarePayload(readConfirmationIntentPayload(intent));
+  const payload = asDareIntentPayload(readConfirmationIntentPayload(intent));
   if (payload === null) {
     return { kind: "not_found" } as const;
   }

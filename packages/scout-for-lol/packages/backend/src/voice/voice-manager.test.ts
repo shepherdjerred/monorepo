@@ -5,7 +5,7 @@ import {
   type DiscordChannelId,
 } from "@scout-for-lol/domain/identity/discord.ts";
 import { describe, expect, test } from "vitest";
-import { VoiceConnectionStatus, type AudioPlayer } from "@discordjs/voice";
+import { VoiceConnectionStatus } from "@discordjs/voice";
 import { Client, GatewayIntentBits } from "discord.js";
 import {
   VoiceManager,
@@ -15,6 +15,7 @@ import {
 import { enqueuePerKey } from "#src/utils/enqueue-per-key.ts";
 
 const GUILD = "100000000000000001";
+const OTHER_GUILD = "200000000000000002";
 
 /**
  * Flush microtasks until `condition` holds. `enqueuePerKey`'s chaining is
@@ -37,12 +38,8 @@ async function waitUntil(
 
 class FakeConnection implements VoiceManagerConnection {
   destroyed = false;
-  subscribed: AudioPlayer[] = [];
   status: VoiceConnectionStatus = VoiceConnectionStatus.Ready;
-  constructor(
-    readonly channelId: DiscordChannelId,
-    readonly selfDeaf: boolean,
-  ) {}
+  constructor(readonly channelId: DiscordChannelId) {}
 
   get state(): { status: VoiceConnectionStatus } {
     return { status: this.status };
@@ -52,37 +49,31 @@ class FakeConnection implements VoiceManagerConnection {
     this.destroyed = true;
     this.status = VoiceConnectionStatus.Destroyed;
   }
-
-  subscribe(player: AudioPlayer): unknown {
-    this.subscribed.push(player);
-    return undefined;
-  }
 }
 
 type Harness = {
   manager: VoiceManager<FakeConnection>;
   established: FakeConnection[];
-  lost: { guildId: DiscordGuildId; mode: string }[];
+  lost: DiscordGuildId[];
   loseConnection: (connection: FakeConnection) => void;
 };
 
 function managerHarness(): Harness {
   const established: FakeConnection[] = [];
-  const lost: { guildId: DiscordGuildId; mode: string }[] = [];
+  const lost: DiscordGuildId[] = [];
   const lostCallbacks = new Map<FakeConnection, () => void>();
   const establish: EstablishVoiceConnection<FakeConnection> = ({
     channelId,
-    selfDeaf,
     onConnectionLost,
   }) => {
-    const connection = new FakeConnection(channelId, selfDeaf);
+    const connection = new FakeConnection(channelId);
     established.push(connection);
     lostCallbacks.set(connection, onConnectionLost);
     return Promise.resolve(connection);
   };
   const manager = new VoiceManager<FakeConnection>(establish);
-  manager.onConnectionLost((guildId, mode) => {
-    lost.push({ guildId, mode });
+  manager.onConnectionLost((guildId) => {
+    lost.push(guildId);
   });
   // The client is only dereferenced for null checks in the tested paths.
   manager.setClient(new Client({ intents: [GatewayIntentBits.Guilds] }));
@@ -96,23 +87,15 @@ function managerHarness(): Harness {
   };
 }
 
-type GateResult = { volumeMultiplier: number; release: () => void };
-
-/** A playback gate whose completion the test controls. */
-function deferredGate() {
-  const state: { resolve: (value: GateResult) => void } = {
-    resolve: doNothing,
-  };
-  const promise = new Promise<GateResult>((resolve) => {
+function deferredSignal() {
+  const state: { resolve: () => void } = { resolve: doNothing };
+  const promise = new Promise<void>((resolve) => {
     state.resolve = resolve;
   });
   return {
     promise,
-    // Resolves the gate promise (lets the alert past the wait) — distinct
-    // from the resolved value's own `release`, which is what the alert
-    // calls once ITS playback ends to free the connection reservation.
-    resolveGate: () => {
-      state.resolve({ volumeMultiplier: 1, release: doNothing });
+    resolve: () => {
+      state.resolve();
     },
   };
 }
@@ -125,11 +108,11 @@ function deferredEstablish(): {
   const releases: (() => void)[] = [];
   let calls = 0;
   return {
-    establish: ({ channelId, selfDeaf }) =>
+    establish: ({ channelId }) =>
       new Promise((resolve) => {
         calls += 1;
         releases.push(() => {
-          resolve(new FakeConnection(channelId, selfDeaf));
+          resolve(new FakeConnection(channelId));
         });
       }),
     releases,
@@ -141,226 +124,112 @@ function doNothing(): void {
   /* replaced synchronously by the Promise constructor */
 }
 
-describe("VoiceManager modes", () => {
-  test("playback joins deafened, assistant joins undeafened", async () => {
+describe("VoiceManager", () => {
+  test("joinChannel establishes a connection and replaces any existing one", async () => {
     const h = managerHarness();
-    const playback = await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
+    const guildId = DiscordGuildIdSchema.parse(GUILD);
+    const first = await h.manager.joinChannel(
+      guildId,
       DiscordChannelIdSchema.parse("821154293094080273"),
     );
-    expect(playback.selfDeaf).toBe(true);
-    expect(h.manager.getConnectionMode(DiscordGuildIdSchema.parse(GUILD))).toBe(
-      "playback",
-    );
+    expect(h.manager.getConnection(guildId)).toBe(first);
+    expect(h.manager.isConnected(guildId)).toBe(true);
 
-    const assistant = await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
+    const second = await h.manager.joinChannel(
+      guildId,
       DiscordChannelIdSchema.parse("825942084019419946"),
-      "assistant",
     );
-    expect(assistant.selfDeaf).toBe(false);
-    expect(h.manager.getConnectionMode(DiscordGuildIdSchema.parse(GUILD))).toBe(
-      "assistant",
-    );
-    // The explicit assistant join replaced the playback connection.
-    expect(playback.destroyed).toBe(true);
+    expect(first.destroyed).toBe(true);
+    expect(h.manager.getConnection(guildId)).toBe(second);
+    expect(h.manager.isConnected(guildId)).toBe(true);
   });
 
-  test("ensureConnected never destroys an active assistant connection", async () => {
-    const h = managerHarness();
-    const assistant = await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
-      DiscordChannelIdSchema.parse("825942084019419946"),
-      "assistant",
-    );
-    const forAlert = await h.manager.ensureConnected(
-      DiscordGuildIdSchema.parse(GUILD),
-      DiscordChannelIdSchema.parse("822228258897286297"),
-    );
-    expect(forAlert).toBe(assistant);
-    expect(assistant.destroyed).toBe(false);
-    expect(h.established).toHaveLength(1);
-  });
-
-  test("a playback joinChannel bounces off an active assistant connection", async () => {
-    const h = managerHarness();
-    const assistant = await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
-      DiscordChannelIdSchema.parse("825942084019419946"),
-      "assistant",
-    );
-    const playback = await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
-      DiscordChannelIdSchema.parse("821154293094080273"),
-      "playback",
-    );
-    expect(playback).toBe(assistant);
-    expect(assistant.destroyed).toBe(false);
-  });
-
-  test("ensureConnected and an assistant joinChannel never race establish() on a brand-new guild", async () => {
+  test("concurrent joinChannel calls serialize establish() per guild without leaking", async () => {
     const deferred = deferredEstablish();
     const { releases } = deferred;
     const manager = new VoiceManager<FakeConnection>(deferred.establish);
     manager.setClient(new Client({ intents: [GatewayIntentBits.Guilds] }));
+    const guildId = DiscordGuildIdSchema.parse(GUILD);
 
-    // No connection exists yet for this guild: an alert's ensureConnected and
-    // an assistant /scout join race for the very first connection. Without
-    // serializing establish() per guild, both would see "nothing connected"
-    // and each call establish(), with the second silently overwriting (and
-    // leaking) whichever the first created.
-    const assistantJoin = manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
-      DiscordChannelIdSchema.parse("824438461415009706"),
-      "assistant",
-    );
-    const alertConnect = manager.ensureConnected(
-      DiscordGuildIdSchema.parse(GUILD),
+    const firstJoin = manager.joinChannel(
+      guildId,
       DiscordChannelIdSchema.parse("826727563249461075"),
     );
-
-    // Only the queued (first) attempt has reached establish() so far.
-    expect(deferred.calls()).toBe(1);
-    releases[0]?.();
-    const assistantConnection = await assistantJoin;
-    // The alert's turn now runs, sees the assistant connection already in
-    // place, and reuses it without ever calling establish() again.
-    const alertConnection = await alertConnect;
-    expect(deferred.calls()).toBe(1);
-    expect(alertConnection).toBe(assistantConnection);
-    expect(manager.getConnectionMode(DiscordGuildIdSchema.parse(GUILD))).toBe(
-      "assistant",
-    );
-  });
-
-  test("a playback ensureConnected first still lets a later assistant join take over cleanly", async () => {
-    const deferred = deferredEstablish();
-    const { releases } = deferred;
-    const manager = new VoiceManager<FakeConnection>(deferred.establish);
-    manager.setClient(new Client({ intents: [GatewayIntentBits.Guilds] }));
-
-    const alertConnect = manager.ensureConnected(
-      DiscordGuildIdSchema.parse(GUILD),
-      DiscordChannelIdSchema.parse("826727563249461075"),
-    );
-    const assistantJoin = manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
+    const secondJoin = manager.joinChannel(
+      guildId,
       DiscordChannelIdSchema.parse("824438461415009706"),
-      "assistant",
     );
 
     expect(deferred.calls()).toBe(1);
     releases[0]?.();
-    const playbackConnection = await alertConnect;
-    // The queued assistant task's own establish() call happens as a later
-    // microtask continuation, not necessarily before `await alertConnect`
-    // resumes here — wait for it rather than asserting an exact tick count.
+    const firstConnection = await firstJoin;
     await waitUntil(() => deferred.calls() === 2);
     releases[1]?.();
-    const assistantConnection = await assistantJoin;
-    // The assistant join runs only after the playback connection is fully
-    // in place, so it correctly destroys-and-replaces it (an explicit
-    // /scout join always may move the bot) instead of racing it.
+    const secondConnection = await secondJoin;
+
     expect(deferred.calls()).toBe(2);
-    expect(playbackConnection.destroyed).toBe(true);
-    expect(manager.getConnection(DiscordGuildIdSchema.parse(GUILD))).toBe(
-      assistantConnection,
-    );
-    expect(manager.getConnectionMode(DiscordGuildIdSchema.parse(GUILD))).toBe(
-      "assistant",
-    );
+    expect(firstConnection.destroyed).toBe(true);
+    expect(manager.getConnection(guildId)).toBe(secondConnection);
   });
 
-  test("leaving clears the mode so the next join is deafened playback", async () => {
+  test("leaveChannel destroys and forgets the connection", async () => {
     const h = managerHarness();
-    await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
+    const guildId = DiscordGuildIdSchema.parse(GUILD);
+    const connection = await h.manager.joinChannel(
+      guildId,
       DiscordChannelIdSchema.parse("825942084019419946"),
-      "assistant",
     );
-    h.manager.leaveChannel(DiscordGuildIdSchema.parse(GUILD));
-    expect(
-      h.manager.getConnectionMode(DiscordGuildIdSchema.parse(GUILD)),
-    ).toBeUndefined();
-    const next = await h.manager.ensureConnected(
-      DiscordGuildIdSchema.parse(GUILD),
+    h.manager.leaveChannel(guildId);
+    expect(connection.destroyed).toBe(true);
+    expect(h.manager.getConnection(guildId)).toBeUndefined();
+    expect(h.manager.isConnected(guildId)).toBe(false);
+  });
+
+  test("leaveAll destroys every guild connection", async () => {
+    const h = managerHarness();
+    const firstGuild = DiscordGuildIdSchema.parse(GUILD);
+    const secondGuild = DiscordGuildIdSchema.parse(OTHER_GUILD);
+    const first = await h.manager.joinChannel(
+      firstGuild,
+      DiscordChannelIdSchema.parse("825942084019419946"),
+    );
+    const second = await h.manager.joinChannel(
+      secondGuild,
       DiscordChannelIdSchema.parse("821154293094080273"),
     );
-    expect(next.selfDeaf).toBe(true);
-    expect(h.manager.getConnectionMode(DiscordGuildIdSchema.parse(GUILD))).toBe(
-      "playback",
-    );
+    h.manager.leaveAll();
+    expect(first.destroyed).toBe(true);
+    expect(second.destroyed).toBe(true);
+    expect(h.manager.getConnection(firstGuild)).toBeUndefined();
+    expect(h.manager.getConnection(secondGuild)).toBeUndefined();
   });
 
-  test("ensureConnected reuses a ready playback connection", async () => {
+  test("connection loss notifies listeners and forgets the guild", async () => {
     const h = managerHarness();
-    const first = await h.manager.ensureConnected(
-      DiscordGuildIdSchema.parse(GUILD),
-      DiscordChannelIdSchema.parse("821154293094080273"),
-    );
-    const second = await h.manager.ensureConnected(
-      DiscordGuildIdSchema.parse(GUILD),
-      DiscordChannelIdSchema.parse("821154293094080273"),
-    );
-    expect(second).toBe(first);
-    expect(h.established).toHaveLength(1);
-  });
-
-  test("connection loss reports the mode and forgets the guild", async () => {
-    const h = managerHarness();
-    const assistant = await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
+    const guildId = DiscordGuildIdSchema.parse(GUILD);
+    const connection = await h.manager.joinChannel(
+      guildId,
       DiscordChannelIdSchema.parse("825942084019419946"),
-      "assistant",
     );
-    h.loseConnection(assistant);
-    expect(h.lost).toEqual([{ guildId: GUILD, mode: "assistant" }]);
-    expect(
-      h.manager.getConnection(DiscordGuildIdSchema.parse(GUILD)),
-    ).toBeUndefined();
-    expect(
-      h.manager.getConnectionMode(DiscordGuildIdSchema.parse(GUILD)),
-    ).toBeUndefined();
-  });
-
-  test("an alert held by the playback gate never plays into a torn-down connection", async () => {
-    const h = managerHarness();
-    const assistant = await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
-      DiscordChannelIdSchema.parse("825942084019419946"),
-      "assistant",
-    );
-    const gate = deferredGate();
-    h.manager.setPlaybackGate(() => gate.promise);
-    const alert = h.manager.playSound(DiscordGuildIdSchema.parse(GUILD), {
-      type: "url",
-      url: "https://example.invalid/alert.mp3",
-    });
-    // The session ends while the gate holds the alert.
-    h.manager.leaveChannel(DiscordGuildIdSchema.parse(GUILD));
-    gate.resolveGate();
-    await expect(alert).rejects.toThrow("No voice connection");
-    // Nothing was subscribed to the destroyed connection after teardown.
-    expect(assistant.subscribed).toEqual([]);
+    h.loseConnection(connection);
+    expect(h.lost).toEqual([guildId]);
+    expect(h.manager.getConnection(guildId)).toBeUndefined();
   });
 
   test("a stale connection's loss callback cannot forget its replacement", async () => {
     const h = managerHarness();
+    const guildId = DiscordGuildIdSchema.parse(GUILD);
     const first = await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
+      guildId,
       DiscordChannelIdSchema.parse("825942084019419946"),
-      "assistant",
     );
     const second = await h.manager.joinChannel(
-      DiscordGuildIdSchema.parse(GUILD),
+      guildId,
       DiscordChannelIdSchema.parse("825942084019419946"),
-      "assistant",
     );
     h.loseConnection(first);
     expect(h.lost).toEqual([]);
-    expect(h.manager.getConnection(DiscordGuildIdSchema.parse(GUILD))).toBe(
-      second,
-    );
+    expect(h.manager.getConnection(guildId)).toBe(second);
   });
 });
 
@@ -368,17 +237,18 @@ describe("enqueuePerKey", () => {
   test("runs tasks for one key strictly in order", async () => {
     const queues = new Map<string, Promise<unknown>>();
     const order: string[] = [];
-    const gate = deferredGate();
+    const gate = deferredSignal();
     const first = enqueuePerKey(queues, "g1", async () => {
       order.push("first-start");
       await gate.promise;
       order.push("first-end");
     });
-    const second = enqueuePerKey(queues, "g1", async () => {
+    const second = enqueuePerKey(queues, "g1", () => {
       order.push("second-start");
+      return Promise.resolve();
     });
     expect(order).toEqual(["first-start"]);
-    gate.resolveGate();
+    gate.resolve();
     await first;
     await second;
     expect(order).toEqual(["first-start", "first-end", "second-start"]);
@@ -387,9 +257,9 @@ describe("enqueuePerKey", () => {
   test("a failed task rejects its caller without poisoning the queue", async () => {
     const queues = new Map<string, Promise<unknown>>();
     const failing = enqueuePerKey(queues, "g1", () =>
-      Promise.reject(new Error("alert failed")),
+      Promise.reject(new Error("task failed")),
     );
-    await expect(failing).rejects.toThrow("alert failed");
+    await expect(failing).rejects.toThrow("task failed");
     await expect(
       enqueuePerKey(queues, "g1", () => Promise.resolve("ok")),
     ).resolves.toBe("ok");
@@ -398,7 +268,7 @@ describe("enqueuePerKey", () => {
 
   test("keys queue independently", async () => {
     const queues = new Map<string, Promise<unknown>>();
-    const gate = deferredGate();
+    const gate = deferredSignal();
     const blocked = enqueuePerKey(queues, "g1", async () => {
       await gate.promise;
       return "g1";
@@ -406,7 +276,7 @@ describe("enqueuePerKey", () => {
     await expect(
       enqueuePerKey(queues, "g2", () => Promise.resolve("g2")),
     ).resolves.toBe("g2");
-    gate.resolveGate();
+    gate.resolve();
     await expect(blocked).resolves.toBe("g1");
   });
 });

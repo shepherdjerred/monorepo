@@ -35,7 +35,10 @@ import {
   type CreationIntentOutcome,
   type CreationPostCommit,
 } from "#src/lib/confirmation-intent/creation.ts";
-import { readConfirmationIntentPayload } from "#src/lib/confirmation-intent/payload.ts";
+import {
+  asCreationIntentPayload,
+  readConfirmationIntentPayload,
+} from "#src/lib/confirmation-intent/payload.ts";
 import { runBackfillAfterCommit } from "#src/lib/subscription/add.ts";
 import { notifyReportScheduleReconciler } from "#src/reports/schedule/temporal-schedules.ts";
 import { assertChannelInGuild } from "#src/trpc/guild-guard.ts";
@@ -44,7 +47,6 @@ import { requireActorIntent } from "#src/trpc/router/explore/explore-intent-acce
 import {
   DiscordGuildIdSchema,
   P,
-  type ConfirmationIntentPayload,
   type CreationIntentKind,
   type CreationIntentPayload,
   type DiscordAccountId,
@@ -87,38 +89,6 @@ export type LoadedCreationIntent = {
 };
 
 /**
- * Narrow a stored payload to a creation payload, or `null`.
- *
- * Switching on the discriminant rather than validating the string separately is
- * what lets TypeScript narrow the union without an assertion.
- */
-function asCreationPayload(
-  payload: ConfirmationIntentPayload,
-): CreationIntentPayload | null {
-  switch (payload.kind) {
-    case "report":
-    case "subscription":
-    case "competition":
-    case "report_update": {
-      return payload;
-    }
-    case "dare_publish":
-    case "dare_accept":
-    case "dare_decline":
-    case "dare_cancel":
-    case "ops_reconcile_pipeline":
-    case "ops_retry_notification":
-    case "ops_suppress_stale_notification":
-    case "ops_resolve_unknown_delivery":
-    case "ops_resolve_report_delivery":
-    case "ops_repair_projection":
-    case "ops_release_recovery_policy": {
-      return null;
-    }
-  }
-}
-
-/**
  * Prove the confirmer may see this intent at all, that the feature is still
  * enabled for its guild, and that it really is a creation intent.
  */
@@ -133,10 +103,12 @@ export async function loadCreationIntent(
     userId,
   });
   const guildId = DiscordGuildIdSchema.parse(intent.serverId);
-  const payload = asCreationPayload(readConfirmationIntentPayload(intent));
+  const payload = asCreationIntentPayload(
+    readConfirmationIntentPayload(intent),
+  );
   if (payload === null) {
-    // A dare intent has its own confirm path with its own rules; it must not
-    // be executable through this one.
+    // Non-creation intents (dares and operations) have their own confirm paths
+    // with their own rules; they must not be executable through this one.
     throw new TRPCError({
       code: "NOT_FOUND",
       message: "That confirmation does not create anything.",

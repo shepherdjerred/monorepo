@@ -2,7 +2,7 @@ import { DiscordGuildIdSchema, type DiscordGuildId } from "@scout-for-lol/data";
 import type { DiscordChannelId } from "@scout-for-lol/data";
 import type { VoiceAudioInput } from "@shepherdjerred/voice-assistant";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
-import { voiceManager, type ConnectionMode } from "#src/voice/voice-manager.ts";
+import { voiceManager } from "#src/voice/voice-manager.ts";
 import {
   getVoiceAssistantRuntime,
   type VoiceAssistantRuntime,
@@ -19,7 +19,6 @@ import {
   createAssistantSender,
   type AssistantVoiceConnection,
 } from "#src/voice-assistant/assistant-sender.ts";
-import { voiceOutputArbiter } from "#src/voice-assistant/output-arbiter.ts";
 import { VOICE_INACTIVITY_TIMEOUT_MS } from "#src/voice-assistant/constants.ts";
 import { captureVoiceQuestionAsked } from "#src/analytics/voice-question.ts";
 import { voiceConfirmationDelivery } from "#src/voice-assistant/confirmations.ts";
@@ -68,7 +67,7 @@ export type VoiceAssistantManagerDeps = {
   ) => Promise<AssistantConnection>;
   readonly leaveChannel: (guildId: DiscordGuildId) => void;
   readonly onConnectionLost: (
-    listener: (guildId: DiscordGuildId, mode: ConnectionMode) => void,
+    listener: (guildId: DiscordGuildId) => void,
   ) => void;
   /**
    * Unknown users count as human: refusing audio on a cache miss would
@@ -109,7 +108,7 @@ function defaultDeps(): VoiceAssistantManagerDeps {
   return {
     runtime: getVoiceAssistantRuntime,
     joinAssistantChannel: async (guildId, channelId) =>
-      await voiceManager.joinChannel(guildId, channelId, "assistant"),
+      await voiceManager.joinChannel(guildId, channelId),
     leaveChannel: (guildId) => {
       voiceManager.leaveChannel(guildId);
     },
@@ -133,12 +132,7 @@ function defaultDeps(): VoiceAssistantManagerDeps {
         models: input.runtime.models,
         openAiApiKey: input.runtime.openAiApiKey,
         feedbackClips: input.runtime.feedbackClips,
-        createAssistantAudio: () =>
-          createAssistantSender(
-            input.connection,
-            voiceOutputArbiter.assistantDuck(input.guildId),
-            () => voiceOutputArbiter.reserveForAssistant(input.guildId),
-          ),
+        createAssistantAudio: () => createAssistantSender(input.connection),
         resolveUserProfile: async (userId) => {
           const discordClient = voiceManager.getClient();
           if (discordClient === null) {
@@ -199,8 +193,7 @@ export class VoiceAssistantManager {
 
   constructor(deps: VoiceAssistantManagerDeps = defaultDeps()) {
     this.deps = deps;
-    this.deps.onConnectionLost((guildId, mode) => {
-      if (mode !== "assistant") return;
+    this.deps.onConnectionLost((guildId) => {
       this.endSession(guildId, "connection-lost", { leaveChannel: false });
     });
   }
@@ -691,15 +684,10 @@ export class VoiceAssistantManager {
 let sharedManager: VoiceAssistantManager | undefined;
 
 /**
- * Lazy singleton. First access wires the whole integration: the
- * connection-lost listener (constructor) and the sound-engine playback gate,
- * so alerts wait for assistant speech to fall fully silent instead of
- * colliding on the connection's one outbound Opus stream.
+ * Lazy singleton. First access wires the connection-lost listener in the
+ * constructor.
  */
 export function getVoiceAssistantManager(): VoiceAssistantManager {
-  if (sharedManager === undefined) {
-    sharedManager = new VoiceAssistantManager();
-    voiceManager.setPlaybackGate(voiceOutputArbiter.playbackGate());
-  }
+  sharedManager ??= new VoiceAssistantManager();
   return sharedManager;
 }
