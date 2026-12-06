@@ -8,12 +8,14 @@ import com.shepherdjerred.thestorm.essentials.app.AfkStatus;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.qol.adapter.db.JooqBankStore;
 import com.shepherdjerred.thestorm.qol.adapter.db.JooqGraveStore;
+import com.shepherdjerred.thestorm.qol.adapter.db.JooqQolStatsRead;
 import com.shepherdjerred.thestorm.qol.adapter.db.JooqSortStore;
 import com.shepherdjerred.thestorm.qol.adapter.paper.QolPaper;
 import com.shepherdjerred.thestorm.qol.adapter.paper.RtpPaper;
 import com.shepherdjerred.thestorm.qol.app.CombatStatus;
 import com.shepherdjerred.thestorm.qol.app.CombatTracker;
 import com.shepherdjerred.thestorm.qol.app.GraveRegistry;
+import com.shepherdjerred.thestorm.qol.app.QolStatsRead;
 import com.shepherdjerred.thestorm.qol.domain.config.QolConfig;
 import com.shepherdjerred.thestorm.qol.domain.sort.CategoryFiles;
 import org.jspecify.annotations.Nullable;
@@ -74,6 +76,7 @@ public final class QolModule implements StormModule {
         context.loadConfig(
             "travel.yml", com.shepherdjerred.thestorm.qol.domain.travel.TravelConfig.class));
     services.provide(CombatStatus.class, combat);
+    services.provide(QolStatsRead.class, new JooqQolStatsRead(context.database()));
   }
 
   @Override

@@ -17,6 +17,7 @@ import com.shepherdjerred.thestorm.npcs.app.NpcRef;
 import com.shepherdjerred.thestorm.quests.adapter.content.CollectionsLoader;
 import com.shepherdjerred.thestorm.quests.adapter.content.ContentLoader;
 import com.shepherdjerred.thestorm.quests.adapter.content.InkDialogue;
+import com.shepherdjerred.thestorm.quests.adapter.db.JooqQuestStatsRead;
 import com.shepherdjerred.thestorm.quests.adapter.db.JooqQuestStore;
 import com.shepherdjerred.thestorm.quests.adapter.discord.QuestDiscordPosts;
 import com.shepherdjerred.thestorm.quests.adapter.luckperms.LuckPermsGrants;
@@ -26,6 +27,7 @@ import com.shepherdjerred.thestorm.quests.app.QuestCompletions;
 import com.shepherdjerred.thestorm.quests.app.QuestHooks;
 import com.shepherdjerred.thestorm.quests.app.QuestProgress;
 import com.shepherdjerred.thestorm.quests.app.QuestService;
+import com.shepherdjerred.thestorm.quests.app.QuestStatsRead;
 import com.shepherdjerred.thestorm.quests.app.WalletRewards;
 import com.shepherdjerred.thestorm.quests.domain.board.BoardQuests;
 import com.shepherdjerred.thestorm.quests.domain.config.QuestsConfig;
@@ -125,6 +127,7 @@ public final class QuestsModule implements StormModule {
     services.provide(QuestHooks.class, service);
     services.provide(QuestProgress.class, service);
     services.provide(QuestCompletions.class, service);
+    services.provide(QuestStatsRead.class, new JooqQuestStatsRead(context.database()));
     tick = paper.install(service, paper.dialogJournal(service));
     context
         .logger()

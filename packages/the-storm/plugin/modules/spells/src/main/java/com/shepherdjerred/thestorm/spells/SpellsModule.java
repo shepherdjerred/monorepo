@@ -3,10 +3,12 @@ package com.shepherdjerred.thestorm.spells;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.spells.adapter.db.JooqSpellStatsRead;
 import com.shepherdjerred.thestorm.spells.adapter.db.JooqSpellStore;
 import com.shepherdjerred.thestorm.spells.adapter.paper.SpellsPaper;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
+import com.shepherdjerred.thestorm.spells.app.SpellStatsRead;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellsConfig;
 import org.jspecify.annotations.Nullable;
 
@@ -36,6 +38,7 @@ public final class SpellsModule implements StormModule {
         .register(id(), store::reset);
     var casts = new SpellCasts();
     context.services().provide(SpellCasts.class, casts);
+    context.services().provide(SpellStatsRead.class, new JooqSpellStatsRead(context.database()));
     var installed =
         SpellsPaper.install(context, config, store, new SpellsPaper.Hooks(protection, casts));
     paper = installed;
