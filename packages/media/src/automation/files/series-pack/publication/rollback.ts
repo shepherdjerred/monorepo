@@ -65,7 +65,8 @@ export async function rollbackPublishedSeriesPackV1(
   );
   let assertPhysicalActive = execution.assertActive;
   let restoredPaths:
-    Awaited<ReturnType<typeof captureSeriesPackRollbackPathsV1>> | undefined;
+    | Awaited<ReturnType<typeof captureSeriesPackRollbackPathsV1>>
+    | undefined;
   const guarded = {
     ...context,
     checkpoint: async (phase: string) => {

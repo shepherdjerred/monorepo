@@ -132,7 +132,9 @@ export type TakeDecision =
       readonly outcome: "taken";
       readonly transition: Transition;
       readonly reason:
-        "owned-by-other" | "dispatch-in-progress" | "not-eligible-yet";
+        | "owned-by-other"
+        | "dispatch-in-progress"
+        | "not-eligible-yet";
     };
 
 /** Why a `take` without `force` must yield, or null when it may proceed. */

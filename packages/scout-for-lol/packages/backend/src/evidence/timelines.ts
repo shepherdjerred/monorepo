@@ -28,7 +28,9 @@ import type { RiotSourceAbsence } from "#src/league/api/client/errors.ts";
 import * as Sentry from "@sentry/bun";
 
 export type TimelinePersistence =
-  "best_effort" | "required" | "required_if_available";
+  | "best_effort"
+  | "required"
+  | "required_if_available";
 type TimelineInput = {
   match: RawMatch;
   players: readonly PlayerConfigEntry[];

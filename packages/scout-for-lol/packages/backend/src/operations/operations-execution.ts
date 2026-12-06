@@ -56,7 +56,9 @@ import { settleProductAnnouncementBudget } from "#src/temporal/notification/prod
 
 /** What the target of an operations intent is, when it is missing. */
 export type OperationsTargetKind =
-  "notification-intent" | "match" | "recovery-batch";
+  | "notification-intent"
+  | "match"
+  | "recovery-batch";
 
 export type OperationsOutcome =
   | {

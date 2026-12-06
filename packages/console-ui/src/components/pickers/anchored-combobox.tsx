@@ -41,7 +41,8 @@ export type AnchoredComboboxMultipleProps = AnchoredBaseProps & {
 };
 
 export type AnchoredComboboxProps =
-  AnchoredComboboxSingleProps | AnchoredComboboxMultipleProps;
+  | AnchoredComboboxSingleProps
+  | AnchoredComboboxMultipleProps;
 
 /** The options 1–9 choose: plain options in list order. */
 function numberedValues(groups: readonly RowGroup[]): string[] {

@@ -7,7 +7,13 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 export type TemporalRuntimeRole =
-  "billing" | "control" | "home" | "reports" | "infra" | "repo" | "scout";
+  | "billing"
+  | "control"
+  | "home"
+  | "reports"
+  | "infra"
+  | "repo"
+  | "scout";
 
 export function temporalRuntimeEnv(
   serverServiceName: string,

@@ -233,7 +233,8 @@ export function ExploreCreationIntentCard(props: {
 function replayedCreationOutcome(
   kind: CreationIntentKind,
   status:
-    { state: "consumed" | "expired" | "pending"; result: unknown } | undefined,
+    | { state: "consumed" | "expired" | "pending"; result: unknown }
+    | undefined,
 ): CreationConfirmationOutcome | null {
   if (status?.state !== "consumed") return null;
   return classifyCreationIntentConfirmation(kind, {

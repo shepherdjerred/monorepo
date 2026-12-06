@@ -38,7 +38,8 @@ export type IncidentFilter = {
 };
 
 export type IncidentLookup =
-  { readonly number: number } | { readonly id: string };
+  | { readonly number: number }
+  | { readonly id: string };
 
 export class RevisionConflictError extends Error {
   override readonly name = "RevisionConflictError";

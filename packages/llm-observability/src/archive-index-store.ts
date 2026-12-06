@@ -296,7 +296,10 @@ export class LlmTraceArchiveStore {
 
     const distinctJsonValues = (
       column:
-        "services_json" | "call_sites_json" | "providers_json" | "models_json",
+        | "services_json"
+        | "call_sites_json"
+        | "providers_json"
+        | "models_json",
     ): string[] => {
       const sql = `
         SELECT DISTINCT j.value AS val

@@ -46,7 +46,8 @@ export type DataTableStateProps<T extends RowData> = {
   readonly groupBy?: DataTableGroupBy<T> | undefined;
   readonly selectedKeys?: readonly string[] | undefined;
   readonly onSelectionChange?:
-    ((keys: readonly string[], rows: readonly T[]) => void) | undefined;
+    | ((keys: readonly string[], rows: readonly T[]) => void)
+    | undefined;
   readonly virtualize?: boolean | { readonly maxHeight: number } | undefined;
   readonly currentRowKey?: string | undefined;
   readonly onCurrentRowChange?: ((key: string) => void) | undefined;

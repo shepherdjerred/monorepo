@@ -206,11 +206,13 @@ export type SeriesPackPublicationInputV1 = z.infer<
 >;
 export type SeriesPackPublicationBatchResultV1<
   Status extends "prepared" | "published" | "compensated" =
-    "prepared" | "published",
+    | "prepared"
+    | "published",
 > =
   | { status: Status; receiptId: string; nextBatchIndex: number | null }
   | { status: "blocked" | "obsolete"; reason: string };
 export type SeriesPackPublicationSealResultV1<
   Status extends "prepared" | "published" | "compensated" =
-    "prepared" | "published",
+    | "prepared"
+    | "published",
 > = { status: Status } | { status: "blocked" | "obsolete"; reason: string };

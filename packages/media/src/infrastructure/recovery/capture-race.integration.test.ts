@@ -93,7 +93,8 @@ test("actual capture upload waits for reviewed release commit and the later clai
   );
   const releasingResult = Promise.allSettled([releasing]);
   let uploading:
-    ReturnType<PrismaMigrationAdministration["upload"]> | undefined;
+    | ReturnType<PrismaMigrationAdministration["upload"]>
+    | undefined;
   try {
     await waiting(f.db, "%INSERT%RecoveryReleaseReceipt%", "relation");
     const request: MigrationRecord = {

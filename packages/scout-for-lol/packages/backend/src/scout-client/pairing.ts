@@ -199,7 +199,11 @@ export async function pairingForApproval(pairingId: string, now = new Date()) {
 }
 
 export type PairingApproval =
-  "approved" | "expired" | "already-approved" | "not-found" | "not-owner";
+  | "approved"
+  | "expired"
+  | "already-approved"
+  | "not-found"
+  | "not-owner";
 
 /**
  * Approve a pairing as a signed-in web user.

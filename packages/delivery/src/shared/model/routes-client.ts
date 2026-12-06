@@ -46,7 +46,8 @@ export type CreateDeploymentV2Request = z.input<
   typeof CreateDeploymentV2Schema
 >;
 export type CreateDeploymentRequest =
-  z.input<typeof CreateDeploymentSchema> | CreateDeploymentV2Request;
+  | z.input<typeof CreateDeploymentSchema>
+  | CreateDeploymentV2Request;
 export type CatalogDocumentRequest = z.input<typeof CatalogDocumentSchema>;
 export type MonitorObservationRequest = z.input<
   typeof MonitorObservationInputSchema

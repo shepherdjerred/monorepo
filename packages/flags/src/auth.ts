@@ -15,7 +15,8 @@ export type FlagsAuthConfig = {
   readonly machineToken: string | undefined;
   readonly operatorLogins: readonly string[];
   readonly trustedProxyAddresses:
-    readonly string[] | (() => Promise<readonly string[]>);
+    | readonly string[]
+    | (() => Promise<readonly string[]>);
   readonly publicOrigin: string;
 };
 

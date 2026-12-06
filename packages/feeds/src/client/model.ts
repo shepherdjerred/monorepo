@@ -249,7 +249,11 @@ export type UserFeedDraft = {
 };
 
 export type UserFeedField =
-  "url" | "title" | "category" | "htmlUrl" | "autoReadPattern";
+  | "url"
+  | "title"
+  | "category"
+  | "htmlUrl"
+  | "autoReadPattern";
 
 /** The fields that carry a validation message, in form order. */
 export const USER_FEED_FIELDS: readonly UserFeedField[] = [

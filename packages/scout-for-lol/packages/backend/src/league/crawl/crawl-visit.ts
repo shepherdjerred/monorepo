@@ -322,7 +322,9 @@ async function visitPlayer(
 }
 
 type MatchOutcome =
-  "skipped" | "stop" | { stored: StoredMatch; children: NewFrontierPlayer[] };
+  | "skipped"
+  | "stop"
+  | { stored: StoredMatch; children: NewFrontierPlayer[] };
 
 /** The reduced timeline for a sampled match, `null` when none exists, `undefined` to stop. */
 async function sampledTimeline(

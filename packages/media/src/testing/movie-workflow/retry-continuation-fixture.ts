@@ -28,7 +28,10 @@ import { createAcquiredMovieUpgradeFixture } from "./upgrade-fixture.ts";
 import { createManagedMovieFixture } from "./managed-fixture.ts";
 
 export type MovieContinuationPhase =
-  "prepared" | "intent" | "imported" | "plex";
+  | "prepared"
+  | "intent"
+  | "imported"
+  | "plex";
 type Options = {
   bytes?: Uint8Array;
   phase?: MovieContinuationPhase;

@@ -26,7 +26,14 @@ import { createPinch } from "./pinch.ts";
 
 /** What a press does: select and arrange, pan, or draw one kind of annotation. */
 export type Tool =
-  "select" | "hand" | "text" | "sticky" | "pen" | "box" | "line" | "arrow";
+  | "select"
+  | "hand"
+  | "text"
+  | "sticky"
+  | "pen"
+  | "box"
+  | "line"
+  | "arrow";
 
 /** True for the tools that draw. */
 export function isDrawTool(tool: Tool): boolean {

@@ -20,7 +20,9 @@ import type { GradeCheck, Trajectory } from "#evals/lib/types.ts";
 
 /** A journal as the grader found it: absent, unreadable, or its entries. */
 export type JournalRead =
-  { entries: BuildLogEntry[] } | { error: string } | null;
+  | { entries: BuildLogEntry[] }
+  | { error: string }
+  | null;
 
 /**
  * Reads the build's journal with the same parser the build commands use.

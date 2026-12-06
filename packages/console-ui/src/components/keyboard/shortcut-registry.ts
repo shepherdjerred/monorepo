@@ -38,7 +38,8 @@ export type Shortcut = {
    * (`G 1–9`); `false` leaves it to the line that does.
    */
   readonly sheet?:
-    false | { readonly keys: string; readonly description: string };
+    | false
+    | { readonly keys: string; readonly description: string };
 };
 
 export type ShortcutEvent = ShortcutKeyPress & {

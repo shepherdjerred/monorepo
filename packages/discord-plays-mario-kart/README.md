@@ -133,7 +133,7 @@ doubled on the 640×480 frame.
 ```toml
 [spaghettikart]
 install_dir = "packages/backend/assets/spaghettikart" # image default
-output_fps = 30                                       # 30 or 60 (interpolated)
+output_fps = 30 # 30 or 60 (interpolated)
 ```
 
 ### Building locally

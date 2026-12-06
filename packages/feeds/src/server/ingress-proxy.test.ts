@@ -19,7 +19,8 @@ function makeRunningPod(options: {
   readonly ip: string;
   readonly labels: Record<string, string>;
   readonly controller?:
-    { readonly name: string; readonly uid: string } | undefined;
+    | { readonly name: string; readonly uid: string }
+    | undefined;
 }) {
   return {
     metadata: {

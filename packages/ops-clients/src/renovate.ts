@@ -29,7 +29,12 @@ export const RENOVATE_UPDATE_STATES = [
 export type RenovateUpdateState = (typeof RENOVATE_UPDATE_STATES)[number];
 
 export type RenovateUpdateType =
-  "major" | "minor" | "patch" | "digest" | "pin" | "unknown";
+  | "major"
+  | "minor"
+  | "patch"
+  | "digest"
+  | "pin"
+  | "unknown";
 
 export type RenovateUpdate = {
   state: RenovateUpdateState;
@@ -75,7 +80,11 @@ const MARKER_LINE_PATTERN =
   /^\s*-\s*\[([ x])\]\s*<!--\s*([a-z-]+)=(\S+?)\s*-->(.*)$/iu;
 
 type SectionKind =
-  "other" | "open" | "ignored" | "edited-blocked" | "deprecations";
+  | "other"
+  | "open"
+  | "ignored"
+  | "edited-blocked"
+  | "deprecations";
 
 function emptyCounts(): Record<RenovateUpdateState, number> {
   return {

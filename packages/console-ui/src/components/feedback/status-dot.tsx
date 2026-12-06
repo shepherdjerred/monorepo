@@ -1,5 +1,8 @@
 export type ConnectionState =
-  "live" | "connecting" | "reconnecting" | "offline";
+  | "live"
+  | "connecting"
+  | "reconnecting"
+  | "offline";
 
 export type StatusDotProps = {
   readonly state: ConnectionState;

@@ -44,7 +44,10 @@ import { registry } from "#src/metrics/registry.ts";
 export const GATEWAY_HEARTBEAT_STALE_AFTER_MS = 3 * 60 * 1000;
 
 export type DiscordGatewayState =
-  "disabled" | "connecting" | "connected" | "disconnected";
+  | "disabled"
+  | "connecting"
+  | "connected"
+  | "disconnected";
 
 export type DiscordGatewayHealth = {
   readonly state: DiscordGatewayState;

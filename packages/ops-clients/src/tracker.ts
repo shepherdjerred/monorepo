@@ -33,7 +33,10 @@ export type TrackerOverview = {
 };
 
 export type TrackerForumKind =
-  "notice" | "discussion" | "question" | "decision";
+  | "notice"
+  | "discussion"
+  | "question"
+  | "decision";
 
 export type TrackerForumPost = {
   id: string;

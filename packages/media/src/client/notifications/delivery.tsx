@@ -22,7 +22,9 @@ import { NOTIFICATIONS_KEY } from "./use-notifications.ts";
 const cx = classNames(styles);
 
 type DeliveryCommand =
-  { kind: "read" } | { kind: "retry" } | { kind: "reconcile"; receipt: string };
+  | { kind: "read" }
+  | { kind: "retry" }
+  | { kind: "reconcile"; receipt: string };
 
 /**
  * A command on one delivery: mark its reminder read, send it again, or ask

@@ -741,8 +741,8 @@ WorldEdit, paste and console ops, each with explicit coordinates and a
   another world before saving evidence; run the build and render its expected
   result or canvas instead. Offline lint still reports skipped operations.
   Looks beyond the default sheet: `--mode
-value|normal|squint|relief|light`, `--views sheet,elevations,hero,pov,
-survey`, `--grid n` coordinate lines, `--floor y` and `--section z` cuts
+  value|normal|squint|relief|light`, `--views sheet,elevations,hero,pov,
+  survey`, `--grid n` coordinate lines, `--floor y` and `--section z` cuts
   (build-local, anchor-relative), `--crop front-door|centre|nw|…` close-ups,
   and `--compare <name>` (before, after, and a plan of changed columns
   against an earlier render of the same region, or of a region containing
@@ -805,12 +805,12 @@ survey`, `--grid n` coordinate lines, `--floor y` and `--section z` cuts
   line to `journal.jsonl` (compile, run, render, lint, critique, candidate,
   accept/reject, promote, resume) with the iteration it belongs to (one per
   render). `note <dir> "<text>"` records an observation; `log <dir>
-[--tail n]` prints the journal; `resume <dir>` assembles what a fresh
+  [--tail n]` prints the journal; `resume <dir>` assembles what a fresh
   context needs — the brief, `notes.md` (shown as observations, not
   instructions), the journal verbatim, the live state and the clock — and
   deliberately sets no next steps.
 - **Critique** (`critique <dir> [--render name] [--rubric micro|map]
-[--stage visual|code|both] [--model id]`) renders the judge sheet of a
+  [--stage visual|code|both] [--model id]`) renders the judge sheet of a
   saved render, has a vision model score it blind 0–5 per rubric axis with
   up to five notes, then (with `build.ts`) a second call reviews the
   program against those scores and lint and returns up to five ranked
@@ -827,10 +827,10 @@ survey`, `--grid n` coordinate lines, `--floor y` and `--section z` cuts
   during model calls rejects the stale critique, preserves the newer render and
   retains the completed pending result; critique the current render again.
   Without a model credential, `--scores "axis=n,…,aesthetic=n"
-[--note "…"]` records scores given by eye under the model name `by-eye`
+  [--note "…"]` records scores given by eye under the model name `by-eye`
   (visual stage only), so the journal still shows the critique.
 - **Candidates** (`candidate <dir> save --name n [--force] | ls | show n |
-pick n | knockout [--among a,b] [--rubric] [--model]`) keep versions of
+  pick n | knockout [--among a,b] [--rubric] [--model]`) keep versions of
   the program and op log, compiled offline, under `candidates/<n>/` (a log
   with ops the offline compiler cannot apply, such as WorldEdit commands
   other than `//set air`, cannot be saved: the candidate would not be the
@@ -939,7 +939,7 @@ pick n | knockout [--among a,b] [--rubric] [--model]`) keep versions of
   one needs `--force`).
 - **Components** (`component ls|search|show|render|propose`) browse the shared
   helpers programs import and harvest new ones: `propose <dir> <file> --name
-n --description d` copies a self-contained build helper into
+  n --description d` copies a self-contained build helper into
   `packages/mc-build/components/<name>/`, writes `meta.json`, derives a demo
   from the build program, renders `demo.png` and prints the review checklist
   (it refuses to overwrite).

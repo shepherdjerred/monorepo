@@ -108,7 +108,9 @@ export type CiImageCandidate = {
 };
 
 export type CiImageRuntimePromotionOutcome =
-  "content-unchanged" | "pin-unresolvable-bumped" | "bumped";
+  | "content-unchanged"
+  | "pin-unresolvable-bumped"
+  | "bumped";
 
 export type RuntimeFingerprintReader = (
   image: string,
@@ -340,7 +342,9 @@ export function newestPinState(
 }
 
 export type LocalPromotionDecision =
-  "no-digest-change" | "older-than-pin" | "promote";
+  | "no-digest-change"
+  | "older-than-pin"
+  | "promote";
 
 /**
  * Compares a candidate with the committed pin. An image with no pin yet always

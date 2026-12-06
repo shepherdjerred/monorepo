@@ -2,7 +2,8 @@ import { authenticate } from "@shepherdjerred/flags/auth.ts";
 import { createTrustedTailscaleProxyAddresses } from "@shepherdjerred/flags/ingress-proxy.ts";
 
 export type OperatorVerification =
-  { login: string } | { status: 401 | 403 | 503; error: string };
+  | { login: string }
+  | { status: 401 | 403 | 503; error: string };
 
 export type OperatorVerifier = (
   request: Request,

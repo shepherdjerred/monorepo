@@ -25,7 +25,12 @@ import { LOADOUT_NAME_DEPENDENCIES } from "#src/reports/duckdb/loadout-sql.ts";
  */
 
 export type SqlTypeClass =
-  "numeric" | "boolean" | "text" | "timestamp" | "date" | "interval";
+  | "numeric"
+  | "boolean"
+  | "text"
+  | "timestamp"
+  | "date"
+  | "interval";
 
 export type ColumnBinding = {
   /** SQL over bare source-column names (valid in union branches and facts). */

@@ -55,7 +55,8 @@ export type MatchParticipant = {
   loadout?: MatchLoadout | undefined;
   augments?: { id: number; name: string | null }[] | undefined;
   scoutAliases?:
-    { playerId: number; alias: string; guildName: string }[] | undefined;
+    | { playerId: number; alias: string; guildName: string }[]
+    | undefined;
 };
 
 export type MatchTeam = {

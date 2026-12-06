@@ -16,7 +16,9 @@ export type ConsoleMachine = {
 };
 
 export type ConsoleIdentity =
-  { readonly kind: "anonymous" } | ConsoleViewer | ConsoleMachine;
+  | { readonly kind: "anonymous" }
+  | ConsoleViewer
+  | ConsoleMachine;
 
 export const ANONYMOUS: ConsoleIdentity = { kind: "anonymous" };
 
@@ -69,7 +71,8 @@ export async function resolveIdentity(
  * verify their ingress proxy Pods through the Kubernetes API).
  */
 export type TrustedProxies =
-  readonly string[] | (() => Promise<readonly string[]>);
+  | readonly string[]
+  | (() => Promise<readonly string[]>);
 
 /** The in-Pod Tailscale sidecar, which proxies from loopback (Go link). */
 export const LOOPBACK_PROXIES: readonly string[] = ["127.0.0.1", "::1"];

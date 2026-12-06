@@ -5,7 +5,9 @@ export type RateLimitDecision =
   | {
       readonly allowed: false;
       readonly reason:
-        "ip_rate_limited" | "global_rate_limited" | "daily_quota_exceeded";
+        | "ip_rate_limited"
+        | "global_rate_limited"
+        | "daily_quota_exceeded";
       readonly retryAfterSeconds: number;
     };
 

@@ -17,7 +17,11 @@ const ENTRY_BATCH = 200;
 const COPY_TRANSACTION = { maxWait: 60_000, timeout: 30 * 60_000 } as const;
 
 export type FeedsTable =
-  "meta" | "categories" | "feeds" | "entries" | "reader_sessions";
+  | "meta"
+  | "categories"
+  | "feeds"
+  | "entries"
+  | "reader_sessions";
 
 export const FEEDS_TABLES: readonly FeedsTable[] = [
   "meta",

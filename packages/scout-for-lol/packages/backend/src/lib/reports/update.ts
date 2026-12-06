@@ -176,7 +176,9 @@ export async function setReportEnabledInTransaction(
 }
 
 export type DeleteReportResult =
-  { kind: "deleted" } | { kind: "not_found" } | { kind: "system_managed" };
+  | { kind: "deleted" }
+  | { kind: "not_found" }
+  | { kind: "system_managed" };
 
 /** Stage deleting a report and its schedule inside `tx`. */
 export async function deleteReportInTransaction(

@@ -51,7 +51,8 @@ export class NotificationDeliveryCommands extends MediaCommandBase {
       personalDiscordAvailable?: (() => Promise<boolean>) | undefined;
       movieAccess?: (() => Promise<MovieChoiceAccess>) | undefined;
       plexAccess?:
-        ((sectionType: "movie" | "show") => Promise<PlexAccess>) | undefined;
+        | ((sectionType: "movie" | "show") => Promise<PlexAccess>)
+        | undefined;
     } = {},
   ) {
     super(deliveryDatabase, { keepDays: 30 });

@@ -101,7 +101,11 @@ function currentCycleProgress(input: InterestFacts) {
  * an available backlog cannot hide unaired, missing or caption-pending content. */
 export function usableInterestBacklog(
   states: readonly (
-    "unknown" | "unavailable" | "watched" | "unwatched" | "subtitles_pending"
+    | "unknown"
+    | "unavailable"
+    | "watched"
+    | "unwatched"
+    | "subtitles_pending"
   )[],
 ) {
   return (

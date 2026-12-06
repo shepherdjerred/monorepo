@@ -94,7 +94,8 @@ async function salvageAmbiguousExploreRun(input: {
 }
 
 type MonitoredPromise<T> =
-  { status: "completed"; value: T } | { status: "failed"; error: unknown };
+  | { status: "completed"; value: T }
+  | { status: "failed"; error: unknown };
 
 async function monitorPromise<T>(
   promise: Promise<T>,

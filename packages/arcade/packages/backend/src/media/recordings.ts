@@ -27,7 +27,11 @@ const storageBytes = new Gauge({
 });
 
 type Result =
-  "complete" | "backpressure" | "storage_limit" | "io_error" | "interrupted";
+  | "complete"
+  | "backpressure"
+  | "storage_limit"
+  | "io_error"
+  | "interrupted";
 type SavedRun = { name: string; bytes: number; endedAt: number };
 type RecordingRun = {
   name: string;

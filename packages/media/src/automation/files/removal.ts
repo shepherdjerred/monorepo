@@ -47,7 +47,8 @@ import {
 } from "#infrastructure/plex-binding/quarantine-commit.ts";
 
 type RemovalOptions =
-  boolean | { purge: boolean; budget: PublicationAuthorityReadBudget };
+  | boolean
+  | { purge: boolean; budget: PublicationAuthorityReadBudget };
 function removalOptions(context: FileContext, options: RemovalOptions) {
   return typeof options === "boolean"
     ? {

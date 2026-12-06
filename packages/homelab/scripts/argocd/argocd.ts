@@ -3010,7 +3010,8 @@ function terminationRejectionSuffix(rejection: string | undefined): string {
 }
 
 type TerminationRequest =
-  { readonly ok: true } | { readonly detail: string; readonly ok: false };
+  | { readonly ok: true }
+  | { readonly detail: string; readonly ok: false };
 
 async function requestOperationTermination(
   appName: string,

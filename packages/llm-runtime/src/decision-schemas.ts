@@ -51,7 +51,9 @@ export const DecisionImageBlockSchema: z.ZodType<DecisionImageBlock> =
   DecisionImageBlockObjectSchema;
 
 export type DecisionInputBlock =
-  DecisionTextBlock | DecisionJsonBlock | DecisionImageBlock;
+  | DecisionTextBlock
+  | DecisionJsonBlock
+  | DecisionImageBlock;
 export const DecisionInputBlockSchema: z.ZodType<DecisionInputBlock> =
   z.discriminatedUnion("type", [
     DecisionTextBlockObjectSchema,
@@ -79,7 +81,9 @@ export const DecisionConversationItemSchema: z.ZodType<DecisionConversationItem>
   });
 
 export type DecisionInput =
-  string | readonly DecisionInputBlock[] | readonly DecisionConversationItem[];
+  | string
+  | readonly DecisionInputBlock[]
+  | readonly DecisionConversationItem[];
 export const DecisionInputSchema: z.ZodType<DecisionInput> = z.union([
   z.string(),
   z.array(DecisionInputBlockSchema).min(1).readonly(),
@@ -155,7 +159,9 @@ export const ScoreQuestionSchema: z.ZodType<ScoreQuestion> =
   ScoreQuestionObjectSchema;
 
 export type DecisionQuestion =
-  PredicateQuestion | ChoiceQuestion | ScoreQuestion;
+  | PredicateQuestion
+  | ChoiceQuestion
+  | ScoreQuestion;
 export const DecisionQuestionSchema: z.ZodType<DecisionQuestion> =
   z.discriminatedUnion("type", [
     PredicateQuestionObjectSchema,
@@ -314,7 +320,10 @@ export const DecisionAnswerSchema = z.discriminatedUnion("type", [
   RefusalAnswerSchema,
 ]);
 export type DecisionAnswer =
-  PredicateAnswer | ChoiceAnswer | ScoreAnswer | RefusalAnswer;
+  | PredicateAnswer
+  | ChoiceAnswer
+  | ScoreAnswer
+  | RefusalAnswer;
 
 export const DecisionWireUsageSchema = z
   .object({

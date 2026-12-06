@@ -5,7 +5,12 @@ import { requesterAccessRefresher } from "#infrastructure/requester-access/refre
 import { createMovieNetworkFacetV4 } from "#automation/movie-editions/activities.ts";
 
 type AccessMode =
-  "allowed" | "revoked" | "mismatch" | "restricted" | "expired" | "unavailable";
+  | "allowed"
+  | "revoked"
+  | "mismatch"
+  | "restricted"
+  | "expired"
+  | "unavailable";
 
 /** Real movie consent and registered-device resolver; only Plex's HTTP responses are synthetic. */
 export async function movieRequesterAccessFixture(

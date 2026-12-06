@@ -74,7 +74,8 @@ const MERMAID_ENTRY = new URL("../viewer/mermaid-viewer.ts", import.meta.url)
  */
 export function createViewerAssets(): ViewerAssets {
   let built:
-    Promise<{ entry: string; files: Map<string, StaticAsset> }> | undefined;
+    | Promise<{ entry: string; files: Map<string, StaticAsset> }>
+    | undefined;
 
   async function build() {
     const result = await Bun.build({

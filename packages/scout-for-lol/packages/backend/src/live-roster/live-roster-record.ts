@@ -146,7 +146,9 @@ export function buildLiveRosterParticipants(input: {
 }
 
 export type LiveRosterRecordOutcome =
-  "recorded" | "already-recorded" | "skipped";
+  | "recorded"
+  | "already-recorded"
+  | "skipped";
 
 /**
  * Write the roster row for a game the prematch path just captured.

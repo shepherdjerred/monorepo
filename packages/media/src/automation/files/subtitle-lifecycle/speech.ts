@@ -75,7 +75,8 @@ export async function prepareSubtitleSpeechV1(
   const budget =
     context.movieManagement?.budget ?? new PublicationAuthorityReadBudget();
   let movieFreshness:
-    Awaited<ReturnType<typeof authorizeMovieSubtitleSpeechV4>> | undefined;
+    | Awaited<ReturnType<typeof authorizeMovieSubtitleSpeechV4>>
+    | undefined;
   if (movie !== null) budget.consume(3 + asset.coverage.length);
   const authorize = async () => {
     execution.assertActive();

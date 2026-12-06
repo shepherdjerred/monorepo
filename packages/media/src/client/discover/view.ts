@@ -58,7 +58,8 @@ export function feedFromSlug(slug: string | undefined): CatalogFeed | null {
 
 /** What a list of catalog titles is a list of. */
 export type CatalogSource =
-  { kind: "search"; query: string } | { kind: "feed"; feed: CatalogFeed };
+  | { kind: "search"; query: string }
+  | { kind: "feed"; feed: CatalogFeed };
 
 /** The API read for one page of a search or a feed. */
 export function catalogReadPath(source: CatalogSource, page: number): string {

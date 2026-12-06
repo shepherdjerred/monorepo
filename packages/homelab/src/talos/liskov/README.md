@@ -129,7 +129,7 @@ committed).
    declared in `src/cdk8s/src/resources/woodpecker/caches.ts`; inspect their
    node binding before running consumers.
 8. **Confirm**: builds run on liskov (`kubectl get pods -n woodpecker-ci
--o wide`), oversized workloads wait for Kueue admission, and the
+   -o wide`), oversized workloads wait for Kueue admission, and the
    `kueue-system` application is Healthy. Confirm `buildkitd-cache-liskov` is
    bound on liskov and buildkitd is Ready. Grafana node dashboards show both
    nodes, with smartctl/nvme/zfs collector pods present on liskov.

@@ -69,7 +69,12 @@ async function fixture() {
   const commands = new RequestInterestCommands(db, { keepDays: 30 });
   const input = (
     action:
-      "continue" | "finished" | "drop" | "keep" | "temporary" | "notice_viewed",
+      | "continue"
+      | "finished"
+      | "drop"
+      | "keep"
+      | "temporary"
+      | "notice_viewed",
   ) => ({
     schemaVersion: 1 as const,
     requestId: request.id,

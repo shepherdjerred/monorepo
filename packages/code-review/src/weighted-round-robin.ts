@@ -24,7 +24,9 @@ export type WeightedSelectionOutcome =
   | {
       readonly kind: "exhausted";
       readonly reason:
-        "all-blocked" | "all-skipped" | "no-configured-providers";
+        | "all-blocked"
+        | "all-skipped"
+        | "no-configured-providers";
     };
 
 export const EMPTY_SMOOTH_WEIGHTED_STATE: SmoothWeightedState = {

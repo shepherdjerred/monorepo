@@ -29,7 +29,8 @@ export type PaletteSections<Context> = readonly CommandPaletteSection<
  * that returns sections already filtered (e.g. a date parsed from it).
  */
 export type PaletteSource<Context> =
-  PaletteSections<Context> | ((query: string) => PaletteSections<Context>);
+  | PaletteSections<Context>
+  | ((query: string) => PaletteSections<Context>);
 
 /** Loads sections for what is typed; abort `signal` when a newer query wins. */
 export type PaletteLoader<Context> = (

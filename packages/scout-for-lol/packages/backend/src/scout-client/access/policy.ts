@@ -7,7 +7,8 @@ import { prisma } from "#src/database/index.ts";
 
 /** The two feature flags that gate the Scout Client. */
 export type ScoutClientFlag =
-  "scout_client_ingestion" | "scout_client_result_recovery";
+  | "scout_client_ingestion"
+  | "scout_client_result_recovery";
 
 /**
  * The rollout's first audience: the owner's account and the owner's server.
