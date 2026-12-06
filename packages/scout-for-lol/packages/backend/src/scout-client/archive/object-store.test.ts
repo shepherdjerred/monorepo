@@ -8,12 +8,15 @@ test.each([false, true])(
   async (initialUncertain) => {
     let stored: Uint8Array | undefined;
     let writes = 0;
+    let putAttempts = 0;
+    let verifyGets = 0;
     let conditional: string | null = null;
     let uncertain = initialUncertain;
     const server = Bun.serve({
       port: 0,
       async fetch(request) {
         if (request.method === "PUT") {
+          putAttempts += 1;
           conditional = request.headers.get("If-None-Match");
           if (stored !== undefined)
             return new Response(
@@ -34,6 +37,7 @@ test.each([false, true])(
             },
           });
         }
+        verifyGets += 1;
         return stored === undefined
           ? new Response(null, { status: 404 })
           : new Response(stored, {
@@ -59,11 +63,11 @@ test.each([false, true])(
       digest: computeSha256Digest(bytes),
     };
     try {
-      if (initialUncertain)
-        await expect(
-          putRawObservation(client, "fixture", object),
-        ).rejects.toThrow();
+      // An uncertain 500 after write is retried internally, hits 412, verifies
+      // the stored SHA-256 via GET, and succeeds idempotently on the first call.
       await putRawObservation(client, "fixture", object);
+      expect(putAttempts).toBe(initialUncertain ? 2 : 1);
+      expect(verifyGets).toBe(initialUncertain ? 1 : 0);
       await putRawObservation(client, "fixture", object);
       expect(writes).toBe(1);
       expect(conditional).toBe("*");

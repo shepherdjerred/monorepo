@@ -137,19 +137,15 @@ function parseReplayMetadata(
   };
 }
 
-/**
- * Refuse the replay when nothing can vouch for the game it claims to be.
- *
- * Deliberately a 409 rather than a 400: evidence that has not arrived is not
- * evidence that never will. Riot may still archive the match, or another of
- * this owner's clients may still report it.
- */
+/** Refuse when aborted (400) or when no evidence has arrived yet (409, retryable). */
 async function requireReplayProvenance(
   metadata: ReplayMetadata,
   device: AuthenticatedScoutClient,
 ): Promise<QualifiedReplayProvenance> {
-  const provenance = await resolveReplayProvenance(metadata, device);
-  if (provenance !== null) return provenance;
+  const resolution = await resolveReplayProvenance(metadata, device);
+  if (resolution.kind === "provenance") return resolution.provenance;
+  if (resolution.kind === "aborted")
+    throw new ReplayUploadError(resolution.reason, 400);
   throw new ReplayUploadError(
     "Replay has no match evidence yet: neither this account's clients nor Riot have reported the game",
     409,

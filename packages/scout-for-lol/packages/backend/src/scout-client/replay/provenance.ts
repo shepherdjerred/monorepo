@@ -6,6 +6,14 @@ import type {
   ReplayProvenance,
 } from "./container.ts";
 
+export const ABORTED_GAME_REPLAY_REASON =
+  "Aborted games do not produce complete replay metadata";
+
+export type ReplayProvenanceOutcome =
+  | { readonly kind: "provenance"; readonly provenance: ReplayProvenance }
+  | { readonly kind: "aborted"; readonly reason: string }
+  | { readonly kind: "none" };
+
 const GameIdSchema = z.string().regex(/^\d{1,32}$/);
 const MatchStatsSchema = z.looseObject({
   kills: z.number().int().nonnegative(),
@@ -39,6 +47,7 @@ const MatchIdentitySchema = z.looseObject({
 });
 const MatchHistoryEvidenceSchema = z.looseObject({
   platformId: z.string().optional(),
+  endOfGameResult: z.string().optional(),
   gameId: z
     .union([z.number().int().positive(), GameIdSchema])
     .transform(String),
@@ -50,10 +59,45 @@ const MatchHistoryEvidenceSchema = z.looseObject({
   participantIdentities: z.array(MatchIdentitySchema).min(1).max(20),
   participants: z.array(MatchParticipantSchema).min(1).max(20),
 });
+const AbortedMatchHistorySchema = z.looseObject({
+  platformId: z.string().optional(),
+  endOfGameResult: z.string(),
+  gameId: z
+    .union([z.number().int().positive(), GameIdSchema])
+    .transform(String),
+});
 const PostGamePayloadSchema = z.looseObject({ data: z.unknown() });
 const PostGameBundleSchema = z.looseObject({
   matchHistory: MatchHistoryEvidenceSchema,
 });
+const AbortedPostGameBundleSchema = z.looseObject({
+  matchHistory: AbortedMatchHistorySchema,
+});
+
+function isAbortedEndOfGameResult(
+  endOfGameResult: string | undefined,
+): boolean {
+  return endOfGameResult !== undefined && endOfGameResult !== "GameComplete";
+}
+
+function matchesRequestedIdentity(
+  match: { readonly gameId: string; readonly platformId?: string | undefined },
+  evidence: Pick<
+    ObservedReplayEvidence,
+    "requestedGameId" | "requestedPlatformId"
+  >,
+): boolean {
+  if (match.gameId !== evidence.requestedGameId) return false;
+  if (
+    match.platformId !== undefined &&
+    evidence.requestedPlatformId !== undefined &&
+    match.platformId.toUpperCase() !==
+      evidence.requestedPlatformId.toUpperCase()
+  ) {
+    return false;
+  }
+  return true;
+}
 
 function participantFingerprint(
   match: z.infer<typeof MatchHistoryEvidenceSchema>,
@@ -113,42 +157,50 @@ function participantFingerprint(
 export function replayProvenanceFromMatch(
   match: RawMatch,
   uploaderPuuids: readonly string[],
-): ReplayProvenance | null {
+): ReplayProvenanceOutcome {
   const owned = new Set(uploaderPuuids);
   const participant = match.info.participants.find(
     (candidate) => candidate.puuid !== null && owned.has(candidate.puuid),
   );
   const localPuuid = participant?.puuid ?? null;
-  if (participant === undefined || localPuuid === null) return null;
+  if (participant === undefined || localPuuid === null) {
+    return { kind: "none" };
+  }
+  if (isAbortedEndOfGameResult(match.info.endOfGameResult)) {
+    return { kind: "aborted", reason: ABORTED_GAME_REPLAY_REASON };
+  }
   return {
-    localPuuid,
-    leaguePatch: match.info.gameVersion,
-    gameDurationSeconds: match.info.gameDuration,
-    participant: {
-      puuid: LeaguePuuidSchema.parse(localPuuid),
-      teamId: participant.teamId,
-      kills: participant.kills,
-      deaths: participant.deaths,
-      assists: participant.assists,
-      goldEarned: participant.goldEarned,
-      goldSpent: participant.goldSpent,
-      totalDamageDealtToChampions: participant.totalDamageDealtToChampions,
-      totalMinionsKilled: participant.totalMinionsKilled,
-      visionScore: participant.visionScore,
-      wardsPlaced: participant.wardsPlaced,
-      wardsKilled: participant.wardsKilled,
-      championLevel: participant.champLevel,
-      // Riot answers with a boolean where the replay container spells it out.
-      win: participant.win ? "Win" : "Fail",
-      items: [
-        participant.item0,
-        participant.item1,
-        participant.item2,
-        participant.item3,
-        participant.item4,
-        participant.item5,
-        participant.item6,
-      ],
+    kind: "provenance",
+    provenance: {
+      localPuuid,
+      leaguePatch: match.info.gameVersion,
+      gameDurationSeconds: match.info.gameDuration,
+      participant: {
+        puuid: LeaguePuuidSchema.parse(localPuuid),
+        teamId: participant.teamId,
+        kills: participant.kills,
+        deaths: participant.deaths,
+        assists: participant.assists,
+        goldEarned: participant.goldEarned,
+        goldSpent: participant.goldSpent,
+        totalDamageDealtToChampions: participant.totalDamageDealtToChampions,
+        totalMinionsKilled: participant.totalMinionsKilled,
+        visionScore: participant.visionScore,
+        wardsPlaced: participant.wardsPlaced,
+        wardsKilled: participant.wardsKilled,
+        championLevel: participant.champLevel,
+        // Riot answers with a boolean where the replay container spells it out.
+        win: participant.win ? "Win" : "Fail",
+        items: [
+          participant.item0,
+          participant.item1,
+          participant.item2,
+          participant.item3,
+          participant.item4,
+          participant.item5,
+          participant.item6,
+        ],
+      },
     },
   };
 }
@@ -161,12 +213,30 @@ type ObservedReplayEvidence = {
   readonly requestedPlatformId?: string;
 };
 
+function parseAbortedMatchHistory(
+  data: unknown,
+  evidence: ObservedReplayEvidence,
+): ReplayProvenanceOutcome {
+  const abortedDirect = AbortedMatchHistorySchema.safeParse(data);
+  const abortedBundle = AbortedPostGameBundleSchema.safeParse(data);
+  const abortedMatch = abortedDirect.success
+    ? abortedDirect.data
+    : abortedBundle.success
+      ? abortedBundle.data.matchHistory
+      : null;
+  return abortedMatch !== null &&
+    matchesRequestedIdentity(abortedMatch, evidence) &&
+    isAbortedEndOfGameResult(abortedMatch.endOfGameResult)
+    ? { kind: "aborted", reason: ABORTED_GAME_REPLAY_REASON }
+    : { kind: "none" };
+}
+
 /** Bind one requested game to its observer's exact post-game stat fingerprint. */
 export function parseObservedReplayProvenance(
   evidence: ObservedReplayEvidence,
-): ReplayProvenance | null {
+): ReplayProvenanceOutcome {
   const envelope = PostGamePayloadSchema.safeParse(evidence.payload);
-  if (!envelope.success) return null;
+  if (!envelope.success) return { kind: "none" };
   const direct = MatchHistoryEvidenceSchema.safeParse(envelope.data.data);
   const bundle = PostGameBundleSchema.safeParse(envelope.data.data);
   const matchHistory = direct.success
@@ -174,20 +244,25 @@ export function parseObservedReplayProvenance(
     : bundle.success
       ? bundle.data.matchHistory
       : null;
-  if (matchHistory?.gameId !== evidence.requestedGameId) return null;
-  if (
-    matchHistory.platformId !== undefined &&
-    evidence.requestedPlatformId !== undefined &&
-    matchHistory.platformId.toUpperCase() !==
-      evidence.requestedPlatformId.toUpperCase()
-  )
-    return null;
+  if (matchHistory === null) {
+    return parseAbortedMatchHistory(envelope.data.data, evidence);
+  }
+  if (!matchesRequestedIdentity(matchHistory, evidence)) {
+    return { kind: "none" };
+  }
+  if (isAbortedEndOfGameResult(matchHistory.endOfGameResult)) {
+    return { kind: "aborted", reason: ABORTED_GAME_REPLAY_REASON };
+  }
   const participant = participantFingerprint(matchHistory, evidence.localPuuid);
-  if (participant === null) return null;
-  return {
-    localPuuid: evidence.localPuuid,
-    leaguePatch: evidence.leaguePatch,
-    gameDurationSeconds: matchHistory.gameDuration,
-    participant,
-  };
+  return participant === null
+    ? { kind: "none" }
+    : {
+        kind: "provenance",
+        provenance: {
+          localPuuid: evidence.localPuuid,
+          leaguePatch: evidence.leaguePatch,
+          gameDurationSeconds: matchHistory.gameDuration,
+          participant,
+        },
+      };
 }

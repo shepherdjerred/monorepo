@@ -91,11 +91,14 @@ export async function decideReplayOffer(
     };
   }
 
-  const provenance = await resolveReplayProvenance(
+  const resolution = await resolveReplayProvenance(
     { gameId, platformId: offer.platformId ?? null },
     device,
   );
-  if (provenance === null) {
+  if (resolution.kind === "aborted") {
+    return { decision: "never", reason: resolution.reason };
+  }
+  if (resolution.kind === "pending") {
     // Deliberately not "never": Riot may yet archive the match, and another of
     // this owner's clients may yet report it. A deferral remains retryable.
     return {

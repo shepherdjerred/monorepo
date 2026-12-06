@@ -1,5 +1,4 @@
-import { describe, expect, test, afterAll, beforeEach } from "vitest";
-import { getAccountsWithState } from "#src/database/player-accounts.ts";
+import { describe, expect, test, afterAll, beforeEach, vi } from "vitest";
 import {
   testGuildId,
   testAccountId,
@@ -8,6 +7,22 @@ import {
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import type { DiscordGuildId } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+
+const sentryMocks = vi.hoisted(() => ({
+  captureException: vi.fn(),
+}));
+vi.mock("@sentry/bun", async (original) => ({
+  ...(await original()),
+  captureException: sentryMocks.captureException,
+}));
+
+const { getAccountsWithState } =
+  await import("#src/database/player-accounts.ts");
+const { getLastProcessedMatch } =
+  await import("#src/database/account-cursors.ts");
+const { getChannelsSubscribedToPlayers } =
+  await import("#src/database/subscribed-channels.ts");
+const { isTransientDatabaseError } = await import("#src/database/index.ts");
 
 const { prisma } = createTestDatabase("accounts-with-state-test");
 
@@ -45,6 +60,7 @@ async function seedPlayerWithAccount(
 }
 
 beforeEach(async () => {
+  sentryMocks.captureException.mockClear();
   await prisma.account.deleteMany();
   await prisma.player.deleteMany();
 });
@@ -76,5 +92,74 @@ describe("getAccountsWithState - guild membership filter", () => {
 
     const accounts = await getAccountsWithState(prisma, new Set([guildB]));
     expect(accounts).toHaveLength(0);
+  });
+
+  test("rethrows transient DNS errors without prematurely reporting to Sentry", async () => {
+    const dnsError = Object.assign(
+      new Error("getaddrinfo EAI_AGAIN scout-beta-postgresql"),
+      { code: "EAI_AGAIN" },
+    );
+    const spy = vi
+      .spyOn(prisma.player, "findMany")
+      .mockRejectedValueOnce(dnsError);
+    try {
+      await expect(getAccountsWithState(prisma)).rejects.toBe(dnsError);
+      expect(sentryMocks.captureException).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test("sibling database helpers skip Sentry on transient DB/DNS connectivity errors", async () => {
+    const dnsError = Object.assign(
+      new Error("getaddrinfo EAI_AGAIN scout-beta-postgresql"),
+      { code: "EAI_AGAIN" },
+    );
+    const findFirstSpy = vi
+      .spyOn(prisma.account, "findFirst")
+      .mockRejectedValueOnce(dnsError);
+    const findManySpy = vi
+      .spyOn(prisma.account, "findMany")
+      .mockRejectedValueOnce(dnsError);
+    try {
+      await expect(
+        getLastProcessedMatch(testPuuid("dns-blip"), prisma),
+      ).rejects.toBe(dnsError);
+      await expect(
+        getChannelsSubscribedToPlayers([testPuuid("dns-blip")], prisma),
+      ).rejects.toBe(dnsError);
+      expect(sentryMocks.captureException).not.toHaveBeenCalled();
+
+      const bugError = new Error("Unexpected schema mismatch");
+      findFirstSpy.mockRejectedValueOnce(bugError);
+      await expect(
+        getLastProcessedMatch(testPuuid("non-transient"), prisma),
+      ).rejects.toBe(bugError);
+      expect(sentryMocks.captureException).toHaveBeenCalledOnce();
+    } finally {
+      findFirstSpy.mockRestore();
+      findManySpy.mockRestore();
+    }
+  });
+
+  test("isTransientDatabaseError classifies DNS and Prisma connectivity codes", () => {
+    expect(
+      isTransientDatabaseError(
+        Object.assign(new Error("dns retry"), { code: "EAI_AGAIN" }),
+      ),
+    ).toBe(true);
+    expect(
+      isTransientDatabaseError(
+        Object.assign(new Error("host not found"), { code: "ENOTFOUND" }),
+      ),
+    ).toBe(true);
+    expect(
+      isTransientDatabaseError(
+        new Error("wrapped", {
+          cause: Object.assign(new Error("cannot reach db"), { code: "P1001" }),
+        }),
+      ),
+    ).toBe(true);
+    expect(isTransientDatabaseError(new Error("syntax error"))).toBe(false);
   });
 });

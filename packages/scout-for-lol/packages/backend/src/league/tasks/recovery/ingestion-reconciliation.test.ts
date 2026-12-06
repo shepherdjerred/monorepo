@@ -8,14 +8,33 @@ const mocks = vi.hoisted(() => ({
   setBackfilledThroughAt: vi.fn(),
   backfillMatchesToS3: vi.fn(),
   rawArchive: vi.fn(() => Promise.resolve(0)),
+  rawRiotArchive: vi.fn(() => Promise.resolve(0)),
+  drainAliasAttempts: vi.fn(() => Promise.resolve(0)),
   clientEvidence: vi.fn(() => Promise.resolve(0)),
+  reconcileMatchHistory: vi.fn(() => Promise.resolve(0)),
+  captureException: vi.fn(),
+  captureMessage: vi.fn(),
 }));
 
+vi.mock("@sentry/bun", () => ({
+  captureException: mocks.captureException,
+  captureMessage: mocks.captureMessage,
+}));
 vi.mock("#src/scout-client/archive/reconciliation.ts", () => ({
   reconcileRawClientObservations: mocks.rawArchive,
 }));
+vi.mock("#src/evidence/raw-riot.ts", async (original) => ({
+  ...(await original()),
+  reconcileRawRiotPayloads: mocks.rawRiotArchive,
+}));
+vi.mock("#src/scout-client/alias-attempts/identity-alias-attempts.ts", () => ({
+  drainAliasAttempts: mocks.drainAliasAttempts,
+}));
 vi.mock("#src/scout-client/reconciliation.ts", () => ({
   reconcileAcceptedClientEvidence: mocks.clientEvidence,
+}));
+vi.mock("#src/temporal/match/history-recovery.ts", () => ({
+  reconcileMatchHistory: mocks.reconcileMatchHistory,
 }));
 
 vi.mock("#src/league/tasks/recovery/app-state.ts", () => ({
@@ -37,6 +56,7 @@ import {
   runIngestionReconciliation,
 } from "#src/league/tasks/recovery/ingestion-reconciliation.ts";
 import { ingestionReconciliationSkipsTotal } from "#src/metrics/recovery.ts";
+import { PendingArchiveError } from "#src/storage/raw-json.ts";
 
 async function skipCount(reason: string): Promise<number> {
   const metric = await ingestionReconciliationSkipsTotal.get();
@@ -67,20 +87,31 @@ function hangNextRun() {
   };
 }
 
+function resetAllMocks(): void {
+  mocks.getLastSuccessfulPollAt.mockReset();
+  mocks.getReconciliationCompletedAt.mockReset();
+  mocks.setReconciliationCompletedAt.mockReset();
+  mocks.getBackfilledThroughAt.mockReset();
+  mocks.setBackfilledThroughAt.mockReset();
+  mocks.backfillMatchesToS3.mockReset();
+  mocks.rawArchive.mockReset().mockResolvedValue(0);
+  mocks.rawRiotArchive.mockReset().mockResolvedValue(0);
+  mocks.drainAliasAttempts.mockReset().mockResolvedValue(0);
+  mocks.clientEvidence.mockReset().mockResolvedValue(0);
+  mocks.reconcileMatchHistory.mockReset().mockResolvedValue(0);
+  mocks.captureException.mockReset();
+  mocks.captureMessage.mockReset();
+  vi.useRealTimers();
+  resetReconciliationState();
+}
+
 describe("runIngestionReconciliation", () => {
   // Stand in for the durable BotState checkpoint columns.
   let storedCompletedAt: Date | undefined;
   let storedBackfilledThroughAt: Date | undefined;
 
   beforeEach(() => {
-    mocks.getLastSuccessfulPollAt.mockReset();
-    mocks.getReconciliationCompletedAt.mockReset();
-    mocks.setReconciliationCompletedAt.mockReset();
-    mocks.getBackfilledThroughAt.mockReset();
-    mocks.setBackfilledThroughAt.mockReset();
-    mocks.backfillMatchesToS3.mockReset();
-    mocks.rawArchive.mockReset().mockResolvedValue(0);
-    mocks.clientEvidence.mockReset().mockResolvedValue(0);
+    resetAllMocks();
     storedCompletedAt = undefined;
     storedBackfilledThroughAt = undefined;
     mocks.getBackfilledThroughAt.mockImplementation(() =>
@@ -105,8 +136,6 @@ describe("runIngestionReconciliation", () => {
       storedCompletedAt = date;
       return Promise.resolve(undefined);
     });
-    vi.useRealTimers();
-    resetReconciliationState();
   });
 
   test("backfills a stalled poll's window once rather than on every run", async () => {
@@ -291,5 +320,59 @@ describe("runIngestionReconciliation", () => {
 
     hung.release(new Date());
     await stuck;
+  });
+});
+
+describe("runIngestionReconciliation - durable outbox escalation", () => {
+  beforeEach(() => {
+    resetAllMocks();
+    mocks.getLastSuccessfulPollAt.mockResolvedValue(new Date());
+    mocks.getReconciliationCompletedAt.mockResolvedValue(undefined);
+    mocks.setReconciliationCompletedAt.mockResolvedValue(undefined);
+    mocks.getBackfilledThroughAt.mockResolvedValue(undefined);
+    mocks.setBackfilledThroughAt.mockResolvedValue(undefined);
+  });
+
+  test.each([
+    { phase: "raw-riot-archive", task: mocks.rawRiotArchive },
+    { phase: "raw-client-archive", task: mocks.rawArchive },
+  ])(
+    "does not report single-tick transient non-stale $phase deferral to Sentry",
+    async ({ task }) => {
+      task.mockRejectedValueOnce(
+        new PendingArchiveError(
+          [new DOMException("Aborted", "AbortError")],
+          "Raw archives remain pending",
+          { hasStaleRows: false, hasNonTransientErrors: false },
+        ),
+      );
+
+      await runIngestionReconciliation();
+      expect(mocks.captureException).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
+    {
+      label: "stale transient rows",
+      options: { hasStaleRows: true, hasNonTransientErrors: false },
+    },
+    {
+      label: "non-transient errors",
+      options: { hasStaleRows: false, hasNonTransientErrors: true },
+    },
+  ])("escalates $label on raw-riot-archive to Sentry", async ({ options }) => {
+    const err = new PendingArchiveError(
+      [new Error("Archive failed")],
+      "Raw Riot archives remain pending",
+      options,
+    );
+    mocks.rawRiotArchive.mockRejectedValueOnce(err);
+
+    await runIngestionReconciliation();
+    expect(mocks.captureException).toHaveBeenCalledOnce();
+    expect(mocks.captureException).toHaveBeenCalledWith(err, {
+      tags: { source: "ingestion-reconciliation", phase: "raw-riot-archive" },
+    });
   });
 });

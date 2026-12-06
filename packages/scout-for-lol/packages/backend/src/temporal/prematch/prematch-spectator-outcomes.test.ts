@@ -21,8 +21,13 @@ const PUUID = LeaguePuuidSchema.parse("p".repeat(78));
 const mocks = vi.hoisted(() => ({
   getActiveGame: vi.fn(),
   getAccountsWithState: vi.fn(),
+  captureException: vi.fn(),
 }));
 
+vi.mock("@sentry/bun", async (original) => ({
+  ...(await original()),
+  captureException: mocks.captureException,
+}));
 vi.mock("#src/evidence/prematch.ts", () => ({
   resolvePrematch: mocks.getActiveGame,
 }));
@@ -34,6 +39,9 @@ vi.mock("#src/database/player-accounts.ts", () => ({
 }));
 const { resolveScoutPrematchContext } =
   await import("#src/temporal/prematch/prematch-context.ts");
+const { discoverPrematchGames } =
+  await import("#src/temporal/prematch/prematch-reads.ts");
+const { CircuitBreaker } = await import("#src/utils/circuit-breaker.ts");
 
 const GAME_REF = ScoutPrematchGameRefSchema.parse({
   puuid: PUUID,
@@ -138,5 +146,37 @@ describe("the V2 capture's spectator read", () => {
     expect(resumed?.trackedPlayers.map((player) => player.alias)).toEqual([
       "tracked",
     ]);
+  });
+
+  test("discoverPrematchGames records PUUID-free upstream errors on the circuit breaker without paging Sentry", async () => {
+    const recordFailureSpy = vi.spyOn(
+      CircuitBreaker.prototype,
+      "recordFailure",
+    );
+    mocks.getAccountsWithState.mockResolvedValue([trackedAccount()]);
+    mocks.getActiveGame.mockResolvedValue({
+      kind: "unavailable",
+      upstream: true,
+      reason: "upstream-503",
+    });
+
+    const scan = await discoverPrematchGames();
+    expect(scan).toEqual({ games: [], complete: false });
+    expect(recordFailureSpy).toHaveBeenCalledOnce();
+    const [recordedError, recordedTags] = recordFailureSpy.mock.calls[0] ?? [];
+    expect(recordedError).toBeInstanceOf(Error);
+    if (recordedError instanceof Error) {
+      expect(recordedError.message).toBe(
+        "Spectator API upstream error (upstream-503)",
+      );
+      expect(recordedError.message).not.toContain(PUUID);
+    }
+    expect(recordedTags).toEqual({
+      source: "spectator-v2",
+      puuid: PUUID,
+      region: "AMERICA_NORTH",
+    });
+    expect(mocks.captureException).not.toHaveBeenCalled();
+    recordFailureSpy.mockRestore();
   });
 });
