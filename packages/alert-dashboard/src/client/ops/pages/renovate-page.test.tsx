@@ -19,7 +19,7 @@ function renderPage(url: string, data: RenovateFacet | null): string {
 }
 
 describe("Renovate dependency page", () => {
-  it("waits for the first successful scan and still displays older rows", () => {
+  it("waits for the first successful scan without rendering a legacy snapshot table", () => {
     const empty = renderPage("/renovate", null);
     expect(empty).toContain("No dependency snapshot is stored yet.");
 
@@ -33,8 +33,7 @@ describe("Renovate dependency page", () => {
       "No successful dependency scan has been recorded yet.",
     );
     expect(beforeScan).toContain("Latest scan failed");
-    expect(beforeScan).toContain("Previous dependency snapshot");
-    expect(beforeScan).toContain("Half-upgrade");
+    expect(beforeScan).not.toContain("Previous dependency snapshot");
   });
 
   it("reports scan health and policy beside the authoritative queue", () => {

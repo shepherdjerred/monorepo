@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
-import { Worker } from "@temporalio/worker";
 import { SOURCE_IDS } from "@shepherdjerred/ops-model/snapshot.ts";
 import type {
   OpsCollectorOutcome,
@@ -20,7 +19,6 @@ import {
   runWorkflowWithActivityWorker,
   setupWorkflowTestEnvironment,
 } from "./test-support.ts";
-import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 // Keep the worker entrypoints as URL literals so Knip can follow them.
 const workflowPath = fileURLToPath(new URL("index.ts", import.meta.url));
@@ -60,155 +58,12 @@ function collectorActivities(attempts: Map<string, number>) {
   );
 }
 
-test("replays the pre-Tracker collector command and payload unchanged", async () => {
-  const environment = getEnvironment();
-  const workflowId = `ops-before-tracker-${crypto.randomUUID()}`;
-  const attempts = new Map<string, number>();
-  let legacyCalls = 0;
-  await runWorkflowWithActivityWorker(environment, {
-    activityTaskQueue: TASK_QUEUES.OPS,
-    workflowPath: fileURLToPath(
-      new URL("replay-fixtures/ops-before-tracker.ts", import.meta.url),
-    ),
-    activities: {
-      ...collectorActivities(attempts),
-      collectOpsLinear: () => {
-        legacyCalls++;
-        return {
-          status: {
-            source: "linear",
-            ok: true,
-            observedAt: summary.generatedAt,
-            durationMs: 1,
-          },
-          signals: [],
-          metrics: [],
-          changes: [],
-        };
-      },
-      assembleAndPublishOpsSnapshot: () => Promise.resolve(summary),
-    },
-    execute: () =>
-      environment.client.workflow.execute("runOpsSnapshot", {
-        taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowId,
-      }),
-  });
-  expect(legacyCalls).toBe(1);
-  expect(attempts.has("tracker")).toBe(false);
-  const history = await environment.client.workflow
-    .getHandle(workflowId)
-    .fetchHistory();
-  const names = history.events?.flatMap(
-    (event) =>
-      event.activityTaskScheduledEventAttributes?.activityType?.name ?? [],
-  );
-  expect(names).toContain("collectOpsLinear");
-  expect(names).not.toContain("collectOpsTracker");
-  expect(names).not.toContain("collectOpsExperiments");
-  await Worker.runReplayHistory(
-    { workflowBundle: await workflowBundleFor(workflowPath) },
-    history,
-  );
-}, 60_000);
-
 describe("ops snapshot workflow", () => {
-  test("replays histories created before the Temporal source without scheduling it", async () => {
-    const environment = getEnvironment();
-    const workflowId = `ops-before-temporal-${crypto.randomUUID()}`;
-    const attempts = new Map<string, number>();
-    await runWorkflowWithActivityWorker(environment, {
-      activityTaskQueue: TASK_QUEUES.INFRA,
-      workflowPath: fileURLToPath(
-        new URL("replay-fixtures/ops-before-temporal.ts", import.meta.url),
-      ),
-      activities: {
-        ...collectorActivities(attempts),
-        collectOpsLinear: () =>
-          Promise.resolve({
-            status: {
-              source: "tracker",
-              ok: true,
-              observedAt: summary.generatedAt,
-              durationMs: 1,
-            },
-            signals: [],
-            metrics: [],
-            changes: [],
-          }),
-        assembleAndPublishOpsSnapshot: () => Promise.resolve(summary),
-      },
-      execute: () =>
-        environment.client.workflow.execute("runOpsSnapshot", {
-          taskQueue: TASK_QUEUES.WORKFLOWS,
-          workflowId,
-        }),
-    });
-    expect(attempts.get("temporal")).toBeUndefined();
-    const history = await environment.client.workflow
-      .getHandle(workflowId)
-      .fetchHistory();
-    await Worker.runReplayHistory(
-      { workflowBundle: await workflowBundleFor(workflowPath) },
-      history,
-    );
-  }, 60_000);
   test("the collector list covers every source exactly once", () => {
     expect(OPS_COLLECTORS.map(([source]) => source).toSorted()).toEqual(
       [...SOURCE_IDS].toSorted(),
     );
   });
-
-  test.each(["runOpsSnapshot", "runOpsDigest"])(
-    "replays %s from before queue isolation on the recorded infra queue",
-    async (workflowType) => {
-      const environment = getEnvironment();
-      const workflowId = `ops-before-isolation-${crypto.randomUUID()}`;
-      await runWorkflowWithActivityWorker(environment, {
-        activityTaskQueue: TASK_QUEUES.INFRA,
-        workflowPath: fileURLToPath(
-          new URL("replay-fixtures/ops-before-ops-queue.ts", import.meta.url),
-        ),
-        activities: {
-          ...collectorActivities(new Map()),
-          collectOpsLinear: () =>
-            Promise.resolve({
-              status: {
-                source: "tracker",
-                ok: true,
-                observedAt: summary.generatedAt,
-                durationMs: 1,
-              },
-              signals: [],
-              metrics: [],
-              changes: [],
-            }),
-          assembleAndPublishOpsSnapshot: () => Promise.resolve(summary),
-          triggerOpsDigest: (kind: string) => Promise.resolve({ kind }),
-        },
-        execute: () =>
-          environment.client.workflow.execute(workflowType, {
-            taskQueue: TASK_QUEUES.WORKFLOWS,
-            workflowId,
-            args: workflowType === "runOpsDigest" ? [{ kind: "daily" }] : [],
-          }),
-      });
-      const history = await environment.client.workflow
-        .getHandle(workflowId)
-        .fetchHistory();
-      const queues = history.events?.flatMap(
-        (event) =>
-          event.activityTaskScheduledEventAttributes?.taskQueue?.name ?? [],
-      );
-      expect(queues?.length).toBeGreaterThan(0);
-      expect(new Set(queues)).toEqual(new Set([TASK_QUEUES.INFRA]));
-      await Worker.runReplayHistory(
-        { workflowBundle: await workflowBundleFor(workflowPath) },
-        history,
-      );
-    },
-    60_000,
-  );
 
   test("isolates a failing source and publishes the rest", async () => {
     const environment = getEnvironment();

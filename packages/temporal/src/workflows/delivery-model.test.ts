@@ -14,13 +14,6 @@ import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const getEnvironment = setupWorkflowTestEnvironment();
 
-/** What settlement returned while the retired cold-start snapshot existed. */
-const recordedColdStart = {
-  deploymentId: "deployment-7",
-  fingerprint: `sha256:${"c".repeat(64)}`,
-  snapshot: { schema: "delivery-cold-start/v1" },
-};
-
 function modelActivities(calls: string[], failStep?: string) {
   return {
     prepareDelivery: () => ({ status: "ready", model: true }),
@@ -50,24 +43,6 @@ function modelActivities(calls: string[], failStep?: string) {
     settleDeliveryModel: () => {
       calls.push("settle");
       return null;
-    },
-  };
-}
-
-/** Model activities as they ran while settlement returned a snapshot to write. */
-function recordedColdStartActivities(calls: string[]) {
-  return {
-    ...modelActivities(calls),
-    runDeliveryModelStep: (_id: string, key: string) => {
-      calls.push(key);
-      return { waiting: false };
-    },
-    settleDeliveryModel: () => {
-      calls.push("settle");
-      return recordedColdStart;
-    },
-    recordDeliveryColdStart: (_id: string, receipt: { uri: string }) => {
-      calls.push(`record:${receipt.uri}`);
     },
   };
 }
@@ -173,28 +148,6 @@ async function executeDeployment(
     workflowId,
     taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
     args: [{ deploymentId: "deployment-7" }],
-  });
-}
-
-/** The retired backup queue's cold-start write, as recorded histories ran it. */
-async function backupWorker(
-  environment: TestWorkflowEnvironment,
-  calls: string[],
-) {
-  return Worker.create({
-    connection: environment.nativeConnection,
-    namespace: "default",
-    taskQueue: "backup",
-    activities: {
-      writeDeliveryColdStart: (input: typeof recordedColdStart) => {
-        calls.push(`write:${input.fingerprint}`);
-        return {
-          fingerprint: input.fingerprint,
-          uri: "s3://backup/delivery/cold-start/c.json",
-          writtenAt: "2026-10-21T00:00:00.000Z",
-        };
-      },
-    },
   });
 }
 
@@ -316,7 +269,6 @@ describe("Delivery model step executor (T3)", () => {
     const observed: string[] = [];
     const tick = {
       ...quietDispatchActivities(),
-      listDeliveryReplications: () => ({ artifacts: [] }),
       qualifyDeliveryBuilds: () => Promise.resolve(),
       dispatchPendingDeliveries: () => ({ submitted: 0 }),
       observeDeliveryMonitors: () => {
@@ -398,47 +350,6 @@ describe("Delivery model step executor (T3)", () => {
       "platform:step-approve",
       "finish:failed",
     ]);
-  }, 60_000);
-});
-
-/** Replays a recorded cold-start write against the production Workflows. */
-async function replayRecordedColdStart(fixture: URL) {
-  const environment = getEnvironment();
-  const calls: string[] = [];
-  const backup = await backupWorker(environment, calls);
-  await backup.runUntil(
-    replayFixture(environment, {
-      fixture,
-      workflowType: "deliveryDeploymentWorkflow",
-      workflowId: `model-recorded-cold-start-${crypto.randomUUID()}`,
-      args: [{ deploymentId: "deployment-7" }],
-      activities: recordedColdStartActivities(calls),
-    }),
-  );
-  expect(calls.slice(calls.indexOf("settle"))).toEqual([
-    "settle",
-    `write:${recordedColdStart.fingerprint}`,
-    "record:s3://backup/delivery/cold-start/c.json",
-  ]);
-}
-
-describe("Delivery cold-start snapshot retirement", () => {
-  it("replays a model deployment recorded while the write was bounded to five attempts", async () => {
-    await replayRecordedColdStart(
-      new URL(
-        "replay-fixtures/delivery-model-before-cold-start-retry.ts",
-        import.meta.url,
-      ),
-    );
-  }, 60_000);
-
-  it("replays a model deployment recorded while the write retried until it landed", async () => {
-    await replayRecordedColdStart(
-      new URL(
-        "replay-fixtures/delivery-model-with-cold-start-retry.ts",
-        import.meta.url,
-      ),
-    );
   }, 60_000);
 });
 

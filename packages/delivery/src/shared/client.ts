@@ -31,8 +31,6 @@ import {
   ArtifactAcquisitionSchema,
   WorkerRecoveryIntentSchema,
   WorkerRecoveryContextSchema,
-  MinecraftRecoveryIntentSchema,
-  MinecraftRecoveryDetailSchema,
   TofuPlanReceiptSchema,
   RecordTofuPlanSchema,
   ForumBaselineContextSchema,
@@ -58,7 +56,6 @@ import type {
   FindQualifiedArtifact,
   AcquireUpstreamArtifact,
   RequestWorkerRecovery,
-  RequestMinecraftRecovery,
   CreatePlatformDeployment,
   RecordTofuPlan,
   RequestControlPlaneUpgrade,
@@ -323,17 +320,6 @@ export function createDeliveryClient(options: RequestOptions) {
       request(
         `/worker-recovery/${encodeURIComponent(id)}`,
         WorkerRecoveryContextSchema,
-      ),
-    requestMinecraftRecovery: (id: string, input: RequestMinecraftRecovery) =>
-      request(
-        `/deployments/${encodeURIComponent(id)}/minecraft-recovery`,
-        MinecraftRecoveryIntentSchema,
-        input,
-      ),
-    minecraftRecovery: (id: string) =>
-      request(
-        `/minecraft-recovery/${encodeURIComponent(id)}`,
-        MinecraftRecoveryDetailSchema,
       ),
     requestContentRecovery: (id: string, input: RequestContentRecovery) =>
       request(

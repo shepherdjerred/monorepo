@@ -355,10 +355,6 @@ export const opsActivities = {
       ? null
       : await timed("experiments", () => collectExperiments(baseUrl));
   },
-  /** Retained command name for histories recorded before ops-tracker-source. */
-  async collectOpsLinear(): Promise<OpsSourceResult> {
-    return await opsActivities.collectOpsTracker();
-  },
   async collectOpsBugsink(): Promise<OpsSourceResult> {
     return await timed("bugsink", (context) =>
       collectBugsink(

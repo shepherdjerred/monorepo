@@ -7,24 +7,6 @@ import type { ManagedResource } from "homelab/scripts/argocd/argocd-apply-safety
 const vault = "vaults/v64ocnykdqju4ui6j6pua56xw4/items/";
 const cases = [
   {
-    app: "media",
-    namespace: "media",
-    bindingNamespace: "media",
-    environment: "streambot/prod",
-    name: "recyclarr-config-homelab",
-    item: "fu5ufvg6bx3kkcp7lqi5pmwj2a",
-    replacements: [
-      {
-        name: "recyclarr-radarr-credential",
-        itemId: "tvy75zdvgyajf57rvzywc7nqbu",
-      },
-      {
-        name: "recyclarr-sonarr-credential",
-        itemId: "ou5byilomqmlx7askklqonyxfi",
-      },
-    ],
-  },
-  {
     app: "woodpecker",
     namespace: "woodpecker",
     bindingNamespace: "woodpecker-ci",
@@ -229,7 +211,7 @@ describe("credential binding retirement refusal guards", () => {
       group: "",
       kind,
       name: "foreign",
-      namespace: "media",
+      namespace: f.scope.bindingNamespace,
       liveState: JSON.stringify({ kind }),
     });
     await expect(credentialSyncPrunes(f.selection, f.read)).rejects.toThrow(
@@ -245,7 +227,10 @@ describe("credential binding retirement refusal guards", () => {
         f.desired[0] = {
           apiVersion: "onepassword.com/v1",
           kind: "OnePasswordItem",
-          metadata: { name: "recyclarr-radarr-credential", namespace: "media" },
+          metadata: {
+            name: f.scope.replacements[0].name,
+            namespace: f.scope.bindingNamespace,
+          },
           spec: { itemPath: vault + "foreign" },
         };
       if (change === "duplicate") f.desired.push(f.desired[0]);
@@ -261,7 +246,7 @@ describe("credential binding retirement refusal guards", () => {
       f.desired.push({
         apiVersion: "v1",
         kind: "Pod",
-        metadata: { name: "old-consumer", namespace: "media" },
+        metadata: { name: "old-consumer", namespace: f.scope.bindingNamespace },
         spec:
           kind === "env"
             ? {

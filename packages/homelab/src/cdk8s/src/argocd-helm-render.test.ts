@@ -510,27 +510,11 @@ function expectMinecraftStatefulSetMounts(outcomes: readonly RenderOutcome[]) {
     throw new Error("Minecraft chart did not render its StatefulSet");
   }
   const pod = workload.data.spec.template.spec;
-  expect(pod.initContainers).toEqual(
-    expect.arrayContaining([
-      {
-        name: "migrate-bluemap",
-        volumeMounts: [
-          { name: "datadir" },
-          { name: "bluemap" },
-          { name: "bluemap-migration" },
-        ],
-      },
-    ]),
-  );
   expect(pod.volumes).toEqual(
     expect.arrayContaining([
       {
         name: "bluemap",
         persistentVolumeClaim: { claimName: "minecraft-tsmc-bluemap" },
-      },
-      {
-        name: "bluemap-migration",
-        configMap: { name: "minecraft-tsmc-bluemap-migration" },
       },
     ]),
   );

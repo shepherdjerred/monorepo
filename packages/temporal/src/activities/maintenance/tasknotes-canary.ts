@@ -13,11 +13,6 @@ const SkippedFileSchema = z.object({
   path: z.string().min(1),
   reason: z.string().min(1),
 });
-const LegacyEngineStatusDataSchema = z.object({
-  configSource: z.string(),
-  tasks: z.number().int().nonnegative(),
-  skippedFiles: z.array(SkippedFileSchema),
-});
 const PostgresEngineStatusDataSchema = z
   .object({
     status: z.literal("ok"),
@@ -30,18 +25,14 @@ const PostgresEngineStatusDataSchema = z
     tasks: status.tasks,
     skippedFiles: status.skippedFiles,
   }));
-const EngineStatusPayloadSchema = z.union([
-  LegacyEngineStatusDataSchema,
-  PostgresEngineStatusDataSchema,
-]);
 const EngineStatusSchema = z.union([
   z
     .object({
       success: z.literal(true),
-      data: EngineStatusPayloadSchema,
+      data: PostgresEngineStatusDataSchema,
     })
     .transform((envelope) => envelope.data),
-  EngineStatusPayloadSchema,
+  PostgresEngineStatusDataSchema,
 ]);
 const PodListSchema = z.object({
   items: z.array(

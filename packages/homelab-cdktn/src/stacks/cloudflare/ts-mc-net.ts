@@ -3,7 +3,6 @@ import type { TerraformStack, TerraformVariable } from "cdktn";
 import { TurnstileWidget } from "#generated/providers/cloudflare/turnstile-widget/index.ts";
 import type { Zone } from "#generated/providers/cloudflare/zone/index.ts";
 import { cname, srvRecords } from "#src/stacks/cloudflare/records.ts";
-import { moved } from "#src/state-migrations.ts";
 
 /**
  * Records of ts-mc.net the platform model does not declare; its tunnel
@@ -16,18 +15,6 @@ export function tsMcNet(stack: TerraformStack, zone: Zone): void {
     content: "ddns.sjer.red",
     proxied: false,
   });
-  // join.ts-mc.net is an alias of the landing-pages site in the platform
-  // model, so `platform.ts` renders its tunnel CNAME. It was a pair of
-  // placeholder addresses behind an edge redirect, and Cloudflare rejects a
-  // CNAME while an address record of the same name exists. The CNAME takes
-  // over the AAAA record's state, which orders the change in one apply: both
-  // placeholders are destroyed before the redirect ruleset they depended on,
-  // and the ruleset before the CNAME is created.
-  moved(
-    stack,
-    "cloudflare_dns_record.ts_mc_net_aaaa_join",
-    "cloudflare_dns_record.ts_mc_net_cname_join",
-  );
 
   const minecraft = {
     priority: 0,

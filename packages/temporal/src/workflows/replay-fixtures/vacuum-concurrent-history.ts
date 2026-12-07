@@ -1,7 +1,6 @@
 // Records the concurrent vacuum-start-history-v1 command sequence (before
 // serialize-vacuum-start-history) so retained histories replay cleanly.
 import {
-  patched,
   proxyActivities,
   sleep,
   upsertMemo,
@@ -34,11 +33,9 @@ async function confirmEveryoneAway(): Promise<void> {
     home.getEntityState("person.jerred"),
     home.getEntityState("person.shuxin"),
   ]);
-  patched("presence-named-zones-away-v1");
 }
 
 async function startFleet(): Promise<Map<string, string>> {
-  patched("vacuum-start-history-v1");
   const requestedAt = new Map<string, string>();
   for (const unit of FLEET) {
     await home.getEntityState(unit);

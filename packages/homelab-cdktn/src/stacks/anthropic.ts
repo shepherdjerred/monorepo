@@ -11,7 +11,6 @@ import { Workspace } from "#generated/providers/anthropic/workspace/index.ts";
 import { WorkspaceMember } from "#generated/providers/anthropic/workspace-member/index.ts";
 import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
-import { retire } from "#src/state-migrations.ts";
 
 /**
  * Anthropic workspaces, members and imported API-key metadata. Reviewed-plan:
@@ -127,14 +126,6 @@ export class AnthropicStack extends HomelabStack {
         "Imported Anthropic API key IDs and their existing 1Password rotation units",
       value:
         '${{ for name, key in anthropic_api_key.managed : name => { api_key_id = key.id, vault_item_id = var.anthropic_api_keys[name].vault_item_id, vault_field = var.anthropic_api_keys[name].vault_field, vault_json_path = try(var.anthropic_api_keys[name].vault_json_path, null) } if var.anthropic_api_keys[name].status != "archived" }}',
-    });
-
-    // The archived OpenRouter key no longer needs managed metadata. Archiving
-    // is already terminal in Anthropic, and the resource has
-    // `prevent_destroy`, so OpenTofu forgets the key instead of destroying it.
-    retire(this, {
-      from: 'anthropic_api_key.managed["openrouter"]',
-      as: "anthropic_api_key.retired_openrouter",
     });
   }
 }

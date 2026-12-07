@@ -21,64 +21,6 @@
       "to": "openai_organization_user.managed[each.key]"
     }
   ],
-  "moved": [
-    {
-      "from": "openai_project.managed[\"buildkite\"]",
-      "to": "openai_project.managed[\"woodpecker\"]"
-    },
-    {
-      "from": "openai_project_spend_alert.managed[\"buildkite-monthly\"]",
-      "to": "openai_project_spend_alert.managed[\"woodpecker-monthly\"]"
-    },
-    {
-      "from": "openai_project_spend_limit.managed[\"buildkite-monthly\"]",
-      "to": "openai_project_spend_limit.managed[\"woodpecker-monthly\"]"
-    },
-    {
-      "from": "openai_project_model_permissions.managed[\"buildkite\"]",
-      "to": "openai_project_model_permissions.managed[\"woodpecker\"]"
-    },
-    {
-      "from": "openai_project.managed[\"openrouter\"]",
-      "to": "openai_project.retired_openrouter"
-    },
-    {
-      "from": "openai_project.managed[\"scout-beta\"]",
-      "to": "openai_project.retired_scout_beta"
-    },
-    {
-      "from": "openai_project_spend_alert.managed[\"scout-beta-monthly\"]",
-      "to": "openai_project_spend_alert.retired_scout_beta_monthly"
-    },
-    {
-      "from": "openai_project_spend_limit.managed[\"scout-beta-monthly\"]",
-      "to": "openai_project_spend_limit.retired_scout_beta_monthly"
-    },
-    {
-      "from": "openai_project.managed[\"scout-active-2026-09\"]",
-      "to": "openai_project.retired_scout_active_2026_09"
-    },
-    {
-      "from": "openai_project_spend_alert.managed[\"scout-monthly\"]",
-      "to": "openai_project_spend_alert.retired_scout_monthly"
-    },
-    {
-      "from": "openai_project_spend_limit.managed[\"scout-active-monthly-2026-09\"]",
-      "to": "openai_project_spend_limit.retired_scout_active_monthly_2026_09"
-    },
-    {
-      "from": "openai_project.managed[\"scout-prod-active-2026-09\"]",
-      "to": "openai_project.retired_scout_prod_active_2026_09"
-    },
-    {
-      "from": "openai_project_spend_alert.managed[\"scout-prod-monthly\"]",
-      "to": "openai_project_spend_alert.retired_scout_prod_monthly"
-    },
-    {
-      "from": "openai_project_spend_limit.managed[\"scout-prod-monthly\"]",
-      "to": "openai_project_spend_limit.retired_scout_prod_monthly"
-    }
-  ],
   "output": {
     "openai_project_ids": {
       "description": "OpenAI project IDs",
@@ -91,48 +33,6 @@
     }
   },
   "provider": { "openai": [{}], "openaikeys": [{}] },
-  "removed": [
-    {
-      "from": "openai_project.retired_openrouter",
-      "lifecycle": { "destroy": false }
-    },
-    {
-      "from": "openai_project.retired_scout_beta",
-      "lifecycle": { "destroy": false }
-    },
-    {
-      "from": "openai_project_spend_alert.retired_scout_beta_monthly",
-      "lifecycle": { "destroy": false }
-    },
-    {
-      "from": "openai_project_spend_limit.retired_scout_beta_monthly",
-      "lifecycle": { "destroy": false }
-    },
-    {
-      "from": "openai_project.retired_scout_active_2026_09",
-      "lifecycle": { "destroy": false }
-    },
-    {
-      "from": "openai_project_spend_alert.retired_scout_monthly",
-      "lifecycle": { "destroy": false }
-    },
-    {
-      "from": "openai_project_spend_limit.retired_scout_active_monthly_2026_09",
-      "lifecycle": { "destroy": false }
-    },
-    {
-      "from": "openai_project.retired_scout_prod_active_2026_09",
-      "lifecycle": { "destroy": false }
-    },
-    {
-      "from": "openai_project_spend_alert.retired_scout_prod_monthly",
-      "lifecycle": { "destroy": false }
-    },
-    {
-      "from": "openai_project_spend_limit.retired_scout_prod_monthly",
-      "lifecycle": { "destroy": false }
-    }
-  ],
   "resource": {
     "openai_certificate": {
       "managed": {

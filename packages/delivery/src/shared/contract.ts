@@ -6,8 +6,6 @@ import * as workers from "./worker-contract.ts";
 import * as artifacts from "./artifact-contract.ts";
 import * as recovery from "./worker-recovery-contract.ts";
 import * as evidenceContracts from "./evidence-contract.ts";
-import * as minecraftRecovery from "./minecraft-recovery-contract.ts";
-import * as minecraftReport from "./minecraft-recovery-report.ts";
 import * as controlPlane from "./control-plane-contract.ts";
 import * as deploymentRequests from "./deployment-request-contract.ts";
 import * as contentRecovery from "./content-recovery-contract.ts";
@@ -118,28 +116,6 @@ export type RequestControlPlaneUpgrade =
   controlPlane.RequestControlPlaneUpgrade;
 export type ControlPlaneUpgradeSnapshot =
   controlPlane.ControlPlaneUpgradeSnapshot;
-export const MinecraftRecoveryReportEnvelopeSchema =
-  minecraftReport.MinecraftRecoveryReportEnvelopeSchema;
-export function parseMinecraftRecoveryReport(input: unknown) {
-  return minecraftReport.parseMinecraftRecoveryReport(input);
-}
-export const RequestMinecraftRecoverySchema =
-  minecraftRecovery.RequestMinecraftRecoverySchema;
-export const MinecraftRecoveryIntentSchema =
-  minecraftRecovery.MinecraftRecoveryIntentSchema;
-export const CompleteMinecraftRecoverySchema =
-  minecraftRecovery.CompleteMinecraftRecoverySchema;
-export const FailMinecraftRecoverySchema =
-  minecraftRecovery.FailMinecraftRecoverySchema;
-export type RequestMinecraftRecovery =
-  minecraftRecovery.RequestMinecraftRecovery;
-export type MinecraftRecoveryIntent = minecraftRecovery.MinecraftRecoveryIntent;
-export type CompleteMinecraftRecovery =
-  minecraftRecovery.CompleteMinecraftRecovery;
-export const MinecraftControllerReceiptSchema =
-  minecraftRecovery.MinecraftControllerReceiptSchema;
-export type MinecraftControllerReceipt =
-  minecraftRecovery.MinecraftControllerReceipt;
 export const RequestWorkerRecoverySchema = recovery.RequestWorkerRecoverySchema;
 export const WorkerRecoveryIntentSchema = recovery.WorkerRecoveryIntentSchema;
 export const CompleteWorkerRecoverySchema =
@@ -342,7 +318,6 @@ export const DeploymentDetailSchema = z.object({
   stages: z.array(StageSchema),
   /** Whether the adapter enables self-heal on this selection once accepted (T4). */
   selfHeals: z.boolean().default(false),
-  minecraftRecoveries: z.array(MinecraftRecoveryIntentSchema).default([]),
   platformRecoveries: z.array(PlatformRecoveryIntentSchema).default([]),
   contentRecoveries: z
     .array(contentRecovery.ContentRecoveryIntentSchema)
@@ -363,10 +338,6 @@ export const WorkerRecoveryContextSchema = z.object({
   deployment: DeploymentDetailSchema,
   pool: WorkerPoolStateSchema,
 });
-export const MinecraftRecoveryDetailSchema = z.object({
-  intent: MinecraftRecoveryIntentSchema,
-  deployment: DeploymentDetailSchema,
-});
 export const ForumBaselineContextSchema = z.object({
   intent: ForumBaselineIntentSchema,
   environment: EnvironmentSchema,
@@ -384,9 +355,6 @@ export const PlatformRecoveryContextSchema = z.object({
 });
 export type PlatformRecoveryContext = z.infer<
   typeof PlatformRecoveryContextSchema
->;
-export type MinecraftRecoveryDetail = z.infer<
-  typeof MinecraftRecoveryDetailSchema
 >;
 export type WorkerRecoveryContext = z.infer<typeof WorkerRecoveryContextSchema>;
 export const OverviewSchema = z.object({

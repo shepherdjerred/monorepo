@@ -151,7 +151,6 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   checkPrMergeConflictsWorkflow: "repo",
   codeReviewCoordinatorWorkflow: "repo",
   prCodeReviewWorkflow: "repo",
-  backfillOpenPrCodeReviewsWorkflow: "repo",
 
   // TASK_QUEUES.REPORTS
   pollWorkflowFailuresWorkflow: "reports",

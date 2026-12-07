@@ -87,7 +87,6 @@ function makeDeploymentDetail(options: {
     recoveryIntents: options.recoveryIntents ?? [],
     contentRecoveries: options.contentRecoveries ?? [],
     platformRecoveries: options.platformRecoveries ?? [],
-    minecraftRecoveries: [],
   };
 }
 

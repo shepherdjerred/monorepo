@@ -981,31 +981,10 @@ test("terminates workflows for schedules being removed", async () => {
   );
 
   expect(queries).toEqual([
-    'WorkflowType = "runScoutBryanBucksAnalyticsWorkflow" AND ExecutionStatus = "Running"',
-    'WorkflowType = "runOpenAiComplimentaryUsageReconciliation" AND ExecutionStatus = "Running"',
-    'WorkflowType = "runProtobufWatch" AND ExecutionStatus = "Running"',
-    'WorkflowType = "runCiIoTelemetry" AND ExecutionStatus = "Running"',
-    'WorkflowType = "runSeaweedFsBackupWorkflow" AND ExecutionStatus = "Running"',
-    'WorkflowType = "runSeaweedFsBackupRetentionAndGcWorkflow" AND ExecutionStatus = "Running"',
-    'WorkflowType = "backupStormForumWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "runVeleroR2OrphanAuditWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "syncGolinks" AND ExecutionStatus = "Running"',
     'WorkflowType = "reconcileStormCompanionsWorkflow" AND ExecutionStatus = "Running"',
   ]);
-});
-
-test("retired Scout economy schedules have no active producer in either namespace", () => {
-  for (const [id, namespace] of [
-    ["scout-bryan-bucks-analytics", "prod"],
-    ["scout-bryan-bucks-analytics", "beta"],
-    ["scout-prod-bucks-reconciliation", "prod"],
-    ["scout-beta-bucks-reconciliation", "beta"],
-    ["scout-prod-weekly-bucks-leaderboard", "prod"],
-    ["scout-beta-weekly-bucks-leaderboard", "beta"],
-  ] as const) {
-    expect(SCHEDULES.some((schedule) => schedule.id === id)).toBe(false);
-    expect(DELETED_SCHEDULES).toContainEqual({ id, namespace });
-  }
 });
 
 test("retired Scout MVP tally refresh schedules have no active producer in either namespace", () => {
@@ -1254,33 +1233,6 @@ describe("catchup window policy", () => {
 describe("orphan schedule detection", () => {
   const declaredIds = new Set(SCHEDULES.map((schedule) => schedule.id));
   const deletedIds = new Set<string>(DELETED_SCHEDULE_IDS);
-
-  test("the retired tournament lobby pollers are deleted in their own namespaces", () => {
-    // Reconciliation filters deletions by namespace, so each poller must be
-    // listed under the namespace it lived in.
-    for (const [id, namespace] of [
-      ["scout-prod-tournament-lobby-poll", "prod"],
-      ["scout-beta-tournament-lobby-poll", "beta"],
-    ] as const) {
-      expect(
-        DELETED_SCHEDULES.find((schedule) => schedule.id === id)?.namespace,
-      ).toBe(namespace);
-      expect(SCHEDULES.map((schedule) => schedule.id)).not.toContain(id);
-    }
-  });
-
-  test("the retired beta Customs expiry schedule is deleted in beta", () => {
-    expect(
-      DELETED_SCHEDULES.filter(
-        (schedule) => schedule.id === "scout-beta-custom-nights-expiry",
-      ),
-    ).toEqual([{ id: "scout-beta-custom-nights-expiry", namespace: "beta" }]);
-    expect(
-      SCHEDULES.some((schedule) =>
-        schedule.id.endsWith("custom-nights-expiry"),
-      ),
-    ).toBe(false);
-  });
 
   test("declared schedules are never flagged as orphans", () => {
     for (const schedule of SCHEDULES) {

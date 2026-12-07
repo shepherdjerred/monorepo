@@ -7,7 +7,6 @@ import { ScheduleNotFoundError } from "@temporalio/client";
 import { WorkflowNotFoundError } from "@temporalio/common";
 import {
   detectOrphanSchedules,
-  isDynamicAgentTaskSchedule,
   isReconcilableDynamicAgentTaskSchedule,
 } from "./reconciliation/orphan-detection.ts";
 import { buildScheduleState } from "./schedule-state.ts";
@@ -16,7 +15,6 @@ import { deleteRetiredSchedules } from "./reconciliation/delete-retired-schedule
 import type { CatchupWindow, ScheduleDefinition } from "./schedule-types.ts";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { AgentTaskInputSchema } from "#shared/agent/agent-task.ts";
 import {
   buildExecutionStartMetadata,
   type TemporalBootstrapMetadata,
@@ -33,97 +31,7 @@ import {
 // allow-list — NOT a blind prune of "anything not in SCHEDULES", which would
 // also delete the ad-hoc/cron agent-task schedules created via the /agent-tasks API.
 export const DELETED_SCHEDULE_IDS = [
-  "scout-bryan-bucks-analytics",
-  "scout-prod-bucks-reconciliation",
-  "scout-prod-weekly-bucks-leaderboard",
   "scout-prod-mvp-tally-refresh",
-  // CI maintenance schedules renamed off the provider: the id is also the
-  // `maintenance_job` metric label the homelab staleness alerts watch, so the
-  // old ids must be deleted rather than orphaned or both names would appear to
-  // be jobs that stopped reporting.
-  "buildkite-bun-cache-gc",
-  "buildkite-uv-cache-prune-weekly",
-  "buildkite-trivy-db-refresh",
-  // The post-merge CI I/O impact report measured one PR against a frozen
-  // July-2026 Buildkite cohort. That baseline lives in `buildkite:` recording
-  // rules the migration stopped producing, so the comparison can never be
-  // reproduced -- and the report's own retirement criteria (seven days and 100
-  // builds observed) had already been met. The measurement chain is watched
-  // by the `woodpecker-ci-io-*` Prometheus alerts and the CI capacity dashboard.
-  "ci-io-post-merge-impact",
-  // The daily CI I/O telemetry report emailed a failure whenever CI happened to
-  // be idle at run time, so it was noise. The Prometheus recording rules,
-  // alerts, and CI capacity dashboard panels it probed remain the signal.
-  "ci-io-telemetry-daily",
-  // Replaced by the stage-specific Scout competition update Schedules owned
-  // by the embedded Scout Workers.
-  "scout-competition-updates-minute",
-  "good-morning-weekday-early",
-  "good-morning-weekend-early",
-  // Replaced by the `helm-types-drift-check` CI gate (the generated
-  // types are now verified on every PR that touches a generator input, instead
-  // of reconciled weekly). The workflow type was removed from the bundle, so
-  // this schedule must be deleted or it would keep firing a missing workflow.
-  "helm-types-weekly-refresh",
-  // The weekly cog-based README project-listing regeneration was removed
-  // entirely (the READMEs are hand-maintained now). The workflow type
-  // (`runReadmeRefresh`) is no longer in the bundle, so this schedule must be
-  // deleted or it would keep firing a missing workflow.
-  "readme-refresh-weekly",
-  // Alert-remediation workflow removed entirely: in ~1 month it opened 0 PRs
-  // (metrics: ~564 `failed`, ~2 `report-only`, 0 `pr-created`). Most
-  // Bugsink alerts (absence signals, infra flaps, capacity) aren't fixable by a
-  // repo-only PR, so the premise didn't hold. Both ids stay here so the
-  // reconciler deletes the live schedules on startup rather than orphaning them.
-  "alert-remediation-hourly",
-  "alert-remediation-daily",
-  // The pokeemerald.wasm download workflow (`runPokeemeraldWasmUpdate`) is gone:
-  // the wasm was instead built from source in the (since-removed) CI image build with our
-  // customizations (the download fetched an audio-stubbed upstream that lacked
-  // them). Delete BOTH the live weekly schedule and the never-removed monthly
-  // one (a monthly→weekly rename relic the 2026-06-26 audit caught) so neither
-  // keeps firing a workflow that no longer exists in the bundle.
-  "pokeemerald-wasm-weekly",
-  "pokeemerald-wasm-monthly",
-  // The pr-review eval bot (continuous-eval + weekly A/B significance) was
-  // removed entirely — its workflow types (`prReviewEvalWorkflow`,
-  // `prReviewWeeklySignificanceWorkflow`) are no longer in the bundle. Delete
-  // BOTH schedules on startup so the worker stops firing missing workflow
-  // types (which would also trip the `temporal_schedule_orphans` gauge). The
-  // dedicated `pr_review_eval` Postgres DB and alert group were torn
-  // down with them.
-  "pr-review-eval-nightly",
-  "pr-review-ab-weekly-report",
-  // The review-signal collector was removed; delete its live schedule during
-  // reconciliation so it cannot continue starting a missing workflow.
-  "review-signals-collect",
-  // Replaced by per-execution temporal-failure-watch alerts and worker-task
-  // health guardrails. Delete the old aggregate alert on worker startup.
-  "agent-task-timeout-watch",
-  // Monitored complimentary usage on a single OpenAI project. Replaced by
-  // `llm-billed-cost-hourly`, which covers every OpenAI project and Anthropic
-  // workspace.
-  "openai-complimentary-usage-hourly",
-  // The Riot tournament lobby poller was retired with the Tournament API
-  // integration; its orphaned Schedule kept starting no-op v1 realtime polls
-  // every 20 seconds.
-  "scout-prod-tournament-lobby-poll",
-  // The protobufjs v8 watch retired once @temporalio/proto moved to ^8.
-  "protobufjs-v8-watch-weekly",
-  // Hall and Duel delivery are V2 notification intents and their legacy
-  // outbox tables are dropped. Domain reconciliation remains scheduled.
-  "scout-prod-progression-outbox",
-  // The Storm's resetting mining world was retired. Both schedules were
-  // paused and never started an execution, so no workflow types need draining.
-  "the-storm-mining-reset-countdown",
-  "the-storm-mining-reset-quarterly",
-  // Velero's scheduled backups are the only backup: the SeaweedFS object
-  // backup and the Forum database export were retired with their workflows.
-  "seaweedfs-backup-six-hourly",
-  "seaweedfs-backup-daily",
-  "seaweedfs-backup-retention-gc-weekly",
-  "storm-forum-beta-backup",
-  "storm-forum-prod-backup",
   // Velero moved to Backblaze and the R2 `homelab` bucket was retired, so the
   // R2 orphan-prefix audit has nothing left to inspect.
   "velero-r2-orphan-audit",
@@ -145,21 +53,7 @@ export const DELETED_SCHEDULE_IDS = [
  * deletes entries whose namespace matches the one it is running for — so a
  * beta-only schedule listed there would never actually be deleted.
  */
-const DELETED_BETA_SCHEDULE_IDS = [
-  "scout-beta-bucks-reconciliation",
-  "scout-beta-weekly-bucks-leaderboard",
-  "scout-beta-mvp-tally-refresh",
-  // Hall and Duel delivery now have V2 intent owners. Domain reconciliation
-  // remains scheduled; only the drained legacy delivery job is retired.
-  "scout-beta-progression-outbox",
-  // Beta twin of scout-prod-tournament-lobby-poll.
-  "scout-beta-tournament-lobby-poll",
-  // The executor moved to prod; its Scout Activity still targets beta data.
-  "scout-bryan-bucks-analytics",
-  // Customs live nights were retired with the Discord Activity, so nothing
-  // remains to expire and the background-job kind left the Scout contract.
-  "scout-beta-custom-nights-expiry",
-] as const;
+const DELETED_BETA_SCHEDULE_IDS = ["scout-beta-mvp-tally-refresh"] as const;
 
 // Schedule deletion prevents future starts but does not stop an execution that
 // was already started. The retired workflow types stay on this migration list
@@ -171,26 +65,6 @@ type RetiredWorkflowType = {
 };
 
 const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
-  { workflowType: "runScoutBryanBucksAnalyticsWorkflow", namespace: "prod" },
-  { workflowType: "runScoutBryanBucksAnalyticsWorkflow", namespace: "beta" },
-  // Keep terminating this workflow until the live OpenAI schedule above is
-  // removed by reconciliation.
-  {
-    workflowType: "runOpenAiComplimentaryUsageReconciliation",
-    namespace: "prod",
-  },
-  // A run can start after the pre-deploy query but before this reconciliation
-  // removes its schedule, so drain it before workers drop the handler.
-  { workflowType: "runProtobufWatch", namespace: "prod" },
-  // Same drain for the retired daily CI I/O telemetry report.
-  { workflowType: "runCiIoTelemetry", namespace: "prod" },
-  // Drain the retired SeaweedFS object backup and Forum export.
-  { workflowType: "runSeaweedFsBackupWorkflow", namespace: "prod" },
-  {
-    workflowType: "runSeaweedFsBackupRetentionAndGcWorkflow",
-    namespace: "prod",
-  },
-  { workflowType: "backupStormForumWorkflow", namespace: "prod" },
   // Drain the retired R2 orphan-prefix audit.
   { workflowType: "runVeleroR2OrphanAuditWorkflow", namespace: "prod" },
   // Drain the retired golink-sync workflow replaced by first-party golink.
@@ -237,31 +111,6 @@ export async function terminateRetiredWorkflowExecutions(
         }
       }
     }
-  }
-}
-
-async function pauseLegacyClaudeSchedules(client: Client): Promise<void> {
-  for await (const schedule of client.schedule.list()) {
-    if (!isDynamicAgentTaskSchedule(schedule.scheduleId, schedule.memo)) {
-      continue;
-    }
-    const action = schedule.action;
-    if (action?.type !== "startWorkflow") continue;
-    if (action.workflowType !== "agentTaskWorkflow") continue;
-    const description = await client.schedule
-      .getHandle(schedule.scheduleId)
-      .describe();
-    if (description.action.workflowType !== "agentTaskWorkflow") continue;
-    const input = AgentTaskInputSchema.safeParse(description.action.args?.[0]);
-    if (!input.success || input.data.provider !== "claude") continue;
-    await client.schedule
-      .getHandle(schedule.scheduleId)
-      .pause(
-        "Claude agent tasks no longer execute; resubmit this task with provider codex",
-      );
-    console.warn(
-      `Paused legacy Claude agent-task schedule: ${schedule.scheduleId}`,
-    );
   }
 }
 
@@ -479,9 +328,6 @@ export async function registerSchedules(
 
       console.warn(`Created schedule: ${schedule.id}`);
     }
-  }
-  if (options.namespace === "prod") {
-    await pauseLegacyClaudeSchedules(client);
   }
   // After reconciling the declared set, surface any live schedule that is no
   // longer represented in source (renamed/removed but not added to the delete

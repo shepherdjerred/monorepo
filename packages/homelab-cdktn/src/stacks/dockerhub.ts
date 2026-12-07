@@ -5,7 +5,7 @@ import { DockerProvider } from "#generated/providers/docker/provider/index.ts";
 import { HubRepository } from "#generated/providers/docker/hub-repository/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
-import { importInstance, protect, retire } from "#src/state-migrations.ts";
+import { protect, retire } from "#src/state-migrations.ts";
 
 /**
  * First-party repositories in the personal `shepherdjerred` Docker Hub
@@ -69,55 +69,6 @@ export class DockerhubStack extends HomelabStack {
       },
     });
 
-    importInstance(
-      this,
-      'docker_hub_repository.image["delivery"]',
-      "shepherdjerred/delivery",
-    );
-    importInstance(
-      this,
-      'docker_hub_repository.image["media"]',
-      "shepherdjerred/media",
-    );
-    importInstance(
-      this,
-      'docker_hub_repository.image["golink"]',
-      "shepherdjerred/golink",
-    );
-    // The first CI push created flags publicly before this stack could
-    // apply; adopt it so the declared private visibility takes over.
-    importInstance(
-      this,
-      'docker_hub_repository.image["flags"]',
-      "shepherdjerred/flags",
-    );
-    importInstance(
-      this,
-      'docker_hub_repository.image["storm-stats"]',
-      "shepherdjerred/storm-stats",
-    );
-    importInstance(
-      this,
-      'docker_hub_repository.image["mail"]',
-      "shepherdjerred/mail",
-    );
-    importInstance(
-      this,
-      'docker_hub_repository.image["feeds"]',
-      "shepherdjerred/feeds",
-    );
-    importInstance(
-      this,
-      'docker_hub_repository.image["errors"]',
-      "shepherdjerred/errors",
-    );
-    // CI created the Artifacts repository before the private declaration applied.
-    importInstance(
-      this,
-      'docker_hub_repository.image["artifacts"]',
-      "shepherdjerred/artifacts",
-    );
-
     // Self-bootstrap OCI Helm chart repository for the first-party `charts`
     // registry: public so anonymous OCI resolution in Delivery and ArgoCD can
     // pull and recover `charts` without `charts` itself being up. Created by
@@ -131,33 +82,6 @@ export class DockerhubStack extends HomelabStack {
         private: false,
       }),
     );
-
-    // Arcade replaced the Discord Plays Pokémon and Mario Kart deployments,
-    // so their images left the registry. OpenTofu forgets the two
-    // repositories instead of planning a destroy that `prevent_destroy` would
-    // refuse; an operator deletes them on Docker Hub.
-    retire(this, {
-      from: 'docker_hub_repository.image["discord-plays-pokemon"]',
-      as: "docker_hub_repository.retired_discord_plays_pokemon",
-    });
-    retire(this, {
-      from: 'docker_hub_repository.image["discord-plays-mario-kart"]',
-      as: "docker_hub_repository.retired_discord_plays_mario_kart",
-    });
-
-    // TaskNotes migrated from the Obsidian vault sidecar to PostgreSQL.
-    retire(this, {
-      from: 'docker_hub_repository.image["obsidian-headless"]',
-      as: "docker_hub_repository.retired_obsidian_headless",
-    });
-
-    // Birmel was retired; OpenTofu forgets the repository instead of planning a
-    // destroy that `prevent_destroy` would refuse.
-    retire(this, {
-      from: 'docker_hub_repository.image["birmel"]',
-      as: "docker_hub_repository.retired_birmel",
-    });
-
     // TRMNL dashboard was retired; OpenTofu forgets the repository instead of
     // planning a destroy that `prevent_destroy` would refuse.
     retire(this, {

@@ -21,7 +21,6 @@ import "#styles/engineering.css";
 
 import {
   DEPRECATION_COLUMNS,
-  LEGACY_UPDATE_COLUMNS,
   MERGED_COLUMNS,
   TYPE_SEVERITY,
   UPDATE_TYPES,
@@ -169,15 +168,6 @@ function RenovateBody(props: {
         enrichment={renovate.enrichmentByCandidate}
         expandedIds={(search.expand ?? "").split(",").filter(Boolean)}
       />
-      {renovate.ranking === undefined && renovate.items.length > 0 ? (
-        <DataTable
-          caption="Previous dependency snapshot"
-          rows={renovate.items}
-          rowKey={(row) => row.id}
-          columns={LEGACY_UPDATE_COLUMNS}
-          initialCap={20}
-        />
-      ) : null}
       <ScanPolicy renovate={renovate} />
       <RenovateHistory
         renovate={renovate}

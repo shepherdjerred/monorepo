@@ -159,20 +159,6 @@ export type PrCodeReviewWorkflowInput = {
   assignedProviderId?: ProviderId | null | undefined;
 };
 
-export const BackfillOpenPrCodeReviewsInputSchema = z.strictObject({
-  owner: z.string().min(1),
-  repo: z.string().min(1),
-});
-
-export type BackfillOpenPrCodeReviewsInput = z.infer<
-  typeof BackfillOpenPrCodeReviewsInputSchema
->;
-
-export type BackfillOpenPrCodeReviewsResult = {
-  startedCount: number;
-  prNumbers: number[];
-};
-
 export type CodeReviewCoordinatorState = {
   weighted: SmoothWeightedState;
   processedCount: number;

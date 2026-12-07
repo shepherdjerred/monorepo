@@ -46,8 +46,6 @@ import type { VerifyForumBundle } from "#infrastructure/forum/bundles.ts";
 import type { InspectForumBaseline } from "#infrastructure/forum/baseline-settlement.ts";
 import { settlesExistingStage } from "./stage-settlement.ts";
 import { registerWorkerRecoveryRoutes } from "./worker-recovery-routes.ts";
-import { registerMinecraftRecoveryRoutes } from "./minecraft-recovery-routes.ts";
-import type { InspectMinecraftRecovery } from "#infrastructure/minecraft-recovery/inspector.ts";
 import {
   createRetainableQualificationCounters,
   deliveryMetrics,
@@ -75,7 +73,6 @@ type Options = {
   inspectRecovery?: ReturnType<typeof createRecoveryInspector>;
   /** Independent readers that observe a pending worker recovery (D5, I2). */
   workerRecoveryReaders?: WorkerRecoveryReaders;
-  inspectMinecraftRecovery?: InspectMinecraftRecovery;
   verifyForumBundle?: VerifyForumBundle;
   inspectForumBaseline?: InspectForumBaseline;
   upstreamFetch?: UpstreamFetch;
@@ -193,7 +190,6 @@ export function createApp(options: Options) {
           c.req.path,
         ) ||
         /\/worker-recovery(?:\/|$)/.test(c.req.path) ||
-        /\/minecraft-recovery(?:\/|$)/.test(c.req.path) ||
         (/\/content-recovery(?:\/|$)/.test(c.req.path) &&
           !c.req.path.endsWith("/admit-repair")) ||
         (/\/platform-recovery(?:\/|$)/.test(c.req.path) &&
@@ -228,11 +224,6 @@ export function createApp(options: Options) {
   registerPlatformRecoveryRoutes(app, delivery, enabled);
   registerContentRecoveryRoutes(app, delivery, enabled);
   registerWorkerRecoveryRoutes(app, delivery, options.workerRecoveryReaders);
-  registerMinecraftRecoveryRoutes(
-    app,
-    delivery,
-    options.inspectMinecraftRecovery,
-  );
   registerQualificationRoutes(app, delivery, options.qualifyBuild);
   registerArtifactRoutes(app, delivery, {
     repositoryId: options.ciRepositoryId,

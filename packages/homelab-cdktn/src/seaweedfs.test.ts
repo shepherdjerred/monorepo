@@ -49,7 +49,7 @@ const ConfigurationSchema = z.looseObject({
     terraform_data: z.record(z.string(), z.unknown()),
   }),
   import: z.array(z.object({ to: z.string(), id: z.string() })),
-  removed: z.array(z.looseObject({ from: z.string() })),
+  removed: z.array(z.looseObject({ from: z.string() })).optional(),
   moved: z.unknown().optional(),
 });
 
@@ -312,12 +312,7 @@ describe("seaweedfs", () => {
       { id: "stocks-sjer-red", to: "aws_s3_bucket.stocks_sjer_red" },
       { id: "ci-handoff", to: "aws_s3_bucket.ci_handoff" },
     ]);
-    expect(stack.removed).toEqual([
-      {
-        from: "aws_s3_bucket.scout_classic_fonts",
-        lifecycle: { destroy: false },
-      },
-    ]);
+    expect(stack.removed).toBeUndefined();
     expect(stack.moved).toBeUndefined();
     expect(terraform.encryption).toBeUndefined();
     // The lock file records this constraint; a different one rewrites it.

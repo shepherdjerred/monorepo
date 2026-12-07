@@ -145,24 +145,6 @@ describe("TaskNotes task-count baseline eligibility", () => {
 });
 
 describe("parseEngineStatus", () => {
-  test("parses legacy enveloped vault engine status", () => {
-    const parsed = parseEngineStatus(
-      JSON.stringify({
-        success: true,
-        data: {
-          configSource: "vault",
-          tasks: 42,
-          skippedFiles: [{ path: "TaskNotes/bad.md", reason: "invalid yaml" }],
-        },
-      }),
-    );
-    expect(parsed).toEqual({
-      configSource: "vault",
-      tasks: 42,
-      skippedFiles: [{ path: "TaskNotes/bad.md", reason: "invalid yaml" }],
-    });
-  });
-
   test("parses unwrapped PostgreSQL engine status and defaults skippedFiles to empty", () => {
     const parsed = parseEngineStatus(
       JSON.stringify({

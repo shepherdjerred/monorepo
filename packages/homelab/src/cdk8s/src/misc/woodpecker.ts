@@ -12,18 +12,13 @@ import rawCiAdmissionBudget from "./ci-admission-budget.json" with { type: "json
 export const CI_ADMISSION_BUDGET =
   PooledAdmissionBudgetSchema.parse(rawCiAdmissionBudget);
 
-/**
- * Zero omits the legacy agent. Any enabled legacy capacity also counts toward
- * compute admission; reducing it requires draining its unlabelled workflows.
- */
-export const WOODPECKER_MAX_WORKFLOWS = CI_ADMISSION_BUDGET.legacyMaxWorkflows;
-
 export type CiAgentPool = keyof typeof CI_ADMISSION_BUDGET.pools;
 
 /** Every pool whose pods queue for compute quota: PR, main and maintenance. */
-export const CI_COMPUTE_WORKFLOWS =
-  CI_ADMISSION_BUDGET.legacyMaxWorkflows +
-  queueWorkflows(CI_ADMISSION_BUDGET.pools, "default");
+export const CI_COMPUTE_WORKFLOWS = queueWorkflows(
+  CI_ADMISSION_BUDGET.pools,
+  "default",
+);
 
 /** The pr-light pool: short, service-free PR checks in a reserved queue. */
 export const CI_LIGHT_WORKFLOWS = queueWorkflows(

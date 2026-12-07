@@ -1,62 +1,17 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
-  ResourcesSchema,
   VersionedTerraformSchema,
+  importedStackSchema,
   useSynthesizedApp,
 } from "#src/testing.ts";
 
-const ConfigurationSchema = z.looseObject({
-  terraform: VersionedTerraformSchema,
+const ConfigurationSchema = importedStackSchema(VersionedTerraformSchema, {
   provider: z.record(z.string(), z.unknown()),
-  variable: z.record(z.string(), z.unknown()),
-  resource: ResourcesSchema,
-  import: z.array(z.record(z.string(), z.unknown())),
-  moved: z.array(z.object({ from: z.string(), to: z.string() })),
-  removed: z.array(z.record(z.string(), z.unknown())),
-  output: z.record(z.string(), z.unknown()),
 });
 
 const readStack = useSynthesizedApp();
 const openai = () => readStack("openai", ConfigurationSchema);
-
-/** Each `for_each` instance the stack forgets, and the address it is forgotten at. */
-const RETIRED = [
-  ['openai_project.managed["openrouter"]', "openai_project.retired_openrouter"],
-  ['openai_project.managed["scout-beta"]', "openai_project.retired_scout_beta"],
-  [
-    'openai_project_spend_alert.managed["scout-beta-monthly"]',
-    "openai_project_spend_alert.retired_scout_beta_monthly",
-  ],
-  [
-    'openai_project_spend_limit.managed["scout-beta-monthly"]',
-    "openai_project_spend_limit.retired_scout_beta_monthly",
-  ],
-  [
-    'openai_project.managed["scout-active-2026-09"]',
-    "openai_project.retired_scout_active_2026_09",
-  ],
-  [
-    'openai_project_spend_alert.managed["scout-monthly"]',
-    "openai_project_spend_alert.retired_scout_monthly",
-  ],
-  [
-    'openai_project_spend_limit.managed["scout-active-monthly-2026-09"]',
-    "openai_project_spend_limit.retired_scout_active_monthly_2026_09",
-  ],
-  [
-    'openai_project.managed["scout-prod-active-2026-09"]',
-    "openai_project.retired_scout_prod_active_2026_09",
-  ],
-  [
-    'openai_project_spend_alert.managed["scout-prod-monthly"]',
-    "openai_project_spend_alert.retired_scout_prod_monthly",
-  ],
-  [
-    'openai_project_spend_limit.managed["scout-prod-monthly"]',
-    "openai_project_spend_limit.retired_scout_prod_monthly",
-  ],
-] as const;
 
 describe("openai", () => {
   test("keeps the addresses and instance keys of its state", () => {
@@ -193,30 +148,10 @@ describe("openai", () => {
     ]);
   });
 
-  test("keeps the Woodpecker renames and forgets the archived projects instead of destroying them", () => {
+  test("keeps no moved or removed blocks after migration", () => {
     const { moved, removed } = openai();
-    expect(moved).toEqual([
-      {
-        from: 'openai_project.managed["buildkite"]',
-        to: 'openai_project.managed["woodpecker"]',
-      },
-      {
-        from: 'openai_project_spend_alert.managed["buildkite-monthly"]',
-        to: 'openai_project_spend_alert.managed["woodpecker-monthly"]',
-      },
-      {
-        from: 'openai_project_spend_limit.managed["buildkite-monthly"]',
-        to: 'openai_project_spend_limit.managed["woodpecker-monthly"]',
-      },
-      {
-        from: 'openai_project_model_permissions.managed["buildkite"]',
-        to: 'openai_project_model_permissions.managed["woodpecker"]',
-      },
-      ...RETIRED.map(([from, to]) => ({ from, to })),
-    ]);
-    expect(removed).toEqual(
-      RETIRED.map(([, from]) => ({ from, lifecycle: { destroy: false } })),
-    );
+    expect(moved).toBeUndefined();
+    expect(removed).toBeUndefined();
   });
 
   test("encrypts state and plans with the key provider its state records", () => {
