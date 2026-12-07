@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.essentials.app.AfkTracker;
 import com.shepherdjerred.thestorm.essentials.app.store.KitClaimStore;
 import com.shepherdjerred.thestorm.essentials.domain.config.KitSettings;
 import io.papermc.paper.command.brigadier.Commands;
+import java.util.List;
 import net.kyori.adventure.inventory.Book;
 import org.bukkit.entity.Player;
 
@@ -48,19 +49,22 @@ final class PlayerCommands {
                           .interaction(player.getUniqueId(), ProductAnalytics.Action.GUIDE_OPENED);
                     }))
             .build(),
-        "Read the first-session guide");
+        "Read the first-session guide",
+        List.of("tutorial", "gettingstarted"));
     commands.register(
         literal("rules")
             .requires(Cmd.permission(EssentialsPermissions.RULES))
             .executes(context -> Cmd.asPlayer(context, player -> player.openBook(rules)))
             .build(),
-        "Read the server rules");
+        "Read the server rules",
+        List.of("rule"));
     commands.register(
         literal("afk")
             .requires(Cmd.permission(EssentialsPermissions.AFK))
             .executes(context -> Cmd.asPlayer(context, this::toggleAfk))
             .build(),
-        "Mark yourself away, or back");
+        "Mark yourself away, or back",
+        List.of("away"));
   }
 
   /** Announces that {@code player} is now away or back. */

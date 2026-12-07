@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.towns.app.Treasury;
 import com.shepherdjerred.thestorm.towns.domain.treasury.TreasuryProblem;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
@@ -36,23 +37,29 @@ final class TreasuryCommands {
 
   /** Adds the treasury subcommands to {@code /town}. */
   void attach(LiteralArgumentBuilder<CommandSourceStack> town) {
-    town.then(
-            Commands.literal("deposit")
-                .then(
-                    Commands.argument(AMOUNT, longArg(1))
-                        .executes(context ->
-                            TownCommands.asPlayer(
-                                context, player -> deposit(player, getLong(context, AMOUNT))))))
-        .then(
-            Commands.literal("withdraw")
-                .then(
-                    Commands.argument(AMOUNT, longArg(1))
-                        .executes(context ->
-                            TownCommands.asPlayer(
-                                context, player -> withdraw(player, getLong(context, AMOUNT))))))
-        .then(
-            Commands.literal("balance")
-                .executes(context -> TownCommands.asPlayer(context, this::balance)));
+    for (var alias : List.of("deposit", "dep")) {
+      town.then(
+          Commands.literal(alias)
+              .then(
+                  Commands.argument(AMOUNT, longArg(1))
+                      .executes(context ->
+                          TownCommands.asPlayer(
+                              context, player -> deposit(player, getLong(context, AMOUNT))))));
+    }
+    for (var alias : List.of("withdraw", "wd")) {
+      town.then(
+          Commands.literal(alias)
+              .then(
+                  Commands.argument(AMOUNT, longArg(1))
+                      .executes(context ->
+                          TownCommands.asPlayer(
+                              context, player -> withdraw(player, getLong(context, AMOUNT))))));
+    }
+    for (var alias : List.of("balance", "bal")) {
+      town.then(
+          Commands.literal(alias)
+              .executes(context -> TownCommands.asPlayer(context, this::balance)));
+    }
   }
 
   void deposit(Player player, long amount) {

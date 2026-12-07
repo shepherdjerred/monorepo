@@ -160,7 +160,9 @@ final class EconomyCommandsTest {
     var alice = join("Alice");
 
     assertThat(server.dispatchCommand(alice, "bal")).isTrue();
+    assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 500 crystals, 0 Credits");
 
+    assertThat(server.dispatchCommand(alice, "money")).isTrue();
     assertThat(awaitLine(alice, "Balance:")).contains("[Wallet]: Balance: 500 crystals, 0 Credits");
   }
 

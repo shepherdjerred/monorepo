@@ -169,40 +169,93 @@ public final class CreativePlots {
   public void attach(LiteralArgumentBuilder<CommandSourceStack> root) {
     root.then(playing("claim").executes(this::claim));
     root.then(playing("auto").executes(this::auto));
+    var online = CreativeSuggestions.onlinePlayers();
+    var plots = CreativeSuggestions.visiblePlots(book);
+    List.of("home", "h")
+        .forEach(alias ->
+            root.then(
+                playing(alias)
+                    .executes(this::homeHere)
+                    .then(
+                        argument("plot", greedyString())
+                            .suggests(plots)
+                            .executes(this::homePlot))));
+    List.of("tp", "v", "visit")
+        .forEach(alias ->
+            root.then(
+                playing(alias)
+                    .then(argument("plot", greedyString()).suggests(plots).executes(this::visit))));
+    List.of("member", "add")
+        .forEach(alias ->
+            root.then(
+                playing(alias)
+                    .then(argument("player", word()).suggests(online).executes(this::member))));
+    List.of("unmember", "remove")
+        .forEach(alias ->
+            root.then(
+                playing(alias)
+                    .then(argument("player", word()).suggests(online).executes(this::unmember))));
     root.then(
-        playing("home")
-            .executes(this::homeHere)
-            .then(argument("plot", greedyString()).executes(this::homePlot)));
-    root.then(playing("tp").then(argument("plot", greedyString()).executes(this::visit)));
-    root.then(playing("member").then(argument("player", word()).executes(this::member)));
-    root.then(playing("unmember").then(argument("player", word()).executes(this::unmember)));
-    root.then(playing("trust").then(argument("player", word()).executes(this::trust)));
-    root.then(playing("untrust").then(argument("player", word()).executes(this::untrust)));
-    root.then(playing("deny").then(argument("player", word()).executes(this::deny)));
-    root.then(playing("undeny").then(argument("player", word()).executes(this::undeny)));
+        playing("trust").then(argument("player", word()).suggests(online).executes(this::trust)));
+    root.then(
+        playing("untrust")
+            .then(argument("player", word()).suggests(online).executes(this::untrust)));
+    root.then(
+        playing("deny").then(argument("player", word()).suggests(online).executes(this::deny)));
+    root.then(
+        playing("undeny").then(argument("player", word()).suggests(online).executes(this::undeny)));
     root.then(
         playing("flag")
-            .then(argument("name", string()).then(argument("value", word()).executes(this::flag))));
-    root.then(playing("info").executes(this::info));
+            .then(
+                argument("name", string())
+                    .suggests(CreativeSuggestions.flags())
+                    .then(
+                        argument("value", word())
+                            .suggests(CreativeSuggestions.onOff())
+                            .executes(this::flag))));
+    List.of("info", "i").forEach(alias -> root.then(playing(alias).executes(this::info)));
     root.then(playing("list").executes(this::list));
     root.then(playing("name").then(argument("name", greedyString()).executes(this::name)));
     root.then(
         playing("desc").then(argument("description", greedyString()).executes(this::describe)));
-    root.then(playing("floor").then(argument("name", word()).executes(choices::floor)));
-    root.then(playing("wall").then(argument("name", word()).executes(choices::wall)));
-    root.then(playing("biome").then(argument("name", word()).executes(choices::biome)));
+    root.then(
+        playing("floor")
+            .then(
+                argument("name", word())
+                    .suggests(CreativeSuggestions.floors())
+                    .executes(choices::floor)));
+    root.then(
+        playing("wall")
+            .then(
+                argument("name", word())
+                    .suggests(CreativeSuggestions.walls())
+                    .executes(choices::wall)));
+    root.then(
+        playing("biome")
+            .then(
+                argument("name", word())
+                    .suggests(CreativeSuggestions.biomes())
+                    .executes(choices::biome)));
     root.then(
         playing("clear")
             .executes(maintenance::clearHint)
             .then(literal("confirm").executes(maintenance::clear)));
     root.then(playing("reset").executes(maintenance::reset));
-    root.then(playing("unclaim").executes(maintenance::unclaim));
-    root.then(playing("merge").then(argument("plot", greedyString()).executes(merges::merge)));
+    List.of("unclaim", "dispose")
+        .forEach(alias -> root.then(playing(alias).executes(maintenance::unclaim)));
+    root.then(
+        playing("merge")
+            .then(argument("plot", greedyString()).suggests(plots).executes(merges::merge)));
     root.then(playing("unlink").executes(merges::unlink));
     root.then(playing("save").then(argument("name", word()).executes(library::save)));
     root.then(playing("load").executes(library::load));
     root.then(playing("paste").then(argument("name", word()).executes(library::paste)));
-    root.then(playing("rate").then(argument("score", word()).executes(reviews::rate)));
+    root.then(
+        playing("rate")
+            .then(
+                argument("score", word())
+                    .suggests(CreativeSuggestions.ratings())
+                    .executes(reviews::rate)));
     root.then(
         playing("comment")
             .then(literal("delete").executes(reviews::delete))
@@ -211,16 +264,25 @@ public final class CreativePlots {
     root.then(
         literal("admin")
             .requires(source -> source.getSender().hasPermission(CreativePermissions.ADMIN))
-            .then(playing("assign").then(argument("player", word()).executes(this::assign)))
             .then(
-                literal("unclaim").then(argument("plot", greedyString()).executes(admins::unclaim)))
+                playing("assign")
+                    .then(argument("player", word()).suggests(online).executes(this::assign)))
+            .then(
+                literal("unclaim")
+                    .then(
+                        argument("plot", greedyString()).suggests(plots).executes(admins::unclaim)))
             .then(
                 literal("clear")
                     .then(
                         literal("confirm")
                             .then(
-                                argument("plot", greedyString()).executes(admins::clearConfirmed)))
-                    .then(argument("plot", greedyString()).executes(admins::clearHint)))
+                                argument("plot", greedyString())
+                                    .suggests(plots)
+                                    .executes(admins::clearConfirmed)))
+                    .then(
+                        argument("plot", greedyString())
+                            .suggests(plots)
+                            .executes(admins::clearHint)))
             .then(literal("move").then(argument("plots", greedyString()).executes(admins::move)))
             .then(playing("scan").executes(this::scan)));
   }

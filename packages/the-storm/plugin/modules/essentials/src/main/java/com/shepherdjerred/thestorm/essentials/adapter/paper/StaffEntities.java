@@ -43,7 +43,7 @@ final class StaffEntities implements Listener {
                   stack -> target.getWorld().dropItemNaturally(Positions.current(target), stack));
           request.say("Items delivered.");
         });
-    tools.add("spawnmob <type> [count]", this::spawn);
+    tools.add("spawnmob <type> [count]", List.of("mob"), this::spawn);
     tools.add(
         "spawner <type>",
         request -> {
@@ -92,6 +92,7 @@ final class StaffEntities implements Listener {
         });
     tools.add(
         "powertool <command|off>",
+        List.of("pt"),
         request -> {
           var item = request.self().getInventory().getItemInMainHand().getType();
           if (item.isAir()) throw new IllegalArgumentException("Hold an item first.");

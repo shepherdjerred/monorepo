@@ -63,7 +63,18 @@ final class SkillsCommands {
                     .executes(ctx -> detail(ctx.getSource().getSender(), getString(ctx, "skill"))))
             .build(),
         "Shows your skill progression, menus, loadouts, gifts, and leaderboards",
-        List.of("mcmmo"));
+        List.of("mcmmo", "skill", "mcstats"));
+    commands.register(
+        Commands.literal("mctop")
+            .executes(ctx -> topOverall(ctx.getSource().getSender()))
+            .then(Commands.literal("towns").executes(ctx -> topTowns(ctx.getSource().getSender())))
+            .then(
+                Commands.argument("skill", word())
+                    .suggests((_, builder) -> suggestSkills(builder))
+                    .executes(
+                        ctx -> topSkill(ctx.getSource().getSender(), getString(ctx, "skill"))))
+            .build(),
+        "Shows the skill power-level leaderboard");
   }
 
   private com.mojang.brigadier.builder.LiteralArgumentBuilder<

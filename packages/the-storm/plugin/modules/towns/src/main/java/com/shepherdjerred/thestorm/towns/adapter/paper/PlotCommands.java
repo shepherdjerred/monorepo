@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.PlotRentals;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -40,6 +41,15 @@ final class PlotCommands {
               .requires(source -> source.getSender() instanceof Player)
               .then(
                   Commands.argument("id", word())
+                      .suggests((c, builder) -> {
+                        var prefix = builder.getRemainingLowerCase();
+                        parts.parcels().definitions().stream()
+                            .filter(def -> def.weeklyRent() > 0)
+                            .map(def -> def.id())
+                            .filter(id -> id.toLowerCase(Locale.ROOT).startsWith(prefix))
+                            .forEach(builder::suggest);
+                        return builder.buildFuture();
+                      })
                       .executes(c ->
                           pay(
                               (Player) c.getSource().getSender(),

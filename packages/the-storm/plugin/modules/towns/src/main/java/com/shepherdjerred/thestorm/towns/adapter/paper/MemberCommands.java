@@ -60,7 +60,9 @@ final class MemberCommands {
   /** Adds the membership subcommands to {@code /town}. */
   void attach(LiteralArgumentBuilder<CommandSourceStack> town) {
     town.then(named("invite", this::invite))
+        .then(named("add", this::invite))
         .then(townNamed("accept", this::accept))
+        .then(townNamed("join", this::accept))
         .then(townNamed("deny", this::deny))
         .then(
             Commands.literal("leave")

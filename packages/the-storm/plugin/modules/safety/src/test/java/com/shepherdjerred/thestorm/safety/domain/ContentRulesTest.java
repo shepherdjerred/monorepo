@@ -246,4 +246,55 @@ final class ContentRulesTest {
     assertThat(CommandContent.parse("/tp Bob").screen()).isFalse();
     assertThat(CommandContent.parse("/g hello").screen()).isTrue();
   }
+
+  @Test
+  void commandAliasesMatchTheirPrimarySafetyClassification() {
+    for (var command :
+        List.of(
+            "/ma j",
+            "/ma j colosseum",
+            "/mobarena spec colosseum",
+            "/mv tp frontier",
+            "/mvtp skylands",
+            "/wild frontier",
+            "/tpyes Alice",
+            "/tpno Alice",
+            "/bal Alice",
+            "/money Alice",
+            "/snd j",
+            "/mctop",
+            "/warps spawn",
+            "/hub",
+            "/gmc Bob")) {
+      var content = CommandContent.parse(command);
+      assertThat(content.surface()).as(command).isEqualTo("command");
+      assertThat(content.screen()).as(command).isFalse();
+    }
+    for (var command : List.of("/pm badname hello", "/dm badname hello", "/m badname hello")) {
+      var content = CommandContent.parse(command);
+      assertThat(content.surface()).as(command).isEqualTo("message");
+      assertThat(content.text()).as(command).isEqualTo("hello");
+      assertThat(content.screen()).as(command).isTrue();
+    }
+    for (var command :
+        List.of("/reply hello", "/emote waves", "/global hi", "/staffchat hi", "/townchat hi")) {
+      var content = CommandContent.parse(command);
+      assertThat(content.surface()).as(command).isEqualTo("chat");
+      assertThat(content.screen()).as(command).isTrue();
+    }
+    var lockPassword = CommandContent.parse("/cpassword topsecret");
+    assertThat(lockPassword.secret()).isTrue();
+    assertThat(lockPassword.screen()).isFalse();
+    assertThat(lockPassword.text()).doesNotContain("topsecret");
+
+    for (var command : List.of("/report grief broken wall", "/helpop stuck", "/modreq help me")) {
+      var content = CommandContent.parse(command);
+      assertThat(content.surface()).as(command).isEqualTo("ticket");
+      assertThat(content.screen()).as(command).isTrue();
+    }
+    assertThat(CommandContent.parse("/towns new Haven").surface()).isEqualTo("town-name");
+    assertThat(CommandContent.parse("/towny create Haven").screen()).isTrue();
+    assertThat(CommandContent.parse("/letter send Bob hello").surface()).isEqualTo("letter");
+    assertThat(CommandContent.parse("/inbox reply abc hello").screen()).isTrue();
+  }
 }

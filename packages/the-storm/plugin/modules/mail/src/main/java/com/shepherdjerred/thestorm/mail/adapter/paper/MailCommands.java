@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mail.app.Mail;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -63,7 +64,10 @@ public final class MailCommands implements Listener {
                                             getString(command, "id"),
                                             getString(command, "option"))))));
     letters.decorate(root);
-    commands.register(root.build(), "Read and collect your non-expiring mail");
+    commands.register(
+        root.build(),
+        "Read and collect your non-expiring mail",
+        List.of("letter", "letters", "inbox"));
   }
 
   private int list(Player player) {

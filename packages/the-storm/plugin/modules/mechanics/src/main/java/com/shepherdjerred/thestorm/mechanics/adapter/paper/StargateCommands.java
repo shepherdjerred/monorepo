@@ -62,6 +62,15 @@ final class StargateCommands {
                   Commands.argument("network", string())
                       .then(
                           Commands.argument("player", word())
+                              .suggests((call, builder) -> {
+                                var prefix = builder.getRemainingLowerCase();
+                                call.getSource().getSender().getServer().getOnlinePlayers().stream()
+                                    .map(Player::getName)
+                                    .filter(name ->
+                                        name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix))
+                                    .forEach(builder::suggest);
+                                return builder.buildFuture();
+                              })
                               .executes(call ->
                                   invite(
                                       call.getSource().getSender(),
