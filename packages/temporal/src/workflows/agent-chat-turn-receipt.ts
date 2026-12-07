@@ -49,6 +49,8 @@ const dispatchActivities = proxyActivities<AgentChatReceiptActivities>({
 
 const RESULT_PROPAGATION_DEADLINE_PATCH =
   "agent-chat-result-propagation-deadlines-v1";
+const RESULT_UPDATE_ADMISSION_PATCH =
+  "agent-chat-receipt-result-update-admission-v1";
 const LEGACY_RECEIPT_ADMISSION_TIMEOUT_MS =
   AGENT_CHAT_RECEIPT_WORKFLOW_TIMEOUT_MS -
   AGENT_CHAT_PROVIDER_SCHEDULE_TO_CLOSE_TIMEOUT_MS -
@@ -78,6 +80,19 @@ function isTerminalReceiptFailure(error: unknown): boolean {
   );
 }
 
+// The caller queries this workflow and only then sends the result update.
+// A terminal owner failure can close the workflow during that gap, and the
+// client sees workflow execution failure instead of update failure. The
+// receipt execution timeout bounds a caller that never sends the update.
+async function waitForFailedReceiptAdmission(input: {
+  failed: boolean;
+  resultUpdateStarted: () => boolean;
+}): Promise<void> {
+  if (patched(RESULT_UPDATE_ADMISSION_PATCH) && input.failed) {
+    await condition(input.resultUpdateStarted);
+  }
+}
+
 export async function agentChatTurnReceiptWorkflow(
   rawInput: AgentChatReceiptInput,
 ): Promise<AgentChatTurnResult> {
@@ -100,8 +115,10 @@ export async function agentChatTurnReceiptWorkflow(
   let outcome: ReceiptOutcome | undefined;
   let pinnedRunId: string | undefined;
   let redirects = 0;
+  let resultUpdateStarted = false;
   setHandler(getAgentChatReceiptInputQuery, () => input);
   setHandler(awaitAgentChatReceiptUpdate, async () => {
+    resultUpdateStarted = true;
     await condition(() => outcome !== undefined);
     if (outcome === undefined)
       throw new Error("Agent chat receipt did not settle");
@@ -153,6 +170,10 @@ export async function agentChatTurnReceiptWorkflow(
       }
     }
   }
+  await waitForFailedReceiptAdmission({
+    failed: outcome.status === "failed",
+    resultUpdateStarted: () => resultUpdateStarted,
+  });
   // Finish any update that was admitted by a worker running the prior client
   // before closing. Completed-history retention provides a bounded durable
   // deduplication window without one permanently open Workflow per turn.
