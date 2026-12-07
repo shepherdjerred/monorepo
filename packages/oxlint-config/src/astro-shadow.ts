@@ -14,12 +14,14 @@ export type SpawnOxlintResult = {
   stderr: string;
 };
 
+export type SpawnOxlintMode = "inherit" | "capture" | "tee";
+
 export function spawnOxlintProcess(
   oxlintJsBin: string,
   oxlintConfigBinDir: string,
   args: readonly string[],
   cwd: string,
-  capture: boolean,
+  mode: SpawnOxlintMode,
 ): Promise<SpawnOxlintResult> {
   return new Promise((resolve, reject) => {
     const currentPath = process.env["PATH"] ?? "";
@@ -31,21 +33,37 @@ export function spawnOxlintProcess(
     const child = spawn(process.execPath, [oxlintJsBin, ...args], {
       cwd,
       env,
-      stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
+      stdio: mode === "inherit" ? "inherit" : ["ignore", "pipe", "pipe"],
     });
 
     const stdoutChunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
-    if (capture) {
-      child.stdout?.on("data", (chunk: Buffer) => stdoutChunks.push(chunk));
-      child.stderr?.on("data", (chunk: Buffer) => stderrChunks.push(chunk));
+    if (mode !== "inherit") {
+      child.stdout?.on("data", (chunk: Buffer) => {
+        stdoutChunks.push(chunk);
+        if (mode === "tee") {
+          process.stdout.write(chunk);
+        }
+      });
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderrChunks.push(chunk);
+        if (mode === "tee") {
+          process.stderr.write(chunk);
+        }
+      });
     }
     child.on("error", reject);
     child.on("close", (code) => {
       resolve({
         exitCode: code ?? 1,
-        stdout: capture ? Buffer.concat(stdoutChunks).toString("utf8") : "",
-        stderr: capture ? Buffer.concat(stderrChunks).toString("utf8") : "",
+        stdout:
+          mode === "inherit"
+            ? ""
+            : Buffer.concat(stdoutChunks).toString("utf8"),
+        stderr:
+          mode === "inherit"
+            ? ""
+            : Buffer.concat(stderrChunks).toString("utf8"),
       });
     });
   });

@@ -4,7 +4,11 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { lintAstroFiles, type LintAstroResult } from "./astro-lint.js";
-import { spawnOxlintProcess } from "./astro-shadow.js";
+import {
+  spawnOxlintProcess,
+  type SpawnOxlintMode,
+  type SpawnOxlintResult,
+} from "./astro-shadow.js";
 import {
   applySuppressions,
   loadSuppressions,
@@ -128,20 +132,23 @@ function resolveOxlintPaths(): {
   return { oxlintJsBin, oxlintConfigBinDir };
 }
 
-async function spawnOxlint(
+function parseNativeWarningCount(output: string): number {
+  const match = /\bFound\s+(\d+)\s+warnings?\b/u.exec(output);
+  if (match?.[1] === undefined) {
+    return 0;
+  }
+  const count = Number.parseInt(match[1], 10);
+  return Number.isNaN(count) ? 0 : count;
+}
+
+function spawnOxlint(
   oxlintJsBin: string,
   oxlintConfigBinDir: string,
   args: readonly string[],
   cwd: string,
-): Promise<number> {
-  const result = await spawnOxlintProcess(
-    oxlintJsBin,
-    oxlintConfigBinDir,
-    args,
-    cwd,
-    false,
-  );
-  return result.exitCode;
+  mode: SpawnOxlintMode,
+): Promise<SpawnOxlintResult> {
+  return spawnOxlintProcess(oxlintJsBin, oxlintConfigBinDir, args, cwd, mode);
 }
 
 function filterZodSuppressions(all: SuppressionsMap): SuppressionsMap {
@@ -169,12 +176,18 @@ async function main(): Promise<void> {
   const parsed = parseArgs(process.argv.slice(2));
   const { oxlintJsBin, oxlintConfigBinDir } = resolveOxlintPaths();
 
+  const needsCombinedWarningCount =
+    parsed.maxWarnings !== undefined &&
+    parsed.maxWarnings > 0 &&
+    parsed.runAstroCheck;
+
   // Spawn Oxlint immediately before any local file scans or lazy TypeScript load.
   const oxlintPromise = spawnOxlint(
     oxlintJsBin,
     oxlintConfigBinDir,
     parsed.oxlintArgs,
     cwd,
+    needsCombinedWarningCount ? "tee" : "inherit",
   );
 
   // Run full type-aware `.astro` linting in parallel whenever `.astro` files exist in targets.
@@ -195,11 +208,12 @@ async function main(): Promise<void> {
     ? checkZodTypes({ cwd, targets: parsed.targets })
     : Promise.resolve<LintDiagnostic[]>([]);
 
-  const [oxlintExitCode, astroResult, zodDiagnostics] = await Promise.all([
+  const [oxlintResult, astroResult, zodDiagnostics] = await Promise.all([
     oxlintPromise,
     astroPromise,
     zodPromise,
   ]);
+  const oxlintExitCode = oxlintResult.exitCode;
 
   if (astroResult.diagnostics.length > 0) {
     process.stderr.write(`${formatDiagnostics(astroResult.diagnostics)}\n`);
@@ -223,14 +237,17 @@ async function main(): Promise<void> {
     }
   }
 
-  const astroExceedsMaxWarnings =
-    parsed.maxWarnings !== undefined &&
-    astroResult.warningCount > parsed.maxWarnings;
+  const nativeWarningCount = needsCombinedWarningCount
+    ? parseNativeWarningCount(`${oxlintResult.stdout}\n${oxlintResult.stderr}`)
+    : 0;
+  const totalWarningCount = nativeWarningCount + astroResult.warningCount;
+  const exceedsMaxWarnings =
+    parsed.maxWarnings !== undefined && totalWarningCount > parsed.maxWarnings;
 
   if (oxlintExitCode !== 0) {
     process.exit(oxlintExitCode);
   }
-  if (astroResult.errorCount > 0 || astroExceedsMaxWarnings) {
+  if (astroResult.errorCount > 0 || exceedsMaxWarnings) {
     process.exit(1);
   }
   if (zodErrorCount > 0) {
