@@ -1,0 +1,103 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model TestRun {
+  id             String   @id @default(uuid())
+  pipelineNumber Int      @map("pipeline_number")
+  workflow       String
+  commitSha      String   @map("commit_sha")
+  branch         String
+  event          String
+  prNumber       Int?     @map("pr_number")
+  status         String
+  durationMs     Int      @map("duration_ms")
+  startedAt      DateTime @map("started_at") @db.Timestamptz(6)
+  s3Prefix       String?  @map("s3_prefix")
+  ingestedAt     DateTime @default(now()) @map("ingested_at") @db.Timestamptz(6)
+
+  executions  TestExecution[]
+  coverageRun CoverageRun?
+
+  @@unique([pipelineNumber, workflow])
+  @@index([startedAt])
+  @@map("test_runs")
+}
+
+model TestCase {
+  id          String   @id @default(uuid())
+  workspace   String
+  suiteName   String   @map("suite_name")
+  caseName    String   @map("case_name")
+  filePath    String?  @map("file_path")
+  runner      String
+  firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+
+  executions TestExecution[]
+
+  @@unique([workspace, suiteName, caseName])
+  @@map("test_cases")
+}
+
+model TestExecution {
+  id             String   @id @default(uuid())
+  runId          String   @map("run_id")
+  testCaseId     String   @map("test_case_id")
+  status         String
+  durationMs     Int      @map("duration_ms")
+  retries        Int      @default(0)
+  failureKind    String?  @map("failure_kind")
+  failureMessage String?  @map("failure_message")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  run      TestRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  testCase TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+
+  @@index([testCaseId, createdAt])
+  @@index([runId, status])
+  @@map("test_executions")
+}
+
+model CoverageRun {
+  id               String   @id @default(uuid())
+  runId            String   @unique @map("run_id")
+  totalLines       Int      @map("total_lines")
+  coveredLines     Int      @map("covered_lines")
+  totalFunctions   Int      @map("total_functions")
+  coveredFunctions Int      @map("covered_functions")
+  totalBranches    Int      @map("total_branches")
+  coveredBranches  Int      @map("covered_branches")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  run        TestRun             @relation(fields: [runId], references: [id], onDelete: Cascade)
+  workspaces WorkspaceCoverage[]
+
+  @@map("coverage_runs")
+}
+
+model WorkspaceCoverage {
+  id               String  @id @default(uuid())
+  coverageRunId    String  @map("coverage_run_id")
+  workspace        String
+  format           String
+  linesTotal       Int     @map("lines_total")
+  linesCovered     Int     @map("lines_covered")
+  functionsTotal   Int     @map("functions_total")
+  functionsCovered Int     @map("functions_covered")
+  branchesTotal    Int     @map("branches_total")
+  branchesCovered  Int     @map("branches_covered")
+  s3Key            String? @map("s3_key")
+
+  coverageRun CoverageRun @relation(fields: [coverageRunId], references: [id], onDelete: Cascade)
+
+  @@unique([coverageRunId, workspace, format])
+  @@map("workspace_coverages")
+}

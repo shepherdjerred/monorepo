@@ -464,6 +464,7 @@
         "@shepherdjerred/feeds#generate",
         "@shepherdjerred/golink#generate",
         "@shepherdjerred/incidents#generate",
+        "@shepherdjerred/test-engine#generate",
         "@shepherdjerred/tracker#generate",
         "@shepherdjerred/media#generate",
         "@discord-plays-mario-kart/backend#generate",

@@ -91,6 +91,9 @@ export const DEBT: Readonly<Record<RuleId, ReadonlySet<string>>> = {
     "delivery-artifacts",
     "homelab-tofu-state",
     "storm-forum-backups",
+    // CI uploads raw JUnit XML + coverage blobs under `runs/`; the test-engine
+    // service itself is still prepared (`TEST_ENGINE_ACTIVE = false`).
+    "test-engine",
     "the-storm-capture-fixtures",
     "ts-mc",
   ]),

@@ -480,6 +480,20 @@ export class SeaweedfsStack extends HomelabStack {
       rules: [{ days: 7, rule: "expire-ci-handoff", prefix: "" }],
     });
 
+    // Durable test-engine artifact store for raw JUnit XML and coverage blobs
+    // uploaded under `runs/`. 180-day expiry on `runs/` keeps historical
+    // artifacts available for flake and coverage investigation without
+    // unbounded growth.
+    //
+    // Like `ci-handoff`, the CI handoff/verify S3 identity is read by
+    // SeaweedFS from the `seaweedfs-s3-credentials` 1Password item (not
+    // repo-managed); grant it `s3:PutObject` on `test-engine/runs/*`.
+    const testEngine = this.bucket("test-engine");
+    this.expiry("test_engine_lifecycle", {
+      bucket: testEngine,
+      rules: [{ days: 180, rule: "expire-test-engine-runs", prefix: "runs/" }],
+    });
+
     // Immutable deployment artifacts outlive the producing CI pipeline. No
     // age-based lifecycle: active environment pins and retained rollback
     // revisions own retention. Provision this bucket before enabling archive

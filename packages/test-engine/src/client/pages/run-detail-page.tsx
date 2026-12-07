@@ -1,0 +1,234 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useParams } from "@tanstack/react-router";
+import {
+  BackLink,
+  CodeBlock,
+  DataTable,
+  DescriptionList,
+  ExactTime,
+  FigureStrip,
+  HeaderBar,
+  Section,
+  State,
+  formatCount,
+  type DataTableColumn,
+  type DataTableFilter,
+} from "@shepherdjerred/console-ui";
+import {
+  durationColumn,
+  runnerColumn,
+  statusColumn,
+  testCaseColumn,
+  workspaceCoverageColumns,
+} from "@shepherdjerred/test-engine/client/columns.tsx";
+import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
+import {
+  formatMs,
+  formatPct,
+  shortSha,
+  statusSeverity,
+} from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import type { RunExecutionRow } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
+
+const EXECUTION_COLUMNS: readonly DataTableColumn<RunExecutionRow>[] = [
+  statusColumn(),
+  testCaseColumn(),
+  runnerColumn(),
+  {
+    key: "retries",
+    header: "Retries",
+    align: "right",
+    sortValue: (row) => row.retries,
+    render: (row) => <span className="te-mono">{row.retries}</span>,
+  },
+  durationColumn("durationMs"),
+];
+
+const WORKSPACE_COV_COLUMNS = workspaceCoverageColumns();
+
+export function RunDetailPage(): React.JSX.Element {
+  const { runId } = useParams({ from: "/runs/$runId" });
+  const trpc = useTRPC();
+  const [statusFilter, setStatusFilter] = useState("");
+
+  const detail = useQuery(trpc.runs.detail.queryOptions({ id: runId }));
+
+  const backLead = (
+    <BackLink
+      href="/runs"
+      label="Runs"
+      renderLink={(props) => (
+        <Link to="/runs" search={{}} className={props.className}>
+          {props.children}
+        </Link>
+      )}
+    />
+  );
+
+  if (detail.isPending) {
+    return (
+      <>
+        <HeaderBar title="Run detail" lead={backLead} />
+        <main id="main">
+          <State kind="loading">Loading run details…</State>
+        </main>
+      </>
+    );
+  }
+
+  if (detail.isError) {
+    return (
+      <>
+        <HeaderBar title="Run detail" lead={backLead} />
+        <main id="main">
+          <State kind="error">Failed to load run: {detail.error.message}</State>
+        </main>
+      </>
+    );
+  }
+
+  const { run, coverage, executions } = detail.data;
+  const filteredExecutions =
+    statusFilter === ""
+      ? executions
+      : executions.filter((item) => item.status === statusFilter);
+
+  const filters: readonly DataTableFilter[] = [
+    {
+      key: "status",
+      label: "Status",
+      value: statusFilter,
+      defaultValue: "",
+      onChange: setStatusFilter,
+      options: [
+        { value: "", label: "All", count: executions.length },
+        { value: "failed", label: "Failed", count: run.failedCases },
+        { value: "flaky", label: "Flaky", count: run.flakyCases },
+        { value: "passed", label: "Passed", count: run.passedCases },
+        { value: "skipped", label: "Skipped", count: run.skippedCases },
+      ],
+    },
+  ];
+
+  return (
+    <>
+      <HeaderBar
+        title={`Pipeline #${String(run.pipelineNumber)} · ${run.workflow}`}
+        lead={backLead}
+        meta={`${run.branch} · ${shortSha(run.commitSha)}`}
+      />
+      <main id="main" className="te-stack">
+        <FigureStrip
+          label="Run execution summary"
+          figures={[
+            {
+              label: "Status",
+              value: run.status,
+              severity: statusSeverity(run.status),
+            },
+            {
+              label: "Passed",
+              value: formatCount(run.passedCases),
+              hint: `of ${formatCount(run.totalCases)}`,
+              severity: "ok",
+            },
+            {
+              label: "Failed",
+              value: formatCount(run.failedCases),
+              severity: run.failedCases > 0 ? "error" : "ok",
+            },
+            {
+              label: "Flaky",
+              value: formatCount(run.flakyCases),
+              severity: run.flakyCases > 0 ? "warning" : "ok",
+            },
+            {
+              label: "Duration",
+              value: formatMs(run.durationMs),
+            },
+          ]}
+        />
+
+        <Section title="Run metadata">
+          <DescriptionList
+            label="Run metadata"
+            items={[
+              { label: "Workflow", value: run.workflow, mono: true },
+              { label: "Branch", value: run.branch, mono: true },
+              { label: "Commit", value: run.commitSha, mono: true },
+              { label: "Event", value: run.event },
+              {
+                label: "Pull request",
+                value: run.prNumber === null ? "—" : `#${String(run.prNumber)}`,
+                mono: true,
+              },
+              {
+                label: "Started",
+                value: <ExactTime value={run.startedAt} />,
+              },
+              {
+                label: "S3 prefix",
+                value: run.s3Prefix ?? "—",
+                mono: true,
+                wide: true,
+              },
+            ]}
+          />
+        </Section>
+
+        {coverage === null ? null : (
+          <Section title="Coverage" count={formatPct(coverage.linePct)}>
+            <DataTable
+              caption="Run workspace coverage"
+              hideCaption
+              rows={coverage.workspaces}
+              rowKey={(row) => `${row.workspace}:${row.format}`}
+              columns={WORKSPACE_COV_COLUMNS}
+            />
+          </Section>
+        )}
+
+        <Section title="Test executions" count={filteredExecutions.length}>
+          {executions.length === 0 ? (
+            <State kind="empty">
+              No test executions recorded for this run.
+            </State>
+          ) : (
+            <DataTable
+              caption="Test executions"
+              hideCaption
+              rows={filteredExecutions}
+              rowKey={(row) => row.id}
+              rowLabel={(row) => `${row.workspace} ${row.caseName}`}
+              columns={EXECUTION_COLUMNS}
+              filters={filters}
+              totalCount={executions.length}
+              searchText={(row) =>
+                `${row.workspace} ${row.suiteName} ${row.caseName} ${row.runner}`
+              }
+              searchPlaceholder="Filter executions…"
+              renderExpanded={(row) => (
+                <div className="te-expanded-detail">
+                  <div className="te-subtle te-mono">
+                    {row.filePath ?? row.suiteName}
+                    {row.failureKind === null ? "" : ` · ${row.failureKind}`}
+                  </div>
+                  {row.failureMessage === null ? (
+                    <span className="te-subtle">No failure output.</span>
+                  ) : (
+                    <CodeBlock
+                      code={row.failureMessage}
+                      label={`Failure output for ${row.caseName}`}
+                      wrap
+                    />
+                  )}
+                </div>
+              )}
+            />
+          )}
+        </Section>
+      </main>
+    </>
+  );
+}

@@ -91,6 +91,7 @@ const BUCKETS = {
   storm_forum_backups: "storm-forum-backups",
   storm_forum_releases: "storm-forum-releases",
   streambot_voice_captures: "streambot-voice-captures",
+  test_engine: "test-engine",
   the_storm_capture_fixtures: "the-storm-capture-fixtures",
   the_storm_rwf_recordings: "the-storm-rwf-recordings",
   tracker_attachments: "tracker-attachments",
@@ -270,6 +271,12 @@ const PROVISIONED = {
     "voice-captures/",
   ),
   ci_handoff_lifecycle: expiry("ci_handoff", 7, "expire-ci-handoff", ""),
+  test_engine_lifecycle: expiry(
+    "test_engine",
+    180,
+    "expire-test-engine-runs",
+    "runs/",
+  ),
 };
 
 /**

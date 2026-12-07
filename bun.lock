@@ -2806,6 +2806,43 @@
     "packages/terraform-provider-asuswrt": {
       "name": "@shepherdjerred/terraform-provider-asuswrt",
     },
+    "packages/test-engine": {
+      "name": "@shepherdjerred/test-engine",
+      "version": "0.1.0",
+      "dependencies": {
+        "@hono/bun": "catalog:",
+        "@prisma/adapter-pg": "catalog:",
+        "@prisma/client": "catalog:",
+        "@tanstack/react-query": "catalog:",
+        "@tanstack/react-router": "catalog:",
+        "@trpc/client": "catalog:",
+        "@trpc/server": "catalog:",
+        "@trpc/tanstack-react-query": "catalog:",
+        "hono": "catalog:",
+        "lucide-react": "catalog:",
+        "prisma": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@shepherdjerred/console-ui": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@shepherdjerred/test-postgres": "workspace:*",
+        "@types/bun": "1.4.5",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@typescript/native": "npm:typescript@7.0.2",
+        "@vitejs/plugin-react": "catalog:",
+        "@vitest/browser-playwright": "5.1.2",
+        "@vitest/coverage-istanbul": "catalog:",
+        "playwright": "1.64.0",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+        "vitest-browser-react": "^2.3.0",
+      },
+    },
     "packages/test-postgres": {
       "name": "@shepherdjerred/test-postgres",
       "version": "0.1.0",
@@ -4898,6 +4935,8 @@
     "@shepherdjerred/temporal-observability": ["@shepherdjerred/temporal-observability@workspace:packages/temporal-observability"],
 
     "@shepherdjerred/terraform-provider-asuswrt": ["@shepherdjerred/terraform-provider-asuswrt@workspace:packages/terraform-provider-asuswrt"],
+
+    "@shepherdjerred/test-engine": ["@shepherdjerred/test-engine@workspace:packages/test-engine"],
 
     "@shepherdjerred/test-postgres": ["@shepherdjerred/test-postgres@workspace:packages/test-postgres"],
 

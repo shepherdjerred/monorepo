@@ -32,7 +32,8 @@
         "brim-service",
         "artifacts",
         "experiments",
-        "analytics"
+        "analytics",
+        "test-engine"
       ]
     },
     "infra": {
@@ -407,6 +408,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/analytics:buildcache"
+      ],
+      "cache-to": []
+    },
+    "test-engine": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/test-engine/Dockerfile",
+      "tags": [
+        "test-engine:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/test-engine:buildcache"
       ],
       "cache-to": []
     },

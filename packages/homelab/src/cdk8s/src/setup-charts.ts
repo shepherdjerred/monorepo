@@ -65,6 +65,8 @@ import { createExperimentsChart } from "./cdk8s-charts/experiments.ts";
 
 import { createAnalyticsChart } from "./cdk8s-charts/analytics.ts";
 
+import { createTestEngineChart } from "./cdk8s-charts/test-engine.ts";
+
 /**
  * Sets up all charts for the application
  */
@@ -140,6 +142,8 @@ export async function setupCharts(app: App): Promise<void> {
   createExperimentsChart(app);
 
   createAnalyticsChart(app);
+
+  createTestEngineChart(app);
 
   // Must run last: reads the probe registry populated by every
   // TailscaleIngress/createIngress/createCloudflareTunnelBinding call above.

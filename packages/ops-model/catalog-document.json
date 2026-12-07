@@ -240,6 +240,12 @@
       "title": "Analytics",
       "kind": "product",
       "package": "analytics"
+    },
+    {
+      "id": "test-engine",
+      "title": "Test Engine",
+      "kind": "product",
+      "package": "test-engine"
     }
   ],
   "services": [
@@ -2799,6 +2805,34 @@
             "argoApp": "analytics"
           }
         ]
+      }
+    },
+    {
+      "id": "test-engine",
+      "title": "Test Engine",
+      "package": "test-engine",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "test-engine",
+      "components": [
+        {
+          "name": "image:test-engine",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:test-engine",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["test-engine"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "test-engine": "inactive"
+        },
+        "charts": ["test-engine"]
       }
     }
   ],

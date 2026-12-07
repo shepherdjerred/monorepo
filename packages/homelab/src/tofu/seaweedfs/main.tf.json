@@ -110,6 +110,7 @@
         "lifecycle": { "prevent_destroy": true }
       },
       "streambot_voice_captures": { "bucket": "streambot-voice-captures" },
+      "test_engine": { "bucket": "test-engine" },
       "the_storm_capture_fixtures": {
         "bucket": "the-storm-capture-fixtures",
         "lifecycle": { "prevent_destroy": true }
@@ -345,6 +346,26 @@
           "bucket": "${aws_s3_bucket.streambot_voice_captures.id}",
           "endpoint_url": "https://seaweedfs-s3.tailnet-1a49.ts.net",
           "expire_days": 90
+        }
+      },
+      "test_engine_lifecycle": {
+        "input": {
+          "bucket": "${aws_s3_bucket.test_engine.id}",
+          "endpoint_url": "https://seaweedfs-s3.tailnet-1a49.ts.net",
+          "expire_days": 180
+        },
+        "provisioner": [
+          {
+            "local-exec": {
+              "command": "aws s3api put-bucket-lifecycle-configuration \\\n  --bucket \"${self.input.bucket}\" \\\n  --endpoint-url \"${self.input.endpoint_url}\" \\\n  --lifecycle-configuration '{\n    \"Rules\": [{\n      \"ID\": \"expire-test-engine-runs\",\n      \"Status\": \"Enabled\",\n      \"Filter\": {\"Prefix\": \"runs/\"},\n      \"Expiration\": {\"Days\": ${self.input.expire_days}}\n    }]\n  }'\n",
+              "environment": "${local.seaweedfs_deploy_environment}"
+            }
+          }
+        ],
+        "triggers_replace": {
+          "bucket": "${aws_s3_bucket.test_engine.id}",
+          "endpoint_url": "https://seaweedfs-s3.tailnet-1a49.ts.net",
+          "expire_days": 180
         }
       }
     }

@@ -94,6 +94,11 @@ export const PLAYWRIGHT_PACKAGE_TARGETS = [
     section: "devDependencies",
     dependency: "playwright-core",
   },
+  {
+    path: "packages/test-engine/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
 ] as const;
 
 export type CiImagePinState = {
