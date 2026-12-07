@@ -62,9 +62,9 @@ or in-process timers.
   per-language validation.
 - After roughly two failed attempts at the same workaround, step back and
   reconsider the design instead of layering more exceptions.
-- Never add a fixed waiting, soak, or bake period to a rollout, migration, or
-  cleanup. Gate on evidence such as replay, canaries, drainage, and live checks,
-  and proceed as soon as it passes.
+- Never add a fixed soak or bake period to a rollout, migration, or cleanup;
+  gate on live evidence and proceed once it passes (bounded measurement windows
+  for uncertain optimizations belong in a Hub Experiment, not an ad-hoc soak).
 
 Every newly added or rewritten URL must return HTTP 200 before commit.
 
@@ -101,16 +101,11 @@ Talos and Kubernetes version bumps must include the matching live cluster
 upgrade. Follow `packages/homelab/AGENTS.md`; never deliver a pin-only update or
 advance to another target while the previous live upgrade remains incomplete.
 
-These are separate acceptance layers:
-
-1. source and focused local checks;
-2. exact-head Woodpecker CI;
-3. built and published artifacts;
-4. ArgoCD reconciliation to the intended revision;
-5. observed runtime health and user-visible behavior.
-
-State exactly which layers were verified. A green PR does not prove deployment,
-and ArgoCD health does not prove the user flow.
+Separate acceptance layers (report each independently — a green PR does not
+prove deployment, and ArgoCD health does not prove user flow): (1) source and
+focused local checks; (2) exact-head Woodpecker CI; (3) built and published
+artifacts; (4) ArgoCD reconciliation to the intended revision; (5) observed
+runtime health and user-visible behavior.
 
 Root ArgoCD releases and pruned syncs use the repository's `release-root`
 workflow. Never infer prune candidates from `OutOfSync` alone or bypass its
@@ -127,6 +122,13 @@ When `main`, Delivery, or another shared system is red or blocks you, check Hub
 Incidents (`toolkit incident check`): take it if you caused it, otherwise
 `toolkit incident wait`, which makes exactly one waiter dispatch a commander
 when nobody takes it; declare it if nothing is open (`incident-response`).
+
+When changing a live system to improve an uncertain metric (CI workloads/speed,
+SSD writes, resource/storage/cache tuning, product/UX/SEO), run a Hub Experiment
+(`experiments` skill): baseline, `toolkit experiments create --start`, link
+PR/issues/flags, deploy, measure, and decide. Short-window trials complete
+before `Done — safe to close.`; multi-day trials report `Not done` until due.
+
 During implementation, run focused tasks:
 
 ```bash
@@ -169,11 +171,9 @@ checks not run); the PR body adds `Demo` from the complete branch diff so a
 reviewer immediately sees what changed. Stage explicit paths only.
 
 Upload PR media with `toolkit pr asset [PR] <file|dir...> --markdown` (GitHub
-cannot reach the tailnet; the `artifacts` skill shows Jerred work for feedback):
-**before and after** for UI, sites, docs, and reports (screenshots, recordings,
-`.html` previews), an asciinema `.cast` for CLI/TUI, and concrete output for
-backend/data/infra (payload, plan, or SQL diff, `duckdb -markdown` table, `uplot`
-chart, or `mermaid` diagram) — only mechanical chores write `None — <reason>`.
+cannot reach the tailnet; `artifacts` shows Jerred work for feedback):
+before/after for UI/sites/docs/reports, `.cast` for CLI/TUI, concrete output
+for backend/data/infra — only mechanical chores write `None — <reason>`.
 
 Automated review focuses on P0-P2 correctness, architecture, process, and secret
 hygiene. Mechanical formatting and type errors are covered elsewhere. Before
