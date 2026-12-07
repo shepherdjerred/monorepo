@@ -9,6 +9,7 @@
     // Astro processes cannot race the same temporary rename.
     "build": {
       "dependsOn": ["typecheck", "^build"],
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/config/analytics-sites.json"],
       "outputs": ["dist/**"],
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
