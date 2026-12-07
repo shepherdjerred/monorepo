@@ -283,7 +283,7 @@
     "description": "OpenAI flagship (current). Successor to gpt-5.5.",
     "pricing": {
       "modality": "text",
-      "input": 4,
+      "input": 5,
       "cachedInput": 0.4,
       "output": 20
     },
