@@ -1,14 +1,23 @@
-import { customRulesPlugin as eslintCustomRules } from "@shepherdjerred/eslint-config/rules";
+import { satoriBestPractices } from "./satori-best-practices.js";
+import { prismaClientDisconnect } from "./prisma-client-disconnect.js";
+import { noTypeAssertions } from "./no-type-assertions.js";
+import { preferZodValidation } from "./prefer-zod-validation.js";
+import { preferBunApis } from "./prefer-bun-apis.js";
+import { noReExports } from "./no-re-exports.js";
+import { noUseEffect } from "./no-use-effect.js";
+import { noFunctionOverloads } from "./no-function-overloads.js";
+import { noParentImports } from "./no-parent-imports.js";
+import { noTypeGuards } from "./no-type-guards.js";
+import { requireTsExtensions } from "./require-ts-extensions.js";
+import { preferAsyncAwait } from "./prefer-async-await.js";
+import { noDtoNaming } from "./no-dto-naming.js";
+import { preferStructuredLogging } from "./prefer-structured-logging.js";
+import { noShadcnThemeTokens } from "./no-shadcn-theme-tokens.js";
+import { requireContainerResources } from "./require-container-resources.js";
 import { zodSchemaNaming } from "./zod-schema-naming.js";
 import { namingConvention } from "./naming-convention.js";
 import { noRelativePackages } from "./no-relative-packages.js";
 import { noRestrictedSyntax } from "./no-restricted-syntax.js";
-
-const {
-  "no-redundant-zod-parse": _typeAwareZodRule,
-  "zod-schema-naming": _typeAwareNamingRule,
-  ...sharedAstRules
-} = eslintCustomRules.rules;
 
 /**
  * Custom Oxlint JS plugin containing all pure-AST custom rules.
@@ -21,7 +30,22 @@ export const customRulesPlugin = {
     name: "custom-rules",
   },
   rules: {
-    ...sharedAstRules,
+    "satori-best-practices": satoriBestPractices,
+    "prisma-client-disconnect": prismaClientDisconnect,
+    "no-type-assertions": noTypeAssertions,
+    "prefer-zod-validation": preferZodValidation,
+    "prefer-bun-apis": preferBunApis,
+    "no-re-exports": noReExports,
+    "no-use-effect": noUseEffect,
+    "no-function-overloads": noFunctionOverloads,
+    "no-parent-imports": noParentImports,
+    "no-type-guards": noTypeGuards,
+    "require-ts-extensions": requireTsExtensions,
+    "prefer-async-await": preferAsyncAwait,
+    "no-dto-naming": noDtoNaming,
+    "prefer-structured-logging": preferStructuredLogging,
+    "no-shadcn-theme-tokens": noShadcnThemeTokens,
+    "require-container-resources": requireContainerResources,
     "zod-schema-naming": zodSchemaNaming,
     "naming-convention": namingConvention,
     "no-relative-packages": noRelativePackages,
@@ -30,6 +54,22 @@ export const customRulesPlugin = {
 };
 
 export {
+  satoriBestPractices,
+  prismaClientDisconnect,
+  noTypeAssertions,
+  preferZodValidation,
+  preferBunApis,
+  noReExports,
+  noUseEffect,
+  noFunctionOverloads,
+  noParentImports,
+  noTypeGuards,
+  requireTsExtensions,
+  preferAsyncAwait,
+  noDtoNaming,
+  preferStructuredLogging,
+  noShadcnThemeTokens,
+  requireContainerResources,
   zodSchemaNaming,
   namingConvention,
   noRelativePackages,

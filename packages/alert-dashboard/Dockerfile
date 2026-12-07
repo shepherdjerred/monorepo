@@ -36,7 +36,7 @@ COPY --parents \
   packages/console-client \
   packages/console-ui \
   packages/incidents \
-  packages/eslint-config \
+  packages/oxlint-config \
   packages/experiments \
   packages/flags \
   packages/loaded \

@@ -27,7 +27,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/brim-service'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/brim-service packages/toolkit packages/llm-models packages/config packages/ops-model packages/mc-harness packages/eslint-config ./
+COPY --parents tsconfig.base.json packages/brim-service packages/toolkit packages/llm-models packages/config packages/ops-model packages/mc-harness packages/oxlint-config ./
 RUN cd packages/brim-service && bun run build
 
 FROM base AS runtime

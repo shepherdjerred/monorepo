@@ -205,14 +205,6 @@
     "packages/discord-plays-core": {
       "project": ["src/**/*.ts"]
     },
-    "packages/eslint-config": {
-      "project": ["src/**/*.ts"],
-      // The import resolvers are referenced by module path in configs/imports.ts.
-      "ignoreDependencies": [
-        "eslint-import-resolver-node",
-        "eslint-import-resolver-typescript-bun"
-      ]
-    },
     "packages/oxlint-config": {
       // Loaded dynamically by specifier path from src/index.ts (`resolvePlugin`).
       "entry": ["src/plugins/sonarjs-cognitive.ts"],

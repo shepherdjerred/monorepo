@@ -200,10 +200,6 @@
       "clones": 1,
       "tokens": 71
     },
-    "packages/eslint-config/src/rules/no-redundant-zod-parse.ts|packages/eslint-config/src/rules/zod-schema-naming.ts": {
-      "clones": 1,
-      "tokens": 115
-    },
     "packages/homelab/scripts/tofu/secret-read.ts|packages/homelab/scripts/tofu/secret-read.ts": {
       "clones": 1,
       "tokens": 80

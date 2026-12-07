@@ -19,7 +19,7 @@ CLAUDE.md
 .claude.json
 Library/Application Support/Claude/claude_desktop_config.json
 
-# Bun workspace build artifacts for this package's own tooling (eslint.config.ts,
+# Bun workspace build artifacts for this package's own tooling (oxlint.config.ts,
 # package.json) — not dotfiles content. bun install's isolated linker creates
 # node_modules directly under the chezmoi source root, so without this it leaks
 # into `chezmoi diff`/`apply` as bogus ~/node_modules/... entries.
@@ -29,9 +29,9 @@ coverage
 package.json
 ci-tests.json
 tsconfig.json
-eslint.config.ts
+oxlint.config.ts
 README.md
-eslint-suppressions.json
+oxlint-suppressions.json
 
 # Claude Code rewrites model/effortLevel/fast into this file on every /model or
 # /effort, so tracking it caused perpetual drift and re-add snapshotting a

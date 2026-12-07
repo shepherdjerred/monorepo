@@ -84,8 +84,7 @@ hold only scoped invariants that agents must keep in context.
 | [astro-opengraph-images](astro-opengraph-images/) | Astro integration generating Open Graph images (published to npm)              |
 | [webring](webring/)                               | RSS-fed webring component (published to npm)                                   |
 | [code-review](code-review/)                       | Provider-neutral PR review-signal library (Codex, Greptile) behind the CI gate |
-| [eslint-config](eslint-config/)                   | Shared ESLint flat config used by every package                                |
-| [oxlint-config](oxlint-config/)                   | Shared Oxlint configuration, custom rules, and Astro ESLint bridge             |
+| [oxlint-config](oxlint-config/)                   | Shared Oxlint configuration, custom rules, and `.astro` ESLint bridge          |
 | [architecture](architecture/)                     | Shared dependency-cruiser harness enforcing module and layer boundaries        |
 | [glitter-context](glitter-context/)               | Typed friend-group context data (people, lore, style cards)                    |
 | [home-assistant](home-assistant/)                 | Type-safe Home Assistant client + schema codegen                               |

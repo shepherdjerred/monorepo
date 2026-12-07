@@ -113,12 +113,6 @@ packages/webring/docs/
 packages/cooklang-rich-preview/.astro/
 packages/cross-compilers-site/.astro/
 
-# ESLint config compiled output
-packages/eslint-config/local.js
-packages/eslint-config/local.js.map
-packages/eslint-config/local.d.ts
-packages/eslint-config/local.d.ts.map
-
 # Agent scratch scripts for live Discord interaction (see discord skill)
 packages/streambot/scratch/
 .turbo

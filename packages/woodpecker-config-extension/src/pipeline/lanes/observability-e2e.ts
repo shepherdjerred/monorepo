@@ -72,7 +72,7 @@ export function observabilityE2eSteps(images: CiImages): CiStep[] {
           "turbo.json",
           "packages/llm-observability/**",
           "packages/s3-signed-request/**",
-          "packages/eslint-config/**",
+          "packages/oxlint-config/**",
         ],
       },
     },
