@@ -13,10 +13,7 @@ import {
   deliveryOperationId,
   deliverySelection,
 } from "#lib/delivery/selection.ts";
-import {
-  isPruneOnlyOutOfSync,
-  verifyPrunePendingArgoRelease,
-} from "#lib/delivery/argocd-proof.ts";
+import { verifyPrunePendingArgoRelease } from "#lib/delivery/argocd-proof.ts";
 import {
   requireLegacyWorkerCoverage,
   verifyWorkerBaselinePods,
@@ -27,6 +24,7 @@ import {
   classifyFailedSync,
   executorStoppedUnsynced,
   failedOperation,
+  recoverySync,
   rolloutCandidateWasNotLive,
   settledNote,
 } from "./worker-recovery-failed-sync.ts";
@@ -67,22 +65,6 @@ export type WorkerRecoveryEffects = {
   ) => Promise<CompleteWorkerRecovery["routes"]>;
   noCandidateReferences: (pool: WorkerPoolSnapshot) => Promise<void>;
 };
-
-const StableArgo = z.object({
-  operation: z.null().optional(),
-  status: z.object({
-    sync: z.object({ status: z.enum(["Synced", "OutOfSync"]) }),
-    health: z.object({ status: z.literal("Healthy") }),
-    operationState: z.object({ phase: z.literal("Succeeded") }),
-  }),
-});
-
-function recoverySync(raw: unknown, operated: boolean) {
-  const sync = StableArgo.parse(raw).status.sync.status;
-  if (operated && sync !== "Synced" && !isPruneOnlyOutOfSync(raw))
-    throw new Error("Operated worker recovery requires a Synced Application");
-  return sync;
-}
 
 function ownedRecoveryArgo(
   before: unknown,

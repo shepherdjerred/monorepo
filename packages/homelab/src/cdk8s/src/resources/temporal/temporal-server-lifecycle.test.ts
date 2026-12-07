@@ -334,4 +334,46 @@ describe("Temporal release budgets", () => {
       spec.progressDeadlineSeconds,
     );
   });
+
+  test("preserves temporal chart cdk8s.io/metadata.addr selectors across the temporal-workers split", () => {
+    const workerResources = synthesize(
+      ".test-synth-temporal-workers-selectors",
+      createTemporalWorkersChart,
+    );
+    const deployments = workerResources.filter(
+      (resource) => resource.kind === "Deployment",
+    );
+    expect(deployments.length).toBe(13);
+    const selectors = new Map<string, string>();
+    for (const deployment of deployments) {
+      const spec = z
+        .object({
+          selector: z.object({
+            matchLabels: z.record(z.string(), z.string()),
+          }),
+          template: z.object({
+            metadata: z.object({
+              labels: z.record(z.string(), z.string()),
+            }),
+          }),
+        })
+        .loose()
+        .parse(deployment.spec);
+      const addr = spec.selector.matchLabels["cdk8s.io/metadata.addr"];
+      expect(addr).toMatch(/^temporal-temporal-/u);
+      expect(spec.template.metadata.labels["cdk8s.io/metadata.addr"]).toBe(
+        addr,
+      );
+      selectors.set(deployment.metadata.name, addr ?? "");
+    }
+    expect(selectors.get("temporal-temporal-workflows-candidate")).toBe(
+      "temporal-temporal-workflows-candidate-c8146d76",
+    );
+    expect(selectors.get("temporal-temporal-agent-worker")).toBe(
+      "temporal-temporal-agent-worker-c8de444e",
+    );
+    expect(selectors.get("temporal-temporal-streambot-worker")).toBe(
+      "temporal-temporal-streambot-worker-c86f4f27",
+    );
+  });
 });

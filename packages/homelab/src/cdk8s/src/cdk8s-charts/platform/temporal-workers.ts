@@ -1,5 +1,6 @@
 import type { App } from "cdk8s";
 import { Chart } from "cdk8s";
+import { adoptChartAddresses } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/root-addresses.ts";
 import { createTemporalWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker.ts";
 import { createStreambotWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/streambot-worker.ts";
 import { createTemporalAgentWorkerNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/agent-worker-network-policy.ts";
@@ -19,6 +20,10 @@ export function createTemporalWorkersChart(app: App): Chart {
   createTemporalAgentWorkerNetworkPolicy(chart);
   createStreambotWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);
   createTemporalWorkerNetworkPolicies(chart);
+  // Adopt `temporal`'s `cdk8s.io/metadata.addr` selectors so every split worker
+  // Deployment (including retained central workflow hosts cloned from the
+  // candidate prototype) updates in place without immutable /spec/selector drift.
+  adoptChartAddresses(chart, "temporal");
 
   return chart;
 }
