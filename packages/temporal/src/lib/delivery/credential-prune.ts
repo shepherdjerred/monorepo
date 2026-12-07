@@ -64,19 +64,6 @@ const SCOPES: Readonly<Record<string, Scope>> = {
       },
     ],
   },
-  "delivery-control-plane": {
-    namespace: "temporal",
-    environment: "delivery-control-plane/prod",
-    bindingNamespace: "delivery-platform-jobs",
-    retired: "discord-minecraft-credentials",
-    item: "q37vet77dfggoqbvu4bqle3gje",
-    replacements: [
-      {
-        name: "discord-minecraft-tsmc-credentials",
-        itemId: "yqp25gif2grm5gkg6l44e6vmxy",
-      },
-    ],
-  },
 };
 const Resource = ArgoResourceSchema.extend({
   metadata: ArgoResourceSchema.shape.metadata.extend({
@@ -226,6 +213,18 @@ async function readNativeResource(
   return JSON.parse(manifest) as unknown;
 }
 
+function isRetiredCredentialBinding(
+  resource: ManagedResource,
+  scope: Scope,
+): boolean {
+  return (
+    resource.group === "onepassword.com" &&
+    resource.kind === "OnePasswordItem" &&
+    resource.namespace === scope.bindingNamespace &&
+    resource.name === scope.retired
+  );
+}
+
 async function assertCredentialPrunes(input: {
   application: string;
   app: string;
@@ -255,12 +254,7 @@ async function assertCredentialPrunes(input: {
       });
       continue;
     }
-    if (
-      resource.group !== "onepassword.com" ||
-      resource.kind !== "OnePasswordItem" ||
-      resource.namespace !== scope.bindingNamespace ||
-      resource.name !== scope.retired
-    )
+    if (!isRetiredCredentialBinding(resource, scope))
       throw new Error("Credential sync refuses unrelated or storage pruning");
     assertOwnedBinding(
       await readNativeResource(app, resource, "v1", read),
@@ -322,6 +316,14 @@ export async function credentialSyncPrunes(
   const mediaIngressRetirement =
     selection.name === "media" &&
     obsolete.some(({ kind }) => kind === "Ingress");
+  const hasScopedPruneTarget =
+    mediaIngressRetirement ||
+    obsolete.some(
+      (resource) =>
+        enforcementStagingNamespace(resource) !== null ||
+        isRetiredCredentialBinding(resource, scope),
+    );
+  if (!hasScopedPruneTarget) return false;
   let mediaIngressPrunes: MediaIngressPruning | undefined;
   if (mediaIngressRetirement) {
     assertIdleMediaApplication(frozen);
