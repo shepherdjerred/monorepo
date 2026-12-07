@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.towns.app;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAttempt;
@@ -212,7 +213,8 @@ public final class LockService {
             return Result.err(List.of(new LockProblem.NotYourLock()));
           }
           if (found.owner().equals(owner)) {
-            return Result.err(List.of(new LockProblem.Unchanged("owner", true)));
+            return Result.err(
+                List.of(new LockProblem.Unchanged(TownsCopy.explainLockSettingOwner(), true)));
           }
           return Result.ok(found.ownedBy(owner));
         });

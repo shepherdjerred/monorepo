@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.essentials.app.StaffState;
 import com.shepherdjerred.thestorm.essentials.app.StaffStore;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -47,7 +48,7 @@ final class StaffVisibility implements Listener {
               () -> {
                 joined.put(player.getUniqueId(), session.seen());
                 set(player, hidden);
-                request.say("Vanish: " + hidden);
+                request.say(EssentialsCopy.adminVisibilityVanish(hidden));
               });
         });
     tools.add(
@@ -55,15 +56,12 @@ final class StaffVisibility implements Listener {
         request -> {
           var player = tools.player(request.actor(), request.word(0));
           request.say(
-              player.getName()
-                  + " "
-                  + player.getUniqueId()
-                  + " mode="
-                  + player.getGameMode()
-                  + " world="
-                  + player.getWorld().getName()
-                  + " vanished="
-                  + PlayerVisibility.hidden(player));
+              EssentialsCopy.adminVisibilityWhois(
+                  player.getName(),
+                  player.getUniqueId(),
+                  player.getGameMode(),
+                  player.getWorld().getName(),
+                  PlayerVisibility.hidden(player)));
         });
     tools.add(
         "near [radius]",
@@ -78,7 +76,7 @@ final class StaffVisibility implements Listener {
                               <= (double) radius * radius)
                   .map(Player::getName)
                   .toList();
-          request.say("Nearby: " + String.join(", ", names));
+          request.say(EssentialsCopy.adminVisibilityNearby(String.join(", ", names)));
         });
   }
 
@@ -240,6 +238,6 @@ final class StaffVisibility implements Listener {
   }
 
   private static @Nullable Component announcement(@Nullable Component message) {
-    return message == null ? null : HouseStyle.announcement("Server", message);
+    return message == null ? null : HouseStyle.announcement(EssentialsCopy.labelServer(), message);
   }
 }

@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.mail.app.MailItem;
 import com.shepherdjerred.thestorm.shops.app.ShopRelocation;
 import com.shepherdjerred.thestorm.towns.adapter.archive.AuxiliaryArchive;
 import com.shepherdjerred.thestorm.towns.adapter.archive.Schematics;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.parcel.Blob;
@@ -71,12 +72,8 @@ final class PackedShops implements Listener {
   ItemStack token(PlotRecovery recovery) {
     var item = new ItemStack(Material.CHEST);
     item.editMeta(meta -> {
-      meta.displayName(Component.text("Packed shop: " + recovery.parcelId()));
-      meta.lore(
-          List.of(
-              Component.text("Right-click a block to preview your shop."),
-              Component.text("Then /plot confirm or /plot cancel."),
-              Component.text("Only the original owner can unpack this.")));
+      meta.displayName(Component.text(TownsCopy.plotTokenName(recovery.parcelId())));
+      meta.lore(TownsCopy.plotTokenLore().stream().map(Component::text).toList());
       meta.getPersistentDataContainer()
           .set(recoveryKey, PersistentDataType.STRING, recovery.id().toString());
       meta.getPersistentDataContainer()
@@ -117,7 +114,7 @@ final class PackedShops implements Listener {
                 saved -> {
                   var recovery =
                       saved.orElseThrow(
-                          () -> new IllegalArgumentException("this packed shop no longer exists"));
+                          () -> new IllegalArgumentException(TownsCopy.plotPackedNotFound()));
                   requireOwner(recovery, player.getUniqueId(), UUID.fromString(token));
                   return selected(recovery).thenCompose(ignored -> decode(recovery));
                 },
@@ -134,7 +131,7 @@ final class PackedShops implements Listener {
                   return preview(player, recovery, saved, destination);
                 },
                 main());
-    finish(player, future, "Preview ready. Use /plot confirm within 60 seconds, or /plot cancel.");
+    finish(player, future, TownsCopy.plotPreviewReady());
   }
 
   private record TokenReference(UUID id, UUID token) {}
@@ -158,18 +155,13 @@ final class PackedShops implements Listener {
                       parts.context().time().instant().plus(Duration.ofSeconds(60))));
               player.sendMessage(
                   Notices.info(
-                      "Shop volume: "
-                          + destination.width()
-                          + " × "
-                          + destination.height()
-                          + " × "
-                          + destination.depth()
-                          + " blocks at "
-                          + destination.x()
-                          + ", "
-                          + destination.y()
-                          + ", "
-                          + destination.z()));
+                      TownsCopy.plotShopVolume(
+                          destination.width(),
+                          destination.height(),
+                          destination.depth(),
+                          destination.x(),
+                          destination.y(),
+                          destination.z())));
               var box = area(destination);
               for (var x : List.of(box.from().x(), box.to().x() + 1)) {
                 for (var y : List.of(box.from().y(), box.to().y() + 1)) {
@@ -189,8 +181,7 @@ final class PackedShops implements Listener {
     var preview = previews.remove(player.getUniqueId());
     if (preview == null || !parts.context().time().instant().isBefore(preview.expires())) {
       return CompletableFuture.failedFuture(
-          new IllegalArgumentException(
-              "preview missing or expired; right-click your packed shop again"));
+          new IllegalArgumentException(TownsCopy.plotPackedPreviewExpired()));
     }
     checkEmpty(player.getUniqueId(), preview.destination());
     parts
@@ -201,8 +192,7 @@ final class PackedShops implements Listener {
     if (parts.lockService().isSettling()
         || parts.locks().countOf(player.getUniqueId()) + preview.data().auxiliary().locks().size()
             > parts.lockService().policy().maxPerPlayer()) {
-      throw new IllegalArgumentException(
-          "your container locks are settling or exceed the current lock limit");
+      throw new IllegalArgumentException(TownsCopy.plotPackedLocksLimit());
     }
     var recovery = preview.recovery();
     reserve(recovery.id(), preview.destination());
@@ -259,7 +249,7 @@ final class PackedShops implements Listener {
         .beginWork(
             new AdminRegion(
                 workId(id),
-                "Shop placement in progress",
+                TownsCopy.plotWorkRegionName(),
                 new RegionAreas(List.of(), List.of(area(destination))),
                 List.of(),
                 new RegionSpawns(true, java.util.Set.of()),
@@ -273,7 +263,7 @@ final class PackedShops implements Listener {
   private CompletableFuture<Void> resumeData(PlotRecovery recovery) {
     if (recovery.state() != PlotRecovery.State.PLACING) {
       return CompletableFuture.failedFuture(
-          new IllegalArgumentException("recovery has no placement journal"));
+          new IllegalArgumentException(TownsCopy.plotPackedNoJournal()));
     }
     var destination = recovery.destination().orElseThrow();
     reserve(recovery.id(), destination);
@@ -440,7 +430,7 @@ final class PackedShops implements Listener {
       UUID id, java.util.function.Supplier<CompletableFuture<Void>> action) {
     if (!writing.add(id)) {
       return CompletableFuture.failedFuture(
-          new IllegalArgumentException("this shop placement is still settling"));
+          new IllegalArgumentException(TownsCopy.plotPackedSettling()));
     }
     try {
       return action.get().whenCompleteAsync((ignored, failure) -> writing.remove(id), main());
@@ -458,7 +448,7 @@ final class PackedShops implements Listener {
             saved -> {
               var recovery =
                   saved.orElseThrow(
-                      () -> new IllegalArgumentException("no recovered shop with this id"));
+                      () -> new IllegalArgumentException(TownsCopy.plotPackedNoRecoveredId()));
               requireOwner(recovery, owner, recovery.token());
               return selected(recovery)
                   .thenComposeAsync(
@@ -479,7 +469,7 @@ final class PackedShops implements Listener {
                                 new Mail.Message(
                                     next,
                                     owner,
-                                    "Replacement packed shop: " + recovery.parcelId(),
+                                    TownsCopy.plotMailReplacementSubject(recovery.parcelId()),
                                     Map.of(
                                         "packed",
                                         List.of(
@@ -523,7 +513,7 @@ final class PackedShops implements Listener {
     var world = parts.world().world(destination.world());
     var area = area(destination);
     if (area.from().y() < world.getMinHeight() || area.to().y() >= world.getMaxHeight()) {
-      throw new IllegalArgumentException("shop does not fit within world height");
+      throw new IllegalArgumentException(TownsCopy.plotPackedHeightBounds());
     }
     for (var pos : PlotWorld.region(area)) {
       requirePermission(owner, new UUID(0, 0), destination.world(), pos);
@@ -531,8 +521,7 @@ final class PackedShops implements Listener {
       if (!block.getType().isAir()
           || parts.locks().at(destination.world(), pos.x(), pos.y(), pos.z()) != null
           || !world.getWorldBorder().isInside(block.getLocation())) {
-        throw new IllegalArgumentException(
-            "shop needs empty, buildable space throughout its full volume");
+        throw new IllegalArgumentException(TownsCopy.plotPackedNeedsEmpty());
       }
     }
     var box =
@@ -544,8 +533,7 @@ final class PackedShops implements Listener {
             area.to().y() + 1.0,
             area.to().z() + 1.0);
     if (!world.getNearbyEntities(box).isEmpty()) {
-      throw new IllegalArgumentException(
-          "move players, animals and decorations out of the shop volume");
+      throw new IllegalArgumentException(TownsCopy.plotPackedEntitiesPresent());
     }
   }
 
@@ -576,7 +564,7 @@ final class PackedShops implements Listener {
 
   private void requirePermission(UUID owner, UUID recovery, String world, BlockVector3 pos) {
     if (!permission(owner, recovery, world, pos)) {
-      throw new IllegalArgumentException("you cannot build throughout the shop volume");
+      throw new IllegalArgumentException(TownsCopy.plotPackedCannotBuild());
     }
   }
 
@@ -584,7 +572,7 @@ final class PackedShops implements Listener {
     return mail.selection(recovery.id(), recovery.owner())
         .thenAccept(choice -> {
           if (!choice.equals(Optional.of("packed"))) {
-            throw new IllegalArgumentException("claim the packed option from /mail first");
+            throw new IllegalArgumentException(TownsCopy.plotPackedClaimMailFirst());
           }
         });
   }
@@ -593,8 +581,7 @@ final class PackedShops implements Listener {
     if (!recovery.owner().equals(owner)
         || !recovery.token().equals(token)
         || recovery.state() != PlotRecovery.State.AVAILABLE) {
-      throw new IllegalArgumentException(
-          "this packed shop belongs to someone else, was replaced, or was already used");
+      throw new IllegalArgumentException(TownsCopy.plotPackedWrongOwnerOrUsed());
     }
   }
 
@@ -616,10 +603,7 @@ final class PackedShops implements Listener {
                 player.sendMessage(Notices.info(success));
               } else {
                 parts.context().logger().warn("Packed shop operation failed", failure);
-                player.sendMessage(
-                    Notices.error(
-                        "Packed shop operation failed. Your archive is retained; "
-                            + "staff can reconcile a pending placement."));
+                player.sendMessage(Notices.error(TownsCopy.plotPackedFailed()));
               }
             },
             main());

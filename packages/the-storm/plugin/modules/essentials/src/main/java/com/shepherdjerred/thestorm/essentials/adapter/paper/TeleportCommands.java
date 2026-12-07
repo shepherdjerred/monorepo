@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.essentials.app.HomeSignals;
 import com.shepherdjerred.thestorm.essentials.app.WarpDirectory;
 import com.shepherdjerred.thestorm.essentials.app.store.BackStore;
 import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.back.BackEntry;
 import com.shepherdjerred.thestorm.essentials.domain.back.BackError;
 import com.shepherdjerred.thestorm.essentials.domain.back.BackHistory;
@@ -83,7 +84,7 @@ final class TeleportCommands {
             .requires(Cmd.permission(EssentialsPermissions.SPAWN))
             .executes(context -> Cmd.asPlayer(context, this::spawn))
             .build(),
-        "Teleport to spawn",
+        EssentialsCopy.commandSpawnDescription(),
         List.of("hub", "lobby"));
     registerHomes(commands);
     commands.register(
@@ -91,7 +92,7 @@ final class TeleportCommands {
             .requires(Cmd.permission(EssentialsPermissions.BACK))
             .executes(context -> Cmd.asPlayer(context, this::back))
             .build(),
-        "Return to where you last teleported from or died",
+        EssentialsCopy.commandBackDescription(),
         List.of("return"));
     registerWarps(commands);
   }
@@ -113,7 +114,7 @@ final class TeleportCommands {
                                     Cmd.string(context, "name"),
                                     name -> home(player, Optional.of(name))))))
             .build(),
-        "Teleport to one of your homes");
+        EssentialsCopy.commandHomeDescription());
     commands.register(
         literal("sethome")
             .requires(Cmd.permission(EssentialsPermissions.HOME))
@@ -130,7 +131,7 @@ final class TeleportCommands {
                                     Cmd.string(context, "name"),
                                     name -> setHome(player, name)))))
             .build(),
-        "Set a home where you stand",
+        EssentialsCopy.commandSethomeDescription(),
         List.of("createhome"));
     commands.register(
         literal("delhome")
@@ -147,14 +148,14 @@ final class TeleportCommands {
                                     Cmd.string(context, "name"),
                                     name -> deleteHome(player, name)))))
             .build(),
-        "Delete one of your homes",
+        EssentialsCopy.commandDelhomeDescription(),
         List.of("remhome", "rmhome", "deletehome"));
     commands.register(
         literal("homes")
             .requires(Cmd.permission(EssentialsPermissions.HOME))
             .executes(context -> Cmd.asPlayer(context, this::listHomes))
             .build(),
-        "List your homes");
+        EssentialsCopy.commandHomesDescription());
   }
 
   private void registerWarps(Commands commands) {
@@ -172,7 +173,7 @@ final class TeleportCommands {
                                 withName(
                                     player, Cmd.string(context, "name"), n -> warp(player, n)))))
             .build(),
-        "Teleport to a warp",
+        EssentialsCopy.commandWarpDescription(),
         List.of("warps"));
     commands.register(
         literal("setwarp")
@@ -186,7 +187,7 @@ final class TeleportCommands {
                                 withName(
                                     player, Cmd.string(context, "name"), n -> setWarp(player, n)))))
             .build(),
-        "Set a warp where you stand",
+        EssentialsCopy.adminCommandSetwarpDescription(),
         List.of("createwarp"));
     commands.register(
         literal("delwarp")
@@ -203,12 +204,12 @@ final class TeleportCommands {
                                     Cmd.string(context, "name"),
                                     n -> deleteWarp(player, n)))))
             .build(),
-        "Delete a warp",
+        EssentialsCopy.adminCommandDelwarpDescription(),
         List.of("remwarp", "rmwarp", "deletewarp"));
   }
 
   private void spawn(Player player) {
-    go(player, TeleportKind.SPAWN, destinations.spawn(), "spawn");
+    go(player, TeleportKind.SPAWN, destinations.spawn(), EssentialsCopy.teleportDestinationSpawn());
   }
 
   private void home(Player player, Optional<PlaceName> requested) {
@@ -222,7 +223,11 @@ final class TeleportCommands {
           }
           switch (HomeRules.resolve(homes, requested)) {
             case Result.Ok<Home, HomeError>(var home) ->
-                go(player, TeleportKind.HOME, home.position(), "home " + home.name());
+                go(
+                    player,
+                    TeleportKind.HOME,
+                    home.position(),
+                    EssentialsCopy.teleportDestinationHome(home.name()));
             case Result.Err<Home, HomeError>(var error) ->
                 Say.error(player, Say.HOMES, describe(error));
           }
@@ -231,11 +236,11 @@ final class TeleportCommands {
 
   private void setHome(Player player, PlaceName name) {
     if (name.equals(HomeRules.BED)) {
-      Say.error(player, Say.HOMES, "Right-click a bed to set your respawn point.");
+      Say.error(player, Say.HOMES, EssentialsCopy.homeBedReserved());
       return;
     }
     if (places.sealed().isSealed(player.getWorld())) {
-      Say.error(player, Say.HOMES, "You can't set a home in this world.");
+      Say.error(player, Say.HOMES, EssentialsCopy.homeSealedWorld());
       return;
     }
     var decision =
@@ -245,7 +250,7 @@ final class TeleportCommands {
     if (decision instanceof Decision.Denied(var reason)) {
       player.sendMessage(
           HouseStyle.error(
-              Say.HOMES, Component.text("You can't set a home here: ").append(reason)));
+              Say.HOMES, Component.text(EssentialsCopy.homeSetDeniedPrefix()).append(reason)));
       return;
     }
     var home = new Home(name, Positions.of(player));
@@ -259,7 +264,9 @@ final class TeleportCommands {
               Say.success(
                   player,
                   Say.HOMES,
-                  (change == HomeRules.Change.CREATED ? "Home " : "Moved home ") + name + ".");
+                  change == HomeRules.Change.CREATED
+                      ? EssentialsCopy.homeCreated(name)
+                      : EssentialsCopy.homeMoved(name));
               runtime
                   .analytics()
                   .interaction(player.getUniqueId(), ProductAnalytics.Action.HOME_SET);
@@ -282,9 +289,9 @@ final class TeleportCommands {
               beds.forget(player.getUniqueId());
               player.setRespawnLocation(null, false);
             }
-            Say.success(player, Say.HOMES, "Deleted home " + name + ".");
+            Say.success(player, Say.HOMES, EssentialsCopy.homeDeleted(name));
           } else {
-            Say.error(player, Say.HOMES, "You have no home called " + name + ".");
+            Say.error(player, Say.HOMES, EssentialsCopy.homeNotFoundSimple(name));
           }
         });
   }
@@ -296,7 +303,7 @@ final class TeleportCommands {
         player,
         homes -> {
           if (homes.isEmpty()) {
-            Say.info(player, Say.HOMES, "You have no homes. Set one with /sethome.");
+            Say.info(player, Say.HOMES, EssentialsCopy.homeNone());
             return;
           }
           var names = homes.stream().map(home -> home.name().value()).toList();
@@ -304,7 +311,7 @@ final class TeleportCommands {
           Say.info(
               player,
               Say.HOMES,
-              "Homes (" + counted + "/" + config.homeLimit() + "): " + String.join(", ", names));
+              EssentialsCopy.homeList(counted, config.homeLimit(), String.join(", ", names)));
         });
   }
 
@@ -327,9 +334,11 @@ final class TeleportCommands {
               player,
               TeleportKind.BACK,
               entry.position(),
-              entry.cause() == BackEntry.Cause.DEATH ? "where you died" : "your last location");
+              entry.cause() == BackEntry.Cause.DEATH
+                  ? EssentialsCopy.teleportDestinationDeath()
+                  : EssentialsCopy.teleportDestinationLastLocation());
       case Result.Err<BackEntry, BackError> _ ->
-          Say.error(player, Say.TELEPORT, "You have nowhere to go back to.");
+          Say.error(player, Say.TELEPORT, EssentialsCopy.backNone());
     }
   }
 
@@ -340,8 +349,13 @@ final class TeleportCommands {
         player,
         found ->
             found.ifPresentOrElse(
-                warp -> go(player, TeleportKind.WARP, warp.position(), "warp " + name),
-                () -> Say.error(player, Say.WARPS, "There is no warp called " + name + ".")));
+                warp ->
+                    go(
+                        player,
+                        TeleportKind.WARP,
+                        warp.position(),
+                        EssentialsCopy.teleportDestinationWarp(name)),
+                () -> Say.error(player, Say.WARPS, EssentialsCopy.warpNotFound(name))));
   }
 
   private void listWarps(Player player) {
@@ -351,12 +365,13 @@ final class TeleportCommands {
         player,
         names -> {
           if (names.isEmpty()) {
-            Say.info(player, Say.WARPS, "There are no warps yet.");
+            Say.info(player, Say.WARPS, EssentialsCopy.warpNone());
           } else {
             Say.info(
                 player,
                 Say.WARPS,
-                "Warps: " + String.join(", ", names.stream().map(PlaceName::value).toList()));
+                EssentialsCopy.warpList(
+                    String.join(", ", names.stream().map(PlaceName::value).toList())));
           }
         });
   }
@@ -366,7 +381,7 @@ final class TeleportCommands {
         places.warps().set(new Warp(name, Positions.of(player))),
         "setting a warp",
         player,
-        done -> Say.success(player, Say.WARPS, "Warp " + name + " set."));
+        done -> Say.success(player, Say.WARPS, EssentialsCopy.adminWarpSet(name)));
   }
 
   private void deleteWarp(Player player, PlaceName name) {
@@ -376,9 +391,9 @@ final class TeleportCommands {
         player,
         deleted -> {
           if (deleted) {
-            Say.success(player, Say.WARPS, "Deleted warp " + name + ".");
+            Say.success(player, Say.WARPS, EssentialsCopy.adminWarpDeleted(name));
           } else {
-            Say.error(player, Say.WARPS, "There is no warp called " + name + ".");
+            Say.error(player, Say.WARPS, EssentialsCopy.warpNotFound(name));
           }
         });
   }
@@ -390,7 +405,7 @@ final class TeleportCommands {
                 flow.start(Ticket.self(player, kind, Destination.fixed(location, description))),
             () ->
                 Say.error(
-                    player, Say.TELEPORT, "The world " + position.world() + " is not loaded."));
+                    player, Say.TELEPORT, EssentialsCopy.teleportWorldNotLoaded(position.world())));
   }
 
   private List<String> warpNames() {
@@ -421,12 +436,11 @@ final class TeleportCommands {
 
   private static String describe(HomeError error) {
     return switch (error) {
-      case HomeError.LimitReached(var limit) ->
-          "You already have " + limit + " homes, the most allowed. Move one or /delhome one.";
-      case HomeError.NoHomes() -> "You have no homes. Set one with /sethome.";
+      case HomeError.LimitReached(var limit) -> EssentialsCopy.homeLimitReached(limit);
+      case HomeError.NoHomes() -> EssentialsCopy.homeNone();
       case HomeError.NotFound(var name, var available) ->
-          "You have no home called " + name + ". Your homes: " + join(available);
-      case HomeError.Ambiguous(var available) -> "Which home? " + join(available);
+          EssentialsCopy.homeNotFoundWithList(name, join(available));
+      case HomeError.Ambiguous(var available) -> EssentialsCopy.homeAmbiguous(join(available));
     };
   }
 

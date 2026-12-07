@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.qol.app.CombatTracker;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.config.QolConfig;
 import com.shepherdjerred.thestorm.qol.domain.text.DurationText;
 import java.util.EnumSet;
@@ -68,8 +69,7 @@ final class CombatListener implements Listener {
         Say.error(
             player,
             Say.COMBAT,
-            "You are in combat. Teleports are blocked"
-                + (config.killOnLogout() ? ", and logging out now kills you." : "."));
+            config.killOnLogout() ? QolCopy.combatTaggedKillOnLogout() : QolCopy.combatTagged());
       }
     }
   }
@@ -130,7 +130,7 @@ final class CombatListener implements Listener {
     for (var ended : tracker.sweep()) {
       var player = runtime.server().getPlayer(ended);
       if (player != null) {
-        player.sendActionBar(Component.text("You are no longer in combat.", NamedTextColor.GREEN));
+        player.sendActionBar(Component.text(QolCopy.combatEnded(), NamedTextColor.GREEN));
       }
     }
     for (var tagged : tracker.tagged()) {
@@ -139,7 +139,8 @@ final class CombatListener implements Listener {
       if (player != null && remaining.isPresent()) {
         player.sendActionBar(
             Component.text(
-                "In combat: " + DurationText.of(remaining.orElseThrow()), NamedTextColor.RED));
+                QolCopy.combatCountdown(DurationText.of(remaining.orElseThrow())),
+                NamedTextColor.RED));
       }
     }
   }

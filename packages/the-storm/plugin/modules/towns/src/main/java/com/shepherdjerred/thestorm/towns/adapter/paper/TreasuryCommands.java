@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.towns.app.Treasury;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.treasury.TreasuryProblem;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -66,21 +67,21 @@ final class TreasuryCommands {
     answer(
         player,
         treasury.deposit(player.getUniqueId(), Money.crystals(amount)),
-        receipt -> "You paid " + crystals.words(receipt.amount()) + " into your town's treasury.");
+        receipt -> TownsCopy.townTreasuryDeposited(crystals.words(receipt.amount())));
   }
 
   void withdraw(Player player, long amount) {
     answer(
         player,
         treasury.withdraw(player.getUniqueId(), Money.crystals(amount)),
-        receipt -> "You took " + crystals.words(receipt.amount()) + " from your town's treasury.");
+        receipt -> TownsCopy.townTreasuryWithdrawn(crystals.words(receipt.amount())));
   }
 
   void balance(Player player) {
     answer(
         player,
         treasury.balance(player.getUniqueId()),
-        balance -> "Your town's treasury holds " + crystals.words(balance) + ".");
+        balance -> TownsCopy.townTreasuryBalance(crystals.words(balance)));
   }
 
   private <T> void answer(
@@ -91,7 +92,7 @@ final class TreasuryCommands {
         pending.whenComplete((result, failure) -> {
           if (failure != null) {
             logger.error("A treasury request failed", failure);
-            player.sendMessage(Notices.error("The treasury could not be reached; try again."));
+            player.sendMessage(Notices.error(TownsCopy.townTreasuryFailed()));
             return;
           }
           switch (result) {
@@ -105,14 +106,12 @@ final class TreasuryCommands {
 
   private String explain(TreasuryProblem problem) {
     return switch (problem) {
-      case TreasuryProblem.NotInTown() -> "You are not in a town.";
-      case TreasuryProblem.TownsOnly() ->
-          "Camps have no treasury. Graduate with /camp graduate <name> once you have Governor I.";
-      case TreasuryProblem.CannotWithdraw(var _) ->
-          "Only a town's owner or assistants take money out; members pay in.";
+      case TreasuryProblem.NotInTown() -> TownsCopy.explainTreasuryNotInTown();
+      case TreasuryProblem.TownsOnly() -> TownsCopy.explainTreasuryTownsOnly();
+      case TreasuryProblem.CannotWithdraw(var _) -> TownsCopy.explainTreasuryCannotWithdraw();
       case TreasuryProblem.Insufficient(var balance) ->
-          "There are only " + crystals.words(Money.crystals(balance)) + " to pay with.";
-      case TreasuryProblem.Busy() -> "Your town is being changed; try again in a moment.";
+          TownsCopy.explainTreasuryInsufficient(crystals.words(Money.crystals(balance)));
+      case TreasuryProblem.Busy() -> TownsCopy.explainTreasuryBusy();
     };
   }
 }

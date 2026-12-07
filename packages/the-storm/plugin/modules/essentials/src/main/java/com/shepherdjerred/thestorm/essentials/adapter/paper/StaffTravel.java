@@ -1,8 +1,10 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.essentials.app.StaffState;
 import com.shepherdjerred.thestorm.essentials.app.TpaDesk;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.place.PlaceName;
 import com.shepherdjerred.thestorm.essentials.domain.place.Position;
 import com.shepherdjerred.thestorm.essentials.domain.tpa.TpaError;
@@ -49,20 +51,21 @@ final class StaffTravel {
         "world <name>",
         request -> {
           var world = tools.context.plugin().getServer().getWorld(request.word(0));
-          if (world == null) throw new IllegalArgumentException("World is not loaded.");
+          if (world == null)
+            throw new IllegalArgumentException(EssentialsCopy.adminTravelWorldNotLoaded());
           tools.teleport(request, request.self(), world.getSpawnLocation(), false);
         });
     tools.add(
         "tpacancel",
         request -> {
           tpa.forget(request.self().getUniqueId());
-          request.say("Your requests were cancelled.");
+          request.say(EssentialsCopy.adminTravelRequestsCancelled());
         });
     tools.add(
         "tpauto",
         request ->
             request.say(
-                "Automatic request acceptance: " + tpa.toggleAuto(request.self().getUniqueId())));
+                EssentialsCopy.adminTravelTpauto(tpa.toggleAuto(request.self().getUniqueId()))));
     tools.add("tpaall", this::requestAll);
     places();
   }
@@ -78,25 +81,28 @@ final class StaffTravel {
         case Result.Ok<TpaRequest, TpaError>(var pending) -> {
           var exact = self.getName() + " " + pending.id();
           player.sendMessage(
-              net.kyori.adventure.text.Component.text(
-                      self.getName() + " wants you to teleport to them. ")
-                  .append(
-                      net.kyori.adventure.text.Component.text("[Accept]")
+              MiniCopy.render(
+                  EssentialsCopy.richTpaRequestToRequester(),
+                  MiniCopy.text("requester", self.getName()),
+                  MiniCopy.component(
+                      "accept",
+                      net.kyori.adventure.text.Component.text(EssentialsCopy.tpaButtonAccept())
                           .clickEvent(
                               net.kyori.adventure.text.event.ClickEvent.runCommand(
-                                  "/tpaccept " + exact)))
-                  .append(
-                      net.kyori.adventure.text.Component.text(" [Deny]")
+                                  "/tpaccept " + exact))),
+                  MiniCopy.component(
+                      "deny",
+                      net.kyori.adventure.text.Component.text(EssentialsCopy.tpaButtonDeny())
                           .clickEvent(
                               net.kyori.adventure.text.event.ClickEvent.runCommand(
-                                  "/tpdeny " + exact))));
+                                  "/tpdeny " + exact)))));
           sent++;
         }
         case Result.Err<TpaRequest, TpaError> _ ->
-            request.say(player.getName() + " is not accepting this request.");
+            request.say(EssentialsCopy.adminTravelTpaallNotAccepting(player.getName()));
       }
     }
-    request.say("Sent " + sent + " teleport requests.");
+    request.say(EssentialsCopy.adminTravelTpaallSent(sent));
   }
 
   private void places() {
@@ -110,7 +116,8 @@ final class StaffTravel {
               app.warps().findReady(name),
               warp ->
                   request.say(
-                      warp.map(value -> value.position().describe()).orElse("Unknown warp.")));
+                      warp.map(value -> value.position().describe())
+                          .orElseGet(EssentialsCopy::adminTravelUnknownWarp)));
         });
     tools.add("setspawn", request -> savePlace(request, "spawn", "default"));
     tools.add("settpr", request -> savePlace(request, "rtp", request.self().getWorld().getName()));
@@ -133,7 +140,8 @@ final class StaffTravel {
         request.words().length > 3
             ? tools.context.plugin().getServer().getWorld(request.word(3))
             : self.getWorld();
-    if (world == null) throw new IllegalArgumentException("World is not loaded.");
+    if (world == null)
+      throw new IllegalArgumentException(EssentialsCopy.adminTravelWorldNotLoaded());
     var position =
         new Position(
             world.getName(),
@@ -153,25 +161,30 @@ final class StaffTravel {
     var known =
         app.players()
             .find(request.word(0))
-            .orElseThrow(() -> new IllegalArgumentException("Unknown username."));
+            .orElseThrow(
+                () -> new IllegalArgumentException(EssentialsCopy.adminTravelUnknownUsername()));
     var session =
         tools
             .state
             .find("session", known.uuid().toString(), StaffState.Session.class)
-            .orElseThrow(() -> new IllegalArgumentException("No stored logout location."));
+            .orElseThrow(
+                () -> new IllegalArgumentException(EssentialsCopy.adminTravelNoLogoutLocation()));
     var destination =
         Positions.toLocation(tools.context.plugin().getServer(), session.position())
-            .orElseThrow(() -> new IllegalArgumentException("World is not loaded."));
+            .orElseThrow(
+                () -> new IllegalArgumentException(EssentialsCopy.adminTravelWorldNotLoaded()));
     tools.teleport(request, request.self(), destination, false);
   }
 
   private void savePlace(StaffCommands.Request request, String kind, String key) {
     var location = Positions.current(request.self());
     if (!SafeLocations.isSafe(location))
-      throw new IllegalArgumentException("Stand at a safe location first.");
+      throw new IllegalArgumentException(EssentialsCopy.adminTravelUnsafeLocation());
     request.save(
         List.of(tools.state.entry(kind, key, Positions.of(location))),
-        () -> request.say("Saved " + kind + " at " + Positions.of(location).describe() + "."));
+        () ->
+            request.say(
+                EssentialsCopy.adminTravelSavedPlace(kind, Positions.of(location).describe())));
   }
 
   private void vertical(StaffCommands.Request request, String command) {
@@ -179,7 +192,8 @@ final class StaffTravel {
     var location = Positions.current(player);
     if ("jump".equals(command)) {
       var block = player.getTargetBlockExact(100);
-      if (block == null) throw new IllegalArgumentException("Look at a nearby block.");
+      if (block == null)
+        throw new IllegalArgumentException(EssentialsCopy.adminTravelLookAtBlock());
       location = block.getLocation().add(.5, 1, .5);
     } else {
       int from =
@@ -196,7 +210,8 @@ final class StaffTravel {
     }
     var safe =
         SafeLocations.nearestSafe(location)
-            .orElseThrow(() -> new IllegalArgumentException("No safe landing found."));
+            .orElseThrow(
+                () -> new IllegalArgumentException(EssentialsCopy.adminStaffNoSafeLanding()));
     tools.teleport(request, player, safe, false);
   }
 
@@ -209,7 +224,9 @@ final class StaffTravel {
         app.stores().homes().rename(id, old, next),
         renamed ->
             request.say(
-                renamed ? "Home renamed." : "Old home is missing or new name is already used."));
+                renamed
+                    ? EssentialsCopy.adminTravelHomeRenamed()
+                    : EssentialsCopy.adminTravelHomeRenameFailed()));
   }
 
   private static PlaceName name(String value) {

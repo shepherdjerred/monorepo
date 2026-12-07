@@ -1,17 +1,18 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 
 /** Sends house-style messages. Labels are fixed UI text. */
 final class Say {
 
-  static final String GRAVES = "Graves";
-  static final String COMBAT = "Combat";
-  static final String SLEEP = "Sleep";
-  static final String SORT = "Sort";
-  static final String STORM = "The Storm";
+  static final String GRAVES = QolCopy.labelGraves();
+  static final String COMBAT = QolCopy.labelCombat();
+  static final String SLEEP = QolCopy.labelSleep();
+  static final String SORT = QolCopy.labelSort();
+  static final String STORM = QolCopy.labelStorm();
 
   private Say() {}
 

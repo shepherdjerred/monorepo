@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -42,10 +43,7 @@ final class ContainerSorting {
   void sortLookedAt(Player player) {
     var block = player.getTargetBlockExact(REACH);
     if (block == null || inventory(player, block).isEmpty()) {
-      Say.error(
-          player,
-          Say.SORT,
-          "Look at a chest, barrel, shulker box or ender chest within reach, then /sort.");
+      Say.error(player, Say.SORT, QolCopy.sortErrorLookAtContainer());
       return;
     }
     sort(player, block);
@@ -73,7 +71,7 @@ final class ContainerSorting {
       return;
     }
     InventorySorter.sort(inventory);
-    Say.success(player, Say.SORT, "Sorted.");
+    Say.success(player, Say.SORT, QolCopy.sortSuccessSorted());
   }
 
   /**
@@ -122,7 +120,7 @@ final class ContainerSorting {
   Optional<Component> refusal(Player player, Block block, Inventory inventory) {
     for (var at : spans(block, inventory)) {
       if (at.getBlock().getState(false) instanceof Lockable lockable && lockable.isLocked()) {
-        return Optional.of(Component.text("That container is locked."));
+        return Optional.of(Component.text(QolCopy.sortErrorContainerLocked()));
       }
       if (protection.check(player.getUniqueId(), ProtectedAction.OPEN_CONTAINER, at)
           instanceof Decision.Denied(var reason)) {

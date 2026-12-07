@@ -12,7 +12,9 @@ import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.text.MiniCopy;
 import com.shepherdjerred.thestorm.essentials.app.TpaDesk;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.place.DurationText;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import com.shepherdjerred.thestorm.essentials.domain.tpa.TpaError;
@@ -69,20 +71,25 @@ final class TpaCommands {
   void register(Commands commands) {
     commands.register(
         request("tpa", TpaRequest.Direction.TO_TARGET).build(),
-        "Ask to teleport to a player",
+        EssentialsCopy.commandTpaDescription(),
         List.of("call", "tpask"));
     commands.register(
         request("tpahere", TpaRequest.Direction.TO_REQUESTER).build(),
-        "Ask a player to teleport to you");
+        EssentialsCopy.commandTpahereDescription());
     commands.register(
-        answer("tpaccept", true).build(), "Accept a teleport request", List.of("tpyes"));
-    commands.register(answer("tpdeny", false).build(), "Deny a teleport request", List.of("tpno"));
+        answer("tpaccept", true).build(),
+        EssentialsCopy.commandTpacceptDescription(),
+        List.of("tpyes"));
+    commands.register(
+        answer("tpdeny", false).build(),
+        EssentialsCopy.commandTpdenyDescription(),
+        List.of("tpno"));
     commands.register(
         literal("tptoggle")
             .requires(Cmd.permission(EssentialsPermissions.TPA))
             .executes(context -> Cmd.asPlayer(context, this::toggle))
             .build(),
-        "Turn teleport requests to you on or off",
+        EssentialsCopy.commandTptoggleDescription(),
         List.of("tpatoggle"));
   }
 
@@ -90,9 +97,9 @@ final class TpaCommands {
   void expire() {
     for (var request : desk.expire()) {
       online(request.requester())
-          .ifPresent(p -> Say.info(p, Say.TELEPORT, "Your teleport request expired."));
+          .ifPresent(p -> Say.info(p, Say.TELEPORT, EssentialsCopy.tpaExpiredRequester()));
       online(request.target())
-          .ifPresent(p -> Say.info(p, Say.TELEPORT, "A teleport request to you expired."));
+          .ifPresent(p -> Say.info(p, Say.TELEPORT, EssentialsCopy.tpaExpiredTarget()));
     }
   }
 
@@ -105,7 +112,7 @@ final class TpaCommands {
                 context,
                 player ->
                     player.sendMessage(
-                        Component.text("Use /" + name + " <player>.")
+                        Component.text(EssentialsCopy.tpaUsage(name))
                             .append(TeleportInfoCommands.help(TeleportKind.TPA)))))
         .then(
             argument(PLAYER, word())
@@ -144,10 +151,9 @@ final class TpaCommands {
 
   private void toggle(Player player) {
     if (desk.toggle(player.getUniqueId())) {
-      Say.success(player, Say.TELEPORT, "Players can send you teleport requests again.");
+      Say.success(player, Say.TELEPORT, EssentialsCopy.tpaToggleOn());
     } else {
-      Say.info(
-          player, Say.TELEPORT, "Teleport requests to you are now off. /tptoggle turns them on.");
+      Say.info(player, Say.TELEPORT, EssentialsCopy.tpaToggleOff());
     }
   }
 
@@ -156,7 +162,7 @@ final class TpaCommands {
     if (target == null
         || !com.shepherdjerred.thestorm.core.players.PlayerVisibility.visibleTo(
             requester, target)) {
-      Say.error(requester, Say.TELEPORT, targetName + " is not online.");
+      Say.error(requester, Say.TELEPORT, EssentialsCopy.tpaPlayerNotOnline(targetName));
       return;
     }
     switch (desk.send(requester.getUniqueId(), target.getUniqueId(), direction)) {
@@ -164,11 +170,7 @@ final class TpaCommands {
         Say.success(
             requester,
             Say.TELEPORT,
-            "Request sent to "
-                + target.getName()
-                + ". It expires in "
-                + DurationText.format(timeout)
-                + ".");
+            EssentialsCopy.tpaSent(target.getName(), DurationText.format(timeout)));
         if (desk.automatic(target.getUniqueId())
             && target.hasPermission("thestorm.essentials.tpauto")) {
           runtime.onMain(
@@ -196,25 +198,34 @@ final class TpaCommands {
   }
 
   private void notifyTarget(Player target, Player requester, TpaRequest request) {
-    var ask =
+    var template =
         switch (request.direction()) {
-          case TO_TARGET -> requester.getName() + " wants to teleport to you. ";
-          case TO_REQUESTER -> requester.getName() + " wants you to teleport to them. ";
+          case TO_TARGET -> EssentialsCopy.richTpaRequestToTarget();
+          case TO_REQUESTER -> EssentialsCopy.richTpaRequestToRequester();
         };
     var exact = requester.getName() + " " + request.id();
     target.sendMessage(
         HouseStyle.info(
             Say.TELEPORT,
-            Component.text(ask)
-                .append(button("[Accept]", "/tpaccept " + exact, NamedTextColor.GREEN))
-                .append(Component.text(" "))
-                .append(button("[Deny]", "/tpdeny " + exact, NamedTextColor.RED))));
+            MiniCopy.render(
+                template,
+                MiniCopy.text("requester", requester.getName()),
+                MiniCopy.component(
+                    "accept",
+                    button(
+                        EssentialsCopy.tpaButtonAccept(),
+                        "/tpaccept " + exact,
+                        NamedTextColor.GREEN)),
+                MiniCopy.component(
+                    "deny",
+                    button(
+                        EssentialsCopy.tpaButtonDeny(), "/tpdeny " + exact, NamedTextColor.RED)))));
   }
 
   private void answerFrom(Player target, String requesterName, Optional<Long> id, boolean accept) {
     var requester = named(requesterName).orElse(null);
     if (requester == null) {
-      Say.error(target, Say.TELEPORT, requesterName + " is not online.");
+      Say.error(target, Say.TELEPORT, EssentialsCopy.tpaPlayerNotOnline(requesterName));
       return;
     }
     var from = requester.getUniqueId();
@@ -236,10 +247,10 @@ final class TpaCommands {
           accept(target, request, chosen);
         } else {
           var _ = desk.take(target.getUniqueId(), chosen);
-          Say.info(target, Say.TELEPORT, "Request denied.");
+          Say.info(target, Say.TELEPORT, EssentialsCopy.tpaDeniedTarget());
           online(request.requester())
-              .ifPresent(
-                  p -> Say.error(p, Say.TELEPORT, target.getName() + " denied your request."));
+              .ifPresent(p ->
+                  Say.error(p, Say.TELEPORT, EssentialsCopy.tpaDeniedRequester(target.getName())));
         }
       }
     }
@@ -250,19 +261,18 @@ final class TpaCommands {
     var mover = online(request.mover());
     var destination = online(request.destination());
     if (requester.isEmpty() || mover.isEmpty() || destination.isEmpty()) {
-      Say.error(target, Say.TELEPORT, "That player is no longer online.");
+      Say.error(target, Say.TELEPORT, EssentialsCopy.tpaPlayerNoLongerOnline());
       return;
     }
     if (flow.isBusy(request.requester()) || flow.isBusy(request.target())) {
-      Say.error(
-          target,
-          Say.TELEPORT,
-          "One of you is already teleporting. The request stays open; accept it again shortly.");
+      Say.error(target, Say.TELEPORT, EssentialsCopy.tpaBusy());
       return;
     }
     var _ = desk.take(target.getUniqueId(), chosen);
     Say.success(
-        requester.orElseThrow(), Say.TELEPORT, target.getName() + " accepted your request.");
+        requester.orElseThrow(),
+        Say.TELEPORT,
+        EssentialsCopy.tpaAcceptedRequester(target.getName()));
     flow.start(
         new Ticket(
             mover.orElseThrow(),
@@ -282,19 +292,18 @@ final class TpaCommands {
 
   private static String describe(TpaError error) {
     return switch (error) {
-      case TpaError.SelfRequest() -> "You can't send a teleport request to yourself.";
-      case TpaError.NotAccepting() -> "That player isn't accepting teleport requests.";
+      case TpaError.SelfRequest() -> EssentialsCopy.tpaErrorSelf();
+      case TpaError.NotAccepting() -> EssentialsCopy.tpaErrorNotAccepting();
       case TpaError.TooSoon(var remaining) ->
-          "Wait " + DurationText.format(remaining) + " before sending another request.";
+          EssentialsCopy.tpaErrorTooSoon(DurationText.format(remaining));
       case TpaError.Conflicting(var pending) ->
           switch (pending) {
-            case TO_TARGET -> "You already asked to teleport to them; wait for an answer.";
-            case TO_REQUESTER -> "You already asked them to teleport to you; wait for an answer.";
+            case TO_TARGET -> EssentialsCopy.tpaErrorConflictingToTarget();
+            case TO_REQUESTER -> EssentialsCopy.tpaErrorConflictingToRequester();
           };
-      case TpaError.NoPendingRequest() -> "You have no teleport requests.";
-      case TpaError.NoRequestFrom(var _) -> "You have no teleport request from them.";
-      case TpaError.NoSuchRequest(var _) ->
-          "That request is no longer open; it was replaced or has expired.";
+      case TpaError.NoPendingRequest() -> EssentialsCopy.tpaErrorNoPending();
+      case TpaError.NoRequestFrom(var _) -> EssentialsCopy.tpaErrorNoRequestFrom();
+      case TpaError.NoSuchRequest(var _) -> EssentialsCopy.tpaErrorNoSuchRequest();
     };
   }
 }

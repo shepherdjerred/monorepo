@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.qol.app.QolStore;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -74,11 +75,8 @@ final class StarterCompass {
   static ItemStack item(Player player, int remaining) {
     var item = new ItemStack(Material.COMPASS);
     item.editMeta(meta -> {
-      meta.displayName(Component.text("Choose a Biome"));
-      meta.lore(
-          List.of(
-              Component.text(
-                  "Left- or right-click to choose a biome. " + remaining + " trips left.")));
+      meta.displayName(Component.text(QolCopy.compassItemName()));
+      meta.lore(List.of(Component.text(QolCopy.compassItemLore(remaining))));
       meta.getPersistentDataContainer()
           .set(OWNER, PersistentDataType.STRING, player.getUniqueId().toString());
     });
@@ -110,7 +108,7 @@ final class StarterCompass {
     if (at != null && !at.isEmpty()) {
       var empty = emptyStorageSlot(inventory);
       if (empty == -1) {
-        player.sendActionBar(Component.text("Free an inventory slot for your travel compass."));
+        player.sendActionBar(Component.text(QolCopy.compassActionBarInventoryFull()));
         return;
       }
       inventory.setItem(empty, at);
@@ -207,8 +205,7 @@ final class StarterCompass {
                         .logger()
                         .error("Could not discard the travel compass for {}", id, failure);
                     if (player.isOnline()) {
-                      player.sendActionBar(
-                          Component.text("Could not discard your compass. Try again."));
+                      player.sendActionBar(Component.text(QolCopy.compassActionBarDiscardFailed()));
                     }
                     return;
                   }

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -41,7 +42,7 @@ final class StaffEntities implements Listener {
               .values()
               .forEach(
                   stack -> target.getWorld().dropItemNaturally(Positions.current(target), stack));
-          request.say("Items delivered.");
+          request.say(EssentialsCopy.adminEntitiesItemsDelivered());
         });
     tools.add("spawnmob <type> [count]", List.of("mob"), this::spawn);
     tools.add(
@@ -49,11 +50,11 @@ final class StaffEntities implements Listener {
         request -> {
           var block = request.self().getTargetBlockExact(6);
           if (block == null || !(block.getState() instanceof CreatureSpawner spawner))
-            throw new IllegalArgumentException("Look at a spawner within six blocks.");
+            throw new IllegalArgumentException(EssentialsCopy.adminEntitiesLookAtSpawner());
           tools.build(request, block.getLocation());
           spawner.setSpawnedType(type(request.word(0)));
           spawner.update();
-          request.say("Spawner changed.");
+          request.say(EssentialsCopy.adminEntitiesSpawnerChanged());
         });
     tools.add("remove <type|all> [radius]", request -> remove(request, false));
     tools.add("kill <type|all> [radius]", request -> remove(request, true));
@@ -63,12 +64,12 @@ final class StaffEntities implements Listener {
           var target = tools.player(request.actor(), request.word(0));
           request.others(target);
           if (target.isOp() || target.hasPermission("thestorm.essentials.sudo.exempt"))
-            throw new IllegalArgumentException("That player is exempt from sudo.");
+            throw new IllegalArgumentException(EssentialsCopy.adminEntitiesSudoExempt());
           request.word(1);
           var command = request.input().trim().split("\\s+", 2)[1];
           if (command.startsWith("/")) command = command.substring(1);
           target.performCommand(command);
-          request.say("Command executed with the target player's permissions.");
+          request.say(EssentialsCopy.adminEntitiesSudoExecuted());
         });
     playerTools();
   }
@@ -88,14 +89,15 @@ final class StaffEntities implements Listener {
         request -> {
           var id = request.self().getUniqueId();
           if (!unlimited.remove(id)) unlimited.add(id);
-          request.say("Unlimited held item: " + unlimited.contains(id));
+          request.say(EssentialsCopy.adminEntitiesUnlimited(unlimited.contains(id)));
         });
     tools.add(
         "powertool <command|off>",
         List.of("pt"),
         request -> {
           var item = request.self().getInventory().getItemInMainHand().getType();
-          if (item.isAir()) throw new IllegalArgumentException("Hold an item first.");
+          if (item.isAir())
+            throw new IllegalArgumentException(EssentialsCopy.adminEntitiesHoldItem());
           var playerCommands =
               commands.computeIfAbsent(request.self().getUniqueId(), _ -> new HashMap<>());
           if ("off".equals(request.input())) playerCommands.remove(item);
@@ -103,7 +105,7 @@ final class StaffEntities implements Listener {
             request.word(0);
             playerCommands.put(item, request.input());
           }
-          request.say("Powertool updated for " + item + ".");
+          request.say(EssentialsCopy.adminEntitiesPowertoolUpdated(item));
         });
     tools.add(
         "powertoollist",
@@ -114,7 +116,7 @@ final class StaffEntities implements Listener {
         request -> {
           var id = request.self().getUniqueId();
           if (!disabled.remove(id)) disabled.add(id);
-          request.say("Powertools enabled: " + !disabled.contains(id));
+          request.say(EssentialsCopy.adminEntitiesPowertoolEnabled(!disabled.contains(id)));
         });
   }
 
@@ -126,7 +128,7 @@ final class StaffEntities implements Listener {
             .add(Positions.current(request.self()).getDirection().multiply(2));
     tools.build(request, location);
     for (int index = 0; index < count; index++) location.getWorld().spawnEntity(location, type);
-    request.say("Spawned " + count + " " + type + ".");
+    request.say(EssentialsCopy.adminEntitiesSpawned(count, type));
   }
 
   private void remove(StaffCommands.Request request, boolean kill) {
@@ -150,7 +152,7 @@ final class StaffEntities implements Listener {
       if (kill && entity instanceof LivingEntity living) living.setHealth(0);
       else entity.remove();
     }
-    request.say("Affected " + entities.size() + " entities.");
+    request.say(EssentialsCopy.adminEntitiesAffected(entities.size()));
   }
 
   @EventHandler(ignoreCancelled = true)
@@ -256,14 +258,14 @@ final class StaffEntities implements Listener {
   private static Material material(String name) {
     var material = Material.matchMaterial(name);
     if (material == null || !material.isItem())
-      throw new IllegalArgumentException("Unknown item material.");
+      throw new IllegalArgumentException(EssentialsCopy.adminEntitiesUnknownMaterial());
     return material;
   }
 
   private static EntityType type(String name) {
     var type = EntityType.valueOf(name.toUpperCase(Locale.ROOT));
     if (!type.isSpawnable() || type == EntityType.PLAYER)
-      throw new IllegalArgumentException("That entity type cannot be spawned.");
+      throw new IllegalArgumentException(EssentialsCopy.adminEntitiesUnspawnableType());
     return type;
   }
 }

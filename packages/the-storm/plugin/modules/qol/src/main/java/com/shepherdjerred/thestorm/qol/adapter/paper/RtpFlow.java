@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.qol.app.LandingMemory;
 import com.shepherdjerred.thestorm.qol.app.QolStore;
 import com.shepherdjerred.thestorm.qol.domain.QolConfig;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.rtp.BlockPoint;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import java.time.Duration;
@@ -61,7 +62,7 @@ final class RtpFlow {
   void start(Player player, String worldName, Optional<String> biome, boolean fromCompass) {
     var world = destination(player, worldName, biome);
     world.ifPresent(target -> {
-      var description = "wilderness in " + worldName;
+      var description = QolCopy.rtpDestinationDescription(worldName);
       if (fromCompass) {
         travel.complimentary(player, description, () -> reserved(player, target, biome));
       } else {
@@ -74,7 +75,7 @@ final class RtpFlow {
       Player player, World world, Optional<String> biome) {
     if (!compass.hold(player)) {
       return CompletableFuture.completedFuture(
-          Result.err(Component.text("You have no free trips left.")));
+          Result.err(Component.text(QolCopy.rtpErrorNoFreeTrips())));
     }
     return search(player, world, biome, true)
         .whenCompleteAsync(
@@ -98,7 +99,7 @@ final class RtpFlow {
               if (last.isPresent()
                   && now.isBefore(last.orElseThrow().plus(config.searchIntervalDuration()))) {
                 return CompletableFuture.completedFuture(
-                    Result.err(Component.text("You can search again in a moment.")));
+                    Result.err(Component.text(QolCopy.rtpErrorCooldown())));
               }
               return search(player, world, biome, false);
             },
@@ -109,10 +110,10 @@ final class RtpFlow {
       Player player, World world, Optional<String> biome, boolean fromCompass) {
     var result = new CompletableFuture<Result<TeleportTravel.Landing, Component>>();
     if (!player.isOnline()) {
-      result.complete(Result.err(Component.text("You left before the search started.")));
+      result.complete(Result.err(Component.text(QolCopy.rtpErrorLeftEarly())));
       return result;
     }
-    player.sendMessage(Messages.info("Looking for a place..."));
+    player.sendMessage(Messages.info(QolCopy.rtpInfoSearching()));
     var startedAt = context.time().instant();
     search.find(
         request(world, biome),
@@ -159,8 +160,7 @@ final class RtpFlow {
               durationMs,
               outcome.failure());
       recordRtpFailure(attempt, RtpSearch.FailureReason.CHUNK_LOAD_ERROR, outcome, durationMs);
-      result.complete(
-          Result.err(Component.text("Could not load the destination. Try again later.")));
+      result.complete(Result.err(Component.text(QolCopy.rtpErrorLoadFailed())));
     } else if (!player.isOnline() || outcome.spot().isEmpty()) {
       var reason =
           outcome.failureReason() != null
@@ -183,10 +183,8 @@ final class RtpFlow {
       }
       var message =
           attempt.biome().isPresent()
-              ? "Couldn't find a safe "
-                  + ArrivalDialog.label(attempt.biome().orElseThrow())
-                  + " spot right now. Try another biome or run /rtp for any wilderness."
-              : "Couldn't find a safe spot. Try again.";
+              ? QolCopy.rtpErrorNoSafeBiomeSpot(ArrivalDialog.label(attempt.biome().orElseThrow()))
+              : QolCopy.rtpErrorNoSafeSpot();
       result.complete(Result.err(Component.text(message)));
     } else {
       var at = outcome.spot().orElseThrow();
@@ -287,21 +285,22 @@ final class RtpFlow {
             + destination.getBlockZ()
             + ":40:0:0";
     player.sendMessage(
-        Component.text("LiveMap", NamedTextColor.AQUA).clickEvent(ClickEvent.openUrl(url)));
+        Component.text(QolCopy.rtpLiveMapLabel(), NamedTextColor.AQUA)
+            .clickEvent(ClickEvent.openUrl(url)));
   }
 
   private Optional<World> destination(Player player, String worldName, Optional<String> biome) {
     if (sealed.isSealed(player.getWorld())) {
-      player.sendMessage(Messages.error("You can't random teleport out of this world."));
+      player.sendMessage(Messages.error(QolCopy.rtpErrorSealedOrigin()));
       return Optional.empty();
     }
     var wild = worlds.named(worldName);
     if (wild.isEmpty() || !wild.orElseThrow().rtp() || sealed.isSealed(worldName)) {
-      player.sendMessage(Messages.error("That world is not open for a random teleport."));
+      player.sendMessage(Messages.error(QolCopy.rtpErrorWorldClosed()));
       return Optional.empty();
     }
     if (biome.isPresent() && !config.biome(biome.orElseThrow())) {
-      player.sendMessage(Messages.error("Unknown biome " + biome.orElseThrow() + "."));
+      player.sendMessage(Messages.error(QolCopy.rtpErrorUnknownBiome(biome.orElseThrow())));
       return Optional.empty();
     }
     var world = context.plugin().getServer().getWorld(worldName);
