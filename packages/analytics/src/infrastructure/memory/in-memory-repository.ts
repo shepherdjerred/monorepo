@@ -1,5 +1,6 @@
 import type { PublicSite } from "#shared/contract.ts";
 import { buildBuiltinDashboard } from "#infrastructure/dashboard-builder.ts";
+import { inMemoryAiReferrals } from "./in-memory-ai-referrals.ts";
 import {
   inMemoryFunnel,
   inMemoryRetention,
@@ -146,6 +147,8 @@ export function createInMemoryAnalyticsRepository(
     },
     getPinterestAttribution: (input, now) =>
       Promise.resolve(inMemoryPinterestAttribution(store, input, now)),
+    getAiReferrals: (input, now) =>
+      Promise.resolve(inMemoryAiReferrals(store, input, now)),
     upsertPinterestSync: (payload) => {
       for (const entity of payload.entities) {
         store.pinterestEntities.set(

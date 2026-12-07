@@ -89,6 +89,26 @@ GROUP BY 1, 2, 3
 ORDER BY (COUNT(*)) DESC
 LIMIT 50`,
   },
+  {
+    id: "ai-referrals",
+    label: "AI Referrals",
+    query: `SELECT site_key,
+       COALESCE(NULLIF(referrer_domain, ''), '(none)') AS referrer_domain,
+       COALESCE(NULLIF(utm_source, ''), '(none)') AS utm_source,
+       COUNT(*) AS pageviews,
+       COUNT(DISTINCT person_id) AS visitors
+FROM resolved_events
+WHERE occurred_at >= NOW() - INTERVAL '30 days'
+  AND stage = 'prod'
+  AND event = '$pageview'
+  AND (
+    regexp_replace(LOWER(TRIM(COALESCE(referrer_domain, ''))), ':[0-9]+$', '') ~ '(^|\\.)(chatgpt\\.com|chat\\.openai\\.com|perplexity\\.ai|claude\\.ai|copilot\\.microsoft\\.com|gemini\\.google\\.com|kagi\\.com|grok\\.com|x\\.ai|meta\\.ai|chat\\.mistral\\.ai|chat\\.deepseek\\.com|poe\\.com|you\\.com)$'
+    OR LOWER(TRIM(COALESCE(utm_source, ''))) IN ('chatgpt.com', 'chatgpt', 'openai', 'perplexity', 'perplexity.ai', 'claude', 'claude.ai', 'anthropic', 'copilot', 'copilot.microsoft.com', 'gemini', 'gemini.google.com', 'kagi', 'grok', 'grok.com', 'x.ai', 'meta.ai', 'meta_ai', 'mistral', 'chat.mistral.ai', 'deepseek', 'chat.deepseek.com', 'poe', 'poe.com', 'you.com')
+  )
+GROUP BY 1, 2, 3
+ORDER BY pageviews DESC
+LIMIT 50`,
+  },
 ];
 
 const LIMIT_OPTIONS: readonly PickerOption[] = [

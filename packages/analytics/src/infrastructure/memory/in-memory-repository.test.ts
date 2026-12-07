@@ -1,6 +1,7 @@
 import { PostHogFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { normalizeNativeEvent } from "#domain/normalize.ts";
 import { buildSitesCatalog } from "#domain/sites-config.ts";
 import { BUILTIN_DASHBOARDS } from "#shared/dashboards.ts";
 import { seedAnalyticsFixture } from "./fixture-seed.ts";
@@ -109,6 +110,105 @@ describe("in-memory analytics repository & fixture seed", () => {
     expect(pinterest.campaigns).toHaveLength(1);
     expect(pinterest.campaigns[0]?.guildInstalls).toBe(3);
     expect(pinterest.summary.spendUsd).toBeGreaterThan(0);
+
+    const ai = await repo.getAiReferrals(
+      { days: 30, stage: "prod", limit: 20 },
+      now,
+    );
+    expect(ai.summary.pageviews).toBe(7);
+    expect(ai.summary.uniqueVisitors).toBe(7);
+    expect(ai.summary.sessions).toBe(7);
+    expect(ai.summary.sharePercent).toBeGreaterThan(0);
+    expect(ai.byProvider.map((p) => p.provider)).toEqual([
+      "chatgpt",
+      "perplexity",
+      "claude",
+      "gemini",
+    ]);
+    const chatgpt = ai.byProvider.find((p) => p.provider === "chatgpt");
+    expect(chatgpt).toMatchObject({
+      pageviews: 3,
+      matchedByReferrer: 2,
+      matchedByUtm: 2,
+    });
+    expect(ai.daily).toHaveLength(30);
+
+    const aiSiteFiltered = await repo.getAiReferrals(
+      { days: 30, siteKey: "ts-mc-docs", stage: "prod", limit: 20 },
+      now,
+    );
+    expect(aiSiteFiltered.summary.pageviews).toBe(1);
+    expect(aiSiteFiltered.byProvider[0]?.provider).toBe("perplexity");
+
+    const websiteDash = await repo.getDashboard(
+      { id: "website-metrics", days: 30, siteKey: "sjer-red", stage: "prod" },
+      now,
+    );
+    const aiTile = websiteDash.tiles.find((t) => t.id === "ai_referrals");
+    expect(aiTile?.kind).toBe("table");
+    if (aiTile?.kind === "table") {
+      expect(aiTile.rows.length).toBeGreaterThanOrEqual(4);
+    }
+    const organicTile = websiteDash.tiles.find(
+      (t) => t.id === "organic_seo_visitors",
+    );
+    expect(organicTile?.kind).toBe("trend");
+    if (organicTile?.kind === "trend") {
+      const geminiOnly = await repo.getTrends(
+        {
+          days: 30,
+          siteKey: "sjer-red",
+          stage: "prod",
+          interval: "day",
+          timezone: "UTC",
+          filters: [
+            {
+              key: "referrer_domain",
+              operator: "exact",
+              value: "gemini.google.com",
+            },
+          ],
+          series: [
+            {
+              event: "$pageview",
+              label: "Gemini",
+              math: "dau",
+              filters: [],
+            },
+          ],
+        },
+        now,
+      );
+      expect(geminiOnly.series[0]?.total).toBe(1);
+      const allGoogle = await repo.getTrends(
+        {
+          days: 30,
+          siteKey: "sjer-red",
+          stage: "prod",
+          interval: "day",
+          timezone: "UTC",
+          filters: [
+            {
+              key: "referrer_domain",
+              operator: "contains",
+              value: "google",
+            },
+          ],
+          series: [
+            {
+              event: "$pageview",
+              label: "All Google",
+              math: "dau",
+              filters: [],
+            },
+          ],
+        },
+        now,
+      );
+      expect(organicTile.data.series[0]?.total).toBe(
+        (allGoogle.series[0]?.total ?? 0) - 1,
+      );
+    }
   });
 
   it("imports PostHog events and Pinterest warehouse rows idempotently", async () => {
@@ -141,5 +241,46 @@ describe("in-memory analytics repository & fixture seed", () => {
     });
     expect(second.eventsInserted).toBe(0);
     expect(second.eventsDuplicate).toBe(1);
+  });
+});
+
+describe("organic SEO Gemini exclusion", () => {
+  it("excludes Gemini UTM-tagged Google referrals from organic SEO visitors", async () => {
+    const now = new Date("2026-12-05T18:00:00.000Z");
+    const repo = createInMemoryAnalyticsRepository();
+    const events = [
+      normalizeNativeEvent({
+        event: "$pageview",
+        distinctId: "org_1",
+        insertId: "org_1",
+        timestamp: "2026-12-05T14:00:00.000Z",
+        siteKey: "sjer-red",
+        host: "sjer.red",
+        pathname: "/blog/a",
+        referrerDomain: "www.google.com",
+      }),
+      normalizeNativeEvent({
+        event: "$pageview",
+        distinctId: "gem_utm_1",
+        insertId: "gem_utm_1",
+        timestamp: "2026-12-05T15:00:00.000Z",
+        siteKey: "sjer-red",
+        host: "sjer.red",
+        pathname: "/blog/a",
+        referrerDomain: "www.google.com",
+        utmSource: " Gemini ",
+      }),
+    ].flatMap((res) => (res.status === "accepted" ? [res.event] : []));
+    await repo.ingestEvents(events, []);
+
+    const dash = await repo.getDashboard(
+      { id: "website-metrics", days: 7, siteKey: "sjer-red", stage: "prod" },
+      now,
+    );
+    const organicTile = dash.tiles.find((t) => t.id === "organic_seo_visitors");
+    expect(organicTile?.kind).toBe("trend");
+    if (organicTile?.kind === "trend") {
+      expect(organicTile.data.series[0]?.total).toBe(1);
+    }
   });
 });

@@ -8,6 +8,7 @@ const FIRST_CLASS_COLUMNS: Readonly<Record<string, string>> = {
   pathname: "pathname",
   $pathname: "pathname",
   referrer_domain: "referrer_domain",
+  $referrer_domain: "referrer_domain",
   $referring_domain: "referrer_domain",
   utm_source: "utm_source",
   $initial_utm_source: "utm_source",
@@ -62,6 +63,9 @@ export class SqlParamBuilder {
     }
     if (filter.operator === "neq") {
       return `(${expr} IS NULL OR ${expr} <> ${this.add(filter.value)})`;
+    }
+    if (filter.operator === "neq_ci") {
+      return `LOWER(TRIM(COALESCE(${expr}, ''))) <> ${this.add(filter.value.trim().toLowerCase())}`;
     }
     return `LOWER(COALESCE(${expr}, '')) LIKE ${this.add(`%${filter.value.toLowerCase()}%`)}`;
   }

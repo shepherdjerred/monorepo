@@ -186,3 +186,116 @@ export function buildFrictionEvents(now: Date): NormalizedEvent[] {
     }),
   );
 }
+
+type AiReferralFixtureSpec = {
+  readonly id: string;
+  readonly dayOffset: number;
+  readonly siteKey: string;
+  readonly host: string;
+  readonly pathname: string;
+  readonly distinctId: string;
+  readonly sessionId: string;
+  readonly referrerDomain: string | null;
+  readonly utmSource: string | null;
+};
+
+const AI_REFERRAL_FIXTURES: readonly AiReferralFixtureSpec[] = [
+  {
+    id: "chatgpt_ref_1",
+    dayOffset: 0,
+    siteKey: "sjer-red",
+    host: "sjer.red",
+    pathname: "/blog/homelab",
+    distinctId: "ai_u1",
+    sessionId: "sess_ai_1",
+    referrerDomain: "chatgpt.com",
+    utmSource: null,
+  },
+  {
+    id: "chatgpt_utm_1",
+    dayOffset: 1,
+    siteKey: "sjer-red",
+    host: "sjer.red",
+    pathname: "/blog/homelab",
+    distinctId: "ai_u2",
+    sessionId: "sess_ai_2",
+    referrerDomain: null,
+    utmSource: "chatgpt.com",
+  },
+  {
+    id: "chatgpt_both_1",
+    dayOffset: 1,
+    siteKey: "scout-prod",
+    host: "scout-for-lol.com",
+    pathname: "/pricing",
+    distinctId: "ai_u3",
+    sessionId: "sess_ai_3",
+    referrerDomain: "www.chatgpt.com",
+    utmSource: "chatgpt.com",
+  },
+  {
+    id: "perplexity_ref_1",
+    dayOffset: 2,
+    siteKey: "ts-mc-docs",
+    host: "docs.ts-mc.net",
+    pathname: "/getting-started",
+    distinctId: "ai_u4",
+    sessionId: "sess_ai_4",
+    referrerDomain: "perplexity.ai",
+    utmSource: null,
+  },
+  {
+    id: "perplexity_ref_2",
+    dayOffset: 0,
+    siteKey: "sjer-red",
+    host: "sjer.red",
+    pathname: "/blog/kubernetes",
+    distinctId: "ai_u5",
+    sessionId: "sess_ai_5",
+    referrerDomain: "perplexity.ai",
+    utmSource: null,
+  },
+  {
+    id: "claude_ref_1",
+    dayOffset: 2,
+    siteKey: "sjer-red",
+    host: "sjer.red",
+    pathname: "/blog/typescript",
+    distinctId: "ai_u6",
+    sessionId: "sess_ai_6",
+    referrerDomain: "claude.ai",
+    utmSource: null,
+  },
+  {
+    id: "gemini_ref_1",
+    dayOffset: 3,
+    siteKey: "sjer-red",
+    host: "sjer.red",
+    pathname: "/",
+    distinctId: "ai_u7",
+    sessionId: "sess_ai_7",
+    referrerDomain: "gemini.google.com",
+    utmSource: null,
+  },
+];
+
+export function buildAiReferralEvents(now: Date): NormalizedEvent[] {
+  return AI_REFERRAL_FIXTURES.map((spec, idx) =>
+    makeFixtureEvent({
+      occurredAt: new Date(
+        now.getTime() - spec.dayOffset * DAY_MS - (idx + 1) * 15 * 60_000,
+      ),
+      insertId: `fix_ai_${spec.id}`,
+      siteKey: spec.siteKey,
+      host: spec.host,
+      pathname: spec.pathname,
+      event: "$pageview",
+      distinctId: spec.distinctId,
+      sessionId: spec.sessionId,
+      referrerDomain: spec.referrerDomain,
+      utmSource: spec.utmSource,
+      dwellMs: 24_000 + idx * 3000,
+      maxScrollPct: 65,
+    }),
+  );
+}

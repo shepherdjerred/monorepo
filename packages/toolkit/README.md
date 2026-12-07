@@ -470,6 +470,7 @@ toolkit analytics session <sessionId> [--json]
 toolkit analytics events [--site <key>] [--event <name>] [--guild <id>] [--distinct-id <id>] [--limit 50] [--json]
 toolkit analytics sql "<SELECT ...>" [--format markdown|json|csv] [--limit 250]
 toolkit analytics pinterest [--days 30] [--json]
+toolkit analytics ai-referrals [--site <key>] [--days 30] [--stage <stage>] [--limit 20] [--json]
 toolkit analytics sites [--json]
 ```
 

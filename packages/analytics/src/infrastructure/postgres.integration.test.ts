@@ -392,3 +392,199 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
     ).rejects.toThrow(/Only read-only SELECT or WITH/iu);
   });
 });
+
+function buildPgAiReferralEvents() {
+  return [
+    normalizeNativeEvent({
+      event: "$pageview",
+      distinctId: "pg_ai_1",
+      sessionId: "pg_ai_s1",
+      insertId: "pg_ai_1",
+      timestamp: "2026-12-05T14:00:00.000Z",
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/blog/homelab",
+      properties: { $referrer_domain: "WWW.ChatGPT.com" },
+    }),
+    normalizeNativeEvent({
+      event: "$pageview",
+      distinctId: "pg_ai_2",
+      sessionId: "pg_ai_s2",
+      insertId: "pg_ai_2",
+      timestamp: "2026-12-05T15:00:00.000Z",
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/blog/homelab",
+      utmSource: "chatgpt.com",
+    }),
+    normalizeNativeEvent({
+      event: "$pageview",
+      distinctId: "pg_ai_3",
+      sessionId: "pg_ai_s3",
+      insertId: "pg_ai_3",
+      timestamp: "2026-12-04T15:00:00.000Z",
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/blog/homelab",
+      referrerDomain: "chatgpt.com",
+      utmSource: "chatgpt",
+    }),
+    normalizeNativeEvent({
+      event: "$pageview",
+      distinctId: "pg_ai_4",
+      sessionId: "pg_ai_s4",
+      insertId: "pg_ai_4",
+      timestamp: "2026-12-04T16:00:00.000Z",
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/blog/search",
+      referrerDomain: "docs.perplexity.ai",
+    }),
+    normalizeNativeEvent({
+      event: "$pageview",
+      distinctId: "pg_ai_5",
+      sessionId: "pg_ai_s5",
+      insertId: "pg_ai_5",
+      timestamp: "2026-12-04T17:00:00.000Z",
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/blog/ai",
+      referrerDomain: "gemini.google.com",
+    }),
+    normalizeNativeEvent({
+      event: "$pageview",
+      distinctId: "pg_ai_6",
+      sessionId: "pg_ai_s6",
+      insertId: "pg_ai_6",
+      timestamp: "2026-12-04T17:30:00.000Z",
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/blog/ai",
+      referrerDomain: "www.google.com",
+      utmSource: " Gemini ",
+    }),
+    normalizeNativeEvent({
+      event: "$pageview",
+      distinctId: "pg_organic_1",
+      sessionId: "pg_org_s1",
+      insertId: "pg_org_1",
+      timestamp: "2026-12-04T18:00:00.000Z",
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/blog/ai",
+      referrerDomain: "www.google.com",
+    }),
+    normalizeNativeEvent({
+      event: "$pageview",
+      distinctId: "pg_spoof_1",
+      sessionId: "pg_spoof_s1",
+      insertId: "pg_spoof_1",
+      timestamp: "2026-12-04T19:00:00.000Z",
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/",
+      referrerDomain: "notchatgpt.com",
+    }),
+  ].flatMap((res) => (res.status === "accepted" ? [res.event] : []));
+}
+
+describe("analytics PostgreSQL 18 — AI referral attribution", () => {
+  it("attributes AI referrals across referrer_domain and utm_source and excludes gemini.google.com from organic SEO", async () => {
+    const { r } = requireRepo();
+    await r.seedSites([
+      {
+        siteKey: "sjer-red",
+        hostname: "sjer.red",
+        aliases: [],
+        writeToken: "secret-sjer-token",
+      },
+    ]);
+
+    const aiEvents = buildPgAiReferralEvents();
+    expect(aiEvents).toHaveLength(8);
+    await r.ingestEvents(aiEvents, []);
+
+    const ai = await r.getAiReferrals(
+      { days: 7, siteKey: "sjer-red", stage: "prod", limit: 10 },
+      FIXED_NOW,
+    );
+    expect(ai.windowDays).toBe(7);
+    expect(ai.summary.pageviews).toBe(6);
+    expect(ai.summary.uniqueVisitors).toBe(6);
+    expect(ai.summary.sessions).toBe(6);
+    expect(ai.summary.totalPageviews).toBe(8);
+    expect(ai.summary.sharePercent).toBe(75);
+    expect(ai.byProvider).toEqual([
+      {
+        provider: "chatgpt",
+        label: "ChatGPT",
+        pageviews: 3,
+        uniqueVisitors: 3,
+        sessions: 3,
+        matchedByReferrer: 2,
+        matchedByUtm: 2,
+      },
+      {
+        provider: "gemini",
+        label: "Gemini",
+        pageviews: 2,
+        uniqueVisitors: 2,
+        sessions: 2,
+        matchedByReferrer: 1,
+        matchedByUtm: 1,
+      },
+      {
+        provider: "perplexity",
+        label: "Perplexity",
+        pageviews: 1,
+        uniqueVisitors: 1,
+        sessions: 1,
+        matchedByReferrer: 1,
+        matchedByUtm: 0,
+      },
+    ]);
+    expect(ai.bySite).toEqual([
+      {
+        siteKey: "sjer-red",
+        pageviews: 6,
+        uniqueVisitors: 6,
+        sessions: 6,
+        topProvider: "chatgpt",
+      },
+    ]);
+    expect(ai.topLandingPages[0]).toEqual({
+      siteKey: "sjer-red",
+      host: "sjer.red",
+      pathname: "/blog/homelab",
+      provider: "chatgpt",
+      pageviews: 3,
+      uniqueVisitors: 3,
+    });
+    expect(ai.daily).toHaveLength(7);
+    expect(ai.daily.at(-1)).toEqual({
+      day: "2026-12-05",
+      pageviews: 2,
+      uniqueVisitors: 2,
+    });
+    expect(ai.daily.at(-2)).toEqual({
+      day: "2026-12-04",
+      pageviews: 4,
+      uniqueVisitors: 4,
+    });
+
+    const dash = await r.getDashboard(
+      { id: "website-metrics", days: 7, siteKey: "sjer-red", stage: "prod" },
+      FIXED_NOW,
+    );
+    const organicTile = dash.tiles.find((t) => t.id === "organic_seo_visitors");
+    expect(organicTile?.kind).toBe("trend");
+    if (organicTile?.kind === "trend") {
+      expect(organicTile.data.series[0]?.total).toBe(1);
+    }
+    const aiTile = dash.tiles.find((t) => t.id === "ai_referrals");
+    expect(aiTile?.kind).toBe("table");
+    if (aiTile?.kind === "table") {
+      expect(aiTile.rows).toHaveLength(3);
+    }
+  });
+});

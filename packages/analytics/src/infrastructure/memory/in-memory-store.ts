@@ -143,6 +143,7 @@ const COLUMN_GETTERS: Readonly<
   pathname: (e) => e.pathname,
   $pathname: (e) => e.pathname,
   referrer_domain: (e) => e.referrerDomain,
+  $referrer_domain: (e) => e.referrerDomain,
   $referring_domain: (e) => e.referrerDomain,
   utm_source: (e) => e.utmSource,
   $initial_utm_source: (e) => e.utmSource,
@@ -176,6 +177,12 @@ export function matchesAllFilters(
     const actual = readFieldValue(event, filter.key);
     if (filter.operator === "exact") return actual === filter.value;
     if (filter.operator === "neq") return actual !== filter.value;
+    if (filter.operator === "neq_ci") {
+      return (
+        (actual?.trim().toLowerCase() ?? "") !==
+        filter.value.trim().toLowerCase()
+      );
+    }
     return actual?.toLowerCase().includes(filter.value.toLowerCase()) === true;
   });
 }

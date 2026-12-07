@@ -9,6 +9,8 @@ import { validateReadOnlySql } from "#domain/sql-guard.ts";
 import type { AnalyticsMetrics } from "#infrastructure/metrics.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 import {
+  AiReferralsInputSchema,
+  AiReferralsOutputSchema,
   DashboardInputSchema,
   DashboardOutputSchema,
   DashboardSummarySchema,
@@ -198,6 +200,17 @@ export const appRouter = router({
     .query(async ({ ctx, input }) =>
       timed(ctx.metrics, "pinterestAttribution", () =>
         ctx.repo.getPinterestAttribution(input ?? { days: 30 }),
+      ),
+    ),
+
+  aiReferrals: publicProcedure
+    .input(AiReferralsInputSchema.optional())
+    .output(AiReferralsOutputSchema)
+    .query(async ({ ctx, input }) =>
+      timed(ctx.metrics, "aiReferrals", () =>
+        ctx.repo.getAiReferrals(
+          input ?? { days: 30, stage: "prod", limit: 20 },
+        ),
       ),
     ),
 

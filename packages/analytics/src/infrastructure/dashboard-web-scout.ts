@@ -1,5 +1,27 @@
-import type { DashboardTile, StageFilter } from "#shared/contract.ts";
+import { AI_REFERRER_PROVIDERS } from "#domain/ai-referrers.ts";
+import type {
+  DashboardTile,
+  PropertyFilter,
+  StageFilter,
+} from "#shared/contract.ts";
 import type { AnalyticsRepository } from "./repository.ts";
+
+const GEMINI_SPEC = AI_REFERRER_PROVIDERS.find((p) => p.id === "gemini");
+if (GEMINI_SPEC === undefined) {
+  throw new Error("Missing gemini provider in AI_REFERRER_PROVIDERS");
+}
+const GEMINI_EXCLUSION_FILTERS: readonly PropertyFilter[] = [
+  ...GEMINI_SPEC.domains.map((value) => ({
+    key: "referrer_domain",
+    operator: "neq_ci" as const,
+    value,
+  })),
+  ...GEMINI_SPEC.utmSources.map((value) => ({
+    key: "utm_source",
+    operator: "neq_ci" as const,
+    value,
+  })),
+];
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
@@ -13,71 +35,79 @@ export async function buildWebsiteMetricsTiles(options: {
   readonly now: Date;
 }): Promise<DashboardTile[]> {
   const { repo, days, siteKey, stage, now } = options;
-  const [uniqueTotal, visitorsBySite, organicSearch, overview, breakdowns] =
-    await Promise.all([
-      repo.getTrends(
-        {
-          days,
-          siteKey,
-          stage,
-          interval: "day",
-          timezone: "UTC",
-          filters: [],
-          series: [
-            {
-              event: "$pageview",
-              label: "Unique Visitors",
-              math: "dau",
-              filters: [],
-            },
-          ],
-        },
-        now,
-      ),
-      repo.getTrends(
-        {
-          days,
-          siteKey,
-          stage,
-          interval: "day",
-          timezone: "UTC",
-          breakdown: "site_key",
-          filters: [],
-          series: [
-            {
-              event: "$pageview",
-              label: "Visitors by Site",
-              math: "dau",
-              filters: [],
-            },
-          ],
-        },
-        now,
-      ),
-      repo.getTrends(
-        {
-          days,
-          siteKey,
-          stage,
-          interval: "day",
-          timezone: "UTC",
-          filters: [
-            { key: "referrer_domain", operator: "contains", value: "google" },
-          ],
-          series: [
-            {
-              event: "$pageview",
-              label: "Organic Google Visitors",
-              math: "dau",
-              filters: [],
-            },
-          ],
-        },
-        now,
-      ),
-      repo.getOverview({ days: Math.min(days, 90), stage }, now),
-      repo.getWebsiteBreakdowns(days, siteKey, stage, now),
-    ]);
+  const [
+    uniqueTotal,
+    visitorsBySite,
+    organicSearch,
+    aiReferrals,
+    overview,
+    breakdowns,
+  ] = await Promise.all([
+    repo.getTrends(
+      {
+        days,
+        siteKey,
+        stage,
+        interval: "day",
+        timezone: "UTC",
+        filters: [],
+        series: [
+          {
+            event: "$pageview",
+            label: "Unique Visitors",
+            math: "dau",
+            filters: [],
+          },
+        ],
+      },
+      now,
+    ),
+    repo.getTrends(
+      {
+        days,
+        siteKey,
+        stage,
+        interval: "day",
+        timezone: "UTC",
+        breakdown: "site_key",
+        filters: [],
+        series: [
+          {
+            event: "$pageview",
+            label: "Visitors by Site",
+            math: "dau",
+            filters: [],
+          },
+        ],
+      },
+      now,
+    ),
+    repo.getTrends(
+      {
+        days,
+        siteKey,
+        stage,
+        interval: "day",
+        timezone: "UTC",
+        filters: [
+          { key: "referrer_domain", operator: "contains", value: "google" },
+          ...GEMINI_EXCLUSION_FILTERS,
+        ],
+        series: [
+          {
+            event: "$pageview",
+            label: "Organic Google Visitors",
+            math: "dau",
+            filters: [],
+          },
+        ],
+      },
+      now,
+    ),
+    repo.getAiReferrals({ days, siteKey, stage, limit: 20 }, now),
+    repo.getOverview({ days: Math.min(days, 90), stage }, now),
+    repo.getWebsiteBreakdowns(days, siteKey, stage, now),
+  ]);
 
   return [
     {
@@ -99,10 +129,36 @@ export async function buildWebsiteMetricsTiles(options: {
     {
       id: "organic_seo_visitors",
       title: "Organic SEO Unique Users (Google)",
-      description: "Daily unique visitors arriving from Google Search.",
+      description:
+        "Daily unique visitors arriving from Google Search (excluding Gemini referrals).",
       kind: "trend",
       display: "line",
       data: organicSearch,
+    },
+    {
+      id: "ai_referrals",
+      title: "AI Referrals",
+      description:
+        "Pageviews, unique visitors, and sessions attributed to AI assistants via referrer domain or utm_source.",
+      kind: "table",
+      columns: [
+        "provider",
+        "label",
+        "pageviews",
+        "uniqueVisitors",
+        "sessions",
+        "matchedByReferrer",
+        "matchedByUtm",
+      ],
+      rows: aiReferrals.byProvider.map((p) => ({
+        provider: p.provider,
+        label: p.label,
+        pageviews: p.pageviews,
+        uniqueVisitors: p.uniqueVisitors,
+        sessions: p.sessions,
+        matchedByReferrer: p.matchedByReferrer,
+        matchedByUtm: p.matchedByUtm,
+      })),
     },
     {
       id: "top_pages",

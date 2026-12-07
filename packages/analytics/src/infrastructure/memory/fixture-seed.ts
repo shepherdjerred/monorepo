@@ -1,6 +1,7 @@
 import type { NormalizedEvent, PersonAction } from "#domain/normalize.ts";
 import type { ResolvedSitesCatalog } from "#domain/sites-config.ts";
 import {
+  buildAiReferralEvents,
   buildFrictionEvents,
   buildSiteWebEvents,
   FALLBACK_SITES,
@@ -294,6 +295,7 @@ export async function seedAnalyticsFixture(
   );
   const allEvents = [
     ...siteEntries.flatMap((site, idx) => buildSiteWebEvents(site, idx, now)),
+    ...buildAiReferralEvents(now),
     ...buildFrictionEvents(now),
     ...scoutBundles.flatMap((b) => b.events),
     ...buildStormEvents(now),

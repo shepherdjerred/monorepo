@@ -9,7 +9,7 @@ export type StageFilter = z.infer<typeof StageFilterSchema>;
 
 export const PropertyFilterSchema = z.object({
   key: z.string().min(1).max(64),
-  operator: z.enum(["exact", "neq", "contains"]).default("exact"),
+  operator: z.enum(["exact", "neq", "neq_ci", "contains"]).default("exact"),
   value: z.string().max(256),
 });
 export type PropertyFilter = z.infer<typeof PropertyFilterSchema>;
@@ -50,6 +50,13 @@ export const OverviewInputSchema = z
 export type OverviewInput = z.infer<typeof OverviewInputSchema>;
 
 const NonNegativeIntSchema = z.number().int().nonnegative();
+const PageviewVisitorsSchema = z.object({
+  pageviews: NonNegativeIntSchema,
+  uniqueVisitors: NonNegativeIntSchema,
+});
+const AiReferralCountsSchema = PageviewVisitorsSchema.extend({
+  sessions: NonNegativeIntSchema,
+});
 
 const OverviewCountersSchema = z.object({
   pageviews24h: NonNegativeIntSchema,
@@ -82,21 +89,13 @@ export const OverviewOutputSchema = z.object({
   dailyBuckets: z.array(z.string()),
   sites: z.array(OverviewSiteRowSchema),
   topPages: z.array(
-    z.object({
+    PageviewVisitorsSchema.extend({
       siteKey: z.string(),
       host: z.string(),
       pathname: z.string(),
-      pageviews: z.number().int().nonnegative(),
-      uniqueVisitors: z.number().int().nonnegative(),
     }),
   ),
-  topReferrers: z.array(
-    z.object({
-      domain: z.string(),
-      pageviews: z.number().int().nonnegative(),
-      uniqueVisitors: z.number().int().nonnegative(),
-    }),
-  ),
+  topReferrers: z.array(PageviewVisitorsSchema.extend({ domain: z.string() })),
 });
 export type OverviewOutput = z.infer<typeof OverviewOutputSchema>;
 
@@ -258,41 +257,32 @@ export const DashboardTableCellSchema = z.union([
 ]);
 export type DashboardTableCell = z.infer<typeof DashboardTableCellSchema>;
 
+const DashboardTileBaseSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+});
+
 export const DashboardTileSchema = z.discriminatedUnion("kind", [
-  z.object({
-    id: z.string(),
-    title: z.string(),
-    description: z.string(),
+  DashboardTileBaseSchema.extend({
     kind: z.literal("trend"),
     display: z.enum(["line", "stacked_bar", "bar"]).default("line"),
     data: TrendsOutputSchema,
   }),
-  z.object({
-    id: z.string(),
-    title: z.string(),
-    description: z.string(),
+  DashboardTileBaseSchema.extend({
     kind: z.literal("funnel"),
     data: FunnelOutputSchema,
   }),
-  z.object({
-    id: z.string(),
-    title: z.string(),
-    description: z.string(),
+  DashboardTileBaseSchema.extend({
     kind: z.literal("retention"),
     data: RetentionOutputSchema,
   }),
-  z.object({
-    id: z.string(),
-    title: z.string(),
-    description: z.string(),
+  DashboardTileBaseSchema.extend({
     kind: z.literal("table"),
     columns: z.array(z.string()),
     rows: z.array(z.record(z.string(), DashboardTableCellSchema)),
   }),
-  z.object({
-    id: z.string(),
-    title: z.string(),
-    description: z.string(),
+  DashboardTileBaseSchema.extend({
     kind: z.literal("stat"),
     items: z.array(
       z.object({
@@ -372,7 +362,17 @@ export const SessionTimelineEventSchema = z.object({
 });
 export type SessionTimelineEvent = z.infer<typeof SessionTimelineEventSchema>;
 
-export const SessionTimelineOutputSchema = z.object({
+const ClientAttributionSchema = z.object({
+  countryCode: z.string().nullable(),
+  browser: z.string().nullable(),
+  os: z.string().nullable(),
+  deviceType: z.string().nullable(),
+  utmSource: z.string().nullable(),
+  utmCampaign: z.string().nullable(),
+  referrerDomain: z.string().nullable(),
+});
+
+export const SessionTimelineOutputSchema = ClientAttributionSchema.extend({
   sessionId: z.string(),
   siteKey: z.string(),
   host: z.string().nullable(),
@@ -381,14 +381,7 @@ export const SessionTimelineOutputSchema = z.object({
   startedAt: z.string(),
   endedAt: z.string(),
   durationMs: z.number().int().nonnegative(),
-  countryCode: z.string().nullable(),
   city: z.string().nullable(),
-  browser: z.string().nullable(),
-  os: z.string().nullable(),
-  deviceType: z.string().nullable(),
-  utmSource: z.string().nullable(),
-  utmCampaign: z.string().nullable(),
-  referrerDomain: z.string().nullable(),
   events: z.array(SessionTimelineEventSchema),
 });
 export type SessionTimelineOutput = z.infer<typeof SessionTimelineOutputSchema>;
@@ -408,7 +401,7 @@ export const LiveEventsInputSchema = z
   .default({ stage: "prod", limit: 50 });
 export type LiveEventsInput = z.infer<typeof LiveEventsInputSchema>;
 
-export const LiveEventItemSchema = z.object({
+export const LiveEventItemSchema = ClientAttributionSchema.extend({
   id: z.string(),
   occurredAt: z.string(),
   receivedAt: z.string(),
@@ -422,13 +415,6 @@ export const LiveEventItemSchema = z.object({
   sessionId: z.string().nullable(),
   host: z.string().nullable(),
   pathname: z.string().nullable(),
-  referrerDomain: z.string().nullable(),
-  utmSource: z.string().nullable(),
-  utmCampaign: z.string().nullable(),
-  countryCode: z.string().nullable(),
-  browser: z.string().nullable(),
-  os: z.string().nullable(),
-  deviceType: z.string().nullable(),
   properties: EventPropertiesSchema,
 });
 export type LiveEventItem = z.infer<typeof LiveEventItemSchema>;
@@ -480,3 +466,47 @@ export const SqlQueryOutputSchema = z.object({
   durationMs: z.number().nonnegative(),
 });
 export type SqlQueryOutput = z.infer<typeof SqlQueryOutputSchema>;
+
+/** AI referral attribution. */
+export const AiReferralsInputSchema = z
+  .object({
+    days: z.number().int().min(1).max(365).default(30),
+    siteKey: z.string().min(1).max(64).optional(),
+    stage: StageFilterSchema.default("prod"),
+    limit: z.number().int().min(1).max(100).default(20),
+  })
+  .default({ days: 30, stage: "prod", limit: 20 });
+export type AiReferralsInput = z.infer<typeof AiReferralsInputSchema>;
+
+export const AiReferralsOutputSchema = z.object({
+  windowDays: z.number().int().positive(),
+  generatedAt: z.string(),
+  summary: AiReferralCountsSchema.extend({
+    totalPageviews: NonNegativeIntSchema,
+    sharePercent: z.number().nonnegative(),
+  }),
+  byProvider: z.array(
+    AiReferralCountsSchema.extend({
+      provider: z.string(),
+      label: z.string(),
+      matchedByReferrer: NonNegativeIntSchema,
+      matchedByUtm: NonNegativeIntSchema,
+    }),
+  ),
+  bySite: z.array(
+    AiReferralCountsSchema.extend({
+      siteKey: z.string(),
+      topProvider: z.string().nullable(),
+    }),
+  ),
+  topLandingPages: z.array(
+    PageviewVisitorsSchema.extend({
+      siteKey: z.string(),
+      host: z.string(),
+      pathname: z.string(),
+      provider: z.string(),
+    }),
+  ),
+  daily: z.array(PageviewVisitorsSchema.extend({ day: z.string() })),
+});
+export type AiReferralsOutput = z.infer<typeof AiReferralsOutputSchema>;

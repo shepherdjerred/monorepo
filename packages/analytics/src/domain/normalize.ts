@@ -352,6 +352,7 @@ export function normalizeNativeEvent(
       rawReferrer: firstString([raw.referrer, props["$referrer"]]),
       rawReferrerDomain: firstString([
         raw.referrerDomain,
+        props["$referrer_domain"],
         props["$referring_domain"],
       ]),
       utmSource: firstString([raw.utmSource, props["utm_source"]]),
@@ -432,7 +433,10 @@ export function normalizePostHogEvent(
         props["$current_url"],
       ]),
       rawReferrer: readString(props["$referrer"]),
-      rawReferrerDomain: readString(props["$referring_domain"]),
+      rawReferrerDomain: firstString([
+        props["$referrer_domain"],
+        props["$referring_domain"],
+      ]),
       utmSource: readString(props["utm_source"]),
       utmMedium: readString(props["utm_medium"]),
       utmCampaign: readString(props["utm_campaign"]),
