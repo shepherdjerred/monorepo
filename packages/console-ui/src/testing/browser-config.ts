@@ -23,7 +23,10 @@ export function browserTestConfig(
     typeof Bun === "undefined"
       ? undefined
       : Bun.env["CI_BROWSER_TEST_JUNIT_DIR"];
+  const collectCoverage =
+    typeof Bun === "undefined" ? false : Bun.env["CI_COLLECT_COVERAGE"] === "1";
   const reportDirectory = packageName.replaceAll("@", "").replaceAll("/", "__");
+  const repositoryRoot = path.resolve(import.meta.dirname, "../../../..");
   return {
     root: workspaceRoot,
     test: {
@@ -45,6 +48,22 @@ export function browserTestConfig(
                 },
               ],
             ],
+      ...(collectCoverage
+        ? {
+            coverage: {
+              enabled: true,
+              provider: "istanbul",
+              reporter: ["lcovonly"],
+              reportsDirectory: path.join(
+                repositoryRoot,
+                ".ci-reports",
+                "coverage",
+                "raw",
+                reportDirectory,
+              ),
+            },
+          }
+        : {}),
       browser: {
         enabled: true,
         headless: true,

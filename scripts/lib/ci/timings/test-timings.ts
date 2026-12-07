@@ -116,7 +116,7 @@ export function parseSuiteTimings(
 }
 
 /** Report paths under the JUnit root, sorted; none when no test step wrote one. */
-async function reportFiles(junitRoot: string): Promise<string[]> {
+export async function reportFiles(junitRoot: string): Promise<string[]> {
   const reports: string[] = [];
   try {
     for await (const report of new Bun.Glob("**/*.xml").scan({

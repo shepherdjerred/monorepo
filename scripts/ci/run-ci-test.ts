@@ -9,6 +9,7 @@ import {
   dotnetCoverageArguments,
   removeExistingReport,
   sanitizeWorkspace,
+  shouldCollectCoverageForStep,
   testStepReportName,
 } from "./ci-reporting.ts";
 import {
@@ -50,8 +51,7 @@ function parseArguments(cliArgs: readonly string[]) {
   let requestedTier: TestTier | undefined;
   const unknown: string[] = [];
   for (let i = 0; i < cliArgs.length; i++) {
-    const flag = cliArgs[i];
-    const val = cliArgs[i + 1];
+    const [flag, val] = [cliArgs[i], cliArgs[i + 1]];
     if (
       flag === "--group" &&
       val !== undefined &&
@@ -462,19 +462,20 @@ async function main(): Promise<void> {
     .filter((dir) => dir.startsWith(`${workspaceDir}/`))
     .map((dir) => dir.slice(workspaceDir.length + 1));
   const sanitized = sanitizeWorkspace(workspace.package);
-  const reportsDir = path.join(repositoryRoot, ".ci-reports");
-  const junitDir = path.join(reportsDir, "junit", sanitized);
-  const covRoot = path.join(reportsDir, "coverage/raw", sanitized);
+  const junitDir = path.join(repositoryRoot, ".ci-reports/junit", sanitized);
+  const covRoot = path.join(
+    repositoryRoot,
+    ".ci-reports/coverage/raw",
+    sanitized,
+  );
   await Bun.$`mkdir -p ${junitDir}`;
-
   const environment: Record<string, string | undefined> = {
     ...Bun.env,
     CI_TEST_TIER: tier,
     ...(group === undefined ? {} : { CI_TEST_GROUP: group }),
   };
   applyDefaultEnvironment(environment, workspace.defaultEnv ?? {});
-  const coverageEnabled = workspace.coverageAlways === true;
-
+  const cov = shouldCollectCoverageForStep;
   const exitCode = await runSelectedTestSteps({
     packageName: workspace.package,
     tier,
@@ -487,7 +488,7 @@ async function main(): Promise<void> {
           name,
           reportPath: path.resolve(junitDir, `${name}.xml`),
           rawCoverageDirectory: path.join(covRoot, name),
-          coverageEnabled,
+          coverageEnabled: cov(workspace.coverageAlways, step, environment),
           environment,
         },
         nestedDirs,

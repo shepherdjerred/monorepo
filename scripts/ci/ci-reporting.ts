@@ -86,6 +86,18 @@ export function coverageArtifactFilename(step: TestStep): string | undefined {
   }
 }
 
+export function shouldCollectCoverageForStep(
+  workspaceCoverageAlways: boolean | undefined,
+  step: TestStep,
+  environment: Readonly<Record<string, string | undefined>>,
+): boolean {
+  return (
+    workspaceCoverageAlways === true ||
+    (environment["CI_COLLECT_COVERAGE"] === "1" &&
+      coverageArtifactFilename(step) !== undefined)
+  );
+}
+
 export function dotnetCoverageArguments(
   step: DotnetTestStep,
   rawCoverageDirectory: string,

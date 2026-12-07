@@ -11,6 +11,7 @@ import {
 import { credentiallessHostedAutomationSteps } from "#src/pipeline/steps.ts";
 import { authorizePipeline } from "#src/authorization.ts";
 import {
+  COVERAGE_STEP_KEY,
   EXTENDED_STEP_KEY,
   extendedRequest,
   extendedSteps,
@@ -559,6 +560,7 @@ describe("cache write boundaries and extended tier", () => {
    */
   test("cannot reach the extended test tier, whose grants are verify's trusted set", () => {
     expect(allSteps().map((step) => step.key)).not.toContain(EXTENDED_STEP_KEY);
+    expect(allSteps().map((step) => step.key)).not.toContain(COVERAGE_STEP_KEY);
     const request = {
       request: "8f6d3a2e-4c1b-4e7a-9f0d-2b5c6d7e8f90",
       source: fixture.pipeline.commit,

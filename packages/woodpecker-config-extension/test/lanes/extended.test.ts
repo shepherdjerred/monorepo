@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { z } from "zod";
 import {
+  COVERAGE_STEP_KEY,
   EXTENDED_STEP_KEY,
   EXTENDED_SUPERSEDED_KEY,
   extendedRequest,
@@ -157,6 +158,7 @@ describe("extended verification step", () => {
     expect(steps.map((candidate) => candidate.key)).toEqual([
       EXTENDED_STEP_KEY,
       "paper-smoke-nightly",
+      COVERAGE_STEP_KEY,
     ]);
     expect(step.key).toBe(EXTENDED_STEP_KEY);
     expect(step.image).toBe(TEST_IMAGES.base);
@@ -345,6 +347,33 @@ describe("extended verification step", () => {
   test("is not part of the selected graph", () => {
     const selected = testPipelineSteps().map((candidate) => candidate.key);
     expect(selected).not.toContain(EXTENDED_STEP_KEY);
+    expect(selected).not.toContain(COVERAGE_STEP_KEY);
     expect(selected).not.toContain("paper-smoke-nightly");
+  });
+});
+
+describe("nightly coverage step", () => {
+  test("adds the nightly coverage workflow without running on PRs or main pushes", () => {
+    const steps = extendedSteps(TEST_IMAGES, parsed);
+    const coverage = steps[2];
+    if (coverage === undefined) throw new Error("Missing coverage step");
+    expect(coverage.key).toBe(COVERAGE_STEP_KEY);
+    expect(coverage.dependsOn).toEqual([]);
+    expect(coverage.concurrency).toEqual({
+      limit: 1,
+      group: COVERAGE_STEP_KEY,
+    });
+    expect(coverage.commands[1]).toContain(
+      `run-with-diagnostics.ts ${COVERAGE_STEP_KEY} --`,
+    );
+    expect(coverage.commands[1]).toContain(
+      "bun --no-install run verify:coverage -- --output-logs=errors-only --summarize",
+    );
+    expect(coverage.environment).toMatchObject({
+      CI_COLLECT_COVERAGE: "1",
+      CI_CHANGED_BASE: "",
+      CI_EXTENDED_REQUEST: REQUEST,
+      CI_EXTENDED_SOURCE: fixture.pipeline.commit,
+    });
   });
 });
