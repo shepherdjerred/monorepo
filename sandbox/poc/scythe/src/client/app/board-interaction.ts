@@ -98,7 +98,8 @@ export function useBoardMoveMode(enabled: boolean): void {
 }
 
 type FocusRequest =
-  { readonly seat: number } | { readonly hexIds: readonly string[] };
+  | { readonly seat: number }
+  | { readonly hexIds: readonly string[] };
 const focusListeners = new Set<(request: FocusRequest) => void>();
 
 export function focusBoardHexes(hexIds: readonly string[]): void {

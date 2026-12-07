@@ -117,7 +117,10 @@ export function pickFirstEnlistPair(
     "enlist",
   ];
   const allRewards: readonly (
-    "power" | "coin" | "popularity" | "combat_card"
+    | "power"
+    | "coin"
+    | "popularity"
+    | "combat_card"
   )[] = ["power", "coin", "popularity", "combat_card"];
   const bottomAction =
     choices?.chosenEnlistBottom ??

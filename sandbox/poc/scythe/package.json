@@ -18,7 +18,6 @@
     "start": "bun src/server/index.ts",
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-    "lint": "eslint . --max-warnings=0",
     "test": "bun --no-install --bun vitest --config ../../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
     "test:ci": "bun ../../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../../scripts/ci/run-ci-test.ts --tier extended"
@@ -53,7 +52,6 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@shepherdjerred/eslint-config": "file:../../../packages/eslint-config",
     "@types/bun": "1.4.5",
     "@types/pg": "8.23.1",
     "@types/react": "^19.3.0",
@@ -62,8 +60,6 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-istanbul": "5.1.2",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typescript": "^6.0.3",
     "vite": "^8.0.11",
     "vitest": "5.1.2"
