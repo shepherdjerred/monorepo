@@ -74,6 +74,7 @@ export type TemporalOperationsWorkerProps = {
   analyticsAuthSecret: ISecret;
   googleWebInsightsSecret: ISecret;
   bingWebmasterSecret: ISecret;
+  stormDiscordSecret: ISecret;
   ciGithubSecret: ISecret;
   infraServiceAccount: ServiceAccount;
   homelabAuditEnvironment: Record<string, EnvValue>;
@@ -155,6 +156,10 @@ export function createTemporalOperationsWorkers(
       ...githubEnv(props.secret),
       ...props.homelabAuditEnvironment,
       ...opsSnapshotEnv(props.secret, props.analyticsAuthSecret),
+      STORM_DISCORD_BOT_TOKEN: EnvValue.fromSecretValue({
+        secret: props.stormDiscordSecret,
+        key: "DISCORD_BOT_TOKEN",
+      }),
       ...(brimEnabled
         ? {
             BRIM_API_URL: EnvValue.fromValue(BRIM_ENDPOINT.url),

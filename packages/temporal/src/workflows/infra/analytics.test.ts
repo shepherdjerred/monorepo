@@ -5,11 +5,13 @@ import { Worker } from "@temporalio/worker";
 import type { AnalyticsActivities } from "#activities/infra/analytics/index.ts";
 import type { AnalyticsMaintenanceResult } from "#activities/infra/analytics/analytics-maintenance.ts";
 import type { AnalyticsPinterestSyncResult } from "#activities/infra/analytics/analytics-pinterest-sync.ts";
+import type { StormDiscordInvitesSyncResult } from "#activities/infra/analytics/analytics-storm-discord-invites-sync.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runWorkflowWithActivityWorker } from "#workflows/test-support.ts";
 import {
   runAnalyticsMaintenanceWorkflow,
   runAnalyticsPinterestSyncWorkflow,
+  runStormDiscordInvitesSyncWorkflow,
 } from "./analytics.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
@@ -67,6 +69,12 @@ describe("analytics workflows", () => {
             reason: "unconfigured",
             missingEnv: [],
           }),
+        syncStormDiscordInvites: () =>
+          Promise.resolve({
+            status: "skipped",
+            reason: "unconfigured",
+            missingEnv: [],
+          }),
       },
       execute: () =>
         environment.client.workflow.execute(runAnalyticsPinterestSyncWorkflow, {
@@ -97,6 +105,12 @@ describe("analytics workflows", () => {
             missingEnv: [],
           }),
         runAnalyticsMaintenance: () => Promise.resolve(expected),
+        syncStormDiscordInvites: () =>
+          Promise.resolve({
+            status: "skipped",
+            reason: "unconfigured",
+            missingEnv: [],
+          }),
       },
       execute: () =>
         environment.client.workflow.execute(runAnalyticsMaintenanceWorkflow, {
@@ -104,6 +118,46 @@ describe("analytics workflows", () => {
           taskQueue: TASK_QUEUES.WORKFLOWS,
           workflowId,
         }),
+    });
+
+    expect(result).toEqual(expected);
+  }, 60_000);
+
+  test("runStormDiscordInvitesSyncWorkflow executes on infra queue and replays cleanly", async () => {
+    const expected: StormDiscordInvitesSyncResult = {
+      status: "synced",
+      scope: "channel",
+      inviteCount: 22,
+      inserted: 22,
+      duplicates: 0,
+    };
+    const workflowId = `test-storm-discord-invites-sync-${randomUUID()}`;
+    const result = await executeAndReplay({
+      workflowId,
+      activities: {
+        syncAnalyticsPinterest: () =>
+          Promise.resolve({
+            status: "skipped",
+            reason: "unconfigured",
+            missingEnv: [],
+          }),
+        runAnalyticsMaintenance: () =>
+          Promise.resolve({
+            status: "skipped",
+            reason: "unconfigured",
+            missingEnv: [],
+          }),
+        syncStormDiscordInvites: () => Promise.resolve(expected),
+      },
+      execute: () =>
+        environment.client.workflow.execute(
+          runStormDiscordInvitesSyncWorkflow,
+          {
+            args: [],
+            taskQueue: TASK_QUEUES.WORKFLOWS,
+            workflowId,
+          },
+        ),
     });
 
     expect(result).toEqual(expected);
@@ -118,6 +172,12 @@ describe("analytics workflows", () => {
           missingEnv: ["ANALYTICS_URL"],
         }),
       runAnalyticsMaintenance: () =>
+        Promise.resolve({
+          status: "skipped",
+          reason: "unconfigured",
+          missingEnv: ["ANALYTICS_URL"],
+        }),
+      syncStormDiscordInvites: () =>
         Promise.resolve({
           status: "skipped",
           reason: "unconfigured",

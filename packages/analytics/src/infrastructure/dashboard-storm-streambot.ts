@@ -181,6 +181,29 @@ export async function buildStormProductTiles(
       })),
     },
     {
+      id: "discord_invites",
+      title: "Discord invites by surface",
+      description:
+        "Per-surface Discord invite joins (hourly guild snapshots) and outbound web clicks.",
+      kind: "table",
+      columns: [
+        "surface",
+        "category",
+        "code",
+        "total_uses",
+        "period_joins",
+        "web_clicks",
+      ],
+      rows: stats.discordInvites.map((inv) => ({
+        surface: inv.surface,
+        category: inv.category,
+        code: inv.code,
+        total_uses: inv.totalUses,
+        period_joins: inv.periodJoins,
+        web_clicks: inv.webClicks,
+      })),
+    },
+    {
       id: "retention",
       title: "New player retention: following week",
       description:

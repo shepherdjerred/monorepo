@@ -341,6 +341,16 @@ test("Analytics schedules run daily in UTC on the shared Workflow queue", () => 
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "40 minutes",
   });
+  expect(
+    findScheduleById("analytics-storm-discord-invites-sync"),
+  ).toMatchObject({
+    workflowType: "runStormDiscordInvitesSyncWorkflow",
+    args: [],
+    timing: { kind: "cron", expression: "15 * * * *", timezone: "UTC" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "15 minutes",
+  });
 });
 
 test("Feeds refresh runs every 30 minutes on the shared Workflow queue", () => {
@@ -676,6 +686,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runAnalyticsMaintenanceWorkflow",
   // One bounded Pinterest Ads v5 sync Activity on the infra queue.
   "runAnalyticsPinterestSyncWorkflow",
+  // One bounded Storm Discord invite snapshot Activity on the infra queue.
+  "runStormDiscordInvitesSyncWorkflow",
   "runGitBackupWorkflow",
   "runHomelabAuditWorkflow",
   "agentTaskWorkflow",

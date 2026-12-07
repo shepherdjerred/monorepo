@@ -36,6 +36,7 @@ test("only the Temporal infra worker gets Brim archive refresh access when enabl
       analyticsAuthSecret: secret,
       googleWebInsightsSecret: secret,
       bingWebmasterSecret: secret,
+      stormDiscordSecret: secret,
       ciGithubSecret: secret,
       infraServiceAccount: new ServiceAccount(chart, "fixture-service-account"),
       homelabAuditEnvironment: {},

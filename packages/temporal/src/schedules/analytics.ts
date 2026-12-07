@@ -33,4 +33,18 @@ export const ANALYTICS_SCHEDULES = schedulesInNamespace("prod", [
     workflowExecutionTimeout: "40 minutes",
     memo: "Daily Pinterest Ads v5 campaigns, ad groups, ads, and rolling 30-day metrics sync into Analytics",
   },
+  {
+    id: "analytics-storm-discord-invites-sync",
+    workflowType: "runStormDiscordInvitesSyncWorkflow",
+    args: [],
+    timing: {
+      kind: "cron",
+      expression: "15 * * * *",
+      timezone: "UTC",
+    },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "15 minutes",
+    memo: "Hourly snapshot of The Storm per-surface Discord invite uses into Analytics and Prometheus",
+  },
 ]);

@@ -174,6 +174,35 @@ export const MaintenanceResultSchema = z.object({
 });
 export type MaintenanceResult = z.infer<typeof MaintenanceResultSchema>;
 
+/** The Storm per-surface Discord invite snapshot posted by Temporal. */
+export const StormDiscordInviteSnapshotInputSchema = z.object({
+  surface: z.string().min(1).max(64),
+  category: z.string().min(1).max(64),
+  code: z.string().min(1).max(64),
+  uses: z.number().int().nonnegative(),
+  inviter: z.string().max(128).nullable().optional(),
+});
+export type StormDiscordInviteSnapshotInput = z.infer<
+  typeof StormDiscordInviteSnapshotInputSchema
+>;
+
+export const StormDiscordInvitesSyncPayloadSchema = z.object({
+  capturedAt: z.iso.datetime(),
+  guildId: z.string().regex(/^\d+$/u),
+  invites: z.array(StormDiscordInviteSnapshotInputSchema).max(200),
+});
+export type StormDiscordInvitesSyncPayload = z.infer<
+  typeof StormDiscordInvitesSyncPayloadSchema
+>;
+
+export const StormDiscordInvitesSyncResultSchema = z.object({
+  inserted: z.number().int().nonnegative(),
+  duplicates: z.number().int().nonnegative(),
+});
+export type StormDiscordInvitesSyncResult = z.infer<
+  typeof StormDiscordInvitesSyncResultSchema
+>;
+
 /** Pinterest Ads attribution. */
 export const PinterestAttributionInputSchema = z
   .object({

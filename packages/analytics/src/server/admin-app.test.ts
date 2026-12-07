@@ -180,3 +180,104 @@ describe("analytics admin app (HTTP + tRPC)", () => {
     expect(maintOk.status).toBe(200);
   });
 });
+
+describe("analytics storm discord invites sync", () => {
+  it("ingests Storm Discord invite snapshots and surfaces them on storm-product", async () => {
+    const repo = createInMemoryAnalyticsRepository();
+    const server = createAdminServer({
+      repo,
+      internalToken: "test-internal-bearer",
+    });
+
+    const invitesUnauth = await server.app.request(
+      "/api/v1/internal/storm-discord-invites",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          capturedAt: "2026-12-06T12:15:00.000Z",
+          guildId: "1043751242649829436",
+          invites: [],
+        }),
+      },
+    );
+    expect(invitesUnauth.status).toBe(401);
+
+    const invitesBody = {
+      capturedAt: "2026-12-06T12:15:00.000Z",
+      guildId: "1043751242649829436",
+      invites: [
+        {
+          surface: "landing-paid",
+          category: "web",
+          code: "FvDd92m4Hv",
+          uses: 4,
+          inviter: "Minecraft",
+        },
+        {
+          surface: "pmc",
+          category: "directory",
+          code: "kH6TMpzNWu",
+          uses: 2,
+        },
+      ],
+    };
+    const headers = {
+      Authorization: "Bearer test-internal-bearer",
+      "Content-Type": "application/json",
+    };
+    const invitesFirst = await server.app.request(
+      "/api/v1/internal/storm-discord-invites",
+      { method: "POST", headers, body: JSON.stringify(invitesBody) },
+    );
+    expect(invitesFirst.status).toBe(200);
+    expect(await invitesFirst.json()).toEqual({ inserted: 2, duplicates: 0 });
+
+    const invitesDup = await server.app.request(
+      "/api/v1/internal/storm-discord-invites",
+      { method: "POST", headers, body: JSON.stringify(invitesBody) },
+    );
+    expect(invitesDup.status).toBe(200);
+    expect(await invitesDup.json()).toEqual({ inserted: 0, duplicates: 2 });
+
+    const invitesNextHour = await server.app.request(
+      "/api/v1/internal/storm-discord-invites",
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          capturedAt: "2026-12-06T13:15:00.000Z",
+          guildId: "1043751242649829436",
+          invites: [
+            {
+              surface: "landing-paid",
+              category: "web",
+              code: "FvDd92m4Hv",
+              uses: 7,
+              inviter: "Minecraft",
+            },
+          ],
+        }),
+      },
+    );
+    expect(invitesNextHour.status).toBe(200);
+
+    const dashboard = await repo.getDashboard(
+      { id: "storm-product", days: 30, stage: "prod" },
+      new Date("2026-12-06T14:00:00.000Z"),
+    );
+    const tile = dashboard.tiles.find((t) => t.id === "discord_invites");
+    expect(tile).toBeDefined();
+    expect(tile?.kind).toBe("table");
+    if (tile?.kind === "table") {
+      expect(tile.rows).toContainEqual({
+        surface: "landing-paid",
+        category: "web",
+        code: "FvDd92m4Hv",
+        total_uses: 7,
+        period_joins: 3,
+        web_clicks: 0,
+      });
+    }
+  });
+});

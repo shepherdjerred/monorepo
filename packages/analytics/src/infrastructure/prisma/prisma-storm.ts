@@ -30,6 +30,8 @@ export async function prismaGetStormProductStats(
     sessionsRes,
     firstSessionsRes,
     featuresRes,
+    discordInvitesRes,
+    discordClicksRes,
   ] = await Promise.all([
     pool.query<{
       daily_players: string;
@@ -161,7 +163,99 @@ export async function prismaGetStormProductStats(
        ORDER BY unique_players DESC, interactions DESC`,
       [start, now, stage],
     ),
+    pool.query<{
+      surface: string;
+      category: string;
+      code: string;
+      total_uses: string;
+      period_joins: string;
+    }>(
+      `SELECT
+         COALESCE(NULLIF("properties"->>'surface', ''), 'untracked') AS surface,
+         COALESCE(NULLIF("properties"->>'category', ''), 'external') AS category,
+         COALESCE(NULLIF("properties"->>'code', ''), 'unknown') AS code,
+         MAX(COALESCE(NULLIF("properties"->>'uses', '')::integer, 0)) AS total_uses,
+         GREATEST(
+           0,
+           MAX(COALESCE(NULLIF("properties"->>'uses', '')::integer, 0)) -
+           MIN(COALESCE(NULLIF("properties"->>'uses', '')::integer, 0))
+         ) AS period_joins
+       FROM "resolved_events"
+       WHERE "occurred_at" >= $1 AND "occurred_at" <= $2
+         AND "site_key" = 'ts-mc'
+         AND "source" = 'discord'
+         AND "stage" = $3
+         AND "event" = 'storm_discord_invite_snapshot'
+       GROUP BY surface, category, code`,
+      [start, now, stage],
+    ),
+    pool.query<{
+      surface: string;
+      code: string | null;
+      web_clicks: string;
+    }>(
+      `SELECT
+         COALESCE(
+           NULLIF("properties"->>'surface', ''),
+           NULLIF("properties"->>'placement', ''),
+           'unknown'
+         ) AS surface,
+         NULLIF("properties"->>'code', '') AS code,
+         COUNT(*) AS web_clicks
+       FROM "resolved_events"
+       WHERE "occurred_at" >= $1 AND "occurred_at" <= $2
+         AND "site_key" IN ('ts-mc', 'landing-pages', 'ts-mc-docs')
+         AND "stage" = $3
+         AND "event" = 'storm_discord_clicked'
+       GROUP BY surface, code`,
+      [start, now, stage],
+    ),
   ]);
+
+  const inviteMap = new Map<
+    string,
+    {
+      surface: string;
+      category: string;
+      code: string;
+      totalUses: number;
+      periodJoins: number;
+      webClicks: number;
+    }
+  >();
+  for (const row of discordInvitesRes.rows) {
+    inviteMap.set(row.surface, {
+      surface: row.surface,
+      category: row.category,
+      code: row.code,
+      totalUses: toNumber(row.total_uses),
+      periodJoins: toNumber(row.period_joins),
+      webClicks: 0,
+    });
+  }
+  for (const row of discordClicksRes.rows) {
+    const existing = inviteMap.get(row.surface);
+    const clicks = toNumber(row.web_clicks);
+    if (existing === undefined) {
+      inviteMap.set(row.surface, {
+        surface: row.surface,
+        category: "web",
+        code: row.code ?? "",
+        totalUses: 0,
+        periodJoins: 0,
+        webClicks: clicks,
+      });
+    } else {
+      existing.webClicks += clicks;
+    }
+  }
+  const discordInvites = [...inviteMap.values()].sort(
+    (a, b) =>
+      b.periodJoins - a.periodJoins ||
+      b.totalUses - a.totalUses ||
+      b.webClicks - a.webClicks ||
+      a.surface.localeCompare(b.surface),
+  );
 
   const activeRow = activeRes.rows[0];
   const sessRow = sessionsRes.rows[0];
@@ -204,5 +298,6 @@ export async function prismaGetStormProductStats(
       interactions: toNumber(r.interactions),
       uniquePlayers: toNumber(r.unique_players),
     })),
+    discordInvites,
   };
 }

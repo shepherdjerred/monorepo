@@ -87,6 +87,15 @@ describe("Temporal ops snapshot collector", () => {
       },
     });
     expect(env).toContainEqual({
+      name: "STORM_DISCORD_BOT_TOKEN",
+      valueFrom: {
+        secretKeyRef: {
+          key: "DISCORD_BOT_TOKEN",
+          name: "storm-discord-bot",
+        },
+      },
+    });
+    expect(env).toContainEqual({
       name: "OPS_DASHBOARD_URL",
       value:
         "http://alert-dashboard-alert-dashboard-service.alert-dashboard:7341",
@@ -130,6 +139,7 @@ describe("Temporal ops snapshot collector", () => {
       expect(names).not.toContain("EXPERIMENTS_INTERNAL_URL");
       expect(names).not.toContain("ANALYTICS_URL");
       expect(names).not.toContain("ANALYTICS_INTERNAL_TOKEN");
+      expect(names).not.toContain("STORM_DISCORD_BOT_TOKEN");
     }
   });
 

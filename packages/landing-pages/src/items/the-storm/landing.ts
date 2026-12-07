@@ -133,10 +133,19 @@ copyButton.addEventListener("click", () => {
 for (const link of document.querySelectorAll<HTMLAnchorElement>(
   "a[data-track]",
 )) {
-  const { track, placement } = link.dataset;
+  const { track, placement, surface } = link.dataset;
+  const inviteCode = link.href.startsWith("https://discord.gg/")
+    ? link.href.slice("https://discord.gg/".length).split(/[/?#]/)[0]
+    : undefined;
   link.addEventListener("click", () => {
     if (track === "discord") {
-      window.sjAnalytics?.capture("storm_discord_clicked", { placement });
+      window.sjAnalytics?.capture("storm_discord_clicked", {
+        placement,
+        ...(surface === undefined ? {} : { surface }),
+        ...(inviteCode === undefined || inviteCode === ""
+          ? {}
+          : { code: inviteCode }),
+      });
       document.dispatchEvent(new CustomEvent("storm:discord-clicked"));
     } else if (track === "docs") {
       window.sjAnalytics?.capture("storm_docs_clicked", { placement });
