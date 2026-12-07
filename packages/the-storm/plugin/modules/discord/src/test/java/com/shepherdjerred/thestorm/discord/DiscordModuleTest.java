@@ -29,6 +29,7 @@ final class DiscordModuleTest {
               "{player}: {message}",
               "[{channel}] {player}: {message}",
               "{player} joined",
+              "{player} joined for the first time!",
               "{player} left",
               "{message}",
               "{player} {advancement}",

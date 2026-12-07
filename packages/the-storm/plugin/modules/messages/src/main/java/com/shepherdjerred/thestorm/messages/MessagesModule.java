@@ -102,7 +102,8 @@ public final class MessagesModule implements StormModule {
         new PlayerPresentation(
             MiniText.parse(config.tab().header(), "tab.header"),
             MiniText.parse(config.tab().footer(), "tab.footer"),
-            joinMotd),
+            joinMotd,
+            config.firstJoinMessage()),
         new CommandBlocklistListener(
             commands.blocklist(),
             commands.staffBypassPermission(),

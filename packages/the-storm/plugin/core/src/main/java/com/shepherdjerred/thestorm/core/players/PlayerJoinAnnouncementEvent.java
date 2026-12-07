@@ -14,10 +14,16 @@ public final class PlayerJoinAnnouncementEvent extends Event {
 
   private final Player player;
   private final boolean visible;
+  private final boolean firstJoin;
 
   public PlayerJoinAnnouncementEvent(Player player, boolean visible) {
+    this(player, visible, false);
+  }
+
+  public PlayerJoinAnnouncementEvent(Player player, boolean visible, boolean firstJoin) {
     this.player = player;
     this.visible = visible;
+    this.firstJoin = firstJoin;
   }
 
   public Player player() {
@@ -26,6 +32,10 @@ public final class PlayerJoinAnnouncementEvent extends Event {
 
   public boolean visible() {
     return visible;
+  }
+
+  public boolean firstJoin() {
+    return firstJoin;
   }
 
   @Override

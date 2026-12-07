@@ -38,6 +38,7 @@ final class DiscordRelayTest {
               "**{player}**: {message}",
               "[{channel}] **{player}**: {message}",
               "**{player}** joined",
+              "**{player}** joined for the first time!",
               "**{player}** left",
               "{message}",
               "**{player}** got **{advancement}**",
@@ -773,6 +774,13 @@ final class DiscordRelayTest {
             "TRACKED[" + submissionId + "] [Team] **Alice**: push blue",
             "[Dead] **Bob**: nice try",
             "[War] **Cara**: meet at spawn");
+  }
+
+  @Test
+  void postsEscapedFirstJoinMessage() {
+    relay.onFirstJoin("New_Player");
+
+    assertThat(posts).containsExactly("**New\\_Player** joined for the first time!");
   }
 
   @Test

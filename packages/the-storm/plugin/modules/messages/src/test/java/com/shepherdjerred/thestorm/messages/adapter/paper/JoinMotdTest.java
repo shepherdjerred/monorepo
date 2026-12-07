@@ -22,6 +22,8 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 final class JoinMotdTest {
 
+  private static final String FIRST_JOIN = "<#4DCCC4><player></#4DCCC4> joined for the first time!";
+
   private static final List<Component> LINES =
       List.of(
           HouseStyle.info(
@@ -50,7 +52,8 @@ final class JoinMotdTest {
   @Test
   void sendsJoinMotdToHumanPlayersOnJoin() {
     var presentation =
-        new PlayerPresentation(Component.text("header"), Component.text("footer"), LINES);
+        new PlayerPresentation(
+            Component.text("header"), Component.text("footer"), LINES, FIRST_JOIN);
     var player = server.addPlayer("Steve");
 
     presentation.onJoin(new PlayerJoinEvent(player, Component.empty()));
@@ -63,9 +66,51 @@ final class JoinMotdTest {
   }
 
   @Test
+  void replacesJoinMessageOnlyOnFirstJoin() {
+    var presentation =
+        new PlayerPresentation(
+            Component.text("header"), Component.text("footer"), LINES, FIRST_JOIN);
+    var newcomer = new PlayerMock(server, "Newcomer", randomUUID());
+    var firstJoin = new PlayerJoinEvent(newcomer, Component.text("Newcomer joined the game"));
+
+    presentation.onJoin(firstJoin);
+
+    assertThat(plain(firstJoin.joinMessage())).isEqualTo("Newcomer joined for the first time!");
+    var framed = HouseStyle.announcement("Server", requireNonNull(firstJoin.joinMessage()));
+    assertThat(plain(framed)).isEqualTo("[Server]: Newcomer joined for the first time!");
+
+    var suppressed = new PlayerJoinEvent(newcomer, (Component) null);
+    presentation.onJoin(suppressed);
+    assertThat(suppressed.joinMessage()).isNull();
+
+    var returning = new PlayerMock(server, "Veteran", randomUUID());
+    server.getPlayerList().addOfflinePlayer(returning);
+    server.getPlayerList().setFirstPlayed(returning.getUniqueId(), 1);
+    var returningJoin = new PlayerJoinEvent(returning, Component.text("Veteran joined the game"));
+
+    presentation.onJoin(returningJoin);
+
+    assertThat(plain(returningJoin.joinMessage())).isEqualTo("Veteran joined the game");
+  }
+
+  @Test
+  void escapesPlayerNamesInFirstJoinMessage() {
+    var presentation =
+        new PlayerPresentation(
+            Component.text("header"), Component.text("footer"), LINES, FIRST_JOIN);
+    var player = new PlayerMock(server, "<red>Alex", randomUUID());
+    var event = new PlayerJoinEvent(player, Component.text("joined"));
+
+    presentation.onJoin(event);
+
+    assertThat(plain(event.joinMessage())).isEqualTo("<red>Alex joined for the first time!");
+  }
+
+  @Test
   void skipsJoinMotdForCitizensNpcs() {
     var presentation =
-        new PlayerPresentation(Component.text("header"), Component.text("footer"), LINES);
+        new PlayerPresentation(
+            Component.text("header"), Component.text("footer"), LINES, FIRST_JOIN);
     var npc =
         new PlayerMock(server, "Bot", randomUUID()) {
           @Override
@@ -73,9 +118,11 @@ final class JoinMotdTest {
             return "NPC".equals(metadataKey);
           }
         };
+    var event = new PlayerJoinEvent(npc, Component.text("Bot joined the game"));
 
-    presentation.onJoin(new PlayerJoinEvent(npc, Component.empty()));
+    presentation.onJoin(event);
 
+    assertThat(plain(event.joinMessage())).isEqualTo("Bot joined the game");
     assertThat(npc.nextComponentMessage()).isNull();
   }
 

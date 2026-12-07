@@ -107,7 +107,10 @@ final class ServerEventsListenerTest {
   @Test
   void relaysJoinsLeavesAndDeathsFromOrdinaryWorlds() {
     var alice = server.addPlayer("Alice");
+    server.getPlayerList().setFirstPlayed(alice.getUniqueId(), 1);
+    var newcomer = new PlayerMock(server, "Newcomer");
 
+    listener.onJoin(new PlayerJoinEvent(newcomer, Component.empty()));
     listener.onJoin(new PlayerJoinEvent(alice, Component.empty()));
     listener.onDeath(death(alice, "Alice fell from a high place"));
     listener.onQuit(
@@ -115,6 +118,7 @@ final class ServerEventsListenerTest {
 
     assertThat(posts)
         .containsExactly(
+            "**Newcomer** joined the server for the first time!",
             "**Alice** joined the server",
             "Alice fell from a high place",
             "**Alice** left the server");
@@ -146,8 +150,12 @@ final class ServerEventsListenerTest {
     PlayerVisibility.resolveJoinAnnouncement(player.getUniqueId(), token);
     listener.onJoinAnnouncementResolved(new PlayerJoinAnnouncementEvent(player, false));
     assertThat(posts).isEmpty();
-    listener.onJoinAnnouncementResolved(new PlayerJoinAnnouncementEvent(player, true));
-    assertThat(posts).containsExactly("**HiddenOnReconnect** joined the server");
+    listener.onJoinAnnouncementResolved(new PlayerJoinAnnouncementEvent(player, true, false));
+    listener.onJoinAnnouncementResolved(new PlayerJoinAnnouncementEvent(player, true, true));
+    assertThat(posts)
+        .containsExactly(
+            "**HiddenOnReconnect** joined the server",
+            "**HiddenOnReconnect** joined the server for the first time!");
   }
 
   @Test

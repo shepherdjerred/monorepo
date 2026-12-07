@@ -24,6 +24,7 @@ import java.util.Map;
  *
  * @param deaths death messages and death-spam limits
  * @param motd server-list messages, shown in rotation, one per ping
+ * @param firstJoinMessage MiniMessage broadcast on a player's first join ({@code <player>})
  * @param joinMotd chat lines shown to human players on join and on {@code /motd}
  * @param serverLinks Pause-menu server links shown to Java 1.21+ clients
  * @param announcements periodic tips and ads
@@ -33,6 +34,7 @@ import java.util.Map;
 public record MessagesConfig(
     Deaths deaths,
     List<Motd> motd,
+    String firstJoinMessage,
     List<String> joinMotd,
     List<ServerLink> serverLinks,
     Announcements announcements,
@@ -43,6 +45,11 @@ public record MessagesConfig(
     motd = List.copyOf(motd);
     if (motd.isEmpty()) {
       throw new IllegalArgumentException("motd must list at least one message");
+    }
+    requireText(firstJoinMessage, "firstJoinMessage");
+    if (!firstJoinMessage.contains("<player>")) {
+      throw new IllegalArgumentException(
+          "firstJoinMessage must contain the <player> placeholder: " + firstJoinMessage);
     }
     joinMotd = List.copyOf(joinMotd);
     if (joinMotd.isEmpty()) {
