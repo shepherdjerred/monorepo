@@ -11,7 +11,6 @@ import type {
 import { defaultSnapshotsPath, type UsageSnapshot } from "#lib/brim/cache.ts";
 import { PROVIDER_COMMANDS } from "#lib/brim/launch.ts";
 import { rankSnapshots } from "#lib/brim/rank.ts";
-import { loadBrimRankingSnapshots } from "#lib/brim/shared.ts";
 import { incidentRefusal, type IncidentsApi } from "./client.ts";
 import type { DispatchHandles } from "./dispatch-handles.ts";
 import {
@@ -45,7 +44,11 @@ export async function resolveAutoProvider(
   try {
     const load =
       deps.loadSnapshots ??
-      (() => loadBrimRankingSnapshots(defaultSnapshotsPath(), false));
+      (async () => {
+        const { loadBrimRankingSnapshots } =
+          await import("#lib/brim/shared.ts");
+        return loadBrimRankingSnapshots(defaultSnapshotsPath(), false);
+      });
     snapshots = await load();
   } catch {
     return fallback;
