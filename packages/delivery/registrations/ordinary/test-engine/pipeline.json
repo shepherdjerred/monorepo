@@ -1,0 +1,16 @@
+{
+  "kind": "argocd",
+  "application": "test-engine",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "test-engine",
+  "chartComponent": "chart:test-engine",
+  "namespace": "test-engine",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.test-engine": "image:test-engine"
+  },
+  "verification": {
+    "url": "https://tests.tailnet-1a49.ts.net/healthz",
+    "expectedStatus": 200
+  }
+}

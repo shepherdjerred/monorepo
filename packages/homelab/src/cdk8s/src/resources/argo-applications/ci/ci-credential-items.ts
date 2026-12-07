@@ -38,6 +38,10 @@ export const CI_CREDENTIAL_ITEMS = [
     secretName: "ci-chartmuseum-basic-auth",
     itemId: "wwoism5fsvmbisv4ef47yxqy2i",
   },
+  {
+    secretName: "ci-test-engine-credentials",
+    itemId: "dgsajhkxf7r3u5qwqjup3plo7m",
+  },
 ] as const;
 
 /**
@@ -60,6 +64,14 @@ export const CI_DOCKERHUB_PUBLISHER_ITEM = ciCredentialItem(
  */
 export const CI_GRADLE_BUILD_CACHE_ITEM = ciCredentialItem(
   "ci-gradle-build-cache-credentials",
+);
+
+/**
+ * First-party `test-engine` reads `TEST_ENGINE_INGEST_TOKEN` from the same item
+ * CI step grants read, so a rotation changes both sides.
+ */
+export const CI_TEST_ENGINE_INGEST_ITEM = ciCredentialItem(
+  "ci-test-engine-credentials",
 );
 
 function ciCredentialItem(
