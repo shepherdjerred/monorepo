@@ -187,39 +187,20 @@ export function formatShortTime(iso: string | null | undefined): string {
     : SHORT_TIME_FORMAT.format(parsed);
 }
 
+const PROVIDER_DISPLAY_NAMES = new Map<string, string>([
+  ["claude-code", "Claude Code"],
+  ["codex", "Codex"],
+  ["antigravity", "Antigravity"],
+  ["cursor", "Cursor"],
+  ["grok", "Grok"],
+  ["kimi", "Kimi"],
+  ["muse", "Muse"],
+  ["openai", "OpenAI"],
+  ["anthropic", "Anthropic"],
+]);
+
 export function formatProviderName(provider: string): string {
-  switch (provider) {
-    case "claude-code": {
-      return "Claude Code";
-    }
-    case "codex": {
-      return "Codex";
-    }
-    case "antigravity": {
-      return "Antigravity";
-    }
-    case "cursor": {
-      return "Cursor";
-    }
-    case "grok": {
-      return "Grok";
-    }
-    case "kimi": {
-      return "Kimi";
-    }
-    case "muse": {
-      return "Muse";
-    }
-    case "openai": {
-      return "OpenAI";
-    }
-    case "anthropic": {
-      return "Anthropic";
-    }
-    default: {
-      return provider;
-    }
-  }
+  return PROVIDER_DISPLAY_NAMES.get(provider) ?? provider;
 }
 
 export type ProfileLinkCounts = {
