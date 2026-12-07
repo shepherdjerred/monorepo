@@ -6,7 +6,23 @@ export type TemporalNamespace = z.infer<typeof TemporalNamespaceSchema>;
 export const ScoutStageSchema = TemporalNamespaceSchema;
 export type ScoutStage = TemporalNamespace;
 
-export const DETACHED_WORK_MAX_ATTEMPTS = 4;
+const ScoutRegionSchema = z.enum([
+  "BRAZIL",
+  "EU_EAST",
+  "EU_WEST",
+  "KOREA",
+  "LAT_NORTH",
+  "LAT_SOUTH",
+  "AMERICA_NORTH",
+  "OCEANIA",
+  "TURKEY",
+  "RUSSIA",
+  "JAPAN",
+  "VIETNAM",
+  "TAIWAN",
+  "SINGAPORE",
+  "PBE",
+]);
 
 const OpaqueIdentifierSchema = z
   .string()
@@ -53,23 +69,7 @@ export type ScoutInitialHistoryInput = z.infer<
 export const ScoutExploreHistoryInputSchema = z.strictObject({
   stage: ScoutStageSchema,
   puuid: RiotPuuidSchema,
-  region: z.enum([
-    "BRAZIL",
-    "EU_EAST",
-    "EU_WEST",
-    "KOREA",
-    "LAT_NORTH",
-    "LAT_SOUTH",
-    "AMERICA_NORTH",
-    "OCEANIA",
-    "TURKEY",
-    "RUSSIA",
-    "JAPAN",
-    "VIETNAM",
-    "TAIWAN",
-    "SINGAPORE",
-    "PBE",
-  ]),
+  region: ScoutRegionSchema,
   /** Ten-minute UTC bucket: coalesces simultaneous asks but permits refreshes. */
   acquisitionBucket: z.number().int().nonnegative(),
   requestedMatches: z.number().int().min(1).max(100).default(100),
@@ -232,14 +232,13 @@ export type ScoutBackgroundJobInput = z.infer<
   typeof ScoutBackgroundJobInputSchema
 >;
 
-export const ScoutDetachedWorkInputSchema = z.object({
+export const ScoutChampionMasteryRefreshInputSchema = z.strictObject({
   stage: ScoutStageSchema,
-  // parlay-generation is retained solely to replay issued histories.
-  kind: z.enum(["champion-mastery-refresh", "parlay-generation"]),
-  workId: OpaqueIdentifierSchema,
+  puuid: RiotPuuidSchema,
+  region: ScoutRegionSchema,
 });
-export type ScoutDetachedWorkInput = z.infer<
-  typeof ScoutDetachedWorkInputSchema
+export type ScoutChampionMasteryRefreshInput = z.infer<
+  typeof ScoutChampionMasteryRefreshInputSchema
 >;
 
 export const ScoutReportLakeInputSchema = z.object({
@@ -474,16 +473,7 @@ export type InitialHistoryPageResult = z.infer<
 >;
 
 export const IngestionReconciliationResultSchema = z.object({
-  customOperations: z.array(z.string().min(1)).optional(),
-  customPublications: z
-    .array(
-      z.strictObject({ nightId: z.uuid(), revision: z.int().nonnegative() }),
-    )
-    .optional(),
   initialHistoryPuuids: z.array(RiotPuuidSchema),
-  detachedWorks: z.array(
-    ScoutDetachedWorkInputSchema.pick({ kind: true, workId: true }),
-  ),
   interactiveRuns: z.array(
     ScoutInteractiveRunInputSchema.pick({
       kind: true,

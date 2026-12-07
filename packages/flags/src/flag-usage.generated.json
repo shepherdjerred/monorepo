@@ -477,12 +477,6 @@
         "file": "packages/scout-for-lol/packages/backend/src/http/version.ts",
         "kind": "call-argument",
         "count": 1
-      },
-      {
-        "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/league/tasks/competition/daily-update.ts",
-        "kind": "call-argument",
-        "count": 1
       }
     ],
     "delivery-enabled-environments": [

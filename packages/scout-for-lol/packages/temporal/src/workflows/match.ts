@@ -1,9 +1,4 @@
-import { z } from "zod";
-import {
-  ApplicationFailure,
-  deprecatePatch,
-  startChild,
-} from "@temporalio/workflow";
+import { ApplicationFailure, startChild } from "@temporalio/workflow";
 import { WorkflowExecutionAlreadyStartedError } from "@temporalio/common";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
@@ -41,13 +36,11 @@ import {
   realtimeActivities,
   realtimePipelineActivities,
 } from "./activity-options.ts";
-import { ScoutDiscoveredMatchSchema } from "#src/activity-contracts.ts";
 import {
   waitForMatchEvidence,
   shouldFinalizeTournament,
 } from "./evidence/match.ts";
 import {
-  IMPLEMENTED_FAN_OUT_WORKFLOWS,
   planMatchFanOutChildren,
   type ScoutMatchFanOutChild,
 } from "./match-fan-out.ts";
@@ -56,16 +49,7 @@ import {
   installMatchDispatchCompletionHandler,
   processDiscoveredMatchesThroughDispatcher,
 } from "./shared-match-dispatch.ts";
-import { markRetiredPostmatchOwnership } from "./retired-ownership.ts";
 import { issuedWorkflowType } from "./generation-rename.ts";
-
-/**
- * One discovered match as the loop consumes it: the id always, and the fields
- * a pre-change history never recorded only when they are there.
- */
-const ScoutDiscoveredMatchesSchema = z
-  .array(ScoutDiscoveredMatchSchema)
-  .readonly();
 
 export type ScoutDiscoveredMatchRef = {
   readonly riotMatchId: RiotMatchId;
@@ -75,113 +59,6 @@ export type ScoutDiscoveredMatchRef = {
     | ScoutDiscoveredMatch["gameEndTimestamp"]
     | undefined;
 };
-
-/**
- * The page this run processes, from whichever result shape its history holds.
- *
- * ## Why this reads the payload rather than a patch flag
- *
- * There is more than one pre-change generation in play, and they differ in
- * DIFFERENT fields: the oldest recorded bare `riotMatchIds`, the generation
- * before this one recorded `pollOwner` as well, and the current one records
- * `matches` too. A single boolean meaning "not the newest" cannot tell those
- * apart, and using one made the legacy branch drop `pollOwner` from a history
- * that had recorded it — silently removing the ownership guard from a close
- * that already had one.
- *
- * Each field's presence in the recorded result is the fact, and it is the
- * fact for that execution forever: a completed Activity's payload never
- * changes, so branching on it decides identically on every replay. That is
- * the determinism a patch would have bought, drawn at the boundary of the
- * change it protects against rather than at the newest shape.
- *
- * The legacy branch yields the id and nothing else, because that is all those
- * results recorded AND all their child-start commands carried. Anything this
- * added would travel into a recorded command's arguments; `live` is supplied
- * where it is still unrecorded, inside the child.
- */
-export function discoveredMatchesOf(scan: {
-  riotMatchIds: readonly RiotMatchId[];
-  matches?: unknown;
-}): readonly ScoutDiscoveredMatchRef[] {
-  // Without `matches`, the id ALONE, which is all that generation recorded.
-  //
-  // `live` is the right answer for such a match, but supplying it here
-  // would be the new code's answer rather than the old code's: the child
-  // start is a recorded command, and adding a field to its input makes
-  // replay emit different arguments than history holds. A legacy branch has
-  // to reproduce what the old code SENT, not what the new code considers a
-  // sensible default — a default is exactly the helpful instinct that
-  // breaks determinism.
-  //
-  // The fact is still supplied, one layer down and where nothing has been
-  // recorded yet: a child started with no mode resolves `live` in
-  // `resolveDeliveryMode`, for the same reason and from the same evidence.
-  return scan.matches === undefined
-    ? scan.riotMatchIds.map((riotMatchId) => ({ riotMatchId }))
-    : ScoutDiscoveredMatchesSchema.parse(scan.matches);
-}
-
-/**
- * The delivery mode a recorded observation reports, on either resume path.
- *
- * ## Why this is read off the payload rather than trusted to be there
- *
- * `deliveryMode` was added as a REQUIRED field to two recorded Activity
- * results at once — `commitMatchObservation`'s and
- * `readMatchPipelineState`'s. An execution that recorded either before that
- * replays against this code with the field absent, and the value is spread
- * straight into `scoutMatchProcessingResultCodec.serialize`, which requires
- * it. That throws on every replayed Workflow task: a stuck execution rather
- * than a failed one, which no retry clears.
- *
- * As with the discovery page, the fact is the payload's own shape and it is
- * that execution's fact forever, so branching on it decides identically on
- * every replay.
- *
- * `live` is what the generation that recorded those results observed: its
- * observation commit stamped `live` unconditionally. It is the same value the
- * version-1 result migration fills and the same value the row-level migration
- * backfilled, so this reads history rather than choosing.
- *
- * ## What this value does, and does not, decide
- *
- * Nothing. It is REPORTED and never acted on: no consumer of the per-match
- * result reads it, and every gate that decides whether a match may be
- * announced reads the committed observation row itself rather than this. So a
- * legacy history whose standing row says `silent-backfill` — a match v1 owns,
- * or one a recovery batch observed ARCHIVE_ONLY — reports `live` here while
- * still announcing nothing. That mis-report is the residual this leaves; it
- * cannot become a delivery.
- */
-export function observedDeliveryModeOf(observation: {
-  deliveryMode?: MatchDeliveryMode | undefined;
-}): MatchDeliveryMode {
-  return observation.deliveryMode ?? "live";
-}
-
-async function processLegacyDiscoveredMatches(
-  stage: ScoutStage,
-  discovered: readonly ScoutDiscoveredMatchRef[],
-): Promise<{
-  readonly childrenStarted: number;
-  readonly ownedWholeTail: boolean;
-  readonly childFailure?: unknown;
-}> {
-  let childrenStarted = 0;
-  for (const match of discovered) {
-    setWorkflowPhase(`**Phase:** processing match \`${match.riotMatchId}\``);
-    try {
-      if (!(await processMatchAsChild(stage, match))) {
-        return { childrenStarted, ownedWholeTail: false };
-      }
-    } catch (error) {
-      return { childrenStarted, ownedWholeTail: false, childFailure: error };
-    }
-    childrenStarted += 1;
-  }
-  return { childrenStarted, ownedWholeTail: true };
-}
 
 /**
  * Post-match discovery, V2.
@@ -214,8 +91,6 @@ export async function scoutPostMatchDiscoveryWorkflow(
   rawInput: ScoutPostMatchDiscoveryInputEnvelope,
 ): Promise<ScoutPostMatchDiscoveryResultEnvelope> {
   const input = scoutPostMatchDiscoveryInputCodec.parse(rawInput);
-  // Discovery owns every pass unconditionally. See `retired-ownership.ts`.
-  markRetiredPostmatchOwnership();
   const dispatchResults = installMatchDispatchCompletionHandler();
   setWorkflowPhase("**Phase:** discovering completed matches");
   const scan = await realtimePipelineActivities(
@@ -235,46 +110,16 @@ export async function scoutPostMatchDiscoveryWorkflow(
     });
   }
 
-  // `matches`, `pollOwner` and each match's `sourcePuuid` and `deliveryMode`
-  // were all added to this Activity's result as REQUIRED fields. A field being
-  // new is not the same as it being safe: an execution that recorded an
-  // earlier result replays against this code with `riotMatchIds` and nothing
-  // else, so iterating `scan.matches` would read `undefined` and fail the
-  // Workflow task on every replay, forever — a stuck execution rather than a
-  // failed one, which no retry clears.
-  //
-  // Each field is therefore read where it is consumed, off the recorded
-  // payload; see {@link discoveredMatchesOf} for why the payload itself is
-  // the deterministic fact and a patch flag was the wrong boundary.
-  const discovered = discoveredMatchesOf(scan);
-
-  let childrenStarted: number;
-  let ownedWholeTail: boolean;
-  let childFailure: unknown;
-  const dispatchable =
-    ScoutDispatchableDiscoveredMatchesSchema.safeParse(discovered);
-  if (dispatchable.success) {
-    setWorkflowPhase("**Phase:** awaiting the shared match serializer");
-    const dispatched = await processDiscoveredMatchesThroughDispatcher(
-      input.stage,
-      dispatchable.data,
-      dispatchResults,
-    );
-    childrenStarted = dispatched.childrenStarted;
-    ownedWholeTail = dispatched.ownedWholeTail;
-    childFailure = dispatched.childFailure;
-  } else {
-    // Replay-only branch: these Activity results were recorded before game end
-    // timestamps crossed the boundary, so they must emit the direct child
-    // commands their histories already hold.
-    const legacy = await processLegacyDiscoveredMatches(
+  const discovered = ScoutDispatchableDiscoveredMatchesSchema.parse(
+    scan.matches,
+  );
+  setWorkflowPhase("**Phase:** awaiting the shared match serializer");
+  const { childrenStarted, ownedWholeTail, childFailure } =
+    await processDiscoveredMatchesThroughDispatcher(
       input.stage,
       discovered,
+      dispatchResults,
     );
-    childrenStarted = legacy.childrenStarted;
-    ownedWholeTail = legacy.ownedWholeTail;
-    childFailure = legacy.childFailure;
-  }
 
   // Maintenance closes the poll this run opened, and it runs on EVERY exit
   // from the loop — success, an owned child ID, or a failed child — because
@@ -411,14 +256,11 @@ function assertCommitsUncontested(
 }
 
 /**
- * Start the planned children that have a body behind them, and count what took.
+ * Start the planned fan-out children and count what took.
  *
  * The plan is computed first and started second so the fan-out DECISION stays a
  * pure function of the durable state: `match-fan-out.ts` holds no
- * `startChild` and is assertable without a Temporal environment. This filters
- * the plan on the same allowlist that module's `startableMatchFanOutCounts`
- * predicate reads, so what is startable and what is counted as startable cannot
- * drift apart.
+ * `startChild` and is assertable without a Temporal environment.
  *
  * `parentClosePolicy: "ABANDON"` throughout, because a notification outlives
  * the match run that promised it and the parent closing must not cancel a send
@@ -443,7 +285,6 @@ export async function startMatchFanOutChildren(
 ): Promise<{ notifications: number; lakeProjections: number }> {
   const started = { notifications: 0, lakeProjections: 0 };
   for (const child of children) {
-    if (!IMPLEMENTED_FAN_OUT_WORKFLOWS.includes(child.workflowType)) continue;
     try {
       await startChild(issuedWorkflowType(child.workflowType), {
         workflowId: child.workflowId,
@@ -530,15 +371,6 @@ async function commitObservation(
       : { deliveryMode: input.deliveryMode }),
   });
 }
-
-/**
- * The retired marker that says a history was recorded by a run that minted
- * its postmatch intents from the Workflow.
- *
- * Never reused: a patch id identifies ONE change to one Workflow's command
- * sequence. Remove the `deprecatePatch` call in a release after this one.
- */
-export const SCOUT_MATCH_MINT_INTENTS_PATCH = "scout-v2-match-mint-intents";
 
 /**
  * The per-match core, V2.
@@ -653,7 +485,7 @@ export async function scoutMatchProcessingWorkflow(
   // restart that carries no mode cannot turn a silent backfill into an
   // announcement, and a run that carried a disagreeing one has already failed
   // in the commit rather than reaching here.
-  const deliveryMode: MatchDeliveryMode = observedDeliveryModeOf(observation);
+  const deliveryMode: MatchDeliveryMode = observation.deliveryMode;
 
   if (owner.kind !== "temporal-v2") {
     // Another pipeline holds this match. Capture and observation are
@@ -721,11 +553,6 @@ export async function scoutMatchProcessingWorkflow(
   // Nobody would ever be told the game happened, and nothing would say so.
   // Minting first means a failure leaves the cursor where it was and the next
   // discovery surfaces the match again.
-  //
-  // The mint's retired gate: every retained run recorded it. `deprecatePatch`
-  // keeps the marker here so a rollback to a bundle that still gates on it
-  // replays this history.
-  deprecatePatch(SCOUT_MATCH_MINT_INTENTS_PATCH);
   setWorkflowPhase("**Phase:** minting the post-match report intents");
   await activities.mintPostmatchNotificationIntents(ref);
 
