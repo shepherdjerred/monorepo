@@ -5,6 +5,8 @@ import type { ProjectPreferences } from "#workspace/workspace.ts";
 const PreferenceSchema = z.object({
   theme: z.enum(["system", "light", "dark"]),
   sound: z.boolean(),
+  sidebarCollapsed: z.boolean().default(false),
+  sidebarWidth: z.number().min(200).max(380).default(252),
 });
 
 export type Preferences = z.infer<typeof PreferenceSchema>;
@@ -13,6 +15,8 @@ const appearanceKey = "facet.web.preferences";
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: "system",
   sound: true,
+  sidebarCollapsed: false,
+  sidebarWidth: 252,
 };
 
 function readPreferences(): Preferences {
@@ -48,6 +52,7 @@ const ProjectPreferencesSchema = z.object({
   layout: z.enum(["list", "board"]),
   grouping: z.enum(["section", "priority"]),
   sort: z.enum(["manual", "title", "priority"]),
+  showCompleted: z.boolean().optional(),
 });
 
 export function loadProjectPreferences(
@@ -57,7 +62,11 @@ export function loadProjectPreferences(
     const raw = globalThis.localStorage.getItem(key);
     if (raw === null) return undefined;
     const decoded = ProjectPreferencesSchema.safeParse(JSON.parse(raw));
-    return decoded.success ? decoded.data : undefined;
+    if (!decoded.success) return undefined;
+    const { layout, grouping, sort, showCompleted } = decoded.data;
+    return showCompleted === undefined
+      ? { layout, grouping, sort }
+      : { layout, grouping, sort, showCompleted };
   } catch {
     return undefined;
   }

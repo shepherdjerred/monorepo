@@ -73,7 +73,8 @@ describe("Studio Moss palette contrast", () => {
     const styles = await Bun.file(
       new URL("styles.css", import.meta.url),
     ).text();
-    const tokens = parseTokens(`${generated}\n${styles}`);
+    const wave4 = await Bun.file(new URL("wave4.css", import.meta.url)).text();
+    const tokens = parseTokens(`${generated}\n${styles}\n${wave4}`);
     const pairs = [
       ["facet-text-light", "facet-canvas-light", 4.5],
       ["facet-text-secondary-light", "facet-canvas-light", 4.5],
@@ -112,6 +113,9 @@ describe("Studio Moss palette contrast", () => {
       ["undo-accent", "undo-surface", 4.5],
       ["facet-text-dark", "facet-elevated-dark", 4.5],
       ["facet-brand-dark", "facet-elevated-dark", 4.5],
+      ["facet-text-light", "color-board-card", 4.5],
+      ["facet-text-secondary-light", "color-board-card", 4.5],
+      ["facet-text-dark", "facet-sidebar-dark", 4.5],
     ] as const;
     for (const [foreground, background, minimum] of pairs) {
       expect(

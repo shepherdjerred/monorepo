@@ -1,56 +1,29 @@
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
-import type { SyncCommand } from "@shepherdjerred/facet-protocol";
+import { expect, test, type Page } from "@playwright/test";
 import { z } from "zod";
-import { accessHeaders, accessToken } from "./fixture-access.ts";
-import { syncResponseFor } from "./workspace-test-fixture.ts";
-
-async function submit(
-  request: APIRequestContext,
-  command: SyncCommand,
-): Promise<string> {
-  const tempId = crypto.randomUUID();
-  const response = await syncResponseFor(request, [
-    { temp_id: tempId, uuid: crypto.randomUUID(), command },
-  ]);
-  const id = response.temp_id_mapping[tempId];
-  if (id === undefined)
-    throw new Error("The test server did not return the created entity.");
-  return id;
-}
-
-async function signIn(
-  page: Page,
-  path: string,
-  remember = false,
-): Promise<void> {
-  await page.goto(path);
-  await page.getByLabel("Access token").fill(accessToken);
-  if (remember) await page.getByLabel("Remember on this browser").check();
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("main")).not.toContainText("Sign in to Facet");
-}
+import { accessHeaders } from "./fixture-access.ts";
+import {
+  signInWorkspace as signIn,
+  submitCommand as submit,
+  syncResponseFor,
+} from "./workspace-test-fixture.ts";
 
 async function addTask(page: Page, input: string): Promise<void> {
-  await page
-    .getByRole("main")
-    .getByRole("button", { name: "Add task", exact: true })
-    .last()
-    .click();
+  const fab = page.getByRole("button", { name: "Quick Add Task", exact: true });
+  const trigger = (await fab.isVisible())
+    ? fab
+    : page
+        .getByRole("complementary")
+        .getByRole("button", { name: "Add task", exact: true });
+  await trigger.click();
   const capture = page.getByRole("dialog", { name: "Quick Add" });
   await capture.getByLabel("Task name").fill(input);
-  await capture.getByLabel("Keep adding tasks").uncheck();
-  await capture.getByRole("button", { name: "Add Task", exact: true }).click();
+  await capture.getByRole("button", { name: "Add task", exact: true }).click();
   await expect(capture).toBeHidden();
 }
 
 async function openNewProject(page: Page, name: string): Promise<void> {
-  await page.getByText("Manage workspace", { exact: true }).click();
-  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByRole("button", { name: "New project", exact: true }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page
@@ -114,7 +87,7 @@ test("opens the task editor and renders its Markdown preview", async ({
   await expect(editor.getByText("Ready to review.")).toBeVisible();
 });
 
-test("Back protects a dirty task and Save reaches the sync server", async ({
+test("Task Detail auto-saves edits to the sync server and guards invalid close", async ({
   page,
   request,
 }) => {
@@ -127,14 +100,7 @@ test("Back protects a dirty task and Save reaches the sync server", async ({
   const title = editor.getByRole("textbox", { name: "Task name" });
   const editedTitle = `Saved ${crypto.randomUUID().slice(0, 6)}`;
   await title.fill(editedTitle);
-  await editor.getByRole("button", { name: "Close", exact: true }).click();
-  const discard = page.getByRole("dialog", { name: "Discard changes?" });
-  await expect(discard).toBeVisible();
-  await discard.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(title).toHaveValue(editedTitle);
-  await editor
-    .getByRole("button", { name: "Save changes", exact: true })
-    .click();
+  await title.blur();
   await expect
     .poll(async () => {
       const response = await request.get(`/api/v1/tasks/${id}`, {
@@ -143,6 +109,12 @@ test("Back protects a dirty task and Save reaches the sync server", async ({
       return z.object({ title: z.string() }).parse(await response.json()).title;
     })
     .toBe(editedTitle);
+  await title.fill("");
+  await editor.getByRole("button", { name: "Close", exact: true }).click();
+  const discard = page.getByRole("dialog", { name: "Discard changes?" });
+  await expect(discard).toBeVisible();
+  await discard.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(title).toHaveValue("");
 });
 
 test("capture and global search share today's workspace", async ({ page }) => {
@@ -219,7 +191,7 @@ test("sync replaces an open offline project URL without adding history", async (
   await expect(page).toHaveURL(/\/browse$/u);
 });
 
-test("a dirty inspector keeps its project, draft, and history across sync", async ({
+test("an offline inspector edit syncs cleanly and preserves project and history", async ({
   context,
   page,
   request,
@@ -244,7 +216,6 @@ test("a dirty inspector keeps its project, draft, and history across sync", asyn
   await expect(
     editor.getByRole("heading", { name: "Offline notes" }),
   ).toBeVisible();
-  const temporaryLocation = page.url();
 
   await context.setOffline(false);
   await page.evaluate(() => {
@@ -254,22 +225,15 @@ test("a dirty inspector keeps its project, draft, and history across sync", asyn
   await expect
     .poll(async () => {
       const response = await syncResponseFor(request, []);
-      committedTaskId = response.tasks.find(
-        (task) => task.title === original,
-      )?.id;
+      committedTaskId = response.tasks.find((task) => task.title === draft)?.id;
       return committedTaskId;
     })
     .toBeDefined();
   if (committedTaskId === undefined) throw new Error("The task did not sync.");
-  await expect(
-    page.locator("a[data-task-link]").filter({ hasText: original }),
-  ).toHaveAttribute("data-task-link", committedTaskId);
+  await expect(page).toHaveURL(/\/projects\/[\da-f-]+\?task=[\da-f-]+$/u);
   await expect(page.locator(".list-heading h1")).toHaveText(name);
-  await expect(page).toHaveURL(temporaryLocation);
   await expect(taskName).toHaveValue(draft);
 
-  await editor.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(/\/projects\/[\da-f-]+\?task=[\da-f-]+$/u);
   const savedLocation = page.url();
   await page.goBack();
   await expect(page).toHaveURL(/\/projects\/[\da-f-]+$/u);
@@ -382,12 +346,16 @@ test("project board moves and undo preserve a task", async ({
     args: { project_id: projectId, title: "Prepare screenshots" },
   });
   await signIn(page, `/projects/${projectId}`);
-  await page
-    .getByRole("combobox", { name: "Layout", exact: true })
-    .selectOption("board");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
   const board = page.getByRole("region", { name: "Project board" });
   await expect(board).toBeVisible();
-  await board.getByText("Task actions", { exact: true }).click();
+  await board
+    .getByRole("button", {
+      name: "Actions for Prepare screenshots",
+      exact: true,
+    })
+    .click();
   await board.getByLabel("Move task").selectOption({ label: "In review" });
   await expect
     .poll(async () => {

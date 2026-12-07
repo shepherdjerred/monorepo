@@ -38,6 +38,40 @@ extension FacetTaskInspectorView {
         .buttonStyle(.borderless)
         .accessibilityIdentifier(AccessibilityIdentifier.Inspector.labels)
     }
+
+    var labelsPropertyRow: some View {
+        let items = task.label_ids.compactMap { store.label(for: $0) }
+        return railSection("Labels") {
+            Button {
+                showingLabels = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "tag")
+                        .font(.caption)
+                        .foregroundStyle(FacetNativeStyle.textSecondary)
+                    if items.isEmpty {
+                        Text("Add labels")
+                            .font(.subheadline)
+                            .foregroundStyle(FacetNativeStyle.textSecondary)
+                    } else {
+                        Text(items.map { "@\($0.name)" }.joined(separator: ", "))
+                            .font(.subheadline)
+                            .foregroundStyle(FacetNativeStyle.text)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(.quinary, in: .rect(cornerRadius: 6))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityIdentifier.Inspector.labels)
+        }
+    }
+
     var projectPickerRow: some View {
         propertyRow("Project") {
             Picker(
@@ -58,7 +92,7 @@ extension FacetTaskInspectorView {
             }
             .labelsHidden()
             .frame(
-                maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 180,
+                maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 150,
                 alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
             )
             .accessibilityIdentifier(AccessibilityIdentifier.Inspector.project)
@@ -88,7 +122,7 @@ extension FacetTaskInspectorView {
                 }
                 .labelsHidden()
                 .frame(
-                    maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 180,
+                    maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 150,
                     alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
                 )
                 .accessibilityIdentifier(AccessibilityIdentifier.Inspector.section)
@@ -111,8 +145,8 @@ extension FacetTaskInspectorView {
                 )
             ) {
                 ForEach(Priority.allCases, id: \.self) { level in
-                    Text(level == .p4 ? "None" : FacetNativeStyle.priorityFullTitle(level)).tag(
-                        level)
+                    Text(level == .p4 ? "None" : FacetNativeStyle.priorityFullTitle(level))
+                        .tag(level)
                 }
             }
             .pickerStyle(.menu)
@@ -123,6 +157,12 @@ extension FacetTaskInspectorView {
 
     var deadlineControl: some View {
         FacetDeadlineControl(task: task, store: store)
+    }
+
+    var deadlinePropertyRow: some View {
+        railSection("Deadline") {
+            FacetDeadlineControl(task: task, store: store, railStyle: true)
+        }
     }
 
     var recurrenceRow: some View {
@@ -136,15 +176,73 @@ extension FacetTaskInspectorView {
         .accessibilityIdentifier(AccessibilityIdentifier.Inspector.recurrenceEdit)
     }
 
+    var recurrencePropertyRow: some View {
+        let hasRule = !(task.recurrence_rule ?? "").isEmpty
+        return railSection("Repeat") {
+            Button {
+                showingRecurrenceSheet = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "repeat")
+                        .font(.caption)
+                        .foregroundStyle(
+                            hasRule ? FacetNativeStyle.brand : FacetNativeStyle.textSecondary
+                        )
+                    Text(recurrenceSummary)
+                        .font(.subheadline)
+                        .foregroundStyle(
+                            hasRule ? FacetNativeStyle.text : FacetNativeStyle.textSecondary
+                        )
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(.quinary, in: .rect(cornerRadius: 6))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityIdentifier.Inspector.recurrenceEdit)
+        }
+    }
+
     var dueDateRow: some View {
-        propertyRow("Date") {
+        let dueCivil = store.calendar.effectiveCivilDay(
+            dueDate: task.due_date,
+            dueDatetime: task.due_datetime
+        )
+        let color: Color =
+            if let dueCivil {
+                FacetNativeStyle.dueDateColor(
+                    for: dueCivil,
+                    calendar: store.calendar,
+                    completed: task.completed
+                )
+            } else {
+                FacetNativeStyle.textSecondary
+            }
+
+        return railSection("Due date") {
             Button {
                 showingSchedule = true
             } label: {
-                Label(scheduleTitle, systemImage: "calendar")
-                    .multilineTextAlignment(.leading)
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar")
+                        .font(.caption)
+                        .foregroundStyle(color)
+                    Text(scheduleTitle)
+                        .font(.subheadline)
+                        .foregroundStyle(dueCivil != nil ? color : FacetNativeStyle.textSecondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(.quinary, in: .rect(cornerRadius: 6))
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityIdentifier(AccessibilityIdentifier.Inspector.due)
             .popover(isPresented: $showingSchedule) {
                 FacetSchedulePopoverView(task: task, store: store) { showingSchedule = false }
@@ -158,13 +256,22 @@ extension FacetTaskInspectorView {
             return date.formatted(
                 Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone))
         }
-        if let civil = task.due_date,
-            let date = ViewerCalendar.date(fromCivil: civil, timeZone: zone)
-        {
-            return date.formatted(
-                Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: zone))
+        if let civil = task.due_date {
+            return FacetNativeStyle.dueBadgeLabel(for: civil, calendar: store.calendar)
         }
         return "Add date"
+    }
+
+    private func railSection<Content: View>(_ title: String, @ViewBuilder control: () -> Content)
+        -> some View
+    {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(FacetNativeStyle.textSecondary)
+            control()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func propertyRow<Content: View>(_ title: String, @ViewBuilder control: () -> Content)
@@ -175,7 +282,8 @@ extension FacetTaskInspectorView {
             stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
         return layout {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(
+                FacetNativeStyle.textSecondary)
             if !stacked { Spacer() }
             control()
         }

@@ -20,8 +20,18 @@ enum OffscreenSnapshot {
         appearance: SnapshotAppearance,
         highContrast: Bool = false
     ) throws -> RenderedSnapshot {
-        let rep = try render(view, size: size, appearance: appearance, highContrast: highContrast)
+        let rep = try renderBitmap(
+            view, size: size, appearance: appearance, highContrast: highContrast)
         return try save(rep, named: name, appearance: appearance)
+    }
+
+    static func renderBitmap(
+        _ view: some View,
+        size: CGSize,
+        appearance: SnapshotAppearance,
+        highContrast: Bool = false
+    ) throws -> NSBitmapImageRep {
+        try render(view, size: size, appearance: appearance, highContrast: highContrast)
     }
 
     private static func save(

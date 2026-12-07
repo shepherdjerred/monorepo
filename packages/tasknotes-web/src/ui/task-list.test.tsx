@@ -15,7 +15,8 @@ import {
   focusTaskTarget,
   nextFocusAfterRemovingRows,
 } from "./task-list-focus.ts";
-import { dueDateTier, TaskList } from "./task-list.tsx";
+import { TaskList } from "./task-list.tsx";
+import { dueDateTier } from "./task-row-helpers.ts";
 
 function ignore(): void {
   // intentionally empty
@@ -272,5 +273,104 @@ describe("row-removal focus preservation", () => {
     ).toBe(true);
     expect(focusTaskTarget(container, { kind: "heading" }, heading)).toBe(true);
     expect(focused).toEqual(["complete:b", "link:c", "heading"]);
+  });
+});
+
+describe("Wave 4 rich row rendering & regressions", () => {
+  test("strips raw markdown, renders deadline/comments/subtasks done-total, and omits trailing chevron", () => {
+    const today = "2026-11-25";
+    const data = workspace({
+      projects: [
+        project({ id: "inbox", name: "Inbox", is_inbox: true }),
+        project({ id: "work", name: "Work", color: "blue" }),
+      ],
+      tasks: [
+        task({
+          id: "parent",
+          title: "Launch feature",
+          description: "## Notes\n\nCheck **bold** and `code`",
+          project_id: "work",
+          due_date: "2026-11-24",
+          deadline: "2026-12-01",
+          comments: [
+            {
+              id: "c1",
+              body: "Looks good",
+              created_at: "2026-11-25T10:00:00.000Z",
+            },
+          ],
+        }),
+        task({
+          id: "sub1",
+          title: "Sub 1",
+          parent_id: "parent",
+          project_id: "work",
+          completed: true,
+        }),
+        task({
+          id: "sub2",
+          title: "Sub 2",
+          parent_id: "parent",
+          project_id: "work",
+        }),
+      ],
+    });
+    const view = workspaceView({
+      data,
+      destination: { kind: "section", section: "upcoming" },
+      search: "",
+      today,
+      timeZone: "UTC",
+      upcomingOffset: 0,
+    });
+    const html = renderToStaticMarkup(
+      <TaskList
+        view={view}
+        tasks={data.tasks}
+        projects={data.projects}
+        destination={{ kind: "section", section: "upcoming" }}
+        timeZone="UTC"
+        today={today}
+        onToggle={ignore}
+        onOpen={ignore}
+      />,
+    );
+    expect(html).not.toContain("## Notes");
+    expect(html).toContain("Notes Check bold and code");
+    expect(html).not.toContain("task-chevron");
+    expect(html).toContain("due due-overdue");
+    expect(html).toContain("Dec 1");
+    expect(html).toContain("1/2");
+    expect(html).toContain("task-project-right");
+    expect(html).toContain("Work");
+  });
+
+  test("omits dangling No section header on empty projects", () => {
+    const data = workspace({
+      projects: [project({ id: "empty", name: "Empty Project" })],
+      tasks: [],
+    });
+    const view = workspaceView({
+      data,
+      destination: { kind: "project", id: "empty" },
+      search: "",
+      today: "2026-11-25",
+      timeZone: "UTC",
+      upcomingOffset: 0,
+    });
+    const html = renderToStaticMarkup(
+      <TaskList
+        view={view}
+        tasks={data.tasks}
+        projects={data.projects}
+        destination={{ kind: "project", id: "empty" }}
+        timeZone="UTC"
+        today="2026-11-25"
+        onToggle={ignore}
+        onOpen={ignore}
+      />,
+    );
+    expect(html).not.toContain("No section");
+    expect(html).toContain("No tasks in this view yet.");
   });
 });

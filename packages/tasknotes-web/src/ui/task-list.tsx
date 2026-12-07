@@ -1,59 +1,42 @@
-import {
-  Priority,
-  type Label,
-  type Project,
-  type Task,
-} from "@shepherdjerred/facet-protocol";
+import type { Label, Project, Task } from "@shepherdjerred/facet-protocol";
 import {
   useEffect,
   useId,
   useMemo,
   useRef,
   useState,
+  type DragEvent,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from "react";
+import type { WorkspaceData } from "#sync/sync.ts";
+import type { CivilDay } from "#workspace/civil-day.ts";
 import {
-  addDays,
-  compareCivilDays,
-  effectiveCivilDay,
-  formatMonthDay,
-  type CivilDay,
-} from "#workspace/civil-day.ts";
-import { swatchColor } from "#workspace/swatches.ts";
-import { type TaskGroup, type WorkspaceView } from "#workspace/workspace.ts";
+  reorderTasks,
+  type CommandHandler,
+} from "#workspace/workspace-commands.ts";
+import {
+  sortTasks,
+  type Destination,
+  type TaskGroup,
+  type WorkspaceView,
+} from "#workspace/workspace.ts";
+import { BulkActionBar } from "./bulk-action-bar.tsx";
+import { CompletedLog } from "./completed-log.tsx";
+import { EmptyState } from "./empty-state.tsx";
 import { Icon } from "./icons.tsx";
-import { WorkspaceLink } from "./sidebar.tsx";
-import {
-  useCompletionChoreography,
-  type CompletionPhase,
-} from "./task-list-completion.ts";
+import { useCompletionChoreography } from "./task-list-completion.ts";
 import {
   focusTaskTarget,
   nextFocusAfterRemovingRows,
   readTaskFocusTarget,
   type TaskFocusTarget,
 } from "./task-list-focus.ts";
-
-export type DueDateTier =
-  | "overdue"
-  | "today"
-  | "tomorrow"
-  | "this-week"
-  | "later";
-
-export function dueDateTier(
-  due: CivilDay,
-  today: CivilDay,
-  completed: boolean,
-): DueDateTier {
-  if (completed) return "later";
-  if (compareCivilDays(due, today) < 0) return "overdue";
-  if (due === today) return "today";
-  if (due === addDays(today, 1)) return "tomorrow";
-  if (compareCivilDays(due, addDays(today, 7)) <= 0) return "this-week";
-  return "later";
-}
+import {
+  TaskListGroupSection,
+  type DropTargetState,
+} from "./task-list-group.tsx";
 
 export function QuickAdd(props: {
   onAdd: (title: string) => void;
@@ -104,186 +87,6 @@ export function QuickAdd(props: {
       )}
     </form>
   );
-}
-
-function dueLabel(due: CivilDay, today: CivilDay): string {
-  if (due === today) return "Today";
-  if (due === addDays(today, 1)) return "Tomorrow";
-  return due === addDays(today, -1) ? "Yesterday" : formatMonthDay(due);
-}
-
-function DueBadge(props: {
-  due: CivilDay;
-  today: CivilDay;
-  completed: boolean;
-}) {
-  const tier = dueDateTier(props.due, props.today, props.completed);
-  return (
-    <span className={`due due-${tier}`} data-due-tier={tier}>
-      <Icon name="calendar" />
-      <time dateTime={props.due}>{dueLabel(props.due, props.today)}</time>
-      {tier === "overdue" ? (
-        <span className="visually-hidden">, overdue</span>
-      ) : null}
-    </span>
-  );
-}
-
-function TaskMeta(props: {
-  task: Task;
-  project: Project | undefined;
-  labels: readonly Label[];
-  childrenCount: number;
-  due: CivilDay | undefined;
-  today: CivilDay;
-}) {
-  const project = props.project?.is_inbox === true ? undefined : props.project;
-  if (
-    project === undefined &&
-    props.due === undefined &&
-    props.childrenCount === 0 &&
-    props.labels.length === 0 &&
-    !props.task.is_recurring
-  )
-    return null;
-
-  return (
-    <span className="task-meta">
-      {props.due === undefined ? null : (
-        <DueBadge
-          due={props.due}
-          today={props.today}
-          completed={props.task.completed}
-        />
-      )}
-      {props.task.is_recurring ? (
-        <span className="task-meta-item">
-          <Icon name="repeat" />
-          <span className="visually-hidden">Recurring</span>
-        </span>
-      ) : null}
-      {props.childrenCount === 0 ? null : (
-        <span className="task-meta-item">
-          <Icon name="subtasks" />
-          {props.childrenCount}{" "}
-          {props.childrenCount === 1 ? "subtask" : "subtasks"}
-        </span>
-      )}
-      {props.labels.map((label) => (
-        <span key={label.id} className="task-meta-item task-label">
-          <Icon name="tag" />
-          {label.name}
-        </span>
-      ))}
-      {project === undefined ? null : (
-        <span className="task-meta-item task-project">
-          <span
-            className="swatch"
-            style={{ backgroundColor: swatchColor(project.color) }}
-          />
-          {project.name}
-        </span>
-      )}
-    </span>
-  );
-}
-
-function priorityName(priority: Priority): string | null {
-  return priority === Priority.P4 ? null : `Priority ${priority.slice(1)}`;
-}
-
-function TaskRow(props: {
-  task: Task;
-  project: Project | undefined;
-  labels: readonly Label[];
-  childrenCount: number;
-  viewTitle: string;
-  selected: boolean;
-  canWrite: boolean;
-  timeZone: string;
-  today: CivilDay;
-  taskHref: string | undefined;
-  completingPhase: CompletionPhase | undefined;
-  onToggle: () => void;
-  onOpen: (task: Task) => void;
-}) {
-  const due = effectiveCivilDay(props.task, props.timeZone);
-  const dueIsInHeading =
-    props.viewTitle === "Upcoming" ||
-    (props.viewTitle === "Today" && due === props.today);
-  const checked = props.task.completed || props.completingPhase !== undefined;
-  const action = props.task.completed ? "Reopen" : "Complete";
-  const priorityLabel = priorityName(props.task.priority);
-  const checkboxLabel =
-    priorityLabel === null
-      ? `${action} ${props.task.title}`
-      : `${action} ${props.task.title}, ${priorityLabel}`;
-
-  return (
-    <li
-      className={props.selected ? "task is-selected" : "task"}
-      data-priority={props.task.priority}
-      data-completed={checked ? "true" : "false"}
-      data-completing={props.completingPhase}
-    >
-      <div className="task-row-content">
-        <label className="complete">
-          <input
-            type="checkbox"
-            checked={checked}
-            disabled={!props.canWrite}
-            data-task-complete={props.task.id}
-            aria-label={checkboxLabel}
-            onChange={props.onToggle}
-          />
-          <span className="visually-hidden">{checkboxLabel}</span>
-        </label>
-        <WorkspaceLink
-          className="task-open"
-          current={props.selected}
-          href={props.taskHref}
-          taskId={props.task.id}
-          onActivate={() => {
-            props.onOpen(props.task);
-          }}
-        >
-          <span className="task-line">
-            <span className="task-title">{props.task.title}</span>
-            {priorityLabel === null ? null : (
-              <span className="priority-label">{priorityLabel}</span>
-            )}
-          </span>
-          {props.task.description.trim() === "" ? null : (
-            <span className="task-description">{props.task.description}</span>
-          )}
-          <TaskMeta
-            task={props.task}
-            project={props.project}
-            labels={props.labels}
-            childrenCount={props.childrenCount}
-            due={dueIsInHeading ? undefined : due}
-            today={props.today}
-          />
-          <span className="task-chevron">
-            <Icon name="chevron-right" />
-          </span>
-        </WorkspaceLink>
-      </div>
-    </li>
-  );
-}
-
-function emptyMessage(title: string): string {
-  if (title === "Today") return "Nothing due today.";
-  if (title === "Inbox") return "Inbox is clear.";
-  if (title === "Completed") return "Nothing completed yet.";
-  return title === "Upcoming"
-    ? "No tasks scheduled in this period."
-    : "No tasks in this view yet.";
-}
-
-function groupHeadingId(group: { civilDate?: string }): string | undefined {
-  return group.civilDate === undefined ? undefined : `day-${group.civilDate}`;
 }
 
 function useTaskListFocusPreservation(
@@ -342,13 +145,33 @@ function useTaskListFocusPreservation(
   };
 }
 
+function groupSubtasksByParent(tasks: readonly Task[]): Map<string, Task[]> {
+  const map = new Map<string, Task[]>();
+  for (const task of tasks) {
+    if (
+      !task.is_deleted &&
+      task.parent_id !== undefined &&
+      task.parent_id !== ""
+    ) {
+      const list = map.get(task.parent_id) ?? [];
+      list.push(task);
+      map.set(task.parent_id, list);
+    }
+  }
+  for (const list of map.values()) list.sort(sortTasks);
+  return map;
+}
+
 export function TaskList(props: {
   view: WorkspaceView;
   tasks: Task[];
+  data?: WorkspaceData | undefined;
+  destination?: Destination | undefined;
   projects?: readonly Project[];
   labels?: readonly Label[];
   selectedId?: string | undefined;
   canWrite?: boolean | undefined;
+  canReorder?: boolean | undefined;
   timeZone: string;
   today: CivilDay;
   headingRef?: RefObject<HTMLHeadingElement | null> | undefined;
@@ -356,8 +179,17 @@ export function TaskList(props: {
   groupActions?: ((group: TaskGroup) => ReactNode) | undefined;
   onToggle: (task: Task) => void;
   onOpen: (task: Task) => void;
+  onCommand?: CommandHandler | undefined;
+  onAskDelete?: ((task: Task) => void) | undefined;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [multiSelected, setMultiSelected] = useState<string[]>([]);
+  const [lastSelected, setLastSelected] = useState<string | null>(null);
+  const dragStateRef = useRef<{ groupId: string; fromIndex: number } | null>(
+    null,
+  );
+  const [dropTarget, setDropTarget] = useState<DropTargetState>(null);
+
   const { displayedGroups, handleToggle } = useCompletionChoreography(
     props.view,
     props.onToggle,
@@ -375,27 +207,124 @@ export function TaskList(props: {
     props.headingRef,
   );
 
+  useEffect(() => {
+    setMultiSelected((current) =>
+      current.filter((id) => renderedIds.includes(id)),
+    );
+  }, [renderedIds]);
+
+  useEffect(() => {
+    if (multiSelected.length === 0) return;
+    function onKey(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        setMultiSelected([]);
+        setLastSelected(null);
+      }
+    }
+    globalThis.addEventListener("keydown", onKey);
+    return () => {
+      globalThis.removeEventListener("keydown", onKey);
+    };
+  }, [multiSelected.length]);
+
+  const isCompletedView =
+    props.destination?.kind === "section" &&
+    props.destination.section === "completed";
+  if (isCompletedView) {
+    return (
+      <CompletedLog
+        tasks={props.view.groups[0]?.tasks ?? []}
+        projects={props.projects ?? []}
+        today={props.today}
+        timeZone={props.timeZone}
+        selectedId={props.selectedId}
+        canWrite={props.canWrite ?? true}
+        taskHref={props.taskHref}
+        onToggle={props.onToggle}
+        onOpen={props.onOpen}
+      />
+    );
+  }
+
   const projectById = new Map(
     props.projects?.map((project) => [project.id, project]),
   );
   const labelById = new Map(props.labels?.map((label) => [label.id, label]));
-  const childCounts = new Map<string, number>();
-  for (const task of props.tasks) {
-    if (
-      !task.is_deleted &&
-      task.parent_id !== undefined &&
-      task.parent_id !== ""
-    ) {
-      childCounts.set(
-        task.parent_id,
-        (childCounts.get(task.parent_id) ?? 0) + 1,
-      );
-    }
-  }
+  const subtasksByParent = groupSubtasksByParent(props.tasks);
   const liveGroupById = new Map(
     props.view.groups.map((group) => [group.id, group]),
   );
   const allEmpty = displayedGroups.every((group) => group.items.length === 0);
+  const canWrite = props.canWrite ?? true;
+  const canReorder =
+    (props.canReorder ?? false) && props.onCommand !== undefined;
+
+  function handleSelectClick(task: Task, event: MouseEvent): boolean {
+    if (!canWrite || props.onCommand === undefined) return false;
+    if (event.shiftKey && lastSelected !== null) {
+      const start = renderedIds.indexOf(lastSelected);
+      const end = renderedIds.indexOf(task.id);
+      if (start !== -1 && end !== -1) {
+        const [from, to] = start <= end ? [start, end] : [end, start];
+        const range = renderedIds.slice(from, to + 1);
+        setMultiSelected((current) => [...new Set([...current, ...range])]);
+        return true;
+      }
+    }
+    setMultiSelected((current) =>
+      current.includes(task.id)
+        ? current.filter((id) => id !== task.id)
+        : [...current, task.id],
+    );
+    setLastSelected(task.id);
+    return true;
+  }
+
+  function handleDragOverRow(
+    groupId: string,
+    index: number,
+    event: DragEvent<HTMLLIElement>,
+  ): void {
+    if (!canReorder || dragStateRef.current?.groupId !== groupId) return;
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const edge =
+      event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+    setDropTarget({ groupId, index, edge });
+  }
+
+  function handleDropRow(
+    groupId: string,
+    tasksInGroup: readonly Task[],
+    index: number,
+    event: DragEvent<HTMLLIElement>,
+  ): void {
+    event.preventDefault();
+    const drag = dragStateRef.current;
+    dragStateRef.current = null;
+    const edge = dropTarget?.edge ?? "before";
+    setDropTarget(null);
+    if (
+      drag === null ||
+      drag.groupId !== groupId ||
+      props.onCommand === undefined
+    )
+      return;
+    let targetIndex = edge === "after" ? index + 1 : index;
+    if (drag.fromIndex < targetIndex) targetIndex -= 1;
+    const moved = reorderTasks(tasksInGroup, drag.fromIndex, targetIndex);
+    if (moved.length > 0) {
+      void props.onCommand(
+        { type: "TaskMove", args: { tasks: moved } },
+        { notice: "Reordered tasks" },
+      );
+    }
+  }
+
+  const selectedTaskObjects = props.tasks.filter((task) =>
+    multiSelected.includes(task.id),
+  );
+
   return (
     <div
       id="tasks"
@@ -404,64 +333,69 @@ export function TaskList(props: {
         if (event.target instanceof Element) recordFocus(event.target);
       }}
     >
-      {allEmpty ? (
-        <div className="empty">
-          <span className="empty-icon">
-            <Icon name={props.view.title === "Inbox" ? "tray" : "check"} />
-          </span>
-          <p>{emptyMessage(props.view.title)}</p>
-        </div>
-      ) : null}
+      {allEmpty ? <EmptyState title={props.view.title} /> : null}
       {displayedGroups.map((group, groupIndex) => {
         const liveGroup = liveGroupById.get(group.id);
-        const actions =
-          liveGroup === undefined ? undefined : props.groupActions?.(liveGroup);
-        const showTitle =
-          group.title !== props.view.title &&
-          (!allEmpty || actions !== undefined);
         return (
-          <section
+          <TaskListGroupSection
             key={group.id}
-            className={group.overdue ? "group overdue" : "group"}
-            id={showTitle ? undefined : groupHeadingId(group)}
-          >
-            {showTitle || actions !== undefined ? (
-              <div className="group-heading">
-                {showTitle ? (
-                  <h2 id={groupHeadingId(group)}>{group.title}</h2>
-                ) : null}
-                {actions}
-              </div>
-            ) : null}
-            {group.items.length === 0 ? null : (
-              <ul className="tasks">
-                {group.items.map((item, itemIndex) => (
-                  <TaskRow
-                    key={item.task.id}
-                    task={item.task}
-                    project={projectById.get(item.task.project_id)}
-                    labels={item.task.label_ids.flatMap(
-                      (id) => labelById.get(id) ?? [],
-                    )}
-                    childrenCount={childCounts.get(item.task.id) ?? 0}
-                    viewTitle={props.view.title}
-                    selected={props.selectedId === item.task.id}
-                    canWrite={props.canWrite ?? true}
-                    timeZone={props.timeZone}
-                    today={props.today}
-                    taskHref={props.taskHref?.(item.task)}
-                    completingPhase={item.completingPhase}
-                    onToggle={() => {
-                      handleToggle(item.task, groupIndex, itemIndex);
-                    }}
-                    onOpen={props.onOpen}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
+            group={group}
+            groupIndex={groupIndex}
+            groupCount={displayedGroups.length}
+            allEmpty={allEmpty}
+            viewTitle={props.view.title}
+            actions={
+              liveGroup === undefined
+                ? undefined
+                : props.groupActions?.(liveGroup)
+            }
+            allTasks={props.tasks}
+            projects={props.projects ?? []}
+            projectById={projectById}
+            labelById={labelById}
+            subtasksByParent={subtasksByParent}
+            showProjectBadge={props.destination?.kind !== "project"}
+            selectedId={props.selectedId}
+            multiSelected={multiSelected}
+            canWrite={canWrite}
+            canReorder={canReorder}
+            timeZone={props.timeZone}
+            today={props.today}
+            data={props.data}
+            destination={props.destination}
+            taskHref={props.taskHref}
+            dropTarget={dropTarget}
+            onToggleRow={handleToggle}
+            onOpen={props.onOpen}
+            onSelectClick={handleSelectClick}
+            onCommand={props.onCommand}
+            onAskDelete={props.onAskDelete}
+            onDragStart={(groupId, itemIndex) => {
+              dragStateRef.current = { groupId, fromIndex: itemIndex };
+            }}
+            onDragOver={handleDragOverRow}
+            onDrop={handleDropRow}
+            onDragEnd={() => {
+              dragStateRef.current = null;
+              setDropTarget(null);
+            }}
+          />
         );
       })}
+      {canWrite && props.onCommand !== undefined ? (
+        <BulkActionBar
+          selectedTasks={selectedTaskObjects}
+          allTasks={props.tasks}
+          projects={props.projects ?? []}
+          today={props.today}
+          timeZone={props.timeZone}
+          onCommand={props.onCommand}
+          onClear={() => {
+            setMultiSelected([]);
+            setLastSelected(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

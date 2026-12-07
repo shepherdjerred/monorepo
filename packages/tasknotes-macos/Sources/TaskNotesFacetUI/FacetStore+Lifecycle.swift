@@ -271,38 +271,7 @@ extension FacetStore {
     // MARK: - Deep Links, Widget & App Intents
 
     public func handleURL(_ url: URL) {
-        guard let parsed = TaskNotesURL(url) else { return }
-        switch parsed.target {
-        case .destination(let target):
-            destination = target
-        case .task(let taskId):
-            selectedTaskId = taskId
-            showsInspector = true
-        case .action(let action):
-            handleURLAction(action, parsed: parsed)
-        }
-    }
-
-    private func handleURLAction(_ action: FacetURLAction, parsed: TaskNotesURL) {
-        switch action {
-        case .quickAdd:
-            if let text = parsed.text {
-                pendingCaptureText = text
-            }
-            showsCapture = true
-        case .queuedCapture:
-            break
-        case .search:
-            if let query = parsed.query {
-                pendingSearchQuery = query
-            }
-            showsInspector = false
-            searchFocusedRequest &+= 1
-        case .settings:
-            showsSettings = true
-        case .browse:
-            browseFocusedRequest &+= 1
-        }
+        defaultWindowModel.handleURL(url)
     }
 
     public func processIntentCaptures(_ queue: FacetIntentQueue) async {

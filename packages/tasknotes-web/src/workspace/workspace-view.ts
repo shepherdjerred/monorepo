@@ -3,6 +3,7 @@ import { parseSavedFilter } from "./saved-filter.ts";
 import type { WorkspaceData } from "#sync/sync.ts";
 import {
   completedTasks,
+  globalPriorityBoardColumns,
   inboxTasks,
   inactiveProjectIds,
   labelTasks,
@@ -17,6 +18,94 @@ import {
   type WorkspaceView,
 } from "./workspace.ts";
 
+function sectionView(input: {
+  data: WorkspaceData;
+  section: "inbox" | "today" | "upcoming" | "completed" | "board";
+  search: string;
+  today: CivilDay;
+  timeZone: string;
+  upcomingOffset: number;
+}): WorkspaceView {
+  const { data, section, search, today: current, timeZone } = input;
+  switch (section) {
+    case "inbox":
+      return {
+        title: "Inbox",
+        groups: [
+          {
+            id: "inbox",
+            title: "Inbox",
+            overdue: false,
+            tasks: inboxTasks(data, search),
+          },
+        ],
+        week: [],
+      };
+    case "today":
+      return {
+        title: "Today",
+        groups: todayGroups(data, search, current, timeZone),
+        week: [],
+      };
+    case "upcoming":
+      return {
+        title: "Upcoming",
+        groups: upcomingGroups({
+          data,
+          search,
+          current,
+          timeZone,
+          offset: input.upcomingOffset,
+        }),
+        week: upcomingWeek(data, current, timeZone, input.upcomingOffset),
+      };
+    case "completed":
+      return {
+        title: "Completed",
+        groups: [
+          {
+            id: "completed",
+            title: "Completed",
+            overdue: false,
+            tasks: completedTasks(data, search),
+          },
+        ],
+        week: [],
+      };
+    case "board":
+      return {
+        title: "Priority Board",
+        groups: globalPriorityBoardColumns(data, search),
+        week: [],
+      };
+  }
+}
+
+function projectView(input: {
+  data: WorkspaceData;
+  projectId: string;
+  search: string;
+  projectPreferences?: ProjectPreferences | undefined;
+}): WorkspaceView {
+  const { data, projectId, search, projectPreferences } = input;
+  const project = data.projects.find((item) => item.id === projectId);
+  const groups = projectGroups(data, projectId, search, projectPreferences);
+  if (projectPreferences?.showCompleted === true) {
+    const done = completedTasks(data, search).filter(
+      (task) => task.project_id === projectId,
+    );
+    if (done.length > 0) {
+      groups.push({
+        id: `project.${projectId}.completed`,
+        title: "Completed",
+        overdue: false,
+        tasks: done,
+      });
+    }
+  }
+  return { title: project?.name ?? "Project", groups, week: [] };
+}
+
 export function workspaceView(input: {
   data: WorkspaceData;
   destination: Destination;
@@ -29,69 +118,21 @@ export function workspaceView(input: {
   const { data, destination, search, today: current, timeZone } = input;
   switch (destination.kind) {
     case "section":
-      switch (destination.section) {
-        case "inbox":
-          return {
-            title: "Inbox",
-            groups: [
-              {
-                id: "inbox",
-                title: "Inbox",
-                overdue: false,
-                tasks: inboxTasks(data, search),
-              },
-            ],
-            week: [],
-          };
-        case "today":
-          return {
-            title: "Today",
-            groups: todayGroups(data, search, current, timeZone),
-            week: [],
-          };
-        case "upcoming":
-          return {
-            title: "Upcoming",
-            groups: upcomingGroups({
-              data,
-              search,
-              current,
-              timeZone,
-              offset: input.upcomingOffset,
-            }),
-            week: upcomingWeek(data, current, timeZone, input.upcomingOffset),
-          };
-        case "completed":
-          return {
-            title: "Completed",
-            groups: [
-              {
-                id: "completed",
-                title: "Completed",
-                overdue: false,
-                tasks: completedTasks(data, search),
-              },
-            ],
-            week: [],
-          };
-        default: {
-          const unreachable: never = destination.section;
-          throw new Error(`Unknown section: ${JSON.stringify(unreachable)}`);
-        }
-      }
-    case "project": {
-      const project = data.projects.find((item) => item.id === destination.id);
-      return {
-        title: project?.name ?? "Project",
-        groups: projectGroups(
-          data,
-          destination.id,
-          search,
-          input.projectPreferences,
-        ),
-        week: [],
-      };
-    }
+      return sectionView({
+        data,
+        section: destination.section,
+        search,
+        today: current,
+        timeZone,
+        upcomingOffset: input.upcomingOffset,
+      });
+    case "project":
+      return projectView({
+        data,
+        projectId: destination.id,
+        search,
+        projectPreferences: input.projectPreferences,
+      });
     case "label": {
       const label = data.labels.find((item) => item.id === destination.id);
       return {

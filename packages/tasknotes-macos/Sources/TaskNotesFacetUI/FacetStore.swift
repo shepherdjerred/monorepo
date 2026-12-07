@@ -14,6 +14,8 @@ public struct FacetWindowCommandActions {
     public let complete: @MainActor () -> Void
     public let find: @MainActor () -> Void
     public let toggleInspector: @MainActor () -> Void
+    public let toggleCommandPalette: @MainActor () -> Void
+    public let toggleSidebar: @MainActor () -> Void
     public let navigate: @MainActor (String) -> Void
     public let refresh: @MainActor () -> Void
 
@@ -25,6 +27,8 @@ public struct FacetWindowCommandActions {
         complete: @escaping @MainActor () -> Void,
         find: @escaping @MainActor () -> Void,
         toggleInspector: @escaping @MainActor () -> Void,
+        toggleCommandPalette: @escaping @MainActor () -> Void = {},
+        toggleSidebar: @escaping @MainActor () -> Void = {},
         navigate: @escaping @MainActor (String) -> Void,
         refresh: @escaping @MainActor () -> Void
     ) {
@@ -35,6 +39,8 @@ public struct FacetWindowCommandActions {
         self.complete = complete
         self.find = find
         self.toggleInspector = toggleInspector
+        self.toggleCommandPalette = toggleCommandPalette
+        self.toggleSidebar = toggleSidebar
         self.navigate = navigate
         self.refresh = refresh
     }
@@ -87,42 +93,78 @@ public final class FacetStore {
     public let localStore: FacetLocalStore
     public let feedback: FacetFeedbackController
     public let isIsolatedLaunch: Bool
+    public let defaultWindowModel: FacetWindowModel
 
-    private var navigationTarget: FacetDestination = .section(.today)
     public var destination: FacetDestination {
-        get { resolvedDestination(navigationTarget) }
-        set { navigationTarget = newValue }
+        get { defaultWindowModel.destination }
+        set { defaultWindowModel.destination = newValue }
     }
-    private var inspectorTaskId: String?
     public var selectedTaskId: String? {
-        get { inspectorTaskId.map(localStore.resolvedID) }
-        set { inspectorTaskId = newValue }
+        get { defaultWindowModel.selectedTaskId }
+        set { defaultWindowModel.selectedTaskId = newValue }
     }
-    public var searchQuery: String = ""
-    public var searchFocusedRequest: Int = 0
-    public var browseFocusedRequest: Int = 0
-    public var pendingCaptureText: String?
-    public var pendingSearchQuery: String?
-    public var showsInspector: Bool = false
+    public var selectedTaskIds: Set<String> {
+        get { defaultWindowModel.selectedTaskIds }
+        set { defaultWindowModel.selectedTaskIds = newValue }
+    }
+    public var searchQuery: String {
+        get { defaultWindowModel.searchQuery }
+        set { defaultWindowModel.searchQuery = newValue }
+    }
+    public var searchFocusedRequest: Int {
+        get { defaultWindowModel.searchFocusedRequest }
+        set { defaultWindowModel.searchFocusedRequest = newValue }
+    }
+    public var browseFocusedRequest: Int {
+        get { defaultWindowModel.browseFocusedRequest }
+        set { defaultWindowModel.browseFocusedRequest = newValue }
+    }
+    public var pendingCaptureText: String? {
+        get { defaultWindowModel.pendingCaptureText }
+        set { defaultWindowModel.pendingCaptureText = newValue }
+    }
+    public var pendingSearchQuery: String? {
+        get { defaultWindowModel.pendingSearchQuery }
+        set { defaultWindowModel.pendingSearchQuery = newValue }
+    }
+    public var showsInspector: Bool {
+        get { defaultWindowModel.showsInspector }
+        set { defaultWindowModel.showsInspector = newValue }
+    }
     #if os(iOS)
         internal var bulkScheduleRequest: FacetBulkScheduleRequest?
     #endif
-    public var showsCapture: Bool = false
-    public var showsSettings: Bool = false
-    public var upcomingSelectedDate: String?
-    internal var captureDestination: FacetDestination?
-    internal var captureSectionId: String?
+    public var showsCapture: Bool {
+        get { defaultWindowModel.showsCapture }
+        set { defaultWindowModel.showsCapture = newValue }
+    }
+    public var showsCommandPalette: Bool {
+        get { defaultWindowModel.showsCommandPalette }
+        set { defaultWindowModel.showsCommandPalette = newValue }
+    }
+    public var showsSettings: Bool {
+        get { defaultWindowModel.showsSettings }
+        set { defaultWindowModel.showsSettings = newValue }
+    }
+    public var sidebarCollapsed: Bool {
+        get { defaultWindowModel.sidebarCollapsed }
+        set { defaultWindowModel.sidebarCollapsed = newValue }
+    }
+    public var upcomingSelectedDate: String? {
+        get { defaultWindowModel.upcomingSelectedDate }
+        set { defaultWindowModel.upcomingSelectedDate = newValue }
+    }
+    internal var captureDestination: FacetDestination? {
+        get { defaultWindowModel.captureDestination }
+        set { defaultWindowModel.captureDestination = newValue }
+    }
+    internal var captureSectionId: String? {
+        get { defaultWindowModel.captureSectionId }
+        set { defaultWindowModel.captureSectionId = newValue }
+    }
     public var upcomingSelectedDayOffset: Int {
-        get {
-            guard let upcomingSelectedDate,
-                let date = ViewerCalendar.date(
-                    fromCivil: upcomingSelectedDate, timeZone: calendar.timeZone)
-            else { return 0 }
-            return calendar.gregorianCalendar.dateComponents(
-                [.day], from: calendar.gregorianCalendar.startOfDay(for: calendar.instant), to: date
-            ).day ?? 0
-        }
-        set { upcomingSelectedDate = calendar.addingDays(newValue) }
+        get { defaultWindowModel.upcomingSelectedDayOffset }
+        set { defaultWindowModel.upcomingSelectedDayOffset = newValue }
     }
     public var projectLayouts: [String: FacetProjectLayout] = [:] {
         didSet {
@@ -205,6 +247,7 @@ public final class FacetStore {
         persistenceOpenFailure: String? = nil
     ) {
         self.localStore = localStore
+        self.defaultWindowModel = FacetWindowModel()
         self.tokenStore = tokenStore
         self.serverConfig = serverConfig
         self.defaults = defaults
@@ -225,6 +268,7 @@ public final class FacetStore {
             defaults: defaults,
             enabledForLaunch: !isIsolatedLaunch
         )
+        self.defaultWindowModel.attach(to: self)
         refreshTokenPresence()
     }
 

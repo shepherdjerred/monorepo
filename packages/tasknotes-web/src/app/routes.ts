@@ -61,6 +61,7 @@ export function readRoute(pathname: string, search: string): WorkspaceRoute {
       case "inbox":
       case "upcoming":
       case "completed":
+      case "board":
         return { ...route, destination: { kind: "section", section: name } };
       case "browse":
       case "search":

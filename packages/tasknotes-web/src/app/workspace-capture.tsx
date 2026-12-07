@@ -1,10 +1,10 @@
 import { useState } from "react";
+import type { WorkspaceData } from "#sync/sync.ts";
 import { WorkspaceCapture } from "#workspace/capture.tsx";
 import type { CivilDay } from "#workspace/civil-day.ts";
-import type { WorkspaceData } from "#sync/sync.ts";
 import type { CommandHandler } from "#workspace/workspace-commands.ts";
+import type { Destination } from "#workspace/workspace.ts";
 import { WorkspaceDialog } from "./workspace-dialog.tsx";
-import type { Destination, TaskGroup } from "#workspace/workspace.ts";
 
 type CaptureTarget = { sectionId?: string; day?: CivilDay };
 
@@ -22,13 +22,6 @@ export function useCapture(options: {
 
   function openCapture(selection: CaptureTarget = {}): void {
     if (canWrite) setTarget(selection);
-  }
-
-  function captureGroup(group: TaskGroup): void {
-    openCapture({
-      ...(group.civilDate === undefined ? {} : { day: group.civilDate }),
-      ...(group.sectionId === undefined ? {} : { sectionId: group.sectionId }),
-    });
   }
 
   function closeCapture(): void {
@@ -53,5 +46,5 @@ export function useCapture(options: {
       </WorkspaceDialog>
     );
 
-  return { openCapture, captureGroup, captureDialog };
+  return { openCapture, captureDialog };
 }

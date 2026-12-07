@@ -6,16 +6,21 @@ internal struct FacetArchivedProjects: View {
 
     var body: some View {
         if !store.archivedProjects.isEmpty {
-            DisclosureGroup("Archived Projects") {
+            DisclosureGroup {
                 ForEach(store.archivedProjects) { project in
                     HStack {
                         Text(project.name)
+                            .foregroundStyle(FacetNativeStyle.text)
                         Spacer()
                         Button("Restore") { store.archive(project, archived: false) }
                             .buttonStyle(.borderless)
+                            .foregroundStyle(FacetNativeStyle.brand)
                             .accessibilityLabel("Restore \(project.name)")
                     }
                 }
+            } label: {
+                Text("Archived Projects")
+                    .foregroundStyle(FacetNativeStyle.textSecondary)
             }
         }
     }

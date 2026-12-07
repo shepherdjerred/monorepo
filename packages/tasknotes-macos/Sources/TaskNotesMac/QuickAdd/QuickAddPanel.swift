@@ -172,9 +172,10 @@ final class QuickAddPanel: NSPanel {
 
     /// The panel's size, in points.
     ///
-    /// Wide enough that a sentence with a project, a context and a date still
-    /// reads as one line, and short enough that it never feels like a window.
-    static let contentSize = CGSize(width: 560, height: 118)
+    /// Matches the initial Quick Add content (Title, inline Description, chip bar,
+    /// and `# Project ▾` footer) so the floating panel opens at its steady height
+    /// without a first-frame vertical jump.
+    static let contentSize = CGSize(width: 560, height: 224)
 
     /// Where the panel should sit on `screen`.
     ///

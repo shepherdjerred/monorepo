@@ -31,16 +31,31 @@ internal enum FacetPresentedEntityModal: Identifiable, Equatable {
 internal struct FacetEntityModalSheet: View {
     let modal: FacetPresentedEntityModal
     let store: FacetStore
+    let windowModel: FacetWindowModel
     @Environment(\.dismiss) private var dismiss
+
+    init(
+        modal: FacetPresentedEntityModal,
+        store: FacetStore,
+        windowModel: FacetWindowModel? = nil
+    ) {
+        self.modal = modal
+        self.store = store
+        self.windowModel = windowModel ?? store.defaultWindowModel
+    }
 
     var body: some View {
         switch modal {
         case .organizeTasks(let id):
             FacetOrganizeTasksSheet(project: id, store: store)
         case .addProject:
-            FacetProjectFormSheet(existing: nil, store: store) { dismiss() }
+            FacetProjectFormSheet(existing: nil, store: store, windowModel: windowModel) {
+                dismiss()
+            }
         case .editProject(let project):
-            FacetProjectFormSheet(existing: project, store: store) { dismiss() }
+            FacetProjectFormSheet(existing: project, store: store, windowModel: windowModel) {
+                dismiss()
+            }
         case .addSection(let projectId):
             FacetSectionFormSheet(projectId: projectId, existing: nil, store: store) { dismiss() }
         case .renameSection(let section):
@@ -50,13 +65,17 @@ internal struct FacetEntityModalSheet: View {
                 store: store
             ) { dismiss() }
         case .editLabel(let item):
-            FacetLabelFormSheet(existing: item, store: store) { dismiss() }
+            FacetLabelFormSheet(existing: item, store: store, windowModel: windowModel) {
+                dismiss()
+            }
         case .editFilter(let item):
-            FacetFilterFormSheet(existing: item, store: store) { dismiss() }
+            FacetFilterFormSheet(existing: item, store: store, windowModel: windowModel) {
+                dismiss()
+            }
         case .addLabel:
-            FacetLabelFormSheet(store: store) { dismiss() }
+            FacetLabelFormSheet(store: store, windowModel: windowModel) { dismiss() }
         case .addFilter:
-            FacetFilterFormSheet(store: store) { dismiss() }
+            FacetFilterFormSheet(store: store, windowModel: windowModel) { dismiss() }
         }
     }
 }
@@ -64,6 +83,7 @@ internal struct FacetEntityModalSheet: View {
 private struct FacetProjectFormSheet: View {
     let existing: Project?
     let store: FacetStore
+    let windowModel: FacetWindowModel
     let close: () -> Void
 
     @State private var name: String
@@ -71,9 +91,15 @@ private struct FacetProjectFormSheet: View {
     @State private var parentId: String
     @State private var isFavorite: Bool
 
-    init(existing: Project?, store: FacetStore, close: @escaping () -> Void) {
+    init(
+        existing: Project?,
+        store: FacetStore,
+        windowModel: FacetWindowModel,
+        close: @escaping () -> Void
+    ) {
         self.existing = existing
         self.store = store
+        self.windowModel = windowModel
         self.close = close
         _parentId = State(initialValue: existing?.parent_id ?? "")
         _name = State(initialValue: existing?.name ?? "")
@@ -124,7 +150,7 @@ private struct FacetProjectFormSheet: View {
                                 color: color,
                                 isFavorite: isFavorite, parentId: parentId.isEmpty ? nil : parentId
                             )
-                            store.destination = .project(id: created.id)
+                            windowModel.destination = .project(id: created.id)
                         }
                         close()
                     }
@@ -190,15 +216,22 @@ private struct FacetSectionFormSheet: View {
 private struct FacetLabelFormSheet: View {
     let existing: TaskNotesKit.Label?
     let store: FacetStore
+    let windowModel: FacetWindowModel
     let close: () -> Void
 
     @State private var name = ""
     @State private var color = "teal"
     @State private var isFavorite = false
 
-    init(existing: TaskNotesKit.Label? = nil, store: FacetStore, close: @escaping () -> Void) {
+    init(
+        existing: TaskNotesKit.Label? = nil,
+        store: FacetStore,
+        windowModel: FacetWindowModel,
+        close: @escaping () -> Void
+    ) {
         self.existing = existing
         self.store = store
+        self.windowModel = windowModel
         self.close = close
         _name = State(initialValue: existing?.name ?? "")
         _color = State(initialValue: existing?.color ?? "teal")
@@ -236,7 +269,7 @@ private struct FacetLabelFormSheet: View {
                                 color: color,
                                 isFavorite: isFavorite
                             )
-                            store.destination = .label(id: created.id)
+                            windowModel.destination = .label(id: created.id)
                         }
                         close()
                     }
@@ -251,6 +284,7 @@ private struct FacetLabelFormSheet: View {
 private struct FacetFilterFormSheet: View {
     let existing: Filter?
     let store: FacetStore
+    let windowModel: FacetWindowModel
     let close: () -> Void
 
     @State private var name = ""
@@ -258,9 +292,15 @@ private struct FacetFilterFormSheet: View {
     @State private var color = "grape"
     @State private var isFavorite = false
 
-    init(existing: Filter? = nil, store: FacetStore, close: @escaping () -> Void) {
+    init(
+        existing: Filter? = nil,
+        store: FacetStore,
+        windowModel: FacetWindowModel,
+        close: @escaping () -> Void
+    ) {
         self.existing = existing
         self.store = store
+        self.windowModel = windowModel
         self.close = close
         _name = State(initialValue: existing?.name ?? "")
         _color = State(initialValue: existing?.color ?? "grape")
@@ -313,7 +353,7 @@ private struct FacetFilterFormSheet: View {
                                 color: color,
                                 isFavorite: isFavorite
                             )
-                            store.destination = .filter(id: created.id)
+                            windowModel.destination = .filter(id: created.id)
                         }
                         close()
                     }

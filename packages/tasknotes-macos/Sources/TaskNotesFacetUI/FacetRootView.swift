@@ -4,17 +4,23 @@ import TaskNotesKit
 
 public struct FacetRootView: View {
     @State private var store: FacetStore
+    @State private var windowModel: FacetWindowModel
     @State private var presentedModal: FacetPresentedEntityModal?
     @State private var sceneID = UUID()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let onOpenSettings: (@MainActor () -> Void)?
     private let afterStart: (@MainActor () async -> Void)?
 
     public init(
         store: FacetStore = FacetStore(),
+        windowModel: FacetWindowModel? = nil,
+        onOpenSettings: (@MainActor () -> Void)? = nil,
         afterStart: (@MainActor () async -> Void)? = nil
     ) {
         self.store = store
+        self.windowModel = windowModel ?? store.defaultWindowModel
+        self.onOpenSettings = onOpenSettings
         self.afterStart = afterStart
     }
 
@@ -26,12 +32,22 @@ public struct FacetRootView: View {
         return .easeOut(duration: milliseconds / 1_000)
     }
 
+    private func openSettingsSurface() {
+        if let onOpenSettings {
+            onOpenSettings()
+        } else {
+            windowModel.showsSettings = true
+        }
+    }
+
     public var body: some View {
         ZStack(alignment: .bottom) {
             #if os(macOS)
                 FacetNativeWorkspace(
                     store: store,
-                    onPresentModal: { presentedModal = $0 }
+                    windowModel: windowModel,
+                    onPresentModal: { presentedModal = $0 },
+                    onOpenSettings: openSettingsSurface
                 )
             #else
                 FacetMobileWorkspace(
@@ -40,7 +56,7 @@ public struct FacetRootView: View {
                 )
             #endif
 
-            if !store.showsCapture {
+            if !windowModel.showsCapture && windowModel.selectedTaskIds.isEmpty {
                 FacetUndoNotice(store: store)
                     #if os(iOS)
                         .padding(.bottom, 136)
@@ -75,29 +91,36 @@ public struct FacetRootView: View {
             if !store.isIsolatedLaunch { store.calendar = ViewerCalendar() }
         }
         .onOpenURL { url in
-            store.handleURL(url)
+            windowModel.handleURL(url)
         }
-        .sheet(isPresented: $store.showsCapture) {
+        .onChange(of: windowModel.showsSettings) {
+            if windowModel.showsSettings, let onOpenSettings {
+                windowModel.showsSettings = false
+                onOpenSettings()
+            }
+        }
+        .sheet(isPresented: $windowModel.showsCapture) {
             FacetCaptureForm(
                 store: store,
-                close: { store.showsCapture = false }
+                windowModel: windowModel,
+                close: { windowModel.showsCapture = false }
             )
             #if os(macOS)
-                .frame(minWidth: 500, minHeight: 170)
+                .frame(minWidth: 520, minHeight: 210)
             #else
                 .presentationDragIndicator(.visible)
             #endif
         }
-        .sheet(isPresented: $store.showsSettings) {
+        .sheet(isPresented: $windowModel.showsSettings) {
             NavigationStack {
                 FacetSettingsAndOnboardingView(store: store)
             }
             #if os(macOS)
-                .frame(minWidth: 500, minHeight: 420)
+                .frame(minWidth: 520, minHeight: 460)
             #endif
         }
         .sheet(item: $presentedModal) { modal in
-            FacetEntityModalSheet(modal: modal, store: store)
+            FacetEntityModalSheet(modal: modal, store: store, windowModel: windowModel)
         }
         .modifier(FacetAppearanceScope())
     }

@@ -116,7 +116,7 @@ internal struct FacetSchedulePopoverView: View {
                     actions
                 }
                 .padding(14)
-                .frame(width: 290)
+                .frame(width: 332)
             #endif
         }
         .sheet(isPresented: $editingRepeat) {
@@ -165,13 +165,17 @@ internal struct FacetSchedulePopoverView: View {
                         datePicker.datePickerStyle(.graphical)
                     }
                 #else
-                    datePicker.datePickerStyle(.graphical)
+                    datePicker.labelsHidden().datePickerStyle(.graphical)
                 #endif
             }
-            Toggle("Time", isOn: $hasTime)
-            if hasTime {
-                DatePicker("Time", selection: $clock, displayedComponents: .hourAndMinute)
-                    .environment(\.timeZone, store.calendar.timeZone)
+            HStack {
+                Toggle("Time", isOn: $hasTime)
+                Spacer()
+                if hasTime {
+                    DatePicker("Time", selection: $clock, displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                        .environment(\.timeZone, store.calendar.timeZone)
+                }
             }
             Button {
                 editingRepeat = true
@@ -211,10 +215,11 @@ internal struct FacetSchedulePopoverView: View {
         .accessibilityIdentifier(AccessibilityIdentifier.Schedule.shortcut("tomorrow"))
         let day = store.calendar.gregorianCalendar.component(.weekday, from: store.calendar.instant)
         let nextMonday = store.calendar.addingDays((8 - day) % 7 + 1)
-        Button("Next Week · Mon") {
+        Button("Next Week") {
             store.feedback.triggerSelection()
             applyDate(nextMonday)
         }
+        .help("Next Monday (\(nextMonday))")
         .accessibilityIdentifier(AccessibilityIdentifier.Schedule.shortcut("nextWeek"))
     }
 
