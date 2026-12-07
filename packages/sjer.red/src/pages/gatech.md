@@ -16,7 +16,7 @@ description: The classes I've taken
 
 ### Spring 2025
 
-#### [CS 8803 - GPU Hardware and Software](https://omscs.gatech.edu/cs-8803-o21-gpu-hardware-and-software)
+#### [CS 8803 - GPU Hardware and Software](https://omscs.gatech.edu/cs-7295-gpu-hardware-and-software)
 
 I dropped this class a few weeks in.
 
@@ -90,7 +90,7 @@ I think this class tested my project management, organization, and leadership sk
 
 ### Summer 2023
 
-#### [CS 8803 - Quantum Computing](https://omscs.gatech.edu/cs-8803-o13-quantum-computing) (Dropped)
+#### [CS 8803 - Quantum Computing](https://omscs.gatech.edu/cs-7400-intro-quantum-computing) (Dropped)
 
 I was excited about this class, but I was too busy leading a project at work to keep up with it, so I dropped a couple of weeks in. I hope I can take it in the future.
 
