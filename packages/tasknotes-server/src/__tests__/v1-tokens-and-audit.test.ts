@@ -296,6 +296,84 @@ describe("API Tokens & Authorization Boundaries", () => {
   });
 });
 
+describe("Sync Endpoint Scope Enforcement", () => {
+  let app: Hono;
+
+  beforeEach(() => {
+    app = createFacetApp({
+      store: new InMemoryFacetStore(),
+      getAuthToken: () => ADMIN_TOKEN,
+    });
+  });
+
+  test("write-only token is rejected on /api/v1/sync but allowed on POST /api/v1/tasks", async () => {
+    const seededTitle = "Confidential existing task";
+    expect(
+      await reqStatus(app, "/api/v1/tasks", {
+        method: "POST",
+        headers: bearerHeaders(ADMIN_TOKEN),
+        body: JSON.stringify({ title: seededTitle }),
+      }),
+    ).toBe(200);
+
+    const woAgent = await mintToken(app, {
+      name: "Write-Only Pusher",
+      scopes: ["write"],
+    });
+
+    const syncPayloads = [
+      { commands: [] },
+      {
+        commands: [
+          {
+            uuid: "",
+            command: { type: "noop", args: {} },
+          },
+        ],
+      },
+      {
+        commands: [
+          {
+            uuid: "wo-cmd-1",
+            command: {
+              type: "TaskAdd",
+              args: { title: "Should not be created via sync" },
+            },
+          },
+        ],
+      },
+    ];
+
+    for (const payload of syncPayloads) {
+      const res = await app.request("/api/v1/sync", {
+        method: "POST",
+        headers: bearerHeaders(woAgent.token),
+        body: JSON.stringify(payload),
+      });
+      expect(res.status).toBe(403);
+      const bodyText = await res.text();
+      expect(bodyText).not.toContain(seededTitle);
+    }
+
+    const tasksAfterBlockedSync = await reqJson(
+      app,
+      "/api/v1/tasks",
+      z.array(TaskIdSchema),
+      { headers: bearerHeaders(ADMIN_TOKEN) },
+    );
+    expect(tasksAfterBlockedSync.map((t) => t.title)).toEqual([seededTitle]);
+
+    const createdViaRest = await app.request("/api/v1/tasks", {
+      method: "POST",
+      headers: bearerHeaders(woAgent.token),
+      body: JSON.stringify({ title: "Allowed write-only task" }),
+    });
+    expect(createdViaRest.status).toBe(200);
+    const createdTask = TaskIdSchema.parse(await createdViaRest.json());
+    expect(createdTask.title).toBe("Allowed write-only task");
+  });
+});
+
 describe("Transactional Multi-LLM Mutation Audit Ledger", () => {
   let app: Hono;
 

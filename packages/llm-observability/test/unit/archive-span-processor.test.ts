@@ -9,6 +9,7 @@ import { resourceFromAttributes } from "@opentelemetry/resources";
 import { trace, type Context, type Span } from "@opentelemetry/api";
 import { ExportResultCode } from "@opentelemetry/core";
 import {
+  BODY_ATTR_KEYS,
   LlmArchiveSpanProcessor,
   type ArchiveUploader,
 } from "#src/archive-span-processor.ts";
@@ -92,6 +93,10 @@ const failedUploader: ArchiveUploader = async () => ({
 
 const refusingUploader: ArchiveUploader = async () => {
   throw new Error("uploader should not be called");
+};
+
+const throwingUploader: ArchiveUploader = async () => {
+  throw new Error("unexpected s3 client crash");
 };
 
 const compatUploader: ArchiveUploader = async (config, key) => ({
@@ -227,6 +232,56 @@ test("marks span as failed when uploader throws", async () => {
   expect(collector.spans[0]!.attributes["llm.archive.error"]).toBe(
     "connection refused",
   );
+});
+
+test("fails closed and strips all body attributes when uploader rejects unexpectedly", async () => {
+  const collector = new CollectingProcessor();
+  const warnings: string[] = [];
+  const processor = new LlmArchiveSpanProcessor({
+    inner: collector,
+    archive: archiveConfig,
+    uploader: throwingUploader,
+    logger: {
+      warn: (message) => {
+        warnings.push(message);
+      },
+    },
+  });
+  const provider = buildProvider({ serviceName: "temporal", processor });
+  const tracer = provider.getTracer("test");
+  const rawSecret = ["raw", "secret", "bearer", "leak"].join("-");
+
+  const bodyAttrs: Record<string, string | string[]> = {};
+  for (const key of BODY_ATTR_KEYS) {
+    bodyAttrs[key] =
+      key === "ai.values" || key === "ai.embeddings"
+        ? [`Bearer ${rawSecret}`]
+        : JSON.stringify([{ role: "user", content: `Bearer ${rawSecret}` }]);
+  }
+
+  await tracer.startActiveSpan("gen_ai.chat", async (span) => {
+    span.setAttributes({
+      "gen_ai.system": "anthropic",
+      "gen_ai.request.model": "claude-haiku-4-5",
+      ...bodyAttrs,
+    });
+    span.end();
+  });
+  await flushProcessor(processor);
+
+  expect(warnings).toHaveLength(1);
+  expect(collector.spans).toHaveLength(1);
+  const forwarded = collector.spans[0]!;
+  expect(forwarded.attributes["llm.archive.status"]).toBe("failed");
+  expect(forwarded.attributes["llm.archive.error"]).toBe(
+    "span processing failed",
+  );
+  expect(forwarded.attributes["gen_ai.system"]).toBe("anthropic");
+  expect(forwarded.attributes["gen_ai.request.model"]).toBe("claude-haiku-4-5");
+  for (const key of BODY_ATTR_KEYS) {
+    expect(forwarded.attributes[key]).toBeUndefined();
+  }
+  expect(JSON.stringify(forwarded.attributes)).not.toContain(rawSecret);
 });
 
 test("marks sampled-out spans with status=sampled_out", async () => {

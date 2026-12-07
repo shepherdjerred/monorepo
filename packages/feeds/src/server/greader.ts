@@ -1,4 +1,9 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 import { Hono, type Context } from "hono";
 import {
   buildOpmlXml,
@@ -7,8 +12,12 @@ import {
   formatEntryItem,
   importOpmlXml,
   issueWriteToken,
+  matchesIfNoneMatch,
+  NON_NEGATIVE_INT_PATTERN,
   parseItemIds,
+  parseOptionalInt,
   parseStreamTarget,
+  POSITIVE_INT_PATTERN,
   resolveFeedFromStream,
   STATE_KEPT_UNREAD_PATTERN,
   STATE_READ_PATTERN,
@@ -39,13 +48,16 @@ type ParamsBag = {
 
 const SESSION_TTL_SECONDS = 90 * 24 * 60 * 60;
 const GOOGLE_LOGIN_PATTERN = /^GoogleLogin\s+auth=(\S+)$/iu;
-const POSITIVE_INT_PATTERN = /^[1-9]\d*$/u;
-const NON_NEGATIVE_INT_PATTERN = /^\d+$/u;
 
 const sha256Buffer = (value: string): Buffer =>
   createHash("sha256").update(value).digest();
-const sha256Hex = (value: string): string =>
-  createHash("sha256").update(value).digest("hex");
+
+const deriveCredentialKey = (user: string, password: string): Buffer =>
+  createHash("sha256")
+    .update(
+      `feeds:reader-session:v1:${String(Buffer.byteLength(user))}:${user}:${String(Buffer.byteLength(password))}:${password}`,
+    )
+    .digest();
 
 async function readParams(c: ReaderContext): Promise<ParamsBag> {
   const queryParams = new URL(c.req.url).searchParams;
@@ -62,21 +74,6 @@ async function readParams(c: ReaderContext): Promise<ParamsBag> {
     get: (key) => bodyParams.get(key) ?? queryParams.get(key) ?? undefined,
     getAll: (key) => [...bodyParams.getAll(key), ...queryParams.getAll(key)],
   };
-}
-
-function matchesIfNoneMatch(header: string | undefined, etag: string): boolean {
-  if (header === undefined) {
-    return false;
-  }
-  const trimmed = header.trim();
-  if (trimmed === "*") {
-    return true;
-  }
-  const unquoted = etag.replaceAll(/^"|"$/gu, "");
-  return trimmed
-    .split(",")
-    .map((token) => token.trim().replace(/^W\//u, ""))
-    .some((candidate) => candidate === etag || candidate === unquoted);
 }
 
 function mapFailureResponse(
@@ -193,17 +190,6 @@ async function handleSubscriptionEdit(
     : c.text("Unsupported subscription action", 400);
 }
 
-function parseOptionalInt(
-  raw: string | null,
-  pattern: RegExp,
-): number | undefined {
-  if (raw === null || !pattern.test(raw)) {
-    return undefined;
-  }
-  const n = Number(raw);
-  return Number.isSafeInteger(n) ? n : undefined;
-}
-
 async function handleStreamItemsIds(
   c: ReaderContext,
   store: FeedsRepository,
@@ -281,6 +267,12 @@ function buildInnerReaderApp(
   deps: CreateGoogleReaderRoutesDeps,
 ): Hono<ReaderEnv> {
   const getNow = deps.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
+  const credentialKey = deriveCredentialKey(
+    deps.readerUser,
+    deps.readerPassword,
+  );
+  const sessionTokenHash = (rawToken: string): string =>
+    createHmac("sha256", credentialKey).update(rawToken).digest("hex");
   const app = new Hono<ReaderEnv>();
   const checkToken = (c: ReaderContext, token: string | undefined): boolean =>
     verifyWriteToken({
@@ -310,7 +302,7 @@ function buildInnerReaderApp(
     }
     const authToken = randomBytes(32).toString("hex");
     await deps.store.createReaderSession({
-      tokenSha256: sha256Hex(authToken),
+      tokenSha256: sessionTokenHash(authToken),
       username: deps.readerUser,
       nowSeconds: getNow(),
       ttlSeconds: SESSION_TTL_SECONDS,
@@ -319,6 +311,9 @@ function buildInnerReaderApp(
   });
 
   app.use("/reader/api/0/*", async (c, next) => {
+    if (deps.readerUser.length === 0 || deps.readerPassword.length === 0) {
+      return c.text("Unauthorized", 401);
+    }
     const authHeader = c.req.header("authorization");
     const rawToken =
       authHeader === undefined
@@ -326,9 +321,12 @@ function buildInnerReaderApp(
         : GOOGLE_LOGIN_PATTERN.exec(authHeader)?.[1];
     const session =
       rawToken !== undefined && rawToken.length > 0
-        ? await deps.store.validateReaderSession(sha256Hex(rawToken), getNow())
+        ? await deps.store.validateReaderSession(
+            sessionTokenHash(rawToken),
+            getNow(),
+          )
         : undefined;
-    if (session === undefined) {
+    if (session === undefined || session.username !== deps.readerUser) {
       return c.text("Unauthorized", 401);
     }
     c.set("readerUsername", session.username);

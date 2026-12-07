@@ -12,8 +12,8 @@ function Install-Package([string]$Id, [string]$Source) {
 }
 
 {{ range .packages.winget -}}
-Install-Package '{{ . }}' 'winget'
+Install-Package '{{ . | replace "'" "''" }}' 'winget'
 {{ end -}}
 {{ range .packages.msstore -}}
-Install-Package '{{ .id }}' 'msstore'
+Install-Package '{{ .id | replace "'" "''" }}' 'msstore'
 {{ end -}}

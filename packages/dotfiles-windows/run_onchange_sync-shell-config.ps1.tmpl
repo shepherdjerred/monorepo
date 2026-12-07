@@ -18,7 +18,7 @@
 {{- end }}
 {{- $hashLines := list }}
 {{- range $pairs }}
-{{-   $hashLines = append $hashLines (printf "# %s %s" .src (include .src | sha256sum)) }}
+{{-   $hashLines = append $hashLines (printf "# %s %s" (.src | replace "\r" "" | replace "\n" "") (include .src | sha256sum)) }}
 {{- end }}
 {{- range ($hashLines | sortAlpha) }}
 {{ . }}
@@ -27,7 +27,7 @@ $ErrorActionPreference = 'Stop'
 
 $copies = @(
 {{- range $pairs }}
-    @{ Src = '{{ .src }}'; Dst = '{{ .dst }}' }
+    @{ Src = '{{ .src | replace "'" "''" }}'; Dst = '{{ .dst | replace "'" "''" }}' }
 {{- end }}
 )
 

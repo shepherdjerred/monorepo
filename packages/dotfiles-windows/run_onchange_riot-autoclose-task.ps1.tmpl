@@ -4,8 +4,8 @@ $ErrorActionPreference = 'Stop'
 # Script hash: {{ include "dot_local/bin/riot-autoclose.ps1" | sha256sum }}
 # Launcher hash: {{ include "dot_local/bin/run-hidden-powershell.wsf" | sha256sum }}
 $name = 'RiotClientAutoClose'
-$script = '{{ .chezmoi.homeDir }}/.local/bin/riot-autoclose.ps1'
-$launcher = '{{ .chezmoi.homeDir }}/.local/bin/run-hidden-powershell.wsf'
+$script = '{{ .chezmoi.homeDir | replace "'" "''" }}/.local/bin/riot-autoclose.ps1'
+$launcher = '{{ .chezmoi.homeDir | replace "'" "''" }}/.local/bin/run-hidden-powershell.wsf'
 $pwsh = (Get-Command pwsh).Source
 
 $action = New-ScheduledTaskAction -Execute (Join-Path $env:WINDIR 'System32/wscript.exe') `

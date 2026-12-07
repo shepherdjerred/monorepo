@@ -1,6 +1,7 @@
 import { githubHeaders } from "@shepherdjerred/code-review/github-request";
 import { z } from "zod";
 import type { GitHubClient } from "#lib/ci/github.ts";
+import { lookupExecutable } from "#lib/passthrough.ts";
 
 const GitHubContentSchema = z.object({
   content: z.string(),
@@ -12,7 +13,11 @@ function readLocalGitFile(
   sha: string,
   filePath: string,
 ): string | null {
-  const result = Bun.spawnSync(["git", "show", `${sha}:${filePath}`], {
+  const git = lookupExecutable("git", Bun.env["PATH"]);
+  if (git === null) {
+    return null;
+  }
+  const result = Bun.spawnSync([git, "show", `${sha}:${filePath}`], {
     cwd: repoRoot,
     stdout: "pipe",
     stderr: "ignore",

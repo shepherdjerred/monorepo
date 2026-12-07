@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import { lookupExecutable } from "#lib/passthrough.ts";
 
 export type WorkspaceNode = {
   readonly name: string;
@@ -286,15 +287,18 @@ async function hasWorkspacesArray(candidateRoot: string): Promise<boolean> {
 export async function resolveMonorepoRoot(
   cwd = process.cwd(),
 ): Promise<string> {
-  const gitTop = Bun.spawnSync(["git", "rev-parse", "--show-toplevel"], {
-    cwd,
-    stdout: "pipe",
-    stderr: "ignore",
-  });
-  if (gitTop.exitCode === 0) {
-    const candidate = gitTop.stdout.toString().trim();
-    if (candidate.length > 0 && (await hasWorkspacesArray(candidate))) {
-      return candidate;
+  const git = lookupExecutable("git", Bun.env["PATH"]);
+  if (git !== null) {
+    const gitTop = Bun.spawnSync([git, "rev-parse", "--show-toplevel"], {
+      cwd,
+      stdout: "pipe",
+      stderr: "ignore",
+    });
+    if (gitTop.exitCode === 0) {
+      const candidate = gitTop.stdout.toString().trim();
+      if (candidate.length > 0 && (await hasWorkspacesArray(candidate))) {
+        return candidate;
+      }
     }
   }
   const sourceFallback = path.resolve(import.meta.dir, "../../../../../..");
