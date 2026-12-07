@@ -7,6 +7,7 @@ hold only scoped invariants that agents must keep in context.
 
 | Package                                                         | Description                                                                                               |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [agent-chat](agent-chat/)                                       | Native Rust chat clients and per-user agent hosts for macOS and Windows                                   |
 | [alert-dashboard](alert-dashboard/)                             | Hub — snapshot overview, alert ledger, digest email, Grafana previews                                     |
 | [analytics](analytics/)                                         | First-party web & product analytics console, public ingest, UX friction timelines, and Pinterest sync     |
 | [analytics-client](analytics-client/)                           | Lightweight first-party browser (`/t.js`, ESM) and Node/Bun analytics SDK                                 |

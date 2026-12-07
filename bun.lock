@@ -16,6 +16,10 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/agent-chat": {
+      "name": "@shepherdjerred/agent-chat",
+      "version": "0.1.0",
+    },
     "packages/alert-dashboard": {
       "name": "@shepherdjerred/alert-dashboard",
       "version": "0.1.0",
@@ -4743,6 +4747,8 @@
     "@seydx/node-av-win32-x64-msvc": ["@seydx/node-av-win32-x64-msvc@6.2.0", "", { "os": "win32", "cpu": "x64" }, "sha512-TB73cRt5bmbyLwrzBAuL6dLwjOQH7KH3B4Smuj67brA1g72LcmJXDlJp9Gqr68neHjfgWq3Pbpmu82PGPdjnTg=="],
 
     "@shadcn/registry": ["@shadcn/registry@0.2.1", "", { "dependencies": { "@babel/core": "^7.28.0", "@babel/parser": "^7.28.0", "@babel/plugin-transform-typescript": "^7.28.0", "@babel/preset-typescript": "^7.27.1", "@dotenvx/dotenvx": "^1.48.4", "cn": "^0.2.4", "code-block-writer": "^13.0.3", "deepmerge": "^4.3.1", "execa": "^9.6.0", "fast-glob": "^3.3.3", "fs-extra": "^11.3.1", "fuzzysort": "^3.1.0", "kleur": "^4.1.5", "ora": "^8.2.0", "postcss": "^8.5.23", "prompts": "^2.4.2", "recast": "^0.23.11", "socks": "^2.8.8", "stringify-object": "^5.0.0", "tsconfig-paths": "^4.2.0", "type-fest": "^4.41.0", "undici": "^7.30.1", "zod": "^4.2.0" } }, "sha512-wMvZ3DGdnhCwtpeFbwKybSGfCcP52bZX77jMKgZvupmirgyA5KRLlkeQXkI2RGHIaD8TX2iWe2wcIEjjqzg2FQ=="],
+
+    "@shepherdjerred/agent-chat": ["@shepherdjerred/agent-chat@workspace:packages/agent-chat"],
 
     "@shepherdjerred/alert-dashboard": ["@shepherdjerred/alert-dashboard@workspace:packages/alert-dashboard"],
 

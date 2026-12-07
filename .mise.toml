@@ -27,6 +27,7 @@ rust = "1.100.0"
 sccache = "0.20.1"
 "aqua:yonaskolb/XcodeGen" = { version = "2.49.0", os = ["macos"] }
 "cargo:cargo-packager" = "0.11.8"
+"github:EmbarkStudios/cargo-deny" = "0.22.0"
 # renovate: datasource=dotnet-version depName=dotnet-sdk
 dotnet = "10.0.404"
 # renovate: datasource=github-releases depName=corretto/corretto-25 versioning=loose
