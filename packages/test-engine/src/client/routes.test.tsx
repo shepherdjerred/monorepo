@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, httpBatchLink, routerType } from "@trpc/client";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
 import { describe, expect, test } from "vitest";
@@ -9,7 +9,8 @@ import { TRPCProvider } from "./trpc.ts";
 
 async function renderRoute(entry: string): Promise<string> {
   const queryClient = new QueryClient();
-  const trpcClient = createTRPCClient<AppRouter>({
+  const trpcClient = createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [httpBatchLink({ url: "http://localhost/trpc" })],
   });
   const router = createAppRouter(

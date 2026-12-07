@@ -29,7 +29,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/test-engine'
 # Add each workspace dependency's directory to this COPY and to the runtime
 # stage's as the service gains them.
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/test-engine packages/eslint-config packages/console-ui ./
+COPY --parents tsconfig.base.json packages/test-engine packages/console-ui ./
 RUN cd packages/test-engine && bun run generate && bun run build
 
 FROM base AS prod-deps
