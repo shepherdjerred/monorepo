@@ -118,7 +118,10 @@ export default defineConfig({
         ],
       },
       render: ogTemplate,
-      pathFilter: ({ pathname }) => pathname !== "404/",
+      pathFilter: ({ pathname }) => {
+        const normalized = pathname.replaceAll(/^\/+|\/+$/gu, "");
+        return normalized !== "404" && normalized !== "404.html";
+      },
     }),
   ],
 });

@@ -165,9 +165,14 @@ export default defineConfig({
         ],
       },
       render: ogTemplate,
-      pathFilter: ({ pathname }) =>
-        !pathname.startsWith("reference/scoutql-metrics") &&
-        pathname !== "404/",
+      pathFilter: ({ pathname }) => {
+        const normalized = pathname.replaceAll(/^\/+|\/+$/gu, "");
+        return (
+          normalized !== "404" &&
+          normalized !== "404.html" &&
+          !normalized.startsWith("reference/scoutql-metrics")
+        );
+      },
     }),
   ],
   output: "static",

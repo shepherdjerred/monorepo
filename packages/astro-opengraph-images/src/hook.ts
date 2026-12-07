@@ -137,7 +137,7 @@ async function handlePage({
   const imageUrl = decodeURIComponent(
     new URL(pageDetails.image).pathname.slice(1),
   );
-  const basePrefix = base.replaceAll(/^\/+|\/+$/g, "");
+  const basePrefix = decodeURIComponent(base).replaceAll(/^\/+|\/+$/g, "");
   const expectedImageUrl = basePrefix
     ? `${basePrefix}/${relativePngFile}`
     : relativePngFile;
