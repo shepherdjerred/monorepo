@@ -747,29 +747,32 @@ describe("platform credential handoffs", () => {
     });
   });
 
-  test("rejects Anthropic workspace spend limit referencing unknown workspace key", async () => {
-    const stackDir = await temporaryDirectory();
-    await Bun.write(
-      `${stackDir}/desired-state.json`,
-      JSON.stringify({
-        $schema: "../platform-desired-state.schema.json",
-        platform: "anthropic",
-        anthropic_workspaces: {},
-        anthropic_api_keys: {},
-        anthropic_workspace_members: {},
-        anthropic_workspace_spend_limits: {
-          "ghost-monthly": {
-            workspace_key: "ghost",
-            amount: "2500",
-            period: "monthly",
+  test.each(["ghost", "constructor"])(
+    "rejects Anthropic workspace spend limit referencing unknown workspace key %s",
+    async (workspaceKey) => {
+      const stackDir = await temporaryDirectory();
+      await Bun.write(
+        `${stackDir}/desired-state.json`,
+        JSON.stringify({
+          $schema: "../platform-desired-state.schema.json",
+          platform: "anthropic",
+          anthropic_workspaces: {},
+          anthropic_api_keys: {},
+          anthropic_workspace_members: {},
+          anthropic_workspace_spend_limits: {
+            "bad-monthly": {
+              workspace_key: workspaceKey,
+              amount: "2500",
+              period: "monthly",
+            },
           },
-        },
-      }),
-    );
-    await expect(
-      loadPlatformDesiredState(stackDir, "anthropic"),
-    ).rejects.toThrow(/Unknown Anthropic workspace key/u);
-  });
+        }),
+      );
+      await expect(
+        loadPlatformDesiredState(stackDir, "anthropic"),
+      ).rejects.toThrow(/Unknown Anthropic workspace key/u);
+    },
+  );
 
   test("collects Discord item-only handoffs", () => {
     expect(

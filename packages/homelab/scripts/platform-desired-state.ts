@@ -227,7 +227,7 @@ const anthropicDesiredState = z
     for (const [key, limit] of Object.entries(
       state.anthropic_workspace_spend_limits,
     )) {
-      if (!(limit.workspace_key in state.anthropic_workspaces)) {
+      if (!Object.hasOwn(state.anthropic_workspaces, limit.workspace_key)) {
         ctx.addIssue({
           code: "custom",
           path: ["anthropic_workspace_spend_limits", key, "workspace_key"],
