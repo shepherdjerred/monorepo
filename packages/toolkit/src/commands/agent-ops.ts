@@ -26,6 +26,8 @@ import {
   defaultAgentReporterPaths,
   recordRegisteredPlan,
 } from "#lib/agent/state.ts";
+import type { Actor as ArtifactsActor } from "@shepherdjerred/artifacts/contract";
+import { detectArtifactsActor } from "#lib/artifacts/actor.ts";
 import { createArtifactsClient } from "#lib/artifacts/client.ts";
 import { incidentsApi } from "#lib/incidents/client.ts";
 import { loadToolkitConfig } from "#lib/toolkit-config.ts";
@@ -328,7 +330,27 @@ export async function buildLiveBackfillSources(
 
   const tracker = trackerClient(tUrl);
   const incidents = incidentsApi(hUrl);
-  const artifacts = createArtifactsClient({ baseUrl: aUrl, actor: null });
+  const actorName = await config.value("trackerActorName");
+  let detectedArtifactsActor: ArtifactsActor | null = null;
+  try {
+    detectedArtifactsActor = await detectArtifactsActor(Bun.env, actorName);
+  } catch {
+    detectedArtifactsActor = null;
+  }
+  // Artifacts requires an agent or runner actor in X-Artifacts-Actor for CLI calls.
+  const artifactsActor: ArtifactsActor =
+    detectedArtifactsActor !== null && detectedArtifactsActor.kind !== "human"
+      ? detectedArtifactsActor
+      : {
+          key: "runner:toolkit-agent-backfill",
+          kind: "runner",
+          name: "toolkit-agent-backfill",
+          metadata: {},
+        };
+  const artifacts = createArtifactsClient({
+    baseUrl: aUrl,
+    actor: artifactsActor,
+  });
 
   return {
     trackerUrl: tUrl,
@@ -343,7 +365,7 @@ export async function buildLiveBackfillSources(
     listIssues: async (limit) => {
       const page = await tracker.issues.list.query({
         includeArchived: true,
-        limit: Math.min(limit, 250),
+        limit: Math.min(limit, 500),
       });
       return page.items.flatMap((issue) => {
         const creator = parseActorField(issue.creator);
@@ -360,23 +382,34 @@ export async function buildLiveBackfillSources(
       });
     },
     listForumPosts: async (limit) => {
-      const page = await tracker.forum.list.query({
-        state: "all",
-        limit: Math.min(limit, 250),
-      });
-      return page.items.flatMap((post) => {
-        const creator = parseActorField(post.creator);
-        return creator === null
-          ? []
-          : [
-              {
-                identifier: post.identifier,
-                title: post.title,
-                creator,
-                owner: parseActorField(post.owner),
-              },
-            ];
-      });
+      const collected: {
+        identifier: string;
+        title: string;
+        creator: NonNullable<ReturnType<typeof parseActorField>>;
+        owner: ReturnType<typeof parseActorField>;
+      }[] = [];
+      let cursor: string | undefined;
+      while (collected.length < limit) {
+        const pageLimit = Math.min(limit - collected.length, 100);
+        const page = await tracker.forum.list.query({
+          state: "all",
+          limit: pageLimit,
+          ...(cursor === undefined ? {} : { cursor }),
+        });
+        for (const post of page.items) {
+          const creator = parseActorField(post.creator);
+          if (creator === null) continue;
+          collected.push({
+            identifier: post.identifier,
+            title: post.title,
+            creator,
+            owner: parseActorField(post.owner),
+          });
+        }
+        if (page.nextCursor === null || page.items.length === 0) break;
+        cursor = page.nextCursor;
+      }
+      return collected.slice(0, limit);
     },
     listIncidents: async (limit) => {
       const list = await incidents.list({ limit: Math.min(limit, 200) });
@@ -390,7 +423,7 @@ export async function buildLiveBackfillSources(
     },
     listArtifacts: async (limit) => {
       const list = await artifacts.trpc.artifacts.list.query({
-        limit: Math.min(limit, 200),
+        limit: Math.min(limit, 500),
       });
       return list.map((art) => {
         const publisher =

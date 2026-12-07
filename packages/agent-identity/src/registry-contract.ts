@@ -250,10 +250,22 @@ export const ListAgentsInputSchema = z.strictObject({
 });
 export type ListAgentsInput = z.input<typeof ListAgentsInputSchema>;
 
+export const AgentLinkCountsSchema = z.object({
+  issues: z.number().int().nonnegative(),
+  incidents: z.number().int().nonnegative(),
+  prs: z.number().int().nonnegative(),
+  deliveries: z.number().int().nonnegative(),
+  artifacts: z.number().int().nonnegative(),
+  traces: z.number().int().nonnegative(),
+  plans: z.number().int().nonnegative(),
+});
+export type AgentLinkCounts = z.infer<typeof AgentLinkCountsSchema>;
+
 export const ListAgentsOutputSchema = z.object({
   items: z.array(AgentRecordSchema),
   nextCursor: z.string().nullable(),
   total: z.number().int().nonnegative(),
+  countsByKey: z.record(z.string(), AgentLinkCountsSchema).default({}),
 });
 export type ListAgentsOutput = z.infer<typeof ListAgentsOutputSchema>;
 

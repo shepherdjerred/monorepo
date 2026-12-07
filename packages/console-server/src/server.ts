@@ -44,6 +44,8 @@ export type ConsoleServerOptions<TRouter extends AnyTRPCRouter> = {
   readonly port: number;
   /** @default "0.0.0.0" */
   readonly hostname?: string;
+  /** Seconds before Bun closes an idle HTTP connection (0..255). @default 60 */
+  readonly idleTimeout?: number;
   /**
    * The app's own routes. They run after health, metrics, tRPC and the client
    * build's files, and before the SPA fallback.
@@ -293,7 +295,7 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
       hostname: options.hostname ?? "0.0.0.0",
       port: options.port,
       // Above the tRPC SSE ping, so a quiet live feed is not cut.
-      idleTimeout: 60,
+      idleTimeout: options.idleTimeout ?? 60,
       fetch: async (request, bunServer) =>
         app.fetch(request, {
           peerAddress: bunServer.requestIP(request)?.address ?? null,

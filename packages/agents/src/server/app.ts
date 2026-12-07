@@ -148,6 +148,7 @@ export function createAgentsServer(
   return createConsoleServer({
     name: "agents",
     port: options.port ?? 7460,
+    idleTimeout: 255,
     ...(options.hostname === undefined ? {} : { hostname: options.hostname }),
     identity: schemes,
     metrics: { registry },

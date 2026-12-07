@@ -23,6 +23,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   AGENTS_ENDPOINT,
+  DELIVERY_ENDPOINT,
   FEEDS_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
@@ -169,6 +170,11 @@ export function createTemporalOperationsWorkers(
             AGENTS_SCHEDULER_TOKEN: EnvValue.fromSecretValue({
               secret: props.secret,
               key: "AGENTS_SCHEDULER_TOKEN",
+            }),
+            DELIVERY_API_URL: EnvValue.fromValue(DELIVERY_ENDPOINT.url),
+            DELIVERY_READ_TOKEN: EnvValue.fromSecretValue({
+              secret: props.secret,
+              key: "DELIVERY_READ_TOKEN",
             }),
           }
         : {}),

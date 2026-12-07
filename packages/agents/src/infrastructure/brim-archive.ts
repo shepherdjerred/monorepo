@@ -218,8 +218,12 @@ export async function openBrimArchive(options: {
     await writePrivateFile(statusPath, JSON.stringify(next));
     status = next;
     if (report.errors.length > 0) {
+      const detail = report.errors
+        .map((entry) => `${entry.machineId}: ${entry.message}`)
+        .join("; ")
+        .slice(0, 500);
       throw new Error(
-        `Archive pull failed for ${String(report.errors.length)} devices`,
+        `Archive pull failed for ${String(report.errors.length)} devices: ${detail}`,
       );
     }
     return status;

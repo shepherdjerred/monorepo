@@ -230,8 +230,20 @@ async function pullMachine(
     downloadedBytes: 0,
     rebuiltFiles: 0,
   };
+  let filesSinceCheckpoint = 0;
   for (const entry of wanted) {
+    const beforeSegments = run.downloadedSegments;
     await mirrorFile(run, entry);
+    if (run.downloadedSegments > beforeSegments) {
+      filesSinceCheckpoint += 1;
+      if (filesSinceCheckpoint >= 100) {
+        filesSinceCheckpoint = 0;
+        await writePrivateFile(
+          options.paths.pullState,
+          `${JSON.stringify(pullState, null, 2)}\n`,
+        );
+      }
+    }
   }
   const keep = new Set(
     wanted.map((entry) =>

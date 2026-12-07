@@ -1,41 +1,44 @@
-import type {
-  AgentKey,
-  AgentLink,
-  AgentPlan,
-  AgentProfile,
-  AgentRecord,
-  AgentStatus,
-  AgentWorktree,
-  AgentWorktreeRemovedInput,
-  AgentWorktreeReport,
-  BillingReading,
-  BrimCollectorInfo,
-  DiscoverHit,
-  EndAgentInput,
-  HeartbeatBatchInput,
-  HeartbeatBatchOutput,
-  LinksByRefInput,
-  LinksByRefOutput,
-  ListAgentsInput,
-  ListAgentsOutput,
-  ListPlansInput,
-  ListWorktreesInput,
-  MacBookPublication,
-  MarkWorktreeRemovedOutput,
-  PriorityDelete,
-  PriorityImport,
-  PriorityPut,
-  PriorityState,
-  QuotaHistorySample,
-  QuotaReading,
-  QuotaSnapshot,
-  RegisterAgentExpandedInput,
-  RegisterAgentOutput,
-  ResolveTargetOutput,
-  SweepStaleOutput,
-  UpsertAgentLinksExpandedInput,
-  UpsertAgentLinksOutput,
-  UpsertPlanInput,
+import {
+  AgentHarnessSchema,
+  type AgentEnvelope,
+  type AgentKey,
+  type AgentLink,
+  type AgentLinkCounts,
+  type AgentPlan,
+  type AgentProfile,
+  type AgentRecord,
+  type AgentStatus,
+  type AgentWorktree,
+  type AgentWorktreeRemovedInput,
+  type AgentWorktreeReport,
+  type BillingReading,
+  type BrimCollectorInfo,
+  type DiscoverHit,
+  type EndAgentInput,
+  type HeartbeatBatchInput,
+  type HeartbeatBatchOutput,
+  type LinksByRefInput,
+  type LinksByRefOutput,
+  type ListAgentsInput,
+  type ListAgentsOutput,
+  type ListPlansInput,
+  type ListWorktreesInput,
+  type MacBookPublication,
+  type MarkWorktreeRemovedOutput,
+  type PriorityDelete,
+  type PriorityImport,
+  type PriorityPut,
+  type PriorityState,
+  type QuotaHistorySample,
+  type QuotaReading,
+  type QuotaSnapshot,
+  type RegisterAgentExpandedInput,
+  type RegisterAgentOutput,
+  type ResolveTargetOutput,
+  type SweepStaleOutput,
+  type UpsertAgentLinksExpandedInput,
+  type UpsertAgentLinksOutput,
+  type UpsertPlanInput,
 } from "#shared/contract.ts";
 
 export class AgentNotFoundError extends Error {
@@ -143,6 +146,81 @@ export type AgentsRepository = {
   ping: () => Promise<boolean>;
   close: () => Promise<void>;
 };
+
+export function emptyAgentLinkCounts(): AgentLinkCounts {
+  return {
+    issues: 0,
+    incidents: 0,
+    prs: 0,
+    deliveries: 0,
+    artifacts: 0,
+    traces: 0,
+    plans: 0,
+  };
+}
+
+export function accumulateLinkKindCount(
+  counts: AgentLinkCounts,
+  kind: string,
+  delta: number,
+): void {
+  switch (kind) {
+    case "tracker_issue":
+    case "forum_post": {
+      counts.issues += delta;
+      break;
+    }
+    case "incident":
+    case "alert": {
+      counts.incidents += delta;
+      break;
+    }
+    case "pr": {
+      counts.prs += delta;
+      break;
+    }
+    case "delivery": {
+      counts.deliveries += delta;
+      break;
+    }
+    case "artifact": {
+      counts.artifacts += delta;
+      break;
+    }
+    case "trace": {
+      counts.traces += delta;
+      break;
+    }
+    default: {
+      break;
+    }
+  }
+}
+
+/**
+ * Builds a minimal archived agent envelope when a historical plan is synced
+ * before its owning session was ever registered.
+ */
+export function buildPlanFallbackEnvelope(
+  input: UpsertPlanInput,
+): AgentEnvelope {
+  const colonIdx = input.agentKey.indexOf(":");
+  const prefix =
+    colonIdx === -1 ? input.agentKey : input.agentKey.slice(0, colonIdx);
+  const suffix = colonIdx === -1 ? "" : input.agentKey.slice(colonIdx + 1);
+  const parsedHarness = AgentHarnessSchema.safeParse(prefix);
+  return {
+    key: input.agentKey,
+    kind: "agent",
+    name: prefix.length > 0 ? prefix : input.agentKey,
+    metadata: {
+      ...(parsedHarness.success ? { harness: parsedHarness.data } : {}),
+      ...(suffix.length > 0 ? { sessionId: suffix } : {}),
+      ...(input.machineId === undefined ? {} : { machineId: input.machineId }),
+      plan: input.sourcePath,
+    },
+  };
+}
 
 export function groupLinksByKind(
   links: readonly AgentLink[],

@@ -3,6 +3,7 @@ import {
   AgentRecordSchema,
   type AgentKey,
   type AgentLink,
+  type AgentLinkCounts,
   type AgentPlan,
   type AgentRecord,
   type AgentStatus,
@@ -17,7 +18,11 @@ import {
 } from "#shared/contract.ts";
 import { isLiveAgentStatus } from "#domain/staleness.ts";
 import { parseAgentTarget } from "#domain/target.ts";
-import { sortAgentsByLiveness } from "#infrastructure/repository.ts";
+import {
+  accumulateLinkKindCount,
+  emptyAgentLinkCounts,
+  sortAgentsByLiveness,
+} from "#infrastructure/repository.ts";
 
 export type StoredAgent = {
   id: string;
@@ -142,6 +147,29 @@ function matchesAgentFilter(
   return haystack.includes(queryLower);
 }
 
+function buildInMemoryCountsByKey(
+  state: InMemorySnapshotState,
+  page: readonly StoredAgent[],
+): Record<string, AgentLinkCounts> {
+  const idToKey = new Map<string, string>();
+  const countsByKey: Record<string, AgentLinkCounts> = {};
+  for (const agent of page) {
+    idToKey.set(agent.id, agent.key);
+    countsByKey[agent.key] = emptyAgentLinkCounts();
+  }
+  for (const link of state.links.values()) {
+    const key = idToKey.get(link.agentId);
+    const entry = key === undefined ? undefined : countsByKey[key];
+    if (entry !== undefined) accumulateLinkKindCount(entry, link.kind, 1);
+  }
+  for (const plan of state.plans.values()) {
+    const key = idToKey.get(plan.agentId);
+    const entry = key === undefined ? undefined : countsByKey[key];
+    if (entry !== undefined) entry.plans += 1;
+  }
+  return countsByKey;
+}
+
 export function listInMemoryAgents(
   state: InMemorySnapshotState,
   input: ListAgentsInput,
@@ -169,6 +197,7 @@ export function listInMemoryAgents(
     items: page.map((agent) => toAgentRecord(agent)),
     nextCursor: hasMore && last !== undefined ? last.key : null,
     total,
+    countsByKey: buildInMemoryCountsByKey(state, page),
   };
 }
 

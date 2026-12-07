@@ -53,6 +53,7 @@ import {
 } from "#infrastructure/prisma-queries.ts";
 import {
   AgentNotFoundError,
+  buildPlanFallbackEnvelope,
   groupLinksByKind,
   sortAgentsByLiveness,
   type AgentsRepository,
@@ -366,13 +367,26 @@ export function createPrismaAgentsRepository(
       return rows.map((row) => toWorktree(row, row.agent.key));
     },
 
-    async upsertPlan(input: UpsertPlanInput, _now: Date): Promise<AgentPlan> {
+    async upsertPlan(input: UpsertPlanInput, now: Date): Promise<AgentPlan> {
       return prisma.$transaction(async (tx) => {
-        const agent = await tx.agent.findUnique({
+        let agent = await tx.agent.findUnique({
           where: { key: input.agentKey },
           select: { id: true, key: true, machineId: true },
         });
-        if (agent === null) throw new AgentNotFoundError(input.agentKey);
+        if (agent === null) {
+          const created = await upsertAgentInTx(tx, {
+            envelope: AgentEnvelopeSchema.parse(
+              buildPlanFallbackEnvelope(input),
+            ),
+            status: "ended",
+            observedAt: now,
+          });
+          agent = {
+            id: created.row.id,
+            key: created.row.key,
+            machineId: created.row.machineId,
+          };
+        }
         const where = {
           agentId_sourcePath: {
             agentId: agent.id,
