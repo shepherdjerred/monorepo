@@ -42,34 +42,6 @@ export function grant(secret: string, key: string, env = key): SecretGrant {
 }
 
 /**
- * Every stack under packages/homelab/src/tofu; select.test.ts compares this
- * with the directories on disk, so a new stack cannot go unvalidated.
- * Validation is offline and holds no credential, so operator-only stacks
- * (anthropic-federation, argocd, google) and the LAN-only asuswrt stack are
- * validated like the rest.
- */
-export const VALIDATED_STACKS = [
-  "anthropic",
-  "anthropic-federation",
-  "application-secrets",
-  "argocd",
-  "arr",
-  "asuswrt",
-  "backblaze",
-  "cloudflare",
-  "cloudflare-tokens",
-  "discord",
-  "dockerhub",
-  "dockerhub-tokens",
-  "github",
-  "google",
-  "openai",
-  "posthog",
-  "seaweedfs",
-  "tailscale",
-] as const;
-
-/**
  * Workspaces the validation step installs. A filtered production install
  * gives only these and their production workspace dependencies a
  * node_modules, so this must cover every workspace whose files
@@ -103,7 +75,13 @@ export function tofuValidationSteps(images: CiImages): CiStep[] {
         'plugin_cache="$(mktemp -d "${TMPDIR:-/tmp}/tofu-plugin-cache.XXXXXXXX")"',
         "trap 'rm -rf \"$plugin_cache\"' EXIT",
         `export ${VALIDATION_PLUGIN_CACHE_ENV}="$plugin_cache"`,
-        `for stack in ${VALIDATED_STACKS.join(" ")}; do`,
+        // Discover stacks from the checked-out commit so PRs adding or retiring
+        // an OpenTofu stack validate their own stack set without deadlocking on
+        // the previously deployed woodpecker-config-extension binary.
+        "for tf in packages/homelab/src/tofu/*/main.tf.json; do",
+        '  [ -f "$tf" ] || { echo "No OpenTofu stacks found under packages/homelab/src/tofu" >&2; exit 1; }',
+        '  stack="${tf#packages/homelab/src/tofu/}"',
+        '  stack="${stack%/main.tf.json}"',
         '  bun --no-install packages/homelab/scripts/tofu/tofu-stack.ts "$stack" validate',
         "done",
       ],
