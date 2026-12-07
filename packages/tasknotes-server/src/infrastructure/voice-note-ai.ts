@@ -1,20 +1,18 @@
 import {
+  createAudioTranscription,
   createLlmRuntime,
+  DEFAULT_AUDIO_TRANSCRIPTION_MODEL,
   generateValidatedObject,
+  providerCredentialsFromEnv,
+  requireCredentialsFor,
   type LlmRuntime,
+  type ProviderCredentials,
 } from "@shepherdjerred/llm-runtime";
 import { z } from "zod";
 import { registry } from "../metrics.ts";
 import { Priority } from "../protocol/generated.ts";
 
-const OPENAI_TRANSCRIPTIONS_URL =
-  "https://api.openai.com/v1/audio/transcriptions";
-const DEFAULT_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
 const DEFAULT_ANALYSIS_MODEL = "gpt-5.4-mini";
-
-const OpenAiTranscriptionResponseSchema = z.object({
-  text: z.string(),
-});
 
 const PrioritySchema = z.enum([
   Priority.P1,
@@ -56,10 +54,12 @@ function filenameForMimeType(mimeType: string): string {
   return `voice-note.${ext}`;
 }
 
-function readOpenAiApiKey(override?: string): string | undefined {
-  const raw = override ?? Bun.env["OPENAI_API_KEY"];
-  const trimmed = raw?.trim();
-  return trimmed === undefined || trimmed === "" ? undefined : trimmed;
+function resolveCredentials(override?: string): ProviderCredentials {
+  if (override !== undefined) {
+    const trimmed = override.trim();
+    return trimmed === "" ? {} : { openai: { apiKey: trimmed } };
+  }
+  return providerCredentialsFromEnv();
 }
 
 export type OpenAiAudioTranscriberOptions = {
@@ -77,18 +77,19 @@ export type OpenAiAudioTranscriberOptions = {
 export class OpenAiAudioTranscriber {
   private readonly apiKeyOverride: string | undefined;
   private readonly model: string;
-  private readonly endpointUrl: string;
-  private readonly fetchFn: (
-    input: Parameters<typeof fetch>[0],
-    init?: Parameters<typeof fetch>[1],
-  ) => Promise<Response>;
+  private readonly endpointUrl: string | undefined;
+  private readonly fetchFn:
+    | ((
+        input: Parameters<typeof fetch>[0],
+        init?: Parameters<typeof fetch>[1],
+      ) => Promise<Response>)
+    | undefined;
 
   constructor(options?: OpenAiAudioTranscriberOptions) {
     this.apiKeyOverride = options?.apiKey;
-    this.model = options?.model ?? DEFAULT_TRANSCRIPTION_MODEL;
-    this.endpointUrl = options?.endpointUrl ?? OPENAI_TRANSCRIPTIONS_URL;
-    this.fetchFn =
-      options?.fetchFn ?? ((input, init) => globalThis.fetch(input, init));
+    this.model = options?.model ?? DEFAULT_AUDIO_TRANSCRIPTION_MODEL;
+    this.endpointUrl = options?.endpointUrl;
+    this.fetchFn = options?.fetchFn;
   }
 
   async transcribe(input: {
@@ -96,42 +97,18 @@ export class OpenAiAudioTranscriber {
     audioMimeType: string;
     voiceNoteId: string;
   }): Promise<{ rawTranscript: string }> {
-    const apiKey = readOpenAiApiKey(this.apiKeyOverride);
-    if (apiKey === undefined) {
-      throw new Error(
-        "Voice note transcription failed: OPENAI_API_KEY is not configured",
-      );
-    }
-
-    const formData = new FormData();
-    const file = new File(
-      [input.audioBytes],
-      filenameForMimeType(input.audioMimeType),
-      { type: input.audioMimeType },
-    );
-    formData.append("file", file);
-    formData.append("model", this.model);
-    formData.append("response_format", "json");
-
-    const response = await this.fetchFn(this.endpointUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: formData,
+    const transcribeAudio = createAudioTranscription({
+      credentials: resolveCredentials(this.apiKeyOverride),
+      model: this.model,
+      endpointUrl: this.endpointUrl,
+      fetcher: this.fetchFn,
     });
-
-    if (!response.ok) {
-      const responseText = await response.text();
-      const detail = responseText.trim().slice(0, 400);
-      throw new Error(
-        `OpenAI transcription failed (HTTP ${String(response.status)})${detail === "" ? "" : `: ${detail}`}`,
-      );
-    }
-
-    const json: unknown = await response.json();
-    const parsed = OpenAiTranscriptionResponseSchema.parse(json);
-    const rawTranscript = parsed.text.trim();
+    const { text } = await transcribeAudio({
+      audioBytes: input.audioBytes,
+      audioMimeType: input.audioMimeType,
+      filename: filenameForMimeType(input.audioMimeType),
+    });
+    const rawTranscript = text.trim();
     if (rawTranscript === "") {
       throw new Error("No speech detected in audio recording");
     }
@@ -174,14 +151,10 @@ export class LlmRuntimeVoiceNoteAnalyzer {
     if (this.cachedRuntime !== undefined) {
       return this.cachedRuntime;
     }
-    const apiKey = readOpenAiApiKey(this.apiKeyOverride);
-    if (apiKey === undefined) {
-      throw new Error(
-        "Voice note analysis failed: OPENAI_API_KEY is not configured",
-      );
-    }
+    const credentials = resolveCredentials(this.apiKeyOverride);
+    requireCredentialsFor(this.model, credentials);
     this.cachedRuntime = createLlmRuntime({
-      credentials: { openai: { apiKey } },
+      credentials,
       service: "tasknotes-server",
       appName: "facet",
       metricsRegister: registry,
