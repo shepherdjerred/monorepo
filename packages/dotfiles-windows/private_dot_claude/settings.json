@@ -26,6 +26,7 @@
     }
   },
   "autoUpdatesChannel": "latest",
+  "autoMemoryEnabled": false,
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "theme": "light",

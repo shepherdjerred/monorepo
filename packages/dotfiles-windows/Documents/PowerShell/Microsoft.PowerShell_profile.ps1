@@ -38,6 +38,7 @@ function Invoke-AgentCli {
         EDITOR = $noEditor; VISUAL = $noEditor; GIT_EDITOR = $noEditor
         PAGER = 'cat'; GIT_PAGER = 'cat'
         ASTRO_DEV_BACKGROUND = '0'; ASTRO_PREVIEW_BACKGROUND = '0'
+        CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1'; GROK_MEMORY = '0'
     }
     $flags = @(if ($env:AGENT_SAFE -ne '1') { $Bypass })
     $saved = @{}
@@ -61,7 +62,7 @@ $agentBypass = [ordered]@{
     codex          = @('--dangerously-bypass-approvals-and-sandbox')
     agy            = @('--dangerously-skip-permissions')
     'cursor-agent' = @('--yolo', '--sandbox', 'disabled')
-    grok           = @('--always-approve')
+    grok           = @('--always-approve', '--no-memory')
     kimi           = @('--auto')
     muse           = @('--yolo', '--disable-sandbox')
 }
@@ -76,7 +77,12 @@ foreach ($agent in $agentBypass.Keys) {
         $body = {
             $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop).AppsUseLightTheme
             $theme = if ($light -eq 0) { 'catppuccin-mocha' } else { 'catppuccin-latte' }
-            $extra = @(if ($args -notcontains '--no-daemon') { '--no-daemon' }) + @('-c', "tui.theme=`"$theme`"")
+            $extra = @(if ($args -notcontains '--no-daemon') { '--no-daemon' }) + @(
+                '-c', "tui.theme=`"$theme`"",
+                '-c', 'features.memories=false',
+                '-c', 'memories.generate_memories=false',
+                '-c', 'memories.use_memories=false'
+            )
             Invoke-AgentCli -Name codex -Bypass $bypass -Extra $extra -Arguments $args
         }.GetNewClosure()
     } else {
