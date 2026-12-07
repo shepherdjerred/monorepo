@@ -43,6 +43,8 @@ export const NativeCaptureEventSchema = z.object({
   event: z.string().min(1).max(128),
   distinctId: z.string().min(1).max(256).optional(),
   distinct_id: z.string().min(1).max(256).optional(),
+  anonDistinctId: z.string().min(1).max(256).optional(),
+  anon_distinct_id: z.string().min(1).max(256).optional(),
   sessionId: z.string().min(1).max(128).optional(),
   session_id: z.string().min(1).max(128).optional(),
   insertId: z.string().min(1).max(128).optional(),
@@ -69,18 +71,27 @@ export const NativeCaptureEventSchema = z.object({
   dwellMs: z.number().int().nonnegative().optional(),
   maxScrollPct: z.number().int().min(0).max(100).optional(),
   disableGeoip: z.boolean().optional(),
+  disable_geoip: z.boolean().optional(),
   properties: EventPropertiesSchema.optional(),
   $set: EventPropertiesSchema.optional(),
   $set_once: EventPropertiesSchema.optional(),
 });
 export type NativeCaptureEvent = z.infer<typeof NativeCaptureEventSchema>;
 
+const NativeCaptureEnvelopeBaseSchema = z.object({
+  siteKey: z.string().min(1).max(64).optional(),
+  site_key: z.string().min(1).max(64).optional(),
+  token: z.string().min(1).max(256).optional(),
+  api_key: z.string().min(1).max(256).optional(),
+  sentAt: z.union([z.string(), z.number()]).optional(),
+  sent_at: z.union([z.string(), z.number()]).optional(),
+});
+
 export const NativeCaptureRequestSchema = z.union([
-  z.object({
-    siteKey: z.string().min(1).max(64).optional(),
-    site_key: z.string().min(1).max(64).optional(),
-    token: z.string().min(1).max(256).optional(),
-    api_key: z.string().min(1).max(256).optional(),
+  NativeCaptureEnvelopeBaseSchema.extend({
+    batch: z.array(NativeCaptureEventSchema).min(1).max(MAX_EVENTS_PER_BATCH),
+  }),
+  NativeCaptureEnvelopeBaseSchema.extend({
     events: z.array(NativeCaptureEventSchema).min(1).max(MAX_EVENTS_PER_BATCH),
   }),
   NativeCaptureEventSchema.extend({
