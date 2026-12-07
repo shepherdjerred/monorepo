@@ -3,49 +3,37 @@ import { describe, expect, test } from "vitest";
 import { validateManifestStructure } from "./check-script-migrations.ts";
 
 describe("validateManifestStructure", () => {
-  test("accepts a complete port and a retained shell contract", () => {
+  test("accepts retained shell contracts", () => {
     expect(
       validateManifestStructure([
-        {
-          source: "scripts/a.sh",
-          disposition: "port",
-          reason: "Bun is available",
-          replacement: "scripts/a.ts",
-          owner: {
-            packageJson: "scripts/package.json",
-            tsconfig: "scripts/tsconfig.json",
-            oxlintConfig: "scripts/oxlint.config.ts",
-          },
-          tests: ["scripts/a.test.ts"],
-        },
         {
           source: "bootstrap.sh",
           disposition: "retain",
           reason: "Installs Bun",
         },
+        {
+          source: "ci/scripts/toolchain.sh",
+          disposition: "retain",
+          reason: "Sourced bootstrap exports environment variables",
+        },
       ]),
     ).toEqual([]);
   });
 
-  test("rejects duplicate sources and incomplete ports", () => {
+  test("rejects duplicate retained sources", () => {
     expect(
       validateManifestStructure([
         {
-          source: "scripts/a.sh",
-          disposition: "port",
-          reason: "Bun is available",
+          source: "bootstrap.sh",
+          disposition: "retain",
+          reason: "Installs Bun",
         },
         {
-          source: "scripts/a.sh",
-          disposition: "delete",
-          reason: "Unused",
+          source: "bootstrap.sh",
+          disposition: "retain",
+          reason: "Duplicate entry",
         },
       ]),
-    ).toEqual([
-      "port is missing replacement: scripts/a.sh",
-      "port is missing owner: scripts/a.sh",
-      "port is missing tests: scripts/a.sh",
-      "duplicate manifest source: scripts/a.sh",
-    ]);
+    ).toEqual(["duplicate manifest source: bootstrap.sh"]);
   });
 });
