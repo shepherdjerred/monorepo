@@ -3,12 +3,36 @@ import {
   HallQueueFamilyIdSchema,
   HallRecordIdSchema,
   type DiscordGuildId,
+  type HallQueueFamilyId,
+  type HallRecordId,
 } from "@scout-for-lol/data";
 import type { ScoutHallBaselineInput } from "@scout-for-lol/temporal";
 import { prisma, type Db } from "#src/database/index.ts";
 import { hallBaselineDuration } from "#src/metrics/progression.ts";
 import { calculateHallStandings } from "./history.ts";
-import { hallCellKey, hallRankingsColumns } from "./rankings.ts";
+import {
+  hallCellKey,
+  hallRankingsColumns,
+  type HallStandings,
+  type HallTrackedAccount,
+} from "./rankings.ts";
+
+const BASELINE_PERSIST_TX_OPTIONS = {
+  maxWait: 10_000,
+  timeout: 15_000,
+} as const;
+
+type PreparedHallCell = {
+  readonly id: string;
+  readonly queueFamilyId: HallQueueFamilyId;
+  readonly recordId: HallRecordId;
+};
+
+type PreparedHallBaseline = {
+  readonly runId: string;
+  readonly cells: readonly PreparedHallCell[];
+  readonly accounts: readonly HallTrackedAccount[];
+};
 
 export async function lockHallRecords(
   tx: Pick<Db, "$executeRaw">,
@@ -51,20 +75,18 @@ async function markBaselineFailed(
   ]);
 }
 
-async function calculateAndPersistBaseline(
+async function prepareBaseline(
   tx: Db,
   input: ScoutHallBaselineInput,
   guildId: DiscordGuildId,
-  onProgress: ((rows: number) => void) | undefined,
-): Promise<boolean> {
-  await lockHallRecords(tx, guildId);
+): Promise<PreparedHallBaseline | null> {
   const run = await tx.hallBaselineRun.findUnique({
     where: {
       guildId_revision: { guildId, revision: input.revision },
     },
   });
   if (run === null) throw new Error("Hall baseline run is missing");
-  if (run.baselineState === "ready") return false;
+  if (run.baselineState === "ready") return null;
   await tx.hallBaselineRun.update({
     where: { id: run.id },
     data: {
@@ -81,36 +103,46 @@ async function calculateAndPersistBaseline(
     },
     data: { baselineStatus: "building", errorMessage: null },
   });
-  const cells = await tx.hallRecordCell.findMany({
+  const rawCells = await tx.hallRecordCell.findMany({
     where: {
       guildId,
       baselineRevision: input.revision,
       baselineStatus: "building",
     },
+    select: { id: true, queueFamilyId: true, recordId: true },
   });
   const accounts = await tx.account.findMany({
     where: { serverId: guildId },
     include: { player: true },
+    orderBy: { id: "asc" },
   });
-  const targetCellKeys = new Set(
-    cells.map((cell) =>
-      hallCellKey(
-        HallQueueFamilyIdSchema.parse(cell.queueFamilyId),
-        HallRecordIdSchema.parse(cell.recordId),
-      ),
-    ),
-  );
-  const recordIds = [
-    ...new Set(cells.map((cell) => HallRecordIdSchema.parse(cell.recordId))),
-  ];
-  const values = await calculateHallStandings({
-    accounts,
-    targetCellKeys,
-    recordIds,
-    onProgress,
+  const cells = rawCells.map((cell): PreparedHallCell => ({
+    id: cell.id,
+    queueFamilyId: HallQueueFamilyIdSchema.parse(cell.queueFamilyId),
+    recordId: HallRecordIdSchema.parse(cell.recordId),
+  }));
+  return { runId: run.id, cells, accounts };
+}
+
+async function persistBaseline(
+  tx: Db,
+  options: {
+    readonly input: ScoutHallBaselineInput;
+    readonly guildId: DiscordGuildId;
+    readonly prepared: PreparedHallBaseline;
+    readonly values: ReadonlyMap<string, HallStandings>;
+  },
+): Promise<boolean> {
+  const { input, guildId, prepared, values } = options;
+  await lockHallRecords(tx, guildId);
+  const run = await tx.hallBaselineRun.findUnique({
+    where: { id: prepared.runId },
   });
+  if (run === null) throw new Error("Hall baseline run is missing");
+  if (run.baselineState === "ready") return false;
+
   const completedAt = new Date();
-  for (const cell of cells) {
+  for (const cell of prepared.cells) {
     const standings =
       values.get(hallCellKey(cell.queueFamilyId, cell.recordId)) ?? [];
     const rankings = hallRankingsColumns(standings, input.revision);
@@ -143,10 +175,28 @@ export async function runHallBaseline(
   const startedAt = Date.now();
   const guildId = DiscordGuildIdSchema.parse(input.guildId);
   try {
+    const prepared = await prisma.$transaction(
+      async (tx) => await prepareBaseline(tx, input, guildId),
+    );
+    if (prepared === null) return;
+
+    const targetCellKeys = new Set(
+      prepared.cells.map((cell) =>
+        hallCellKey(cell.queueFamilyId, cell.recordId),
+      ),
+    );
+    const recordIds = [...new Set(prepared.cells.map((cell) => cell.recordId))];
+    const values = await calculateHallStandings({
+      accounts: prepared.accounts,
+      targetCellKeys,
+      recordIds,
+      onProgress,
+    });
+
     const completed = await prisma.$transaction(
       async (tx) =>
-        await calculateAndPersistBaseline(tx, input, guildId, onProgress),
-      { maxWait: 60_000, timeout: 60 * 60 * 1000 },
+        await persistBaseline(tx, { input, guildId, prepared, values }),
+      BASELINE_PERSIST_TX_OPTIONS,
     );
     if (!completed) return;
     hallBaselineDuration.observe(

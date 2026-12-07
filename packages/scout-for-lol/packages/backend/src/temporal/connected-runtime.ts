@@ -182,6 +182,7 @@ type LakeActivities = Pick<
   ScoutTemporalActivities,
   | "runReportLakeJob"
   | "runHallBaseline"
+  | "recomputeChallengeRun"
   | "recomputeChallengeRunPage"
   | "markChallengeRunRecomputeFailure"
   | "probeQueue"

@@ -1,6 +1,7 @@
 import {
   condition,
   continueAsNew,
+  patched,
   setHandler,
   workflowInfo,
 } from "@temporalio/workflow";
@@ -18,6 +19,9 @@ import { duelSeriesChangedSignal } from "#src/signals.ts";
 import { setWorkflowPhase } from "#src/workflow-ui-interceptor.ts";
 import { backgroundActivities, lakeActivities } from "./activity-options.ts";
 
+export const SCOUT_CHALLENGE_DUCKDB_DIRECT_PATCH =
+  "scout-challenge-duckdb-direct-v1";
+
 export async function scoutHallBaselineWorkflow(
   rawInput: ScoutHallBaselineInput,
 ): Promise<ScoutWorkflowStatus> {
@@ -33,6 +37,17 @@ export async function scoutChallengeRunRecomputeWorkflow(
 ): Promise<ScoutWorkflowStatus> {
   let input = ScoutChallengeRunRecomputeInputSchema.parse(rawInput);
   const activities = lakeActivities(input.stage);
+  if (patched(SCOUT_CHALLENGE_DUCKDB_DIRECT_PATCH)) {
+    try {
+      setWorkflowPhase("**Phase:** evaluating challenge run in DuckDB");
+      await activities.recomputeChallengeRun(input);
+    } catch (error) {
+      await activities.markChallengeRunRecomputeFailure(input);
+      throw error;
+    }
+    setWorkflowPhase("**Phase:** challenge recomputation complete");
+    return "completed";
+  }
   for (;;) {
     let page: Awaited<ReturnType<typeof activities.recomputeChallengeRunPage>>;
     try {

@@ -8,6 +8,7 @@ import {
   buildMatchTeamsSource,
   buildMatchesSource,
   buildPrematchSource,
+  GAME_CREATED_MS_SQL,
   listParam,
   scalarParam,
 } from "#src/reports/duckdb/lake.ts";
@@ -153,7 +154,11 @@ function rangePredicate(
   timeColumn: "game_creation_at" | "observed_at",
   range: { start: Date; end: Date },
 ): SqlFragment {
-  return frag(`epoch_ms(${timeColumn}) BETWEEN ? AND ?`, [
+  const timeExpr =
+    timeColumn === "game_creation_at"
+      ? GAME_CREATED_MS_SQL
+      : `epoch_ms(${timeColumn})`;
+  return frag(`${timeExpr} BETWEEN ? AND ?`, [
     scalarParam(range.start.getTime()),
     scalarParam(range.end.getTime()),
   ]);

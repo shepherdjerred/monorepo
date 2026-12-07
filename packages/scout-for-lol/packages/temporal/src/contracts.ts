@@ -374,6 +374,13 @@ export type ScoutChallengeRunRecomputePageResult = z.infer<
   typeof ScoutChallengeRunRecomputePageResultSchema
 >;
 
+export const ScoutChallengeRunRecomputeResultSchema = z.strictObject({
+  evaluatedMatches: z.number().int().nonnegative(),
+});
+export type ScoutChallengeRunRecomputeResult = z.infer<
+  typeof ScoutChallengeRunRecomputeResultSchema
+>;
+
 export const ScoutDuelSeriesInputSchema = z.strictObject({
   stage: ScoutStageSchema,
   seriesId: z.uuid(),

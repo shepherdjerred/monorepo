@@ -22,6 +22,7 @@ import {
   getChallengeRun,
   startChallengeRun,
 } from "#src/progression/challenges/run-store.ts";
+import { resetChallengeTestTables } from "#src/testing/progression/challenge-fixtures.ts";
 import { classicEndOfGameMatch } from "#src/testing/scout-client/end-of-game-fixtures.ts";
 import {
   createTestDatabase,
@@ -189,16 +190,9 @@ async function verifyCompletedRunCannotDisplaceRestart(): Promise<void> {
 }
 
 beforeEach(async () => {
-  await db.challengeActiveRun.deleteMany();
-  await db.challengeRun.deleteMany();
-  await db.challengeDraft.deleteMany();
-  await db.challengeTemplateVersion.deleteMany();
-  await db.challengeTemplate.deleteMany();
-  await db.account.deleteMany();
-  await db.player.deleteMany();
-  await db.user.deleteMany();
-  await db.user.create({
-    data: { discordId: OWNER_ID, discordUsername: "challenge-owner" },
+  await resetChallengeTestTables(db, {
+    discordId: OWNER_ID,
+    discordUsername: "challenge-owner",
   });
 });
 
