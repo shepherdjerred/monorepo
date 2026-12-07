@@ -10,7 +10,7 @@ import analyticsSiteJson from "./analytics-site.json" with { type: "json" };
  */
 export const ANALYTICS_SITE = z
   .strictObject({
-    projectToken: z.string().regex(/^phc_[A-Za-z0-9]+$/u),
+    projectToken: z.string().regex(/^sjw_[A-Za-z0-9]+$/u),
     ingestHost: z.literal("https://t.sjer.red"),
     siteKey: z.literal("streambot"),
     hostname: z.literal("streambot.sjer.red"),

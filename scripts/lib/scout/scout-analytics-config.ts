@@ -4,7 +4,7 @@ const ANALYTICS_REGISTRY_PATH = "config/analytics-sites.json";
 const AnalyticsRegistrySchema = z
   .object({
     provider: z.literal("first-party"),
-    projectToken: z.string().regex(/^phc_[A-Za-z0-9]+$/),
+    projectToken: z.string().regex(/^sjw_[A-Za-z0-9]+$/),
     ingestHost: z.literal("https://t.sjer.red"),
     internalIngestUrl: z.literal(
       "http://analytics-ingest.analytics.svc.cluster.local:7461",

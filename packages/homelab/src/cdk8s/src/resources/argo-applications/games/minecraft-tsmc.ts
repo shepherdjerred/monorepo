@@ -374,8 +374,8 @@ export function createMinecraftTsmcApp(chart: Chart) {
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
       THESTORM_ERRORS_DSN:
         "http://9eff368596be4b3dbc8b0116e92ff2dc@errors-ingest.errors.svc.cluster.local:7371/20",
-      POSTHOG_API_HOST: ANALYTICS_INGEST_ENDPOINT.url,
-      POSTHOG_PROJECT_TOKEN: analytics.projectToken,
+      ANALYTICS_INGEST_URL: ANALYTICS_INGEST_ENDPOINT.url,
+      ANALYTICS_WRITE_TOKEN: analytics.projectToken,
       CFG_PROXY_PROTOCOL: "true",
       // Private forum status uses UDP Query, without the PROXY-only game port.
       ENABLE_QUERY: "true",

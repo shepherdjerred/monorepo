@@ -56,10 +56,10 @@ describe("Scout analytics deployment configuration", () => {
       );
 
       expect(site).toBeDefined();
-      expect(env.get("POSTHOG_PROJECT_TOKEN")).toBe(registry.projectToken);
-      expect(env.get("POSTHOG_API_HOST")).toBe(registry.internalIngestUrl);
-      expect(env.get("POSTHOG_SITE_KEY")).toBe(site?.key);
-      expect(env.get("POSTHOG_SITE_HOSTNAME")).toBe(site?.hostname);
+      expect(env.get("ANALYTICS_WRITE_TOKEN")).toBe(registry.projectToken);
+      expect(env.get("ANALYTICS_INGEST_URL")).toBe(registry.internalIngestUrl);
+      expect(env.get("ANALYTICS_SITE_KEY")).toBe(site?.key);
+      expect(env.get("ANALYTICS_SITE_HOSTNAME")).toBe(site?.hostname);
       // Scout is PostgreSQL-only in every stage: the SQLite fallback is gone.
       expect(env.get("DATABASE_URL")).toBe(
         `postgresql://$(DB_USER):$(DB_PASSWORD)@scout-${stage}-postgresql.scout-${stage}.svc.cluster.local:5432/scout`,

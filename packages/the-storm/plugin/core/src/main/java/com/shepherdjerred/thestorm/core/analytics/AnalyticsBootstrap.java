@@ -5,7 +5,7 @@ import java.net.URI;
 import java.util.Map;
 
 /** Capture credentials and deployment identity; collection behavior belongs to Flags. */
-public record AnalyticsBootstrap(URI host, String projectToken, String stage) {
+public record AnalyticsBootstrap(URI host, String writeToken, String stage) {
   public AnalyticsBootstrap {
     if ((!"https".equals(host.getScheme()) && !"http".equals(host.getScheme()))
         || host.getHost() == null
@@ -15,16 +15,16 @@ public record AnalyticsBootstrap(URI host, String projectToken, String stage) {
         || !"".equals(host.getPath())) {
       throw new IllegalArgumentException("Invalid analytics ingestion host");
     }
-    if (!projectToken.matches("phc_[A-Za-z0-9]+"))
-      throw new IllegalArgumentException("Invalid analytics project token");
+    if (!writeToken.matches("sjw_[A-Za-z0-9]+"))
+      throw new IllegalArgumentException("Invalid analytics write token");
     if (!"prod".equals(stage) && !"beta".equals(stage))
       throw new IllegalArgumentException("Invalid analytics deployment stage");
   }
 
   public static AnalyticsBootstrap fromEnvironment(Map<String, String> environment) {
     return new AnalyticsBootstrap(
-        URI.create(required(environment, "POSTHOG_API_HOST")),
-        required(environment, "POSTHOG_PROJECT_TOKEN"),
+        URI.create(required(environment, "ANALYTICS_INGEST_URL")),
+        required(environment, "ANALYTICS_WRITE_TOKEN"),
         FlagsClient.deploymentStage(required(environment, "FLAGS_DEPLOYMENT")));
   }
 
@@ -37,6 +37,6 @@ public record AnalyticsBootstrap(URI host, String projectToken, String stage) {
 
   @Override
   public String toString() {
-    return "AnalyticsBootstrap[host=" + host + ", projectToken=<redacted>, stage=" + stage + "]";
+    return "AnalyticsBootstrap[host=" + host + ", writeToken=<redacted>, stage=" + stage + "]";
   }
 }

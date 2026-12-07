@@ -12,10 +12,10 @@ final class AnalyticsBootstrapTest {
     assertThat(
             AnalyticsBootstrap.fromEnvironment(
                     Map.of(
-                        "POSTHOG_API_HOST",
+                        "ANALYTICS_INGEST_URL",
                         "http://analytics-ingest.analytics.svc.cluster.local:7461",
-                        "POSTHOG_PROJECT_TOKEN",
-                        "phc_test123",
+                        "ANALYTICS_WRITE_TOKEN",
+                        "sjw_test123",
                         "FLAGS_DEPLOYMENT",
                         "minecraft/tsmc"))
                 .stage())
@@ -23,10 +23,10 @@ final class AnalyticsBootstrapTest {
     assertThat(
             AnalyticsBootstrap.fromEnvironment(
                     Map.of(
-                        "POSTHOG_API_HOST",
+                        "ANALYTICS_INGEST_URL",
                         "http://analytics-ingest.analytics.svc.cluster.local:7461",
-                        "POSTHOG_PROJECT_TOKEN",
-                        "phc_test123",
+                        "ANALYTICS_WRITE_TOKEN",
+                        "sjw_test123",
                         "FLAGS_DEPLOYMENT",
                         "the-storm/prod"))
                 .stage())
@@ -34,10 +34,10 @@ final class AnalyticsBootstrapTest {
     assertThat(
             AnalyticsBootstrap.fromEnvironment(
                     Map.of(
-                        "POSTHOG_API_HOST",
+                        "ANALYTICS_INGEST_URL",
                         "http://analytics-ingest.analytics.svc.cluster.local:7461",
-                        "POSTHOG_PROJECT_TOKEN",
-                        "phc_test123",
+                        "ANALYTICS_WRITE_TOKEN",
+                        "sjw_test123",
                         "FLAGS_DEPLOYMENT",
                         "minecraft/sandbox"))
                 .stage())
@@ -45,10 +45,10 @@ final class AnalyticsBootstrapTest {
     assertThat(
             AnalyticsBootstrap.fromEnvironment(
                     Map.of(
-                        "POSTHOG_API_HOST",
+                        "ANALYTICS_INGEST_URL",
                         "http://analytics-ingest.analytics.svc.cluster.local:7461",
-                        "POSTHOG_PROJECT_TOKEN",
-                        "phc_test123",
+                        "ANALYTICS_WRITE_TOKEN",
+                        "sjw_test123",
                         "FLAGS_DEPLOYMENT",
                         "the-storm/beta"))
                 .stage())
@@ -60,19 +60,19 @@ final class AnalyticsBootstrapTest {
     assertThatThrownBy(() ->
             AnalyticsBootstrap.fromEnvironment(
                 Map.of(
-                    "POSTHOG_API_HOST",
+                    "ANALYTICS_INGEST_URL",
                     "https://posthog.example.com",
-                    "POSTHOG_PROJECT_TOKEN",
-                    "phc_test123")))
+                    "ANALYTICS_WRITE_TOKEN",
+                    "sjw_test123")))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("FLAGS_DEPLOYMENT");
     assertThatThrownBy(() ->
             AnalyticsBootstrap.fromEnvironment(
                 Map.of(
-                    "POSTHOG_API_HOST",
+                    "ANALYTICS_INGEST_URL",
                     "https://posthog.example.com",
-                    "POSTHOG_PROJECT_TOKEN",
-                    "phc_test123",
+                    "ANALYTICS_WRITE_TOKEN",
+                    "sjw_test123",
                     "FLAGS_DEPLOYMENT",
                     "the-storm/staging")))
         .isInstanceOf(IllegalArgumentException.class);

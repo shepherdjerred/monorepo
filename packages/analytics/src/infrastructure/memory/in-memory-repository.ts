@@ -20,11 +20,8 @@ import {
   inMemoryWebsiteBreakdowns,
 } from "./in-memory-overview.ts";
 import { inMemoryPinterestAttribution } from "./in-memory-pinterest.ts";
-import {
-  applyPersonAction,
-  createInMemoryStore,
-  safeTokenEquals,
-} from "./in-memory-store.ts";
+import { presentedWriteTokenAccepted } from "#domain/write-token.ts";
+import { applyPersonAction, createInMemoryStore } from "./in-memory-store.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
 
 export type InMemoryRepositoryOptions = {
@@ -76,17 +73,14 @@ export function createInMemoryAnalyticsRepository(
       ),
 
     validateWriteToken: (siteKey, token) => {
-      if (token.trim().length === 0) return Promise.resolve(false);
       const site = siteKey === null ? undefined : store.sites.get(siteKey);
-      if (site?.enabled === true) {
-        return Promise.resolve(safeTokenEquals(site.writeToken, token));
-      }
-      for (const candidate of store.sites.values()) {
-        if (candidate.enabled && safeTokenEquals(candidate.writeToken, token)) {
-          return Promise.resolve(true);
-        }
-      }
-      return Promise.resolve(false);
+      const stored =
+        site?.enabled === true
+          ? [site.writeToken]
+          : [...store.sites.values()]
+              .filter((candidate) => candidate.enabled)
+              .map((candidate) => candidate.writeToken);
+      return Promise.resolve(presentedWriteTokenAccepted(stored, token));
     },
 
     ingestEvents: (batch, personActions) => {

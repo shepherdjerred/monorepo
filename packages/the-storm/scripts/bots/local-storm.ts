@@ -41,8 +41,8 @@ export async function startLocalStorm(options: LocalStormOptions) {
       // The fake brain's Flags double admits /rwf join and /rwf spectate.
       FLAGS_URL: brainBaseUrl,
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
-      POSTHOG_API_HOST: brainBaseUrl,
-      POSTHOG_PROJECT_TOKEN: "phc_test",
+      ANALYTICS_INGEST_URL: brainBaseUrl,
+      ANALYTICS_WRITE_TOKEN: "sjw_test",
       RWF_RECORDING_SALT: rwfRecordingSalt,
       // The discord module needs a token; this malformed one never logs in.
       DISCORD_BOT_TOKEN: "invalid-storm-fixture-token",

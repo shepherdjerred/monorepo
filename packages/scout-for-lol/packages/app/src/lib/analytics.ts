@@ -26,7 +26,7 @@ const OptionalEnvSchema = z.object({
   VITE_ANALYTICS_CAPTURE_FRICTION: z.string().optional(),
 });
 const RequiredEnvSchema = z.object({
-  VITE_ANALYTICS_PROJECT_TOKEN: z.string().regex(/^phc_[A-Za-z0-9]+$/),
+  VITE_ANALYTICS_PROJECT_TOKEN: z.string().regex(/^sjw_[A-Za-z0-9]+$/),
   VITE_ANALYTICS_INGEST_HOST: z.literal("https://t.sjer.red"),
   VITE_ANALYTICS_SITE_KEY: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   VITE_ANALYTICS_SITE_DOMAIN: z.string().min(1),

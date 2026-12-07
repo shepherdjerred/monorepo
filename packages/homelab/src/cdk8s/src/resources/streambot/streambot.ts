@@ -239,10 +239,10 @@ export function createStreambotDeployment(
             ),
             // In-cluster first-party analytics capture destination for pseudonymous usage events;
             // whether events are sent is the feature flag `streambot-usage-analytics-enabled`.
-            POSTHOG_PROJECT_TOKEN: EnvValue.fromValue(
+            ANALYTICS_WRITE_TOKEN: EnvValue.fromValue(
               analyticsCaptureDestination().projectToken,
             ),
-            POSTHOG_API_HOST: EnvValue.fromValue(
+            ANALYTICS_INGEST_URL: EnvValue.fromValue(
               analyticsCaptureDestination().internalIngestUrl,
             ),
             // Resume state and durable media history live on the persistent volume mounted at /state.

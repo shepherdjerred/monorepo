@@ -91,7 +91,7 @@ export default defineConfig({
             defer: true,
             src: "https://t.sjer.red/t.js",
             "data-site": "ts-mc-docs",
-            "data-token": "phc_uHgQEjvzAfgawsBscWRWKdynJ2bFtpPAECMEwoLWSSXh",
+            "data-token": "sjw_d68613bca4113bc11177ceed459fb035",
             "data-ingest": "https://t.sjer.red",
             "data-allowed-hosts": "docs.ts-mc.net",
           },

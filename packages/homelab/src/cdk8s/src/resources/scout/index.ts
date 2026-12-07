@@ -257,10 +257,10 @@ export function createScoutDeployment(
     TEMPORAL_NAMESPACE: EnvValue.fromValue(stage),
     // Scout owns and reconciles report schedules in its stage namespace.
     TEMPORAL_SCHEDULE_RECONCILIATION: EnvValue.fromValue("auto"),
-    POSTHOG_PROJECT_TOKEN: EnvValue.fromValue(analytics.projectToken),
-    POSTHOG_API_HOST: EnvValue.fromValue(analytics.apiHost),
-    POSTHOG_SITE_KEY: EnvValue.fromValue(analytics.siteKey),
-    POSTHOG_SITE_HOSTNAME: EnvValue.fromValue(analytics.siteHostname),
+    ANALYTICS_WRITE_TOKEN: EnvValue.fromValue(analytics.projectToken),
+    ANALYTICS_INGEST_URL: EnvValue.fromValue(analytics.apiHost),
+    ANALYTICS_SITE_KEY: EnvValue.fromValue(analytics.siteKey),
+    ANALYTICS_SITE_HOSTNAME: EnvValue.fromValue(analytics.siteHostname),
     // Parquet "report lake" queried by the DuckDB report engine. Disposable
     // derived data on the PVC; rebuilt from S3 by the report-lake compaction
     // crons.
