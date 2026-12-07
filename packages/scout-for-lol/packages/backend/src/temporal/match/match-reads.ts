@@ -93,10 +93,12 @@ export async function discoverPostMatchIds(options?: {
    * standing with no run left to close it.
    */
   claimAt?: Date;
+  signal?: AbortSignal;
 }): Promise<ScoutPostMatchScanResult> {
-  const discovery = await discoverPostMatchIntents(
-    options?.claimAt === undefined ? {} : { startedAt: options.claimAt },
-  );
+  const discovery = await discoverPostMatchIntents({
+    ...(options?.claimAt === undefined ? {} : { startedAt: options.claimAt }),
+    ...(options?.signal === undefined ? {} : { signal: options.signal }),
+  });
   if (discovery.outcome === "skipped") {
     return ScoutPostMatchScanResultSchema.parse({ outcome: "skipped" });
   }

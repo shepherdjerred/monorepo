@@ -55,7 +55,9 @@ const basePrisma = new PrismaClient({
       `postgres://scout@127.0.0.1:${Bun.env["SCOUT_PG_PORT"] ?? "5472"}/scout_dev_3000`,
     idleTimeoutMillis: 120_000,
     connectionTimeoutMillis: 10_000,
+    query_timeout: 30_000,
     keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
   }),
 });
 

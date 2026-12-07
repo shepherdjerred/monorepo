@@ -129,4 +129,28 @@ describe("collectNewMatches unavailable history", () => {
     });
     expect(await unavailableCount("true")).toBe(0);
   });
+
+  test("stops iterating and throws when the abort signal fires before a player check", async () => {
+    const controller = new AbortController();
+    const reason = new Error("activity deadline exceeded");
+    matchHistoryApi.getRecentMatchIds.mockImplementationOnce(() => {
+      controller.abort(reason);
+      return Promise.resolve(undefined);
+    });
+
+    await expect(
+      collectNewMatches({
+        playersToCheck: [
+          accountFor(LeaguePuuidSchema.parse(PUUID_A)),
+          accountFor(LeaguePuuidSchema.parse(PUUID_B)),
+        ],
+        currentTime,
+        requiredDarePuuids: new Set(),
+        signal: controller.signal,
+      }),
+    ).rejects.toBe(reason);
+
+    expect(matchHistoryApi.getRecentMatchIds).toHaveBeenCalledTimes(1);
+    expect(captureException).not.toHaveBeenCalled();
+  });
 });

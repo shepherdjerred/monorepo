@@ -1,5 +1,5 @@
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { createS3Client } from "#src/storage/s3-client.ts";
+import { createS3Client, isTransientS3Error } from "#src/storage/s3-client.ts";
 import configuration from "#src/configuration.ts";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
@@ -61,13 +61,15 @@ export async function saveReportRunVisualization(
     return { key, size: body.length };
   } catch (error) {
     logger.error(`[S3ReportRun] Failed to upload visualization ${key}:`, error);
-    Sentry.captureException(error, {
-      tags: {
-        source: "s3-report-run-visualization-upload",
-        reportId: reportId.toString(),
-        runId: runId.toString(),
-      },
-    });
+    if (!isTransientS3Error(error)) {
+      Sentry.captureException(error, {
+        tags: {
+          source: "s3-report-run-visualization-upload",
+          reportId: reportId.toString(),
+          runId: runId.toString(),
+        },
+      });
+    }
     throw error;
   }
 }

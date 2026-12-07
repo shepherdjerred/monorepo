@@ -1,4 +1,47 @@
 import { S3Client, type S3ClientConfig } from "@aws-sdk/client-s3";
+import { z } from "zod";
+
+const TransientS3ErrorNameSchema = z.object({
+  name: z.enum(["TimeoutError", "NetworkingError", "AbortError"]),
+});
+
+const TransientS3ErrorCodeSchema = z.object({
+  code: z.enum([
+    "EAI_AGAIN",
+    "ENOTFOUND",
+    "ECONNREFUSED",
+    "ECONNRESET",
+    "ETIMEDOUT",
+    "EPIPE",
+  ]),
+});
+
+const ErrorWithCauseSchema = z.object({
+  cause: z.unknown(),
+});
+
+/**
+ * Identifies transient S3 / network connectivity and timeout failures that
+ * Temporal activity retries should absorb without paging error tracking on an
+ * individual attempt.
+ */
+export function isTransientS3Error(error: unknown, depth = 0): boolean {
+  if (error === null || error === undefined || depth > 3) {
+    return false;
+  }
+  if (
+    TransientS3ErrorNameSchema.safeParse(error).success ||
+    TransientS3ErrorCodeSchema.safeParse(error).success
+  ) {
+    return true;
+  }
+  const withCause = ErrorWithCauseSchema.safeParse(error);
+  return (
+    withCause.success &&
+    withCause.data.cause !== undefined &&
+    isTransientS3Error(withCause.data.cause, depth + 1)
+  );
+}
 
 /**
  * Creates a configured S3Client for use with S3-compatible storage (like SeaweedFS).

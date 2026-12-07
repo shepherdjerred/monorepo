@@ -18,51 +18,84 @@ import {
 
 const logger = createLogger("postmatch-poll-ownership");
 
-let isPollingInProgress = false;
-let pollingStartTime: number | undefined;
+const POLLING_LOCK_TIMEOUT_MS = 5 * 60 * 1000;
+
+type ActivePollRun = {
+  token: symbol;
+  claimStartedAtMs: number;
+  acquiredAtMs: number;
+};
+
+let activeRun: ActivePollRun | undefined;
 
 export function resetPollingState(): void {
-  isPollingInProgress = false;
-  pollingStartTime = undefined;
+  activeRun = undefined;
 }
 
 /**
- * Take the in-process polling flag, or refuse because a pass already holds it.
+ * Take the in-process polling lock, or refuse because a different pass already
+ * holds it.
  *
- * The five-minute valve is for a pass whose process survived but whose call
- * did not release the flag — a bug, or a kill between the guard and the
- * `finally`. It is deliberately shorter than the durable claim's bound,
- * because it guards one call rather than a durable run.
+ * A retry of the same durable claim (`startedAt` matching `claimStartedAtMs`)
+ * supersedes the prior in-process token instead of skipping, so a Temporal
+ * retry after an attempt timeout re-acquires its own durable claim rather than
+ * stranding `BotState` until the 30-minute staleness bound.
+ *
+ * The five-minute valve is measured against wall-clock acquisition time
+ * (`acquiredAtMs`) for a pass whose process survived but whose call did not
+ * release the lock.
  */
-export function beginPollingRun(startedAt: Date): boolean {
-  if (isPollingInProgress) {
-    const elapsed =
-      pollingStartTime === undefined ? 0 : Date.now() - pollingStartTime;
-    if (elapsed <= 5 * 60 * 1000) {
+export function beginPollingRun(startedAt: Date): symbol | undefined {
+  const nowMs = Date.now();
+  const claimStartedAtMs = startedAt.getTime();
+  if (activeRun !== undefined) {
+    const elapsed = nowMs - activeRun.acquiredAtMs;
+    if (activeRun.claimStartedAtMs === claimStartedAtMs) {
+      logger.warn(
+        `Superseding prior in-process poll attempt for the same claim (${Math.round(elapsed / 1000).toString()}s elapsed)`,
+      );
+    } else if (elapsed <= POLLING_LOCK_TIMEOUT_MS) {
       logger.info(
         `⏸️  Match history polling already in progress (${Math.round(elapsed / 1000).toString()}s elapsed), skipping this run`,
       );
       matchHistoryPollingSkipsTotal.inc({ reason: "concurrent_run" });
-      return false;
+      return undefined;
+    } else {
+      logger.error(
+        `⚠️  Polling lock timeout detected after ${Math.round(elapsed / 1000).toString()}s, force-resetting stale lock`,
+      );
+      matchHistoryPollingSkipsTotal.inc({ reason: "timeout_reset" });
+      Sentry.captureMessage(
+        "Match history polling lock timeout - force reset",
+        {
+          level: "warning",
+          tags: { source: "match-history-polling" },
+          extra: { elapsedMs: elapsed },
+        },
+      );
     }
-    logger.error(
-      `⚠️  Polling lock timeout detected after ${Math.round(elapsed / 1000).toString()}s, force-resetting stale lock`,
-    );
-    matchHistoryPollingSkipsTotal.inc({ reason: "timeout_reset" });
-    Sentry.captureMessage("Match history polling lock timeout - force reset", {
-      level: "warning",
-      tags: { source: "match-history-polling" },
-      extra: { elapsedMs: elapsed },
-    });
   }
-  isPollingInProgress = true;
-  pollingStartTime = startedAt.getTime();
-  return true;
+  const token = Symbol("postmatch-poll-run");
+  activeRun = {
+    token,
+    claimStartedAtMs,
+    acquiredAtMs: nowMs,
+  };
+  return token;
 }
 
-/** Release the in-process flag. The durable claim is released by the close. */
-export function endPollingRun(): void {
-  resetPollingState();
+/**
+ * Release the in-process lock if owned by `token` (or unconditionally when
+ * `token` is omitted). The durable claim is released by the close.
+ */
+export function endPollingRun(token?: symbol): void {
+  if (token === undefined) {
+    resetPollingState();
+    return;
+  }
+  if (activeRun?.token === token) {
+    activeRun = undefined;
+  }
 }
 
 /**

@@ -40,6 +40,10 @@ import { MAX_PLAYERS_PER_RUN } from "@scout-for-lol/data/polling-config.ts";
 
 const logger = createLogger("postmatch-match-history-polling");
 
+function isSignalAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
 async function recoverUnavailableActiveDares(input: {
   activeDares: readonly VoidableDareRow[];
   accounts: readonly MatchPollAccount[];
@@ -66,7 +70,9 @@ async function recoverUnavailableActiveDares(input: {
   return requiredPuuids;
 }
 
-async function collectMatchDiscovery(): Promise<MatchDiscovery> {
+async function collectMatchDiscovery(
+  signal?: AbortSignal,
+): Promise<MatchDiscovery> {
   const currentTime = new Date();
   const [allAccountsWithState, blockedPuuids, activeDares] =
     await prisma.$transaction(
@@ -120,6 +126,7 @@ async function collectMatchDiscovery(): Promise<MatchDiscovery> {
     playersToCheck,
     currentTime,
     requiredDarePuuids,
+    ...(signal === undefined ? {} : { signal }),
   });
   if (!collected.complete) {
     return {
@@ -196,6 +203,7 @@ export async function discoverPostMatchIntents(options?: {
    * stable across its own retries. Defaults to now.
    */
   startedAt?: Date;
+  signal?: AbortSignal;
 }): Promise<
   | { outcome: Extract<PostMatchDiscoveryOutcome, "skipped"> }
   | {
@@ -211,9 +219,21 @@ export async function discoverPostMatchIntents(options?: {
     }
 > {
   const startedAt = options?.startedAt ?? new Date();
-  if (!beginPollingRun(startedAt)) {
+  const signal = options?.signal;
+  const runToken = beginPollingRun(startedAt);
+  if (runToken === undefined) {
     return { outcome: "skipped" };
   }
+  const releaseOnAbort = (): void => {
+    endPollingRun(runToken);
+  };
+  if (isSignalAborted(signal)) {
+    endPollingRun(runToken);
+    throw signal?.reason instanceof Error
+      ? signal.reason
+      : new Error("Post-match match discovery aborted");
+  }
+  signal?.addEventListener("abort", releaseOnAbort, { once: true });
   try {
     const opened = await openPostMatchPoll(startedAt);
     if (opened.outcome === "held") {
@@ -227,7 +247,7 @@ export async function discoverPostMatchIntents(options?: {
     const held = { pollOwner: owner };
     const close = { owner };
     try {
-      const discovery = await collectMatchDiscovery();
+      const discovery = await collectMatchDiscovery(signal);
       if (!discovery.complete) {
         logger.warn(
           "Match discovery evidence is incomplete; maintenance may proceed without advancing ingestion cursors",
@@ -249,11 +269,16 @@ export async function discoverPostMatchIntents(options?: {
     } catch (error) {
       // Closed as failed under this pass's own claim, rather than left
       // standing for a caller that will never reach maintenance, because this
-      // pass is throwing past it.
-      await markPostMatchPollFailed(error, new Date(), close);
+      // pass is throwing past it. When aborted, the attempt was already
+      // abandoned by the activity runtime; a retry may already own the same
+      // durable claim instant, so do not clobber it asynchronously.
+      if (!isSignalAborted(signal)) {
+        await markPostMatchPollFailed(error, new Date(), close);
+      }
       throw error;
     }
   } finally {
-    endPollingRun();
+    signal?.removeEventListener("abort", releaseOnAbort);
+    endPollingRun(runToken);
   }
 }

@@ -146,12 +146,12 @@ async function deferredAbortError(signal: AbortSignal): Promise<never> {
 
 async function awaitCancelled(
   cancelled: Promise<never>,
-  onCancel: () => void,
+  onCancel: (reason?: unknown) => void,
 ): Promise<never> {
   try {
     return await cancelled;
   } catch (error) {
-    onCancel();
+    onCancel(error);
     throw error;
   }
 }
@@ -169,7 +169,7 @@ async function observeAbandonedRejection(
 
 function createCancellationRacers(
   context: Context,
-  onCancel: () => void,
+  onCancel: (reason?: unknown) => void,
 ): { racers: Promise<never>[]; cleanup: () => void } {
   const { cancellationSignal } = context;
   const abortDeferred = Promise.withResolvers<never>();
@@ -181,7 +181,7 @@ function createCancellationRacers(
   };
 
   const onAbort = (): void => {
-    onCancel();
+    onCancel(cancellationErrorFromSignal(cancellationSignal));
     // Defer the signal-derived rejection by two microtasks so `context.cancelled`
     // (carrying Temporal's exact `CancelledFailure`) wins `Promise.race` when
     // both fire in the same turn, while still settling promptly if only
@@ -203,7 +203,7 @@ function createCancellationRacers(
 
 function createDeadlineRacer(
   context: Context,
-  onExpire: () => void,
+  onExpire: (reason?: unknown) => void,
 ): { promise: Promise<never>; clear: () => void } | undefined {
   const startToCloseTimeoutMs = finiteStartToCloseTimeoutMs(
     context.info.startToCloseTimeoutMs,
@@ -214,8 +214,17 @@ function createDeadlineRacer(
   const deferred = Promise.withResolvers<never>();
   void ignoreRejection(deferred.promise);
   const timer = setTimeout(() => {
-    onExpire();
     const { activityType, taskQueue } = activityMeta(context);
+    const failure = ApplicationFailure.retryable(
+      `Temporal activity ${activityType} exceeded startToCloseTimeoutMs (${String(startToCloseTimeoutMs)}ms)`,
+      "ActivityStartToCloseDeadlineExceeded",
+      {
+        activityType,
+        taskQueue,
+        startToCloseTimeoutMs,
+      },
+    );
+    onExpire(failure);
     logger.warn(
       "Temporal activity exceeded startToCloseTimeoutMs; stopping heartbeats and releasing worker slot",
       {
@@ -224,17 +233,7 @@ function createDeadlineRacer(
         startToCloseTimeoutMs,
       },
     );
-    deferred.reject(
-      ApplicationFailure.retryable(
-        `Temporal activity ${activityType} exceeded startToCloseTimeoutMs (${String(startToCloseTimeoutMs)}ms)`,
-        "ActivityStartToCloseDeadlineExceeded",
-        {
-          activityType,
-          taskQueue,
-          startToCloseTimeoutMs,
-        },
-      ),
-    );
+    deferred.reject(failure);
   }, startToCloseTimeoutMs);
   return {
     promise: deferred.promise,
@@ -262,7 +261,10 @@ export type HeartbeatDetailsUpdater = (
  */
 export async function heartbeatWhile<T>(
   details: Record<string, unknown>,
-  action: (updateDetails: HeartbeatDetailsUpdater) => Promise<T>,
+  action: (
+    updateDetails: HeartbeatDetailsUpdater,
+    signal: AbortSignal,
+  ) => Promise<T>,
 ): Promise<T> {
   const context = Context.current();
   const { cancellationSignal } = context;
@@ -278,6 +280,7 @@ export async function heartbeatWhile<T>(
   let racedOut = false;
   let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
   let deadline: { promise: Promise<never>; clear: () => void } | undefined;
+  const attemptAbort = new AbortController();
 
   const stopTimers = (): void => {
     settled = true;
@@ -291,12 +294,15 @@ export async function heartbeatWhile<T>(
     }
   };
 
-  const markAbandonedAndStop = (): void => {
+  const markAbandonedAndStop = (reason?: unknown): void => {
     if (settled) {
       return;
     }
     racedOut = true;
     stopTimers();
+    if (!attemptAbort.signal.aborted) {
+      attemptAbort.abort(reason);
+    }
   };
 
   const updateDetails: HeartbeatDetailsUpdater = (nextDetails) => {
@@ -324,7 +330,7 @@ export async function heartbeatWhile<T>(
   }, heartbeatIntervalMs(context.info.heartbeatTimeoutMs));
 
   try {
-    const actionPromise = action(updateDetails);
+    const actionPromise = action(updateDetails, attemptAbort.signal);
     void observeAbandonedRejection(actionPromise, (error) => {
       if (!racedOut) {
         return;
@@ -346,5 +352,8 @@ export async function heartbeatWhile<T>(
   } finally {
     stopTimers();
     cancellation.cleanup();
+    if (!attemptAbort.signal.aborted) {
+      attemptAbort.abort();
+    }
   }
 }
