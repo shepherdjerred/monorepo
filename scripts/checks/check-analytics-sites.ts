@@ -27,6 +27,7 @@ function assertNoRetiredPostHogMarkers(path: string, source: string): void {
 type StaticTrackerSpec = {
   readonly path: string;
   readonly hostname: string;
+  readonly tokenConfigPath?: string;
   readonly entrypoint?: string;
   readonly wiring?: RegExp;
   readonly requireSpa?: boolean;
@@ -38,6 +39,7 @@ const staticTrackers: readonly StaticTrackerSpec[] = [
   {
     path: "packages/sjer.red/src/layouts/BaseLayout.astro",
     hostname: "sjer.red",
+    tokenConfigPath: "packages/sjer.red/astro.config.ts",
     requireSpa: true,
   },
   {
@@ -210,9 +212,32 @@ for (const tracker of staticTrackers) {
   }
 
   const allowedHosts = [site.hostname, ...(site.aliases ?? [])].join(",");
-  const importsRegistryToken =
+  let importsRegistryToken =
     trackerSource.includes("config/analytics-sites.json") &&
     trackerSource.includes(".projectToken");
+  if (tracker.tokenConfigPath !== undefined) {
+    const tokenConfigSource = await Bun.file(
+      `${root}/${tracker.tokenConfigPath}`,
+    ).text();
+    assertNoRetiredPostHogMarkers(tracker.tokenConfigPath, tokenConfigSource);
+    const configDefinesRegistryToken =
+      tokenConfigSource.includes("config/analytics-sites.json") &&
+      tokenConfigSource.includes(".projectToken") &&
+      tokenConfigSource.includes("PUBLIC_ANALYTICS_PROJECT_TOKEN");
+    if (!configDefinesRegistryToken) {
+      throw new Error(
+        `${tracker.tokenConfigPath} must load .projectToken from config/analytics-sites.json and define PUBLIC_ANALYTICS_PROJECT_TOKEN`,
+      );
+    }
+    if (
+      !trackerSource.includes("import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN")
+    ) {
+      throw new Error(
+        `${tracker.path} must read import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN`,
+      );
+    }
+    importsRegistryToken = true;
+  }
   for (const requiredFragment of [
     trackerScriptUrl,
     ...(importsRegistryToken ? [] : [registry.projectToken]),

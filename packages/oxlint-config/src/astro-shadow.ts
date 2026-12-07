@@ -266,7 +266,10 @@ export default {
 };
 `;
 
-  const outPath = path.join(shadowDir, "oxlint.config.ts");
+  // Use a non-default filename so a parallel native `oxlint .` pass walking
+  // the workspace never auto-discovers this shadow config as a nested
+  // `oxlint.config.ts` (which rejects `options.typeAware` outside the root).
+  const outPath = path.join(shadowDir, "shadow.oxlint.ts");
   writeFileSync(outPath, configSource, "utf8");
   return outPath;
 }
