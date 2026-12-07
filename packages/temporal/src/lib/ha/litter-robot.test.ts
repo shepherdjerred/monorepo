@@ -283,6 +283,19 @@ describe("HA vs Whisker mismatch detection", () => {
     expect(litterValuesMismatch(matchingHaStates(), robot)).toBe(false);
   });
 
+  it("ignores non-sensor entities sharing the _waste_drawer suffix (e.g. button.storage_reset_waste_drawer)", () => {
+    const robot = parseRobot(readyRobot());
+    const statesWithResetButton = [
+      {
+        entity_id: "button.storage_reset_waste_drawer",
+        state: "unknown",
+        attributes: {},
+      },
+      ...matchingHaStates(),
+    ];
+    expect(litterValuesMismatch(statesWithResetButton, robot)).toBe(false);
+  });
+
   it("returns true when any required HA entity is missing", () => {
     const robot = parseRobot(readyRobot());
     expect(litterValuesMismatch(matchingHaStates().slice(0, 2), robot)).toBe(
