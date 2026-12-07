@@ -88,6 +88,12 @@ export const PLAYWRIGHT_PACKAGE_TARGETS = [
     section: "devDependencies",
     dependency: "playwright",
   },
+  // `toolkit audit` spawns scripts/axe-runner.ts with playwright-core.
+  {
+    path: "packages/toolkit/package.json",
+    section: "devDependencies",
+    dependency: "playwright-core",
+  },
 ] as const;
 
 export type CiImagePinState = {

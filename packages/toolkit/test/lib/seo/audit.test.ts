@@ -11,7 +11,7 @@ const VALID_PAGE_HTML = (canonical: string, ogImage: string) => `<!doctype html>
   <meta property="og:title" content="Jerred Shepherd" />
   <meta property="og:description" content="Personal site" />
   <meta property="og:image" content="${ogImage}" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Jerred Shepherd","url":"https://sjer.red/"}</script>
 </head>
 <body>Hello</body>
 </html>`;

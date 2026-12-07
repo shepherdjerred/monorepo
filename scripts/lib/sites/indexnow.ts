@@ -1,6 +1,6 @@
 import path from "node:path";
 
-export const INDEXNOW_KEY = "4f8a2e9c7b1d4a6e8c3f5b2d9a1e7c4f"; // gitleaks:allow — public IndexNow verification key served at /<key>.txt
+export const INDEXNOW_KEY = "cf4850de621ae187da7b7a92a827afd1"; // gitleaks:allow — public IndexNow verification key served at /<key>.txt
 const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_URLS_PER_SUBMISSION = 10_000;

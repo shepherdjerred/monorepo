@@ -46,6 +46,11 @@ const STATIC_COMMAND_CREDENTIALS: Readonly<Record<string, readonly string[]>> =
     cf: ["CF_API_TOKEN"],
     edge: ["CF_API_TOKEN"],
     gsc: ["GSC_SERVICE_ACCOUNT_JSON"],
+    insights: [
+      "GSC_SERVICE_ACCOUNT_JSON",
+      "BING_WEBMASTER_API_KEY",
+      "CF_API_TOKEN",
+    ],
   };
 
 function bingCredentialsFor(

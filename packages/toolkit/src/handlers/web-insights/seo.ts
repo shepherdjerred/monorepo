@@ -5,11 +5,14 @@ const HELP_TEXT = `
 toolkit seo - Zero-credential SEO and sitemap auditor
 
 Subcommands:
-  check <url-or-pkg> [options]    Audit robots.txt, sitemaps, metadata, OG images, and JSON-LD
+  check <url-or-pkg> [options]    Audit robots.txt AI policy, /llms.txt, sitemaps, metadata, OG/JSON-LD, and internal links
 
 Options:
   --route <path>                  Route to audit (default: /; non-root audits that single route)
   --limit <n>                     Maximum sitemap URLs to crawl (default: 100)
+  --max-links <n>                 Maximum internal <a href> links to verify (default: 50)
+  --no-links                      Skip internal broken-link verification
+  --no-ai                         Skip per-bot AI robots.txt policy and /llms.txt checks
   --concurrency <n>               Concurrent HTTP checks (1..32, default: 8)
   --dev                           Use package dev server instead of build + preview
   --strict                        Exit non-zero on warnings as well as errors
@@ -78,6 +81,9 @@ export async function dispatchSeoSubcommand(
     options: {
       route: { type: "string" },
       limit: { type: "string" },
+      "max-links": { type: "string" },
+      "no-links": { type: "boolean", default: false },
+      "no-ai": { type: "boolean", default: false },
       concurrency: { type: "string" },
       dev: { type: "boolean", default: false },
       strict: { type: "boolean", default: false },
@@ -95,6 +101,12 @@ export async function dispatchSeoSubcommand(
   }
 
   const limit = parsePositiveInt(values.limit, "--limit", 100);
+  const maxLinks = parsePositiveInt(
+    values["max-links"],
+    "--max-links",
+    50,
+    500,
+  );
   const concurrency = parsePositiveInt(
     values.concurrency,
     "--concurrency",
@@ -108,6 +120,9 @@ export async function dispatchSeoSubcommand(
       route: values.route,
       limit,
       concurrency,
+      maxLinks,
+      checkLinks: !values["no-links"],
+      checkAi: !values["no-ai"],
       dev: values.dev,
       strict: values.strict,
       json: values.json,

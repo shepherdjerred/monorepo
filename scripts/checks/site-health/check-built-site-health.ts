@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import {
   validateBuiltSitemap,
@@ -8,6 +9,7 @@ import {
 } from "./check-built-site-health-xml.ts";
 import { parseHtmlHead, type ParsedHtmlHead } from "./parse-html-head.ts";
 import {
+  SITE_HEALTH_POLICY,
   getSiteHealthPolicy,
   type PublicStaticSitePolicy,
 } from "./site-health-policy.ts";
@@ -408,9 +410,75 @@ export async function assertBuiltSiteHealth(
   }
 }
 
+async function runByPackageDir(
+  pkgDir: string,
+  jsonOutput: boolean,
+): Promise<void> {
+  const normalizedPkgDir = pkgDir.replace(/\/+$/u, "");
+  const entry = SITE_HEALTH_POLICY.find(
+    (item) =>
+      item.kind === "public-static" &&
+      item.packageDir === normalizedPkgDir &&
+      item.validateDist,
+  );
+  if (entry?.kind !== "public-static") {
+    const out = jsonOutput
+      ? JSON.stringify({
+          applicable: false,
+          hostname: null,
+          distDir: null,
+          passed: true,
+          errors: [],
+        })
+      : `built-site-health: not applicable for ${normalizedPkgDir} (no validateDist policy)`;
+    console.log(out);
+    return;
+  }
+
+  const root = fileURLToPath(new URL("../../..", import.meta.url));
+  const resolvedDist = path.resolve(root, entry.distDir);
+  const errors = await validateBuiltSiteHealth(entry.hostname, resolvedDist);
+  const passed = errors.length === 0;
+  if (jsonOutput) {
+    console.log(
+      JSON.stringify({
+        applicable: true,
+        hostname: entry.hostname,
+        distDir: entry.distDir,
+        passed,
+        errors,
+      }),
+    );
+    if (!passed) {
+      process.exit(1);
+    }
+    return;
+  }
+  if (!passed) {
+    await assertBuiltSiteHealth(entry.hostname, resolvedDist);
+  }
+  console.log(
+    `✓ built-site-health: ${entry.hostname} (${resolvedDist}) passed`,
+  );
+}
+
 async function main(): Promise<void> {
-  const hostname = Bun.argv[2];
-  const distDir = Bun.argv[3];
+  const args = Bun.argv.slice(2);
+  const pkgFlagIdx = args.indexOf("--package-dir");
+  if (pkgFlagIdx !== -1) {
+    const pkgDir = args[pkgFlagIdx + 1];
+    if (pkgDir === undefined || pkgDir.length === 0) {
+      console.error(
+        "Usage: bun scripts/checks/site-health/check-built-site-health.ts --package-dir <relDir> [--json]",
+      );
+      process.exit(1);
+    }
+    await runByPackageDir(pkgDir, args.includes("--json"));
+    return;
+  }
+
+  const hostname = args[0];
+  const distDir = args[1];
   if (hostname === undefined || distDir === undefined) {
     console.error(
       "Usage: bun scripts/checks/site-health/check-built-site-health.ts <hostname> <distDir>",

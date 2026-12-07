@@ -23,6 +23,9 @@ export type SeoCheckCommandOptions = {
   route?: string | undefined;
   limit: number;
   concurrency: number;
+  maxLinks: number;
+  checkLinks: boolean;
+  checkAi: boolean;
   dev: boolean;
   strict: boolean;
   json: boolean;
@@ -33,11 +36,21 @@ function isHttpUrl(value: string): boolean {
 }
 
 function formatSeoAuditReport(result: SeoAuditResult): string {
+  const aiSearchBlocked = result.robots.aiPolicy.aiSearchBlocked;
+  const aiTrainingBlocked = result.robots.aiPolicy.aiTrainingBlocked;
+  const llmsLine = result.llms.found
+    ? `found (heading: ${result.llms.hasHeading ? "yes" : "no"}, links checked: ${String(result.llms.linksChecked)}, broken: ${String(result.llms.linksBroken)}, llms-full.txt: ${result.llms.fullFound ? "found" : "none"})`
+    : `not present (HTTP ${String(result.llms.status ?? "n/a")})`;
+
   const lines: string[] = [
     `SEO Audit: ${result.targetUrl}`,
     `  Pages audited: ${String(result.urlsAudited)} (discovered from sitemaps: ${String(result.urlsDiscovered)})`,
     `  Sitemaps checked: ${String(result.sitemapsChecked.length)}`,
+    `  AI robots policy: search blocked=${result.robots.aiPolicy.searchBlocked.join(",") || "none"}, ai-search blocked=${aiSearchBlocked.join(",") || "none"}, ai-training blocked=${aiTrainingBlocked.join(",") || "none"}`,
+    `  /llms.txt: ${llmsLine}`,
     `  OG images checked: ${String(result.ogImagesChecked)} (broken: ${String(result.ogImagesBroken)})`,
+    `  JSON-LD images checked: ${String(result.jsonLdImagesChecked)} (broken: ${String(result.jsonLdImagesBroken)})`,
+    `  Internal links checked: ${String(result.internalLinksChecked)} (broken: ${String(result.internalLinksBroken)}, redirect chains: ${String(result.internalLinkRedirectChains)})`,
     `  Issues: ${String(result.summary.errors)} error(s), ${String(result.summary.warnings)} warning(s)`,
   ];
 
@@ -105,6 +118,9 @@ export async function seoCheckCommand(
       targetUrl,
       limit: options.limit,
       concurrency: options.concurrency,
+      maxLinks: options.maxLinks,
+      checkLinks: options.checkLinks,
+      checkAi: options.checkAi,
       singlePage,
       rewriteSitemapOriginTo,
       fetchImpl: deps.fetchImpl,

@@ -395,6 +395,17 @@ describe("credential resolver backends", () => {
   });
 });
 
+describe("web insights command credentials", () => {
+  test("maps insights and audit commands to their expected credentials", () => {
+    expect(requiredCredentialsFor("audit", undefined, {})).toEqual([]);
+    expect(requiredCredentialsFor("insights", "report", {})).toEqual([
+      "GSC_SERVICE_ACCOUNT_JSON",
+      "BING_WEBMASTER_API_KEY",
+      "CF_API_TOKEN",
+    ]);
+  });
+});
+
 /**
  * A `security`/`launchctl` stub where every item lookup fails, the keychain
  * search list is `keychain`, and the launchd session is `session`.
