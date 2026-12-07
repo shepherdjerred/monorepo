@@ -8,6 +8,7 @@ import {
   costForDecisionUsage,
   costForTextUsage,
   costForTextUsageByTurn,
+  costForTextUsageInCatalog,
   getModel,
   getNativeRoute,
   getPerTokenPricing,
@@ -17,6 +18,7 @@ import {
   modelsByProvider,
   nativeRouteEndpoints,
   requireNativeRoute,
+  resolvePricing,
 } from "#src/index.ts";
 
 describe("catalog integrity", () => {
@@ -585,18 +587,20 @@ describe("GPT-6 tier prices", () => {
   });
 });
 
-describe("Gemini 4 Carbon", () => {
-  test("prices at Google's introductory $2/$10, $0.10 cache read per 1M", () => {
+describe("Gemini 4 family", () => {
+  test("gemini-4-carbon prices introductory through 2026-11-30 and standard from 2026-12-01", () => {
     expect(getModel("gemini-4-carbon")).toMatchObject({
       provider: "google",
       routes: {
         native: { provider: "google", modelId: "gemini-4-carbon" },
       },
     });
+    // 1ms before Dec 1 boundary: introductory $2/$10/$0.10.
     expect(
       costForTextUsage("gemini-4-carbon", {
         inputTokens: 1_000_000,
         outputTokens: 1_000_000,
+        at: "2026-11-30T23:59:59.999Z",
       }),
     ).toBeCloseTo(12, 6);
     expect(
@@ -604,8 +608,210 @@ describe("Gemini 4 Carbon", () => {
         inputTokens: 0,
         outputTokens: 0,
         cacheReadTokens: 1_000_000,
+        at: "2026-11-30T23:59:59.999Z",
       }),
     ).toBeCloseTo(0.1, 6);
+    // At exact Dec 1 boundary: standard $4/$20/$0.20.
+    expect(
+      costForTextUsage("gemini-4-carbon", {
+        inputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+        at: "2026-12-01T00:00:00Z",
+      }),
+    ).toBeCloseTo(24, 6);
+    expect(
+      costForTextUsage("gemini-4-carbon", {
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 1_000_000,
+        at: "2026-12-01T00:00:00Z",
+      }),
+    ).toBeCloseTo(0.2, 6);
+  });
+
+  test("gemini-4-neon prices at $3/$15, $0.15 cache read per 1M", () => {
+    expect(getModel("gemini-4-neon")).toMatchObject({
+      provider: "google",
+      routes: {
+        native: { provider: "google", modelId: "gemini-4-neon" },
+      },
+    });
+    expect(
+      costForTextUsage("gemini-4-neon", {
+        inputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+        cacheReadTokens: 1_000_000,
+      }),
+    ).toBeCloseTo(18.15, 6);
+  });
+
+  test("gemini-4-hydrogen prices at $1.50/$7.50/$0.075 and adds $1.875 cache write on 2027-01-12", () => {
+    expect(getModel("gemini-4-hydrogen")).toMatchObject({
+      provider: "google",
+      routes: {
+        native: { provider: "google", modelId: "gemini-4-hydrogen" },
+      },
+    });
+    expect(
+      costForTextUsage("gemini-4-hydrogen", {
+        inputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+        cacheReadTokens: 1_000_000,
+        cacheWriteTokens: 1_000_000,
+        at: "2026-12-07T00:00:00Z",
+      }),
+    ).toBeCloseTo(1.5 + 7.5 + 0.075 + 1.5, 6);
+    expect(
+      costForTextUsage("gemini-4-hydrogen", {
+        inputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+        cacheReadTokens: 1_000_000,
+        cacheWriteTokens: 1_000_000,
+        at: "2027-01-12T00:00:00Z",
+      }),
+    ).toBeCloseTo(1.5 + 7.5 + 0.075 + 1.875, 6);
+  });
+});
+
+describe("date-effective pricingPeriods", () => {
+  test("gpt-5.6-sol models pre-promo, Aug 21–Nov 30 promo, and Dec 1 standard pricing", () => {
+    const usage = {
+      inputTokens: 100_000,
+      cachedInputTokens: 50_000,
+      outputTokens: 100_000,
+    };
+    // Before promo (2026-08-20): $5/$30/$0.50 cached.
+    expect(
+      costForTextUsage("gpt-5.6-sol", {
+        ...usage,
+        at: "2026-08-20T23:59:59Z",
+      }),
+    ).toBeCloseTo((50_000 * 5 + 50_000 * 0.5 + 100_000 * 30) / 1e6, 9);
+    // During promo (2026-08-21 .. 2026-11-30): $4/$20/$0.40 cached.
+    expect(
+      costForTextUsage("gpt-5.6-sol", {
+        ...usage,
+        at: "2026-08-21T00:00:00Z",
+      }),
+    ).toBeCloseTo((50_000 * 4 + 50_000 * 0.4 + 100_000 * 20) / 1e6, 9);
+    expect(
+      costForTextUsage("gpt-5.6-sol", {
+        ...usage,
+        at: "2026-11-30T23:59:59Z",
+      }),
+    ).toBeCloseTo((50_000 * 4 + 50_000 * 0.4 + 100_000 * 20) / 1e6, 9);
+    // After promo (2026-12-01): reverts to $5/$30/$0.50 cached.
+    expect(
+      costForTextUsage("gpt-5.6-sol", {
+        ...usage,
+        at: "2026-12-01T00:00:00Z",
+      }),
+    ).toBeCloseTo((50_000 * 5 + 50_000 * 0.5 + 100_000 * 30) / 1e6, 9);
+  });
+
+  test("gemini-3.7-flash and gemini-3.8-flash step up on 2027-01-01", () => {
+    for (const id of ["gemini-3.7-flash", "gemini-3.8-flash"] as const) {
+      expect(getPricing(id, "2026-12-31T23:59:59Z")).toMatchObject({
+        input: 0.75,
+        output: 3.75,
+        cacheRead: 0.075,
+      });
+      expect(getPricing(id, "2027-01-01T00:00:00Z")).toMatchObject({
+        input: 1.5,
+        output: 7.5,
+        cacheRead: 0.15,
+      });
+    }
+  });
+
+  test("rejects invalid pricing timestamps loudly", () => {
+    expect(() => getPricing("gemini-4-carbon", "not-a-date")).toThrow(
+      RangeError,
+    );
+  });
+
+  test("validates pricingPeriods schema invariants", () => {
+    const base = getModel("gemini-4-neon");
+    if (base === undefined) throw new Error("gemini-4-neon missing");
+    // Unbounded period rejected.
+    expect(() =>
+      ModelEntrySchema.parse({
+        ...base,
+        pricingPeriods: [{ pricing: base.pricing, reason: "no bounds" }],
+      }),
+    ).toThrow(/effectiveFrom\/effectiveUntil/);
+    // Inverted bounds rejected.
+    expect(() =>
+      ModelEntrySchema.parse({
+        ...base,
+        pricingPeriods: [
+          {
+            effectiveFrom: "2026-12-02T00:00:00Z",
+            effectiveUntil: "2026-12-01T00:00:00Z",
+            pricing: base.pricing,
+            reason: "inverted",
+          },
+        ],
+      }),
+    ).toThrow(/earlier/);
+    // Overlapping periods rejected.
+    expect(() =>
+      ModelEntrySchema.parse({
+        ...base,
+        pricingPeriods: [
+          {
+            effectiveUntil: "2026-12-10T00:00:00Z",
+            pricing: base.pricing,
+            reason: "first",
+          },
+          {
+            effectiveFrom: "2026-12-05T00:00:00Z",
+            effectiveUntil: "2026-12-15T00:00:00Z",
+            pricing: base.pricing,
+            reason: "overlap",
+          },
+        ],
+      }),
+    ).toThrow(/overlap/);
+    // Modality mismatch rejected.
+    expect(() =>
+      ModelEntrySchema.parse({
+        ...base,
+        pricingPeriods: [
+          {
+            effectiveUntil: "2026-12-01T00:00:00Z",
+            pricing: {
+              modality: "image",
+              perImage: 0.1,
+              inputPerMillionTokens: 1,
+            },
+            reason: "wrong modality",
+          },
+        ],
+      }),
+    ).toThrow(/modality/);
+    // Custom catalog resolution works via costForTextUsageInCatalog and resolvePricing.
+    const custom = ModelEntrySchema.parse({
+      ...base,
+      pricingPeriods: [
+        {
+          effectiveUntil: "2026-12-01T00:00:00Z",
+          pricing: { modality: "text", input: 1, output: 2 },
+          reason: "intro",
+        },
+      ],
+    });
+    expect(resolvePricing(custom, "2026-11-15T00:00:00Z")).toMatchObject({
+      input: 1,
+      output: 2,
+    });
+    expect(
+      costForTextUsageInCatalog({ [custom.id]: custom }, custom.id, {
+        inputTokens: 1_000_000,
+        outputTokens: 0,
+        at: "2026-11-15T00:00:00Z",
+      }),
+    ).toBeCloseTo(1, 6);
   });
 });
 

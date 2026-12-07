@@ -1064,3 +1064,50 @@ describe("multi-endpoint native routes", () => {
     });
   });
 });
+
+describe("date-effective pricingPeriods reconciliation", () => {
+  test("reconciles and patches the active pricingPeriod at now without clobbering base pricing", () => {
+    const subject = entry({
+      pricing: { modality: "text", input: 4, output: 20 },
+      pricingPeriods: [
+        {
+          effectiveUntil: "2027-01-01T00:00:00Z",
+          pricing: { modality: "text", input: 2, output: 10 },
+          reason: "intro through 2026",
+        },
+      ],
+    });
+    const rawCatalog: Record<string, unknown> = structuredClone({ subject });
+    const parsedCatalog = CatalogSchema.parse(structuredClone(rawCatalog));
+    const parsed = parsedCatalog["subject"];
+    if (parsed === undefined) throw new Error("subject missing");
+
+    // During intro window, upstream drift of $2 -> $2.20 patches only the active period.
+    const during = reconcile(
+      "subject",
+      parsed,
+      devRow({ input: 2.2, output: 10 }),
+      { now: new Date("2026-12-07T00:00:00Z") },
+    );
+    expect(during.applied).toHaveLength(1);
+    expect(during.rejected).toEqual([]);
+    const patched = CatalogSchema.parse(
+      patchRawCatalog(rawCatalog, parsedCatalog),
+    );
+    expect(patched["subject"]?.pricing).toMatchObject({ input: 4, output: 20 });
+    expect(patched["subject"]?.pricingPeriods?.[0]?.pricing).toMatchObject({
+      input: 2.2,
+      output: 10,
+    });
+
+    // After intro window expires, reconcile compares against base pricing ($4/$20).
+    const after = reconcile(
+      "subject",
+      parsed,
+      devRow({ input: 4, output: 20 }),
+      { now: new Date("2027-01-01T00:00:00Z") },
+    );
+    expect(after.applied).toEqual([]);
+    expect(after.rejected).toEqual([]);
+  });
+});

@@ -39,6 +39,9 @@ export function cocoaNow(): number {
 }
 
 export function costLabel(value: UsageTotals): string {
+  if (!value.costComplete && value.costUsd === 0) {
+    return "—";
+  }
   return `${value.costComplete ? "" : "≥ "}${money(value.costUsd)}`;
 }
 

@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
+import { MODELS } from "@shepherdjerred/llm-models";
 import {
   makeHistoryDocument,
   openingPrompt,
@@ -72,19 +73,32 @@ function grokCost(
   usage: Record<string, unknown>,
   model: string,
   counts: UsageCounts,
-  location: GrokLineLocation,
+  context: {
+    readonly occurredAt: string;
+    readonly location: GrokLineLocation;
+  },
 ): UsageCost {
   // costUsdTicks is genuinely optional — a turn with no priced cost data
   // omits it entirely, distinct from a turn that failed to report tokens.
-  const ticks = optionalUsageNumber("Grok", usage, "costUsdTicks", location);
+  const ticks = optionalUsageNumber(
+    "Grok",
+    usage,
+    "costUsdTicks",
+    context.location,
+  );
   if (ticks > 0) {
     return reportedCost(ticks / TICKS_PER_USD);
   }
-  return catalogCost(grokModelCandidates(model), {
-    ...counts,
-    cacheReadTokens: 0,
-    cachedInputTokens: counts.cacheReadTokens,
-  });
+  return catalogCost(
+    grokModelCandidates(model),
+    {
+      ...counts,
+      cacheReadTokens: 0,
+      cachedInputTokens: counts.cacheReadTokens,
+    },
+    MODELS,
+    context.occurredAt,
+  );
 }
 
 function grokUsageCounts(
@@ -153,7 +167,7 @@ function grokUsageEntries(
         occurredAt,
         model,
         counts,
-        grokCost(modelRecord, model, counts, location),
+        grokCost(modelRecord, model, counts, { occurredAt, location }),
       );
     });
   }
@@ -163,7 +177,7 @@ function grokUsageEntries(
       occurredAt,
       defaultModel,
       counts,
-      grokCost(usage, defaultModel, counts, location),
+      grokCost(usage, defaultModel, counts, { occurredAt, location }),
     ),
   ];
 }

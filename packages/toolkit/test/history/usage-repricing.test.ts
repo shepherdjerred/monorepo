@@ -165,7 +165,9 @@ describe("history index catalog repricing", () => {
       },
     );
     expect(
-      repriceStoredUsageEvent("antigravity", "gemini-x", ZERO_USAGE, catalogV2),
+      repriceStoredUsageEvent("antigravity", "gemini-x", ZERO_USAGE, {
+        models: catalogV2,
+      }),
     ).toEqual({ costUsd: null, costComplete: true });
     secondOpen.close();
 
@@ -231,5 +233,87 @@ describe("history index catalog repricing", () => {
     expect(reported?.costReported).toBe(true);
     expect(reported?.costUsd).toBeCloseTo(0.77);
     expect(estimated?.costReported).toBeUndefined();
+  });
+});
+
+describe("date-effective repricing and synthetic filtering", () => {
+  test("reprices stored usage events using occurredAt against date-effective pricingPeriods and normalizes Antigravity placeholders", () => {
+    const counts = {
+      ...ZERO_USAGE,
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+    };
+    // gemini-4-carbon: $2/1M before 2026-12-01, $4/1M from 2026-12-01 onward.
+    expect(
+      repriceStoredUsageEvent("antigravity", "gemini-4-carbon", counts, {
+        models: MODELS,
+        occurredAt: "2026-11-30T23:59:59.000Z",
+      }),
+    ).toEqual({ costUsd: 2, costComplete: true });
+    expect(
+      repriceStoredUsageEvent("antigravity", "gemini-4-carbon", counts, {
+        models: MODELS,
+        occurredAt: "2026-12-01T00:00:00.000Z",
+      }),
+    ).toEqual({ costUsd: 4, costComplete: true });
+    // Stored Antigravity numeric placeholder normalizes to gemini-4-neon ($3/1M).
+    expect(
+      repriceStoredUsageEvent("antigravity", "model_placeholder_m532", counts, {
+        models: MODELS,
+        occurredAt: "2026-12-07T00:00:00.000Z",
+      }),
+    ).toEqual({ costUsd: 3, costComplete: true });
+    // Fingerprint changes when pricingPeriods change.
+    const carbon = MODELS["gemini-4-carbon"];
+    if (carbon === undefined) throw new Error("gemini-4-carbon missing");
+    const withoutPeriods: Catalog = {
+      ...MODELS,
+      "gemini-4-carbon": { ...carbon, pricingPeriods: undefined },
+    };
+    expect(pricingCatalogFingerprint(MODELS)).not.toBe(
+      pricingCatalogFingerprint(withoutPeriods),
+    );
+  });
+
+  test("skips zero-token Claude <synthetic> usage records while keeping real turns", async () => {
+    const claudeProjects = path.join(fixtureRoot, "claude-synthetic", "proj");
+    await mkdir(claudeProjects, { recursive: true });
+    const lines = [
+      JSON.stringify({
+        type: "assistant",
+        timestamp: "2026-12-07T10:00:00.000Z",
+        message: {
+          id: "msg-synth-1",
+          model: "<synthetic>",
+          content: [{ type: "text", text: "Error stub" }],
+          usage: { input_tokens: 0, output_tokens: 0 },
+        },
+      }),
+      JSON.stringify({
+        type: "assistant",
+        timestamp: "2026-12-07T10:01:00.000Z",
+        message: {
+          id: "msg-real-1",
+          model: "claude-opus-5-5",
+          content: [{ type: "text", text: "Real turn" }],
+          usage: { input_tokens: 1000, output_tokens: 100 },
+        },
+      }),
+    ];
+    await Bun.write(
+      path.join(claudeProjects, "session.jsonl"),
+      `${lines.join("\n")}\n`,
+    );
+    const claude = createHistorySources().find(
+      (entry) => entry.name === "claude",
+    );
+    const basePaths = defaultHistoryPaths(fixtureRoot);
+    const scan = await claude?.scan({
+      ...basePaths,
+      claudeProjects: path.join(fixtureRoot, "claude-synthetic"),
+    });
+    expect(scan?.error).toBeNull();
+    expect(scan?.documents[0]?.usageEvents).toHaveLength(1);
+    expect(scan?.documents[0]?.usageEvents[0]?.model).toBe("claude-opus-5-5");
   });
 });

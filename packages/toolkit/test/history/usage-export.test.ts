@@ -296,8 +296,39 @@ describe("usage export ledger", () => {
     const [one, two] = usageEventKeys([event, event]);
     expect(one).not.toBe(two);
   });
+});
 
-  test("rejects a ledger from an unknown schema version", async () => {
+describe("usage export ledger schema upgrades", () => {
+  test("rebuilds and re-seeds cleanly when opening an older schema version", async () => {
+    const { ledgerPath, ledger, index } = await openPair();
+    await index.ingest([
+      result([document("a", [usageEvent("2026-09-01T12:00:00.000Z")])]),
+    ]);
+    ledger.refresh(index, SEED);
+    ledger.refresh(index, LATER);
+    expect(events(ledger.totals())).toBe(0);
+    ledger.close();
+
+    // Simulate an older v1 ledger on disk.
+    const { Database } = await import("bun:sqlite");
+    const database = new Database(ledgerPath);
+    database.run("PRAGMA user_version = 1");
+    database.close();
+
+    const upgraded = await UsageExportLedger.open(ledgerPath);
+    expect(upgraded.seededAt()).toBeNull();
+    const reseeded = upgraded.refresh(index, LATEST);
+    expect(reseeded).toMatchObject({
+      seeded: true,
+      newKeys: 1,
+      countedEvents: 0,
+    });
+    expect(upgraded.totals().models).toEqual([]);
+    upgraded.close();
+    index.close();
+  });
+
+  test("rejects a ledger from a newer unknown schema version", async () => {
     const { ledgerPath, ledger, index } = await openPair();
     ledger.close();
     index.close();

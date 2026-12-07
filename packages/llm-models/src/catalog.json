@@ -280,13 +280,38 @@
     "id": "gpt-5.6-sol",
     "provider": "openai",
     "displayName": "GPT-5.6 Sol",
-    "description": "OpenAI flagship (current). Successor to gpt-5.5.",
+    "description": "OpenAI flagship (current). Successor to gpt-5.5. Standard pricing is $5/$30/$0.50 cached/$6.25 cache write (+2x/1.5x above 272K); OpenAI ran a promotional $4/$20/$0.40/$5 tier from 2026-08-21 through 2026-11-30. Prices from https://developers.openai.com/api/docs/pricing.",
     "pricing": {
       "modality": "text",
-      "input": 4,
-      "cachedInput": 0.4,
-      "output": 20
+      "input": 5,
+      "cachedInput": 0.5,
+      "cacheWrite": 6.25,
+      "output": 30,
+      "longContextSurcharge": {
+        "thresholdInputTokens": 272000,
+        "inputMultiplier": 2,
+        "outputMultiplier": 1.5
+      }
     },
+    "pricingPeriods": [
+      {
+        "effectiveFrom": "2026-08-21T00:00:00Z",
+        "effectiveUntil": "2026-12-01T00:00:00Z",
+        "pricing": {
+          "modality": "text",
+          "input": 4,
+          "cachedInput": 0.4,
+          "cacheWrite": 5,
+          "output": 20,
+          "longContextSurcharge": {
+            "thresholdInputTokens": 272000,
+            "inputMultiplier": 2,
+            "outputMultiplier": 1.5
+          }
+        },
+        "reason": "OpenAI promotional pricing (2026-08-21 through 2026-11-30)"
+      }
+    ],
     "contextWindow": 1050000,
     "capabilities": {
       "inputModalities": ["text", "image"],
@@ -1190,13 +1215,25 @@
     "id": "gemini-3.7-flash",
     "provider": "google",
     "displayName": "Gemini 3.7 Flash",
-    "description": "Fast multimodal text model, standard tier, introductory pricing (in effect through 2026-12-31; steps up to $1.50/$7.50/$0.15 on 2027-01-01). `cacheRead` is Gemini's per-token context-caching reuse rate; cache-creation tokens fall back to the plain input rate since Gemini bills creating a cache at the normal input price, not a separate write rate. Gemini also charges a per-token-per-hour cache *storage* fee this schema has no field for, so any cache-heavy caller's total is a slight underestimate.",
+    "description": "Fast multimodal text model, standard tier ($1.50/$7.50/$0.15 per 1M; introductory pricing $0.75/$3.75/$0.075 through 2026-12-31). `cacheRead` is Gemini's per-token context-caching reuse rate; cache-creation tokens fall back to the plain input rate since Gemini bills creating a cache at the normal input price, not a separate write rate. Gemini also charges a per-token-per-hour cache *storage* fee this schema has no field for, so any cache-heavy caller's total is a slight underestimate.",
     "pricing": {
       "modality": "text",
-      "input": 0.75,
-      "output": 3.75,
-      "cacheRead": 0.075
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.15
     },
+    "pricingPeriods": [
+      {
+        "effectiveUntil": "2027-01-01T00:00:00Z",
+        "pricing": {
+          "modality": "text",
+          "input": 0.75,
+          "output": 3.75,
+          "cacheRead": 0.075
+        },
+        "reason": "Google introductory pricing through 2026-12-31"
+      }
+    ],
     "contextWindow": 1048576,
     "capabilities": {
       "inputModalities": ["text", "image"],
@@ -1222,13 +1259,25 @@
     "id": "gemini-3.8-flash",
     "provider": "google",
     "displayName": "Gemini 3.8 Flash",
-    "description": "Fast multimodal text model, standard tier, introductory pricing (in effect through 2026-12-31; steps up to $1.50/$7.50/$0.15 on 2027-01-01). `cacheRead` is Gemini's per-token context-caching reuse rate; cache-creation tokens fall back to the plain input rate since Gemini bills creating a cache at the normal input price, not a separate write rate. Gemini also charges a per-token-per-hour cache *storage* fee this schema has no field for, so any cache-heavy caller's total is a slight underestimate.",
+    "description": "Fast multimodal text model, standard tier ($1.50/$7.50/$0.15 per 1M; introductory pricing $0.75/$3.75/$0.075 through 2026-12-31). `cacheRead` is Gemini's per-token context-caching reuse rate; cache-creation tokens fall back to the plain input rate since Gemini bills creating a cache at the normal input price, not a separate write rate. Gemini also charges a per-token-per-hour cache *storage* fee this schema has no field for, so any cache-heavy caller's total is a slight underestimate.",
     "pricing": {
       "modality": "text",
-      "input": 0.75,
-      "output": 3.75,
-      "cacheRead": 0.075
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.15
     },
+    "pricingPeriods": [
+      {
+        "effectiveUntil": "2027-01-01T00:00:00Z",
+        "pricing": {
+          "modality": "text",
+          "input": 0.75,
+          "output": 3.75,
+          "cacheRead": 0.075
+        },
+        "reason": "Google introductory pricing through 2026-12-31"
+      }
+    ],
     "contextWindow": 1048576,
     "capabilities": {
       "inputModalities": ["text", "image"],
@@ -1254,13 +1303,25 @@
     "id": "gemini-4-carbon",
     "provider": "google",
     "displayName": "Gemini 4 Carbon",
-    "description": "Google's most capable reasoning model for complex software engineering. Introductory pricing through 2026-11-30 ($2/$10/$0.10 per 1M); steps up to $4/$20/$0.20 on 2026-12-01. `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-carbon.",
+    "description": "Google's most capable reasoning model for complex software engineering. Standard pricing ($4/$20/$0.20 per 1M effective 2026-12-01; introductory $2/$10/$0.10 through 2026-11-30). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-carbon.",
     "pricing": {
       "modality": "text",
-      "input": 2,
-      "output": 10,
-      "cacheRead": 0.1
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2
     },
+    "pricingPeriods": [
+      {
+        "effectiveUntil": "2026-12-01T00:00:00Z",
+        "pricing": {
+          "modality": "text",
+          "input": 2,
+          "output": 10,
+          "cacheRead": 0.1
+        },
+        "reason": "Google introductory pricing through 2026-11-30"
+      }
+    ],
     "contextWindow": 1048576,
     "capabilities": {
       "inputModalities": ["text", "image", "audio", "video"],
@@ -1278,6 +1339,83 @@
       "native": {
         "provider": "google",
         "modelId": "gemini-4-carbon",
+        "endpoint": "language"
+      }
+    }
+  },
+  "gemini-4-neon": {
+    "id": "gemini-4-neon",
+    "provider": "google",
+    "displayName": "Gemini 4 Neon",
+    "description": "Google Gemini 4 Neon reasoning model ($3/$15/$0.15 per 1M tokens). `cacheRead` is Gemini's implicit context-caching reuse rate; cache creation falls back to the plain input rate. Prices from https://aistudio.google.com/docs/pricing#gemini-4-neon.",
+    "pricing": {
+      "modality": "text",
+      "input": 3,
+      "output": 15,
+      "cacheRead": 0.15
+    },
+    "contextWindow": 1048576,
+    "capabilities": {
+      "inputModalities": ["text", "image", "audio", "video"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": true,
+      "supportsTopP": true,
+      "maxTokens": 65536
+    },
+    "status": "current",
+    "routes": {
+      "native": {
+        "provider": "google",
+        "modelId": "gemini-4-neon",
+        "endpoint": "language"
+      }
+    }
+  },
+  "gemini-4-hydrogen": {
+    "id": "gemini-4-hydrogen",
+    "provider": "google",
+    "displayName": "Gemini 4 Hydrogen",
+    "description": "Google Gemini 4 Hydrogen fast reasoning model ($1.50/$7.50/$0.075 per 1M tokens; explicit $1.875 cache write effective 2027-01-12). Prices from https://aistudio.google.com/docs/pricing#gemini-4-hydrogen.",
+    "pricing": {
+      "modality": "text",
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.075,
+      "cacheWrite": 1.875
+    },
+    "pricingPeriods": [
+      {
+        "effectiveUntil": "2027-01-12T00:00:00Z",
+        "pricing": {
+          "modality": "text",
+          "input": 1.5,
+          "output": 7.5,
+          "cacheRead": 0.075
+        },
+        "reason": "Cache creation billed at standard input rate before 2027-01-12"
+      }
+    ],
+    "contextWindow": 1048576,
+    "capabilities": {
+      "inputModalities": ["text", "image", "audio", "video"],
+      "outputModalities": ["text"],
+      "tools": true,
+      "structuredOutputs": true,
+      "webSearch": false,
+      "reasoning": true,
+      "supportsTemperature": true,
+      "supportsTopP": true,
+      "maxTokens": 65536
+    },
+    "status": "current",
+    "routes": {
+      "native": {
+        "provider": "google",
+        "modelId": "gemini-4-hydrogen",
         "endpoint": "language"
       }
     }
