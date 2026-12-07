@@ -271,14 +271,13 @@ test.describe("floating nav", () => {
       await expect(nav.getByRole("button", { name: "More" })).toBeFocused();
       await nav.getByRole("button", { name: "More" }).click();
       await page.getByRole("menuitem", { name: "Inbox" }).click();
-      await expect(page).toHaveURL(/\/$/u);
     } else {
       await nav.getByRole("link", { name: "List view" }).click();
       await expect(page).toHaveURL(/\/b\/concepts\/outline/u);
       await page.goBack();
       await nav.getByRole("link", { name: "Inbox" }).click();
-      await expect(page).toHaveURL(/\/$/u);
     }
+    await expect(page).toHaveURL(/\/$/u);
   });
 
   test(

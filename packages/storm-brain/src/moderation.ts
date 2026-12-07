@@ -12,7 +12,7 @@ import {
   BrainUpstreamError,
   decisionAggregateUsage,
   type BrainDecision,
-} from "./brain.ts";
+} from "./decision.ts";
 import {
   ContentVerdictSchema,
   type ContentVerdict,

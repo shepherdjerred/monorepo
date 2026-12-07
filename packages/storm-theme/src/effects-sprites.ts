@@ -313,15 +313,14 @@ function drawConfetti(color: string, diamond: boolean): HTMLCanvasElement {
   ctx.save();
   ctx.translate(half, half);
 
+  ctx.beginPath();
   if (diamond) {
-    ctx.beginPath();
     ctx.moveTo(0, -18);
     ctx.lineTo(13, 0);
     ctx.lineTo(0, 18);
     ctx.lineTo(-13, 0);
     ctx.closePath();
   } else {
-    ctx.beginPath();
     ctx.roundRect(-16, -9, 32, 18, 4);
   }
 

@@ -199,8 +199,10 @@ export function createTipStore(options: {
     },
     flush: async () => {
       // One writer at a time, so two flushes never race on the same file.
-      while (flushing !== undefined) {
-        await flushing;
+      let pending = flushing;
+      while (pending !== undefined) {
+        await pending;
+        pending = flushing;
       }
       flushing = writeDirty();
       try {

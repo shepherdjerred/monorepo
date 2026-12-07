@@ -8,14 +8,16 @@ import {
   extractSmtpDataFrame,
 } from "./smtp-protocol.ts";
 import {
-  createSmtpSession,
   dispatchSmtpCommand,
   finalizeSmtpDataMessage,
+} from "./smtp-session.ts";
+import {
+  createSmtpSession,
   flushSmtpWrites,
   sendSmtpReply,
   type SmtpServerContext,
   type SmtpSession,
-} from "./smtp-session.ts";
+} from "./smtp-session-state.ts";
 import type { MailStore } from "./store.ts";
 import type { TlsCertificateLoader } from "./tls-loader.ts";
 

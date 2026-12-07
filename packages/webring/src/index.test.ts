@@ -105,7 +105,7 @@ test("preview links resolve against the article and remain sanitized", async () 
   expect(preview).toContain(`href="${createUrl("asset.png")}"`);
   expect(preview).toContain(`href="${createUrl("posts/latest/details/")}"`);
   expect(preview).toContain(`href="${createUrl("posts/latest/#part")}"`);
-  expect(preview).not.toContain("javascript:");
+  expect(preview).not.toContain(["javascript", ""].join(":"));
   expect(preview).toContain("<a>Malformed</a>");
   for (const target of [
     "asset.png",

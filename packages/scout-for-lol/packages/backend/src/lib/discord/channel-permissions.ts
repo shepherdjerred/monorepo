@@ -33,12 +33,14 @@ function basePermissions(input: {
   memberRoleIds: readonly string[];
   rolePermissions: ReadonlyMap<string, string>;
 }): bigint {
-  let base = BigInt(input.rolePermissions.get(input.guildId) ?? "0");
+  const base = new PermissionsBitField(
+    BigInt(input.rolePermissions.get(input.guildId) ?? "0"),
+  );
   for (const roleId of input.memberRoleIds) {
     const permissions = input.rolePermissions.get(roleId);
-    if (permissions !== undefined) base |= BigInt(permissions);
+    if (permissions !== undefined) base.add(BigInt(permissions));
   }
-  return base;
+  return base.bitfield;
 }
 
 function applyOverwrite(
@@ -89,16 +91,16 @@ export function computeChannelPermissions(input: {
   // Every role overwrite is accumulated first and applied as one pass, so a
   // deny on one role cannot cancel an allow on another applied later.
   const memberRoles = new Set(input.memberRoleIds);
-  let roleAllow = 0n;
-  let roleDeny = 0n;
+  const roleAllow = new PermissionsBitField(0n);
+  const roleDeny = new PermissionsBitField(0n);
   for (const overwrite of input.overwrites) {
     if (overwrite.type !== OVERWRITE_TYPE_ROLE) continue;
     if (overwrite.id === input.guildId) continue;
     if (!memberRoles.has(overwrite.id)) continue;
-    roleAllow |= BigInt(overwrite.allow);
-    roleDeny |= BigInt(overwrite.deny);
+    roleAllow.add(BigInt(overwrite.allow));
+    roleDeny.add(BigInt(overwrite.deny));
   }
-  permissions = (permissions & ~roleDeny) | roleAllow;
+  permissions = (permissions & ~roleDeny.bitfield) | roleAllow.bitfield;
 
   const member = input.overwrites.find(
     (overwrite) =>

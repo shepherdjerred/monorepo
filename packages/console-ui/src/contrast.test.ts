@@ -74,26 +74,24 @@ const NON_TEXT_PAIRS: readonly Pair[] = [
 const THEMES: readonly ThemeName[] = ["light", "dark"];
 
 describe("token contrast", () => {
-  for (const theme of THEMES) {
-    describe(theme, () => {
-      test.each(TEXT_PAIRS)(
-        "$foreground on $background meets 4.5:1",
-        ({ foreground, background }) => {
-          expect(
-            contrast(tokens[theme][foreground], tokens[theme][background]),
-          ).toBeGreaterThanOrEqual(4.5);
-        },
-      );
-      test.each(NON_TEXT_PAIRS)(
-        "$foreground against $background meets 3:1",
-        ({ foreground, background }) => {
-          expect(
-            contrast(tokens[theme][foreground], tokens[theme][background]),
-          ).toBeGreaterThanOrEqual(3);
-        },
-      );
-    });
-  }
+  describe.each(THEMES)("%s", (theme) => {
+    test.each(TEXT_PAIRS)(
+      "$foreground on $background meets 4.5:1",
+      ({ foreground, background }) => {
+        expect(
+          contrast(tokens[theme][foreground], tokens[theme][background]),
+        ).toBeGreaterThanOrEqual(4.5);
+      },
+    );
+    test.each(NON_TEXT_PAIRS)(
+      "$foreground against $background meets 3:1",
+      ({ foreground, background }) => {
+        expect(
+          contrast(tokens[theme][foreground], tokens[theme][background]),
+        ).toBeGreaterThanOrEqual(3);
+      },
+    );
+  });
 
   test("the contrast formula matches WCAG's black-on-white maximum", () => {
     expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 5);

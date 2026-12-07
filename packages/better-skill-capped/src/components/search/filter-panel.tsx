@@ -4,7 +4,7 @@ import { KINDS } from "#src/model/content";
 import type { Role } from "#src/model/role";
 import { ROLES, roleDisplayName } from "#src/model/role";
 import type { BookmarkedFilter, WatchedFilter } from "./filters.ts";
-import type { SearchParams } from "#src/routes/search";
+import type { SearchParams } from "#src/search/search-params";
 import type { SearchRunResult } from "#src/search/run-search";
 import { FacetChecklist } from "./facet-checklist.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#components/ui/card";

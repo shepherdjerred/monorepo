@@ -21,15 +21,13 @@ afterEach(async () => {
 });
 
 describe("app catalog [modern/dark]", () => {
-  for (const story of stories) {
-    test(story.id, async () => {
-      const mounted = await mountStory(story.Component, theme);
-      try {
-        await expectStoryAccessible();
-        mounted.verifyNoErrors();
-      } finally {
-        mounted.dispose();
-      }
-    });
-  }
+  test.each(stories)("$id", async (story) => {
+    const mounted = await mountStory(story.Component, theme);
+    try {
+      await expectStoryAccessible();
+      mounted.verifyNoErrors();
+    } finally {
+      mounted.dispose();
+    }
+  });
 });

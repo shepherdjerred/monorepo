@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { isYAMLKey } from "./yaml-comment-filters.js";
 import {
-  isYAMLKey,
   isSimpleYAMLValue,
   isSectionHeader,
   isCodeExample,

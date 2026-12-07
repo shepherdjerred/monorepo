@@ -317,7 +317,8 @@ function watchLobby(match: Match): LobbyWatch {
     }
   });
   sampler = (async () => {
-    while (running && !match.log.has(/The game has begun!/u)) {
+    for (;;) {
+      if (!running || match.log.has(/The game has begun!/u)) break;
       const who = plain(await rcon.command("rwf who"));
       for (const seen of who.matchAll(/(?<name>\w+) ✦ \[(?<kit>[a-z-]+)\]/gu)) {
         const name = seen.groups?.["name"] ?? "";

@@ -6,10 +6,12 @@ import { format } from "oxfmt";
 import { z } from "zod";
 import {
   formatChecklist,
-  loadRegistrationInputs,
-  parseBakeTargets,
   registrationFindings,
 } from "../checks/service-registration.ts";
+import {
+  loadRegistrationInputs,
+  parseBakeTargets,
+} from "../checks/service-registration-inputs.ts";
 import { deviationsFor } from "../checks/check-console-stack.ts";
 import {
   cliWrittenFiles,

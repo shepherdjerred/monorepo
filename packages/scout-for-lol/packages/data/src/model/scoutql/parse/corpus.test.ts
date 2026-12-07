@@ -255,44 +255,42 @@ export const CORPUS: Expectation[] = [
 ];
 
 describe("corpus: every query compiles to the expected plan", () => {
-  for (const expectation of CORPUS) {
-    test(expectation.name, () => {
-      const analysis = analyzeScoutQl(expectation.query);
-      expect(
-        analysis.diagnostics.filter(
-          (diagnostic) => diagnostic.severity === "error",
-        ),
-      ).toEqual([]);
-      const warnings = analysis.diagnostics
-        .filter((diagnostic) => diagnostic.severity !== "error")
-        .map((diagnostic) => diagnostic.code);
-      expect(warnings).toEqual(expectation.warnings ?? []);
+  test.each(CORPUS)("$name", (expectation) => {
+    const analysis = analyzeScoutQl(expectation.query);
+    expect(
+      analysis.diagnostics.filter(
+        (diagnostic) => diagnostic.severity === "error",
+      ),
+    ).toEqual([]);
+    const warnings = analysis.diagnostics
+      .filter((diagnostic) => diagnostic.severity !== "error")
+      .map((diagnostic) => diagnostic.code);
+    expect(warnings).toEqual(expectation.warnings ?? []);
 
-      const plan = compileScoutQl(expectation.query);
-      expect(plan.timeWindow.kind).toBe(expectation.timeWindow);
-      if (expectation.render !== undefined) {
-        expect(plan.render.kind).toBe(expectation.render);
-      }
-      if (expectation.limit !== undefined) {
-        expect(plan.limit).toBe(expectation.limit);
-      }
-      if (expectation.outputs !== undefined) {
-        expect(describeOutputs(plan)).toEqual(expectation.outputs);
-      }
-      if (expectation.groupings !== undefined) {
-        expect(describeGroupings(plan)).toEqual(expectation.groupings);
-      }
-      if (expectation.playerRefs !== undefined) {
-        expect(plan.playerRefs).toEqual(expectation.playerRefs);
-      }
-      if (expectation.competitionId !== undefined) {
-        expect(plan.competitionId).toBe(expectation.competitionId);
-      }
-      if (expectation.hasWhere !== undefined) {
-        expect(plan.where !== undefined).toBe(expectation.hasWhere);
-      }
-    });
-  }
+    const plan = compileScoutQl(expectation.query);
+    expect(plan.timeWindow.kind).toBe(expectation.timeWindow);
+    if (expectation.render !== undefined) {
+      expect(plan.render.kind).toBe(expectation.render);
+    }
+    if (expectation.limit !== undefined) {
+      expect(plan.limit).toBe(expectation.limit);
+    }
+    if (expectation.outputs !== undefined) {
+      expect(describeOutputs(plan)).toEqual(expectation.outputs);
+    }
+    if (expectation.groupings !== undefined) {
+      expect(describeGroupings(plan)).toEqual(expectation.groupings);
+    }
+    if (expectation.playerRefs !== undefined) {
+      expect(plan.playerRefs).toEqual(expectation.playerRefs);
+    }
+    if (expectation.competitionId !== undefined) {
+      expect(plan.competitionId).toBe(expectation.competitionId);
+    }
+    if (expectation.hasWhere !== undefined) {
+      expect(plan.where !== undefined).toBe(expectation.hasWhere);
+    }
+  });
 });
 
 describe("plan details worth pinning exactly", () => {

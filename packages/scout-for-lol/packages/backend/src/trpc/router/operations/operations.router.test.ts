@@ -699,9 +699,7 @@ describe("Duel operations reads", () => {
       outcome: { kind: "delivery-resolved", intentState: "ready" },
     });
   });
-});
 
-describe("operations reads", () => {
   test("the queue view keeps the prematch intents the sweep stopped driving", async () => {
     // The counterpart of the sweep's exclusion. A prematch intent whose match
     // carries an observation announces a game that has already ended, so the

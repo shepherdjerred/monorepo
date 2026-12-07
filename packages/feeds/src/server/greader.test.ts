@@ -201,6 +201,10 @@ function filterReaderEntries(
         return (
           entry.categoryLabel === query.stream.label && feed?.hidden !== true
         );
+      default: {
+        const exhaustive: never = query.stream;
+        throw new Error(`Unhandled stream kind: ${String(exhaustive)}`);
+      }
     }
   });
 }

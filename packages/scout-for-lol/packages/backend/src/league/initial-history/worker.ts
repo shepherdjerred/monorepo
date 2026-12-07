@@ -236,10 +236,6 @@ export async function processRiotPhases(
 ): Promise<void> {
   let job = selected;
   let calls = 0;
-  const countCall = (): void => {
-    calls += 1;
-    riotCallsThisMinute += 1;
-  };
   while (calls < availableCalls) {
     if (job.phase === "queued") {
       let matchIds: RiotMatchId[];
@@ -250,7 +246,8 @@ export async function processRiotPhases(
           priority: "backfill",
         });
       } finally {
-        countCall();
+        calls += 1;
+        riotCallsThisMinute += 1;
       }
       job = await db.initialMatchHistoryImport.update({
         where: { puuid: job.puuid },
@@ -288,7 +285,8 @@ export async function processRiotPhases(
       try {
         job = await ingestOneMatch(db, job, matchIds, now);
       } finally {
-        countCall();
+        calls += 1;
+        riotCallsThisMinute += 1;
       }
       continue;
     }
@@ -302,7 +300,7 @@ export async function processRiotPhases(
           priority: "backfill",
         });
       } finally {
-        countCall();
+        riotCallsThisMinute += 1;
       }
       await upsertCurrentRankSnapshot(db, {
         puuid: LeaguePuuidSchema.parse(job.puuid),

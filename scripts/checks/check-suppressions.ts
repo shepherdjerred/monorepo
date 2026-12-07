@@ -237,7 +237,7 @@ async function main(): Promise<void> {
     if (line.startsWith("@@")) {
       const match = /\+(\d+)/.exec(line);
       if (match?.[1] !== undefined) {
-        currentLineNumber = Number.parseInt(match[1]);
+        currentLineNumber = Number.parseInt(match[1], 10);
       }
       continue;
     }

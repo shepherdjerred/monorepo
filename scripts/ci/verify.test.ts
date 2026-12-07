@@ -80,7 +80,7 @@ describe("affected verification filters", () => {
     ]);
   });
 
-  test("selects root scripts when CI scripts change", async () => {
+  test("selects root scripts when CI shell scripts change", async () => {
     expect(
       await affectedVerifyFilters(
         { CI_CHANGED_BASE: "abc123" },

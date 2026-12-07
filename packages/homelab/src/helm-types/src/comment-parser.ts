@@ -126,12 +126,11 @@ export function parseYAMLComments(yamlContent: string): Map<string, string> {
       }
 
       // Update indent stack
-      const lastIndent = indentStack.at(-1);
-      while (
-        lastIndent &&
-        indentStack.length > 0 &&
-        lastIndent.indent >= indent
-      ) {
+      while (indentStack.length > 0) {
+        const lastIndent = indentStack.at(-1);
+        if (!lastIndent || lastIndent.indent < indent) {
+          break;
+        }
         indentStack.pop();
       }
 

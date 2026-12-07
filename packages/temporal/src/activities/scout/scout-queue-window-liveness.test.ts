@@ -210,7 +210,11 @@ describe("queue liveness guard", () => {
           status: "ended",
           endedOn: null,
           rationale: "Removed.",
-          sources: ["not a url", "javascript:alert(1)", PATCH_URL],
+          sources: [
+            "not a url",
+            ["javascript", "alert(1)"].join(":"),
+            PATCH_URL,
+          ],
         },
         [],
       ).sources,

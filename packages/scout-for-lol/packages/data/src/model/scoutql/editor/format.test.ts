@@ -32,26 +32,26 @@ const MESSY: string[] = [
 ];
 
 describe("formatting preserves meaning", () => {
-  for (const query of [...CORPUS, ...MESSY]) {
-    test(query.slice(0, 56), () => {
-      const formatted = formatScoutQl(query);
-      expect(
-        analyzeScoutQl(formatted).diagnostics.filter(
-          (diagnostic) => diagnostic.severity === "error",
-        ),
-      ).toEqual([]);
-      expect(compileScoutQl(formatted)).toEqual(compileScoutQl(query));
-    });
-  }
+  test.each(
+    [...CORPUS, ...MESSY].map((query) => [query.slice(0, 56), query] as const),
+  )("%s", (_label, query) => {
+    const formatted = formatScoutQl(query);
+    expect(
+      analyzeScoutQl(formatted).diagnostics.filter(
+        (diagnostic) => diagnostic.severity === "error",
+      ),
+    ).toEqual([]);
+    expect(compileScoutQl(formatted)).toEqual(compileScoutQl(query));
+  });
 });
 
 describe("formatting is idempotent", () => {
-  for (const query of [...CORPUS, ...MESSY]) {
-    test(query.slice(0, 56), () => {
-      const once = formatScoutQl(query);
-      expect(formatScoutQl(once)).toBe(once);
-    });
-  }
+  test.each(
+    [...CORPUS, ...MESSY].map((query) => [query.slice(0, 56), query] as const),
+  )("%s", (_label, query) => {
+    const once = formatScoutQl(query);
+    expect(formatScoutQl(once)).toBe(once);
+  });
 });
 
 describe("canonical output", () => {

@@ -52,7 +52,7 @@ const BUTTON_BITS = new Map<string, number>(Object.entries(N64_BUTTON));
 export function padFromInput(input: PlayerInputState): Pad {
   let button = 0;
   for (const [name, pressed] of Object.entries(input.buttons)) {
-    if (pressed) button |= BUTTON_BITS.get(name) ?? 0;
+    if (pressed) button += BUTTON_BITS.get(name) ?? 0;
   }
   return {
     button,

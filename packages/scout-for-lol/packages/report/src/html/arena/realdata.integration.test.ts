@@ -29,8 +29,7 @@ for (const path of RAW_FILE_PATHS) {
     throw new Error("fileName is undefined");
   }
   const fileName: string = fileNameOrUndefined;
-  const testName = `arena real data renders image for ${fileName}`;
-  test(testName, async () => {
+  test(`arena real data renders image for ${fileName}`, async () => {
     const match = (await Bun.file(path).json()) as unknown;
     const svg = await arenaMatchToSvg(ArenaMatchSchema.parse(match));
     const png = await svgToPng(svg);

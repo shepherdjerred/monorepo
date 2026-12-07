@@ -21,6 +21,10 @@ import { stepDeliveryWorkerRollout } from "./worker-rollout.ts";
 
 const timestamp = "2026-11-15T05:09:39.000Z";
 
+function noopPublish(): Promise<void> {
+  return Promise.resolve();
+}
+
 function workerVerifyDetailFixture() {
   return temporal([], []);
 }
@@ -113,16 +117,11 @@ describe("worker-verify failure diagnostics (AI-642)", () => {
         fakeMakeApiClient,
       );
 
-      const failure = await runDeliveryJob(
-        request,
-        () => Promise.resolve(),
-        undefined,
-        {
-          kubernetes,
-          heartbeat: vi.fn(),
-          cancellationSignal: new AbortController().signal,
-        },
-      ).catch((error: unknown) => error);
+      const failure = await runDeliveryJob(request, noopPublish, undefined, {
+        kubernetes,
+        heartbeat: vi.fn(),
+        cancellationSignal: new AbortController().signal,
+      }).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(DeliveryJobFailedError);
       const message = failure instanceof Error ? failure.message : "";
       expect(message).toContain(

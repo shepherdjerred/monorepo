@@ -125,48 +125,47 @@ export function buildClassicMatch(
     .filter((participant) => requireTeam(participant) === "red")
     .map((participant) => toClassicChampion(participant));
 
-  const players = playersInMatch
-    .map((playerConfig) => {
-      const searchingFor = playerConfig.league.leagueAccount.puuid;
-      const participant = findParticipant(
-        searchingFor,
-        matchData.info.participants,
+  const players = playersInMatch.flatMap((playerConfig) => {
+    const searchingFor = playerConfig.league.leagueAccount.puuid;
+    const participant = findParticipant(
+      searchingFor,
+      matchData.info.participants,
+    );
+    if (participant === undefined) {
+      const metadataPuuids = matchData.metadata.participants;
+      const infoPuuids = matchData.info.participants.map(
+        (candidate) => candidate.puuid,
       );
-      if (participant === undefined) {
-        const metadataPuuids = matchData.metadata.participants;
-        const infoPuuids = matchData.info.participants.map(
-          (candidate) => candidate.puuid,
-        );
 
-        logger.warn(
-          "Classic participant mismatch: in metadata but not in info (skipping player)",
-          {
-            searchingFor,
-            playerAlias: playerConfig.alias,
-            matchId: matchData.metadata.matchId,
-            queueId: matchData.info.queueId,
-            inMetadata: metadataPuuids.includes(searchingFor),
-            inInfo: infoPuuids.includes(searchingFor),
-            metadataPuuids,
-            infoPuuids,
-            metadataCount: metadataPuuids.length,
-            infoCount: infoPuuids.length,
-            mismatchedCounts: metadataPuuids.length !== infoPuuids.length,
-            emptyPuuidsInInfo: infoPuuids.filter((puuid) => puuid === "")
-              .length,
-          },
-        );
-        participantMismatchTotal.inc({ queue_type: resolvedQueueType });
-        return;
-      }
-      return {
+      logger.warn(
+        "Classic participant mismatch: in metadata but not in info (skipping player)",
+        {
+          searchingFor,
+          playerAlias: playerConfig.alias,
+          matchId: matchData.metadata.matchId,
+          queueId: matchData.info.queueId,
+          inMetadata: metadataPuuids.includes(searchingFor),
+          inInfo: infoPuuids.includes(searchingFor),
+          metadataPuuids,
+          infoPuuids,
+          metadataCount: metadataPuuids.length,
+          infoCount: infoPuuids.length,
+          mismatchedCounts: metadataPuuids.length !== infoPuuids.length,
+          emptyPuuidsInInfo: infoPuuids.filter((puuid) => puuid === "").length,
+        },
+      );
+      participantMismatchTotal.inc({ queue_type: resolvedQueueType });
+      return [];
+    }
+    return [
+      {
         playerConfig,
         outcome: getOutcome(participant),
         champion: toClassicChampion(participant),
         team: requireTeam(participant),
-      };
-    })
-    .filter((player) => player !== undefined);
+      },
+    ];
+  });
 
   if (players.length === 0) {
     return undefined;

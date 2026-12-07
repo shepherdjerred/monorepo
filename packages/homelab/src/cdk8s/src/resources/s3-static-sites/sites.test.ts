@@ -277,7 +277,7 @@ describe("Storm docs integration", () => {
   });
 });
 
-describe("Scout static sites", () => {
+describe("Scout static site docs probes", () => {
   for (const hostname of ["scout-for-lol.com", "beta.scout-for-lol.com"]) {
     test(`${hostname} probes the docs entrypoint`, () => {
       const site = staticSites.find(

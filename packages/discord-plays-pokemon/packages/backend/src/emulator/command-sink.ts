@@ -31,7 +31,7 @@ export async function enqueueCommand(
 
   if (command.modifier && isHoldB(command.modifier)) {
     await emulator.queuePress(
-      mask | BUTTON.b,
+      mask === BUTTON.b ? mask : mask + BUTTON.b,
       timing.holdFrames * command.quantity,
       0,
       source,

@@ -146,6 +146,10 @@ export function Actors() {
               a.key.localeCompare(b.key)
             );
           }
+          default: {
+            const exhaustive: never = directorySort;
+            return exhaustive;
+          }
         }
       });
   }, [actors.data, query, directorySort]);

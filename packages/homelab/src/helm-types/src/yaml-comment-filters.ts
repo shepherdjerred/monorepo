@@ -1,4 +1,10 @@
-import { isYAMLKey } from "./yaml-comments.js";
+/**
+ * Helper: Check if a line looks like a YAML key (e.g., "key: value" or "key:")
+ * Exported for testing purposes
+ */
+export function isYAMLKey(line: string): boolean {
+  return /^[\w.-]+:\s*(?:\||$)/.test(line);
+}
 
 /**
  * Helper: Check if a line is part of a commented YAML block

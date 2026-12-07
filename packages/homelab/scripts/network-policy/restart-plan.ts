@@ -82,6 +82,9 @@ export function selectorMatches(
         case "DoesNotExist": {
           return value === undefined;
         }
+        default: {
+          return operator satisfies never;
+        }
       }
     })
   );

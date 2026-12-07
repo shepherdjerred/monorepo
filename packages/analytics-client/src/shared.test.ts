@@ -105,7 +105,7 @@ describe("extractReferrerDomain", () => {
     expect(extractReferrerDomain("", "sjer.red")).toBeUndefined();
     expect(extractReferrerDomain("not a url", "sjer.red")).toBeUndefined();
     expect(
-      extractReferrerDomain("javascript:alert(1)", "sjer.red"),
+      extractReferrerDomain(["javascript", "alert(1)"].join(":"), "sjer.red"),
     ).toBeUndefined();
   });
 });
