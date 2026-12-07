@@ -378,8 +378,7 @@ ORDER BY 1, 2;
 | Held work        | `consistent` is `t` on every row.                                                               |
 
 The accepted-pointer check counts only application Deployments, as
-`acceptedPointers` in the
-[claim and release logic](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/delivery-execution.ts)
+[`observesApplication`](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/execution/ownership.ts)
 does. Platform and control-plane Deployments carry a snapshot and move their
 own pointers instead. Neither
 [worker adoption](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/README.md#delivery-execution)
@@ -388,13 +387,15 @@ nor a
 moves an accepted pointer.
 
 A Deployment takes its target lock and its environment's active pointer in the
-same transaction that sets it `running`. A platform operation other than
+same transaction that sets it `running`
+([claim](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/execution/claim.ts)).
+A platform operation other than
 `tofu-plan`, or a control-plane upgrade, also takes the shared
 [platform lock](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/platform/lifecycle.ts)
 then. That lock's ID is always `shared-resources`. After it finishes, a
 Deployment keeps its locks only when `recoveryRequired` holds the work in
 quarantine
-([claim and release logic](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/delivery-execution.ts)).
+([`releaseTerminalOwnership`](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/terminal-ownership.ts)).
 Only a `failed` or `canceled` finish can require recovery
 ([finish validation](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/delivery-records.ts)).
 An active pointer is `consistent` when it names a Deployment of its own
