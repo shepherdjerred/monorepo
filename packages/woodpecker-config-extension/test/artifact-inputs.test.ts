@@ -190,6 +190,12 @@ test("Glitter Boys site archives remain independent of native launcher publishin
   expect(sites.commands.join("\n")).toContain(
     "scripts/release/deploy-site.ts glitter-boys --archive",
   );
+  expect(sites.commands.join("\n")).toContain(
+    "filters+=(--filter '@shepherdjerred/glitter-boys' --filter astro-opengraph-images)",
+  );
+  expect(sites.commands.join("\n")).toContain(
+    "filters+=(--filter glitter --filter '@shepherdjerred/glitter-context')",
+  );
   expect(sites.commands.join("\n")).not.toContain("cargo");
   expect(sites.commands.join("\n")).not.toContain("publish-launcher");
   for (const pipeline of [steps, credentiallessHostedAutomationSteps(IMAGES)]) {

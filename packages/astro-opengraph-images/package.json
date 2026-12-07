@@ -24,6 +24,7 @@
   "scripts": {
     "lint": "oxlint-run src",
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
+    "build:runtime": "bun build src/index.ts src/types.ts src/util.ts src/extract.ts --outdir dist --target node --packages external",
     "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc -w",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
@@ -38,7 +39,7 @@
       "default": "./dist/index.js"
     },
     "./types.js": {
-      "types": "./dist/types.d.ts",
+      "types": "./src/types.ts",
       "default": "./dist/types.js"
     },
     "./util.js": {

@@ -1,6 +1,6 @@
 import React from "react";
 import type { ReactNode } from "react";
-import type { RenderFunctionInput } from "astro-opengraph-images";
+import type { RenderFunctionInput } from "astro-opengraph-images/types.js";
 
 const h = React.createElement;
 
