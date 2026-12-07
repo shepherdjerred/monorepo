@@ -205,8 +205,8 @@ async function run(options: PreviewOptions, runState: Run): Promise<void> {
     env: {
       FLAGS_URL: `http://host.docker.internal:${brain.port.toString()}`,
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
-      POSTHOG_API_HOST: `http://host.docker.internal:${brain.port.toString()}`,
-      POSTHOG_PROJECT_TOKEN: "phc_test",
+      ANALYTICS_INGEST_URL: `http://host.docker.internal:${brain.port.toString()}`,
+      ANALYTICS_WRITE_TOKEN: "sjw_test",
       RWF_RECORDING_SALT: rwfRecordingSalt,
       DISCORD_BOT_TOKEN: "invalid-storm-fixture-token",
       DISCORD_CHANNEL_ID: "1",

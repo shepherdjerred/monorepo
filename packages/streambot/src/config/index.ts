@@ -168,13 +168,13 @@ export function loadConfig(env: EnvLookup = Bun.env): Config {
         "USAGE_ANALYTICS_ENABLED",
         env["USAGE_ANALYTICS_ENABLED"],
       ),
-      posthog:
-        str(env["POSTHOG_PROJECT_TOKEN"]) === undefined &&
-        str(env["POSTHOG_API_HOST"]) === undefined
+      destination:
+        str(env["ANALYTICS_WRITE_TOKEN"]) === undefined &&
+        str(env["ANALYTICS_INGEST_URL"]) === undefined
           ? undefined
           : {
-              projectToken: str(env["POSTHOG_PROJECT_TOKEN"]),
-              apiHost: str(env["POSTHOG_API_HOST"]),
+              projectToken: str(env["ANALYTICS_WRITE_TOKEN"]),
+              apiHost: str(env["ANALYTICS_INGEST_URL"]),
             },
     },
     idleTimeoutSeconds: num(env["IDLE_TIMEOUT_SECONDS"]),

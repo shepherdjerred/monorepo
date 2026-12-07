@@ -45,7 +45,7 @@ export const COREPROTECT_ADDRESSES = [
  *
  * - Cluster DNS.
  * - Flags evaluation (`FLAGS_URL`), for gameplay and rollout flags.
- * - First-party analytics ingest (`POSTHOG_API_HOST`), for game session and activity events.
+ * - First-party analytics ingest (`ANALYTICS_INGEST_URL`), for game session and activity events.
  * - storm-stats ingest (`STORM_STATS_INGEST_URL`), for the stats outbox.
  * - storm-brain (`brainUrl` in the safety and agent configs).
  * - TCP 443 to public addresses: Mojang session and profile services, Xbox

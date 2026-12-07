@@ -1,6 +1,6 @@
-import { timingSafeEqual } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { NormalizedEvent, PersonAction } from "#domain/normalize.ts";
+import { presentedWriteTokenAccepted } from "#domain/write-token.ts";
 import type { PublicSite } from "#shared/contract.ts";
 import type {
   PinterestSyncPayload,
@@ -14,12 +14,6 @@ import type {
 import { DAY_MS } from "#infrastructure/time-helpers.ts";
 
 const PARTITION_NAME_PATTERN = /^events_(\d{4})_(\d{2})$/u;
-
-function safeTokenEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  return bufA.byteLength === bufB.byteLength && timingSafeEqual(bufA, bufB);
-}
 
 async function applyPersonActionTx(
   client: PoolClient,
@@ -113,7 +107,11 @@ export async function prismaSeedSites(
     const res = await pool.query(
       `INSERT INTO "sites" ("site_key", "hostname", "aliases", "write_token", "enabled")
        VALUES ($1, $2, $3::text[], $4, true)
-       ON CONFLICT ("site_key") DO NOTHING`,
+       ON CONFLICT ("site_key") DO UPDATE SET
+         "hostname" = EXCLUDED."hostname",
+         "aliases" = EXCLUDED."aliases",
+         "write_token" = EXCLUDED."write_token",
+         "updated_at" = CURRENT_TIMESTAMP`,
       [entry.siteKey, entry.hostname, [...entry.aliases], entry.writeToken],
     );
     inserted += res.rowCount ?? 0;
@@ -148,7 +146,6 @@ export async function prismaValidateWriteToken(
   siteKey: string | null,
   token: string,
 ): Promise<boolean> {
-  if (token.trim().length === 0) return false;
   const res =
     siteKey === null
       ? await pool.query<{ write_token: string }>(
@@ -158,7 +155,10 @@ export async function prismaValidateWriteToken(
           `SELECT "write_token" FROM "sites" WHERE "enabled" = true AND ("site_key" = $1 OR true)`,
           [siteKey],
         );
-  return res.rows.some((row) => safeTokenEquals(row.write_token, token));
+  return presentedWriteTokenAccepted(
+    res.rows.map((row) => row.write_token),
+    token,
+  );
 }
 
 async function insertEventChunk(

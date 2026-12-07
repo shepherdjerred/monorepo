@@ -10,9 +10,9 @@ describe("usage analytics startup", () => {
       VIDEOS_DIR: "/videos",
     });
     expect(config.analytics.enabled).toBe(true);
-    expect(config.analytics.posthog).toBeUndefined();
+    expect(config.analytics.destination).toBeUndefined();
     expect(() => usageAnalyticsTransport(config.analytics)).toThrow(
-      "Usage analytics is enabled but POSTHOG_PROJECT_TOKEN and POSTHOG_API_HOST are not set",
+      "Usage analytics is enabled but ANALYTICS_WRITE_TOKEN and ANALYTICS_INGEST_URL are not set",
     );
   });
 
@@ -24,7 +24,7 @@ describe("usage analytics startup", () => {
       USAGE_ANALYTICS_ENABLED: "false",
     });
     expect(config.analytics.enabled).toBe(false);
-    expect(config.analytics.posthog).toBeUndefined();
+    expect(config.analytics.destination).toBeUndefined();
     expect(() => usageAnalyticsTransport(config.analytics)).not.toThrow();
   });
 });

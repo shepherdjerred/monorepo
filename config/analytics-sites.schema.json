@@ -13,7 +13,7 @@
     "provider": { "const": "first-party" },
     "projectToken": {
       "type": "string",
-      "pattern": "^phc_[A-Za-z0-9]+$"
+      "pattern": "^sjw_[A-Za-z0-9]+$"
     },
     "ingestHost": { "const": "https://t.sjer.red" },
     "internalIngestUrl": {

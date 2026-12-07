@@ -62,7 +62,7 @@ test("Scout archive preparation freezes its exact backend and dedicated scratch"
 
 const ANALYTICS_REGISTRY = {
   provider: "first-party",
-  projectToken: "phc_test",
+  projectToken: "sjw_test",
   ingestHost: "https://t.sjer.red",
   internalIngestUrl: "http://analytics-ingest.analytics.svc.cluster.local:7461",
   sites: [
@@ -329,7 +329,7 @@ test("site builds bake no commit or build number into the bytes", async () => {
 
 test("Scout release analytics map both hosts to the first-party ingest service", () => {
   expect(selectScoutAnalyticsSite(ANALYTICS_REGISTRY, "prod")).toEqual({
-    projectToken: "phc_test",
+    projectToken: "sjw_test",
     ingestHost: "https://t.sjer.red",
     internalIngestUrl:
       "http://analytics-ingest.analytics.svc.cluster.local:7461",
@@ -342,7 +342,7 @@ test("Scout release analytics map both hosts to the first-party ingest service",
     },
   });
   expect(selectScoutAnalyticsSite(ANALYTICS_REGISTRY, "beta")).toEqual({
-    projectToken: "phc_test",
+    projectToken: "sjw_test",
     ingestHost: "https://t.sjer.red",
     internalIngestUrl:
       "http://analytics-ingest.analytics.svc.cluster.local:7461",
