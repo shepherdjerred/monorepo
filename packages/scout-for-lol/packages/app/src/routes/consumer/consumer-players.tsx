@@ -25,6 +25,7 @@ export function ConsumerPlayers() {
   const trpc = useTRPC();
   const [guildIds, setGuildIds] = useState<DiscordGuildId[] | undefined>();
   const [find, setFind] = useState("");
+  const [nowMs] = useState(() => Date.now());
   const query = useDebouncedValue(find.trim(), 250);
   const rosterQuery = useQuery(
     trpc.consumerPlayer.roster.queryOptions(undefined, {
@@ -102,7 +103,7 @@ export function ConsumerPlayers() {
       find={find}
       onFind={setFind}
       search={search}
-      nowMs={Date.now()}
+      nowMs={nowMs}
     />
   );
 }

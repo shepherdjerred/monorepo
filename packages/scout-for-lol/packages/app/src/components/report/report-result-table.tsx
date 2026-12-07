@@ -391,9 +391,9 @@ function SnapshotSparklines(props: { snapshot: VisualizationSnapshot }) {
               role="img"
               aria-label={`${series.label} sparkline`}
             >
-              {sparklineSegments(values).map((points, index) => (
+              {sparklineSegments(values).map((points) => (
                 <polyline
-                  key={index}
+                  key={points}
                   points={points}
                   fill="none"
                   stroke="currentColor"

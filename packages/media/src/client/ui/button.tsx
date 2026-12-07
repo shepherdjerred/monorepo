@@ -27,18 +27,29 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
+  const buttonProps = {
+    ...rest,
+    className:
+      variant === "secondary" ? cx("button") : `${cx("button")} ${cx(variant)}`,
+    disabled: disabled === true || busy,
+    "aria-busy": busy || undefined,
+  };
+  if (type === "submit") {
+    return (
+      <button {...buttonProps} type="submit">
+        {children}
+      </button>
+    );
+  }
+  if (type === "reset") {
+    return (
+      <button {...buttonProps} type="reset">
+        {children}
+      </button>
+    );
+  }
   return (
-    <button
-      {...rest}
-      className={
-        variant === "secondary"
-          ? cx("button")
-          : `${cx("button")} ${cx(variant)}`
-      }
-      type={type}
-      disabled={disabled === true || busy}
-      aria-busy={busy || undefined}
-    >
+    <button {...buttonProps} type="button">
       {children}
     </button>
   );

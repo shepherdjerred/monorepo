@@ -5,6 +5,31 @@ import {
   championCoverageFromDistinct,
 } from "#src/components/challenge/challenge-champion-coverage.tsx";
 
+function progressSignature(progress: ChallengeProgressValue): string {
+  if (progress.kind === "boolean") {
+    return `boolean:${progress.operator}:[${progress.children.map(progressSignature).join(",")}]`;
+  }
+  if (progress.kind === "distinct") {
+    const labels = [...progress.covered, ...progress.missing]
+      .map((item) => item.label)
+      .join(",");
+    return `distinct:${String(progress.target)}:${labels}`;
+  }
+  return `scalar:${progress.reducer}:${String(progress.target)}`;
+}
+
+function keyedChildren(
+  children: ChallengeProgressValue[],
+): { key: string; child: ChallengeProgressValue }[] {
+  const seen = new Map<string, number>();
+  return children.map((child) => {
+    const base = progressSignature(child);
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return { key: count === 1 ? base : `${base}#${String(count)}`, child };
+  });
+}
+
 export function ChallengeProgress(props: { progress: ChallengeProgressValue }) {
   const progress = props.progress;
   if (progress.kind === "boolean") {
@@ -16,8 +41,8 @@ export function ChallengeProgress(props: { progress: ChallengeProgressValue }) {
             : "Complete any goal"}
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {progress.children.map((child, index) => (
-            <div className="rounded-md border p-3" key={index}>
+          {keyedChildren(progress.children).map(({ key, child }) => (
+            <div className="rounded-md border p-3" key={key}>
               <ChallengeProgress progress={child} />
             </div>
           ))}

@@ -160,6 +160,12 @@ export type FlagsShellProps = NavigationProps & {
   readonly children: ReactNode;
 };
 
+function makeFlagsNav(
+  navigation: NavigationProps,
+): (close?: () => void) => React.JSX.Element {
+  return (close) => <NavigationGroups {...navigation} onNavigate={close} />;
+}
+
 /**
  * The app frame: the workspace switcher and search, the views and the
  * deployments in the sidebar, the same navigation in the phone drawer, and
@@ -177,7 +183,7 @@ export function FlagsShell({
       theme={theme}
       navLabel={NAV_LABEL}
       palette={{ store: paletteStore, label: PALETTE_LABEL }}
-      nav={(close) => <NavigationGroups {...navigation} onNavigate={close} />}
+      nav={makeFlagsNav(navigation)}
     >
       {children}
     </ConsoleShell>

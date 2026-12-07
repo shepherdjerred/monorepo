@@ -31,6 +31,7 @@ export function App() {
       <main className={cx("sessionState")}>
         <ErrorNotice error={session.error} />
         <button
+          type="button"
           className="button"
           onClick={() => {
             void session.refetch();

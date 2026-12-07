@@ -65,6 +65,7 @@ export function RequestProtection({
       <ProtectionControls user={user} context={context} quiet={quiet} />
       {request.active && canCancel && (
         <button
+          type="button"
           className="button subtle"
           disabled={
             cancel.isPending ||

@@ -97,6 +97,12 @@ function DirectoryNav({
   );
 }
 
+function makeDirectoryNav(
+  nav: DirectoryNavProps,
+): (close?: () => void) => React.JSX.Element {
+  return (close) => <DirectoryNav {...nav} close={close} />;
+}
+
 /** The app frame: sidebar and phone drawer share the one declared nav. */
 export function GolinkShell({
   theme,
@@ -112,7 +118,7 @@ export function GolinkShell({
       apps={APPS}
       theme={theme}
       navLabel="Go links"
-      nav={(close) => <DirectoryNav {...nav} close={close} />}
+      nav={makeDirectoryNav(nav)}
     >
       {children}
     </ConsoleShell>

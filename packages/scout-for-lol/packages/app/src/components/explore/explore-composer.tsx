@@ -38,6 +38,24 @@ const MAX_COMPOSER_HEIGHT_PX = 200;
 /** Enough to choose from without the popover becoming its own scroll region. */
 const MAX_MENTION_SUGGESTIONS = 8;
 
+function useResettingIndex(resetKey: string): {
+  index: number;
+  step: (delta: number, count: number) => void;
+} {
+  const [state, setState] = useState({ key: resetKey, index: 0 });
+  const index = state.key === resetKey ? state.index : 0;
+  const step = (delta: number, count: number): void => {
+    setState((prev) => {
+      const current = prev.key === resetKey ? prev.index : 0;
+      return {
+        key: resetKey,
+        index: (current + delta + count) % count,
+      };
+    });
+  };
+  return { index, step };
+}
+
 /**
  * The ask box. Owns its own draft so keystrokes re-render this leaf, not the
  * page (and with it the whole transcript).
@@ -95,10 +113,13 @@ export function ExploreComposer(props: {
   const optionId = (index: number): string =>
     `${listId}-option-${String(index)}`;
   const [caret, setCaret] = useState(0);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const span = active || disabled ? null : activeMentionSpan(question, caret);
   const rawQuery = span?.query ?? "";
+  // Keyed on rawQuery so a narrowed query never leaves the highlight past the
+  // end of a shorter list.
+  const { index: activeIndex, step: stepActiveIndex } =
+    useResettingIndex(rawQuery);
   const open = span !== null && rawQuery.length > 0 && dismissed !== rawQuery;
   const debouncedQuery = useDebouncedValue(rawQuery);
   const playerSearch = useQuery(
@@ -129,11 +150,6 @@ export function ExploreComposer(props: {
         MAX_MENTION_SUGGESTIONS,
       )
     : [];
-
-  // A narrowed query can leave the highlight past the end of a shorter list.
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [rawQuery]);
 
   const syncCaret = (element: HTMLTextAreaElement): void => {
     setCaret(element.selectionStart);
@@ -179,10 +195,7 @@ export function ExploreComposer(props: {
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      setActiveIndex(
-        (current) => (current + step + candidates.length) % candidates.length,
-      );
+      stepActiveIndex(event.key === "ArrowDown" ? 1 : -1, candidates.length);
       return true;
     }
     if (event.key === "Escape") {

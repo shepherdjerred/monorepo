@@ -256,6 +256,21 @@ function MailNavGroups({
   );
 }
 
+function makeMailNav(
+  pathname: string,
+  filter: OutboxFilter,
+  overview: AdminOverviewResponse | undefined,
+): (close?: () => void) => React.JSX.Element {
+  return (close) => (
+    <MailNavGroups
+      pathname={pathname}
+      filter={filter}
+      overview={overview}
+      {...(close === undefined ? {} : { onNavigate: close })}
+    />
+  );
+}
+
 export function MailShell({
   theme = themeStore,
   children,
@@ -326,14 +341,7 @@ export function MailShell({
             <SearchIcon aria-hidden="true" />
           </button>
         }
-        nav={(close) => (
-          <MailNavGroups
-            pathname={location.pathname}
-            filter={filter}
-            overview={overview}
-            {...(close === undefined ? {} : { onNavigate: close })}
-          />
-        )}
+        nav={makeMailNav(location.pathname, filter, overview)}
       >
         {children}
       </ConsoleShell>

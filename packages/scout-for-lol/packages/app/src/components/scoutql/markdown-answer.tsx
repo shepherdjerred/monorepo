@@ -1,4 +1,10 @@
-import { memo } from "react";
+import {
+  createContext,
+  memo,
+  useContext,
+  useMemo,
+  type ComponentPropsWithoutRef,
+} from "react";
 import ReactMarkdown, {
   defaultUrlTransform,
   type Components,
@@ -24,6 +30,34 @@ import remarkGfm from "remark-gfm";
  * There is no typography plugin in this app, so every element maps to explicit
  * classes below.
  */
+type InlineEntity = NonNullable<ExploreMessage["inlineEntities"]>[number];
+
+const InlineEntitiesContext = createContext<ReadonlyMap<string, InlineEntity>>(
+  new Map(),
+);
+
+function MarkdownAnchor({ children, href }: ComponentPropsWithoutRef<"a">) {
+  const entities = useContext(InlineEntitiesContext);
+  if (href?.startsWith("scout://") === true) {
+    const entity = entities.get(href);
+    return entity === undefined ? (
+      <>{children}</>
+    ) : (
+      <ExploreInlineEntity entity={entity} />
+    );
+  }
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer noopener"
+      className="underline underline-offset-2"
+    >
+      {children}
+    </a>
+  );
+}
+
 const COMPONENTS: Components = {
   p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
   ul: ({ children }) => (
@@ -46,16 +80,7 @@ const COMPONENTS: Components = {
   h3: ({ children }) => (
     <h3 className="mt-4 mb-2 text-sm font-semibold first:mt-0">{children}</h3>
   ),
-  a: ({ children, href }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer noopener"
-      className="underline underline-offset-2"
-    >
-      {children}
-    </a>
-  ),
+  a: MarkdownAnchor,
   code: ({ children, className }) =>
     // react-markdown gives fenced blocks a language class and inline code
     // none, which is the only signal available to tell them apart here.
@@ -108,48 +133,33 @@ function MarkdownAnswerView(props: {
   children: string;
   inlineEntities?: ExploreMessage["inlineEntities"];
 }) {
-  const entities = new Map(
-    (props.inlineEntities ?? []).map((entity) => [entity.marker, entity]),
+  const entities = useMemo(
+    () =>
+      new Map(
+        (props.inlineEntities ?? []).map((entity) => [entity.marker, entity]),
+      ),
+    [props.inlineEntities],
   );
-  const components: Components = {
-    ...COMPONENTS,
-    a: ({ children, href }) => {
-      if (href?.startsWith("scout://") === true) {
-        const entity = entities.get(href);
-        return entity === undefined ? (
-          <>{children}</>
-        ) : (
-          <ExploreInlineEntity entity={entity} />
-        );
-      }
-      return (
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="underline underline-offset-2"
-        >
-          {children}
-        </a>
-      );
-    },
-  };
   return (
-    <div className="text-sm leading-relaxed">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        skipHtml
-        disallowedElements={DISALLOWED_ELEMENTS}
-        components={components}
-        urlTransform={(url) =>
-          /^scout:\/\/(?:champion|ability|item|rune|spell)\/[\w-]+$/u.test(url)
-            ? url
-            : defaultUrlTransform(url)
-        }
-      >
-        {props.children}
-      </ReactMarkdown>
-    </div>
+    <InlineEntitiesContext.Provider value={entities}>
+      <div className="text-sm leading-relaxed">
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          skipHtml
+          disallowedElements={DISALLOWED_ELEMENTS}
+          components={COMPONENTS}
+          urlTransform={(url) =>
+            /^scout:\/\/(?:champion|ability|item|rune|spell)\/[\w-]+$/u.test(
+              url,
+            )
+              ? url
+              : defaultUrlTransform(url)
+          }
+        >
+          {props.children}
+        </ReactMarkdown>
+      </div>
+    </InlineEntitiesContext.Provider>
   );
 }
 

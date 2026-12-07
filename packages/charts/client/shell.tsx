@@ -79,6 +79,59 @@ function FilterButton({
   );
 }
 
+type ChartsNavProps = {
+  readonly counts: CatalogCounts;
+  readonly filter: CatalogFilter;
+  readonly onFilterChange: (next: CatalogFilter) => void;
+  readonly onClose: (() => void) | undefined;
+};
+
+function ChartsNav({
+  counts,
+  filter,
+  onFilterChange,
+  onClose,
+}: ChartsNavProps): React.JSX.Element {
+  return (
+    <>
+      <SidebarGroup label="Catalog">
+        {CATALOG_FILTER_OPTIONS.map((option) => (
+          <SidebarItem
+            key={option.value}
+            href={option.value === "all" ? "/" : `/?kind=${option.value}`}
+            label={option.label}
+            icon={option.icon}
+            count={counts[option.value]}
+            current={filter === option.value}
+            renderLink={(props) => (
+              <FilterButton
+                {...props}
+                onSelect={() => {
+                  onFilterChange(option.value);
+                  onClose?.();
+                }}
+              />
+            )}
+          />
+        ))}
+      </SidebarGroup>
+      <SidebarGroup label="Repository">
+        <SidebarItem
+          href="/index.yaml"
+          label="Helm index.yaml"
+          icon={FileCode2Icon}
+        />
+      </SidebarGroup>
+    </>
+  );
+}
+
+function createChartsNav(
+  props: Omit<ChartsNavProps, "onClose">,
+): (close?: () => void) => React.JSX.Element {
+  return (close) => <ChartsNav {...props} onClose={close} />;
+}
+
 /** The app frame: sidebar on desktop, top bar and drawer on a phone. */
 export function ChartsShell({
   counts,
@@ -99,38 +152,7 @@ export function ChartsShell({
       apps={SWITCHER_APPS}
       navLabel="Charts catalog"
       theme={theme}
-      nav={(close) => (
-        <>
-          <SidebarGroup label="Catalog">
-            {CATALOG_FILTER_OPTIONS.map((option) => (
-              <SidebarItem
-                key={option.value}
-                href={option.value === "all" ? "/" : `/?kind=${option.value}`}
-                label={option.label}
-                icon={option.icon}
-                count={counts[option.value]}
-                current={filter === option.value}
-                renderLink={(props) => (
-                  <FilterButton
-                    {...props}
-                    onSelect={() => {
-                      onFilterChange(option.value);
-                      close?.();
-                    }}
-                  />
-                )}
-              />
-            ))}
-          </SidebarGroup>
-          <SidebarGroup label="Repository">
-            <SidebarItem
-              href="/index.yaml"
-              label="Helm index.yaml"
-              icon={FileCode2Icon}
-            />
-          </SidebarGroup>
-        </>
-      )}
+      nav={createChartsNav({ counts, filter, onFilterChange })}
     >
       {children}
     </ConsoleShell>

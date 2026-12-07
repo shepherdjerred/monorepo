@@ -3,7 +3,7 @@ import {
   type DiscordChannelId,
   type SubscriptionFilterSpec,
 } from "@scout-for-lol/data";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { analyticsMeta } from "#src/lib/analytics.ts";
@@ -19,10 +19,7 @@ import {
   submitThenChangeValidation,
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
-import {
-  emptySubscriptionFiltersFormValue,
-  SubscriptionFiltersFormSchema,
-} from "#src/lib/form-schemas.ts";
+import { SubscriptionFiltersFormSchema } from "#src/lib/form-schemas.ts";
 
 type Channel = { id: string; name: string };
 
@@ -44,6 +41,25 @@ type Props = {
 };
 
 export function SubscriptionFilterDialog(props: Props) {
+  if (props.action === null) return null;
+  const actionKey =
+    props.action.kind === "edit"
+      ? `edit:${props.action.alias}:${props.action.channelId}`
+      : "bulk";
+  return (
+    <SubscriptionFilterDialogContent
+      key={actionKey}
+      {...props}
+      action={props.action}
+    />
+  );
+}
+
+type ContentProps = Omit<Props, "action"> & {
+  action: SubscriptionFilterAction;
+};
+
+function SubscriptionFilterDialogContent(props: ContentProps) {
   const trpc = useTRPC();
   const action = props.action;
   const firstChannel = props.channels[0]?.id ?? "";
@@ -97,11 +113,13 @@ export function SubscriptionFilterDialog(props: Props) {
   );
 
   const form = useScoutForm({
-    defaultValues: emptySubscriptionFiltersFormValue(firstChannel),
+    defaultValues: {
+      filters: action.kind === "edit" ? action.initial : null,
+      channelId: action.kind === "edit" ? action.channelId : firstChannel,
+    },
     validationLogic: submitThenChangeValidation,
     validators: { onDynamic: SubscriptionFiltersFormSchema },
     onSubmit: ({ value }) => {
-      if (action === null) return;
       setError(null);
       const parsed = SubscriptionFiltersFormSchema.parse(value);
       if (action.kind === "bulk") {
@@ -123,17 +141,6 @@ export function SubscriptionFilterDialog(props: Props) {
       focusFirstInvalid(formElement.current);
     },
   });
-
-  useEffect(() => {
-    if (action === null) return;
-    form.reset({
-      filters: action.kind === "edit" ? action.initial : null,
-      channelId: action.kind === "edit" ? action.channelId : firstChannel,
-    });
-    setError(null);
-  }, [action, firstChannel, form]);
-
-  if (action === null) return null;
 
   const isBulk = action.kind === "bulk";
   const pending =

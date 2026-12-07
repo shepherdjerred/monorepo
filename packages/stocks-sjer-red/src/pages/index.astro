@@ -212,7 +212,7 @@ const rows = portfolio.components
           return (
             <tr class="border-b border-[var(--color-line)] last:border-0 hover:bg-black/40 transition-colors">
               <td class="pl-4 py-3 w-12">
-                <a href={`/${c.slug}/`} class="block">
+                <a href={`/${c.slug}/`} class="block" aria-label={c.name}>
                   {c.imageUrl !== undefined && c.imageUrl !== "" ? (
                     <img
                       src={c.imageUrl}
@@ -229,7 +229,7 @@ const rows = portfolio.components
                 </a>
               </td>
               <td class="px-4 py-3">
-                <a href={`/${c.slug}/`} class="block">
+                <a href={`/${c.slug}/`} class="block" aria-label={c.name}>
                   <div class="font-medium">{c.name}</div>
                   <div class="text-[var(--color-muted)] text-xs">
                     {c.manufacturer} · {c.partNumber}
@@ -247,7 +247,7 @@ const rows = portfolio.components
                 {formatPct(pct)}
               </td>
               <td class="px-4 py-3 hidden lg:table-cell">
-                <a href={`/${c.slug}/`}>
+                <a href={`/${c.slug}/`} aria-label={`${c.name} price history`}>
                   <Sparkline
                     history={c.history}
                     ariaLabel={`${c.name} trend sparkline`}

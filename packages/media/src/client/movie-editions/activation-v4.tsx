@@ -112,6 +112,7 @@ export function ActivateMovieChoiceV4({
   return (
     <>
       <button
+        type="button"
         className="button"
         disabled={
           disabled ||

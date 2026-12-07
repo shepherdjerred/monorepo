@@ -185,6 +185,7 @@ function ReportApp() {
           </h1>
           <div style={{ display: "flex", gap: "4px" }}>
             <button
+              type="button"
               onClick={() => {
                 setViewMode("match-viewer");
               }}

@@ -197,14 +197,15 @@ function CompetitionBuilderReady(props: {
     onPendingChange?.(mutation.isPending);
   }, [mutation.isPending, onPendingChange]);
 
+  const [now] = useState(() => new Date());
   const scenarios = useMemo(
     () =>
       buildCompetitionScenarios({
-        now: new Date(),
+        now,
         timezone: state.analysisTimezone,
         seasons: getAllSeasons(),
       }),
-    [state.analysisTimezone],
+    [now, state.analysisTimezone],
   );
 
   function markCustomized() {

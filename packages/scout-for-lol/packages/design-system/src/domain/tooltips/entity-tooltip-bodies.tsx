@@ -265,22 +265,32 @@ export function AbilityTooltip(props: FactProps<AbilityFact>) {
             <thead>
               <tr>
                 <th scope="col">Rank</th>
-                {Array.from({ length: fact.maxRank }, (_, index) => (
-                  <th key={index} scope="col">
-                    {index + 1}
-                  </th>
-                ))}
+                {Array.from({ length: fact.maxRank }, (_, i) => i + 1).map(
+                  (rank) => (
+                    <th key={rank} scope="col">
+                      {rank}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.label}>
-                  <th scope="row">{row.label}</th>
-                  {row.values.map((value, index) => (
-                    <td key={index}>{value}</td>
-                  ))}
-                </tr>
-              ))}
+              {rows.map((row) => {
+                const rankedCells = row.values.map((value, i) => ({
+                  rank: i + 1,
+                  value,
+                }));
+                return (
+                  <tr key={row.label}>
+                    <th scope="row">{row.label}</th>
+                    {rankedCells.map((cell) => (
+                      <td key={`${row.label}-rank-${String(cell.rank)}`}>
+                        {cell.value}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

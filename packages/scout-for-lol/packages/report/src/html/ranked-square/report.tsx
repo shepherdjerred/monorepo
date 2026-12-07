@@ -354,9 +354,11 @@ export function RankedSquareReport({ match }: { match: CompletedMatch }) {
                 width: "100%",
               }}
             >
-              {squadRows.map((row, rowIndex) => (
+              {squadRows.map((row) => (
                 <div
-                  key={rowIndex.toString()}
+                  key={row
+                    .map((player) => player.champion.riotIdGameName)
+                    .join("|")}
                   style={{
                     display: "flex",
                     gap: "1.5rem",

@@ -1,5 +1,5 @@
 import { useRouteGuildId } from "#src/lib/routes/route-params.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Tabs,
   TabsList,
@@ -9,8 +9,12 @@ import {
 import { Link, useNavigate, useParams } from "react-router";
 import { useSelector } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ReportIdSchema } from "@scout-for-lol/data";
-import { useTRPC } from "#src/lib/query/trpc.ts";
+import {
+  type DiscordChannelId,
+  type DiscordGuildId,
+  ReportIdSchema,
+} from "@scout-for-lol/data";
+import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 import { analyticsMeta } from "#src/lib/analytics.ts";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import { channelAvailabilityForQuery } from "#src/components/channel-select-support.tsx";
@@ -57,12 +61,9 @@ function queryEditorDisclosure(isEdit: boolean, entryMethod: string) {
 }
 
 export function ReportForm() {
-  const [entryMethod, setEntryMethod] = useState("preset");
   const { reportId: idParam } = useParams();
   const guildId = useRouteGuildId();
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const safeGuildId = guildId ?? "";
 
   const idResult =
@@ -70,11 +71,6 @@ export function ReportForm() {
   const isEdit = idResult !== null;
   const reportId =
     idResult?.success === true ? idResult.data : ReportIdSchema.parse(1);
-
-  const [hydratedReportId, setHydratedReportId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const formElement = useRef<HTMLFormElement>(null);
-  const allowNavigation = useRef(false);
 
   const channelsQuery = useQuery(
     trpc.guild.listChannels.queryOptions(
@@ -90,6 +86,78 @@ export function ReportForm() {
   );
 
   const existing = existingQuery.data?.report;
+
+  const invalidRoute = invalidEditRecordRoute(
+    guildId,
+    isEdit,
+    idResult?.success === true,
+  );
+  const isEditWaitingForData = editRecordNeedsLoad(
+    isEdit,
+    existing?.id,
+    reportId,
+    existing?.id ?? null,
+  );
+
+  if (invalidRoute || guildId === undefined) {
+    return <p className="text-sm text-scout-danger">Invalid report route.</p>;
+  }
+
+  if (isEditWaitingForData) {
+    return (
+      <EditRecordQueryState
+        recordName="report"
+        listHref={`/g/${safeGuildId}/reports`}
+        error={existingQuery.error}
+        onRetry={() => {
+          void existingQuery.refetch();
+        }}
+      />
+    );
+  }
+
+  return (
+    <ReportFormContent
+      key={isEdit ? `edit-${reportId.toString()}` : "create"}
+      guildId={guildId}
+      isEdit={isEdit}
+      reportId={reportId}
+      existing={isEdit ? existing : undefined}
+      existingError={existingQuery.error}
+      onRetryExisting={() => {
+        void existingQuery.refetch();
+      }}
+      channels={channelsQuery.data}
+      channelAvailability={channelAvailabilityForQuery(channelsQuery)}
+      onRetryChannels={() => {
+        void channelsQuery.refetch();
+      }}
+    />
+  );
+}
+
+type ExistingReport = RouterOutputs["report"]["get"]["report"];
+
+function ReportFormContent(props: {
+  guildId: DiscordGuildId;
+  isEdit: boolean;
+  reportId: ReturnType<typeof ReportIdSchema.parse>;
+  existing: ExistingReport | undefined;
+  existingError: { message: string } | null;
+  onRetryExisting: () => void;
+  channels: { id: DiscordChannelId; name: string }[] | undefined;
+  channelAvailability: ReturnType<typeof channelAvailabilityForQuery>;
+  onRetryChannels: () => void;
+}) {
+  const { guildId, isEdit, reportId, existing } = props;
+  const [entryMethod, setEntryMethod] = useState("preset");
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const formElement = useRef<HTMLFormElement>(null);
+  const allowNavigation = useRef(false);
+
   const formDefaults = useMemo(
     () =>
       existing === undefined
@@ -116,7 +184,7 @@ export function ReportForm() {
         void queryClient.invalidateQueries({
           queryKey: trpc.report.list.pathKey(),
         });
-        void navigate(`/g/${safeGuildId}/reports/${created.id.toString()}`);
+        void navigate(`/g/${guildId}/reports/${created.id.toString()}`);
       },
       onError: (err) => {
         setError(err.message);
@@ -131,7 +199,7 @@ export function ReportForm() {
         void queryClient.invalidateQueries({
           queryKey: trpc.report.list.pathKey(),
         });
-        void navigate(`/g/${safeGuildId}/reports/${reportId.toString()}`);
+        void navigate(`/g/${guildId}/reports/${reportId.toString()}`);
       },
       onError: (err) => {
         setError(err.message);
@@ -153,14 +221,14 @@ export function ReportForm() {
       }
       if (isEdit) {
         updateMutation.mutate({
-          guildId: safeGuildId,
+          guildId,
           reportId,
           ...built.payload,
         });
         return;
       }
       createMutation.mutate({
-        guildId: safeGuildId,
+        guildId,
         isEnabled: true,
         ...built.payload,
       });
@@ -172,186 +240,150 @@ export function ReportForm() {
   const state = useSelector(form.store, (store) => store.values);
   const isDirty = useSelector(form.store, (store) => store.isDirty);
   const pending = createMutation.isPending || updateMutation.isPending;
-  const channelAvailability = channelAvailabilityForQuery(channelsQuery);
   const canSubmit =
-    channelsQuery.data?.some((channel) => channel.id === state.channelId) ===
-    true;
+    props.channels?.some((channel) => channel.id === state.channelId) === true;
   const blocker = useUnsavedForm(isDirty && !allowNavigation.current, pending);
-
-  useEffect(() => {
-    if (existing?.id !== reportId) return;
-    setHydratedReportId(reportId);
-  }, [existing, reportId]);
-
-  const invalidRoute = invalidEditRecordRoute(
-    guildId,
-    isEdit,
-    idResult?.success === true,
-  );
-  const isEditWaitingForData = editRecordNeedsLoad(
-    isEdit,
-    existing?.id,
-    reportId,
-    hydratedReportId,
-  );
 
   return (
     <form.AppForm>
-      {invalidRoute || guildId === undefined ? (
-        <p className="text-sm text-scout-danger">Invalid report route.</p>
-      ) : isEditWaitingForData ? (
-        <EditRecordQueryState
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold tracking-tight">
+            {recordFormTitle("report", isEdit)}
+          </h2>
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/g/${guildId}/reports`}>Back</Link>
+          </Button>
+        </div>
+
+        <EditRecordRefreshWarning
           recordName="report"
-          listHref={`/g/${safeGuildId}/reports`}
-          error={existingQuery.error}
-          onRetry={() => {
-            void existingQuery.refetch();
-          }}
+          error={props.existingError}
+          hasSavedRecord={existing !== undefined}
+          onRetry={props.onRetryExisting}
         />
-      ) : (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold tracking-tight">
-              {recordFormTitle("report", isEdit)}
-            </h2>
-            <Button asChild variant="outline" size="sm">
-              <Link to={`/g/${safeGuildId}/reports`}>Back</Link>
-            </Button>
+
+        {!isEdit && (
+          <Tabs value={entryMethod} onValueChange={setEntryMethod}>
+            <TabsList
+              aria-label="Start a report"
+              className="flex h-auto flex-wrap justify-start"
+            >
+              <TabsTrigger value="preset">Use a preset</TabsTrigger>
+              <TabsTrigger value="describe">Describe a report</TabsTrigger>
+              <TabsTrigger value="query">Write a query</TabsTrigger>
+            </TabsList>
+            <TabsContent
+              value="preset"
+              className="max-h-80 overflow-y-auto rounded-lg focus-visible:outline-2"
+            >
+              <ReportCommonPresets
+                onUsePreset={(preset) => {
+                  form.setFieldValue("title", preset.title);
+                  form.setFieldValue("description", preset.description);
+                  form.setFieldValue("queryText", preset.query);
+                  setEntryMethod("query");
+                  requestAnimationFrame(() =>
+                    formElement.current?.querySelector("input")?.focus(),
+                  );
+                }}
+              />
+            </TabsContent>
+            <TabsContent value="describe">
+              <ReportAiEditor
+                guildId={guildId}
+                state={state}
+                onApplyDraft={(draft) => {
+                  form.setFieldValue("title", draft.title);
+                  form.setFieldValue("description", draft.description);
+                  form.setFieldValue("queryText", draft.queryText);
+                  setEntryMethod("query");
+                  requestAnimationFrame(() =>
+                    formElement.current?.querySelector("input")?.focus(),
+                  );
+                }}
+              />
+            </TabsContent>
+            <TabsContent value="query" />
+          </Tabs>
+        )}
+
+        <form
+          ref={formElement}
+          onSubmit={(event) => {
+            handleFormSubmit(event, () => form.handleSubmit());
+          }}
+          onReset={(event) => {
+            handleFormReset(event, () => {
+              form.reset();
+            });
+          }}
+          aria-busy={pending}
+          className="grid gap-6 lg:grid-cols-2"
+        >
+          <div className="space-y-4">
+            <fieldset disabled={pending} className="m-0 border-0 p-0">
+              <ReportFormFields
+                form={form}
+                channels={props.channels}
+                channelAvailability={props.channelAvailability}
+                onRetryChannels={props.onRetryChannels}
+                queryHelpHref={`/g/${guildId}/reports/help`}
+                queryEditorDisclosure={queryEditorDisclosure(
+                  isEdit,
+                  entryMethod,
+                )}
+                queryEditorOpen={
+                  queryEditorDisclosure(isEdit, entryMethod) === "expanded"
+                }
+                onQueryEditorOpenChange={(open) => {
+                  if (open) setEntryMethod("query");
+                }}
+              />
+            </fieldset>
+
+            <ServerFormError error={error} />
+            <FormPendingStatus pending={pending}>
+              Saving report…
+            </FormPendingStatus>
+
+            <FormActions>
+              <Button asChild variant="outline" type="button">
+                <Link to={`/g/${guildId}/reports`}>Cancel</Link>
+              </Button>
+              <Button type="reset" variant="ghost" disabled={pending}>
+                Reset
+              </Button>
+              <Button type="submit" disabled={pending || !canSubmit}>
+                {recordSubmitLabel(pending, isEdit)}
+              </Button>
+            </FormActions>
           </div>
 
-          <EditRecordRefreshWarning
-            recordName="report"
-            error={existingQuery.error}
-            hasSavedRecord={existing !== undefined}
-            onRetry={() => {
-              void existingQuery.refetch();
+          <ReportQueryPreview
+            guildId={guildId}
+            queryText={state.queryText}
+            title={previewTitle(state.title)}
+            sourceCompetitionId={existing?.sourceCompetitionId ?? null}
+          />
+        </form>
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">
+            Query reference
+          </summary>
+          <ReportDataExplorer
+            guildId={guildId}
+            onInsertIdentifier={(identifier) => {
+              form.setFieldValue("queryText", (current) =>
+                current.trim().length === 0
+                  ? identifier
+                  : `${current} ${identifier}`,
+              );
             }}
           />
-
-          {idParam === undefined && (
-            <Tabs value={entryMethod} onValueChange={setEntryMethod}>
-              <TabsList
-                aria-label="Start a report"
-                className="flex h-auto flex-wrap justify-start"
-              >
-                <TabsTrigger value="preset">Use a preset</TabsTrigger>
-                <TabsTrigger value="describe">Describe a report</TabsTrigger>
-                <TabsTrigger value="query">Write a query</TabsTrigger>
-              </TabsList>
-              <TabsContent
-                value="preset"
-                className="max-h-80 overflow-y-auto rounded-lg focus-visible:outline-2"
-              >
-                <ReportCommonPresets
-                  onUsePreset={(preset) => {
-                    form.setFieldValue("title", preset.title);
-                    form.setFieldValue("description", preset.description);
-                    form.setFieldValue("queryText", preset.query);
-                    setEntryMethod("query");
-                    requestAnimationFrame(() =>
-                      formElement.current?.querySelector("input")?.focus(),
-                    );
-                  }}
-                />
-              </TabsContent>
-              <TabsContent value="describe">
-                <ReportAiEditor
-                  guildId={guildId}
-                  state={state}
-                  onApplyDraft={(draft) => {
-                    form.setFieldValue("title", draft.title);
-                    form.setFieldValue("description", draft.description);
-                    form.setFieldValue("queryText", draft.queryText);
-                    setEntryMethod("query");
-                    requestAnimationFrame(() =>
-                      formElement.current?.querySelector("input")?.focus(),
-                    );
-                  }}
-                />
-              </TabsContent>
-              <TabsContent value="query" />
-            </Tabs>
-          )}
-
-          <form
-            ref={formElement}
-            onSubmit={(event) => {
-              handleFormSubmit(event, () => form.handleSubmit());
-            }}
-            onReset={(event) => {
-              handleFormReset(event, () => {
-                form.reset();
-              });
-            }}
-            aria-busy={pending}
-            className="grid gap-6 lg:grid-cols-2"
-          >
-            <div className="space-y-4">
-              <fieldset disabled={pending} className="m-0 border-0 p-0">
-                <ReportFormFields
-                  form={form}
-                  channels={channelsQuery.data}
-                  channelAvailability={channelAvailability}
-                  onRetryChannels={() => {
-                    void channelsQuery.refetch();
-                  }}
-                  queryHelpHref={`/g/${safeGuildId}/reports/help`}
-                  queryEditorDisclosure={queryEditorDisclosure(
-                    isEdit,
-                    entryMethod,
-                  )}
-                  queryEditorOpen={
-                    queryEditorDisclosure(isEdit, entryMethod) === "expanded"
-                  }
-                  onQueryEditorOpenChange={(open) => {
-                    if (open) setEntryMethod("query");
-                  }}
-                />
-              </fieldset>
-
-              <ServerFormError error={error} />
-              <FormPendingStatus pending={pending}>
-                Saving report…
-              </FormPendingStatus>
-
-              <FormActions>
-                <Button asChild variant="outline" type="button">
-                  <Link to={`/g/${safeGuildId}/reports`}>Cancel</Link>
-                </Button>
-                <Button type="reset" variant="ghost" disabled={pending}>
-                  Reset
-                </Button>
-                <Button type="submit" disabled={pending || !canSubmit}>
-                  {recordSubmitLabel(pending, isEdit)}
-                </Button>
-              </FormActions>
-            </div>
-
-            <ReportQueryPreview
-              guildId={guildId}
-              queryText={state.queryText}
-              title={previewTitle(state.title)}
-              sourceCompetitionId={existing?.sourceCompetitionId ?? null}
-            />
-          </form>
-          <details>
-            <summary className="cursor-pointer text-sm font-medium">
-              Query reference
-            </summary>
-            <ReportDataExplorer
-              guildId={guildId}
-              onInsertIdentifier={(identifier) => {
-                form.setFieldValue("queryText", (current) =>
-                  current.trim().length === 0
-                    ? identifier
-                    : `${current} ${identifier}`,
-                );
-              }}
-            />
-          </details>
-          <UnsavedFormDialog blocker={blocker} />
-        </div>
-      )}
+        </details>
+        <UnsavedFormDialog blocker={blocker} />
+      </div>
     </form.AppForm>
   );
 }

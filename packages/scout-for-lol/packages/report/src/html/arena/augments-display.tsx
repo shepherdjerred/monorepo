@@ -17,8 +17,8 @@ export function AugmentsDisplay({ augments }: { augments: Augment[] }) {
         minWidth: 0,
       }}
     >
-      {displayAugments.map((augment, idx) => (
-        <AugmentRow key={idx} augment={augment} />
+      {displayAugments.map((augment) => (
+        <AugmentRow key={augment.id} augment={augment} />
       ))}
     </div>
   );

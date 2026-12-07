@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import { Textarea } from "@scout-for-lol/design-system/components/textarea";
@@ -47,11 +47,35 @@ export function FeedbackForm(props: {
   const submissionId = useRef(crypto.randomUUID());
   const formRef = useRef<HTMLFormElement>(null);
   const [body, setBody] = useState("");
-  const [screenshots, setScreenshots] = useState<Screenshot[]>([]);
-  const [draftsHydrated, setDraftsHydrated] = useState(false);
+  const [userScreenshots, setUserScreenshots] = useState<Screenshot[] | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const features = useQuery(trpc.feedback.features.queryOptions());
   const conversation = useQuery(trpc.feedback.conversation.queryOptions({}));
+  const draftsHydrated =
+    userScreenshots !== null ||
+    conversation.isError ||
+    (!conversation.isFetching && conversation.data !== undefined);
+  const initialDrafts = useMemo<Screenshot[]>(
+    () =>
+      conversation.data?.drafts.map((draft) => ({
+        id: draft.id,
+        name: draft.name,
+        file: null,
+        status: draft.status === "STORED" ? "ready" : "failed",
+      })) ?? [],
+    [conversation.data],
+  );
+  const screenshots = userScreenshots ?? initialDrafts;
+  const setScreenshots = (
+    next: Screenshot[] | ((current: Screenshot[]) => Screenshot[]),
+  ) => {
+    setUserScreenshots((prev) => {
+      const current = prev ?? initialDrafts;
+      return typeof next === "function" ? next(current) : next;
+    });
+  };
   const upload = useMutation(
     trpc.feedback.uploadScreenshot.mutationOptions({ retry: false }),
   );
@@ -80,32 +104,6 @@ export function FeedbackForm(props: {
       },
     }),
   );
-  useEffect(() => {
-    if (!draftsHydrated && conversation.isError) {
-      setDraftsHydrated(true);
-      return;
-    }
-    if (
-      draftsHydrated ||
-      conversation.isFetching ||
-      conversation.data === undefined
-    )
-      return;
-    setScreenshots(
-      conversation.data.drafts.map((draft) => ({
-        id: draft.id,
-        name: draft.name,
-        file: null,
-        status: draft.status === "STORED" ? "ready" : "failed",
-      })),
-    );
-    setDraftsHydrated(true);
-  }, [
-    conversation.data,
-    conversation.isError,
-    conversation.isFetching,
-    draftsHydrated,
-  ]);
   const uploadFile = async (item: Screenshot) => {
     if (item.file === null) return;
     try {

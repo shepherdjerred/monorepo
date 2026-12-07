@@ -67,15 +67,18 @@ function ItemSlot({ itemId }: { itemId: number }) {
 }
 
 export function ItemsRow({ items }: { items: number[] }) {
-  const slots = items.slice(0, 6);
-  const padded: number[] = [
-    ...slots,
-    ...Array.from({ length: 6 - slots.length }).map((): number => 0),
+  const slottedItems = [
+    { slot: "slot-1", itemId: items[0] ?? 0 },
+    { slot: "slot-2", itemId: items[1] ?? 0 },
+    { slot: "slot-3", itemId: items[2] ?? 0 },
+    { slot: "slot-4", itemId: items[3] ?? 0 },
+    { slot: "slot-5", itemId: items[4] ?? 0 },
+    { slot: "slot-6", itemId: items[5] ?? 0 },
   ];
   return (
     <div style={{ display: "flex", justifyContent: "center", gap: 3 }}>
-      {padded.map((id, idx) => (
-        <ItemSlot key={idx} itemId={id} />
+      {slottedItems.map(({ slot, itemId }) => (
+        <ItemSlot key={slot} itemId={itemId} />
       ))}
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 
@@ -38,22 +38,53 @@ export function ChartImage(props: { src: string; alt: string }) {
   return blob === null ? null : <ChartBlobImage blob={blob} alt={alt} />;
 }
 
-function ChartBlobImage({ blob, alt }: { blob: Blob; alt: string }) {
-  const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
-  useEffect(() => {
-    const url = URL.createObjectURL(blob);
-    setImage({ blob, url });
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [blob]);
+type ObjectUrlEntry = {
+  url: string;
+  refs: number;
+};
 
-  if (image?.blob !== blob) {
+const objectUrls = new WeakMap<Blob, ObjectUrlEntry>();
+
+function subscribeObjectUrl(blob: Blob, onStoreChange: () => void): () => void {
+  const existing = objectUrls.get(blob);
+  if (existing === undefined) {
+    objectUrls.set(blob, { url: URL.createObjectURL(blob), refs: 1 });
+    onStoreChange();
+  } else {
+    existing.refs += 1;
+  }
+  return () => {
+    const entry = objectUrls.get(blob);
+    if (entry === undefined) return;
+    entry.refs -= 1;
+    if (entry.refs <= 0) {
+      objectUrls.delete(blob);
+      URL.revokeObjectURL(entry.url);
+    }
+  };
+}
+
+function getServerObjectUrl(): null {
+  return null;
+}
+
+function ChartBlobImage({ blob, alt }: { blob: Blob; alt: string }) {
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => subscribeObjectUrl(blob, onStoreChange),
+    [blob],
+  );
+  const getSnapshot = useCallback(
+    () => objectUrls.get(blob)?.url ?? null,
+    [blob],
+  );
+  const url = useSyncExternalStore(subscribe, getSnapshot, getServerObjectUrl);
+
+  if (url === null) {
     return null;
   }
   return (
     <img
-      src={image.url}
+      src={url}
       alt={alt}
       className="w-full rounded-md border border-border"
     />

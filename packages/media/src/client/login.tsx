@@ -56,6 +56,7 @@ export function Login() {
         </p>
         {login === undefined || poll.isError ? (
           <button
+            type="button"
             className={`button primary ${cx("signIn")}`}
             disabled={start.isPending}
             onClick={() => {

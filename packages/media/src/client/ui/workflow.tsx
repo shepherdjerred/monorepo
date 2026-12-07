@@ -184,25 +184,25 @@ export function Effects({
   wont,
 }: {
   willTitle?: string;
-  will: readonly ReactNode[];
+  will: readonly string[];
   wontTitle?: string;
-  wont: readonly ReactNode[];
+  wont: readonly string[];
 }) {
   return (
     <div className={cx("effects")}>
       <section>
         <h3 className={cx("effectsTitle")}>{willTitle}</h3>
         <ul>
-          {will.map((item, index) => (
-            <li key={index}>{item}</li>
+          {will.map((item) => (
+            <li key={item}>{item}</li>
           ))}
         </ul>
       </section>
       <section>
         <h3 className={cx("effectsTitle")}>{wontTitle}</h3>
         <ul>
-          {wont.map((item, index) => (
-            <li key={index}>{item}</li>
+          {wont.map((item) => (
+            <li key={item}>{item}</li>
           ))}
         </ul>
       </section>
