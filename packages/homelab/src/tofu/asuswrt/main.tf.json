@@ -38,6 +38,12 @@
         "mac": "24:4B:FE:D0:9B:A0",
         "provider": "asuswrt.router"
       },
+      "jerred_desktop": {
+        "hostname": "Jerred-Desktop",
+        "ip": "192.168.1.170",
+        "mac": "60:CF:84:79:0A:C7",
+        "provider": "asuswrt.router"
+      },
       "lease_173": {
         "ip": "192.168.1.173",
         "mac": "50:26:EF:29:70:EE",
@@ -65,6 +71,22 @@
       }
     },
     "asuswrt_port_forward": {
+      "iw4x_tcp": {
+        "external_port": "28961",
+        "internal_ip": "192.168.1.170",
+        "internal_port": "28961",
+        "name": "IW4x TCP",
+        "protocol": "TCP",
+        "provider": "asuswrt.router"
+      },
+      "iw4x_udp": {
+        "external_port": "28961",
+        "internal_ip": "192.168.1.170",
+        "internal_port": "28961",
+        "name": "IW4x UDP",
+        "protocol": "UDP",
+        "provider": "asuswrt.router"
+      },
       "mario_kart_http": {
         "external_port": "80",
         "internal_ip": "192.168.1.81",
