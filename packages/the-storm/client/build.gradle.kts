@@ -19,6 +19,16 @@ plugins {
 version = "1.0.0"
 group = "com.shepherdjerred.thestorm"
 
+// Fabric Loom registers its Fabric and Mojang (libraries.minecraft.net) repositories
+// ahead of Maven Central. Route JaCoCo exclusively to Maven Central so Gradle never
+// probes libraries.minecraft.net or maven.fabricmc.net for org.jacoco artifacts.
+repositories {
+  exclusiveContent {
+    forRepository { mavenCentral() }
+    filter { includeGroup("org.jacoco") }
+  }
+}
+
 // Loom obtains these exact library pins from Minecraft 26.3. Upgrade the
 // affected pins in every Minecraft compile/runtime configuration, including
 // native transports. Remove the rules once Minecraft publishes patched pins;
