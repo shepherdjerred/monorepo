@@ -204,11 +204,19 @@ export async function reconcile(
     enabledEnvironments,
     actor,
   );
+  const skipped: { environmentId: string; reason: string }[] = [];
   for (const row of await this.database.environment.findMany({
     where: { automatic: true, id: { in: enabledEnvironments } },
   })) {
-    const deployment = await reconcileEnvironment.call(this, row, actor);
-    if (deployment !== null) selected.push(deployment.id);
+    try {
+      const deployment = await reconcileEnvironment.call(this, row, actor);
+      if (deployment !== null) selected.push(deployment.id);
+    } catch (error) {
+      // One environment's admission refusal (e.g. a worker rollout awaiting
+      // its baseline) must not starve every other environment's dispatch.
+      if (!(error instanceof DeliveryError)) throw error;
+      skipped.push({ environmentId: row.id, reason: error.message });
+    }
   }
   const platform = await reconcilePlatform.call(
     this,
@@ -223,6 +231,7 @@ export async function reconcile(
     ...(recovery.opened.length === 0
       ? {}
       : { recoveryIntentsOpened: recovery.opened }),
+    ...(skipped.length === 0 ? {} : { skipped }),
     ...(platform.waiting.length === 0 ? {} : { waiting: platform.waiting }),
     ...(leasesExpired.length === 0 ? {} : { leasesExpired }),
     ...(ownershipReleased.length === 0 ? {} : { ownershipReleased }),

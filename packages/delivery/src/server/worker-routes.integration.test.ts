@@ -572,3 +572,35 @@ test("workerFixture seeds revisioned pipeline and configuration IDs accepted by 
     expect(response.status, environmentId).toBe(200);
   }
 });
+
+test("reconcile skips an environment whose admission refuses instead of failing the tick", async () => {
+  const refusedId = "temporal/refused";
+  await context.delivery.registerEnvironment(
+    {
+      id: refusedId,
+      serviceId: "temporal",
+      name: "refused",
+      pipelineRevisionId: "central/persistence-fixture/1",
+      configurationRevision: "worker-fixture/1",
+      configuration: {},
+      automatic: true,
+      approvalPolicy: "none",
+    },
+    testOperator,
+  );
+  await context.cluster.database.environment.update({
+    where: { id: refusedId },
+    data: { lifecycle: "retired" },
+  });
+  await workers.publishRelease(1);
+  const result = await context.delivery.reconcile(
+    [refusedId, workers.environmentId],
+    testExecutor,
+  );
+  expect(result.skipped).toEqual([
+    {
+      environmentId: refusedId,
+      reason: expect.stringContaining("admits no deployment"),
+    },
+  ]);
+});
