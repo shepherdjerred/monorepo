@@ -217,6 +217,41 @@ describe("createAnalyticsBrowserClient persistence and identity", () => {
     expect(browser.fetchCalls).toHaveLength(1);
     client.destroy();
   });
+
+  it("retains $identify called while opted out and emits it once optInCapturing opens the gate", async () => {
+    const browser = createFakeBrowserEnv({
+      href: "https://scout-for-lol.com/app",
+    });
+    const client = createAnalyticsBrowserClient({
+      siteKey: "scout",
+      writeToken: "tok-1",
+      ingestHost: "https://analytics.sjer.red",
+      optOutByDefault: true,
+      capturePageview: false,
+      env: browser.env,
+    });
+
+    const anonId = client.getDistinctId();
+    client.identify("user-charlie");
+    expect(client.isIdentified()).toBe(true);
+    expect(client.getDistinctId()).toBe("user-charlie");
+
+    // Still opted out: nothing leaves the browser yet.
+    await client.flush();
+    expect(browser.fetchCalls).toHaveLength(0);
+
+    // Opening the gate flushes the deferred $identify with the prior anon_distinct_id.
+    client.optInCapturing();
+    await client.flush();
+    const events = browser.fetchCalls.flatMap((call) => call.body.batch);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      event: "$identify",
+      distinct_id: "user-charlie",
+      anon_distinct_id: anonId,
+    });
+    client.destroy();
+  });
 });
 
 describe("createAnalyticsBrowserClient events, SPA, pageleave, web vitals, and hooks", () => {

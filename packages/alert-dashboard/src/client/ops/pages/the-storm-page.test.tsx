@@ -130,6 +130,9 @@ describe("TheStormPage", () => {
     expect(html).toContain('href="/services/storm-brain"');
     expect(html).toContain('href="/services/storm-forum"');
     expect(html).toContain('href="https://ts-mc.net"');
+    expect(html).toContain(
+      'href="https://analytics.tailnet-1a49.ts.net/dashboards/storm-product"',
+    );
 
     // Synthesized ts-mc.net analytics & funnel
     expect(html).toContain("ts-mc.net community traffic");

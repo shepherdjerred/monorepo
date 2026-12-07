@@ -13,7 +13,7 @@ import {
   writeScoutReleaseState,
   parseScoutPreparationArgs,
 } from "./scout-site-release.ts";
-import { selectPostHogSite } from "../lib/scout/scout-analytics-config.ts";
+import { selectScoutAnalyticsSite } from "../lib/scout/scout-analytics-config.ts";
 import {
   parseLegacyScoutReleaseManifest,
   parseScoutReleaseState,
@@ -60,17 +60,16 @@ test("Scout archive preparation freezes its exact backend and dedicated scratch"
   ).toThrow();
 });
 
-const POSTHOG_REGISTRY = {
-  provider: "posthog",
+const ANALYTICS_REGISTRY = {
+  provider: "first-party",
   projectToken: "phc_test",
-  apiHost: "https://us.i.posthog.com",
-  assetHost: "https://us-assets.i.posthog.com",
-  proxyHost: "https://j.sjer.red",
+  ingestHost: "https://t.sjer.red",
+  internalIngestUrl: "http://analytics-ingest.analytics.svc.cluster.local:7461",
   sites: [
     {
       key: "scout-prod",
       hostname: "scout-for-lol.com",
-      sessionReplay: true,
+      captureFriction: true,
       marketing: {
         pinterestTagId: "pin-1",
         redditPixelId: "reddit-1",
@@ -79,7 +78,7 @@ const POSTHOG_REGISTRY = {
     {
       key: "scout-beta",
       hostname: "beta.scout-for-lol.com",
-      sessionReplay: true,
+      captureFriction: true,
     },
   ],
 };
@@ -328,28 +327,28 @@ test("site builds bake no commit or build number into the bytes", async () => {
   expect(source).toContain('schema: "scout-release-input/v5"');
 });
 
-test("Scout release analytics map both hosts to the shared PostHog project", () => {
-  expect(selectPostHogSite(POSTHOG_REGISTRY, "prod")).toEqual({
+test("Scout release analytics map both hosts to the first-party ingest service", () => {
+  expect(selectScoutAnalyticsSite(ANALYTICS_REGISTRY, "prod")).toEqual({
     projectToken: "phc_test",
-    apiHost: "https://us.i.posthog.com",
-    assetHost: "https://us-assets.i.posthog.com",
-    proxyHost: "https://j.sjer.red",
+    ingestHost: "https://t.sjer.red",
+    internalIngestUrl:
+      "http://analytics-ingest.analytics.svc.cluster.local:7461",
     key: "scout-prod",
     domain: "scout-for-lol.com",
-    sessionReplay: true,
+    captureFriction: true,
     marketing: {
       pinterestTagId: "pin-1",
       redditPixelId: "reddit-1",
     },
   });
-  expect(selectPostHogSite(POSTHOG_REGISTRY, "beta")).toEqual({
+  expect(selectScoutAnalyticsSite(ANALYTICS_REGISTRY, "beta")).toEqual({
     projectToken: "phc_test",
-    apiHost: "https://us.i.posthog.com",
-    assetHost: "https://us-assets.i.posthog.com",
-    proxyHost: "https://j.sjer.red",
+    ingestHost: "https://t.sjer.red",
+    internalIngestUrl:
+      "http://analytics-ingest.analytics.svc.cluster.local:7461",
     key: "scout-beta",
     domain: "beta.scout-for-lol.com",
-    sessionReplay: true,
+    captureFriction: true,
     marketing: undefined,
   });
 });

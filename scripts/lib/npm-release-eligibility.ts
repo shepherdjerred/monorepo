@@ -228,6 +228,7 @@ function isKnownRepositoryOnlyPath(relativePath: string): boolean {
     "generate-readme-smoke.test.ts",
     "generate-readme.ts",
     "mise.toml",
+    "analytics.js",
     "posthog.js",
     "tsconfig.scripts.json",
     "tsconfig.json",

@@ -18,6 +18,7 @@ without leaking payloads.
 | `github.ts`       | GraphQL + REST: open PRs (exact-head review), merged PRs, rate limits, PR bodies, upstream releases, and commit compares.                                                         |
 | `renovate.ts`     | Pure parser for Dependency Dashboard markers, Ignored/Blocked items, deprecations, lookup warnings, and truncation.                                                               |
 | `tracker.ts`      | Credentialless tRPC: open issues, active forum notices/questions, per-project counts, and 7d completed throughput.                                                                |
+| `analytics.ts`    | Credentialless tRPC: single-call first-party product analytics ops facet (`opsFacet`) returning `PostHogFacet`.                                                                   |
 | `posthog.ts`      | HogQL: 24h pageviews, top pages, 7d site traffic summaries, p75 web vitals, external referrers, and funnel windows.                                                               |
 | `loki.ts`         | Instant LogQL queries (severity error lines, 24h byte volume, 1h Kubernetes warning events) and Ruler rule counts.                                                                |
 | `cloudflare.ts`   | Zones, DNSSEC + SPF/DMARC/MX/MTA-STS baselines, R2 buckets + GraphQL storage metrics, Tunnel routes, and RDAP expiry.                                                             |

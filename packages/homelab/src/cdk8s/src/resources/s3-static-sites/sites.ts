@@ -160,16 +160,17 @@ const landingPagesCsp = [
 
 /**
  * CSP for `sjer.red`: Astro site with local fonts, same-origin blog videos,
- * PostHog analytics via the managed proxy host, and Bugsink error reporting.
+ * first-party analytics (`t.sjer.red`, with legacy `j.sjer.red` during
+ * transition), and Bugsink error reporting.
  */
 const sjerRedCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self'",
-  "connect-src 'self' https://j.sjer.red https://bugsink.sjer.red",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://bugsink.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -179,15 +180,16 @@ const sjerRedCsp = [
 
 /**
  * CSP for `cook.sjer.red`: Astro marketing site with inline theme bootstrap
- * and PostHog analytics via the managed proxy host.
+ * and first-party analytics (`t.sjer.red`, with legacy `j.sjer.red` during
+ * transition).
  */
 const cookCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'self' https://j.sjer.red",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -213,12 +215,12 @@ const crossCompilersCsp = [
  */
 const betterSkillCappedCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://ddragon.leagueoflegends.com https://d20k8dfo6rtj2t.cloudfront.net https://ik.imagekit.io https://sc-video.skill-capped.com https://www.skill-capped.com data: blob:",
   "font-src 'self' data:",
   "media-src 'self' https://d20k8dfo6rtj2t.cloudfront.net https://sc-video.skill-capped.com",
-  "connect-src 'self' https://j.sjer.red https://bugsink.sjer.red https://ddragon.leagueoflegends.com",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://bugsink.sjer.red https://ddragon.leagueoflegends.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -229,14 +231,14 @@ const betterSkillCappedCsp = [
 /**
  * CSP for `resume.sjer.red`: embeds its own `resume.pdf` via `<embed>` (which
  * requires `object-src 'self'` and `frame-ancestors 'self'`, matching
- * `X-Frame-Options: SAMEORIGIN`) and runs the inline PostHog snippet.
+ * `X-Frame-Options: SAMEORIGIN`) and loads first-party analytics.
  */
 const resumeCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'self'",
   "base-uri 'self'",
@@ -255,14 +257,14 @@ const staticallyTypedCsp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-/** CSP for `webring.sjer.red`: TypeDoc static site with PostHog analytics. */
+/** CSP for `webring.sjer.red`: TypeDoc static site with first-party analytics. */
 const webringCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -270,14 +272,14 @@ const webringCsp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-/** CSP for `stocks.sjer.red`: Astro dashboard loading Google Fonts and PostHog analytics. */
+/** CSP for `stocks.sjer.red`: Astro dashboard loading Google Fonts and first-party analytics. */
 const stocksCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -285,13 +287,13 @@ const stocksCsp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-/** CSP for `ppl.glitter-boys.com`: D3 force-graph page with PostHog analytics. */
+/** CSP for `ppl.glitter-boys.com`: D3 force-graph page with first-party analytics. */
 const glitterPplCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://d3js.org",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red https://d3js.org",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

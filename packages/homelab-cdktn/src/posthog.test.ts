@@ -7,6 +7,7 @@ import {
   enforcedEncryption,
   useSynthesizedApp,
 } from "#src/testing.ts";
+import { AnalyticsRegistrySchema } from "#src/stacks/posthog.ts";
 
 const ConfigurationSchema = z.looseObject({
   terraform: TerraformSchema,
@@ -18,16 +19,6 @@ const ConfigurationSchema = z.looseObject({
   moved: z.unknown().optional(),
   removed: z.unknown().optional(),
   output: z.unknown().optional(),
-});
-
-const RegistrySchema = z.looseObject({
-  sites: z.array(
-    z.looseObject({
-      hostname: z.string(),
-      aliases: z.array(z.string()).optional(),
-      sessionReplay: z.boolean(),
-    }),
-  ),
 });
 
 const readStack = useSynthesizedApp();
@@ -286,7 +277,7 @@ describe("posthog", () => {
 
   test("allows capture from every registered site and filters internal traffic by cohort", async () => {
     const { resource } = posthog();
-    const { sites } = RegistrySchema.parse(
+    const { sites } = AnalyticsRegistrySchema.parse(
       await Bun.file(
         path.join(import.meta.dir, "../../../config/analytics-sites.json"),
       ).json(),
@@ -308,7 +299,7 @@ describe("posthog", () => {
       heatmaps_opt_in: true,
       project_id: PROJECT,
       recording_domains: sites
-        .filter((site) => site.sessionReplay)
+        .filter((site) => site.sessionReplay ?? site.captureFriction ?? true)
         .flatMap((site) => origins(site)),
       session_recording_opt_in: true,
       test_account_filters:

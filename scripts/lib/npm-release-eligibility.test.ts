@@ -136,6 +136,7 @@ describe("consumer file classification", () => {
         [
           `${webringPath}/CHANGELOG.md`,
           `${webringPath}/typedoc.json`,
+          `${webringPath}/analytics.js`,
           `${webringPath}/posthog.js`,
           `${webringPath}/bun.lock`,
           `${webringPath}/src/index.test.ts`,

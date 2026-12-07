@@ -33,12 +33,13 @@ import {
 const ORGANIZATION_ID = "019fe7f8-ecce-0000-adca-fe93618022c7";
 const PROJECT_ID = "549883";
 
-const AnalyticsRegistrySchema = z.looseObject({
+export const AnalyticsRegistrySchema = z.looseObject({
   sites: z.array(
     z.looseObject({
       hostname: z.string(),
       aliases: z.array(z.string()).optional(),
-      sessionReplay: z.boolean(),
+      sessionReplay: z.boolean().optional(),
+      captureFriction: z.boolean().optional(),
     }),
   ),
 });
@@ -240,7 +241,7 @@ export class PosthogStack extends HomelabStack {
       heatmapsOptIn: true,
       projectId: PROJECT_ID,
       recordingDomains: ANALYTICS_SITES.filter(
-        (site) => site.sessionReplay,
+        (site) => site.sessionReplay ?? site.captureFriction ?? true,
       ).flatMap((site) => origins(site)),
       sessionRecordingOptIn: true,
       testAccountFilters: Fn.jsonencode([

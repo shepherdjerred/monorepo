@@ -9,6 +9,7 @@ import type {
   BugsinkProjectSummary,
   BugsinkTopIssue,
 } from "@shepherdjerred/ops-model/facets.ts";
+import { analyticsDashboardUrl } from "@shepherdjerred/ops-model/tool-links.ts";
 
 import {
   extLink,
@@ -113,7 +114,7 @@ export function ScoutServiceView({
         range={range}
         charts={SCOUT_CHARTS}
       />
-      <FacetSection facetKey="posthog" label="Scout PostHog">
+      <FacetSection facetKey="posthog" label="Scout Analytics">
         {(posthog) => {
           const sites = posthog.sites.filter(
             (s) =>
@@ -129,7 +130,14 @@ export function ScoutServiceView({
               className="product-service-stack"
               aria-label="Scout analytics"
             >
-              <Section title="Scout web & onboarding funnel">
+              <Section
+                title="Scout web & onboarding funnel"
+                actions={extLink(
+                  analyticsDashboardUrl("scout-growth"),
+                  "Scout Growth",
+                  "Open Scout Growth in Analytics",
+                )}
+              >
                 <div className="product-scout-envs">
                   {sites.map((site) => (
                     <article key={site.host} className="product-scout-env-card">

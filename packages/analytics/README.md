@@ -41,7 +41,7 @@ Environment variables are strictly for credentials and bootstrap (`src/infrastru
 | `ANALYTICS_SITES_CONFIG_PATH`   | `config/analytics-sites.json`           | Site catalog JSON path                                               |
 | `ANALYTICS_TRACKER_BUNDLE_PATH` | `../analytics-client/dist/t.js`         | Browser tracker script served by ingest                              |
 | `ANALYTICS_DAILY_ROW_LIMIT`     | `250000`                                | Daily ingest rate-limit cap                                          |
-| `PUBLIC_INGEST_ORIGIN`          | `https://j.sjer.red`                    | Public ingest origin                                                 |
+| `PUBLIC_INGEST_ORIGIN`          | `https://t.sjer.red`                    | Public ingest origin                                                 |
 | `CONSOLE_PUBLIC_ORIGIN`         | `https://analytics.tailnet-1a49.ts.net` | Tailnet console origin                                               |
 | `ENVIRONMENT`                   | `production`                            | Runtime environment (`production`, `beta`, `development`, `test`)    |
 

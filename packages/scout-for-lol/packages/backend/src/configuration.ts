@@ -174,7 +174,7 @@ export function parseProductAnalyticsConfiguration(
   }
 
   throw new Error(
-    `Complete PostHog configuration is required in ${environment}: POSTHOG_PROJECT_TOKEN, POSTHOG_API_HOST, POSTHOG_SITE_KEY, POSTHOG_SITE_HOSTNAME`,
+    `Complete analytics configuration is required in ${environment}: POSTHOG_PROJECT_TOKEN, POSTHOG_API_HOST, POSTHOG_SITE_KEY, POSTHOG_SITE_HOSTNAME`,
     { cause: parsed.error },
   );
 }

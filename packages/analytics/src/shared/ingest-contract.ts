@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const DEFAULT_ADMIN_PORT = 7460;
 export const DEFAULT_INGEST_PORT = 7461;
-export const DEFAULT_PUBLIC_INGEST_ORIGIN = "https://j.sjer.red";
+export const DEFAULT_PUBLIC_INGEST_ORIGIN = "https://t.sjer.red";
 export const DEFAULT_TAILNET_CONSOLE_ORIGIN =
   "https://analytics.tailnet-1a49.ts.net";
 export const MAX_CAPTURE_BODY_BYTES = 256 * 1024;

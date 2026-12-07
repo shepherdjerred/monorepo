@@ -1,4 +1,4 @@
-import { PostHog } from "posthog-node";
+import { createAnalyticsNodeClient } from "@shepherdjerred/analytics-client/node";
 import {
   analyticsEventsTotal,
   type AnalyticsOutcome,
@@ -167,25 +167,31 @@ export function createUsageAnalytics(
   };
 }
 
-export function createPostHogTransport(destination: {
+export function createAnalyticsTransport(destination: {
   projectToken: string;
   apiHost: string;
 }): UsageTransport {
-  const client = new PostHog(destination.projectToken, {
-    host: destination.apiHost,
+  const client = createAnalyticsNodeClient({
+    ingestUrl: destination.apiHost,
+    siteKey: "streambot",
+    writeToken: destination.projectToken,
     // Server events have no end-user IP; GeoIP would label Streambot's own egress location.
     disableGeoip: true,
-    enableExceptionAutocapture: false,
     flushAt: 20,
-    flushInterval: 10_000,
-  });
-  client.on("error", () => {
-    count("delivery", "failed");
-    log.warn("analytics delivery failed");
+    flushIntervalMs: 10_000,
+    onError: () => {
+      count("delivery", "failed");
+      log.warn("analytics delivery failed");
+    },
   });
   return {
     capture(message) {
-      client.capture(message);
+      client.capture({
+        distinctId: message.distinctId,
+        event: message.event,
+        properties: { source: "backend", ...message.properties },
+        disableGeoip: message.disableGeoip,
+      });
     },
     async shutdown() {
       await client.shutdown();
@@ -195,13 +201,13 @@ export function createPostHogTransport(destination: {
 
 /**
  * The transport `main` installs. Startup fails when usage capture is on and
- * the PostHog destination is absent; an explicit off returns no transport.
+ * the analytics destination is absent; an explicit off returns no transport.
  */
 export function usageAnalyticsTransport(
   analytics: Config["analytics"],
 ): UsageTransport | undefined {
   const { enabled, posthog } = analytics;
-  if (posthog !== undefined) return createPostHogTransport(posthog);
+  if (posthog !== undefined) return createAnalyticsTransport(posthog);
   if (enabled) {
     throw new Error(
       "Usage analytics is enabled but POSTHOG_PROJECT_TOKEN and POSTHOG_API_HOST are not set",

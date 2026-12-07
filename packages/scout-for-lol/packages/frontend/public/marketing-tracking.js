@@ -120,12 +120,12 @@
       );
 
       if (
-        window.posthog !== undefined &&
-        typeof window.posthog.capture === "function"
+        window.sjAnalytics !== undefined &&
+        typeof window.sjAnalytics.capture === "function"
       ) {
         // The conversion UUID is for Pinterest/Reddit deduplication only;
-        // never send it to PostHog as a high-cardinality analytics property.
-        window.posthog.capture(getStartedClickEvent, {
+        // never send it to first-party analytics as a high-cardinality property.
+        window.sjAnalytics.capture(getStartedClickEvent, {
           cta_location: ctaLocation,
         });
       }

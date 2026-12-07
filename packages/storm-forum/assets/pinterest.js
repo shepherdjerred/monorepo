@@ -1,8 +1,13 @@
 (function () {
+  var dnt =
+    (typeof navigator !== "undefined" && navigator.doNotTrack) ||
+    window.doNotTrack;
   if (
     window.location.hostname !== "ts-mc.net" ||
-    navigator.doNotTrack === "1" ||
-    navigator.globalPrivacyControl === true
+    dnt === "1" ||
+    dnt === "yes" ||
+    (typeof navigator !== "undefined" &&
+      navigator.globalPrivacyControl === true)
   )
     return;
 

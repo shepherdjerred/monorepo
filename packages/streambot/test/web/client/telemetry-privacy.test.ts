@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { CaptureResult } from "posthog-js";
+import type { AnalyticsBeforeSendEvent } from "@shepherdjerred/analytics-client/shared";
 import type { ErrorEvent } from "@sentry/react";
 import { z } from "zod";
 import { WEB_API_ERROR_CODES } from "@shepherdjerred/streambot/web/shared/error-codes.ts";
@@ -25,7 +25,7 @@ import {
 import {
   analyticsConfig,
   sanitizeCapture,
-} from "@shepherdjerred/streambot/web/client/telemetry/posthog-config.ts";
+} from "@shepherdjerred/streambot/web/client/telemetry/analytics-config.ts";
 import {
   scrubBreadcrumb,
   scrubErrorEvent,
@@ -72,10 +72,9 @@ function expectClean(payload: unknown): void {
 
 const pageUrl = `${SITE}/album/${ALBUM_ID}?q=${encodeURIComponent(QUERY)}&src=${encodeURIComponent(MEDIA_URL)}`;
 
-/** What PostHog would assemble on its own for a page view, a click and web vitals. */
-function automaticCapture(event: string): CaptureResult {
+/** What automatic browser capture could assemble for a page view, a click and web vitals. */
+function automaticCapture(event: string): AnalyticsBeforeSendEvent {
   return {
-    uuid: "0190a8c4-0000-7000-8000-000000000000",
     event,
     properties: {
       $current_url: pageUrl,
@@ -97,12 +96,6 @@ function automaticCapture(event: string): CaptureResult {
       $network_request: `https://errors.example.test/api/42/envelope/?sentry_key=${DSN_KEY}`,
       route: "/album/:id",
     },
-    $set_once: {
-      $initial_current_url: pageUrl,
-      $initial_pathname: `/album/${ALBUM_ID}`,
-      $initial_referrer: `https://discord.com/channels/${GUILD_ID}/${CHANNEL_ID}`,
-    },
-    $set: { $current_url: pageUrl },
   };
 }
 
@@ -224,8 +217,8 @@ describe("no private value reaches a payload", () => {
     });
   });
 
-  test("PostHog's automatic properties are sanitized before sending", () => {
-    for (const event of ["$pageview", "$autocapture", "$web_vitals"]) {
+  test("automatic properties are sanitized before sending", () => {
+    for (const event of ["$pageview", "$pageleave", "$web_vitals"]) {
       const sanitized = sanitizeCapture(automaticCapture(event), SITE);
       expectClean(sanitized);
       expect(sanitized?.properties["$current_url"]).toBe(SITE + "/album/:id");
@@ -234,7 +227,6 @@ describe("no private value reaches a payload", () => {
       expect(sanitized?.properties["$heatmap_data"]).toEqual({
         [SITE + "/album/:id"]: [{ x: 1, y: 2 }],
       });
-      expect(sanitized?.$set_once?.["$initial_pathname"]).toBe("/album/:id");
     }
     expect(sanitizeCapture(null, SITE)).toBeNull();
   });
@@ -244,8 +236,7 @@ describe("no private value reaches a payload", () => {
       `a.row-link.btn:attr__class="row-link btn"attr__href="/album/${ALBUM_ID}?q=${encodeURIComponent(QUERY)}"` +
       `attr__aria-label="More ways to play ${TITLE}"href="/library?series=${encodeURIComponent(TITLE)}"` +
       `nth-child="2"nth-of-type="1"text="${TITLE}"attr_id="${USER_ID}";li.row:nth-child="3"nth-of-type="3"`;
-    const capture: CaptureResult = {
-      uuid: "0190a8c4-0000-7000-8000-000000000001",
+    const capture: AnalyticsBeforeSendEvent = {
       event: "$autocapture",
       properties: {
         $current_url: `/library?series=${encodeURIComponent(TITLE)}`,
@@ -300,48 +291,27 @@ describe("no private value reaches a payload", () => {
     );
   });
 
-  test("autocapture, rage clicks, dead clicks and heatmaps are off; page views stay manual", () => {
+  test("friction capture is off and page views stay manual", () => {
     const config = analyticsConfig(ANALYTICS_ID, SITE);
-    expect(config.autocapture).toBe(false);
-    expect(config.rageclick).toBe(false);
-    expect(config.capture_dead_clicks).toBe(false);
-    expect(config.capture_heatmaps).toBe(false);
-    expect(config.capture_pageview).toBe(false);
+    expect(config.captureFriction).toBe(false);
+    expect(config.capturePageview).toBe(false);
+    expect(config.capturePageleave).toBe(true);
+    expect(config.captureWebVitals).toBe(true);
+    expect(config.respectDnt).toBe(true);
+    expect(config.respectGpc).toBe(true);
   });
 });
 
-describe("replay and error reports carry no private value", () => {
-  test("replay masks text, inputs, labels and recorded addresses", () => {
+describe("first-party analytics config and error reports carry no private value", () => {
+  test("client targets first-party ingest with bootstrapped id and layout-only replay helpers", () => {
     const config = analyticsConfig(ANALYTICS_ID, SITE);
-    expect(config.session_recording?.maskTextSelector).toBe("*");
-    expect(config.session_recording?.maskAllInputs).toBe(true);
-    expect(config.mask_all_text).toBe(true);
-    expect(config.mask_all_element_attributes).toBe(true);
-    expect(config.capture_performance).toEqual({
-      web_vitals: true,
-      network_timing: false,
+    expect(config.ingestHost).toBe("https://t.sjer.red");
+    expect(config.siteKey).toBe("streambot");
+    expect(config.allowedHosts).toEqual(["streambot.sjer.red"]);
+    expect(config.bootstrap).toEqual({
+      distinctId: ANALYTICS_ID,
+      isIdentified: true,
     });
-    expect(config.api_host).toBe("https://j.sjer.red");
-    expect(config.bootstrap?.distinctID).toBe(ANALYTICS_ID);
-    const mask = config.session_recording?.maskCapturedNetworkRequestFn;
-    if (mask === undefined || mask === null)
-      throw new Error("Replay must mask recorded addresses");
-    const timing = {
-      duration: 1,
-      entryType: "resource" as const,
-      startTime: 0,
-    };
-    const masked = [
-      mask({ ...timing, name: pageUrl }),
-      mask({
-        ...timing,
-        name: `https://errors.example.test/api/42/envelope/?sentry_key=${DSN_KEY}`,
-      }),
-    ];
-    expect(masked.map((request) => request?.name)).toEqual([
-      SITE + "/album/:id",
-      "https://errors.example.test",
-    ]);
     expect(replayAttribute("aria-label", `More ways to play ${TITLE}`)).toBe(
       "",
     );
@@ -358,13 +328,12 @@ describe("replay and error reports carry no private value", () => {
     expect(replayAttribute("alt", TITLE)).toBe("");
     expect(replayAttribute("data-key", ALBUM_ID)).toBe("");
     expect(replayAttribute("class", "btn btn-listen")).toBe("btn btn-listen");
-    // rrweb's inlined app stylesheet and layout metadata keep replay rendering.
     expect(replayAttribute("_cssText", ".btn{color:red}")).toBe(
       ".btn{color:red}",
     );
     expect(replayAttribute("rr_width", "120px")).toBe("120px");
     expect(replayAttribute("rr_src", MEDIA_URL)).toBe("");
-    expectClean([masked, config.bootstrap]);
+    expectClean([config.bootstrap]);
   });
 
   test("error reports drop query strings and labelled click text, and carry the Reference", () => {

@@ -60,25 +60,41 @@ async function runHogql(options: {
   readonly projectId: number;
   readonly query: string;
 }): Promise<z.infer<typeof HogqlResponseSchema>> {
-  const response = await options.fetchFn(
-    `${POSTHOG_API_BASE}/api/projects/${String(options.projectId)}/query`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${options.apiKey}`,
+  const maxAttempts = 5;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const response = await options.fetchFn(
+      `${POSTHOG_API_BASE}/api/projects/${String(options.projectId)}/query`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${options.apiKey}`,
+        },
+        body: JSON.stringify({
+          query: { kind: "HogQLQuery", query: options.query },
+        }),
       },
-      body: JSON.stringify({
-        query: { kind: "HogQLQuery", query: options.query },
-      }),
-    },
-  );
-  if (!response.ok) {
+    );
+    if (response.ok) {
+      return HogqlResponseSchema.parse(await response.json());
+    }
+    if (
+      (response.status === 429 || response.status >= 500) &&
+      attempt < maxAttempts
+    ) {
+      const retryAfter = Number(response.headers.get("retry-after") ?? "0");
+      const delayMs =
+        retryAfter > 0 ? retryAfter * 1000 : Math.min(15_000, attempt * 2000);
+      await Bun.sleep(delayMs);
+      continue;
+    }
+    const bodyText = await response.text();
+    const detail = bodyText.slice(0, 400);
     throw new Error(
-      `PostHog HogQL query failed with HTTP ${String(response.status)}`,
+      `PostHog HogQL query failed with HTTP ${String(response.status)}: ${detail}`,
     );
   }
-  return HogqlResponseSchema.parse(await response.json());
+  throw new Error("PostHog HogQL query exhausted retry attempts");
 }
 
 function parseJsonObject(raw: unknown): Record<string, unknown> {
@@ -171,6 +187,25 @@ function collectNormalizedPage(
   return { batchEvents, batchActions, dropped };
 }
 
+function buildEventsPageQuery(options: {
+  readonly startIso: string;
+  readonly cursorTs: string | null;
+  readonly cursorUuid: string | null;
+}): string {
+  const whereClause =
+    options.cursorTs === null
+      ? `timestamp >= parseDateTime64BestEffort('${options.startIso}', 6)`
+      : options.cursorUuid === null
+        ? `timestamp > parseDateTime64BestEffort('${options.cursorTs}', 6)`
+        : `(timestamp > parseDateTime64BestEffort('${options.cursorTs}', 6) OR (timestamp = parseDateTime64BestEffort('${options.cursorTs}', 6) AND toString(uuid) > '${options.cursorUuid}'))`;
+  return `
+      SELECT uuid, event, distinct_id, timestamp, properties
+      FROM events
+      WHERE ${whereClause}
+      ORDER BY timestamp ASC, uuid ASC
+      LIMIT ${String(PAGE_SIZE)}`;
+}
+
 async function importEventsPages(options: {
   readonly fetchFn: FetchLike;
   readonly apiKey: string;
@@ -190,16 +225,16 @@ async function importEventsPages(options: {
   let eventsInserted = 0;
   let eventsDuplicate = 0;
   let eventsDropped = 0;
-  let offset = 0;
+  let cursorTs: string | null = null;
+  let cursorUuid: string | null = null;
+  let pageCount = 0;
 
   for (;;) {
-    const query = `
-      SELECT uuid, event, distinct_id, timestamp, properties
-      FROM events
-      WHERE timestamp >= parseDateTimeBestEffort('${options.startIso}')
-      ORDER BY timestamp ASC
-      LIMIT ${String(PAGE_SIZE)}
-      OFFSET ${String(offset)}`;
+    const query = buildEventsPageQuery({
+      startIso: options.startIso,
+      cursorTs,
+      cursorUuid,
+    });
 
     const page = await runHogql({
       fetchFn: options.fetchFn,
@@ -208,6 +243,7 @@ async function importEventsPages(options: {
       query,
     });
     if (page.results.length === 0) break;
+    pageCount += 1;
     eventsFetched += page.results.length;
 
     const { batchEvents, batchActions, dropped } = collectNormalizedPage(
@@ -226,8 +262,29 @@ async function importEventsPages(options: {
       eventsDuplicate += res.duplicates;
     }
 
+    if (pageCount % 10 === 0) {
+      console.warn(
+        JSON.stringify({
+          message: "posthog_import_progress",
+          pageCount,
+          eventsFetched,
+          eventsInserted,
+          eventsDuplicate,
+          eventsDropped,
+          cursorTs,
+        }),
+      );
+    }
+
     if (page.results.length < PAGE_SIZE) break;
-    offset += PAGE_SIZE;
+    const lastRow = page.results.at(-1);
+    const nextTs = safeString(lastRow?.[3]);
+    const nextUuid = safeString(lastRow?.[0]);
+    if (nextTs === null || (nextTs === cursorTs && nextUuid === cursorUuid)) {
+      break;
+    }
+    cursorTs = nextTs;
+    cursorUuid = nextUuid;
   }
 
   return { eventsFetched, eventsInserted, eventsDuplicate, eventsDropped };
@@ -256,7 +313,7 @@ async function importPinterestWarehouse(options: {
         fetchFn: options.fetchFn,
         apiKey: options.apiKey,
         projectId: options.projectId,
-        query: `SELECT date, campaign_id, impression_1, clickthrough_1, outbound_click_1, spend_in_micro_dollar, total_conversions FROM pinterestads.campaign_analytics WHERE date >= toDate(parseDateTimeBestEffort('${options.startIso}')) LIMIT 10000`,
+        query: `SELECT date, campaign_id, impression_1, clickthrough_1, outbound_click_1, spend_in_micro_dollar, total_conversions FROM pinterestads.campaign_analytics WHERE date >= toDate(parseDateTimeBestEffort('${options.startIso}')) ORDER BY date DESC LIMIT 10000`,
       }),
     ]);
 

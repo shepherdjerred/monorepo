@@ -247,10 +247,7 @@
       ]
     },
     "packages/docs/wiki": {
-      "entry": ["playwright.config.ts", "public/posthog.js"]
-    },
-    "packages/glitter": {
-      "entry": ["public/posthog.js"]
+      "entry": ["playwright.config.ts"]
     },
     "packages/glitter-boys-launcher": {
       "entry": [
