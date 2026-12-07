@@ -52,7 +52,9 @@ function buildWoodpeckerDsn(): string {
   const protocol = "postgres";
   const userRef = "$(DB_USER)";
   const passRef = "$(DB_" + "PASSWORD)";
-  const host = "woodpecker-postgresql:5432";
+  // Trailing dot avoids Kubernetes ndots:5 search-path amplification under
+  // CoreDNS stress; sslmode=require stays valid without hostname verification.
+  const host = "woodpecker-postgresql.woodpecker.svc.cluster.local.:5432";
   const db = "woodpecker_db";
   return `${protocol}://${userRef}:${passRef}@${host}/${db}?sslmode=require`;
 }
