@@ -50,8 +50,7 @@ import {
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 
 const IMAGE = firstPartyImageRecipe("alert-dashboard");
-const EXPERIMENTS_INGRESS_IDENTITY_DIR = "/var/run/hub-experiments-ingress";
-const AGENTS_IDENTITY_DIR = "/var/run/hub-agents-ingress";
+const HUB_INGRESS_IDENTITY_DIR = "/var/run/hub-experiments-ingress";
 
 function experimentsEnv(chart: Chart): Record<string, EnvValue> {
   if (!experimentsHubConfig.active) return {};
@@ -74,7 +73,7 @@ function experimentsEnv(chart: Chart): Record<string, EnvValue> {
       key: "EXPERIMENTS_HUB_TOKEN",
     }),
     HUB_EXPERIMENTS_INGRESS_IDENTITY_DIR: EnvValue.fromValue(
-      EXPERIMENTS_INGRESS_IDENTITY_DIR,
+      HUB_INGRESS_IDENTITY_DIR,
     ),
     HUB_EXPERIMENTS_OPERATOR_LOGINS: EnvValue.fromValue(
       EXPERIMENTS_OPERATOR_LOGIN,
@@ -269,12 +268,18 @@ export function createAlertDashboardDeployment(
             ...(agentsEnabled
               ? {
                   AGENTS_INTERNAL_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
+                  AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
                   AGENTS_HUB_TOKEN: EnvValue.fromSecretValue({
                     secret,
                     key: "AGENTS_HUB_TOKEN",
                   }),
-                  AGENTS_INGRESS_IDENTITY_DIR:
-                    EnvValue.fromValue(AGENTS_IDENTITY_DIR),
+                  AGENTS_SERVICE_TOKEN: EnvValue.fromSecretValue({
+                    secret,
+                    key: "AGENTS_SERVICE_TOKEN",
+                  }),
+                  AGENTS_INGRESS_IDENTITY_DIR: EnvValue.fromValue(
+                    HUB_INGRESS_IDENTITY_DIR,
+                  ),
                   AGENTS_OPERATOR_LOGINS: EnvValue.fromValue(
                     "shepherdjerred@gmail.com",
                   ),
@@ -362,7 +367,7 @@ export function createAlertDashboardDeployment(
       },
     ],
   });
-  if (experimentsHubConfig.active) {
+  if (experimentsHubConfig.active || agentsEnabled) {
     createTailscaleIngressObserver(web.deployment, {
       accountConstructId: "hub-experiments-ingress-observer-account",
       accountName: "hub-experiments-ingress-observer",
@@ -371,19 +376,7 @@ export function createAlertDashboardDeployment(
       ingressNamespace: "alert-dashboard",
       ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
       proxyNamespace: "tailscale",
-      mountPath: EXPERIMENTS_INGRESS_IDENTITY_DIR,
-    });
-  }
-  if (agentsEnabled) {
-    createTailscaleIngressObserver(web.deployment, {
-      accountConstructId: "agents-hub-ingress-observer-account",
-      accountName: "agents-hub-ingress-observer",
-      roleName: "agents-hub-ingress-observer",
-      constructSuffix: "agents-hub-ingress-observer",
-      ingressNamespace: "alert-dashboard",
-      ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
-      proxyNamespace: "tailscale",
-      mountPath: AGENTS_IDENTITY_DIR,
+      mountPath: HUB_INGRESS_IDENTITY_DIR,
     });
   }
   return web;

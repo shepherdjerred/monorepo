@@ -80,6 +80,14 @@ metadata:
 spec:
   itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/vet52jaeh75chsalu6lulugium
 ---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: tracker-tracker-agents-auth
+  namespace: tracker
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/agents-service-auth
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -155,6 +163,13 @@ spec:
               value: http://flags.flags.svc.cluster.local:7361
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://alloy-gateway.alloy-gateway.svc.cluster.local:4318
+            - name: AGENTS_API_URL
+              value: http://agents.agents.svc.cluster.local:7460
+            - name: AGENTS_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: AGENTS_SERVICE_TOKEN
+                  name: tracker-tracker-agents-auth
           image: '{{ required `Delivery requires image:tracker` (get (get (.Values.delivery | default dict) "images" | default dict) "tracker") }}'
           imagePullPolicy: Always
           livenessProbe:
@@ -367,6 +382,16 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: alloy-gateway
+    - ports:
+        - port: 7460
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agents
+          podSelector:
+            matchLabels:
+              app: agents
   ingress:
     - from:
         - namespaceSelector:

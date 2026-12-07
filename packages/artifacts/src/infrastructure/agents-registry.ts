@@ -119,12 +119,18 @@ export function createArtifactsAgentsReporter(
           metadata,
         });
       }
-      void client.registerAgent({ agent: toEnvelope(actor), source: SOURCE });
-      void client.upsertLinks({
-        agentKey: actor.key,
-        links,
-        source: SOURCE,
-      });
+      const push = async (): Promise<void> => {
+        await client.registerAgent({
+          agent: toEnvelope(actor),
+          source: SOURCE,
+        });
+        await client.upsertLinks({
+          agentKey: actor.key,
+          links,
+          source: SOURCE,
+        });
+      };
+      void push();
     },
   };
 }

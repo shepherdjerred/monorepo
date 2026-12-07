@@ -454,6 +454,11 @@
       "exposure": "ingress"
     },
     {
+      "host": "agents",
+      "namespace": "agents",
+      "exposure": "ingress"
+    },
+    {
       "host": "experiments",
       "namespace": "experiments",
       "exposure": "ingress"
@@ -584,6 +589,11 @@
       "bucket": "llm-archive",
       "namespace": "temporal",
       "env": "LLM_ARCHIVE_S3_BUCKET"
+    },
+    {
+      "bucket": "brim-sessions",
+      "namespace": "agents",
+      "env": "BRIM_ARCHIVE_BUCKET"
     },
     {
       "bucket": "private-sjer-red",

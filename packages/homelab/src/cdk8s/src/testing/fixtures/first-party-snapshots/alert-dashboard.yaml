@@ -239,6 +239,24 @@ spec:
               value: /var/run/hub-experiments-ingress
             - name: HUB_EXPERIMENTS_OPERATOR_LOGINS
               value: shepherdjerred@gmail.com
+            - name: AGENTS_INTERNAL_URL
+              value: http://agents.agents.svc.cluster.local:7460
+            - name: AGENTS_API_URL
+              value: http://agents.agents.svc.cluster.local:7460
+            - name: AGENTS_HUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: AGENTS_HUB_TOKEN
+                  name: alert-dashboard-alert-dashboard-1p
+            - name: AGENTS_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: AGENTS_SERVICE_TOKEN
+                  name: alert-dashboard-alert-dashboard-1p
+            - name: AGENTS_INGRESS_IDENTITY_DIR
+              value: /var/run/hub-experiments-ingress
+            - name: AGENTS_OPERATOR_LOGINS
+              value: shepherdjerred@gmail.com
           image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'
           imagePullPolicy: Always
           livenessProbe:
@@ -622,6 +640,16 @@ spec:
           podSelector:
             matchLabels:
               app: experiments
+    - ports:
+        - port: 7460
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agents
+          podSelector:
+            matchLabels:
+              app: agents
   ingress:
     - from:
         - namespaceSelector:

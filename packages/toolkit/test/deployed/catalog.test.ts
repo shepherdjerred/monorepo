@@ -70,6 +70,7 @@ describe("deployed registry derived from the service catalog", () => {
       ).toSorted(),
     ).toEqual(
       [
+        "agents default shepherdjerred/agents agents",
         "alert-dashboard default shepherdjerred/alert-dashboard alert-dashboard",
         "analytics default shepherdjerred/analytics analytics",
         "arcade default shepherdjerred/arcade arcade",

@@ -122,13 +122,20 @@ test("Agents uses a projected token and read-only ingress observation after acti
   ).spec.template.spec;
   expect(pod).toMatchObject({
     automountServiceAccountToken: false,
-    serviceAccountName: "agents-hub-ingress-observer",
+    serviceAccountName: "hub-experiments-ingress-observer",
   });
+  const { volumes } = z
+    .object({ volumes: z.array(z.object({ name: z.string() }).loose()) })
+    .loose()
+    .parse(pod);
+  expect(
+    volumes.filter((volume) => volume.name === "ingress-observer"),
+  ).toHaveLength(1);
   expect(pod.containers[0]).toMatchObject({
     volumeMounts: expect.arrayContaining([
       {
         name: "ingress-observer",
-        mountPath: "/var/run/hub-agents-ingress",
+        mountPath: "/var/run/hub-experiments-ingress",
         readOnly: true,
       },
     ]),
@@ -138,9 +145,25 @@ test("Agents uses a projected token and read-only ingress observation after acti
         value: "http://agents.agents.svc.cluster.local:7460",
       },
       {
+        name: "AGENTS_API_URL",
+        value: "http://agents.agents.svc.cluster.local:7460",
+      },
+      {
+        name: "AGENTS_INGRESS_IDENTITY_DIR",
+        value: "/var/run/hub-experiments-ingress",
+      },
+      {
         name: "AGENTS_HUB_TOKEN",
         valueFrom: {
           secretKeyRef: expect.objectContaining({ key: "AGENTS_HUB_TOKEN" }),
+        },
+      },
+      {
+        name: "AGENTS_SERVICE_TOKEN",
+        valueFrom: {
+          secretKeyRef: expect.objectContaining({
+            key: "AGENTS_SERVICE_TOKEN",
+          }),
         },
       },
     ]),
@@ -149,7 +172,7 @@ test("Agents uses a projected token and read-only ingress observation after acti
     expect.arrayContaining([
       expect.objectContaining({
         metadata: {
-          name: "agents-hub-ingress-observer",
+          name: "hub-experiments-ingress-observer",
           namespace: "alert-dashboard",
         },
         rules: [
@@ -165,7 +188,7 @@ test("Agents uses a projected token and read-only ingress observation after acti
       }),
       expect.objectContaining({
         metadata: {
-          name: "agents-hub-ingress-observer",
+          name: "hub-experiments-ingress-observer",
           namespace: "tailscale",
         },
         rules: [
@@ -178,13 +201,46 @@ test("Agents uses a projected token and read-only ingress observation after acti
   resetProbeRegistry();
 });
 
-test("the prepared Hub deployment has no Agents or Brim credentials", () => {
-  const pod = synthesizeDeployment().spec.template.spec;
+test("the Hub deployment omits Agents credentials when agentsEnabled is false", () => {
+  resetProbeRegistry();
+  const chart = new Chart(new App(), "alert-dashboard", {
+    namespace: "alert-dashboard",
+    disableResourceNameHashes: true,
+  });
+  const incidentsDatabase = singleAppDatabase(chart, {
+    app: "incidents",
+    provision: true,
+    userFlags: [PostgresqlSpecUsers.CREATEDB],
+  });
+  createAlertDashboardDeployment(chart, incidentsDatabase, false);
+  const manifests = chart.toJson();
+  const pod = DeploymentSchema.parse(
+    manifests.find((resource) => resource.kind === "Deployment"),
+  ).spec.template.spec;
   expect(
     pod.containers[0]?.env?.some(
       ({ name }) => name.startsWith("AGENTS_") || name.startsWith("BRIM_"),
     ),
   ).toBe(false);
+  resetProbeRegistry();
+});
+
+test("the activated Hub deployment carries Agents proxy and service credentials", () => {
+  const pod = synthesizeDeployment().spec.template.spec;
+  expect(pod.containers[0]?.env).toEqual(
+    expect.arrayContaining([
+      {
+        name: "AGENTS_INTERNAL_URL",
+        value: "http://agents.agents.svc.cluster.local:7460",
+      },
+      {
+        name: "AGENTS_API_URL",
+        value: "http://agents.agents.svc.cluster.local:7460",
+      },
+      expect.objectContaining({ name: "AGENTS_HUB_TOKEN" }),
+      expect.objectContaining({ name: "AGENTS_SERVICE_TOKEN" }),
+    ]),
+  );
 });
 
 const IngressSchema = z.object({
