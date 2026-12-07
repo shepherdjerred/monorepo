@@ -52,6 +52,8 @@ const WorkflowSchema = z.object({
   ),
 });
 
+const none = () => Promise.resolve(undefined);
+
 async function postVerifyWorkflow(
   overrides: Record<string, unknown>,
   options: {
@@ -63,7 +65,6 @@ async function postVerifyWorkflow(
     ...DISABLED_PERFORMANCE,
     scratch: options.scratch === true,
   };
-  const none = () => Promise.resolve(undefined);
   const app = createApp({
     deliveryPublicationEnabled: () => Promise.resolve(true),
     performanceOptions: () => Promise.resolve(perf),
