@@ -368,6 +368,33 @@ test("stale, foreign, missing and mutated native observations retain all ownersh
   expect(await scope.cluster.database.platformLock.count()).toBe(1);
 });
 
+test("content barrier journals while an unrelated dormant intent is pending (AI-1318)", async () => {
+  await scope.cluster.database.recoveryIntent.create({
+    data: {
+      id: crypto.randomUUID(),
+      kind: "argo",
+      deploymentId: fixture.accepted.id,
+      sequence: 1,
+      requestedBy: testOperator.id,
+      reason: "Unrelated dormant inspection intent",
+      expectedGeneration: 0,
+      fingerprint: `sha256:${"0".repeat(64)}`,
+      status: "pending",
+      detail: {},
+    },
+  });
+  await scope.delivery.recordContentRecoveryBarrier(
+    fixture.intent.id,
+    contentBarrier,
+    testExecutor,
+  );
+  const globalOwner =
+    await scope.cluster.database.platformLock.findUniqueOrThrow({
+      where: { id: "platform" },
+    });
+  expect(globalOwner.deploymentId).toBe(fixture.failed.id);
+});
+
 test("content recovery barrier ignores human-gated deployments (AI-1339) while refusing active running releases and blocking deferred apply", async () => {
   const other = await scope.delivery.createDeployment(
     scope.input("barrier/human-gated"),

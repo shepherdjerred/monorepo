@@ -3,7 +3,6 @@ import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import { audit, fingerprint } from "#infrastructure/delivery-records.ts";
-import { pendingDeliveryObservations } from "#infrastructure/delivery-data.ts";
 import { holdPlatformLock } from "#infrastructure/platform/lifecycle.ts";
 import { AWAITING_HUMAN_GATE } from "#infrastructure/selection/views.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
@@ -123,11 +122,15 @@ export async function recordContentRecoveryBarrier(
         NOT: AWAITING_HUMAN_GATE,
       },
     });
-    if (
-      other !== 0 ||
-      running !== 0 ||
-      (await pendingDeliveryObservations(tx)) !== 1
-    )
+    // Only observations with live producer effects fence the barrier: an
+    // unrestored journaled barrier (counted above), a running release, or a
+    // Forum baseline with native work in flight. A dormant pending intent on
+    // an unrelated target has no producer effect; its claims already fence
+    // on the journaled barrier once this one lands (AI-1318).
+    const forumBaselines = await tx.forumBaselineIntent.count({
+      where: { status: { in: ["pending", "running"] } },
+    });
+    if (other !== 0 || running !== 0 || forumBaselines !== 0)
       throw new DeliveryError(
         "BUSY",
         "Drain all other running releases and independent observations before stopping the shared content producer",
