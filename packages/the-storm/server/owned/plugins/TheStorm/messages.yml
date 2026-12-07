@@ -271,23 +271,21 @@ announcements:
     interval: PT10M
     messages:
       # Identity, crossplay, help & links
-      - "Why is it always raining? Because it's <#4DCCC4>The Storm</#4DCCC4>."
-      - "Playing with friends on phone, console, or PC? The Storm supports both Java and Bedrock — cross-platform chat and Bedrock skins work out of the box."
+      - "Playing with friends on phone, console, or PC? The Storm supports both Java and Bedrock"
       - "New here? <#4DCCC4>/guide</#4DCCC4> opens the welcome book, and <#4DCCC4>/help</#4DCCC4> browses every command by category."
       - "Need the docs, live map, or web stats? Run <#4DCCC4>/links</#4DCCC4> — Java players also have them in the Pause menu."
-      - "Join discussions and read server news on the forum at <#4DCCC4>/website</#4DCCC4>, or browse and download archived 2015–2016 worlds in <#4DCCC4>/docs</#4DCCC4>."
+      - "Join discussions and read server news on the forum at <#4DCCC4>/website</#4DCCC4>, or browse and download worlds in <#4DCCC4>/docs</#4DCCC4>."
       - "Tired of tips? <#4DCCC4>/toggle-tips</#4DCCC4> turns them off. We won't take it personally."
 
       # Rules, safety & PvP
       - "Respect other players and staff. Everyone came here to have fun."
       - "No griefing: if someone built it, leave it be. Read <#4DCCC4>/rules</#4DCCC4> for the full server norms."
       - "PvP is off in Spawn Town and on outside it. Run <#4DCCC4>/pvp off</#4DCCC4> if you'd rather build in peace — you can switch once a week."
-      - "New to survival? <#4DCCC4>/beginnersluck</#4DCCC4> eases leveled mobs and boosts early skill XP for your first 12 active hours."
       - "Spot a bug or grief? Open a staff ticket with <#4DCCC4>/ticket</#4DCCC4>."
 
       # Worlds, travel, graves & LiveMap
       - "Lost in the rain? <#4DCCC4>/spawn</#4DCCC4> brings you back to the windmill to start fresh."
-      - "Every survival world is permanent. Visit Frontier, Skylands, and the restored 2015 and 2016 maps with <#4DCCC4>/worlds</#4DCCC4>, or jump into the wild with <#4DCCC4>/rtp</#4DCCC4>."
+      - "Every survival world is permanent. Visit other maps with <#4DCCC4>/worlds</#4DCCC4>, or jump into the wild with <#4DCCC4>/rtp</#4DCCC4>."
       - "Want to hop between worlds without commands? Right-click the sign on the Welcome Plaza Stargate to pick a destination, press the button, and walk through."
       - "Exploring Skylands? Stand on a launch tower pad out of combat and press the stone button to soar between floating islands — beacons are marked on <#4DCCC4>/map</#4DCCC4>."
       - "Save up to three spots with <#4DCCC4>/sethome</#4DCCC4>, return with <#4DCCC4>/home</#4DCCC4> or <#4DCCC4>/back</#4DCCC4>, and check prices and cooldowns with <#4DCCC4>/tpinfo</#4DCCC4>."
@@ -329,7 +327,7 @@ announcements:
       - "Unlock magic through the Spellcaster track: check <#4DCCC4>/spells</#4DCCC4>, bind a focus, and carry reagents to cast travel, gathering, and combat spells."
       - "The Mechanic track unlocks cooking pots, hidden switches, elevators, moving bridges, and custom <#4DCCC4>/stargate</#4DCCC4> teleport networks."
       - "Storm Shards drop from mobs and natural ores — bosses and rarer ores drop more. Run <#4DCCC4>/shards</#4DCCC4> to learn how they work."
-      - "Upgrade gear up to Storm V by holding it and right-clicking the emerald block inside the spawn windmill while it's raining. Don't worry, it usually is."
+      - "Upgrade gear up to Storm V by holding it and right-clicking the emerald block inside the spawn windmill while it's raining."
 
       # Quests, world life & seasonal events
       - "Talk to townsfolk around spawn for stories and quests, visit Anna for a daily reward, and track your journal with <#4DCCC4>/quests</#4DCCC4>."
