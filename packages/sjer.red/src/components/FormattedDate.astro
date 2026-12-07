@@ -4,7 +4,7 @@ type Props = {
   showTime?: boolean;
 };
 
-const { date, showTime } = Astro.props;
+const { date, showTime = false } = Astro.props;
 
 const options: Intl.DateTimeFormatOptions = showTime
   ? {

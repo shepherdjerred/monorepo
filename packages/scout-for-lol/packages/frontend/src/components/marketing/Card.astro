@@ -5,9 +5,9 @@ import {
   iconColors,
   gradientColors,
   type ColorVariant,
-} from "../../lib/colors";
+} from "#src/lib/colors.ts";
 
-interface Props {
+type Props = {
   title: string;
   description?: string | undefined;
 
@@ -28,7 +28,7 @@ interface Props {
 
   // For dt/dd usage (like FeatureCard)
   asList?: boolean | undefined;
-}
+};
 
 const {
   title,
@@ -46,17 +46,27 @@ const {
 } = Astro.props;
 
 // Determine icon background color
+const hasIcon = icon !== undefined && icon !== "";
+const hasIconHtml = iconHtml !== undefined && iconHtml !== "";
+const hasDescription = description !== undefined && description !== "";
+const hasNumber = number !== undefined && number !== 0;
+const hasGradient = withCard && gradient !== undefined && gradient !== "";
+const fallbackGradient = "from-scout-warning to-scout-accent";
+const resolvedGradient = hasGradient
+  ? (gradientColors[gradient] ?? gradientColors["yellow"] ?? fallbackGradient)
+  : fallbackGradient;
 const iconBgClass =
-  iconColor ||
-  (withCard && gradient
-    ? `bg-linear-to-br ${gradientColors[gradient] || gradientColors["yellow"]}`
-    : number
-      ? "bg-scout-brand text-scout-brand-ink"
-      : iconColors[color]);
+  iconColor !== undefined && iconColor !== ""
+    ? iconColor
+    : hasGradient
+      ? `bg-linear-to-br ${resolvedGradient}`
+      : hasNumber
+        ? "bg-scout-brand text-scout-brand-ink"
+        : iconColors[color];
 
 const iconSize = withCard
   ? "w-24 h-24 mb-4"
-  : number
+  : hasNumber
     ? "h-10 w-10"
     : "h-12 w-12";
 const iconInnerSize = withCard ? "w-12 h-12" : "h-6 w-6";
@@ -79,21 +89,21 @@ const iconInnerSize = withCard ? "w-12 h-12" : "h-6 w-6";
           iconBgClass,
         )}
       >
-        {icon && <Icon name={icon} class={iconInnerSize} />}
-        {iconHtml && <div set:html={iconHtml} class={iconInnerSize} />}
-        {number && <span class="font-semibold">{number}</span>}
+        {hasIcon && <Icon name={icon} class={iconInnerSize} />}
+        {hasIconHtml && <div set:html={iconHtml} class={iconInnerSize} />}
+        {hasNumber && <span class="font-semibold">{number}</span>}
       </div>
       <h3 class="text-2xl font-semibold leading-none tracking-tight text-scout-ink">
         {title}
       </h3>
-      {description && <p class="text-sm text-scout-subtle">{description}</p>}
+      {hasDescription && <p class="text-sm text-scout-subtle">{description}</p>}
     </div>
     <div class="p-6 pt-0">
       <slot />
     </div>
   </div>
 ) : asList ? (
-  <div class={cn(asList ? "relative pl-16" : "flex flex-col", classNames)}>
+  <div class={cn("relative pl-16", classNames)}>
     <div class="text-base font-semibold text-scout-ink">
       <div
         class={cn(
@@ -102,18 +112,18 @@ const iconInnerSize = withCard ? "w-12 h-12" : "h-6 w-6";
           iconBgClass,
         )}
       >
-        {icon && <Icon name={icon} class="size-6" />}
-        {iconHtml && <div set:html={iconHtml} class="size-6" />}
-        {number && <span class="font-semibold">{number}</span>}
+        {hasIcon && <Icon name={icon} class="size-6" />}
+        {hasIconHtml && <div set:html={iconHtml} class="size-6" />}
+        {hasNumber && <span class="font-semibold">{number}</span>}
       </div>
       {title}
     </div>
-    {description && (
+    {hasDescription && (
       <p class="mt-2 text-base text-scout-subtle">{description}</p>
     )}
     <slot />
   </div>
-) : number ? (
+) : hasNumber ? (
   <div class={cn(layout === "centered" ? "text-center" : "")}>
     <dt class="flex items-center gap-x-3 text-base font-semibold text-scout-ink">
       <div
@@ -129,7 +139,7 @@ const iconInnerSize = withCard ? "w-12 h-12" : "h-6 w-6";
       </div>
       {title}
     </dt>
-    {description && (
+    {hasDescription && (
       <dd class="mt-4 flex flex-auto flex-col text-base text-scout-subtle">
         <p class="flex-auto">{description}</p>
       </dd>
@@ -146,8 +156,8 @@ const iconInnerSize = withCard ? "w-12 h-12" : "h-6 w-6";
         iconBgClass,
       )}
     >
-      {icon && <Icon name={icon} class={iconInnerSize} />}
-      {iconHtml && <div set:html={iconHtml} class={iconInnerSize} />}
+      {hasIcon && <Icon name={icon} class={iconInnerSize} />}
+      {hasIconHtml && <div set:html={iconHtml} class={iconInnerSize} />}
     </div>
     <h3
       class={cn(
@@ -157,7 +167,9 @@ const iconInnerSize = withCard ? "w-12 h-12" : "h-6 w-6";
     >
       {title}
     </h3>
-    {description && <p class="mt-2 text-sm text-scout-subtle">{description}</p>}
+    {hasDescription && (
+      <p class="mt-2 text-sm text-scout-subtle">{description}</p>
+    )}
     <slot />
   </div>
 )}

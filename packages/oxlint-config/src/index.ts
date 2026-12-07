@@ -229,9 +229,7 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
         "oxlint.config.ts",
         "**/oxlint.config.ts",
         "eslint.config.ts",
-        "eslint.config.astro.ts",
         "**/eslint.config.ts",
-        "**/eslint.config.astro.ts",
       ],
       rules: {
         "custom-rules/no-parent-imports": "off",

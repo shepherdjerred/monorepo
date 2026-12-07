@@ -1,14 +1,14 @@
 ---
-import "../styles/global.css";
+import "#src/styles/global.css";
 import MarketingTracking from "#src/components/marketing/MarketingTracking.astro";
 import SeoHead from "#src/components/layout/SeoHead.astro";
 
-interface Props {
+type Props = {
   title: string;
   description: string;
   image?: string | undefined;
   noindex?: boolean | undefined;
-}
+};
 
 const { title, description, image, noindex } = Astro.props;
 const analyticsProjectToken =
@@ -54,7 +54,7 @@ const analyticsCaptureFriction =
       data-analytics-capture-friction={analyticsCaptureFriction}
     ></script>
     <script>
-      import { initializeBugsink } from "../lib/bugsink";
+      import { initializeBugsink } from "#src/lib/bugsink.ts";
       initializeBugsink();
     </script>
     <MarketingTracking />

@@ -13,9 +13,9 @@ export async function getStaticPaths() {
 }
 
 const { slug, role: roleParam } = Astro.params;
-const role = roleParam === undefined ? undefined : roleFromSlug(roleParam);
-if (slug === undefined || role === undefined) {
-  throw new Error(`Unknown champion route ${String(slug)}/${roleParam}`);
+const role = roleFromSlug(roleParam);
+if (role === undefined) {
+  throw new Error(`Unknown champion route ${slug}/${roleParam}`);
 }
 ---
 

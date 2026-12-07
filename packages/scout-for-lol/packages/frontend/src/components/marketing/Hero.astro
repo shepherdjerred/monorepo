@@ -19,7 +19,7 @@ type HeroCtaButton = {
   variant?: "primary" | "secondary";
 } & TrackingButtonProps;
 
-interface Props {
+type Props = {
   title: string;
   subtitle?: string;
   showGradient?: boolean;
@@ -28,7 +28,7 @@ interface Props {
   imageSrc?: string;
   /** Responsive renditions of `imageSrc`; see `scout-showcase-variants.ts`. */
   imageSrcSet?: string;
-}
+};
 
 const {
   title,
@@ -73,7 +73,7 @@ const {
       <h1 class="text-balance text-4xl font-semibold tracking-tight text-scout-ink sm:text-6xl">
         {title}
       </h1>
-      {subtitle && (
+      {subtitle !== undefined && subtitle !== "" && (
         <p class="mt-8 text-pretty text-lg font-medium text-scout-subtle sm:text-xl/8">
           {subtitle}
         </p>

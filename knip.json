@@ -10,14 +10,6 @@
   "oxlint": {
     "config": ["oxlint.config.ts"]
   },
-  // Astro workspaces keep untyped ESLint strictly for **/*.astro via
-  // `eslint.config.astro.ts` invoked automatically by `oxlint-run`.
-  "eslint": {
-    "config": [
-      "eslint.config.{js,cjs,mjs,ts,cts,mts}",
-      "eslint.config.astro.ts"
-    ]
-  },
   "workspaces": {
     ".": {
       "entry": ["ci/scripts/**/*.ts"],

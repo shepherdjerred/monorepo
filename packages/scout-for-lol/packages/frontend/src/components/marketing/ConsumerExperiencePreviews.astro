@@ -110,7 +110,9 @@ import {
             <p class="text-xs text-scout-subtle">Recorded champions</p>
             <p class="mt-1 text-sm font-semibold text-scout-ink">
               {CONSUMER_PREVIEW.profile.champions
-                .map((champion) => `${champion.name} (${champion.games})`)
+                .map(
+                  (champion) => `${champion.name} (${String(champion.games)})`,
+                )
                 .join(" · ")}
             </p>
           </div>

@@ -4,6 +4,9 @@
   "type": "module",
   "version": "0.0.1",
   "description": "User documentation for Scout for League of Legends",
+  "imports": {
+    "#src/*": "./src/*"
+  },
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",

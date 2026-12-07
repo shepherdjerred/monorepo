@@ -1,15 +1,15 @@
 ---
 import { Icon } from "astro-icon/components";
-import { badgeColors, type ColorVariant } from "../../lib/colors";
+import { badgeColors, type ColorVariant } from "#src/lib/colors.ts";
 
-interface Props {
+type Props = {
   text: string;
   color?: ColorVariant;
   icon?: string; // astro-icon name
   iconHtml?: string; // Raw HTML for custom icons
   size?: "sm" | "md";
   rounded?: "pill" | "lg" | "md";
-}
+};
 
 const { text, color = "indigo", icon, iconHtml, size = "md" } = Astro.props;
 
@@ -24,7 +24,11 @@ const sizeClasses =
     badgeColors[color],
   ]}
 >
-  {icon && <Icon name={icon} class="h-4 w-4 mr-1" />}
-  {iconHtml && <div set:html={iconHtml} class="h-4 w-4 mr-1" />}
+  {icon !== undefined && icon !== "" && (
+    <Icon name={icon} class="h-4 w-4 mr-1" />
+  )}
+  {iconHtml !== undefined && iconHtml !== "" && (
+    <div set:html={iconHtml} class="h-4 w-4 mr-1" />
+  )}
   {text}
 </span>

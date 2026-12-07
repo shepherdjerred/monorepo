@@ -14,7 +14,7 @@
 // page's SSR chunk.
 import { scoutThemes } from "@scout-for-lol/design-system/themes";
 
-interface Props {
+type Props = {
   title: string;
   description: string;
   /** Root-relative or absolute override for the share image. Defaults to the
@@ -22,7 +22,7 @@ interface Props {
   image?: string | undefined;
   /** Emit robots noindex + skip JSON-LD (dashboard / dev tooling pages). */
   noindex?: boolean | undefined;
-}
+};
 
 const { title, description, image, noindex = false } = Astro.props;
 
@@ -70,7 +70,7 @@ const structuredData = {
 ---
 
 {/* Global metadata */}
-<meta charset="UTF-8" />
+<meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="generator" content={Astro.generator} />
 <meta name="color-scheme" content="light dark" />

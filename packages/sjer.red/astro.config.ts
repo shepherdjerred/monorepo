@@ -11,6 +11,7 @@ import rehypeMermaid from "rehype-mermaid";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { z } from "astro/zod";
 
 const fontPath = fileURLToPath(
   new URL(
@@ -19,6 +20,17 @@ const fontPath = fileURLToPath(
   ),
 );
 const fontData = readFileSync(fontPath).buffer;
+
+const analyticsRegistry = z
+  .object({ projectToken: z.string().min(1) })
+  .parse(
+    JSON.parse(
+      readFileSync(
+        new URL("../../config/analytics-sites.json", import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
 
 // Bugsink release: Turbo's content hash of this build task. CI builds the
 // deployed dist through `turbo run build`, so a remote-cache hit and a fresh
@@ -105,7 +117,12 @@ export default defineConfig({
   prefetch: true,
 
   vite: {
-    define: bugsinkReleaseDefine,
+    define: {
+      ...bugsinkReleaseDefine,
+      "import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN": JSON.stringify(
+        analyticsRegistry.projectToken,
+      ),
+    },
     plugins: [tailwindcss()],
     resolve: {
       noExternal: ["entities", "rss-parser"],

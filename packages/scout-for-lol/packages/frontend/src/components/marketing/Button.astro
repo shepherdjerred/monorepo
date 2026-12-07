@@ -3,14 +3,14 @@ import { cn } from "#src/lib/utils.ts";
 import type { CtaLocation } from "#src/lib/marketing.ts";
 import type { GetStartedClickEvent } from "#src/lib/marketing-constants.ts";
 
-interface BaseProps {
+type BaseProps = {
   href: string;
   variant?: "primary" | "secondary" | "text";
   size?: "sm" | "md" | "lg";
   color?: "indigo" | "white" | "gray";
   external?: boolean;
   class?: string;
-}
+};
 
 type TrackingProps =
   | {
@@ -35,15 +35,6 @@ const {
   class: className = "",
 } = Astro.props;
 
-if (
-  (trackingEvent !== undefined && trackingLocation === undefined) ||
-  (trackingEvent === undefined && trackingLocation !== undefined)
-) {
-  throw new Error(
-    "Button trackingEvent and trackingLocation must be provided together",
-  );
-}
-
 let variantClasses = "";
 let sizeClasses: string;
 
@@ -54,13 +45,8 @@ const baseClasses =
 // Map variants
 switch (variant) {
   case "primary":
-    if (color === "indigo") {
-      variantClasses = "scout-button--primary";
-    } else if (color === "white") {
-      variantClasses = "scout-button--secondary";
-    } else if (color === "gray") {
-      variantClasses = "scout-button--secondary";
-    }
+    variantClasses =
+      color === "indigo" ? "scout-button--primary" : "scout-button--secondary";
     break;
   case "secondary":
     variantClasses = "scout-button--outline";
@@ -82,7 +68,6 @@ switch (size) {
     sizeClasses = "scout-button--large";
     break;
   case "md":
-  default:
     sizeClasses = "";
     break;
 }

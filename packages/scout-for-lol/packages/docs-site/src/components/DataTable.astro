@@ -7,16 +7,16 @@
  * render kind is added or renamed in the registry, this page changes with it
  * and cannot silently go stale.
  */
-interface Column {
+type Column = {
   /** Column heading. */
   header: string;
   /** Row values, one per row, aligned with every other column. */
   values: string[];
   /** Render values as inline code. */
   code?: boolean;
-}
+};
 
-interface Props {
+type Props = {
   columns: Column[];
   /**
    * Distinguishes this table's scroll region from others on the same page.
@@ -30,7 +30,7 @@ interface Props {
    * them apart. Pass the section name when a page has more than one table.
    */
   label?: string;
-}
+};
 
 const { columns, label } = Astro.props;
 

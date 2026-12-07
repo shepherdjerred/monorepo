@@ -1,16 +1,16 @@
 ---
-import Layout from "../layouts/Layout.astro";
-import Navbar from "../components/layout/Navbar.astro";
-import Footer from "../components/layout/Footer.astro";
-import { APP_ORIGIN, DOCS_ORIGIN } from "../lib/marketing-constants.ts";
+import Layout from "#src/layouts/Layout.astro";
+import Navbar from "#src/components/layout/Navbar.astro";
+import Footer from "#src/components/layout/Footer.astro";
+import { APP_ORIGIN, DOCS_ORIGIN } from "#src/lib/marketing-constants.ts";
 import { surfaceHref } from "@scout-for-lol/design-system/layout";
 
 const docsUrl = surfaceHref(DOCS_ORIGIN, "/docs/");
 const feedbackUrl = surfaceHref(APP_ORIGIN, "/app/feedback");
-import Header from "../components/layout/Header.astro";
-import InfoBox from "../components/marketing/InfoBox.astro";
+import Header from "#src/components/layout/Header.astro";
+import InfoBox from "#src/components/marketing/InfoBox.astro";
 import { Icon } from "astro-icon/components";
-import Button from "../components/marketing/Button.astro";
+import Button from "#src/components/marketing/Button.astro";
 ---
 
 <Layout

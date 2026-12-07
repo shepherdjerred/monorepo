@@ -20,21 +20,16 @@ export default recommended({
         "unicorn/prefer-export-from": "off",
       },
     },
-    // Astro config casts plugin config arrays to TSESLint types.
-    {
-      files: ["src/astro.ts"],
-      rules: {
-        "custom-rules/no-type-assertions": "off",
-        "typescript/no-unnecessary-condition": "off",
-      },
-    },
-    // AST rule implementations & standalone TS checker work with ESTree / TS AST nodes.
+    // AST rule implementations & standalone TS/Astro checkers work with ESTree / TS AST nodes.
     {
       files: [
         "src/rules/*.ts",
         "src/plugins/*.ts",
         "src/zod-types.ts",
         "src/oxlint-run.ts",
+        "src/astro-lint.ts",
+        "src/astro-remap.ts",
+        "src/astro-shadow.ts",
       ],
       rules: {
         "custom-rules/no-type-assertions": "off",
