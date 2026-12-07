@@ -9,6 +9,7 @@
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit && mise exec rust sccache -- cargo check --workspace --all-targets --locked",
     "lint": "oxlint-run . --max-warnings=0 && mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run client && mise exec rust sccache -- cargo test --workspace --locked",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
@@ -29,8 +30,10 @@
     "@types/react-dom": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "catalog:",
-    "jsdom": "^31.0.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "@vitest/coverage-istanbul": "catalog:",
     "lucide-react": "catalog:",
+    "playwright": "1.64.0",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

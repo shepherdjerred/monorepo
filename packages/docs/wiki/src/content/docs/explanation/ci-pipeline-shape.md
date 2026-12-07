@@ -198,12 +198,15 @@ per-workspace classification.
 The extended tier runs in two places. The committer runs it locally for the
 workspaces a branch affects before marking the PR ready, and records the
 command and result in the PR body. A nightly Temporal schedule then dispatches
-a manual pipeline on main that emits a `verify-extended` workflow and a
-`paper-smoke-nightly` workflow at the lowest admission priority, so they wait
-behind every pull request and main push, and run the whole tier uncached (see the
-[workflow inventory](/reference/temporal-workflows/)). That run is a safety net,
-not a main verdict: it gates no merge, and a red night raises an alert that
-names the pipeline, with `toolkit ci explain` giving the failing step.
+a manual pipeline on main that emits `verify-extended`, `paper-smoke-nightly`,
+and `verify-coverage-nightly` workflows at the lowest admission priority, so
+they wait behind every pull request and main push, and run uncached (see the
+[workflow inventory](/reference/temporal-workflows/)). Coverage collection
+never runs on pull requests or `main` pushes; `verify-coverage-nightly` keeps
+coverage trends updated once a night without slowing PR turnaround. That run is
+a safety net, not a main verdict: it gates no merge, and a red night raises an
+alert that names the pipeline, with `toolkit ci explain` giving the failing
+step.
 
 The accepted risk is that a PR whose author skips the local run can merge a
 regression that only the nightly catches, up to a day later.
@@ -336,11 +339,11 @@ remain unchanged.
   public/docs/app design audit. The
   [target list](https://github.com/shepherdjerred/monorepo/blob/main/ci/scripts/selection/playwright-targets.ts)
   is the authority. The browser matrix comes from the pinned `ci-playwright` image, so the
-  lane is about published sites rather than about Playwright as a tool. The
-  lane installs the pinned Node runtime alongside Bun so Scout's static
-  Storybook preview serves the full catalog without Bun's HTTP stream failure.
-  The design audit uses a deterministic local boot and fixture; see [Run the Scout
-  design audit](/how-to/run-scout-design-audit/).
+  lane is about published sites and full-app server+DB flows rather than about
+  Playwright as a tool. Scout tests its Storybook stories directly through
+  Vitest browser mode (`test:browser`) rather than booting a static Storybook
+  preview server. The design audit uses a deterministic local boot and fixture;
+  see [Run the Scout design audit](/how-to/run-scout-design-audit/).
 - **Vitest browser mode** runs in the same lane, so it follows the lane's
   placement: main pushes, not pull requests, with `bun run e2e:affected` before
   a pull request is marked ready. A target in the list with
@@ -349,8 +352,11 @@ remain unchanged.
   the matching browsers. The unit `test` task excludes `*.browser.test.*`
   files because the `ci-base` image has no browsers, and for the same reason
   these suites are not `test:extended` steps: the nightly `verify-extended`
-  workflow runs in `ci-base`. New browser tests for pages and components use
-  this runner; full-app flows stay in Playwright.
+  workflow runs in `ci-base`. All browser and DOM component tests use this
+  runner (`jsdom` and `happy-dom` are retired); full-app server+DB flows and
+  built-site E2E stay in Playwright. Per-testcase JUnit reports from this lane
+  and the other CI test lanes upload to `s3://test-engine` and are ingested by
+  `packages/test-engine` for flake, timing, and coverage visibility.
 - **llm-observability E2E** is the dedicated tracing-stack lane. It starts Tempo
   and MinIO as workflow services and runs only
   `@shepherdjerred/llm-observability`'s service-dependent tests. That live

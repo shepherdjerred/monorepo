@@ -14,6 +14,7 @@
     "smoke": "bun src/smoke.ts",
     "start": "bun src/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "lint": "oxlint-run . --max-warnings=0"
@@ -47,8 +48,9 @@
     "@types/react-dom": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "catalog:",
+    "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-istanbul": "catalog:",
-    "jsdom": "^31.0.1",
+    "playwright": "1.64.0",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

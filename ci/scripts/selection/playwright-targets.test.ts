@@ -55,6 +55,38 @@ const workspaces = new Map<string, WorkspacePackage>([
     { dir: "packages/test-engine/", workspaceDependencies: [] },
   ],
   [
+    "@shepherdjerred/console-client",
+    { dir: "packages/console-client/", workspaceDependencies: [] },
+  ],
+  [
+    "@shepherdjerred/flags",
+    { dir: "packages/flags/", workspaceDependencies: [] },
+  ],
+  [
+    "@shepherdjerred/golink",
+    { dir: "packages/golink/", workspaceDependencies: [] },
+  ],
+  [
+    "@shepherdjerred/mail",
+    { dir: "packages/mail/", workspaceDependencies: [] },
+  ],
+  [
+    "@shepherdjerred/charts",
+    { dir: "packages/charts/", workspaceDependencies: [] },
+  ],
+  [
+    "@shepherdjerred/ci-cache",
+    { dir: "packages/ci-cache/", workspaceDependencies: [] },
+  ],
+  [
+    "@shepherdjerred/storm-livemap",
+    { dir: "packages/storm-livemap/", workspaceDependencies: [] },
+  ],
+  [
+    "@shepherdjerred/streambot",
+    { dir: "packages/streambot/", workspaceDependencies: [] },
+  ],
+  [
     "@shepherdjerred/config",
     { dir: "packages/config/", workspaceDependencies: [] },
   ],

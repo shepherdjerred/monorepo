@@ -427,23 +427,28 @@ describe("Playwright candidate promotion", () => {
       "ci/ci-playwright/PACKAGE_VERSION",
       "packages/arcade/packages/backend/package.json",
       "packages/monarch/package.json",
+      "packages/toolkit/package.json",
       "packages/sjer.red/package.json",
-      // These three pin @playwright/test exactly but were missing from
-      // PLAYWRIGHT_PACKAGE_TARGETS, so the v1.62.0 -> v1.62.1 promotion left
-      // them behind and design-audit ended up resolving two incompatible
-      // playwright-core copies. Promotion must move every exact pin together.
       "packages/scout-for-lol/packages/design-audit/package.json",
-      "packages/scout-for-lol/packages/design-system/package.json",
       "packages/alert-dashboard/package.json",
-      "packages/scout-for-lol/packages/app/package.json",
       "packages/tracker/package.json",
       "packages/tasknotes-web/package.json",
       "packages/delivery/package.json",
       "packages/media/package.json",
       "packages/artifacts/package.json",
+      "packages/scout-for-lol/packages/design-system/package.json",
+      "packages/scout-for-lol/packages/app/package.json",
       "packages/console-ui/package.json",
-      "packages/toolkit/package.json",
       "packages/test-engine/package.json",
+      "packages/alert-dashboard/package.json",
+      "packages/charts/package.json",
+      "packages/ci-cache/package.json",
+      "packages/console-client/package.json",
+      "packages/flags/package.json",
+      "packages/golink/package.json",
+      "packages/mail/package.json",
+      "packages/storm-livemap/package.json",
+      "packages/streambot/package.json",
       "bun.lock",
     ]);
     expect(ciImagePromotionFiles("ci-base")).toEqual([
@@ -466,7 +471,9 @@ describe("Playwright candidate promotion", () => {
     );
     expect(source).not.toContain('await run(["bun", "install"');
   });
+});
 
+describe("Playwright candidate promotion guardrails", () => {
   test("funnels every no-promotion exit through finalizeSkippedPromotion", async () => {
     const source = await Bun.file(
       new URL("update-ci-image-pin.ts", import.meta.url),

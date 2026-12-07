@@ -8,6 +8,7 @@ import { unrunTestFiles } from "../ci/test-manifest-coverage.ts";
 const repositoryRoot = path.resolve(import.meta.dir, "..", "..");
 const sourceExtensions = /\.[cm]?[jt]sx?$/u;
 const forbiddenTestImport = /bun:test|node:test/u;
+const forbiddenDomEnvironment = /@vitest-environment\s+(?:jsdom|happy-dom)\b/u;
 const nativeBunTestInvocation = /\[\s*["']bun["']\s*,\s*["']test["']\s*[,\]]/u;
 const nativeBunTest = /(?:^|[;&|]\s*)bun(?:\s+--[^\s;&|]+)*\s+test(?:\s|$)/;
 const nonVitestRunner = /(?:^|\s)(?:jest|mocha|ava|jasmine)(?:\s|$)/;
@@ -32,6 +33,9 @@ export function sourceViolation(
 ): string | undefined {
   if (forbiddenTestImport.test(contents)) {
     return `${file}: JavaScript and TypeScript tests must import from vitest, not bun:test or node:test`;
+  }
+  if (forbiddenDomEnvironment.test(contents)) {
+    return `${file}: jsdom and happy-dom are retired; use Vitest Browser Mode (*.browser.test.tsx) instead`;
   }
   return nativeBunTestInvocation.test(contents)
     ? `${file}: invoke the workspace's Vitest script instead of spawning bun test`

@@ -52,6 +52,7 @@ load and native client suites are `excludedSuites`, outside both tiers.
 | `bunx turbo run test:extended --filter='...[origin/main...HEAD]' --continue` | Same affected selection directly through Turbo                                                                                                   |
 | `bun run verify:extended -- --filter=<package>`                              | One workspace under `verify:extended`'s serial concurrency and 2-worker Vitest cap                                                               |
 | `bun run verify:extended`                                                    | Every extended step, uncached; what the nightly runs                                                                                             |
+| `bun run verify:coverage [-- --filter=<package>]`                            | Runs `test:ci` uncached with `CI_COLLECT_COVERAGE=1`, writing raw coverage artifacts to `.ci-reports/coverage/raw/`; local and nightly only      |
 | `bun run e2e:affected`                                                       | The browser suites (Playwright projects and Vitest browser-mode `test:browser` targets) a branch affects since its merge base with `origin/main` |
 | `bun <rel>/scripts/ci/run-ci-test.ts --tier extended [--group <g>]`          | The `test:extended[:<group>]` package script; fails when the tier has no steps                                                                   |
 
@@ -68,6 +69,7 @@ own workflow.
 | ------------------------------------------------------ | --------------------------------------- | --------- | ------- | --------------------------------------------- |
 | `playwright-e2e` (browser E2E and Vitest browser mode) | Only when `ci/ci-playwright/**` changes | Yes       | No      | `bun run e2e:affected`                        |
 | `paper-smoke-nightly` (Paper smoke)                    | No                                      | No        | Yes     | `bun run --cwd packages/the-storm test:smoke` |
+| `verify-coverage-nightly` (coverage collection)        | No                                      | No        | Yes     | `bun run verify:coverage`                     |
 
 The browser lane's pull-request exception is the `ci-playwright` image
 promotion: every promotion rewrites `ci/ci-playwright/DIGEST` and `STATE.json`,
@@ -106,16 +108,20 @@ Docker daemon and fails otherwise. When to run it is in the
 
 ## Nightly schedule
 
-| Field               | Value                                                                                                                                                                 |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Schedule            | `ci-extended-verify-nightly`                                                                                                                                          |
-| Workflow            | `runCiExtendedVerifyWorkflow`                                                                                                                                         |
-| Cron                | `0 2 * * *` `America/Los_Angeles`                                                                                                                                     |
-| Overlap             | `SKIP`; four-hour execution timeout                                                                                                                                   |
-| Pipeline            | Manual Woodpecker pipeline on the newest verified main, a `verify-extended` workflow and a `paper-smoke-nightly` workflow, `pr` pool at the lowest admission priority |
-| Flags (default off) | `ci-extended-verify-dispatch-enabled` (Temporal), `woodpecker-extended-verify-enabled` (extension)                                                                    |
-| On red              | The Workflow fails; `temporal-failure-watch` raises the alert                                                                                                         |
+| Field               | Value                                                                                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schedule            | `ci-extended-verify-nightly`                                                                                                                                                |
+| Workflow            | `runCiExtendedVerifyWorkflow`                                                                                                                                               |
+| Cron                | `0 2 * * *` `America/Los_Angeles`                                                                                                                                           |
+| Overlap             | `SKIP`; four-hour execution timeout                                                                                                                                         |
+| Pipeline            | Manual Woodpecker pipeline on the newest verified main: `verify-extended`, `paper-smoke-nightly`, and `verify-coverage-nightly`, `pr` pool at the lowest admission priority |
+| Flags (default off) | `ci-extended-verify-dispatch-enabled` (Temporal), `woodpecker-extended-verify-enabled` (extension)                                                                          |
+| On red              | The Workflow fails; `temporal-failure-watch` raises the alert                                                                                                               |
 
-The pipeline is green only when both workflows pass. The run is not a main verdict. See the
+The pipeline is green only when all three workflows pass. The run is not a main verdict. Coverage collection never runs on pull requests or `main` pushes; `verify-coverage-nightly` runs `bun run verify:coverage` with read-only Turbo remote cache (`remote:r`) so coverage runs do not overwrite shared cache entries. See the
 [workflow inventory](/reference/temporal-workflows/) and
 [schedule mechanics](/reference/temporal-schedules/).
+
+## Test results and coverage ingestion
+
+CI test lanes (`verify`, `verify-extended`, `verify-coverage-nightly`, and `playwright-e2e`) emit per-testcase JUnit XML reports — and `verify-coverage-nightly` emits workspace coverage reports — to `s3://test-engine`. `packages/test-engine` ingests those artifacts into PostgreSQL to track run history, flaky tests, slowest test cases, and per-workspace coverage trends.

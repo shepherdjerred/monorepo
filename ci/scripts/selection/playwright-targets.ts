@@ -72,6 +72,46 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
     reportDirectory: "shepherdjerred__test-engine",
     task: "test:browser",
   },
+  {
+    package: "@shepherdjerred/console-client",
+    reportDirectory: "shepherdjerred__console-client",
+    task: "test:browser",
+  },
+  {
+    package: "@shepherdjerred/flags",
+    reportDirectory: "shepherdjerred__flags",
+    task: "test:browser",
+  },
+  {
+    package: "@shepherdjerred/golink",
+    reportDirectory: "shepherdjerred__golink",
+    task: "test:browser",
+  },
+  {
+    package: "@shepherdjerred/mail",
+    reportDirectory: "shepherdjerred__mail",
+    task: "test:browser",
+  },
+  {
+    package: "@shepherdjerred/charts",
+    reportDirectory: "shepherdjerred__charts",
+    task: "test:browser",
+  },
+  {
+    package: "@shepherdjerred/ci-cache",
+    reportDirectory: "shepherdjerred__ci-cache",
+    task: "test:browser",
+  },
+  {
+    package: "@shepherdjerred/storm-livemap",
+    reportDirectory: "shepherdjerred__storm-livemap",
+    task: "test:browser",
+  },
+  {
+    package: "@shepherdjerred/streambot",
+    reportDirectory: "shepherdjerred__streambot",
+    task: "test:browser",
+  },
 ] as const;
 
 const ALL_TARGET_INPUTS = [

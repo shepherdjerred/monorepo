@@ -12,7 +12,7 @@ export type FlagsCall = { readonly path: string; readonly input: unknown };
  */
 export type FlagsHandler = (call: FlagsCall) => unknown;
 
-const t = initTRPC.create();
+const t = initTRPC.create({ allowOutsideOfServer: true });
 
 /**
  * A stand-in server with the management API's procedure paths, each handing

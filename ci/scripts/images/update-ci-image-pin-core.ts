@@ -9,7 +9,28 @@ const PLAYWRIGHT_IMAGE_PATTERN =
   /^FROM mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-noble@sha256:[\da-f]{64}$/gm;
 
 export const PLAYWRIGHT_VERSION_FILE = "ci/ci-playwright/PACKAGE_VERSION";
-export const PLAYWRIGHT_PACKAGE_TARGETS = [
+
+type PlaywrightPackageTarget = {
+  readonly path: string;
+  readonly section: "dependencies" | "devDependencies";
+  readonly dependency: "playwright" | "playwright-core" | "@playwright/test";
+};
+
+function devTargets(
+  dependency: PlaywrightPackageTarget["dependency"],
+  paths: readonly string[],
+): readonly PlaywrightPackageTarget[] {
+  return paths.map((path) => ({
+    path,
+    section: "devDependencies",
+    dependency,
+  }));
+}
+
+// Any manifest pinning a Playwright client exactly must be listed here so image
+// promotions keep every package's `Page` types in lockstep (the workspace
+// coverage test rejects unlisted exact pins).
+export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
   {
     path: "packages/arcade/packages/backend/package.json",
     section: "dependencies",
@@ -21,85 +42,37 @@ export const PLAYWRIGHT_PACKAGE_TARGETS = [
     dependency: "playwright",
   },
   {
-    path: "packages/sjer.red/package.json",
-    section: "devDependencies",
-    dependency: "@playwright/test",
-  },
-  // Registered after earlier targets drifted. They pin @playwright/test exactly but
-  // were never listed here, so the v1.62.0 -> v1.62.1 image promotion left them
-  // behind. @axe-core/playwright asks for `playwright-core: ">= 1.0.0"`, which
-  // then resolved 1.62.1 alongside design-audit's 1.62.0 and produced two
-  // incompatible `Page` types — a typecheck failure that only surfaced once a
-  // source edit invalidated the turbo cache. Any manifest pinning a Playwright
-  // client exactly must be in this list or it silently skews from the image the
-  // tests actually run in.
-  {
-    path: "packages/scout-for-lol/packages/design-audit/package.json",
-    section: "devDependencies",
-    dependency: "@playwright/test",
-  },
-  {
-    path: "packages/scout-for-lol/packages/design-system/package.json",
-    section: "devDependencies",
-    dependency: "playwright",
-  },
-  {
-    path: "packages/alert-dashboard/package.json",
-    section: "devDependencies",
-    dependency: "@playwright/test",
-  },
-  // Missed by the v1.62.1 -> v1.63.0 promotion: the Scout app's e2e spec hands
-  // its 1.62.1 `Page` to design-system's 1.63.0-typed Storybook helpers and
-  // failed typecheck on main. The workspace-coverage test now rejects any exact
-  // Playwright pin that is not listed here.
-  {
-    path: "packages/scout-for-lol/packages/app/package.json",
-    section: "devDependencies",
-    dependency: "playwright",
-  },
-  {
-    path: "packages/tracker/package.json",
-    section: "devDependencies",
-    dependency: "@playwright/test",
-  },
-  {
-    path: "packages/tasknotes-web/package.json",
-    section: "devDependencies",
-    dependency: "@playwright/test",
-  },
-  {
-    path: "packages/delivery/package.json",
-    section: "devDependencies",
-    dependency: "@playwright/test",
-  },
-  {
-    path: "packages/media/package.json",
-    section: "devDependencies",
-    dependency: "@playwright/test",
-  },
-  {
-    path: "packages/artifacts/package.json",
-    section: "devDependencies",
-    dependency: "@playwright/test",
-  },
-  // Vitest browser mode drives Chromium through the `playwright` package.
-  {
-    path: "packages/console-ui/package.json",
-    section: "devDependencies",
-    dependency: "playwright",
-  },
-  // `toolkit audit` spawns scripts/axe-runner.ts with playwright-core.
-  {
     path: "packages/toolkit/package.json",
     section: "devDependencies",
     dependency: "playwright-core",
   },
-  {
-    path: "packages/test-engine/package.json",
-    section: "devDependencies",
-    dependency: "playwright",
-  },
-] as const;
+  ...devTargets("@playwright/test", [
+    "packages/sjer.red/package.json",
+    "packages/scout-for-lol/packages/design-audit/package.json",
+    "packages/alert-dashboard/package.json",
+    "packages/tracker/package.json",
+    "packages/tasknotes-web/package.json",
+    "packages/delivery/package.json",
+    "packages/media/package.json",
+    "packages/artifacts/package.json",
+  ]),
+  // Vitest browser mode drives Chromium through the `playwright` package.
+  ...devTargets("playwright", [
+    "packages/scout-for-lol/packages/design-system/package.json",
+    "packages/scout-for-lol/packages/app/package.json",
+    "packages/console-ui/package.json",
+    "packages/test-engine/package.json",
+    "packages/alert-dashboard/package.json",
+    "packages/charts/package.json",
+    "packages/ci-cache/package.json",
+    "packages/console-client/package.json",
+    "packages/flags/package.json",
+    "packages/golink/package.json",
+    "packages/mail/package.json",
+    "packages/storm-livemap/package.json",
+    "packages/streambot/package.json",
+  ]),
+];
 
 export type CiImagePinState = {
   readonly schema: "ci-image-pin-state/v1";

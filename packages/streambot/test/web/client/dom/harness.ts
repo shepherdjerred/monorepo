@@ -1,5 +1,5 @@
 /**
- * Rendering and network stubs for the client's DOM tests (jsdom). Components render through
+ * Rendering and network stubs for the client's DOM tests (Vitest Browser Mode). Components render through
  * `react-dom/client` inside `act`, `fetch` is a queue of answers the test settles by hand, and
  * `EventSource` is a fake the test drives event by event.
  */
