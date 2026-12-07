@@ -858,12 +858,12 @@ describe("Temporal weighted round-robin PR code review rollout", () => {
       });
       expect(JSON.parse(settings.default)).toEqual({
         weights: {
-          coderabbit: 3,
-          codex: 1,
-          cubic: 1,
+          coderabbit: 4,
+          codex: 10,
+          cubic: 2,
           codeant: 1,
           qodo: 1,
-          greptile: 1,
+          greptile: 10,
         },
         quotaCooldownSeconds: 3600,
         timeoutCooldownSeconds: 900,
