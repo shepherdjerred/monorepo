@@ -243,7 +243,16 @@ export default class Tabs extends View {
           el.child(
             div()
               .id(`close-${c.id}`)
+              .size(20)
+              .flex_none()
+              .rounded(4)
+              .flex()
+              .items_center()
+              .justify_center()
               .text_color(t.dim)
+              .cursor_pointer()
+              .hover((s) => s.bg(t.hover).text_color(t.foreground))
+              .tooltip("Close tab")
               .on_mouse_down("left", stop)
               .on_click((_e, cx) => {
                 cx.stop_propagation();
@@ -425,7 +434,7 @@ export default class Tabs extends View {
                 ? svg("mods/my-tabs/win-min.svg").size(16)
                 : "−",
               () => run("window.minimize"),
-            ),
+            ).tooltip("Minimize"),
           )
           .child(
             button(
@@ -436,7 +445,7 @@ export default class Tabs extends View {
                   ).size(16)
                 : "□",
               () => run("window.maximize"),
-            ),
+            ).tooltip(w.maximized ? "Restore" : "Maximize"),
           )
           .child(
             button(
@@ -445,7 +454,7 @@ export default class Tabs extends View {
                 ? svg("mods/my-tabs/win-close.svg").size(16)
                 : svg("mods/pane/close.svg").size(13),
               () => run("window.close"),
-            ),
+            ).tooltip("Close window"),
           ),
       );
   }

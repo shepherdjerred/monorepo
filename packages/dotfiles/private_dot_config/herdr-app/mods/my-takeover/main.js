@@ -210,6 +210,18 @@ const pct = (n) => `${Math.round(n * 10) / 10}%`;
 const usedOf = (e) => e.budgetUsed ?? e.fallbackWindow?.[1] ?? null;
 
 function stats(e) {
+  if (Array.isArray(e.pools) && e.pools.length > 1) {
+    return e.pools
+      .map((p) => {
+        if (!p.available)
+          return `${p.name} ${p.fiveHourUsed != null && p.fiveHourUsed >= 90 ? "5h full" : "limit"}`;
+        const bits = [];
+        if (p.budgetUsed != null) bits.push(pct(p.budgetUsed));
+        if (p.fiveHourUsed != null) bits.push(`5h ${pct(p.fiveHourUsed)}`);
+        return `${p.name} ${bits.join(" · ")}`;
+      })
+      .join(" | ");
+  }
   const parts = [];
   if (e.budgetUsed != null && e.budgetKind)
     parts.push(`${e.budgetKind} ${pct(e.budgetUsed)}`);
@@ -412,19 +424,64 @@ export default class Takeover extends View {
     this.agents = undefined;
     this.pick = 0;
     this.error = "";
+    this.failedTakeover = null;
     this.handle = cx.focus_handle();
     this.input = TextareaState.new({
       placeholder:
-        "Optional handoff note (Enter to take over, Shift+Enter for new line)",
+        "Optional handoff note (Enter to take over, Shift+Enter for new line)…",
     });
     this.input.set_auto_grow(2, 5);
     this.input.on("change", (_e, cx) => {
-      this.text = this.input.value();
+      const next = this.input.value();
+      if (next === this.text) return;
+      const prev = this.text;
+      const range = this.input.selected_range();
+      const pos = range?.start ?? next.length;
+      const insertedNewline = pos > 0 && next[pos - 1] === "\n";
+      if (
+        this.suppressNextNewline &&
+        Date.now() - this.suppressNextNewline.at < 250 &&
+        insertedNewline
+      ) {
+        const { prev: saved, cursor } = this.suppressNextNewline;
+        this.suppressNextNewline = null;
+        this.lastNewline = null;
+        this.text = saved;
+        this.input.set_value(saved);
+        this.input.set_selected_range({ start: cursor, end: cursor });
+        cx.notify();
+        return;
+      }
+      this.suppressNextNewline = null;
+      this.lastNewline = insertedNewline
+        ? { prev, cursor: Math.max(0, pos - 1), at: Date.now() }
+        : null;
+      this.text = next;
       this.error = "";
       cx.notify();
     });
     this.input.on("submit", (e, cx) => {
-      if (e?.shift) return;
+      if (e?.shift) {
+        this.lastNewline = null;
+        this.suppressNextNewline = null;
+        return;
+      }
+      if (this.lastNewline && Date.now() - this.lastNewline.at < 250) {
+        const { prev, cursor } = this.lastNewline;
+        this.lastNewline = null;
+        this.suppressNextNewline = null;
+        this.text = prev;
+        this.input.set_value(prev);
+        this.input.set_selected_range({ start: cursor, end: cursor });
+        cx.notify();
+      } else {
+        const range = this.input.selected_range();
+        this.suppressNextNewline = {
+          prev: this.text,
+          cursor: range?.start ?? this.text.length,
+          at: Date.now(),
+        };
+      }
       if (this.choosing) this.chooseAt(this.optionAt, cx);
       else this.go(cx);
     });
@@ -450,8 +507,62 @@ export default class Takeover extends View {
     cx.timer.after(600, () => this.input.focus());
 
     this.loadMachineMetadata(cx);
+    this.loadFailedTakeover(cx);
     this.runGitPreflight(cx);
     this.reloadTargetMachine(this.targetMachine, cx);
+  }
+
+  failedTakeoverFile() {
+    const id = this.target?.terminal;
+    if (!id) return null;
+    const safe = String(id).replace(/[^\w.-]/g, "_");
+    return `${home()}/.local/state/herdr-takeover/failed/${safe}.json`;
+  }
+
+  loadFailedTakeover(cx) {
+    const file = this.failedTakeoverFile();
+    if (!file) return;
+    cx.spawn(async (cx) => {
+      try {
+        const raw = await readTextFile(file);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved || typeof saved !== "object") return;
+        this.failedTakeover = {
+          step: saved.step ?? null,
+          error: saved.error ?? "Unknown error",
+        };
+        const note = saved.request?.note;
+        if (typeof note === "string" && note.trim() && !this.text.trim()) {
+          this.text = note;
+          this.input.set_value(note);
+        }
+        cx.notify();
+      } catch {}
+    });
+  }
+
+  dismissFailedTakeover(cx) {
+    const file = this.failedTakeoverFile();
+    this.failedTakeover = null;
+    cx.notify();
+    if (!file) return;
+    cx.spawn(async () => {
+      try {
+        if (window()?.platform === "windows") {
+          await exec("cmd.exe", [
+            "/d",
+            "/c",
+            "del",
+            "/f",
+            "/q",
+            file.replaceAll("/", "\\"),
+          ]);
+        } else {
+          await exec("rm", ["-f", file]);
+        }
+      } catch {}
+    });
   }
 
   loadMachineMetadata(cx) {
@@ -1168,6 +1279,11 @@ export default class Takeover extends View {
     if (!this.target) {
       if (e.key === "enter") return this.close();
       return;
+    }
+    if (e.key === "enter" && !e.modifiers?.shift && !this.inputFocused) {
+      if (this.choosing) this.chooseAt(this.optionAt, cx);
+      else this.go(cx);
+      return cx.stop_propagation();
     }
     if (e.key === "enter" && !e.modifiers?.shift && !this.inputFocused) {
       cx.stop_propagation();
@@ -1925,6 +2041,48 @@ export default class Takeover extends View {
           targetTitle,
           picked,
           targetLabel,
+        ),
+      )
+      .when(Boolean(this.failedTakeover), (el) =>
+        el.child(
+          h_flex()
+            .px(10)
+            .py(6)
+            .gap(8)
+            .items_center()
+            .rounded(6)
+            .border(1)
+            .border_color(t.blocked)
+            .child(
+              div()
+                .flex_1()
+                .min_w(0)
+                .text_size(12)
+                .text_color(t.blocked)
+                .child(
+                  `Previous takeover failed${this.failedTakeover.step ? ` (${this.failedTakeover.step})` : ""}: ${this.failedTakeover.error}`,
+                ),
+            )
+            .child(
+              div()
+                .id("dismiss-failed-takeover")
+                .size(20)
+                .flex_none()
+                .rounded(4)
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .hover((s) => s.bg(t.hover))
+                .tooltip("Dismiss")
+                .on_click((_e, cx) => {
+                  cx.stop_propagation();
+                  this.dismissFailedTakeover(cx);
+                })
+                .child(
+                  svg("mods/workspace-chrome/x.svg").size(12).text_color(t.dim),
+                ),
+            ),
         ),
       )
       .child(

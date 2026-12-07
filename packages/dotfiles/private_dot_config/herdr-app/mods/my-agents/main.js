@@ -26,23 +26,53 @@ import {
   hc,
 } from "herdr";
 
-// Agents whose provider is at a usage limit (Brim) or manually hidden in the
-// filter menu ("agents.providerHidden") are hidden until "hide.exhausted" is
-// set to false (shared with my-spaces). This copy polls Brim into
-// "brim.exhausted": provider -> { reason, resetsIn }. Unknown, stale or missing
-// quota hides nothing.
-const hidingExhausted = () => shared("hide.exhausted") !== false;
-const manualHiddenProviders = () => {
+// Providers hidden in the filter menu ("agents.providerHidden") are excluded
+// from both my-agents and my-spaces. pollBrim() polls Brim into
+// "brim.exhausted" and automatically adds newly-limited providers to
+// "agents.providerHidden" (and removes them once their quota resets, unless
+// overridden manually).
+const hiddenProviderList = () => {
   const raw = shared("agents.providerHidden");
   return Array.isArray(raw) ? raw.filter((p) => p in PROVIDER_LABELS) : [];
 };
-const limits = () => {
-  const merged = { ...(shared("brim.exhausted") ?? {}) };
-  for (const p of manualHiddenProviders()) {
-    if (!merged[p]) merged[p] = { reason: "manually hidden", resetsIn: null };
-  }
-  return merged;
+const autoHiddenList = () => {
+  const raw = shared("brim.autoHidden");
+  return Array.isArray(raw) ? raw.filter((p) => p in PROVIDER_LABELS) : [];
 };
+const limits = () => {
+  const exhausted = shared("brim.exhausted") ?? {};
+  const out = {};
+  for (const p of hiddenProviderList()) {
+    out[p] = exhausted[p] ?? { reason: "filtered", resetsIn: null };
+  }
+  return out;
+};
+
+function syncExhaustedFilter(prev, next, hidden, autoHidden) {
+  const prevSet = new Set(Object.keys(prev ?? {}));
+  const nextSet = new Set(Object.keys(next ?? {}));
+  const nextHidden = new Set(
+    Array.isArray(hidden) ? hidden.filter((p) => p in PROVIDER_LABELS) : [],
+  );
+  const nextAuto = new Set(
+    Array.isArray(autoHidden)
+      ? autoHidden.filter((p) => p in PROVIDER_LABELS)
+      : [],
+  );
+  for (const p of nextSet) {
+    if (!prevSet.has(p) && p in PROVIDER_LABELS && !nextHidden.has(p)) {
+      nextHidden.add(p);
+      nextAuto.add(p);
+    }
+  }
+  for (const p of prevSet) {
+    if (!nextSet.has(p) && nextAuto.has(p)) {
+      nextHidden.delete(p);
+      nextAuto.delete(p);
+    }
+  }
+  return { hidden: [...nextHidden], autoHidden: [...nextAuto] };
+}
 // Brim's provider ids, by the app an agent reports or its program's key.
 const PROVIDER = {
   "claude-code": "claude-code",
@@ -563,8 +593,14 @@ export default class Agents extends View {
       props()?.priorityMenu ||
       props()?.filterMenu ||
       props()?.statusMenu
-    )
+    ) {
+      this.menuHandle = cx.focus_handle();
+      this.menuAt = -1;
+      this.statusError = null;
+      this.priorityError = null;
+      this.menuHandle.focus();
       return;
+    }
     this.folded = new Set();
     this.hostName = "";
     // Each agent's last state and when it changed (ms), kept across restarts.
@@ -611,9 +647,23 @@ export default class Agents extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const cmd = await nextCommand();
-        if (cmd === "toggle-exhausted")
-          setShared("hide.exhausted", !hidingExhausted());
-        else if (cmd === "menu" || cmd === "migrate") {
+        if (cmd === "toggle-exhausted") {
+          const exhausted = Object.keys(shared("brim.exhausted") ?? {}).filter(
+            (p) => p in PROVIDER_LABELS,
+          );
+          if (exhausted.length) {
+            const now = new Set(hiddenProviderList());
+            const auto = new Set(autoHiddenList());
+            const allHidden = exhausted.every((p) => now.has(p));
+            for (const p of exhausted) {
+              if (allHidden) now.delete(p);
+              else now.add(p);
+              auto.delete(p);
+            }
+            setShared("agents.providerHidden", [...now]);
+            setShared("brim.autoHidden", [...auto]);
+          }
+        } else if (cmd === "menu" || cmd === "migrate") {
           const f = focused();
           const a =
             agents().find((x) => x.address === f?.agent) ??
@@ -808,13 +858,27 @@ export default class Agents extends View {
             available: e.available,
             reason: e.reason ?? null,
             snapshotAge: e.snapshotAge ?? null,
+            pools: Array.isArray(e.pools) ? e.pools : null,
           }));
         }
       } catch {}
-      if (
-        JSON.stringify(next) !== JSON.stringify(shared("brim.exhausted") ?? {})
-      )
+      const prevExhausted = shared("brim.exhausted") ?? {};
+      const synced = syncExhaustedFilter(
+        prevExhausted,
+        next,
+        hiddenProviderList(),
+        autoHiddenList(),
+      );
+      if (JSON.stringify(next) !== JSON.stringify(prevExhausted))
         setShared("brim.exhausted", next);
+      if (
+        JSON.stringify(synced.hidden) !== JSON.stringify(hiddenProviderList())
+      )
+        setShared("agents.providerHidden", synced.hidden);
+      if (
+        JSON.stringify(synced.autoHidden) !== JSON.stringify(autoHiddenList())
+      )
+        setShared("brim.autoHidden", synced.autoHidden);
       if (
         JSON.stringify(quotas) !== JSON.stringify(shared("brim.quotas") ?? [])
       )
@@ -915,9 +979,39 @@ export default class Agents extends View {
     return sawDone ? RANK.done : (RANK[a.status] ?? 0);
   }
 
+  menuKey(e, cx, count, onEnter) {
+    if (e.key === "escape") {
+      closeOverlay(props()?.overlay);
+      cx.stop_propagation();
+      return;
+    }
+    if (!count) return;
+    if (e.key === "down" || e.key === "up") {
+      this.menuAt =
+        this.menuAt < 0
+          ? e.key === "down"
+            ? 0
+            : count - 1
+          : (this.menuAt + (e.key === "down" ? 1 : count - 1)) % count;
+      cx.stop_propagation();
+      cx.notify();
+    } else if (e.key === "enter" && this.menuAt >= 0 && onEnter) {
+      onEnter(this.menuAt, cx);
+      cx.stop_propagation();
+    }
+  }
+
   sortMenu(t) {
     const on = sortOf().id;
+    const pick = (s) => {
+      setShared("agents.sort", s.id);
+      closeOverlay(props().overlay);
+    };
     return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) =>
+        this.menuKey(e, cx, SORTS.length, (i) => pick(SORTS[i])),
+      )
       .w_full()
       .p(5)
       .bg(t.popover)
@@ -932,7 +1026,7 @@ export default class Agents extends View {
           .child("Sort agents"),
       )
       .children(
-        SORTS.map((s) =>
+        SORTS.map((s, i) =>
           h_flex()
             .id(`sort-${s.id}`)
             .h(31)
@@ -940,12 +1034,11 @@ export default class Agents extends View {
             .gap(9)
             .rounded(7)
             .items_center()
+            .cursor_pointer()
             .text_color(t.foreground)
-            .hover((el) => el.bg(t.hover))
-            .on_click(() => {
-              setShared("agents.sort", s.id);
-              closeOverlay(props().overlay);
-            })
+            .when(i === this.menuAt, (el) => el.bg(t.selected))
+            .when(i !== this.menuAt, (el) => el.hover((el) => el.bg(t.hover)))
+            .on_click(() => pick(s))
             .child(svg(s.icon).size(14).flex_none().text_color(t.muted))
             .child(div().flex_1().child(s.label))
             .when(s.id === on, (el) =>
@@ -979,7 +1072,38 @@ export default class Agents extends View {
         ? [{ id: null, label: `Reset (${liveLabel})`, tone: "dim" }]
         : []),
     ];
+    const applyChoice = (s, cx) => {
+      const active =
+        s.id === null
+          ? !resolved.forced
+          : resolved.forced && resolved.status === s.id;
+      const overlay = props().overlay;
+      cx.spawn(async (cx) => {
+        try {
+          await setStatusOverride(
+            address,
+            active ? null : s.id,
+            term,
+            baseAgent,
+          );
+          this.statusError = null;
+          closeOverlay(overlay);
+        } catch (error) {
+          this.statusError =
+            error instanceof Error
+              ? error.message
+              : "Could not save status override.";
+        }
+        cx.notify();
+      });
+    };
     return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) =>
+        this.menuKey(e, cx, choices.length, (i, cx) =>
+          applyChoice(choices[i], cx),
+        ),
+      )
       .w_full()
       .p(5)
       .bg(t.popover)
@@ -1005,7 +1129,7 @@ export default class Agents extends View {
         ),
       )
       .children(
-        choices.map((s) => {
+        choices.map((s, i) => {
           const active =
             s.id === null
               ? !resolved.forced
@@ -1019,28 +1143,9 @@ export default class Agents extends View {
             .items_center()
             .cursor_pointer()
             .text_color(t[s.tone] ?? t.foreground)
-            .hover((el) => el.bg(t.hover))
-            .on_click((_event, cx) => {
-              const overlay = props().overlay;
-              cx.spawn(async (cx) => {
-                try {
-                  await setStatusOverride(
-                    address,
-                    active ? null : s.id,
-                    term,
-                    baseAgent,
-                  );
-                  this.statusError = null;
-                  closeOverlay(overlay);
-                } catch (error) {
-                  this.statusError =
-                    error instanceof Error
-                      ? error.message
-                      : "Could not save status override.";
-                }
-                cx.notify();
-              });
-            })
+            .when(i === this.menuAt, (el) => el.bg(t.selected))
+            .when(i !== this.menuAt, (el) => el.hover((el) => el.bg(t.hover)))
+            .on_click((_event, cx) => applyChoice(s, cx))
             .child(div().flex_1().child(s.label))
             .when(active, (el) =>
               el.child(
@@ -1059,7 +1164,26 @@ export default class Agents extends View {
     const address = props().address;
     const current = priorityOf(address);
     const choices = [...PRIORITIES, { id: null, label: "None", tone: "muted" }];
+    const applyPriority = (p, cx) => {
+      const overlay = props().overlay;
+      cx.spawn(async (cx) => {
+        try {
+          await this.savePriority(address, current === p.id ? null : p.id);
+          this.priorityError = null;
+          closeOverlay(overlay);
+        } catch {
+          this.priorityError = "Brim couldn’t save the priority. Try again.";
+        }
+        cx.notify();
+      });
+    };
     return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) =>
+        this.menuKey(e, cx, choices.length, (i, cx) =>
+          applyPriority(choices[i], cx),
+        ),
+      )
       .w_full()
       .p(5)
       .bg(t.popover)
@@ -1083,7 +1207,7 @@ export default class Agents extends View {
         ),
       )
       .children(
-        choices.map((p) =>
+        choices.map((p, i) =>
           h_flex()
             .id(`pri-${p.id ?? "none"}`)
             .h(31)
@@ -1091,25 +1215,11 @@ export default class Agents extends View {
             .gap(9)
             .rounded(7)
             .items_center()
+            .cursor_pointer()
             .text_color(t[p.tone] ?? t.foreground)
-            .hover((el) => el.bg(t.hover))
-            .on_click((_event, cx) => {
-              const overlay = props().overlay;
-              cx.spawn(async (cx) => {
-                try {
-                  await this.savePriority(
-                    address,
-                    current === p.id ? null : p.id,
-                  );
-                  this.priorityError = null;
-                  closeOverlay(overlay);
-                } catch {
-                  this.priorityError =
-                    "Brim couldn’t save the priority. Try again.";
-                }
-                cx.notify();
-              });
-            })
+            .when(i === this.menuAt, (el) => el.bg(t.selected))
+            .when(i !== this.menuAt, (el) => el.hover((el) => el.bg(t.hover)))
+            .on_click((_event, cx) => applyPriority(p, cx))
             .child(div().flex_1().child(p.label))
             .when(current === p.id, (el) =>
               el.child(
@@ -1125,11 +1235,13 @@ export default class Agents extends View {
 
   // A check means those chats stay listed. Toggling keeps the menu open.
   filterMenu(t) {
-    const hiddenProviders = new Set(manualHiddenProviders());
+    const hiddenProviders = new Set(hiddenProviderList());
+    const exhausted = shared("brim.exhausted") ?? {};
     const providerRows = Object.entries(PROVIDER_LABELS).map(([id, label]) => ({
       id,
       label,
       icon: PROVIDER_ICONS[id],
+      limited: Boolean(exhausted[id]),
     }));
     const hidden = new Set(hiddenPriorities());
     const rows = [
@@ -1137,6 +1249,8 @@ export default class Agents extends View {
       { id: "none", label: "No priority", tone: "muted" },
     ];
     return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) => this.menuKey(e, cx, 0, null))
       .w_full()
       .p(5)
       .bg(t.popover)
@@ -1164,14 +1278,13 @@ export default class Agents extends View {
             .text_color(on ? t.foreground : t.muted)
             .hover((el) => el.bg(t.hover))
             .on_click((_e, cx) => {
-              const now = new Set(manualHiddenProviders());
-              if (on) {
-                now.add(p.id);
-                setShared("hide.exhausted", true);
-              } else {
-                now.delete(p.id);
-              }
+              const now = new Set(hiddenProviderList());
+              const auto = new Set(autoHiddenList());
+              if (on) now.add(p.id);
+              else now.delete(p.id);
+              auto.delete(p.id);
               setShared("agents.providerHidden", [...now]);
+              setShared("brim.autoHidden", [...auto]);
               cx.notify();
             })
             .when(Boolean(p.icon), (el) =>
@@ -1183,6 +1296,15 @@ export default class Agents extends View {
               ),
             )
             .child(div().flex_1().child(p.label))
+            .when(p.limited, (el) =>
+              el.child(
+                div()
+                  .flex_none()
+                  .text_size(10.5)
+                  .text_color(t.dim)
+                  .child("at limit"),
+              ),
+            )
             .when(on, (el) =>
               el.child(
                 svg("mods/workspace-chrome/check.svg")
@@ -1450,24 +1572,16 @@ export default class Agents extends View {
       JSON.stringify(shared(EFFECTIVE_STATUS_KEY) ?? {})
     )
       setShared(EFFECTIVE_STATUS_KEY, activeOverrides);
-    const hidden = hidingExhausted()
+    const hiddenProv = hiddenProviderList();
+    const hidden = hiddenProv.length
       ? list.filter((a) => atLimit(a, argvOf)).length
       : 0;
     if (hidden) list = list.filter((a) => !atLimit(a, argvOf));
-    const hiding = hidingExhausted();
-    const names = Object.keys(limits());
-    const why = Object.entries(limits())
-      .map(
-        ([p, l]) =>
-          `${p}: ${l.reason}${l.resetsIn ? `, resets in ${l.resetsIn}` : ""}`,
-      )
-      .join("\n");
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const shown = focused()?.agent;
     this.track(list, now);
     this.hold(list);
     if (this.priorityService === false) this.prunePriorities(all);
-    const hiddenProv = manualHiddenProviders();
     const hiddenPri = hiddenPriorities();
     const filterActive = hiddenProv.length > 0 || hiddenPri.length > 0;
     const hadAgents = list.length > 0;
@@ -2151,45 +2265,24 @@ export default class Agents extends View {
           .mode("always")
           .children(rows),
       )
-      .child(
-        h_flex()
-          .h(28)
-          .px(12)
-          .items_center()
-          .justify_between()
-          .when(collapsed, (el) => el.justify_center().px(0))
-          .when(!collapsed && names.length > 0, (el) =>
-            el.child(
+      .when(collapsed, (el) =>
+        el.child(
+          h_flex()
+            .h(28)
+            .items_center()
+            .justify_center()
+            .child(
               div()
-                .id("limit-toggle")
-                .min_w(0)
-                .truncate()
-                .text_size(11)
+                .id("collapse")
+                .text_size(13)
                 .text_color(t.dim)
                 .cursor_pointer()
                 .hover((s) => s.text_color(t.foreground))
-                .on_click(() => setShared("hide.exhausted", !hiding))
-                .tooltip(
-                  hiding
-                    ? `${why}\nClick to show them.`
-                    : `Hide chats whose provider is at its limit:\n${why}`,
-                )
-                .child(
-                  !hiding
-                    ? "Hide limited/filtered chats"
-                    : `${hidden ? `${hidden} hidden · ` : ""}${names.map((p) => PROVIDER_LABELS[p] ?? p).join(", ")}`,
-                ),
+                .tooltip("Expand sidebar")
+                .on_click(toggleSidebar)
+                .child("»"),
             ),
-          )
-          .child(
-            div()
-              .id("collapse")
-              .text_size(13)
-              .text_color(t.dim)
-              .hover((s) => s.text_color(t.foreground))
-              .on_click(toggleSidebar)
-              .child(collapsed ? "»" : ""),
-          ),
+        ),
       );
   }
 }

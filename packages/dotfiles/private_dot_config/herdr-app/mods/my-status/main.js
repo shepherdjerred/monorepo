@@ -28,14 +28,28 @@ const ICON = {
   muse: "icons/muse.svg",
 };
 const pct = (n) => `${Math.round(n)}%`;
+function poolLine(p) {
+  if (!p.available && p.reason) return `${p.name}: ${p.reason}`;
+  const parts = [];
+  if (p.budgetUsed != null)
+    parts.push(`${p.budgetKind ?? "budget"} ${pct(p.budgetUsed)}`);
+  if (p.fiveHourUsed != null) parts.push(`5h ${pct(p.fiveHourUsed)}`);
+  if (p.budgetResetsIn) parts.push(`resets ${p.budgetResetsIn}`);
+  return `${p.name}: ${parts.join(" · ") || "available"}`;
+}
+
 // What Brim knows about a provider, one line each: the hover card's lines.
 function details(q, out) {
+  const poolLines =
+    Array.isArray(q.pools) && q.pools.length > 0 ? q.pools.map(poolLine) : null;
   return [
     q.accountLabel && `Account: ${q.accountLabel}`,
-    q.fiveHourUsed != null && `5-hour: ${pct(q.fiveHourUsed)} used`,
-    q.budgetUsed != null &&
-      `${q.budgetKind === "monthly" ? "Monthly" : q.budgetKind === "weekly" ? "Weekly" : "Budget"}: ${pct(q.budgetUsed)} used`,
-    q.budgetResetsIn && `Resets in ${q.budgetResetsIn}`,
+    ...(poolLines ?? [
+      q.fiveHourUsed != null && `5-hour: ${pct(q.fiveHourUsed)} used`,
+      q.budgetUsed != null &&
+        `${q.budgetKind === "monthly" ? "Monthly" : q.budgetKind === "weekly" ? "Weekly" : "Budget"}: ${pct(q.budgetUsed)} used`,
+      q.budgetResetsIn && `Resets in ${q.budgetResetsIn}`,
+    ]),
     out && `At limit: ${out.reason}`,
     !out && q.reason && `Brim: ${q.reason}`,
     q.snapshotAge && `Snapshot ${q.snapshotAge}`,
@@ -43,14 +57,37 @@ function details(q, out) {
 }
 const headroom = (q, out, t) => {
   const used = [q.fiveHourUsed, q.budgetUsed].filter((n) => n != null);
+  const partialLimit =
+    Array.isArray(q.pools) && q.pools.some((p) => !p.available);
   return out
     ? t.blocked
     : !used.length
       ? t.dim
-      : Math.max(...used) >= 80
+      : partialLimit || Math.max(...used) >= 80
         ? t.working
         : t.done;
 };
+
+function toggleProviderFilter(provider) {
+  const hidden = new Set(
+    Array.isArray(shared("agents.providerHidden"))
+      ? shared("agents.providerHidden")
+      : [],
+  );
+  const auto = new Set(
+    Array.isArray(shared("brim.autoHidden")) ? shared("brim.autoHidden") : [],
+  );
+  if (hidden.has(provider)) hidden.delete(provider);
+  else hidden.add(provider);
+  auto.delete(provider);
+  setShared("agents.providerHidden", [...hidden]);
+  setShared("brim.autoHidden", [...auto]);
+}
+
+function isProviderHidden(provider) {
+  const hidden = shared("agents.providerHidden");
+  return Array.isArray(hidden) && hidden.includes(provider);
+}
 
 function chip(q, t, out, onHover, onMove) {
   const pic = ICON[q.provider]
@@ -75,9 +112,7 @@ function chip(q, t, out, onHover, onMove) {
     .hover((s) => s.bg(t.hover))
     .on_mouse_move((e) => onMove(q, e))
     .on_hover((h, cx) => onHover(q, h, cx))
-    .on_click(() =>
-      setShared("hide.exhausted", shared("hide.exhausted") === false),
-    )
+    .on_click(() => toggleProviderFilter(q.provider))
     .child(
       div()
         .relative()
@@ -126,7 +161,7 @@ function card(provider, t) {
       if (!h) closeOverlay(overlay);
     })
     .on_click(() => {
-      setShared("hide.exhausted", shared("hide.exhausted") === false);
+      toggleProviderFilter(provider);
       closeOverlay(overlay);
     })
     .child(
@@ -151,7 +186,7 @@ function card(provider, t) {
         .pt(3)
         .text_color(t.dim)
         .child(
-          `Click to ${shared("hide.exhausted") === false ? "hide" : "show"} chats at limit`,
+          `Click to ${isProviderHidden(provider) ? "show" : "hide"} ${q.displayName} chats`,
         ),
     );
 }
@@ -324,7 +359,13 @@ export default class WorkspaceStatus extends View {
       .child(
         div()
           .id("palette")
+          .px(6)
+          .py(2)
+          .rounded(4)
           .text_color(t.dim)
+          .cursor_pointer()
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .tooltip("Open command palette")
           .on_mouse_move(() => this.dismiss())
           .on_click(() => {
             this.dismiss();

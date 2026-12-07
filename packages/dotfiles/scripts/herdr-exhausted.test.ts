@@ -120,7 +120,7 @@ test("my-agents hides exhausted chats across local and remote machines and match
       .replace(
         'from "herdr"',
         'from "./herdr.js"',
-      )}\nexport { spent, providerOf, atLimit, limits };\n`;
+      )}\nexport { spent, providerOf, atLimit, limits, syncExhaustedFilter };\n`;
 
     await Bun.write(
       path.join(tempDir, "gpui-kit.js"),
@@ -162,10 +162,13 @@ test("my-agents hides exhausted chats across local and remote machines and match
       runnerPath,
       [
         "import { setShared } from './herdr.js';",
-        "import { spent, providerOf, atLimit, limits } from './main.js';",
+        "import { spent, providerOf, atLimit, limits, syncExhaustedFilter } from './main.js';",
         `const brim = ${SAMPLE_BRIM_JSON};`,
         "export const exhausted = spent(brim);",
         "setShared('brim.exhausted', exhausted);",
+        "export const syncedInitial = syncExhaustedFilter({}, exhausted, [], []);",
+        "setShared('agents.providerHidden', syncedInitial.hidden);",
+        "setShared('brim.autoHidden', syncedInitial.autoHidden);",
         "const argvOf = new Map([",
         String.raw`  ['t-win-codex', ['C:\\Program Files\\PowerShell\\7\\pwsh.exe', '-Command', "& 'C:\\Users\\Jerred\\AppData\\Local\\Programs\\codex-cli\\bin\\codex.exe'"]],`,
         "  ['macbook/t9c', ['codex']],",
@@ -175,7 +178,14 @@ test("my-agents hides exhausted chats across local and remote machines and match
         "export const remoteCodexLimited = atLimit({ address: 'macbook/t9c', app: 'codex', program: { key: 'codex' } }, argvOf);",
         "export const remoteCursorLimited = atLimit({ address: 'karpathy/t5d', app: 'cursor', program: { key: 'cursor' } }, argvOf);",
         "export const localClaudeLimited = atLimit({ address: 't3p', app: 'claude-code', program: { key: 'claude' } }, argvOf);",
-        "setShared('agents.providerHidden', ['claude-code', 'unknown-provider']);",
+        "// Manual hide before exhaustion survives exhaustion and subsequent quota reset.",
+        "export const syncedPreHiddenExhausted = syncExhaustedFilter({}, exhausted, ['codex'], []);",
+        "export const syncedPreHiddenReset = syncExhaustedFilter(exhausted, {}, syncedPreHiddenExhausted.hidden, syncedPreHiddenExhausted.autoHidden);",
+        "// Manual re-enable of codex while still exhausted is preserved on next poll.",
+        "export const syncedManualOverride = syncExhaustedFilter(exhausted, exhausted, ['kimi'], ['kimi']);",
+        "// Quota reset restores auto-hidden kimi while keeping manually hidden claude-code.",
+        "export const syncedAfterReset = syncExhaustedFilter(exhausted, {}, ['kimi', 'claude-code'], ['kimi']);",
+        "setShared('agents.providerHidden', ['codex', 'kimi', 'claude-code', 'unknown-provider']);",
         "export const manualClaudeLimited = atLimit({ address: 't3p', app: 'claude-code', program: { key: 'claude' } }, argvOf);",
         "export const manualLimitsKeys = Object.keys(limits());",
       ].join("\n"),
@@ -185,6 +195,26 @@ test("my-agents hides exhausted chats across local and remote machines and match
     const parsed = z
       .object({
         exhausted: z.record(z.string(), z.unknown()),
+        syncedInitial: z.object({
+          hidden: z.array(z.string()),
+          autoHidden: z.array(z.string()),
+        }),
+        syncedPreHiddenExhausted: z.object({
+          hidden: z.array(z.string()),
+          autoHidden: z.array(z.string()),
+        }),
+        syncedPreHiddenReset: z.object({
+          hidden: z.array(z.string()),
+          autoHidden: z.array(z.string()),
+        }),
+        syncedManualOverride: z.object({
+          hidden: z.array(z.string()),
+          autoHidden: z.array(z.string()),
+        }),
+        syncedAfterReset: z.object({
+          hidden: z.array(z.string()),
+          autoHidden: z.array(z.string()),
+        }),
         winCodexProvider: z.string(),
         winCodexLimited: z.boolean(),
         remoteCodexLimited: z.boolean(),
@@ -196,6 +226,26 @@ test("my-agents hides exhausted chats across local and remote machines and match
       .parse(mod);
 
     expect(Object.keys(parsed.exhausted)).toEqual(["codex", "kimi"]);
+    expect(parsed.syncedInitial).toEqual({
+      hidden: ["codex", "kimi"],
+      autoHidden: ["codex", "kimi"],
+    });
+    expect(parsed.syncedPreHiddenExhausted).toEqual({
+      hidden: ["codex", "kimi"],
+      autoHidden: ["kimi"],
+    });
+    expect(parsed.syncedPreHiddenReset).toEqual({
+      hidden: ["codex"],
+      autoHidden: [],
+    });
+    expect(parsed.syncedManualOverride).toEqual({
+      hidden: ["kimi"],
+      autoHidden: ["kimi"],
+    });
+    expect(parsed.syncedAfterReset).toEqual({
+      hidden: ["claude-code"],
+      autoHidden: [],
+    });
     expect(parsed.winCodexProvider).toBe("codex");
     expect(parsed.winCodexLimited).toBe(true);
     expect(parsed.remoteCodexLimited).toBe(true);
@@ -238,7 +288,9 @@ test("my-spaces hides remote and antigravity exhausted spaces and loads Windows 
         "export const panes = () => [];",
         "export const terminals = () => [];",
         "export const run = () => null;",
+        "export const props = () => ({});",
         "export const openOverlay = () => null;",
+        "export const closeOverlay = () => null;",
         "export const exec = () => Promise.resolve({ code: 0, stdout: '', stderr: '' });",
         "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
         "export const home = () => 'C:/Users/Jerred';",

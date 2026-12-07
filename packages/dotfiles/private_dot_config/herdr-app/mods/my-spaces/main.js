@@ -11,7 +11,9 @@ import {
   panes,
   terminals,
   run,
+  props,
   openOverlay,
+  closeOverlay,
   exec,
   hc,
   home,
@@ -44,9 +46,9 @@ function place(s, ps) {
   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
   return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
 }
-// While "hide.exhausted" isn't false (my-agents toggles it and polls Brim into
-// "brim.exhausted"): a space whose chats are all at their provider's limit is left
-// out, unless it's the one shown. An agent Brim doesn't know keeps its space.
+// Providers hidden in the agent filter ("agents.providerHidden", which
+// my-agents also updates automatically when Brim reports a limit): a space
+// whose chats all belong to hidden providers is left out, unless it's active.
 // Brim's provider ids, by the app an agent reports, its program's key, or, for a
 // terminal that reports neither (Windows codex), the programs it was started with.
 const PROVIDER = {
@@ -176,14 +178,51 @@ function spaceLabel(w) {
 }
 
 const STEP_LABEL = {
+  request: "Preparing",
   naming: "Naming",
   branch: "Choosing a branch",
   worktree: "Creating checkout",
   space: "Opening",
   message: "Starting the agent",
 };
+const JOB_ID_PATTERN = /^[\w-]{1,80}$/;
 const activeDir = () => `${home()}/.local/state/herdr-worktree/active`;
 const awakeDir = () => `${home()}/.local/state/herdr-caffeinate`;
+
+const AWAKE_MODES = [
+  {
+    id: null,
+    chip: "Off",
+    label: "Allow sleep",
+    detail: "Normal macOS sleep",
+    flags: null,
+  },
+  {
+    id: "ims",
+    chip: "Awake",
+    label: "Keep Mac awake",
+    detail: "System & disk awake; display may sleep",
+    flags: "-ims",
+  },
+  {
+    id: "dims",
+    chip: "Display",
+    label: "Keep Mac & display awake",
+    detail: "Prevents display, disk, and system sleep",
+    flags: "-dims",
+  },
+];
+
+function awakeModeInfo(id) {
+  return AWAKE_MODES.find((m) => m.id === id) ?? AWAKE_MODES[0];
+}
+
+function firstLine(text) {
+  return String(text ?? "")
+    .trim()
+    .split(/\r?\n/)[0]
+    ?.trim();
+}
 
 // Windows has no kill or sleep on PATH; tasklist and PowerShell stand in.
 async function running(pid) {
@@ -235,6 +274,22 @@ export function tone(t, status) {
 
 export default class Spaces extends View {
   init(_props, cx) {
+    if (props()?.awakeMenu) {
+      this.menuHandle = cx.focus_handle();
+      this.menuAt = -1;
+      this.awakeBusy = false;
+      this.awakeMode = shared("herdr.awakeMode") ?? null;
+      this.menuHandle.focus();
+      if (!checking()) {
+        cx.spawn(async (cx) => {
+          try {
+            await this.readAwake();
+          } catch {}
+          cx.notify();
+        });
+      }
+      return;
+    }
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -255,7 +310,10 @@ export default class Spaces extends View {
     this.machines = [];
     this.hostName = null;
     this.jobs = [];
-    this.awake = false;
+    this.retrying = new Map();
+    this.confirmDismiss = null;
+    this.awakeMode = null;
+    this.awakeBusy = false;
     this.folded = new Set(
       JSON.parse(localStorage.getItem("machines.folded") ?? "[]"),
     );
@@ -374,18 +432,23 @@ export default class Spaces extends View {
     });
   }
 
-  // Runs the dialog started, on this computer, until the worker deletes them.
+  // Runs the dialog started, on this computer, until the worker deletes them
+  // (or until a failed run is retried or dismissed).
   async loadJobs() {
     let names;
     try {
       names = await readdir(activeDir());
     } catch {
       this.jobs = [];
+      this.retrying.clear();
       return;
     }
     const jobs = [];
+    const seenIds = new Set();
     for (const name of names) {
       if (!name.endsWith(".json")) continue;
+      const id = name.slice(0, -".json".length);
+      if (!JOB_ID_PATTERN.test(id)) continue;
       const text = await readTextFile(`${activeDir()}/${name}`);
       if (!text) continue;
       let job;
@@ -394,12 +457,140 @@ export default class Spaces extends View {
       } catch {
         continue;
       }
-      if (!job || typeof job.pid !== "number" || typeof job.repo !== "string")
+      if (!job || typeof job.repo !== "string") continue;
+      if (job.status === "failed") {
+        if (job.request && typeof job.request === "object") {
+          jobs.push({ ...job, id });
+          seenIds.add(id);
+          if (
+            this.retrying.has(id) &&
+            (job.failedAt ?? "") !== this.retrying.get(id)
+          ) {
+            this.retrying.delete(id);
+          }
+        }
         continue;
+      }
+      if (typeof job.pid !== "number") continue;
       if (!(await running(job.pid))) continue;
-      jobs.push({ ...job, id: name.slice(0, -".json".length) });
+      jobs.push({ ...job, status: "running", id });
+      seenIds.add(id);
+      this.retrying.delete(id);
     }
+    for (const id of [...this.retrying.keys()]) {
+      if (!seenIds.has(id)) this.retrying.delete(id);
+    }
+    jobs.sort((a, b) => {
+      const af = a.status === "failed" ? 1 : 0;
+      const bf = b.status === "failed" ? 1 : 0;
+      if (af !== bf) return af - bf;
+      return String(b.failedAt ?? "").localeCompare(String(a.failedAt ?? ""));
+    });
     this.jobs = jobs;
+  }
+
+  retryJob(job, cx) {
+    if (!job?.request || !JOB_ID_PATTERN.test(job.id)) return;
+    if (this.retrying.has(job.id)) return;
+    this.retrying.set(job.id, job.failedAt ?? "");
+    cx.notify();
+    const payload = { ...job.request, retryId: job.id };
+    cx.spawn(async (cx) => {
+      try {
+        let result;
+        if (window()?.platform === "windows") {
+          const quoted = (s) => `'${s.replaceAll("'", "''")}'`;
+          result = await exec("powershell.exe", [
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            [
+              `$env:HERDR_WORKTREE_REQUEST = ${quoted(JSON.stringify(payload))}`,
+              `Start-Process -WindowStyle Hidden -WorkingDirectory ${quoted(home())} -FilePath bun -ArgumentList ${quoted(`"${home()}/bin/herdr-new-worktree.ts"`)}, '--request-env'`,
+            ].join("; "),
+          ]);
+        } else {
+          result = await exec("sh", [
+            "-c",
+            'test -x "$0" || exit 1; nohup "$0" "$1" >/dev/null 2>&1 &',
+            `${home()}/bin/herdr-new-worktree`,
+            JSON.stringify(payload),
+          ]);
+        }
+        if (result.code !== 0) {
+          this.retrying.delete(job.id);
+          cx.notify();
+        }
+      } catch {
+        this.retrying.delete(job.id);
+        cx.notify();
+      }
+    });
+  }
+
+  editFailedJob(job) {
+    if (!job?.request || !JOB_ID_PATTERN.test(job.id)) return;
+    openOverlay({
+      mod: "my-worktree",
+      kind: "dialog",
+      width: 640,
+      height: 540,
+      props: {
+        action: "new",
+        folder: job.request.repoTop || job.request.repoMain,
+        ...(job.request.machine ? { machine: job.request.machine } : {}),
+        ...(job.request.branch ? { branch: job.request.branch } : {}),
+        ...(job.request.argv ? { argv: job.request.argv } : {}),
+        ...(job.request.tab ? { tab: job.request.tab } : {}),
+        retryId: job.id,
+        retry: {
+          step: job.step,
+          error: job.error,
+          title: job.title ?? null,
+          branch: job.branch ?? null,
+          request: job.request,
+        },
+      },
+    });
+  }
+
+  dismissJob(job, cx) {
+    if (!JOB_ID_PATTERN.test(job?.id ?? "")) return;
+    if (this.confirmDismiss !== job.id) {
+      const id = job.id;
+      this.confirmDismiss = id;
+      cx.notify();
+      cx.timer.after(4000, (cx) => {
+        if (this.confirmDismiss === id) {
+          this.confirmDismiss = null;
+          cx.notify();
+        }
+      });
+      return;
+    }
+    this.confirmDismiss = null;
+    const file = `${activeDir()}/${job.id}.json`;
+    this.retrying.delete(job.id);
+    this.jobs = (this.jobs ?? []).filter((item) => item.id !== job.id);
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        if (window()?.platform === "windows") {
+          await exec("cmd.exe", [
+            "/d",
+            "/c",
+            "del",
+            "/f",
+            "/q",
+            file.replaceAll("/", "\\"),
+          ]);
+        } else {
+          await exec("rm", ["-f", file]);
+        }
+      } catch {}
+      await this.loadJobs();
+      cx.notify();
+    });
   }
 
   watchJobs(cx) {
@@ -438,33 +629,48 @@ export default class Spaces extends View {
     );
   }
 
-  // `ps -o comm=` has to run in a shell: the trailing "=" is the header
-  // suppressor, and it has to reach ps intact.
-  async caffeinateComm(pid) {
-    const ps = await exec("sh", ["-c", 'ps -p "$0" -o comm=', String(pid)]);
-    return ps.code === 0 ? ps.stdout.trim() : "";
+  // `ps -o comm=` / `args=` have to run in a shell: the trailing "=" is the
+  // header suppressor, and it has to reach ps intact.
+  async caffeinateInfo(pid) {
+    const [comm, args] = await Promise.all([
+      exec("sh", ["-c", 'ps -p "$0" -o comm=', String(pid)]),
+      exec("sh", ["-c", 'ps -p "$0" -o args=', String(pid)]),
+    ]);
+    return {
+      comm: comm.code === 0 ? comm.stdout.trim() : "",
+      args: args.code === 0 ? args.stdout.trim() : "",
+    };
   }
 
   async readAwake() {
     const text = await readTextFile(`${awakeDir()}/pid`);
     const pid = Number.parseInt(String(text ?? "").trim(), 10);
     if (!Number.isInteger(pid) || pid <= 0) {
-      this.awake = false;
+      this.awakeMode = null;
+      setShared("herdr.awakeMode", null);
       return;
     }
-    this.awake = /(^|\/)caffeinate$/.test(await this.caffeinateComm(pid));
+    const info = await this.caffeinateInfo(pid);
+    if (!/(^|\/)caffeinate$/.test(info.comm)) {
+      this.awakeMode = null;
+      setShared("herdr.awakeMode", null);
+      return;
+    }
+    const hasDisplay = /(?:^|\s)-[a-z]*d[a-z]*(?:\s|$)/.test(info.args);
+    this.awakeMode = hasDisplay ? "dims" : "ims";
+    setShared("herdr.awakeMode", this.awakeMode);
   }
 
-  async startAwake() {
-    await this.readAwake();
-    if (this.awake) return;
+  async startAwake(flags) {
+    await this.stopAwake();
     const dir = awakeDir();
-    // setsid, then exec, so the pid file is caffeinate itself and the shell
-    // exits. A backgrounded nohup records the wrapper, which is not caffeinate.
+    // Fork and setsid inside perl, then wait briefly until the child execs
+    // /usr/bin/caffeinate so readAwake() never races perl startup.
     await exec("sh", [
       "-c",
-      'mkdir -p "$0" && chmod 700 "$0"; perl -MPOSIX -e \'POSIX::setsid(); exec "caffeinate", "-i" or die\' >/dev/null 2>&1 & echo $! > "$0/pid"; chmod 600 "$0/pid"',
+      'mkdir -p "$0" && chmod 700 "$0"; pid=$(perl -MPOSIX -e \'my $p=fork(); die unless defined $p; if ($p==0) { POSIX::setsid(); open STDIN,"<","/dev/null"; open STDOUT,">","/dev/null"; open STDERR,">","/dev/null"; exec "/usr/bin/caffeinate", @ARGV or POSIX::_exit(1); } print $p;\' "$1"); [ -n "$pid" ] || exit 1; i=0; while [ "$i" -lt 20 ]; do comm=$(ps -p "$pid" -o comm=); case "$comm" in *caffeinate) break ;; esac; sleep 0.025; i=$((i+1)); done; printf "%s\n" "$pid" > "$0/pid" && chmod 600 "$0/pid"',
       dir,
+      flags,
     ]);
   }
 
@@ -473,22 +679,122 @@ export default class Spaces extends View {
     const text = await readTextFile(pidfile);
     const pid = Number.parseInt(String(text ?? "").trim(), 10);
     if (Number.isInteger(pid) && pid > 0) {
-      if (/(^|\/)caffeinate$/.test(await this.caffeinateComm(pid)))
+      const info = await this.caffeinateInfo(pid);
+      if (/(^|\/)caffeinate$/.test(info.comm))
         await exec("kill", [String(pid)]);
     }
     await exec("rm", ["-f", pidfile]);
   }
 
-  toggleAwake(cx) {
+  setAwakeMode(id, cx, closeOnDone = false) {
+    if (this.awakeBusy) return;
+    const mode = awakeModeInfo(id);
+    this.awakeBusy = true;
+    cx.notify();
     cx.spawn(async (cx) => {
       try {
-        await this.readAwake();
-        if (this.awake) await this.stopAwake();
-        else await this.startAwake();
+        if (mode.flags) await this.startAwake(mode.flags);
+        else await this.stopAwake();
         await this.readAwake();
       } catch {}
+      this.awakeBusy = false;
+      if (closeOnDone) closeOverlay(props()?.overlay);
       cx.notify();
     });
+  }
+
+  openAwakeMenu() {
+    openOverlay({
+      mod: "my-spaces",
+      kind: "popup",
+      width: 270,
+      height: 174,
+      props: { awakeMenu: true },
+    });
+  }
+
+  awakeMenu(t) {
+    const current = shared("herdr.awakeMode") ?? this.awakeMode ?? null;
+    const pick = (mode, cx) => this.setAwakeMode(mode.id, cx, true);
+    return v_flex()
+      .track_focus(this.menuHandle)
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") {
+          closeOverlay(props()?.overlay);
+          cx.stop_propagation();
+          return;
+        }
+        const n = AWAKE_MODES.length;
+        if (e.key === "down" || e.key === "up") {
+          this.menuAt =
+            this.menuAt < 0
+              ? e.key === "down"
+                ? 0
+                : n - 1
+              : (this.menuAt + (e.key === "down" ? 1 : n - 1)) % n;
+          cx.stop_propagation();
+          cx.notify();
+        } else if (e.key === "enter" && this.menuAt >= 0) {
+          pick(AWAKE_MODES[this.menuAt], cx);
+          cx.stop_propagation();
+        }
+      })
+      .w_full()
+      .p(5)
+      .bg(t.popover)
+      .text_size(12.5)
+      .child(
+        div()
+          .px(8)
+          .pt(4)
+          .pb(6)
+          .text_size(11)
+          .text_color(t.dim)
+          .child("Keep Mac awake (caffeinate)"),
+      )
+      .children(
+        AWAKE_MODES.map((mode, i) => {
+          const active = current === mode.id;
+          return h_flex()
+            .id(`awake-mode-${mode.id ?? "off"}`)
+            .h(42)
+            .px(8)
+            .gap(8)
+            .rounded(7)
+            .items_center()
+            .cursor_pointer()
+            .when(i === this.menuAt, (el) => el.bg(t.selected))
+            .when(i !== this.menuAt, (el) => el.hover((s) => s.bg(t.hover)))
+            .on_click((_e, cx) => pick(mode, cx))
+            .child(
+              v_flex()
+                .flex_1()
+                .min_w(0)
+                .child(
+                  div()
+                    .truncate()
+                    .text_color(active && mode.id ? t.accent : t.foreground)
+                    .when(active, (el) => el.font_semibold())
+                    .child(mode.label),
+                )
+                .child(
+                  div()
+                    .truncate()
+                    .text_size(11)
+                    .text_color(t.dim)
+                    .child(mode.detail),
+                ),
+            )
+            .when(active, (el) =>
+              el.child(
+                svg("mods/workspace-chrome/check.svg")
+                  .size(14)
+                  .flex_none()
+                  .text_color(mode.id ? t.accent : t.foreground),
+              ),
+            );
+        }),
+      );
   }
 
   // One look at a time, each place once however often it was asked for meanwhile.
@@ -627,14 +933,11 @@ export default class Spaces extends View {
     for (const w of sp)
       if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     const limits = {};
-    if (shared("hide.exhausted") !== false) {
-      Object.assign(limits, shared("brim.exhausted") ?? {});
-      const manual = shared("agents.providerHidden");
-      if (Array.isArray(manual)) {
-        for (const p of manual) {
-          if (typeof p === "string" && !limits[p])
-            limits[p] = { reason: "manually hidden", resetsIn: null };
-        }
+    const hiddenProviders = shared("agents.providerHidden");
+    if (Array.isArray(hiddenProviders)) {
+      for (const p of hiddenProviders) {
+        if (typeof p === "string")
+          limits[p] = { reason: "filtered", resetsIn: null };
       }
     }
     const hiding = Object.keys(limits).length > 0;
@@ -694,42 +997,163 @@ export default class Spaces extends View {
   }
 
   jobRow(job, t) {
+    const failed = job.status === "failed" && !this.retrying.has(job.id);
+    if (!failed) {
+      return h_flex()
+        .id(`worktree-job-${job.id}`)
+        .h(28)
+        .flex_none()
+        .px(8)
+        .items_center()
+        .child(
+          h_flex()
+            .pl(22)
+            .gap(9)
+            .flex_1()
+            .min_w(0)
+            .items_center()
+            .child(
+              svg("mods/workspace-chrome/spinner.svg")
+                .size(13)
+                .flex_none()
+                .text_color(t.dim)
+                .spin(900),
+            )
+            .child(
+              div()
+                .flex_shrink(0)
+                .max_w(150)
+                .truncate()
+                .text_color(t.foreground)
+                .child(job.title || "New worktree"),
+            )
+            .child(
+              div()
+                .flex_1()
+                .min_w(0)
+                .truncate()
+                .text_size(11.5)
+                .text_color(t.dim)
+                .child(
+                  this.retrying.has(job.id)
+                    ? "Retrying"
+                    : (STEP_LABEL[job.step] ?? ""),
+                ),
+            ),
+        );
+    }
+    const label =
+      job.title ||
+      firstLine(job.request?.message) ||
+      job.branch ||
+      "New worktree";
+    const stepText = STEP_LABEL[job.step] ?? job.step ?? "worktree";
+    const promptPreview = job.request?.message
+      ? `Prompt: ${job.request.message.slice(0, 240)}`
+      : null;
+    const tip = [
+      `Failed (${stepText}): ${job.error || "Unknown error"}`,
+      promptPreview,
+      "Click to edit & retry",
+    ]
+      .filter(Boolean)
+      .join("\n");
     return h_flex()
       .id(`worktree-job-${job.id}`)
       .h(28)
       .flex_none()
       .px(8)
       .items_center()
+      .rounded(6)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .tooltip(tip)
+      .on_click(() => this.editFailedJob(job))
       .child(
         h_flex()
           .pl(22)
-          .gap(9)
+          .gap(7)
           .flex_1()
           .min_w(0)
           .items_center()
           .child(
-            svg("mods/workspace-chrome/spinner.svg")
-              .size(13)
-              .flex_none()
-              .text_color(t.dim)
-              .spin(900),
-          )
-          .child(
             div()
-              .flex_shrink(0)
-              .max_w(150)
-              .truncate()
-              .text_color(t.foreground)
-              .child(job.title || "New worktree"),
+              .size(14)
+              .flex_none()
+              .rounded(7)
+              .bg(t.blocked)
+              .text_color(t.background)
+              .text_size(10)
+              .font_semibold()
+              .flex()
+              .items_center()
+              .justify_center()
+              .child("!"),
           )
           .child(
             div()
               .flex_1()
               .min_w(0)
               .truncate()
-              .text_size(11.5)
-              .text_color(t.dim)
-              .child(STEP_LABEL[job.step] ?? ""),
+              .text_color(t.blocked)
+              .child(label),
+          )
+          .child(
+            div()
+              .id(`retry-job-${job.id}`)
+              .size(20)
+              .flex_none()
+              .rounded(4)
+              .flex()
+              .items_center()
+              .justify_center()
+              .text_size(12.5)
+              .text_color(t.foreground)
+              .cursor_pointer()
+              .hover((s) => s.bg(t.selected))
+              .tooltip("Retry now")
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                this.retryJob(job, cx);
+              })
+              .child("\u21bb"),
+          )
+          .child(
+            div()
+              .id(`dismiss-job-${job.id}`)
+              .when(this.confirmDismiss === job.id, (el) =>
+                el
+                  .h(20)
+                  .px(6)
+                  .rounded(4)
+                  .bg(t.blocked)
+                  .text_size(10.5)
+                  .font_semibold()
+                  .text_color(t.accent_foreground)
+                  .tooltip("Click again to delete saved prompt")
+                  .child("Dismiss?"),
+              )
+              .when(this.confirmDismiss !== job.id, (el) =>
+                el
+                  .size(20)
+                  .rounded(4)
+                  .hover((s) => s.bg(t.selected))
+                  .tooltip("Dismiss")
+                  .child(
+                    svg("mods/workspace-chrome/x.svg")
+                      .size(12)
+                      .text_color(t.dim),
+                  ),
+              )
+              .flex_none()
+              .flex()
+              .items_center()
+              .justify_center()
+              .cursor_pointer()
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                this.dismissJob(job, cx);
+              }),
           ),
       );
   }
@@ -825,51 +1249,45 @@ export default class Spaces extends View {
                   .child((machine?.state ?? "asleep").replace(/_/g, " ")),
               ),
             )
-            .when(connected && this.caffeinateHere(m), (el) =>
-              el.child(
+            .when(connected && this.caffeinateHere(m), (el) => {
+              const mode = awakeModeInfo(
+                shared("herdr.awakeMode") ?? this.awakeMode,
+              );
+              const on = mode.id !== null;
+              return el.child(
                 h_flex()
                   .id("machine-awake")
                   .flex_none()
-                  .gap(5)
-                  .px(3)
+                  .gap(3)
+                  .px(6)
                   .py(1)
                   .rounded(5)
                   .items_center()
+                  .border(1)
+                  .border_color(on ? t.accent : t.border)
+                  .bg(on ? t.accent + "1a" : t.background)
                   .cursor_pointer()
-                  .hover((s) => s.text_color(t.foreground))
-                  .tooltip(
-                    this.awake ? "Keeping this Mac awake" : "Allow sleep",
-                  )
+                  .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                  .tooltip(`${mode.label} — ${mode.detail}`)
                   .on_click((_e, cx) => {
                     cx.stop_propagation();
-                    this.toggleAwake(cx);
+                    this.openAwakeMenu();
                   })
                   .child(
                     div()
-                      .text_color(this.awake ? t.accent : t.dim)
-                      .child(this.awake ? "Awake" : "Off"),
+                      .text_size(10.5)
+                      .text_color(on ? t.accent : t.dim)
+                      .when(on, (el) => el.font_semibold())
+                      .child(mode.chip),
                   )
                   .child(
-                    h_flex()
-                      .w(26)
-                      .h(14)
-                      .rounded(7)
-                      .px(2)
-                      .items_center()
-                      .flex_none()
-                      .border(1)
-                      .border_color(this.awake ? t.accent : t.input)
-                      .bg(this.awake ? t.accent : t.background)
-                      .when(this.awake, (track) => track.justify_end())
-                      .child(
-                        div()
-                          .size(8)
-                          .rounded(4)
-                          .bg(this.awake ? t.accent_foreground : t.muted),
-                      ),
+                    div()
+                      .text_size(9.5)
+                      .text_color(on ? t.accent : t.dim)
+                      .child("\u25be"),
                   ),
-              ),
-            )
+              );
+            })
             .when(connected, (el) =>
               el.child(
                 div()
@@ -1017,7 +1435,7 @@ export default class Spaces extends View {
                 .justify_center()
                 .text_size(10.5)
                 .font_bold()
-                .text_color("#ffffff")
+                .text_color(t.accent_foreground)
                 .child([...label][0]?.toUpperCase() ?? "?"),
             ),
           )
@@ -1057,6 +1475,7 @@ export default class Spaces extends View {
 
   render() {
     const t = theme();
+    if (props()?.awakeMenu) return this.awakeMenu(t);
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();

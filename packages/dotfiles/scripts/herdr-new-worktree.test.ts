@@ -5,19 +5,22 @@ import { expect, test } from "vitest";
 import {
   activeRun,
   createWorktree,
-  HEADLESS_SPACE_ERROR,
-  headlessSpaceArgs,
+  failedRun,
   launch,
-  parseHcRunAddress,
   parseRequest,
   repoName,
-  resolveNamingKey,
   slug,
   startDetachedToolkit,
   type ExecResult,
   type Request,
   type Runtime,
 } from "../bin/herdr_new_worktree_core.ts";
+import {
+  HEADLESS_SPACE_ERROR,
+  headlessSpaceArgs,
+  parseHcRunAddress,
+  resolveNamingKey,
+} from "../bin/herdr_worker_cli.ts";
 import {
   agentWorktreeRecordPath,
   writeAgentWorktreeRecord,
@@ -754,4 +757,71 @@ test("writeAgentWorktreeRecord writes atomically under stateRoot and swallows er
   } finally {
     await rm(stateRoot, { recursive: true, force: true });
   }
+});
+
+test("parseRequest validates optional retryId and choice metadata", () => {
+  const withRetry = parseRequest(
+    JSON.stringify({
+      ...base,
+      retryId: "abc-123_XYZ",
+      choice: { mode: "plan", model: "gpt-5", effort: null },
+    }),
+  );
+  expect(withRetry.retryId).toBe("abc-123_XYZ");
+  expect(withRetry.choice).toEqual({
+    mode: "plan",
+    model: "gpt-5",
+    effort: null,
+  });
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, retryId: "../escape" })),
+  ).toThrow("retryId");
+  expect(() => parseRequest(JSON.stringify({ ...base, retryId: "" }))).toThrow(
+    "retryId",
+  );
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, choice: { mode: 123 } })),
+  ).toThrow("choice.mode");
+});
+
+test("failedRun preserves the full request intent and strips retryId", () => {
+  const saved = failedRun(
+    {
+      ...base,
+      machine: "mac-mini",
+      root: "/Users/jerred/.herdr/worktrees/monorepo",
+      message: "investigate flaky CI tests\nand preserve prompt",
+      choice: { mode: "plan", model: "o3", effort: "high" },
+      retryId: "prev-run-1",
+    },
+    {
+      title: "Investigate flaky CI tests",
+      branch: "investigate-flaky-ci",
+      path: null,
+    },
+    {
+      step: "worktree",
+      error: "fatal: path already exists",
+      failedAt: "2026-12-06T19:45:00.000Z",
+    },
+  );
+  expect(saved).toEqual({
+    status: "failed",
+    failedAt: "2026-12-06T19:45:00.000Z",
+    machine: "mac-mini",
+    repo: "monorepo",
+    step: "worktree",
+    error: "fatal: path already exists",
+    title: "Investigate flaky CI tests",
+    branch: "investigate-flaky-ci",
+    path: null,
+    request: {
+      ...base,
+      machine: "mac-mini",
+      root: "/Users/jerred/.herdr/worktrees/monorepo",
+      message: "investigate flaky CI tests\nand preserve prompt",
+      choice: { mode: "plan", model: "o3", effort: "high" },
+    },
+  });
+  expect(saved.request).not.toHaveProperty("retryId");
 });

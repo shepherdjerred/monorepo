@@ -17,16 +17,14 @@ import path from "node:path";
 import {
   activeRun,
   createWorktree,
+  failedRun,
   fields,
-  HEADLESS_SPACE_ERROR,
-  headlessSpaceArgs,
-  parseHcRunAddress,
   parseRequest,
-  resolveNamingKey,
   type Dedupe,
   type ExecResult,
   type Named,
   type Progress,
+  type Request,
   type Runtime,
   type Step,
 } from "./herdr_new_worktree_core.ts";
@@ -37,10 +35,14 @@ import {
   dispatchWorkerCli,
   errnoCode as errno,
   firstErrorLine as firstLine,
+  HEADLESS_SPACE_ERROR,
+  headlessSpaceArgs,
+  parseHcRunAddress,
   printRecentWorkerEvents,
   readWorkstationSecret,
   recordWorkerEvent,
   reportWorkerOutcome,
+  resolveNamingKey,
 } from "./herdr_worker_cli.ts";
 
 const home = homedir();
@@ -92,7 +94,9 @@ async function sweepActive(): Promise<void> {
       if (!name.endsWith(".json")) return;
       try {
         const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
-        const pid = fields(parsed, "active run").get("pid");
+        const entry = fields(parsed, "active run");
+        if (entry.get("status") === "failed") return;
+        const pid = entry.get("pid");
         if (typeof pid === "number" && alive(pid)) return;
       } catch {
         // Malformed or unreadable.
@@ -400,7 +404,14 @@ function summary(event: Event): string {
 async function run(json: string): Promise<number> {
   const started = Date.now();
   let step: Step | "request" = "request";
-  const activeFile = path.join(activeDir, `${randomUUID()}.json`);
+  let parsedRequest: Request | null = null;
+  let lastProgress: Pick<Progress, "title" | "branch" | "path"> = {
+    title: null,
+    branch: null,
+    path: null,
+  };
+  let activeFile = path.join(activeDir, `${randomUUID()}.json`);
+  let preservedFailure = false;
   const event: Event = {
     ts: new Date(started).toISOString(),
     host: hostname(),
@@ -424,6 +435,9 @@ async function run(json: string): Promise<number> {
       // A stale status file must not stop the worktree.
     }
     const request = parseRequest(json);
+    parsedRequest = request;
+    if (request.retryId !== undefined)
+      activeFile = path.join(activeDir, `${request.retryId}.json`);
     event.provider = request.provider;
     event.machine = request.machine;
     const outcome = await createWorktree(
@@ -431,6 +445,11 @@ async function run(json: string): Promise<number> {
       runtime(),
       async (update: Progress) => {
         step = update.step;
+        lastProgress = {
+          title: update.title,
+          branch: update.branch,
+          path: update.path,
+        };
         try {
           await publishActive(
             activeFile,
@@ -444,11 +463,24 @@ async function run(json: string): Promise<number> {
     Object.assign(event, outcome, { ok: true });
   } catch (error) {
     event.error = describeWorkerError(error);
+    if (parsedRequest !== null) {
+      try {
+        await publishActive(
+          activeFile,
+          failedRun(parsedRequest, lastProgress, {
+            step,
+            error: event.error,
+            failedAt: new Date().toISOString(),
+          }),
+        );
+        preservedFailure = true;
+      } catch {
+        // Best-effort preservation; fall through to error reporting.
+      }
+    }
   } finally {
-    try {
-      await rm(activeFile, { force: true });
-    } catch {
-      // Missing already: the row is gone.
+    if (!preservedFailure) {
+      await rm(activeFile, { force: true }).catch(() => null);
     }
   }
   event.step = step;

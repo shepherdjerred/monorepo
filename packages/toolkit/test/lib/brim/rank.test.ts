@@ -345,24 +345,6 @@ describe("rankSnapshots", () => {
     expect(result.unavailable[0]?.reason).toContain("stale");
   });
 
-  it("ranks Antigravity by its tightest weekly bucket", () => {
-    const result = rankSnapshots(
-      [
-        snapshot("antigravity", [
-          win("Gemini weekly", { modelScoped: { model: "Gemini" } }, 15.8, 3),
-          win(
-            "Claude/GPT weekly",
-            { modelScoped: { model: "Claude/GPT" } },
-            0,
-            6,
-          ),
-        ]),
-      ],
-      { nowMs: NOW_MS },
-    );
-    expect(result.ranked[0]?.budgetUsed).toBe(15.8);
-  });
-
   it("marks snapshots with no usable usage window unavailable", () => {
     const result = rankSnapshots(
       [
@@ -417,5 +399,105 @@ describe("formatters", () => {
     expect(ageString(NOW_MS, NOW_MS)).toBe("just now");
     expect(ageString(NOW_MS - 90_000, NOW_MS)).toBe("1m ago");
     expect(ageString(NOW_MS - 10_800_000, NOW_MS)).toBe("3h ago");
+  });
+});
+
+describe("rankSnapshots multi-pool", () => {
+  it("ranks Antigravity by its best available pool and preserves per-pool details", () => {
+    const result = rankSnapshots(
+      [
+        snapshot("antigravity", [
+          win("Gemini 5-hour", { modelScoped: { model: "Gemini" } }, 37.5, 0.2),
+          win("Gemini weekly", { modelScoped: { model: "Gemini" } }, 49.8, 3),
+          win(
+            "Claude/GPT 5-hour",
+            { modelScoped: { model: "Claude/GPT" } },
+            100,
+            0.2,
+          ),
+          win(
+            "Claude/GPT weekly",
+            { modelScoped: { model: "Claude/GPT" } },
+            50,
+            6,
+          ),
+        ]),
+      ],
+      { nowMs: NOW_MS },
+    );
+    expect(result.unavailable).toEqual([]);
+    expect(result.ranked).toHaveLength(1);
+    expect(result.ranked[0]?.budgetUsed).toBe(49.8);
+    expect(result.ranked[0]?.fiveHourUsed).toBe(37.5);
+    expect(result.ranked[0]?.pools).toEqual([
+      expect.objectContaining({
+        name: "Gemini",
+        available: true,
+        reason: null,
+        fiveHourUsed: 37.5,
+        budgetUsed: 49.8,
+        budgetKind: "weekly",
+      }),
+      expect.objectContaining({
+        name: "Claude/GPT",
+        available: false,
+        reason: "5-hour exhausted (100% used)",
+        fiveHourUsed: 100,
+        budgetUsed: 50,
+        budgetKind: "weekly",
+      }),
+    ]);
+  });
+
+  it("marks multi-pool Antigravity unavailable only when all pools are 5-hour exhausted", () => {
+    const result = rankSnapshots(
+      [
+        snapshot("antigravity", [
+          win("Gemini 5-hour", { modelScoped: { model: "Gemini" } }, 95, 0.2),
+          win("Gemini weekly", { modelScoped: { model: "Gemini" } }, 40, 3),
+          win(
+            "Claude/GPT 5-hour",
+            { modelScoped: { model: "Claude/GPT" } },
+            100,
+            0.2,
+          ),
+          win(
+            "Claude/GPT weekly",
+            { modelScoped: { model: "Claude/GPT" } },
+            50,
+            6,
+          ),
+        ]),
+      ],
+      { nowMs: NOW_MS },
+    );
+    expect(result.ranked).toEqual([]);
+    expect(result.unavailable).toHaveLength(1);
+    expect(result.unavailable[0]?.reason).toBe(
+      "5-hour exhausted (Gemini 95%, Claude/GPT 100%)",
+    );
+    expect(result.unavailable[0]?.pools).toHaveLength(2);
+  });
+
+  it("picks the roomier pool when both Antigravity pools are available", () => {
+    const result = rankSnapshots(
+      [
+        snapshot("antigravity", [
+          win("Gemini weekly", { modelScoped: { model: "Gemini" } }, 15.8, 3),
+          win(
+            "Claude/GPT weekly",
+            { modelScoped: { model: "Claude/GPT" } },
+            0,
+            6,
+          ),
+        ]),
+      ],
+      { nowMs: NOW_MS },
+    );
+    expect(result.ranked[0]?.budgetUsed).toBe(0);
+    expect(result.ranked[0]?.pools?.map((p) => p.name)).toEqual([
+      "Gemini",
+      "Claude/GPT",
+    ]);
   });
 });

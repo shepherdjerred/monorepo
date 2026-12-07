@@ -7,6 +7,12 @@ import {
   windowUsedPercent,
   type PaceStatus,
 } from "#lib/brim/pace.ts";
+import {
+  evaluateMultiPool,
+  formatMultiPoolEntry,
+  paceRank,
+  type QuotaPool,
+} from "#lib/brim/pools.ts";
 import { resolveBrimProvider } from "#lib/brim/takeover/providers.ts";
 
 const StaleDetailSchema = z.object({ reason: z.string().min(1) });
@@ -109,10 +115,9 @@ export type RankedEntry = {
   readonly reason: string | null;
   readonly fiveHourUsed: number | null;
   /**
-   * Most-consumed weekly/monthly window, or null for `other` entries.
-   * Multi-pool providers rank by their tightest pool: the spawned session
-   * cannot choose which pool it consumes, so the roomiest pool must not
-   * mask an exhausted one.
+   * Weekly/monthly window used for ranking, or null for `other` entries.
+   * For multi-pool providers (e.g. Antigravity 1P Gemini vs 3P Claude/GPT),
+   * reflects the best available pool and `pools` carries all pools.
    */
   readonly budgetUsed: number | null;
   readonly budgetKind: BudgetKind | null;
@@ -126,6 +131,8 @@ export type RankedEntry = {
   readonly fallbackWindow: readonly [string, number] | null;
   /** Human age of the snapshot, or null when unknown. */
   readonly snapshotAge: string | null;
+  /** Per-pool breakdown for multi-pool `modelScoped` providers. */
+  readonly pools?: readonly QuotaPool[];
 };
 
 export type RankResult = {
@@ -169,19 +176,6 @@ export function isFiveHourWindow(window: UsageWindow): boolean {
 /** Display rounding for provider percentages (86.4155 -> "86.4%"). */
 export function formatPercent(used: number): string {
   return `${String(Math.round(used * 10) / 10)}%`;
-}
-
-function paceRank(pace: PaceStatus | null): number {
-  switch (pace) {
-    case "ahead":
-      return 0;
-    case "on-pace":
-      return 1;
-    case "behind":
-      return 2;
-    case null:
-      return 3;
-  }
 }
 
 /** Port of Brim's `QuotaTimeFormatter.compactCountdown`. */
@@ -352,6 +346,16 @@ function classifySnapshot(
   const usable = snapshot.windows.filter(
     (window) => windowUsedPercent(window) !== null,
   );
+  const multi = evaluateMultiPool(usable, {
+    isWeekly: isWeeklyWindow,
+    isMonthly: isMonthlyWindow,
+    isFiveHour: isFiveHourWindow,
+    formatPercent,
+    countdown,
+    minFiveHourRemaining: context.minFiveHourRemaining,
+    nowCocoa: context.nowCocoa,
+  });
+  if (multi !== null) return formatMultiPoolEntry(base, multi);
   const fiveHourUsed = tightestFiveHourUsed(usable);
   if (fiveHourUsed !== null) {
     const fiveHourRemaining = 100 - fiveHourUsed;

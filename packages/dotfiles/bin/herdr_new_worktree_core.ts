@@ -4,6 +4,11 @@
 // with that message. The dialog only gathers choices; this owns the slow parts.
 
 import {
+  optionalWorktreeChoice,
+  optionalWorktreeRetryId,
+  type WorktreeChoice,
+} from "./herdr_worker_cli.ts";
+import {
   startMacBackground,
   type Launchd,
 } from "./herdr_worktree_pool_launchd.ts";
@@ -32,6 +37,8 @@ export type Request = {
   readonly agentArgs: readonly string[];
   /** Optional environment variables to export for the launched agent (e.g. AGENT_EFFORT). */
   readonly agentEnv?: Readonly<Record<string, string>>;
+  /** Dialog mode/model/effort selection, preserved so retries can restore it. */
+  readonly choice?: WorktreeChoice;
   /** Skip the agent-bin bypass flags (plan-style modes). */
   readonly safe: boolean;
   /**
@@ -46,6 +53,8 @@ export type Request = {
   readonly tab: string | null;
   /** Whether `message` is also sent to the started agent (`false` only names the branch and space). */
   readonly sendMessage: boolean;
+  /** Existing failed run id to replace in place when retrying. */
+  readonly retryId?: string;
 };
 
 export type Launcher = "brim" | "profile";
@@ -123,6 +132,20 @@ export type ActiveRun = {
   readonly path: string | null;
 };
 
+/** What the sidebar reads after a run fails, preserving the full request for retry. */
+export type FailedRun = {
+  readonly status: "failed";
+  readonly failedAt: string;
+  readonly machine: string | null;
+  readonly repo: string;
+  readonly step: Step | "request";
+  readonly error: string;
+  readonly title: string | null;
+  readonly branch: string | null;
+  readonly path: string | null;
+  readonly request: Omit<Request, "retryId">;
+};
+
 /** The repo folder `root` names, with either slash style and a trailing slash. */
 export function repoName(root: string): string {
   const parts = root.split(/[/\\]/).filter((part) => part.length > 0);
@@ -142,6 +165,32 @@ export function activeRun(
     title: progress.title,
     branch: progress.branch,
     path: progress.path,
+  };
+}
+
+export type FailureDetails = {
+  readonly step: Step | "request";
+  readonly error: string;
+  readonly failedAt: string;
+};
+
+export function failedRun(
+  request: Request,
+  progress: Pick<Progress, "title" | "branch" | "path">,
+  failure: FailureDetails,
+): FailedRun {
+  const { retryId: _retryId, ...preserved } = request;
+  return {
+    status: "failed",
+    failedAt: failure.failedAt,
+    machine: request.machine,
+    repo: repoName(request.root),
+    step: failure.step,
+    error: failure.error,
+    title: progress.title,
+    branch: progress.branch,
+    path: progress.path,
+    request: preserved,
   };
 }
 
@@ -201,6 +250,18 @@ function optionalEnvMap(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+function parseMessage(
+  r: Map<string, unknown>,
+  branch: string | undefined,
+  sendMessage: boolean,
+): string {
+  if (branch !== undefined && !sendMessage) return "";
+  const message = text(r.get("message"), "message").trim();
+  if (message === "")
+    throw new TypeError("Request message must be a non-empty string.");
+  return message;
+}
+
 /** The dialog's request, checked: a malformed one is a broken contract. */
 export function parseRequest(json: string): Request {
   const r = fields(JSON.parse(json), "Request");
@@ -222,13 +283,10 @@ export function parseRequest(json: string): Request {
       ? undefined
       : text(rawTitle, "title");
   const agentEnv = optionalEnvMap(r.get("agentEnv"), "agentEnv");
+  const choice = optionalWorktreeChoice(r.get("choice"));
+  const retryId = optionalWorktreeRetryId(r.get("retryId"));
   const sendMessage = rawSend ?? branch === undefined;
-  let message = "";
-  if (branch === undefined || sendMessage) {
-    message = text(r.get("message"), "message").trim();
-    if (message === "")
-      throw new TypeError("Request message must be a non-empty string.");
-  }
+  const message = parseMessage(r, branch, sendMessage);
   return {
     message,
     ...(branch === undefined ? {} : { branch }),
@@ -240,11 +298,13 @@ export function parseRequest(json: string): Request {
     root: text(r.get("root"), "root"),
     agentArgs: strings(r.get("agentArgs"), "agentArgs"),
     ...(agentEnv === undefined ? {} : { agentEnv }),
+    ...(choice === undefined ? {} : { choice }),
     safe,
     launcher,
     argv: nullableStrings(r.get("argv"), "argv"),
     tab: r.get("tab") === undefined ? null : nullableText(r.get("tab"), "tab"),
     sendMessage,
+    ...(retryId === undefined ? {} : { retryId }),
   };
 }
 
@@ -418,59 +478,6 @@ export async function shareWithMainCheckout(
   }
 }
 
-/** Errors from `herdr-app do space.new` that mean no Herdr GUI is reachable. */
-export const HEADLESS_SPACE_ERROR =
-  /no Herdr window|Connection refused|ENOENT|connect.*herdr-app\.sock/i;
-
-function nonEmptyStrings(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length === 0) return null;
-  const out: string[] = [];
-  for (const item of value) {
-    if (typeof item !== "string") return null;
-    out.push(item);
-  }
-  return out;
-}
-
-/**
- * Build `hc run` arguments for headless agent launches when `herdr-app` has no
- * GUI window or socket. Returns null for non-agent spaces (`argv` absent).
- */
-export function headlessSpaceArgs(
-  args: Record<string, unknown>,
-): string[] | null {
-  const { folder, machine, name, argv, task } = args;
-  if (typeof folder !== "string" || folder === "") return null;
-  const command = nonEmptyStrings(argv);
-  if (command === null) return null;
-  return [
-    "run",
-    "--bg",
-    "--json",
-    "--no-parent",
-    "--outlive-parent",
-    "--cwd",
-    folder,
-    ...(typeof machine === "string" && machine !== ""
-      ? ["--on", machine]
-      : []),
-    ...(typeof name === "string" && name !== ""
-      ? ["--label", `agent.task=${name}`]
-      : []),
-    "--",
-    ...command,
-    ...(typeof task === "string" ? [task] : []),
-  ];
-}
-
-/** Extract the terminal address from `hc run --bg --json` stdout. */
-export function parseHcRunAddress(stdout: string): string {
-  const address = fields(JSON.parse(stdout), "hc run output").get("address");
-  if (typeof address !== "string" || address === "")
-    throw new TypeError("hc run started the agent but returned no address.");
-  return address;
-}
-
 /** Name it, create the worktree, open the space. Throws a message fit for a person. */
 export async function createWorktree(
   request: Request,
@@ -545,32 +552,4 @@ export async function createWorktree(
           : "argument",
     dedupe,
   };
-}
-
-export type NamingKeySources = {
-  readonly service: string;
-  readonly ref: string;
-  /** Returns the enrolled secret, or null when not enrolled on this workstation. */
-  readonly readStore: (service: string) => Promise<string | null>;
-  /** Fallback reader (`op read <ref>`) when the OS store has no entry. */
-  readonly readOnePassword: (ref: string) => Promise<string>;
-};
-
-/**
- * Read the OpenAI naming key from the OS workstation secret store first
- * (Windows DPAPI / macOS Keychain, zero prompts), falling back to `op read`
- * only when the workstation has not enrolled it yet.
- */
-export async function resolveNamingKey(
-  sources: NamingKeySources,
-): Promise<string> {
-  const enrolled = await sources.readStore(sources.service);
-  if (enrolled !== null) {
-    const trimmed = enrolled.trim();
-    if (trimmed !== "") return trimmed;
-  }
-  const rawFallback = await sources.readOnePassword(sources.ref);
-  const fallback = rawFallback.trim();
-  if (fallback === "") throw new Error("1Password: empty naming key");
-  return fallback;
 }

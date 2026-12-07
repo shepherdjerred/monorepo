@@ -125,6 +125,18 @@ const pct = (n) => `${Math.round(n * 10) / 10}%`;
 const usedOf = (e) => e.budgetUsed ?? e.fallbackWindow?.[1] ?? null;
 // brim's picker columns: budget, 5-hour window, pace, time to reset.
 function stats(e) {
+  if (Array.isArray(e.pools) && e.pools.length > 1) {
+    return e.pools
+      .map((p) => {
+        if (!p.available)
+          return `${p.name} ${p.fiveHourUsed != null && p.fiveHourUsed >= 90 ? "5h full" : "limit"}`;
+        const bits = [];
+        if (p.budgetUsed != null) bits.push(pct(p.budgetUsed));
+        if (p.fiveHourUsed != null) bits.push(`5h ${pct(p.fiveHourUsed)}`);
+        return `${p.name} ${bits.join(" · ")}`;
+      })
+      .join(" | ");
+  }
   const parts = [];
   if (e.budgetUsed != null && e.budgetKind)
     parts.push(`${e.budgetKind} ${pct(e.budgetUsed)}`);
@@ -371,14 +383,31 @@ async function repoOf(folder, on) {
 
 export default class Worktree extends View {
   init(_props, cx) {
+    const p = props() ?? {};
+    const retry = p.retry ?? null;
+    const retryReq = retry?.request ?? null;
+    this.retryId = p.retryId ?? null;
+    this.retryFailure = retry
+      ? { step: retry.step ?? null, error: retry.error ?? "" }
+      : null;
     this.on = this.space()?.machine;
     this.userHome = this.on ? null : home();
-    this.opening = props()?.action === "open";
+    this.opening = p.action === "open";
     // New without a given branch: the agent's first message, which names it.
-    this.messaging = props()?.action === "new" && !props()?.branch;
-    this.sendMessage = true;
-    this.text = props()?.branch ?? "";
+    this.messaging = p.action === "new" && !(p.branch ?? retryReq?.branch);
+    this.sendMessage = retryReq ? Boolean(retryReq.sendMessage) : true;
+    this.text = retryReq
+      ? this.messaging
+        ? (retryReq.message ?? "")
+        : (retryReq.branch ?? "")
+      : (p.branch ?? "");
     this.choice = {}; // provider -> { mode, model, effort }, null = its default
+    if (retryReq?.provider && retryReq?.choice) {
+      this.choice[retryReq.provider] = {
+        ...NO_CHOICE,
+        ...retryReq.choice,
+      };
+    }
     this.catalogs = {}; // provider -> { models, error } once read
     this.choosing = null; // "mode" | "model" | "effort" while its list shows
     this.optionAt = 0;
@@ -386,9 +415,12 @@ export default class Worktree extends View {
     this.at = 0;
     this.inputFocused = true;
     this.input = this.messaging
-      ? this.makeTextarea("First message for the agent")
+      ? this.makeTextarea("First message for the agent…")
       : this.bindInput(
-          InputState.new({ value: this.text, placeholder: "filter worktrees" }),
+          InputState.new({
+            value: this.text,
+            placeholder: "Filter worktrees…",
+          }),
         );
     if (props()?.action !== "remove") {
       this.input.focus();
@@ -455,7 +487,7 @@ export default class Worktree extends View {
         // Model lists are read on the space's machine, once its home is known.
         this.loadCatalog(this.provider(), cx);
         cx.notify();
-        if (props().branch) await this.work(cx);
+        if (props().branch && !this.retryId) await this.work(cx);
       } catch (error) {
         this.repo = null;
         this.error = String(error);
@@ -545,6 +577,14 @@ export default class Worktree extends View {
           unavailable: b.unavailable.length,
         };
       }
+      const retryReq = props()?.retry?.request;
+      if (retryReq && this.agents?.choices?.length) {
+        const idx = this.agents.choices.findIndex(
+          (c) => (c.provider ?? null) === (retryReq.provider ?? null),
+        );
+        if (idx >= 0) this.pick = idx;
+      }
+      this.refreshPlaceholder();
       this.loadCatalog(this.provider(), cx);
     } catch (error) {
       this.agents = {
@@ -611,17 +651,69 @@ export default class Worktree extends View {
 
   bindInput(state) {
     state.on("change", (_e, cx) => {
-      this.text = state.value();
+      const next = state.value();
+      if (next === this.text) return;
+      const prev = this.text;
+      if (this.messaging) {
+        const range = state.selected_range();
+        const pos = range?.start ?? next.length;
+        const insertedNewline = pos > 0 && next[pos - 1] === "\n";
+        if (
+          this.suppressNextNewline &&
+          Date.now() - this.suppressNextNewline.at < 250 &&
+          insertedNewline
+        ) {
+          const { prev: saved, cursor } = this.suppressNextNewline;
+          this.suppressNextNewline = null;
+          this.lastNewline = null;
+          this.text = saved;
+          state.set_value(saved);
+          state.set_selected_range({ start: cursor, end: cursor });
+          cx.notify();
+          return;
+        }
+        this.suppressNextNewline = null;
+        this.lastNewline = insertedNewline
+          ? { prev, cursor: Math.max(0, pos - 1), at: Date.now() }
+          : null;
+      }
+      this.text = next;
       this.error = "";
       this.at = 0;
       cx.notify();
     });
     // Enter in the filter opens the highlighted checkout; only New and Remove
-    // run work(). Shift-Enter in the message is a new line.
+    // run work(). Shift-Enter in the message is a new line; plain Enter
+    // submits without leaving a newline in the textarea.
     state.on("submit", (e, cx) => {
-      if (this.opening) this.open(this.shown()[this.at]);
-      else if (e?.shift) return;
-      else if (this.choosing) this.chooseAt(this.optionAt, cx);
+      if (this.opening) {
+        this.open(this.shown()[this.at]);
+        return;
+      }
+      if (e?.shift) {
+        this.lastNewline = null;
+        this.suppressNextNewline = null;
+        return;
+      }
+      if (this.messaging) {
+        if (this.lastNewline && Date.now() - this.lastNewline.at < 250) {
+          const { prev, cursor } = this.lastNewline;
+          this.lastNewline = null;
+          this.suppressNextNewline = null;
+          this.text = prev;
+          state.set_value(prev);
+          state.set_selected_range({ start: cursor, end: cursor });
+          cx.notify();
+        } else {
+          const range = state.selected_range();
+          this.suppressNextNewline = {
+            prev: this.text,
+            cursor: range?.start ?? this.text.length,
+            at: Date.now(),
+          };
+        }
+      }
+      if (this.choosing) this.chooseAt(this.optionAt, cx);
       else this.go(cx);
     });
     state.on("focus", (_e, cx) => {
@@ -646,8 +738,8 @@ export default class Worktree extends View {
     if (!this.messaging || this.text !== "") return;
     const placeholder =
       this.sendMessage && this.hasAgentTarget()
-        ? "First message for the agent"
-        : "Describe the worktree (names the branch and space)";
+        ? "First message for the agent…"
+        : "Describe the worktree (names the branch and space)…";
     if (this.lastPlaceholder === placeholder) return;
     this.lastPlaceholder = placeholder;
     const focusedNow = this.inputFocused;
@@ -705,6 +797,7 @@ export default class Worktree extends View {
       repoTop: this.repo.top,
       root: `${ROOT(this.userHome)}/${this.repo.name}`,
       agentArgs: args,
+      ...(provider ? { choice: this.choiceFor(provider) } : {}),
       safe,
       ...(Object.keys(env).length > 0 ? { agentEnv: env } : {}),
       launcher: this.windowsTarget ? "profile" : "brim",
@@ -712,6 +805,7 @@ export default class Worktree extends View {
       argv: this.picking ? null : (props().argv ?? null),
       tab: props().tab ?? null,
       sendMessage,
+      ...(this.retryId ? { retryId: this.retryId } : {}),
     };
     // The dialog closes now and its tasks with it; a process it started keeps
     // running. Results: ~/.local/state/herdr-worktree/events.jsonl, the unified
@@ -904,6 +998,11 @@ export default class Worktree extends View {
       return cx.notify();
     }
     if (e.key === "enter" && props()?.action === "remove") return this.go(cx);
+    if (e.key === "enter" && !e.modifiers?.shift && !this.inputFocused) {
+      if (this.choosing) this.chooseAt(this.optionAt, cx);
+      else this.go(cx);
+      return cx.stop_propagation();
+    }
     if (this.messaging && e.keystroke === "alt-s") {
       this.toggleSendMessage(cx);
       return cx.stop_propagation();
@@ -1506,9 +1605,11 @@ export default class Worktree extends View {
         ? "Select"
         : remove
           ? "Remove worktree"
-          : this.messaging && willSend
-            ? "Start agent"
-            : "Create worktree";
+          : this.retryId
+            ? "Retry"
+            : this.messaging && willSend
+              ? "Start agent"
+              : "Create worktree";
     return v_flex()
       .id("worktree")
       .track_focus(this.handle)
@@ -1520,6 +1621,21 @@ export default class Worktree extends View {
       .text_size(13)
       .child(div().font_semibold().text_color(t.foreground).child(title))
       .child(div().text_color(t.muted).child(detail))
+      .when(Boolean(this.retryFailure), (el) =>
+        el.child(
+          div()
+            .px(10)
+            .py(6)
+            .rounded(6)
+            .border(1)
+            .border_color(t.blocked)
+            .text_size(12)
+            .text_color(t.blocked)
+            .child(
+              `Previous attempt failed${this.retryFailure.step ? ` (${this.retryFailure.step})` : ""}: ${this.retryFailure.error || "Unknown error"}`,
+            ),
+        ),
+      )
       .when(remove && this.dirty, (el) =>
         el.child(
           div()
@@ -1627,7 +1743,7 @@ export default class Worktree extends View {
                     .bg(remove ? t.blocked : t.accent)
                     .text_size(12.5)
                     .font_semibold()
-                    .text_color(remove ? "#ffffff" : t.accent_foreground)
+                    .text_color(t.accent_foreground)
                     .cursor_pointer()
                     .flex()
                     .items_center()
