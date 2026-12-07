@@ -268,14 +268,20 @@ export function litterValuesMismatch(
   states: readonly EntityState[],
   robot: LitterRobotSnapshot,
 ): boolean {
-  const litter = states.find((state) =>
-    state.entity_id.endsWith("_litter_level"),
+  const litter = states.find(
+    (state) =>
+      state.entity_id.startsWith("sensor.") &&
+      state.entity_id.endsWith("_litter_level"),
   );
-  const waste = states.find((state) =>
-    state.entity_id.endsWith("_waste_drawer"),
+  const waste = states.find(
+    (state) =>
+      state.entity_id.startsWith("sensor.") &&
+      state.entity_id.endsWith("_waste_drawer"),
   );
-  const status = states.find((state) =>
-    state.entity_id.endsWith("_status_code"),
+  const status = states.find(
+    (state) =>
+      state.entity_id.startsWith("sensor.") &&
+      state.entity_id.endsWith("_status_code"),
   );
   if (litter === undefined || waste === undefined || status === undefined) {
     return true;
