@@ -131,6 +131,34 @@ final class HistoricalShopsTest extends ShopsFixture {
   }
 
   @Test
+  void migratesLegacyStaffCustodySignHeaderToHistoric() {
+    var sign = oldSign();
+    var registry = new ShopRegistry(List.of(), 0);
+    var blocks = new ShopBlocks(plugin, registry, Set.of(Material.CHEST));
+    var shop =
+        new com.shepherdjerred.thestorm.shops.domain.shop.SignShop(
+            registry.reserveId(),
+            ShopBlocks.pos(sign),
+            java.util.Optional.of(ShopBlocks.pos(world.getBlockAt(0, 64, 0))),
+            new ShopOwner.Admin(true),
+            1,
+            com.shepherdjerred.thestorm.shops.domain.price.ShopPrices.buyOnly(50),
+            java.util.Optional.of(new ItemTemplates().plain(Material.DIAMOND)),
+            java.time.Instant.EPOCH);
+    var legacyLines =
+        com.shepherdjerred.thestorm.shops.domain.sign.SignLines.of(
+            "Staff custody", "1", "B 50", "Diamond");
+    blocks.rewrite(sign, shop, legacyLines);
+    assertThat(plain(((Sign) sign.getState()).getSide(Side.FRONT).line(0)))
+        .isEqualTo("Staff custody");
+
+    var migrated = blocks.shopAtSign(sign).orElseThrow();
+    assertThat(migrated.owner()).isEqualTo(new ShopOwner.Admin(true));
+    assertThat(plain(((Sign) sign.getState()).getSide(Side.FRONT).line(0))).isEqualTo("Historic");
+    assertThat(blocks.shopAtSign(sign)).contains(migrated);
+  }
+
+  @Test
   void aMissingOriginalTemplateDoesNotBlockTheFollowingListing() throws Exception {
     var first = oldSign();
     var original = entry();

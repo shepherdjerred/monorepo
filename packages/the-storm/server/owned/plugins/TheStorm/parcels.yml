@@ -1,4 +1,4 @@
-# Surveyed holdings only. An empty owners list preserves a build in staff custody.
+# Surveyed holdings only. An empty owners list preserves an unowned build.
 # Rentals need an air-only, bounded building volume above the server-owned ground,
 # plus a durable baseline captured with /plot admin baseline before admission.
 # Historical shop owners pay no rent and do not consume the new rental allowance.
@@ -158,7 +158,7 @@ parcels:
       Imported map1 r.0.1.mca contains the Aincrad embassy and the historical town
       directory at 129..196,58..76,690..715. This preserves the built embassy
       complex, not the undocumented original town claims. Original claim files
-      and ownership records are absent; held in staff custody.
+      and ownership records are absent; held as an unowned historic parcel.
     weeklyRent: 0
   - id: pigrider-shop
     name: Pigrider's Historical Shop
@@ -239,7 +239,7 @@ parcels:
     owners: []
     provenance: >-
       Public shop sign at 10,65,-142 and the original building layers identify
-      this reconstructed footprint. No corroborated UUID; held in staff custody.
+      this reconstructed footprint. No corroborated UUID; held as an unowned historic parcel.
     weeklyRent: 0
   - id: northwest-shop
     name: Historical Northwest Shop
@@ -251,7 +251,7 @@ parcels:
     owners: []
     provenance: >-
       Original archive floor and wall layers identify the enclosed building
-      northeast of Smaland47's shop. Original owner records absent; staff custody.
+      northeast of Smaland47's shop. Original owner records absent; unowned historic parcel.
     weeklyRent: 0
   - id: west-shop
     name: Historical West Shop
@@ -263,7 +263,7 @@ parcels:
     owners: []
     provenance: >-
       Original floor and wall layers identify this western shop building.
-      Its owner is not established by surviving signs; held in staff custody.
+      Its owner is not established by surviving signs; held as an unowned historic parcel.
     weeklyRent: 0
   - id: west-center-shop
     name: Historical West Central Shop
@@ -275,7 +275,7 @@ parcels:
     owners: []
     provenance: >-
       Original floor and wall layers identify the second western shop building.
-      No corroborated owner UUID; held in staff custody.
+      No corroborated owner UUID; held as an unowned historic parcel.
     weeklyRent: 0
   - id: central-round-shop
     name: Historical Central Round Shop
@@ -287,7 +287,7 @@ parcels:
     owners: []
     provenance: >-
       Reviewed original layers show the rounded timber building and its
-      stone slab perimeter. No corroborated owner UUID; held in staff custody.
+      stone slab perimeter. No corroborated owner UUID; held as an unowned historic parcel.
     weeklyRent: 0
   - id: central-north-shop
     name: Historical Central North Shop
@@ -299,7 +299,7 @@ parcels:
     owners: []
     provenance: >-
       The y=66 stone slab border encloses 94..118,-124..-107 in the archive.
-      Original ownership records are absent; held in staff custody.
+      Original ownership records are absent; held as an unowned historic parcel.
     weeklyRent: 0
   - id: mining-building-shop
     name: Mining and Building Shop
@@ -343,7 +343,7 @@ parcels:
     owners: []
     provenance: >-
       Original y=70 stone slab perimeter and building layers identify this
-      shop west of Anteron Exchange. No proven owner UUID; staff custody.
+      shop west of Anteron Exchange. No proven owner UUID; unowned historic parcel.
     weeklyRent: 0
   - id: central-south-shop
     name: Historical Central South Shop
@@ -355,7 +355,7 @@ parcels:
     owners: []
     provenance: >-
       Reviewed original floors and walls identify this building south of
-      Anteron Exchange. No proven owner UUID; held in staff custody.
+      Anteron Exchange. No proven owner UUID; held as an unowned historic parcel.
     weeklyRent: 0
   - id: level-30-shop
     name: Level 30 Shop
@@ -367,7 +367,7 @@ parcels:
     owners: []
     provenance: >-
       Sign at 134,69,-60 identifies Level 30 Shop. The y=65 stone slab border
-      encloses this footprint. No proven owner UUID; held in staff custody.
+      encloses this footprint. No proven owner UUID; held as an unowned historic parcel.
     weeklyRent: 0
   - id: skymart-shop
     name: Skymart
@@ -380,7 +380,7 @@ parcels:
     provenance: >-
       Skymart signs at 68,68,-39, 68,67,-41 and 68,67,-37 identify this
       southwest shop; original floors and walls define its footprint.
-      No proven owner UUID; held in staff custody.
+      No proven owner UUID; held as an unowned historic parcel.
     weeklyRent: 0
   - id: southwest-center-shop
     name: Historical Southwest Central Shop
@@ -392,7 +392,7 @@ parcels:
     owners: []
     provenance: >-
       Original floor and wall layers identify the shop immediately east of
-      Skymart. No proven owner UUID; held in staff custody.
+      Skymart. No proven owner UUID; held as an unowned historic parcel.
     weeklyRent: 0
   - id: southeast-shop
     name: Historical Southeast Shop
@@ -404,7 +404,7 @@ parcels:
     owners: []
     provenance: >-
       Original y=65 stone slab border encloses 118..137,-48..-35.
-      No proven owner UUID; held in staff custody.
+      No proven owner UUID; held as an unowned historic parcel.
     weeklyRent: 0
   - id: map2-dockozel-shop
     name: "Dockozel's Map 2 Shop"
@@ -459,5 +459,5 @@ parcels:
     provenance: >-
       Original glass front and stair roof layers identify the western spawn market
       building at -116..-101,-102..-90, with [Buy] signs at -110..-103 on z -100
-      and -92. No surviving sign names its owner; held in staff custody.
+      and -92. No surviving sign names its owner; held as an unowned historic parcel.
     weeklyRent: 0

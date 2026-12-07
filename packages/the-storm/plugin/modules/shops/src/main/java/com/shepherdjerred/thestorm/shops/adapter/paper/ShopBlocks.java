@@ -271,6 +271,12 @@ public final class ShopBlocks {
               current.createdAt());
       stamp(block, current);
     }
+    if (current.owner()
+            instanceof com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner.Admin(var finite)
+        && finite
+        && !lines.owner().equals(current.lines("Admin Shop").owner())) {
+      rewrite(block, current, current.lines("Admin Shop"));
+    }
     if (!previous.equals(Optional.of(current))) {
       var closure = registry.closure(current.id());
       previous.ifPresent(shop -> registry.evict(shop.id()));
@@ -290,9 +296,15 @@ public final class ShopBlocks {
     if (previous.isEmpty() || savedId == null || sign.getPersistentDataContainer().has(identity))
       return;
     var shop = previous.orElseThrow();
+    var expectedOwner = shop.lines("Admin Shop").owner();
+    var legacyHistoric =
+        shop.owner()
+                instanceof com.shepherdjerred.thestorm.shops.domain.shop.ShopOwner.Admin(var finite)
+            && finite
+            && lines.owner().equals("Staff custody");
     if (!legacyOwner(shop.owner())
         || shop.id() != savedId
-        || !lines.owner().equals(shop.lines("Admin Shop").owner())) return;
+        || (!lines.owner().equals(expectedOwner) && !legacyHistoric)) return;
     worldData.write(sign, shop, lines.owner());
     if (!sign.update(false, false))
       throw new IllegalStateException("shop sign changed during identity upgrade");
