@@ -38,6 +38,7 @@
         "scripts/rollout/content-delivery-recovery-operator.test.ts",
         "scripts/rollout/content-delivery-recovery-forum-prior.test.ts",
         "scripts/rollout/temporal-operator-credentials.test.ts",
+        "evals/renovate-delta",
         "--exclude",
         "**/*.integration.test.ts"
       ]

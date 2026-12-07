@@ -197,15 +197,162 @@ describe("Ranked Renovate summary enrichment", () => {
     expect(objects.has(RENOVATE_DELTA_LATEST_INDEX_KEY)).toBe(true);
     const afterStaleWrite = await readLatestRenovateEnrichment(snapshot, store);
     expect(afterStaleWrite["held"]?.[0]?.state).toBe("complete");
+    // Within 48h, exact matching ranges carry over across a fresh scan.
+    const carried = await readLatestRenovateEnrichment(
+      {
+        ...snapshot,
+        scannedAt: "2026-11-22T22:30:00.000Z",
+      },
+      store,
+    );
+    expect(carried["ready"]).toHaveLength(2);
+    expect(carried["held"]?.[0]?.state).toBe("complete");
+
+    // Beyond 48h, stale index data is not carried over.
     await expect(
       readLatestRenovateEnrichment(
         {
           ...snapshot,
-          scannedAt: "2026-11-22T22:30:00.000Z",
+          scannedAt: "2026-11-25T22:30:00.000Z",
         },
         store,
       ),
     ).resolves.toEqual({});
+  });
+});
+
+describe("Range deduplication and web research stage", () => {
+  test("dedupes ranges split on raw currentValue/installedVersion and runs bounded web research on misses", async () => {
+    const { store } = inMemoryStore();
+    const snapshot = RenovateRankingSnapshotSchema.parse({
+      scannedAt: "2026-11-21T22:30:00.000Z",
+      baseSha: "b".repeat(40),
+      coverage: "complete",
+      warnings: [],
+      candidates: [
+        {
+          id: "otel-dedupe",
+          name: "@opentelemetry/sdk-node",
+          ecosystem: "npm",
+          urgency: "medium",
+          effort: "s",
+          needed: true,
+          rationale: "Minor update.",
+          evidenceUrls: [],
+          bake: {
+            state: "ready",
+            eligibleAt: "2026-11-20T00:00:00.000Z",
+            reason: "Aged.",
+          },
+          blockers: [],
+          targets: [
+            {
+              manager: "bun",
+              datasource: "npm",
+              packageName: "@opentelemetry/sdk-node",
+              filePath: "packages/a/package.json",
+              currentValue: "^0.300.0",
+              currentVersion: "0.300.0",
+              installedVersion: "0.300.0",
+              targetValue: "^0.301.1",
+              targetVersion: "0.301.1",
+              digest: null,
+              updateType: "minor",
+            },
+            {
+              manager: "bun",
+              datasource: "npm",
+              packageName: "@opentelemetry/sdk-node",
+              filePath: "packages/b/package.json",
+              currentValue: "0.300.0",
+              currentVersion: "0.300.0",
+              installedVersion: null,
+              targetValue: "0.301.1",
+              targetVersion: "0.301.1",
+              digest: null,
+              updateType: "minor",
+            },
+          ],
+        },
+      ],
+    });
+    let researchCalls = 0;
+    const result = await runRenovateDeltaEnrichmentPipeline({
+      isFlagEnabled: () => Promise.resolve(true),
+      readRanking: () => Promise.resolve(snapshot),
+      loadManifests: () => Promise.resolve(EMPTY_REPO_MANIFESTS),
+      loadClusterSnapshot: () => Promise.resolve(EMPTY_CLUSTER_SNAPSHOT),
+      store,
+      now: () => new Date("2026-11-21T22:30:00.000Z"),
+      github: {
+        releasesBetweenWithCoverage: () =>
+          Promise.resolve({ releases: [], complete: true }),
+        compareCommits: () => Promise.reject(new Error("no tags")),
+      },
+      fetchImpl: (url) => {
+        if (String(url).includes("opentelemetry.io/blog/v0-301-1")) {
+          return Promise.resolve(
+            new Response(
+              "<html><body><h1>OpenTelemetry JS 0.301.1</h1><p>OpenTelemetry SDK Node 0.301.1 fixes OTLP exporter batch flushing and improves resource attribute caching for production Node and Bun runtimes.</p></body></html>",
+              { status: 200, headers: { "content-type": "text/html" } },
+            ),
+          );
+        }
+        return Promise.resolve(new Response("not found", { status: 404 }));
+      },
+      researchLlm: () => {
+        researchCalls += 1;
+        return Promise.resolve({
+          proposal: {
+            verdict: "found",
+            rationale: "Found official OpenTelemetry release announcement.",
+            proposedUrls: ["https://opentelemetry.io/blog/v0-301-1"],
+            bestLinks: [
+              {
+                kind: "announcement",
+                label: "OpenTelemetry 0.301.1 announcement",
+                url: "https://opentelemetry.io/blog/v0-301-1",
+              },
+            ],
+          },
+          searchedSources: ["https://opentelemetry.io/blog/v0-301-1"],
+        });
+      },
+      generateLlmText: () =>
+        Promise.resolve(
+          JSON.stringify({
+            headline:
+              "Fixes OTLP batch flushing and caches resource attributes",
+            summary:
+              "OpenTelemetry SDK Node 0.301.1 resolves OTLP exporter batch flush bugs and caches resource attributes.",
+            impactLevel: "low",
+            breakingChanges: [],
+            migrationNotes: [],
+            categorizedHighlights: [
+              { category: "fix", text: "Fixes OTLP exporter batch flushing." },
+            ],
+            highlights: ["Fixes OTLP exporter batch flushing."],
+            repoRelevance: "Used by packages/a and packages/b.",
+          }),
+        ),
+    });
+
+    expect(result).toMatchObject({
+      skipped: false,
+      totalCandidates: 1,
+      researchedCount: 1,
+    });
+    expect(researchCalls).toBe(1);
+    const enriched = await readLatestRenovateEnrichment(snapshot, store);
+    expect(enriched["otel-dedupe"]).toHaveLength(1);
+    expect(enriched["otel-dedupe"]?.[0]).toMatchObject({
+      state: "complete",
+      reason: "notes-found",
+      delta: {
+        evidenceSource: "official-announcement",
+        headline: "Fixes OTLP batch flushing and caches resource attributes",
+      },
+    });
   });
 
   test("an OCI digest-only change does not reuse the tag's release notes", async () => {

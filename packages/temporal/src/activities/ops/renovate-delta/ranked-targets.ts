@@ -31,14 +31,17 @@ export function collectRankedReleaseRanges(
   const ranges = new Map<string, RankedReleaseRange>();
   for (const candidate of queue) {
     for (const target of candidate.targets) {
+      const effectiveFromVersion =
+        target.installedVersion ??
+        target.currentVersion ??
+        normalizeVersionString(target.currentValue);
       const key = JSON.stringify([
         target.datasource,
         target.packageName,
         target.lookupName,
         target.sourceUrl,
         target.changelogUrl,
-        target.currentVersion ?? target.currentValue,
-        target.installedVersion,
+        effectiveFromVersion,
         target.currentDigest,
         target.targetVersion ?? target.targetValue,
         target.digest,
@@ -101,7 +104,7 @@ export function resolveRankedReleaseRange(
   const cacheKey = new Bun.CryptoHasher("sha256")
     .update(
       JSON.stringify([
-        "ranked-release-range-v1",
+        "ranked-release-range-v2",
         ecosystem,
         target.packageName,
         lookupName,
@@ -111,7 +114,6 @@ export function resolveRankedReleaseRange(
         repoPin?.overrideNotes,
         repoPin?.overrideUrl,
         effectiveFromVersion,
-        pinnedVersion,
         target.currentDigest,
         targetVersion,
         target.digest,

@@ -598,6 +598,12 @@
       "sourceUrl": "https://github.com/semgrep/semgrep"
     },
     {
+      "description": "sherpa-onnx registry metadata still references the legacy csukuangfj repository; canonical v1/v2 releases are published under k2-fsa/sherpa-onnx.",
+      "matchDatasources": ["npm", "crate"],
+      "matchPackageNames": ["sherpa-onnx", "sherpa-onnx-node"],
+      "sourceUrl": "https://github.com/k2-fsa/sherpa-onnx"
+    },
+    {
       "description": "The Temporal worker's Kometa checkout is a pinned git tag.",
       "groupName": "Kometa",
       "matchPackageNames": ["Kometa-Team/Kometa"]

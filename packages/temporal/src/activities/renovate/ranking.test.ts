@@ -637,4 +637,70 @@ describe("Renovate advisory ranking", () => {
       "Advisory lookup did not complete for this target.",
     );
   });
+
+  test("extracts component-prefixed monorepo tags and records explicit non-GitHub rationale", () => {
+    const inventory = lookup([
+      dependency("oxlint", {
+        currentValue: "1.96.0",
+        currentVersion: "1.96.0",
+        sourceUrl: "https://github.com/oxc-project/oxc",
+        updates: [
+          update("oxlint", {
+            updateType: "minor",
+            newValue: "1.97.0",
+            newVersion: "1.97.0",
+          }),
+        ],
+      }),
+    ]);
+    const entry = inventory.targets[0];
+    expect(entry).toBeDefined();
+    if (entry === undefined) return;
+    const extracted = extractReleaseEvidence(
+      entry,
+      [
+        {
+          tagName: "oxc_v0.72.0",
+          name: "oxc_v0.72.0",
+          body: "Breaking: unrelated rust crate",
+          url: "https://github.com/oxc-project/oxc/releases/tag/oxc_v0.72.0",
+          prerelease: false,
+          publishedAt: "2026-11-20T00:00:00Z",
+        },
+        {
+          tagName: "oxlint_v1.97.0",
+          name: "oxlint_v1.97.0",
+          body: "Adds new React lint rules.",
+          url: "https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.97.0",
+          prerelease: false,
+          publishedAt: "2026-11-21T00:00:00Z",
+        },
+      ],
+      true,
+    );
+    expect(extracted).toEqual({
+      complete: true,
+      sourceStatus: "ok",
+      breaking: false,
+      urls: ["https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.97.0"],
+    });
+
+    const [noSourceCandidate] = rankLookupTargets([entry], {
+      advisories: new Map(),
+      releases: new Map([
+        [
+          entry,
+          {
+            breaking: false,
+            urls: [],
+            complete: false,
+            sourceStatus: "no-github-source",
+          },
+        ],
+      ]),
+    });
+    expect(noSourceCandidate?.rationale).toContain(
+      "No GitHub release source configured; check enrichment evidence.",
+    );
+  });
 });
