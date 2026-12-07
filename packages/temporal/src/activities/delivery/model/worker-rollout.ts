@@ -18,6 +18,7 @@ import {
   workerApplicationResources,
 } from "#lib/delivery/workers/worker-hosts.ts";
 import { argoRequest } from "#activities/delivery/argocd.ts";
+import { getArgoApplication } from "#lib/delivery/argo-client.ts";
 import {
   inspectDeliveryWorkerImages,
   prepareDeliveryWorker,
@@ -65,8 +66,26 @@ const external: WorkerRolloutEffects = {
   record: recordStage,
   inspectImages: inspectDeliveryWorkerImages,
   routing: requireLiveRoutingCoverage,
-  deployments: async (application) =>
-    await workerApplicationResources(application, "Deployment", argoRequest),
+  deployments: async (application) => {
+    try {
+      return await workerApplicationResources(
+        application,
+        "Deployment",
+        argoRequest,
+      );
+    } catch (error) {
+      if (
+        application === "temporal-workers" &&
+        (await getArgoApplication(application, { project: "cluster" })) === null
+      )
+        return await workerApplicationResources(
+          "temporal",
+          "Deployment",
+          argoRequest,
+        );
+      throw error;
+    }
+  },
   hosts: verifyWorkerHosts,
   prepare: prepareDeliveryWorker,
   step: stepDeliveryWorker,

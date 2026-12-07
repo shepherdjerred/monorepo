@@ -25,3 +25,10 @@ export function workerSourceFingerprint(input: unknown): string {
   };
   return createHash("sha256").update(canonicalJson(identity)).digest("hex");
 }
+
+/** Deterministic fingerprint recorded when a worker Application does not exist before its first deployment creates it. */
+export function absentWorkerSourceFingerprint(application: string): string {
+  return createHash("sha256")
+    .update(canonicalJson({ absent: true, application }))
+    .digest("hex");
+}

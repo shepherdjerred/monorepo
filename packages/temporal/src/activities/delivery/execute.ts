@@ -6,8 +6,11 @@ import {
   type DeploymentDetail,
   type EvidenceInput,
 } from "@shepherdjerred/delivery/contract";
+import { stepApplicationOf } from "@shepherdjerred/delivery/model-contract";
 import { z } from "zod";
 import { deliveryRequest } from "#lib/delivery/client.ts";
+import { getArgoApplication } from "#lib/delivery/argo-client.ts";
+import { modelWorkerChartSelection } from "#lib/delivery/model/worker-selection.ts";
 import { deliverySelection } from "#lib/delivery/selection.ts";
 import {
   argoRequest,
@@ -27,7 +30,10 @@ import { bootstrapDeliveryWorkerHosts } from "./workers/worker-bootstrap.ts";
 import { verifyWorkerHosts } from "./workers/worker-hosts.ts";
 import { acceptWorkerBaseline } from "./workers/worker-baseline.ts";
 import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
-import { workerSourceFingerprint } from "#lib/delivery/workers/worker-source.ts";
+import {
+  absentWorkerSourceFingerprint,
+  workerSourceFingerprint,
+} from "#lib/delivery/workers/worker-source.ts";
 import { workerRolloutTarget } from "#lib/delivery/workers/worker-pool.ts";
 import { prepareMinecraftDelivery } from "./minecraft.ts";
 import { executorIdentity } from "./model/stages.ts";
@@ -51,7 +57,44 @@ async function capturePriorWorkerSource(current: DeploymentDetail) {
   const rollout = workerRolloutTarget(current);
   if (rollout === undefined)
     throw new Error("Worker snapshot lacks its worker Application");
-  const observed = await argoRequest(encodeURIComponent(rollout.application));
+  const project =
+    stepApplicationOf(current.pipeline.definition, "worker-rollout")?.project ??
+    (rollout.target === "central" ? "cluster" : undefined);
+  let observed = await getArgoApplication(
+    rollout.application,
+    project === undefined ? {} : { project },
+  );
+  if (
+    observed === null &&
+    current.deployment.kind === "adopt-worker" &&
+    rollout.target === "central" &&
+    rollout.application === "temporal-workers"
+  ) {
+    // Before temporal-workers is created, the live central retained hosts
+    // are still tracked by the pre-split temporal Application (AI-1406).
+    observed = await getArgoApplication("temporal", { project: "cluster" });
+  }
+  if (observed === null) {
+    if (
+      current.deployment.kind === "adopt-worker" ||
+      modelRecipe(current) === null
+    )
+      throw new Error(
+        `Worker Application ${rollout.application} does not exist`,
+      );
+    const fingerprint = absentWorkerSourceFingerprint(rollout.application);
+    await stage(current, "worker-prior-source", "succeeded", {
+      operationId: fingerprint,
+      evidence: [
+        {
+          kind: "preflight",
+          operationId: fingerprint,
+          summary: `Worker Application ${rollout.application} is absent before initial creation`,
+        },
+      ],
+    });
+    return;
+  }
   const fingerprint = workerSourceFingerprint(observed);
   const revision = z
     .object({ metadata: z.object({ resourceVersion: z.string().min(1) }) })
@@ -119,8 +162,11 @@ export async function prepareDelivery(id: string) {
   await capturePriorWorkerSource(current);
   return {
     status: "ready",
-    // A model recipe runs on the step executor (T3).
-    model: modelRecipe(current) !== null,
+    // A model recipe runs on the step executor (T3), except read-only
+    // adopt-worker baseline adoption which proves live hosts without mutating.
+    model:
+      current.deployment.kind !== "adopt-worker" &&
+      modelRecipe(current) !== null,
     ...adapterFlags(current),
   } as const;
 }
@@ -155,7 +201,13 @@ export async function applyDelivery(id: string): Promise<void> {
     await stage(current, "reconcile", "succeeded", { operationId });
     return;
   }
-  const { selection, chart, operationId } = deliverySelection(current);
+  const { selection, chart, operationId } =
+    modelRecipe(current) === null
+      ? deliverySelection(current)
+      : {
+          ...modelWorkerChartSelection(current),
+          operationId: deliveryOperationId(current.deployment.id),
+        };
   const response = await fetch(chart.uri, {
     signal: AbortSignal.any([
       Context.current().cancellationSignal,

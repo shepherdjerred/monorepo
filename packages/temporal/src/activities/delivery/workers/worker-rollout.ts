@@ -26,6 +26,7 @@ import {
 } from "#lib/delivery/workers/worker-control-plane.ts";
 import { workerApplicationResources } from "#lib/delivery/workers/worker-hosts.ts";
 import { argoRequest } from "#activities/delivery/argocd.ts";
+import { getArgoApplication } from "#lib/delivery/argo-client.ts";
 import { workerRolloutTarget } from "#lib/delivery/workers/worker-pool.ts";
 import {
   workerPlanEvidence,
@@ -175,6 +176,28 @@ async function routingInput(detail: DeploymentDetail) {
   return workerRoutingInput(detail, restored);
 }
 
+async function readCentralControlPlaneResources(
+  application: string,
+): Promise<[unknown[], unknown[]]> {
+  try {
+    return await Promise.all([
+      workerApplicationResources(application, "Deployment", argoRequest),
+      workerApplicationResources(application, "StatefulSet", argoRequest),
+    ]);
+  } catch (error) {
+    if (
+      application === "temporal-workers" &&
+      (await getArgoApplication(application, { project: "cluster" })) === null
+    ) {
+      return await Promise.all([
+        workerApplicationResources("temporal", "Deployment", argoRequest),
+        workerApplicationResources("temporal", "StatefulSet", argoRequest),
+      ]);
+    }
+    throw error;
+  }
+}
+
 export async function inspectDeliveryWorkerImages(id: string): Promise<void> {
   const detail = await load(id);
   // Read the control plane before the Job records its running stage: a read
@@ -184,18 +207,7 @@ export async function inspectDeliveryWorkerImages(id: string): Promise<void> {
     workerRolloutTarget(detail)?.application ?? "temporal-workers";
   const central =
     detail.deployment.workerSnapshot?.target === "central"
-      ? await Promise.all([
-          workerApplicationResources(
-            centralApplication,
-            "Deployment",
-            argoRequest,
-          ),
-          workerApplicationResources(
-            centralApplication,
-            "StatefulSet",
-            argoRequest,
-          ),
-        ])
+      ? await readCentralControlPlaneResources(centralApplication)
       : undefined;
   const job = await workerJob(
     detail,

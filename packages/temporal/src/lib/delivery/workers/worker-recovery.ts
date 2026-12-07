@@ -27,6 +27,7 @@ import {
   classifyFailedSync,
   executorStoppedUnsynced,
   failedOperation,
+  rolloutCandidateWasNotLive,
   settledNote,
 } from "./worker-recovery-failed-sync.ts";
 import {
@@ -204,7 +205,7 @@ async function requireOriginalHosts(
     observed,
   );
   const pods = await effects.resources(application, "Pod");
-  if (pool.workerOperation === "rollout") {
+  if (rolloutCandidateWasNotLive(context, pool)) {
     await effects.noCandidateReferences(pool);
     const candidate = pool.versions.find(
       (worker) => worker.buildId === pool.candidateBuildId,

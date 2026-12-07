@@ -15,6 +15,9 @@ import {
   requirePoolRoutingCoverage,
 } from "#lib/delivery/workers/worker-retirement.ts";
 import { deliveryRequest } from "#lib/delivery/client.ts";
+import { getArgoApplication } from "#lib/delivery/argo-client.ts";
+import { modelRecipe } from "#lib/delivery/model/recipe.ts";
+import { modelWorkerChartSelection } from "#lib/delivery/model/worker-selection.ts";
 import { argoRequest } from "#activities/delivery/argocd.ts";
 import { workerSourceFingerprint } from "#lib/delivery/workers/worker-source.ts";
 import { SettledArgoStatusSchema } from "#lib/delivery/argocd-proof.ts";
@@ -36,7 +39,13 @@ export type WorkerBaselineEffects = {
   routing: (pool: WorkerPoolSnapshot) => Promise<unknown>;
 };
 const external: WorkerBaselineEffects = {
-  application: async (name) => await argoRequest(encodeURIComponent(name)),
+  application: async (name) =>
+    await getArgoApplication(
+      name,
+      name === "temporal" || name === "temporal-workers"
+        ? { project: "cluster" }
+        : {},
+    ),
   resources: async (application, kind) =>
     await workerApplicationResources(application, kind, argoRequest),
   pollers: verifyWorkerPoolPollers,
@@ -67,6 +76,36 @@ const external: WorkerBaselineEffects = {
   },
 };
 
+async function resolveBaselineApplication(
+  pool: WorkerPoolSnapshot,
+  selection: { application: string; chart: string },
+  effects: WorkerBaselineEffects,
+) {
+  let observedApplication = selection.application;
+  let observed = await effects.application(observedApplication);
+  if (
+    observed === null &&
+    pool.target === "central" &&
+    selection.application === "temporal-workers"
+  ) {
+    // Before temporal-workers is created, the live central retained hosts
+    // are still tracked by the pre-split temporal Application (AI-1406).
+    observedApplication = "temporal";
+    observed = await effects.application(observedApplication);
+  }
+  if (observed === null)
+    throw new Error(
+      `Baseline Application ${observedApplication} does not exist`,
+    );
+  const expectedChart =
+    observedApplication === "temporal" &&
+    pool.target === "central" &&
+    selection.chart === "temporal-workers"
+      ? "temporal"
+      : selection.chart;
+  return { observedApplication, observed, expectedChart };
+}
+
 /** Host adoption never selects a source, starts an operation, or claims full-app acceptance. */
 export async function observeWorkerBaseline(
   detail: DeploymentDetail,
@@ -85,7 +124,10 @@ export async function observeWorkerBaseline(
     )
   )
     throw new Error("Baseline lacks original image Build ID inspection");
-  const { selection } = deliverySelection(detail);
+  const { selection } =
+    modelRecipe(detail) === null
+      ? deliverySelection(detail)
+      : modelWorkerChartSelection(detail);
   const observation = z.object({
     operation: z.null().optional(),
     spec: z.object({
@@ -101,7 +143,8 @@ export async function observeWorkerBaseline(
       }),
     }),
   });
-  const observed = await effects.application(selection.application);
+  const { observedApplication, observed, expectedChart } =
+    await resolveBaselineApplication(pool, selection, effects);
   const fingerprint = workerSourceFingerprint(observed);
   if (
     !detail.stages.some(
@@ -117,23 +160,24 @@ export async function observeWorkerBaseline(
   const stable = observation.parse(observed);
   if (
     stable.spec.source.repoURL !== selection.repository ||
-    stable.spec.source.chart !== selection.chart ||
+    stable.spec.source.chart !== expectedChart ||
     stable.status.sync.revision !== stable.spec.source.targetRevision
   )
     throw new Error("Baseline source is not the exact settled captured chart");
   const before = await effects.routing(pool);
   requireLegacyWorkerCoverage(
-    await effects.resources(selection.application, "Deployment"),
+    await effects.resources(observedApplication, "Deployment"),
     pool,
   );
-  const pods = await effects.resources(selection.application, "Pod");
+  const pods = await effects.resources(observedApplication, "Pod");
   verifyWorkerBaselinePods(pods, pool);
   await effects.pollers(pool);
   const after = await effects.routing(pool);
   if (JSON.stringify(before) !== JSON.stringify(after))
     throw new Error("Baseline routing changed during independent observation");
-  const final = await effects.application(selection.application);
+  const final = await effects.application(observedApplication);
   if (
+    final === null ||
     workerSourceFingerprint(final) !== fingerprint ||
     JSON.stringify(stable) !== JSON.stringify(observation.parse(final))
   )

@@ -1148,8 +1148,7 @@
           "source": {
             "service": "temporal-workers",
             "component": "image:temporal-worker",
-            "mode": "tracking",
-            "environment": "temporal-workers/prod"
+            "mode": "pinned"
           }
         }
       ],
@@ -4041,11 +4040,6 @@
     {
       "dependent": "delivery-control-plane/prod",
       "prerequisite": "prometheus/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "delivery-control-plane/prod",
-      "prerequisite": "temporal-workers/prod",
       "rule": "any-accepted"
     },
     {

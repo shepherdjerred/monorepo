@@ -11,6 +11,33 @@ import {
   type ModelWorkerRecovery,
 } from "./worker-recovery-model.ts";
 
+/**
+ * Whether a rollout's candidate was not already live in the persisted pool
+ * before this deployment: either newly introduced by this deployment, or
+ * previously retired (`replicas === 0`) and only scaled back up by this
+ * deployment. A rollout reusing an already-live candidate legitimately leaves
+ * that candidate serving pods, pollers, and routing before sync (AI-1388).
+ */
+export function rolloutCandidateWasNotLive(
+  context: WorkerRecoveryContext,
+  pool: WorkerPoolSnapshot,
+): boolean {
+  if (pool.workerOperation !== "rollout") return false;
+  const deploymentId = context.deployment.deployment.id;
+  const candidate = pool.versions.find(
+    (worker) => worker.buildId === pool.candidateBuildId,
+  );
+  if (
+    candidate === undefined ||
+    candidate.introducedByDeploymentId === deploymentId
+  )
+    return true;
+  const persisted = context.pool.versions.find(
+    (worker) => worker.buildId === pool.candidateBuildId,
+  );
+  return persisted === undefined || persisted.replicas === 0;
+}
+
 /** The read-only effects this proof needs, a subset of the worker recovery effects. */
 type HostEffects = {
   resources: (application: string, kind: "Pod") => Promise<unknown[]>;
@@ -28,7 +55,7 @@ async function requireUnroutedCandidateHosts(
   effects: HostEffects,
   application: string,
 ) {
-  if (pool.workerOperation === "rollout") {
+  if (rolloutCandidateWasNotLive(context, pool)) {
     await effects.noCandidateReferences(pool);
   }
   verifyWorkerBaselinePods(
@@ -110,7 +137,7 @@ export async function classifyFailedSync(
       : ("failed-sync" as const),
     receipt: owned.receipt,
     checkRoutes: (routes: CompleteWorkerRecovery["routes"]) => {
-      if (pool.workerOperation === "rollout") {
+      if (rolloutCandidateWasNotLive(context, pool)) {
         requireCandidateUnrouted(pool, routes);
       }
     },

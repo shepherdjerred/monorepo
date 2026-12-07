@@ -434,9 +434,84 @@ describe("model worker recovery (T3, E5)", () => {
       ),
     ).rejects.toThrow(/sync request reached the worker Application/u);
   });
+
+  test("an unsynced rollout reusing an already-live accepted candidate settles while it serves pods and routing (AI-1388)", async () => {
+    const { prior, detail, written } = unsyncedFixture(false, (base) => base);
+    const priorProof = await proveSettledWorkerRecovery(
+      context(detail),
+      boundary(detail, {
+        application: prior,
+        hosts: [STABLE, CANDIDATE],
+        prod: CANDIDATE,
+        beta: CANDIDATE,
+        forbidCandidateReferencesCheck: true,
+      }),
+    );
+    expect(priorProof.routes.map((route) => route.currentBuildId)).toEqual([
+      CANDIDATE,
+      CANDIDATE,
+    ]);
+    await expect(
+      proveSettledWorkerRecovery(
+        context(detail),
+        boundary(detail, {
+          application: written,
+          hosts: [STABLE, CANDIDATE],
+          prod: CANDIDATE,
+          beta: CANDIDATE,
+          forbidCandidateReferencesCheck: true,
+        }),
+      ),
+    ).resolves.toMatchObject({ routes: expect.any(Array) });
+
+    // A previously retired candidate (persisted replicas === 0) was not live
+    // before this rollout and still requires no references or live Pods.
+    const baseCtx = context(detail);
+    const retiredPersisted = {
+      ...baseCtx,
+      pool: {
+        ...baseCtx.pool,
+        versions: baseCtx.pool.versions.map((worker) =>
+          worker.buildId === CANDIDATE
+            ? { ...worker, replicas: 0 as const, retiredAt: timestamp }
+            : worker,
+        ),
+      },
+    };
+    await expect(
+      proveSettledWorkerRecovery(
+        retiredPersisted,
+        boundary(detail, {
+          application: prior,
+          hosts: [STABLE, CANDIDATE],
+          prod: CANDIDATE,
+          beta: CANDIDATE,
+          forbidCandidateReferencesCheck: true,
+        }),
+      ),
+    ).rejects.toThrow(/routing or open execution references/u);
+  });
 });
 
 describe("an owned sync that failed before any routing step", () => {
+  test("settles a failed-sync rollout reusing an already-live accepted candidate (AI-1388)", async () => {
+    const detail = failed(stoppedInSync, [], { introduced: false });
+    const proof = await proveSettledWorkerRecovery(
+      context(detail),
+      boundary(detail, {
+        application: failedSync(detail),
+        hosts: [STABLE, CANDIDATE],
+        prod: CANDIDATE,
+        beta: CANDIDATE,
+        forbidCandidateReferencesCheck: true,
+      }),
+    );
+    expect(proof.routes.map((route) => route.currentBuildId)).toEqual([
+      CANDIDATE,
+      CANDIDATE,
+    ]);
+  });
+
   test("settles when routing never reached the unrouted, unreferenced candidate", async () => {
     const detail = failed(stoppedInSync, [], { introduced: true });
     const proof = await proveSettledWorkerRecovery(
