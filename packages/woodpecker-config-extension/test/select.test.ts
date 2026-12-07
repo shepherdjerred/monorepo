@@ -9,7 +9,7 @@ import {
 import { BUN_CACHE, BUN_CACHE_CONTROL } from "#src/pipeline/cache.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { LIGHT_TIER, MEDIUM_TIER } from "#src/pipeline/tiers.ts";
-import { HANDOFF_KEYS, VALIDATED_STACKS } from "#src/pipeline/lanes/tofu.ts";
+import { HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import {
   PAPER_SMOKE_STEP_KEY,
   stormE2eSteps,
@@ -593,19 +593,24 @@ describe("selected lane contracts", () => {
     ).not.toContain("woodpecker-tofu-plugin-cache");
   });
 
-  test("every OpenTofu stack directory is validated, including the locally built provider's", () => {
-    // A stack is its committed synthesis (main.tf.json).
+  test("every OpenTofu stack directory in the checkout is validated, including the locally built provider's", () => {
+    // A stack is its committed synthesis (main.tf.json); discovering from the
+    // checked-out tree avoids deploy-order deadlocks when PRs add or retire a stack.
     const stacks = [
       ...new Bun.Glob("*/main.tf.json").scanSync({
         cwd: `${import.meta.dir}/../../homelab/src/tofu`,
       }),
     ].map((file) => file.replace(/\/[^/]+$/u, ""));
-    expect(stacks.length).toBeGreaterThanOrEqual(18);
-    expect([...VALIDATED_STACKS].toSorted()).toEqual(stacks.toSorted());
+    expect(stacks.length).toBeGreaterThanOrEqual(17);
     const steps = buildPipelineSteps({ images: IMAGES, changedBase: "x" });
-    expect(
-      steps.find((s) => s.key === "tofu-validate")?.commands.join("\n"),
-    ).toContain(`for stack in ${VALIDATED_STACKS.join(" ")}; do`);
+    const script =
+      steps.find((s) => s.key === "tofu-validate")?.commands.join("\n") ?? "";
+    expect(script).toContain(
+      "for tf in packages/homelab/src/tofu/*/main.tf.json; do",
+    );
+    expect(script).toContain(
+      'bun --no-install packages/homelab/scripts/tofu/tofu-stack.ts "$stack" validate',
+    );
     expect(
       keysFor(["packages/terraform-provider-asuswrt/internal/provider.go"]),
     ).toContain("tofu-validate");
