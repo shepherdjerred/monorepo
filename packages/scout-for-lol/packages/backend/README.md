@@ -2326,8 +2326,8 @@ extra wiring. An intent the fan-out misses stays `pending` until a
 
 Customs no longer has a live surface. The Discord Activity, its
 `/api/customs` auth and socket routes, night lifecycle, recruitment, voice
-operations, the `custom_nights_enabled` flag, and the `custom-nights-expiry`
-schedule are retired. No code path creates a night or moves voice members.
+operations, and the `custom-nights-expiry` schedule are retired. No code path
+creates a night or moves voice members.
 
 The retained `CustomNight`, `CustomGame`, and `CustomAuditEvent` rows stay
 readable. `trpc/router/customs-history.router.ts` serves the read-only

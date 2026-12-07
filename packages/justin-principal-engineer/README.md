@@ -137,8 +137,10 @@ exact-head Woodpecker CI or the ticket's merge authorization.
 An issue must belong to the `AI` team's `Developer Experience` project and
 carry both `agent:codex` and `agent:autonomous`. The host also resolves the
 typed `justin_autonomous_devex_enabled` flag before work, publication, and
-merge. Its default and production rollout are off; beta targets AI-104.
-For local development with the flag provider disabled, explicitly list issue
+merge. Live CLI and LaunchAgent runs default to `FEATURE_FLAGS_MODE=flags`,
+`FLAGS_URL=https://flags.tailnet-1a49.ts.net`, and
+`FLAGS_DEPLOYMENT=justin/prod` unless overridden in the environment. For local
+development with `FEATURE_FLAGS_MODE=disabled`, explicitly list issue
 identifiers in `autonomy.enabledIssueIdentifiers`. A resolved Flags `false`
 overrides that file authorization.
 

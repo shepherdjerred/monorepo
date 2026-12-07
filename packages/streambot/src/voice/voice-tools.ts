@@ -75,8 +75,6 @@ export type VoiceCommandPort = {
     input: TvArguments,
     signal: AbortSignal,
   ) => string | Promise<string>;
-  /** Optional rollout gate for newly added assistant-v2 controls. */
-  readonly isAssistantV2Enabled?: () => Promise<boolean>;
   /** Monotonic version incremented when the current turn asks for a numbered selection. */
   readonly clarificationVersion?: () => number;
 };
@@ -159,7 +157,6 @@ export function bindPlaybackVoiceCommandPort(
       service.listSports(userId, signal, options),
     radio: (input, signal) => service.radio(userId, input, signal),
     tv: (input, signal) => service.tv(userId, input, signal),
-    isAssistantV2Enabled: () => service.isAssistantV2Enabled(userId),
     clarificationVersion: () => service.clarificationVersion(),
   };
 }
@@ -177,7 +174,6 @@ export function createStreambotVoiceTools(
     operation: () => string | Promise<string>,
   ) =>
     invokeStreambotVoiceTool({
-      commands,
       mutationGate,
       transactionSignal,
       attempt,

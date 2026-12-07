@@ -14,12 +14,10 @@ import { OwnerChip, ScopeChips, UnreadMark } from "./forum-row.tsx";
 /** Open notices lead the feed: who owns each, its scopes and expiry. */
 export function ActiveNoticesStrip({
   notices,
-  writable,
   focused,
   onFocusRow,
 }: {
   notices: readonly Post[];
-  writable: boolean;
   focused: string | undefined;
   onFocusRow: (identifier: string) => void;
 }) {
@@ -92,7 +90,7 @@ export function ActiveNoticesStrip({
                   )}
                 </div>
               </div>
-              {writable && !isMine && (
+              {!isMine && (
                 <div className="forum-row-stats">
                   <Button
                     disabled={claim.isPending}

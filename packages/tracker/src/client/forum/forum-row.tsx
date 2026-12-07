@@ -74,7 +74,6 @@ type ForumKeyboardBindings = {
   focused: string | undefined;
   setFocused: (identifier: string) => void;
   navigate: NavigateFunction;
-  writable: boolean;
   openComposer: () => void;
 };
 
@@ -93,7 +92,7 @@ function dispatchForumKey(
       bindings.setFocused,
     );
   }
-  if (event.key === "n" && bindings.writable) {
+  if (event.key === "n") {
     bindings.openComposer();
     return true;
   }

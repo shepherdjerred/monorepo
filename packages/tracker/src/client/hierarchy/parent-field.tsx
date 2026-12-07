@@ -17,13 +17,7 @@ import {
 } from "./hierarchy-actions.ts";
 
 /** The Parent property: the parent as a link, changed through issue search. */
-export function ParentField({
-  issue,
-  disabled,
-}: {
-  issue: IssueDetailData;
-  disabled: boolean;
-}) {
+export function ParentField({ issue }: { issue: IssueDetailData }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const { parent } = issue;
@@ -70,7 +64,6 @@ export function ParentField({
             type="button"
             id="property-parent"
             className="property-value"
-            disabled={disabled}
             onClick={() => {
               setEditing(true);
             }}
@@ -90,7 +83,6 @@ export function ParentField({
             <IconButton
               icon={X}
               label={`Remove parent ${parent.identifier}`}
-              disabled={disabled}
               onClick={() => {
                 void editIssue(issue.identifier, {
                   kind: "parent",

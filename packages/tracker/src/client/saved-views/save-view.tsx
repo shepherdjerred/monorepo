@@ -77,10 +77,7 @@ export function SaveView({
   });
   const { view: _view, ...filters } = current;
   const changed = source !== undefined && !viewMatches(source, current);
-  if (
-    !bootstrap.writesEnabled ||
-    (source === undefined && !hasViewParams(filters))
-  ) {
+  if (source === undefined && !hasViewParams(filters)) {
     return null;
   }
   if (source !== undefined && !changed) {

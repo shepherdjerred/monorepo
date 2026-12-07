@@ -74,7 +74,6 @@ describe("numbered room assistant ownership", () => {
       featureGate: {
         numberedChannels: enabled,
         musicOverVoice: async () => false,
-        assistantV2: async () => false,
         history: async () => false,
       },
     });

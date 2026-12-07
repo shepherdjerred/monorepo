@@ -35,8 +35,6 @@ export function assertRetiredFlagsAreUnmanaged(
   }
 }
 
-const MAX_RETIRE_ATTEMPTS = 3;
-
 const RevisionResponseSchema = z.strictObject({
   revision: z.number().int().nonnegative(),
 });
@@ -52,11 +50,6 @@ const ErrorBodySchema = z.object({
     .array(z.object({ key: z.string(), path: z.string(), message: z.string() }))
     .optional(),
 });
-
-export type FlagsRetirementResult = {
-  readonly deployment: string;
-  readonly retiredFlags: readonly string[];
-};
 
 export type FlagsMissingApplyResult = {
   readonly deployment: string;
@@ -123,89 +116,6 @@ export function retiredKeysForDeployment(deployment: FlagDeployment): string[] {
         .map((declaration) => declaration.key),
     ),
   ];
-}
-
-async function retireDeploymentKeys(options: {
-  readonly base: string;
-  readonly deployment: FlagDeployment;
-  readonly candidateKeys: readonly string[];
-  readonly fetcher: FlagsHttpFetcher;
-}): Promise<readonly string[]> {
-  if (options.candidateKeys.length === 0) return [];
-  const endpoint = `${options.base}${deploymentEndpointPath(options.deployment)}/retire`;
-  for (let attempt = 0; attempt < MAX_RETIRE_ATTEMPTS; attempt += 1) {
-    const current = await fetchFlagsDeploymentDocument({
-      url: options.base,
-      deployment: options.deployment,
-      fetcher: options.fetcher,
-    });
-    const presentSet = new Set(current.flags.map((flag) => flag.key));
-    const presentKeys = options.candidateKeys.filter((key) =>
-      presentSet.has(key),
-    );
-    if (presentKeys.length === 0) return [];
-
-    const response = await options.fetcher(endpoint, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        expectedRevision: current.revision,
-        keys: presentKeys,
-      }),
-    });
-    if (response.status === 409) continue;
-    if (!response.ok) {
-      const detail = await readErrorDetail(response);
-      throw new Error(
-        `Flags retirement failed in ${options.deployment.id}: HTTP ${String(response.status)}${detail}`,
-      );
-    }
-    RevisionResponseSchema.parse(await response.json());
-    const verified = await fetchFlagsDeploymentDocument({
-      url: options.base,
-      deployment: options.deployment,
-      fetcher: options.fetcher,
-    });
-    const remaining = presentKeys.filter((key) =>
-      verified.flags.some((flag) => flag.key === key),
-    );
-    if (remaining.length > 0) {
-      throw new Error(
-        `Flags retired key is still present in ${options.deployment.id}: ${remaining.join(",")}`,
-      );
-    }
-    return presentKeys;
-  }
-  throw new Error(
-    `Flags retirement conflict after ${String(MAX_RETIRE_ATTEMPTS)} attempts in ${options.deployment.id}`,
-  );
-}
-
-/** Retires declared unused keys from active deployments without touching unmanaged keys. */
-export async function applyRetiredDeploymentFlags(options: {
-  readonly url: string;
-  readonly fetcher: FlagsHttpFetcher;
-  readonly inventory?: ManagedFlagInventory;
-  readonly deployments?: readonly FlagDeployment[];
-}): Promise<FlagsRetirementResult[]> {
-  const inventory = options.inventory ?? managedFlagInventory;
-  assertRetiredFlagsAreUnmanaged(inventory);
-  const base = normalizeFlagsBaseUrl(options.url);
-  const deployments = options.deployments ?? flagDeployments;
-  const results: FlagsRetirementResult[] = [];
-  for (const deployment of deployments) {
-    const retiredFlags = await retireDeploymentKeys({
-      base,
-      deployment,
-      candidateKeys: retiredKeysForDeployment(deployment),
-      fetcher: options.fetcher,
-    });
-    results.push({ deployment: deployment.id, retiredFlags });
-  }
-  return results;
 }
 
 /** Inserts absent declared keys across selected deployments without overwriting live values. */

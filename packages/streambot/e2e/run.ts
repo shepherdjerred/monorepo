@@ -103,7 +103,7 @@ type Session = {
 function buildSession(config: Config, input: PlaybackInput): Session {
   const userToken = config.discord.userTokens[0];
   if (userToken === undefined) {
-    throw new Error("e2e requires at least one user token (USER_TOKENS/TOKEN)");
+    throw new Error("e2e requires at least one user token (USER_TOKENS)");
   }
   const streamer = new StreambotStreamer(userToken, config);
   const actor = createActor(

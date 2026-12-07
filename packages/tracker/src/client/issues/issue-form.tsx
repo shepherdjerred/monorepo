@@ -338,11 +338,7 @@ export function NewIssue({
               Discard draft
             </button>
           )}
-          <button
-            type="submit"
-            className="primary"
-            disabled={create.isPending || !bootstrap.writesEnabled}
-          >
+          <button type="submit" className="primary" disabled={create.isPending}>
             {create.isPending ? "Creating…" : "Create issue"}
           </button>
         </div>

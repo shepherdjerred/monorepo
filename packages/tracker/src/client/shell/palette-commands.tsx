@@ -161,73 +161,71 @@ function issueEntries(context: PaletteContext): PaletteEntry[] {
     identifiers.length === 1
       ? (identifiers[0] ?? "Issue")
       : `${String(identifiers.length)} selected issues`;
-  const writes: PaletteEntry[] = bootstrap.writesEnabled
-    ? [
-        {
-          id: "set-status",
-          label: "Set status…",
-          icon: <CircleDashed size={15} />,
-          hint: shortcutKeys("s"),
-          section,
-          step: statusStep(identifiers, bootstrap),
-        },
-        {
-          id: "set-priority",
-          label: "Set priority…",
-          icon: <SignalHigh size={15} />,
-          hint: shortcutKeys("p"),
-          section,
-          step: priorityStep(identifiers),
-        },
-        ...sizingEntries(identifiers, section),
-        {
-          id: "assign",
-          label: "Assign to…",
-          icon: <UserRound size={15} />,
-          hint: shortcutKeys("a"),
-          section,
-          step: assigneeStep(identifiers, bootstrap),
-        },
-        {
-          id: "assign-me",
-          label: "Assign to me",
-          icon: <UserRoundCheck size={15} />,
-          hint: shortcutKeys("i"),
-          section,
-          run: () => {
-            assignToMe(identifiers);
-          },
-        },
-        {
-          id: "labels",
-          label: "Change labels…",
-          icon: <Tag size={15} />,
-          hint: shortcutKeys("l"),
-          section,
-          step: labelStep(identifiers, bootstrap),
-        },
-        {
-          id: "project",
-          label: "Move to project…",
-          icon: <FolderInput size={15} />,
-          hint: shortcutKeys("P"),
-          section,
-          step: projectStep(identifiers, bootstrap),
-        },
-        ...planningEntries(identifiers, section),
-        {
-          id: "archive",
-          label: "Archive or unarchive",
-          icon: <Archive size={15} />,
-          section,
-          run: () => {
-            toggleArchived(identifiers);
-          },
-        },
-      ]
-    : [];
+  const writes: PaletteEntry[] = [
+    {
+      id: "set-status",
+      label: "Set status…",
+      icon: <CircleDashed size={15} />,
+      hint: shortcutKeys("s"),
+      section,
+      step: statusStep(identifiers, bootstrap),
+    },
+    {
+      id: "set-priority",
+      label: "Set priority…",
+      icon: <SignalHigh size={15} />,
+      hint: shortcutKeys("p"),
+      section,
+      step: priorityStep(identifiers),
+    },
+    ...sizingEntries(identifiers, section),
+    {
+      id: "assign",
+      label: "Assign to…",
+      icon: <UserRound size={15} />,
+      hint: shortcutKeys("a"),
+      section,
+      step: assigneeStep(identifiers, bootstrap),
+    },
+    {
+      id: "assign-me",
+      label: "Assign to me",
+      icon: <UserRoundCheck size={15} />,
+      hint: shortcutKeys("i"),
+      section,
+      run: () => {
+        assignToMe(identifiers);
+      },
+    },
+    {
+      id: "labels",
+      label: "Change labels…",
+      icon: <Tag size={15} />,
+      hint: shortcutKeys("l"),
+      section,
+      step: labelStep(identifiers, bootstrap),
+    },
+    {
+      id: "project",
+      label: "Move to project…",
+      icon: <FolderInput size={15} />,
+      hint: shortcutKeys("P"),
+      section,
+      step: projectStep(identifiers, bootstrap),
+    },
+    ...planningEntries(identifiers, section),
+    {
+      id: "archive",
+      label: "Archive or unarchive",
+      icon: <Archive size={15} />,
+      section,
+      run: () => {
+        toggleArchived(identifiers);
+      },
+    },
+  ];
   const single: PaletteEntry[] =
-    targets.where === "issue" && bootstrap.writesEnabled
+    targets.where === "issue"
       ? [
           {
             id: "vote",
@@ -304,7 +302,7 @@ const themes: { value: Theme; label: string; icon: ReactElement }[] = [
 
 function forumCommandEntries(context: PaletteContext): PaletteEntry[] {
   const { bootstrap } = context;
-  if (!bootstrap.forumEnabled || !bootstrap.writesEnabled) {
+  if (!bootstrap.forumEnabled) {
     return [];
   }
   return [

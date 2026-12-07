@@ -30,16 +30,7 @@ const forumProcedure = procedure.use(async ({ ctx, next }) => {
   return next();
 });
 
-const forumMutation = forumProcedure
-  .input(MutationSchema)
-  .use(async ({ ctx, next }) => {
-    if (!(await ctx.writesEnabled()))
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "Tracker writes are paused",
-      });
-    return next();
-  });
+const forumMutation = forumProcedure.input(MutationSchema);
 
 export const forumRouter = t.router({
   list: forumProcedure

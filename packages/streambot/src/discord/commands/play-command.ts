@@ -145,11 +145,6 @@ export async function runPlayCommand(
   const effectiveMode =
     requestedMode === "auto" && wantsSubtitles ? "video" : requestedMode;
 
-  if (await denyPlayNow(deps, selectedPlacement, interaction.userId)) {
-    await interaction.reply("Playing now is not enabled here yet.");
-    return;
-  }
-
   if (isHttpUrl(query) && isLikelyPlaylist(query)) {
     await runPlaylistRequest({
       deps,
@@ -198,24 +193,6 @@ function isAudioRequest(
     (deps.playbackChannel === undefined
       ? requested
       : playbackTransport(deps.playbackChannel)) === "music"
-  );
-}
-
-async function denyPlayNow(
-  deps: CommandHandlerDeps,
-  placement: MediaPlacement,
-  userId: UserId,
-): Promise<boolean> {
-  return (
-    placement === "now" &&
-    deps.featureGate !== undefined &&
-    deps.guildId !== undefined &&
-    deps.channelId !== undefined &&
-    !(await deps.featureGate.assistantV2({
-      guildId: deps.guildId,
-      channelId: deps.channelId,
-      userId,
-    }))
   );
 }
 

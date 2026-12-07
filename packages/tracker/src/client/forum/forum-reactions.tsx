@@ -30,12 +30,10 @@ export function UpvoteButton({
  */
 export function EmojiReactionBar({
   reactions,
-  writable,
   disabled = false,
   onToggle,
 }: {
   reactions: readonly ForumReaction[];
-  writable: boolean;
   disabled?: boolean;
   onToggle: (emoji: ForumEmoji, remove: boolean) => void;
 }) {
@@ -48,7 +46,7 @@ export function EmojiReactionBar({
         <Button
           key={reaction.emoji}
           aria-pressed={reaction.viewerReacted}
-          disabled={!writable || disabled}
+          disabled={disabled}
           title={reaction.actorKeys.join(", ")}
           onClick={() => {
             onToggle(reaction.emoji, reaction.viewerReacted);
@@ -58,30 +56,28 @@ export function EmojiReactionBar({
           <span className="ui-mono">{reaction.count}</span>
         </Button>
       ))}
-      {writable && (
-        <Menu
-          label="Choose reaction"
-          trigger={
-            <Button disabled={disabled}>
-              <SmilePlus aria-hidden="true" />
-              React
-            </Button>
-          }
-        >
-          {ForumEmojiSchema.options.map((emoji) => (
-            <MenuCheckboxItem
-              key={emoji}
-              checked={reacted.has(emoji)}
-              disabled={disabled}
-              onCheckedChange={(checked) => {
-                onToggle(emoji, !checked);
-              }}
-            >
-              {emoji}
-            </MenuCheckboxItem>
-          ))}
-        </Menu>
-      )}
+      <Menu
+        label="Choose reaction"
+        trigger={
+          <Button disabled={disabled}>
+            <SmilePlus aria-hidden="true" />
+            React
+          </Button>
+        }
+      >
+        {ForumEmojiSchema.options.map((emoji) => (
+          <MenuCheckboxItem
+            key={emoji}
+            checked={reacted.has(emoji)}
+            disabled={disabled}
+            onCheckedChange={(checked) => {
+              onToggle(emoji, !checked);
+            }}
+          >
+            {emoji}
+          </MenuCheckboxItem>
+        ))}
+      </Menu>
     </>
   );
 }
