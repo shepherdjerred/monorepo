@@ -8,7 +8,11 @@
       "additionalProperties": false,
       "required": [
         "schemaVersion",
+        "paletteVersion",
+        "brand",
         "colorRoles",
+        "priorityRoles",
+        "dueDateRoles",
         "spacing",
         "radii",
         "typography",
@@ -21,6 +25,14 @@
         "schemaVersion": {
           "type": "integer",
           "const": 1
+        },
+        "paletteVersion": {
+          "type": "integer",
+          "const": 2
+        },
+        "brand": {
+          "type": "string",
+          "const": "studio-moss"
         },
         "colorRoles": {
           "type": "array",
@@ -37,6 +49,14 @@
             "warning",
             "error"
           ]
+        },
+        "priorityRoles": {
+          "type": "array",
+          "const": ["p1", "p2", "p3", "p4"]
+        },
+        "dueDateRoles": {
+          "type": "array",
+          "const": ["overdue", "today", "tomorrow", "thisWeek", "later"]
         },
         "spacing": {
           "type": "object",
@@ -437,6 +457,150 @@
           "transparent": "#00000000"
         },
         "unsupportedValue": "preserve-raw-value-show-per-choice-diagnostic-use-native-semantic-neutral"
+      }
+    },
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "themePalette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "brand",
+        "brandAction",
+        "brandActionHover",
+        "brandPill",
+        "surfaces",
+        "semantic",
+        "priority",
+        "dueDate"
+      ],
+      "properties": {
+        "brand": { "$ref": "#/$defs/hexColor" },
+        "brandAction": { "$ref": "#/$defs/hexColor" },
+        "brandActionHover": { "$ref": "#/$defs/hexColor" },
+        "brandPill": { "$ref": "#/$defs/hexColor" },
+        "surfaces": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "canvas",
+            "sidebar",
+            "elevated",
+            "separator",
+            "control",
+            "check",
+            "text",
+            "textSecondary",
+            "textTertiary"
+          ],
+          "properties": {
+            "canvas": { "$ref": "#/$defs/hexColor" },
+            "sidebar": { "$ref": "#/$defs/hexColor" },
+            "elevated": { "$ref": "#/$defs/hexColor" },
+            "separator": { "$ref": "#/$defs/hexColor" },
+            "control": { "$ref": "#/$defs/hexColor" },
+            "check": { "$ref": "#/$defs/hexColor" },
+            "text": { "$ref": "#/$defs/hexColor" },
+            "textSecondary": { "$ref": "#/$defs/hexColor" },
+            "textTertiary": { "$ref": "#/$defs/hexColor" }
+          }
+        },
+        "semantic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["success", "warning", "error"],
+          "properties": {
+            "success": { "$ref": "#/$defs/hexColor" },
+            "warning": { "$ref": "#/$defs/hexColor" },
+            "error": { "$ref": "#/$defs/hexColor" }
+          }
+        },
+        "priority": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["p1", "p2", "p3", "p4"],
+          "properties": {
+            "p1": { "$ref": "#/$defs/hexColor" },
+            "p2": { "$ref": "#/$defs/hexColor" },
+            "p3": { "$ref": "#/$defs/hexColor" },
+            "p4": { "$ref": "#/$defs/hexColor" }
+          }
+        },
+        "dueDate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["overdue", "today", "tomorrow", "thisWeek", "later"],
+          "properties": {
+            "overdue": { "$ref": "#/$defs/hexColor" },
+            "today": { "$ref": "#/$defs/hexColor" },
+            "tomorrow": { "$ref": "#/$defs/hexColor" },
+            "thisWeek": { "$ref": "#/$defs/hexColor" },
+            "later": { "$ref": "#/$defs/hexColor" }
+          }
+        }
+      }
+    },
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "brandName",
+        "gem",
+        "light",
+        "dark",
+        "priorityTintOpacity",
+        "swatches"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "const": 2
+        },
+        "brandName": {
+          "type": "string",
+          "const": "Studio Moss"
+        },
+        "gem": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["main", "light", "tileTop", "tileBottom"],
+          "properties": {
+            "main": { "$ref": "#/$defs/hexColor" },
+            "light": { "$ref": "#/$defs/hexColor" },
+            "tileTop": { "$ref": "#/$defs/hexColor" },
+            "tileBottom": { "$ref": "#/$defs/hexColor" }
+          }
+        },
+        "light": { "$ref": "#/$defs/themePalette" },
+        "dark": { "$ref": "#/$defs/themePalette" },
+        "priorityTintOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "swatches": {
+          "type": "array",
+          "minItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "label", "hex"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "hex": { "$ref": "#/$defs/hexColor" }
+            }
+          }
+        }
       }
     }
   }

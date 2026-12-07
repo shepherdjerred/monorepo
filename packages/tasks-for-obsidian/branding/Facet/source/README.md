@@ -6,7 +6,9 @@ artifacts; keep these originals unchanged when updating the native assets.
 
 | Asset                       | Intended use                          |
 | --------------------------- | ------------------------------------- |
-| `icon-ios-1024.svg`         | iOS app icon source                   |
+| `icon-ios-1024.svg`         | iOS app icon source (Light)           |
+| `icon-ios-dark-1024.svg`    | iOS 18 dark appearance icon source    |
+| `icon-ios-tinted-1024.svg`  | iOS 18 tinted appearance icon source  |
 | `icon-macos-1024.svg`       | macOS app icon source                 |
 | `icon-widget-512.svg`       | Widget and compact square icon source |
 | `icon-notification-96.svg`  | Notification icon source              |

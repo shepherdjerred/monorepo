@@ -11,9 +11,14 @@ namespace TaskNotes.Windows.Presentation
     {
         /// <summary>Every configured workflow value remains a real board column.</summary>
         public ObservableCollection<BoardColumn> BoardColumns { get; } = [];
+
+        /// <summary>Core-derived observable task groups diffed in place for smooth native list transitions.</summary>
+        public ObservableCollection<TaskRowGroup> TaskGroups { get; } = [];
+
         private readonly ITaskNotesStore _store;
         private readonly IUiDispatcher _dispatcher;
         private readonly ILogger<ShellViewModel> _logger;
+        private readonly TimeProvider _time;
         private TaskNotesState _state;
         private NavigationRoute _route = NavigationRoute.Parse("today");
         private bool _disposed;
@@ -22,12 +27,14 @@ namespace TaskNotes.Windows.Presentation
         public ShellViewModel(
             ITaskNotesStore store,
             IUiDispatcher dispatcher,
-            ILogger<ShellViewModel> logger
+            ILogger<ShellViewModel> logger,
+            TimeProvider? timeProvider = null
         )
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _time = timeProvider ?? TimeProvider.System;
             _state = store.State;
             RefreshCommand = new AsyncRelayCommand(token =>
                 ExecuteAsync("refresh", actionToken => _store.RefreshAsync(actionToken), token)
@@ -54,7 +61,6 @@ namespace TaskNotes.Windows.Presentation
                 if (SetProperty(ref _state, value))
                 {
                     OnPropertyChanged(nameof(VisibleTasks));
-                    OnPropertyChanged(nameof(TaskGroups));
                     OnPropertyChanged(nameof(TaskCountLabel));
                     OnPropertyChanged(nameof(EmptyTitle));
                     OnPropertyChanged(nameof(EmptyDescription));
@@ -88,17 +94,46 @@ namespace TaskNotes.Windows.Presentation
         /// <summary>Gets visible task rows.</summary>
         public IReadOnlyList<TaskItem> VisibleTasks => State.VisibleTasks;
 
-        /// <summary>Core-derived group membership with configured workflow display names.</summary>
-        public IReadOnlyList<TaskRowGroup> TaskGroups =>
-            State
-                .VisibleTasks.Select(task => new TaskRowPresentation(
-                    task,
-                    State.Query,
-                    DateOnly.FromDateTime(DateTime.Today)
-                ))
-                .GroupBy(row => row.Task.GroupLabel, StringComparer.Ordinal)
-                .Select(group => new TaskRowGroup(GroupTitle(group.Key), group))
-                .ToArray();
+        /// <summary>
+        /// Selects the next row identifier to focus when <paramref name="removedId"/> leaves the list,
+        /// preferring the next surviving sibling, then the preceding surviving sibling, then the first remaining row, or <see langword="null"/> when empty.
+        /// </summary>
+        public static string? SelectFocusTargetAfterRemoval(
+            IReadOnlyList<string> previousIds,
+            IReadOnlyList<string> remainingIds,
+            string? removedId
+        )
+        {
+            ArgumentNullException.ThrowIfNull(previousIds);
+            ArgumentNullException.ThrowIfNull(remainingIds);
+            if (string.IsNullOrEmpty(removedId) || remainingIds.Count == 0)
+                return null;
+            HashSet<string> remaining = new(remainingIds, StringComparer.Ordinal);
+            if (remaining.Contains(removedId))
+                return removedId;
+            int removedIndex = -1;
+            for (int index = 0; index < previousIds.Count; index++)
+            {
+                if (string.Equals(previousIds[index], removedId, StringComparison.Ordinal))
+                {
+                    removedIndex = index;
+                    break;
+                }
+            }
+            if (removedIndex < 0)
+                return remainingIds[0];
+            for (int next = removedIndex + 1; next < previousIds.Count; next++)
+            {
+                if (remaining.Contains(previousIds[next]))
+                    return previousIds[next];
+            }
+            for (int previous = removedIndex - 1; previous >= 0; previous--)
+            {
+                if (remaining.Contains(previousIds[previous]))
+                    return previousIds[previous];
+            }
+            return remainingIds[0];
+        }
 
         /// <summary>Count is scoped to the visible query, never invented from a page.</summary>
         public string TaskCountLabel =>
@@ -335,6 +370,7 @@ namespace TaskNotes.Windows.Presentation
             if (_disposed)
                 return;
             State = _store.State;
+            SyncTaskGroups(State);
             IEnumerable<BoardColumn> projectedColumns =
                 State.BoardColumns.Count > 0
                     ? State.BoardColumns.Select(col => new BoardColumn(
@@ -357,6 +393,107 @@ namespace TaskNotes.Windows.Presentation
             Replace(DelegatedBoardTasks, State.AllTasks.Where(task => task.Status == "delegated"));
             Replace(DoneBoardTasks, State.AllTasks.Where(task => task.Status == "done"));
             Replace(CancelledBoardTasks, State.AllTasks.Where(task => task.Status == "cancelled"));
+        }
+
+        private void SyncTaskGroups(TaskNotesState state)
+        {
+            DateOnly today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+            (string Key, string Label, TaskItem[] Tasks)[] desiredGroups = state
+                .VisibleTasks.GroupBy(task => task.GroupLabel, StringComparer.Ordinal)
+                .Select(group => (group.Key, GroupTitle(group.Key), group.ToArray()))
+                .ToArray();
+
+            HashSet<string> desiredKeys = new(
+                desiredGroups.Select(group => group.Key),
+                StringComparer.Ordinal
+            );
+            for (int index = TaskGroups.Count - 1; index >= 0; index--)
+            {
+                if (!desiredKeys.Contains(TaskGroups[index].Key))
+                    TaskGroups.RemoveAt(index);
+            }
+
+            for (int targetIndex = 0; targetIndex < desiredGroups.Length; targetIndex++)
+            {
+                (string key, string label, TaskItem[] desiredTasks) = desiredGroups[targetIndex];
+                int existingIndex = FindGroupIndex(key, targetIndex);
+                if (existingIndex >= 0)
+                {
+                    if (existingIndex != targetIndex)
+                        TaskGroups.Move(existingIndex, targetIndex);
+                    TaskRowGroup group = TaskGroups[targetIndex];
+                    group.UpdateLabel(label);
+                    SyncGroupRows(group, desiredTasks, state.Query, today);
+                }
+                else
+                {
+                    TaskRowGroup created = new(
+                        key,
+                        label,
+                        desiredTasks.Select(task => new TaskRowPresentation(
+                            task,
+                            state.Query,
+                            today
+                        ))
+                    );
+                    TaskGroups.Insert(targetIndex, created);
+                }
+            }
+        }
+
+        private int FindGroupIndex(string key, int startIndex)
+        {
+            for (int index = startIndex; index < TaskGroups.Count; index++)
+            {
+                if (string.Equals(TaskGroups[index].Key, key, StringComparison.Ordinal))
+                    return index;
+            }
+            return -1;
+        }
+
+        private static void SyncGroupRows(
+            TaskRowGroup group,
+            TaskItem[] desiredTasks,
+            TaskListQuery query,
+            DateOnly today
+        )
+        {
+            HashSet<string> desiredRowKeys = new(
+                desiredTasks.Select(TaskRowPresentation.ComputeRowKey),
+                StringComparer.Ordinal
+            );
+            for (int index = group.Count - 1; index >= 0; index--)
+            {
+                if (!desiredRowKeys.Contains(group[index].RowKey))
+                    group.RemoveAt(index);
+            }
+
+            for (int targetIndex = 0; targetIndex < desiredTasks.Length; targetIndex++)
+            {
+                TaskItem task = desiredTasks[targetIndex];
+                string rowKey = TaskRowPresentation.ComputeRowKey(task);
+                int existingIndex = FindRowIndex(group, rowKey, targetIndex);
+                if (existingIndex >= 0)
+                {
+                    if (existingIndex != targetIndex)
+                        group.Move(existingIndex, targetIndex);
+                    _ = group[targetIndex].Update(task, query, today);
+                }
+                else
+                {
+                    group.Insert(targetIndex, new TaskRowPresentation(task, query, today));
+                }
+            }
+        }
+
+        private static int FindRowIndex(TaskRowGroup group, string rowKey, int startIndex)
+        {
+            for (int index = startIndex; index < group.Count; index++)
+            {
+                if (string.Equals(group[index].RowKey, rowKey, StringComparison.Ordinal))
+                    return index;
+            }
+            return -1;
         }
 
         private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> values)

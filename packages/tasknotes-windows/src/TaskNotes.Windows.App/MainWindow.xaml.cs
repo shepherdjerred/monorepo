@@ -468,17 +468,22 @@ namespace TaskNotes.Windows.App
         private void Completion_Click(object sender, RoutedEventArgs e)
         {
             _ = e;
-            if (sender is CheckBox checkbox && checkbox.Tag is TaskItem)
+            if (sender is CheckBox checkbox && TaskFromElement(checkbox) is TaskItem task)
             {
                 bool completed = checkbox.IsChecked == true;
-                TaskItem? task = TaskFromElement(checkbox);
-                checkbox.IsChecked = task?.IsCompleted;
-                if (task is not null)
+                bool previousCompleted = task.IsCompleted;
+                checkbox.IsChecked = completed;
+                if (completed)
+                    TaskWorkspace.AnimateCheckboxSpring(checkbox);
+                TaskWorkspace.TrackPendingRemoval(task.Id);
+                _uiOperations.Run("set-completion", async () =>
                 {
-                    _uiOperations.Run("set-completion", () =>
-                        RunUiOperationAsync(() => Store.SetCompletionAsync(task.Id, completed))
+                    bool succeeded = await RunUiOperationAsync(() =>
+                        Store.SetCompletionAsync(task.Id, completed)
                     );
-                }
+                    if (!succeeded)
+                        checkbox.IsChecked = previousCompleted;
+                });
             }
         }
 
@@ -489,6 +494,7 @@ namespace TaskNotes.Windows.App
             TaskItem[] rows = TaskWorkspace.SelectedTaskRows();
             if (rows.Length > 0)
             {
+                TaskWorkspace.TrackPendingRemoval(rows[0].Id);
                 _uiOperations.Run("complete-selected", () =>
                     RunUiOperationAsync(() =>
                         Store.CompleteTasksAsync(rows.Select(r => r.Id).ToArray())
@@ -568,6 +574,7 @@ namespace TaskNotes.Windows.App
                     )
                 )
                 {
+                    TaskWorkspace.TrackPendingRemoval(rows[0].Id);
                     _ = await RunUiOperationAsync(() =>
                         Store.DeleteTasksAsync(rows.Select(r => r.Id).ToArray())
                     );
@@ -681,7 +688,10 @@ namespace TaskNotes.Windows.App
                 _uiOperations.Run("delete-task", async () =>
                 {
                     if (await ConfirmAsync("Delete task?", $"Delete '{task.Title}'?"))
+                    {
+                        TaskWorkspace.TrackPendingRemoval(task.Id);
                         _ = await RunUiOperationAsync(() => Store.DeleteTaskAsync(task.Id));
+                    }
                 });
             }
         }

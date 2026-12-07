@@ -10,11 +10,16 @@
         @State private var searchFieldPresented = false
         @State private var inspectorDismissals = 0
         @State private var searchState = FacetWorkspaceSearchState()
+        @Environment(\.accessibilityReduceMotion) private var reducedMotion
 
         var body: some View {
             NavigationSplitView {
                 FacetNativeSidebar(store: store, onPresentModal: onPresentModal)
-                    .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 320)
+                    .navigationSplitViewColumnWidth(
+                        min: CGFloat(FacetNativeStyle.tokens.desktop.sidebar.min),
+                        ideal: CGFloat(FacetNativeStyle.tokens.desktop.sidebar.ideal),
+                        max: CGFloat(FacetNativeStyle.tokens.desktop.sidebar.max)
+                    )
             } detail: {
                 FacetTaskListView(
                     store: store,
@@ -138,7 +143,7 @@
                 },
                 complete: {
                     if let selectedTask {
-                        store.toggleTaskCompletion(selectedTask)
+                        store.toggleTaskCompletion(selectedTask, animateListRemoval: !reducedMotion)
                     }
                 },
                 find: showSearch,

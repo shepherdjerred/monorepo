@@ -10,7 +10,15 @@ import TaskNotesKit
     import UIKit
 #endif
 
-public enum FacetFeedbackEvent: String, Sendable {
+public enum FacetHapticKind: String, Sendable, Equatable, CaseIterable {
+    case success
+    case light
+    case selection
+    case error
+    case none
+}
+
+public enum FacetFeedbackEvent: String, Sendable, CaseIterable {
     case created
     case completed
     case deleted
@@ -18,14 +26,15 @@ public enum FacetFeedbackEvent: String, Sendable {
     case undone
     case saved
 
-    /// Apple uses the shared sound palette for completion and its reversal.
-    var completionSound: String? {
-        switch self {
-        case .completed, .reopened, .undone:
-            FacetFeedbackPolicy.shared.events[rawValue]?.sound
-        case .created, .deleted, .saved:
-            nil
-        }
+    /// Audio cue name mapped directly from the shared `feedback.json` policy.
+    public var cueName: String? {
+        FacetFeedbackPolicy.shared.events[rawValue]?.sound
+    }
+
+    /// Haptic kind mapped directly from the shared `feedback.json` policy.
+    public var hapticKind: FacetHapticKind {
+        let raw = FacetFeedbackPolicy.shared.events[rawValue]?.haptic ?? "none"
+        return FacetHapticKind(rawValue: raw) ?? .none
     }
 }
 
@@ -33,7 +42,9 @@ public enum FacetFeedbackEvent: String, Sendable {
 @MainActor
 public final class FacetFeedbackController {
     private static let preferenceKey = "Facet.feedback.preference"
-    private static let logger = Logger(subsystem: "red.sjer.facet", category: "Feedback")
+    nonisolated private static let logger = Logger(
+        subsystem: "red.sjer.facet", category: "Feedback"
+    )
 
     public private(set) var soundsEnabled: Bool
     public private(set) var hapticsEnabled: Bool
@@ -41,14 +52,44 @@ public final class FacetFeedbackController {
 
     private let defaults: UserDefaults
     private let policy = FacetFeedbackPolicy.shared
-    private let permission = FacetAudioPermission()
-    private let audioPlayer = FacetNativeAudioPlayer()
-    private let soundURLs: [String: URL]
+    internal let permission: FacetAudioPermission
+    private let audioPlayer: FacetNativeAudioPlayer
+    internal let soundURLs: [String: URL]
     private let enabledForLaunch: Bool
+    private let hapticSink: (@MainActor (FacetHapticKind) -> Void)?
 
-    public init(defaults: UserDefaults = .standard, enabledForLaunch: Bool = true) {
+    private var hasRegisteredScene = false
+    private var activeScenes: [UUID: UUID] = [:]
+    private var currentSceneOwner: FacetAudioPermission.Owner?
+
+    #if os(iOS)
+        private let notificationGenerator = UINotificationFeedbackGenerator()
+        private let lightImpactGenerator = UIImpactFeedbackGenerator(style: .light)
+        private let selectionGenerator = UISelectionFeedbackGenerator()
+    #endif
+
+    public convenience init(defaults: UserDefaults = .standard, enabledForLaunch: Bool = true) {
+        self.init(
+            defaults: defaults,
+            enabledForLaunch: enabledForLaunch,
+            audioPlayer: FacetNativeAudioPlayer(),
+            permission: FacetAudioPermission(),
+            hapticSink: nil
+        )
+    }
+
+    internal init(
+        defaults: UserDefaults = .standard,
+        enabledForLaunch: Bool = true,
+        audioPlayer: FacetNativeAudioPlayer = FacetNativeAudioPlayer(),
+        permission: FacetAudioPermission = FacetAudioPermission(),
+        hapticSink: (@MainActor (FacetHapticKind) -> Void)? = nil
+    ) {
         self.defaults = defaults
         self.enabledForLaunch = enabledForLaunch
+        self.audioPlayer = audioPlayer
+        self.permission = permission
+        self.hapticSink = hapticSink
 
         #if os(macOS)
             let defaultHaptics = policy.defaults.desktopHaptics
@@ -76,6 +117,34 @@ public final class FacetFeedbackController {
         }
 
         soundURLs = Self.loadBundledSoundURLs()
+        prepareHapticsIfNeeded()
+        preloadSoundsIfNeeded()
+    }
+
+    public func setSceneActive(_ active: Bool, sceneID: UUID) {
+        hasRegisteredScene = true
+        if active {
+            let activation = UUID()
+            activeScenes[sceneID] = activation
+            permission.setScene(sceneID, activation: activation)
+            currentSceneOwner = FacetAudioPermission.Owner(id: sceneID, activation: activation)
+            prepareHapticsIfNeeded()
+            preloadSoundsIfNeeded()
+        } else {
+            activeScenes.removeValue(forKey: sceneID)
+            permission.setScene(sceneID, activation: nil)
+            if let next = activeScenes.first {
+                currentSceneOwner = FacetAudioPermission.Owner(id: next.key, activation: next.value)
+            } else {
+                currentSceneOwner = nil
+                permission.invalidate()
+                let generation = permission.generation
+                let playerRef = audioPlayer
+                _Concurrency.Task {
+                    await playerRef.stop(before: generation)
+                }
+            }
+        }
     }
 
     public func setSoundsEnabled(_ value: Bool) {
@@ -83,26 +152,35 @@ public final class FacetFeedbackController {
         if !value {
             permission.invalidate()
             let generation = permission.generation
+            let playerRef = audioPlayer
             _Concurrency.Task {
-                await audioPlayer.stop(before: generation)
+                await playerRef.stop(before: generation)
             }
+        } else {
+            preloadSoundsIfNeeded()
         }
         persistPreference()
     }
 
     public func setHapticsEnabled(_ value: Bool) {
         hapticsEnabled = value
+        if value {
+            prepareHapticsIfNeeded()
+        }
         persistPreference()
     }
 
     public func trigger(_ event: FacetFeedbackEvent) {
-        guard enabledForLaunch, let soundName = event.completionSound else { return }
-        let generation = permission.generation
-        let soundURL = soundURLs[soundName]
-        let shouldPlaySound = soundsEnabled && soundURL != nil
-        let shouldPlayHaptic = hapticsEnabled
+        guard enabledForLaunch, isSceneEligibleForDelivery else { return }
+        let cueName = event.cueName
+        let hapticKind = event.hapticKind
+        let soundURL = cueName.flatMap { soundURLs[$0] }
+        let shouldPlaySound = soundsEnabled && cueName != nil && soundURL != nil
+        let shouldPlayHaptic = hapticsEnabled && hapticKind != .none
         guard shouldPlaySound || shouldPlayHaptic else { return }
 
+        let generation = permission.generation
+        let owner = currentSceneOwner
         let permissionRef = permission
         let playerRef = audioPlayer
 
@@ -110,13 +188,14 @@ public final class FacetFeedbackController {
             await FacetSensoryDelivery.deliver(
                 soundEnabled: shouldPlaySound,
                 audio: {
-                    guard let soundURL else { return true }
+                    guard let cueName, let soundURL else { return true }
                     do {
                         return try await playerRef.play(
-                            soundName,
+                            cueName,
                             url: soundURL,
                             generation: generation,
-                            permission: permissionRef
+                            permission: permissionRef,
+                            owner: owner
                         )
                     } catch {
                         Self.logger.error(
@@ -125,16 +204,94 @@ public final class FacetFeedbackController {
                         return false
                     }
                 },
-                current: { permissionRef.allows(generation) },
+                current: { permissionRef.allows(generation, owner: owner) },
                 haptic: {
                     guard shouldPlayHaptic, self.hapticsEnabled else { return }
-                    Self.fireLightHaptic()
+                    self.deliverHaptic(hapticKind, event: event)
                 }
             )
         }
     }
 
-    private func persistPreference() {
+    public func triggerSelection() {
+        guard enabledForLaunch, isSceneEligibleForDelivery, hapticsEnabled else { return }
+        deliverHaptic(.selection, event: nil)
+    }
+
+    public func triggerError() {
+        guard enabledForLaunch, isSceneEligibleForDelivery, hapticsEnabled else { return }
+        deliverHaptic(.error, event: nil)
+    }
+
+    internal var isSceneEligibleForDelivery: Bool {
+        !hasRegisteredScene || currentSceneOwner != nil
+    }
+}
+
+extension FacetFeedbackController {
+    fileprivate func preloadSoundsIfNeeded() {
+        guard enabledForLaunch, soundsEnabled, !soundURLs.isEmpty else { return }
+        let urls = soundURLs
+        let generation = permission.generation
+        let permissionRef = permission
+        let playerRef = audioPlayer
+        _Concurrency.Task.detached(priority: .utility) {
+            do {
+                try await playerRef.preload(
+                    urls,
+                    generation: generation,
+                    permission: permissionRef
+                )
+            } catch {
+                Self.logger.error(
+                    "Audio preload failed: \(error.localizedDescription, privacy: .public)"
+                )
+            }
+        }
+    }
+
+    fileprivate func prepareHapticsIfNeeded() {
+        #if os(iOS)
+            guard enabledForLaunch, hapticsEnabled else { return }
+            notificationGenerator.prepare()
+            lightImpactGenerator.prepare()
+            selectionGenerator.prepare()
+        #endif
+    }
+
+    fileprivate func deliverHaptic(_ kind: FacetHapticKind, event: FacetFeedbackEvent?) {
+        if let hapticSink {
+            hapticSink(kind)
+            return
+        }
+        #if os(iOS)
+            switch kind {
+            case .success:
+                notificationGenerator.notificationOccurred(.success)
+                notificationGenerator.prepare()
+            case .light:
+                lightImpactGenerator.impactOccurred()
+                lightImpactGenerator.prepare()
+            case .selection:
+                selectionGenerator.selectionChanged()
+                selectionGenerator.prepare()
+            case .error:
+                notificationGenerator.notificationOccurred(.error)
+                notificationGenerator.prepare()
+            case .none:
+                break
+            }
+        #else
+            if event == .completed || kind == .selection {
+                NSHapticFeedbackManager.defaultPerformer.perform(
+                    .alignment,
+                    performanceTime: .default
+                )
+            }
+        #endif
+    }
+
+    fileprivate func persistPreference() {
         let preference = FacetFeedbackPreference(sounds: soundsEnabled, haptics: hapticsEnabled)
         do {
             let encoded = try JSONEncoder().encode(preference)
@@ -147,7 +304,7 @@ public final class FacetFeedbackController {
         }
     }
 
-    private static func loadBundledSoundURLs() -> [String: URL] {
+    fileprivate static func loadBundledSoundURLs() -> [String: URL] {
         guard let paletteURL = Bundle.module.url(forResource: "palette", withExtension: "json")
         else {
             return [:]
@@ -171,13 +328,5 @@ public final class FacetFeedbackController {
             )
             return [:]
         }
-    }
-
-    private static func fireLightHaptic() {
-        #if os(iOS)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        #else
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
-        #endif
     }
 }

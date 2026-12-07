@@ -144,6 +144,10 @@ public final class FacetStore {
     public internal(set) var persistenceOpenFailureReason: String?
     public internal(set) var isNetworkReachable: Bool = true
     internal var toastReceiptID: String?
+    internal var undoToastDuration: Duration = .milliseconds(6_000)
+    internal var undoToastHovered: Bool = false
+    internal var undoToastVoiceOverActive: Bool = false
+    public var isUndoToastCountdownPaused: Bool { undoToastHovered || undoToastVoiceOverActive }
     internal var completionRows: [String: FacetCompletionRow] = [:]
     @ObservationIgnored internal var completionCollapseTask: _Concurrency.Task<Void, Never>?
     public var completionReceipts: [String: String] { completionRows.mapValues(\.receipt) }
@@ -163,6 +167,8 @@ public final class FacetStore {
     @ObservationIgnored internal var backoffRetryTask: _Concurrency.Task<Void, Never>?
     @ObservationIgnored internal var startupTask: _Concurrency.Task<Void, Never>?
     @ObservationIgnored internal var undoDismissTask: _Concurrency.Task<Void, Never>?
+    @ObservationIgnored internal var undoCountdownRemaining: Duration = .zero
+    @ObservationIgnored internal var undoCountdownStartedAt: ContinuousClock.Instant?
 
     public convenience init() {
         let arguments = CommandLine.arguments

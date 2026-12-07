@@ -12,6 +12,7 @@ internal struct FacetTaskRowView: View {
     @State private var hovering = false
     @State private var showingSchedulePopover = false
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     var body: some View {
         let receipt = store.completionRow(for: task.id)
@@ -28,7 +29,7 @@ internal struct FacetTaskRowView: View {
             .buttonStyle(.plain)
             .modifier(FacetTaskFocus(target: .completion(task.id)))
             .padding(.top, 2)
-            .accessibilityLabel(isChecked ? "Reopen \(task.title)" : "Complete \(task.title)")
+            .accessibilityLabel(checkboxAccessibilityLabel)
             .accessibilityIdentifier(AccessibilityIdentifier.TaskList.rowToggle(task.id))
 
             rowMainButton
@@ -43,12 +44,14 @@ internal struct FacetTaskRowView: View {
                 trailingActions
             #endif
         }
-        .padding(.vertical, 5)
+        #if os(iOS)
+            .padding(.vertical, CGFloat(FacetNativeStyle.tokens.mobile.rowVerticalPadding))
+        #else
+            .padding(.vertical, CGFloat(FacetNativeStyle.tokens.desktop.rowVerticalPadding))
+        #endif
         .padding(.horizontal, 6)
-        .background(
-            isSelected ? FacetNativeStyle.brand.opacity(0.12) : Color.clear,
-            in: .rect(cornerRadius: 8)
-        )
+        .background(rowBackground, in: .rect(cornerRadius: 8))
+        .animation(hoverAnimation, value: hovering)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .allowsHitTesting(receipt == nil)
@@ -91,7 +94,7 @@ internal struct FacetTaskRowView: View {
                         .foregroundStyle(isChecked ? .secondary : .primary)
                         .multilineTextAlignment(.leading)
 
-                    if task.priority != .p4 {
+                    if differentiateWithoutColor && task.priority != .p4 {
                         Text(FacetNativeStyle.priorityTitle(task.priority))
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 5)
@@ -149,6 +152,7 @@ internal struct FacetTaskRowView: View {
             }
             .buttonStyle(.borderless)
             .opacity(hovering || isSelected ? 1 : 0)
+            .animation(hoverAnimation, value: hovering || isSelected)
         #else
             EmptyView()
         #endif
@@ -178,28 +182,31 @@ internal struct FacetTaskRowView: View {
         }
     }
 
-    @ViewBuilder
-    private var checkbox: some View {
-        let icon = Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-            .font(.system(size: 18, weight: .medium))
-            .foregroundStyle(
-                isChecked ? .green : FacetNativeStyle.priorityColor(task.priority)
-            )
-        if reducedMotion {
-            icon
-        } else {
-            icon.phaseAnimator(
-                [1.0, FacetNativeStyle.tokens.motion.checkboxSpring.peakScale, 1.0],
-                trigger: isChecked
-            ) { content, phase in
-                content.scaleEffect(phase)
-            } animation: { _ in
-                .interpolatingSpring(
-                    stiffness: FacetNativeStyle.tokens.motion.checkboxSpring.stiffness,
-                    damping: FacetNativeStyle.tokens.motion.checkboxSpring.damping
-                )
-            }
+    private var hoverAnimation: Animation? {
+        guard !reducedMotion else { return nil }
+        return .easeOut(duration: FacetNativeStyle.tokens.motion.milliseconds.hover / 1_000)
+    }
+
+    private var rowBackground: Color {
+        if isSelected {
+            return FacetNativeStyle.brand.opacity(0.12)
         }
+        #if os(macOS)
+            if hovering {
+                return Color.primary.opacity(0.04)
+            }
+        #endif
+        return Color.clear
+    }
+
+    private var checkboxAccessibilityLabel: String {
+        let action = isChecked ? "Reopen \(task.title)" : "Complete \(task.title)"
+        guard task.priority != .p4 else { return action }
+        return "\(action), \(FacetNativeStyle.priorityFullTitle(task.priority))"
+    }
+
+    private var checkbox: some View {
+        FacetPriorityCheckboxView(priority: task.priority, isChecked: isChecked)
     }
 }
 
@@ -273,9 +280,11 @@ extension FacetTaskRowView {
     @ViewBuilder
     private func dueMetadataItem(dueCivil: String?) -> some View {
         if let dueCivil {
-            let isOverdue = !task.completed && dueCivil < store.calendar.today
-            let dueColor: Color =
-                isOverdue ? .red : (dueCivil == store.calendar.today ? .green : .secondary)
+            let dueColor = FacetNativeStyle.dueDateColor(
+                for: dueCivil,
+                calendar: store.calendar,
+                completed: task.completed
+            )
             HStack(spacing: 3) {
                 Image(systemName: task.is_recurring ? "repeat" : "calendar")
                 Text(dueBadgeLabel(for: dueCivil))
@@ -303,13 +312,6 @@ extension FacetTaskRowView {
     }
 
     private func dueBadgeLabel(for civil: String) -> String {
-        if civil == store.calendar.today { return "Today" }
-        if civil == store.calendar.addingDays(1) { return "Tomorrow" }
-        if civil == store.calendar.addingDays(-1) { return "Yesterday" }
-        let zone = store.calendar.timeZone
-        guard let date = ViewerCalendar.date(fromCivil: civil, timeZone: zone) else { return civil }
-        let style = Date.FormatStyle(timeZone: zone).month(.abbreviated).day()
-        return date.formatted(
-            civil.prefix(4) == store.calendar.today.prefix(4) ? style : style.year())
+        FacetNativeStyle.dueBadgeLabel(for: civil, calendar: store.calendar)
     }
 }

@@ -26,7 +26,7 @@
           "properties": {
             "sounds": { "type": "boolean", "const": true },
             "mobileHaptics": { "type": "boolean", "const": true },
-            "desktopHaptics": { "type": "boolean", "const": false }
+            "desktopHaptics": { "type": "boolean" }
           }
         },
         "delivery": {
@@ -213,13 +213,13 @@
         "license": { "type": "string", "const": "GPL-3.0-only" },
         "provenance": {
           "type": "string",
-          "const": "first-party-procedural-integer-synthesis"
+          "const": "first-party-procedural-synthesis"
         },
         "sampleRate": { "type": "number", "const": 48000 },
         "channels": { "type": "number", "const": 1 },
         "bitsPerSample": { "type": "number", "const": 16 },
         "maximumMilliseconds": { "type": "number", "const": 220 },
-        "maximumPeakDbFS": { "type": "number", "const": -9 },
+        "maximumPeakDbFS": { "type": "number", "const": -5 },
         "cues": {
           "type": "object",
           "additionalProperties": false,
@@ -231,10 +231,10 @@
               "required": ["file", "milliseconds", "sha256"],
               "properties": {
                 "file": { "type": "string", "const": "create.wav" },
-                "milliseconds": { "type": "number", "const": 104 },
+                "milliseconds": { "type": "number", "const": 110 },
                 "sha256": {
                   "type": "string",
-                  "const": "fcb8b31eaff8b5b9e9142a866208600d4f9c7806f51fef0977dfcce0d272316b"
+                  "const": "b3a73bbe78321c1c3355f002e26ca809657e9e35dd351a10ac4c6cd7a9aa7645"
                 }
               }
             },
@@ -247,7 +247,7 @@
                 "milliseconds": { "type": "number", "const": 176 },
                 "sha256": {
                   "type": "string",
-                  "const": "973a1d35446b3185393a203ae1892358f787e6eab54cf7aa31b930069dc04acb"
+                  "const": "297da5e59bc23cb5ba43ff52126411bac2032480424f5361bd846f2e26f09bb6"
                 }
               }
             },
@@ -257,10 +257,10 @@
               "required": ["file", "milliseconds", "sha256"],
               "properties": {
                 "file": { "type": "string", "const": "delete.wav" },
-                "milliseconds": { "type": "number", "const": 120 },
+                "milliseconds": { "type": "number", "const": 110 },
                 "sha256": {
                   "type": "string",
-                  "const": "2173d9e6896604a27b1f094b294e2759a66e259731029f8492c74d9367cc6f56"
+                  "const": "beeec7cb52aefb4cdc8ec3d4ddb251cb9f24f1e6655c37faec03196cd19e83a9"
                 }
               }
             },
@@ -270,10 +270,10 @@
               "required": ["file", "milliseconds", "sha256"],
               "properties": {
                 "file": { "type": "string", "const": "reverse.wav" },
-                "milliseconds": { "type": "number", "const": 88 },
+                "milliseconds": { "type": "number", "const": 110 },
                 "sha256": {
                   "type": "string",
-                  "const": "12d23e31a2a25c0a6bbe63e31a335c267623157b67ac04852c095657dd6e861e"
+                  "const": "7a297450b7806b57bb5ca16881c1cda3b760791fc019a7985c77c352043b9469"
                 }
               }
             }

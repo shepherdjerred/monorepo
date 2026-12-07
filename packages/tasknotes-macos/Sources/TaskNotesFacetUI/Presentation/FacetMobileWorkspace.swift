@@ -159,7 +159,13 @@
             DragGesture(minimumDistance: 12, coordinateSpace: .global)
                 .updating($dragOffset) { drag, offset, _ in offset = drag.translation }
                 .onChanged { drag in
-                    captureRegions.highlighted = captureRegions.target(at: drag.location)
+                    let nextTarget = captureRegions.target(at: drag.location)
+                    if nextTarget != captureRegions.highlighted {
+                        captureRegions.highlighted = nextTarget
+                        if nextTarget != nil {
+                            store.feedback.triggerSelection()
+                        }
+                    }
                 }
                 .onEnded { drag in
                     captureRegions.highlighted = nil

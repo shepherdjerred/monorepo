@@ -137,7 +137,14 @@ internal struct FacetSchedulePopoverView: View {
         VStack(alignment: .leading, spacing: 10) {
             TextField("Type a date", text: $typedDate)
                 .textFieldStyle(.roundedBorder)
-                .onSubmit { if let civil = typedCivil { applyDate(civil) } }
+                .onSubmit {
+                    if let civil = typedCivil {
+                        store.feedback.triggerSelection()
+                        applyDate(civil)
+                    } else if !typedDate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        store.feedback.triggerError()
+                    }
+                }
             if !typedDate.isEmpty && typedCivil == nil {
                 Text("Enter a date, weekday, or phrase such as tomorrow.").font(.caption)
                     .foregroundStyle(.secondary)
@@ -192,14 +199,23 @@ internal struct FacetSchedulePopoverView: View {
 
     @ViewBuilder
     private var shortcuts: some View {
-        Button("Today") { applyDate(store.calendar.today) }
-            .accessibilityIdentifier(AccessibilityIdentifier.Schedule.shortcut("today"))
-        Button("Tomorrow") { applyDate(store.calendar.addingDays(1)) }
-            .accessibilityIdentifier(AccessibilityIdentifier.Schedule.shortcut("tomorrow"))
+        Button("Today") {
+            store.feedback.triggerSelection()
+            applyDate(store.calendar.today)
+        }
+        .accessibilityIdentifier(AccessibilityIdentifier.Schedule.shortcut("today"))
+        Button("Tomorrow") {
+            store.feedback.triggerSelection()
+            applyDate(store.calendar.addingDays(1))
+        }
+        .accessibilityIdentifier(AccessibilityIdentifier.Schedule.shortcut("tomorrow"))
         let day = store.calendar.gregorianCalendar.component(.weekday, from: store.calendar.instant)
         let nextMonday = store.calendar.addingDays((8 - day) % 7 + 1)
-        Button("Next Week · Mon") { applyDate(nextMonday) }
-            .accessibilityIdentifier(AccessibilityIdentifier.Schedule.shortcut("nextWeek"))
+        Button("Next Week · Mon") {
+            store.feedback.triggerSelection()
+            applyDate(nextMonday)
+        }
+        .accessibilityIdentifier(AccessibilityIdentifier.Schedule.shortcut("nextWeek"))
     }
 
     @ViewBuilder
@@ -288,7 +304,7 @@ internal struct FacetUndoToastView: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(FacetNativeStyle.success)
             Text(message)
                 .font(.subheadline)
                 .lineLimit(1)

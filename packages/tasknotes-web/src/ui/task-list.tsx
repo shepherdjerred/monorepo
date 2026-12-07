@@ -4,7 +4,15 @@ import {
   type Project,
   type Task,
 } from "@shepherdjerred/facet-protocol";
-import { useId, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   addDays,
   compareCivilDays,
@@ -12,10 +20,40 @@ import {
   formatMonthDay,
   type CivilDay,
 } from "#workspace/civil-day.ts";
-import { Icon } from "./icons.tsx";
-import { WorkspaceLink } from "./sidebar.tsx";
 import { swatchColor } from "#workspace/swatches.ts";
 import { type TaskGroup, type WorkspaceView } from "#workspace/workspace.ts";
+import { Icon } from "./icons.tsx";
+import { WorkspaceLink } from "./sidebar.tsx";
+import {
+  useCompletionChoreography,
+  type CompletionPhase,
+} from "./task-list-completion.ts";
+import {
+  focusTaskTarget,
+  nextFocusAfterRemovingRows,
+  readTaskFocusTarget,
+  type TaskFocusTarget,
+} from "./task-list-focus.ts";
+
+export type DueDateTier =
+  | "overdue"
+  | "today"
+  | "tomorrow"
+  | "this-week"
+  | "later";
+
+export function dueDateTier(
+  due: CivilDay,
+  today: CivilDay,
+  completed: boolean,
+): DueDateTier {
+  if (completed) return "later";
+  if (compareCivilDays(due, today) < 0) return "overdue";
+  if (due === today) return "today";
+  if (due === addDays(today, 1)) return "tomorrow";
+  if (compareCivilDays(due, addDays(today, 7)) <= 0) return "this-week";
+  return "later";
+}
 
 export function QuickAdd(props: {
   onAdd: (title: string) => void;
@@ -79,18 +117,14 @@ function DueBadge(props: {
   today: CivilDay;
   completed: boolean;
 }) {
-  const overdue =
-    !props.completed && compareCivilDays(props.due, props.today) < 0;
-  const tone = overdue
-    ? "overdue"
-    : props.due === props.today
-      ? "today"
-      : "scheduled";
+  const tier = dueDateTier(props.due, props.today, props.completed);
   return (
-    <span className={`due due-${tone}`}>
+    <span className={`due due-${tier}`} data-due-tier={tier}>
       <Icon name="calendar" />
       <time dateTime={props.due}>{dueLabel(props.due, props.today)}</time>
-      {overdue ? <span className="visually-hidden">, overdue</span> : null}
+      {tier === "overdue" ? (
+        <span className="visually-hidden">, overdue</span>
+      ) : null}
     </span>
   );
 }
@@ -154,6 +188,10 @@ function TaskMeta(props: {
   );
 }
 
+function priorityName(priority: Priority): string | null {
+  return priority === Priority.P4 ? null : `Priority ${priority.slice(1)}`;
+}
+
 function TaskRow(props: {
   task: Task;
   project: Project | undefined;
@@ -165,68 +203,72 @@ function TaskRow(props: {
   timeZone: string;
   today: CivilDay;
   taskHref: string | undefined;
-  onToggle: (task: Task) => void;
+  completingPhase: CompletionPhase | undefined;
+  onToggle: () => void;
   onOpen: (task: Task) => void;
 }) {
   const due = effectiveCivilDay(props.task, props.timeZone);
   const dueIsInHeading =
     props.viewTitle === "Upcoming" ||
     (props.viewTitle === "Today" && due === props.today);
+  const checked = props.task.completed || props.completingPhase !== undefined;
   const action = props.task.completed ? "Reopen" : "Complete";
+  const priorityLabel = priorityName(props.task.priority);
+  const checkboxLabel =
+    priorityLabel === null
+      ? `${action} ${props.task.title}`
+      : `${action} ${props.task.title}, ${priorityLabel}`;
+
   return (
     <li
       className={props.selected ? "task is-selected" : "task"}
       data-priority={props.task.priority}
-      data-completed={props.task.completed ? "true" : "false"}
+      data-completed={checked ? "true" : "false"}
+      data-completing={props.completingPhase}
     >
-      <label className="complete">
-        <input
-          type="checkbox"
-          checked={props.task.completed}
-          disabled={!props.canWrite}
-          onChange={() => {
-            props.onToggle(props.task);
+      <div className="task-row-content">
+        <label className="complete">
+          <input
+            type="checkbox"
+            checked={checked}
+            disabled={!props.canWrite}
+            data-task-complete={props.task.id}
+            aria-label={checkboxLabel}
+            onChange={props.onToggle}
+          />
+          <span className="visually-hidden">{checkboxLabel}</span>
+        </label>
+        <WorkspaceLink
+          className="task-open"
+          current={props.selected}
+          href={props.taskHref}
+          taskId={props.task.id}
+          onActivate={() => {
+            props.onOpen(props.task);
           }}
-        />
-        <span className="visually-hidden">
-          {action} {props.task.title}
-        </span>
-      </label>
-      <WorkspaceLink
-        className="task-open"
-        current={props.selected}
-        href={props.taskHref}
-        taskId={props.task.id}
-        onActivate={() => {
-          props.onOpen(props.task);
-        }}
-      >
-        <span className="task-line">
-          <span className="task-title">{props.task.title}</span>
-          {props.task.priority === Priority.P4 ? null : (
-            <span
-              className="priority-pill"
-              title={`Priority ${props.task.priority.slice(1)}`}
-            >
-              {props.task.priority}
-            </span>
+        >
+          <span className="task-line">
+            <span className="task-title">{props.task.title}</span>
+            {priorityLabel === null ? null : (
+              <span className="priority-label">{priorityLabel}</span>
+            )}
+          </span>
+          {props.task.description.trim() === "" ? null : (
+            <span className="task-description">{props.task.description}</span>
           )}
-        </span>
-        {props.task.description.trim() === "" ? null : (
-          <span className="task-description">{props.task.description}</span>
-        )}
-        <TaskMeta
-          task={props.task}
-          project={props.project}
-          labels={props.labels}
-          childrenCount={props.childrenCount}
-          due={dueIsInHeading ? undefined : due}
-          today={props.today}
-        />
-        <span className="task-chevron">
-          <Icon name="chevron-right" />
-        </span>
-      </WorkspaceLink>
+          <TaskMeta
+            task={props.task}
+            project={props.project}
+            labels={props.labels}
+            childrenCount={props.childrenCount}
+            due={dueIsInHeading ? undefined : due}
+            today={props.today}
+          />
+          <span className="task-chevron">
+            <Icon name="chevron-right" />
+          </span>
+        </WorkspaceLink>
+      </div>
     </li>
   );
 }
@@ -240,8 +282,64 @@ function emptyMessage(title: string): string {
     : "No tasks in this view yet.";
 }
 
-function groupHeadingId(group: TaskGroup): string | undefined {
+function groupHeadingId(group: { civilDate?: string }): string | undefined {
   return group.civilDate === undefined ? undefined : `day-${group.civilDate}`;
+}
+
+function useTaskListFocusPreservation(
+  containerRef: RefObject<HTMLDivElement | null>,
+  renderedIds: readonly string[],
+  headingRef: RefObject<HTMLHeadingElement | null> | undefined,
+) {
+  const lastFocusedRef = useRef<TaskFocusTarget | null>(null);
+  const previousIdsRef = useRef<readonly string[]>(renderedIds);
+
+  useEffect(() => {
+    function handleFocusIn(event: FocusEvent): void {
+      const container = containerRef.current;
+      const target = event.target;
+      if (
+        container === null ||
+        !(target instanceof Element) ||
+        target === document.body
+      ) {
+        return;
+      }
+      if (!container.contains(target)) {
+        lastFocusedRef.current = null;
+      }
+    }
+    document.addEventListener("focusin", handleFocusIn);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn);
+    };
+  }, [containerRef]);
+
+  useEffect(() => {
+    const previousIds = previousIdsRef.current;
+    previousIdsRef.current = renderedIds;
+    const focused = lastFocusedRef.current;
+    if (focused === null || focused.kind === "heading") return;
+    if (
+      !previousIds.includes(focused.taskId) ||
+      renderedIds.includes(focused.taskId)
+    ) {
+      return;
+    }
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    const next = nextFocusAfterRemovingRows(focused, previousIds, renderedIds);
+    const heading =
+      headingRef?.current ??
+      document.querySelector<HTMLElement>(".list-heading h1");
+    focusTaskTarget(containerRef.current, next, heading);
+    lastFocusedRef.current = next;
+  }, [containerRef, headingRef, renderedIds]);
+
+  return (element: Element | null) => {
+    const target = readTaskFocusTarget(element);
+    if (target !== null) lastFocusedRef.current = target;
+  };
 }
 
 export function TaskList(props: {
@@ -253,11 +351,30 @@ export function TaskList(props: {
   canWrite?: boolean | undefined;
   timeZone: string;
   today: CivilDay;
+  headingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   taskHref?: ((task: Task) => string) | undefined;
   groupActions?: ((group: TaskGroup) => ReactNode) | undefined;
   onToggle: (task: Task) => void;
   onOpen: (task: Task) => void;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { displayedGroups, handleToggle } = useCompletionChoreography(
+    props.view,
+    props.onToggle,
+  );
+  const renderedIds = useMemo(
+    () =>
+      displayedGroups.flatMap((group) =>
+        group.items.map((item) => item.task.id),
+      ),
+    [displayedGroups],
+  );
+  const recordFocus = useTaskListFocusPreservation(
+    containerRef,
+    renderedIds,
+    props.headingRef,
+  );
+
   const projectById = new Map(
     props.projects?.map((project) => [project.id, project]),
   );
@@ -275,9 +392,18 @@ export function TaskList(props: {
       );
     }
   }
-  const allEmpty = props.view.groups.every((group) => group.tasks.length === 0);
+  const liveGroupById = new Map(
+    props.view.groups.map((group) => [group.id, group]),
+  );
+  const allEmpty = displayedGroups.every((group) => group.items.length === 0);
   return (
-    <div id="tasks">
+    <div
+      id="tasks"
+      ref={containerRef}
+      onFocusCapture={(event) => {
+        if (event.target instanceof Element) recordFocus(event.target);
+      }}
+    >
       {allEmpty ? (
         <div className="empty">
           <span className="empty-icon">
@@ -286,8 +412,10 @@ export function TaskList(props: {
           <p>{emptyMessage(props.view.title)}</p>
         </div>
       ) : null}
-      {props.view.groups.map((group) => {
-        const actions = props.groupActions?.(group);
+      {displayedGroups.map((group, groupIndex) => {
+        const liveGroup = liveGroupById.get(group.id);
+        const actions =
+          liveGroup === undefined ? undefined : props.groupActions?.(liveGroup);
         const showTitle =
           group.title !== props.view.title &&
           (!allEmpty || actions !== undefined);
@@ -305,24 +433,27 @@ export function TaskList(props: {
                 {actions}
               </div>
             ) : null}
-            {group.tasks.length === 0 ? null : (
+            {group.items.length === 0 ? null : (
               <ul className="tasks">
-                {group.tasks.map((task) => (
+                {group.items.map((item, itemIndex) => (
                   <TaskRow
-                    key={task.id}
-                    task={task}
-                    project={projectById.get(task.project_id)}
-                    labels={task.label_ids.flatMap(
+                    key={item.task.id}
+                    task={item.task}
+                    project={projectById.get(item.task.project_id)}
+                    labels={item.task.label_ids.flatMap(
                       (id) => labelById.get(id) ?? [],
                     )}
-                    childrenCount={childCounts.get(task.id) ?? 0}
+                    childrenCount={childCounts.get(item.task.id) ?? 0}
                     viewTitle={props.view.title}
-                    selected={props.selectedId === task.id}
+                    selected={props.selectedId === item.task.id}
                     canWrite={props.canWrite ?? true}
                     timeZone={props.timeZone}
                     today={props.today}
-                    taskHref={props.taskHref?.(task)}
-                    onToggle={props.onToggle}
+                    taskHref={props.taskHref?.(item.task)}
+                    completingPhase={item.completingPhase}
+                    onToggle={() => {
+                      handleToggle(item.task, groupIndex, itemIndex);
+                    }}
                     onOpen={props.onOpen}
                   />
                 ))}

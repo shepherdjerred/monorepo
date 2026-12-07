@@ -5,6 +5,7 @@ import TaskNotesKit
 public struct FacetRootView: View {
     @State private var store: FacetStore
     @State private var presentedModal: FacetPresentedEntityModal?
+    @State private var sceneID = UUID()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let afterStart: (@MainActor () async -> Void)?
@@ -15,6 +16,14 @@ public struct FacetRootView: View {
     ) {
         self.store = store
         self.afterStart = afterStart
+    }
+
+    private var toastAnimation: Animation {
+        let milliseconds =
+            store.undoToastMessage != nil
+            ? FacetNativeStyle.tokens.motion.milliseconds.toastEnter
+            : FacetNativeStyle.tokens.motion.milliseconds.toastExit
+        return .easeOut(duration: milliseconds / 1_000)
     }
 
     public var body: some View {
@@ -40,15 +49,17 @@ public struct FacetRootView: View {
                     #endif
             }
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: store.undoToastMessage)
+        .animation(toastAnimation, value: store.undoToastMessage)
         .task {
             await store.start()
+            store.feedback.setSceneActive(scenePhase == .active, sceneID: sceneID)
             if !store.isIsolatedLaunch {
                 store.setSceneActive(scenePhase == .active)
             }
             await afterStart?()
         }
         .onChange(of: scenePhase) {
+            store.feedback.setSceneActive(scenePhase == .active, sceneID: sceneID)
             guard !store.isIsolatedLaunch else { return }
             store.setSceneActive(scenePhase == .active)
             guard scenePhase == .active else { return }
@@ -56,6 +67,9 @@ public struct FacetRootView: View {
             if store.hasConfiguredToken {
                 _Concurrency.Task { await store.syncNow() }
             }
+        }
+        .onDisappear {
+            store.feedback.setSceneActive(false, sceneID: sceneID)
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             if !store.isIsolatedLaunch { store.calendar = ViewerCalendar() }
@@ -92,16 +106,27 @@ public struct FacetRootView: View {
 internal struct FacetUndoNotice: View {
     let store: FacetStore
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+
     var body: some View {
-        if let message = store.undoToastMessage {
-            let receipt = store.toastReceiptID
-            FacetUndoToastView(
-                message: message,
-                canUndo: receipt != nil && receipt == store.localStore.latestUndoEntry?.id,
-                onUndo: { store.undoAction(for: receipt) },
-                onDismiss: { store.dismissUndoToast() }
-            )
-            .transition(.opacity)
+        Group {
+            if let message = store.undoToastMessage {
+                let receipt = store.toastReceiptID
+                FacetUndoToastView(
+                    message: message,
+                    canUndo: receipt != nil && receipt == store.localStore.latestUndoEntry?.id,
+                    onUndo: { store.undoAction(for: receipt) },
+                    onDismiss: { store.dismissUndoToast() }
+                )
+                .onHover { store.setUndoToastHovered($0) }
+                .transition(
+                    FacetSlideFadeTransition(edge: .bottom, reducedMotion: reduceMotion)
+                )
+            }
+        }
+        .onChange(of: voiceOverEnabled, initial: true) {
+            store.setUndoToastVoiceOverRunning(voiceOverEnabled)
         }
     }
 }

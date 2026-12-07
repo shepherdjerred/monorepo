@@ -46,13 +46,14 @@ const APP_ADAPTER_FILES = new Set([
 ]);
 
 export function componentForSource(relative: string): string | undefined {
-  // Build manifests are tracked source but coverage can never instrument them.
+  // Build manifests and generated protocol token files are excluded from instrumentation.
   const normalized = relative.replaceAll("\\", "/");
   if (
     normalized.endsWith("/packages.lock.json") ||
     normalized.endsWith(".csproj") ||
     normalized.endsWith(".props") ||
-    normalized.endsWith(".targets")
+    normalized.endsWith(".targets") ||
+    normalized.includes("/src/TaskNotes.Windows.Host/Generated/")
   ) {
     return undefined;
   }

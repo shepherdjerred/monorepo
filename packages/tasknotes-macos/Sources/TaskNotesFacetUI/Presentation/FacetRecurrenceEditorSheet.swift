@@ -122,7 +122,7 @@ internal struct FacetRecurrenceEditorSheet: View {
                                         }
                                     }
                                     .buttonStyle(.bordered)
-                                    .tint(active ? .accentColor : .secondary)
+                                    .tint(active ? FacetNativeStyle.brand : .secondary)
                                 }
                             }
                         }
@@ -187,6 +187,7 @@ internal struct FacetRecurrenceEditorSheet: View {
         #if os(macOS)
             .frame(minWidth: 420, minHeight: 380)
         #endif
+        .tint(FacetNativeStyle.brand)
         .accessibilityIdentifier(AccessibilityIdentifier.Inspector.recurrenceSheet)
     }
 
