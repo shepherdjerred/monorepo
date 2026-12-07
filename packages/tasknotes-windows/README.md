@@ -2,7 +2,7 @@
 
 Facet is the native Windows 11 x64 client for the Facet task management service.
 WinUI 3 renders the application; a portable C# host (`TaskNotes.Windows.Host`)
-persists tasks, projects, sections, labels, reminders, saved views, sync cursor
+persists tasks, projects, sections, labels, saved views, sync cursor
 state, and the optimistic `QueuedCommand` outbox in a local SQLite database
 (`Microsoft.Data.Sqlite`) and synchronizes with `tasknotes-server` over
 `POST /api/v1/sync` using generated `TaskNotes.Protocol` DTOs
@@ -44,15 +44,14 @@ establish those runtime behaviors.
 Settings configures the Facet server URL (defaulting to
 `https://tasknotes.tailnet-1a49.ts.net`), stores the bearer API token in Windows
 Credential Locker (`PasswordVault` resource `red.sjer.Facet`), surfaces parked
-server-rejected outbox mutations for Retry or Discard, and provides independent
-background sync and Windows reminder preferences. When installed via MSIX, the
-packaged app registers background maintenance tasks and schedules OS toast
-reminders within a 30-day window. When launched directly as the standalone
+server-rejected outbox mutations for Retry or Discard, and provides
+background sync preferences. When installed via MSIX, the
+packaged app registers background maintenance tasks. When launched directly as the standalone
 unpackaged `TaskNotes.Windows.App.exe` (`WindowsPackageType=None`),
 `PackageIdentity.IsPackaged` routes local state and settings to
 `%LOCALAPPDATA%\Facet`, plays bundled WAV cues via `file://` URIs, continues
 using Windows Credential Locker for token storage, and gracefully skips
-MSIX-only background task and toast registration APIs.
+MSIX-only background task registration APIs.
 
 First-party application code uses GPL-3.0-only. The Windows package includes the
 exact repository license under `Licenses/GPL-3.0.txt`; third-party NuGet
@@ -174,7 +173,7 @@ They consume immutable `ITaskNotesStore` snapshots and portable contracts; only
 
 - **`FacetSqliteCache`**: Transactional `Microsoft.Data.Sqlite` persistence
   (`facet-sync.sqlite3`) storing `tasks`, `projects`, `sections`, `labels`,
-  `reminders`, `filters` (saved views), `sync_meta` (`sync_token`), and the
+  `filters` (saved views), `sync_meta` (`sync_token`), and the
   `outbox` (`QueuedCommand` JSON plus parked error items).
 - **`FacetApiClient`**: Typed `HttpClient` wrapper sending `Bearer` token
   authenticated `SyncRequest` payloads to `/api/v1/sync` using

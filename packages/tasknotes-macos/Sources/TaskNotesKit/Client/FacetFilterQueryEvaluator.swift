@@ -1,14 +1,75 @@
 import Foundation
 
+/// Successful evaluation of a Todoist-style filter query.
+public struct FacetFilterEvaluation: Sendable, Equatable {
+    public let tasks: [Task]
+    public let includesCompleted: Bool
+
+    public init(tasks: [Task], includesCompleted: Bool) {
+        self.tasks = tasks
+        self.includesCompleted = includesCompleted
+    }
+}
+
 /// Evaluates Todoist-style filter query strings (`Protocol.Filter.query`) against local tasks.
 public enum FacetFilterQueryEvaluator {
     public static func validationError(for query: String) -> String? {
-        var parser = FacetFilterParser(query)
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        var parser = FacetFilterParser(trimmed)
         do {
             _ = try parser.parse()
             return nil
         } catch {
             return error.message
+        }
+    }
+
+    public static func evaluate(
+        _ tasks: [Task],
+        query: String,
+        projects: [Project],
+        sections: [Section],
+        labels: [Label],
+        calendar: ViewerCalendar = ViewerCalendar()
+    ) -> Result<FacetFilterEvaluation, FacetFilterError> {
+        let inactive = inactiveProjectIDs(from: projects)
+        let eligibleTasks = tasks.filter {
+            !$0.is_deleted && $0.parent_id == nil && !inactive.contains($0.project_id)
+        }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return .success(
+                FacetFilterEvaluation(
+                    tasks: eligibleTasks.filter { !$0.completed },
+                    includesCompleted: false
+                )
+            )
+        }
+        let activeProjects = projects.filter { !inactive.contains($0.id) }
+        let activeSections = sections.filter {
+            !$0.is_deleted && !$0.is_archived && !inactive.contains($0.project_id)
+        }
+        let activeLabels = labels.filter { !$0.is_deleted }
+        let context = Context(
+            projectsByID: Dictionary(uniqueKeysWithValues: activeProjects.map { ($0.id, $0) }),
+            sectionsByID: Dictionary(uniqueKeysWithValues: activeSections.map { ($0.id, $0) }),
+            labelsByID: Dictionary(uniqueKeysWithValues: activeLabels.map { ($0.id, $0) }),
+            calendar: calendar
+        )
+        var parser = FacetFilterParser(trimmed)
+        do {
+            let expression = try parser.parse()
+            let includesCompleted = expression.includesCompleted
+            let matched = eligibleTasks.filter { task in
+                (includesCompleted || !task.completed)
+                    && expression.evaluate { matchesAtom(task: task, atom: $0, context: context) }
+            }
+            return .success(
+                FacetFilterEvaluation(tasks: matched, includesCompleted: includesCompleted)
+            )
+        } catch {
+            return .failure(error)
         }
     }
 
@@ -20,27 +81,31 @@ public enum FacetFilterQueryEvaluator {
         labels: [Label],
         calendar: ViewerCalendar = ViewerCalendar()
     ) -> [Task] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            return tasks.filter { !$0.is_deleted && !$0.completed }
-        }
-        let context = Context(
-            projectsByID: Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0) }),
-            sectionsByID: Dictionary(uniqueKeysWithValues: sections.map { ($0.id, $0) }),
-            labelsByID: Dictionary(uniqueKeysWithValues: labels.map { ($0.id, $0) }),
+        switch evaluate(
+            tasks,
+            query: query,
+            projects: projects,
+            sections: sections,
+            labels: labels,
             calendar: calendar
-        )
-        var parser = FacetFilterParser(trimmed)
-        do {
-            let expression = try parser.parse()
-            let includesCompleted = expression.includesCompleted
-            return tasks.filter { task in
-                !task.is_deleted && (includesCompleted || !task.completed)
-                    && expression.evaluate { matchesAtom(task: task, atom: $0, context: context) }
-            }
-        } catch {
-            return []
+        ) {
+        case .success(let evaluation):
+            evaluation.tasks
+        case .failure:
+            []
         }
+    }
+
+    private static func inactiveProjectIDs(from projects: [Project]) -> Set<String> {
+        var inactive = Set(projects.filter { $0.is_archived || $0.is_deleted }.map(\.id))
+        let children = Dictionary(grouping: projects, by: \.parent_id)
+        var pending = Array(inactive)
+        while let currentID = pending.popLast() {
+            for child in children[currentID, default: []] where inactive.insert(child.id).inserted {
+                pending.append(child.id)
+            }
+        }
+        return inactive
     }
 
     private struct Context {

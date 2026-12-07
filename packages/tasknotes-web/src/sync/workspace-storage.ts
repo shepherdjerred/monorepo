@@ -83,51 +83,74 @@ export type WorkspaceStorage = {
   ) => Promise<void>;
 };
 
-const WorkspaceDataSchema = WorkspaceResourcesSchema.extend({
-  syncToken: z.string().optional(),
-  voiceNotes: z.array(VoiceNoteSchema).optional(),
+const RETIRED_COMMANDS = new Set([
+  "ReminderAdd",
+  "ReminderUpdate",
+  "ReminderDelete",
+]);
+
+const RawOutboxEntrySchema = z.object({
+  queued: z.object({
+    uuid: z.string(),
+    temp_id: z.exactOptional(z.string()),
+    command: z.object({
+      type: z.string(),
+      args: z.record(z.string(), z.unknown()),
+    }),
+  }),
+  createdAt: z.string(),
+  rejection: z.exactOptional(z.string()),
 });
+
+const OutboxEntrySchema = z.custom<OutboxEntry>(
+  (value) => RawOutboxEntrySchema.safeParse(value).success,
+);
+
+const WorkspaceDataSchema = WorkspaceResourcesSchema.extend({
+  syncToken: z.exactOptional(z.string()),
+  voiceNotes: z.exactOptional(z.array(VoiceNoteSchema)),
+});
+
 const WorkspaceRecordShape = z.object({
   version: z.literal(1),
   base: WorkspaceDataSchema,
   data: WorkspaceDataSchema,
-  outbox: z.array(
-    z.object({
-      queued: z.object({
-        uuid: z.string(),
-        temp_id: z.string().optional(),
-        command: z.object({
-          type: z.string(),
-          args: z.record(z.string(), z.unknown()),
-        }),
-      }),
-      createdAt: z.string(),
-      rejection: z.string().optional(),
-    }),
-  ),
+  outbox: z.array(RawOutboxEntrySchema),
   tempIdMapping: z.record(z.string(), z.string()),
   lastSyncedAt: z.string().nullable(),
   drafts: z.record(z.string(), z.unknown()),
 });
-const WorkspaceRecordSchema = z.custom<WorkspaceRecord>(
-  (value) => WorkspaceRecordShape.safeParse(value).success,
-);
 
-function normalizeWorkspaceData(data: WorkspaceData): WorkspaceData {
-  return Array.isArray(data.voiceNotes) ? data : { ...data, voiceNotes: [] };
+function normalizeWorkspaceData(
+  data: z.output<typeof WorkspaceDataSchema>,
+): WorkspaceData {
+  const { voiceNotes, ...rest } = data;
+  return { ...rest, voiceNotes: voiceNotes ?? [] };
 }
 
-export function storedRecord(value: unknown): WorkspaceRecord | undefined {
+export function parseStoredWorkspaceRecord(
+  value: unknown,
+): WorkspaceRecord | undefined {
   if (value === undefined) return undefined;
-  const parsed = WorkspaceRecordSchema.safeParse(value);
+  const parsed = WorkspaceRecordShape.safeParse(value);
   if (!parsed.success)
     throw new Error(
       "Facet could not read its saved workspace on this browser.",
     );
+  const outbox: OutboxEntry[] = [];
+  for (const entry of parsed.data.outbox) {
+    if (RETIRED_COMMANDS.has(entry.queued.command.type)) continue;
+    const validated = OutboxEntrySchema.safeParse(entry);
+    if (validated.success) outbox.push(validated.data);
+  }
   return {
-    ...parsed.data,
+    version: parsed.data.version,
     base: normalizeWorkspaceData(parsed.data.base),
     data: normalizeWorkspaceData(parsed.data.data),
+    outbox,
+    tempIdMapping: parsed.data.tempIdMapping,
+    lastSyncedAt: parsed.data.lastSyncedAt,
+    drafts: parsed.data.drafts,
   };
 }
 
@@ -170,7 +193,7 @@ export class IndexedWorkspaceStorage implements WorkspaceStorage {
       });
       request.addEventListener("success", () => {
         try {
-          resolve(storedRecord(request.result));
+          resolve(parseStoredWorkspaceRecord(request.result));
         } catch (error) {
           reject(
             error instanceof Error
@@ -207,7 +230,7 @@ export class IndexedWorkspaceStorage implements WorkspaceStorage {
         const request = store.get(key);
         request.addEventListener("success", () => {
           try {
-            const record = storedRecord(request.result);
+            const record = parseStoredWorkspaceRecord(request.result);
             if (record !== undefined) records.set(key, record);
             remaining -= 1;
             if (remaining > 0) return;

@@ -21,7 +21,7 @@ extension FacetStore {
                     id: "board.\(projectId).\(priority.rawValue)",
                     title: FacetNativeStyle.priorityFullTitle(priority),
                     target: .priority(priority),
-                    tasks: priorities[priority.rawValue, default: []])
+                    tasks: priorities["project.\(projectId).\(priority.rawValue)", default: []])
             }
         }
         var columns: [FacetBoardColumn] = []

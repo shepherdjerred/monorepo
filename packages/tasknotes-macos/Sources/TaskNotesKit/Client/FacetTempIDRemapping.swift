@@ -167,8 +167,7 @@ extension SyncCommand {
                 TaskReorderArgs(id: mapping[args.id] ?? args.id, child_order: args.child_order)
             )
         case .projectAdd, .projectUpdate, .projectDelete, .sectionAdd, .sectionUpdate,
-            .sectionDelete, .labelAdd, .labelUpdate, .labelDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete,
+            .sectionDelete, .labelAdd, .labelUpdate, .labelDelete,
             .filterAdd, .filterUpdate, .filterDelete, .voiceNoteUpdate, .voiceNoteDelete:
             return nil
         }
@@ -221,7 +220,7 @@ extension SyncCommand {
             return .sectionDelete(SectionDeleteArgs(id: mapping[args.id] ?? args.id))
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove,
-            .labelAdd, .labelUpdate, .labelDelete, .reminderAdd, .reminderUpdate, .reminderDelete,
+            .labelAdd, .labelUpdate, .labelDelete,
             .filterAdd, .filterUpdate, .filterDelete, .voiceNoteUpdate, .voiceNoteDelete:
             return nil
         }
@@ -264,8 +263,7 @@ extension SyncCommand {
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove,
             .projectAdd, .projectUpdate, .projectDelete, .sectionAdd, .sectionUpdate,
-            .sectionDelete, .labelAdd, .labelUpdate, .labelDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete:
+            .sectionDelete, .labelAdd, .labelUpdate, .labelDelete:
             return self
         }
     }
@@ -289,8 +287,8 @@ extension SyncCommand {
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove,
             .projectAdd, .projectUpdate, .projectDelete, .sectionAdd, .sectionUpdate,
-            .sectionDelete, .filterAdd, .filterUpdate, .filterDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete, .voiceNoteUpdate, .voiceNoteDelete:
+            .sectionDelete, .filterAdd, .filterUpdate, .filterDelete, .voiceNoteUpdate,
+            .voiceNoteDelete:
             return nil
         }
     }

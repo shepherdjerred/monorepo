@@ -98,6 +98,7 @@ public static class TaskNotesExceptionPolicy
         return exception switch
         {
             FacetValidationException validation => validation.Message,
+            FacetFilterParseException filterError => filterError.Message,
             FacetAuthenticationException auth => auth.Message,
             FacetNetworkException network => network.Message,
             FacetApiException api => $"{api.Message} (HTTP {api.StatusCode})",

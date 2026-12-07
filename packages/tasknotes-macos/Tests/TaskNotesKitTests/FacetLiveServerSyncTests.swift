@@ -38,37 +38,13 @@ struct FacetLiveServerSyncTests {
         #expect(storeA.lastError == nil)
 
         let serverTaskId = try Self.verifyMappedEntities(in: storeA, local: localIDs)
-        let reminder = try await Self.createReminderFromOlderClient(
-            client: client, taskID: serverTaskId)
         try await Self.verifySecondClientDeltaAndClearing(
             scratch: scratch,
             storeA: storeA,
             client: client,
             serverTaskId: serverTaskId
         )
-        let legacyBaseline = try await client.sync(
-            request: SyncRequest(sync_token: nil, resource_types: ["reminders"], commands: [])
-        )
-        #expect(legacyBaseline.reminders == [reminder])
         await dbA.close()
-    }
-
-    private static func createReminderFromOlderClient(
-        client: FacetAPIClient, taskID: String
-    ) async throws -> Reminder {
-        let add = QueuedCommand(
-            uuid: UUID().uuidString, temp_id: "tmp-reminder",
-            command: .reminderAdd(
-                ReminderAddArgs(
-                    task_id: taskID, reminder_type: "relative", minute_offset: 15, due_datetime: nil
-                )
-            )
-        )
-        let response = try await client.sync(
-            request: SyncRequest(sync_token: nil, resource_types: ["reminders"], commands: [add])
-        )
-        #expect(response.sync_status[add.uuid] == "ok")
-        return try #require(response.reminders.first)
     }
 
     @MainActor

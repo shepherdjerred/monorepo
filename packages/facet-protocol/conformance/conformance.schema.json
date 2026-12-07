@@ -1,0 +1,565 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://facet.sjer.red/schemas/conformance.schema.json",
+  "title": "Facet cross-platform conformance vectors",
+  "description": "Strict schema validating capture, filter, recurrence, and view conformance vector files.",
+  "oneOf": [
+    { "$ref": "#/$defs/captureVectors" },
+    { "$ref": "#/$defs/filterVectors" },
+    { "$ref": "#/$defs/recurrenceVectors" },
+    { "$ref": "#/$defs/viewVectors" }
+  ],
+  "$defs": {
+    "civilDay": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "isoDateTime": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["P1", "P2", "P3", "P4"]
+    },
+    "recurrenceBasis": {
+      "type": "string",
+      "enum": ["Scheduled", "Completion"]
+    },
+    "literalSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "text"],
+      "properties": {
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 1 },
+        "text": { "type": "string", "minLength": 1 }
+      }
+    },
+    "fixtureProject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "color": { "type": "string" },
+        "parent_id": { "type": ["string", "null"] },
+        "child_order": { "type": "number" },
+        "is_inbox": { "type": "boolean" },
+        "is_favorite": { "type": "boolean" },
+        "is_archived": { "type": "boolean" },
+        "is_deleted": { "type": "boolean" }
+      }
+    },
+    "fixtureSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "project_id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "project_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "section_order": { "type": "number" },
+        "is_archived": { "type": "boolean" },
+        "is_deleted": { "type": "boolean" }
+      }
+    },
+    "fixtureLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "color": { "type": "string" },
+        "item_order": { "type": "number" },
+        "is_favorite": { "type": "boolean" },
+        "is_deleted": { "type": "boolean" }
+      }
+    },
+    "fixtureFilter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "query"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "query": { "type": "string" },
+        "color": { "type": "string" },
+        "item_order": { "type": "number" },
+        "is_favorite": { "type": "boolean" },
+        "is_deleted": { "type": "boolean" }
+      }
+    },
+    "fixtureTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "project_id", "title", "priority"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "project_id": { "type": "string", "minLength": 1 },
+        "section_id": { "type": ["string", "null"] },
+        "parent_id": { "type": ["string", "null"] },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "priority": { "$ref": "#/$defs/priority" },
+        "child_order": { "type": "number" },
+        "due_date": { "type": ["string", "null"] },
+        "due_datetime": { "type": ["string", "null"] },
+        "due_timezone": { "type": ["string", "null"] },
+        "due_string": { "type": ["string", "null"] },
+        "deadline": { "type": ["string", "null"] },
+        "is_recurring": { "type": "boolean" },
+        "recurrence_rule": { "type": ["string", "null"] },
+        "recurrence_basis": {
+          "oneOf": [{ "$ref": "#/$defs/recurrenceBasis" }, { "type": "null" }]
+        },
+        "label_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "completed": { "type": "boolean" },
+        "completed_at": { "type": ["string", "null"] },
+        "is_deleted": { "type": "boolean" },
+        "created_at": { "$ref": "#/$defs/isoDateTime" },
+        "updated_at": { "$ref": "#/$defs/isoDateTime" }
+      }
+    },
+    "captureVectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "context", "fixtures", "vectors"],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "kind": { "type": "string", "const": "capture" },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["today", "timeZone", "defaultProjectId"],
+          "properties": {
+            "today": { "$ref": "#/$defs/civilDay" },
+            "timeZone": { "type": "string", "minLength": 1 },
+            "defaultProjectId": { "type": "string", "minLength": 1 }
+          }
+        },
+        "fixtures": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["projects", "sections", "labels"],
+          "properties": {
+            "projects": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureProject" }
+            },
+            "sections": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureSection" }
+            },
+            "labels": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureLabel" }
+            }
+          }
+        },
+        "vectors": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description", "input", "expected"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 },
+              "input": { "type": "string", "minLength": 1 },
+              "literal_spans": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/literalSpan" }
+              },
+              "expected": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "project_id",
+                  "section_id",
+                  "priority",
+                  "due_date",
+                  "due_datetime",
+                  "due_timezone",
+                  "due_string",
+                  "deadline",
+                  "recurrence_rule",
+                  "recurrence_basis",
+                  "label_ids",
+                  "new_labels",
+                  "unresolved_project"
+                ],
+                "properties": {
+                  "title": { "type": "string" },
+                  "project_id": { "type": "string", "minLength": 1 },
+                  "section_id": { "type": ["string", "null"] },
+                  "priority": { "$ref": "#/$defs/priority" },
+                  "due_date": {
+                    "oneOf": [
+                      { "$ref": "#/$defs/civilDay" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "due_datetime": {
+                    "oneOf": [
+                      { "$ref": "#/$defs/isoDateTime" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "due_timezone": { "type": ["string", "null"] },
+                  "due_string": { "type": ["string", "null"] },
+                  "deadline": {
+                    "oneOf": [
+                      { "$ref": "#/$defs/civilDay" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "recurrence_rule": { "type": ["string", "null"] },
+                  "recurrence_basis": {
+                    "oneOf": [
+                      { "$ref": "#/$defs/recurrenceBasis" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "label_ids": {
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1 }
+                  },
+                  "new_labels": {
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1 }
+                  },
+                  "unresolved_project": { "type": ["string", "null"] }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "filterVectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "context", "fixtures", "vectors"],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "kind": { "type": "string", "const": "filters" },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["today", "timeZone"],
+          "properties": {
+            "today": { "$ref": "#/$defs/civilDay" },
+            "timeZone": { "type": "string", "minLength": 1 }
+          }
+        },
+        "fixtures": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["projects", "sections", "labels", "tasks"],
+          "properties": {
+            "projects": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureProject" }
+            },
+            "sections": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureSection" }
+            },
+            "labels": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureLabel" }
+            },
+            "tasks": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureTask" }
+            }
+          }
+        },
+        "vectors": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description", "query", "expected"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 },
+              "query": { "type": "string" },
+              "expected": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["status", "task_ids", "includes_completed"],
+                    "properties": {
+                      "status": { "type": "string", "const": "ok" },
+                      "task_ids": {
+                        "type": "array",
+                        "items": { "type": "string", "minLength": 1 }
+                      },
+                      "includes_completed": { "type": "boolean" }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["status", "error_kind"],
+                    "properties": {
+                      "status": { "type": "string", "const": "error" },
+                      "error_kind": { "type": "string", "minLength": 1 }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "recurrenceVectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "effective_civil_day",
+        "next_occurrence"
+      ],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "kind": { "type": "string", "const": "recurrence" },
+        "effective_civil_day": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description", "input", "expected"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 },
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["due_date", "due_datetime", "viewerTimeZone"],
+                "properties": {
+                  "due_date": { "type": ["string", "null"] },
+                  "due_datetime": { "type": ["string", "null"] },
+                  "due_timezone": { "type": ["string", "null"] },
+                  "viewerTimeZone": { "type": "string", "minLength": 1 }
+                }
+              },
+              "expected": {
+                "oneOf": [{ "$ref": "#/$defs/civilDay" }, { "type": "null" }]
+              }
+            }
+          }
+        },
+        "next_occurrence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description", "input", "expected"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 },
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["rule"],
+                "properties": {
+                  "rule": { "type": "string", "minLength": 1 },
+                  "due_date": { "type": ["string", "null"] },
+                  "due_datetime": { "type": ["string", "null"] },
+                  "due_timezone": { "type": ["string", "null"] },
+                  "basis": {
+                    "oneOf": [
+                      { "$ref": "#/$defs/recurrenceBasis" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "completed_at": {
+                    "oneOf": [
+                      { "$ref": "#/$defs/isoDateTime" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "reference_date": {
+                    "oneOf": [
+                      { "$ref": "#/$defs/isoDateTime" },
+                      { "type": "null" }
+                    ]
+                  }
+                }
+              },
+              "expected": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["ended"],
+                    "properties": {
+                      "ended": { "type": "boolean", "const": true }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["ended", "next_date", "updated_rule"],
+                    "properties": {
+                      "ended": { "type": "boolean", "const": false },
+                      "next_date": { "$ref": "#/$defs/isoDateTime" },
+                      "updated_rule": { "type": "string", "minLength": 1 },
+                      "expected_due_date": {
+                        "oneOf": [
+                          { "$ref": "#/$defs/civilDay" },
+                          { "type": "null" }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "viewGroupExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "overdue", "task_ids"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "overdue": { "type": "boolean" },
+        "civil_date": {
+          "oneOf": [{ "$ref": "#/$defs/civilDay" }, { "type": "null" }]
+        },
+        "section_id": { "type": ["string", "null"] },
+        "task_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "viewVectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "context", "fixtures", "views"],
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "kind": { "type": "string", "const": "views" },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["today", "timeZone"],
+          "properties": {
+            "today": { "$ref": "#/$defs/civilDay" },
+            "timeZone": { "type": "string", "minLength": 1 }
+          }
+        },
+        "fixtures": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["projects", "sections", "labels", "filters", "tasks"],
+          "properties": {
+            "projects": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureProject" }
+            },
+            "sections": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureSection" }
+            },
+            "labels": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureLabel" }
+            },
+            "filters": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureFilter" }
+            },
+            "tasks": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/fixtureTask" }
+            }
+          }
+        },
+        "views": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "description", "request", "expected"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 },
+              "request": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["view"],
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "enum": [
+                      "today",
+                      "inbox",
+                      "upcoming",
+                      "project",
+                      "label",
+                      "filter",
+                      "completed",
+                      "board"
+                    ]
+                  },
+                  "offset": { "type": "integer", "minimum": 0 },
+                  "project_id": { "type": "string", "minLength": 1 },
+                  "label_id": { "type": "string", "minLength": 1 },
+                  "filter_id": { "type": "string", "minLength": 1 },
+                  "board_scope": {
+                    "type": "string",
+                    "enum": ["project_section", "global_priority"]
+                  },
+                  "grouping": {
+                    "type": "string",
+                    "enum": ["section", "priority"]
+                  },
+                  "sort": {
+                    "type": "string",
+                    "enum": ["manual", "priority", "title"]
+                  }
+                }
+              },
+              "expected": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["groups"],
+                "properties": {
+                  "total_groups": { "type": "integer", "minimum": 1 },
+                  "non_empty_only": { "type": "boolean" },
+                  "groups": {
+                    "type": "array",
+                    "items": { "$ref": "#/$defs/viewGroupExpectation" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

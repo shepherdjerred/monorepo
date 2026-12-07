@@ -49,8 +49,6 @@ namespace TaskNotes.Windows.App.Views
 
         internal event RoutedEventHandler? SaveRequested;
         internal event Action<bool>? TaskSoundsChanged;
-        internal event RoutedEventHandler? EnableRemindersRequested;
-        internal event RoutedEventHandler? DisableRemindersRequested;
         internal event RoutedEventHandler? EnableBackgroundSyncRequested;
         internal event RoutedEventHandler? DisableBackgroundSyncRequested;
         internal event RoutedEventHandler? ApplyHotkeyRequested;
@@ -86,8 +84,6 @@ namespace TaskNotes.Windows.App.Views
         }
 
         internal void SetBackgroundStatus(string status) => BackgroundSyncStatusText.Text = status;
-
-        internal void SetReminderStatus(string status) => ReminderStatusText.Text = status;
 
         internal string Hotkey
         {
@@ -142,12 +138,6 @@ namespace TaskNotes.Windows.App.Views
 
         private void DisableBackgroundSync_Click(object sender, RoutedEventArgs args) =>
             DisableBackgroundSyncRequested?.Invoke(sender, args);
-
-        private void EnableReminders_Click(object sender, RoutedEventArgs args) =>
-            EnableRemindersRequested?.Invoke(sender, args);
-
-        private void DisableReminders_Click(object sender, RoutedEventArgs args) =>
-            DisableRemindersRequested?.Invoke(sender, args);
 
         private void Save_Click(object sender, RoutedEventArgs eventArgs) =>
             SaveRequested?.Invoke(sender, eventArgs);

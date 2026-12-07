@@ -4,7 +4,11 @@ import {
   type TaskAddArgs,
 } from "@shepherdjerred/facet-protocol";
 import { useId, useRef, useState } from "react";
-import { parseCapture, type CaptureContext } from "./capture-parser.ts";
+import {
+  parseCapture,
+  type CaptureContext,
+  type LiteralSpan,
+} from "./capture-parser.ts";
 import { isCivilDay } from "./civil-day.ts";
 import { readPriority } from "./task-draft.ts";
 import { isoForWallTime, wallTimeForIso } from "./task-schedule.ts";
@@ -43,7 +47,7 @@ export function WorkspaceCapture(
   props: CaptureContext & { onCommand: CommandHandler; onClose: () => void },
 ) {
   const [raw, setRaw] = useState("");
-  const [literal, setLiteral] = useState<ReadonlySet<string>>(new Set());
+  const [literalSpans, setLiteralSpans] = useState<LiteralSpan[]>([]);
   const [description, setDescription] = useState("");
   const [project, setProject] = useState<string>();
   const [section, setSection] = useState<string>();
@@ -55,7 +59,7 @@ export function WorkspaceCapture(
   const field = useRef<HTMLInputElement>(null);
   const titleId = useId();
   const descriptionId = useId();
-  const capture = parseCapture(raw, props, literal);
+  const capture = parseCapture(raw, props, literalSpans);
   const projects = activeProjects(props.data.projects);
   const effectiveProject = project ?? capture.args.project_id;
   const effectiveSection =
@@ -108,7 +112,7 @@ export function WorkspaceCapture(
         return;
       }
       setRaw("");
-      setLiteral(new Set());
+      setLiteralSpans([]);
       setDescription("");
       setMessage(`Added ${args.title}`);
       field.current?.focus();
@@ -141,30 +145,32 @@ export function WorkspaceCapture(
           placeholder="Water the plants tomorrow at 9am…"
           required
           onChange={(event) => {
-            setRaw(event.target.value);
-            setLiteral(
-              new Set(
-                [...literal].filter((phrase) =>
-                  event.target.value.includes(phrase),
-                ),
+            const nextRaw = event.target.value;
+            setRaw(nextRaw);
+            setLiteralSpans((spans) =>
+              spans.filter(
+                (span) =>
+                  span.end <= nextRaw.length &&
+                  (span.text === undefined ||
+                    nextRaw.slice(span.start, span.end) === span.text),
               ),
             );
           }}
         />
       </div>
-      {capture.phrases.length === 0 ? null : (
+      {capture.spans.length === 0 ? null : (
         <div className="feature-chips" aria-label="Recognized phrases">
-          {[...new Set(capture.phrases)].map((phrase) => (
+          {capture.spans.map((span) => (
             <button
               type="button"
-              key={phrase}
+              key={`${span.start.toString()}-${span.end.toString()}`}
               className="feature-chip"
-              aria-label={`Keep ${phrase} in task name`}
+              aria-label={`Keep ${span.text} in task name`}
               onClick={() => {
-                setLiteral((values) => new Set([...values, phrase]));
+                setLiteralSpans((values) => [...values, span]);
               }}
             >
-              {phrase} <span aria-hidden="true">×</span>
+              {span.text} <span aria-hidden="true">×</span>
             </button>
           ))}
         </div>

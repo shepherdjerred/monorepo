@@ -1,0 +1,457 @@
+{
+  "schemaVersion": 1,
+  "kind": "recurrence",
+  "effective_civil_day": [
+    {
+      "id": "datetime_in_viewer_tz_same_day",
+      "description": "2026-12-06T02:00:00Z is 2026-12-05 18:00 PST in America/Los_Angeles",
+      "input": {
+        "due_date": "2026-12-05",
+        "due_datetime": "2026-12-06T02:00:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "viewerTimeZone": "America/Los_Angeles"
+      },
+      "expected": "2026-12-05"
+    },
+    {
+      "id": "datetime_wins_over_stale_due_date_in_utc",
+      "description": "due_datetime converted to viewerTimeZone (UTC) wins over conflicting due_date",
+      "input": {
+        "due_date": "2026-12-05",
+        "due_datetime": "2026-12-06T02:00:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "viewerTimeZone": "UTC"
+      },
+      "expected": "2026-12-06"
+    },
+    {
+      "id": "datetime_wins_in_viewer_tz_over_due_timezone",
+      "description": "viewerTimeZone (Asia/Tokyo) governs over both due_date and due_timezone",
+      "input": {
+        "due_date": "2026-12-05",
+        "due_datetime": "2026-12-06T02:00:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "viewerTimeZone": "Asia/Tokyo"
+      },
+      "expected": "2026-12-06"
+    },
+    {
+      "id": "datetime_crossing_midnight_backwards_into_overdue",
+      "description": "2026-12-05T07:30:00Z is 2026-12-04 23:30 PST even when due_date says 2026-12-05",
+      "input": {
+        "due_date": "2026-12-05",
+        "due_datetime": "2026-12-05T07:30:00.000Z",
+        "due_timezone": "UTC",
+        "viewerTimeZone": "America/Los_Angeles"
+      },
+      "expected": "2026-12-04"
+    },
+    {
+      "id": "due_date_only_without_datetime",
+      "description": "Untimed task falls back to due_date civil day regardless of viewer timezone",
+      "input": {
+        "due_date": "2026-12-05",
+        "due_datetime": null,
+        "due_timezone": "America/Los_Angeles",
+        "viewerTimeZone": "Pacific/Kiritimati"
+      },
+      "expected": "2026-12-05"
+    },
+    {
+      "id": "undated_task_returns_null",
+      "description": "Task without due_date or due_datetime returns null",
+      "input": {
+        "due_date": null,
+        "due_datetime": null,
+        "due_timezone": null,
+        "viewerTimeZone": "America/Los_Angeles"
+      },
+      "expected": null
+    }
+  ],
+  "next_occurrence": [
+    {
+      "id": "scheduled_basis_overdue_catchup",
+      "description": "Scheduled basis advances in 3-day cadence from Dec 1 -> Dec 4 (<= completed_at) -> Dec 7",
+      "input": {
+        "rule": "FREQ=DAILY;INTERVAL=3",
+        "due_date": "2026-12-01",
+        "due_timezone": "America/Los_Angeles",
+        "basis": "Scheduled",
+        "completed_at": "2026-12-05T18:00:00.000Z"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-07T00:00:00.000Z",
+        "updated_rule": "FREQ=DAILY;INTERVAL=3",
+        "expected_due_date": "2026-12-07"
+      }
+    },
+    {
+      "id": "completion_basis_overdue_from_completion_day",
+      "description": "Completion basis anchors from completed_at local civil day (Dec 5) + 3 days -> Dec 8",
+      "input": {
+        "rule": "FREQ=DAILY;INTERVAL=3",
+        "due_date": "2026-12-01",
+        "due_timezone": "America/Los_Angeles",
+        "basis": "Completion",
+        "completed_at": "2026-12-05T18:00:00.000Z"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-08T00:00:00.000Z",
+        "updated_rule": "FREQ=DAILY;INTERVAL=3",
+        "expected_due_date": "2026-12-08"
+      }
+    },
+    {
+      "id": "overdue_daily_catchup_past_completed_at",
+      "description": "Overdue daily task completed 4 days late skips missed days to day after completed_at",
+      "input": {
+        "rule": "FREQ=DAILY",
+        "due_date": "2026-12-01",
+        "due_timezone": "UTC",
+        "basis": "Scheduled",
+        "completed_at": "2026-12-05T18:00:00.000Z"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-06T00:00:00.000Z",
+        "updated_rule": "FREQ=DAILY",
+        "expected_due_date": "2026-12-06"
+      }
+    },
+    {
+      "id": "dst_spring_forward_preserves_wall_time",
+      "description": "US spring-forward 2026-03-08 America/Los_Angeles keeps 09:00 local time (17:00Z -> 16:00Z)",
+      "input": {
+        "rule": "FREQ=DAILY",
+        "due_date": "2026-03-07",
+        "due_datetime": "2026-03-07T17:00:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "basis": "Scheduled",
+        "completed_at": "2026-03-07T17:05:00.000Z"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-03-08T16:00:00.000Z",
+        "updated_rule": "FREQ=DAILY",
+        "expected_due_date": "2026-03-08"
+      }
+    },
+    {
+      "id": "dst_spring_forward_skipped_wall_time",
+      "description": "Skipped wall time 02:30 on 2026-03-08 America/Los_Angeles moves forward over the gap to 03:30 PDT (10:30Z)",
+      "input": {
+        "rule": "FREQ=DAILY",
+        "due_date": "2026-03-07",
+        "due_datetime": "2026-03-07T10:30:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "basis": "Scheduled",
+        "completed_at": "2026-03-07T10:35:00.000Z"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-03-08T10:30:00.000Z",
+        "updated_rule": "FREQ=DAILY",
+        "expected_due_date": "2026-03-08"
+      }
+    },
+    {
+      "id": "dst_fall_back_preserves_wall_time",
+      "description": "US fall-back 2026-11-01 America/Los_Angeles keeps 09:00 local time (16:00Z -> 17:00Z)",
+      "input": {
+        "rule": "FREQ=DAILY",
+        "due_date": "2026-10-31",
+        "due_datetime": "2026-10-31T16:00:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "basis": "Scheduled",
+        "completed_at": "2026-10-31T16:05:00.000Z"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-11-01T17:00:00.000Z",
+        "updated_rule": "FREQ=DAILY",
+        "expected_due_date": "2026-11-01"
+      }
+    },
+    {
+      "id": "dst_fall_back_ambiguous_prefers_earlier_instant",
+      "description": "Ambiguous wall time 01:30 on 2026-11-01 America/Los_Angeles picks earlier exact instant 01:30 PDT (08:30Z)",
+      "input": {
+        "rule": "FREQ=DAILY",
+        "due_date": "2026-10-31",
+        "due_datetime": "2026-10-31T08:30:00.000Z",
+        "due_timezone": "America/Los_Angeles",
+        "basis": "Scheduled",
+        "completed_at": "2026-10-31T08:35:00.000Z"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-11-01T08:30:00.000Z",
+        "updated_rule": "FREQ=DAILY",
+        "expected_due_date": "2026-11-01"
+      }
+    },
+    {
+      "id": "daily_byday_weekdays_skip_weekend",
+      "description": "DAILY+BYDAY=MO..FR advances Friday 2026-12-04 to Monday 2026-12-07",
+      "input": {
+        "rule": "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR",
+        "due_date": "2026-12-04"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-07T00:00:00.000Z",
+        "updated_rule": "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR",
+        "expected_due_date": "2026-12-07"
+      }
+    },
+    {
+      "id": "weekly_byday_interval2_same_week",
+      "description": "WEEKLY+INTERVAL=2+BYDAY=MO,WE,FR stays within current week Mon Dec 7 -> Wed Dec 9",
+      "input": {
+        "rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR",
+        "due_date": "2026-12-07"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-09T00:00:00.000Z",
+        "updated_rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR",
+        "expected_due_date": "2026-12-09"
+      }
+    },
+    {
+      "id": "weekly_byday_interval2_rollover",
+      "description": "WEEKLY+INTERVAL=2+BYDAY=MO,WE,FR rolls over from Fri Dec 11 by 2 weeks to Mon Dec 21",
+      "input": {
+        "rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR",
+        "due_date": "2026-12-11"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-21T00:00:00.000Z",
+        "updated_rule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR",
+        "expected_due_date": "2026-12-21"
+      }
+    },
+    {
+      "id": "monthly_bymonthday_multi_1_to_15",
+      "description": "MONTHLY BYMONTHDAY=1,15,-1 advances Feb 1 -> Feb 15",
+      "input": {
+        "rule": "FREQ=MONTHLY;BYMONTHDAY=1,15,-1",
+        "due_date": "2026-02-01"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-02-15T00:00:00.000Z",
+        "updated_rule": "FREQ=MONTHLY;BYMONTHDAY=1,15,-1",
+        "expected_due_date": "2026-02-15"
+      }
+    },
+    {
+      "id": "monthly_bymonthday_multi_15_to_last",
+      "description": "MONTHLY BYMONTHDAY=1,15,-1 advances Feb 15 -> Feb 28 (last day of non-leap Feb)",
+      "input": {
+        "rule": "FREQ=MONTHLY;BYMONTHDAY=1,15,-1",
+        "due_date": "2026-02-15"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-02-28T00:00:00.000Z",
+        "updated_rule": "FREQ=MONTHLY;BYMONTHDAY=1,15,-1",
+        "expected_due_date": "2026-02-28"
+      }
+    },
+    {
+      "id": "monthly_bymonthday_multi_last_to_next_1",
+      "description": "MONTHLY BYMONTHDAY=1,15,-1 rolls over from Feb 28 -> Mar 1",
+      "input": {
+        "rule": "FREQ=MONTHLY;BYMONTHDAY=1,15,-1",
+        "due_date": "2026-02-28"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-03-01T00:00:00.000Z",
+        "updated_rule": "FREQ=MONTHLY;BYMONTHDAY=1,15,-1",
+        "expected_due_date": "2026-03-01"
+      }
+    },
+    {
+      "id": "monthly_byday_ordinal_same_month",
+      "description": "MONTHLY BYDAY=2MO,-1FR advances 2nd Monday (Dec 14) -> last Friday (Dec 25)",
+      "input": {
+        "rule": "FREQ=MONTHLY;BYDAY=2MO,-1FR",
+        "due_date": "2026-12-14"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-25T00:00:00.000Z",
+        "updated_rule": "FREQ=MONTHLY;BYDAY=2MO,-1FR",
+        "expected_due_date": "2026-12-25"
+      }
+    },
+    {
+      "id": "monthly_byday_ordinal_rollover",
+      "description": "MONTHLY BYDAY=2MO,-1FR rolls from last Friday (Dec 25) -> next month's 2nd Monday (2027-01-11)",
+      "input": {
+        "rule": "FREQ=MONTHLY;BYDAY=2MO,-1FR",
+        "due_date": "2026-12-25"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2027-01-11T00:00:00.000Z",
+        "updated_rule": "FREQ=MONTHLY;BYDAY=2MO,-1FR",
+        "expected_due_date": "2027-01-11"
+      }
+    },
+    {
+      "id": "monthly_jan31_clamps_nonleap_feb",
+      "description": "FREQ=MONTHLY from 2026-01-31 clamps to 2026-02-28",
+      "input": {
+        "rule": "FREQ=MONTHLY",
+        "due_date": "2026-01-31"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-02-28T00:00:00.000Z",
+        "updated_rule": "FREQ=MONTHLY",
+        "expected_due_date": "2026-02-28"
+      }
+    },
+    {
+      "id": "monthly_jan31_clamps_leap_feb",
+      "description": "FREQ=MONTHLY from 2028-01-31 clamps to 2028-02-29",
+      "input": {
+        "rule": "FREQ=MONTHLY",
+        "due_date": "2028-01-31"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2028-02-29T00:00:00.000Z",
+        "updated_rule": "FREQ=MONTHLY",
+        "expected_due_date": "2028-02-29"
+      }
+    },
+    {
+      "id": "yearly_standard",
+      "description": "FREQ=YEARLY advances 2026-12-05 -> 2027-12-05",
+      "input": {
+        "rule": "FREQ=YEARLY",
+        "due_date": "2026-12-05"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2027-12-05T00:00:00.000Z",
+        "updated_rule": "FREQ=YEARLY",
+        "expected_due_date": "2027-12-05"
+      }
+    },
+    {
+      "id": "yearly_leap_day_clamps",
+      "description": "FREQ=YEARLY from 2028-02-29 clamps to 2029-02-28",
+      "input": {
+        "rule": "FREQ=YEARLY",
+        "due_date": "2028-02-29"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2029-02-28T00:00:00.000Z",
+        "updated_rule": "FREQ=YEARLY",
+        "expected_due_date": "2029-02-28"
+      }
+    },
+    {
+      "id": "until_date_only_inclusive",
+      "description": "Date-only UNTIL=20261206 includes occurrences on 2026-12-06",
+      "input": {
+        "rule": "FREQ=DAILY;UNTIL=20261206",
+        "due_date": "2026-12-05"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-06T00:00:00.000Z",
+        "updated_rule": "FREQ=DAILY;UNTIL=20261206",
+        "expected_due_date": "2026-12-06"
+      }
+    },
+    {
+      "id": "until_date_only_ended",
+      "description": "Date-only UNTIL=20261206 terminates once next occurrence is 2026-12-07",
+      "input": {
+        "rule": "FREQ=DAILY;UNTIL=20261206",
+        "due_date": "2026-12-06"
+      },
+      "expected": {
+        "ended": true
+      }
+    },
+    {
+      "id": "until_exact_timestamp_within",
+      "description": "Timestamp UNTIL=20261206T180000Z allows next occurrence at 17:00Z",
+      "input": {
+        "rule": "FREQ=DAILY;UNTIL=20261206T180000Z",
+        "due_date": "2026-12-05",
+        "due_datetime": "2026-12-05T17:00:00.000Z",
+        "due_timezone": "UTC"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-06T17:00:00.000Z",
+        "updated_rule": "FREQ=DAILY;UNTIL=20261206T180000Z",
+        "expected_due_date": "2026-12-06"
+      }
+    },
+    {
+      "id": "until_exact_timestamp_ended",
+      "description": "Timestamp UNTIL=20261206T160000Z terminates when next occurrence is 17:00Z",
+      "input": {
+        "rule": "FREQ=DAILY;UNTIL=20261206T160000Z",
+        "due_date": "2026-12-05",
+        "due_datetime": "2026-12-05T17:00:00.000Z",
+        "due_timezone": "UTC"
+      },
+      "expected": {
+        "ended": true
+      }
+    },
+    {
+      "id": "count_decrements_rule",
+      "description": "COUNT=3 advances and decrements rule to COUNT=2",
+      "input": {
+        "rule": "FREQ=DAILY;COUNT=3",
+        "due_date": "2026-12-05"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-06T00:00:00.000Z",
+        "updated_rule": "FREQ=DAILY;COUNT=2",
+        "expected_due_date": "2026-12-06"
+      }
+    },
+    {
+      "id": "count_one_terminates",
+      "description": "COUNT=1 marks recurrence ended so task completes permanently",
+      "input": {
+        "rule": "FREQ=DAILY;COUNT=1",
+        "due_date": "2026-12-05"
+      },
+      "expected": {
+        "ended": true
+      }
+    },
+    {
+      "id": "dtstart_value_date_anchor",
+      "description": "DTSTART;VALUE=DATE:20261201 anchors FREQ=WEEKLY when due_date and due_datetime are absent",
+      "input": {
+        "rule": "DTSTART;VALUE=DATE:20261201\nRRULE:FREQ=WEEKLY"
+      },
+      "expected": {
+        "ended": false,
+        "next_date": "2026-12-08T00:00:00.000Z",
+        "updated_rule": "DTSTART;VALUE=DATE:20261201\nRRULE:FREQ=WEEKLY",
+        "expected_due_date": "2026-12-08"
+      }
+    }
+  ]
+}

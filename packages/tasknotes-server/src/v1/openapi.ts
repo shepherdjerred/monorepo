@@ -422,14 +422,6 @@ function buildOpenApiPaths() {
       updateSchema: "UpdateLabelRequest",
     }),
     ...buildSecondaryEntityPaths({
-      basePath: "/api/v1/reminders",
-      label: "reminder",
-      entitySchema: "Reminder",
-      createSchema: "CreateReminderRequest",
-      updateSchema: "UpdateReminderRequest",
-      listParams: [queryParam("task_id", { type: "string" })],
-    }),
-    ...buildSecondaryEntityPaths({
       basePath: "/api/v1/filters",
       label: "filter",
       entitySchema: "Filter",

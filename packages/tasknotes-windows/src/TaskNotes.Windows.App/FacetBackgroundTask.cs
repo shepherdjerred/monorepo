@@ -8,7 +8,7 @@ using Windows.ApplicationModel.Background;
 
 namespace TaskNotes.Windows.App;
 
-/// <summary>Budgeted, packaged background sync and reminder reconciliation task.</summary>
+/// <summary>Budgeted, packaged background sync task.</summary>
 [ComVisible(true)]
 [ClassInterface(ClassInterfaceType.None)]
 [Guid("d5e32ce5-4205-4a47-8972-8aef763ce691")]
@@ -21,7 +21,7 @@ public sealed class FacetBackgroundTask : IBackgroundTask
             "Background operation {Operation} finished with {Outcome}."
         );
 
-    /// <summary>Retains the OS deferral through HTTP sync, reminder reconciliation, SQLite close and writer release.</summary>
+    /// <summary>Retains the OS deferral through HTTP sync, SQLite close and writer release.</summary>
     public void Run(IBackgroundTaskInstance taskInstance)
     {
         ArgumentNullException.ThrowIfNull(taskInstance);
@@ -109,20 +109,13 @@ public sealed class FacetBackgroundTask : IBackgroundTask
         if (!FacetBackgroundRegistration.HasAuthorizedSync(settings))
             return;
 
-        bool synchronize = FacetBackgroundRegistration.SyncRequested;
-        bool reminders = FacetReminderDelivery.Enabled;
-        if (!synchronize && !reminders)
+        if (!FacetBackgroundRegistration.SyncRequested)
             return;
 
         ServerConfiguration config = settings.Load();
         await using var store = new FacetSyncStore(directory);
-        await using var delivery = new FacetReminderDelivery(store);
-        if (synchronize)
-        {
-            await store
-                .InitializeAsync(config.ServerUrl, config.Token, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        delivery.Request();
+        await store
+            .InitializeAsync(config.ServerUrl, config.Token, cancellationToken)
+            .ConfigureAwait(false);
     }
 }

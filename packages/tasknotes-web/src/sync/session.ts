@@ -1,13 +1,58 @@
 import { z } from "zod";
 import { SyncHttpError, type SyncFetch } from "./sync.ts";
 
-const PrincipalSchema = z.object({
-  kind: z.enum(["admin", "api_token"]),
-  user_id: z.string().min(1),
-  scopes: z.array(z.enum(["read", "write"])),
-});
+type RawPrincipal = {
+  kind: string;
+  user_id: string;
+  actor_kind: string;
+  actor_name: string;
+  scopes: string[];
+  token_id?: string | null | undefined;
+  token_prefix?: string | null | undefined;
+};
 
-export type WorkspacePrincipal = z.infer<typeof PrincipalSchema>;
+export type WorkspacePrincipal = {
+  kind: string;
+  user_id: string;
+  actor_kind: string;
+  actor_name: string;
+  scopes: string[];
+  token_id?: string;
+  token_prefix?: string;
+};
+
+function normalizePrincipal({
+  token_id: tokenId,
+  token_prefix: tokenPrefix,
+  ...rest
+}: RawPrincipal): WorkspacePrincipal {
+  return {
+    ...rest,
+    ...(typeof tokenId === "string" ? { token_id: tokenId } : {}),
+    ...(typeof tokenPrefix === "string" ? { token_prefix: tokenPrefix } : {}),
+  };
+}
+
+const PrincipalBaseShape = {
+  kind: z.string().min(1),
+  user_id: z.string().min(1),
+  scopes: z.array(z.string()),
+  token_id: z.string().nullish(),
+  token_prefix: z.string().nullish(),
+};
+
+export const WhoamiPrincipalSchema = z
+  .object({
+    ...PrincipalBaseShape,
+    actor_kind: z.string(),
+    actor_name: z.string(),
+  })
+  .transform(normalizePrincipal);
+
+export const WhoamiResponseSchema = z.object({
+  authenticated: z.boolean(),
+  principal: WhoamiPrincipalSchema,
+});
 
 export type SavedSession = {
   origin: string;
@@ -70,19 +115,26 @@ export async function verifyPrincipal(input: {
     },
   );
   if (!response.ok) throw new SyncHttpError(response.status);
-  const principal = z
-    .object({ principal: PrincipalSchema })
-    .parse(await response.json()).principal;
-  if (!principal.scopes.includes("read"))
+  const parsed = WhoamiResponseSchema.parse(await response.json());
+  if (!parsed.authenticated) throw new SyncHttpError(401);
+  if (!parsed.principal.scopes.includes("read"))
     throw new Error("This token cannot read the workspace.");
-  return principal;
+  return parsed.principal;
 }
+
+const SavedPrincipalSchema = z
+  .object({
+    ...PrincipalBaseShape,
+    actor_kind: z.string().default(""),
+    actor_name: z.string().default(""),
+  })
+  .transform(normalizePrincipal);
 
 const SavedSessionSchema = z.object({
   origin: z.string(),
   token: z.string(),
   remember: z.boolean().optional(),
-  principal: PrincipalSchema.optional(),
+  principal: SavedPrincipalSchema.optional(),
   logoutEpoch: z.string().optional(),
 });
 

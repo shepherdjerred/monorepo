@@ -22,10 +22,23 @@ export type CaptureContext = {
   sectionId?: string;
 };
 
+export type LiteralSpan = {
+  start: number;
+  end: number;
+  text?: string;
+};
+
+export type RecognizedSpan = {
+  start: number;
+  end: number;
+  text: string;
+};
+
 export type ParsedCapture = {
   args: TaskAddArgs;
   newLabels: string[];
   phrases: string[];
+  spans: RecognizedSpan[];
   unresolvedProject?: string;
 };
 
@@ -133,23 +146,46 @@ function recurrence(
 
 type CaptureText = ReturnType<typeof captureText>;
 
-function captureText(raw: string, literal: ReadonlySet<string>) {
+function maskRange(source: string, start: number, end: number): string {
+  return source.slice(0, start) + "·".repeat(end - start) + source.slice(end);
+}
+
+function captureText(
+  raw: string,
+  literal: ReadonlySet<string> | readonly LiteralSpan[],
+) {
   let source = raw;
+  const literalPhrases = new Set<string>();
+  for (const entry of literal) {
+    if (typeof entry === "string") {
+      literalPhrases.add(entry);
+    } else if (
+      entry.start >= 0 &&
+      entry.end > entry.start &&
+      entry.end <= raw.length &&
+      (entry.text === undefined ||
+        raw.slice(entry.start, entry.end) === entry.text)
+    ) {
+      source = maskRange(source, entry.start, entry.end);
+    }
+  }
   const phrases: string[] = [];
+  const spans: RecognizedSpan[] = [];
   const removed: { start: number; end: number }[] = [];
 
   return {
     current: () => source,
     phrases,
+    spans,
     take(match: RegExpMatchArray) {
       const phrase = match[0].trim();
       if (phrase === "" || match.index === undefined) return false;
       const start = match.index + match[0].indexOf(phrase);
       const end = start + phrase.length;
-      source =
-        source.slice(0, start) + "·".repeat(phrase.length) + source.slice(end);
-      if (literal.has(phrase)) return false;
+      source = maskRange(source, start, end);
+      if (literalPhrases.has(phrase)) return false;
       phrases.push(phrase);
+      spans.push({ start, end, text: phrase });
       removed.push({ start, end });
       return true;
     },
@@ -295,7 +331,7 @@ function applySchedule(
 export function parseCapture(
   raw: string,
   context: CaptureContext,
-  literal: ReadonlySet<string> = new Set(),
+  literal: ReadonlySet<string> | readonly LiteralSpan[] = new Set(),
 ): ParsedCapture {
   const { destination, data } = context;
   const text = captureText(raw, literal);
@@ -321,7 +357,12 @@ export function parseCapture(
   }
   applySchedule(text, args, context);
   args.title = text.title();
-  const result = { args, phrases: text.phrases, newLabels };
+  const result = {
+    args,
+    phrases: text.phrases,
+    spans: text.spans,
+    newLabels,
+  };
   return unresolvedProject === undefined
     ? result
     : { ...result, unresolvedProject };

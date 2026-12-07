@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
-using CommunityToolkit.Mvvm.ComponentModel;
 using TaskNotes.Windows.Host;
 
 namespace TaskNotes.Windows.Presentation;
@@ -14,7 +13,6 @@ public sealed partial class TaskEditorViewModel
     private string _attachments = string.Empty;
     private IReadOnlyList<WorkflowChoice> _statusChoices = [];
     private IReadOnlyList<WorkflowChoice> _priorityChoices = [];
-    private string _reminderBaseline = "";
     private JsonElement? _unsupportedDependencyList;
     private bool _dependencyListReplaced;
 
@@ -137,40 +135,6 @@ public sealed partial class TaskEditorViewModel
         set => SetEditorProperty(ref _attachments, value);
     }
 
-    /// <summary>Typed reminder rows retaining unknown publisher fields.</summary>
-    public ObservableCollection<ReminderEditorRow> Reminders { get; } = [];
-
-    /// <summary>Adds a relative reminder whose stable ID is retained while editing.</summary>
-    public void AddReminder()
-    {
-        var row = new ReminderEditorRow(null);
-        Observe(row);
-        Reminders.Add(row);
-        _draftGeneration++;
-        IsDirty = true;
-    }
-
-    /// <summary>Removes only the chosen reminder row.</summary>
-    public void RemoveReminder(ReminderEditorRow row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        if (Reminders.Remove(row))
-        {
-            _draftGeneration++;
-            IsDirty = true;
-        }
-    }
-
-    private void Observe(ReminderEditorRow row) =>
-        row.PropertyChanged += (_, _) =>
-        {
-            if (!_loading)
-            {
-                _draftGeneration++;
-                IsDirty = true;
-            }
-        };
-
     private void LoadAdditionalFields(TaskItem task)
     {
         _statusChoices = _store.State.StatusChoices.ToArray();
@@ -190,25 +154,11 @@ public sealed partial class TaskEditorViewModel
         CompleteInstances = List(task, "completeInstances");
         SkippedInstances = List(task, "skippedInstances");
         Attachments = List(task, "attachments", "\n");
-        Reminders.Clear();
-        if (
-            task.Properties is JsonElement properties
-            && properties.TryGetProperty("reminders", out var reminders)
-            && reminders.ValueKind == JsonValueKind.Array
-        )
-            foreach (var reminder in reminders.EnumerateArray())
-            {
-                var row = new ReminderEditorRow(reminder.Clone());
-                Observe(row);
-                Reminders.Add(row);
-            }
-        _reminderBaseline = ReminderFingerprint();
     }
 
     private void ClearAdditionalFields()
     {
         CompletedDate = CompleteInstances = SkippedInstances = Attachments = string.Empty;
-        Reminders.Clear();
         Dependencies.Clear();
         _unsupportedDependencyList = null;
         _dependencyListReplaced = false;
@@ -220,7 +170,6 @@ public sealed partial class TaskEditorViewModel
     private Dictionary<string, JsonElement> ChangedFields(
         TaskItem original,
         string title,
-        bool includeReminders = true,
         bool includeDependencies = true
     )
     {
@@ -271,34 +220,8 @@ public sealed partial class TaskEditorViewModel
                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
                 )
             );
-        if (!includeReminders)
-            return fields;
-        var currentReminders = Reminders.Select(row => row.Document()).ToArray();
-        string beforeReminders =
-            original.Properties is JsonElement p
-            && p.TryGetProperty("reminders", out var before)
-            && before.ValueKind == JsonValueKind.Array
-                ? before.GetRawText()
-                : "[]";
-        if (
-            JsonSerializer.Serialize(currentReminders)
-            != JsonSerializer.Serialize(JsonSerializer.Deserialize<JsonElement>(beforeReminders))
-        )
-            Put("reminders", currentReminders);
         return fields;
     }
-
-    private string ReminderFingerprint() =>
-        JsonSerializer.Serialize(
-            Reminders.Select(row => new
-            {
-                row.Id,
-                row.Type,
-                row.RelatedTo,
-                row.Offset,
-                row.AbsoluteTime,
-            })
-        );
 
     private Dictionary<string, string?> Buffers() =>
         new(StringComparer.Ordinal)
@@ -479,142 +402,4 @@ public sealed partial class TaskEditorViewModel
                     ? value.GetString()!
                     : value.GetRawText()
             : "";
-}
-
-/// <summary>Absolute or relative reminder controls with preserved original JSON extensions.</summary>
-public sealed class ReminderEditorRow : ObservableObject
-{
-    private readonly JsonElement? _original;
-    private string _type;
-    private string _relatedTo;
-    private string _offset;
-    private string _absoluteTime;
-    private bool _changed;
-    private readonly Dictionary<string, string> _initial;
-
-    /// <summary>Loads a reminder or creates a stable, new relative reminder.</summary>
-    public ReminderEditorRow(JsonElement? original)
-    {
-        _original = original;
-        string Read(string name, string missing) =>
-            original is JsonElement { ValueKind: JsonValueKind.Object } p
-            && p.TryGetProperty(name, out var value)
-            && value.ValueKind == JsonValueKind.String
-                ? value.GetString()!
-                : missing;
-        Id = Read("id", Guid.NewGuid().ToString("D"));
-        _type = Read("type", "relative");
-        _relatedTo = Read("relatedTo", "due");
-        _offset = Read("offset", "-PT15M");
-        _absoluteTime = Read("absoluteTime", "");
-        _initial = new(StringComparer.Ordinal)
-        {
-            ["id"] = Id,
-            ["type"] = _type,
-            ["relatedTo"] = _relatedTo,
-            ["offset"] = _offset,
-            ["absoluteTime"] = _absoluteTime,
-        };
-        PropertyChanged += (_, _) => _changed = true;
-    }
-
-    /// <summary>Stable reminder ID.</summary>
-    public string Id { get; }
-
-    /// <summary>Whether this existing row supports typed reminder editing.</summary>
-    public bool IsEditable =>
-        _original is null || _original.Value.ValueKind == JsonValueKind.Object;
-
-    /// <summary>Displays unsupported existing values without replacing their data.</summary>
-    public string ExistingValueWarning =>
-        IsEditable ? string.Empty : "Unsupported existing reminder is preserved.";
-
-    /// <summary>Known choices and the exact existing raw type.</summary>
-    public IReadOnlyList<WorkflowChoice> TypeChoices =>
-        Type is "relative" or "absolute"
-            ? [new("relative", "Relative"), new("absolute", "Absolute")]
-            : [new("relative", "Relative"), new("absolute", "Absolute"), new(Type, Type)];
-
-    /// <summary>Known choices and the exact existing relative base.</summary>
-    public IReadOnlyList<WorkflowChoice> RelatedToChoices =>
-        RelatedTo is "due" or "scheduled"
-            ? [new("due", "Due date"), new("scheduled", "Scheduled date")]
-            :
-            [
-                new("due", "Due date"),
-                new("scheduled", "Scheduled date"),
-                new(RelatedTo, RelatedTo),
-            ];
-
-    /// <summary>Absolute or relative reminder kind.</summary>
-    public string Type
-    {
-        get => _type;
-        set => SetProperty(ref _type, value);
-    }
-
-    /// <summary>Due or scheduled base for a relative reminder.</summary>
-    public string RelatedTo
-    {
-        get => _relatedTo;
-        set => SetProperty(ref _relatedTo, value);
-    }
-
-    /// <summary>ISO8601 relative duration.</summary>
-    public string Offset
-    {
-        get => _offset;
-        set => SetProperty(ref _offset, value);
-    }
-
-    /// <summary>RFC3339 absolute timestamp.</summary>
-    public string AbsoluteTime
-    {
-        get => _absoluteTime;
-        set => SetProperty(ref _absoluteTime, value);
-    }
-
-    internal JsonElement Document()
-    {
-        if (!_changed && _original is JsonElement unchanged)
-            return unchanged.Clone();
-        var fields = _original is JsonElement original
-            ? original
-                .EnumerateObject()
-                .ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.Ordinal)
-            : new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        bool typeChanged = Type != _initial["type"];
-        void Put(string key, string value, bool requiredForConversion = false)
-        {
-            if (!requiredForConversion && _original is not null && _initial[key] == value)
-                return;
-            if (
-                !fields.TryGetValue(key, out var before)
-                || before.ValueKind != JsonValueKind.String
-                || before.GetString() != value
-            )
-                fields[key] = JsonSerializer.SerializeToElement(value);
-        }
-        Put("id", Id);
-        Put("type", Type);
-        if (Type == "relative")
-        {
-            if (typeChanged)
-                fields.Remove("absoluteTime");
-            Put("relatedTo", RelatedTo, typeChanged);
-            Put("offset", Offset, typeChanged);
-        }
-        else if (Type == "absolute")
-        {
-            if (typeChanged)
-            {
-                fields.Remove("relatedTo");
-                fields.Remove("offset");
-            }
-            Put("absoluteTime", AbsoluteTime, typeChanged);
-        }
-        else
-            throw new ArgumentException("Choose an absolute or relative reminder.");
-        return JsonSerializer.SerializeToElement(fields);
-    }
 }

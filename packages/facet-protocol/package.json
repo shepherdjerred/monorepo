@@ -7,10 +7,17 @@
   "types": "generated/index.ts",
   "exports": {
     ".": "./generated/index.ts",
+    "./conformance/capture.vectors.json": "./conformance/capture.vectors.json",
+    "./conformance/conformance.schema.json": "./conformance/conformance.schema.json",
+    "./conformance/filters.vectors.json": "./conformance/filters.vectors.json",
+    "./conformance/recurrence.vectors.json": "./conformance/recurrence.vectors.json",
+    "./conformance/views.vectors.json": "./conformance/views.vectors.json",
     "./presentation/audio/complete.wav": "./presentation/audio/complete.wav",
     "./recurrence": "./recurrence/index.ts"
   },
   "scripts": {
-    "generate": "bun run generate.ts"
+    "generate": "bun run generate.ts",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   }
 }

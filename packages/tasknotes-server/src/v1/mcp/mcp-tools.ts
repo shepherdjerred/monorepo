@@ -346,7 +346,7 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
   {
     name: "facet_manage_organization",
     description:
-      "Create, update, or soft-delete a project, section, label, reminder, or saved filter.",
+      "Create, update, or soft-delete a project, section, label, or saved filter.",
     readOnly: false,
     annotations: {
       readOnlyHint: false,
@@ -359,7 +359,7 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
       properties: {
         entity_type: {
           type: "string",
-          enum: ["project", "section", "label", "reminder", "filter"],
+          enum: ["project", "section", "label", "filter"],
         },
         operation: {
           type: "string",
@@ -391,15 +391,7 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
         actor_kind: { type: "string", enum: ["human", "agent"] },
         entity_type: {
           type: "string",
-          enum: [
-            "task",
-            "project",
-            "section",
-            "label",
-            "reminder",
-            "filter",
-            "voice_note",
-          ],
+          enum: ["task", "project", "section", "label", "filter", "voice_note"],
         },
         entity_id: { type: "string" },
         action: { type: "string" },

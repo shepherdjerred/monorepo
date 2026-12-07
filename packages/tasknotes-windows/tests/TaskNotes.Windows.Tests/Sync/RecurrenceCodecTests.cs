@@ -72,10 +72,10 @@ public sealed class RecurrenceCodecTests
             (
                 new(
                     1,
-                    new RecurrencePattern.YearlyMonthDay(2, 29),
+                    new RecurrencePattern.YearlyMonthDay(10, 5),
                     new RecurrenceEnd.OnDate("2032-02-29")
                 ),
-                "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;UNTIL=20320229"
+                "FREQ=YEARLY;UNTIL=20320229"
             ),
         ];
         foreach (var (draft, rule) in cases)
@@ -371,11 +371,18 @@ public sealed class RecurrenceCodecTests
         Assert.AreEqual("2026-10-19", weeklyJump.NextDate);
 
         NextOccurrenceResult monthlyClamp = RecurrenceCodec.ComputeNextOccurrence(
-            "FREQ=MONTHLY;BYMONTHDAY=31",
+            "FREQ=MONTHLY",
             "2026-01-31",
             today
         );
         Assert.AreEqual("2026-02-28", monthlyClamp.NextDate);
+
+        NextOccurrenceResult monthlyByMonthDay31 = RecurrenceCodec.ComputeNextOccurrence(
+            "FREQ=MONTHLY;BYMONTHDAY=31",
+            "2026-01-31",
+            today
+        );
+        Assert.AreEqual("2026-03-31", monthlyByMonthDay31.NextDate);
 
         NextOccurrenceResult monthlyLastDay = RecurrenceCodec.ComputeNextOccurrence(
             "FREQ=MONTHLY;BYMONTHDAY=-1",
@@ -392,7 +399,7 @@ public sealed class RecurrenceCodecTests
         Assert.AreEqual("2026-11-27", monthlyOrdinal.NextDate);
 
         NextOccurrenceResult yearlyLeap = RecurrenceCodec.ComputeNextOccurrence(
-            "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29",
+            "FREQ=YEARLY",
             "2024-02-29",
             today
         );
@@ -444,6 +451,9 @@ public sealed class RecurrenceCodecTests
             )
         );
         Assert.IsTrue(
+            RecurrenceCodec.OccursOn("FREQ=MONTHLY", "2026-01-31", new DateOnly(2026, 2, 28))
+        );
+        Assert.IsFalse(
             RecurrenceCodec.OccursOn(
                 "FREQ=MONTHLY;BYMONTHDAY=31",
                 "2026-01-31",
@@ -451,8 +461,13 @@ public sealed class RecurrenceCodecTests
             )
         );
         Assert.IsTrue(
-            RecurrenceCodec.OccursOn("FREQ=YEARLY;BYMONTH=10;BYMONTHDAY=8", "2025-10-08", today)
+            RecurrenceCodec.OccursOn(
+                "FREQ=MONTHLY;BYMONTHDAY=31",
+                "2026-01-31",
+                new DateOnly(2026, 3, 31)
+            )
         );
+        Assert.IsTrue(RecurrenceCodec.OccursOn("FREQ=YEARLY", "2025-10-08", today));
         Assert.IsFalse(RecurrenceCodec.OccursOn("", "2026-10-08", today));
         Assert.IsFalse(RecurrenceCodec.OccursOn("FREQ=DAILY", "2026-10-10", today));
         Assert.IsFalse(RecurrenceCodec.OccursOn("FREQ=DAILY;UNTIL=20261007", "2026-10-01", today));

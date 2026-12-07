@@ -153,8 +153,7 @@ extension FacetLocalStore {
             return true
         case .taskComplete, .taskUncomplete, .projectAdd, .projectUpdate, .projectDelete,
             .sectionAdd, .sectionUpdate, .sectionDelete, .labelAdd, .labelUpdate, .labelDelete,
-            .filterAdd, .filterUpdate, .filterDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete, .voiceNoteUpdate, .voiceNoteDelete:
+            .filterAdd, .filterUpdate, .filterDelete, .voiceNoteUpdate, .voiceNoteDelete:
             return false
         }
     }
@@ -183,8 +182,8 @@ extension FacetLocalStore {
             .projectAdd,
             .projectUpdate,
             .projectDelete, .sectionAdd, .sectionUpdate, .sectionDelete, .labelAdd, .labelUpdate,
-            .labelDelete, .filterAdd, .filterUpdate, .filterDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete, .voiceNoteUpdate, .voiceNoteDelete:
+            .labelDelete, .filterAdd, .filterUpdate, .filterDelete, .voiceNoteUpdate,
+            .voiceNoteDelete:
             return false
         }
     }
@@ -270,8 +269,7 @@ extension FacetLocalStore {
             voiceNotes.removeAll(where: { $0.id == args.id })
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove,
-            .projectAdd, .sectionAdd, .sectionUpdate, .reminderAdd, .reminderUpdate,
-            .reminderDelete:
+            .projectAdd, .sectionAdd, .sectionUpdate:
             break
         }
     }
@@ -298,8 +296,7 @@ extension FacetLocalStore {
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove, .projectAdd, .projectDelete, .projectUpdate, .sectionAdd,
             .sectionDelete,
-            .sectionUpdate, .labelAdd, .filterAdd, .reminderAdd, .reminderUpdate, .reminderDelete,
-            .voiceNoteUpdate, .voiceNoteDelete:
+            .sectionUpdate, .labelAdd, .filterAdd, .voiceNoteUpdate, .voiceNoteDelete:
             break
         }
     }

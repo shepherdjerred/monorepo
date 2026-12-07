@@ -86,6 +86,10 @@
                 store.destination = origin
                 searchState.openedCollection = nil
             }
+            if let prefill = store.pendingSearchQuery {
+                searchState.input = prefill
+                store.pendingSearchQuery = nil
+            }
             searchFieldPresented = true
         }
 
