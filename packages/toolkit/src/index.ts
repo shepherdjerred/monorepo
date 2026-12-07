@@ -56,7 +56,8 @@ Monorepo workflows:
   forum <COMMAND>             Agent notices, discussions, and replies
   artifacts <COMMAND>         Publish for review, wait for comments, reply (publish, wait, reply)
   incident <COMMAND>          Shared-system incidents: check, wait, take, declare, resolve
-  agent reach|send <TARGET>   Message the agent owning an issue/thread via Herdr
+  agent <COMMAND>             Central Agent Registry: whoami, ls, discover, show,
+                              transcript, plan, reach, send, link, daemon, identity-hook, backfill
   ci wait [PR]                Block until merge readiness or an actionable blocker
   ci wait --main              Block until main's own verifying run passes or fails
   ci explain|main|load        Failure evidence, main health, and CI capacity

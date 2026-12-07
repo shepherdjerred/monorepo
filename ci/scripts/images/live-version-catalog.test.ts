@@ -41,7 +41,8 @@ test("all 32 canonical recipes have a fixed component/repository/owner without G
   expect(CANONICAL_IMAGE_TARGETS).toContain("mail");
   expect(CANONICAL_IMAGE_TARGETS).toContain("errors");
   expect(CANONICAL_IMAGE_TARGETS).toContain("artifacts");
-  expect(CANONICAL_IMAGE_TARGETS).toContain("brim-service");
+  expect(CANONICAL_IMAGE_TARGETS).toContain("agents");
+  expect(CANONICAL_IMAGE_TARGETS).not.toContain("brim-service");
   expect(CANONICAL_IMAGE_TARGETS).not.toContain("birmel");
   expect(CANONICAL_IMAGE_TARGETS).not.toContain("obsidian-headless");
   expect(CANONICAL_IMAGE_TARGETS).toContain("golink");

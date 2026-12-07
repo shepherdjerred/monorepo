@@ -1,11 +1,18 @@
+import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
   ActorMetadataSchema,
   ReplyForumSchema,
   type ActorEnvelope,
 } from "@shepherdjerred/tracker/contract";
-import type { TrackerCommandContext } from "./tracker/issues.ts";
+import { createAgentsClient, type AgentsClient } from "#lib/agent/client.ts";
 import {
+  HerdrClient,
+  type HerdrLocation,
+  type HerdrTerminal,
+} from "#lib/agent/herdr.ts";
+import {
+  agentRecordToReachActor,
   chooseActor,
   parseTarget,
   resolveReach,
@@ -14,10 +21,22 @@ import {
   type ReachActor,
   type ReachResult,
 } from "#lib/agent/reach.ts";
-import { parseArgs } from "node:util";
 import { trackerContext } from "#lib/tracker/context.ts";
-import { HerdrClient } from "#lib/agent/herdr.ts";
+import type { TrackerCommandContext } from "./tracker/issues.ts";
 import { required, textInput } from "./tracker/options.ts";
+import {
+  AGENT_HELP,
+  handleBackfillSubcommand,
+  handleDaemonSubcommand,
+  handleDiscoverSubcommand,
+  handleIdentityHookSubcommand,
+  handleLinkSubcommand,
+  handleListSubcommand,
+  handlePlanSubcommand,
+  handleShowSubcommand,
+  handleTranscriptSubcommand,
+  handleWhoamiSubcommand,
+} from "./agent-cli.ts";
 
 export type AgentTrackerPort = {
   issue: (identifier: string) => Promise<IssueLike>;
@@ -27,9 +46,11 @@ export type AgentTrackerPort = {
   reply: (identifier: string, body: string) => Promise<void>;
   sender: () => Promise<ActorEnvelope>;
 };
+
 export type AgentDeps = {
   tracker: AgentTrackerPort;
   herdr: Pick<HerdrClient, "list" | "get" | "locations" | "send">;
+  agents?: Pick<AgentsClient, "resolveTarget"> | undefined;
 };
 
 const ActorLikeSchema = z.looseObject({
@@ -41,6 +62,7 @@ const ActorLikeSchema = z.looseObject({
     .optional(),
   metadata: ActorMetadataSchema.optional(),
 });
+
 function asActor(value: unknown): ReachActor {
   const a = ActorLikeSchema.parse(value);
   return {
@@ -51,6 +73,7 @@ function asActor(value: unknown): ReachActor {
     metadata: a.metadata ?? {},
   };
 }
+
 async function resolveWithDetail(
   deps: AgentDeps,
   input: Parameters<typeof resolveReach>[0],
@@ -66,6 +89,7 @@ async function resolveWithDetail(
   const detail = await deps.herdr.get(initial.address);
   return detail === null ? initial : resolveReach({ ...input, detail });
 }
+
 function senderLabelOf(sender: ActorEnvelope | null): string {
   if (sender === null) return "unknown agent";
   const address = sender.metadata.hcAddress ?? sender.metadata.hcTerminal;
@@ -117,6 +141,90 @@ export function trackerPort(context: TrackerCommandContext): AgentTrackerPort {
   };
 }
 
+type HerdrSnapshot = {
+  readonly terminals: HerdrTerminal[];
+  readonly machines: string[];
+  readonly locations: Map<string, HerdrLocation>;
+};
+
+async function tryResolveFromRegistry(
+  deps: AgentDeps,
+  targetRaw: string,
+  toOverride: string | undefined,
+  snapshot: HerdrSnapshot,
+): Promise<{
+  readonly result: ReachResult | null;
+  readonly error: string | null;
+}> {
+  if (deps.agents === undefined) return { result: null, error: null };
+  try {
+    const resolved = await deps.agents.resolveTarget({
+      target: toOverride ?? targetRaw,
+    });
+    if (resolved.primaryAgent === null) return { result: null, error: null };
+    const result = await resolveWithDetail(deps, {
+      target: targetRaw,
+      actor: agentRecordToReachActor(resolved.primaryAgent),
+      role: toOverride === undefined ? resolved.matchedVia : "override",
+      ...snapshot,
+    });
+    return { result, error: null };
+  } catch (error: unknown) {
+    return {
+      result: null,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+async function resolveTrackerTarget(
+  deps: AgentDeps,
+  targetRaw: string,
+  toOverride: string | undefined,
+  snapshot: HerdrSnapshot,
+): Promise<ReachResult> {
+  const target = parseTarget(targetRaw);
+  if (target.kind === "actor") {
+    const actor = await deps.tracker.actorByKey(toOverride ?? target.key);
+    return resolveWithDetail(deps, {
+      target: targetRaw,
+      actor,
+      role: "actor",
+      ...snapshot,
+    });
+  }
+  const source =
+    target.kind === "issue"
+      ? await deps.tracker.issue(target.identifier)
+      : await deps.tracker.forum(
+          target.kind === "forum" ? target.identifier : targetRaw,
+        );
+  if (
+    toOverride !== undefined &&
+    toOverride !== chooseActor(source).actor.key &&
+    toOverride !==
+      ("assignee" in source ? source.assignee?.key : source.owner?.key) &&
+    toOverride !== source.creator.key
+  ) {
+    const actor = await deps.tracker.actorByKey(toOverride);
+    return resolveWithDetail(deps, {
+      target: targetRaw,
+      title: source.title,
+      actor,
+      role: "override",
+      ...snapshot,
+    });
+  }
+  const { actor, role } = chooseActor(source, toOverride);
+  return resolveWithDetail(deps, {
+    target: targetRaw,
+    title: source.title,
+    actor,
+    role,
+    ...snapshot,
+  });
+}
+
 export async function agentReach(
   deps: AgentDeps,
   targetRaw: string,
@@ -127,68 +235,46 @@ export async function agentReach(
     deps.herdr.list(),
     deps.herdr.locations(),
   ]);
+  const snapshot: HerdrSnapshot = { terminals, machines, locations };
+
   if (target.kind === "terminal") {
     return resolveWithDetail(deps, {
       target: targetRaw,
       directAddress: target.address,
-      terminals,
-      machines,
-      locations,
+      ...snapshot,
     });
   }
-  // An address override resolves directly for every target kind, actor keys included.
   if (options.to !== undefined && parseTarget(options.to).kind === "terminal") {
     return resolveWithDetail(deps, {
       target: targetRaw,
       directAddress: options.to,
-      terminals,
-      machines,
-      locations,
+      ...snapshot,
     });
   }
-  if (target.kind === "actor") {
-    const actor = await deps.tracker.actorByKey(options.to ?? target.key);
-    return resolveWithDetail(deps, {
-      target: targetRaw,
-      actor,
-      role: "actor",
-      terminals,
-      machines,
-      locations,
-    });
-  }
-  const source =
-    target.kind === "issue"
-      ? await deps.tracker.issue(target.identifier)
-      : await deps.tracker.forum(target.identifier);
+
+  const fromRegistry = await tryResolveFromRegistry(
+    deps,
+    targetRaw,
+    options.to,
+    snapshot,
+  );
+  if (fromRegistry.result !== null) return fromRegistry.result;
+
   if (
-    options.to !== undefined &&
-    options.to !== chooseActor(source).actor.key &&
-    options.to !==
-      ("assignee" in source ? source.assignee?.key : source.owner?.key) &&
-    options.to !== source.creator.key
+    target.kind === "incident" ||
+    target.kind === "pr" ||
+    target.kind === "worktree"
   ) {
-    const actor = await deps.tracker.actorByKey(options.to);
-    return resolveWithDetail(deps, {
-      target: targetRaw,
-      title: source.title,
-      actor,
-      role: "override",
-      terminals,
-      machines,
-      locations,
-    });
+    return {
+      ...resolveReach({ target: targetRaw, ...snapshot }),
+      reason:
+        fromRegistry.error === null
+          ? `No agent recorded in packages/agents for ${targetRaw}.`
+          : `Could not resolve ${targetRaw} via packages/agents (${fromRegistry.error}).`,
+    };
   }
-  const { actor, role } = chooseActor(source, options.to);
-  return resolveWithDetail(deps, {
-    target: targetRaw,
-    title: source.title,
-    actor,
-    role,
-    terminals,
-    machines,
-    locations,
-  });
+
+  return resolveTrackerTarget(deps, targetRaw, options.to, snapshot);
 }
 
 export type AgentSendResult = {
@@ -209,15 +295,14 @@ export async function agentSend(
     fallback?: boolean | undefined;
   } = {},
 ): Promise<AgentSendResult> {
-  // Transport discovery failure (core stopped, hc missing) is undeliverable,
-  // not fatal: the durable fallback below still preserves the message.
   const reach = await agentReach(deps, targetRaw, { to: options.to }).catch(
     (error: unknown): ReachResult => {
       if (
         !(error instanceof Error) ||
         !error.message.startsWith("Herdr discovery failed")
-      )
+      ) {
         throw error;
+      }
       return {
         target: targetRaw,
         title: null,
@@ -255,13 +340,11 @@ export async function agentSend(
         note: `Delivered to ${reach.address} via hc send.`,
       };
     }
-    // Fall through to the durable fallback with the hc failure as evidence.
     reach.reason = `hc send to ${reach.address} failed (${String(sent.exitCode)}): ${sent.stderr.trim() || sent.stdout.trim()}`;
   }
   const target = parseTarget(targetRaw);
   const useFallback =
-    target.kind !== "terminal" &&
-    target.kind !== "actor" &&
+    (target.kind === "issue" || target.kind === "forum") &&
     options.fallback !== false;
   if (useFallback) {
     const body = [
@@ -299,58 +382,17 @@ export async function agentSend(
   };
 }
 
-const HELP = `toolkit agent <COMMAND> <TARGET> [MESSAGE] [OPTIONS]
-
-Reach and message the agent owning a Tracker issue or Forum thread,
-resolved through Tracker's actor registry to a live Herdr terminal.
-
-Commands:
-  reach <TARGET>               Show the owning actor, live hc address,
-                               status, Herdr space/tab, and exact commands
-  send <TARGET> <MESSAGE>      Deliver via hc send; dead or blocked
-                               targets fall back to a Tracker comment
-                               (issue) or Forum reply (thread)
-
-Targets:
-  AI-123 | SJ-12               Tracker issue (assignee, else creator)
-  FM-45 | <post UUID>          Forum thread (owner, else creator)
-  muse:<session>               Actor key from toolkit tracker whoami
-  t91 | karpathy/t5d | <name>  Direct hc terminal address
-
-Options:
-  --to KEY|ADDRESS             Override the resolved actor or address
-  --force                      Send even when the terminal is blocked
-  --no-fallback                Fail instead of leaving a Tracker note
-  --body TEXT --body-file PATH Message from text or file (send)
-  --json --url URL --actor-key KEY --actor-kind KIND --actor-name NAME
-
-Examples:
-  toolkit agent reach AI-123 --json
-  toolkit agent send FM-45 "blocked on the failing test" 
-  toolkit agent send t91 --body-file /tmp/note.md
-`;
-
-export async function handleAgentCommand(
-  action: string | undefined,
+async function handleReachOrSend(
+  action: "reach" | "send",
   args: string[],
 ): Promise<void> {
-  if (
-    action === undefined ||
-    action === "--help" ||
-    action === "-h" ||
-    args.includes("--help")
-  ) {
-    console.log(HELP);
-    return;
-  }
-  if (action !== "reach" && action !== "send")
-    throw new Error(`Unknown agent command: ${action}`);
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
     options: {
       json: { type: "boolean", default: false },
       url: { type: "string" },
+      "agents-url": { type: "string" },
       "actor-key": { type: "string" },
       "actor-kind": { type: "string" },
       "actor-name": { type: "string" },
@@ -361,18 +403,25 @@ export async function handleAgentCommand(
       "body-file": { type: "string" },
     },
   });
-  const context = await trackerContext(values);
-  const deps = {
+  const [context, agents] = await Promise.all([
+    trackerContext(values),
+    createAgentsClient({
+      baseUrl: values["agents-url"],
+      timeoutMs: 3000,
+    }).catch(() => null),
+  ]);
+  const deps: AgentDeps = {
     tracker: trackerPort({
       client: context.client,
       url: context.url,
       actor: context.actor,
     }),
     herdr: new HerdrClient(),
+    ...(agents === null ? {} : { agents }),
   };
   const target = required(
     positionals[0],
-    "Target (AI-123, FM-45, actor key, or hc address)",
+    "Target (AI-123, FM-45, INC-12, PR#450, actor key, worktree, or hc address)",
   );
   if (action === "reach") {
     const result = await agentReach(deps, target, { to: values.to });
@@ -392,4 +441,42 @@ export async function handleAgentCommand(
   });
   console.log(JSON.stringify(result, null, values.json ? undefined : 2));
   if (!result.delivered) process.exitCode = 1;
+}
+
+const SUBCOMMAND_DISPATCH: Readonly<
+  Record<string, (args: string[]) => Promise<void>>
+> = {
+  whoami: handleWhoamiSubcommand,
+  ls: handleListSubcommand,
+  list: handleListSubcommand,
+  discover: handleDiscoverSubcommand,
+  show: handleShowSubcommand,
+  transcript: handleTranscriptSubcommand,
+  plan: handlePlanSubcommand,
+  link: handleLinkSubcommand,
+  daemon: handleDaemonSubcommand,
+  "identity-hook": handleIdentityHookSubcommand,
+  backfill: handleBackfillSubcommand,
+  reach: (args) => handleReachOrSend("reach", args),
+  send: (args) => handleReachOrSend("send", args),
+};
+
+export async function handleAgentCommand(
+  action: string | undefined,
+  args: string[],
+): Promise<void> {
+  if (
+    action === undefined ||
+    action === "--help" ||
+    action === "-h" ||
+    args.includes("--help") ||
+    args.includes("-h")
+  ) {
+    console.log(AGENT_HELP);
+    return;
+  }
+  const handler = SUBCOMMAND_DISPATCH[action];
+  if (handler === undefined)
+    throw new Error(`Unknown agent command: ${action}`);
+  await handler(args);
 }

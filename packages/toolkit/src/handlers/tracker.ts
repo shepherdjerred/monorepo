@@ -1,11 +1,11 @@
 import { z } from "zod";
+import { handleAgentCommand } from "#commands/agent.ts";
 import { issueCommand } from "#commands/tracker/issues.ts";
 import { catalogCommand } from "#commands/tracker/catalog.ts";
 import { viewCommand } from "#commands/tracker/views.ts";
 import { parseTrackerArgs, required } from "#commands/tracker/options.ts";
 import { trackerApi } from "#lib/tracker/client.ts";
 import { trackerContext } from "#lib/tracker/context.ts";
-import { identityHook } from "#lib/tracker/hooks.ts";
 
 const HELP = `toolkit tracker <COMMAND> [OPTIONS]
 
@@ -76,19 +76,11 @@ export async function handleTrackerCommand(
     console.log(HELP);
     return;
   }
-  const { values, positionals } = parseTrackerArgs(args);
   if (subcommand === "identity-hook") {
-    console.log(
-      JSON.stringify(
-        await identityHook(
-          required(positionals[0], "Harness"),
-          JSON.parse(await Bun.stdin.text()),
-          Bun.env,
-        ),
-      ),
-    );
+    await handleAgentCommand("identity-hook", args);
     return;
   }
+  const { values, positionals } = parseTrackerArgs(args);
   const context = await trackerContext(values);
   const { url, actor } = context;
   let result: unknown;

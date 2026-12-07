@@ -1,3 +1,4 @@
+import type { AgentRecord } from "@shepherdjerred/agent-identity/registry-contract";
 import type { HerdrLocation, HerdrTerminal } from "./herdr.ts";
 
 export type ReachActorMetadata = {
@@ -36,23 +37,82 @@ export type ForumLike = {
 export type ReachTarget =
   | { kind: "issue"; identifier: string }
   | { kind: "forum"; identifier: string }
+  | { kind: "incident"; identifier: string }
+  | { kind: "pr"; ref: string }
+  | { kind: "worktree"; path: string }
   | { kind: "actor"; key: string }
   | { kind: "terminal"; address: string };
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-/** Classify a CLI target: FM-N/UUID is a forum post, TEAM-N an issue, `harness:session` an actor, anything else an hc address or name. */
+const prUrlPattern =
+  /^https?:\/\/github\.com\/([^/\s]+\/[^/\s]+)\/pull\/(\d+)(?:\/.*)?$/iu;
+
+const prShortPattern = /^(?:PR#?|#)(\d+)$/iu;
+
+const prRepoPattern = /^([\w.-]+\/[\w.-]+)#(\d+)$/iu;
+
+/**
+ * Classify a CLI target:
+ * - FM-N / UUID -> forum post
+ * - INC-N -> Hub incident
+ * - TEAM-N -> Tracker issue
+ * - PR#N / #N / owner/repo#N / GitHub PR URL -> pull request
+ * - /path, ~/path, ./path, ../path, host:/path -> worktree path
+ * - harness:session -> actor key
+ * - anything else -> hc address or terminal name
+ */
 export function parseTarget(raw: string): ReachTarget {
   const value = raw.trim();
   if (value === "") throw new Error("Target is required");
   if (/^FM-\d+$/iu.test(value) || uuidPattern.test(value))
     return { kind: "forum", identifier: value.toUpperCase() };
+  if (/^INC-\d+$/iu.test(value))
+    return { kind: "incident", identifier: value.toUpperCase() };
   if (/^[A-Z][A-Z0-9]*-\d+$/iu.test(value))
     return { kind: "issue", identifier: value.toUpperCase() };
+  const prUrl = prUrlPattern.exec(value);
+  if (prUrl?.[1] !== undefined && prUrl[2] !== undefined)
+    return { kind: "pr", ref: `${prUrl[1]}#${prUrl[2]}` };
+  const prRepo = prRepoPattern.exec(value);
+  if (prRepo?.[1] !== undefined && prRepo[2] !== undefined)
+    return { kind: "pr", ref: `${prRepo[1]}#${prRepo[2]}` };
+  const prShort = prShortPattern.exec(value);
+  if (prShort?.[1] !== undefined)
+    return { kind: "pr", ref: `PR#${prShort[1]}` };
+  if (
+    value.startsWith("/") ||
+    value.startsWith("~/") ||
+    value.startsWith("./") ||
+    value.startsWith("../") ||
+    /^[\w.-]+:\/.+$/iu.test(value)
+  ) {
+    return { kind: "worktree", path: value };
+  }
   return /^\w[\w.-]*:\S+$/iu.test(value)
     ? { kind: "actor", key: value }
     : { kind: "terminal", address: value };
+}
+
+/** Converts a `packages/agents` record into the `ReachActor` shape used by `resolveReach`. */
+export function agentRecordToReachActor(agent: AgentRecord): ReachActor {
+  return {
+    key: agent.key,
+    kind: agent.kind,
+    name: agent.name,
+    lastSeenAt: agent.lastHeartbeatAt,
+    metadata: {
+      ...(agent.harness === null ? {} : { harness: agent.harness }),
+      ...(agent.sessionId === null ? {} : { sessionId: agent.sessionId }),
+      ...(agent.model === null ? {} : { model: agent.model }),
+      ...(agent.hostname === null ? {} : { hostname: agent.hostname }),
+      ...(agent.hcTerminal === null ? {} : { hcTerminal: agent.hcTerminal }),
+      ...(agent.hcAddress === null ? {} : { hcAddress: agent.hcAddress }),
+      ...(agent.herdrSpace === null ? {} : { herdrSpace: agent.herdrSpace }),
+      ...(agent.herdrTab === null ? {} : { herdrTab: agent.herdrTab }),
+    },
+  };
 }
 
 function candidatesOf(

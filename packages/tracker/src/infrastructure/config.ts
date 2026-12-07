@@ -7,6 +7,12 @@ import {
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
 
+const optionalNonEmpty = <S extends z.ZodType>(schema: S) =>
+  z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    schema.optional(),
+  );
+
 export const BootstrapSchema = z.object({
   DATABASE_URL: z.url(),
   HOST: z.string().default("0.0.0.0"),
@@ -19,6 +25,9 @@ export const BootstrapSchema = z.object({
   BUGSINK_DSN: z.url().optional(),
   VERSION: z.string().min(1).optional(),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+  AGENTS_API_URL: optionalNonEmpty(z.url()),
+  AGENTS_SERVICE_TOKEN: optionalNonEmpty(z.string().min(1)),
+  TRACKER_PUBLIC_ORIGIN: optionalNonEmpty(z.url()),
   ENVIRONMENT: z
     .enum(["production", "beta", "development", "test"])
     .default("production"),

@@ -9,6 +9,7 @@ export type BrimSyncPaths = {
   readonly manifest: string;
   readonly lock: string;
   readonly pullState: string;
+  readonly plansState: string;
   readonly mirrorDir: string;
   readonly mirrorIndex: string;
   readonly logsDir: string;
@@ -24,6 +25,7 @@ export function defaultBrimSyncPaths(home = os.homedir()): BrimSyncPaths {
     manifest: path.join(root, "manifest.json"),
     lock: path.join(root, "sync.lock"),
     pullState: path.join(root, "pull-state.json"),
+    plansState: path.join(root, "plans-state.json"),
     mirrorDir,
     mirrorIndex: path.join(mirrorDir, "index.json"),
     logsDir: path.join(root, "logs"),

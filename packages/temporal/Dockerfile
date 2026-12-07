@@ -82,6 +82,7 @@ COPY --parents \
   packages/scout-for-lol/packages/domain \
   packages/scout-for-lol/packages/data \
   packages/toolkit \
+  packages/agent-identity \
   packages/analytics/src/shared \
   packages/artifacts/src/shared \
   packages/errors/src/shared \
@@ -571,6 +572,7 @@ COPY --parents \
   packages/home-assistant \
   packages/llm-models \
   packages/llm-observability \
+  packages/agent-identity \
   packages/s3-signed-request \
   packages/llm-runtime \
   packages/scout-for-lol/packages/domain \

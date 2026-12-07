@@ -9,7 +9,7 @@ export type Request = {
   readonly tabName: string | null; readonly pane: string; readonly splitTab: boolean; readonly cwd: string;
   readonly provider: string; readonly machine: string | null; readonly targetMachine: string | null;
   readonly spaceTabCount: number; readonly spaceName: string | null; readonly targetRepoCandidates: readonly string[];
-  readonly agentArgs: readonly string[]; readonly safe: boolean; readonly launcher: Launcher;
+  readonly agentArgs: readonly string[]; readonly agentEnv?: Readonly<Record<string, string>>; readonly safe: boolean; readonly launcher: Launcher;
   readonly note: string | null; readonly prepared: PreparedSummary | null;
 };
 export type ExecResult = { readonly code: number; readonly stdout: string; readonly stderr: string };
@@ -81,6 +81,17 @@ function parsePrepared(value: unknown): PreparedSummary | null {
   return { title: text(p.get("title"), "prepared.title").trim(), cwd: text(p.get("cwd"), "prepared.cwd"), handoffPath: hp, prompt: text(p.get("prompt"), "prepared.prompt") };
 }
 
+function optionalEnvMap(v: unknown, f: string): Record<string, string> | undefined {
+  if (v === undefined || v === null) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, val] of fields(v, `Request ${f}`)) {
+    if (k.trim() === "" || typeof val !== "string" || val.length === 0)
+      throw new TypeError(`Request ${f} must map non-empty keys to non-empty strings.`);
+    out[k] = val;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function parseRequest(json: string): Request {
   const r = fields(JSON.parse(json), "Request");
   const launcher = r.get("launcher");
@@ -88,6 +99,7 @@ export function parseRequest(json: string): Request {
   const rawNote = nullableText(r.get("note"), "note");
   const machine = nullableText(r.get("machine"), "machine");
   const [rawCount, rawCands] = [r.get("spaceTabCount"), r.get("targetRepoCandidates")];
+  const agentEnv = optionalEnvMap(r.get("agentEnv"), "agentEnv");
   return {
     terminal: text(r.get("terminal"), "terminal"),
     space: text(r.get("space"), "space"),
@@ -104,6 +116,7 @@ export function parseRequest(json: string): Request {
     spaceName: r.has("spaceName") ? nullableText(r.get("spaceName"), "spaceName") : null,
     targetRepoCandidates: rawCands === undefined ? [] : strings(rawCands, "targetRepoCandidates"),
     agentArgs: strings(r.get("agentArgs"), "agentArgs"),
+    ...(agentEnv === undefined ? {} : { agentEnv }),
     safe: boolField(r.get("safe"), "safe"),
     launcher,
     note: rawNote === null ? null : rawNote.trim(),
@@ -184,8 +197,13 @@ export function parseWorktreeList(stdout: string): WorktreeEntry[] {
 }
 
 function agentCommand(req: Request, args: string[]): string[] {
-  if (req.launcher === "brim")
-    return [...(req.safe ? ["env", "AGENT_SAFE=1"] : []), "brim", "--provider", req.provider, "--", ...args];
+  if (req.launcher === "brim") {
+    const envPairs = [
+      ...(req.safe ? ["AGENT_SAFE=1"] : []),
+      ...Object.entries(req.agentEnv ?? {}).map(([k, v]) => `${k}=${v}`),
+    ];
+    return [...(envPairs.length > 0 ? ["env", ...envPairs] : []), "brim", "--provider", req.provider, "--", ...args];
+  }
   const cmd = PROFILE_COMMAND[req.provider];
   if (cmd === undefined) throw new Error(`No PowerShell wrapper for provider ${req.provider}.`);
   return [...(req.safe ? ["agent-safe"] : []), cmd, ...args];

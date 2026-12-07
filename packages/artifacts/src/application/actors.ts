@@ -82,5 +82,6 @@ export async function upsertActor(db: Database, actor: Actor): Promise<Caller> {
     kind: row.kind,
     name: row.name,
     workspaceKey: row.workspaceKey,
+    metadata: actor.metadata,
   };
 }

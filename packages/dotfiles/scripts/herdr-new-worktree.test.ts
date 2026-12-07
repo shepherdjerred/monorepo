@@ -1,3 +1,6 @@
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect, test } from "vitest";
 import {
   activeRun,
@@ -15,6 +18,11 @@ import {
   type Request,
   type Runtime,
 } from "../bin/herdr_new_worktree_core.ts";
+import {
+  agentWorktreeRecordPath,
+  writeAgentWorktreeRecord,
+  type AgentWorktreeRecord,
+} from "../bin/herdr_worktree_pool_record.ts";
 
 const base: Request = {
   message: "- fix the cache",
@@ -642,4 +650,108 @@ test("resolveNamingKey falls back to 1Password when not enrolled and surfaces st
       readOnePassword: () => Promise.resolve("sk-from-op"),
     }),
   ).rejects.toThrow("Windows DPAPI: corrupt blob");
+});
+
+test("launch exports AGENT_EFFORT via env when agentEnv is provided", () => {
+  const parsed = parseRequest(
+    JSON.stringify({
+      ...base,
+      provider: "claude-code",
+      agentArgs: ["--effort", "high"],
+      agentEnv: { AGENT_EFFORT: "high" },
+    }),
+  );
+  expect(parsed.agentEnv).toEqual({ AGENT_EFFORT: "high" });
+  expect(launch(parsed, named).argv).toEqual([
+    "env",
+    "AGENT_EFFORT=high",
+    "brim",
+    "--provider",
+    "claude-code",
+    "--",
+    "--effort",
+    "high",
+    "--name",
+    "Fix the cache",
+    "--",
+  ]);
+  expect(launch({ ...parsed, safe: true }, named).argv).toEqual([
+    "env",
+    "AGENT_SAFE=1",
+    "AGENT_EFFORT=high",
+    "brim",
+    "--provider",
+    "claude-code",
+    "--",
+    "--effort",
+    "high",
+    "--name",
+    "Fix the cache",
+    "--",
+  ]);
+  expect(() =>
+    parseRequest(JSON.stringify({ ...base, agentEnv: { AGENT_EFFORT: 42 } })),
+  ).toThrow("agentEnv");
+});
+
+test("createWorktree persists agent-reporter worktree record best-effort without blocking", async () => {
+  const recorded: AgentWorktreeRecord[] = [];
+  const fake = fakeRuntime({
+    hostname: () => "macbook",
+    now: () => "2026-12-06T23:00:00.000Z",
+    recordWorktree(record) {
+      recorded.push(record);
+      return Promise.resolve();
+    },
+  });
+  await createWorktree(base, fake.runtime, (update) => {
+    steps.push(update.step);
+  });
+  expect(recorded).toEqual([
+    {
+      hostname: "macbook",
+      path: "/home/.herdr/worktrees/repo/fix-cache",
+      repo: "repo",
+      branch: "fix-cache",
+      createdByAgent: true,
+      createdAt: "2026-12-06T23:00:00.000Z",
+      herdrSpace: "Fix the cache",
+    },
+  ]);
+
+  const failingRecorder = fakeRuntime({
+    recordWorktree: () => Promise.reject(new Error("disk full")),
+  });
+  const outcome = await createWorktree(base, failingRecorder.runtime, () => {});
+  expect(outcome.branch).toBe("fix-cache");
+});
+
+test("writeAgentWorktreeRecord writes atomically under stateRoot and swallows errors", async () => {
+  const stateRoot = await mkdtemp(path.join(tmpdir(), "agent-wt-record-"));
+  try {
+    const record: AgentWorktreeRecord = {
+      hostname: "macbook",
+      path: "/Users/jerred/.herdr/worktrees/monorepo/test-branch",
+      repo: "monorepo",
+      branch: "test-branch",
+      createdByAgent: true,
+      createdAt: "2026-12-06T23:00:00.000Z",
+      herdrSpace: "sp-123",
+    };
+    const written = await writeAgentWorktreeRecord(record, { stateRoot });
+    expect(written).toBe(agentWorktreeRecordPath(record.path, stateRoot));
+    expect(await readdir(stateRoot)).toEqual([path.basename(written ?? "")]);
+    expect(JSON.parse(await readFile(written ?? "", "utf8"))).toEqual(record);
+
+    // Unwritable target (a regular file where a directory is expected) returns null without throwing.
+    const blockingFile = path.join(stateRoot, "not-a-dir");
+    await writeFile(blockingFile, "x", "utf8");
+    expect(
+      await writeAgentWorktreeRecord(record, {
+        stateRoot: path.join(blockingFile, "nested"),
+      }),
+    ).toBeNull();
+  } finally {
+    await rm(stateRoot, { recursive: true, force: true });
+  }
 });

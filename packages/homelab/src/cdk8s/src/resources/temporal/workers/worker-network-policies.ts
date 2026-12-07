@@ -24,9 +24,9 @@ import {
   PROMETHEUS_GATEWAY_PORT,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import {
+  AGENTS_ENDPOINT,
   ANALYTICS_ADMIN_ENDPOINT,
   ARTIFACTS_ENDPOINT,
-  BRIM_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
   FEEDS_ENDPOINT,
   GOLINK_ENDPOINT,
@@ -36,7 +36,7 @@ import {
   EXPERIMENTS_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
-import { BRIM_SERVICE_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/brim-service/index.ts";
+import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 
 /**
@@ -141,7 +141,7 @@ function createTemporalWorkersSeaweedfsEgressPolicy(chart: Chart): void {
 
 export function createTemporalWorkerNetworkPolicies(
   chart: Chart,
-  brimEnabled = BRIM_SERVICE_ACTIVE,
+  agentsEnabled = AGENTS_ACTIVE,
 ): void {
   createTemporalWorkersFlagsEgressPolicy(chart);
   createTemporalWorkersSeaweedfsEgressPolicy(chart);
@@ -270,8 +270,8 @@ export function createTemporalWorkerNetworkPolicies(
             ]
           : []),
         { to: [GOLINK_ENDPOINT.peer()], ports: [GOLINK_ENDPOINT.tcp()] },
-        ...(brimEnabled
-          ? [{ to: [BRIM_ENDPOINT.peer()], ports: [BRIM_ENDPOINT.tcp()] }]
+        ...(agentsEnabled
+          ? [{ to: [AGENTS_ENDPOINT.peer()], ports: [AGENTS_ENDPOINT.tcp()] }]
           : []),
         {
           to: [ERRORS_ADMIN_ENDPOINT.peer()],

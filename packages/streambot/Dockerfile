@@ -213,6 +213,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   packages/feature-flags \
   packages/llm-models \
   packages/llm-observability \
+  packages/agent-identity \
   packages/s3-signed-request \
   packages/llm-runtime \
   ./

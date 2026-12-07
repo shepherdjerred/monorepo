@@ -21,7 +21,7 @@ export function capabilities(provider: string): Capabilities;
 export function agentArgs(
   provider: string,
   choice: { mode: string | null; model: string | null; effort: string | null },
-): { args: string[]; safe: boolean };
+): { args: string[]; safe: boolean; env: Record<string, string> };
 export function parseCodexModels(text: string): CatalogModel[];
 export function parseAgyModels(text: string): CatalogModel[];
 export function parseGrokModels(text: string): CatalogModel[];

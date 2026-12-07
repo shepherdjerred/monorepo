@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
-import { createTestQueryClient } from "@shepherdjerred/console-client/testing";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory } from "@tanstack/react-router";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { registry } from "./modules.ts";
-import { RegistryProvider } from "./platform/registry.tsx";
 import { createHubRouter } from "./router.tsx";
-import { trpcClient, TRPCProvider } from "./trpc.ts";
+import {
+  createHubMountHarness,
+  installHubJsdomGlobals,
+} from "./test-mount.tsx";
 
 // jsdom has no `matchMedia`; uPlot asks it for the pixel ratio when the
 // route tree's chart code loads. Hoisted above the imports.
@@ -40,71 +39,10 @@ async function resolve(url: string) {
   };
 }
 
-Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
-// jsdom has no ResizeObserver; the gallery's overflow-aware pieces ask for one.
-Reflect.set(
-  globalThis,
-  "ResizeObserver",
-  class {
-    observe(): void {
-      // Sizes never change in a test.
-    }
-    unobserve(): void {
-      // Nothing observed.
-    }
-    disconnect(): void {
-      // Nothing observed.
-    }
-  },
-);
-// The shell subscribes to live changes; nothing answers in a test.
-Reflect.set(
-  globalThis,
-  "EventSource",
-  class {
-    close(): void {
-      // Nothing to close.
-    }
-    addEventListener(): void {
-      // No events arrive.
-    }
-  },
-);
+installHubJsdomGlobals();
 
-const unmounts: (() => void)[] = [];
-afterEach(() => {
-  for (const unmount of unmounts.splice(0)) unmount();
-});
-
-/** Hub as the browser renders it at `url`: providers, shell and page. */
-async function mount(url: string) {
-  const router = createHubRouter(
-    createMemoryHistory({ initialEntries: [url] }),
-  );
-  const queryClient = createTestQueryClient();
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  await act(async () => {
-    await router.load();
-    root.render(
-      <QueryClientProvider client={queryClient}>
-        <TRPCProvider queryClient={queryClient} trpcClient={trpcClient}>
-          <RegistryProvider registry={registry}>
-            <RouterProvider router={router} />
-          </RegistryProvider>
-        </TRPCProvider>
-      </QueryClientProvider>,
-    );
-  });
-  unmounts.push(() => {
-    act(() => {
-      root.unmount();
-    });
-    container.remove();
-  });
-  return { router, container };
-}
+const { mount, cleanup } = createHubMountHarness();
+afterEach(cleanup);
 
 /** The page's `main`, once it has rendered (a page chunk loads lazily). */
 async function mainText(container: HTMLElement): Promise<string> {
@@ -153,6 +91,9 @@ describe("Hub's route tree", () => {
         "/incidents/$ref",
         "/traces",
         "/traces/$traceId",
+        "/agents",
+        "/agents/archive",
+        "/agents/$key",
         "/brim",
         "/brim/usage",
         "/brim/sessions",
@@ -197,6 +138,13 @@ describe("Hub's route tree", () => {
     await expect(resolve("/brim/sessions/4/requests/9")).resolves.toMatchObject(
       { params: { sessionId: "4", captureId: "9" } },
     );
+    await expect(
+      resolve("/agents/claude-code%3Asess-1?tab=links"),
+    ).resolves.toMatchObject({
+      routeId: "/agents/$key",
+      params: { key: "claude-code:sess-1" },
+      search: { tab: "links" },
+    });
   });
 
   it("validates search parameters: an invalid value is dropped, free text stays text", async () => {

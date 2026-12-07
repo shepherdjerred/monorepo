@@ -55,6 +55,13 @@ describe("parseTarget", () => {
     ["SJ-4", "issue"],
     ["FM-45", "forum"],
     ["00000000-0000-4000-8000-000000000012", "forum"],
+    ["INC-12", "incident"],
+    ["PR#450", "pr"],
+    ["#450", "pr"],
+    ["shepherdjerred/monorepo#450", "pr"],
+    ["https://github.com/shepherdjerred/monorepo/pull/450", "pr"],
+    ["/Users/jerred/.herdr/worktrees/monorepo/feat", "worktree"],
+    ["karpathy:/repo/wt", "worktree"],
     ["muse:01a2162a-c1f1-75a2-9368-54e0886d1106", "actor"],
     ["t91", "terminal"],
     ["karpathy/t5d", "terminal"],
@@ -384,5 +391,76 @@ describe("agentReach / agentSend", () => {
     );
     const result = await agentReach(deps, "karpathy/t5d");
     expect(result).toMatchObject({ address: "karpathy/t5d", live: true });
+  });
+
+  test("queries packages/agents first for INC-N / PR#N / worktrees and falls back to Tracker when unreachable", async () => {
+    const { deps } = fakeDeps();
+    deps.agents = {
+      resolveTarget: async ({ target }) => ({
+        parsed: { kind: "incident", refId: target },
+        agents: [],
+        primaryAgent: {
+          id: "11111111-1111-4111-8111-111111111111",
+          key: assignee.key,
+          kind: "agent",
+          name: "codex",
+          parentKey: null,
+          launchId: null,
+          hostname: "karpathy",
+          machineId: "karpathy",
+          platform: "darwin",
+          harness: "codex",
+          harnessVersion: null,
+          executable: null,
+          model: null,
+          effort: null,
+          sessionId: "worker-session",
+          sessionFile: null,
+          sessionLink: null,
+          brimSessionId: null,
+          costProvenance: null,
+          herdrCoreId: "karpathy",
+          hcTerminal: "t5d",
+          hcAddress: "karpathy/t5d",
+          herdrSpace: null,
+          herdrSpaceName: null,
+          herdrTab: null,
+          herdrTabName: null,
+          herdrPane: null,
+          status: "active",
+          terminalState: "idle",
+          startedAt: "2026-12-06T00:00:00.000Z",
+          lastHeartbeatAt: "2026-12-06T00:00:00.000Z",
+          lastActivityAt: "2026-12-06T00:00:00.000Z",
+          endedAt: null,
+          exitReason: null,
+          seenCount: 1,
+          firstMetadata: {},
+          metadata: {},
+          createdAt: "2026-12-06T00:00:00.000Z",
+          updatedAt: "2026-12-06T00:00:00.000Z",
+        },
+        matchedVia: "incident",
+      }),
+    };
+    const incReach = await agentReach(deps, "INC-12");
+    expect(incReach).toMatchObject({
+      address: "karpathy/t5d",
+      live: true,
+      reachable: true,
+      role: "incident",
+    });
+
+    // When packages/agents is offline, AI-1 falls back seamlessly to Tracker.
+    const offline = fakeDeps();
+    offline.deps.agents = {
+      resolveTarget: () => Promise.reject(new Error("ECONNREFUSED")),
+    };
+    const fallbackReach = await agentReach(offline.deps, "AI-1");
+    expect(fallbackReach).toMatchObject({
+      address: "karpathy/t5d",
+      reachable: true,
+      role: "assignee",
+    });
   });
 });

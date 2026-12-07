@@ -7,6 +7,10 @@ import {
   startMacBackground,
   type Launchd,
 } from "./herdr_worktree_pool_launchd.ts";
+import {
+  persistWorktreeRecord,
+  type AgentWorktreeRecord,
+} from "./herdr_worktree_pool_record.ts";
 
 export type Request = {
   /** The agent's first message; also what the branch and tab are named from. */
@@ -26,6 +30,8 @@ export type Request = {
   readonly root: string;
   /** Agent flags from the dialog's mode, model and effort choices. */
   readonly agentArgs: readonly string[];
+  /** Optional environment variables to export for the launched agent (e.g. AGENT_EFFORT). */
+  readonly agentEnv?: Readonly<Record<string, string>>;
   /** Skip the agent-bin bypass flags (plan-style modes). */
   readonly safe: boolean;
   /**
@@ -76,6 +82,12 @@ export type Runtime = {
   /** An `hc` call, for agents whose first message is typed in. */
   readonly hc: (args: string[]) => Promise<ExecResult>;
   readonly sleep: (ms: number) => Promise<void>;
+  /** Optional best-effort hook to persist the agent-reporter worktree record. */
+  readonly recordWorktree?: (record: AgentWorktreeRecord) => Promise<void>;
+  /** Hostname fallback when `request.machine` is null. */
+  readonly hostname?: () => string;
+  /** Timestamp generator for metadata records. */
+  readonly now?: () => string;
 };
 
 /** What starting `toolkit` in the background needs from this computer. */
@@ -175,6 +187,20 @@ function strings(value: unknown, field: string): string[] {
   });
 }
 
+function optionalEnvMap(
+  value: unknown,
+  field: string,
+): Record<string, string> | undefined {
+  if (value === undefined || value === null) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of fields(value, `Request ${field}`)) {
+    if (k.trim() === "" || typeof v !== "string" || v.length === 0)
+      throw new TypeError(`Request ${field} must map non-empty strings.`);
+    out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /** The dialog's request, checked: a malformed one is a broken contract. */
 export function parseRequest(json: string): Request {
   const r = fields(JSON.parse(json), "Request");
@@ -195,6 +221,7 @@ export function parseRequest(json: string): Request {
     rawTitle === undefined || rawTitle === null
       ? undefined
       : text(rawTitle, "title");
+  const agentEnv = optionalEnvMap(r.get("agentEnv"), "agentEnv");
   const sendMessage = rawSend ?? branch === undefined;
   let message = "";
   if (branch === undefined || sendMessage) {
@@ -212,6 +239,7 @@ export function parseRequest(json: string): Request {
     repoTop: text(r.get("repoTop"), "repoTop"),
     root: text(r.get("root"), "root"),
     agentArgs: strings(r.get("agentArgs"), "agentArgs"),
+    ...(agentEnv === undefined ? {} : { agentEnv }),
     safe,
     launcher,
     argv: nullableStrings(r.get("argv"), "argv"),
@@ -235,15 +263,14 @@ function agentCommand(
   provider: string,
   args: string[],
 ): string[] {
-  if (request.launcher === "brim")
-    return [
-      ...(request.safe ? ["env", "AGENT_SAFE=1"] : []),
-      "brim",
-      "--provider",
-      provider,
-      "--",
-      ...args,
+  if (request.launcher === "brim") {
+    const envPairs = [
+      ...(request.safe ? ["AGENT_SAFE=1"] : []),
+      ...Object.entries(request.agentEnv ?? {}).map(([k, v]) => `${k}=${v}`),
     ];
+    const prefix = envPairs.length > 0 ? ["env", ...envPairs] : [];
+    return [...prefix, "brim", "--provider", provider, "--", ...args];
+  }
   const command = PROFILE_COMMAND[provider];
   if (command === undefined)
     throw new Error(`No PowerShell wrapper for provider ${provider}.`);
@@ -478,6 +505,16 @@ export async function createWorktree(
     ...(request.tab === null ? {} : { tab: request.tab }),
     ...(argv === null ? {} : { argv }),
     ...(task === null ? {} : { task }),
+  });
+  await persistWorktreeRecord({
+    recordWorktree: runtime.recordWorktree,
+    hostname: runtime.hostname,
+    now: runtime.now,
+    machine,
+    repo: repoName(request.root),
+    worktreePath: path,
+    branch,
+    herdrSpace: named.title,
   });
   const address =
     machine === null || terminal.includes("/")

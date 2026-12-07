@@ -7,6 +7,13 @@ const BooleanTextSchema = z
 
 const EnvironmentSchema = z
   .object({
+    AGENTS_INTERNAL_URL: z.httpUrl().optional(),
+    AGENTS_HUB_TOKEN: z.string().min(32).optional(),
+    AGENTS_INGRESS_IDENTITY_DIR: z.string().min(1).optional(),
+    AGENTS_OPERATOR_LOGINS: z
+      .string()
+      .refine((value) => value.split(",").some((login) => login.trim() !== ""))
+      .optional(),
     ALERTMANAGER_URL: z.url(),
     ALERT_DASHBOARD_WEBHOOK_TOKEN: z.string().min(32),
     BRIM_API_URL: z.httpUrl().optional(),
@@ -69,19 +76,40 @@ const EnvironmentSchema = z
     AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   })
   .superRefine((value, context) => {
-    const brimKeys = [
-      "BRIM_API_URL",
-      "BRIM_HUB_TOKEN",
-      "BRIM_INGRESS_IDENTITY_DIR",
-      "BRIM_OPERATOR_LOGINS",
+    const brimPairs = [
+      ["BRIM_API_URL", "AGENTS_INTERNAL_URL"],
+      ["BRIM_HUB_TOKEN", "AGENTS_HUB_TOKEN"],
+      ["BRIM_INGRESS_IDENTITY_DIR", "AGENTS_INGRESS_IDENTITY_DIR"],
+      ["BRIM_OPERATOR_LOGINS", "AGENTS_OPERATOR_LOGINS"],
     ] as const;
-    if (brimKeys.some((key) => value[key] !== undefined)) {
-      for (const key of brimKeys) {
-        if (value[key] === undefined || value[key].trim() === "") {
+
+    const anyBrimSet = brimPairs.some(
+      ([brimKey]) => value[brimKey] !== undefined,
+    );
+    if (anyBrimSet) {
+      for (const [brimKey, agentsKey] of brimPairs) {
+        const resolved = value[brimKey] ?? value[agentsKey];
+        if (resolved === undefined || resolved.trim() === "") {
           context.addIssue({
             code: "custom",
-            message: `${key} is required when the Brim proxy is configured`,
-            path: [key],
+            message: `${brimKey} is required when the Brim proxy is configured`,
+            path: [brimKey],
+          });
+        }
+      }
+    }
+
+    const anyAgentsSet = brimPairs.some(
+      ([, agentsKey]) => value[agentsKey] !== undefined,
+    );
+    if (anyAgentsSet) {
+      for (const [brimKey, agentsKey] of brimPairs) {
+        const resolved = value[agentsKey] ?? value[brimKey];
+        if (resolved === undefined || resolved.trim() === "") {
+          context.addIssue({
+            code: "custom",
+            message: `${agentsKey} is required when the Agents proxy is configured`,
+            path: [agentsKey],
           });
         }
       }

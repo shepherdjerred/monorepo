@@ -37,6 +37,16 @@ import {
 } from "./routes/search.ts";
 import { Shell } from "./shell.tsx";
 import {
+  AgentDetailPage,
+  AgentsArchivePage,
+  AgentsFleetPage,
+} from "#modules/agents/client.tsx";
+import {
+  agentDetailSearch,
+  agentsArchiveSearch,
+  agentsFleetSearch,
+} from "#modules/agents/api.ts";
+import {
   DetailPage as ExperimentDetailPage,
   ListPage as ExperimentsListPage,
   NewPage as NewExperimentPage,
@@ -72,6 +82,7 @@ const IdParams = z.object({ id: z.string() });
 const DigestParams = z.object({ kind: z.string(), periodKey: z.string() });
 const IncidentParams = z.object({ ref: z.string() });
 const TraceParams = z.object({ traceId: z.string() });
+const AgentParams = z.object({ key: z.string() });
 const SessionParams = z.object({ sessionId: z.string() });
 const CaptureParams = SessionParams.extend({ captureId: z.string() });
 
@@ -310,6 +321,26 @@ const traceRoute = createRoute({
   },
 });
 
+// Agents.
+const agentsRoute = createRoute({
+  ...route("/agents"),
+  validateSearch: agentsFleetSearch,
+  component: routePage(AgentsFleetPage),
+});
+const agentsArchiveRoute = createRoute({
+  ...route("/agents/archive"),
+  validateSearch: agentsArchiveSearch,
+  component: routePage(AgentsArchivePage),
+});
+const agentDetailRoute = createRoute({
+  ...route("/agents/$key"),
+  validateSearch: agentDetailSearch,
+  component: function AgentDetailRoute() {
+    const { key } = useRouteParams(AgentParams);
+    return <AgentDetailPage agentKey={key} />;
+  },
+});
+
 // Brim.
 const brimRoute = createRoute({
   ...route("/brim"),
@@ -406,6 +437,9 @@ export const routeTree = rootRoute.addChildren([
   incidentRoute,
   tracesRoute,
   traceRoute,
+  agentsRoute,
+  agentsArchiveRoute,
+  agentDetailRoute,
   brimRoute,
   brimUsageRoute,
   brimSessionsRoute,

@@ -13,6 +13,10 @@ import type {
   UpdateIssueInput,
 } from "#shared/schema.ts";
 import type { ActorEnvelope } from "#shared/actor.ts";
+import {
+  NOOP_TRACKER_AGENTS_REPORTER,
+  type TrackerAgentsReporter,
+} from "./agents-registry.ts";
 import type { Database } from "./database.ts";
 import {
   assertParent,
@@ -39,117 +43,161 @@ export class Issues extends IssueQueries {
   constructor(
     database: Database,
     private readonly unit: UnitOfWork,
+    private readonly agents: TrackerAgentsReporter = NOOP_TRACKER_AGENTS_REPORTER,
   ) {
     super(database);
   }
-  create(input: CreateIssueInput, requestId: string) {
-    return this.unit.run(input.actor, requestId, async (context) => {
-      const { db, actor } = context;
-      const teams = await db.$queryRaw<
-        { id: string; issueCounter: number }[]
-      >`UPDATE "Team" SET "issueCounter" = "issueCounter" + 1 WHERE "key" = ${input.teamKey} RETURNING "id", "issueCounter"`;
-      const team = teams[0];
-      if (team === undefined)
-        throw new TrackerError("BAD_REQUEST", `Unknown team ${input.teamKey}`);
-      const state = await resolveState(db, team.id, {
-        stateName: input.stateName,
-        stateType:
-          input.stateType ??
-          (input.stateName === undefined ? "triage" : undefined),
-      });
-      await db.$queryRaw`SELECT "id" FROM "WorkflowState" WHERE "id" = ${state.id} FOR UPDATE`;
-      // The counter update above holds the team row: the hierarchy lock.
-      const parentId = (await findParentId(db, input.parentIdentifier)) ?? null;
-      if (parentId !== null) {
-        await lockIssue(db, parentId);
-        await assertParent(db, { id: null, teamId: team.id }, parentId);
-      }
-      const tail = await db.issue.aggregate({
-        where: { stateId: state.id },
-        _max: { boardOrder: true },
-      });
-      const resolved = resolveIssuePriority(
-        {
-          priority: 0,
-          priorityManual: false,
-          impact: null,
-          urgency: null,
-          voteCount: 0,
-        },
-        {
-          priority: input.priority,
-          priorityManual: input.priorityManual,
-          impact: input.impact ?? null,
-          urgency: input.urgency ?? null,
-        },
-      );
-      const issue = await db.issue.create({
-        data: {
-          teamId: team.id,
-          number: team.issueCounter,
-          creatorId: actor.id,
-          title: input.title,
-          description: input.description,
-          priority: resolved.priority,
-          priorityManual: resolved.priorityManual,
-          urgency: input.urgency ?? null,
-          impact: input.impact ?? null,
-          effort: input.effort ?? null,
-          stateId: state.id,
-          projectId: (await resolveProject(db, input.projectSlug)) ?? null,
-          assigneeId: (await resolveAssignee(db, input.assigneeKey)) ?? null,
-          parentId,
-          dueDate: dueDateColumn(input.dueDate ?? null),
-          boardOrder: (tail._max.boardOrder ?? 0) + 1024,
-          ...transitionTimestamps(
-            state.type,
-            { startedAt: null, completedAt: null, canceledAt: null },
-            new Date(),
-          ),
-        },
-      });
-      await addLabels(db, issue.id, team.id, input.labels);
-      await commitAttachments(context, input.attachmentIds, issue.id);
-      const result = presentIssue(
-        await findIssue(db, identifier(input.teamKey, issue.number)),
-      );
-      await audit(context, {
-        entityType: "issue",
-        entityId: issue.id,
-        issueId: issue.id,
-        issueIdentifier: result.identifier,
-        action: "created",
-        after: result,
-      });
-      return result;
-    });
+  async create(input: CreateIssueInput, requestId: string) {
+    const result = await this.unit.run(
+      input.actor,
+      requestId,
+      async (context) => {
+        const { db, actor } = context;
+        const teams = await db.$queryRaw<
+          { id: string; issueCounter: number }[]
+        >`UPDATE "Team" SET "issueCounter" = "issueCounter" + 1 WHERE "key" = ${input.teamKey} RETURNING "id", "issueCounter"`;
+        const team = teams[0];
+        if (team === undefined)
+          throw new TrackerError(
+            "BAD_REQUEST",
+            `Unknown team ${input.teamKey}`,
+          );
+        const state = await resolveState(db, team.id, {
+          stateName: input.stateName,
+          stateType:
+            input.stateType ??
+            (input.stateName === undefined ? "triage" : undefined),
+        });
+        await db.$queryRaw`SELECT "id" FROM "WorkflowState" WHERE "id" = ${state.id} FOR UPDATE`;
+        // The counter update above holds the team row: the hierarchy lock.
+        const parentId =
+          (await findParentId(db, input.parentIdentifier)) ?? null;
+        if (parentId !== null) {
+          await lockIssue(db, parentId);
+          await assertParent(db, { id: null, teamId: team.id }, parentId);
+        }
+        const tail = await db.issue.aggregate({
+          where: { stateId: state.id },
+          _max: { boardOrder: true },
+        });
+        const resolved = resolveIssuePriority(
+          {
+            priority: 0,
+            priorityManual: false,
+            impact: null,
+            urgency: null,
+            voteCount: 0,
+          },
+          {
+            priority: input.priority,
+            priorityManual: input.priorityManual,
+            impact: input.impact ?? null,
+            urgency: input.urgency ?? null,
+          },
+        );
+        const issue = await db.issue.create({
+          data: {
+            teamId: team.id,
+            number: team.issueCounter,
+            creatorId: actor.id,
+            title: input.title,
+            description: input.description,
+            priority: resolved.priority,
+            priorityManual: resolved.priorityManual,
+            urgency: input.urgency ?? null,
+            impact: input.impact ?? null,
+            effort: input.effort ?? null,
+            stateId: state.id,
+            projectId: (await resolveProject(db, input.projectSlug)) ?? null,
+            assigneeId: (await resolveAssignee(db, input.assigneeKey)) ?? null,
+            parentId,
+            dueDate: dueDateColumn(input.dueDate ?? null),
+            boardOrder: (tail._max.boardOrder ?? 0) + 1024,
+            ...transitionTimestamps(
+              state.type,
+              { startedAt: null, completedAt: null, canceledAt: null },
+              new Date(),
+            ),
+          },
+        });
+        await addLabels(db, issue.id, team.id, input.labels);
+        await commitAttachments(context, input.attachmentIds, issue.id);
+        const created = presentIssue(
+          await findIssue(db, identifier(input.teamKey, issue.number)),
+        );
+        await audit(context, {
+          entityType: "issue",
+          entityId: issue.id,
+          issueId: issue.id,
+          issueIdentifier: created.identifier,
+          action: "created",
+          after: created,
+        });
+        return created;
+      },
+    );
+    this.agents.recordIssueCreated(
+      input.actor,
+      { identifier: result.identifier, title: result.title },
+      result.assignee?.key,
+    );
+    return result;
   }
 
-  update(input: UpdateIssueInput, requestId: string) {
-    return this.unit.run(input.actor, requestId, async (context) => {
-      const [result] = await updateIssues(
-        context,
-        [input.identifier],
-        input,
-        input.expectedRevision === undefined
-          ? {}
-          : { [input.identifier]: input.expectedRevision },
+  async update(input: UpdateIssueInput, requestId: string) {
+    const result = await this.unit.run(
+      input.actor,
+      requestId,
+      async (context) => {
+        const [updated] = await updateIssues(
+          context,
+          [input.identifier],
+          input,
+          input.expectedRevision === undefined
+            ? {}
+            : { [input.identifier]: input.expectedRevision },
+        );
+        if (updated === undefined)
+          throw new Error("The update returned no issue");
+        return updated;
+      },
+    );
+    if (typeof input.assigneeKey === "string" && result.assignee !== null) {
+      this.agents.recordIssueAssigned(
+        input.actor,
+        { identifier: result.identifier, title: result.title },
+        result.assignee.key,
       );
-      if (result === undefined) throw new Error("The update returned no issue");
-      return result;
-    });
+    }
+    return result;
   }
 
   /** One patch for many issues, all-or-nothing; items keep the input order. */
-  bulkUpdate(input: BulkUpdateIssuesInput, requestId: string) {
-    return this.unit.run(input.actor, requestId, async (context) => ({
-      items: await updateIssues(
-        context,
-        input.identifiers,
-        { ...input.patch, attachmentIds: [] },
-        input.expectedRevisions,
-      ),
-    }));
+  async bulkUpdate(input: BulkUpdateIssuesInput, requestId: string) {
+    const result = await this.unit.run(
+      input.actor,
+      requestId,
+      async (context) => ({
+        items: await updateIssues(
+          context,
+          input.identifiers,
+          { ...input.patch, attachmentIds: [] },
+          input.expectedRevisions,
+        ),
+      }),
+    );
+    if (typeof input.patch.assigneeKey === "string") {
+      for (const item of result.items) {
+        if (item.assignee !== null) {
+          this.agents.recordIssueAssigned(
+            input.actor,
+            { identifier: item.identifier, title: item.title },
+            item.assignee.key,
+          );
+        }
+      }
+    }
+    return result;
   }
 
   move(

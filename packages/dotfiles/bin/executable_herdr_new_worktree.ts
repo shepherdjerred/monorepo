@@ -30,6 +30,7 @@ import {
   type Runtime,
   type Step,
 } from "./herdr_new_worktree_core.ts";
+import { writeAgentWorktreeRecord } from "./herdr_worktree_pool_record.ts";
 import {
   captureWorkerCommand as capture,
   describeWorkerError,
@@ -220,6 +221,7 @@ function parseAllocation(stdout: string): {
 
 function runtime(): Runtime {
   let key: string | null = null;
+  let lastSpaceId: string | null = null;
   async function readKey(naming: Naming): Promise<string> {
     if (key !== null) return key;
     const value = await resolveNamingKey({
@@ -337,9 +339,11 @@ function runtime(): Runtime {
         JSON.stringify(args),
       ]);
       if (r.code === 0) {
-        const terminal = fields(JSON.parse(r.stdout), "space.new output").get(
-          "terminal",
-        );
+        const spaceOut = fields(JSON.parse(r.stdout), "space.new output");
+        const terminal = spaceOut.get("terminal");
+        const spaceId = spaceOut.get("space");
+        lastSpaceId =
+          typeof spaceId === "string" && spaceId !== "" ? spaceId : null;
         if (typeof terminal !== "string")
           throw new TypeError("Herdr opened the space but named no terminal.");
         return terminal;
@@ -359,6 +363,13 @@ function runtime(): Runtime {
     },
     hc: async (args) => capture([hcPath, ...args]),
     sleep: async (ms) => Bun.sleep(ms),
+    hostname,
+    recordWorktree: async (record) => {
+      await writeAgentWorktreeRecord({
+        ...record,
+        herdrSpace: lastSpaceId ?? record.herdrSpace,
+      });
+    },
   };
 }
 

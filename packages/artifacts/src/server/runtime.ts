@@ -4,6 +4,7 @@ import {
 } from "#application/content-catalog.ts";
 import { createServices, type Services } from "#application/services.ts";
 import { createTokenCache } from "#application/token-cache.ts";
+import type { ArtifactsAgentsReporter } from "#infrastructure/agents-registry.ts";
 import type { ChangeHub } from "#infrastructure/change-hub.ts";
 import type { Settings } from "#infrastructure/config.ts";
 import type { Database } from "#infrastructure/database.ts";
@@ -39,6 +40,7 @@ export type RuntimeInput = {
   bridge?: BridgeAssets;
   viewer?: ViewerAssets;
   now?: () => Date;
+  agents?: ArtifactsAgentsReporter | undefined;
 };
 
 export type Runtime = {
@@ -60,6 +62,7 @@ export async function createRuntime(input: RuntimeInput): Promise<Runtime> {
     metrics,
     tokens,
     now: input.now ?? (() => new Date()),
+    ...(input.agents === undefined ? {} : { agents: input.agents }),
   });
   const stats: StreamStats = { feedback: 0, events: 0 };
   const operatorLogins = () => input.settings.value("operatorLogins");

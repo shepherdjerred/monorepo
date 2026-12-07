@@ -740,27 +740,76 @@ or `take` for its suspect) as `incident` in JSON and an `Incident:` line in
 text. A failing lookup prints a warning line instead and never changes the CI
 exit code.
 
-## Agent messaging
+## Agent registry and messaging
 
-`toolkit agent` messages the agent owning a Tracker issue or Forum thread. It
-resolves the target through Tracker's actor registry (assignee ?? forum owner
-?? creator), probes the live Herdr terminal with `hc`, and delivers with
-`hc send`. Targets may also be an actor key (`muse:<session>`) or a direct
-`hc` address (`t91`, `karpathy/t5d`).
+`toolkit agent` is the consolidated CLI for the Central Agent Registry
+(`packages/agents`), local identity detection, host heartbeats, and Herdr
+messaging. The registry URL resolves from `--agents-url`, `AGENTS_API_URL`,
+`[agents.api].url`, then `https://agents.tailnet-1a49.ts.net`. Device bearer
+tokens resolve from `AGENTS_DEVICE_TOKEN`, `BRIM_DEVICE_TOKEN`, or the toolkit
+credential broker (tailnet human sessions authenticate via Tailscale headers
+without a token).
 
 ```bash
+toolkit agent whoami --json
+toolkit agent ls --active --machine karpathy --harness codex --limit 25 --json
+toolkit agent discover "agent registry" --active --json
+toolkit agent show AI-42 --transcript --plans --json
+toolkit agent transcript codex:<session> --tail 20 --json
+toolkit agent plan AI-42 --json
 toolkit agent reach AI-42 --json
+toolkit agent reach INC-12 --json
+toolkit agent reach PR#450 --json
 toolkit agent send AI-42 "the failing test is in reach.test.ts"
 toolkit agent send FM-12 --body-file /tmp/note.md
-toolkit agent reach codex:<session> --json
+toolkit agent link add pr shepherdjerred/monorepo#450 --role creator --url https://github.com/shepherdjerred/monorepo/pull/450
+toolkit agent link add plan ./implementation_plan.md --plan ./implementation_plan.md --title "Agent Registry Plan"
+toolkit agent link ls AI-42 --json
+toolkit agent daemon install
+toolkit agent daemon status --json
+toolkit agent daemon run --once --json
+toolkit agent daemon uninstall
+toolkit agent identity-hook claude-code --event start
+toolkit agent identity-hook codex --event end
+toolkit agent backfill --dry-run --limit 200 --json
 ```
 
-`reach` reports the actor, machine-qualified address, live status, Herdr
-space/tab, and the exact `hc send` and `agent.focus` commands, exiting nonzero
-when the target is unreachable. `send` never forces a `blocked` terminal
-unless `--force` is passed; a dead or blocked target instead preserves the
-message as a Tracker comment or Forum reply and exits nonzero (`--no-fallback`
-disables that write). Every Tracker mutation also stamps the actor's
+- **`whoami`** prints the detected canonical agent key, machine, harness and
+  version, model, effort, session file, Herdr address/space/tab, and git
+  worktree/branch.
+- **`ls` / `discover` / `show` / `transcript` / `plan`** query `packages/agents`
+  for live and historical agents, cross-entity discovery hits, full profile
+  cards, Brim-archived session transcripts, and encrypted preserved plan
+  markdown (`plans/v1/<machineId>/<agentKey>/<sha256>.md.age`).
+- **`reach` and `send`** resolve targets (`AI-N`, `FM-N`, `INC-N`, `PR#N`,
+  `owner/repo#N`, worktree paths, `harness:session` keys, or direct `hc`
+  addresses) via `packages/agents` first, seamlessly falling back to Tracker +
+  local `hc ls` when the registry is unreachable. `send` never forces a
+  `blocked` terminal unless `--force` is passed; a dead or blocked Tracker issue
+  or Forum target preserves the message as a comment or reply and exits nonzero
+  (`--no-fallback` disables that write).
+- **`link add` / `link ls`** registers typed links on `packages/agents`. Passing
+  `--plan <path>` also records the file in
+  `~/.local/state/agent-reporter/plans.json` so `brim sync run` encrypts and
+  archives it to SeaweedFS alongside `~/.claude/plans/**/*.md`, Antigravity
+  `implementation_plan.md`/`walkthrough.md`, and `TRACKER_ACTOR_PLAN`.
+- **`daemon install|uninstall|status|run`** manages the
+  `com.jerred.agent-reporter` macOS LaunchAgent (`--interval-sec`, default 20s).
+  Each tick collects live Herdr terminals (`hc ls --json` and `herdr-app ls`),
+  correlates `~/.local/state/agent-reporter/{sessions,worktrees}/*.json` and
+  `~/.local/state/codex-theme-restart/identities/*.json`, sends
+  `agents.heartbeatBatch`, and reports vanished terminals as ended.
+- **`identity-hook`** is the canonical `claude-code`, `cursor`, and `codex`
+  session hook (`--event start|end`), writing local session state and
+  best-effort registering/ending the session in `packages/agents` (`toolkit
+  tracker identity-hook` delegates here).
+- **`backfill`** performs a one-time import of Tracker actors/issues/forum
+  posts, Hub incidents, and Artifacts into `packages/agents`.
+
+`toolkit git-spice` submit commands also register PR links (`kind: "pr"`,
+`role: "creator"`) on `packages/agents` best-effort when running inside an agent
+environment, and `toolkit tend` calls `worktrees.markRemoved` best-effort when
+reaping worktrees. Every Tracker mutation continues to stamp the actor's
 `hcAddress` and Herdr space/tab into its metadata on a best-effort basis.
 
 ## Platform commands
@@ -1853,7 +1902,7 @@ brim --json [--exclude <id>]
 Workstations configured for shared Brim read quotas from the cluster.
 `brim --json` also works on Windows for Herdr’s picker. Use
 `brim metadata list` to inspect live Herdr marks. The shared quota account
-and credential settings are in the [Brim service enrollment guide](../brim-service/README.md#workstation-enrollment).
+and credential settings are in the [Agents & Brim enrollment guide](../agents/README.md#workstation-enrollment).
 
 Each provider maps to one agent wrapper in `~/.local/share/agent-bin`:
 `claude`, `codex`, `agy`, `cursor-agent`, `grok`, `kimi`, and `muse`. The

@@ -22,10 +22,10 @@ import {
   FLAGS_MANAGEMENT_URL,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
-  BRIM_ENDPOINT,
+  AGENTS_ENDPOINT,
   FEEDS_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import { BRIM_SERVICE_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/brim-service/index.ts";
+import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 
 function s3Env(secret: ISecret): Record<string, EnvValue> {
   return {
@@ -88,7 +88,7 @@ export type TemporalOperationsWorkerProps = {
 export function createTemporalOperationsWorkers(
   chart: Chart,
   props: TemporalOperationsWorkerProps,
-  brimEnabled = BRIM_SERVICE_ACTIVE,
+  agentsEnabled = AGENTS_ACTIVE,
 ) {
   // kubectl does not discover in-cluster credentials automatically. This is
   // bootstrap configuration only; the projected token remains on the pod.
@@ -161,12 +161,12 @@ export function createTemporalOperationsWorkers(
         secret: props.stormDiscordSecret,
         key: "DISCORD_BOT_TOKEN",
       }),
-      ...(brimEnabled
+      ...(agentsEnabled
         ? {
-            BRIM_API_URL: EnvValue.fromValue(BRIM_ENDPOINT.url),
-            BRIM_SCHEDULER_TOKEN: EnvValue.fromSecretValue({
+            AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
+            AGENTS_SCHEDULER_TOKEN: EnvValue.fromSecretValue({
               secret: props.secret,
-              key: "BRIM_SCHEDULER_TOKEN",
+              key: "AGENTS_SCHEDULER_TOKEN",
             }),
           }
         : {}),

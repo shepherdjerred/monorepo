@@ -460,10 +460,6 @@ const commands: Record<string, SmokeCommand> = {
       FEATURE_FLAGS_MODE: "disabled",
     },
   },
-  "brim-service": {
-    command: "cd /app/packages/brim-service && bun dist/smoke.js",
-    env: {},
-  },
   artifacts: {
     command: healthProbeSmoke("artifacts", 17_440),
     // Both image smokes boot without backing services. The probe uses the
@@ -525,6 +521,14 @@ const commands: Record<string, SmokeCommand> = {
     env: {
       HOST: "127.0.0.1",
       PORT: "17420",
+    },
+  },
+  agents: {
+    command: spaProbeSmoke("agents", 17_465),
+    env: {
+      AGENTS_DATABASE_URL: "postgresql://smoke:smoke@127.0.0.1:15432/agents",
+      HOST: "127.0.0.1",
+      PORT: "17465",
     },
   },
 };

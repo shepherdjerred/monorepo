@@ -49,6 +49,7 @@ import { flagInventoryActivities } from "./flag-inventory-sync.ts";
 import { llmBilledCostActivities } from "./agent/llm-billed-cost.ts";
 import { opsActivities } from "./ops/ops-activities.ts";
 import { refreshBrimArchive } from "./ops/brim/refresh.ts";
+import { agentDeliverySyncActivities } from "./ops/agents/delivery-sync.ts";
 import { opsCiDashboardActivities } from "./ops/ci-dashboard/activities.ts";
 import { llmArchiveIndexActivities } from "./ops/llm-archive/llm-archive-index.ts";
 import { renovateDeltaActivities } from "./ops/renovate-delta/renovate-delta.ts";
@@ -115,6 +116,7 @@ export const infraActivities = {
   ...ciWorkspaceGoldenActivities,
   ...opsActivities,
   refreshBrimArchive,
+  ...agentDeliverySyncActivities,
   ...llmArchiveIndexActivities,
   ...renovateDeltaActivities,
 };

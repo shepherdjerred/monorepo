@@ -1,6 +1,8 @@
 import { readdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { normalizeMachineId } from "@shepherdjerred/agent-identity/detect";
+import { createAgentsClient } from "#lib/agent/client.ts";
 import { collectHcTerminals } from "./liveness.ts";
 import {
   canonicalizeExistingPath,
@@ -88,6 +90,17 @@ export type SweepWorktreesOptions = {
   readonly nowMs?: number | undefined;
   /** Liveness of the pid named in a Claude-agent worktree lock. */
   readonly isPidAlive?: ((pid: number) => boolean) | undefined;
+  /**
+   * Best-effort callback invoked after a worktree is removed. Defaults to
+   * notifying `packages/agents` (`worktrees.markRemoved`) on live runs.
+   */
+  readonly onWorktreeRemoved?:
+    | ((input: {
+        readonly machineId: string;
+        readonly path: string;
+      }) => Promise<void>)
+    | null
+    | undefined;
 };
 
 type RepoSweepResult = {
@@ -205,6 +218,11 @@ async function actOnCandidate(
     runner: ctx.runner,
     nowMs: ctx.nowMs,
   });
+  if (outcome.status === "removed" && ctx.onWorktreeRemoved !== undefined) {
+    await ctx.onWorktreeRemoved(wt.path).catch(() => {
+      // Best-effort registry notification.
+    });
+  }
   return {
     action: {
       candidate,
@@ -255,6 +273,15 @@ async function confirmPrunedMetadata(
       candidate.kind !== "worktree-metadata" ||
       remaining?.has(candidate.target) === false
     ) {
+      if (
+        candidate.kind === "worktree-metadata" &&
+        remaining?.has(candidate.target) === false &&
+        ctx.onWorktreeRemoved !== undefined
+      ) {
+        await ctx.onWorktreeRemoved(candidate.target).catch(() => {
+          // Best-effort registry notification.
+        });
+      }
       continue;
     }
     const detail =
@@ -347,6 +374,38 @@ async function sweepRepositoryWorktrees(
   return { ...result, inspected: nonMain.length };
 }
 
+function resolveMachineId(): string {
+  const envMachineId = Bun.env["AGENT_MACHINE_ID"]?.trim();
+  if (envMachineId !== undefined && envMachineId.length > 0)
+    return envMachineId;
+  try {
+    return normalizeMachineId(os.hostname());
+  } catch {
+    return "unknown";
+  }
+}
+
+function buildWorktreeRemovedHook(
+  options: SweepWorktreesOptions,
+): ((wtPath: string) => Promise<void>) | undefined {
+  const customHook = options.onWorktreeRemoved;
+  if (customHook === null) return undefined;
+  const machineId = resolveMachineId();
+  if (customHook !== undefined) {
+    return (wtPath) => customHook({ machineId, path: wtPath });
+  }
+  const isLiveRun =
+    options.runner === undefined || options.runner === defaultCommandRunner;
+  if (!isLiveRun) return undefined;
+  return async (wtPath) => {
+    const client = await createAgentsClient({ timeoutMs: 2000 });
+    await client.markWorktreeRemoved(
+      { machineId, path: wtPath },
+      { timeoutMs: 2000 },
+    );
+  };
+}
+
 export async function sweepWorktrees(
   options: SweepWorktreesOptions,
 ): Promise<SurfaceSweepResult> {
@@ -406,6 +465,8 @@ export async function sweepWorktrees(
   const decisions: TendDecision[] = [];
   const warnings: string[] = [];
 
+  const onWorktreeRemoved = buildWorktreeRemovedHook(options);
+
   for (const repoPath of repos) {
     const repoSweep = await sweepRepositoryWorktrees({
       repoPath,
@@ -423,6 +484,7 @@ export async function sweepWorktrees(
       readProcessStart: (pid) =>
         readSingleProcessStart(pid, { runner, platform }),
       listLiveTerminals,
+      ...(onWorktreeRemoved === undefined ? {} : { onWorktreeRemoved }),
     });
     inspectedCount += repoSweep.inspected;
     candidates.push(...repoSweep.candidates);

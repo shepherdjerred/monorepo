@@ -1129,4 +1129,30 @@ describe("sweepWorktrees unknown directories", () => {
       await directoryExists(path.join(path.dirname(stray), "leftover")),
     ).toBe(false);
   });
+
+  it("notifies onWorktreeRemoved best-effort when a worktree is removed and ignores callback failures", async () => {
+    const root = await makeTempDir();
+    const repo = await buildRepoFixture(root, [
+      { name: "done-wt", ageDays: 5 },
+    ]);
+    const removedReports: { machineId: string; path: string }[] = [];
+    const result = await sweepWorktrees({
+      liveness: makeLiveness({ hcAvailable: true, processes: new Map() }),
+      runner: createMockRunner({ repo, recorded: [] }),
+      apply: true,
+      gitDirs: [repo.gitRoot],
+      homeDir: root,
+      selfCwd: "/Users/jerred/elsewhere",
+      nowMs: NOW_MS,
+      onWorktreeRemoved: async (input) => {
+        removedReports.push(input);
+        throw new Error("agents offline");
+      },
+    });
+    expect(result.actions).toHaveLength(1);
+    expect(result.actions[0]?.status).toBe("removed");
+    expect(removedReports).toHaveLength(1);
+    expect(removedReports[0]?.path).toBe(repo.pathOf("done-wt"));
+    expect(removedReports[0]?.machineId.length).toBeGreaterThan(0);
+  });
 });

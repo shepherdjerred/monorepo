@@ -1,0 +1,151 @@
+import {
+  AGENT_STATUS_LABEL,
+  statusSeverity,
+} from "@shepherdjerred/agents/format";
+import { AgentDetailTabsBar, QueryErrorState } from "@shepherdjerred/agents/ui";
+import { useRouteSearch } from "@shepherdjerred/console-client";
+import { BackLink, Chip, State, StatusGlyph } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+
+import { PageHeading } from "#client/ops/ops-ui.tsx";
+import { StaleNotice } from "#client/stale-notice.tsx";
+
+import {
+  agentByKeyQuery,
+  agentDetailSearch,
+  type AgentDetailSearch,
+  type HubAgentDetailTab,
+} from "./api.ts";
+import { HubLinksTab, HubTimelineTab } from "./detail-links.tsx";
+import {
+  HubOverviewTab,
+  HubPlansTab,
+  HubTranscriptTab,
+  HubWorktreesTab,
+} from "./detail-sections.tsx";
+import "./agents.css";
+
+export function AgentDetailPageView({
+  agentKey,
+}: {
+  readonly agentKey: string;
+}): React.JSX.Element {
+  const search = useRouteSearch(agentDetailSearch);
+  const navigate = useNavigate();
+  const activeTab: HubAgentDetailTab = search.tab ?? "overview";
+
+  const profileQuery = useQuery(agentByKeyQuery(agentKey));
+
+  function updateSearch(patch: Partial<AgentDetailSearch>): void {
+    const merged = { ...search, ...patch };
+    const next: Record<string, string> = {};
+    for (const [k, value] of Object.entries(merged)) {
+      if (typeof value === "string" && value.length > 0) {
+        next[k] = value;
+      }
+    }
+    void navigate({
+      to: "/agents/$key",
+      params: { key: agentKey },
+      search: next,
+      replace: true,
+    });
+  }
+
+  const backLead = (
+    <BackLink
+      href="/agents"
+      label="Agents"
+      renderLink={(link) => (
+        <Link to="/agents" className={link.className}>
+          {link.children}
+        </Link>
+      )}
+    />
+  );
+
+  return (
+    <main className="hub-agents-page">
+      <LoadingBlock
+        values={{ profile: Loaded.fromQuery(profileQuery, ["agent"]) }}
+        fallback={
+          <>
+            <title>{`${agentKey} · Agents · Hub`}</title>
+            <PageHeading title={agentKey} lead={backLead} />
+            <State kind="loading">Loading agent profile…</State>
+          </>
+        }
+        renderError={(errors) => (
+          <>
+            <title>{`${agentKey} · Agents · Hub`}</title>
+            <PageHeading title={agentKey} lead={backLead} />
+            <QueryErrorState
+              message={`Unable to load agent: ${Loaded.messageOf(errors[0].error)}`}
+              onRetry={() => {
+                void profileQuery.refetch();
+              }}
+            />
+          </>
+        )}
+      >
+        {({ profile }, meta) => (
+          <>
+            <title>{`${profile.agent.name} · Agents · Hub`}</title>
+            <PageHeading
+              title={profile.agent.name}
+              lead={backLead}
+              tabs={
+                <AgentDetailTabsBar
+                  activeTab={activeTab}
+                  profile={profile}
+                  onChange={(nextTab) => {
+                    updateSearch({ tab: nextTab });
+                  }}
+                />
+              }
+            >
+              <span className="hub-agents-chips">
+                <StatusGlyph
+                  severity={statusSeverity(profile.agent.status)}
+                  label={AGENT_STATUS_LABEL[profile.agent.status]}
+                />
+                {profile.agent.hostname === null ? null : (
+                  <Chip>{profile.agent.hostname}</Chip>
+                )}
+              </span>
+            </PageHeading>
+
+            <StaleNotice errors={meta.errors} label="Agent profile" />
+            {activeTab === "overview" ? (
+              <HubOverviewTab profile={profile} />
+            ) : null}
+            {activeTab === "transcript" ? (
+              <HubTranscriptTab agentKey={profile.agent.key} />
+            ) : null}
+            {activeTab === "plans" ? (
+              <HubPlansTab
+                plans={profile.plans}
+                selectedPlanId={search.planId}
+                onSelectPlan={(planId) => {
+                  updateSearch({ tab: "plans", planId });
+                }}
+              />
+            ) : null}
+            {activeTab === "worktrees" ? (
+              <HubWorktreesTab worktrees={profile.worktrees} />
+            ) : null}
+            {activeTab === "links" ? (
+              <HubLinksTab links={profile.links} />
+            ) : null}
+            {activeTab === "timeline" ? (
+              <HubTimelineTab snapshots={profile.snapshots} />
+            ) : null}
+          </>
+        )}
+      </LoadingBlock>
+    </main>
+  );
+}

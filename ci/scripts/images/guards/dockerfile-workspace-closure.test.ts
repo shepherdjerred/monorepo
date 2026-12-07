@@ -326,25 +326,25 @@ describe("static ops-model catalog registration guard", () => {
     expect(owners.image("alert-dashboard")).toBe("ops-dashboard");
     expect(owners.image("media")).toBe("streambot");
     expect(owners.image("woodpecker-config-extension")).toBe("woodpecker");
-    expect(owners.image("brim-service")).toBe("brim-service");
+    expect(owners.image("agents")).toBe("agents");
     expect(owners.image("artifacts")).toBe("artifacts");
     expect(owners.image("experiments")).toBe("experiments");
   });
 
   test("fails loudly when an active application image target is missing from catalog-document.json or services.json", () => {
-    const coreWithoutBrim = {
+    const coreWithoutAgents = {
       ...CATALOG_CORE,
       services: CATALOG_CORE.services.filter(
-        (service) => service.id !== "brim-service",
+        (service) => service.id !== "agents",
       ),
     };
     expect(
       checkImageCatalogRegistration({
-        targets: ["brim-service"],
-        core: coreWithoutBrim,
+        targets: ["agents"],
+        core: coreWithoutAgents,
       }),
     ).toEqual([
-      'image target "brim-service" has no first-party image:brim-service owner in packages/ops-model/catalog-document.json',
+      'image target "agents" has no first-party image:agents owner in packages/ops-model/catalog-document.json',
     ]);
 
     const servicesWithoutArtifacts = {

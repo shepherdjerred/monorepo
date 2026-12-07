@@ -1,0 +1,202 @@
+// Enum-valued columns are TEXT and parsed with the wire contract's Zod enums
+// on every read so unknown values fail loudly instead of silently widening.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Agent {
+  id              String    @id @default(uuid()) @db.Uuid
+  key             String    @unique
+  kind            String
+  name            String
+  parentKey       String?   @map("parent_key")
+  launchId        String?   @map("launch_id")
+  hostname        String?
+  machineId       String?   @map("machine_id")
+  platform        String?
+  harness         String?
+  harnessVersion  String?   @map("harness_version")
+  executable      String?
+  model           String?
+  effort          String?
+  sessionId       String?   @map("session_id")
+  sessionFile     String?   @map("session_file")
+  sessionLink     String?   @map("session_link")
+  brimSessionId   String?   @map("brim_session_id")
+  costProvenance  String?   @map("cost_provenance")
+  herdrCoreId     String?   @map("herdr_core_id")
+  hcTerminal      String?   @map("hc_terminal")
+  hcAddress       String?   @map("hc_address")
+  herdrSpace      String?   @map("herdr_space")
+  herdrSpaceName  String?   @map("herdr_space_name")
+  herdrTab        String?   @map("herdr_tab")
+  herdrTabName    String?   @map("herdr_tab_name")
+  herdrPane       String?   @map("herdr_pane")
+  status          String    @default("active")
+  terminalState   String?   @map("terminal_state")
+  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  lastHeartbeatAt DateTime  @default(now()) @map("last_heartbeat_at") @db.Timestamptz(6)
+  lastActivityAt  DateTime  @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+  endedAt         DateTime? @map("ended_at") @db.Timestamptz(6)
+  exitReason      String?   @map("exit_reason")
+  seenCount       Int       @default(1) @map("seen_count")
+  firstMetadata   Json      @default("{}") @map("first_metadata")
+  metadata        Json      @default("{}")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  worktrees  AgentWorktree[]
+  links      AgentLink[]
+  plans      AgentPlan[]
+  snapshots  AgentSnapshot[]
+  priorities HerdrPriority[]
+
+  @@index([status, lastHeartbeatAt])
+  @@index([hostname, status])
+  @@index([harness, sessionId])
+  @@index([herdrCoreId, hcTerminal])
+  @@index([parentKey])
+  @@map("agents")
+}
+
+model AgentWorktree {
+  id             String    @id @default(uuid()) @db.Uuid
+  agentId        String    @map("agent_id") @db.Uuid
+  hostname       String
+  machineId      String?   @map("machine_id")
+  path           String
+  repo           String?
+  branch         String?
+  headSha        String?   @map("head_sha")
+  dirty          Boolean   @default(false)
+  createdByAgent Boolean   @default(false) @map("created_by_agent")
+  isHerdrPool    Boolean   @default(false) @map("is_herdr_pool")
+  status         String    @default("active")
+  firstSeenAt    DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt     DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  removedAt      DateTime? @map("removed_at") @db.Timestamptz(6)
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, hostname, path])
+  @@index([hostname, path])
+  @@index([machineId, path])
+  @@index([status])
+  @@map("agent_worktrees")
+}
+
+model AgentLink {
+  id        String   @id @default(uuid()) @db.Uuid
+  agentId   String   @map("agent_id") @db.Uuid
+  kind      String
+  role      String   @default("related")
+  refId     String   @map("ref_id")
+  title     String?
+  url       String?
+  status    String?
+  viaLinkId String?  @map("via_link_id") @db.Uuid
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  agent        Agent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  viaLink      AgentLink?  @relation("AgentLinkVia", fields: [viaLinkId], references: [id], onDelete: SetNull)
+  derivedLinks AgentLink[] @relation("AgentLinkVia")
+
+  @@unique([agentId, kind, refId, role])
+  @@index([kind, refId])
+  @@index([viaLinkId])
+  @@map("agent_links")
+}
+
+model AgentPlan {
+  id          String   @id @default(uuid()) @db.Uuid
+  agentId     String   @map("agent_id") @db.Uuid
+  title       String
+  sourcePath  String   @map("source_path")
+  machineId   String?  @map("machine_id")
+  artifactId  String?  @map("artifact_id")
+  artifactUrl String?  @map("artifact_url")
+  s3Key       String   @map("s3_key")
+  sha256      String
+  bytes       Int
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, sourcePath])
+  @@index([sha256])
+  @@map("agent_plans")
+}
+
+model AgentSnapshot {
+  id         String   @id @default(uuid()) @db.Uuid
+  agentId    String   @map("agent_id") @db.Uuid
+  eventKind  String   @map("event_kind")
+  payload    Json
+  recordedAt DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, recordedAt])
+  @@map("agent_snapshots")
+}
+
+model BrimCollector {
+  id          Int      @id
+  collectedAt Float    @map("collected_at")
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("brim_collectors")
+}
+
+model BrimReading {
+  kind       String
+  id         String
+  status     String
+  observedAt Float  @map("observed_at")
+  snapshot   Json?
+
+  @@id([kind, id])
+  @@map("brim_readings")
+}
+
+model BrimQuotaHistory {
+  provider   String
+  windowId   String @map("window_id")
+  recordedAt Float  @map("recorded_at")
+  data       Json
+
+  @@id([provider, windowId, recordedAt])
+  @@index([recordedAt])
+  @@map("brim_quota_history")
+}
+
+model HerdrPriority {
+  coreId      String   @map("core_id")
+  terminalId  String   @map("terminal_id")
+  agentId     String?  @map("agent_id") @db.Uuid
+  priority    String?
+  ended       Boolean  @default(false)
+  revision    Int
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(6)
+  title       String?
+  machineName String?  @map("machine_name")
+  origin      String
+
+  agent Agent? @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  @@id([coreId, terminalId])
+  @@index([priority, ended])
+  @@index([agentId])
+  @@map("herdr_priorities")
+}

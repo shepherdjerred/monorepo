@@ -7,10 +7,16 @@ import {
   type Tracer,
 } from "@opentelemetry/api";
 import { OpenTelemetry, type OpenTelemetryOptions } from "@ai-sdk/otel";
+import type { AgentKey } from "@shepherdjerred/agent-identity/schema";
 import {
   modelIdForNativeRoute,
   type Provider,
 } from "@shepherdjerred/llm-models";
+import { agentKeyAttributes, resolveAgentKey } from "./agent-key.ts";
+import {
+  notifyTraceRecorded,
+  type OnTraceRecorded,
+} from "./agent-trace-links.ts";
 import { activeLlmSubjectAttributes } from "./subject.ts";
 import { z } from "zod";
 
@@ -26,10 +32,16 @@ const ErrorNameSchema = z.object({ name: z.string() }).loose();
 type ParentState = {
   context: Context;
   span: Span;
+  agentKey: AgentKey | undefined;
+  callSite: string;
+  model: string;
+  spanName: string;
 };
 
 export type RepositoryOpenTelemetryOptions = OpenTelemetryOptions & {
   service: string;
+  agentKey?: AgentKey | undefined;
+  onTraceRecorded?: OnTraceRecorded | undefined;
 };
 
 /**
@@ -62,6 +74,8 @@ function operationName(operationId: string): "chat" | "embeddings" {
 export class RepositoryOpenTelemetry extends OpenTelemetry {
   readonly #service: string;
   readonly #tracer: Tracer;
+  readonly #agentKey: AgentKey | undefined;
+  readonly #onTraceRecorded: OnTraceRecorded | undefined;
   readonly #parents = new Map<string, ParentState>();
 
   constructor(options: RepositoryOpenTelemetryOptions) {
@@ -74,15 +88,22 @@ export class RepositoryOpenTelemetry extends OpenTelemetry {
     // what gets the subject onto the same span as the usage, rather than only
     // onto the parent that wraps it.
     const callerEnrichSpan = options.enrichSpan;
+    const explicitAgentKey = options.agentKey;
     super({
       embedding: true,
       ...options,
-      enrichSpan: (input) => ({
-        ...callerEnrichSpan?.(input),
-        ...activeLlmSubjectAttributes(),
-      }),
+      enrichSpan: (input) => {
+        const resolved = resolveAgentKey(explicitAgentKey);
+        return {
+          ...callerEnrichSpan?.(input),
+          ...activeLlmSubjectAttributes(),
+          ...(resolved === undefined ? {} : agentKeyAttributes(resolved)),
+        };
+      },
     });
     this.#service = options.service;
+    this.#agentKey = explicitAgentKey;
+    this.#onTraceRecorded = options.onTraceRecorded;
     this.#tracer =
       options.tracer ??
       trace.getTracer("@shepherdjerred/llm-observability/ai-sdk");
@@ -99,7 +120,9 @@ export class RepositoryOpenTelemetry extends OpenTelemetry {
       (provider === "unknown"
         ? undefined
         : modelIdForNativeRoute(provider, event.modelId)) ?? event.modelId;
-    const span = this.#tracer.startSpan(`gen_ai.${operation}`, {
+    const resolvedAgentKey = resolveAgentKey(this.#agentKey);
+    const spanName = `gen_ai.${operation}`;
+    const span = this.#tracer.startSpan(spanName, {
       attributes: {
         "gen_ai.system": provider,
         "gen_ai.provider.name": provider,
@@ -112,10 +135,20 @@ export class RepositoryOpenTelemetry extends OpenTelemetry {
         // carries usage is one of the base class's own inference/tool/embed
         // spans, stamped via the enrichSpan composition in the constructor.
         ...activeLlmSubjectAttributes(),
+        ...(resolvedAgentKey === undefined
+          ? {}
+          : agentKeyAttributes(resolvedAgentKey)),
       },
     });
     const parentContext = trace.setSpan(context.active(), span);
-    this.#parents.set(event.callId, { context: parentContext, span });
+    this.#parents.set(event.callId, {
+      context: parentContext,
+      span,
+      agentKey: resolvedAgentKey,
+      callSite: workload,
+      model,
+      spanName,
+    });
     try {
       context.with(parentContext, () => {
         super.onStart(event);
@@ -176,6 +209,7 @@ export class RepositoryOpenTelemetry extends OpenTelemetry {
     this.#parents.delete(callId);
     state.span.setStatus({ code: SpanStatusCode.OK });
     state.span.end();
+    this.emitTraceLink(state);
   }
 
   private finishError(callId: string, error: unknown): void {
@@ -188,5 +222,18 @@ export class RepositoryOpenTelemetry extends OpenTelemetry {
       message: parsedError.success ? parsedError.data.name : typeof error,
     });
     state.span.end();
+    this.emitTraceLink(state);
+  }
+
+  private emitTraceLink(state: ParentState): void {
+    if (state.agentKey === undefined) return;
+    notifyTraceRecorded(this.#onTraceRecorded, {
+      agentKey: state.agentKey,
+      traceId: state.span.spanContext().traceId,
+      service: this.#service,
+      callSite: state.callSite,
+      model: state.model,
+      spanName: state.spanName,
+    });
   }
 }

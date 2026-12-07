@@ -55,6 +55,15 @@ export function createSignalIngest(core: ServiceCore) {
       options.clock(),
     );
 
+  const notifyAlertParticipants = async (
+    signal: IncidentSignal,
+    committed: IncidentRecord,
+  ): Promise<void> => {
+    if (signal.source !== "alertmanager" || !core.agents.enabled) return;
+    const keys = await core.participantKeysOf(committed);
+    core.agents.recordAttachedAlerts(keys, committed);
+  };
+
   const one = async (signal: IncidentSignal): Promise<SignalResult> => {
     const settings = await core.settings();
     const actor = await producer(signal.source);
@@ -88,6 +97,7 @@ export function createSignalIngest(core: ServiceCore) {
                 },
         });
         if (committed === null || decision.kind === "observe") return ignored;
+        await notifyAlertParticipants(signal, committed);
         const outcome: IncidentSignalOutcome = decision.outcome;
         return {
           key: signal.key,

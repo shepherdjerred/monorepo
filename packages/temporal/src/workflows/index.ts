@@ -153,6 +153,7 @@ import {
 import { runLlmBilledCostReconciliation as _runLlmBilledCostReconciliation } from "./llm-billed-cost.ts";
 import * as opsSnapshot from "./ops-snapshot.ts";
 import * as brim from "./ops/brim-archive.ts";
+import * as agentDeliverySync from "./ops/agent-delivery-sync.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
 import {
   runLlmArchiveIndex as _runLlmArchiveIndex,
@@ -386,6 +387,8 @@ export const runLlmBilledCostReconciliation = () =>
   _runLlmBilledCostReconciliation();
 export const runOpsSnapshot = opsSnapshot.runOpsSnapshot;
 export const runBrimArchiveRefresh = () => brim.runBrimArchiveRefresh();
+export const runAgentDeliverySync = () =>
+  agentDeliverySync.runAgentDeliverySync();
 export const runOpsCiDashboard = opsCiDashboard.runOpsCiDashboard;
 export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
 export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();

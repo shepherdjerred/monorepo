@@ -41,7 +41,7 @@ COPY --parents tsconfig.base.json \
   packages/discord-plays-pokemon/packages/common \
   packages/discord-stream-lifecycle packages/discord-video-stream \
   packages/llm-models packages/llm-observability packages/s3-signed-request \
-  packages/bugsink-config packages/text ./
+  packages/agent-identity packages/bugsink-config packages/text ./
 RUN cd packages/discord-stream-lifecycle && bun run build
 RUN cd packages/llm-models && bun run build
 RUN cd packages/discord-plays-mario-kart/packages/common && bun run build
@@ -91,7 +91,7 @@ COPY --parents tsconfig.base.json \
   packages/discord-plays-pokemon/.agents \
   packages/discord-stream-lifecycle packages/discord-video-stream \
   packages/llm-models packages/llm-observability packages/s3-signed-request \
-  packages/bugsink-config packages/text ./
+  packages/agent-identity packages/bugsink-config packages/text ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/discord-plays-mario-kart/packages/backend && CHECKPOINT_DISABLE=1 bunx --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"

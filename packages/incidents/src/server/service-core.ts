@@ -35,6 +35,10 @@ import {
   type IncidentsRepository,
   type SignalWrite,
 } from "#infrastructure/repository.ts";
+import {
+  NOOP_INCIDENTS_AGENTS_REPORTER,
+  type IncidentsAgentsReporter,
+} from "#server/agents-registry.ts";
 import type { IncidentEventBus } from "#server/event-bus.ts";
 import {
   actorIdsOf,
@@ -55,6 +59,7 @@ export type ServiceOptions = {
   readonly clock: () => Date;
   readonly newId: () => string;
   readonly newToken: () => string;
+  readonly agents?: IncidentsAgentsReporter | undefined;
 };
 
 export function actorRef(actor: ActorRecord): ActorRef {
@@ -95,6 +100,20 @@ export type MutateRequest<T> = {
 
 export function createServiceCore(options: ServiceOptions) {
   const { repository } = options;
+  const agents = options.agents ?? NOOP_INCIDENTS_AGENTS_REPORTER;
+
+  const participantKeysOf = async (
+    record: IncidentRecord,
+  ): Promise<string[]> => {
+    const ids = actorIdsOf([record]);
+    if (ids.length === 0) return [];
+    const actors = await repository.actorsById(ids);
+    const keys: string[] = [];
+    for (const actor of actors.values()) {
+      if (actor.kind !== "system") keys.push(actor.key);
+    }
+    return keys;
+  };
 
   const readContext = async (
     records: readonly IncidentRecord[],
@@ -278,6 +297,8 @@ export function createServiceCore(options: ServiceOptions) {
   return {
     options,
     repository,
+    agents,
+    participantKeysOf,
     settings,
     requireEnabled,
     domainContext,

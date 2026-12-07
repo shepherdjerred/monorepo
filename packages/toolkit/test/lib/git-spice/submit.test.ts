@@ -6,6 +6,7 @@ import {
   isSubmitSubcommand,
   runGitSpiceSubmit,
 } from "#lib/git-spice/submit.ts";
+import { makeMockRegisterOutput } from "#test/lib/agent/mock-registry.ts";
 import {
   registerTempDirs,
   runGit as git,
@@ -778,5 +779,92 @@ describe("AI-80 (update --title / --body on already-open PRs)", () => {
     expect(mismatchCode).toBe(1);
     expect(patchCalled).toBe(false);
     expect(logs[0]).toContain("does not match local branch");
+  });
+});
+
+describe("Central Agent Registry PR link emission", () => {
+  test("best-effort registers a PR link when running in an agent environment and never fails if offline", async () => {
+    const { repo, origin } = await createTempRepoWithOrigin();
+    await git(repo, [
+      "checkout",
+      "--no-track",
+      "-b",
+      "feat/agent-pr",
+      "origin/main",
+    ]);
+    await Bun.write(path.join(repo, "file.txt"), "agent pr\n");
+    await git(repo, ["commit", "-am", "agent pr"]);
+    const headSha = await git(repo, ["rev-parse", "HEAD"]);
+    await git(repo, ["push", origin, "HEAD:refs/heads/feat/agent-pr"]);
+
+    await writeSpiceData(
+      repo,
+      { trunk: "main", remote: "origin" },
+      {
+        "feat/agent-pr": {
+          base: { name: "main" },
+          upstream: { branch: "feat/agent-pr" },
+          change: { github: { pr: { number: 4512 } } },
+        },
+      },
+    );
+
+    const submitWithClient = (
+      agentsClient: NonNullable<
+        Parameters<typeof runGitSpiceSubmit>[1]
+      >["agentsClient"],
+    ) =>
+      runGitSpiceSubmit(["bs", "--draft"], {
+        cwd: repo,
+        env: { ...Bun.env, CODEX_THREAD_ID: "thread-pr-1" },
+        githubToken: "ghs_test",
+        githubRepo: "shepherdjerred/monorepo",
+        spawnGitSpice: async () => 0,
+        fetchImpl: async () =>
+          Response.json({
+            number: 4512,
+            state: "open",
+            draft: true,
+            title: "feat: agent registry PR",
+            body: "",
+            head: { sha: headSha },
+          }),
+        agentsClient,
+      });
+
+    const emitted: unknown[] = [];
+    const code = await submitWithClient({
+      register: async (input) => {
+        emitted.push(input);
+        return makeMockRegisterOutput(input, {}, 1);
+      },
+    });
+
+    expect(code).toBe(0);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({
+      agent: { key: "codex:thread-pr-1" },
+      links: [
+        {
+          kind: "pr",
+          role: "creator",
+          ref: "shepherdjerred/monorepo#4512",
+          title: "feat: agent registry PR",
+          url: "https://github.com/shepherdjerred/monorepo/pull/4512",
+          metadata: {
+            headSha,
+            headBranch: "feat/agent-pr",
+            baseBranch: "main",
+            draft: true,
+          },
+        },
+      ],
+    });
+
+    // Offline agents service must never fail git-spice submit.
+    const offlineCode = await submitWithClient({
+      register: () => Promise.reject(new Error("agents offline")),
+    });
+    expect(offlineCode).toBe(0);
   });
 });

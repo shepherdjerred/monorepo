@@ -5,6 +5,12 @@ import {
   type Span,
   type Tracer,
 } from "@opentelemetry/api";
+import type { AgentKey } from "@shepherdjerred/agent-identity/schema";
+import { agentKeyAttributes, resolveAgentKey } from "./agent-key.ts";
+import {
+  notifyTraceRecorded,
+  type OnTraceRecorded,
+} from "./agent-trace-links.ts";
 
 const TRACER_NAME = "@shepherdjerred/llm-observability";
 
@@ -16,6 +22,8 @@ export type LlmCallMetadata = {
   service: string;
   callSite: string;
   system: string;
+  agentKey?: AgentKey | undefined;
+  onTraceRecorded?: OnTraceRecorded | undefined;
 };
 
 export type LlmRequestAttrs = {
@@ -79,9 +87,29 @@ export async function withLlmSpan<T>(
   operation: "chat" | "text_completion" = "chat",
 ): Promise<T> {
   const tracer = getLlmTracer();
-  return tracer.startActiveSpan(`gen_ai.${operation}`, async (span) => {
-    span.setAttributes(buildBaseAttributes(metadata, request, operation));
-    return runSpanLifecycle(span, fn);
+  const resolvedAgentKey = resolveAgentKey(metadata.agentKey);
+  const spanName = `gen_ai.${operation}`;
+  return tracer.startActiveSpan(spanName, async (span) => {
+    span.setAttributes({
+      ...buildBaseAttributes(metadata, request, operation),
+      ...(resolvedAgentKey === undefined
+        ? {}
+        : agentKeyAttributes(resolvedAgentKey)),
+    });
+    try {
+      return await runSpanLifecycle(span, fn);
+    } finally {
+      if (resolvedAgentKey !== undefined) {
+        notifyTraceRecorded(metadata.onTraceRecorded, {
+          agentKey: resolvedAgentKey,
+          traceId: span.spanContext().traceId,
+          service: metadata.service,
+          callSite: metadata.callSite,
+          model: request.model,
+          spanName,
+        });
+      }
+    }
   });
 }
 

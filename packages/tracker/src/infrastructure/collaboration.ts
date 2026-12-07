@@ -1,6 +1,11 @@
 import type { ActorEnvelope } from "#shared/actor.ts";
 import type { UnitOfWork } from "#application/unit-of-work.ts";
 import { TrackerError } from "#domain/error.ts";
+import { identifier as formatIssueIdentifier } from "#domain/issue.ts";
+import {
+  NOOP_TRACKER_AGENTS_REPORTER,
+  type TrackerAgentsReporter,
+} from "./agents-registry.ts";
 import {
   audit,
   commitAttachments,
@@ -13,6 +18,7 @@ export class Collaboration {
   constructor(
     private readonly database: Database,
     private readonly unit: UnitOfWork,
+    private readonly agents: TrackerAgentsReporter = NOOP_TRACKER_AGENTS_REPORTER,
   ) {}
 
   async comments(identifier: string) {
@@ -24,7 +30,7 @@ export class Collaboration {
     });
   }
 
-  comment(
+  async comment(
     input: {
       actor: ActorEnvelope;
       identifier: string;
@@ -33,33 +39,46 @@ export class Collaboration {
     },
     requestId: string,
   ) {
-    return this.unit.run(input.actor, requestId, async (context) => {
-      const issue = await findIssue(context.db, input.identifier);
-      await context.db
-        .$queryRaw`SELECT "id" FROM "Issue" WHERE "id" = ${issue.id} FOR UPDATE`;
-      const comment = await context.db.comment.create({
-        data: {
+    let issueRef: { identifier: string; title: string } | undefined;
+    const comment = await this.unit.run(
+      input.actor,
+      requestId,
+      async (context) => {
+        const issue = await findIssue(context.db, input.identifier);
+        await context.db
+          .$queryRaw`SELECT "id" FROM "Issue" WHERE "id" = ${issue.id} FOR UPDATE`;
+        const created = await context.db.comment.create({
+          data: {
+            issueId: issue.id,
+            authorId: context.actor.id,
+            body: input.body,
+          },
+        });
+        await commitAttachments(
+          context,
+          input.attachmentIds,
+          issue.id,
+          created.id,
+        );
+        await audit(context, {
+          entityType: "comment",
+          entityId: created.id,
           issueId: issue.id,
-          authorId: context.actor.id,
-          body: input.body,
-        },
-      });
-      await commitAttachments(
-        context,
-        input.attachmentIds,
-        issue.id,
-        comment.id,
-      );
-      await audit(context, {
-        entityType: "comment",
-        entityId: comment.id,
-        issueId: issue.id,
-        issueIdentifier: input.identifier,
-        action: "created",
-        after: comment,
-      });
-      return comment;
-    });
+          issueIdentifier: input.identifier,
+          action: "created",
+          after: created,
+        });
+        issueRef = {
+          identifier: formatIssueIdentifier(issue.team.key, issue.number),
+          title: issue.title,
+        };
+        return created;
+      },
+    );
+    if (issueRef !== undefined) {
+      this.agents.recordIssueCommented(input.actor, issueRef);
+    }
+    return comment;
   }
 
   editComment(

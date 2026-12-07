@@ -37,6 +37,7 @@ COPY --parents \
   packages/llm-models \
   packages/llm-runtime \
   packages/llm-observability \
+  packages/agent-identity \
   packages/config \
   packages/s3-signed-request \
   packages/feature-flags \

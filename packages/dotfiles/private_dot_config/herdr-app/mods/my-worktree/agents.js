@@ -104,12 +104,14 @@ export function capabilities(provider) {
 
 /**
  * The agent flags for a choice `{ mode, model, effort }` (each an id or null),
- * and whether the wrapper's bypass flags must be skipped (`safe`).
+ * whether the wrapper's bypass flags must be skipped (`safe`), and any extra
+ * environment variables to export (`env`, e.g. `AGENT_EFFORT`).
  * An id the provider doesn't offer is an error: the dialog only offers valid ones.
  */
 export function agentArgs(provider, choice) {
   const caps = capabilities(provider);
   const args = [];
+  const env = {};
   let safe = false;
   if (choice.mode) {
     const mode = caps.modes.find((m) => m.id === choice.mode);
@@ -124,8 +126,9 @@ export function agentArgs(provider, choice) {
   if (choice.effort) {
     if (!caps.effort) throw new Error(`${provider} takes no effort.`);
     args.push(...caps.effort(choice.effort));
+    env.AGENT_EFFORT = choice.effort;
   }
-  return { args, safe };
+  return { args, safe, env };
 }
 
 // Model catalogs, from each CLI's own list. Each parser returns

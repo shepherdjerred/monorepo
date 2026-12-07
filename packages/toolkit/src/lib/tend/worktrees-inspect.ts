@@ -64,6 +64,8 @@ export type RepoSweepContext = {
    * once and a sweep that removes worktrees can run for minutes.
    */
   readonly listLiveTerminals: () => Promise<readonly HcTerminalEntry[] | null>;
+  /** Best-effort hook invoked after a worktree is removed. */
+  readonly onWorktreeRemoved?: ((wtPath: string) => Promise<void>) | undefined;
 };
 
 /**

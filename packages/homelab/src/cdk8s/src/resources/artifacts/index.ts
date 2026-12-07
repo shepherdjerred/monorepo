@@ -4,7 +4,10 @@ import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { ARTIFACTS_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   bunServerEnv,
   flagsEnv,
@@ -90,20 +93,11 @@ export function createArtifactsDeployment(
       const s3 = Secret.fromSecretName(chart, "artifacts-s3", s3Item.name);
       return {
         init: [
-          {
-            name: "prisma-migrate",
+          prismaMigrateInitContainer({
             image: firstPartyImageRecipe("artifacts"),
-            command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
             securityContext,
-            resources: {
-              cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-              memory: {
-                request: Size.mebibytes(64),
-                limit: Size.mebibytes(256),
-              },
-            },
-            envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
-          },
+            dbEnv,
+          }),
         ],
         server: {
           image: firstPartyImageRecipe("artifacts"),

@@ -94,6 +94,8 @@
     "vitest": "5.1.2"
   },
   "workspaces": [
+    "packages/agent-identity",
+    "packages/agents",
     "packages/alert-dashboard",
     "packages/analytics",
     "packages/analytics-client",
@@ -105,7 +107,6 @@
     "packages/artifacts",
     "packages/astro-opengraph-images",
     "packages/better-skill-capped",
-    "packages/brim-service",
     "packages/charts",
     "packages/ci-cache",
     "packages/code-review",

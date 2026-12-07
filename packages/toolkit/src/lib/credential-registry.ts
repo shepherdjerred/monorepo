@@ -299,6 +299,10 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     },
   },
   ...BRIM_SYNC_CREDENTIALS,
+  AGENTS_DEVICE_TOKEN: {
+    description: "Central Agent Registry device credential",
+    source: { kind: "keychain", service: "monorepo-agents-device-token" },
+  },
   BRIM_DEVICE_TOKEN: {
     description: "Brim quota reader and live Herdr priority credential",
     source: { kind: "keychain", service: "monorepo-brim-device-token" },

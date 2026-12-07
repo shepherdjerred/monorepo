@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { mountModules } from "#server/platform/module";
 
-import { createBrimServerModule } from "./server.ts";
+import { createBrimServerModule, resolveBrimUpstreamConfig } from "./server.ts";
 
 function fixture(
   status: 403 | null = null,
@@ -81,6 +81,22 @@ describe("Brim private Hub proxy", () => {
     expect(response.status).toBe(502);
     await expect(response.json()).resolves.toEqual({
       error: "Brim is currently unavailable",
+    });
+  });
+
+  it("falls back to AGENTS_INTERNAL_URL and AGENTS_HUB_TOKEN when BRIM_API_URL is unset", () => {
+    expect(
+      resolveBrimUpstreamConfig({
+        AGENTS_INTERNAL_URL: "http://agents.agents.svc:7460",
+        AGENTS_HUB_TOKEN: "a".repeat(32),
+        AGENTS_INGRESS_IDENTITY_DIR: "/var/run/agents",
+        AGENTS_OPERATOR_LOGINS: "jerred@example.com",
+      }),
+    ).toEqual({
+      origin: "http://agents.agents.svc:7460",
+      token: "a".repeat(32),
+      identityDirectory: "/var/run/agents",
+      operatorLogins: ["jerred@example.com"],
     });
   });
 });

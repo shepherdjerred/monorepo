@@ -46,6 +46,7 @@
     "@prisma/adapter-libsql": "7.10.1",
     "@prisma/client": "catalog:",
     "@prisma/client-runtime-utils": "7.10.1",
+    "@shepherdjerred/agents": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/experiments": "workspace:*",

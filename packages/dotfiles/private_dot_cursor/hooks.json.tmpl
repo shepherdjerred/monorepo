@@ -12,7 +12,7 @@
     ],
     "preToolUse": [
       {
-        "command": "toolkit tracker identity-hook cursor",
+        "command": "toolkit agent identity-hook cursor",
         "matcher": "Shell"
       },
       {
@@ -20,6 +20,9 @@
       }
     ],
     "sessionEnd": [
+      {
+        "command": "toolkit agent identity-hook cursor"
+      },
       {
         "command": "/Users/jerred/.local/bin/hc-agent-status --app cursor clear"
       }

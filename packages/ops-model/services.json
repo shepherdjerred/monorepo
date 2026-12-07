@@ -876,17 +876,6 @@
       ]
     },
     {
-      "id": "brim-service",
-      "rootReleaseExclusions": { "brim-service": "inactive" },
-      "images": ["brim-service"],
-      "charts": ["brim-service"],
-      "title": "Brim",
-      "kind": "product",
-      "package": "brim-service",
-      "namespaces": ["brim-service"],
-      "argoApps": []
-    },
-    {
       "id": "artifacts",
       "title": "Artifacts",
       "kind": "product",
@@ -955,6 +944,17 @@
       "kind": "product",
       "package": "test-engine",
       "namespaces": ["test-engine"],
+      "argoApps": []
+    },
+    {
+      "id": "agents",
+      "rootReleaseExclusions": { "agents": "inactive" },
+      "images": ["agents"],
+      "charts": ["agents"],
+      "title": "Agents",
+      "kind": "product",
+      "package": "agents",
+      "namespaces": ["agents"],
       "argoApps": []
     }
   ]

@@ -2,6 +2,7 @@ import {
   initFeatureFlags,
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
+import { createTrackerAgentsReporter } from "#infrastructure/agents-registry.ts";
 import { BootstrapSchema, behaviorConfig } from "#infrastructure/config.ts";
 import { createDatabase } from "#infrastructure/database.ts";
 import { PrismaUnitOfWork } from "#infrastructure/prisma-unit-of-work.ts";
@@ -34,11 +35,16 @@ const changes = createChangeHub(config.DATABASE_URL);
 // on first use if the flag is turned on later. A database outage is retried
 // in the background and never delays startup.
 if (await behavior.value("liveUpdatesEnabled")) void changes.start();
+const agents = createTrackerAgentsReporter({
+  baseUrl: config.AGENTS_API_URL,
+  token: config.AGENTS_SERVICE_TOKEN,
+  publicOrigin: config.TRACKER_PUBLIC_ORIGIN,
+});
 const app = createApp({
-  forum: new Forum(database, unit),
+  forum: new Forum(database, unit, agents),
   forumEnabled: () => behavior.value("forumEnabled"),
-  issues: new Issues(database, unit),
-  collaboration: new Collaboration(database, unit),
+  issues: new Issues(database, unit, agents),
+  collaboration: new Collaboration(database, unit, agents),
   catalog: new Catalog(unit),
   attachments: new Attachments(database, unit, store),
   writesEnabled: () => behavior.value("writesEnabled"),

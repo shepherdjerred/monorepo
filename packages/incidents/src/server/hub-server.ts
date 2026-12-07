@@ -18,6 +18,11 @@ import {
 } from "#infrastructure/prisma-repository.ts";
 import type { IncidentsRepository } from "#infrastructure/repository.ts";
 import {
+  createIncidentsAgentsReporter,
+  NOOP_INCIDENTS_AGENTS_REPORTER,
+  type IncidentsAgentsReporter,
+} from "#server/agents-registry.ts";
+import {
   createIncidentEventBus,
   type IncidentEventBus,
 } from "#server/event-bus.ts";
@@ -52,6 +57,12 @@ export type IncidentsHubServerOptions = (
   readonly opsIngestToken?: string | undefined;
   /** Origin for `url` fields; defaults to `https://hub.tailnet-1a49.ts.net`. */
   readonly publicOrigin?: string;
+  /** Optional Central Agent Registry URL (defaults to `AGENTS_API_URL` env var). */
+  readonly agentsApiUrl?: string | undefined;
+  /** Optional Central Agent Registry token (defaults to `AGENTS_SERVICE_TOKEN` env var). */
+  readonly agentsServiceToken?: string | undefined;
+  /** Optional pre-configured agents reporter (overrides URL/token options). */
+  readonly agents?: IncidentsAgentsReporter | undefined;
   /** Defaults to Hub's process-wide flag client (`alert-dashboard/prod`). */
   readonly flags?: IncidentsFlagReader;
   readonly clock?: () => Date;
@@ -86,14 +97,23 @@ export function createIncidentsHubServer(
           createIncidentsDatabase(options.databaseUrl),
         );
   const bus = createIncidentEventBus();
+  const publicOrigin = options.publicOrigin ?? DEFAULT_PUBLIC_ORIGIN;
+  const agents =
+    options.agents ??
+    createIncidentsAgentsReporter({
+      baseUrl: options.agentsApiUrl ?? Bun.env["AGENTS_API_URL"],
+      token: options.agentsServiceToken ?? Bun.env["AGENTS_SERVICE_TOKEN"],
+      publicOrigin,
+    });
   const service = createIncidentsService({
     repository,
     bus,
     flags: options.flags ?? createIncidentsFlagReader(),
-    publicOrigin: options.publicOrigin ?? DEFAULT_PUBLIC_ORIGIN,
+    publicOrigin,
     clock: options.clock ?? (() => new Date()),
     newId: () => crypto.randomUUID(),
     newToken: mintToken,
+    agents,
   });
   return {
     id: INCIDENTS_MODULE_ID,
@@ -142,6 +162,11 @@ export async function createIncidentsFixtureHubServer(
   const flags = options.flags ?? staticIncidentsFlags();
   let seedNow: Date | null = null;
   const server = createIncidentsHubServer({
+    agents:
+      options.agents ??
+      (options.agentsApiUrl === undefined
+        ? NOOP_INCIDENTS_AGENTS_REPORTER
+        : undefined),
     ...options,
     repository: createInMemoryIncidentsRepository(),
     // The seeded dispatch lease outlives a working session of UI development.
