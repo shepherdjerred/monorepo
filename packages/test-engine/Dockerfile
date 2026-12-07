@@ -44,6 +44,8 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/test-engine /app/packages/test-engine
+# prisma generate loads prisma.config.ts through tsconfig.json, which extends the repo base.
+COPY --parents tsconfig.base.json ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/test-engine && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
