@@ -7,8 +7,8 @@ import {
   type AudioContextLike,
   type FeedbackCue,
 } from "./feedback-audio.ts";
-import { DEFAULT_PREFERENCES } from "./preferences.ts";
-import { executeWorkspaceCommand } from "./workspace-mutations.ts";
+import { DEFAULT_PREFERENCES } from "#app/preferences.ts";
+import { executeWorkspaceCommand } from "#app/workspace-mutations.ts";
 
 type FakeBuffer = { readonly length: number };
 type FakeDestination = { readonly kind: "destination" };

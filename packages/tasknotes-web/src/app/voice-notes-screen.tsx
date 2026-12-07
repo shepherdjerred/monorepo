@@ -2,7 +2,7 @@ import type { WorkspaceData } from "#sync/sync.ts";
 import type { VoiceNotePatch } from "#sync/voice-notes-api.ts";
 import { workspaceEngine } from "#sync/workspace-engine.ts";
 import type { WorkspaceSnapshot } from "#sync/workspace-state.ts";
-import { VoiceNotesView } from "#workspace/voice-notes.tsx";
+import { VoiceNotesView } from "#workspace/voice-notes/voice-notes.tsx";
 import { changeQuery, voiceNotePath } from "./routes.ts";
 
 function loadVoiceNoteAudio(id: string, signal: AbortSignal): Promise<Blob> {

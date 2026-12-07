@@ -1,6 +1,7 @@
 import type { Task } from "@shepherdjerred/facet-protocol";
-import { WorkspaceLink } from "#ui/sidebar.tsx";
 import type { WorkspaceData } from "#sync/sync.ts";
+import { EmptyState } from "#ui/empty-state.tsx";
+import { WorkspaceLink } from "#ui/sidebar-parts.tsx";
 import { workspaceSearch, type Destination } from "./workspace.ts";
 import "./workspace-features.css";
 
@@ -95,11 +96,15 @@ export function WorkspaceSearch(props: SearchProps) {
           Include completed tasks
         </label>
       </form>
-      {props.query.trim() === "" || count > 0 ? null : (
-        <p className="feature-note" role="status">
-          No results for “{props.query.trim()}”.
-        </p>
-      )}
+      {props.query.trim() === "" ? (
+        <EmptyState title="Search" />
+      ) : count === 0 ? (
+        <EmptyState
+          title="Search"
+          heading={`No results for “${props.query.trim()}”.`}
+          detail="Try a different keyword or include completed tasks."
+        />
+      ) : null}
       {results.tasks.length === 0 ? null : (
         <section className="feature-results">
           <h2>Tasks</h2>

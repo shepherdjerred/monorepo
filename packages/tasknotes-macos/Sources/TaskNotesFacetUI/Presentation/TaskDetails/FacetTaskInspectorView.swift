@@ -4,9 +4,11 @@ import TaskNotesKit
 
 internal struct FacetTaskInspectorView: View {
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.accessibilityReduceMotion) var reducedMotion
     let task: Task
     let store: FacetStore
+    let orderedTaskIds: [String]
+    var onNavigateTask: ((String) -> Void)?
     var onClose: (() -> Void)?
 
     @State private var titleDraft: String
@@ -36,9 +38,17 @@ internal struct FacetTaskInspectorView: View {
         @State private var detailHeight = Self.previewHeight
     #endif
 
-    init(task: Task, store: FacetStore, onClose: (() -> Void)? = nil) {
+    init(
+        task: Task,
+        store: FacetStore,
+        orderedTaskIds: [String] = [],
+        onNavigateTask: ((String) -> Void)? = nil,
+        onClose: (() -> Void)? = nil
+    ) {
         self.task = task
         self.store = store
+        self.orderedTaskIds = orderedTaskIds
+        self.onNavigateTask = onNavigateTask
         self.onClose = onClose
         _titleDraft = State(initialValue: task.title)
         _descriptionDraft = State(initialValue: task.description)
@@ -46,69 +56,14 @@ internal struct FacetTaskInspectorView: View {
     }
 
     var body: some View {
-        ScrollView {
+        Group {
             #if os(macOS)
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 24) {
-                        mainContent.frame(minWidth: 335, maxWidth: .infinity)
-                        Divider()
-                        taskProperties.frame(width: 265)
-                    }
-                    stackedContent
-                }
-                .padding(22)
+                desktopBody
             #else
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        headerSection
-                        descriptionSection
-                        projectPickerRow
-                        sectionPickerRow
-                        dueDateRow
-                        if dynamicTypeSize.isAccessibilitySize {
-                            priorityPickerRow
-                            labelsButton
-                            recurrenceRow
-                            deadlineControl
-                        } else {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    priorityChip
-                                    labelsButton
-                                    recurrenceRow
-                                    deadlineControl
-                                }
-                                .buttonStyle(.bordered)
-                                .font(.subheadline)
-                            }
-                        }
-                    }
-                    .padding(14)
-                    .background(.background, in: .rect(cornerRadius: 14))
-                    subtasksSection
-                    FacetTaskCommentsView(task: task, store: store)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                mobileBody
             #endif
         }
-        #if os(iOS)
-            .background(Color(.systemGroupedBackground))
-            .presentationDetents(
-                dynamicTypeSize.isAccessibilitySize ? [.large] : Self.sheetDetents,
-                selection: $detailHeight
-            )
-            .presentationDragIndicator(.visible)
-            .onChange(of: titleFocused || editingMarkdownSource || expandedSubtasks) {
-                if titleFocused || editingMarkdownSource || expandedSubtasks {
-                    detailHeight = .large
-                }
-            }
-        #endif
         .tint(FacetNativeStyle.brand)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            FacetCommentComposer(task: task, store: store)
-        }
         .onDisappear {
             guard store.task(for: task.id) != nil else { return }
             commitTitleIfChanged()
@@ -157,15 +112,60 @@ internal struct FacetTaskInspectorView: View {
         .accessibilityIdentifier(AccessibilityIdentifier.Inspector.panel)
     }
 
-    private var stackedContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            mainContent
-            Divider()
-            taskProperties
+    #if os(iOS)
+        private var mobileBody: some View {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        headerSection
+                        descriptionSection
+                        projectPickerRow
+                        sectionPickerRow
+                        dueDateRow
+                        if dynamicTypeSize.isAccessibilitySize {
+                            priorityPickerRow
+                            labelsButton
+                            recurrenceRow
+                            deadlineControl
+                        } else {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    priorityChip
+                                    labelsButton
+                                    recurrenceRow
+                                    deadlineControl
+                                }
+                                .buttonStyle(.bordered)
+                                .font(.subheadline)
+                            }
+                        }
+                    }
+                    .padding(14)
+                    .background(.background, in: .rect(cornerRadius: 14))
+                    subtasksSection
+                    FacetTaskCommentsView(task: task, store: store)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            }
+            .background(Color(.systemGroupedBackground))
+            .presentationDetents(
+                dynamicTypeSize.isAccessibilitySize ? [.large] : Self.sheetDetents,
+                selection: $detailHeight
+            )
+            .presentationDragIndicator(.visible)
+            .onChange(of: titleFocused || editingMarkdownSource || expandedSubtasks) {
+                if titleFocused || editingMarkdownSource || expandedSubtasks {
+                    detailHeight = .large
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                FacetCommentComposer(task: task, store: store)
+            }
         }
-    }
+    #endif
 
-    private var mainContent: some View {
+    internal var mainContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             headerSection
             descriptionSection
@@ -184,18 +184,6 @@ internal struct FacetTaskInspectorView: View {
                 systemImage: "checklist")
         }
         .font(.subheadline)
-    }
-
-    private var taskProperties: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            dueDateRow
-            projectPickerRow
-            sectionPickerRow
-            priorityPickerRow
-            labelsButton
-            recurrenceRow
-            deadlineControl
-        }
     }
 }
 
@@ -233,15 +221,18 @@ extension FacetTaskInspectorView {
                     .buttonStyle(.borderedProminent)
                     .tint(FacetNativeStyle.actionFill)
             }
-            Menu("More actions", systemImage: "ellipsis") {
-                Button("Delete Task", systemImage: "trash", role: .destructive) {
-                    store.deleteTask(task)
-                    onClose?()
+
+            #if os(iOS)
+                Menu("More actions", systemImage: "ellipsis") {
+                    Button("Delete Task", systemImage: "trash", role: .destructive) {
+                        store.deleteTask(task)
+                        onClose?()
+                    }
+                    .accessibilityIdentifier(AccessibilityIdentifier.Inspector.deleteTask)
                 }
-                .accessibilityIdentifier(AccessibilityIdentifier.Inspector.deleteTask)
-            }
-            .labelStyle(.iconOnly)
-            .fixedSize()
+                .labelStyle(.iconOnly)
+                .fixedSize()
+            #endif
         }
     }
 
@@ -285,6 +276,7 @@ extension FacetTaskInspectorView {
             } else {
                 renderedMarkdownView
                     .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.quinary, in: .rect(cornerRadius: 8))
                     .accessibilityIdentifier(AccessibilityIdentifier.Inspector.details)
             }

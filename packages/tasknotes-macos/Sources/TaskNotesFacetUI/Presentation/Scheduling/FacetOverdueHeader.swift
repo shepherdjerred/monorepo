@@ -26,6 +26,7 @@ internal struct FacetOverdueHeader: View {
             .popover(isPresented: $choosing) {
                 VStack(alignment: .trailing) {
                     DatePicker("New date", selection: $date, displayedComponents: .date)
+                        .labelsHidden()
                         .environment(\.timeZone, store.calendar.timeZone)
                         .datePickerStyle(.graphical)
                     Button("Apply") {
@@ -34,8 +35,11 @@ internal struct FacetOverdueHeader: View {
                         store.rescheduleGroup(group.tasks, to: civil)
                         choosing = false
                     }
+                    .buttonStyle(.borderedProminent)
+                    .tint(FacetNativeStyle.actionFill)
                 }
                 .padding()
+                .tint(FacetNativeStyle.brand)
             }
         }
         .buttonStyle(.borderless)

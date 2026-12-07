@@ -75,6 +75,55 @@ internal enum FacetNativeStyle {
         adaptive(light: FacetDesignTokens.light.brandPill, dark: FacetDesignTokens.dark.brandPill)
     }
 
+    static var text: Color {
+        adaptive(
+            light: FacetDesignTokens.light.surfaces.text,
+            dark: FacetDesignTokens.dark.surfaces.text
+        )
+    }
+
+    static var textSecondary: Color {
+        adaptive(
+            light: FacetDesignTokens.light.surfaces.textSecondary,
+            dark: FacetDesignTokens.dark.surfaces.textSecondary
+        )
+    }
+
+    static var textTertiary: Color {
+        adaptive(
+            light: FacetDesignTokens.light.surfaces.textTertiary,
+            dark: FacetDesignTokens.dark.surfaces.textTertiary
+        )
+    }
+
+    static var sidebarSurface: Color {
+        adaptive(
+            light: FacetDesignTokens.light.surfaces.sidebar,
+            dark: FacetDesignTokens.dark.surfaces.sidebar
+        )
+    }
+
+    static var canvasSurface: Color {
+        adaptive(
+            light: FacetDesignTokens.light.surfaces.canvas,
+            dark: FacetDesignTokens.dark.surfaces.canvas
+        )
+    }
+
+    static var elevatedSurface: Color {
+        adaptive(
+            light: FacetDesignTokens.light.surfaces.elevated,
+            dark: FacetDesignTokens.dark.surfaces.elevated
+        )
+    }
+
+    static var separator: Color {
+        adaptive(
+            light: FacetDesignTokens.light.surfaces.separator,
+            dark: FacetDesignTokens.dark.surfaces.separator
+        )
+    }
+
     static var success: Color {
         adaptive(
             light: FacetDesignTokens.light.semantic.success,

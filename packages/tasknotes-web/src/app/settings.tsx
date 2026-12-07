@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { z } from "zod";
+import { SHORTCUT_GROUPS } from "#ui/shortcuts-modal.tsx";
 import type { Preferences } from "./preferences.ts";
 
 const ThemeSchema = z.enum(["system", "light", "dark"]);
@@ -9,14 +10,20 @@ export function WorkspaceSettings(props: {
   onPreferences: (preferences: Preferences) => void;
   connection: ReactNode;
 }) {
+  const shortcuts = SHORTCUT_GROUPS.flatMap((group) => group.items);
   return (
     <div className="settings-page">
-      <section aria-labelledby="appearance-heading">
+      <section className="settings-card" aria-labelledby="appearance-heading">
         <h2 id="appearance-heading">Appearance and sound</h2>
-        <label className="field">
-          Theme
+        <div className="settings-row">
+          <div className="settings-row-info">
+            <label htmlFor="settings-theme">Theme</label>
+            <p className="hint">Choose light, dark, or match your system.</p>
+          </div>
           <select
+            id="settings-theme"
             name="theme"
+            className="settings-select"
             value={props.preferences.theme}
             onChange={(event) => {
               const theme = ThemeSchema.parse(event.target.value);
@@ -27,49 +34,46 @@ export function WorkspaceSettings(props: {
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
-        </label>
-        <label className="settings-checkbox">
-          <input
-            type="checkbox"
-            checked={props.preferences.sound}
-            onChange={(event) => {
-              props.onPreferences({
-                ...props.preferences,
-                sound: event.target.checked,
-              });
-            }}
-          />
-          Play feedback sounds for task actions
-        </label>
+        </div>
+        <div className="settings-row">
+          <div className="settings-row-info">
+            <label htmlFor="settings-sound">Action sounds</label>
+            <p className="hint">
+              Play subtle audio cues when completing or adding tasks.
+            </p>
+          </div>
+          <label className="settings-checkbox">
+            <input
+              id="settings-sound"
+              type="checkbox"
+              checked={props.preferences.sound}
+              onChange={(event) => {
+                props.onPreferences({
+                  ...props.preferences,
+                  sound: event.target.checked,
+                });
+              }}
+            />
+            <span>Enabled</span>
+          </label>
+        </div>
       </section>
-      {props.connection}
-      <section aria-labelledby="shortcuts-heading">
+
+      <div className="settings-card">{props.connection}</div>
+
+      <section className="settings-card" aria-labelledby="shortcuts-heading">
         <h2 id="shortcuts-heading">Keyboard shortcuts</h2>
         <dl className="shortcut-list">
-          <dt>
-            <kbd>Q</kbd>
-          </dt>
-          <dd>Add task</dd>
-          <dt>
-            <kbd>/</kbd>
-          </dt>
-          <dd>Search workspace</dd>
-          <dt>
-            <kbd>↑</kbd> <kbd>↓</kbd>
-          </dt>
-          <dd>Move between tasks</dd>
-          <dt>
-            <kbd>Enter</kbd>
-          </dt>
-          <dd>Open focused task</dd>
-          <dt>
-            <kbd>Esc</kbd>
-          </dt>
-          <dd>Close task or dialog</dd>
-          <dt>
-            <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>Z</kbd>
-          </dt>
-          <dd>Undo last action</dd>
+          {shortcuts.map((item) => (
+            <div key={item.label} className="shortcut-row">
+              <dd>{item.label}</dd>
+              <dt>
+                {item.keys.map((key) => (
+                  <kbd key={key}>{key}</kbd>
+                ))}
+              </dt>
+            </div>
+          ))}
         </dl>
       </section>
     </div>

@@ -2,7 +2,7 @@ import type { VoiceNote } from "@shepherdjerred/facet-protocol";
 import { useEffect, useId, useRef, useState } from "react";
 import type { WorkspaceData } from "#sync/sync.ts";
 import { Icon } from "#ui/icons.tsx";
-import { WorkspaceLink } from "#ui/sidebar.tsx";
+import { WorkspaceLink } from "#ui/sidebar-parts.tsx";
 import {
   VoiceNoteDetailPane,
   type VoiceNoteDetailCallbacks,
@@ -17,7 +17,7 @@ import {
   voiceNoteDisplayTitle,
   voiceNoteStatusLabel,
 } from "./voice-notes-model.ts";
-import "./workspace-features.css";
+import "#workspace/workspace-features.css";
 
 const POLL_INTERVAL_MS = 3000;
 

@@ -28,6 +28,8 @@ export function TaskEditor(props: {
   onClose: () => void;
   onToggle: () => void;
   onOpenTask: (task: Task) => void;
+  prevTask?: Task | null;
+  nextTask?: Task | null;
   tempIdMapping?: Readonly<Record<string, string>>;
 }) {
   const id = props.task.id;
@@ -136,6 +138,8 @@ export function TaskEditor(props: {
         onClose={props.onClose}
         onToggle={props.onToggle}
         onOpenTask={props.onOpenTask}
+        {...(props.prevTask === undefined ? {} : { prevTask: props.prevTask })}
+        {...(props.nextTask === undefined ? {} : { nextTask: props.nextTask })}
         onAskDelete={() => {
           setAskDelete(true);
         }}
