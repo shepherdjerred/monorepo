@@ -8,9 +8,9 @@ import {
   type CanonicalParticipant,
 } from "@scout-for-lol/data";
 import { competitionChartToImage } from "@scout-for-lol/report";
-import {
-  type ReportGraphMetric,
-  type ShowcaseEntry,
+import type {
+  ReportGraphMetric,
+  ShowcaseEntry,
 } from "#src/showcase/manifest.ts";
 import { readS3JsonOptional } from "#src/showcase/s3.ts";
 import {

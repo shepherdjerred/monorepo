@@ -29,7 +29,7 @@ const SERIES_SECONDARY = "var(--text-emphasized)";
 const Y_GRID_RATIOS = [0, 0.5, 1] as const;
 
 export function useChartWidth(): readonly [
-  (node: HTMLDivElement | null) => void,
+  (node: HTMLDivElement | null) => (() => void) | undefined,
   number,
 ] {
   const [width, setWidth] = useState(DEFAULT_SVG_WIDTH);

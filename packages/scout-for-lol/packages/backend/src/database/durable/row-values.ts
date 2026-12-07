@@ -1,4 +1,4 @@
-import { type IsoInstant } from "@scout-for-lol/domain/identity/brands.ts";
+import type { IsoInstant } from "@scout-for-lol/domain/identity/brands.ts";
 import {
   VersionedPayloadEnvelopeSchema,
   type VersionedPayloadEnvelope,

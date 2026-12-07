@@ -1,8 +1,8 @@
 import type * as echarts from "echarts";
 import { describe, expect, test } from "vitest";
-import {
-  type TemporalSeries,
-  type VisualizationSnapshot,
+import type {
+  TemporalSeries,
+  VisualizationSnapshot,
 } from "@scout-for-lol/data";
 import {
   boxPlotOption,

@@ -37,6 +37,11 @@ import { refreshWriterLease } from "#infrastructure/handoff/lease.ts";
 import { refreshStorageAuthorities } from "#infrastructure/handoff/storage-observer.ts";
 
 type Interrupted = { operationId: string; attemptId: string };
+const appendTo =
+  <T>(items: T[]) =>
+  (item: T): void => {
+    items.push(item);
+  };
 /** Both imports, original acquisition/outbox and WAL are genuine. The Temporal
  * test binds actual stop/describe ports; this fixture never fabricates a closed
  * Workflow or a completed forward batch that rolled back with its transaction. */
@@ -88,7 +93,7 @@ export async function createPerEpisodeNativeRecoveryFixtureV1(
     await progress("upgrade_video_encoded");
     const f = await createPerEpisodeMultiSeasonFixture(
       db,
-      (directory) => directories.push(directory),
+      appendTo(directories),
       { original, upgrade },
       { canonicalStorage: true, initialCaptionSidecars: true },
     );

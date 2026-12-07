@@ -283,7 +283,9 @@ async function runCapture(
   let succeeded = false;
   try {
     if (options.waitForSelector === undefined) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1000);
+      });
     } else {
       const selector = options.waitForSelector;
       const deadline = Date.now() + timeoutMs;
@@ -297,7 +299,9 @@ async function runCapture(
           found = true;
           break;
         }
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 300);
+        });
       }
       if (!found) {
         throw new Error(

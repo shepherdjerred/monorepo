@@ -1,7 +1,7 @@
 import type { NativeFileContext } from "#automation/native-recovery/files.ts";
 import type { SeriesPackNativeFileExecutionV1 } from "#shared/native-recovery/series-pack/activities.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { type SeriesPackNativeActivityV1 } from "#shared/native-recovery/series-pack/runtime.ts";
+import type { SeriesPackNativeActivityV1 } from "#shared/native-recovery/series-pack/runtime.ts";
 import { NativeCompensationActivityInputSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import { readSeriesPackNativeCompletedV1 } from "#infrastructure/native-compensation/series-pack/completed.ts";
 import { loadSeriesPackNativePhaseV1 } from "#infrastructure/native-compensation/series-pack/phase.ts";

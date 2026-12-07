@@ -5,9 +5,9 @@ import { MediaError, requireOwner } from "#application/errors.ts";
 import { MediaCommandBase } from "#infrastructure/command-base.ts";
 import { lockCommandActor } from "#infrastructure/editions/command-actor.ts";
 import { QualityRulesSchema } from "#shared/api.ts";
-import {
-  type QualityGuideApply,
-  type QualityGuidePreview,
+import type {
+  QualityGuideApply,
+  QualityGuidePreview,
 } from "#shared/quality-guide/contract.ts";
 import {
   QualityGuideApplyResultSchema,

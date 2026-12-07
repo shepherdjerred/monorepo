@@ -74,7 +74,9 @@ export async function waitForStablePage(page: Page): Promise<void> {
     }
     if (islandImages.length > 0) window.scrollTo(0, 0);
     // Let hydration and decoded-image layout commit without a fixed delay.
-    await new Promise<number>(requestAnimationFrame);
+    await new Promise<number>((resolve) => {
+      requestAnimationFrame(resolve);
+    });
   });
   await expectImagesLoaded(page);
   const stuckLoading = await page
@@ -314,7 +316,12 @@ export async function preparePageForScreenshot(page: Page): Promise<void> {
     await page.mouse.move(viewport.width - 1, viewport.height - 1);
   }
   // Scroll and pointer state settle on the next rendered frame.
-  await page.evaluate(() => new Promise<number>(requestAnimationFrame));
+  await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        requestAnimationFrame(resolve);
+      }),
+  );
 }
 
 export async function assertRenderedContrast(page: Page): Promise<void> {

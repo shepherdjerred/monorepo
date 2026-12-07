@@ -478,7 +478,7 @@ export function fixture() {
     },
     publicOrigin: "https://media.example.test",
     requestsEnabled: () => Promise.resolve(true),
-    onError: vi.fn(),
+    onError: vi.fn<MediaAppDependencies["onError"]>(),
   };
   return { dependencies, act, createRequest };
 }

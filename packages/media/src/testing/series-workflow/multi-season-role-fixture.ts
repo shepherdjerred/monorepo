@@ -26,7 +26,9 @@ export async function createMultiSeasonRoleFixtureV1() {
     });
     const f = await createMultiSeasonSeriesFixture(
       db,
-      (directory) => directories.push(directory),
+      (directory) => {
+        directories.push(directory);
+      },
       { original, upgrade },
     );
     const sources = await f.wire.providers.withProvider("knaben", (client) =>

@@ -9,9 +9,9 @@ import {
   type StyleEvidenceChunk,
 } from "#activities/glitter/context/refresh/glitter-context-refresh-chunks.ts";
 import type { StyleRefreshCandidate } from "#activities/glitter/context/refresh/glitter-context-refresh-selection.ts";
-import {
-  type StyleChunkSummary,
-  type StyleSynthesis,
+import type {
+  StyleChunkSummary,
+  StyleSynthesis,
 } from "./glitter-context-refresh-style-schemas.ts";
 import { SYNTHESIS_INPUT_BYTE_LIMIT } from "#activities/glitter/context/refresh/synthesis/glitter-context-refresh-synthesis-limit.ts";
 

@@ -13,7 +13,7 @@ import {
   preparePageForScreenshot,
   waitForStablePage,
 } from "#src/page-checks.ts";
-import { type AuditRoute } from "#src/app-routes.ts";
+import type { AuditRoute } from "#src/app-routes.ts";
 import { auditRoutes, routeBaseUrl } from "#src/routes.ts";
 
 function routeUrl(route: AuditRoute): string {

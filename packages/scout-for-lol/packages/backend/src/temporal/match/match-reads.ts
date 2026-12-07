@@ -1,4 +1,4 @@
-import { type RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import {
   admitMatchEvidence,
   admittedDeliveryMode,

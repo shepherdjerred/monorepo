@@ -7,7 +7,7 @@ import {
   type ProtoField,
 } from "./antigravity-protobuf.ts";
 import { modelNameFromId, normalizeModelName } from "./antigravity-models.ts";
-import { type UsageCounts } from "@shepherdjerred/toolkit/lib/history/usage-cost.ts";
+import type { UsageCounts } from "@shepherdjerred/toolkit/lib/history/usage-cost.ts";
 
 // Field numbers below are transcribed from ccusage's Rust adapter
 // (`rust/adapters/antigravity/src/parser.rs`), the only known-correct

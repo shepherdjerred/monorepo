@@ -1,10 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import {
-  type BlockGrid,
-  type Vec3,
-} from "@shepherdjerred/mc-build/core/grid.ts";
+import type { BlockGrid, Vec3 } from "@shepherdjerred/mc-build/core/grid.ts";
 import { ensureAssets } from "@shepherdjerred/mc-build/render/assets.ts";
 import {
   cropGrid as cropBox,

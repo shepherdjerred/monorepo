@@ -7,7 +7,7 @@
  * best-effort asks the former owner for feedback.
  */
 
-import { type Guild } from "discord.js";
+import type { Guild } from "discord.js";
 import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,

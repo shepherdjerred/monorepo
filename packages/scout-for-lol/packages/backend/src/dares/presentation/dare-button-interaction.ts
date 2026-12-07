@@ -1,8 +1,8 @@
-import {
-  type ActionRowBuilder,
-  type ButtonBuilder,
-  type Interaction,
-  type InteractionReplyOptions,
+import type {
+  ActionRowBuilder,
+  ButtonBuilder,
+  Interaction,
+  InteractionReplyOptions,
 } from "discord.js";
 
 /** Structural Discord interaction a Dare button handler needs. */

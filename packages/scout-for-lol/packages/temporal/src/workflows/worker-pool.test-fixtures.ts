@@ -31,7 +31,9 @@ export function createScoutWorkerPool(): ScoutWorkerPool {
       running.push(worker);
       runs.push(worker.run());
       while (worker.getState() === "INITIALIZED") {
-        await new Promise(setImmediate);
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
       }
     },
     drain: async () => {

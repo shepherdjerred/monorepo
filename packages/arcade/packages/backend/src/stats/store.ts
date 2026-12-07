@@ -12,7 +12,7 @@ import {
   type Standing,
   type Stats,
 } from "@arcade/common/stats.ts";
-import { type GameId, type Player } from "@arcade/common/catalog.ts";
+import type { GameId, Player } from "@arcade/common/catalog.ts";
 import type { createPrisma } from "@discord-plays-mario-kart/backend/database/index.ts";
 
 type Db = ReturnType<typeof createPrisma>;

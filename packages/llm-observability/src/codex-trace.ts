@@ -24,10 +24,10 @@ import {
 import { getLlmTracer } from "./span-helpers.ts";
 import { activeLlmSubjectAttributes } from "./subject.ts";
 import { redactText } from "./redact.ts";
-import {
-  type CodexLogger,
-  type CodexEvent,
-  type CodexJsonlParser,
+import type {
+  CodexLogger,
+  CodexEvent,
+  CodexJsonlParser,
 } from "./codex-jsonl.ts";
 import { commonLlmMetrics } from "./metrics.ts";
 

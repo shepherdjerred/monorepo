@@ -25,7 +25,9 @@ export async function createPerEpisodeRollbackRoleFixtureV1() {
     });
     const f = await createPerEpisodeMultiSeasonFixture(
       db,
-      (directory) => directories.push(directory),
+      (directory) => {
+        directories.push(directory);
+      },
       { original, upgrade },
     );
     f.wire.control.rejectPublishedPlex = true;

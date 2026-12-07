@@ -1,8 +1,8 @@
-import {
-  type DiscordGuildId,
-  type DareDeadlineSpec,
-  type DarePollHealth,
-  type DareProgress,
+import type {
+  DiscordGuildId,
+  DareDeadlineSpec,
+  DarePollHealth,
+  DareProgress,
 } from "@scout-for-lol/data";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useDelayedLoading } from "@shepherdjerred/loaded/react.tsx";

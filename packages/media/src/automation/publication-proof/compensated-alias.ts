@@ -1,10 +1,7 @@
 import path from "node:path";
 import { prepareContentProof } from "#automation/files/content-proof.ts";
 import { plannedUpgradeAlias } from "#automation/files/paths/upgrade-overlap.ts";
-import {
-  type FilePlanEntry,
-  type Transaction,
-} from "#automation/files/types.ts";
+import type { FilePlanEntry, Transaction } from "#automation/files/types.ts";
 import { UPGRADE_OVERLAP_BATCH_SIZE } from "#automation/publication/upgrade-overlap/contract.ts";
 import { FileOperationConflict } from "#filesystem/operations-types.ts";
 import {

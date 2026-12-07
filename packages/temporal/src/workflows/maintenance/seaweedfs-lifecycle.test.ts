@@ -7,12 +7,12 @@ import {
   sweepRuleChunk,
 } from "#activities/maintenance/seaweedfs-lifecycle/core.ts";
 import { FakeLifecycleS3 } from "#activities/maintenance/seaweedfs-lifecycle/test-fixtures.ts";
-import {
-  type LifecycleInventory,
-  type LifecycleMode,
-  type LifecyclePolicyView,
-  type LifecycleRunReport,
-  type SweepRuleInput,
+import type {
+  LifecycleInventory,
+  LifecycleMode,
+  LifecyclePolicyView,
+  LifecycleRunReport,
+  SweepRuleInput,
 } from "#shared/seaweedfs-lifecycle/types.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";

@@ -15,7 +15,9 @@ export function regionForGrid(
   min: BlockPos = FIXTURE_MIN,
 ): RegionReadResponse {
   const blocks = Buffer.alloc(grid.volume * 4);
-  grid.data.forEach((value, index) => blocks.writeUInt32LE(value, index * 4));
+  grid.data.forEach((value, index) => {
+    blocks.writeUInt32LE(value, index * 4);
+  });
   return {
     world: "world",
     min,

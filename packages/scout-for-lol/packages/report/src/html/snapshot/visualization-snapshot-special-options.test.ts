@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type TemporalSeries } from "@scout-for-lol/data";
+import type { TemporalSeries } from "@scout-for-lol/data";
 import {
   donutOption,
   radarOption,

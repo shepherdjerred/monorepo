@@ -1,4 +1,4 @@
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { sortedTimeline, type TimelineItem } from "#lib/fold";
 import { describe } from "./format.ts";
 

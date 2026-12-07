@@ -68,6 +68,10 @@ export type VoiceAttemptHandle = {
 // The tracer/span names are deliberately unchanged from the pre-extraction streambot values:
 // noop stages still start real spans through the global tracer provider, so renaming them here
 // would alter exported span metadata for existing consumers.
+function noop(): void {
+  // No-op observer discards attempt telemetry.
+}
+
 const noopAttempt: VoiceAttemptHandle = {
   captureId: "offline-no-capture",
   traceId: undefined,
@@ -80,17 +84,17 @@ const noopAttempt: VoiceAttemptHandle = {
       span.end();
     }
   },
-  recordStage: () => null,
-  localVerification: () => null,
-  endpoint: () => null,
-  transcription: () => null,
+  recordStage: noop,
+  localVerification: noop,
+  endpoint: noop,
+  transcription: noop,
   spokenCommand: () => null,
-  replyTranscript: () => null,
-  tool: () => null,
-  cloudOutcome: () => null,
-  cloudUsage: () => null,
-  reply: () => null,
-  finish: () => null,
+  replyTranscript: noop,
+  tool: noop,
+  cloudOutcome: noop,
+  cloudUsage: noop,
+  reply: noop,
+  finish: noop,
 };
 
 export const NOOP_VOICE_ATTEMPT_OBSERVER = {

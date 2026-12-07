@@ -60,7 +60,9 @@ async function op(args: string[], template?: unknown): Promise<unknown> {
       output += data.toString();
     });
     child.stderr?.resume();
-    const timer = setTimeout(() => child.kill(), 20_000);
+    const timer = setTimeout(() => {
+      child.kill();
+    }, 20_000);
     const code = await new Promise<number | null>((resolve, reject) => {
       child.once("close", resolve);
       child.once("error", reject);

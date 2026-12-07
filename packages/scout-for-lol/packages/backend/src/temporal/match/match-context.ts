@@ -1,9 +1,6 @@
 import type { MatchDataSource } from "@scout-for-lol/domain/match-processing/states.ts";
 import { ApplicationFailure } from "@temporalio/common";
-import {
-  type CanonicalMatch,
-  type PlayerConfigEntry,
-} from "@scout-for-lol/data";
+import type { CanonicalMatch, PlayerConfigEntry } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import { prisma } from "#src/database/index.ts";

@@ -1,6 +1,6 @@
-import {
-  type ScoutClientObservation,
-  type ScoutClientObservationQuarantineReason,
+import type {
+  ScoutClientObservation,
+  ScoutClientObservationQuarantineReason,
 } from "@scout-for-lol/data";
 import { gameflowCarriesRoster } from "#src/scout-client/observation-identity.ts";
 

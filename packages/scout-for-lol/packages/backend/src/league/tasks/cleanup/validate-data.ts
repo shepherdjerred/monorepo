@@ -9,7 +9,7 @@ import type {
   DiscordGuildId,
   DiscordChannelId,
 } from "@scout-for-lol/domain/identity/discord.ts";
-import { type Client } from "discord.js";
+import type { Client } from "discord.js";
 import {
   DiscordAccountIdSchema,
   DiscordChannelIdSchema,

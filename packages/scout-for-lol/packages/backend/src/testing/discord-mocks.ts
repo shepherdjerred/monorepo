@@ -27,16 +27,35 @@ import { ChannelType, PermissionFlagsBits, Routes } from "discord.js";
 import { z } from "zod";
 import { testAccountId, testGuildId, testChannelId } from "./test-ids.ts";
 
-/**
- * Cast a plain object to a Discord.js type for testing.
- * Discord.js types are classes with many required properties;
- * in tests we only need partial implementations.
- */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- Centralized mock helper: Discord.js types are classes that can't be constructed without a real Client
-function castMock<T>(obj: Record<string, unknown>): T {
-  // eslint-disable-next-line custom-rules/no-type-assertions -- Discord.js types are classes that can't be constructed without a real Client
-  return obj as unknown as T;
+function isMockRecord(
+  value: unknown,
+  requiredKeys: readonly string[],
+): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    requiredKeys.every((key) => key in value)
+  );
 }
+
+const MockUserSchema = z.custom<User>((value) =>
+  isMockRecord(value, ["id", "username"]),
+);
+const MockGuildMemberSchema = z.custom<GuildMember>((value) =>
+  isMockRecord(value, ["id", "user", "permissions"]),
+);
+const MockGuildSchema = z.custom<Guild>((value) =>
+  isMockRecord(value, ["id", "name", "channels", "members"]),
+);
+const MockTextChannelSchema = z.custom<TextChannel>((value) =>
+  isMockRecord(value, ["id", "name", "type", "send"]),
+);
+const MockMessageSchema = z.custom<Message>((value) =>
+  isMockRecord(value, ["id", "content", "author", "channel"]),
+);
+const MockClientSchema = z.custom<Client>((value) =>
+  isMockRecord(value, ["guilds", "channels", "users", "rest"]),
+);
 
 /**
  * Create a mock Discord User object
@@ -62,7 +81,7 @@ export function mockUser(overrides: Record<string, unknown> = {}): User {
     toString: () => `<@${testAccountId("1")}>`,
   };
 
-  return castMock<User>({ ...defaults, ...overrides });
+  return MockUserSchema.parse({ ...defaults, ...overrides });
 }
 
 /**
@@ -92,7 +111,7 @@ export function mockGuildMember(
     },
   };
 
-  return castMock<GuildMember>({ ...defaults, ...overrides });
+  return MockGuildMemberSchema.parse({ ...defaults, ...overrides });
 }
 
 /**
@@ -183,7 +202,7 @@ export function mockGuild(overrides: Record<string, unknown> = {}): Guild {
     client: mockClient(),
   };
 
-  return castMock<Guild>({ ...defaults, ...overrides });
+  return MockGuildSchema.parse({ ...defaults, ...overrides });
 }
 
 /**
@@ -239,7 +258,7 @@ export function mockTextChannel(
     client: mockClient(),
   };
 
-  return castMock<TextChannel>({ ...defaults, ...overrides });
+  return MockTextChannelSchema.parse({ ...defaults, ...overrides });
 }
 
 /**
@@ -281,7 +300,7 @@ export function mockMessage(overrides: Record<string, unknown> = {}): Message {
     client: mockClient(),
   };
 
-  return castMock<Message>({ ...defaults, ...overrides });
+  return MockMessageSchema.parse({ ...defaults, ...overrides });
 }
 
 /**
@@ -316,7 +335,7 @@ export function mockClient(overrides: Record<string, unknown> = {}): Client {
     },
   };
 
-  return castMock<Client>({ ...defaults, ...overrides });
+  return MockClientSchema.parse({ ...defaults, ...overrides });
 }
 
 /** The DM message body `sendDM` posts. Strict, so a new wire field is noticed. */

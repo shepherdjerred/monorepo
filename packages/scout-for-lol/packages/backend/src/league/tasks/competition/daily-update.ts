@@ -353,7 +353,9 @@ export async function runDailyLeaderboardUpdate(): Promise<void> {
       }
 
       // Conservative cross-channel rate limit (Discord allows 5 msgs / 5s / channel).
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 1000);
+      });
     }
 
     logger.info(

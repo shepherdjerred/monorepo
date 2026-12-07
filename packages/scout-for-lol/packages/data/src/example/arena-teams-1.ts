@@ -1,4 +1,4 @@
-import { type ArenaTeam, type Augment } from "#src/model/index.ts";
+import type { ArenaTeam, Augment } from "#src/model/index.ts";
 import {
   createAatroxChampion,
   createLeonaChampion,

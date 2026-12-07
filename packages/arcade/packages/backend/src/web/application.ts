@@ -78,7 +78,9 @@ export function createApplication(options: {
   const app: Express = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "8kb" }));
-  const server = createServer(app);
+  const server = createServer((req, res) => {
+    app(req, res);
+  });
   const subscriptions = new WeakMap<
     Socket,
     { guildId: string; gameId: GameId }

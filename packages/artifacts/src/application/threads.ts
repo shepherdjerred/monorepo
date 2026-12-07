@@ -1,4 +1,4 @@
-import { type Anchor } from "#shared/contract.ts";
+import type { Anchor } from "#shared/contract.ts";
 import type { ThreadView } from "#shared/procedures.ts";
 import { deliverableAt } from "#domain/claim.ts";
 import { transact, type Tx } from "#infrastructure/database.ts";

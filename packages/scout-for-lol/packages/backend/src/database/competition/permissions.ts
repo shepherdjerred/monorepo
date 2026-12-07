@@ -1,11 +1,11 @@
-import {
-  type DiscordAccountId,
-  type DiscordGuildId,
-  type PermissionType,
+import type {
+  DiscordAccountId,
+  DiscordGuildId,
+  PermissionType,
 } from "@scout-for-lol/data";
 import type { PermissionsBitField } from "discord.js";
 import { PermissionFlagsBits } from "discord.js";
-import { type ExtendedPrismaClient } from "#src/database/index.ts";
+import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import {
   checkRateLimit,
   getTimeRemaining,

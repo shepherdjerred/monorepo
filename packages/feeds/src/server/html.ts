@@ -57,7 +57,11 @@ export function stripHtmlToPlainText(html: string): string {
   }
   const chunks: string[] = [];
   const parser = new HtmlParser(
-    { ontext: (data) => chunks.push(data) },
+    {
+      ontext: (data) => {
+        chunks.push(data);
+      },
+    },
     { decodeEntities: true },
   );
   parser.write(html);

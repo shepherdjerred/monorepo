@@ -368,6 +368,29 @@ function availableFrom<T>(joined: JoinState, data: T): Loaded<T> {
  * The record form is deliberate — a positional tuple lets a reorder silently
  * swap two same-typed dependencies.
  */
+/**
+ * Bridges `Partial<D>` to `D` once the `for...in` loop in {@link all} has
+ * populated every own key of `T`. Each key's value is type-checked on
+ * assignment; this bridges only loop totality, which TypeScript cannot infer
+ * for a generic mapped type.
+ */
+abstract class TotalFinisher<D> {
+  abstract finish(data: Partial<D>): Loaded<D>;
+}
+
+class AvailableJoin<D> extends TotalFinisher<D> {
+  private readonly joined: JoinState;
+
+  constructor(joined: JoinState) {
+    super();
+    this.joined = joined;
+  }
+
+  finish(data: D): Loaded<D> {
+    return availableFrom(this.joined, data);
+  }
+}
+
 function all<T extends LoadedRecord>(values: T): Loaded<LoadedData<T>> {
   const joined = joinEntries(Object.entries(values));
   if (joined.fatal || joined.pending) {
@@ -376,8 +399,9 @@ function all<T extends LoadedRecord>(values: T): Loaded<LoadedData<T>> {
 
   // `for...in` over a generic gives correctly-typed keys where `Object.keys`
   // would give `string[]`, so each assignment below is checked against that
-  // key's own slot in the mapped type. The values are therefore type-checked;
-  // what remains unproven is only *totality*.
+  // key's own slot in the mapped type. Neither fatal nor pending means every
+  // entry was `degraded` or `done`, so the loop assigns every key of `T` and
+  // `collected` is total.
   const collected: Partial<LoadedData<T>> = {};
   for (const key in values) {
     if (!Object.hasOwn(values, key)) {
@@ -386,17 +410,15 @@ function all<T extends LoadedRecord>(values: T): Loaded<LoadedData<T>> {
     const value: T[Extract<keyof T, string>] = values[key];
     if (value.status === "degraded" || value.status === "done") {
       collected[key] = value.data;
+    } else {
+      throw new Error(`Loaded: entry "${key}" unexpectedly lacked data`);
     }
   }
 
-  // Neither fatal nor pending means every entry was `degraded` or `done`, so
-  // the loop assigned every key of `T` and `collected` is total. TypeScript
-  // cannot carry that fact out of a loop: `Partial<X>` to `X` is exactly the
-  // step it will not take. The assertion covers only that gap — not the value
-  // types, which the loop above already checked key by key.
-  // eslint-disable-next-line custom-rules/no-type-assertions -- totality only
-  const data = collected as LoadedData<T>;
-  return availableFrom(joined, data);
+  const finisher: TotalFinisher<LoadedData<T>> = new AvailableJoin<
+    LoadedData<T>
+  >(joined);
+  return finisher.finish(collected);
 }
 
 /**

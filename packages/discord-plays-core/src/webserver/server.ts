@@ -47,7 +47,9 @@ export function createWebServer<TSocket>({
     assertPathExists,
   });
 
-  const server = createServer(app);
+  const server = createServer((req, res) => {
+    app(req, res);
+  });
 
   let socket: TSocket | undefined;
   if (isApiEnabled) {

@@ -205,7 +205,9 @@ export function createThemeStore(
   const getPreference = (): ThemePreference => preference;
   const subscribe = (listener: () => void): (() => void) => {
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   };
 
   return {

@@ -236,7 +236,7 @@ export class PlaylistStore {
     this.db
       .query("DELETE FROM music_playlist_items WHERE playlist_id=?1")
       .run(id);
-    items.forEach((item, position) =>
+    items.forEach((item, position) => {
       this.db
         .query("INSERT INTO music_playlist_items VALUES (?1,?2,?3,?4,?5)")
         .run(
@@ -245,8 +245,8 @@ export class PlaylistStore {
           position,
           item.title,
           JSON.stringify(historySource(SourceSchema.parse(item.source))),
-        ),
-    );
+        );
+    });
   }
   /** Legacy command adapters retain their name-based private saved-queue contract. */
   saveLegacy(userId: string, name: string, items: readonly PlaylistContent[]) {

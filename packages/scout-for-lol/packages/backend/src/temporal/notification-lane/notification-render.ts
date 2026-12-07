@@ -5,9 +5,9 @@ import {
   ScoutNotificationRenderResultSchema,
   type ScoutNotificationRenderResult,
 } from "@scout-for-lol/temporal/activity-contracts";
-import {
-  type ScoutIntentRef,
-  type ScoutDurableCommit,
+import type {
+  ScoutIntentRef,
+  ScoutDurableCommit,
 } from "@scout-for-lol/temporal/pipeline-contracts";
 import { prisma } from "#src/database/index.ts";
 import { recordReceipt } from "#src/database/durable/receipt-repository.ts";

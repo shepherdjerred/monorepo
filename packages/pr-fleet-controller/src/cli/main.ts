@@ -322,7 +322,9 @@ async function main(): Promise<void> {
   process.once("SIGINT", handleTerminationSignal);
   process.once("SIGTERM", handleTerminationSignal);
   const finishIfRequested = async (): Promise<boolean> => {
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
     if (!shutdownRequested) {
       return false;
     }
