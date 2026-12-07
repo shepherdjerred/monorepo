@@ -7,6 +7,7 @@ import {
 } from "cdktn";
 import { AnthropicProvider } from "#generated/providers/anthropic/provider/index.ts";
 import { ApiKey } from "#generated/providers/anthropic/api-key/index.ts";
+import { SpendLimit } from "#generated/providers/anthropic/spend-limit/index.ts";
 import { Workspace } from "#generated/providers/anthropic/workspace/index.ts";
 import { WorkspaceMember } from "#generated/providers/anthropic/workspace-member/index.ts";
 import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
@@ -67,6 +68,40 @@ export class AnthropicStack extends HomelabStack {
       },
     );
 
+    const organizationSpendLimits = new TerraformVariable(
+      this,
+      "anthropic_organization_spend_limits",
+      {
+        description:
+          "Anthropic Console organization monthly spend limits (amount in USD cents)",
+        type: 'map(object({ amount = string, period = optional(string, "monthly") }))',
+        default: {},
+      },
+    );
+    organizationSpendLimits.addValidation({
+      condition:
+        '${alltrue([for limit in values(var.anthropic_organization_spend_limits) : can(regex("^[0-9]+$", limit.amount)) && limit.period == "monthly"])}',
+      errorMessage:
+        "Organization spend limits require a non-negative integer cent string amount and monthly period.",
+    });
+
+    const workspaceSpendLimits = new TerraformVariable(
+      this,
+      "anthropic_workspace_spend_limits",
+      {
+        description:
+          "Anthropic Console workspace monthly spend limits (amount in USD cents)",
+        type: 'map(object({ workspace_key = string, amount = string, period = optional(string, "monthly") }))',
+        default: {},
+      },
+    );
+    workspaceSpendLimits.addValidation({
+      condition:
+        '${alltrue([for limit in values(var.anthropic_workspace_spend_limits) : can(regex("^[0-9]+$", limit.amount)) && limit.period == "monthly"])}',
+      errorMessage:
+        "Workspace spend limits require a non-negative integer cent string amount and monthly period.",
+    });
+
     // Authenticated through ANTHROPIC_ADMIN_API_KEY.
     new AnthropicProvider(this, "anthropic");
 
@@ -100,6 +135,30 @@ export class AnthropicStack extends HomelabStack {
       workspaceRole: member.getString("workspace_role"),
     }).overrideLogicalId("managed");
 
+    const organizationSpendLimit = TerraformIterator.fromMap(
+      Token.asAnyMap(organizationSpendLimits.value),
+    );
+    new SpendLimit(this, "organization_spend_limit_managed", {
+      forEach: organizationSpendLimit,
+      amount: organizationSpendLimit.getString("amount"),
+      period: organizationSpendLimit.getString("period"),
+      scope: { type: "organization" },
+    }).overrideLogicalId("organization_managed");
+
+    const workspaceSpendLimit = TerraformIterator.fromMap(
+      Token.asAnyMap(workspaceSpendLimits.value),
+    );
+    new SpendLimit(this, "workspace_spend_limit_managed", {
+      forEach: workspaceSpendLimit,
+      amount: workspaceSpendLimit.getString("amount"),
+      period: workspaceSpendLimit.getString("period"),
+      scope: {
+        type: "workspace",
+        workspaceId:
+          "${anthropic_workspace.managed[each.value.workspace_key].id}",
+      },
+    }).overrideLogicalId("workspace_managed");
+
     // `import` blocks with `for_each` have no cdktn builder
     // (`importFrom` takes one literal id), so they are a stack override.
     this.addOverride("import", [
@@ -127,6 +186,12 @@ export class AnthropicStack extends HomelabStack {
         "Imported Anthropic API key IDs and their existing 1Password rotation units",
       value:
         '${{ for name, key in anthropic_api_key.managed : name => { api_key_id = key.id, vault_item_id = var.anthropic_api_keys[name].vault_item_id, vault_field = var.anthropic_api_keys[name].vault_field, vault_json_path = try(var.anthropic_api_keys[name].vault_json_path, null) } if var.anthropic_api_keys[name].status != "archived" }}',
+    });
+
+    new TerraformOutput(this, "anthropic_spend_limit_ids", {
+      description: "Anthropic organization and workspace spend limit IDs",
+      value:
+        '${merge({ for name, limit in anthropic_spend_limit.organization_managed : "organization:${name}" => limit.id }, { for name, limit in anthropic_spend_limit.workspace_managed : "workspace:${name}" => limit.id })}',
     });
 
     // The archived OpenRouter key no longer needs managed metadata. Archiving

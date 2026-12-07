@@ -712,6 +712,65 @@ describe("platform credential handoffs", () => {
     ).rejects.toThrow();
   });
 
+  test("validates Anthropic organization and workspace spend limits", async () => {
+    const stackDir = await temporaryDirectory();
+    await Bun.write(
+      `${stackDir}/desired-state.json`,
+      JSON.stringify({
+        $schema: "../platform-desired-state.schema.json",
+        platform: "anthropic",
+        anthropic_workspaces: { hermes: { name: "hermes" } },
+        anthropic_api_keys: {},
+        anthropic_workspace_members: {},
+        anthropic_organization_spend_limits: {
+          monthly: { amount: "10000", period: "monthly" },
+        },
+        anthropic_workspace_spend_limits: {
+          "hermes-monthly": {
+            workspace_key: "hermes",
+            amount: "2500",
+            period: "monthly",
+          },
+        },
+      }),
+    );
+    const state = await loadPlatformDesiredState(stackDir, "anthropic");
+    expect(state["anthropic_organization_spend_limits"]).toEqual({
+      monthly: { amount: "10000", period: "monthly" },
+    });
+    expect(state["anthropic_workspace_spend_limits"]).toEqual({
+      "hermes-monthly": {
+        workspace_key: "hermes",
+        amount: "2500",
+        period: "monthly",
+      },
+    });
+  });
+
+  test("rejects Anthropic workspace spend limit referencing unknown workspace key", async () => {
+    const stackDir = await temporaryDirectory();
+    await Bun.write(
+      `${stackDir}/desired-state.json`,
+      JSON.stringify({
+        $schema: "../platform-desired-state.schema.json",
+        platform: "anthropic",
+        anthropic_workspaces: {},
+        anthropic_api_keys: {},
+        anthropic_workspace_members: {},
+        anthropic_workspace_spend_limits: {
+          "ghost-monthly": {
+            workspace_key: "ghost",
+            amount: "2500",
+            period: "monthly",
+          },
+        },
+      }),
+    );
+    await expect(
+      loadPlatformDesiredState(stackDir, "anthropic"),
+    ).rejects.toThrow(/Unknown Anthropic workspace key/u);
+  });
+
   test("collects Discord item-only handoffs", () => {
     expect(
       collectOnePasswordTargets({

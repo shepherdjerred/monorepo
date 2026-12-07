@@ -24,22 +24,45 @@ describe("anthropic", () => {
       ),
     ).toEqual([
       "anthropic_api_key.managed",
+      "anthropic_spend_limit.organization_managed",
+      "anthropic_spend_limit.workspace_managed",
       "anthropic_workspace.managed",
       "anthropic_workspace_member.managed",
     ]);
     expect(Object.keys(variable).toSorted()).toEqual([
       "anthropic_api_keys",
+      "anthropic_organization_spend_limits",
       "anthropic_workspace_members",
+      "anthropic_workspace_spend_limits",
       "anthropic_workspaces",
       "tofu_state_encryption_passphrase",
     ]);
     expect(Object.keys(output).toSorted()).toEqual([
       "anthropic_api_key_rotation_units",
+      "anthropic_spend_limit_ids",
       "anthropic_workspace_ids",
     ]);
     expect(resource["anthropic_api_key"]?.["managed"]).toMatchObject({
       for_each: "${var.anthropic_api_keys}",
       lifecycle: { prevent_destroy: true },
+    });
+    expect(resource["anthropic_spend_limit"]?.["organization_managed"]).toEqual(
+      {
+        for_each: "${var.anthropic_organization_spend_limits}",
+        amount: "${each.value.amount}",
+        period: "${each.value.period}",
+        scope: { type: "organization" },
+      },
+    );
+    expect(resource["anthropic_spend_limit"]?.["workspace_managed"]).toEqual({
+      for_each: "${var.anthropic_workspace_spend_limits}",
+      amount: "${each.value.amount}",
+      period: "${each.value.period}",
+      scope: {
+        type: "workspace",
+        workspace_id:
+          "${anthropic_workspace.managed[each.value.workspace_key].id}",
+      },
     });
   });
 

@@ -3313,7 +3313,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-anthropic/prod/1",
-      "configurationRevisionId": "tofu-anthropic/prod/2"
+      "configurationRevisionId": "tofu-anthropic/prod/3"
     },
     {
       "id": "tofu-anthropic-federation/prod",
