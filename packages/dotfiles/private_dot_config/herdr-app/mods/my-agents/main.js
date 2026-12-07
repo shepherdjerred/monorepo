@@ -60,7 +60,7 @@ function syncExhaustedFilter(prev, next, hidden, autoHidden) {
       : [],
   );
   for (const p of nextSet) {
-    if (!prevSet.has(p) && p in PROVIDER_LABELS) {
+    if (!prevSet.has(p) && p in PROVIDER_LABELS && !nextHidden.has(p)) {
       nextHidden.add(p);
       nextAuto.add(p);
     }

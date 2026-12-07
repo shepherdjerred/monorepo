@@ -310,7 +310,7 @@ export default class Spaces extends View {
     this.machines = [];
     this.hostName = null;
     this.jobs = [];
-    this.retrying = new Set();
+    this.retrying = new Map();
     this.confirmDismiss = null;
     this.awakeMode = null;
     this.awakeBusy = false;
@@ -462,6 +462,12 @@ export default class Spaces extends View {
         if (job.request && typeof job.request === "object") {
           jobs.push({ ...job, id });
           seenIds.add(id);
+          if (
+            this.retrying.has(id) &&
+            (job.failedAt ?? "") !== this.retrying.get(id)
+          ) {
+            this.retrying.delete(id);
+          }
         }
         continue;
       }
@@ -471,7 +477,7 @@ export default class Spaces extends View {
       seenIds.add(id);
       this.retrying.delete(id);
     }
-    for (const id of [...this.retrying]) {
+    for (const id of [...this.retrying.keys()]) {
       if (!seenIds.has(id)) this.retrying.delete(id);
     }
     jobs.sort((a, b) => {
@@ -486,7 +492,7 @@ export default class Spaces extends View {
   retryJob(job, cx) {
     if (!job?.request || !JOB_ID_PATTERN.test(job.id)) return;
     if (this.retrying.has(job.id)) return;
-    this.retrying.add(job.id);
+    this.retrying.set(job.id, job.failedAt ?? "");
     cx.notify();
     const payload = { ...job.request, retryId: job.id };
     cx.spawn(async (cx) => {

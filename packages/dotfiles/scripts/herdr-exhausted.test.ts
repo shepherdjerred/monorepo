@@ -178,6 +178,9 @@ test("my-agents hides exhausted chats across local and remote machines and match
         "export const remoteCodexLimited = atLimit({ address: 'macbook/t9c', app: 'codex', program: { key: 'codex' } }, argvOf);",
         "export const remoteCursorLimited = atLimit({ address: 'karpathy/t5d', app: 'cursor', program: { key: 'cursor' } }, argvOf);",
         "export const localClaudeLimited = atLimit({ address: 't3p', app: 'claude-code', program: { key: 'claude' } }, argvOf);",
+        "// Manual hide before exhaustion survives exhaustion and subsequent quota reset.",
+        "export const syncedPreHiddenExhausted = syncExhaustedFilter({}, exhausted, ['codex'], []);",
+        "export const syncedPreHiddenReset = syncExhaustedFilter(exhausted, {}, syncedPreHiddenExhausted.hidden, syncedPreHiddenExhausted.autoHidden);",
         "// Manual re-enable of codex while still exhausted is preserved on next poll.",
         "export const syncedManualOverride = syncExhaustedFilter(exhausted, exhausted, ['kimi'], ['kimi']);",
         "// Quota reset restores auto-hidden kimi while keeping manually hidden claude-code.",
@@ -193,6 +196,14 @@ test("my-agents hides exhausted chats across local and remote machines and match
       .object({
         exhausted: z.record(z.string(), z.unknown()),
         syncedInitial: z.object({
+          hidden: z.array(z.string()),
+          autoHidden: z.array(z.string()),
+        }),
+        syncedPreHiddenExhausted: z.object({
+          hidden: z.array(z.string()),
+          autoHidden: z.array(z.string()),
+        }),
+        syncedPreHiddenReset: z.object({
           hidden: z.array(z.string()),
           autoHidden: z.array(z.string()),
         }),
@@ -218,6 +229,14 @@ test("my-agents hides exhausted chats across local and remote machines and match
     expect(parsed.syncedInitial).toEqual({
       hidden: ["codex", "kimi"],
       autoHidden: ["codex", "kimi"],
+    });
+    expect(parsed.syncedPreHiddenExhausted).toEqual({
+      hidden: ["codex", "kimi"],
+      autoHidden: ["kimi"],
+    });
+    expect(parsed.syncedPreHiddenReset).toEqual({
+      hidden: ["codex"],
+      autoHidden: [],
     });
     expect(parsed.syncedManualOverride).toEqual({
       hidden: ["kimi"],
