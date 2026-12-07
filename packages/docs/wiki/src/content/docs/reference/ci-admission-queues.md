@@ -21,10 +21,10 @@ takes only workflows with its mandatory `ci-pool` label.
 
 | Pool          | Takes                                                                                          | Slots | LocalQueue | Workspace |
 | ------------- | ---------------------------------------------------------------------------------------------- | ----: | ---------- | --------- |
-| `pr`          | Every other PR workflow; benchmarks, reproductions and the extended tier                       |    12 | `default`  | 32Gi      |
-| `pr-light`    | PR workflows with no services whose every container is in the light, scanner or contained tier |     4 | `ci-light` | 32Gi      |
-| `main`        | Pushes and manual runs on the default branch                                                   |    10 | `default`  | 32Gi      |
-| `maintenance` | Temporal-dispatched CI maintenance (`CI_MAINTENANCE_KIND`)                                     |     1 | `default`  | 32Gi      |
+| `pr`          | Every other PR workflow; benchmarks, reproductions and the extended tier                       |    12 | `default`  | 64Gi      |
+| `pr-light`    | PR workflows with no services whose every container is in the light, scanner or contained tier |     4 | `ci-light` | 64Gi      |
+| `main`        | Pushes and manual runs on the default branch                                                   |    10 | `default`  | 64Gi      |
+| `maintenance` | Temporal-dispatched CI maintenance (`CI_MAINTENANCE_KIND`)                                     |     1 | `default`  | 64Gi      |
 | `review`      | Review gates                                                                                   |     3 | `ci-gates` | 1G        |
 | `completion`  | The checkout-free `ci-complete` verdict on the trusted gate image                              |     1 | `ci-gates` | 1G        |
 

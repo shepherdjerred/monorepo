@@ -1,4 +1,5 @@
 import path from "node:path";
+import { formatGeneratedFiles } from "./format-generated.ts";
 import { parsePokemonUpstream } from "./lib/upstream.ts";
 import { buildWorldRecords } from "./knowledge/archipelago.ts";
 import { buildBulbapediaRecords } from "./knowledge/bulbapedia.ts";
@@ -78,17 +79,7 @@ await Promise.all([
   }),
 ]);
 
-const oxfmt = Bun.spawn(
-  ["bunx", "oxfmt", "--write", generatedPath, walkthroughPath],
-  {
-    stdout: "inherit",
-    stderr: "inherit",
-  },
-);
-const oxfmtExit = await oxfmt.exited;
-if (oxfmtExit !== 0) {
-  throw new Error(`oxfmt exited with code ${String(oxfmtExit)}`);
-}
+await formatGeneratedFiles([generatedPath, walkthroughPath]);
 
 console.log(
   `wrote ${String(generated.length)} generated and ${String(shareAlike.length)} CC BY-NC-SA knowledge records`,

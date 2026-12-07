@@ -131,14 +131,14 @@ test("a failed or vanished snapshot is never selected", async () => {
 
 test("a wrong-size snapshot is never selected, and is replaced unless selected", async () => {
   const name = goldenSnapshotName(request);
-  // 32G rounds up to 30Gi on ZFS: the snapshot outgrows a 32Gi workspace.
+  // An unresized 32Gi snapshot does not match a 64Gi workspace claim.
   const oversized = fakeClient(
-    [snapshot(name, 5, { restoreBytes: quantityBytes("30Gi") })],
+    [snapshot(name, 5, { restoreBytes: quantityBytes("32Gi") })],
     [],
   );
   await expect(
     publishGoldenSnapshot(oversized.client, request, () => Promise.resolve()),
-  ).rejects.toThrow("not the 34359738368 every workspace requests");
+  ).rejects.toThrow("not the 68719476736 every workspace requests");
   expect(oversized.calls).toEqual([
     `create ${name} ${request.source}`,
     `delete ${name}`,
@@ -169,7 +169,7 @@ test("an unresized golden claim is not snapshotted", async () => {
 });
 
 test("restore sizes parse binary and decimal quantities and reject others", () => {
-  expect(quantityBytes("32Gi")).toBe(CI_WORKSPACE_VOLUME_BYTES);
+  expect(quantityBytes("64Gi")).toBe(CI_WORKSPACE_VOLUME_BYTES);
   expect(quantityBytes("32G")).toBe(32_000_000_000);
   expect(quantityBytes("1024")).toBe(1024);
   expect(() => quantityBytes("1.5Gi")).toThrow("Unsupported");

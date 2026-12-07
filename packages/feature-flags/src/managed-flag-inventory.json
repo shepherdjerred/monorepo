@@ -5198,6 +5198,14 @@
           "thresholdRollouts": []
         },
         {
+          "key": "temporal-code-review-settings",
+          "type": "variant",
+          "default": "{\"weights\":{\"coderabbit\":3,\"codex\":1,\"cubic\":1,\"codeant\":1,\"qodo\":1,\"greptile\":1},\"quotaCooldownSeconds\":3600,\"timeoutCooldownSeconds\":900,\"requestRetrySeconds\":720,\"providerTimeoutSeconds\":1500}",
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "seaweedfs-lifecycle-enforcer-mode",
           "type": "variant",
           "default": "delete",

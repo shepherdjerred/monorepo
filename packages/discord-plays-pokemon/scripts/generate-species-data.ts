@@ -8,6 +8,7 @@
 // so the tables can never lag the emulator binary. build-wasm.ts re-runs this
 // generator after every wasm build.
 
+import { formatGeneratedFiles } from "./format-generated.ts";
 import { readOttohgSha } from "./lib/pokeemerald-pin.ts";
 
 const REF = await readOttohgSha();
@@ -123,12 +124,7 @@ const outPath = new URL(
 await Bun.write(outPath, header);
 
 // Format with oxfmt so the checked-in file always passes the formatting CI job.
-const fmt = Bun.spawn(["bunx", "oxfmt", "--write", outPath], {
-  stdout: "inherit",
-  stderr: "inherit",
-});
-const fmtExit = await fmt.exited;
-if (fmtExit !== 0) throw new Error(`oxfmt exited with code ${String(fmtExit)}`);
+await formatGeneratedFiles([outPath]);
 
 const named = names.filter((n) => n !== "?").length;
 console.log(

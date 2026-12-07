@@ -3,6 +3,7 @@
 //
 //   bun scripts/generate-battle-data.ts
 
+import { formatGeneratedFiles } from "./format-generated.ts";
 import { readOttohgSha } from "./lib/pokeemerald-pin.ts";
 
 type Catalog = {
@@ -412,17 +413,6 @@ async function fetchText(rawRoot: string, path: string): Promise<string> {
     throw new Error(`failed to fetch ${path}: ${String(response.status)}`);
   }
   return response.text();
-}
-
-async function formatGeneratedFiles(paths: string[]): Promise<void> {
-  const process = Bun.spawn(["bunx", "oxfmt", "--write", ...paths], {
-    stdout: "inherit",
-    stderr: "inherit",
-  });
-  const exitCode = await process.exited;
-  if (exitCode !== 0) {
-    throw new Error(`oxfmt exited with code ${String(exitCode)}`);
-  }
 }
 
 export async function generateBattleData(): Promise<void> {
