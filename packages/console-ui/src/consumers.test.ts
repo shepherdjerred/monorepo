@@ -12,6 +12,10 @@ const EXEMPT: Readonly<Record<string, string>> = {
     "Imports console-ui's browserTestConfig helper in vitest.browser.config.ts only; it is a shared router/query library with no console app.",
   "@shepherdjerred/ops-model":
     "Reads tokens.json only, so its email palette test can match the console colours; it has no browser client.",
+  "@shepherdjerred/storm-livemap":
+    "Imports console-ui's browserTestConfig helper in vitest.browser.config.ts only; it is a Minecraft live map app with its own Storm theme.",
+  "@shepherdjerred/streambot":
+    "Imports console-ui's browserTestConfig helper in vitest.browser.config.ts only; it is a Discord bot web client with no console app.",
 };
 
 const packages = path.join(import.meta.dirname, "../..");

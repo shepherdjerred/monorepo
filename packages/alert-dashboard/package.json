@@ -88,7 +88,6 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
-    "@vitest/coverage-istanbul": "catalog:",
-    "vitest-browser-react": "^2.3.0"
+    "@vitest/coverage-istanbul": "catalog:"
   }
 }

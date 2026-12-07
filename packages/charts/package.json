@@ -39,7 +39,6 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
-    "vitest-browser-react": "^2.3.0",
     "zod": "catalog:"
   }
 }

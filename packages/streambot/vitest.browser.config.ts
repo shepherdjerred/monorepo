@@ -1,10 +1,11 @@
 import { fileURLToPath } from "node:url";
+import { browserTestConfig } from "@shepherdjerred/console-ui/testing/browser-config.ts";
 import react from "@vitejs/plugin-react";
-import { browserTestConfig } from "../console-ui/src/testing/browser-config.ts";
+import { playwright } from "@vitest/browser-playwright";
 import packageJson from "./package.json" with { type: "json" };
 
 export default {
-  ...browserTestConfig(packageJson.name, import.meta.dirname, [
+  ...browserTestConfig(packageJson.name, playwright(), import.meta.dirname, [
     "test/**/*.browser.test.{ts,tsx}",
   ]),
   plugins: [react()],

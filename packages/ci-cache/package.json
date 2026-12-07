@@ -36,7 +36,6 @@
     "playwright": "1.64.0",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:",
-    "vitest-browser-react": "^2.3.0"
+    "vitest": "catalog:"
   }
 }

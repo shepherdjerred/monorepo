@@ -1,13 +1,16 @@
 import path from "node:path";
-import { playwright } from "@vitest/browser-playwright";
 
 /**
  * The Vitest config for browser-mode tests (`src/**\/*.browser.test.{ts,tsx}`),
  * run in headless Chromium through Playwright. A package opts in with a
  * `vitest.browser.config.ts` that default-exports
- * `browserTestConfig(packageJson.name)` and a `test:browser` script
+ * `browserTestConfig(packageJson.name, playwright())` and a `test:browser` script
  * (`vitest --config vitest.browser.config.ts run`); the root
  * `vitest.config.ts` excludes these files from `test`.
+ *
+ * Each consumer passes `playwright()` from its own `@vitest/browser-playwright`
+ * devDependency so this shared helper never imports a dev-only package across
+ * workspace boundaries.
  *
  * Playwright finds Chromium through PLAYWRIGHT_BROWSERS_PATH, which the
  * ci-playwright image sets, so CI downloads nothing. When
@@ -16,6 +19,7 @@ import { playwright } from "@vitest/browser-playwright";
  */
 export function browserTestConfig(
   packageName: string,
+  provider: unknown,
   workspaceRoot: string = process.cwd(),
   include: readonly string[] = ["src/**/*.browser.test.{ts,tsx}"],
 ): Record<string, unknown> {
@@ -68,7 +72,7 @@ export function browserTestConfig(
       browser: {
         enabled: true,
         headless: true,
-        provider: playwright(),
+        provider,
         instances: [{ browser: "chromium" }],
       },
     },
