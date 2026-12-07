@@ -17,7 +17,10 @@ function annotationToggle(): HTMLButtonElement {
 }
 
 /** Retain the original download markup for the unenhanced and disconnected states. */
-function replaceDownloadFallback(root: HTMLElement, href: string): () => void {
+function replaceDownloadFallback(
+  root: HTMLElement,
+  href: string,
+): (() => void) | undefined {
   const selector = `a[href="${href}"]`;
   const inline = root.querySelector<HTMLAnchorElement>(selector);
   const wrapper = root.parentElement;
@@ -33,7 +36,7 @@ function replaceDownloadFallback(root: HTMLElement, href: string): () => void {
       ? following
       : undefined;
   const original = inline ?? paragraph;
-  if (!original) return () => {};
+  if (!original) return undefined;
   const marker = document.createComment("Media download fallback");
   original.replaceWith(marker);
   return () => {
@@ -41,24 +44,34 @@ function replaceDownloadFallback(root: HTMLElement, href: string): () => void {
   };
 }
 
-function imageLightbox(
-  root: HTMLElement,
-  stage: HTMLElement,
-  media: HTMLImageElement,
-  signal: AbortSignal,
-  descriptionId: string | undefined,
-): () => void {
+type ImageLightboxOptions = {
+  root: HTMLElement;
+  stage: HTMLElement;
+  media: HTMLImageElement;
+  signal: AbortSignal;
+  descriptionId: string | undefined;
+};
+
+function imageLightbox({
+  root,
+  stage,
+  media,
+  signal,
+  descriptionId,
+}: ImageLightboxOptions): () => void {
   const open = document.createElement("button");
   open.type = "button";
   open.className = "storm-media-open";
   open.setAttribute("aria-label", `Enlarge screenshot: ${media.alt}`);
   open.setAttribute("aria-haspopup", "dialog");
-  if (descriptionId) open.setAttribute("aria-describedby", descriptionId);
+  if (descriptionId !== undefined && descriptionId !== "")
+    open.setAttribute("aria-describedby", descriptionId);
   stage.append(open);
   const dialog = document.createElement("dialog");
   dialog.className = "storm-media-lightbox";
   dialog.setAttribute("aria-label", media.alt || "Enlarged screenshot");
-  if (descriptionId) dialog.setAttribute("aria-describedby", descriptionId);
+  if (descriptionId !== undefined && descriptionId !== "")
+    dialog.setAttribute("aria-describedby", descriptionId);
   const figure = document.createElement("figure");
   const caption = root.querySelector("figcaption");
   if (caption) figure.append(caption.cloneNode(true));
@@ -142,14 +155,7 @@ class StormMedia extends HTMLElement {
   connectedCallback(): void {
     const controller = new AbortController();
     this.controller = controller;
-    void this.enhance(controller.signal).catch((error: unknown) => {
-      if (controller.signal.aborted) return;
-      const failure = document.createElement("p");
-      failure.textContent = "Media annotations could not load.";
-      failure.setAttribute("role", "alert");
-      this.append(failure);
-      console.error(error);
-    });
+    void this.runEnhance(controller.signal);
   }
 
   disconnectedCallback(): void {
@@ -158,12 +164,22 @@ class StormMedia extends HTMLElement {
     this.cleanup = undefined;
   }
 
+  private async runEnhance(signal: AbortSignal): Promise<void> {
+    try {
+      await this.enhance(signal);
+    } catch (error: unknown) {
+      if (signal.aborted) return;
+      const failure = document.createElement("p");
+      failure.textContent = "Media annotations could not load.";
+      failure.setAttribute("role", "alert");
+      this.append(failure);
+      console.error(error);
+    }
+  }
+
   private async enhance(signal: AbortSignal): Promise<void> {
-    const source = this.dataset["manifest"];
-    if (
-      source === undefined ||
-      !/^\/media\/[a-z0-9-]+\/media\.json$/u.test(source)
-    )
+    const source = this.getAttribute("data-manifest");
+    if (source === null || !/^\/media\/[a-z0-9-]+\/media\.json$/u.test(source))
       throw new Error("Invalid media manifest path");
     const response = await fetch(source, { signal });
     if (!response.ok)
@@ -174,7 +190,7 @@ class StormMedia extends HTMLElement {
     if (!(
       media instanceof HTMLImageElement || media instanceof HTMLVideoElement
     ))
-      throw new Error("Missing media fallback");
+      throw new TypeError("Missing media fallback");
     if (media.getAttribute("src") !== manifest.src)
       throw new Error("Media source differs from its manifest");
     const stage = document.createElement("div");
@@ -192,10 +208,11 @@ class StormMedia extends HTMLElement {
     toggle.addEventListener(
       "click",
       () => {
-        overlay.hidden = !overlay.hidden;
-        toggle.setAttribute("aria-pressed", String(!overlay.hidden));
+        const nextHidden = overlay.hidden === false;
+        overlay.hidden = nextHidden;
+        toggle.setAttribute("aria-pressed", String(!nextHidden));
         const state = toggle.querySelector("span");
-        if (state) state.textContent = overlay.hidden ? "Off" : "On";
+        if (state) state.textContent = nextHidden ? "Off" : "On";
         draw();
       },
       { signal },
@@ -209,7 +226,7 @@ class StormMedia extends HTMLElement {
     const originalDescription = media.getAttribute("aria-describedby");
     const descriptionId =
       manifest.annotations.length > 0 ? description.id : undefined;
-    if (descriptionId) {
+    if (descriptionId !== undefined && descriptionId !== "") {
       stage.append(description);
       media.setAttribute(
         "aria-describedby",
@@ -218,7 +235,13 @@ class StormMedia extends HTMLElement {
     }
     const restoreLightbox =
       media instanceof HTMLImageElement
-        ? imageLightbox(this, stage, media, signal, descriptionId)
+        ? imageLightbox({
+            root: this,
+            stage,
+            media,
+            signal,
+            descriptionId,
+          })
         : undefined;
     const restoreDownload = replaceDownloadFallback(
       this,
@@ -226,7 +249,7 @@ class StormMedia extends HTMLElement {
     );
     let previous = "";
     const draw = () => {
-      if (overlay.hidden) return;
+      if (overlay.hidden !== false) return;
       const time =
         media instanceof HTMLVideoElement ? media.currentTime * 1000 : 0;
       const active =
@@ -259,7 +282,7 @@ class StormMedia extends HTMLElement {
       if (originalDescription === null)
         media.removeAttribute("aria-describedby");
       else media.setAttribute("aria-describedby", originalDescription);
-      restoreDownload();
+      restoreDownload?.();
     };
     draw();
   }

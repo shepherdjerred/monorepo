@@ -1,13 +1,13 @@
 ---
-interface Props {
+type Props = {
   title: string;
   description?: string;
-  buttons?: Array<{
+  buttons?: {
     text: string;
     href: string;
     variant?: "primary" | "secondary";
-  }>;
-}
+  }[];
+};
 
 const { title, description, buttons = [] } = Astro.props;
 ---
@@ -17,7 +17,7 @@ const { title, description, buttons = [] } = Astro.props;
     <h2 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">
       {title}
     </h2>
-    {description && (
+    {description !== undefined && description !== "" && (
       <p class="mx-auto mt-4 max-w-xl text-base text-amber-100">
         {description}
       </p>

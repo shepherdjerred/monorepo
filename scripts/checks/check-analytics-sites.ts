@@ -60,10 +60,12 @@ const staticTrackers: readonly StaticTrackerSpec[] = [
   {
     path: "packages/cooklang-rich-preview/src/layouts/Layout.astro",
     hostname: "cook.sjer.red",
+    tokenConfigPath: "packages/cooklang-rich-preview/astro.config.ts",
   },
   {
     path: "packages/stocks-sjer-red/src/layouts/Layout.astro",
     hostname: "stocks.sjer.red",
+    tokenConfigPath: "packages/stocks-sjer-red/astro.config.ts",
   },
   {
     path: "packages/docs/wiki/astro.config.ts",
@@ -80,6 +82,7 @@ const staticTrackers: readonly StaticTrackerSpec[] = [
   {
     path: "packages/landing-pages/src/layouts/Base.astro",
     hostname: "public.ts-mc.net",
+    tokenConfigPath: "packages/landing-pages/astro.config.ts",
     requirePageKeyAttr: true,
   },
   {
@@ -275,14 +278,18 @@ for (const tracker of staticTrackers) {
   }
 }
 
-// Verify landing-pages interactive events use window.sjAnalytics, not window.posthog.
+// Verify landing-pages interactive events use sjAnalytics (not window.posthog).
 const stormLandingPath =
   "packages/landing-pages/src/items/the-storm/landing.ts";
 const stormLandingSource = await Bun.file(`${root}/${stormLandingPath}`).text();
 assertNoRetiredPostHogMarkers(stormLandingPath, stormLandingSource);
-if (!stormLandingSource.includes("window.sjAnalytics?.capture(")) {
+const usesSjAnalyticsCapture =
+  stormLandingSource.includes("window.sjAnalytics?.capture(") ||
+  (stormLandingSource.includes('Reflect.get(globalThis, "sjAnalytics")') &&
+    stormLandingSource.includes('Reflect.get(analytics, "capture")'));
+if (!usesSjAnalyticsCapture) {
   throw new Error(
-    `${stormLandingPath} must emit events via window.sjAnalytics?.capture`,
+    `${stormLandingPath} must emit events via sjAnalytics capture`,
   );
 }
 

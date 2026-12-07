@@ -43,7 +43,7 @@ const rows = portfolio.components
       <div>
         <div class="text-[var(--color-muted)] text-xs uppercase tracking-widest mb-1 flex items-baseline gap-2 flex-wrap">
           <span>{portfolio.buildName}</span>
-          {portfolio.buildUrl && (
+          {portfolio.buildUrl !== undefined && portfolio.buildUrl !== "" && (
             <a
               href={portfolio.buildUrl}
               target="_blank"
@@ -140,7 +140,7 @@ const rows = portfolio.components
             class="mobile-position-row hover:bg-black/40 transition-colors"
           >
             <div class="mobile-position-main">
-              {c.imageUrl ? (
+              {c.imageUrl !== undefined && c.imageUrl !== "" ? (
                 <img
                   src={c.imageUrl}
                   alt=""
@@ -213,7 +213,7 @@ const rows = portfolio.components
             <tr class="border-b border-[var(--color-line)] last:border-0 hover:bg-black/40 transition-colors">
               <td class="pl-4 py-3 w-12">
                 <a href={`/${c.slug}/`} class="block">
-                  {c.imageUrl ? (
+                  {c.imageUrl !== undefined && c.imageUrl !== "" ? (
                     <img
                       src={c.imageUrl}
                       alt=""

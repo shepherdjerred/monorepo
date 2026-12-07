@@ -681,6 +681,7 @@
       },
       "devDependencies": {
         "@astrojs/check": "^0.9.8",
+        "@shepherdjerred/oxlint-config": "workspace:*",
         "@typescript/native": "npm:typescript@7.0.2",
         "typescript": "^6.0.3",
       },
@@ -698,6 +699,7 @@
       },
       "devDependencies": {
         "@astrojs/check": "^0.9.8",
+        "@shepherdjerred/oxlint-config": "workspace:*",
         "@typescript/native": "npm:typescript@7.0.2",
         "typescript": "^6.0.3",
       },
@@ -1252,6 +1254,7 @@
         "sharp": "^0.35.0",
       },
       "devDependencies": {
+        "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/react": "^19.3.0",
         "@typescript/native": "npm:typescript@7.0.2",
@@ -1534,6 +1537,7 @@
         "sharp": "^0.35.0",
       },
       "devDependencies": {
+        "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@typescript/native": "npm:typescript@7.0.2",
         "typescript": "^6.0.3",
@@ -2504,6 +2508,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@typescript/native": "npm:typescript@7.0.2",
         "typescript": "^6.0.3",
@@ -3166,6 +3171,7 @@
         "sharp": "^0.35.0",
       },
       "devDependencies": {
+        "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@typescript/native": "npm:typescript@7.0.2",
         "typescript": "^6.0.3",

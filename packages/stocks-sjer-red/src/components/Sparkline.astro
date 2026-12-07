@@ -2,10 +2,10 @@
 import StockChart from "./StockChart.astro";
 import type { PricePoint } from "@data/schema";
 
-interface Props {
+type Props = {
   history: readonly PricePoint[];
   ariaLabel: string;
-}
+};
 
 const { history, ariaLabel } = Astro.props;
 ---

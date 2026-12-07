@@ -1,13 +1,13 @@
 ---
-interface Props {
+type Props = {
   title: string;
   subtitle?: string;
-  ctaButtons?: Array<{
+  ctaButtons?: {
     text: string;
     href: string;
     variant?: "primary" | "secondary";
-  }>;
-}
+  }[];
+};
 
 const { title, subtitle, ctaButtons = [] } = Astro.props;
 ---
@@ -21,7 +21,7 @@ const { title, subtitle, ctaButtons = [] } = Astro.props;
       <h1 class="mt-4 text-5xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-7xl">
         {title}
       </h1>
-      {subtitle && (
+      {subtitle !== undefined && subtitle !== "" && (
         <p class="mx-auto mt-6 max-w-2xl text-lg text-gray-600 dark:text-gray-400">
           {subtitle}
         </p>

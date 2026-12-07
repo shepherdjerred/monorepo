@@ -1,5 +1,5 @@
 import raw from "./components.json" with { type: "json" };
-import { PortfolioSchema, type Component, type PricePoint } from "./schema";
+import { PortfolioSchema, type Component, type PricePoint } from "./schema.ts";
 
 export const portfolio = PortfolioSchema.parse(raw);
 
@@ -60,10 +60,10 @@ function priceAt(c: Component, date: string): number {
   return price;
 }
 
-export interface PortfolioPoint {
+export type PortfolioPoint = {
   date: string;
   value: number;
-}
+};
 
 export function portfolioHistory(): PortfolioPoint[] {
   const dateSet = new Set<string>();
@@ -71,7 +71,7 @@ export function portfolioHistory(): PortfolioPoint[] {
     for (const p of c.history) dateSet.add(p.date);
     for (const p of c.purchases) dateSet.add(p.date);
   }
-  const dates = Array.from(dateSet).sort();
+  const dates = [...dateSet].sort();
 
   return dates.map((date) => {
     let value = 0;

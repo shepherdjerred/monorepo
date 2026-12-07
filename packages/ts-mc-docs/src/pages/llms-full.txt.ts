@@ -1,5 +1,5 @@
 import type { APIContext } from "astro";
-import { collectStormDocs, serializeStormDoc } from "../storm-llms.ts";
+import { collectStormDocs, serializeStormDoc } from "#src/storm-llms.ts";
 
 export async function GET(context: APIContext): Promise<Response> {
   if (context.site === undefined) {
@@ -13,7 +13,9 @@ export async function GET(context: APIContext): Promise<Response> {
     `Directory: ${origin}/llms.txt`,
     "",
   ].join("\n");
-  const pages = records.map(serializeStormDoc).join("\n---\n\n");
+  const pages = records
+    .map((record) => serializeStormDoc(record))
+    .join("\n---\n\n");
 
   return new Response(`${preamble}${pages}`, {
     headers: { "Content-Type": "text/plain; charset=utf-8" },

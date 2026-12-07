@@ -1,5 +1,5 @@
 import type { APIContext } from "astro";
-import { collectStormDocs, groupStormDocsBySection } from "../storm-llms.ts";
+import { collectStormDocs, groupStormDocsBySection } from "#src/storm-llms.ts";
 
 export async function GET(context: APIContext): Promise<Response> {
   if (context.site === undefined) {

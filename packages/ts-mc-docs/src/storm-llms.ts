@@ -3,7 +3,7 @@ import { z } from "astro/zod";
 import { expandCommandLists, loadCommandCatalog } from "./command-catalog.ts";
 import { expandFieldGuides, loadFieldGuides } from "./field-guides.ts";
 
-export interface StormDocRecord {
+export type StormDocRecord = {
   slug: string;
   title: string;
   description: string;
@@ -11,7 +11,7 @@ export interface StormDocRecord {
   section: string;
   htmlUrl: string;
   markdownUrl: string;
-}
+};
 
 const StormDocSchema = z.object({
   id: z.string(),
@@ -49,7 +49,7 @@ const SECTION_ORDER = [
 ] as const;
 
 export function normalizeStormSlug(rawId: string): string {
-  const trimmed = rawId.replace(/^\/+|\/+$/gu, "").replace(/\/index$/u, "");
+  const trimmed = rawId.replaceAll(/^\/+|\/+$/gu, "").replace(/\/index$/u, "");
   return trimmed === "" || trimmed === "index" ? "index" : trimmed;
 }
 
@@ -96,10 +96,10 @@ export function groupStormDocsBySection(
   const bySection = new Map<string, StormDocRecord[]>();
   for (const record of records) {
     const bucket = bySection.get(record.section);
-    if (bucket !== undefined) {
-      bucket.push(record);
-    } else {
+    if (bucket === undefined) {
       bySection.set(record.section, [record]);
+    } else {
+      bucket.push(record);
     }
   }
   const grouped: { heading: string; items: StormDocRecord[] }[] = [];

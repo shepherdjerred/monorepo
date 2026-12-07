@@ -1,10 +1,10 @@
 ---
 import { Icon } from "astro-icon/components";
 
-interface Props {
+type Props = {
   code: string;
   label?: string;
-}
+};
 
 const { code, label } = Astro.props;
 ---
@@ -17,7 +17,11 @@ const { code, label } = Astro.props;
     <button
       type="button"
       class="copy-button inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition-colors hover:bg-stone-800 hover:text-stone-100"
-      aria-label={label ? `Copy ${label} command` : "Copy command"}
+      aria-label={
+        label !== undefined && label !== ""
+          ? `Copy ${label} command`
+          : "Copy command"
+      }
     >
       <Icon name="heroicons:clipboard-document" class="copy-icon h-4 w-4" />
       <Icon
@@ -27,10 +31,7 @@ const { code, label } = Astro.props;
       <span class="copy-text">Copy</span>
     </button>
   </div>
-  <pre
-    tabindex="0"
-    class="overflow-x-auto px-4 py-4 text-xs leading-relaxed sm:text-[13px] text-stone-100"
-  ><code>{code}</code></pre>
+  <pre class="overflow-x-auto px-4 py-4 text-xs leading-relaxed sm:text-[13px] text-stone-100"><code>{code}</code></pre>
 </figure>
 
 <script>
@@ -38,25 +39,27 @@ const { code, label } = Astro.props;
     ".copy-button",
   )) {
     button.addEventListener("click", () => {
-      const code = button.closest(".code-block")?.querySelector("code");
-      if (code?.textContent == null) {
-        return;
-      }
-      void navigator.clipboard.writeText(code.textContent).then(() => {
+      void (async () => {
+        const code = button.closest(".code-block")?.querySelector("code");
+        const content = code?.textContent;
+        if (content === undefined) {
+          return;
+        }
+        await navigator.clipboard.writeText(content);
         const text = button.querySelector(".copy-text");
         button.querySelector(".copy-icon")?.classList.add("hidden");
         button.querySelector(".check-icon")?.classList.remove("hidden");
-        if (text) {
+        if (text !== null) {
           text.textContent = "Copied";
         }
         setTimeout(() => {
           button.querySelector(".copy-icon")?.classList.remove("hidden");
           button.querySelector(".check-icon")?.classList.add("hidden");
-          if (text) {
+          if (text !== null) {
             text.textContent = "Copy";
           }
         }, 1500);
-      });
+      })();
     });
   }
 </script>
