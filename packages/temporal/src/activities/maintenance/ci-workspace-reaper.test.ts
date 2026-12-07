@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CI_MISSING_PVC_POD_AGE_SECONDS,
   CI_WORKSPACE_LEAK_AGE_SECONDS,
   CI_WORKSPACE_STORAGE_CLASS,
   planCiWorkspaceReap,
@@ -12,7 +13,11 @@ import {
 
 const NOW = new Date("2026-10-11T22:00:00.000Z");
 const LEAK_AGE_MS = CI_WORKSPACE_LEAK_AGE_SECONDS * 1000;
+const MISSING_PVC_AGE_MS = CI_MISSING_PVC_POD_AGE_SECONDS * 1000;
 const OLD = new Date(NOW.getTime() - LEAK_AGE_MS - 60_000);
+const OLDER_THAN_MISSING_PVC_AGE = new Date(
+  NOW.getTime() - MISSING_PVC_AGE_MS - 60_000,
+);
 const YOUNG = new Date(NOW.getTime() - 60_000);
 const TASK_LABELS = { "woodpecker-ci.org/task-uuid": "task" };
 
@@ -165,6 +170,128 @@ describe("planCiWorkspaceReap", () => {
     expect(plan.mountedClaims).toEqual(["wp-c3"]);
     expect(names(plan.claims)).toEqual(["wp-c4", "wp-c1"]);
     expect(plan.deferredClaims).toBe(1);
+  });
+});
+
+describe("planCiWorkspaceReap (missing-PVC Pending pods)", () => {
+  it("selects a Pending Woodpecker pod referencing a missing wp-* PVC once older than 10m", () => {
+    const plan = planCiWorkspaceReap(
+      [
+        pod({
+          name: "wp-stuck-pending",
+          phase: "Pending",
+          createdAt: OLDER_THAN_MISSING_PVC_AGE,
+          claimNames: ["wp-missing-0-default", "woodpecker-tool-cache"],
+        }),
+      ],
+      [],
+      NOW,
+    );
+    expect(names(plan.pods)).toEqual(["wp-stuck-pending"]);
+  });
+
+  it("keeps a Pending Woodpecker pod whose wp-* PVC still exists even if older than 10m", () => {
+    const plan = planCiWorkspaceReap(
+      [
+        pod({
+          name: "wp-scheduling-gated",
+          phase: "Pending",
+          createdAt: OLDER_THAN_MISSING_PVC_AGE,
+          claimNames: ["wp-existing-0-default"],
+        }),
+        pod({
+          name: "wp-old-pending-existing",
+          phase: "Pending",
+          createdAt: OLD,
+          claimNames: ["wp-existing-0-default"],
+        }),
+      ],
+      [claim({ name: "wp-existing-0-default", createdAt: YOUNG })],
+      NOW,
+    );
+    expect(plan.pods).toEqual([]);
+  });
+
+  it("keeps a Pending Woodpecker pod with a missing wp-* PVC until it is older than 10m", () => {
+    const atBoundary = new Date(NOW.getTime() - MISSING_PVC_AGE_MS);
+    const plan = planCiWorkspaceReap(
+      [
+        pod({
+          name: "wp-fresh-pending",
+          phase: "Pending",
+          createdAt: YOUNG,
+          claimNames: ["wp-creating-0-default"],
+        }),
+        pod({
+          name: "wp-boundary-pending",
+          phase: "Pending",
+          createdAt: atBoundary,
+          claimNames: ["wp-creating-0-default"],
+        }),
+      ],
+      [],
+      NOW,
+    );
+    expect(plan.pods).toEqual([]);
+  });
+
+  it("keeps a Pending Woodpecker pod referencing only non-wp-* shared PVCs", () => {
+    const plan = planCiWorkspaceReap(
+      [
+        pod({
+          name: "wp-shared-cache-only",
+          phase: "Pending",
+          createdAt: OLD,
+          claimNames: ["woodpecker-tool-cache", "woodpecker-bun-cache"],
+        }),
+      ],
+      [],
+      NOW,
+    );
+    expect(plan.pods).toEqual([]);
+  });
+
+  it("applies oldest-first ordering and limit across terminal and missing-PVC Pending pods", () => {
+    const plan = planCiWorkspaceReap(
+      [
+        pod({
+          name: "wp-pending-newer",
+          phase: "Pending",
+          createdAt: OLDER_THAN_MISSING_PVC_AGE,
+          claimNames: ["wp-missing-2"],
+        }),
+        pod({
+          name: "wp-failed-oldest",
+          phase: "Failed",
+          createdAt: at(5),
+        }),
+        pod({
+          name: "wp-pending-middle",
+          phase: "Pending",
+          createdAt: at(1),
+          claimNames: ["wp-missing-1"],
+        }),
+        pod({
+          name: "wp-unlabelled-pending",
+          phase: "Pending",
+          labels: {},
+          createdAt: at(10),
+          claimNames: ["wp-missing-3"],
+        }),
+        pod({
+          name: "wp-terminating-pending",
+          phase: "Pending",
+          deleting: true,
+          createdAt: at(10),
+          claimNames: ["wp-missing-4"],
+        }),
+      ],
+      [],
+      NOW,
+      2,
+    );
+    expect(names(plan.pods)).toEqual(["wp-failed-oldest", "wp-pending-middle"]);
+    expect(plan.deferredPods).toBe(1);
   });
 });
 

@@ -36,6 +36,14 @@ export const CI_WORKSPACE_STORAGE_CLASS = "ci-workspace";
 export const CI_WORKSPACE_LEAK_AGE_SECONDS = 6 * 60 * 60;
 
 /**
+ * Grace window before reaping a `Pending` Woodpecker pod whose `wp-*`
+ * workspace PVC no longer exists. Long enough to avoid racing with normal PVC
+ * creation, short enough to clear orphaned `Pending` pods well before the
+ * six-hour terminal leak window.
+ */
+export const CI_MISSING_PVC_POD_AGE_SECONDS = 10 * 60;
+
+/**
  * Upper bound on deletions of each kind per run. A normal run finds a handful;
  * a burst beyond this is drained oldest-first over the following runs rather
  * than in one unbounded sweep.
@@ -83,9 +91,39 @@ export type CiWorkspaceReapPlan = {
   mountedClaims: string[];
 };
 
-function olderThanLeakAge(createdAt: Date, now: Date): boolean {
+function olderThan(createdAt: Date, now: Date, ageSeconds: number): boolean {
+  return now.getTime() - createdAt.getTime() > ageSeconds * 1000;
+}
+
+function isWoodpeckerPod(pod: ReaperPod): boolean {
   return (
-    now.getTime() - createdAt.getTime() > CI_WORKSPACE_LEAK_AGE_SECONDS * 1000
+    !pod.deleting &&
+    pod.name.startsWith(WOODPECKER_RESOURCE_PREFIX) &&
+    WOODPECKER_TASK_LABEL in pod.labels
+  );
+}
+
+function isEligibleTerminalPod(pod: ReaperPod, now: Date): boolean {
+  return (
+    pod.phase !== undefined &&
+    TERMINAL_POD_PHASES.has(pod.phase) &&
+    olderThan(pod.createdAt, now, CI_WORKSPACE_LEAK_AGE_SECONDS)
+  );
+}
+
+function isEligibleMissingPvcPendingPod(
+  pod: ReaperPod,
+  existingClaimNames: ReadonlySet<string>,
+  now: Date,
+): boolean {
+  return (
+    pod.phase === "Pending" &&
+    olderThan(pod.createdAt, now, CI_MISSING_PVC_POD_AGE_SECONDS) &&
+    pod.claimNames.some(
+      (claimName) =>
+        claimName.startsWith(WOODPECKER_RESOURCE_PREFIX) &&
+        !existingClaimNames.has(claimName),
+    )
   );
 }
 
@@ -102,12 +140,15 @@ function oldestFirst<T extends { createdAt: Date; name: string }>(
 /**
  * Pure selection: which pods and claims are leaked, given one listing.
  *
- * Pods qualify when Woodpecker created them, they reached a terminal phase,
- * and they are older than the leak age. Claims qualify when they are
- * Woodpecker workspace claims of the `ci-workspace` class, older than the leak
- * age, and no pod outside this run's pod deletions still mounts them -- a
- * running pod, a pod already terminating, or a terminal pod deferred by the
- * limit all keep their claim for a later run.
+ * Pods qualify when Woodpecker created them and either:
+ * - they reached a terminal phase and are older than the leak age, or
+ * - they are `Pending`, older than `CI_MISSING_PVC_POD_AGE_SECONDS`, and
+ *   reference at least one `wp-*` PVC that does not exist in `claims`.
+ *
+ * Claims qualify when they are Woodpecker workspace claims of the
+ * `ci-workspace` class, older than the leak age, and no pod outside this run's
+ * pod deletions still mounts them -- a running pod, a pod already terminating,
+ * or a pod deferred by the limit all keep their claim for a later run.
  */
 export function planCiWorkspaceReap(
   pods: readonly ReaperPod[],
@@ -115,15 +156,13 @@ export function planCiWorkspaceReap(
   now: Date,
   limit = CI_WORKSPACE_REAP_LIMIT,
 ): CiWorkspaceReapPlan {
+  const existingClaimNames = new Set(claims.map((claim) => claim.name));
   const eligiblePods = oldestFirst(
     pods.filter(
       (pod) =>
-        !pod.deleting &&
-        pod.name.startsWith(WOODPECKER_RESOURCE_PREFIX) &&
-        WOODPECKER_TASK_LABEL in pod.labels &&
-        pod.phase !== undefined &&
-        TERMINAL_POD_PHASES.has(pod.phase) &&
-        olderThanLeakAge(pod.createdAt, now),
+        isWoodpeckerPod(pod) &&
+        (isEligibleTerminalPod(pod, now) ||
+          isEligibleMissingPvcPendingPod(pod, existingClaimNames, now)),
     ),
   );
   const selectedPods = eligiblePods.slice(0, limit);
@@ -139,7 +178,7 @@ export function planCiWorkspaceReap(
       !claim.deleting &&
       claim.storageClassName === CI_WORKSPACE_STORAGE_CLASS &&
       claim.name.startsWith(WOODPECKER_RESOURCE_PREFIX) &&
-      olderThanLeakAge(claim.createdAt, now),
+      olderThan(claim.createdAt, now, CI_WORKSPACE_LEAK_AGE_SECONDS),
   );
   const mountedClaims = oldWorkspaceClaims
     .filter((claim) => mountedByKeptPods.has(claim.name))
