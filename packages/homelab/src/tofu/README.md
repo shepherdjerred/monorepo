@@ -27,7 +27,7 @@ tofu/
 ├── anthropic/           # Anthropic workspaces, members, and imported API-key metadata
 ├── anthropic-federation/ # Anthropic workload identity federation (operator-applied)
 ├── google/              # Per-workload Gemini API projects and budgets (operator-applied)
-├── posthog/             # PostHog organization and project controls
+├── posthog/             # PostHog provider and encrypted state; resources removed so apply can destroy them
 ├── seaweedfs/           # SeaweedFS S3 bucket management (AWS provider, custom endpoint)
 └── tailscale/           # Tailnet ACL policy (deny-by-default access control)
 ```
@@ -502,31 +502,19 @@ for the operator steps, spend caps, and JWKS refresh.
 
 ### PostHog
 
-The `posthog` stack owns the `monorepo` project and its capture settings, the
-owner's organization membership, the `j.sjer.red` reverse-proxy record, the
-Pinterest Ads source, the GeoIP transformation, and every dashboard, tile
-layout and insight. The project, membership, proxy record and source have
-`prevent_destroy`.
+The `posthog` stack stays registered with Delivery so a later apply can destroy
+the PostHog objects still recorded in its state. The synthesized configuration
+has the provider and the encrypted-state block only: no project, membership,
+proxy record, source, cohort, hog function, dashboard, layout, or insight, and
+no `import` or `prevent_destroy`. The key provider name stays `posthog` because
+existing state names it. The `j.sjer.red` Cloudflare CNAME is no longer declared
+in the cloudflare stack; removing it is what that apply destroys. Browser
+capture uses `t.sjer.red`.
 
 Its source is
-[`packages/homelab-cdktn/src/stacks/posthog.ts`](../../../homelab-cdktn/src/stacks/posthog.ts)
-and the modules under `posthog/` beside it:
-
-- `adopted.json` holds the objects that existed before the stack and were
-  imported: dashboards, layouts, insights and the GeoIP function. Each key is
-  the object's Terraform resource name and `importId` its PostHog id. To adopt
-  another object, add an entry; the stack writes its `import` block.
-- `feature-usage.ts` and `storm-product-metrics.ts` declare the dashboards this
-  repository designed. Add a dashboard the same way, as a module the stack
-  reads.
-
-Queries and layouts are JSON documents. They reach OpenTofu as local values
-and are encoded there with `jsonencode`, which sorts keys, so key order in the
-source does not change the applied value. `app_urls` and `recording_domains`
-come from [`config/analytics-sites.json`](../../../../config/analytics-sites.json),
-inlined at synthesis: after changing the registry, run
-`bun run --cwd packages/homelab-cdktn synth` and commit the regenerated
-`posthog/main.tf.json`.
+[`packages/homelab-cdktn/src/stacks/posthog.ts`](../../../homelab-cdktn/src/stacks/posthog.ts).
+Do not delete the stack directory, the provider, the encryption block, the CI
+lane, or the stack manifest until that apply has destroyed the objects.
 
 ### GitHub
 

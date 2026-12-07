@@ -4524,11 +4524,12 @@ disconnect closure runs after gameplay quit handlers. Delivery uses asynchronous
 HTTP; network failure cannot block gameplay, and shutdown leaves unsent events
 durable for the next enabled boot.
 
-The private dashboard is declared in
-`packages/homelab-cdktn/src/stacks/posthog/storm-product-metrics.ts`. Interval events
-are the source for time sums; session-end totals only measure completed session
-length. All aggregates deduplicate stable event IDs and exclude beta captures.
-See the wiki's PostHog explanation for accounting semantics and live acceptance.
+The PostHog stack no longer declares the private product-metrics dashboard, so
+a later apply destroys it with the rest of that stack's PostHog objects.
+Interval events are the source for time sums; session-end totals only measure
+completed session length. All aggregates deduplicate stable event IDs and
+exclude beta captures. See the wiki's PostHog explanation for accounting
+semantics and live acceptance.
 
 ## Player and gameplay analytics (`stats`)
 
