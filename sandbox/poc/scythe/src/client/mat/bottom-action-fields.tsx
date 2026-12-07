@@ -58,7 +58,8 @@ function Upgrade(p: BottomFieldProps) {
   );
 }
 type PlacementChoice = { key: string; label: string } & (
-  { type: "mech"; index: number } | { type: "structure"; kind: StructureKind }
+  | { type: "mech"; index: number }
+  | { type: "structure"; kind: StructureKind }
 );
 function placementChoices(
   p: BottomFieldProps,

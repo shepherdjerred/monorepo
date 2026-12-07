@@ -2,7 +2,10 @@ export type TurnNotificationPayload = {
   readonly gameId: string;
   readonly inviteCode: string;
   readonly event:
-    "game_started" | "turn_changed" | "combat_bid_needed" | "game_finished";
+    | "game_started"
+    | "turn_changed"
+    | "combat_bid_needed"
+    | "game_finished";
   readonly activeSeats: readonly number[];
   readonly roundNumber: number;
   readonly seq: number;

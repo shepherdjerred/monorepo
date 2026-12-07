@@ -13,7 +13,10 @@ const HOMES: readonly [PaintedHome, number, number, number, number][] = [
 ];
 
 export type BoardPlate =
-  "center" | "main" | "stitched" | { col: number; row: number };
+  | "center"
+  | "main"
+  | "stitched"
+  | { col: number; row: number };
 export function homeArtPatches(
   image: CanvasImageSource,
   width: number,

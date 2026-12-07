@@ -5,7 +5,11 @@ export type FactionId = "polania" | "saxony" | "crimea" | "rusviet" | "nordic";
 export type AiDifficulty = "easy" | "medium";
 
 export type PlayerMatId =
-  "industrial" | "engineering" | "patriotic" | "mechanical" | "agricultural";
+  | "industrial"
+  | "engineering"
+  | "patriotic"
+  | "mechanical"
+  | "agricultural";
 
 export type TopActionId = "move_gain" | "bolster" | "trade" | "produce";
 

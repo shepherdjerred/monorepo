@@ -8,7 +8,6 @@
   },
   "include": [
     "src",
-    "eslint.config.ts",
     "prisma.config.ts",
     "scripts/build-standalone.ts",
     "vite.config.ts",

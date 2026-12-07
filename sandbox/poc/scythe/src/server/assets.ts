@@ -315,7 +315,8 @@ function mapAssetEntries(
 
 function mapModels(
   models:
-    Readonly<Record<string, z.infer<typeof RawModelEntrySchema>>> | undefined,
+    | Readonly<Record<string, z.infer<typeof RawModelEntrySchema>>>
+    | undefined,
   urlPrefix = "/api/assets/",
 ): Record<string, ModelAssetEntry> | undefined {
   if (models === undefined) return undefined;
@@ -333,7 +334,8 @@ function mapModels(
 
 function mapAudio(
   audio:
-    Readonly<Record<string, z.infer<typeof RawAudioEntrySchema>>> | undefined,
+    | Readonly<Record<string, z.infer<typeof RawAudioEntrySchema>>>
+    | undefined,
   urlPrefix = "/api/assets/",
 ): Record<string, AudioAssetEntry> | undefined {
   if (audio === undefined) return undefined;
