@@ -56,9 +56,9 @@ test("the palette filters pages and navigates with the keyboard", async ({
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   // ArrowUp from the first option wraps to the last: commands follow module
-  // order, so that is the agents module's last command.
+  // order, so that is the security module's last command.
   await expect(
-    reopened.getByRole("option", { name: "Search agent archive" }),
+    reopened.getByRole("option", { name: "Security findings", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
 
   await reopened.getByRole("combobox").fill("chores");

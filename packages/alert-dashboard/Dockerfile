@@ -41,6 +41,7 @@ COPY --parents \
   packages/bugsink-config \
   packages/console-ui \
   packages/incidents \
+  packages/security \
   packages/oxlint-config \
   packages/experiments \
   packages/flags \
@@ -55,6 +56,7 @@ COPY --parents \
   packages/flags \
   ./
 RUN cd packages/incidents && bun run generate
+RUN cd packages/security && bun run generate
 RUN cd packages/alert-dashboard && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -97,6 +99,7 @@ COPY --parents \
   packages/feature-flags \
   packages/flags \
   packages/incidents \
+  packages/security \
   ./
 # Bake Prisma's migration engines into the production dependency tree. Bun's
 # production install omits lifecycle scripts, so the CLI would otherwise
@@ -108,6 +111,7 @@ COPY --parents \
 # its init container runs `prisma migrate deploy` from packages/incidents.
 RUN cd packages/alert-dashboard && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && cd ../incidents && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
+ && cd ../security && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
 WORKDIR /app/packages/alert-dashboard
 ARG VERSION=dev
@@ -129,6 +133,7 @@ ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
 # the image gate instead of crash-looping the migration init container.
 RUN cd /app/packages/alert-dashboard && bunx --no-install prisma --version
 RUN cd /app/packages/incidents && bunx --no-install prisma --version
+RUN cd /app/packages/security && bunx --no-install prisma --version
 RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
 
 FROM runtime AS image

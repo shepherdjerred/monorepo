@@ -1,0 +1,282 @@
+import type { InMemorySecurityStore } from "#infrastructure/in-memory-state.ts";
+import {
+  NotFoundError,
+  type FindingRecord,
+  type LearningRecord,
+  type ListFindingsFilter,
+  type ListLearningsFilter,
+  type ScanRecord,
+  type UpdateFindingData,
+  type UpsertFindingData,
+} from "#infrastructure/repository.ts";
+import {
+  buildNewFindingBase,
+  buildNewLearningFields,
+  compareFindings,
+  type FindingsAndRecordsMethods,
+} from "#infrastructure/repository-helpers.ts";
+
+function matchesFindingFilter(
+  finding: FindingRecord,
+  filter: ListFindingsFilter,
+): boolean {
+  if (filter.projectId !== undefined && finding.projectId !== filter.projectId)
+    return false;
+  if (
+    filter.submoduleId !== undefined &&
+    finding.submoduleId !== filter.submoduleId
+  )
+    return false;
+  if (
+    filter.statuses !== undefined &&
+    !filter.statuses.includes(finding.status)
+  )
+    return false;
+  if (
+    filter.severities !== undefined &&
+    !filter.severities.includes(finding.severity)
+  )
+    return false;
+  if (
+    filter.category !== undefined &&
+    finding.category.toLowerCase() !== filter.category.toLowerCase()
+  )
+    return false;
+  const search = filter.search?.trim().toLowerCase();
+  if (search !== undefined && search !== "") {
+    const haystack = [
+      finding.title,
+      finding.category,
+      finding.description,
+      finding.cwe ?? "",
+    ]
+      .join("\n")
+      .toLowerCase();
+    if (!haystack.includes(search)) return false;
+  }
+  return true;
+}
+
+function applyFindingPatch(
+  existing: FindingRecord,
+  data: UpdateFindingData,
+): FindingRecord {
+  return {
+    ...existing,
+    submoduleId:
+      data.submoduleId === undefined ? existing.submoduleId : data.submoduleId,
+    title: data.title ?? existing.title,
+    severity: data.severity ?? existing.severity,
+    category: data.category ?? existing.category,
+    cwe: data.cwe === undefined ? existing.cwe : data.cwe,
+    impact: data.impact ?? existing.impact,
+    description: data.description ?? existing.description,
+    reproduction: data.reproduction ?? existing.reproduction,
+    reproductionStatus: data.reproductionStatus ?? existing.reproductionStatus,
+    status: data.status ?? existing.status,
+    commit: data.commit === undefined ? existing.commit : data.commit,
+    trackerIssueKey:
+      data.trackerIssueKey === undefined
+        ? existing.trackerIssueKey
+        : data.trackerIssueKey,
+    notes: data.notes ?? existing.notes,
+    pointIds:
+      data.pointIds === undefined
+        ? existing.pointIds
+        : [...new Set(data.pointIds)],
+    updatedByActorId: data.actorId,
+    updatedAt: data.now,
+  };
+}
+
+function matchesLearningFilter(
+  learning: LearningRecord,
+  filter: ListLearningsFilter,
+): boolean {
+  if (learning.projectId !== filter.projectId) return false;
+  if (
+    filter.submoduleId !== undefined &&
+    learning.submoduleId !== filter.submoduleId
+  )
+    return false;
+  if (filter.tag !== undefined && !learning.tags.includes(filter.tag))
+    return false;
+  const search = filter.search?.trim().toLowerCase();
+  if (search !== undefined && search !== "") {
+    const haystack = `${learning.title}\n${learning.body}`.toLowerCase();
+    if (!haystack.includes(search)) return false;
+  }
+  return true;
+}
+
+export function createInMemoryFindingsAndRecords(
+  store: InMemorySecurityStore,
+): FindingsAndRecordsMethods {
+  const findByFingerprint = (
+    projectId: string,
+    fingerprint: string,
+  ): FindingRecord | null => {
+    for (const finding of store.findings.values()) {
+      if (
+        finding.projectId === projectId &&
+        finding.fingerprint === fingerprint
+      )
+        return finding;
+    }
+    return null;
+  };
+
+  return {
+    listFindings: (filter) => {
+      const results = [...store.findings.values()].filter((finding) =>
+        matchesFindingFilter(finding, filter),
+      );
+      results.sort(compareFindings);
+      return Promise.resolve(
+        filter.limit === undefined ? results : results.slice(0, filter.limit),
+      );
+    },
+
+    findFindingById: (id) => Promise.resolve(store.findings.get(id) ?? null),
+
+    findFindingByNumber: (number) => {
+      for (const finding of store.findings.values()) {
+        if (finding.number === number) return Promise.resolve(finding);
+      }
+      return Promise.resolve(null);
+    },
+
+    upsertFinding: (data: UpsertFindingData) => {
+      const existing =
+        data.fingerprint !== undefined && data.fingerprint !== null
+          ? findByFingerprint(data.projectId, data.fingerprint)
+          : null;
+      if (existing !== null) {
+        const updated: FindingRecord = {
+          ...applyFindingPatch(existing, data),
+          scanId: data.scanId === undefined ? existing.scanId : data.scanId,
+        };
+        store.findings.set(updated.id, updated);
+        return Promise.resolve(updated);
+      }
+      const created: FindingRecord = {
+        ...buildNewFindingBase(data),
+        number: store.nextFindingNumber,
+        pointIds:
+          data.pointIds === undefined ? [] : [...new Set(data.pointIds)],
+      };
+      store.nextFindingNumber += 1;
+      store.findings.set(created.id, created);
+      return Promise.resolve(created);
+    },
+
+    updateFinding: (id, data) => {
+      const existing = store.findings.get(id);
+      if (existing === undefined)
+        return Promise.reject(new NotFoundError(`Finding ${id} not found`));
+      const updated = applyFindingPatch(existing, data);
+      store.findings.set(id, updated);
+      return Promise.resolve(updated);
+    },
+
+    deleteFinding: (id) => {
+      if (!store.findings.delete(id))
+        return Promise.reject(new NotFoundError(`Finding ${id} not found`));
+      return Promise.resolve();
+    },
+
+    listScans: (projectId, limit): Promise<ScanRecord[]> => {
+      const results = [...store.scans.values()]
+        .filter((scan) => scan.projectId === projectId)
+        .sort(
+          (left, right) =>
+            right.startedAt.getTime() - left.startedAt.getTime() ||
+            right.createdAt.getTime() - left.createdAt.getTime(),
+        );
+      return Promise.resolve(
+        limit === undefined ? results : results.slice(0, limit),
+      );
+    },
+
+    findScanById: (id) => Promise.resolve(store.scans.get(id) ?? null),
+
+    createScan: (data) => {
+      const created: ScanRecord = {
+        id: data.id,
+        projectId: data.projectId,
+        kind: data.kind,
+        title: data.title,
+        commit: data.commit,
+        prNumber: data.prNumber,
+        scope: data.scope,
+        summary: data.summary,
+        stats: data.stats,
+        actorId: data.actorId,
+        startedAt: data.startedAt,
+        finishedAt: data.finishedAt,
+        createdAt: data.now,
+      };
+      store.scans.set(created.id, created);
+      return Promise.resolve(created);
+    },
+
+    deleteScan: (id) => {
+      if (!store.scans.delete(id))
+        return Promise.reject(new NotFoundError(`Scan ${id} not found`));
+      for (const [findingId, finding] of store.findings) {
+        if (finding.scanId === id) {
+          store.findings.set(findingId, { ...finding, scanId: null });
+        }
+      }
+      return Promise.resolve();
+    },
+
+    listLearnings: (filter) => {
+      const results = [...store.learnings.values()]
+        .filter((learning) => matchesLearningFilter(learning, filter))
+        .sort(
+          (left, right) =>
+            right.updatedAt.getTime() - left.updatedAt.getTime() ||
+            right.createdAt.getTime() - left.createdAt.getTime(),
+        );
+      return Promise.resolve(
+        filter.limit === undefined ? results : results.slice(0, filter.limit),
+      );
+    },
+
+    findLearningById: (id) => Promise.resolve(store.learnings.get(id) ?? null),
+
+    upsertLearning: (data) => {
+      if (data.isUpdate) {
+        const existing = store.learnings.get(data.id);
+        if (existing === undefined)
+          return Promise.reject(
+            new NotFoundError(`Learning ${data.id} not found`),
+          );
+        const updated: LearningRecord = {
+          ...existing,
+          submoduleId:
+            data.submoduleId === undefined
+              ? existing.submoduleId
+              : data.submoduleId,
+          title: data.title,
+          body: data.body,
+          tags: data.tags === undefined ? existing.tags : [...data.tags],
+          actorId: data.actorId,
+          updatedAt: data.now,
+        };
+        store.learnings.set(data.id, updated);
+        return Promise.resolve(updated);
+      }
+      const created: LearningRecord = buildNewLearningFields(data);
+      store.learnings.set(created.id, created);
+      return Promise.resolve(created);
+    },
+
+    deleteLearning: (id) => {
+      if (!store.learnings.delete(id))
+        return Promise.reject(new NotFoundError(`Learning ${id} not found`));
+      return Promise.resolve();
+    },
+  };
+}
