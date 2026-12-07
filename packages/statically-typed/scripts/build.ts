@@ -27,6 +27,7 @@ export async function buildSite(
     "styles.css",
     "robots.txt",
     "favicon.ico",
+    "og-image.png",
     "cf4850de621ae187da7b7a92a827afd1.txt",
   ];
   const contents = await Promise.all(

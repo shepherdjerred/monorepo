@@ -32,6 +32,7 @@ export const ManifestSchema = z
     schemaVersion: z.literal(1),
     xenforoVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
     title: z.string(),
+    description: z.string().min(1),
     joinAddress: z.string(),
     smtpHost: z.string(),
     smtpPort: z.number().int().positive(),

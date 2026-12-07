@@ -1,6 +1,27 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import astroOpenGraphImages from "astro-opengraph-images";
+import { ogTemplate } from "./src/lib/og-template.ts";
+
+const luckiestGuyFont = readFileSync(
+  fileURLToPath(
+    new URL(
+      "../glitter-boys-launcher/assets/LuckiestGuy-Regular.ttf",
+      import.meta.url,
+    ),
+  ),
+);
+const atkinsonFont = readFileSync(
+  fileURLToPath(
+    new URL(
+      "../glitter-boys-launcher/assets/AtkinsonHyperlegible-Regular.ttf",
+      import.meta.url,
+    ),
+  ),
+);
 
 export default defineConfig({
   // Starlight 0.43 stopped forcing `:where()` scoping; keep the specificity
@@ -43,7 +64,10 @@ export default defineConfig({
       ],
       description: "Game setup guides for the Glitter Boys.",
       customCss: ["./src/styles/docs.css"],
-      components: { SiteTitle: "./src/components/DocsTitle.astro" },
+      components: {
+        Head: "./src/components/Head.astro",
+        SiteTitle: "./src/components/DocsTitle.astro",
+      },
       pagefind: true,
       sidebar: [
         { label: "Start here", link: "/docs/" },
@@ -75,6 +99,29 @@ export default defineConfig({
           ],
         },
       ],
+    }),
+    astroOpenGraphImages({
+      options: {
+        fonts: [
+          {
+            name: "Luckiest Guy",
+            weight: 400,
+            style: "normal",
+            data: luckiestGuyFont,
+          },
+          {
+            name: "Atkinson Hyperlegible",
+            weight: 400,
+            style: "normal",
+            data: atkinsonFont,
+          },
+        ],
+      },
+      render: ogTemplate,
+      pathFilter: ({ pathname }) => {
+        const normalized = pathname.replaceAll(/^\/+|\/+$/gu, "");
+        return normalized !== "404" && normalized !== "404.html";
+      },
     }),
   ],
 });

@@ -40,11 +40,27 @@ test("serves the built anchor page and its CSS", async () => {
   expect(robots.status).toBe(200);
   expect(await robots.text()).toContain("User-agent: *");
   expect(html).toContain('href="/favicon.ico"');
+  expect(html).toContain(
+    '<link rel="canonical" href="https://statically-typed.com/" />',
+  );
+  expect(html).toContain(
+    '<meta property="og:title" content="Statically Typed" />',
+  );
+  expect(html).toContain('content="https://statically-typed.com/og-image.png"');
+  expect(html).toContain(
+    '<meta name="twitter:card" content="summary_large_image" />',
+  );
   const favicon = await fetch(new URL("/favicon.ico", server.url));
   expect(favicon.status).toBe(200);
   const iconBytes = new Uint8Array(await favicon.arrayBuffer());
   expect(iconBytes.byteLength).toBeGreaterThan(22);
   expect([...iconBytes.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+  const ogImage = await fetch(new URL("/og-image.png", server.url));
+  expect(ogImage.status).toBe(200);
+  expect(ogImage.headers.get("content-type")).toContain("image/png");
+  const pngBytes = new Uint8Array(await ogImage.arrayBuffer());
+  expect(pngBytes.byteLength).toBeGreaterThan(100);
+  expect([...pngBytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
 });
 
 test("serves the actual font with a font MIME type", async () => {

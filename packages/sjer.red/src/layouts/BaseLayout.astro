@@ -15,8 +15,14 @@ const url = Astro.url;
 const site = Astro.site;
 
 const openGraphType = Astro.props.openGraphType ?? "website";
-const title = Astro.props.title ?? "Jerred Shepherd";
-const description = Astro.props.description;
+const rawTitle = Astro.props.title;
+const title =
+  rawTitle !== undefined && rawTitle !== "" && rawTitle !== "Jerred Shepherd"
+    ? `${rawTitle} | sjer.red`
+    : "Jerred Shepherd";
+const description =
+  Astro.props.description ??
+  "Jerred Shepherd's personal website, blog, projects, and software engineering notes.";
 
 const openGraphImageUrl = getImagePath({ url, site });
 const siteOrigin = site?.origin ?? "https://sjer.red";
@@ -80,13 +86,13 @@ import "@fontsource-variable/lora";
         },
         optional: {
           siteName: "Jerred Shepherd",
-          description: description ?? "",
+          description: description,
         },
       }}
       twitter={{
         card: "summary_large_image",
         title: title,
-        description: description ?? "",
+        description: description,
         image: openGraphImageUrl,
       }}
     />

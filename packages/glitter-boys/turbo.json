@@ -6,7 +6,9 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/glitter-boys-launcher/published-release.json",
         "$TURBO_ROOT$/packages/glitter-boys-launcher/scripts/public-release.ts",
-        "$TURBO_ROOT$/packages/glitter-boys-launcher/scripts/release-manifest.ts"
+        "$TURBO_ROOT$/packages/glitter-boys-launcher/scripts/release-manifest.ts",
+        "$TURBO_ROOT$/packages/glitter-boys-launcher/assets/LuckiestGuy-Regular.ttf",
+        "$TURBO_ROOT$/packages/glitter-boys-launcher/assets/AtkinsonHyperlegible-Regular.ttf"
       ]
     },
     "typecheck": { "dependsOn": ["build"] },

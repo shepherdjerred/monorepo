@@ -33,4 +33,8 @@
     <find><![CDATA[<xf:css src="member.less" />]]></find>
     <replace><![CDATA[$0<xf:include template="storm_account_recovery" />]]></replace>
   </modification>
+  <modification type="public" template="member_view" modification_key="storm_member_metadata" description="Emit meta and Open Graph descriptions on member profiles" execution_order="20" enabled="1" action="str_replace">
+    <find><![CDATA[<xf:css src="member.less" />]]></find>
+    <replace><![CDATA[$0<xf:macro id="metadata_macros::metadata" arg-description="View {$user.username}'s profile and posts on The Storm." arg-canonicalUrl="{{ link('canonical:members', $user) }}" />]]></replace>
+  </modification>
 </template_modifications>

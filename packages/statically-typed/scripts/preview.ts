@@ -20,6 +20,7 @@ export async function startPreview(
       "styles.css",
       "robots.txt",
       "favicon.ico",
+      "og-image.png",
       "fonts/BerkeleyMono-Regular.woff2",
     ].map((path) => [`/${path}`, new URL(path, root)] as const),
   );

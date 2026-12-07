@@ -1,10 +1,25 @@
+import { readFile } from "node:fs/promises";
 import { env } from "node:process";
+import { fileURLToPath } from "node:url";
 import mdx from "@astrojs/mdx";
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+import astroOpenGraphImages from "astro-opengraph-images";
 import { scoutAssetsPlugin } from "@scout-for-lol/design-system/build";
+import { satoriFontUrl } from "@scout-for-lol/design-system/satori/assets";
+import { ogTemplate } from "./src/lib/og-template.tsx";
+
+const beaufortBold = await readFile(
+  fileURLToPath(satoriFontUrl("BeaufortForLoL-TTF/BeaufortforLOL-Bold.ttf")),
+);
+const spiegelRegular = await readFile(
+  fileURLToPath(satoriFontUrl("Spiegel-TTF/Spiegel_TT_Regular.ttf")),
+);
+const spiegelSemiBold = await readFile(
+  fileURLToPath(satoriFontUrl("Spiegel-TTF/Spiegel_TT_SemiBold.ttf")),
+);
 
 /**
  * The content layer persists its data store (`data-store.json`) in `cacheDir`
@@ -58,6 +73,7 @@ export default defineConfig({
     starlight({
       components: {
         Footer: "./src/components/overrides/Footer.astro",
+        Head: "./src/components/overrides/Head.astro",
         Header: "./src/components/overrides/Header.astro",
         PageFrame: "./src/components/overrides/PageFrame.astro",
         ThemeProvider: "./src/components/overrides/ThemeProvider.astro",
@@ -125,6 +141,39 @@ export default defineConfig({
     // Must come after starlight(): Starlight registers astro-expressive-code,
     // which requires that it be set up before mdx().
     mdx(),
+    astroOpenGraphImages({
+      options: {
+        fonts: [
+          {
+            name: "Beaufort for LoL",
+            weight: 700,
+            style: "normal",
+            data: beaufortBold,
+          },
+          {
+            name: "Spiegel",
+            weight: 400,
+            style: "normal",
+            data: spiegelRegular,
+          },
+          {
+            name: "Spiegel",
+            weight: 500,
+            style: "normal",
+            data: spiegelSemiBold,
+          },
+        ],
+      },
+      render: ogTemplate,
+      pathFilter: ({ pathname }) => {
+        const normalized = pathname.replaceAll(/^\/+|\/+$/gu, "");
+        return (
+          normalized !== "404" &&
+          normalized !== "404.html" &&
+          !normalized.startsWith("reference/scoutql-metrics")
+        );
+      },
+    }),
   ],
   output: "static",
   /**
@@ -147,6 +196,10 @@ export default defineConfig({
     // so concurrent prod `build` and beta `test:ci` builds never race on
     // `node_modules/.vite/deps`.
     cacheDir: `./node_modules/.vite-${flavor}/`,
+    optimizeDeps: {
+      // Don't pre-bundle these native modules - they're only used server-side
+      exclude: ["@resvg/resvg-js", "satori"],
+    },
     plugins: [scoutAssetsPlugin()],
     server: {
       proxy: {

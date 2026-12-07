@@ -19,10 +19,12 @@ export async function buildDoneHook({
   pages,
   options,
   dir,
+  base = "/",
   render,
   filter,
   pathFilter,
 }: AstroBuildDoneHookInput & {
+  base?: string;
   options: IntegrationOptions;
   render: RenderFunction;
   filter: FilterFunction | undefined;
@@ -30,7 +32,16 @@ export async function buildDoneHook({
 }) {
   logger.info("Generating Open Graph images");
   const promises = pages.map((page) =>
-    handlePage({ page, options, render, dir, logger, filter, pathFilter }),
+    handlePage({
+      page,
+      options,
+      render,
+      dir,
+      base,
+      logger,
+      filter,
+      pathFilter,
+    }),
   );
   await Promise.all(promises);
 }
@@ -40,6 +51,7 @@ type HandlePageInput = {
   options: IntegrationOptions;
   render: RenderFunction;
   dir: URL;
+  base: string;
   logger: AstroIntegrationLogger;
   filter: FilterFunction | undefined;
   pathFilter: PathFilterFunction | undefined;
@@ -50,6 +62,7 @@ async function handlePage({
   options,
   render,
   dir,
+  base,
   logger,
   filter,
   pathFilter,
@@ -124,11 +137,15 @@ async function handlePage({
   const imageUrl = decodeURIComponent(
     new URL(pageDetails.image).pathname.slice(1),
   );
+  const basePrefix = decodeURIComponent(base).replaceAll(/^\/+|\/+$/g, "");
+  const expectedImageUrl = basePrefix
+    ? `${basePrefix}/${relativePngFile}`
+    : relativePngFile;
 
   // check that the og:image property matches the sitePath
-  if (imageUrl !== relativePngFile) {
+  if (imageUrl !== expectedImageUrl) {
     throw new Error(
-      `The og:image property in ${htmlFile} (${imageUrl}) does not match the generated image (${relativePngFile}).`,
+      `The og:image property in ${htmlFile} (${imageUrl}) does not match the generated image (${expectedImageUrl}).`,
     );
   }
 
