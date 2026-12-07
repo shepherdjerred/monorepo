@@ -41,7 +41,7 @@ function packageJson({ name }: ServiceOptions): string {
         "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
         typecheck:
           "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-        lint: "eslint . --max-warnings=0",
+        lint: "oxlint-run . --max-warnings=0",
       },
       dependencies: sorted({
         "@hono/bun": CATALOG,
@@ -61,14 +61,13 @@ function packageJson({ name }: ServiceOptions): string {
       }),
       devDependencies: sorted({
         "@shepherdjerred/console-ui": "workspace:*",
-        "@shepherdjerred/eslint-config": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/react": CATALOG,
         "@types/react-dom": CATALOG,
         "@typescript/native": "npm:typescript@7.0.2",
         "@vitejs/plugin-react": CATALOG,
         "@vitest/coverage-istanbul": CATALOG,
-        eslint: "^10.7.0",
         typescript: CATALOG,
         vite: CATALOG,
         vitest: CATALOG,
@@ -79,20 +78,19 @@ function packageJson({ name }: ServiceOptions): string {
   )}\n`;
 }
 
-const ESLINT_CONFIG = `import { recommended } from "@shepherdjerred/eslint-config";
+const OXLINT_CONFIG = `import { recommended } from "@shepherdjerred/oxlint-config";
 
-export default [
-  ...recommended({
-    tsconfigRootDir: import.meta.dirname,
-    react: true,
-    ignores: ["generated/**", "dist/**"],
-  }),
-  {
-    // Prisma loads its config under Node, where \`Bun\` does not exist.
-    files: ["prisma.config.ts"],
-    rules: { "custom-rules/prefer-bun-apis": "off" },
-  },
-];
+export default recommended({
+  react: true,
+  extraIgnores: ["generated/**", "dist/**"],
+  overrides: [
+    {
+      // Prisma loads its config under Node, where \`Bun\` does not exist.
+      files: ["prisma.config.ts"],
+      rules: { "custom-rules/prefer-bun-apis": "off" },
+    },
+  ],
+});
 `;
 
 const TSCONFIG = `${JSON.stringify(
@@ -104,7 +102,7 @@ const TSCONFIG = `${JSON.stringify(
       jsx: "react-jsx",
       noEmit: true,
     },
-    include: ["src", "eslint.config.ts", "prisma.config.ts", "vite.config.ts"],
+    include: ["src", "oxlint.config.ts", "prisma.config.ts", "vite.config.ts"],
   },
   undefined,
   2,
@@ -462,7 +460,7 @@ export function consoleFiles(
   const base = `packages/${options.name}`;
   return {
     [`${base}/package.json`]: packageJson(options),
-    [`${base}/eslint.config.ts`]: ESLINT_CONFIG,
+    [`${base}/oxlint.config.ts`]: OXLINT_CONFIG,
     [`${base}/tsconfig.json`]: TSCONFIG,
     [`${base}/vite.config.ts`]: viteConfig(options),
     [`${base}/index.html`]: indexHtml(options),

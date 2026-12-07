@@ -145,7 +145,7 @@ export class PlaybackControls {
     );
   }
 
-  join(): PlaybackCommandResult {
+  joinVoice(): PlaybackCommandResult {
     this.deps.dispatch({ type: "JOIN" });
     return { outcome: "joined", message: "Joined and listening." };
   }

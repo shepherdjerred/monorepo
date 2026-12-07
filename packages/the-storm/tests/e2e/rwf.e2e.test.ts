@@ -337,7 +337,7 @@ async function armBomb(
     new RegExp(`${enemy(owner)} Team just armed ${owner} Team's bomb!`, "u"),
     async () => {
       const block = bot.blockAt(site);
-      if (block !== null && block.name === "tnt") {
+      if (block?.name === "tnt") {
         await bot.activateBlock(block);
       }
     },
@@ -390,7 +390,7 @@ async function armNuke(
     new RegExp(`${team} Team just armed a nuke!`, "u"),
     async () => {
       const block = bot.blockAt(yard.nuke);
-      if (block !== null && block.name === "tnt") {
+      if (block?.name === "tnt") {
         await bot.activateBlock(block);
       }
     },
@@ -398,7 +398,10 @@ async function armNuke(
   );
 }
 
-const AbsorptionSchema = numberAfter(/: (?<value>-?[\d.]+)f$/u, "absorption");
+const AbsorptionSchema: z.ZodType<number> = numberAfter(
+  /: (?<value>-?[\d.]+)f$/u,
+  "absorption",
+);
 
 async function absorption(rcon: RconClient, bot: Bot): Promise<number> {
   return AbsorptionSchema.parse(

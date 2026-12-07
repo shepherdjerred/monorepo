@@ -54,23 +54,20 @@ async function integration(
       effects.compare(mergeRevision, snapshot.main.headSha),
     ],
   );
-  const original = SourceGitCommitSchema.parse(sourceCommit);
-  const merged = SourceGitCommitSchema.parse(mergeCommit);
-  const sourceAncestry = SourceAncestrySchema.parse(sourceMerge);
-  if (sourceAncestry.base_commit.sha !== source)
+  if (sourceMerge.base_commit.sha !== source)
     throw new Error("Git comparison is not bound to the reviewed source");
-  if (original.sha !== source || merged.sha !== mergeRevision)
+  if (sourceCommit.sha !== source || mergeCommit.sha !== mergeRevision)
     throw new Error(
       "Git commit observation differs from the reviewed source or associated PR merge",
     );
-  if (!ancestor(SourceAncestrySchema.parse(mergeMain), mergeRevision))
+  if (!ancestor(mergeMain, mergeRevision))
     throw new Error("Associated PR merge is not an ancestor of current main");
   const trees = {
-    sourceTreeRevision: original.tree.sha,
-    mergeTreeRevision: merged.tree.sha,
+    sourceTreeRevision: sourceCommit.tree.sha,
+    mergeTreeRevision: mergeCommit.tree.sha,
     mergeMainBaseRevision: mergeRevision,
   };
-  if (ancestor(sourceAncestry, source))
+  if (ancestor(sourceMerge, source))
     return {
       mergeRevision,
       integrationProof: {
@@ -79,7 +76,7 @@ async function integration(
         sourceMergeBaseRevision: source,
       },
     };
-  if (original.tree.sha !== merged.tree.sha)
+  if (sourceCommit.tree.sha !== mergeCommit.tree.sha)
     throw new Error(
       "Reviewed source is not an ancestor of its PR merge and their Git trees differ; update and review the source",
     );

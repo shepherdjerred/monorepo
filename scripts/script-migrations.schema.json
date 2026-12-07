@@ -23,15 +23,10 @@
           "owner": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["packageJson", "tsconfig"],
-            "oneOf": [
-              { "required": ["eslintConfig"] },
-              { "required": ["oxlintConfig"] }
-            ],
+            "required": ["packageJson", "tsconfig", "oxlintConfig"],
             "properties": {
               "packageJson": { "type": "string" },
               "tsconfig": { "type": "string" },
-              "eslintConfig": { "type": "string" },
               "oxlintConfig": { "type": "string" }
             }
           },

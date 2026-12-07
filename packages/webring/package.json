@@ -19,7 +19,7 @@
   "type": "module",
   "version": "1.12.0",
   "scripts": {
-    "lint": "eslint src --cache",
+    "lint": "oxlint-run src",
     "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
     "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc -w",
     "test": "bun run typedoc && bun --no-install --bun vitest --config ../../vitest.config.ts run src/",
@@ -46,14 +46,12 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node24": "^24.0.4",
     "@tsconfig/strictest": "^2.0.8",
     "@types/bun": "1.4.5",
     "@types/node": "^26.1.1",
     "@types/sanitize-html": "^2.16.1",
-    "eslint": "^10.7.0",
-    "jiti": "^2.7.0",
     "typedoc": "^0.28.19",
     "typedoc-plugin-extras": "^4.0.1",
     "typedoc-plugin-zod": "^1.4.3",

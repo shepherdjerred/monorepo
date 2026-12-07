@@ -47,7 +47,7 @@ export const QUALITY_RATCHET_EXCLUDED_DIRECTORIES = [
 const RULES: GrepRule[] = [
   {
     key: "eslint-disable",
-    pattern: String.raw`^\s*(//|/\*)\s*eslint-disable`,
+    pattern: String.raw`(?:^\s*|\s)(//|/\*)\s*(eslint|oxlint)-disable`,
     searchPaths: ["packages/"],
     includes: ["*.ts", "*.tsx", "*.js", "*.jsx", "*.astro"],
     excludeDirs: QUALITY_RATCHET_EXCLUDED_DIRECTORIES,

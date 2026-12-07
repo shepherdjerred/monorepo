@@ -46,6 +46,9 @@ describe("isQualityPath", () => {
     expect(isQualityPath("packages/foo/src/index.ts")).toBe(true);
     expect(isQualityPath("packages/foo/src/index.test.ts")).toBe(true);
     expect(isQualityPath("packages/foo/eslint.config.ts")).toBe(true);
+    expect(isQualityPath("packages/foo/eslint.config.astro.ts")).toBe(true);
+    expect(isQualityPath("packages/foo/oxlint.config.ts")).toBe(true);
+    expect(isQualityPath("packages/foo/oxlint-suppressions.json")).toBe(true);
     expect(isQualityPath("packages/foo/package.json")).toBe(true);
     expect(isQualityPath("packages/foo/tsconfig.json")).toBe(true);
     expect(isQualityPath("scripts/lib/run.mjs")).toBe(true);
@@ -85,10 +88,14 @@ describe("packagesForStagedPaths", () => {
     ).toEqual(["@shepherdjerred/root-scripts"]);
   });
 
-  test("maps CI ESLint suppressions and tsconfig onto root-scripts", () => {
+  test("maps CI lint suppressions and tsconfig onto root-scripts", () => {
     expect(
       packagesForStagedPaths(
-        ["ci/eslint-suppressions.json", "ci/tsconfig.json"],
+        [
+          "ci/eslint-suppressions.json",
+          "ci/oxlint-suppressions.json",
+          "ci/tsconfig.json",
+        ],
         fixtures,
       ),
     ).toEqual(["@shepherdjerred/root-scripts"]);

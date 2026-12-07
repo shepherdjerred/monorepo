@@ -31,8 +31,9 @@ describe("new-package", () => {
     expect(files["package.json"]).toContain(
       '"@typescript/native": "npm:typescript@7.0.2"',
     );
-    expect(files["eslint.config.ts"]).toContain("recommended");
-    expect(files["tsconfig.json"]).toContain('"eslint.config.ts"');
+    expect(files["package.json"]).toContain('"lint": "oxlint-run ."');
+    expect(files["oxlint.config.ts"]).toContain("recommended");
+    expect(files["tsconfig.json"]).toContain('"oxlint.config.ts"');
     expect(files["ci-tests.json"]).toContain('"runner": "vitest"');
     expect(files["package.json"]).toContain('"test:ci"');
     expect(files["src/index.test.ts"]).toContain('from "vitest"');

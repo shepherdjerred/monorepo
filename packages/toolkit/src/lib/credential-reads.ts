@@ -297,11 +297,7 @@ export function directoryLock(options: {
         const takeOver =
           (await abandoned(directory, owner, staleMs)) &&
           (await lockOwner(directory)) === owner;
-        if (takeOver) {
-          await retireDirectory(directory);
-        } else {
-          await Bun.sleep(pollMs);
-        }
+        await (takeOver ? retireDirectory(directory) : Bun.sleep(pollMs));
       }
     }
     try {

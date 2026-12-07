@@ -329,20 +329,19 @@ export class Issues extends IssueQueries {
         issueId_actorId: { issueId: issue.id, actorId: actor.id },
       };
       const before = await db.vote.findUnique({ where });
-      if (remove)
-        await db.vote.deleteMany({
-          where: { issueId: issue.id, actorId: actor.id },
-        });
-      else
-        await db.vote.upsert({
-          where,
-          create: {
-            issueId: issue.id,
-            actorId: actor.id,
-            note: input.note ?? null,
-          },
-          update: input.note === undefined ? {} : { note: input.note },
-        });
+      await (remove
+        ? db.vote.deleteMany({
+            where: { issueId: issue.id, actorId: actor.id },
+          })
+        : db.vote.upsert({
+            where,
+            create: {
+              issueId: issue.id,
+              actorId: actor.id,
+              note: input.note ?? null,
+            },
+            update: input.note === undefined ? {} : { note: input.note },
+          }));
       const count = await db.vote.count({ where: { issueId: issue.id } });
       if (
         (remove && before !== null) ||

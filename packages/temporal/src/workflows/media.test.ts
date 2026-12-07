@@ -749,11 +749,11 @@ test.each(["protected", "cancelled"] as const)(
         },
       },
     });
-    expect(result).toEqual({
-      ...(mode === "cancelled"
+    expect(result).toEqual(
+      mode === "cancelled"
         ? { failed: true }
-        : { status: "blocked", reason: "plex_identity_ambiguous" }),
-    });
+        : { status: "blocked", reason: "plex_identity_ambiguous" },
+    );
     expect(calls).toEqual([
       "seal",
       "expose:0",

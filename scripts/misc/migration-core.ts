@@ -53,14 +53,13 @@ export function packageFiles(name: string): Readonly<Record<string, string>> {
           "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
           typecheck:
             "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
-          lint: "eslint .",
+          lint: "oxlint-run .",
         },
         devDependencies: {
-          "@shepherdjerred/eslint-config": "workspace:*",
+          "@shepherdjerred/oxlint-config": "workspace:*",
           "@types/bun": "1.4.5",
           "@typescript/native": "npm:typescript@7.0.2",
           "@vitest/coverage-istanbul": "5.1.2",
-          eslint: "^10.7.0",
           typescript: "^6.0.3",
           vitest: "5.1.2",
         },
@@ -68,12 +67,12 @@ export function packageFiles(name: string): Readonly<Record<string, string>> {
       undefined,
       2,
     )}\n`,
-    "eslint.config.ts": `import { recommended } from "@shepherdjerred/eslint-config";\n\nexport default recommended({ tsconfigRootDir: import.meta.dirname });\n`,
+    "oxlint.config.ts": `import { recommended } from "@shepherdjerred/oxlint-config";\n\nexport default recommended();\n`,
     "tsconfig.json": `${JSON.stringify(
       {
         extends: "../../tsconfig.base.json",
         compilerOptions: { types: ["bun"], noEmit: true },
-        include: ["src", "eslint.config.ts"],
+        include: ["src", "oxlint.config.ts"],
       },
       undefined,
       2,

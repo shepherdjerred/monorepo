@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { IdentifierSchema } from "@shepherdjerred/delivery/contract";
 import { z } from "zod";
 
 /** Shared argument contract; specialized commands never import the router. */
@@ -48,4 +49,7 @@ export function generation(value: string): number {
 }
 export function seconds(value: string): number {
   return z.coerce.number().int().min(1).max(86_400).parse(value);
+}
+export function identifier(value: unknown): string {
+  return IdentifierSchema.parse(value);
 }

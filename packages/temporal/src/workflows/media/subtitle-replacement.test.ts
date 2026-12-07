@@ -92,11 +92,9 @@ test.each(["success", "lost-ack", "cancel-compensates", "unknown"] as const)(
       await workflowWorker.runUntil(async () => {
         await entered.promise;
         if (scenario === "cancel-compensates") await handle.cancel();
-        if (scenario === "unknown")
-          await expect(handle.result()).rejects.toBeInstanceOf(
-            WorkflowFailedError,
-          );
-        else await handle.result();
+        await (scenario === "unknown"
+          ? expect(handle.result()).rejects.toBeInstanceOf(WorkflowFailedError)
+          : handle.result());
       });
       expect(cleanup).toBe(scenario === "unknown" ? 0 : 1);
       expect(reconciled).toBe(scenario === "success" ? 0 : 1);

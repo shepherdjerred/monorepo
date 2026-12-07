@@ -159,11 +159,9 @@ try {
     const logins = PromotionLoginsSchema.parse(
       JSON.parse(z.string().min(1).parse(Bun.env["STORM_PROMOTION_LOGINS"])),
     );
-    const secrets = z
-      .array(z.string())
-      .parse(
-        promotionSecretTokens(logins).filter((value) => value !== undefined),
-      );
+    const secrets = promotionSecretTokens(logins).filter(
+      (value) => value !== undefined,
+    );
     const redact = (text: string) => redactSecrets(text, secrets);
     const mode = z.enum(["preview", "run", "reconcile"]).parse(operation);
     Bun.env["TEMPORAL_NAMESPACE"] = "dev";

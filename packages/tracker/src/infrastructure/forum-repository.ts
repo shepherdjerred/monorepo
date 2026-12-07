@@ -325,8 +325,7 @@ export async function commitForumAttachments(
       where: { id },
     });
     if (
-      attachment !== null &&
-      attachment.status === "committed" &&
+      attachment?.status === "committed" &&
       attachment.forumPostId === forumPostId &&
       (attachment.forumReplyId ?? undefined) === forumReplyId
     ) {

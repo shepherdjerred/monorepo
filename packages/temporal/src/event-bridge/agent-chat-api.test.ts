@@ -222,6 +222,28 @@ function explicitContinuationRequest(): Request {
   });
 }
 
+function clientWithAcceptedCommand(command: HttpAgentChatCommand): Client {
+  const client = Object.create(null);
+  client.workflow = Object.create(null);
+  client.workflow.start = vi.fn(() =>
+    Promise.reject(
+      new WorkflowExecutionAlreadyStartedError(
+        "already accepted",
+        `agent-chat-http/${command.request.turnId}`,
+        "httpAgentChatWorkflow",
+      ),
+    ),
+  );
+  client.workflow.getHandle = vi.fn(() => ({
+    describe: vi.fn(async () => ({
+      memo: {
+        agentChatCommandFingerprint: httpAgentChatCommandFingerprint(command),
+      },
+    })),
+  }));
+  return client;
+}
+
 describe("submitHttpAgentChatCommand", () => {
   const accepted: HttpAgentChatCommand = {
     kind: "continue",
@@ -234,28 +256,6 @@ describe("submitHttpAgentChatCommand", () => {
       sourceSequence: SOURCE_SEQUENCE,
     },
   };
-
-  function clientWithAcceptedCommand(command: HttpAgentChatCommand): Client {
-    const client = Object.create(null);
-    client.workflow = Object.create(null);
-    client.workflow.start = vi.fn(() =>
-      Promise.reject(
-        new WorkflowExecutionAlreadyStartedError(
-          "already accepted",
-          `agent-chat-http/${command.request.turnId}`,
-          "httpAgentChatWorkflow",
-        ),
-      ),
-    );
-    client.workflow.getHandle = vi.fn(() => ({
-      describe: vi.fn(async () => ({
-        memo: {
-          agentChatCommandFingerprint: httpAgentChatCommandFingerprint(command),
-        },
-      })),
-    }));
-    return client;
-  }
 
   it("returns a receipt after a fresh start without another Temporal lookup", async () => {
     const describeWorkflow = vi.fn(() =>

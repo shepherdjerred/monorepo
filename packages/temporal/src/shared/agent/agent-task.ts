@@ -45,7 +45,7 @@ export const AgentTaskCheckDefinitionV2Schema = z.object({
   evidenceCollectors: AgentTaskEvidenceCollectorsV2Schema.optional(),
 });
 
-const AgentTaskFollowUpSchemaBase = z.object({
+const AgentTaskFollowUpBaseSchema = z.object({
   title: z.string().min(1),
   prompt: z.string().min(1),
   provider: AgentTaskProviderSchema.optional(),
@@ -56,7 +56,7 @@ const AgentTaskFollowUpSchemaBase = z.object({
   agentTimeoutMinutes: z.number().int().positive().max(90).optional(),
 });
 
-export const AgentTaskFollowUpSchema = AgentTaskFollowUpSchemaBase.superRefine(
+export const AgentTaskFollowUpSchema = AgentTaskFollowUpBaseSchema.superRefine(
   (value, ctx) => {
     if (value.runAt !== undefined && value.cron !== undefined) {
       ctx.addIssue({
@@ -219,7 +219,7 @@ export const AgentTaskFindingV2Schema = z.object({
   evidenceReceiptIds: z.array(z.string().min(1)),
 });
 
-const AgentTaskFollowUpV2SchemaBase = z.object({
+const AgentTaskFollowUpV2BaseSchema = z.object({
   title: z.string().min(1),
   prompt: z.string().min(1),
   provider: AgentTaskProviderSchema.optional(),
@@ -231,7 +231,7 @@ const AgentTaskFollowUpV2SchemaBase = z.object({
 });
 
 export const AgentTaskFollowUpV2Schema =
-  AgentTaskFollowUpV2SchemaBase.superRefine((value, ctx) => {
+  AgentTaskFollowUpV2BaseSchema.superRefine((value, ctx) => {
     const scheduleFieldCount =
       Number(value.runAt !== undefined) + Number(value.cron !== undefined);
     if (scheduleFieldCount !== 1) {
@@ -395,12 +395,12 @@ export const AGENT_TASK_OUTPUT_JSON_SCHEMA_CODEX_V2: Record<string, unknown> = z
 // target. `$schema` and `format` are removed because the CLI consumes the
 // payload shape, not dialect metadata or nonessential annotations; the final
 // semantic check remains AgentTaskResultPayloadSchema below.
-const agentTaskClaudeJsonSchema = stripClaudeSchemaAnnotations(
+const agentTaskClaudeJsonDocument = stripClaudeSchemaAnnotations(
   z.toJSONSchema(AgentTaskResultPayloadSchema, { target: "draft-7" }),
 );
 export const AGENT_TASK_OUTPUT_JSON_SCHEMA_CLAUDE: Record<string, unknown> = z
   .record(z.string(), z.unknown())
-  .parse(agentTaskClaudeJsonSchema);
+  .parse(agentTaskClaudeJsonDocument);
 
 // buildAgentTaskSdkConfig fingerprints whichever schema a run actually sends,
 // so the value logged with a contract failure always matches the live request.

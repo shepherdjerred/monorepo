@@ -9,7 +9,8 @@
   "include": [
     "src",
     "e2e",
-    "eslint.config.ts",
+    "oxlint.config.ts",
+    "offline-shell-plugin.ts",
     "playwright.config.ts",
     "vite.config.ts"
   ]

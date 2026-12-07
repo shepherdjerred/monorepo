@@ -1,7 +1,7 @@
 import type { AppRouter as ServerRouter } from "#server/router.ts";
 import {
-  ActorSchema as Actor,
-  ActorMetadataSchema as Metadata,
+  ActorSchema as BaseActorSchema,
+  ActorMetadataSchema as BaseActorMetadataSchema,
 } from "./actor.ts";
 import {
   StateTypeSchema as StateType,
@@ -24,68 +24,69 @@ import {
 } from "./schema.ts";
 import type { CLIENT_REQUEST_ID_HEADER as ClientRequestIdHeader } from "./live-updates.ts";
 import {
-  LiveChangeSchema as LiveChange,
-  LiveMessageSchema as LiveMessageUnion,
+  LiveChangeSchema as BaseLiveChangeSchema,
+  LiveMessageSchema as BaseLiveMessageSchema,
 } from "./live-updates.ts";
 import type { z } from "zod";
 import {
-  ForumKindSchema as ForumKind,
-  ForumEmojiSchema as ForumEmoji,
-  ForumIdentifierSchema as ForumIdentifier,
-  ForumPostIdOrIdentifierSchema as ForumPostIdOrIdentifier,
-  ForumSortSchema as ForumSort,
-  ForumListSchema as ForumList,
-  ForumReferenceSchema as ForumReference,
-  CreateForumPostSchema as CreateForumPost,
-  UpdateForumPostSchema as UpdateForumPost,
-  ReplyForumSchema as ReplyForum,
-  UpdateForumReplySchema as UpdateForumReply,
-  DeleteForumReplySchema as DeleteForumReply,
-  ResolveForumSchema as ResolveForum,
-  ReopenForumSchema as ReopenForum,
-  PinForumSchema as PinForum,
-  AcceptForumReplySchema as AcceptForumReply,
-  ClaimForumNoticeSchema as ClaimForumNotice,
-  HandoffForumNoticeSchema as HandoffForumNotice,
-  VoteForumSchema as VoteForum,
-  ReactForumSchema as ReactForum,
-  SubscribeForumSchema as SubscribeForum,
-  MarkForumReadSchema as MarkForumRead,
-  ForumIssueLinkSchema as ForumIssueLink,
-  PromoteForumToIssueSchema as PromoteForumToIssue,
-  ForumInboxSchema as ForumInbox,
+  ForumKindSchema as BaseForumKindSchema,
+  ForumEmojiSchema as BaseForumEmojiSchema,
+  ForumIdentifierSchema as BaseForumIdentifierSchema,
+  ForumPostIdOrIdentifierSchema as BaseForumPostIdOrIdentifierSchema,
+  ForumSortSchema as BaseForumSortSchema,
+  ForumListSchema as BaseForumListSchema,
+  ForumReferenceSchema as BaseForumReferenceSchema,
+  CreateForumPostSchema as BaseCreateForumPostSchema,
+  UpdateForumPostSchema as BaseUpdateForumPostSchema,
+  ReplyForumSchema as BaseReplyForumSchema,
+  UpdateForumReplySchema as BaseUpdateForumReplySchema,
+  DeleteForumReplySchema as BaseDeleteForumReplySchema,
+  ResolveForumSchema as BaseResolveForumSchema,
+  ReopenForumSchema as BaseReopenForumSchema,
+  PinForumSchema as BasePinForumSchema,
+  AcceptForumReplySchema as BaseAcceptForumReplySchema,
+  ClaimForumNoticeSchema as BaseClaimForumNoticeSchema,
+  HandoffForumNoticeSchema as BaseHandoffForumNoticeSchema,
+  VoteForumSchema as BaseVoteForumSchema,
+  ReactForumSchema as BaseReactForumSchema,
+  SubscribeForumSchema as BaseSubscribeForumSchema,
+  MarkForumReadSchema as BaseMarkForumReadSchema,
+  ForumIssueLinkSchema as BaseForumIssueLinkSchema,
+  PromoteForumToIssueSchema as BasePromoteForumToIssueSchema,
+  ForumInboxSchema as BaseForumInboxSchema,
 } from "./forum.ts";
 
-export const ForumKindSchema = ForumKind.clone();
-export const ForumEmojiSchema = ForumEmoji.clone();
-export const ForumIdentifierSchema = ForumIdentifier.clone();
-export const ForumPostIdOrIdentifierSchema = ForumPostIdOrIdentifier.clone();
-export const ForumSortSchema = ForumSort.clone();
-export const ForumListSchema = ForumList.clone();
-export const ForumReferenceSchema = ForumReference.clone();
-export const CreateForumPostSchema = CreateForumPost.clone();
-export const UpdateForumPostSchema = UpdateForumPost.clone();
-export const ReplyForumSchema = ReplyForum.clone();
-export const UpdateForumReplySchema = UpdateForumReply.clone();
-export const DeleteForumReplySchema = DeleteForumReply.clone();
-export const ResolveForumSchema = ResolveForum.clone();
-export const ReopenForumSchema = ReopenForum.clone();
-export const PinForumSchema = PinForum.clone();
-export const AcceptForumReplySchema = AcceptForumReply.clone();
-export const ClaimForumNoticeSchema = ClaimForumNotice.clone();
-export const HandoffForumNoticeSchema = HandoffForumNotice.clone();
-export const VoteForumSchema = VoteForum.clone();
-export const ReactForumSchema = ReactForum.clone();
-export const SubscribeForumSchema = SubscribeForum.clone();
-export const MarkForumReadSchema = MarkForumRead.clone();
-export const ForumIssueLinkSchema = ForumIssueLink.clone();
-export const PromoteForumToIssueSchema = PromoteForumToIssue.clone();
-export const ForumInboxSchema = ForumInbox.clone();
+export const ForumKindSchema = BaseForumKindSchema.clone();
+export const ForumEmojiSchema = BaseForumEmojiSchema.clone();
+export const ForumIdentifierSchema = BaseForumIdentifierSchema.clone();
+export const ForumPostIdOrIdentifierSchema =
+  BaseForumPostIdOrIdentifierSchema.clone();
+export const ForumSortSchema = BaseForumSortSchema.clone();
+export const ForumListSchema = BaseForumListSchema.clone();
+export const ForumReferenceSchema = BaseForumReferenceSchema.clone();
+export const CreateForumPostSchema = BaseCreateForumPostSchema.clone();
+export const UpdateForumPostSchema = BaseUpdateForumPostSchema.clone();
+export const ReplyForumSchema = BaseReplyForumSchema.clone();
+export const UpdateForumReplySchema = BaseUpdateForumReplySchema.clone();
+export const DeleteForumReplySchema = BaseDeleteForumReplySchema.clone();
+export const ResolveForumSchema = BaseResolveForumSchema.clone();
+export const ReopenForumSchema = BaseReopenForumSchema.clone();
+export const PinForumSchema = BasePinForumSchema.clone();
+export const AcceptForumReplySchema = BaseAcceptForumReplySchema.clone();
+export const ClaimForumNoticeSchema = BaseClaimForumNoticeSchema.clone();
+export const HandoffForumNoticeSchema = BaseHandoffForumNoticeSchema.clone();
+export const VoteForumSchema = BaseVoteForumSchema.clone();
+export const ReactForumSchema = BaseReactForumSchema.clone();
+export const SubscribeForumSchema = BaseSubscribeForumSchema.clone();
+export const MarkForumReadSchema = BaseMarkForumReadSchema.clone();
+export const ForumIssueLinkSchema = BaseForumIssueLinkSchema.clone();
+export const PromoteForumToIssueSchema = BasePromoteForumToIssueSchema.clone();
+export const ForumInboxSchema = BaseForumInboxSchema.clone();
 
 export type AppRouter = ServerRouter & { readonly __wireContract?: never };
-export type ActorEnvelope = z.infer<typeof Actor>;
-export const ActorSchema = Actor.clone();
-export const ActorMetadataSchema = Metadata.clone();
+export type ActorEnvelope = z.infer<typeof BaseActorSchema>;
+export const ActorSchema = BaseActorSchema.clone();
+export const ActorMetadataSchema = BaseActorMetadataSchema.clone();
 export const StateTypeSchema = StateType.clone();
 export const UrgencySchema = UrgencyEnum.clone();
 export const ImpactSchema = ImpactEnum.clone();
@@ -111,10 +112,10 @@ export const CreateViewSchema = CreateView.clone();
 export const UpdateViewSchema = UpdateView.clone();
 export type DueDate = z.infer<typeof DueDate>;
 export type ViewParams = z.infer<typeof ViewParams>;
-export const LiveChangeSchema = LiveChange.clone();
-export const LiveMessageSchema = LiveMessageUnion.clone();
+export const LiveChangeSchema = BaseLiveChangeSchema.clone();
+export const LiveMessageSchema = BaseLiveMessageSchema.clone();
 /** Its literal type makes the compiler hold it equal to the server's value. */
 export const CLIENT_REQUEST_ID_HEADER: typeof ClientRequestIdHeader =
   "x-tracker-request-id";
-export type LiveChange = z.infer<typeof LiveChange>;
-export type LiveMessage = z.infer<typeof LiveMessageUnion>;
+export type LiveChange = z.infer<typeof BaseLiveChangeSchema>;
+export type LiveMessage = z.infer<typeof BaseLiveMessageSchema>;

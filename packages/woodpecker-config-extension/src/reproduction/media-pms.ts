@@ -113,7 +113,7 @@ export function renderPmsReproduction(
       // emitWorkflow doubles dollars and backslashes for Woodpecker
       // substitution. The plan records the exact runtime commands.
       commands: (command.commands ?? []).map((value) =>
-        value.replaceAll("$$", "$").replaceAll("\\\\", "\\"),
+        value.replaceAll("$$", "$").replaceAll(String.raw`\\`, "\\"),
       ),
       resources: command.backend_options.kubernetes.resources,
       volumes: command.volumes ?? [],

@@ -66,8 +66,9 @@ async function run(
         const state = { done: false };
         fileWork = (async () => {
           try {
-            if (applying) await files.applyNativeQuarantineFiles(input);
-            else await files.prepareNativeQuarantineFiles(input);
+            await (applying
+              ? files.applyNativeQuarantineFiles(input)
+              : files.prepareNativeQuarantineFiles(input));
           } finally {
             state.done = true;
           }

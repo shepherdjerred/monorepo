@@ -25,6 +25,72 @@ type StoredDnsRecord = {
   ttl: number;
 };
 
+function createFakeTraceResponse() {
+  const dataListeners: ((chunk: Buffer) => void)[] = [];
+  const endListeners: (() => void)[] = [];
+  const closeListeners: (() => void)[] = [];
+  const errorListeners: ((error: Error) => void)[] = [];
+  const state = { complete: false, statusCode: 200 };
+  const stream: TraceResponseStream = {
+    get complete() {
+      return state.complete;
+    },
+    get statusCode() {
+      return state.statusCode;
+    },
+    on(
+      event: "data" | "end" | "close" | "error",
+      listener: (...args: any[]) => void,
+    ) {
+      switch (event) {
+        case "data": {
+          dataListeners.push(listener);
+          break;
+        }
+        case "end": {
+          endListeners.push(listener);
+          break;
+        }
+        case "close": {
+          closeListeners.push(listener);
+          break;
+        }
+        case "error": {
+          errorListeners.push(listener);
+          break;
+        }
+      }
+      return stream;
+    },
+  };
+  return {
+    stream,
+    setComplete(value: boolean) {
+      state.complete = value;
+    },
+    emitData(chunk: Buffer) {
+      for (const fn of dataListeners) {
+        fn(chunk);
+      }
+    },
+    emitEnd() {
+      for (const fn of endListeners) {
+        fn();
+      }
+    },
+    emitClose() {
+      for (const fn of closeListeners) {
+        fn();
+      }
+    },
+    emitError(err: Error) {
+      for (const fn of errorListeners) {
+        fn(err);
+      }
+    },
+  };
+}
+
 const MutationPayloadSchema = z.object({
   type: z.enum(["A", "AAAA"]),
   name: z.string(),
@@ -462,73 +528,7 @@ describe("DDNS failure safety", () => {
   });
 
   test("rejects trace stream when response closes prematurely or emits an error", async () => {
-    function createFakeResponse() {
-      const dataListeners: ((chunk: Buffer) => void)[] = [];
-      const endListeners: (() => void)[] = [];
-      const closeListeners: (() => void)[] = [];
-      const errorListeners: ((error: Error) => void)[] = [];
-      const state = { complete: false, statusCode: 200 };
-      const stream: TraceResponseStream = {
-        get complete() {
-          return state.complete;
-        },
-        get statusCode() {
-          return state.statusCode;
-        },
-        on(
-          event: "data" | "end" | "close" | "error",
-          listener: (...args: any[]) => void,
-        ) {
-          switch (event) {
-            case "data": {
-              dataListeners.push(listener);
-              break;
-            }
-            case "end": {
-              endListeners.push(listener);
-              break;
-            }
-            case "close": {
-              closeListeners.push(listener);
-              break;
-            }
-            case "error": {
-              errorListeners.push(listener);
-              break;
-            }
-          }
-          return stream;
-        },
-      };
-      return {
-        stream,
-        setComplete(value: boolean) {
-          state.complete = value;
-        },
-        emitData(chunk: Buffer) {
-          for (const fn of dataListeners) {
-            fn(chunk);
-          }
-        },
-        emitEnd() {
-          for (const fn of endListeners) {
-            fn();
-          }
-        },
-        emitClose() {
-          for (const fn of closeListeners) {
-            fn();
-          }
-        },
-        emitError(err: Error) {
-          for (const fn of errorListeners) {
-            fn(err);
-          }
-        },
-      };
-    }
-
-    const truncated = createFakeResponse();
+    const truncated = createFakeTraceResponse();
     const truncatedPromise = readTraceResponse(truncated.stream, 4);
     truncated.emitData(Buffer.from("fl=12f\n", "utf8"));
     truncated.emitClose();
@@ -536,12 +536,12 @@ describe("DDNS failure safety", () => {
       "Cloudflare IPv4 trace response closed before completion",
     );
 
-    const errored = createFakeResponse();
+    const errored = createFakeTraceResponse();
     const erroredPromise = readTraceResponse(errored.stream, 6);
     errored.emitError(new Error("socket reset mid-body"));
     await expect(erroredPromise).rejects.toThrow("socket reset mid-body");
 
-    const normal = createFakeResponse();
+    const normal = createFakeTraceResponse();
     const normalPromise = readTraceResponse(normal.stream, 4);
     normal.emitData(Buffer.from("ip=203.0.113.42\n", "utf8"));
     normal.setComplete(true);

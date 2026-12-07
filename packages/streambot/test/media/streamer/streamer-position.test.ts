@@ -455,7 +455,8 @@ describe("StreambotStreamer failure position tracking", () => {
     // streamer does NOT spawn its own software retry.
     await expect(run).rejects.toBeInstanceOf(StreamCrashError);
     await run.catch((error: unknown) => {
-      if (!(error instanceof StreamCrashError)) throw new Error("unreachable");
+      if (!(error instanceof StreamCrashError))
+        throw new TypeError("unreachable");
       expect(error.kind).toBe("crash");
       expect(error.positionSeconds).toBe(8);
       expect(error.pipelineMode).toBe("hw");
@@ -491,7 +492,8 @@ describe("StreambotStreamer failure position tracking", () => {
 
     await expect(run).rejects.toBeInstanceOf(StreamCrashError);
     await run.catch((error: unknown) => {
-      if (!(error instanceof StreamCrashError)) throw new Error("unreachable");
+      if (!(error instanceof StreamCrashError))
+        throw new TypeError("unreachable");
       expect(error.kind).toBe("ended-short");
       expect(error.positionSeconds).toBe(40);
       expect(error.exitCode).toBe(0);

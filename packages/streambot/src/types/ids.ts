@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** Discord snowflake shape — 17-20 digits. */
 const SNOWFLAKE = /^\d{17,20}$/u;
-const snowflake = (label: string) =>
+const snowflakeSchema = (label: string) =>
   z
     .string()
     .regex(SNOWFLAKE, `${label} must be a Discord snowflake (17-20 digits)`);
@@ -13,13 +13,14 @@ const snowflake = (label: string) =>
  * (config load, interaction handling) rather than cast. A branded string is still structurally a
  * `string`, so it passes straight to discord.js / `@dank074` APIs that want `string`.
  */
-export const GuildIdSchema = snowflake("guild id").brand<"GuildId">();
+export const GuildIdSchema = snowflakeSchema("guild id").brand<"GuildId">();
 export type GuildId = z.infer<typeof GuildIdSchema>;
 
-export const ChannelIdSchema = snowflake("channel id").brand<"ChannelId">();
+export const ChannelIdSchema =
+  snowflakeSchema("channel id").brand<"ChannelId">();
 export type ChannelId = z.infer<typeof ChannelIdSchema>;
 
-export const UserIdSchema = snowflake("user id").brand<"UserId">();
+export const UserIdSchema = snowflakeSchema("user id").brand<"UserId">();
 export type UserId = z.infer<typeof UserIdSchema>;
 
 export const BotTokenSchema = z.string().min(1).brand<"BotToken">();

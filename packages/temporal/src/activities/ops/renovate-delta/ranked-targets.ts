@@ -59,6 +59,7 @@ export function collectRankedReleaseRanges(
 function updateType(
   target: RenovateTarget,
 ): ResolvedRenovateCandidate["updateType"] {
+  if (target.updateType === undefined) return "unknown";
   switch (target.updateType) {
     case "major":
     case "minor":
@@ -66,7 +67,6 @@ function updateType(
     case "digest":
     case "pin":
       return target.updateType;
-    case undefined:
     default:
       return "unknown";
   }

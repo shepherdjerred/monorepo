@@ -35,7 +35,7 @@ test.each([60_000, 300_000])(
     });
   },
 );
-test.each([undefined, NaN, Infinity, -Infinity, 0, -1])(
+test.each([undefined, Number.NaN, Infinity, -Infinity, 0, -1])(
   "invalid compensation budget %s rejects before bootstrap",
   async (value) => {
     const env = environment();

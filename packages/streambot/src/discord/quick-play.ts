@@ -135,8 +135,9 @@ export async function prefixPlay(
         components: [],
         allowedMentions: { parse: [] },
       };
-      if (response === undefined) await reply.start(payload);
-      else await reply.edit(payload);
+      await (response === undefined
+        ? reply.start(payload)
+        : reply.edit(payload));
     } catch {
       logger.warn("prefix play reply could not be delivered");
     }

@@ -324,32 +324,30 @@ async function tryBundle(
   let prepared: VerifiedRenovateBundle;
   try {
     signal.throwIfAborted();
-    if (deps.cloneRepo === undefined) {
-      await commandRunner(
-        [
-          "git",
-          "clone",
-          "--depth",
-          "1",
-          "--branch",
-          "main",
-          "--no-tags",
-          "--",
-          REPO_URL,
-          workspace.repoDir,
-        ],
-        {
-          cwd: workspace.tempDir,
-          redactOutput: true,
-          operation: "renovate-bundle-clone",
-        },
-      );
-    } else {
-      await deps.cloneRepo(workspace.repoDir, {
-        signal,
-        tempDir: workspace.tempDir,
-      });
-    }
+    await (deps.cloneRepo === undefined
+      ? commandRunner(
+          [
+            "git",
+            "clone",
+            "--depth",
+            "1",
+            "--branch",
+            "main",
+            "--no-tags",
+            "--",
+            REPO_URL,
+            workspace.repoDir,
+          ],
+          {
+            cwd: workspace.tempDir,
+            redactOutput: true,
+            operation: "renovate-bundle-clone",
+          },
+        )
+      : deps.cloneRepo(workspace.repoDir, {
+          signal,
+          tempDir: workspace.tempDir,
+        }));
     const baseSha = await commandRunner(["git", "rev-parse", "HEAD"], {
       cwd: workspace.repoDir,
     });

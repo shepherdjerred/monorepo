@@ -23,7 +23,7 @@ function bastion(ctx: BuildContext, x: number, z: number, height: number) {
   }
 }
 
-export default ((ctx) => {
+const buildStormbreak: BuildProgram = (ctx) => {
   const w = 160,
     d = 144;
   ground(ctx, w, d, "cobblestone", "stone");
@@ -150,4 +150,6 @@ export default ((ctx) => {
   }
   objective(ctx, w, d);
   deployment(ctx, w, d, "polished_deepslate");
-}) satisfies BuildProgram;
+};
+
+export default buildStormbreak;

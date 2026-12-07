@@ -142,7 +142,8 @@ export function retainBindingOperation(
   resultChatId = next.chatId,
 ): void {
   if (next.tieBreaker === undefined) return;
-  const operations = state.bindingOperations?.slice() ?? [];
+  const operations =
+    state.bindingOperations === undefined ? [] : [...state.bindingOperations];
   if (operations.length >= MAX_AGENT_CHAT_CATALOG_BINDINGS) operations.shift();
   state.bindingOperations = [
     ...operations,

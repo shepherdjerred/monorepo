@@ -10,7 +10,7 @@ import {
   objective,
 } from "./lib/arena.ts";
 
-export default ((ctx) => {
+const buildCopperworks: BuildProgram = (ctx) => {
   const w = 128,
     d = 112;
   ground(ctx, w, d, "polished_andesite", "deepslate");
@@ -76,4 +76,6 @@ export default ((ctx) => {
       box(ctx, x, 9, z + 1, 6, 2, 1, "polished_blackstone");
   }
   objective(ctx, w, d);
-}) satisfies BuildProgram;
+};
+
+export default buildCopperworks;

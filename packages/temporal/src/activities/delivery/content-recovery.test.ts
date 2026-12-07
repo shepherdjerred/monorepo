@@ -253,6 +253,13 @@ test("lost restoration acknowledgement resumes succeeded intent without replayin
   expect(f.events).toEqual(["paused", "restore"]);
 });
 
+function failedSourceWorkflow(_connection: Connection, id: string) {
+  return Promise.resolve({
+    workflowId: `delivery/${id}`,
+    status: "FAILED" as const,
+  });
+}
+
 test("contentOwnership and restoreContentDispatch preserve frozen expectedEnvironmentGeneration on succeeded intents", async () => {
   const f = await fixture();
   f.context.intent.expectedEnvironmentGeneration = 100;
@@ -314,16 +321,11 @@ test("contentOwnership and restoreContentDispatch preserve frozen expectedEnviro
     job: () => Promise.reject(new Error("no native jobs expected")),
     pods: () => Promise.resolve([]),
   };
-  const sourceWorkflow = (_connection: Connection, id: string) =>
-    Promise.resolve({
-      workflowId: `delivery/${id}`,
-      status: "FAILED" as const,
-    });
   const lazyConnection = Connection.lazy({ address: "127.0.0.1:7233" });
 
   const pendingProof = await contentOwnership(f.context, lazyConnection, read, {
     barrier,
-    sourceWorkflow,
+    sourceWorkflow: failedSourceWorkflow,
   });
   expect(pendingProof.expectedEnvironmentGeneration).toBe(100);
 
@@ -334,7 +336,7 @@ test("contentOwnership and restoreContentDispatch preserve frozen expectedEnviro
     read,
     {
       barrier,
-      sourceWorkflow,
+      sourceWorkflow: failedSourceWorkflow,
     },
   );
   expect(succeededProof.expectedEnvironmentGeneration).toBe(100);
@@ -359,7 +361,7 @@ test("contentOwnership and restoreContentDispatch preserve frozen expectedEnviro
   await restoreContentDispatch(f.context, lazyConnection, read, {
     api,
     effects: barrier,
-    sourceWorkflow,
+    sourceWorkflow: failedSourceWorkflow,
   });
   await lazyConnection.close();
 

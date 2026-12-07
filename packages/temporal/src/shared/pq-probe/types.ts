@@ -8,7 +8,7 @@ export const PqProbeProtocolSchema = z.enum([
 ]);
 export type PqProbeProtocol = z.infer<typeof PqProbeProtocolSchema>;
 
-const EndpointBaseSchema = {
+const endpointBaseShape = {
   /** Stable metric label; never reuse one for a different endpoint. */
   id: z.string().regex(/^[a-z0-9][a-z0-9.:-]*$/u),
   host: z.string().min(1),
@@ -24,11 +24,11 @@ const EndpointBaseSchema = {
  */
 export const PqProbeEndpointSchema = z.discriminatedUnion("expectation", [
   z.strictObject({
-    ...EndpointBaseSchema,
+    ...endpointBaseShape,
     expectation: z.literal("post-quantum"),
   }),
   z.strictObject({
-    ...EndpointBaseSchema,
+    ...endpointBaseShape,
     expectation: z.literal("classical"),
     reason: z.string().min(1),
   }),

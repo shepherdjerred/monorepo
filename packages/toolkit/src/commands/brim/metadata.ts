@@ -24,7 +24,7 @@ export async function handleBrimMetadata(args: readonly string[]) {
   }
   const headers = { "content-type": "application/json" };
   let response: Response;
-  switch (action) {
+  switch (action ?? "") {
     case "list":
       response = await brimServiceRequest("/v1/priorities");
       break;
@@ -46,7 +46,6 @@ export async function handleBrimMetadata(args: readonly string[]) {
         body: coreId ?? "{}",
       });
       break;
-    case undefined:
     default:
       throw new Error("Usage: brim metadata list|get|set|clear|import");
   }

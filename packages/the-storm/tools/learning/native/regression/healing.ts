@@ -10,6 +10,7 @@ import { openNativeConsole } from "./console.ts";
 import {
   HealingIdentity,
   HealingPersonality,
+  HealingPersonalityId,
   healingRoster,
   healingRequests,
   healingLifecycle,
@@ -24,7 +25,7 @@ const ownership = { created: false };
 async function originalPersonalities(ids: string[]) {
   const rows = [];
   for (const id of ids) {
-    const safeId = HealingPersonality.shape.id.parse(id);
+    const safeId = HealingPersonalityId.parse(id);
     const file = path.join(
       root,
       "server/owned/plugins/TheStorm/rwfbots/personalities",

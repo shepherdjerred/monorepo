@@ -29,6 +29,13 @@ function undoCompletion(task: Task): UndoAction {
   return { label: "Task completed", commands };
 }
 
+function restoreDeletedTask(item: Task): SyncCommand {
+  return {
+    type: "TaskUpdate",
+    args: { id: item.id, restore_deleted: true },
+  };
+}
+
 export function inverseFor(
   command: SyncCommand,
   tasks: readonly Task[],
@@ -48,10 +55,6 @@ export function inverseFor(
     case "TaskDelete": {
       const task = tasks.find((item) => item.id === command.args.id);
       if (task === undefined || task.is_deleted) return null;
-      const restore = (item: Task): SyncCommand => ({
-        type: "TaskUpdate",
-        args: { id: item.id, restore_deleted: true },
-      });
       const descendants = [task];
       for (const parent of descendants) {
         descendants.push(
@@ -65,7 +68,7 @@ export function inverseFor(
       }
       return {
         label: "Task deleted",
-        commands: descendants.map((item) => restore(item)),
+        commands: descendants.map((item) => restoreDeletedTask(item)),
       };
     }
     case "TaskMove": {

@@ -78,7 +78,8 @@ function experimentId(positionals: readonly string[]): string {
 }
 
 function expectedRevision(raw: string | undefined): number {
-  const value = raw === undefined || !/^\d+$/u.test(raw) ? NaN : Number(raw);
+  const value =
+    raw === undefined || !/^\d+$/u.test(raw) ? Number.NaN : Number(raw);
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new Error(
       "Supply --expected-revision with a positive integer from `toolkit experiments show`.",

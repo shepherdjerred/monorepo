@@ -33,7 +33,7 @@ export function formatScalar(value: unknown): string {
 }
 
 function escapeMarkdownCell(text: string): string {
-  return text.replaceAll("|", "\\|").replaceAll(/\r?\n/gu, " ");
+  return text.replaceAll("|", String.raw`\|`).replaceAll(/\r?\n/gu, " ");
 }
 
 export function renderMarkdownTable(

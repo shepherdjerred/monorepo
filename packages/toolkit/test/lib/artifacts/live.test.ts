@@ -107,22 +107,29 @@ test("a silent stream is a transient failure so the waiter reconnects", async ()
   });
 });
 
+async function drainLiveStream(
+  service: ReturnType<typeof fakeService>,
+): Promise<void> {
+  for await (const _event of streamLive(
+    service.client(),
+    {},
+    new AbortController().signal,
+  )) {
+    // Drain.
+  }
+}
+
 test("a refused stream fails with the login fix and a missing route says so", async () => {
   const forbidden = fakeService({
     http: () => new Response("no", { status: 403 }),
   });
-  const run = async (service: ReturnType<typeof fakeService>) => {
-    for await (const _event of streamLive(
-      service.client(),
-      {},
-      new AbortController().signal,
-    )) {
-      // Drain.
-    }
-  };
-  await expect(run(forbidden)).rejects.toMatchObject({ kind: "forbidden" });
+  await expect(drainLiveStream(forbidden)).rejects.toMatchObject({
+    kind: "forbidden",
+  });
   const missing = fakeService({
     http: () => new Response("", { status: 404 }),
   });
-  await expect(run(missing)).rejects.toMatchObject({ kind: "not-found" });
+  await expect(drainLiveStream(missing)).rejects.toMatchObject({
+    kind: "not-found",
+  });
 });

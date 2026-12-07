@@ -49,6 +49,12 @@ export function validateWorkerCommand(
   }
 }
 
+function resolveGeneration(value: string | undefined, current: number): number {
+  return value === undefined
+    ? current
+    : z.coerce.number().int().nonnegative().parse(value);
+}
+
 export async function runWorkerCommand(
   client: DeliveryClient,
   positionals: string[],
@@ -89,18 +95,14 @@ export async function runWorkerCommand(
     );
   const requestId = options["request-id"] ?? crypto.randomUUID();
   options.requestNotice?.(requestId);
-  const generation = (value: string | undefined, current: number) =>
-    value === undefined
-      ? current
-      : z.coerce.number().int().nonnegative().parse(value);
   return {
     result: await client.retireWorker(worker.id, {
       requestId,
-      expectedEnvironmentGeneration: generation(
+      expectedEnvironmentGeneration: resolveGeneration(
         options["expected-generation"],
         pool.generation,
       ),
-      expectedWorkerGeneration: generation(
+      expectedWorkerGeneration: resolveGeneration(
         options["expected-worker-generation"],
         worker.generation,
       ),

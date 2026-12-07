@@ -91,7 +91,7 @@ const INSIDE = [
   "test -w /app && echo app=writable || echo app=readonly",
   "test -w . && echo cwd=writable || echo cwd=readonly",
   // Only environments the provider UID can read count as exposed.
-  'echo secrets=$(for e in /proc/[0-9]*/environ; do test -r "$e" && tr "\\0" "\\n" < "$e"; done | grep -c -E "API_KEY|TOKEN|SECRET|PASSWORD")',
+  String.raw`echo secrets=$(for e in /proc/[0-9]*/environ; do test -r "$e" && tr "\0" "\n" < "$e"; done | grep -c -E "API_KEY|TOKEN|SECRET|PASSWORD")`,
 ].join("; ");
 
 /** The POSIX shell program `kubectl exec` runs in the worker container. */

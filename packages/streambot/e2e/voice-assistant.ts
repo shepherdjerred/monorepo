@@ -128,11 +128,14 @@ async function main(): Promise<void> {
       return Promise.resolve();
     },
     resolveSource: (input, signal) =>
-      resolveSource(config, input.source, signal, {
-        ...(input.preResolved === undefined
+      resolveSource(
+        config,
+        input.source,
+        signal,
+        input.preResolved === undefined
           ? {}
-          : { preResolved: input.preResolved }),
-      }),
+          : { preResolved: input.preResolved },
+      ),
     library: () => library,
     resolvePlaySource: (source, signal) =>
       resolveSource(config, source, signal),

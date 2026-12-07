@@ -18,18 +18,16 @@ export async function slashCommand(params: {
   timeoutSeconds: number;
 }): Promise<void> {
   if (params.direct) {
-    const result = DirectSlashResponseSchema.parse(
-      await invokeSlashDirect({
-        token: requireUserToken(),
-        channelId: params.channelId,
-        botId: params.botId,
-        command: params.command,
-        args: params.args,
-        waitForPublicResponse: params.waitForPublicResponse,
-        publicResponseContains: params.publicResponseContains,
-        timeoutSeconds: params.timeoutSeconds,
-      }),
-    );
+    const result = await invokeSlashDirect({
+      token: requireUserToken(),
+      channelId: params.channelId,
+      botId: params.botId,
+      command: params.command,
+      args: params.args,
+      waitForPublicResponse: params.waitForPublicResponse,
+      publicResponseContains: params.publicResponseContains,
+      timeoutSeconds: params.timeoutSeconds,
+    });
     renderResult(result, params);
     return;
   }

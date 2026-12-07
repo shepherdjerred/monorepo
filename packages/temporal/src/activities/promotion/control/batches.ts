@@ -26,14 +26,11 @@ async function changeBatch(
   for (let retry = 0; retry < 5; retry++) {
     const old = await store.read(key(id), PromotionBatchSchema);
     if (old === undefined) throw new Error("Promotion batch disappeared");
-    if (
-      await store.put(
-        key(id),
-        PromotionBatchSchema.parse(change(old.value)),
-        old.etag,
-      )
-    )
-      return;
+    const updated = PromotionBatchSchema.safeParse(change(old.value));
+    if (!updated.success) {
+      throw updated.error;
+    }
+    if (await store.put(key(id), updated.data, old.etag)) return;
   }
   throw new Error("Concurrent promotion batch update did not settle");
 }

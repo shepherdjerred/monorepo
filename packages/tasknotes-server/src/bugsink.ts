@@ -4,6 +4,13 @@ import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
 const dsn = Bun.env["BUGSINK_DSN"];
 const enabled = Bun.env["BUGSINK_ENABLED"] === "true";
 
+// Graceful shutdown handler to flush pending events before exit
+async function gracefulShutdown(): Promise<void> {
+  console.log("Shutting down, flushing Bugsink events...");
+  await SentryLib.close(2000);
+  process.exit(0);
+}
+
 if (enabled && dsn !== undefined && dsn !== "") {
   SentryLib.init(
     bugsinkServerOptions({
@@ -13,13 +20,6 @@ if (enabled && dsn !== undefined && dsn !== "") {
     }),
   );
   console.log("Bugsink initialized");
-
-  // Graceful shutdown handler to flush pending events before exit
-  const gracefulShutdown = async () => {
-    console.log("Shutting down, flushing Bugsink events...");
-    await SentryLib.close(2000);
-    process.exit(0);
-  };
 
   process.on("SIGTERM", () => void gracefulShutdown());
   process.on("SIGINT", () => void gracefulShutdown());

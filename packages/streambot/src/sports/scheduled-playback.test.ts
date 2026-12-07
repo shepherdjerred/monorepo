@@ -80,7 +80,7 @@ test("a live scheduled series starts in an empty connected waiting slot", async 
   const match = lolMatch();
   const store = new LolPlaybackSchedules(
     ":memory:",
-    { find: async () => match },
+    { findMatch: async () => match },
     f.ports,
   );
   try {
@@ -113,7 +113,7 @@ test("stopping an owned series skips or removes only its item and preserves unre
   const match = lolMatch();
   const store = new LolPlaybackSchedules(
     ":memory:",
-    { find: async () => match },
+    { findMatch: async () => match },
     f.ports,
   );
   try {
@@ -150,7 +150,7 @@ test.each(["cancel", "complete"])(
     const match = lolMatch();
     const store = new LolPlaybackSchedules(
       ":memory:",
-      { find: async () => match },
+      { findMatch: async () => match },
       f.ports,
     );
     try {

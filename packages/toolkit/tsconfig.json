@@ -10,7 +10,7 @@
     "scripts/**/*",
     "test/**/*",
     "test-integration/**/*",
-    "eslint.config.ts"
+    "oxlint.config.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

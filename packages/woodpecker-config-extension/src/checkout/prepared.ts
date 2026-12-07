@@ -138,8 +138,9 @@ export async function restorePreparedSeed({
       ].filter(Boolean),
     ),
   ];
-  if (boundaries.length === 0) await rm(shallow, { force: true });
-  else await Bun.write(shallow, `${boundaries.join("\n")}\n`);
+  await (boundaries.length === 0
+    ? rm(shallow, { force: true })
+    : Bun.write(shallow, `${boundaries.join("\n")}\n`));
   if ((await verifyObjects(workspace, manifest.sourceSha)) !== manifest.tree)
     throw new Error("Prepared workspace source tree mismatch");
   // Populate the old tracked set before reset so deleted and renamed paths

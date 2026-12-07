@@ -168,16 +168,23 @@ describe("maintenance subprocess runner", () => {
       /kubernetes_maintenance_last_success_timestamp_seconds\{[^}]*maintenance_job="kometa"/,
     );
 
-    const failingRunner = async (
-      _command: MaintenanceCommand,
-      _hooks: MaintenanceCommandHooks,
-    ): Promise<number> => 9;
     // The activity context is supplied explicitly at this unit-test seam.
     await expect(
-      executeMaintenance("ci-bun-cache-gc", failingRunner, testHooks),
+      executeMaintenance(
+        "ci-bun-cache-gc",
+        failingMaintenanceRunner,
+        testHooks,
+      ),
     ).rejects.toThrow("ci-bun-cache-gc command exited 9");
   });
 });
+
+async function failingMaintenanceRunner(
+  _command: MaintenanceCommand,
+  _hooks: MaintenanceCommandHooks,
+): Promise<number> {
+  return 9;
+}
 
 describe("Turbo cache cleanup", () => {
   it("authenticates, cleans both trusted and pull-request slugs, and records summed counts", async () => {

@@ -292,7 +292,9 @@ describe("checkDynamicServiceInvariants & checkStaticSiteSourceInvariants", () =
       expect(dynamicErrors).toEqual(
         expect.arrayContaining([
           expect.stringContaining("location = /robots.txt"),
-          expect.stringContaining("must appear before location ~ /\\."),
+          expect.stringContaining(
+            String.raw`must appear before location ~ /\.`,
+          ),
           expect.stringContaining("Content-Security-Policy"),
           expect.stringContaining("hidden.example.test"),
         ]),

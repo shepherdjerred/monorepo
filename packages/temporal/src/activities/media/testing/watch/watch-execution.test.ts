@@ -65,7 +65,7 @@ test("missing overall SDK timeout fails before work", async () => {
   );
   expect(work).not.toHaveBeenCalled();
 });
-test.each([NaN, Infinity, -Infinity, 0, -1])(
+test.each([Number.NaN, Infinity, -Infinity, 0, -1])(
   "invalid present overall timeout %s fails before work",
   async (overall) => {
     const work = vi.fn(() => Promise.resolve());

@@ -13,10 +13,13 @@ export function slugify(text: string): string {
   return slug === "" ? "artifact" : slug;
 }
 
+function padTwo(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
 /** `yyyy-mm-dd` in local time. */
 export function localDate(now: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return `${String(now.getFullYear())}-${padTwo(now.getMonth() + 1)}-${padTwo(now.getDate())}`;
 }
 
 /**

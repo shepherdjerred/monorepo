@@ -418,11 +418,11 @@ describe("workspace ci-tests.json files", () => {
     for (const file of tracked) {
       const directory = path.dirname(file);
       expect(workspaces.has(directory), file).toBe(true);
-      const { $schema } = z
+      const { $schema: schemaPath } = z
         .object({ $schema: z.string() })
         .loose()
         .parse(await Bun.file(path.join(repositoryRoot, file)).json());
-      expect(path.join(directory, $schema), file).toBe(
+      expect(path.join(directory, schemaPath), file).toBe(
         "scripts/ci-tests.schema.json",
       );
     }
@@ -498,7 +498,7 @@ const HOMELAB_VITEST_ARGS = [
 describe("CI reporting manifest", () => {
   test("covers every declared test script without placeholder passes", async () => {
     const manifest = await loadTestManifest(repositoryRoot);
-    const manifestJsonSchema = z
+    const manifestSchemaDoc = z
       .object({
         required: z.array(z.string()),
         properties: z.object({
@@ -510,8 +510,8 @@ describe("CI reporting manifest", () => {
           path.join(import.meta.dir, "..", "ci-test-manifest.schema.json"),
         ).json(),
       );
-    expect(manifestJsonSchema.required).toContain("$schema");
-    expect(manifestJsonSchema.properties.$schema.const).toBe(manifest.$schema);
+    expect(manifestSchemaDoc.required).toContain("$schema");
+    expect(manifestSchemaDoc.properties.$schema.const).toBe(manifest.$schema);
     const rootPackage = RootPackageSchema.parse(
       await Bun.file(path.join(repositoryRoot, "package.json")).json(),
     );

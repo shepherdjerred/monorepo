@@ -10,7 +10,6 @@
  */
 import { lstat } from "node:fs/promises";
 import path from "node:path";
-import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
 import type { TofuStack } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { STACK_MANIFEST } from "../../packages/homelab/scripts/tofu/tofu-stack-manifest.ts";
 import {
@@ -58,8 +57,7 @@ export async function tofuStackArchiveFiles(
   repoRoot: string,
   externalFiles: readonly string[] = STACK_MANIFEST[stack].externalFiles,
 ): Promise<string[]> {
-  const name = TofuStackSchema.parse(stack);
-  const prefix = `${TOFU_STACK_ROOT}/${name}`;
+  const prefix = `${TOFU_STACK_ROOT}/${stack}`;
   const directory = path.join(repoRoot, prefix);
   const files: string[] = [];
   for await (const relative of new Bun.Glob("**/*").scan({

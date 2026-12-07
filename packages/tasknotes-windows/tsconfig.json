@@ -12,5 +12,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["scripts", "e2e", "eslint.config.ts"]
+  "include": ["scripts", "e2e", "oxlint.config.ts"]
 }

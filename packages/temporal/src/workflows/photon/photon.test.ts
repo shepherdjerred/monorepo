@@ -139,9 +139,9 @@ describe("Photon durable conversation and delivery", () => {
             args: [command],
           }),
         );
-        if (scenario === "delivery-failure")
-          await expect(execution).rejects.toThrow();
-        else await execution;
+        await (scenario === "delivery-failure"
+          ? expect(execution).rejects.toThrow()
+          : execution);
         expect(executions).toBe(scenario === "help" ? 0 : 1);
         expect(delivered).toHaveLength(1);
         expect(delivered[0]).toMatchObject({

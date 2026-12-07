@@ -71,9 +71,10 @@ describe("pinned official Codex bubblewrap artifacts", () => {
   });
 
   test("unknown selection and architectures fail closed", () => {
-    expect(LinuxSandboxHelperSchema.parse("bundled-codex")).toBe(
-      "bundled-codex",
-    );
+    expect(LinuxSandboxHelperSchema.safeParse("bundled-codex")).toEqual({
+      success: true,
+      data: "bundled-codex",
+    });
     expect(() => LinuxSandboxHelperSchema.parse("system")).toThrow();
     expect(() => codexBubblewrapPin("ia32")).toThrow("Unsupported");
   });

@@ -112,14 +112,13 @@ test.each([false, true])(
         },
       );
       await workflows.runUntil(async () => {
-        if (exhausted)
-          await expect(handle.result()).rejects.toMatchObject({
-            cause: { cause: { type: "CompensationActivityFailure" } },
-          });
-        else
-          await expect(handle.result()).resolves.toEqual({
-            status: "completed",
-          });
+        await (exhausted
+          ? expect(handle.result()).rejects.toMatchObject({
+              cause: { cause: { type: "CompensationActivityFailure" } },
+            })
+          : expect(handle.result()).resolves.toEqual({
+              status: "completed",
+            }));
       });
       expect(observations).toHaveLength(exhausted ? 3 : 2);
       expect(observations.map((observation) => observation.attempt)).toEqual(

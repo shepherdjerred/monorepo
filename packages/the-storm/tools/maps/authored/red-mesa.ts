@@ -46,7 +46,7 @@ function rimColumn(ctx: BuildContext, x: number, north: boolean) {
     );
 }
 
-export default ((ctx) => {
+const buildRedMesa: BuildProgram = (ctx) => {
   const w = 128,
     d = 128;
   ground(ctx, w, d, "red_sandstone", "terracotta");
@@ -85,4 +85,6 @@ export default ((ctx) => {
     box(ctx, z < 65 ? 55 : 71, 5, z, 2, 3, 5, "red_sandstone");
   }
   objective(ctx, w, d);
-}) satisfies BuildProgram;
+};
+
+export default buildRedMesa;

@@ -85,8 +85,9 @@ async function assignPaperOwnership(directory: string): Promise<void> {
       throw new Error(
         `Staged plugin input must be a file or directory: ${target}`,
       );
-    if (entry.isDirectory()) await assignPaperOwnership(target);
-    else await chown(target, 1000, 1000);
+    await (entry.isDirectory()
+      ? assignPaperOwnership(target)
+      : chown(target, 1000, 1000));
   }
   await chown(directory, 1000, 1000);
   await chmod(directory, 0o770);

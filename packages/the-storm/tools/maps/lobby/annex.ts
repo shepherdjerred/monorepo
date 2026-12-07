@@ -4,7 +4,7 @@ import type {
 } from "@shepherdjerred/mc-build/dsl/context.ts";
 
 /** East armory annex: three eight-bay galleries and a sheltered circulation spine. */
-export default ((ctx) => {
+const buildAnnex: BuildProgram = (ctx) => {
   ctx.clear({ x: 0, y: 0, z: 0, w: 70, h: 36, d: 100 });
   const fill = painter(ctx);
   fill([0, 0, 8, 68, 5, 84], "cobbled_deepslate");
@@ -36,7 +36,9 @@ export default ((ctx) => {
     fill([64, 6, z, 2, 1, 3], "polished_blackstone");
     fill([64, 7, z, 2, 1, 3], "azalea_leaves[persistent=true]");
   }
-}) satisfies BuildProgram;
+};
+
+export default buildAnnex;
 
 function painter(ctx: BuildContext) {
   return (

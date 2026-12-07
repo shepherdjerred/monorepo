@@ -30,7 +30,7 @@ export class LolPlaybackSchedules {
   private running = false;
   constructor(
     file: string,
-    private readonly lol: Pick<LolEsportsClient, "find">,
+    private readonly lol: Pick<LolEsportsClient, "findMatch">,
     private readonly ports: SchedulePorts,
   ) {
     this.db = new Database(file, { create: true, strict: true });
@@ -87,7 +87,7 @@ export class LolPlaybackSchedules {
       );
     if (event.lol === undefined || event.provider !== "lolesports")
       throw new PlaybackCommandBoundaryError("Choose an upcoming LoL series.");
-    const fresh = await this.lol.find(event, signal);
+    const fresh = await this.lol.findMatch(event, signal);
     if (fresh?.state !== "unstarted")
       throw new PlaybackCommandBoundaryError(
         "This series is no longer upcoming. Refresh the schedule.",
@@ -194,7 +194,7 @@ export class LolPlaybackSchedules {
       );
       return;
     }
-    const match = await this.lol.find(schedule.event, signal);
+    const match = await this.lol.findMatch(schedule.event, signal);
     if (this.active(schedule.id)?.status === "cancelled") return;
     if (match === undefined) {
       update(schedule.status, "missing");

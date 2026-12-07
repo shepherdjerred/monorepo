@@ -277,7 +277,7 @@ export class LolEsportsClient {
       .map((m) => lolSportsEvent(m));
   }
 
-  async find(
+  async findMatch(
     event: SportsEvent,
     signal: AbortSignal,
   ): Promise<LolMatch | undefined> {

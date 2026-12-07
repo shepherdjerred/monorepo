@@ -63,6 +63,22 @@ const tofu = tofuRecipe;
 const plan = tofuPlanReceipt;
 const saved = savedTofuPlan;
 
+function controlPlaneChartArtifact(n: number) {
+  return {
+    id: `chart/${String(n)}`,
+    component: "chart:delivery-control-plane",
+    kind: "chart" as const,
+    uri: `https://chartmuseum.tailnet-1a49.ts.net/charts/delivery-control-plane-2.0.0-${String(n)}.tgz`,
+    digest: `sha256:${"b".repeat(64)}`,
+    version: `2.0.0-${String(n)}`,
+    serviceId: "delivery-control-plane",
+    buildId: `cp/build${String(n)}`,
+    sourceRevision: "b".repeat(40),
+    createdAt: timestamp,
+    origin: { kind: "first-party" as const },
+  };
+}
+
 /** A failed model tofu deployment whose step stages recorded these native Jobs. */
 function quarantined(
   stages: { request: DeliveryJobRequest; status: "running" | "succeeded" }[],
@@ -499,19 +515,6 @@ describe("in-cluster Job fencing before recovery execution (AI-353)", () => {
       createdAt: timestamp,
       origin: { kind: "first-party" },
     };
-    const cpChart = (n: number) => ({
-      id: `chart/${String(n)}`,
-      component: "chart:delivery-control-plane",
-      kind: "chart",
-      uri: `https://chartmuseum.tailnet-1a49.ts.net/charts/delivery-control-plane-2.0.0-${String(n)}.tgz`,
-      digest: `sha256:${"b".repeat(64)}`,
-      version: `2.0.0-${String(n)}`,
-      serviceId: "delivery-control-plane",
-      buildId: `cp/build${String(n)}`,
-      sourceRevision: "b".repeat(40),
-      createdAt: timestamp,
-      origin: { kind: "first-party" },
-    });
     const controlPlaneContext = PlatformRecoveryContextSchema.parse({
       ...base,
       deployment: {
@@ -530,9 +533,9 @@ describe("in-cluster Job fencing before recovery execution (AI-353)", () => {
             },
             previousArtifact: cpImage,
             nextArtifact: cpImage,
-            priorChartArtifact: cpChart(1),
+            priorChartArtifact: controlPlaneChartArtifact(1),
             priorSelectionManaged: true,
-            chartArtifact: cpChart(2),
+            chartArtifact: controlPlaneChartArtifact(2),
           },
         },
         pipeline: {

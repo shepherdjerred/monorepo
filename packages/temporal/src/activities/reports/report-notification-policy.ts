@@ -252,7 +252,10 @@ async function archiveNotification(
   familyPath: string;
   observationKey: string;
 }> {
-  ReportEnvelopeV1Schema.parse(input);
+  const parsedInput = ReportEnvelopeV1Schema.safeParse(input);
+  if (!parsedInput.success) {
+    throw parsedInput.error;
+  }
   const familyPath = `${safePart(deps.namespace)}/${notificationFamilyPath(input)}`;
   const observationKey = `reports/observations/${familyPath}/${safePart(input.reportRunId)}.json`;
   await deps.backend.writeObservation(observationKey, input);

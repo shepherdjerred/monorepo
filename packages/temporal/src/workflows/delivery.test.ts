@@ -47,11 +47,11 @@ async function execute(failApply: boolean, waits = 0) {
       taskQueue: TASK_QUEUES.DELIVERY_WORKFLOWS,
       args: [{ deploymentId: "deployment-42" }],
     });
-  if (failApply)
-    await expect(
-      workflows.runUntil(activities.runUntil(run())),
-    ).rejects.toThrow("Workflow execution failed");
-  else await workflows.runUntil(activities.runUntil(run()));
+  await (failApply
+    ? expect(workflows.runUntil(activities.runUntil(run()))).rejects.toThrow(
+        "Workflow execution failed",
+      )
+    : workflows.runUntil(activities.runUntil(run())));
   return { calls, receipts };
 }
 
@@ -551,8 +551,9 @@ describe("Delivery preservation and quarantine", () => {
           ),
         ),
       );
-      if (fail) await expect(run).rejects.toThrow("Workflow execution failed");
-      else await run;
+      await (fail
+        ? expect(run).rejects.toThrow("Workflow execution failed")
+        : run);
       expect(calls).toEqual(
         fail ? ["recover-original", "retain-lock"] : ["recover-original"],
       );

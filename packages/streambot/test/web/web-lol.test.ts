@@ -18,7 +18,7 @@ test("web scheduling verifies identity, CSRF, voice membership and the selected 
   const event = lolSportsEvent(match);
   schedules = new LolPlaybackSchedules(
     ":memory:",
-    { find: async () => match },
+    { findMatch: async () => match },
     {
       allowed: async () => true,
       authority: async () => ({ allowed: true, listeners: true }),

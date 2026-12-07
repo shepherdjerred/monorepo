@@ -252,9 +252,9 @@ test.each(workflowCases)(
         (await environment.currentTimeMs()) + REPORT_SEND_CLAIM_TAKEOVER_MS + 1,
       ).toISOString();
       const dependencies = harness.deps(recoveredAt, "recovered-mail");
-      if (changedCondition)
-        await deliverDailyNotification(original, dependencies);
-      else await dependencies.deliver(original);
+      await (changedCondition
+        ? deliverDailyNotification(original, dependencies)
+        : dependencies.deliver(original));
       expect(harness.sent).toEqual([original.reportRunId]);
       expect(harness.observations.size).toBe(changedCondition ? 1 : 0);
     } finally {

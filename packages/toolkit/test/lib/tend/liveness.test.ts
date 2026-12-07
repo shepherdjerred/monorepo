@@ -25,6 +25,47 @@ afterEach(async () => {
 const notFoundRunner: CommandRunner = () =>
   Promise.resolve({ exitCode: 127, stdout: "", stderr: "not found" });
 
+const karpathyHcRunner: CommandRunner = (argv) => {
+  if (argv[0] === "tailscale" && argv[1] === "status") {
+    return Promise.resolve({
+      exitCode: 0,
+      stdout: JSON.stringify({
+        Self: {
+          HostName: "karpathy",
+          DNSName: "karpathy.tailnet-1a49.ts.net.",
+        },
+      }),
+      stderr: "",
+    });
+  }
+  if (argv[0] === "hc" && argv[1] === "ls") {
+    return Promise.resolve({
+      exitCode: 0,
+      stdout: JSON.stringify({
+        terminals: [
+          {
+            address: "karpathy/t1a",
+            state: "live",
+            cwd: "/Users/jerred/git/monorepo",
+            foreground: {
+              cwd: "/Users/jerred/.herdr/worktrees/monorepo/live-wt",
+              pid: 500,
+            },
+          },
+          {
+            address: "macbook/t9z",
+            state: "live",
+            cwd: "/Users/jerred/.herdr/worktrees/monorepo/remote-only-wt",
+            pid: 999,
+          },
+        ],
+      }),
+      stderr: "",
+    });
+  }
+  return Promise.resolve({ exitCode: 1, stdout: "", stderr: "" });
+};
+
 describe("collectLivenessSnapshot", () => {
   it("filters remote hc terminals, protects local cwds + herdr active files, and holds postgres + processes on databases/testing Forum notice", async () => {
     const homeDir = await makeTempHome();
@@ -44,46 +85,7 @@ describe("collectLivenessSnapshot", () => {
       }),
     );
 
-    const runner: CommandRunner = (argv) => {
-      if (argv[0] === "tailscale" && argv[1] === "status") {
-        return Promise.resolve({
-          exitCode: 0,
-          stdout: JSON.stringify({
-            Self: {
-              HostName: "karpathy",
-              DNSName: "karpathy.tailnet-1a49.ts.net.",
-            },
-          }),
-          stderr: "",
-        });
-      }
-      if (argv[0] === "hc" && argv[1] === "ls") {
-        return Promise.resolve({
-          exitCode: 0,
-          stdout: JSON.stringify({
-            terminals: [
-              {
-                address: "karpathy/t1a",
-                state: "live",
-                cwd: "/Users/jerred/git/monorepo",
-                foreground: {
-                  cwd: "/Users/jerred/.herdr/worktrees/monorepo/live-wt",
-                  pid: 500,
-                },
-              },
-              {
-                address: "macbook/t9z",
-                state: "live",
-                cwd: "/Users/jerred/.herdr/worktrees/monorepo/remote-only-wt",
-                pid: 999,
-              },
-            ],
-          }),
-          stderr: "",
-        });
-      }
-      return Promise.resolve({ exitCode: 1, stdout: "", stderr: "" });
-    };
+    const runner = karpathyHcRunner;
 
     const processesOverride = new Map<number, OsProcessEntry>([
       [

@@ -78,14 +78,14 @@ async function checkStormForumDynamic(
     const changePwIndex = nginx.indexOf(
       "location = /.well-known/change-password",
     );
-    const dotDenyIndex = nginx.indexOf("location ~ /\\.");
+    const dotDenyIndex = nginx.indexOf(String.raw`location ~ /\.`);
     if (changePwIndex === -1) {
       errors.push(
         "dynamic(ts-mc.net): nginx.conf must declare location = /.well-known/change-password",
       );
     } else if (dotDenyIndex !== -1 && changePwIndex > dotDenyIndex) {
       errors.push(
-        "dynamic(ts-mc.net): location = /.well-known/change-password must appear before location ~ /\\.",
+        String.raw`dynamic(ts-mc.net): location = /.well-known/change-password must appear before location ~ /\.`,
       );
     }
   }

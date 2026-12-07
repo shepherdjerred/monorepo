@@ -128,7 +128,7 @@ export function readTrails(lines: string[]): Trails {
       addOccurrence(fields, version, trails);
       continue;
     }
-    switch (fields[0]) {
+    switch (fields[0] ?? "") {
       case "H": {
         version = readHeader(fields, version, trails);
         break;
@@ -159,7 +159,6 @@ export function readTrails(lines: string[]): Trails {
         // Controls and fair observations carry no trajectory coordinates.
         break;
       }
-      case undefined:
       default: {
         throw new Error(`unknown recording row: ${line.slice(0, 40)}`);
       }

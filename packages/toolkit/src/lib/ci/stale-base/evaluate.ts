@@ -178,19 +178,17 @@ function lockfileOverlapReasons(input: {
   if (workspaceDirs.length === 0) {
     return [];
   }
-  if (
-    input.lockfile === undefined ||
-    input.lockfile.base === null ||
-    input.lockfile.head === null
-  ) {
+  const baseText = input.lockfile?.base ?? null;
+  const headText = input.lockfile?.head ?? null;
+  if (baseText === null || headText === null) {
     return [
       "main modified bun.lock and closure comparison could not read bun.lock at merge-base/main (failing closed)",
     ];
   }
   try {
     const comparison = compareBunLockClosures({
-      baseText: input.lockfile.base,
-      headText: input.lockfile.head,
+      baseText,
+      headText,
       workspaceDirs,
     });
     if (

@@ -34,7 +34,7 @@ const repetitions = z.coerce
   .max(10)
   .parse(args.values.repetitions);
 const driver = z.enum(["motor", "graph"]).parse(args.values.driver);
-const requested = z.array(z.string()).parse(args.values.scenario ?? []);
+const requested = args.values.scenario ?? [];
 for (const id of requested)
   if (!traversalContract.scenarios.some((scenario) => scenario.id === id))
     throw new Error(`Unknown traversal scenario ${id}`);

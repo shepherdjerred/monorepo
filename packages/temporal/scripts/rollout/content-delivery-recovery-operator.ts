@@ -411,15 +411,14 @@ export async function recoverContentWithOperator(
     },
     inspect: async (context) => {
       await backend(context);
-      if (context.intent.targetKind === "forum")
-        await forum(context, "inspect");
-      else
-        await verifyStaticSiteDetail(context.deployment, {
-          signal: runtime.signal,
-          heartbeat: () => {
-            /* Foreground CLI awaits every bounded operation. */
-          },
-        });
+      await (context.intent.targetKind === "forum"
+        ? forum(context, "inspect")
+        : verifyStaticSiteDetail(context.deployment, {
+            signal: runtime.signal,
+            heartbeat: () => {
+              /* Foreground CLI awaits every bounded operation. */
+            },
+          }));
       await backend(await load());
       return { observedAt: new Date().toISOString() };
     },

@@ -84,6 +84,18 @@ class PreviewSpotify extends SpotifyMetadata {
     });
   }
 }
+function resolvePreview(source: Source): ResolvedSource {
+  return {
+    title:
+      source.music?.title ??
+      (source.kind === "file" ? source.title : "Live session"),
+    chapters: [],
+    ffmpegInput: "fixture",
+    mediaKind: source.mode === "music" ? "music" : "video",
+    durationSeconds: source.music?.durationSeconds ?? 10_871,
+  };
+}
+
 if (import.meta.main) {
   startPreviewTracing();
   disablePreviewUsageAnalytics();
@@ -104,7 +116,7 @@ if (import.meta.main) {
   const lolEvents = [lolSportsEvent(live), lolSportsEvent(upcoming)];
   const schedules = new LolPlaybackSchedules(
     ":memory:",
-    { find: () => Promise.resolve(upcoming) },
+    { findMatch: () => Promise.resolve(upcoming) },
     {
       allowed: () => Promise.resolve(true),
       authority: () => Promise.resolve({ allowed: true, listeners: true }),
@@ -115,15 +127,6 @@ if (import.meta.main) {
       },
     },
   );
-  const resolvePreview = (source: Source): ResolvedSource => ({
-    title:
-      source.music?.title ??
-      (source.kind === "file" ? source.title : "Live session"),
-    chapters: [],
-    ffmpegInput: "fixture",
-    mediaKind: source.mode === "music" ? "music" : "video",
-    durationSeconds: source.music?.durationSeconds ?? 10_871,
-  });
   const baseMusic = fixtureMusic();
   const previewMusic = new MusicService(
     baseMusic.catalog,

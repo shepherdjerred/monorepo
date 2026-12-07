@@ -198,6 +198,10 @@ async function publicReadback(url: string, body: Uint8Array) {
   )
     throw new Error(`Public download verification failed: ${url}`);
 }
+function quotePowerShell(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
 export async function publishLauncher(dryRun: boolean) {
   const profile = await readProfile(root);
   const manifestFile = Bun.file(
@@ -232,14 +236,13 @@ export async function publishLauncher(dryRun: boolean) {
     path.join(os.tmpdir(), "glitter-release-verify-"),
   );
   try {
-    const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
     await run(
       [
         await powershell(),
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        `$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath ${quote(path.join(directory, "launcher.zip"))} -DestinationPath ${quote(scratch)}; if (@(Get-ChildItem -LiteralPath ${quote(scratch)} -Force).Count -ne 1) { throw 'Unexpected update archive contents' }`,
+        `$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath ${quotePowerShell(path.join(directory, "launcher.zip"))} -DestinationPath ${quotePowerShell(scratch)}; if (@(Get-ChildItem -LiteralPath ${quotePowerShell(scratch)} -Force).Count -ne 1) { throw 'Unexpected update archive contents' }`,
       ],
       root,
     );

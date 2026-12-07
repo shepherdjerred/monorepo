@@ -71,7 +71,7 @@ function itemMessage(
   payload: Record<string, unknown>,
 ): { role: HistoryMessageRole; text: string; toolName?: string } | null {
   const type = stringValue(payload["type"]);
-  switch (type) {
+  switch (type ?? "") {
     case "message":
       return conversationMessage(payload);
     case "function_call":
@@ -90,7 +90,6 @@ function itemMessage(
       const text = contentText(payload["output"]);
       return text === null ? null : { role: "tool", text };
     }
-    case null:
     default:
       return null;
   }

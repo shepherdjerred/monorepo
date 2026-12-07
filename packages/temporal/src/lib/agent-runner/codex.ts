@@ -9,13 +9,14 @@ import { attachCodexTrace } from "@shepherdjerred/llm-observability/wrappers/cod
 import { createCodexConfig } from "@shepherdjerred/llm-runtime";
 import { register } from "#observability/metrics.ts";
 import { redactSecrets } from "#shared/redact.ts";
-import type {
-  AgentTurnOutcome,
-  AgentTurnUsage,
-  RunCodexAgentTurnInput,
-  TurnBudgetKind,
+import {
+  SandboxPolicySchema,
+  TurnBudgetKindSchema,
+  type AgentTurnOutcome,
+  type AgentTurnUsage,
+  type RunCodexAgentTurnInput,
+  type TurnBudgetKind,
 } from "./contract.ts";
-import { SandboxPolicySchema, TurnBudgetKindSchema } from "./contract.ts";
 import { agentTurnExecutionError } from "./errors.ts";
 import { cleanupCodexRun } from "./codex-cleanup.ts";
 import {
@@ -40,6 +41,9 @@ import {
   codexToolOptions,
   CODEX_TOOL_ENVIRONMENT_CONFIG,
 } from "./codex-permissions/options.ts";
+
+const parseBoundary = <T>(s: { parse: (r: unknown) => T }, v: unknown): T =>
+  s.parse(v);
 
 const CODEX_TOOL_ITEM_TYPES = new Set([
   "command_execution",
@@ -298,7 +302,7 @@ async function handleEvent(input: {
   const safeEvent = redactedEvent(input.event, tokens);
   input.parser.push(`${JSON.stringify(safeEvent)}\n`);
   input.state.stepsStarted = enforceTurnBudget({
-    kind: TurnBudgetKindSchema.parse(input.run.turnBudgetKind),
+    kind: parseBoundary(TurnBudgetKindSchema, input.run.turnBudgetKind),
     maxTurns: input.run.maxTurns,
     stepsStarted: input.state.stepsStarted,
     numTurns: input.state.numTurns,
@@ -338,13 +342,13 @@ async function handleEvent(input: {
 export async function runCodexAgentTurn(
   input: RunCodexAgentTurnInput,
 ): Promise<AgentTurnOutcome> {
-  const sandboxPolicy = SandboxPolicySchema.parse(input.sandboxPolicy);
+  const sandboxPolicy = parseBoundary(SandboxPolicySchema, input.sandboxPolicy);
   const startedAtMs = Date.now();
   const progress = createAgentTurnProgress(startedAtMs, input.onEvent);
   const providerTokens: (string | undefined)[] = [
-    ...(input.auth.kind === "chatgpt-subscription"
-      ? [input.auth.authJson]
-      : [input.auth.apiKey]),
+    input.auth.kind === "chatgpt-subscription"
+      ? input.auth.authJson
+      : input.auth.apiKey,
   ];
   const tokens = (): readonly (string | undefined)[] => [
     ...(input.redactTokens ?? []),

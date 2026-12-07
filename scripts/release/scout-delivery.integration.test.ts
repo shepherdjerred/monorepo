@@ -273,24 +273,30 @@ test("fresh runtime-equivalent imageB and later site-onlyC retain genuine image 
   ).toThrow("frozen backend artifact");
 }, 60_000);
 
+async function freshScoutBackend(
+  build: number,
+  source: string,
+  digest: string,
+) {
+  return await resolveScoutDeliveryBackend(
+    {
+      digests: { "shepherdjerred/scout-for-lol": digest },
+      sourceRevision: source,
+      repositoryId: 1,
+      pipelineNumber: build,
+    },
+    async () => {
+      throw new Error("Fresh candidate must not read prior releases");
+    },
+  );
+}
+
 test("late image build cannot replace the backend of a newer coherent site release", async () => {
   const isolated = await createTestDatabase();
   try {
     const store = new Delivery(isolated.database);
     const sourceA = "a".repeat(40);
     const sourceD = "d".repeat(40);
-    const fresh = async (build: number, source: string, digest: string) =>
-      await resolveScoutDeliveryBackend(
-        {
-          digests: { "shepherdjerred/scout-for-lol": digest },
-          sourceRevision: source,
-          repositoryId: 1,
-          pipelineNumber: build,
-        },
-        async () => {
-          throw new Error("Fresh candidate must not read prior releases");
-        },
-      );
     const latest = (query: {
       serviceId: string;
       component: string;
@@ -300,7 +306,7 @@ test("late image build cannot replace the backend of a newer coherent site relea
       1,
       sourceA,
       {},
-      await fresh(1, sourceA, imageA),
+      await freshScoutBackend(1, sourceA, imageA),
     );
     initial.artifacts.unshift({
       id: "ci/1/1/image/scout-for-lol",
@@ -329,7 +335,7 @@ test("late image build cannot replace the backend of a newer coherent site relea
         2,
         sourceB,
         { "shepherdjerred/scout-for-lol": imageB },
-        await fresh(2, sourceB, imageB),
+        await freshScoutBackend(2, sourceB, imageB),
       ),
       store,
     );

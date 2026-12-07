@@ -49,7 +49,7 @@ const episodes = z.coerce
 const device = z.enum(["cpu", "mps"]).parse(args.values.device);
 const opponent = z
   .enum(protocol.opponents)
-  .exclude(["historical"])
+  .refine((value) => value !== "historical")
   .parse(args.values.opponent);
 if (args.values.diagnostic) {
   if (

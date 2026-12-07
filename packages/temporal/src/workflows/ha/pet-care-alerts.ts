@@ -102,11 +102,9 @@ export async function petCareAlerts(
     const observedRevision = revision;
     const shouldWake = () =>
       revision !== observedRevision || workflowInfo().continueAsNewSuggested;
-    if (nextDeadlineMs === undefined) {
-      await condition(shouldWake);
-    } else {
-      await condition(shouldWake, Math.max(1, nextDeadlineMs - Date.now()));
-    }
+    await (nextDeadlineMs === undefined
+      ? condition(shouldWake)
+      : condition(shouldWake, Math.max(1, nextDeadlineMs - Date.now())));
   }
 }
 

@@ -82,11 +82,9 @@ test.each(["long-hash", "failure", "cancel", "lost-ack"] as const)(
           release.resolve(undefined);
         }
         if (scenario === "cancel") await handle.cancel();
-        if (scenario === "failure" || scenario === "cancel")
-          await expect(handle.result()).rejects.toBeInstanceOf(
-            WorkflowFailedError,
-          );
-        else await handle.result();
+        await (scenario === "failure" || scenario === "cancel"
+          ? expect(handle.result()).rejects.toBeInstanceOf(WorkflowFailedError)
+          : handle.result());
       });
       expect(finished).toEqual([
         scenario === "long-hash" || scenario === "lost-ack"

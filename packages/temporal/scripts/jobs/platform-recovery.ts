@@ -37,6 +37,12 @@ import {
 } from "#lib/delivery/platform/control-plane-barrier-argo.ts";
 import { restoreDeliveryDispatch } from "#lib/delivery/platform/control-plane-barrier.ts";
 
+async function renderControlPlaneChart(
+  selected: Parameters<typeof renderWorkerChart>[0],
+) {
+  return await renderWorkerChart(selected, controlPlaneCommand);
+}
+
 /** This source-owned recipe is the only provider child with the readonly recovery-inspector token. */
 export async function run(request: DeliveryJobRequest) {
   const input = RecoveryJobInputSchema.parse(request.input);
@@ -132,11 +138,9 @@ export async function run(request: DeliveryJobRequest) {
         "1200",
       ]);
     }
-    const render = async (selected: Parameters<typeof renderWorkerChart>[0]) =>
-      await renderWorkerChart(selected, controlPlaneCommand);
     return await inspectControlPlaneRecovery(context, {
       read: argoApplicationRequest,
-      render,
+      render: renderControlPlaneChart,
       workloads: async () => {
         const resources = await Promise.all(
           (["Deployment", "StatefulSet"] as const).map(

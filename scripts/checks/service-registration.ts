@@ -322,12 +322,15 @@ function staleExemptionFindings(inputs: RegistrationInputs): Finding[] {
   return findings;
 }
 
-export function registrationFindings(inputs: RegistrationInputs): Finding[] {
-  const catalogImages = new Set(inputs.services.flatMap((s) => s.images));
-  const orphan = (image: string, where: string): Finding => ({
+function orphanImageFinding(image: string, where: string): Finding {
+  return {
     subject: "catalog",
     item: `image ${image} is ${where} but no catalog service has a first-party image:${image} component`,
-  });
+  };
+}
+
+export function registrationFindings(inputs: RegistrationInputs): Finding[] {
+  const catalogImages = new Set(inputs.services.flatMap((s) => s.images));
   return [
     ...inputs.services.flatMap((service) => serviceFindings(service, inputs)),
     ...[...inputs.registryImages]
@@ -340,10 +343,12 @@ export function registrationFindings(inputs: RegistrationInputs): Finding[] {
               inputs.privateRegistryImages.has(img))
           ),
       )
-      .map((img) => orphan(img, `in ${IMAGE_REGISTRY}`)),
+      .map((img) => orphanImageFinding(img, `in ${IMAGE_REGISTRY}`)),
     ...[...inputs.applicationTargets, ...inputs.infrastructureTargets]
       .filter((img) => !catalogImages.has(img))
-      .map((img) => orphan(img, `a build target in ${IMAGE_TARGETS}`)),
+      .map((img) =>
+        orphanImageFinding(img, `a build target in ${IMAGE_TARGETS}`),
+      ),
     ...delegationFindings(inputs),
     ...staleExemptionFindings(inputs),
   ];

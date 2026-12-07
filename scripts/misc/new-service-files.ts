@@ -116,7 +116,7 @@ RUN bun install --frozen-lockfile --filter '${workspace}'
 # Add each workspace dependency's directory to this COPY and to the runtime
 # stage's as the service gains them.
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/${name} packages/eslint-config${isConsole === true ? " packages/console-ui" : ""} ./
+COPY --parents tsconfig.base.json packages/${name} packages/oxlint-config${isConsole === true ? " packages/console-ui" : ""} ./
 RUN cd packages/${name} && bun run build
 
 FROM base AS prod-deps

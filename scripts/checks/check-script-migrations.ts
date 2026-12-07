@@ -1,4 +1,3 @@
-import { ESLint } from "eslint";
 import path from "node:path";
 import { Project } from "ts-morph";
 import { z } from "zod";
@@ -9,17 +8,9 @@ const OwnerSchema = z
   .object({
     packageJson: z.string().min(1),
     tsconfig: z.string().min(1),
-    eslintConfig: z.string().min(1).optional(),
-    oxlintConfig: z.string().min(1).optional(),
+    oxlintConfig: z.string().min(1),
   })
-  .strict()
-  .refine(
-    (owner) =>
-      (owner.eslintConfig !== undefined) !== (owner.oxlintConfig !== undefined),
-    {
-      error: "owner must define exactly one of eslintConfig or oxlintConfig",
-    },
-  );
+  .strict();
 
 const ScriptMigrationSchema = z
   .object({
@@ -98,17 +89,13 @@ async function existingTrackedShellScripts(): Promise<string[]> {
 }
 
 /**
- * ts-morph and ESLint instances are memoized per config path, not per manifest
- * entry. Both are only ever asked a boolean about the entry's replacement file
- * — is it in the program, is it linted — but constructing a Project with
+ * ts-morph instances are memoized per tsconfig path, and Oxlint file discovery
+ * (`oxlint --debug=files`) is batched once per unique config path across all
+ * replacement files owned by that config. Constructing a Project with
  * `skipAddingFilesFromTsConfig: false` loads the owner's ENTIRE TypeScript
- * program. The manifest's 33 owned entries name just 9 distinct tsconfigs, with
- * scripts/tsconfig.json alone appearing 17 times, so the uncached form paid for
- * the same program load 17 times over.
- *
- * Keyed on the resolved absolute path: two entries naming the same config get
- * the same instance, and a different config still gets its own. Nothing here is
- * mutated after construction, so sharing is safe.
+ * program, and spawning Oxlint loads its JS config once per invocation —
+ * memoizing and batching per config avoids repeating that work 17 times for
+ * `scripts/tsconfig.json` and `scripts/oxlint.config.ts`.
  */
 const projectsByTsconfig = new Map<string, Project>();
 
@@ -125,24 +112,12 @@ function projectForTsconfig(tsConfigFilePath: string): Project {
   return project;
 }
 
-const eslintsByConfig = new Map<string, ESLint>();
-
-function eslintForConfig(overrideConfigFile: string): ESLint {
-  const cached = eslintsByConfig.get(overrideConfigFile);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const eslint = new ESLint({ cwd: REPOSITORY_ROOT, overrideConfigFile });
-  eslintsByConfig.set(overrideConfigFile, eslint);
-  return eslint;
-}
-
 const OXLINT_RUN_BIN = path.resolve(
   REPOSITORY_ROOT,
   "packages/oxlint-config/bin/oxlint-run.mjs",
 );
 
-async function lintedFilesForOxlintConfig(
+async function lintedFilesForConfig(
   oxlintConfigPath: string,
   targetFiles: readonly string[],
 ): Promise<ReadonlySet<string>> {
@@ -172,68 +147,9 @@ async function lintedFilesForOxlintConfig(
   );
 }
 
-async function collectOxlintFilesByConfig(
-  completedPorts: readonly ScriptMigration[],
-): Promise<Map<string, ReadonlySet<string>>> {
-  const targetsByConfig = new Map<string, Set<string>>();
-  for (const entry of completedPorts) {
-    if (
-      entry.replacement === undefined ||
-      entry.owner?.oxlintConfig === undefined
-    ) {
-      continue;
-    }
-    const replacementPath = path.resolve(REPOSITORY_ROOT, entry.replacement);
-    if (!(await Bun.file(replacementPath).exists())) {
-      continue;
-    }
-    const configPath = path.resolve(REPOSITORY_ROOT, entry.owner.oxlintConfig);
-    const bucket = targetsByConfig.get(configPath) ?? new Set<string>();
-    bucket.add(entry.replacement);
-    targetsByConfig.set(configPath, bucket);
-  }
-  const entries = await Promise.all(
-    [...targetsByConfig.entries()].map(
-      async ([configPath, targets]) =>
-        [
-          configPath,
-          await lintedFilesForOxlintConfig(configPath, [...targets]),
-        ] as const,
-    ),
-  );
-  return new Map(entries);
-}
-
-async function validateLintConfig(
-  owner: NonNullable<ScriptMigration["owner"]>,
-  replacement: string,
-  oxlintFilesByConfig: ReadonlyMap<string, ReadonlySet<string>>,
-): Promise<string[]> {
-  if (owner.oxlintConfig !== undefined) {
-    const oxlintConfigPath = path.resolve(REPOSITORY_ROOT, owner.oxlintConfig);
-    const lintedFiles = oxlintFilesByConfig.get(oxlintConfigPath);
-    return lintedFiles?.has(path.resolve(REPOSITORY_ROOT, replacement)) === true
-      ? []
-      : [`${replacement} is ignored by ${owner.oxlintConfig}`];
-  }
-  if (owner.eslintConfig !== undefined) {
-    const eslint = eslintForConfig(
-      path.resolve(REPOSITORY_ROOT, owner.eslintConfig),
-    );
-    if (
-      (await eslint.calculateConfigForFile(
-        path.resolve(REPOSITORY_ROOT, replacement),
-      )) === undefined
-    ) {
-      return [`${replacement} is ignored by ${owner.eslintConfig}`];
-    }
-  }
-  return [];
-}
-
 async function validateCompletedPort(
   entry: ScriptMigration,
-  oxlintFilesByConfig: ReadonlyMap<string, ReadonlySet<string>>,
+  lintedFilesByConfig: ReadonlyMap<string, ReadonlySet<string>>,
 ): Promise<string[]> {
   if (
     entry.replacement === undefined ||
@@ -293,14 +209,50 @@ async function validateCompletedPort(
     );
   }
 
-  errors.push(
-    ...(await validateLintConfig(
-      entry.owner,
-      entry.replacement,
-      oxlintFilesByConfig,
-    )),
+  const oxlintConfigPath = path.resolve(
+    REPOSITORY_ROOT,
+    entry.owner.oxlintConfig,
   );
+  const lintedFiles = lintedFilesByConfig.get(oxlintConfigPath);
+  if (
+    lintedFiles === undefined ||
+    !lintedFiles.has(path.resolve(REPOSITORY_ROOT, entry.replacement))
+  ) {
+    errors.push(
+      `${entry.replacement} is ignored by ${entry.owner.oxlintConfig}`,
+    );
+  }
   return errors;
+}
+
+async function collectLintedFilesByConfig(
+  completedPorts: readonly ScriptMigration[],
+): Promise<Map<string, ReadonlySet<string>>> {
+  const targetsByConfig = new Map<string, Set<string>>();
+  for (const entry of completedPorts) {
+    if (entry.replacement === undefined || entry.owner === undefined) {
+      continue;
+    }
+    const replacementPath = path.resolve(REPOSITORY_ROOT, entry.replacement);
+    if (!(await Bun.file(replacementPath).exists())) {
+      continue;
+    }
+    const configPath = path.resolve(REPOSITORY_ROOT, entry.owner.oxlintConfig);
+    const bucket = targetsByConfig.get(configPath) ?? new Set<string>();
+    bucket.add(entry.replacement);
+    targetsByConfig.set(configPath, bucket);
+  }
+
+  const entries = await Promise.all(
+    [...targetsByConfig.entries()].map(
+      async ([configPath, targets]) =>
+        [
+          configPath,
+          await lintedFilesForConfig(configPath, [...targets]),
+        ] as const,
+    ),
+  );
+  return new Map(entries);
 }
 
 export async function checkScriptMigrations(): Promise<void> {
@@ -328,9 +280,9 @@ export async function checkScriptMigrations(): Promise<void> {
     }
   }
 
-  const oxlintFilesByConfig = await collectOxlintFilesByConfig(completedPorts);
+  const lintedFilesByConfig = await collectLintedFilesByConfig(completedPorts);
   for (const entry of completedPorts) {
-    errors.push(...(await validateCompletedPort(entry, oxlintFilesByConfig)));
+    errors.push(...(await validateCompletedPort(entry, lintedFilesByConfig)));
   }
 
   if (errors.length > 0) {

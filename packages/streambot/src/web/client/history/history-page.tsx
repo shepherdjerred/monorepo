@@ -42,8 +42,9 @@ export function HistoryPage() {
         reason="Playback history is not enabled in this server."
       />
     );
+  const { map } = Loaded;
   const total = Loaded.getOrElse(
-    Loaded.map(load.state, (data) => data.total),
+    map(load.state, (data) => data.total),
     0,
   );
   return (

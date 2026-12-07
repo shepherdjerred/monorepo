@@ -210,8 +210,11 @@ export function maintenanceSteps(
   ];
 }
 
-function workspaceSeedSteps(images: CiImages): CiStep[] {
-  const commands = (profile: "verify" | "browser", image: string) => [
+function workspaceSeedCommands(
+  profile: "verify" | "browser",
+  image: string,
+): string[] {
+  return [
     `${profile === "browser" ? "MISE_TOOLCHAIN_SCOPE=postgres " : ""}. ci/scripts/toolchain.sh`,
     // The installer is dependency-free until it loads the publisher after install.
     "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --filter '@shepherdjerred/woodpecker-config-extension'",
@@ -227,13 +230,16 @@ function workspaceSeedSteps(images: CiImages): CiStep[] {
     "touch /woodpecker/source-control/seeds.lock && chmod 666 /woodpecker/source-control/seeds.lock",
     `flock -x /woodpecker/source-control/seeds.lock bun --no-install ci/scripts/publish-workspace-seed.ts publish ${profile} ${shellQuote(image)}`,
   ];
+}
+
+function workspaceSeedSteps(images: CiImages): CiStep[] {
   const volumes = [BUN_CACHE, BUN_CACHE_CONTROL, WORKSPACE_SEEDS, SEED_CONTROL];
   return [
     {
       key: "maintenance-workspace-seeds",
       label: "refresh immutable workspace seeds",
       image: images.base,
-      commands: commands("verify", images.base),
+      commands: workspaceSeedCommands("verify", images.base),
       timeoutMinutes: 30,
       resources: MEDIUM_TIER,
       secrets: [GITHUB_DOWNLOAD],
@@ -246,7 +252,7 @@ function workspaceSeedSteps(images: CiImages): CiStep[] {
           commands: [
             "git clone --no-hardlinks . /woodpecker/browser-seed",
             "cd /woodpecker/browser-seed",
-            ...commands("browser", images.playwright),
+            ...workspaceSeedCommands("browser", images.playwright),
           ],
           timeoutMinutes: 30,
           resources: MEDIUM_TIER,

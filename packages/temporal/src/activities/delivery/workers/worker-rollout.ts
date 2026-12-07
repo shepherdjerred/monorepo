@@ -272,10 +272,14 @@ export async function stepDeliveryWorker(
   action: WorkerRolloutAction,
 ): Promise<void> {
   const detail = await load(id);
+  const parsedAction = WorkerRolloutActionSchema.safeParse(action);
+  if (!parsedAction.success) {
+    throw parsedAction.error;
+  }
   const job = await workerJob(detail, `worker-${action}`, "worker-step", {
     ...(await routingInput(detail)),
     plan: WorkerRolloutPlanSchema.parse(plan),
-    action: WorkerRolloutActionSchema.parse(action),
+    action: parsedAction.data,
     connection,
   });
   const receipt = z

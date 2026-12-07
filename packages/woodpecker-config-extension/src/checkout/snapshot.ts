@@ -176,12 +176,12 @@ async function restoreObjects(
   );
   // Snapshots published before the checkout dropped the graph still carry one.
   await dropCommitGraph(workspace);
-  if (keepShallow)
-    await mergeShallow(
-      join(snapshot, "shallow"),
-      join(workspace, ".git", "shallow"),
-    );
-  else await cp(join(snapshot, "shallow"), join(workspace, ".git", "shallow"));
+  await (keepShallow
+    ? mergeShallow(
+        join(snapshot, "shallow"),
+        join(workspace, ".git", "shallow"),
+      )
+    : cp(join(snapshot, "shallow"), join(workspace, ".git", "shallow")));
   if ((await verifyObjects(workspace, commit)) !== manifest.tree)
     throw new Error("Source cache tree mismatch");
   return manifest;

@@ -84,7 +84,7 @@ async function getJson(input: {
 
 // ---------------------------------------------------------------- OpenAI ----
 
-const OpenAiPageSchema = <RESULT extends z.ZodType>(result: RESULT) =>
+const openAiPageSchema = <RESULT extends z.ZodType>(result: RESULT) =>
   z
     .object({
       data: z.array(
@@ -230,7 +230,7 @@ async function openAiPages<RESULT extends z.ZodType>(input: {
   readonly cancellationSignal: AbortSignal | undefined;
 }): Promise<{ startTime: number; result: z.infer<RESULT> }[]> {
   const rows: { startTime: number; result: z.infer<RESULT> }[] = [];
-  const PageSchema = OpenAiPageSchema(input.schema);
+  const PageSchema = openAiPageSchema(input.schema);
   let cursor: string | undefined;
   do {
     const page = PageSchema.parse(

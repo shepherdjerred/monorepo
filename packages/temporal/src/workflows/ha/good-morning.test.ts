@@ -259,7 +259,7 @@ async function workflowFailureCause(
     failure = error;
   }
   if (!(failure instanceof Error)) {
-    throw new Error("Expected workflow execution to fail");
+    throw new TypeError("Expected workflow execution to fail");
   }
   return failure.cause;
 }

@@ -108,7 +108,9 @@ export async function isAssetManifestSha256OnlyInRepo(
   }
 
   const modifiedRasterImagePaths = new Set(
-    changes.filter(isModifiedRasterImageAsset).map((change) => change.path),
+    changes
+      .filter((change) => isModifiedRasterImageAsset(change))
+      .map((change) => change.path),
   );
   if (modifiedRasterImagePaths.size === 0) {
     return false;

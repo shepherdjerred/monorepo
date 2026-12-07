@@ -13,7 +13,13 @@ import {
   DeliveryClientError,
   type DeliveryClient,
 } from "@shepherdjerred/delivery/client";
-import { generation, required, seconds, type DeployOptions } from "./common.ts";
+import {
+  generation,
+  identifier,
+  required,
+  seconds,
+  type DeployOptions,
+} from "./common.ts";
 import {
   readJson,
   reconcileDocument,
@@ -144,7 +150,7 @@ export function validateModelCommand(
       if (options.stage === undefined) throw new Error("--stage is required");
       if (options.evidence === undefined)
         throw new Error("--evidence is required");
-      IdentifierSchema.parse(options.stage);
+      identifier(options.stage);
       return;
     }
     case "approve-plan":

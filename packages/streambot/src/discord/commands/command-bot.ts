@@ -273,9 +273,11 @@ export class CommandBot {
     handle: SessionHandle,
   ): Promise<void> {
     const invoked = ChannelIdSchema.safeParse(interaction.channelId);
-    await this.buildHandler(handle, invoked.success ? invoked.data : null, {
-      ...(interaction.guildId === null ? {} : { guildId: interaction.guildId }),
-    }).run(adaptCardInteraction(interaction, "subtitles"));
+    await this.buildHandler(
+      handle,
+      invoked.success ? invoked.data : null,
+      interaction.guildId === null ? {} : { guildId: interaction.guildId },
+    ).run(adaptCardInteraction(interaction, "subtitles"));
   }
 
   private async safeHandle(
@@ -298,22 +300,17 @@ export class CommandBot {
         )
       )
         return;
-      if (
-        ["sports", "sports-schedules", "sports-cancel"].includes(
-          interaction.options.getSubcommand(),
-        ) &&
-        interaction.inGuild()
-      ) {
-        await runSportsCommand(interaction, this.deps);
-      } else {
-        await routeStreamCommand({
-          interaction,
-          deps: this.deps,
-          issuerVoiceChannel: () => this.issuerVoiceChannel(interaction),
-          buildHandler: (handle, announceChannel, options) =>
-            this.buildHandler(handle, announceChannel, options),
-        });
-      }
+      await (["sports", "sports-schedules", "sports-cancel"].includes(
+        interaction.options.getSubcommand(),
+      ) && interaction.inGuild()
+        ? runSportsCommand(interaction, this.deps)
+        : routeStreamCommand({
+            interaction,
+            deps: this.deps,
+            issuerVoiceChannel: () => this.issuerVoiceChannel(interaction),
+            buildHandler: (handle, announceChannel, options) =>
+              this.buildHandler(handle, announceChannel, options),
+          }));
     } catch (error) {
       log.error("command handling failed", {
         command: interaction.commandName,

@@ -258,7 +258,7 @@ function parseLockfilePackages(
     if (typeof id !== "string") {
       throw new TypeError(`lockfile package ${key} has an unexpected shape`);
     }
-    const meta = list.find(isRecord) ?? {};
+    const meta = list.find((item) => isRecord(item)) ?? {};
     const last = list.at(-1);
     const integrity =
       typeof last === "string" && last.startsWith("sha") ? last : "";

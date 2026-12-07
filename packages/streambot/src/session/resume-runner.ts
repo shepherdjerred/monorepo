@@ -59,7 +59,8 @@ async function applyRolloutGate(
   channelId: ChannelId,
   queue: readonly QueuedSource[] | undefined,
 ): Promise<QueuedSource[] | undefined> {
-  if (gate === undefined || queue === undefined) return queue?.slice();
+  if (gate === undefined || queue === undefined)
+    return queue === undefined ? undefined : [...queue];
   const gated: QueuedSource[] = [];
   for (const entry of queue) {
     const enabled = await gate.musicOverVoice({
