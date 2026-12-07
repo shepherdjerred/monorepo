@@ -90,6 +90,10 @@
                 }
             }
             .onChange(of: store.searchFocusedRequest) { showSearch() }
+            .onChange(of: store.browseFocusedRequest) {
+                browsePath = []
+                selectedTab = .browse
+            }
             .onChange(of: store.destination) { previous, current in
                 guard store.resolvedDestination(previous) != current else { return }
                 if !searchState.isShowingCollection(in: store) {
@@ -202,6 +206,10 @@
                 browsePath = searchOriginPath
                 selectedTab = searchOriginTab
                 if selectedTab != .browse || !browsePath.isEmpty { store.destination = origin }
+            }
+            if let prefill = store.pendingSearchQuery {
+                searchState.input = prefill
+                store.pendingSearchQuery = nil
             }
             searching = true
         }

@@ -2,7 +2,6 @@ import {
   type Filter,
   type Label,
   type Project,
-  type Reminder,
   type Section,
   type Task,
 } from "../../protocol/generated.ts";
@@ -14,7 +13,6 @@ import {
   type UpdateFilterInput,
   type UpdateLabelInput,
   type UpdateProjectInput,
-  type UpdateReminderInput,
   type UpdateSectionInput,
   type UpdateTaskInput,
 } from "../types.ts";
@@ -315,23 +313,6 @@ export function applyLabelUpdate(label: Label, data: UpdateLabelInput): void {
   }
   if (data.isDeleted !== undefined) {
     label.is_deleted = data.isDeleted;
-  }
-}
-
-export function applyReminderUpdate(
-  reminder: Reminder,
-  data: UpdateReminderInput,
-): void {
-  if (data.reminderType !== undefined) {
-    reminder.reminder_type = data.reminderType;
-  }
-  setOrDelete(reminder, "minute_offset", data.minuteOffset);
-  setOrDelete(reminder, "due_datetime", formatIso(data.dueDatetime));
-  if (data.isNotified !== undefined) {
-    reminder.is_notified = data.isNotified;
-  }
-  if (data.isDeleted !== undefined) {
-    reminder.is_deleted = data.isDeleted;
   }
 }
 

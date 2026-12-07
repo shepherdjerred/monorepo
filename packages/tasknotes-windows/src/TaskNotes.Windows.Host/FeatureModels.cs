@@ -371,6 +371,27 @@ namespace TaskNotes.Windows.Host
     {
         /// <summary>Scheduled value returned by the core's contextual capture preview.</summary>
         public string? Scheduled { get; init; }
+
+        /// <summary>Resolved UTC timestamp when a wall-clock time was parsed.</summary>
+        public string? DueDatetime { get; init; }
+
+        /// <summary>IANA timezone identifier associated with a parsed schedule.</summary>
+        public string? DueTimezone { get; init; }
+
+        /// <summary>Original natural-language date phrase parsed from input.</summary>
+        public string? DueString { get; init; }
+
+        /// <summary>Explicit civil-date deadline parsed from <c>{...}</c>.</summary>
+        public string? Deadline { get; init; }
+
+        /// <summary>Recurrence basis (<c>Scheduled</c> or <c>Completion</c>) when recurring.</summary>
+        public string? RecurrenceBasis { get; init; }
+
+        /// <summary>Resolved target section ID when <c>#Project/Section</c> matched.</summary>
+        public string? SectionId { get; init; }
+
+        /// <summary>Unresolved <c>#Project</c> token name that fell back to the default project.</summary>
+        public string? UnresolvedProject { get; init; }
     }
 
     /// <summary>A device-local saved view whose filter and sort documents are core-owned.</summary>

@@ -2,7 +2,6 @@ import type {
   Filter,
   Label,
   Project,
-  Reminder,
   Section,
   Task,
 } from "../../protocol/generated.ts";
@@ -19,13 +18,9 @@ import type {
 import type { StoredEntry, StoredUser } from "./in-memory-helpers.ts";
 import {
   createInMemoryFilter,
-  createInMemoryReminder,
   getInMemoryFilter,
-  getInMemoryReminder,
   listInMemoryFilters,
-  listInMemoryReminders,
   updateInMemoryFilter,
-  updateInMemoryReminder,
 } from "./in-memory-reminders-filters.ts";
 import {
   createInMemoryLabel,
@@ -66,21 +61,18 @@ import type {
   CreateFilterInput,
   CreateLabelInput,
   CreateProjectInput,
-  CreateReminderInput,
   CreateSectionInput,
   CreateTaskInput,
   FacetStore,
   ListFiltersFilter,
   ListLabelsFilter,
   ListProjectsFilter,
-  ListRemindersFilter,
   ListSectionsFilter,
   ListTasksFilter,
   ProcessedCommandRecord,
   UpdateFilterInput,
   UpdateLabelInput,
   UpdateProjectInput,
-  UpdateReminderInput,
   UpdateSectionInput,
   UpdateTaskInput,
 } from "../types.ts";
@@ -103,7 +95,6 @@ export class InMemoryFacetStore implements FacetStore {
       projects: this.state.projects,
       sections: this.state.sections,
       labels: this.state.labels,
-      reminders: this.state.reminders,
       filters: this.state.filters,
       nextSyncSeq: (uid) => this.nextSyncSeq(uid),
       onCommit: (fn) => {
@@ -435,32 +426,6 @@ export class InMemoryFacetStore implements FacetStore {
   }
   listLabels(filter: ListLabelsFilter): Promise<Label[]> {
     return Promise.resolve(listInMemoryLabels(this.secondaryCtx(), filter));
-  }
-
-  createReminder(data: CreateReminderInput): Promise<Reminder> {
-    return Promise.resolve(createInMemoryReminder(this.secondaryCtx(), data));
-  }
-  updateReminder(
-    id: string,
-    userId: string,
-    data: UpdateReminderInput,
-  ): Promise<Reminder | null> {
-    return Promise.resolve(
-      updateInMemoryReminder(this.secondaryCtx(), id, userId, data),
-    );
-  }
-  deleteReminder(id: string, userId: string): Promise<boolean> {
-    return Promise.resolve(
-      this.deleteTimestamped(this.state.reminders, id, userId, "reminder"),
-    );
-  }
-  getReminder(id: string, userId?: string): Promise<Reminder | null> {
-    return Promise.resolve(
-      getInMemoryReminder(this.secondaryCtx(), id, userId),
-    );
-  }
-  listReminders(filter: ListRemindersFilter): Promise<Reminder[]> {
-    return Promise.resolve(listInMemoryReminders(this.secondaryCtx(), filter));
   }
 
   createFilter(data: CreateFilterInput): Promise<Filter> {

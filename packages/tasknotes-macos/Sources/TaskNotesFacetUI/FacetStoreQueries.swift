@@ -226,7 +226,7 @@ extension FacetStore {
                     id: "overdue",
                     title: "Overdue",
                     isOverdue: true,
-                    tasks: overdue.sorted(by: Self.sortByDueThenOrder)
+                    tasks: overdue.sorted(by: sortByDueThenOrder)
                 )
             )
         }
@@ -234,6 +234,7 @@ extension FacetStore {
             FacetTaskGroup(
                 id: "today",
                 title: "Due today",
+                civilDate: todayKey,
                 tasks: dueToday.sorted(by: Self.sortTasks)
             )
         )
@@ -307,7 +308,7 @@ extension FacetStore {
             : [
                 FacetTaskGroup(
                     id: "overdue", title: "Overdue", isOverdue: true,
-                    tasks: overdue.sorted(by: Self.sortByDueThenOrder))
+                    tasks: overdue.sorted(by: sortByDueThenOrder))
             ]
         let dates = Set(window.map { calendar.addingDays($0) }).union(byDate.keys).sorted()
         return backlog
@@ -393,7 +394,7 @@ extension FacetStore {
     internal func tasks(forFilter filterId: String, from allTasks: [Task]) -> [Task] {
         guard let found = filter(for: filterId) else { return [] }
         return FacetFilterQueryEvaluator.filterTasks(
-            allTasks,
+            allTasks.filter { $0.parent_id == nil },
             query: found.query,
             projects: activeProjects,
             sections: activeSections,
@@ -434,11 +435,13 @@ extension FacetStore {
         return lhs.created_at < rhs.created_at
     }
 
-    internal static func sortByDueThenOrder(_ lhs: Task, _ rhs: Task) -> Bool {
-        let lhsDue = lhs.due_datetime ?? lhs.due_date ?? ""
-        let rhsDue = rhs.due_datetime ?? rhs.due_date ?? ""
+    internal func sortByDueThenOrder(_ lhs: Task, _ rhs: Task) -> Bool {
+        let lhsDue =
+            calendar.effectiveCivilDay(dueDate: lhs.due_date, dueDatetime: lhs.due_datetime) ?? ""
+        let rhsDue =
+            calendar.effectiveCivilDay(dueDate: rhs.due_date, dueDatetime: rhs.due_datetime) ?? ""
         if lhsDue != rhsDue { return lhsDue < rhsDue }
-        return sortTasks(lhs, rhs)
+        return Self.sortTasks(lhs, rhs)
     }
 
     private static func priorityRank(_ priority: Priority) -> Int {

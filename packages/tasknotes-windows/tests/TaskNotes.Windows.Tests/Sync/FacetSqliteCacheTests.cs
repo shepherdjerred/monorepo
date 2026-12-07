@@ -10,7 +10,7 @@ public sealed class FacetSqliteCacheTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 8, 12, 0, 0, TimeSpan.Zero);
 
-    /// <summary>Applies all 21 SyncCommand variants optimistically and persists state across file reopens.</summary>
+    /// <summary>Applies SyncCommand variants optimistically and persists state across file reopens.</summary>
     [TestMethod]
     public void EnqueueAndApplyCoversAllCommandVariantsAndPersistsToDisk()
     {
@@ -65,17 +65,6 @@ public sealed class FacetSqliteCacheTests
                             )
                         )
                     ),
-                    new QueuedCommand(
-                        "u-r1",
-                        "tmp-rem",
-                        new SyncCommand.ReminderAdd(
-                            new ReminderAddArgs(
-                                TaskId: "tmp-task",
-                                ReminderType: "relative",
-                                MinuteOffset: 15
-                            )
-                        )
-                    ),
                 ],
                 Now
             );
@@ -85,8 +74,7 @@ public sealed class FacetSqliteCacheTests
             Assert.HasCount(1, seeded.Labels);
             Assert.HasCount(1, seeded.Filters);
             Assert.HasCount(1, seeded.Tasks);
-            Assert.HasCount(1, seeded.Reminders);
-            Assert.HasCount(6, seeded.Outbox);
+            Assert.HasCount(5, seeded.Outbox);
 
             FacetCacheSnapshot mutated = cache.EnqueueAndApply(
                 [
@@ -124,18 +112,6 @@ public sealed class FacetSqliteCacheTests
                         )
                     ),
                     new QueuedCommand(
-                        "u-ru",
-                        null,
-                        new SyncCommand.ReminderUpdate(
-                            new ReminderUpdateArgs(
-                                Id: "tmp-rem",
-                                ReminderType: "absolute",
-                                DueDatetime: "2026-10-09T09:00:00Z",
-                                IsNotified: true
-                            )
-                        )
-                    ),
-                    new QueuedCommand(
                         "u-tr",
                         null,
                         new SyncCommand.TaskReorder(new TaskReorderArgs("tmp-task", 7.5))
@@ -157,7 +133,6 @@ public sealed class FacetSqliteCacheTests
             Assert.AreEqual("Sprint 2", mutated.Sections.Single().Name);
             Assert.AreEqual("critical", mutated.Labels.Single().Name);
             Assert.AreEqual("Top Focus", mutated.Filters.Single().Name);
-            Assert.AreEqual("absolute", mutated.Reminders.Single().ReminderType);
 
             FacetCacheSnapshot cleared = cache.EnqueueAndApply(
                 [
@@ -199,15 +174,10 @@ public sealed class FacetSqliteCacheTests
         using FacetSqliteCache reopened = FacetSqliteCache.OpenDirectory(directory.Path);
         FacetCacheSnapshot diskSnapshot = reopened.ReadSnapshot();
         Assert.AreEqual("One-off", diskSnapshot.Tasks.Single().Title);
-        Assert.HasCount(16, diskSnapshot.Outbox);
+        Assert.HasCount(14, diskSnapshot.Outbox);
 
         FacetCacheSnapshot deleted = reopened.EnqueueAndApply(
             [
-                new QueuedCommand(
-                    "u-rd",
-                    null,
-                    new SyncCommand.ReminderDelete(new ReminderDeleteArgs("tmp-rem"))
-                ),
                 new QueuedCommand(
                     "u-sd",
                     null,
@@ -236,7 +206,6 @@ public sealed class FacetSqliteCacheTests
             ],
             Now
         );
-        Assert.IsEmpty(deleted.Reminders);
         Assert.IsEmpty(deleted.Sections);
         Assert.IsEmpty(deleted.Labels);
         Assert.IsEmpty(deleted.Filters);

@@ -202,11 +202,17 @@ public struct FacetCaptureForm: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
         #endif
         .tint(FacetNativeStyle.brand)
+        .onAppear {
+            applyPendingCaptureText()
+        }
         .onDisappear {
             if !retainedPanel {
                 store.captureSectionId = nil
                 store.captureDestination = nil
             }
+        }
+        .onChange(of: store.pendingCaptureText) {
+            applyPendingCaptureText()
         }
         .onChange(of: draft.rawInput) { old, new in
             draft.literalTokens = FacetCaptureToken.reposition(
@@ -279,6 +285,12 @@ private struct PendingCapture {
 }
 
 extension FacetCaptureForm {
+    fileprivate func applyPendingCaptureText() {
+        guard let prefill = store.pendingCaptureText, !prefill.isEmpty else { return }
+        draft.rawInput = prefill
+        store.pendingCaptureText = nil
+    }
+
     fileprivate func iconName(for kind: FacetCaptureChip.Kind) -> String {
         switch kind {
         case .date: "calendar"

@@ -71,7 +71,6 @@ function remapReferences(
   if ("section_id" in args) args.section_id = remap(args.section_id);
   if ("parent_id" in args) args.parent_id = remap(args.parent_id);
   if ("project_id" in args) args.project_id = remap(args.project_id);
-  if ("task_id" in args) args.task_id = remap(args.task_id);
   if ("label_ids" in args)
     args.label_ids = args.label_ids.map((id) => remap(id));
 }

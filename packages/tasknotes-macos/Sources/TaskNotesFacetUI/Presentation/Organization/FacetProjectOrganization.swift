@@ -49,7 +49,8 @@ extension FacetStore {
                 let matches = all.filter { $0.priority == priority }
                 guard !matches.isEmpty else { return nil }
                 return FacetTaskGroup(
-                    id: priority.rawValue, title: FacetNativeStyle.priorityFullTitle(priority),
+                    id: "project.\(id).\(priority.rawValue)",
+                    title: FacetNativeStyle.priorityFullTitle(priority),
                     tasks: matches)
             }
         }

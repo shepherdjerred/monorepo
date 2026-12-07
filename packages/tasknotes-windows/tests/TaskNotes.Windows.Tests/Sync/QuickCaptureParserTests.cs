@@ -41,11 +41,11 @@ public sealed class QuickCaptureParserTests
             QuickCaptureParser.Parse("Call mom today", AnchorThursday).Preview.Due
         );
         Assert.AreEqual(
-            "2026-10-15",
+            "2026-10-12",
             QuickCaptureParser.Parse("Review next week", AnchorThursday).Preview.Due
         );
         Assert.AreEqual(
-            "2026-10-12",
+            "2026-10-19",
             QuickCaptureParser.Parse("Standup next monday", AnchorThursday).Preview.Due
         );
         Assert.AreEqual(

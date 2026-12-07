@@ -12,8 +12,8 @@ import {
   mapPrismaTask,
   TASK_WITH_LABELS_INCLUDE,
   validatePrismaLabelIds,
-  validatePrismaTaskRefs,
 } from "./prisma-helpers.ts";
+import { validatePrismaTaskRefs } from "./prisma-task-refs.ts";
 import { recordPrismaMutation } from "./prisma-tokens-audit.ts";
 import type * as V1 from "../types.ts";
 
@@ -31,6 +31,7 @@ export async function createPrismaTask(
   await validatePrismaTaskRefs(ctx.prisma, data.userId, {
     projectId: data.projectId,
     sectionId: data.sectionId,
+    parentId: data.parentId,
   });
   const labelIds =
     data.labelIds === undefined
@@ -75,10 +76,14 @@ export async function updatePrismaTask(
   }
   const before = mapPrismaTask(existing);
   await validatePrismaTaskRefs(ctx.prisma, userId, {
+    taskId: id,
     projectId: data.projectId,
     sectionId: data.sectionId,
+    parentId: data.parentId,
     currentProjectId: existing.projectId,
     currentSectionId: existing.sectionId,
+    currentParentId: existing.parentId,
+    skipHierarchyCheck: data.skipHierarchyCheck,
   });
   const labelIds =
     data.labelIds === undefined

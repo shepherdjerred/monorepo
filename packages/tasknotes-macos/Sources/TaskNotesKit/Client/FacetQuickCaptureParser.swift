@@ -27,6 +27,11 @@ public struct FacetCaptureToken: Sendable, Hashable {
     public let range: NSRange
     public let text: String
 
+    public init(range: NSRange, text: String) {
+        self.range = range
+        self.text = text
+    }
+
     /// Preserve a correction when an edit occurs before or after the phrase. An edit inside
     /// the phrase lets the parser evaluate the new wording again.
     public static func reposition(_ tokens: Set<Self>, afterEditing old: String, to new: String)
@@ -70,6 +75,7 @@ public struct FacetParsedCapture: Sendable, Equatable {
     public let recurrenceRule: String?
     public let labelIds: [String]
     public let unmatchedLabels: [String]
+    public let unresolvedProject: String?
     public let chips: [FacetCaptureChip]
     public let tokens: [FacetCaptureToken]
 
@@ -110,6 +116,7 @@ public enum FacetQuickCaptureParser {
         var recurrenceBasis: RecurrenceBasis?
         var labelIds: [String] = []
         var unmatchedLabels: [String] = []
+        var unresolvedProject: String?
         var chips: [FacetCaptureChip] = []
     }
 
@@ -134,6 +141,8 @@ public enum FacetQuickCaptureParser {
             text: input,
             projectId: defaultProjectId
         )
+        extractProjectAndSection(into: &state, projects: projects, sections: sections)
+        extractLabels(into: &state, labels: labels)
         if let match = findMatch(pattern: #"\{([^{}]+)\}"#, in: state.text, caseInsensitive: false)
         {
             var phrase = substring(in: state.text, range: match.range(at: 1))
@@ -146,18 +155,12 @@ public enum FacetQuickCaptureParser {
                 replaceRange(match.range, in: &state.text)
             }
         }
-        let recurrence = extractRecurrence(from: &state.text)
-        if recurrence != nil {
-            let tokens = recognizedTokens(masked: state.text, input: rawInput)
-            state.recurrenceBasis =
-                tokens.contains { $0.text.lowercased().hasPrefix("every!") }
-                ? .completion : .scheduled
+        let recurrenceMatch = extractRecurrence(from: &state.text)
+        if let recurrenceMatch {
+            state.recurrenceBasis = recurrenceMatch.basis
         }
         let explicitTime = extractClockTime(from: &state.text)
         let dateMatch = extractDatePhrase(from: &state.text, calendar: calendar)
-
-        extractProjectAndSection(into: &state, projects: projects, sections: sections)
-        extractLabels(into: &state, labels: labels)
         if let priority = extractPriority(from: &state.text) {
             state.priority = priority
             state.chips.append(FacetCaptureChip(kind: .priority, text: priority.rawValue))
@@ -167,7 +170,8 @@ public enum FacetQuickCaptureParser {
             state: state,
             rawInput: rawInput,
             defaultDueDate: defaultDueDate,
-            schedule: SchedulePhrases(date: dateMatch, time: explicitTime, recurrence: recurrence),
+            schedule: SchedulePhrases(
+                date: dateMatch, time: explicitTime, recurrence: recurrenceMatch?.rule),
             calendar: calendar
         )
     }
@@ -233,6 +237,7 @@ extension FacetQuickCaptureParser {
             recurrenceRule: recurrence,
             labelIds: state.labelIds,
             unmatchedLabels: state.unmatchedLabels,
+            unresolvedProject: state.unresolvedProject,
             chips: chips,
             tokens: tokens
         )
@@ -283,6 +288,7 @@ extension FacetQuickCaptureParser {
                 $0.name.caseInsensitiveCompare(projectName) == .orderedSame
             })
         else {
+            state.unresolvedProject = projectName
             state.chips.append(FacetCaptureChip(kind: .project, text: "#\(projectName)"))
             return
         }
@@ -326,14 +332,24 @@ extension FacetQuickCaptureParser {
         }
     }
 
-    private static func extractRecurrence(from text: inout String) -> String? {
+    private struct RecurrenceMatch {
+        let rule: String
+        let basis: RecurrenceBasis
+    }
+
+    private static func extractRecurrence(from text: inout String) -> RecurrenceMatch? {
         if let fixed = extractFixedRecurrence(from: &text) {
             return fixed
         }
         return extractParameterizedRecurrence(from: &text)
     }
 
-    private static func extractFixedRecurrence(from text: inout String) -> String? {
+    private static func recurrenceBasis(for matchedPhrase: String) -> RecurrenceBasis {
+        matchedPhrase.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("every!")
+            ? .completion : .scheduled
+    }
+
+    private static func extractFixedRecurrence(from text: inout String) -> RecurrenceMatch? {
         let fixedPatterns: [(String, String)] = [
             (
                 #"(?:^|\s)every!?\s+(?:weekday|workday)s?(?=\s|$)"#,
@@ -347,65 +363,47 @@ extension FacetQuickCaptureParser {
         ]
         for (pattern, rrule) in fixedPatterns {
             if let match = findMatch(pattern: pattern, in: text, caseInsensitive: true) {
+                let rawPhrase = substring(in: text, range: match.range)
                 replaceRange(match.range, in: &text)
-                return rrule
+                return RecurrenceMatch(rule: rrule, basis: recurrenceBasis(for: rawPhrase))
             }
         }
         return nil
     }
 
-    private static func extractParameterizedRecurrence(from text: inout String) -> String? {
+    private static func extractParameterizedRecurrence(from text: inout String) -> RecurrenceMatch?
+    {
         let intervalPattern = #"(?:^|\s)every!?\s+(\d+)\s+(day|week|month|year)s?(?=\s|$)"#
         if let match = findMatch(pattern: intervalPattern, in: text, caseInsensitive: true),
             let count = Int(substring(in: text, range: match.range(at: 1))),
             count > 0
         {
+            let rawPhrase = substring(in: text, range: match.range)
             let unit = substring(in: text, range: match.range(at: 2)).lowercased()
             replaceRange(match.range, in: &text)
             let freq = frequencyCode(for: unit)
-            return count == 1 ? "FREQ=\(freq)" : "FREQ=\(freq);INTERVAL=\(count)"
+            let rrule = count == 1 ? "FREQ=\(freq)" : "FREQ=\(freq);INTERVAL=\(count)"
+            return RecurrenceMatch(rule: rrule, basis: recurrenceBasis(for: rawPhrase))
         }
 
         let dayTokens =
-            "mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|"
-            + "monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+            "monday|mon|tuesday|tues|tue|wednesday|wed|"
+            + "thursday|thurs|thur|thu|friday|fri|saturday|sat|sunday|sun"
         let weekdayListPattern =
-            "(?:^|\\s)every!?\\s+((?:(?:\(dayTokens))(?:\\s*,\\s*|\\s+and\\s+|\\s+)?)+)(?=\\s|$)"
+            "(?:^|\\s)every!?\\s+((?:\(dayTokens))"
+            + "(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s+)(?:\(dayTokens)))*)(?=\\s|$)"
         if let match = findMatch(pattern: weekdayListPattern, in: text, caseInsensitive: true) {
+            let rawPhrase = substring(in: text, range: match.range)
             let list = substring(in: text, range: match.range(at: 1))
             let codes = parseWeekdayRRuleCodes(list)
             if !codes.isEmpty {
                 replaceRange(match.range, in: &text)
-                return "FREQ=WEEKLY;BYDAY=\(codes.joined(separator: ","))"
+                return RecurrenceMatch(
+                    rule: "FREQ=WEEKLY;BYDAY=\(codes.joined(separator: ","))",
+                    basis: recurrenceBasis(for: rawPhrase)
+                )
             }
         }
         return nil
-    }
-
-    private static func frequencyCode(for unit: String) -> String {
-        let table = ["day": "DAILY", "week": "WEEKLY", "month": "MONTHLY"]
-        return table[unit] ?? "YEARLY"
-    }
-
-    private static func parseWeekdayRRuleCodes(_ phrase: String) -> [String] {
-        let tokens = phrase.lowercased().components(
-            separatedBy: CharacterSet.alphanumerics.inverted
-        )
-        let mapping: [String: String] = [
-            "mon": "MO", "monday": "MO",
-            "tue": "TU", "tues": "TU", "tuesday": "TU",
-            "wed": "WE", "wednesday": "WE",
-            "thu": "TH", "thur": "TH", "thurs": "TH", "thursday": "TH",
-            "fri": "FR", "friday": "FR",
-            "sat": "SA", "saturday": "SA",
-            "sun": "SU", "sunday": "SU",
-        ]
-        var codes: [String] = []
-        for token in tokens where token != "and" && !token.isEmpty {
-            if let code = mapping[token], !codes.contains(code) {
-                codes.append(code)
-            }
-        }
-        return codes
     }
 }

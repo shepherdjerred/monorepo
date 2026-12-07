@@ -1,9 +1,13 @@
+import recurrenceVectors from "@shepherdjerred/facet-protocol/conformance/recurrence.vectors.json" with { type: "json" };
+import { computeNextOccurrence } from "@shepherdjerred/facet-protocol/recurrence";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { InMemoryFacetStore } from "../v1/stores/in-memory-store.ts";
-import { computeNextOccurrence } from "@shepherdjerred/facet-protocol/recurrence";
+import { Priority, RecurrenceBasis } from "../protocol/generated.ts";
+import { buildTaskCompletionUpdate } from "../v1/recurrence.ts";
 import { v1Routes } from "../v1/routes.ts";
+import { InMemoryFacetStore } from "../v1/stores/in-memory-store.ts";
+import { effectiveTaskCivilDueDate } from "../v1/task-query.ts";
 
 const RecurringTaskSchema = z.object({
   id: z.string(),
@@ -277,4 +281,124 @@ describe("RFC 5545 Recurrence Calculator & Completion Advancement", () => {
       expect(finalMonthly.due_date).toBe("2026-08-01");
     });
   });
+});
+
+type RecurrenceVector = (typeof recurrenceVectors.next_occurrence)[number];
+
+function optionalStringField(
+  obj: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const value = obj[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+function parseVectorInput(input: RecurrenceVector["input"]) {
+  const raw: Record<string, unknown> = input;
+  const basisRaw = optionalStringField(raw, "basis");
+  const basis: "Scheduled" | "Completion" | undefined =
+    basisRaw === "Scheduled"
+      ? "Scheduled"
+      : basisRaw === "Completion"
+        ? "Completion"
+        : undefined;
+  const completedRaw = optionalStringField(raw, "completed_at");
+  return {
+    rule: input.rule,
+    dueDate: optionalStringField(raw, "due_date"),
+    dueDatetime: optionalStringField(raw, "due_datetime"),
+    dueTimezone: optionalStringField(raw, "due_timezone"),
+    basis,
+    completedAt:
+      completedRaw === undefined ? undefined : new Date(completedRaw),
+  };
+}
+
+function assertCompletionAdvancement(
+  parsed: ReturnType<typeof parseVectorInput>,
+  expected: RecurrenceVector["expected"],
+): void {
+  if (parsed.completedAt === undefined) {
+    return;
+  }
+  const update = buildTaskCompletionUpdate(
+    {
+      id: "t-vec",
+      user_id: "u-vec",
+      project_id: "p-vec",
+      title: "Vector task",
+      description: "",
+      priority: Priority.P4,
+      child_order: 0,
+      is_recurring: true,
+      recurrence_rule: parsed.rule,
+      label_ids: [],
+      completed: false,
+      is_deleted: false,
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+      ...(parsed.dueDate === undefined ? {} : { due_date: parsed.dueDate }),
+      ...(parsed.dueDatetime === undefined
+        ? {}
+        : { due_datetime: parsed.dueDatetime }),
+      ...(parsed.dueTimezone === undefined
+        ? {}
+        : { due_timezone: parsed.dueTimezone }),
+      ...(parsed.basis === undefined
+        ? {}
+        : { recurrence_basis: RecurrenceBasis[parsed.basis] }),
+    },
+    parsed.completedAt,
+  );
+  if (expected.ended) {
+    expect(update.completed).toBe(true);
+    return;
+  }
+  expect(update.completed).toBe(false);
+  expect(update.recurrenceRule).toBe(expected.updated_rule);
+  const expectedDue = optionalStringField(expected, "expected_due_date");
+  if (expectedDue !== undefined) {
+    expect(update.dueDate?.toISOString().slice(0, 10)).toBe(expectedDue);
+  }
+}
+
+describe("Shared recurrence & effective_civil_day conformance vectors", () => {
+  test.each(recurrenceVectors.effective_civil_day)(
+    "effectiveTaskCivilDueDate: $id",
+    ({ input, expected }) => {
+      const dueDate = input.due_date ?? undefined;
+      const dueDatetime = input.due_datetime ?? undefined;
+      expect(
+        effectiveTaskCivilDueDate(
+          {
+            ...(dueDate === undefined ? {} : { due_date: dueDate }),
+            ...(dueDatetime === undefined ? {} : { due_datetime: dueDatetime }),
+          },
+          input.viewerTimeZone,
+        ),
+      ).toBe(expected);
+    },
+  );
+
+  test.each(recurrenceVectors.next_occurrence)(
+    "recurrence vector: $id",
+    ({ input, expected }) => {
+      const parsed = parseVectorInput(input);
+      const next = computeNextOccurrence(parsed);
+
+      if (expected.ended) {
+        expect(next).toEqual({ ended: true });
+      } else {
+        expect(expected.next_date).toBeTypeOf("string");
+        expect(expected.updated_rule).toBeTypeOf("string");
+        expect(next).toEqual({
+          ended: false,
+          nextDate: new Date(expected.next_date ?? ""),
+          updatedRule: expected.updated_rule ?? "",
+        });
+      }
+
+      assertCompletionAdvancement(parsed, expected);
+    },
+  );
 });

@@ -29,7 +29,6 @@ public sealed record FacetCacheSnapshot(
     IReadOnlyList<Project> Projects,
     IReadOnlyList<Section> Sections,
     IReadOnlyList<Label> Labels,
-    IReadOnlyList<Reminder> Reminders,
     IReadOnlyList<Filter> Filters,
     IReadOnlyList<QueuedCommand> Outbox,
     IReadOnlyList<ParkedCommandRecord> ParkedMutations
@@ -49,9 +48,6 @@ public sealed class MutableEntitySet
 
     /// <summary>Active labels keyed by ID.</summary>
     public Dictionary<string, Label> Labels { get; } = new(StringComparer.Ordinal);
-
-    /// <summary>Active reminders keyed by ID.</summary>
-    public Dictionary<string, Reminder> Reminders { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Active filters keyed by ID.</summary>
     public Dictionary<string, Filter> Filters { get; } = new(StringComparer.Ordinal);
@@ -77,10 +73,6 @@ public sealed class FacetSqliteCache : IDisposable
             id TEXT PRIMARY KEY NOT NULL,
             json TEXT NOT NULL
         );
-        CREATE TABLE IF NOT EXISTS reminders (
-            id TEXT PRIMARY KEY NOT NULL,
-            json TEXT NOT NULL
-        );
         CREATE TABLE IF NOT EXISTS filters (
             id TEXT PRIMARY KEY NOT NULL,
             json TEXT NOT NULL
@@ -103,6 +95,17 @@ public sealed class FacetSqliteCache : IDisposable
             failed_at TEXT NOT NULL,
             command_json TEXT NOT NULL
         );
+        DROP TABLE IF EXISTS reminders;
+        DELETE FROM outbox
+        WHERE command_json LIKE '%"type":"ReminderAdd"%'
+           OR command_json LIKE '%"type":"ReminderUpdate"%'
+           OR command_json LIKE '%"type":"ReminderDelete"%'
+           OR command_json LIKE '%"type":"reminder_%';
+        DELETE FROM parked_mutations
+        WHERE command_json LIKE '%"type":"ReminderAdd"%'
+           OR command_json LIKE '%"type":"ReminderUpdate"%'
+           OR command_json LIKE '%"type":"ReminderDelete"%'
+           OR command_json LIKE '%"type":"reminder_%';
         """;
 
     private readonly string _connectionString;
@@ -271,7 +274,6 @@ public sealed class FacetSqliteCache : IDisposable
             entities.Projects.Clear();
             entities.Sections.Clear();
             entities.Labels.Clear();
-            entities.Reminders.Clear();
             entities.Filters.Clear();
         }
 
@@ -289,12 +291,6 @@ public sealed class FacetSqliteCache : IDisposable
             item => item.IsDeleted
         );
         MergeEntityList(entities.Labels, response.Labels, item => item.Id, item => item.IsDeleted);
-        MergeEntityList(
-            entities.Reminders,
-            response.Reminders,
-            item => item.Id,
-            item => item.IsDeleted
-        );
         MergeEntityList(
             entities.Filters,
             response.Filters,
@@ -401,7 +397,6 @@ public sealed class FacetSqliteCache : IDisposable
                 "projects",
                 "sections",
                 "labels",
-                "reminders",
                 "filters",
                 "outbox",
                 "parked_mutations",
@@ -463,7 +458,9 @@ public sealed class FacetSqliteCache : IDisposable
                     CompletedAt: null,
                     IsDeleted: false,
                     CreatedAt: timestamp,
-                    UpdatedAt: timestamp
+                    UpdatedAt: timestamp,
+                    Deadline: NullIfEmpty(args.Deadline),
+                    RecurrenceBasis: args.RecurrenceBasis
                 );
                 break;
             }
@@ -494,39 +491,52 @@ public sealed class FacetSqliteCache : IDisposable
                         ? current.IsRecurring
                         : nextRule is not null,
                     LabelIds = args.LabelIds is null ? current.LabelIds : [.. args.LabelIds],
+                    Deadline = ResolveNullableUpdate(args.Deadline, current.Deadline),
+                    RecurrenceBasis = args.RecurrenceBasis ?? current.RecurrenceBasis,
                     UpdatedAt = timestamp,
                 };
                 break;
             }
 
             case SyncCommand.TaskDelete { Args: var args }:
-            {
                 entities.Tasks.Remove(args.Id);
-                string[] orphanedReminders = entities
-                    .Reminders.Values.Where(rem => rem.TaskId == args.Id)
-                    .Select(rem => rem.Id)
-                    .ToArray();
-                foreach (string reminderId in orphanedReminders)
-                    entities.Reminders.Remove(reminderId);
                 break;
-            }
 
             case SyncCommand.TaskComplete { Args: var args }:
             {
                 if (!entities.Tasks.TryGetValue(args.Id, out ProtocolTask? current))
                     break;
+                DateTimeOffset completedAt =
+                    args.CompletedAt is not null
+                    && DateTimeOffset.TryParse(
+                        args.CompletedAt,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind,
+                        out DateTimeOffset parsedCompleted
+                    )
+                        ? parsedCompleted
+                        : now;
                 if (current.IsRecurring && !string.IsNullOrWhiteSpace(current.RecurrenceRule))
                 {
                     NextOccurrenceResult next = RecurrenceCodec.ComputeNextOccurrence(
                         current.RecurrenceRule,
                         current.DueDate,
+                        current.DueDatetime,
+                        current.DueTimezone,
+                        current.RecurrenceBasis,
+                        completedAt,
                         today
                     );
                     if (!next.ShouldComplete && next.NextDate is not null)
                     {
+                        bool hasDueDatetime = !string.IsNullOrWhiteSpace(current.DueDatetime);
+                        bool hasDueDate = !string.IsNullOrWhiteSpace(current.DueDate);
                         entities.Tasks[args.Id] = current with
                         {
-                            DueDate = next.NextDate,
+                            DueDate = hasDueDatetime
+                                ? (hasDueDate ? next.NextDate : current.DueDate)
+                                : next.NextDate,
+                            DueDatetime = hasDueDatetime ? next.NextDatetime : current.DueDatetime,
                             RecurrenceRule = next.UpdatedRule,
                             Completed = false,
                             CompletedAt = null,
@@ -701,40 +711,6 @@ public sealed class FacetSqliteCache : IDisposable
                 break;
             }
 
-            case SyncCommand.ReminderAdd { Args: var args }:
-            {
-                entities.Reminders[createdId] = new Reminder(
-                    Id: createdId,
-                    TaskId: args.TaskId,
-                    ReminderType: args.ReminderType,
-                    MinuteOffset: args.MinuteOffset,
-                    DueDatetime: NullIfEmpty(args.DueDatetime),
-                    IsNotified: false,
-                    IsDeleted: false,
-                    UpdatedAt: timestamp
-                );
-                break;
-            }
-
-            case SyncCommand.ReminderUpdate { Args: var args }:
-            {
-                if (!entities.Reminders.TryGetValue(args.Id, out Reminder? current))
-                    break;
-                entities.Reminders[args.Id] = current with
-                {
-                    ReminderType = args.ReminderType ?? current.ReminderType,
-                    MinuteOffset = args.MinuteOffset ?? current.MinuteOffset,
-                    DueDatetime = ResolveNullableUpdate(args.DueDatetime, current.DueDatetime),
-                    IsNotified = args.IsNotified ?? current.IsNotified,
-                    UpdatedAt = timestamp,
-                };
-                break;
-            }
-
-            case SyncCommand.ReminderDelete { Args: var args }:
-                entities.Reminders.Remove(args.Id);
-                break;
-
             case SyncCommand.FilterAdd { Args: var args }:
             {
                 entities.Filters[createdId] = new Filter(
@@ -883,24 +859,6 @@ public sealed class FacetSqliteCache : IDisposable
                     Id = MapRequired(a.Id),
                 }
             ),
-            SyncCommand.ReminderAdd { Args: var a } => new SyncCommand.ReminderAdd(
-                a with
-                {
-                    TaskId = MapRequired(a.TaskId),
-                }
-            ),
-            SyncCommand.ReminderUpdate { Args: var a } => new SyncCommand.ReminderUpdate(
-                a with
-                {
-                    Id = MapRequired(a.Id),
-                }
-            ),
-            SyncCommand.ReminderDelete { Args: var a } => new SyncCommand.ReminderDelete(
-                a with
-                {
-                    Id = MapRequired(a.Id),
-                }
-            ),
             SyncCommand.FilterUpdate { Args: var a } => new SyncCommand.FilterUpdate(
                 a with
                 {
@@ -974,7 +932,6 @@ public sealed class FacetSqliteCache : IDisposable
             Projects: ReadTable<Project>(connection, tx, "projects"),
             Sections: ReadTable<Section>(connection, tx, "sections"),
             Labels: ReadTable<Label>(connection, tx, "labels"),
-            Reminders: ReadTable<Reminder>(connection, tx, "reminders"),
             Filters: ReadTable<Filter>(connection, tx, "filters"),
             Outbox: ReadOutbox(connection, tx),
             ParkedMutations: ReadParked(connection, tx)
@@ -995,8 +952,6 @@ public sealed class FacetSqliteCache : IDisposable
             set.Sections[item.Id] = item;
         foreach (Label item in ReadTable<Label>(connection, tx, "labels"))
             set.Labels[item.Id] = item;
-        foreach (Reminder item in ReadTable<Reminder>(connection, tx, "reminders"))
-            set.Reminders[item.Id] = item;
         foreach (Filter item in ReadTable<Filter>(connection, tx, "filters"))
             set.Filters[item.Id] = item;
         return set;
@@ -1033,7 +988,6 @@ public sealed class FacetSqliteCache : IDisposable
         ReplaceTable(connection, tx, "projects", entities.Projects);
         ReplaceTable(connection, tx, "sections", entities.Sections);
         ReplaceTable(connection, tx, "labels", entities.Labels);
-        ReplaceTable(connection, tx, "reminders", entities.Reminders);
         ReplaceTable(connection, tx, "filters", entities.Filters);
     }
 
@@ -1273,14 +1227,6 @@ public sealed class FacetSqliteCache : IDisposable
             entities.Labels[id] = label with { Id = id };
         }
 
-        Reminder[] reminders = entities.Reminders.Values.ToArray();
-        entities.Reminders.Clear();
-        foreach (Reminder reminder in reminders)
-        {
-            string id = MapReq(reminder.Id);
-            entities.Reminders[id] = reminder with { Id = id, TaskId = MapReq(reminder.TaskId) };
-        }
-
         Filter[] filters = entities.Filters.Values.ToArray();
         entities.Filters.Clear();
         foreach (Filter filter in filters)
@@ -1296,7 +1242,6 @@ public sealed class FacetSqliteCache : IDisposable
         entities.Projects.Remove(tempId);
         entities.Sections.Remove(tempId);
         entities.Labels.Remove(tempId);
-        entities.Reminders.Remove(tempId);
         entities.Filters.Remove(tempId);
     }
 

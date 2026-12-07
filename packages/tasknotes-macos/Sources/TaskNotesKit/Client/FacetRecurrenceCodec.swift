@@ -125,12 +125,13 @@ public struct FacetRecurrenceDraft: Codable, Sendable, Equatable, Hashable {
         switch end {
         case .never:
             break
-        case .until(let civilDate):
-            let compact = civilDate.replacingOccurrences(of: "-", with: "")
+        case .until(let rawUntil):
+            let compact = rawUntil.replacingOccurrences(of: "-", with: "")
+                .replacingOccurrences(of: ":", with: "")
             if compact.count == 8 {
                 parts.append("UNTIL=\(compact)T235959Z")
             } else {
-                parts.append("UNTIL=\(civilDate)")
+                parts.append("UNTIL=\(compact)")
             }
         case .count(let occurrences):
             parts.append("COUNT=\(max(1, occurrences))")
@@ -157,21 +158,28 @@ public enum FacetRecurrenceCodec {
 
     public static func parse(_ rawRule: String) -> FacetRecurrenceDraft? {
         var state = ParseState()
-        let segments = rawRule.components(separatedBy: CharacterSet(charactersIn: ";\r\n"))
-        for rawSegment in segments {
-            let trimmed = rawSegment.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty else { continue }
-            let stripped = stripPrefix(trimmed, prefix: "RRULE:")
-            if stripped.uppercased().hasPrefix("DTSTART:") {
-                let value = String(stripped.dropFirst(8))
-                state.dtstart = parseCompactDate(value, endOfDay: false)
+        let lines = rawRule.components(separatedBy: CharacterSet.newlines)
+        for rawLine in lines {
+            let trimmedLine = rawLine.trimmingCharacters(in: .whitespaces)
+            guard !trimmedLine.isEmpty else { continue }
+            if trimmedLine.uppercased().hasPrefix("DTSTART"),
+                let colonIndex = trimmedLine.firstIndex(of: ":")
+            {
+                let afterColon = String(trimmedLine[trimmedLine.index(after: colonIndex)...])
+                let parts = afterColon.split(separator: ";", maxSplits: 1)
+                if let datePart = parts.first {
+                    state.dtstart = parseCompactDate(
+                        String(datePart).trimmingCharacters(in: .whitespaces),
+                        endOfDay: false
+                    )
+                }
+                if parts.count > 1 {
+                    parseRRuleSegments(String(parts[1]), state: &state)
+                }
                 continue
             }
-            guard let eqIndex = stripped.firstIndex(of: "=") else { continue }
-            let key = stripped[..<eqIndex].trimmingCharacters(in: .whitespaces).uppercased()
-            let val = stripped[stripped.index(after: eqIndex)...]
-                .trimmingCharacters(in: .whitespaces)
-            applyToken(key: key, value: val, state: &state)
+            let strippedLine = stripPrefix(trimmedLine, prefix: "RRULE:")
+            parseRRuleSegments(strippedLine, state: &state)
         }
 
         guard let resolvedFrequency = state.frequency else { return nil }
@@ -183,6 +191,19 @@ public enum FacetRecurrenceCodec {
             end: state.end,
             dtstart: state.dtstart
         )
+    }
+
+    private static func parseRRuleSegments(_ segmentText: String, state: inout ParseState) {
+        for rawSegment in segmentText.split(separator: ";") {
+            let trimmed = rawSegment.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { continue }
+            let stripped = stripPrefix(trimmed, prefix: "RRULE:")
+            guard let eqIndex = stripped.firstIndex(of: "=") else { continue }
+            let key = stripped[..<eqIndex].trimmingCharacters(in: .whitespaces).uppercased()
+            let val = stripped[stripped.index(after: eqIndex)...]
+                .trimmingCharacters(in: .whitespaces)
+            applyToken(key: key, value: val, state: &state)
+        }
     }
 
     public static func summary(for rawRule: String) -> String {
@@ -255,7 +276,11 @@ public enum FacetRecurrenceCodec {
                 return day
             }
         } else if key == "UNTIL", let parsedUntil = parseCompactDate(value, endOfDay: true) {
-            state.end = .until(ViewerCalendar.civilDateString(for: parsedUntil, timeZone: .gmt))
+            if value.uppercased().contains("T") {
+                state.end = .until(ISO8601DateFormatter().string(from: parsedUntil))
+            } else {
+                state.end = .until(ViewerCalendar.civilDateString(for: parsedUntil, timeZone: .gmt))
+            }
         } else if key == "COUNT", let parsedCount = Int(value) {
             state.end = .count(parsedCount)
         }
@@ -281,5 +306,66 @@ public enum FacetRecurrenceCodec {
             return String(text.dropFirst(prefix.count))
         }
         return text
+    }
+
+    internal static func parseCompactDate(_ raw: String, endOfDay: Bool) -> Date? {
+        let digitsOnly = raw.uppercased().replacingOccurrences(of: "Z", with: "")
+        let calendar = utcCalendar()
+        if let tIndex = digitsOnly.firstIndex(of: "T") {
+            let datePart = String(digitsOnly[..<tIndex])
+            let timePart = String(digitsOnly[digitsOnly.index(after: tIndex)...])
+            if let built = parseCompactDateTimeParts(
+                datePart: datePart,
+                timePart: timePart,
+                calendar: calendar
+            ) {
+                return built
+            }
+        }
+        let cleanDate = raw.replacingOccurrences(of: "-", with: "")
+        if cleanDate.count == 8,
+            let year = Int(cleanDate.prefix(4)),
+            let month = Int(cleanDate.dropFirst(4).prefix(2)),
+            let day = Int(cleanDate.suffix(2))
+        {
+            return calendar.date(
+                from: DateComponents(
+                    timeZone: .gmt,
+                    year: year,
+                    month: month,
+                    day: day,
+                    hour: endOfDay ? 23 : 0,
+                    minute: endOfDay ? 59 : 0,
+                    second: endOfDay ? 59 : 0
+                )
+            )
+        }
+        return ViewerCalendar.parseISO8601(raw)
+    }
+
+    private static func parseCompactDateTimeParts(
+        datePart: String,
+        timePart: String,
+        calendar: Calendar
+    ) -> Date? {
+        guard datePart.count == 8, timePart.count == 6,
+            let year = Int(datePart.prefix(4)),
+            let month = Int(datePart.dropFirst(4).prefix(2)),
+            let day = Int(datePart.suffix(2)),
+            let hour = Int(timePart.prefix(2)),
+            let minute = Int(timePart.dropFirst(2).prefix(2)),
+            let second = Int(timePart.suffix(2))
+        else { return nil }
+        return calendar.date(
+            from: DateComponents(
+                timeZone: .gmt,
+                year: year,
+                month: month,
+                day: day,
+                hour: hour,
+                minute: minute,
+                second: second
+            )
+        )
     }
 }

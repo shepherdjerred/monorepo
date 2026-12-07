@@ -4,8 +4,6 @@ import type {
   LabelAddArgsSchema,
   ProjectAddArgsSchema,
   ProjectUpdateArgsSchema,
-  ReminderAddArgsSchema,
-  ReminderUpdateArgsSchema,
   SectionAddArgsSchema,
   TaskAddArgsSchema,
   TaskCompleteArgsSchema,
@@ -249,43 +247,6 @@ async function handleLabelAdd(
   };
 }
 
-async function handleReminderAdd(
-  tx: FacetStore,
-  userId: string,
-  args: z.infer<typeof ReminderAddArgsSchema>,
-  ctx: CommandContext,
-): Promise<CommandOutcome> {
-  const created = await tx.createReminder({
-    id: args.id,
-    userId,
-    taskId: resolveRequiredId(args.task_id, ctx.tempIdMapping),
-    reminderType: args.reminder_type,
-    minuteOffset: args.minute_offset,
-    dueDatetime: parseOptionalDateForCreate(args.due_datetime),
-  });
-  return {
-    createdId: created.id,
-    tempId: ctx.queuedTempId ?? args.temp_id,
-  };
-}
-
-async function handleReminderUpdate(
-  tx: FacetStore,
-  userId: string,
-  args: z.infer<typeof ReminderUpdateArgsSchema>,
-  tempIdMapping: Record<string, string>,
-): Promise<CommandOutcome> {
-  const resolvedId = resolveRequiredId(args.id, tempIdMapping);
-  const updated = await tx.updateReminder(resolvedId, userId, {
-    reminderType: args.reminder_type,
-    minuteOffset: args.minute_offset,
-    dueDatetime: parseNullableDateForUpdate(args.due_datetime),
-    isNotified: args.is_notified,
-  });
-  assertMutated(updated !== null, "Reminder", resolvedId);
-  return {};
-}
-
 async function handleFilterAdd(
   tx: FacetStore,
   userId: string,
@@ -429,21 +390,6 @@ export const commandHandlers: Record<ValidatedSyncCommand["type"], HandlerFn> =
       if (cmd.type === "LabelDelete") {
         const id = resolveRequiredId(cmd.args.id, ctx.tempIdMapping);
         assertMutated(await tx.deleteLabel(id, userId), "Label", id);
-      }
-      return {};
-    },
-    ReminderAdd: async (tx, userId, cmd, ctx) =>
-      cmd.type === "ReminderAdd"
-        ? await handleReminderAdd(tx, userId, cmd.args, ctx)
-        : {},
-    ReminderUpdate: async (tx, userId, cmd, ctx) =>
-      cmd.type === "ReminderUpdate"
-        ? await handleReminderUpdate(tx, userId, cmd.args, ctx.tempIdMapping)
-        : {},
-    ReminderDelete: async (tx, userId, cmd, ctx) => {
-      if (cmd.type === "ReminderDelete") {
-        const id = resolveRequiredId(cmd.args.id, ctx.tempIdMapping);
-        assertMutated(await tx.deleteReminder(id, userId), "Reminder", id);
       }
       return {};
     },

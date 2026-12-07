@@ -4,7 +4,6 @@ import type {
   Label,
   Priority,
   Project,
-  Reminder,
   RecurrenceBasis,
   Section,
   Task,
@@ -72,6 +71,7 @@ export type UpdateTaskInput = TaskScheduleOptions & {
   sectionId?: string | null | undefined;
   parentId?: string | null | undefined;
   isDeleted?: boolean | undefined;
+  skipHierarchyCheck?: boolean | undefined;
 };
 
 export type CreateProjectInput = {
@@ -128,24 +128,6 @@ export type UpdateLabelInput = {
   isDeleted?: boolean | undefined;
 };
 
-export type CreateReminderInput = {
-  id?: string | undefined;
-  userId: string;
-  taskId: string;
-  reminderType: string;
-  minuteOffset?: number | null | undefined;
-  dueDatetime?: Date | null | undefined;
-  isNotified?: boolean | undefined;
-};
-
-export type UpdateReminderInput = {
-  reminderType?: string | undefined;
-  minuteOffset?: number | null | undefined;
-  dueDatetime?: Date | null | undefined;
-  isNotified?: boolean | undefined;
-  isDeleted?: boolean | undefined;
-};
-
 export type CreateFilterInput = {
   id?: string | undefined;
   userId: string;
@@ -183,10 +165,6 @@ export type ListSectionsFilter = BaseListFilter & {
 };
 
 export type ListLabelsFilter = BaseListFilter;
-
-export type ListRemindersFilter = BaseListFilter & {
-  taskId?: string | undefined;
-};
 
 export type ListFiltersFilter = BaseListFilter;
 
@@ -284,19 +262,6 @@ export type FacetStore = {
   readonly deleteLabel: (id: string, userId: string) => Promise<boolean>;
   readonly getLabel: (id: string, userId?: string) => Promise<Label | null>;
   readonly listLabels: (filter: ListLabelsFilter) => Promise<Label[]>;
-
-  readonly createReminder: (data: CreateReminderInput) => Promise<Reminder>;
-  readonly updateReminder: (
-    id: string,
-    userId: string,
-    data: UpdateReminderInput,
-  ) => Promise<Reminder | null>;
-  readonly deleteReminder: (id: string, userId: string) => Promise<boolean>;
-  readonly getReminder: (
-    id: string,
-    userId?: string,
-  ) => Promise<Reminder | null>;
-  readonly listReminders: (filter: ListRemindersFilter) => Promise<Reminder[]>;
 
   readonly createFilter: (data: CreateFilterInput) => Promise<Filter>;
   readonly updateFilter: (

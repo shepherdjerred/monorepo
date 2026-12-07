@@ -43,7 +43,6 @@ internal sealed class RecordingHttpHandler : HttpMessageHandler
                             Projects: [],
                             Sections: [],
                             Labels: [],
-                            Reminders: [],
                             Filters: []
                         ),
                         FacetProtocolJson.Options
@@ -201,7 +200,6 @@ internal static class ProtocolTestFactory
         IReadOnlyList<Project>? projects = null,
         IReadOnlyList<Section>? sections = null,
         IReadOnlyList<Label>? labels = null,
-        IReadOnlyList<Reminder>? reminders = null,
         IReadOnlyList<Filter>? filters = null
     ) =>
         new(
@@ -213,7 +211,6 @@ internal static class ProtocolTestFactory
             Projects: projects ?? [],
             Sections: sections ?? [],
             Labels: labels ?? [],
-            Reminders: reminders ?? [],
             Filters: filters ?? []
         );
 }

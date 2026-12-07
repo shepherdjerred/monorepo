@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using TaskNotes.Protocol;
 using ProtocolTask = TaskNotes.Protocol.Task;
@@ -343,50 +342,63 @@ public sealed partial class FacetSyncStore
     )
     {
         DateOnly today = CurrentLocalDate();
+        TimeZoneInfo viewerZone = _time.LocalTimeZone;
         HashSet<string> pendingIds = CollectPendingTaskIds(snapshot.Outbox);
+        HashSet<string> inactiveProjects = FacetWorkspaceViews.InactiveProjectIds(
+            snapshot.Projects
+        );
 
-        Dictionary<string, Project> projectsById = snapshot
-            .Projects.Where(p => !p.IsDeleted && !p.IsArchived)
+        Dictionary<string, Project> activeProjectsById = snapshot
+            .Projects.Where(p => !inactiveProjects.Contains(p.Id))
             .ToDictionary(p => p.Id, StringComparer.Ordinal);
-        string? inboxProjectId = snapshot
-            .Projects.FirstOrDefault(p => !p.IsDeleted && p.IsInbox)
-            ?.Id;
+        string? inboxProjectId = activeProjectsById.Values.FirstOrDefault(p => p.IsInbox)?.Id;
         Dictionary<string, Label> labelsById = snapshot
             .Labels.Where(l => !l.IsDeleted)
             .ToDictionary(l => l.Id, StringComparer.Ordinal);
-        ILookup<string, Reminder> remindersByTask = snapshot
-            .Reminders.Where(r => !r.IsDeleted)
-            .ToLookup(r => r.TaskId, StringComparer.Ordinal);
 
-        List<TaskItem> allTasks = snapshot
-            .Tasks.Where(t => !t.IsDeleted)
-            .OrderBy(t => t.ChildOrder)
-            .ThenBy(t => t.CreatedAt, StringComparer.Ordinal)
+        List<ProtocolTask> sortedProtocolTasks = snapshot.Tasks.Where(t => !t.IsDeleted).ToList();
+        sortedProtocolTasks.Sort(FacetWorkspaceViews.CompareTasks);
+
+        List<TaskItem> allTasks = sortedProtocolTasks
             .Select(task =>
                 MapTaskItem(
                     task,
-                    projectsById,
+                    activeProjectsById,
                     inboxProjectId,
                     labelsById,
-                    remindersByTask[task.Id],
                     pendingIds.Contains(task.Id),
                     _query,
-                    today
+                    today,
+                    viewerZone
                 )
             )
             .ToList();
+        Dictionary<string, TaskItem> itemsById = allTasks.ToDictionary(
+            t => t.Id,
+            StringComparer.Ordinal
+        );
 
-        List<TodayTask> todayTasks = allTasks
-            .Where(task => !task.IsCompleted && IsAdmittedToToday(task, today))
-            .Select(task => new TodayTask(
-                task.Id,
-                task.Title,
-                task.Due,
-                task.Scheduled,
-                task.IsCompleted,
-                task.IsRecurring,
-                task.IsPending
-            ))
+        IReadOnlyList<FacetViewGroup> todayGroups = FacetWorkspaceViews.ProjectToday(
+            snapshot.Tasks,
+            snapshot.Projects,
+            today,
+            viewerZone
+        );
+        List<TodayTask> todayTasks = todayGroups
+            .SelectMany(group => group.Tasks)
+            .Select(task =>
+            {
+                TaskItem item = itemsById[task.Id];
+                return new TodayTask(
+                    item.Id,
+                    item.Title,
+                    item.Due,
+                    item.Scheduled,
+                    item.IsCompleted,
+                    item.IsRecurring,
+                    item.IsPending
+                );
+            })
             .ToList();
 
         IReadOnlyList<SavedViewDefinition> savedViews = snapshot
@@ -396,16 +408,17 @@ public sealed partial class FacetSyncStore
             .Select((filter, index) => MapSavedView(filter, index))
             .ToArray();
 
-        TaskListQuery effectiveQuery = ResolveEffectiveQuery(_query, savedViews);
-        IReadOnlyList<TaskItem> visibleTasks = FilterAndSortTasks(
-            allTasks,
-            effectiveQuery,
-            inboxProjectId,
-            today
+        IReadOnlyList<TaskItem> visibleTasks = BuildVisibleTasks(
+            snapshot,
+            itemsById,
+            inactiveProjects,
+            _query,
+            today,
+            viewerZone
         );
 
-        string[] projectNames = snapshot
-            .Projects.Where(p => !p.IsDeleted && !p.IsArchived && !p.IsInbox)
+        string[] projectNames = activeProjectsById
+            .Values.Where(p => !p.IsInbox)
             .OrderBy(p => p.ChildOrder)
             .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .Select(p => p.Name)
@@ -421,15 +434,10 @@ public sealed partial class FacetSyncStore
             .ToArray();
 
         IReadOnlyList<FacetBoardColumnSnapshot> boardColumns = BuildBoardColumns(
-            allTasks,
-            snapshot.Projects,
-            snapshot.Sections,
-            effectiveQuery
-        );
-
-        IReadOnlyList<FacetScheduledReminder> scheduledReminders = BuildScheduledReminders(
-            snapshot.Tasks,
-            snapshot.Reminders
+            snapshot,
+            itemsById,
+            inactiveProjects,
+            _query
         );
 
         return new TaskNotesState(
@@ -452,7 +460,6 @@ public sealed partial class FacetSyncStore
             StatusChoices = DefaultStatusChoices,
             PriorityChoices = DefaultPriorityChoices,
             BoardColumns = boardColumns,
-            ScheduledReminders = scheduledReminders,
             SavedViews = savedViews,
             CanUndoCompletion = _undoStack.Count > 0,
             CompletionUndoDepth = _undoStack.Count,
@@ -461,13 +468,13 @@ public sealed partial class FacetSyncStore
 
     private static TaskItem MapTaskItem(
         ProtocolTask task,
-        Dictionary<string, Project> projectsById,
+        Dictionary<string, Project> activeProjectsById,
         string? inboxProjectId,
         Dictionary<string, Label> labelsById,
-        IEnumerable<Reminder> reminders,
         bool isPending,
         TaskListQuery query,
-        DateOnly today
+        DateOnly today,
+        TimeZoneInfo viewerZone
     )
     {
         string priorityWire = QuickCaptureParser.ToPriorityWire(task.Priority);
@@ -481,7 +488,7 @@ public sealed partial class FacetSyncStore
         if (
             !string.IsNullOrEmpty(task.ProjectId)
             && task.ProjectId != inboxProjectId
-            && projectsById.TryGetValue(task.ProjectId, out Project? project)
+            && activeProjectsById.TryGetValue(task.ProjectId, out Project? project)
             && !project.IsInbox
         )
         {
@@ -495,7 +502,7 @@ public sealed partial class FacetSyncStore
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        string? effectiveDue = task.DueDate ?? ExtractDatePrefix(task.DueDatetime);
+        string? effectiveDue = CivilDay.EffectiveCivilDay(task, viewerZone);
         string groupLabel = ComputeGroupLabel(
             query.Group,
             statusWire,
@@ -505,32 +512,12 @@ public sealed partial class FacetSyncStore
             today
         );
 
-        object[] reminderDocs = reminders
-            .Select(rem =>
-                string.Equals(rem.ReminderType, "absolute", StringComparison.OrdinalIgnoreCase)
-                    ? (object)
-                        new
-                        {
-                            id = rem.Id,
-                            type = "absolute",
-                            absoluteTime = rem.DueDatetime ?? string.Empty,
-                        }
-                    : new
-                    {
-                        id = rem.Id,
-                        type = "relative",
-                        relatedTo = "due",
-                        offset = FormatMinuteOffsetIso(rem.MinuteOffset ?? -15),
-                    }
-            )
-            .ToArray();
-
         JsonElement properties = JsonSerializer.SerializeToElement(
             new
             {
                 dateCreated = task.CreatedAt,
                 completedDate = ExtractDatePrefix(task.CompletedAt),
-                reminders = reminderDocs,
+                deadline = task.Deadline,
             }
         );
 
@@ -573,17 +560,17 @@ public sealed partial class FacetSyncStore
     }
 
     private static IReadOnlyList<FacetBoardColumnSnapshot> BuildBoardColumns(
-        IReadOnlyList<TaskItem> allTasks,
-        IReadOnlyList<Project> projects,
-        IReadOnlyList<Section> sections,
+        FacetCacheSnapshot snapshot,
+        Dictionary<string, TaskItem> itemsById,
+        HashSet<string> inactiveProjects,
         TaskListQuery query
     )
     {
         Project? scopedProject = null;
         if (query.Kind == TaskListKind.Project && !string.IsNullOrWhiteSpace(query.Scope))
         {
-            scopedProject = projects.FirstOrDefault(p =>
-                !p.IsDeleted
+            scopedProject = snapshot.Projects.FirstOrDefault(p =>
+                !inactiveProjects.Contains(p.Id)
                 && (
                     string.Equals(p.Name, query.Scope, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(p.Id, query.Scope, StringComparison.Ordinal)
@@ -593,38 +580,34 @@ public sealed partial class FacetSyncStore
 
         if (scopedProject is not null)
         {
-            TaskItem[] projectTasks = allTasks
-                .Where(t => !t.IsCompleted && t.ProjectId == scopedProject.Id)
-                .OrderBy(t => t.ChildOrder)
-                .ToArray();
-            Section[] projectSections = sections
-                .Where(s => !s.IsDeleted && !s.IsArchived && s.ProjectId == scopedProject.Id)
-                .OrderBy(s => s.SectionOrder)
-                .ToArray();
-            HashSet<string> sectionIds = projectSections
-                .Select(s => s.Id)
-                .ToHashSet(StringComparer.Ordinal);
-
-            List<FacetBoardColumnSnapshot> columns =
-            [
-                new(
-                    NoSectionColumnValue,
-                    "No section",
-                    projectTasks
-                        .Where(t =>
-                            string.IsNullOrEmpty(t.SectionId) || !sectionIds.Contains(t.SectionId)
-                        )
-                        .ToArray(),
-                    IsSectionColumn: true
-                ),
-            ];
-            foreach (Section section in projectSections)
+            IReadOnlyList<FacetViewGroup> groups = FacetWorkspaceViews.ProjectProject(
+                snapshot.Tasks,
+                snapshot.Projects,
+                snapshot.Sections,
+                scopedProject.Id,
+                grouping: "section",
+                sort: "manual"
+            );
+            List<FacetBoardColumnSnapshot> columns = [];
+            bool hasNoSection = groups.Any(g => g.SectionId is null);
+            if (!hasNoSection)
             {
                 columns.Add(
                     new FacetBoardColumnSnapshot(
-                        section.Id,
-                        section.Name,
-                        projectTasks.Where(t => t.SectionId == section.Id).ToArray(),
+                        NoSectionColumnValue,
+                        "No section",
+                        [],
+                        IsSectionColumn: true
+                    )
+                );
+            }
+            foreach (FacetViewGroup group in groups)
+            {
+                columns.Add(
+                    new FacetBoardColumnSnapshot(
+                        group.SectionId ?? NoSectionColumnValue,
+                        group.Title,
+                        group.Tasks.Select(t => itemsById[t.Id]).ToArray(),
                         IsSectionColumn: true
                     )
                 );
@@ -632,159 +615,205 @@ public sealed partial class FacetSyncStore
             return columns;
         }
 
+        IReadOnlyList<FacetViewGroup> priorityGroups =
+            FacetWorkspaceViews.ProjectGlobalPriorityBoard(snapshot.Tasks, snapshot.Projects);
         return DefaultPriorityChoices
-            .Select(choice => new FacetBoardColumnSnapshot(
-                choice.Value,
-                choice.Label,
-                allTasks
-                    .Where(t => !t.IsCompleted && t.Priority == choice.Value)
-                    .OrderBy(t => t.ChildOrder)
-                    .ToArray(),
-                IsSectionColumn: false
-            ))
+            .Select(
+                (choice, idx) =>
+                    new FacetBoardColumnSnapshot(
+                        choice.Value,
+                        choice.Label,
+                        priorityGroups[idx].Tasks.Select(t => itemsById[t.Id]).ToArray(),
+                        IsSectionColumn: false
+                    )
+            )
             .ToArray();
     }
 
-    private static FacetScheduledReminder[] BuildScheduledReminders(
-        IReadOnlyList<ProtocolTask> tasks,
-        IReadOnlyList<Reminder> reminders
+    private static TaskItem[] BuildVisibleTasks(
+        FacetCacheSnapshot snapshot,
+        Dictionary<string, TaskItem> itemsById,
+        HashSet<string> inactiveProjects,
+        TaskListQuery query,
+        DateOnly today,
+        TimeZoneInfo viewerZone
     )
     {
-        Dictionary<string, ProtocolTask> activeTasks = tasks
-            .Where(t => !t.IsDeleted && !t.Completed)
-            .ToDictionary(t => t.Id, StringComparer.Ordinal);
-        List<FacetScheduledReminder> scheduled = [];
+        TaskListQuery effectiveQuery = query;
+        IEnumerable<ProtocolTask> baseTasks;
 
-        foreach (Reminder reminder in reminders)
+        if (query.Kind == TaskListKind.SavedView && !string.IsNullOrWhiteSpace(query.Scope))
         {
-            if (reminder.IsDeleted || reminder.IsNotified)
-                continue;
-            if (!activeTasks.TryGetValue(reminder.TaskId, out ProtocolTask? task))
-                continue;
-
-            DateTimeOffset? fireAt = null;
-            if (
-                string.Equals(reminder.ReminderType, "absolute", StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(reminder.DueDatetime)
-                && DateTimeOffset.TryParse(
-                    reminder.DueDatetime,
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind,
-                    out DateTimeOffset absTime
-                )
-            )
+            Filter? filter = snapshot.Filters.FirstOrDefault(f =>
+                !f.IsDeleted && f.Id == query.Scope
+            );
+            if (filter is null)
             {
-                fireAt = absTime;
-            }
-            else if (
-                string.Equals(reminder.ReminderType, "relative", StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                DateTimeOffset? anchor = null;
-                if (
-                    !string.IsNullOrWhiteSpace(task.DueDatetime)
-                    && DateTimeOffset.TryParse(
-                        task.DueDatetime,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.RoundtripKind,
-                        out DateTimeOffset dueDt
-                    )
-                )
-                {
-                    anchor = dueDt;
-                }
-                else if (RecurrenceCodec.TryParseCivilDate(task.DueDate, out DateOnly dueCivil))
-                {
-                    anchor = new DateTimeOffset(
-                        dueCivil.ToDateTime(new TimeOnly(9, 0)),
-                        TimeZoneInfo.Local.GetUtcOffset(dueCivil.ToDateTime(new TimeOnly(9, 0)))
-                    );
-                }
-
-                if (anchor is DateTimeOffset resolvedAnchor)
-                    fireAt = resolvedAnchor.AddMinutes(reminder.MinuteOffset ?? -15);
-            }
-
-            if (fireAt is DateTimeOffset whenToFire)
-            {
-                scheduled.Add(
-                    new FacetScheduledReminder(
-                        NotificationId: $"facet-rem-{reminder.Id}",
-                        TaskId: task.Id,
-                        Title: task.Title,
-                        ReminderId: reminder.Id,
-                        FireAt: whenToFire,
-                        Description: string.IsNullOrWhiteSpace(task.Description)
-                            ? null
-                            : task.Description
-                    )
+                baseTasks = FacetWorkspaceViews.TopLevelOpenTasks(
+                    snapshot.Tasks,
+                    snapshot.Projects
                 );
             }
+            else if (TryParseLegacyFilterQuery(filter.Query, out SavedFilterPayload? legacy))
+            {
+                effectiveQuery = legacy.Query with
+                {
+                    Search = string.IsNullOrWhiteSpace(query.Search)
+                        ? legacy.Query.Search
+                        : query.Search,
+                    Group = query.Group != TaskGroupChoice.None ? query.Group : legacy.Query.Group,
+                };
+                baseTasks = SelectDestinationTasks(
+                    snapshot,
+                    inactiveProjects,
+                    effectiveQuery,
+                    today,
+                    viewerZone
+                );
+            }
+            else
+            {
+                try
+                {
+                    FacetFilterContext evalContext = new(
+                        snapshot.Tasks,
+                        snapshot.Projects,
+                        snapshot.Sections,
+                        snapshot.Labels,
+                        today,
+                        viewerZone
+                    );
+                    baseTasks = FacetFilterEvaluator.Parse(filter.Query).Evaluate(evalContext);
+                }
+                catch (FacetFilterParseException)
+                {
+                    baseTasks = [];
+                }
+            }
+        }
+        else
+        {
+            baseTasks = SelectDestinationTasks(
+                snapshot,
+                inactiveProjects,
+                effectiveQuery,
+                today,
+                viewerZone
+            );
         }
 
-        return scheduled.OrderBy(r => r.FireAt).ToArray();
+        IEnumerable<TaskItem> filtered = baseTasks.Select(t => itemsById[t.Id]);
+        return ApplyQueryRefinements(filtered, effectiveQuery, today);
     }
 
-    private static TaskItem[] FilterAndSortTasks(
-        List<TaskItem> allTasks,
+    private static IEnumerable<ProtocolTask> SelectDestinationTasks(
+        FacetCacheSnapshot snapshot,
+        HashSet<string> inactiveProjects,
         TaskListQuery query,
-        string? inboxProjectId,
+        DateOnly today,
+        TimeZoneInfo viewerZone
+    )
+    {
+        switch (query.Kind)
+        {
+            case TaskListKind.Inbox:
+                return FacetWorkspaceViews.ProjectInbox(snapshot.Tasks, snapshot.Projects)[0].Tasks;
+
+            case TaskListKind.Today:
+                return FacetWorkspaceViews
+                    .ProjectToday(snapshot.Tasks, snapshot.Projects, today, viewerZone)
+                    .SelectMany(g => g.Tasks);
+
+            case TaskListKind.Upcoming:
+                return FacetWorkspaceViews
+                    .ProjectUpcoming(
+                        snapshot.Tasks,
+                        snapshot.Projects,
+                        today,
+                        viewerZone,
+                        offset: 0
+                    )
+                    .SelectMany(g => g.Tasks);
+
+            case TaskListKind.Completed:
+                return FacetWorkspaceViews.ProjectCompleted(snapshot.Tasks)[0].Tasks;
+
+            case TaskListKind.Project:
+            {
+                if (string.IsNullOrWhiteSpace(query.Scope))
+                    return [];
+                Project? project = snapshot.Projects.FirstOrDefault(p =>
+                    !inactiveProjects.Contains(p.Id)
+                    && (
+                        string.Equals(p.Id, query.Scope, StringComparison.Ordinal)
+                        || string.Equals(p.Name, query.Scope, StringComparison.OrdinalIgnoreCase)
+                    )
+                );
+                if (project is null)
+                    return [];
+                List<ProtocolTask> projectTasks = FacetWorkspaceViews
+                    .TopLevelOpenTasks(snapshot.Tasks, snapshot.Projects)
+                    .Where(t => t.ProjectId == project.Id)
+                    .ToList();
+                projectTasks.Sort(FacetWorkspaceViews.CompareTasks);
+                return projectTasks;
+            }
+
+            case TaskListKind.Tag:
+            case TaskListKind.Context:
+            {
+                if (string.IsNullOrWhiteSpace(query.Scope))
+                    return [];
+                Label? label = snapshot.Labels.FirstOrDefault(l =>
+                    !l.IsDeleted
+                    && (
+                        string.Equals(l.Id, query.Scope, StringComparison.Ordinal)
+                        || string.Equals(l.Name, query.Scope, StringComparison.OrdinalIgnoreCase)
+                    )
+                );
+                if (label is null)
+                    return [];
+                return FacetWorkspaceViews
+                    .ProjectLabel(snapshot.Tasks, snapshot.Projects, snapshot.Labels, label.Id)[0]
+                    .Tasks;
+            }
+
+            case TaskListKind.Board:
+            {
+                List<ProtocolTask> open = FacetWorkspaceViews.TopLevelOpenTasks(
+                    snapshot.Tasks,
+                    snapshot.Projects
+                );
+                open.Sort(FacetWorkspaceViews.CompareTasks);
+                return open;
+            }
+
+            default:
+            {
+                bool includeCompleted = query.Statuses.Contains(
+                    "done",
+                    StringComparer.OrdinalIgnoreCase
+                );
+                List<ProtocolTask> browse = snapshot
+                    .Tasks.Where(t =>
+                        !t.IsDeleted
+                        && string.IsNullOrEmpty(t.ParentId)
+                        && !inactiveProjects.Contains(t.ProjectId)
+                        && (!t.Completed || includeCompleted)
+                    )
+                    .ToList();
+                browse.Sort(FacetWorkspaceViews.CompareTasks);
+                return browse;
+            }
+        }
+    }
+
+    private static TaskItem[] ApplyQueryRefinements(
+        IEnumerable<TaskItem> filtered,
+        TaskListQuery query,
         DateOnly today
     )
     {
-        IEnumerable<TaskItem> filtered = query.Kind switch
-        {
-            TaskListKind.Inbox => allTasks.Where(t =>
-                !t.IsCompleted
-                && (
-                    t.Projects.Count == 0
-                    || string.IsNullOrEmpty(t.ProjectId)
-                    || t.ProjectId == inboxProjectId
-                )
-            ),
-            TaskListKind.Today => allTasks.Where(t =>
-                !t.IsCompleted && IsAdmittedToToday(t, today)
-            ),
-            TaskListKind.Upcoming => allTasks.Where(t =>
-                !t.IsCompleted
-                && RecurrenceCodec.TryParseCivilDate(t.Due, out DateOnly due)
-                && due > today
-            ),
-            TaskListKind.Completed => allTasks.Where(t => t.IsCompleted),
-            TaskListKind.Project => allTasks.Where(t =>
-                !t.IsCompleted
-                && query.Scope is not null
-                && (
-                    t.Projects.Any(p =>
-                        string.Equals(p, query.Scope, StringComparison.OrdinalIgnoreCase)
-                    ) || string.Equals(t.ProjectId, query.Scope, StringComparison.Ordinal)
-                )
-            ),
-            TaskListKind.Tag => allTasks.Where(t =>
-                !t.IsCompleted
-                && query.Scope is not null
-                && t.Tags.Any(tag =>
-                    string.Equals(tag, query.Scope, StringComparison.OrdinalIgnoreCase)
-                )
-            ),
-            TaskListKind.Context => allTasks.Where(t =>
-                !t.IsCompleted
-                && query.Scope is not null
-                && (
-                    t.Contexts.Any(ctx =>
-                        string.Equals(ctx, query.Scope, StringComparison.OrdinalIgnoreCase)
-                    )
-                    || t.Tags.Any(tag =>
-                        string.Equals(tag, query.Scope, StringComparison.OrdinalIgnoreCase)
-                    )
-                )
-            ),
-            TaskListKind.Board => allTasks.Where(t => !t.IsCompleted),
-            _ => allTasks.Where(t =>
-                !t.IsCompleted || query.Statuses.Contains("done", StringComparer.OrdinalIgnoreCase)
-            ),
-        };
-
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             string needle = query.Search.Trim();
@@ -915,15 +944,6 @@ public sealed partial class FacetSyncStore
             ChildOrder = source.ChildOrder,
         };
 
-    private static bool IsAdmittedToToday(TaskItem task, DateOnly today)
-    {
-        if (RecurrenceCodec.TryParseCivilDate(task.Due, out DateOnly due) && due <= today)
-            return true;
-        if (task.IsRecurring && !string.IsNullOrWhiteSpace(task.Recurrence))
-            return RecurrenceCodec.OccursOn(task.Recurrence, task.Due, today);
-        return false;
-    }
-
     private static string ComputeGroupLabel(
         TaskGroupChoice group,
         string status,
@@ -943,7 +963,7 @@ public sealed partial class FacetSyncStore
 
     private static string ClassifyDateBucket(string? due, DateOnly today)
     {
-        if (!RecurrenceCodec.TryParseCivilDate(due, out DateOnly date))
+        if (!CivilDay.TryParse(due, out DateOnly date))
             return "No date";
         if (date < today)
             return "Overdue";
@@ -988,9 +1008,6 @@ public sealed partial class FacetSyncStore
                 case SyncCommand.TaskDelete { Args.Id: var id }:
                     ids.Add(id);
                     break;
-                case SyncCommand.ReminderAdd { Args.TaskId: var taskId }:
-                    ids.Add(taskId);
-                    break;
             }
         }
         return ids;
@@ -1018,13 +1035,6 @@ public sealed partial class FacetSyncStore
 
     private static string? ExtractDatePrefix(string? value) =>
         !string.IsNullOrWhiteSpace(value) && value.Length >= 10 ? value[..10] : null;
-
-    private static string FormatMinuteOffsetIso(int minuteOffset)
-    {
-        int abs = Math.Abs(minuteOffset);
-        string prefix = minuteOffset < 0 ? "-PT" : "PT";
-        return $"{prefix}{abs.ToString(CultureInfo.InvariantCulture)}M";
-    }
 
     private async Task RunSerializedAsync(Func<Task> operation, CancellationToken cancellationToken)
     {

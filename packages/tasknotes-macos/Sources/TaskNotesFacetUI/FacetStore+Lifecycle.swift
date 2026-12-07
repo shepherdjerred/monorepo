@@ -137,16 +137,28 @@ extension FacetStore {
             selectedTaskId = taskId
             showsInspector = true
         case .action(let action):
-            switch action {
-            case .quickAdd:
-                showsCapture = true
-            case .queuedCapture:
-                break
-            case .search:
-                searchFocusedRequest &+= 1
-            case .settings:
-                showsSettings = true
+            handleURLAction(action, parsed: parsed)
+        }
+    }
+
+    private func handleURLAction(_ action: FacetURLAction, parsed: TaskNotesURL) {
+        switch action {
+        case .quickAdd:
+            if let text = parsed.text {
+                pendingCaptureText = text
             }
+            showsCapture = true
+        case .queuedCapture:
+            break
+        case .search:
+            if let query = parsed.query {
+                pendingSearchQuery = query
+            }
+            searchFocusedRequest &+= 1
+        case .settings:
+            showsSettings = true
+        case .browse:
+            browseFocusedRequest &+= 1
         }
     }
 

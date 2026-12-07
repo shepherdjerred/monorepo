@@ -9,7 +9,7 @@ namespace TaskNotes.Windows.Tests;
 [TestClass]
 public sealed class DesktopPresentationTests
 {
-    /// <summary>Every unsent control draft survives another field's delayed receipt, including reminders and advanced metadata.</summary>
+    /// <summary>Every unsent control draft survives another field's delayed receipt, including advanced metadata.</summary>
     [TestMethod]
     public async Task DelayedTitleReceiptPreservesEveryOtherDirtyField()
     {
@@ -45,7 +45,6 @@ public sealed class DesktopPresentationTests
         editor.CompleteInstances = "2026-10-05";
         editor.SkippedInstances = "2026-10-06";
         editor.Attachments = "diagram.png";
-        editor.AddReminder();
         released.SetResult();
         Assert.IsTrue(await saving);
         Assert.AreEqual("Submitted", editor.Title);
@@ -89,12 +88,10 @@ public sealed class DesktopPresentationTests
         Assert.AreSequenceEqual(["Alpha", "Beta"], editor.ProjectsTokens);
         Assert.AreSequenceEqual(["desk", "phone"], editor.ContextsTokens);
         Assert.AreSequenceEqual(["task", "review"], editor.TagsTokens);
-        Assert.HasCount(1, editor.Reminders);
         Assert.AreEqual("STARTTOSTART", editor.Dependencies.Single().RelationType);
         Assert.IsTrue(editor.IsDirty);
         editor.Discard();
         Assert.IsFalse(editor.IsDirty);
-        Assert.IsEmpty(editor.Reminders);
         Assert.IsTrue(await editor.SaveAsync());
         _ = await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>
             editor.CommitFieldAsync("unknown-property")

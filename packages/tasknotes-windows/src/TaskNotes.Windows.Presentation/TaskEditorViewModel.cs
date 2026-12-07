@@ -307,7 +307,7 @@ namespace TaskNotes.Windows.Presentation
         )
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(field);
-            if (field != "reminders" && !Buffers().ContainsKey(field))
+            if (!Buffers().ContainsKey(field))
                 throw new ArgumentOutOfRangeException(
                     nameof(field),
                     field,
@@ -364,13 +364,7 @@ namespace TaskNotes.Windows.Presentation
             ValidationError = null;
             long draftGeneration = _draftGeneration;
             var submittedBuffers = Buffers();
-            string submittedReminders = ReminderFingerprint();
-            var changes = ChangedFields(
-                original,
-                title,
-                field is null or "reminders",
-                field is null or "blockedBy"
-            );
+            var changes = ChangedFields(original, title, field is null or "blockedBy");
             bool bodyChanged = !string.Equals(Details, original.Details, StringComparison.Ordinal);
             if (field is not null)
             {
@@ -417,7 +411,7 @@ namespace TaskNotes.Windows.Presentation
                     );
                     if (_disposed || owner != _ownerGeneration)
                         return true;
-                    AcceptSaved(original, saved, field, submittedBuffers, submittedReminders);
+                    AcceptSaved(original, saved, field, submittedBuffers);
                 }
                 else
                 {
@@ -428,7 +422,7 @@ namespace TaskNotes.Windows.Presentation
                         task.Id == original.Id && task.ProfileId == original.ProfileId
                     );
                     if (saved is not null)
-                        AcceptSaved(original, saved, field, submittedBuffers, submittedReminders);
+                        AcceptSaved(original, saved, field, submittedBuffers);
                 }
             }
             catch (FacetSavedObservationException)
@@ -477,7 +471,6 @@ namespace TaskNotes.Windows.Presentation
             TaskItem saved,
             string? field,
             Dictionary<string, string?> submitted,
-            string submittedReminders,
             bool acknowledged = true
         )
         {
@@ -494,30 +487,13 @@ namespace TaskNotes.Windows.Presentation
                     )
                 )
                 .ToArray();
-            string currentReminders = ReminderFingerprint();
-            bool retainReminders =
-                currentReminders != _reminderBaseline
-                && (
-                    !acknowledged
-                    || !((field is null or "reminders") && currentReminders == submittedReminders)
-                );
-            var reminderRows = Reminders.ToArray();
             // Refresh untouched fields from the authoritative resulting task. Preserve only
             // unsent or newer buffers, so an external update cannot become a false local edit.
             LoadSnapshot(saved, false);
             foreach (var pair in retained)
                 RestoreBuffer(pair.Key, pair.Value);
-            if (retainReminders)
-            {
-                Reminders.Clear();
-                foreach (var row in reminderRows)
-                    Reminders.Add(row);
-                IsDirty = true;
-            }
             var baseline = Baseline(saved);
-            IsDirty =
-                Buffers().Any(pair => pair.Value != baseline[pair.Key])
-                || ReminderFingerprint() != _reminderBaseline;
+            IsDirty = Buffers().Any(pair => pair.Value != baseline[pair.Key]);
         }
 
         private void ReconcileResolvedRecovery()
@@ -537,14 +513,7 @@ namespace TaskNotes.Windows.Presentation
             _retainedEdits.Remove((original.ProfileId, original.Id));
             // Exact recovery has removed the journal envelope. Rebase against its fresh
             // projection while preserving genuinely dirty buffers, never resubmitting old bytes.
-            AcceptSaved(
-                original,
-                current,
-                null,
-                Buffers(),
-                ReminderFingerprint(),
-                acknowledged: false
-            );
+            AcceptSaved(original, current, null, Buffers(), acknowledged: false);
         }
 
         /// <summary>Deletes the loaded task.</summary>

@@ -9,7 +9,6 @@ import {
   type UpdateFilterInput,
   type UpdateLabelInput,
   type UpdateProjectInput,
-  type UpdateReminderInput,
   type UpdateSectionInput,
   type UpdateTaskInput,
 } from "../types.ts";
@@ -19,54 +18,6 @@ export async function lockExistingPrismaUser(
   userId: string,
 ): Promise<void> {
   await prisma.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
-}
-
-export async function validatePrismaTaskRefs(
-  prisma: PrismaClient | Prisma.TransactionClient,
-  userId: string,
-  refs: {
-    projectId: string | undefined;
-    sectionId: string | null | undefined;
-    currentProjectId?: string | undefined;
-    currentSectionId?: string | null | undefined;
-  },
-): Promise<void> {
-  if (refs.projectId === undefined && refs.sectionId === undefined) {
-    return;
-  }
-  if (refs.projectId !== undefined) {
-    const found = await prisma.project.findFirst({
-      where: { id: refs.projectId, userId },
-      select: { id: true },
-    });
-    if (found === null) {
-      throw new EntityNotFoundError("Project", refs.projectId);
-    }
-  }
-  const effectiveProjectId = refs.projectId ?? refs.currentProjectId;
-  const effectiveSectionId =
-    refs.sectionId === undefined ? refs.currentSectionId : refs.sectionId;
-  if (
-    effectiveSectionId !== undefined &&
-    effectiveSectionId !== null &&
-    effectiveSectionId !== ""
-  ) {
-    const sec = await prisma.section.findFirst({
-      where: { id: effectiveSectionId, userId },
-      select: { id: true, projectId: true },
-    });
-    if (sec === null) {
-      throw new EntityNotFoundError("Section", effectiveSectionId);
-    }
-    if (
-      effectiveProjectId !== undefined &&
-      sec.projectId !== effectiveProjectId
-    ) {
-      throw new TypeError(
-        "The destination section must belong to the destination project.",
-      );
-    }
-  }
 }
 
 export async function validatePrismaLabelIds(
@@ -367,29 +318,6 @@ export function buildLabelUpdateData(
   syncSeq: bigint,
 ): Prisma.LabelUpdateInput {
   return buildOrderedColorItemUpdate(data, syncSeq);
-}
-
-export function buildReminderUpdateData(
-  data: UpdateReminderInput,
-  syncSeq: bigint,
-): Prisma.ReminderUpdateInput {
-  const out: Prisma.ReminderUpdateInput = { syncSeq };
-  if (data.reminderType !== undefined) {
-    out.reminderType = data.reminderType;
-  }
-  if (data.minuteOffset !== undefined) {
-    out.minuteOffset = data.minuteOffset;
-  }
-  if (data.dueDatetime !== undefined) {
-    out.dueDatetime = data.dueDatetime;
-  }
-  if (data.isNotified !== undefined) {
-    out.isNotified = data.isNotified;
-  }
-  if (data.isDeleted !== undefined) {
-    out.isDeleted = data.isDeleted;
-  }
-  return out;
 }
 
 export function buildFilterUpdateData(

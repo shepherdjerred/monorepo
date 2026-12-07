@@ -15,7 +15,6 @@ const IDENTIFIABLE_ENTITY_STRUCTS = new Set([
   "Project",
   "Section",
   "Label",
-  "Reminder",
   "Filter",
 ]);
 

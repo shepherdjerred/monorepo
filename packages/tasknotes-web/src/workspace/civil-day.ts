@@ -1,3 +1,7 @@
+import {
+  effectiveCivilDay as protocolEffectiveCivilDay,
+  isValidCivilDay,
+} from "@shepherdjerred/facet-protocol/recurrence";
 import { z } from "zod";
 
 const CIVIL_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -43,17 +47,7 @@ function temporalApi(): TemporalApi | undefined {
 }
 
 export function isCivilDay(value: string): boolean {
-  const match = CIVIL_DAY.exec(value);
-  if (match === null) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const probe = new Date(Date.UTC(year, month - 1, day));
-  return (
-    probe.getUTCFullYear() === year &&
-    probe.getUTCMonth() === month - 1 &&
-    probe.getUTCDate() === day
-  );
+  return isValidCivilDay(value);
 }
 
 function requireCivilDay(day: CivilDay): [number, number, number] {
@@ -127,17 +121,13 @@ export function civilDayOfInstant(iso: string, timeZone: string): CivilDay {
 }
 
 export function effectiveCivilDay(
-  task: { due_date?: string | undefined; due_datetime?: string | undefined },
+  task: {
+    due_date?: string | null | undefined;
+    due_datetime?: string | null | undefined;
+  },
   timeZone: string,
 ): CivilDay | undefined {
-  if (task.due_datetime !== undefined && task.due_datetime !== "") {
-    return civilDayOfInstant(task.due_datetime, timeZone);
-  }
-  if (task.due_date !== undefined && task.due_date.length >= 10) {
-    const prefix = task.due_date.slice(0, 10);
-    if (isCivilDay(prefix)) return prefix;
-  }
-  return undefined;
+  return protocolEffectiveCivilDay(task, timeZone) ?? undefined;
 }
 
 function utcDate(day: CivilDay): Date {

@@ -410,6 +410,24 @@ export function projectGroups(
   return groups;
 }
 
+export function globalPriorityBoardColumns(
+  data: WorkspaceData,
+  search = "",
+): TaskGroup[] {
+  const open = topLevelOpen(data)
+    .filter((task) => matchesSearch(task, search))
+    .sort(sortTasks);
+  return Object.values(Priority).map((priority) => ({
+    id: `board.priority.${priority}`,
+    title:
+      priority === Priority.P4
+        ? "No priority"
+        : `Priority ${PRIORITY_RANK[priority].toString()}`,
+    overdue: false,
+    tasks: open.filter((task) => task.priority === priority),
+  }));
+}
+
 export function labelTasks(
   data: WorkspaceData,
   labelId: string,

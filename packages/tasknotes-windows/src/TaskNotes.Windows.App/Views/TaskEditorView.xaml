@@ -370,53 +370,6 @@
                     PlaceholderText="Explicit RFC3339 timestamp for missing metadata"
                     Tag="dateCreated"
                     Text="{x:Bind ViewModel.DateCreated, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock Text="Reminders" />
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Reminders, Mode=OneWay}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="0,0,0,12" Spacing="6">
-                                <TextBlock Text="{Binding ExistingValueWarning}" />
-                                <ComboBox
-                                    DisplayMemberPath="Label"
-                                    Header="Type"
-                                    IsEnabled="{Binding IsEditable}"
-                                    ItemsSource="{Binding TypeChoices}"
-                                    SelectedValue="{Binding Type, Mode=TwoWay}"
-                                    SelectedValuePath="Value"
-                                    SelectionChanged="Control_SelectionChanged"
-                                    Tag="reminders" />
-                                <ComboBox
-                                    DisplayMemberPath="Label"
-                                    Header="Relative to"
-                                    IsEnabled="{Binding IsEditable}"
-                                    ItemsSource="{Binding RelatedToChoices}"
-                                    SelectedValue="{Binding RelatedTo, Mode=TwoWay}"
-                                    SelectedValuePath="Value"
-                                    SelectionChanged="Control_SelectionChanged"
-                                    Tag="reminders" />
-                                <TextBox
-                                    Header="Relative offset"
-                                    IsEnabled="{Binding IsEditable}"
-                                    LostFocus="Field_Blur"
-                                    PlaceholderText="-PT15M"
-                                    Tag="reminders"
-                                    Text="{Binding Offset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBox
-                                    Header="Absolute time"
-                                    IsEnabled="{Binding IsEditable}"
-                                    LostFocus="Field_Blur"
-                                    PlaceholderText="2026-10-03T09:00:00-07:00"
-                                    Tag="reminders"
-                                    Text="{Binding AbsoluteTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <Button
-                                    Click="RemoveReminder_Click"
-                                    Content="Remove reminder"
-                                    IsEnabled="{Binding IsEditable}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Click="AddReminder_Click" Content="Add reminder" />
                 <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="{x:Bind ViewModel.DependencyLabel, Mode=OneWay}"

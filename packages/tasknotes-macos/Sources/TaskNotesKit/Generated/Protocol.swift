@@ -269,9 +269,6 @@ public enum SyncCommand: Codable, Sendable, Equatable, Hashable {
     case labelAdd(LabelAddArgs)
     case labelUpdate(LabelUpdateArgs)
     case labelDelete(LabelDeleteArgs)
-    case reminderAdd(ReminderAddArgs)
-    case reminderUpdate(ReminderUpdateArgs)
-    case reminderDelete(ReminderDeleteArgs)
     case filterAdd(FilterAddArgs)
     case filterUpdate(FilterUpdateArgs)
     case filterDelete(FilterDeleteArgs)
@@ -294,9 +291,6 @@ public enum SyncCommand: Codable, Sendable, Equatable, Hashable {
         case labelAdd = "LabelAdd"
         case labelUpdate = "LabelUpdate"
         case labelDelete = "LabelDelete"
-        case reminderAdd = "ReminderAdd"
-        case reminderUpdate = "ReminderUpdate"
-        case reminderDelete = "ReminderDelete"
         case filterAdd = "FilterAdd"
         case filterUpdate = "FilterUpdate"
         case filterDelete = "FilterDelete"
@@ -396,21 +390,6 @@ public enum SyncCommand: Codable, Sendable, Equatable, Hashable {
                     self = .labelDelete(content)
                     return
                 }
-            case .reminderAdd:
-                if let content = try? container.decode(ReminderAddArgs.self, forKey: .args) {
-                    self = .reminderAdd(content)
-                    return
-                }
-            case .reminderUpdate:
-                if let content = try? container.decode(ReminderUpdateArgs.self, forKey: .args) {
-                    self = .reminderUpdate(content)
-                    return
-                }
-            case .reminderDelete:
-                if let content = try? container.decode(ReminderDeleteArgs.self, forKey: .args) {
-                    self = .reminderDelete(content)
-                    return
-                }
             case .filterAdd:
                 if let content = try? container.decode(FilterAddArgs.self, forKey: .args) {
                     self = .filterAdd(content)
@@ -488,15 +467,6 @@ public enum SyncCommand: Codable, Sendable, Equatable, Hashable {
         case .labelDelete(let content):
             try container.encode(CodingKeys.labelDelete, forKey: .type)
             try container.encode(content, forKey: .args)
-        case .reminderAdd(let content):
-            try container.encode(CodingKeys.reminderAdd, forKey: .type)
-            try container.encode(content, forKey: .args)
-        case .reminderUpdate(let content):
-            try container.encode(CodingKeys.reminderUpdate, forKey: .type)
-            try container.encode(content, forKey: .args)
-        case .reminderDelete(let content):
-            try container.encode(CodingKeys.reminderDelete, forKey: .type)
-            try container.encode(content, forKey: .args)
         case .filterAdd(let content):
             try container.encode(CodingKeys.filterAdd, forKey: .type)
             try container.encode(content, forKey: .args)
@@ -519,74 +489,6 @@ public struct QueuedCommand: Codable, Sendable, Equatable, Hashable {
         self.uuid = uuid
         self.temp_id = temp_id
         self.command = command
-    }
-}
-
-public struct Reminder: Codable, Sendable, Equatable, Hashable, Identifiable {
-    public let id: String
-    public let task_id: String
-    public let reminder_type: String
-    public let minute_offset: Int32?
-    public let due_datetime: String?
-    public let is_notified: Bool
-    public let is_deleted: Bool
-    public let updated_at: String
-
-    public init(
-        id: String, task_id: String, reminder_type: String, minute_offset: Int32?,
-        due_datetime: String?, is_notified: Bool, is_deleted: Bool, updated_at: String
-    ) {
-        self.id = id
-        self.task_id = task_id
-        self.reminder_type = reminder_type
-        self.minute_offset = minute_offset
-        self.due_datetime = due_datetime
-        self.is_notified = is_notified
-        self.is_deleted = is_deleted
-        self.updated_at = updated_at
-    }
-}
-
-public struct ReminderAddArgs: Codable, Sendable, Equatable, Hashable {
-    public let task_id: String
-    public let reminder_type: String
-    public let minute_offset: Int32?
-    public let due_datetime: String?
-
-    public init(
-        task_id: String, reminder_type: String, minute_offset: Int32?, due_datetime: String?
-    ) {
-        self.task_id = task_id
-        self.reminder_type = reminder_type
-        self.minute_offset = minute_offset
-        self.due_datetime = due_datetime
-    }
-}
-
-public struct ReminderDeleteArgs: Codable, Sendable, Equatable, Hashable {
-    public let id: String
-
-    public init(id: String) {
-        self.id = id
-    }
-}
-
-public struct ReminderUpdateArgs: Codable, Sendable, Equatable, Hashable {
-    public let id: String
-    public let reminder_type: String?
-    public let minute_offset: Int32?
-    public let due_datetime: String?
-    public let is_notified: Bool?
-
-    public init(
-        id: String, reminder_type: String?, minute_offset: Int32?, due_datetime: String?,
-        is_notified: Bool?
-    ) {
-        self.id = id
-        self.reminder_type = reminder_type
-        self.minute_offset = minute_offset
-        self.due_datetime = due_datetime
-        self.is_notified = is_notified
     }
 }
 
@@ -746,13 +648,12 @@ public struct SyncResponse: Codable, Sendable, Equatable, Hashable {
     public let projects: [Project]
     public let sections: [Section]
     public let labels: [Label]
-    public let reminders: [Reminder]
     public let filters: [Filter]
 
     public init(
         sync_token: String, full_sync: Bool, temp_id_mapping: [String: String],
         sync_status: [String: String], tasks: [Task], projects: [Project], sections: [Section],
-        labels: [Label], reminders: [Reminder], filters: [Filter]
+        labels: [Label], filters: [Filter]
     ) {
         self.sync_token = sync_token
         self.full_sync = full_sync
@@ -762,7 +663,6 @@ public struct SyncResponse: Codable, Sendable, Equatable, Hashable {
         self.projects = projects
         self.sections = sections
         self.labels = labels
-        self.reminders = reminders
         self.filters = filters
     }
 }
@@ -948,5 +848,38 @@ public struct TaskUpdateArgs: Codable, Sendable, Equatable, Hashable {
         self.deadline = deadline
         self.recurrence_basis = recurrence_basis
         self.restore_deleted = restore_deleted
+    }
+}
+
+public struct WhoamiPrincipal: Codable, Sendable, Equatable, Hashable {
+    public let kind: String
+    public let user_id: String
+    public let actor_kind: String
+    public let actor_name: String
+    public let scopes: [String]
+    public let token_id: String?
+    public let token_prefix: String?
+
+    public init(
+        kind: String, user_id: String, actor_kind: String, actor_name: String, scopes: [String],
+        token_id: String?, token_prefix: String?
+    ) {
+        self.kind = kind
+        self.user_id = user_id
+        self.actor_kind = actor_kind
+        self.actor_name = actor_name
+        self.scopes = scopes
+        self.token_id = token_id
+        self.token_prefix = token_prefix
+    }
+}
+
+public struct WhoamiResponse: Codable, Sendable, Equatable, Hashable {
+    public let authenticated: Bool
+    public let principal: WhoamiPrincipal
+
+    public init(authenticated: Bool, principal: WhoamiPrincipal) {
+        self.authenticated = authenticated
+        self.principal = principal
     }
 }

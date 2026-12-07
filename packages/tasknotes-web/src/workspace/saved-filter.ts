@@ -6,6 +6,25 @@ import {
   type CivilDay,
 } from "./civil-day.ts";
 import type { WorkspaceData } from "#sync/sync.ts";
+import { inactiveProjectIds } from "./workspace.ts";
+
+export type SavedFilterErrorKind =
+  | "invalid_syntax"
+  | "unclosed_group"
+  | "missing_operand"
+  | "invalid_date"
+  | "unsupported_condition"
+  | "too_deep";
+
+export class SavedFilterSyntaxError extends Error {
+  readonly kind: SavedFilterErrorKind;
+
+  constructor(kind: SavedFilterErrorKind, message: string) {
+    super(message);
+    this.name = "SavedFilterSyntaxError";
+    this.kind = kind;
+  }
+}
 
 type Context = { data: WorkspaceData; today: CivilDay; timeZone: string };
 type Predicate = (task: Task, context: Context) => boolean;
@@ -64,7 +83,10 @@ function taskMatches(task: Task, context: Context, term: string): boolean {
   if (schedule !== undefined) return schedule;
   if (/^p[1-4]$/.test(term)) return task.priority.toLowerCase() === term;
   if (term.startsWith("#")) {
-    const project = data.projects.find((item) => item.id === task.project_id);
+    const inactive = inactiveProjectIds(data.projects);
+    const project = data.projects.find(
+      (item) => item.id === task.project_id && !inactive.has(item.id),
+    );
     return project !== undefined && textContains(project.name, term.slice(1));
   }
   if (term.startsWith("@")) {
@@ -76,7 +98,10 @@ function taskMatches(task: Task, context: Context, term: string): boolean {
     );
   }
   if (term.startsWith("/")) {
-    const section = data.sections.find((item) => item.id === task.section_id);
+    const section = data.sections.find(
+      (item) =>
+        item.id === task.section_id && !item.is_deleted && !item.is_archived,
+    );
     return section !== undefined && textContains(section.name, term.slice(1));
   }
   return textContains(task.title, term) || textContains(task.description, term);
@@ -89,7 +114,11 @@ function matchTerm(raw: string): Filter {
     const field = date[1] ?? "";
     const sense = date[2] ?? "";
     const expected = date[3]?.trim() ?? "";
-    if (!isCivilDay(expected)) throw new Error("Enter a date as YYYY-MM-DD.");
+    if (!isCivilDay(expected))
+      throw new SavedFilterSyntaxError(
+        "invalid_date",
+        "Enter a date as YYYY-MM-DD.",
+      );
     return {
       matches: (task, context) => {
         const value =
@@ -105,7 +134,10 @@ function matchTerm(raw: string): Filter {
     };
   }
   if (term.includes(":") || ["@", "#", "/"].includes(term))
-    throw new Error(`Unsupported condition: ${raw}`);
+    throw new SavedFilterSyntaxError(
+      "unsupported_condition",
+      `Unsupported condition: ${raw}`,
+    );
   const terms =
     namedConditions.has(term) || ["@", "#", "/"].includes(term.charAt(0))
       ? [term]
@@ -131,6 +163,11 @@ function combine(left: Filter, right: Filter, union: boolean): Filter {
 export function parseSavedFilter(query: string): Filter {
   if (query.trim() === "")
     return { matches: () => true, includesCompleted: false };
+  if (query.includes("{") || query.includes("}"))
+    throw new SavedFilterSyntaxError(
+      "invalid_syntax",
+      "Enter a filter expression, such as today or #Work.",
+    );
   const normalized = query
     .replaceAll(/\bAND\b/g, "&")
     .replaceAll(/\bOR\b/g, "|")
@@ -148,7 +185,10 @@ export function parseSavedFilter(query: string): Filter {
   };
   function primary(depth: number): Filter {
     if (depth > 64)
-      throw new Error("This filter has too many nested conditions.");
+      throw new SavedFilterSyntaxError(
+        "too_deep",
+        "This filter has too many nested conditions.",
+      );
     if (accept("!")) {
       const child = primary(depth + 1);
       return {
@@ -158,12 +198,19 @@ export function parseSavedFilter(query: string): Filter {
     }
     if (accept("(")) {
       const child = expression(depth + 1);
-      if (!accept(")")) throw new Error("Close the group with ).");
+      if (!accept(")"))
+        throw new SavedFilterSyntaxError(
+          "unclosed_group",
+          "Close the group with ).",
+        );
       return child;
     }
     const term = tokens[position++];
     if (term === undefined || [")", "|", "&"].includes(term))
-      throw new Error("Enter a condition, such as today or #Work.");
+      throw new SavedFilterSyntaxError(
+        "missing_operand",
+        "Enter a condition, such as today or #Work.",
+      );
     return matchTerm(term);
   }
   function conjunction(depth: number): Filter {
@@ -178,6 +225,9 @@ export function parseSavedFilter(query: string): Filter {
   }
   const result = expression(0);
   if (position < tokens.length)
-    throw new Error("Separate conditions with & or |.");
+    throw new SavedFilterSyntaxError(
+      "invalid_syntax",
+      "Separate conditions with & or |.",
+    );
   return result;
 }

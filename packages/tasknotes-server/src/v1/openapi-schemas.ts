@@ -3,7 +3,6 @@ import {
   CreateFilterBodySchema,
   CreateLabelBodySchema,
   CreateProjectBodySchema,
-  CreateReminderBodySchema,
   CreateSectionBodySchema,
   CreateTaskBodySchema,
   CreateTaskCommentBodySchema,
@@ -12,7 +11,6 @@ import {
   UpdateFilterBodySchema,
   UpdateLabelBodySchema,
   UpdateProjectBodySchema,
-  UpdateReminderBodySchema,
   UpdateSectionBodySchema,
   UpdateTaskBodySchema,
 } from "./rest-schemas.ts";
@@ -174,27 +172,6 @@ function buildEntitySchemas() {
         is_deleted: { type: "boolean" },
       },
     },
-    Reminder: {
-      type: "object",
-      required: [
-        "id",
-        "task_id",
-        "reminder_type",
-        "is_notified",
-        "is_deleted",
-        "updated_at",
-      ],
-      properties: {
-        id: { type: "string", format: "uuid" },
-        task_id: { type: "string", format: "uuid" },
-        reminder_type: { type: "string" },
-        minute_offset: { type: "integer" },
-        due_datetime: { type: "string", format: "date-time" },
-        is_notified: { type: "boolean" },
-        is_deleted: { type: "boolean" },
-        updated_at: { type: "string", format: "date-time" },
-      },
-    },
     Filter: {
       type: "object",
       required: [
@@ -277,7 +254,7 @@ function buildAuthAndRequestSchemas() {
         sync_seq: { type: "string" },
         entity_type: {
           type: "string",
-          enum: ["task", "project", "section", "label", "reminder", "filter"],
+          enum: ["task", "project", "section", "label", "filter"],
         },
         entity_id: { type: "string" },
         action: { type: "string" },
@@ -328,8 +305,6 @@ function buildAuthAndRequestSchemas() {
     UpdateSectionRequest: zodInputSchema(UpdateSectionBodySchema),
     CreateLabelRequest: zodInputSchema(CreateLabelBodySchema),
     UpdateLabelRequest: zodInputSchema(UpdateLabelBodySchema),
-    CreateReminderRequest: zodInputSchema(CreateReminderBodySchema),
-    UpdateReminderRequest: zodInputSchema(UpdateReminderBodySchema),
     CreateFilterRequest: zodInputSchema(CreateFilterBodySchema),
     UpdateFilterRequest: zodInputSchema(UpdateFilterBodySchema),
     CreateApiTokenRequest: zodInputSchema(CreateApiTokenBodySchema),

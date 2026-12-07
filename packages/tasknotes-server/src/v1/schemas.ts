@@ -138,23 +138,6 @@ export const LabelUpdateArgsSchema = z.object({
   is_favorite: z.boolean().optional(),
 });
 
-export const ReminderAddArgsSchema = z.object({
-  id: z.string().optional(),
-  temp_id: z.string().optional(),
-  task_id: z.string().min(1),
-  reminder_type: z.string().min(1),
-  minute_offset: z.number().int().nullable().optional(),
-  due_datetime: z.string().nullable().optional(),
-});
-
-export const ReminderUpdateArgsSchema = z.object({
-  id: z.string().min(1),
-  reminder_type: z.string().optional(),
-  minute_offset: z.number().int().nullable().optional(),
-  due_datetime: z.string().nullable().optional(),
-  is_notified: z.boolean().optional(),
-});
-
 export const FilterAddArgsSchema = LabelAddArgsSchema.extend({
   query: z.string(),
 });
@@ -216,12 +199,6 @@ export const ValidatedSyncCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("LabelAdd"), args: LabelAddArgsSchema }),
   z.object({ type: z.literal("LabelUpdate"), args: LabelUpdateArgsSchema }),
   z.object({ type: z.literal("LabelDelete"), args: IdOnlyArgsSchema }),
-  z.object({ type: z.literal("ReminderAdd"), args: ReminderAddArgsSchema }),
-  z.object({
-    type: z.literal("ReminderUpdate"),
-    args: ReminderUpdateArgsSchema,
-  }),
-  z.object({ type: z.literal("ReminderDelete"), args: IdOnlyArgsSchema }),
   z.object({ type: z.literal("FilterAdd"), args: FilterAddArgsSchema }),
   z.object({ type: z.literal("FilterUpdate"), args: FilterUpdateArgsSchema }),
   z.object({ type: z.literal("FilterDelete"), args: IdOnlyArgsSchema }),

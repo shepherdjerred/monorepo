@@ -319,6 +319,7 @@ private struct FacetFilterFormSheet: View {
                     }
                     .disabled(
                         name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             || FacetFilterQueryEvaluator.validationError(for: query) != nil
                     )
                 }

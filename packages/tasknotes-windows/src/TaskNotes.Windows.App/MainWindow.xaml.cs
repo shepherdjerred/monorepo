@@ -23,7 +23,6 @@ namespace TaskNotes.Windows.App
         private readonly TaskEditorViewModel _taskEditor;
         private readonly SettingsViewModel _settingsViewModel;
         private readonly GlobalHotkeyViewModel _globalHotkey;
-        private readonly FacetReminderDelivery _reminders;
         private TaskListQuery _query = TaskListQuery.Today;
         private bool _loaded;
         private string _navigationRoute = "today";
@@ -56,7 +55,6 @@ namespace TaskNotes.Windows.App
             _settingsViewModel = settingsViewModel
                 ?? throw new ArgumentNullException(nameof(settingsViewModel));
             _globalHotkey = globalHotkey ?? throw new ArgumentNullException(nameof(globalHotkey));
-            _reminders = new FacetReminderDelivery(Store);
             InitializeComponent();
             InitializeFeedback();
             TaskWorkspace.QuickAddViewModel = _inlineQuickAdd;
@@ -91,8 +89,6 @@ namespace TaskNotes.Windows.App
             TaskWorkspace.DeleteTaskRequested += DeleteTask_Click;
             TaskWorkspace.MoveStatusRequested += MoveStatus_Click;
             SettingsDestination.SaveRequested += SaveSettings_Click;
-            SettingsDestination.EnableRemindersRequested += EnableReminders_Click;
-            SettingsDestination.DisableRemindersRequested += DisableReminders_Click;
             SettingsDestination.EnableBackgroundSyncRequested += EnableBackgroundSync_Click;
             SettingsDestination.DisableBackgroundSyncRequested += DisableBackgroundSync_Click;
             SettingsDestination.ApplyHotkeyRequested += RegisterHotkey_Click;
@@ -166,11 +162,11 @@ namespace TaskNotes.Windows.App
             return _quickAdd.DiscardDraft() && _inlineQuickAdd.DiscardDraft();
         }
 
-        /// <summary>Fence and drain owned reminder effects before the store and writer lease close.</summary>
-        public async ValueTask DisposeAsync()
+        /// <summary>Completes owned window cleanup before the store and writer lease close.</summary>
+        public ValueTask DisposeAsync()
         {
-            await _reminders.DisposeAsync().ConfigureAwait(false);
             GC.SuppressFinalize(this);
+            return ValueTask.CompletedTask;
         }
 
         internal void DisableInteractions()
@@ -202,9 +198,10 @@ namespace TaskNotes.Windows.App
                 case "upcoming":
                 case "browse":
                 case "completed":
+                case "board":
                 case "kanban":
                 case "settings":
-                    await NavigateAsync(route == "kanban" ? "board" : route);
+                    await NavigateAsync(route is "board" or "kanban" ? "board" : route);
                     break;
                 case "search":
                     await NavigateAsync("browse");
@@ -223,7 +220,7 @@ namespace TaskNotes.Windows.App
                         TaskWorkspace.Editor.Load(task);
                     else
                         ShowValidationMessage(
-                            "The reminder's task is no longer available. Refresh to review it."
+                            "This task is no longer available. Refresh to review it."
                         );
                     break;
                 case "projects":
@@ -369,7 +366,6 @@ namespace TaskNotes.Windows.App
             SettingsDestination.ConnectionStatus = _settingsViewModel.StatusMessage;
             TaskWorkspace.SetSavedNotice(ViewModel.SavedNotice, ViewModel.SavedMaintenance);
             SettingsDestination.SetBackgroundStatus(FacetBackgroundRegistration.Status);
-            SettingsDestination.SetReminderStatus(FacetReminderDelivery.Status);
             UpdateDynamicNavigation(state);
             TaskWorkspace.Editor.Refresh(state);
         }
@@ -851,37 +847,17 @@ namespace TaskNotes.Windows.App
         private void SaveSettings_Click(object sender, RoutedEventArgs e)
         {
             FacetBackgroundRegistration.Disable();
-            _reminders.FenceAccountChange();
             _ = sender;
             _ = e;
             _uiOperations.Run("save-settings", async () =>
             {
-                try
+                _ = await RunUiOperationAsync(async () =>
                 {
-                    _ = await RunUiOperationAsync(async () =>
-                    {
-                        bool ok = await _settingsViewModel.SaveAndSyncAsync();
-                        SettingsDestination.ConnectionStatus = _settingsViewModel.StatusMessage;
-                        if (!ok && _settingsViewModel.ValidationError is string validation)
-                            TaskWorkspace.ShowError(validation);
-                    });
-                }
-                finally
-                {
-                    _reminders.AccountChangeObserved();
-                }
-            });
-        }
-
-        private void EnableReminders_Click(object sender, RoutedEventArgs args)
-        {
-            _ = sender;
-            _ = args;
-            _uiOperations.Run("enable-reminders", () =>
-            {
-                _reminders.Enable();
-                SettingsDestination.SetReminderStatus(FacetReminderDelivery.Status);
-                return Task.CompletedTask;
+                    bool ok = await _settingsViewModel.SaveAndSyncAsync();
+                    SettingsDestination.ConnectionStatus = _settingsViewModel.StatusMessage;
+                    if (!ok && _settingsViewModel.ValidationError is string validation)
+                        TaskWorkspace.ShowError(validation);
+                });
             });
         }
 
@@ -899,18 +875,6 @@ namespace TaskNotes.Windows.App
             {
                 FacetBackgroundRegistration.SetSyncRequested(enabled);
                 SettingsDestination.SetBackgroundStatus(FacetBackgroundRegistration.Status);
-                return Task.CompletedTask;
-            });
-        }
-
-        private void DisableReminders_Click(object sender, RoutedEventArgs args)
-        {
-            _ = sender;
-            _ = args;
-            _uiOperations.Run("disable-reminders", () =>
-            {
-                _reminders.Disable();
-                SettingsDestination.SetReminderStatus(FacetReminderDelivery.Status);
                 return Task.CompletedTask;
             });
         }

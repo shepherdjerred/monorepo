@@ -97,6 +97,7 @@ export async function moveTasks(
       sectionId: move.section ?? null,
       parentId: move.parent ?? null,
       childOrder: move.order,
+      skipHierarchyCheck: true,
     });
     if (result === null) throw new EntityNotFoundError("Task", move.id);
   }
