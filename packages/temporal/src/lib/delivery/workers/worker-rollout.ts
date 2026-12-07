@@ -32,7 +32,10 @@ import {
 } from "#lib/worker-deployment-proofs.ts";
 import type { RolloutCommandRunner } from "#lib/worker-deployment-proofs.ts";
 import { timedWorkerPhase } from "./worker-phase-timing.ts";
-import { workerRolloutTarget } from "./worker-pool.ts";
+import {
+  isValidWorkerApplication,
+  workerRolloutTarget,
+} from "./worker-pool.ts";
 import {
   workerAcceptanceMode,
   type WorkerRoutingSnapshot,
@@ -82,8 +85,7 @@ function rolloutOptions(
     )
   )
     throw new Error("Worker candidate is absent from the retained-host pool");
-  const application = policy.target === "central" ? "temporal" : policy.target;
-  if (policy.application !== application)
+  if (!isValidWorkerApplication(policy.target, policy.application))
     throw new Error("Worker rollout target differs from its Argo application");
   return {
     ...connection,

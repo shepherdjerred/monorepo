@@ -59,6 +59,10 @@ export async function readWorkerVersions(
   return versions;
 }
 
+function isCentralService(value: string): boolean {
+  return value === "temporal" || value === "temporal-workers";
+}
+
 export function workerArtifactIdentity(input: {
   environment: Pick<Environment, "id" | "serviceId" | "application">;
   target: WorkerPoolTarget;
@@ -66,12 +70,17 @@ export function workerArtifactIdentity(input: {
 }) {
   const { environment, target, artifact: selected } = input;
   const host = workerHostSpecification(target);
-  const serviceId = target === "central" ? "temporal" : "scout-for-lol";
   const repository = target === "central" ? "temporal-worker" : "scout-for-lol";
+  const validOwnership =
+    target === "central"
+      ? environment.serviceId === environment.application &&
+        isCentralService(environment.serviceId) &&
+        isCentralService(selected.serviceId)
+      : environment.application === host.application &&
+        environment.serviceId === "scout-for-lol" &&
+        selected.serviceId === "scout-for-lol";
   if (
-    environment.application !== host.application ||
-    environment.serviceId !== serviceId ||
-    selected.serviceId !== serviceId ||
+    !validOwnership ||
     selected.kind !== "image" ||
     selected.uri !== `docker.io/shepherdjerred/${repository}`
   )

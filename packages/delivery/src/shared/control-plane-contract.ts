@@ -53,7 +53,8 @@ export const ControlPlaneUpgradeSnapshotSchema = z
     if (
       image.kind !== "image" ||
       image.component !== "image:temporal-worker" ||
-      image.serviceId !== "temporal" ||
+      (image.serviceId !== "temporal" &&
+        image.serviceId !== "temporal-workers") ||
       image.uri !== "docker.io/shepherdjerred/temporal-worker" ||
       image.origin.kind !== "first-party" ||
       snapshot.chartArtifact.buildId !== snapshot.source.id ||

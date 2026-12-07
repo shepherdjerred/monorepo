@@ -42,7 +42,7 @@ export const WorkerHostSpecificationSchema = z.union([
   z
     .object({
       profile: z.literal("central-workflows"),
-      application: z.literal("temporal"),
+      application: z.enum(["temporal", "temporal-workers"]),
       kubernetesNamespace: z.literal("temporal"),
       routes: z.tuple([centralRoute("prod"), centralRoute("beta")]),
     })

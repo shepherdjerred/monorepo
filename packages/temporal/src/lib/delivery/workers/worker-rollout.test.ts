@@ -453,6 +453,38 @@ describe("PostgreSQL-owned routing effects", () => {
       prepareDeliveryWorkerRollout(detail(), connection, run),
     ).rejects.toThrow("does not match candidate");
   });
+  test("accepts central rollouts targeting temporal-workers and refuses foreign applications", async () => {
+    const { run } = fixture();
+    const base = detail();
+    if (base.pipeline.definition.kind !== "argocd")
+      throw new Error("Expected argocd pipeline fixture");
+    const splitDetail = {
+      ...base,
+      pipeline: {
+        ...base.pipeline,
+        definition: {
+          ...base.pipeline.definition,
+          application: "temporal-workers",
+        },
+      },
+    };
+    await expect(
+      prepareDeliveryWorkerRollout(splitDetail, connection, run),
+    ).resolves.toEqual(plan());
+    const foreignDetail = {
+      ...base,
+      pipeline: {
+        ...base.pipeline,
+        definition: {
+          ...base.pipeline.definition,
+          application: "arcade",
+        },
+      },
+    };
+    await expect(
+      prepareDeliveryWorkerRollout(foreignDetail, connection, run),
+    ).rejects.toThrow("differs from its Argo application");
+  });
 });
 describe("once-per-rollout candidate proofs", () => {
   test("runs Workflow unit tests and replay once for both central namespaces before either pinned canary", async () => {
