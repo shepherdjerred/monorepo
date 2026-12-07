@@ -1,6 +1,5 @@
 import path from "node:path";
-import { z } from "zod";
-import { NPM_CHANNEL_PACKAGES } from "../lib/artifacts/npm-package-archive.ts";
+import { NPM_CHANNEL_PACKAGES } from "../lib/artifacts/npm-channel-packages.ts";
 import { setupGitAuth } from "../lib/github-auth.ts";
 import { run, runAllowExit } from "../lib/run.ts";
 
@@ -318,11 +317,19 @@ export function buildWorkflowDispatchArgs(options: {
   return args;
 }
 
-const GitHubAppEnvSchema = z.object({
-  GITHUB_APP_ID: z.string().min(1),
-  GITHUB_APP_INSTALLATION_ID: z.string().min(1),
-  GITHUB_APP_PRIVATE_KEY: z.string().min(1),
-});
+function isNonEmptyString(value: string | undefined): boolean {
+  return typeof value === "string" && value.length > 0;
+}
+
+export function hasGitHubAppEnv(
+  env: Record<string, string | undefined>,
+): boolean {
+  return (
+    isNonEmptyString(env["GITHUB_APP_ID"]) &&
+    isNonEmptyString(env["GITHUB_APP_INSTALLATION_ID"]) &&
+    isNonEmptyString(env["GITHUB_APP_PRIVATE_KEY"])
+  );
+}
 
 export async function dispatchToGitHubActions(
   options: {
@@ -343,8 +350,7 @@ export async function dispatchToGitHubActions(
   let extraEnv: Record<string, string> = {};
   let cleanup: (() => Promise<void>) | undefined;
 
-  const appAuth = GitHubAppEnvSchema.safeParse(env);
-  if (appAuth.success) {
+  if (hasGitHubAppEnv(env)) {
     const gitAuth = await setupGitAuth(defaultRepoRoot);
     extraEnv = gitAuth.env;
     cleanup = gitAuth.cleanup;

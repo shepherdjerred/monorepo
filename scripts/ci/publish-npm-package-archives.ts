@@ -12,8 +12,8 @@ import path from "node:path";
 import { z } from "zod";
 import { ArtifactInputSchema } from "@shepherdjerred/delivery/contract";
 import { publishImmutableArchive } from "../lib/artifacts/immutable-archive.ts";
+import { NPM_CHANNEL_PACKAGES } from "../lib/artifacts/npm-channel-packages.ts";
 import {
-  NPM_CHANNEL_PACKAGES,
   NPM_PACKAGE_HANDOFF,
   npmPackageArchiveUri,
   npmPackageArtifactId,

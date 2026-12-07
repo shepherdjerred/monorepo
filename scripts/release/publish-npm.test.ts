@@ -1,8 +1,13 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, test } from "vitest";
 
 import {
   assertNotDeliveryChannelRelease,
   buildWorkflowDispatchArgs,
+  hasGitHubAppEnv,
   normalizePackageDir,
   parseLsRemoteRefs,
   resolveDispatchSource,
@@ -456,5 +461,94 @@ describe("npm-publish.yml workflow contract", () => {
     ).text();
     expect(workflow).toContain('npm publish "./${PKG_DIR}"');
     expect(workflow).not.toContain('npm publish "${PKG_DIR}"');
+  });
+});
+
+function extractStaticModuleSpecifiers(
+  filePath: string,
+  source: string,
+): string[] {
+  const sourceFile = ts.createSourceFile(
+    filePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const specifiers: string[] = [];
+  function visit(node: ts.Node) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier !== undefined &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      specifiers.push(node.moduleSpecifier.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sourceFile);
+  return specifiers;
+}
+
+describe("publish-npm cold runtime dependency closure", () => {
+  test("transitively imports only node:* builtins and relative .ts modules (no bare external or workspace packages)", async () => {
+    const entryPath = fileURLToPath(new URL("publish-npm.ts", import.meta.url));
+    const visited = new Set<string>();
+    const queue: string[] = [entryPath];
+    const nonBuiltinOrRelative: { file: string; specifier: string }[] = [];
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+      if (current === undefined || visited.has(current)) continue;
+      visited.add(current);
+
+      const source = await readFile(current, "utf8");
+      for (const specifier of extractStaticModuleSpecifiers(current, source)) {
+        if (specifier.startsWith("node:")) continue;
+        if (specifier.startsWith("./") || specifier.startsWith("../")) {
+          const resolved = path.resolve(path.dirname(current), specifier);
+          if (!visited.has(resolved)) {
+            queue.push(resolved);
+          }
+          continue;
+        }
+        nonBuiltinOrRelative.push({
+          file: path.relative(path.dirname(entryPath), current),
+          specifier,
+        });
+      }
+    }
+
+    expect(nonBuiltinOrRelative).toEqual([]);
+    expect(visited.size).toBeGreaterThan(1);
+    expect(
+      visited.has(
+        fileURLToPath(
+          new URL("../lib/artifacts/npm-channel-packages.ts", import.meta.url),
+        ),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("hasGitHubAppEnv", () => {
+  const fullEnv = {
+    GITHUB_APP_ID: "123456",
+    GITHUB_APP_INSTALLATION_ID: "789012",
+    GITHUB_APP_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\nabc\n",
+  };
+
+  test("returns true when all three GitHub App env vars are non-empty strings", () => {
+    expect(hasGitHubAppEnv(fullEnv)).toBe(true);
+  });
+
+  test.each([
+    "GITHUB_APP_ID",
+    "GITHUB_APP_INSTALLATION_ID",
+    "GITHUB_APP_PRIVATE_KEY",
+  ] as const)("returns false when %s is missing or empty", (key) => {
+    const { [key]: _removed, ...missing } = fullEnv;
+    expect(hasGitHubAppEnv(missing)).toBe(false);
+    expect(hasGitHubAppEnv({ ...fullEnv, [key]: "" })).toBe(false);
+    expect(hasGitHubAppEnv({ ...fullEnv, [key]: undefined })).toBe(false);
   });
 });

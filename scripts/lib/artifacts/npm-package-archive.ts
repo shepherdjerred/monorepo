@@ -14,24 +14,10 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ArtifactInputSchema } from "@shepherdjerred/delivery/contract";
-
-/** An npm package one catalog channel environment releases. */
-export type NpmChannelPackage = {
-  readonly serviceId: string;
-  /** The npm package name, as the channel recipe names it. */
-  readonly name: string;
-  readonly directory: string;
-  readonly component: string;
-};
-
-export const NPM_CHANNEL_PACKAGES: readonly NpmChannelPackage[] = [
-  {
-    serviceId: "webring",
-    name: "webring",
-    directory: "packages/webring",
-    component: "archive:webring-package",
-  },
-];
+import {
+  NPM_CHANNEL_PACKAGES,
+  type NpmChannelPackage,
+} from "./npm-channel-packages.ts";
 
 /** Build-scoped handoff the archive producer writes and registration reads. */
 export const NPM_PACKAGE_HANDOFF = "npm-package-artifacts";

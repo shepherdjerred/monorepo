@@ -7,13 +7,15 @@ import { publicationOwners } from "@shepherdjerred/ops-model/delivery-catalog/pu
 import { buildPublications } from "../../ci/publish-delivery.ts";
 import {
   NPM_CHANNEL_PACKAGES,
+  type NpmChannelPackage,
+} from "./npm-channel-packages.ts";
+import {
   npmPackageArchiveUri,
   npmPackageArtifactId,
   npmPackageDigest,
   npmPackageTarball,
   parseNpmPackagePublications,
   registryTarballReader,
-  type NpmChannelPackage,
 } from "./npm-package-archive.ts";
 
 function channelPackage(serviceId: string): NpmChannelPackage {
