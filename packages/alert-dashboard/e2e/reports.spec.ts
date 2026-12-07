@@ -10,7 +10,7 @@ import {
   figure,
 } from "./helpers.ts";
 
-test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into run, digest, and incident inspectors", async ({
+test("/reports renders KPIs, 13-stream matrix, feed filters, and navigates into run, digest, and incident inspectors", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
@@ -25,17 +25,17 @@ test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into 
   await expect(kpis.getByRole("term")).toHaveCount(5);
   await expect(figure(kpis, "Needs review")).toContainText("1");
   await expect(figure(kpis, "Automated PRs (7d)")).toContainText("2");
-  await expect(figure(kpis, "Schedule freshness")).toContainText("14 / 14");
+  await expect(figure(kpis, "Schedule freshness")).toContainText("13 / 13");
   await expect(figure(kpis, "Incident outbox")).toContainText(
     "0 pending · 0 failed",
   );
 
-  // 14-stream schedule matrix
+  // 13-stream schedule matrix
   const matrix = page.getByRole("region", {
     name: "Recurring report schedules",
   });
   await expect(matrix).toBeVisible();
-  await expect(matrix.locator(".rep-schedule-row")).toHaveCount(14);
+  await expect(matrix.locator(".rep-schedule-row")).toHaveCount(13);
   await expect(matrix).toContainText("Weekly link-rot scan");
   await expect(matrix).toContainText("The Storm promotion summary");
   await expect(matrix).toContainText("Auto-merge PR");

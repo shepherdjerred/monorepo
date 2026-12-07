@@ -57,7 +57,7 @@ describe("mailbox validation and semantic routing", () => {
     expect(reportMailboxForType("homelab-audit")).toEqual(
       OPS_MAILBOXES.reports.ops,
     );
-    expect(reportMailboxForType("tasknotes-canary")).toEqual(
+    expect(reportMailboxForType("git-backup")).toEqual(
       OPS_MAILBOXES.reports.ops,
     );
     for (const scoutType of [

@@ -7,13 +7,11 @@ import type { ScoutQueueWindowsResult } from "#activities/scout/scout-queue-wind
 import { queueWarningFinding } from "#activities/scout/scout-queue-windows-report.ts";
 import { notificationCondition } from "#activities/reports/report-notification-policy.ts";
 import type { ScoutSeasonRefreshResult } from "#activities/scout/scout-season-refresh.ts";
-import type { TasknotesCanaryResult } from "#activities/maintenance/tasknotes-canary.ts";
 import type { ActivityReportInput } from "#activities/reports/report-delivery.ts";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
 import { dataDragonReport } from "./scout/data-dragon.ts";
 import { scoutQueueWindowsReport } from "./scout/scout-queue-windows.ts";
 import { scoutSeasonReport } from "./scout/scout-season-refresh.ts";
-import { tasknotesReport } from "./tasknotes-canary.ts";
 
 const STARTED_AT = "2026-08-10T16:00:00.000Z";
 const OBSERVED_AT = "2026-08-10T16:01:00.000Z";
@@ -56,54 +54,6 @@ function dataDragonResult(
     ...(reason === "pr-created" ? { autoMergeConfigured: true } : {}),
   };
 }
-
-function tasknotesResult(
-  tasks: number,
-  baselineTasks: number | undefined,
-): TasknotesCanaryResult {
-  return {
-    observedAt: OBSERVED_AT,
-    engine: { configSource: "vault", tasks, skippedFiles: [] },
-    pods: [
-      {
-        metadata: { name: "tasknotes-1", namespace: "tasknotes" },
-        status: {
-          phase: "Running",
-          containerStatuses: [
-            { name: "tasknotes-server", ready: true, restartCount: 0 },
-          ],
-        },
-      },
-    ],
-    baseline:
-      baselineTasks === undefined
-        ? undefined
-        : {
-            schemaVersion: 1,
-            tasks: baselineTasks,
-            acceptedAt: "2026-08-09T16:01:00.000Z",
-            reportRunId: "tasknotes-canary:prior",
-          },
-    evidence: {
-      pods: "{}",
-      baseline: baselineTasks === undefined ? undefined : "{}",
-    },
-  };
-}
-
-describe("deterministic report outcome matrices", () => {
-  test("TaskNotes distinguishes first baseline, clean, and task-count attention", () => {
-    expect(
-      validate(tasknotesReport(STARTED_AT, tasknotesResult(100, undefined))),
-    ).toMatchObject({ execution: "partial", verdict: "inconclusive" });
-    expect(
-      validate(tasknotesReport(STARTED_AT, tasknotesResult(100, 100))),
-    ).toMatchObject({ execution: "complete", verdict: "clear" });
-    expect(
-      validate(tasknotesReport(STARTED_AT, tasknotesResult(70, 100))),
-    ).toMatchObject({ execution: "complete", verdict: "attention" });
-  });
-});
 
 describe("deterministic maintenance report outcomes", () => {
   test("Data Dragon reports current, changed, skipped, and incomplete publication", () => {
