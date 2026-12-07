@@ -1310,13 +1310,13 @@
         "constructs": "10.8.1",
         "homelab": "workspace:*",
         "oxfmt": "catalog:",
+        "zod": "^4.4.3",
       },
       "devDependencies": {
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@types/bun": "1.4.5",
         "@typescript/native": "npm:typescript@7.0.2",
         "vitest": "5.1.2",
-        "zod": "^4.4.3",
       },
     },
     "packages/homelab/src/cdk8s": {
