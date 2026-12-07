@@ -149,14 +149,6 @@ test("admits only the Agents tailnet proxy, Prometheus, Hub, first-party service
                 },
                 {
                   namespaceSelector: {
-                    matchLabels: {
-                      "kubernetes.io/metadata.name": "delivery",
-                    },
-                  },
-                  podSelector: { matchLabels: { app: "delivery" } },
-                },
-                {
-                  namespaceSelector: {
                     matchLabels: { "kubernetes.io/metadata.name": "temporal" },
                   },
                   podSelector: { matchLabels: { component: "infra-worker" } },

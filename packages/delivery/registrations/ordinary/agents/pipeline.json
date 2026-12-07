@@ -1,0 +1,16 @@
+{
+  "kind": "argocd",
+  "application": "agents",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "agents",
+  "chartComponent": "chart:agents",
+  "namespace": "agents",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.agents": "image:agents"
+  },
+  "verification": {
+    "url": "https://agents.tailnet-1a49.ts.net/readyz",
+    "expectedStatus": 200
+  }
+}

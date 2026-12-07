@@ -269,9 +269,14 @@ export function createAlertDashboardDeployment(
             ...(agentsEnabled
               ? {
                   AGENTS_INTERNAL_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
+                  AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
                   AGENTS_HUB_TOKEN: EnvValue.fromSecretValue({
                     secret,
                     key: "AGENTS_HUB_TOKEN",
+                  }),
+                  AGENTS_SERVICE_TOKEN: EnvValue.fromSecretValue({
+                    secret,
+                    key: "AGENTS_SERVICE_TOKEN",
                   }),
                   AGENTS_INGRESS_IDENTITY_DIR:
                     EnvValue.fromValue(AGENTS_IDENTITY_DIR),

@@ -9,7 +9,11 @@ import {
   flagsEnv,
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { TRACKER_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  AGENTS_ENDPOINT,
+  TRACKER_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   nsPeer,
@@ -29,6 +33,11 @@ export function createTrackerDeployment(
   requireFirstPartyImage("tracker", image);
   const s3Item = seaweedfsS3.item(chart, "tracker-seaweedfs-1p");
   const s3 = Secret.fromSecretName(chart, "tracker-s3", s3Item.name);
+  const agentsAuth = Secret.fromSecretName(
+    chart,
+    "tracker-agents-auth-secret",
+    onePasswordSecret(chart, "tracker-agents-auth", "agents-service-auth").name,
+  );
   const dbEnv = database.env;
   const securityContext = restrictedContainer(1000);
   return new FirstPartyWebService(chart, "tracker-web-service", {
@@ -80,6 +89,11 @@ export function createTrackerDeployment(
           OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(
             OTLP_GATEWAY_BASE_URL,
           ),
+          AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
+          AGENTS_SERVICE_TOKEN: EnvValue.fromSecretValue({
+            secret: agentsAuth,
+            key: "AGENTS_SERVICE_TOKEN",
+          }),
         },
       },
     }),
@@ -113,6 +127,10 @@ export function createTrackerDeployment(
           seaweedfsEgress(),
           flagsEgress(),
           otlpEgress(),
+          {
+            to: [AGENTS_ENDPOINT.peer()],
+            ports: [AGENTS_ENDPOINT.tcp()],
+          },
         ],
       },
     ],

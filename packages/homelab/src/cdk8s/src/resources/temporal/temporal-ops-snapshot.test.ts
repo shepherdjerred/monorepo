@@ -172,28 +172,35 @@ describe("Temporal ops snapshot collector", () => {
         ),
       })
       .parse(policy.spec).egress;
-    const byPort = new Map(
-      egress.map((rule) => [
-        rule.ports[0]?.port,
-        rule.to?.[0]?.namespaceSelector?.matchLabels[
-          "kubernetes.io/metadata.name"
-        ] ?? rule.to?.[0]?.ipBlock?.cidr,
-      ]),
-    );
+    const byPort = new Map<number | string | undefined, Set<string>>();
+    for (const rule of egress) {
+      const port = rule.ports[0]?.port;
+      const set = byPort.get(port) ?? new Set<string>();
+      byPort.set(port, set);
+      const peer = rule.to?.[0];
+      const target =
+        peer?.namespaceSelector?.matchLabels["kubernetes.io/metadata.name"] ??
+        peer?.ipBlock?.cidr;
+      if (target !== undefined) set.add(target);
+    }
+    const expectPortTarget = (port: number | string, target: string) => {
+      expect(byPort.get(port)?.has(target)).toBe(true);
+    };
     // Alertmanager and Prometheus by their gateway pod ports, not Services'.
-    expect(byPort.get(ALERTMANAGER_GATEWAY_PORT)).toBe("prometheus");
-    expect(byPort.get(PROMETHEUS_GATEWAY_PORT)).toBe("prometheus");
+    expectPortTarget(ALERTMANAGER_GATEWAY_PORT, "prometheus");
+    expectPortTarget(PROMETHEUS_GATEWAY_PORT, "prometheus");
     expect(byPort.has(9090)).toBe(false);
     expect(byPort.has(9093)).toBe(false);
-    expect(byPort.get(3100)).toBe("loki");
-    expect(byPort.get(3200)).toBe("tempo");
-    expect(byPort.get(7351)).toBe("tracker");
-    expect(byPort.get(7460)).toBe("analytics");
-    expect(byPort.get(7352)).toBe("golink");
-    expect(byPort.get(7408)).toBe("experiments");
-    expect(byPort.get("grafana")).toBe("prometheus");
+    expectPortTarget(3100, "loki");
+    expectPortTarget(3200, "tempo");
+    expectPortTarget(7351, "tracker");
+    expectPortTarget(7460, "analytics");
+    expectPortTarget(7460, "agents");
+    expectPortTarget(7352, "golink");
+    expectPortTarget(7408, "experiments");
+    expectPortTarget("grafana", "prometheus");
     // talosctl dials only the node endpoint its talosconfig names.
-    expect(byPort.get(TALOS_API_PORT)).toBe(`${PROD_NODE_INTERNAL_IP}/32`);
+    expectPortTarget(TALOS_API_PORT, `${PROD_NODE_INTERNAL_IP}/32`);
     // Kubernetes API and the dashboard ingest stay reachable.
     expect(byPort.has(6443)).toBe(true);
     expect(byPort.has(7341)).toBe(true);

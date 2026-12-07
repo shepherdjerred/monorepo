@@ -10,8 +10,7 @@
   "chartsWithoutRecipe": {
     "storm-forum-beta": "inactive chart: the catalog has no storm-forum/beta environment yet, so no recipe exists",
     "charts": "self-bootstrap: charts/prod deploys charts-bootstrap from Docker Hub OCI so recovering charts never depends on charts",
-    "test-engine": "prepared service: TEST_ENGINE_ACTIVE is false, so no Application renders and no recipe exists until activation",
-    "agents": "prepared service: AGENTS_ACTIVE is false, so no Application renders and no recipe exists until activation"
+    "test-engine": "prepared service: TEST_ENGINE_ACTIVE is false, so no Application renders and no recipe exists until activation"
   },
   "policyOnlyDelegations": {
     "storm-forum-beta": "inactive chart: policy declares storm-forum/beta ahead of the catalog environment and delegation"

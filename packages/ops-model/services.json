@@ -4,6 +4,7 @@
     "arcade": "arcade/prod",
     "tasknotes": "tasknotes-server/prod",
     "tracker": "tracker/prod",
+    "agents": "agents/prod",
     "experiments": "experiments/prod",
     "analytics": "analytics/prod",
     "feeds": "feeds/prod",
@@ -948,14 +949,20 @@
     },
     {
       "id": "agents",
-      "rootReleaseExclusions": { "agents": "inactive" },
       "images": ["agents"],
-      "charts": ["agents"],
+      "charts": [],
       "title": "Agents",
       "kind": "product",
       "package": "agents",
       "namespaces": ["agents"],
-      "argoApps": []
+      "argoApps": ["agents"],
+      "deploy": [
+        {
+          "name": "default",
+          "versionKey": "shepherdjerred/agents",
+          "argoApp": "agents"
+        }
+      ]
     }
   ]
 }

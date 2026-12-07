@@ -489,7 +489,8 @@ const registrations = await Promise.all(
 test("registered release inventory includes all reviewed application/controller destinations", () => {
   // Shared-site and root registrations are retired (X4, X6); their
   // successors come from the catalog document.
-  expect(registrationFiles).toHaveLength(28);
+  expect(registrationFiles).toHaveLength(29);
+  expect(registrationFiles).toContain("ordinary/agents/pipeline.json");
   expect(registrationFiles).toContain("ordinary/experiments/pipeline.json");
   expect(registrationFiles).toContain("ordinary/analytics/pipeline.json");
 });

@@ -7,6 +7,7 @@ import {
   Secret,
   Volume,
 } from "cdk8s-plus-31";
+import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { AGENTS_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
@@ -20,7 +21,6 @@ import {
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
-  flagsEgress,
   nsPeer,
   otlpEgress,
   prometheusIngressRule,
@@ -37,7 +37,7 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  * service is a reviewed change of its own: see the wiki how-to "Add a hosted
  * service".
  */
-export const AGENTS_ACTIVE = false;
+export const AGENTS_ACTIVE = true;
 
 const AGENTS_UID = 1000;
 const ARCHIVE_PATH = "/archive";
@@ -61,6 +61,7 @@ export function createAgentsDeployment(
   chart: Chart,
   database: SingleAppDatabase,
 ) {
+  const agentsHost = tailnetService("agents");
   const securityContext = restrictedContainer(AGENTS_UID);
   const dbEnv = agentsDatabaseEnv(database);
   const service = new FirstPartyWebService(chart, "agents-web-service", {
@@ -103,8 +104,11 @@ export function createAgentsDeployment(
             ...dbEnv,
             ...bunServerEnv(AGENTS_ENDPOINT.port),
             ENVIRONMENT: EnvValue.fromValue("production"),
+            TRUSTED_PROXIES: EnvValue.fromValue("10.244.0.0/16"),
+            OPERATOR_LOGINS: EnvValue.fromValue("shepherdjerred@gmail.com"),
+            PUBLIC_ORIGIN: EnvValue.fromValue(agentsHost.origin),
             AGENTS_ARCHIVE_DIR: EnvValue.fromValue(ARCHIVE_PATH),
-            BRIM_ARCHIVE_BUCKET: EnvValue.fromValue("brim-sessions"),
+            ...seaweedfsS3.bucketEnv("BRIM_ARCHIVE_BUCKET", "agents"),
             AWS_ENDPOINT_URL_S3: EnvValue.fromValue(seaweedfsS3.endpoint),
             AWS_REGION: EnvValue.fromValue(seaweedfsS3.region),
             ...seaweedfsS3.credentialsEnv(s3),
@@ -129,14 +133,7 @@ export function createAgentsDeployment(
       hosts: [
         {
           id: INGRESS_ID,
-          // A prepared service renders nothing, so the platform model cannot
-          // declare its tailnet name yet. Activation declares "agents" in
-          // platform-model.json and replaces this with tailnetService("agents").
-          host: {
-            host: "agents",
-            namespace: "agents",
-            exposure: "ingress",
-          },
+          host: agentsHost,
         },
       ],
     },
@@ -172,10 +169,6 @@ export function createAgentsDeployment(
                 podSelector: { matchLabels: { app: "artifacts" } },
               },
               {
-                ...nsPeer("delivery"),
-                podSelector: { matchLabels: { app: "delivery" } },
-              },
-              {
                 ...nsPeer("temporal"),
                 podSelector: { matchLabels: { component: "infra-worker" } },
               },
@@ -187,7 +180,6 @@ export function createAgentsDeployment(
           dnsEgressRule(),
           database.egress,
           seaweedfsEgress(),
-          flagsEgress(),
           otlpEgress(),
         ],
       },

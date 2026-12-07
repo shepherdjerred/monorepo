@@ -86,7 +86,6 @@ export const DEBT: Readonly<Record<RuleId, ReadonlySet<string>>> = {
   bucketsWithoutConsumer: new Set([
     "agent-chat-sessions",
     "apple-sdks",
-    "brim-sessions",
     "ci-handoff",
     "delivery-artifacts",
     "homelab-tofu-state",

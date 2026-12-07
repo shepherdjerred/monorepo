@@ -3,7 +3,11 @@ import { Size } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import { ARTIFACTS_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  AGENTS_ENDPOINT,
+  ARTIFACTS_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   prismaMigrateInitContainer,
   type SingleAppDatabase,
@@ -91,6 +95,12 @@ export function createArtifactsDeployment(
     containers: () => {
       const s3Item = seaweedfsS3.item(chart, "artifacts-seaweedfs-1p");
       const s3 = Secret.fromSecretName(chart, "artifacts-s3", s3Item.name);
+      const agentsAuth = Secret.fromSecretName(
+        chart,
+        "artifacts-agents-auth-secret",
+        onePasswordSecret(chart, "artifacts-agents-auth", "agents-service-auth")
+          .name,
+      );
       return {
         init: [
           prismaMigrateInitContainer({
@@ -130,6 +140,11 @@ export function createArtifactsDeployment(
             S3_REGION: EnvValue.fromValue(seaweedfsS3.region),
             ...seaweedfsS3.credentialsEnv(s3),
             ...flagsEnv({ deployment: "artifacts/prod" }),
+            AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
+            AGENTS_SERVICE_TOKEN: EnvValue.fromSecretValue({
+              secret: agentsAuth,
+              key: "AGENTS_SERVICE_TOKEN",
+            }),
           },
         },
       };
@@ -175,6 +190,10 @@ export function createArtifactsDeployment(
           database.egress,
           seaweedfsEgress(),
           flagsEgress(),
+          {
+            to: [AGENTS_ENDPOINT.peer()],
+            ports: [AGENTS_ENDPOINT.tcp()],
+          },
         ],
       },
     ],
