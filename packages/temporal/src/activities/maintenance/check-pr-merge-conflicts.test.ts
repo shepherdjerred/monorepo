@@ -21,6 +21,7 @@ import {
   type ConflictCheckClient,
   type ConflictCheckPullRef,
 } from "./check-pr-merge-conflicts.ts";
+import { isTransientGitMergeTreeFailure } from "./check-pr-merge-conflicts-git.ts";
 import type { CheckPrMergeConflictsInput } from "#shared/schemas.ts";
 
 const OWNER = "shepherdjerred";
@@ -491,5 +492,122 @@ describe("runCheckPrMergeConflictsImpl single-PR ref guards", () => {
     // We did mint a token (the early-return is inside the kind branch) but the
     // work directory was never prepared — git ops are skipped entirely.
     expect(prepareCalled).toBe(false);
+  });
+});
+
+describe("runCheckPrMergeConflictsImpl transient git merge-tree retries", () => {
+  const PROMISOR_DNS_STDERR =
+    "fatal: unable to access 'https://github.com/shepherdjerred/monorepo.git/': Could not resolve host: github.com\nfatal: could not fetch 1234567890abcdef from promisor remote\n";
+
+  it("classifies transient exit-128 transport errors and rejects non-transient failures", () => {
+    expect(isTransientGitMergeTreeFailure(128, PROMISOR_DNS_STDERR)).toBe(true);
+    expect(
+      isTransientGitMergeTreeFailure(
+        128,
+        "error: RPC failed; HTTP 502 curl 22 The requested URL returned error: 502",
+      ),
+    ).toBe(true);
+    expect(isTransientGitMergeTreeFailure(128, "fatal: bad object")).toBe(
+      false,
+    );
+    expect(isTransientGitMergeTreeFailure(1, PROMISOR_DNS_STDERR)).toBe(false);
+  });
+
+  it("recovers on retry from a transient exit-128 promisor DNS failure without capturing to Sentry", async () => {
+    const { client, statusCalls } = makeClient([]);
+    const sleepCalls: number[] = [];
+    const seenEnvs: (Record<string, string> | undefined)[] = [];
+    const gitEnv = {
+      GH_TOKEN: TOKEN.token,
+      GIT_ASKPASS: "/tmp/askpass.sh",
+      GIT_TERMINAL_PROMPT: "0",
+    };
+    const runMergeTree = vi
+      .fn<
+        (
+          workDir: string,
+          mergeBase: string,
+          prNumber: number,
+          env?: Record<string, string>,
+        ) => Promise<{ exitCode: number; stdout: string; stderr: string }>
+      >()
+      .mockImplementationOnce(async (_dir, _base, _pr, env) => {
+        seenEnvs.push(env);
+        return { exitCode: 128, stdout: "", stderr: PROMISOR_DNS_STDERR };
+      })
+      .mockImplementationOnce(async (_dir, _base, _pr, env) => {
+        seenEnvs.push(env);
+        return { exitCode: 0, stdout: "treeoid\n", stderr: "" };
+      });
+
+    const result = await runCheckPrMergeConflictsImpl(SINGLE_PR_INPUT, {
+      ...singlePrDeps,
+      createClient: () => client,
+      prepareWorkDir: async () => ({
+        workDir: STUB_WORKDIR,
+        gitEnv,
+        cleanup: noopCleanup,
+      }),
+      runMergeTree,
+      sleep: async (ms) => {
+        sleepCalls.push(ms);
+      },
+    });
+
+    expect(runMergeTree).toHaveBeenCalledTimes(2);
+    expect(sleepCalls).toEqual([1000]);
+    expect(seenEnvs).toEqual([gitEnv, gitEnv]);
+    expect(result).toMatchObject({ clean: 1, conflicts: 0, errored: 0 });
+    expect(sentry.captureException).not.toHaveBeenCalled();
+    expect(statusCalls).toHaveLength(1);
+    expect(statusCalls[0]?.state).toBe("success");
+  });
+
+  it("exhausts retries on persistent transient exit-128 failures and captures to Sentry", async () => {
+    const { client, statusCalls } = makeClient([]);
+    const sleepCalls: number[] = [];
+    const runMergeTree = vi.fn(async () => ({
+      exitCode: 128,
+      stdout: "",
+      stderr: PROMISOR_DNS_STDERR,
+    }));
+
+    const result = await runCheckPrMergeConflictsImpl(SINGLE_PR_INPUT, {
+      ...singlePrDeps,
+      createClient: () => client,
+      runMergeTree,
+      sleep: async (ms) => {
+        sleepCalls.push(ms);
+      },
+    });
+
+    expect(runMergeTree).toHaveBeenCalledTimes(3);
+    expect(sleepCalls).toEqual([1000, 3000]);
+    expect(result).toMatchObject({ clean: 0, conflicts: 0, errored: 1 });
+    expect(sentry.captureException).toHaveBeenCalledOnce();
+    expect(statusCalls).toHaveLength(0);
+  });
+
+  it("fails immediately on attempt 1 for a non-transient exit-128 error without retrying", async () => {
+    const { client, statusCalls } = makeClient([]);
+    const sleep = vi.fn(noopCleanup);
+    const runMergeTree = vi.fn(async () => ({
+      exitCode: 128,
+      stdout: "",
+      stderr: "fatal: bad object deadbeef",
+    }));
+
+    const result = await runCheckPrMergeConflictsImpl(SINGLE_PR_INPUT, {
+      ...singlePrDeps,
+      createClient: () => client,
+      runMergeTree,
+      sleep,
+    });
+
+    expect(runMergeTree).toHaveBeenCalledOnce();
+    expect(sleep).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ clean: 0, conflicts: 0, errored: 1 });
+    expect(sentry.captureException).toHaveBeenCalledOnce();
+    expect(statusCalls).toHaveLength(0);
   });
 });

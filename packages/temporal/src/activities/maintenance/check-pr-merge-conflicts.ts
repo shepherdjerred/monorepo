@@ -16,6 +16,10 @@ import {
   defaultRunMergeBase,
   defaultRunMergeTree,
   parseConflictPaths as parseConflictPathsImpl,
+  runMergeTreeWithRetry,
+  type MergeBaseRunner,
+  type MergeTreeRunner,
+  type PrepareWorkDirFn,
 } from "./check-pr-merge-conflicts-git.ts";
 
 /**
@@ -83,22 +87,10 @@ export type ConflictCheckClient = {
 export type ConflictCheckDeps = {
   createInstallationToken?: () => Promise<GitHubAppTokenResult>;
   createClient?: (token: string) => ConflictCheckClient;
-  prepareWorkDir?: (input: {
-    token: string;
-    owner: string;
-    repo: string;
-    prNumbers: number[];
-  }) => Promise<{ workDir: string; cleanup: () => Promise<void> }>;
-  runMergeBase?: (
-    workDir: string,
-    prNumber: number,
-    expectedHeadSha: string,
-  ) => Promise<string>;
-  runMergeTree?: (
-    workDir: string,
-    mergeBase: string,
-    prNumber: number,
-  ) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
+  prepareWorkDir?: PrepareWorkDirFn;
+  runMergeBase?: MergeBaseRunner;
+  runMergeTree?: MergeTreeRunner;
+  sleep?: (ms: number) => Promise<void>;
   targetUrl?: string;
 };
 
@@ -226,21 +218,6 @@ async function ensureCommitStatus(
   }
 }
 
-function pickSinglePr(input: CheckPrMergeConflictsInput): PrToCheck | null {
-  if (input.kind !== "single-pr") {
-    throw new Error("pickSinglePr called for non-single-pr kind");
-  }
-  if (input.baseRef !== "main") {
-    return null;
-  }
-  return {
-    number: input.prNumber,
-    headSha: input.headSha,
-    headRef: "",
-    baseRef: input.baseRef,
-  };
-}
-
 async function processBatches<T, R>(
   items: T[],
   limit: number,
@@ -258,20 +235,36 @@ async function processBatches<T, R>(
 type ProcessPrArgs = {
   pr: PrToCheck;
   workDir: string;
+  gitEnv: Record<string, string> | undefined;
   client: ConflictCheckClient;
   owner: string;
   repo: string;
-  runMergeBase: NonNullable<ConflictCheckDeps["runMergeBase"]>;
-  runMergeTree: NonNullable<ConflictCheckDeps["runMergeTree"]>;
+  runMergeBase: MergeBaseRunner;
+  runMergeTree: MergeTreeRunner;
+  sleep: ((ms: number) => Promise<void>) | undefined;
   targetUrl: string | undefined;
   trigger: "main" | "pr";
 };
 
 async function processPr(args: ProcessPrArgs): Promise<CheckResult> {
-  const { pr, workDir, client, owner, repo, trigger, targetUrl } = args;
+  const { pr, workDir, gitEnv, client, owner, repo, trigger, targetUrl } = args;
   try {
     const mergeBase = await args.runMergeBase(workDir, pr.number, pr.headSha);
-    const result = await args.runMergeTree(workDir, mergeBase, pr.number);
+    const result = await runMergeTreeWithRetry({
+      runMergeTree: args.runMergeTree,
+      workDir,
+      mergeBase,
+      prNumber: pr.number,
+      gitEnv,
+      ...(args.sleep === undefined ? {} : { sleep: args.sleep }),
+      onRetry: (info) => {
+        jsonLog(
+          "warning",
+          "git merge-tree failed with transient error; retrying",
+          { prNumber: pr.number, ...info },
+        );
+      },
+    });
     if (result.exitCode !== 0 && result.exitCode !== 1) {
       throw new Error(
         `git merge-tree exited ${String(result.exitCode)} for PR #${String(pr.number)}: ${result.stderr}`,
@@ -395,10 +388,17 @@ async function enumeratePrs(
       baseRef: pr.base.ref,
     }));
   }
-  const single = pickSinglePr(input);
-  return single === null
-    ? { skipped: true, reason: "base-not-main" }
-    : [single];
+  if (input.baseRef !== "main") {
+    return { skipped: true, reason: "base-not-main" };
+  }
+  return [
+    {
+      number: input.prNumber,
+      headSha: input.headSha,
+      headRef: "",
+      baseRef: input.baseRef,
+    },
+  ];
 }
 
 export async function runCheckPrMergeConflictsImpl(
@@ -436,7 +436,7 @@ export async function runCheckPrMergeConflictsImpl(
   const runMergeBase = deps.runMergeBase ?? defaultRunMergeBase;
   const runMergeTree = deps.runMergeTree ?? defaultRunMergeTree;
 
-  const { workDir, cleanup } = await prepare({
+  const { workDir, gitEnv, cleanup } = await prepare({
     token: tokenResult.token,
     owner: input.owner,
     repo: input.repo,
@@ -448,11 +448,13 @@ export async function runCheckPrMergeConflictsImpl(
       processPr({
         pr,
         workDir,
+        gitEnv,
         client,
         owner: input.owner,
         repo: input.repo,
         runMergeBase,
         runMergeTree,
+        sleep: deps.sleep,
         targetUrl: deps.targetUrl,
         trigger,
       }),

@@ -2,6 +2,7 @@ import type { Client } from "@temporalio/client";
 import {
   HomeAssistantEventClient,
   HomeAssistantRestClient,
+  type EventEnvelope,
 } from "@shepherdjerred/home-assistant";
 import {
   handleIosAction,
@@ -77,9 +78,54 @@ export function startHttpServers(client: Client): EventBridgeHandle {
   };
 }
 
-export async function startEventBridge(
-  client: Client,
-): Promise<EventBridgeHandle> {
+const EVENT_BRIDGE_DRAIN_TIMEOUT_MS = 3000;
+
+export async function drainWithTimeout(
+  pending: Iterable<Promise<unknown>>,
+  timeoutMs: number,
+): Promise<void> {
+  const list = [...pending];
+  if (list.length === 0) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.allSettled(list),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
+export type EventBridgeEventSource = {
+  readonly connect: () => Promise<void>;
+  readonly close: () => Promise<void>;
+  readonly onConnectionChange: HomeAssistantEventClient["onConnectionChange"];
+  readonly subscribeEvents: (
+    eventType: "ios.action_fired" | "state_changed",
+    handler: (event: EventEnvelope) => Promise<void>,
+  ) => Promise<unknown>;
+};
+
+export type StartEventBridgeDeps = {
+  readonly events?: EventBridgeEventSource;
+  readonly rest?: HomeAssistantRestClient;
+  readonly drainTimeoutMs?: number;
+  readonly onIosAction?: (event: EventEnvelope) => Promise<void>;
+  readonly onStateChanged?: (event: EventEnvelope) => Promise<void>;
+  readonly syncPetCare?: () => Promise<void>;
+  readonly syncRoborock?: () => Promise<void>;
+  readonly signalClimate?: () => Promise<void>;
+};
+
+function createDefaultHaClients(): {
+  readonly events: HomeAssistantEventClient;
+  readonly rest: HomeAssistantRestClient;
+} {
   const baseUrl = Bun.env["HA_URL"];
   const token = Bun.env["HA_TOKEN"];
   if (baseUrl === undefined || baseUrl === "") {
@@ -88,49 +134,131 @@ export async function startEventBridge(
   if (token === undefined || token === "") {
     throw new Error("HA_TOKEN environment variable is required");
   }
+  return {
+    events: new HomeAssistantEventClient({ baseUrl, token }),
+    rest: new HomeAssistantRestClient({ baseUrl, token }),
+  };
+}
 
-  const events = new HomeAssistantEventClient({ baseUrl, token });
-  const rest = new HomeAssistantRestClient({ baseUrl, token });
+function resolveEventBridgeClients(deps: StartEventBridgeDeps | undefined): {
+  readonly events: EventBridgeEventSource;
+  readonly rest: HomeAssistantRestClient | undefined;
+} {
+  const needsRest =
+    deps?.rest === undefined &&
+    (deps?.onStateChanged === undefined ||
+      deps.syncPetCare === undefined ||
+      deps.syncRoborock === undefined);
+  if (deps?.events !== undefined && !needsRest) {
+    return { events: deps.events, rest: deps.rest };
+  }
+  const defaults = createDefaultHaClients();
+  return {
+    events: deps?.events ?? defaults.events,
+    rest: deps?.rest ?? defaults.rest,
+  };
+}
+
+function resolveEventBridgeRuntime(
+  client: Client,
+  deps: StartEventBridgeDeps | undefined,
+): {
+  readonly events: EventBridgeEventSource;
+  readonly drainTimeoutMs: number;
+  readonly onIosAction: (event: EventEnvelope) => Promise<void>;
+  readonly onStateChanged: (event: EventEnvelope) => Promise<void>;
+  readonly syncPetCare: () => Promise<void>;
+  readonly syncRoborock: () => Promise<void>;
+  readonly signalClimate: () => Promise<void>;
+} {
+  const { events, rest } = resolveEventBridgeClients(deps);
+  const requireRest = (): HomeAssistantRestClient => {
+    if (rest === undefined) {
+      throw new Error("Event bridge REST client is required");
+    }
+    return rest;
+  };
+  return {
+    events,
+    drainTimeoutMs: deps?.drainTimeoutMs ?? EVENT_BRIDGE_DRAIN_TIMEOUT_MS,
+    onIosAction: deps?.onIosAction ?? handleIosAction(client),
+    onStateChanged:
+      deps?.onStateChanged ?? handleStateChanged(client, requireRest()),
+    syncPetCare:
+      deps?.syncPetCare ?? (() => syncPetCareStates(client, requireRest())),
+    syncRoborock:
+      deps?.syncRoborock ?? (() => syncRoborockStates(client, requireRest())),
+    signalClimate:
+      deps?.signalClimate ?? (() => signalClimateReconciler(client)),
+  };
+}
+
+export async function startEventBridge(
+  client: Client,
+  deps?: StartEventBridgeDeps,
+): Promise<EventBridgeHandle> {
+  const runtime = resolveEventBridgeRuntime(client, deps);
+  const { events, drainTimeoutMs } = runtime;
   const health = trackEventBridgeConnection(events, haEventBridgeConnected);
+  const inFlight = new Set<Promise<void>>();
+  let closing = false;
   let subscriptionsStarted = false;
   let stateSyncInFlight = false;
   let stateSyncAgain = false;
 
+  const track = (work: () => Promise<void>): Promise<void> => {
+    if (closing) return Promise.resolve();
+    const entry: { promise?: Promise<void> } = {};
+    const run = async (): Promise<void> => {
+      try {
+        await work();
+      } finally {
+        if (entry.promise !== undefined) {
+          inFlight.delete(entry.promise);
+        }
+      }
+    };
+    const promise = run();
+    entry.promise = promise;
+    inFlight.add(promise);
+    return promise;
+  };
+
+  const runStateSyncStep = async (
+    label: string,
+    step: () => Promise<void>,
+  ): Promise<void> => {
+    if (closing) return;
+    try {
+      await step();
+    } catch (error: unknown) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error(`Failed to reconcile ${label}: ${detail}`);
+    }
+  };
+
   const requestStateSync = (): void => {
-    if (!subscriptionsStarted) return;
+    if (closing || !subscriptionsStarted) return;
     if (stateSyncInFlight) {
       stateSyncAgain = true;
       return;
     }
     stateSyncInFlight = true;
-    void (async () => {
+    void track(async () => {
       try {
-        try {
-          await syncPetCareStates(client, rest);
-        } catch (error: unknown) {
-          const detail = error instanceof Error ? error.message : String(error);
-          console.error(`Failed to reconcile pet-care states: ${detail}`);
-        }
-        try {
-          await syncRoborockStates(client, rest);
-        } catch (error: unknown) {
-          const detail = error instanceof Error ? error.message : String(error);
-          console.error(`Failed to reconcile Roborock states: ${detail}`);
-        }
-        try {
-          await signalClimateReconciler(client);
-        } catch (error: unknown) {
-          const detail = error instanceof Error ? error.message : String(error);
-          console.error(`Failed to reconcile climate: ${detail}`);
-        }
+        await runStateSyncStep("pet-care states", runtime.syncPetCare);
+        await runStateSyncStep("Roborock states", runtime.syncRoborock);
+        await runStateSyncStep("climate", runtime.signalClimate);
       } finally {
         stateSyncInFlight = false;
-        if (stateSyncAgain) {
+        if (!closing && stateSyncAgain) {
           stateSyncAgain = false;
           requestStateSync();
+        } else {
+          stateSyncAgain = false;
         }
       }
-    })();
+    });
   };
 
   events.onConnectionChange((state) => {
@@ -148,28 +276,35 @@ export async function startEventBridge(
 
   try {
     await events.connect();
-    await events.subscribeEvents("ios.action_fired", handleIosAction(client));
-    await events.subscribeEvents(
-      "state_changed",
-      handleStateChanged(client, rest),
+    await events.subscribeEvents("ios.action_fired", (event) =>
+      track(() => runtime.onIosAction(event)),
+    );
+    await events.subscribeEvents("state_changed", (event) =>
+      track(() => runtime.onStateChanged(event)),
     );
     subscriptionsStarted = true;
     health.subscriptionsStarted();
-    await syncPetCareStates(client, rest);
-    await syncRoborockStates(client, rest);
-    await signalClimateReconciler(client);
+    await runtime.syncPetCare();
+    await runtime.syncRoborock();
+    await runtime.signalClimate();
   } catch (error: unknown) {
     // A supervisor retry must not leave a partially subscribed client alive.
+    closing = true;
+    stateSyncAgain = false;
     await events.close();
     health.stop();
+    await drainWithTimeout(inFlight, drainTimeoutMs);
     throw error;
   }
   console.warn("HA event bridge subscriptions active");
 
   return {
     async close() {
+      closing = true;
+      stateSyncAgain = false;
       await events.close();
       health.stop();
+      await drainWithTimeout(inFlight, drainTimeoutMs);
     },
   };
 }
