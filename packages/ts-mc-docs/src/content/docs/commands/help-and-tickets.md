@@ -5,8 +5,11 @@ description: Find help and contact staff in game.
 
 | Command                                                       | Action                                                                                        |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `/help [command]`                                             | Show help or look up a command.                                                               |
+| `/help [category\|command]` (`/?`)                            | Browse categorized command help or look up a command or alias.                                |
 | `/guide` (`/tutorial`, `/gettingstarted`), `/rules` (`/rule`) | Open the welcome guide or read the rules.                                                     |
+| `/motd`, `/links`, `/about` (`/ver`, `/version`, `/pl`)       | View server links, join info, or custom plugin and server details.                            |
+| `/website` (`/site`, `/web`), `/wiki` (`/docs`)               | Get clickable links to the website or player documentation.                                   |
+| `/map` (`/livemap`, `/bluemap`, `/dynmap`)                    | Get a clickable link to the live 3D map.                                                      |
 | `/crier`, `/crier digest`                                     | Hear main-world weather and history, or today's activity digest. Use these in the main world. |
 | `/ticket <what happened>` (`/report`, `/modreq`, `/helpop`)   | Create a ticket for staff.                                                                    |
 | `/ticket`                                                     | Show ticket command help.                                                                     |

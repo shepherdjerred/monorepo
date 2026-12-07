@@ -245,12 +245,26 @@ joinMotd:
   - "<gray>Site:</gray> <hover:show_text:'<gray>Open The Storm website</gray>'><click:open_url:'https://ts-mc.net/'><#4DCCC4><underlined>https://ts-mc.net/</underlined></#4DCCC4></click></hover>"
   - "<gray>Discord:</gray> <hover:show_text:'<gray>Join The Storm Discord</gray>'><click:open_url:'https://discord.gg/TvTCcWnYUT'><#4DCCC4><underlined>https://discord.gg/TvTCcWnYUT</underlined></#4DCCC4></click></hover>"
 
-# Pause-menu Server Links (Java 1.21+). Each entry has a label and an http(s) URL.
+# Pause-menu Server Links (Java 1.21+) and in-game link commands (/links,
+# /website, /wiki, /map). Each entry has a label, an http(s) URL, and the
+# primary + alias command labels to register (empty when another module owns
+# the command, such as /stats and /discord).
 serverLinks:
   - label: "Website"
     url: "https://ts-mc.net/"
+    commands: [website, site, web]
+  - label: "Docs"
+    url: "https://docs.ts-mc.net/"
+    commands: [wiki, docs]
+  - label: "LiveMap"
+    url: "https://bluemap.ts-mc.net/"
+    commands: [map, livemap, bluemap, dynmap]
+  - label: "Stats"
+    url: "https://stats.ts-mc.net/"
+    commands: []
   - label: "Discord"
     url: "https://discord.gg/TvTCcWnYUT"
+    commands: []
 
 announcements:
   tips:
@@ -282,8 +296,22 @@ tab:
 
 commands:
   # Labels refused for players without the bypass permission. Namespaced
-  # forms such as /bukkit:plugins are blocked too, and those players' command
-  # lists show no namespaced commands at all.
-  blocked: [pl, plugins, ver, version, about, icanhasbukkit, "?"]
+  # forms such as /bukkit:plugins are intercepted too, and those players'
+  # command lists show no namespaced commands at all.
+  blocked: []
+  # Labels blocked only when invoked with a namespace (e.g. /bukkit:? or
+  # /minecraft:help) so plain /? and /help run The Storm's custom help guide.
+  blockedNamespaced: ["?", help]
+  # Friendly branded replies shown to non-staff instead of Paper/Bukkit internals.
+  # Staff with the bypass permission still run the real underlying command.
+  customReplies:
+    - labels: [pl, plugins]
+      lines:
+        - "<gray>Plugins (<#4DCCC4>1</#4DCCC4>):</gray> <#4DCCC4>TheStorm</#4DCCC4> <dark_gray>—</dark_gray> <gray>custom-built for The Storm.</gray>"
+        - "<gray>Browse commands with <#4DCCC4>/help</#4DCCC4> or read the guide at</gray> <hover:show_text:'<gray>Open The Storm docs</gray>'><click:open_url:'https://docs.ts-mc.net/'><#4DCCC4><underlined>https://docs.ts-mc.net/</underlined></#4DCCC4></click></hover>"
+    - labels: [ver, version, about, icanhasbukkit]
+      lines:
+        - "<#4DCCC4><bold>The Storm</bold></#4DCCC4> <dark_gray>—</dark_gray> <gray>Survival, Towns, Quests, Mob Arena & Search and Destroy (Java + Bedrock).</gray>"
+        - "<gray>Site:</gray> <hover:show_text:'<gray>Open The Storm website</gray>'><click:open_url:'https://ts-mc.net/'><#4DCCC4><underlined>https://ts-mc.net/</underlined></#4DCCC4></click></hover> <dark_gray>·</dark_gray> <gray>Docs:</gray> <hover:show_text:'<gray>Open The Storm docs</gray>'><click:open_url:'https://docs.ts-mc.net/'><#4DCCC4><underlined>https://docs.ts-mc.net/</underlined></#4DCCC4></click></hover> <dark_gray>·</dark_gray> <gray>Map:</gray> <hover:show_text:'<gray>Open the live map</gray>'><click:open_url:'https://bluemap.ts-mc.net/'><#4DCCC4><underlined>https://bluemap.ts-mc.net/</underlined></#4DCCC4></click></hover>"
   staffBypassPermission: thestorm.messages.bypass-blocklist
   blockedMessage: "You don't have permission to do that!"

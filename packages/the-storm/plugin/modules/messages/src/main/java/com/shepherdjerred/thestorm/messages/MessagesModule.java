@@ -18,12 +18,14 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.PlayerPresentation;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PreferenceStore;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PublicQueryListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.RegistryChecks;
+import com.shepherdjerred.thestorm.messages.adapter.paper.ServerLinkCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
@@ -66,6 +68,15 @@ public final class MessagesModule implements StormModule {
             .map(line -> HouseStyle.info("The Storm", line))
             .toList();
     var hostPresence = context.services().find(HostPresence.class).orElseGet(HostPresence::new);
+    var customReplies = new HashMap<String, List<Component>>();
+    commands
+        .customReplyLines()
+        .forEach((key, rawLines) ->
+            customReplies.put(
+                key,
+                MiniText.parseAll(rawLines, "commands.customReplies." + key).stream()
+                    .map(line -> HouseStyle.info("The Storm", line))
+                    .toList()));
     register(
         context,
         new PublicQueryListener(
@@ -95,7 +106,8 @@ public final class MessagesModule implements StormModule {
         new CommandBlocklistListener(
             commands.blocklist(),
             commands.staffBypassPermission(),
-            MiniText.parse(commands.blockedMessage(), "commands.blockedMessage")));
+            MiniText.parse(commands.blockedMessage(), "commands.blockedMessage"),
+            customReplies));
 
     registerServerLinks(context.plugin().getServer().getServerLinks(), config.serverLinks());
 
@@ -130,6 +142,7 @@ public final class MessagesModule implements StormModule {
     var toggles = new ToggleCommands(preferences, announced);
     var motdCommand = new MotdCommand(joinMotd);
     var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
+    var linkCommands = new ServerLinkCommands(config.serverLinks());
     context
         .lifecycle()
         .registerEventHandler(
@@ -138,6 +151,7 @@ public final class MessagesModule implements StormModule {
               toggles.register(event.registrar());
               motdCommand.register(event.registrar());
               listCommand.register(event.registrar());
+              linkCommands.register(event.registrar());
             });
   }
 

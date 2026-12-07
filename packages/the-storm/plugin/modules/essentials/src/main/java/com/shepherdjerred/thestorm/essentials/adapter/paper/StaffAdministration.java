@@ -172,23 +172,6 @@ final class StaffAdministration {
 
   private void diagnostics() {
     tools.add(
-        "ping [player]", request -> request.say("Ping: " + target(request, 0).getPing() + " ms"));
-    tools.add(
-        "list",
-        List.of("who", "online", "players"),
-        request ->
-            request.say(
-                "Online: "
-                    + String.join(
-                        ", ",
-                        tools.context.plugin().getServer().getOnlinePlayers().stream()
-                            .filter(player ->
-                                com.shepherdjerred.thestorm.core.players.PlayerVisibility.visibleTo(
-                                    request.actor(), player))
-                            .map(Player::getName)
-                            .sorted()
-                            .toList())));
-    tools.add(
         "gc",
         List.of("lag", "mem", "memory"),
         request -> {
@@ -200,33 +183,6 @@ final class StaffAdministration {
                   + runtime.maxMemory() / 1048576
                   + " MiB; TPS: "
                   + java.util.Arrays.toString(tools.context.plugin().getServer().getTPS()));
-        });
-    tools.add(
-        "getpos [player]",
-        List.of("coords", "whereami"),
-        request -> request.say(Positions.of(target(request, 0)).describe()));
-    tools.add(
-        "compass",
-        request ->
-            request.say(
-                "Facing " + request.self().getFacing() + "; yaw " + request.self().getYaw()));
-    tools.add(
-        "depth",
-        request ->
-            request.say(
-                "Height: "
-                    + request.self().getY()
-                    + "; world floor: "
-                    + request.self().getWorld().getMinHeight()));
-    tools.add(
-        "playtime [player]",
-        request -> {
-          var player = target(request, 0);
-          request.say(
-              player.getName()
-                  + ": "
-                  + player.getStatistic(Statistic.PLAY_ONE_MINUTE) / 20
-                  + " seconds");
         });
     tools.add(
         "essentials status",

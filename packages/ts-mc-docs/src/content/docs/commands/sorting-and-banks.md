@@ -12,5 +12,6 @@ description: Sort items and find deposit banks.
 | `/bank` (`/mondo`), `/bank list`, `/bank find <item>`              | Show bank information, list access to the bank you are looking at, or find an item. The alias also works with the subcommands below.                 |
 | `/bank add`, `/bank quit`                                          | Link the container you are looking at as a shelf, or remove your own access to the bank you are looking at.                                          |
 | `/bank access add <player> [role]`, `/bank access remove <player>` | Manage access to the bank you are looking at, if you have management access. Roles are `open`, `add`, `remove`, and `manage`; the default is `open`. |
+| `/trash` (`/disposal`, `/bin`)                                     | Open a portable disposal chest. Items left inside are deleted when you close it.                                                                     |
 
 See [sorting](/everyday/sorting/) and [deposit banks](/everyday/deposit-banks/).
