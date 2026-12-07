@@ -18,7 +18,7 @@ import { createArtifactsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-ch
 import { createErrorsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/errors.ts";
 import { createDeliveryChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/delivery.ts";
 import { createGolinkChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/golink.ts";
-import { createTemporalChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal.ts";
+import { createTemporalWorkersChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal-workers.ts";
 import { createTrackerChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/tracker.ts";
 import { createWoodpeckerChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/woodpecker.ts";
 import { createAlertDashboardChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/alert-dashboard.ts";
@@ -149,7 +149,9 @@ describe("First-party Flags consumer deployments", () => {
       name: "Temporal",
       deployment: "temporal/prod",
       count: 11,
-      createChart: (app: App) => createTemporalChart(app),
+      createChart: (app: App) => {
+        createTemporalWorkersChart(app);
+      },
     },
   ];
 
@@ -171,7 +173,9 @@ describe("First-party Flags consumer deployments", () => {
   );
 
   test("temporal-temporal-gateway selects temporal/prod", async () => {
-    const consumers = await flagsConsumers((app) => createTemporalChart(app));
+    const consumers = await flagsConsumers((app) => {
+      createTemporalWorkersChart(app);
+    });
     const gateway = consumers.find(
       (consumer) => consumer.name === "temporal-temporal-gateway",
     );
@@ -192,7 +196,9 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) =>
         createMediaChart(app, "docker.io/shepherdjerred/media:delivery-recipe"),
       (app: App) => createAlertDashboardChart(app),
-      (app: App) => createTemporalChart(app),
+      (app: App) => {
+        createTemporalWorkersChart(app);
+      },
       (app: App) => createArcadeChart(app),
       (app: App) => createWoodpeckerChart(app),
       (app: App) => createStormBrainChart(app),

@@ -87,7 +87,7 @@ function ordinaryDeliveryApp(chartId: string): string {
 
 function bindResource(resource: ApiObject, catalog: ServiceIndex) {
   const chart = Chart.of(resource);
-  const central = chart.node.id === "temporal";
+  const central = chart.node.id === "temporal-workers";
   const controlPlane = chart.node.id === "delivery-control-plane";
   if (
     !central &&
@@ -149,7 +149,7 @@ function bindRecipes(
       (ORDINARY_DELIVERY_ENVIRONMENTS[ordinaryDeliveryApp(chart)] !==
         undefined &&
         catalog.byChart(chart)?.images.includes(image) === true) ||
-      (chart === "temporal" && image === "temporal-worker");
+      (chart === "temporal-workers" && image === "temporal-worker");
     const field = runtime ? "images" : "dependencies";
     resource.addJsonPatch(
       JsonPatch.replace(

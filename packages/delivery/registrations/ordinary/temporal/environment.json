@@ -3,7 +3,7 @@
   "serviceId": "temporal",
   "name": "prod",
   "application": "temporal",
-  "pipelineRevisionId": "temporal/1",
+  "pipelineRevisionId": "temporal/2",
   "configurationRevision": "temporal/1",
   "configuration": {},
   "automatic": true

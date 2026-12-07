@@ -164,7 +164,7 @@ test("host-only baseline intent requires admin authority and preserves source ar
     id: workers.environmentId,
     serviceId: "temporal",
     name: "prod",
-    application: "temporal",
+    application: workers.host.application,
     pipelineRevisionId: workers.workerPipeline.id,
     configurationRevision: "worker-baseline/1",
     configuration: {},

@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/temporal-release-budgets.ts";
 import { PROMOTION_POD_TERMINATION_SECONDS } from "@shepherdjerred/ops-model/promotion/drain-policy.ts";
 import { createTemporalChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal.ts";
+import { createTemporalWorkersChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal-workers.ts";
 import { createTemporalDataChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal-data.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
@@ -36,10 +37,10 @@ function synthesize(outdir: string, create: (app: App) => unknown) {
 }
 
 function resources() {
-  return synthesize(
-    ".test-synth-temporal-server-lifecycle",
-    createTemporalChart,
-  );
+  return synthesize(".test-synth-temporal-server-lifecycle", (app) => {
+    createTemporalChart(app);
+    createTemporalWorkersChart(app);
+  });
 }
 
 /**

@@ -16,14 +16,14 @@ export const STATIC_BUCKET_RELEASE_POLICIES: Readonly<Record<string, string>> =
  * `registrations/ordinary/`, and the shared pass in
  * `cdk8s/src/ordinary-delivery-image-bindings.ts` binds its workload images
  * to its catalog images. Specialized charts bind their own images, apart from
- * `temporal` and `delivery-control-plane`, which that pass handles by name.
+ * `temporal-workers` and `delivery-control-plane`, which that pass handles by name.
  *
  * The catalog's `legacy.deliveryDelegations` names only each Application's
  * environment, so this split stays here: only the homelab reads it, and
  * `legacy` is the transitional v1 section deleted with the root release.
  */
 const SPECIALIZED_DELIVERY_APPLICATIONS: ReadonlySet<string> = new Set([
-  "temporal",
+  "temporal-workers",
   "delivery-control-plane",
   "scout-beta",
   "scout-prod",

@@ -47,7 +47,9 @@ function selectionValidationValues(name: string) {
     `docker.io/shepherdjerred/${repository}@${digest}`;
   const owner = new ServiceIndex().byChart(name);
   const worker =
-    name === "temporal" || name === "scout-beta" || name === "scout-prod";
+    name === "temporal-workers" ||
+    name === "scout-beta" ||
+    name === "scout-prod";
   if (name === "delivery" || name === "arcade")
     return { delivery: { image: image(name) } };
   if (name === "delivery-control-plane")
@@ -57,10 +59,10 @@ function selectionValidationValues(name: string) {
       },
     };
   if (worker) {
-    const central = name === "temporal";
+    const central = name === "temporal-workers";
     const repository = central ? "temporal-worker" : "scout-for-lol";
     const environmentId = central
-      ? "temporal/prod"
+      ? "temporal-workers/prod"
       : `scout-for-lol/${name.slice(6)}`;
     return {
       delivery: {

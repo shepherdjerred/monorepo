@@ -73,10 +73,16 @@ export async function observeWorkerRecovery(
   const pool = WorkerPoolSnapshotSchema.parse(detail.deployment.workerSnapshot);
   const host = workerHostSpecification(pool.target);
   const definition = detail.pipeline.definition;
+  const application = stepApplicationOf(definition, "worker-rollout")?.name;
+  const allowedApplications =
+    pool.target === "central"
+      ? ["temporal", "temporal-workers"]
+      : [host.application];
   if (
     pool.environmentId !== detail.deployment.environmentId ||
     workerRolloutOf(definition)?.target !== pool.target ||
-    stepApplicationOf(definition, "worker-rollout")?.name !== host.application
+    application === undefined ||
+    !allowedApplications.includes(application)
   )
     throw new DeliveryError(
       "INVALID",
@@ -88,11 +94,11 @@ export async function observeWorkerRecovery(
       "INVALID",
       `Worker namespace ${namespace} has no declared recovery reader grant`,
     );
-  const observed = await readers.readApplication(host.application);
+  const observed = await readers.readApplication(application);
   if (observed === null)
     throw new DeliveryError(
       "CONFLICT",
-      `Application ${host.application} does not exist; keep target ownership`,
+      `Application ${application} does not exist; keep target ownership`,
     );
   // A retired host keeps its Deployment at zero replicas, so the namespace
   // gains one with every rollout and the whole list outgrows any single

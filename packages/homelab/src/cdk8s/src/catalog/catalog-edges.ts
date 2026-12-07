@@ -56,6 +56,8 @@ const DECLARED_EDGES: readonly [dependent: string, prerequisite: string][] = [
   // The self-hosted applications run on their operator-run data layers.
   ["delivery/prod", "delivery-data/prod"],
   ["temporal/prod", "temporal-data/prod"],
+  // Central workers connect to Temporal Server on gRPC port 7233.
+  ["temporal-workers/prod", "temporal/prod"],
   // The cluster CA issues the certificate Alertmanager requires for mail SMTP.
   ["prometheus/prod", PLATFORM],
   // CI and Delivery's stage Jobs run under the queues Kueue's service declares.

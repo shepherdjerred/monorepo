@@ -59,7 +59,7 @@ export function workerHostSpecification(
   if (target === "central")
     return WorkerHostSpecificationSchema.parse({
       profile: "central-workflows",
-      application: "temporal",
+      application: "temporal-workers",
       kubernetesNamespace: "temporal",
       routes: ["prod", "beta"].map((namespace) => ({
         namespace,

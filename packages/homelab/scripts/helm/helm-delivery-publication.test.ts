@@ -195,7 +195,7 @@ test("producer validation supplies required selections outside packaged chart de
         image: `docker.io/shepherdjerred/${name}@sha256:${"f".repeat(64)}`,
       },
     });
-  for (const name of ["temporal", "scout-beta", "scout-prod"])
+  for (const name of ["temporal-workers", "scout-beta", "scout-prod"])
     expect(chartValidationValues(name)).toMatchObject({
       delivery: {
         workerPool: expect.stringContaining(

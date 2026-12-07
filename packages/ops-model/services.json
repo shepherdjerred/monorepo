@@ -18,6 +18,7 @@
     "media": "streambot/prod",
     "s3-static-sites": "static-sites/proxy",
     "temporal": "temporal/prod",
+    "temporal-workers": "temporal-workers/prod",
     "delivery-control-plane": "delivery-control-plane/prod",
     "scout-beta": "scout-for-lol/beta",
     "scout-prod": "scout-for-lol/prod",
@@ -336,7 +337,7 @@
       "package": "temporal",
       "aliases": ["temporal-worker", "worker"],
       "namespaces": ["temporal"],
-      "argoApps": ["temporal"],
+      "argoApps": ["temporal", "temporal-workers"],
       "charts": [],
       "images": ["temporal-worker"],
       "bootstrapImages": [],
@@ -347,7 +348,7 @@
         {
           "name": "default",
           "versionKey": "shepherdjerred/temporal-worker",
-          "argoApp": "temporal"
+          "argoApp": "temporal-workers"
         }
       ]
     },

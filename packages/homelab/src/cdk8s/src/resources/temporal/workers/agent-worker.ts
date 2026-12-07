@@ -77,6 +77,9 @@ export function createTemporalAgentWorker(
         }),
     strategy: DeploymentStrategy.recreate(),
     metadata: {
+      ...(chart.node.id === "temporal-workers"
+        ? { name: `temporal-${name}` }
+        : {}),
       annotations: { "argocd.argoproj.io/sync-wave": "3" },
     },
     serviceAccount: props.serviceAccount,
@@ -295,6 +298,9 @@ ip6tables -L OUTPUT -n`,
   new Service(chart, `${name}-metrics-service`, {
     selector: agentSelector,
     metadata: {
+      ...(chart.node.id === "temporal-workers"
+        ? { name: `temporal-${name}-metrics-service` }
+        : {}),
       labels: { component: `${component}-metrics` },
     },
     ports: [{ port: 9464, name: "metrics" }],

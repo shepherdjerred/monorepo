@@ -3,6 +3,7 @@ import { App } from "cdk8s";
 import { parseAllDocuments } from "yaml";
 import { z } from "zod";
 import { createTemporalChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal.ts";
+import { createTemporalWorkersChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal-workers.ts";
 import { createTemporalDataChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal-data.ts";
 import { TALOS_API_PORT } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { PROD_NODE_INTERNAL_IP } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
@@ -107,6 +108,7 @@ const EgressRuleSchema = z.object({
 function resources(): unknown[] {
   const app = new App({ outdir: ".test-synth-temporal-agent-boundary" });
   createTemporalChart(app);
+  createTemporalWorkersChart(app);
   createTemporalDataChart(app);
   return parseAllDocuments(app.synthYaml()).map((document) =>
     document.toJSON(),

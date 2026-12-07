@@ -24,6 +24,7 @@ export function createTemporalWorkerGithubWebhookService(
   );
 
   createCloudflareTunnelBinding(chart, "temporal-worker-gh-webhook-cf-tunnel", {
+    name: "temporal-temporal-worker-gh-webhook-cf-tunnel",
     serviceName: webhookService.name,
     port: 9466,
     // POST-only webhook receiver: GET / would 404/405 even when healthy, so
@@ -56,6 +57,7 @@ export function createAgentTaskApiService(
   );
 
   createCloudflareTunnelBinding(chart, "temporal-worker-agent-task-cf-tunnel", {
+    name: "temporal-temporal-worker-agent-task-cf-tunnel",
     serviceName: agentTaskService.name,
     port: 9467,
     // POST-only receiver — see the gh-webhook probe comment above. The Hono
@@ -88,6 +90,7 @@ export function createSleepWebhookService(
     chart,
     "temporal-worker-sleep-webhook-cf-tunnel",
     {
+      name: "temporal-temporal-worker-sleep-webhook-cf-tunnel",
       serviceName: sleepWebhookService.name,
       port: 9469,
       probeModule: "tcp_connect",
@@ -133,6 +136,7 @@ export function createXcodeCloudWebhookService(
     chart,
     "temporal-worker-xcode-cloud-webhook-cf-tunnel",
     {
+      name: "temporal-temporal-worker-xcode-cloud-webhook-cf-tunnel",
       serviceName: webhookService.name,
       port: 9468,
       // POST-only receiver — see the gh-webhook probe comment above. The Hono

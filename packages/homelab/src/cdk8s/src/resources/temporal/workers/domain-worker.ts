@@ -55,7 +55,9 @@ export function createTemporalDomainWorker(
     chart.node.id === "delivery-control-plane"
       ? "delivery-control-plane"
       : "temporal-worker";
-  const field = ["temporal", "delivery-control-plane"].includes(chart.node.id)
+  const field = ["temporal-workers", "delivery-control-plane"].includes(
+    chart.node.id,
+  )
     ? "images"
     : "dependencies";
   const serviceAccount =
@@ -72,13 +74,16 @@ export function createTemporalDomainWorker(
             }),
       },
     });
+  const deploymentName =
+    props.deploymentName ??
+    (chart.node.id === "temporal-workers"
+      ? `temporal-${props.name}`
+      : undefined);
   const deployment = new Deployment(chart, props.name, {
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
     metadata: {
-      ...(props.deploymentName === undefined
-        ? {}
-        : { name: props.deploymentName }),
+      ...(deploymentName === undefined ? {} : { name: deploymentName }),
       annotations: {
         "argocd.argoproj.io/sync-wave": String(props.syncWave ?? 3),
       },
@@ -145,7 +150,12 @@ export function createTemporalDomainWorker(
   const sdkMetricsComponent = `${props.component}-sdk-metrics`;
   new Service(chart, `${props.name}-metrics-service`, {
     selector,
-    metadata: { labels: { component: sdkMetricsComponent } },
+    metadata: {
+      ...(chart.node.id === "temporal-workers"
+        ? { name: `temporal-${props.name}-metrics-service` }
+        : {}),
+      labels: { component: sdkMetricsComponent },
+    },
     ports: [{ port: TEMPORAL_SDK_METRICS_PORT, name: "metrics" }],
   });
   createServiceMonitor(chart, {

@@ -2,6 +2,7 @@ import { App } from "cdk8s";
 import { parseAllDocuments } from "yaml";
 import { z } from "zod";
 import { createTemporalChart } from "./cdk8s-charts/platform/temporal.ts";
+import { createTemporalWorkersChart } from "./cdk8s-charts/platform/temporal-workers.ts";
 import { createTemporalDataChart } from "./cdk8s-charts/platform/temporal-data.ts";
 import { ContainerEnvSchema } from "./testing/container-env-schema.ts";
 
@@ -43,11 +44,14 @@ function synthesize(
   });
 }
 
-/** The `temporal` application chart: workloads, migration Job, policies. */
+/** The `temporal` and `temporal-workers` application charts: server, workers, migration Job, policies. */
 export function synthesizeTemporalResources(
   outdir: string,
 ): TemporalResource[] {
-  return synthesize(outdir, createTemporalChart);
+  return synthesize(outdir, (app) => {
+    createTemporalChart(app);
+    createTemporalWorkersChart(app);
+  });
 }
 
 /** The `temporal-data` chart: Namespace, TLS chain, cluster, DB netpol. */

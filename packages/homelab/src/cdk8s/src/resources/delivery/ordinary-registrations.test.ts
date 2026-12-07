@@ -17,6 +17,7 @@ import { createGlitterBoysLauncherChart } from "@shepherdjerred/homelab/cdk8s/sr
 import { ORDINARY_DELIVERY_ENVIRONMENTS } from "homelab/src/delivery-target-policy.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import { createTemporalChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal.ts";
+import { createTemporalWorkersChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal-workers.ts";
 import { createDeliveryControlPlaneChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/delivery-control-plane.ts";
 import { createDeliveryChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/delivery.ts";
 import {
@@ -270,7 +271,13 @@ test.each(Object.keys(ORDINARY_DELIVERY_ENVIRONMENTS))(
         name: `dockerhub-pull-${pipeline.namespace}`,
       });
       for (const container of firstParty) {
-        if (name === "arcade" && parsed.data.metadata.name === "arcade-edge") {
+        if (
+          (name === "arcade" && parsed.data.metadata.name === "arcade-edge") ||
+          (name === "temporal" &&
+            ["temporal-temporal-server", "temporal-temporal-ui"].includes(
+              parsed.data.metadata.name,
+            ))
+        ) {
           expect(container.image).toBe(
             `docker.io/shepherdjerred/caddy-s3proxy@sha256:${"f".repeat(64)}`,
           );
@@ -285,8 +292,12 @@ test.each(Object.keys(ORDINARY_DELIVERY_ENVIRONMENTS))(
     }
     for (const binding of selected.values())
       expect(containers).toContain(binding.image);
-    expect(dependencies.size).toBe(name === "arcade" ? 1 : 0);
-    await expect(render(chart, [])).rejects.toThrow("Delivery requires image");
+    expect(dependencies.size).toBe(
+      name === "arcade" || name === "temporal" ? 1 : 0,
+    );
+    await expect(render(chart, [], selected.size > 0)).rejects.toThrow(
+      "Delivery requires image",
+    );
   },
 );
 
@@ -332,7 +343,7 @@ async function mediaCatalogBindings() {
 }
 
 test("central shared Activity roles and init containers use the selected image; retained hosts use the separate pool", async () => {
-  const chart = activeChart("temporal");
+  const chart = activeChart("temporal-workers");
   const image = `docker.io/shepherdjerred/temporal-worker@sha256:${"a".repeat(64)}`;
   const manifests = await render(chart, [
     `delivery.images.temporal-worker=${image}`,
@@ -378,20 +389,24 @@ test("central shared Activity roles and init containers use the selected image; 
   expect(observed.size).toBeGreaterThan(10);
   expect([...observed]).toContain("temporal-temporal-agent-worker");
   expect(initContainers).toBeGreaterThan(0);
-  expect(dependencies.size).toBe(1);
+  expect(dependencies.size).toBe(0);
 });
 
 test("application rollbacks never render the separately owned control-plane roles, whose chart selects its original exact image", async () => {
   resetProbeRegistry();
   const fixture = new App();
   createTemporalChart(fixture);
-  const applicationChart = fixture.charts.find(
-    (entry) => entry.node.id === "temporal",
-  );
-  if (applicationChart === undefined) throw new Error("Central chart missing");
-  expect(JSON.stringify(applicationChart.toJson())).not.toContain(
-    '"component":"delivery-worker"',
-  );
+  createTemporalWorkersChart(fixture);
+  for (const chartId of ["temporal", "temporal-workers"]) {
+    const applicationChart = fixture.charts.find(
+      (entry) => entry.node.id === chartId,
+    );
+    if (applicationChart === undefined)
+      throw new Error(`Chart ${chartId} missing`);
+    expect(JSON.stringify(applicationChart.toJson())).not.toContain(
+      '"component":"delivery-worker"',
+    );
+  }
   const chart = createDeliveryControlPlaneChart(fixture, {
     image: `docker.io/shepherdjerred/delivery@sha256:${"d".repeat(64)}`,
     serviceItemId: "service-item",

@@ -1,0 +1,3 @@
+# Default values for temporal-workers chart
+delivery:
+  workerPool: ""

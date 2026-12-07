@@ -124,7 +124,7 @@ function applicationSyncWave(name: string): string {
   if (name === "alert-dashboard") {
     return APPLICATION_SYNC_WAVES.opsSnapshotConsumer;
   }
-  if (name === "temporal") {
+  if (name === "temporal" || name === "temporal-workers") {
     return APPLICATION_SYNC_WAVES.temporal;
   }
   if (name === "kueue") {

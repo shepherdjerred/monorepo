@@ -22,35 +22,37 @@ function centralArtifact(serviceId: string) {
 
 describe("workerArtifactIdentity central dual-acceptance", () => {
   test.each([
-    ["temporal", "temporal"],
-    ["temporal", "temporal-workers"],
-    ["temporal-workers", "temporal"],
-    ["temporal-workers", "temporal-workers"],
+    ["temporal", "temporal", "temporal"],
+    ["temporal", "temporal", "temporal-workers"],
+    ["temporal", "temporal-workers", "temporal"],
+    ["temporal", "temporal-workers", "temporal-workers"],
+    ["temporal-workers", "temporal-workers", "temporal"],
+    ["temporal-workers", "temporal-workers", "temporal-workers"],
   ] as const)(
-    "accepts central env %s with artifact serviceId %s",
-    (envService, artifactService) => {
+    "accepts central serviceId %s, application %s with artifact serviceId %s",
+    (envService, envApplication, artifactService) => {
       const identity = workerArtifactIdentity({
         environment: {
-          id: `${envService}/prod`,
+          id: `${envApplication}/prod`,
           serviceId: envService,
-          application: envService,
+          application: envApplication,
         },
         target: "central",
         artifact: centralArtifact(artifactService),
       });
-      expect(identity.environmentId).toBe(`${envService}/prod`);
+      expect(identity.environmentId).toBe(`${envApplication}/prod`);
       expect(identity.host.profile).toBe("central-workflows");
-      expect(identity.host.application).toBe("temporal");
+      expect(identity.host.application).toBe(envApplication);
     },
   );
 
   test.each([
     [
-      "mismatched environment serviceId and application",
+      "temporal-workers service targeting legacy temporal application",
       {
         id: "temporal/prod",
-        serviceId: "temporal",
-        application: "temporal-workers",
+        serviceId: "temporal-workers",
+        application: "temporal",
       },
       "temporal",
     ],

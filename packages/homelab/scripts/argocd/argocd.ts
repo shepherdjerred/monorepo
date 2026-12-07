@@ -3495,6 +3495,7 @@ async function assertReleaseInventoryIsComplete(
  */
 export const CHILD_SYNC_TIMEOUT_FLOORS: ReadonlyMap<string, number> = new Map([
   ["temporal", TEMPORAL_CHILD_SYNC_TIMEOUT_SECONDS],
+  ["temporal-workers", TEMPORAL_CHILD_SYNC_TIMEOUT_SECONDS],
   ...SCOUT_CHILD_SYNC_TIMEOUT_FLOORS,
 ]);
 
