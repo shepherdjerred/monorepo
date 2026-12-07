@@ -52,10 +52,7 @@ export function resolveWorkerDeploymentRolloutTarget(
       candidatePinName: "shepherdjerred/temporal-worker/workflows/candidate",
       stablePinName: "shepherdjerred/temporal-worker/workflows/stable",
       imageRepository: "docker.io/shepherdjerred/temporal-worker",
-      replayCommands: [
-        ["bun", "run", "test:workflows"],
-        ["bun", "run", "replay:candidate-histories"],
-      ],
+      replayCommands: [["bun", "run", "replay:candidate-histories"]],
       canaryCommand: [
         "bun",
         "run",
@@ -73,7 +70,6 @@ export function resolveWorkerDeploymentRolloutTarget(
     stablePinName: `shepherdjerred/scout-for-lol/${stage}/workflows/stable`,
     imageRepository: "docker.io/shepherdjerred/scout-for-lol",
     replayCommands: [
-      ["bun", "run", "--cwd", scoutTemporalDirectory, "test:workflows"],
       [
         "bun",
         "run",

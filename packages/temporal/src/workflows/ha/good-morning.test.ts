@@ -24,6 +24,7 @@ import {
   shouldHeatFloor,
 } from "./good-morning.ts";
 import { HA_READ_RETRY } from "./util.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const TASK_QUEUE = TASK_QUEUES.HOME;
 // Each integration case compiles and starts a native Temporal worker. The
@@ -235,7 +236,9 @@ async function runWorker<T>(
   const worker = await Worker.create({
     connection: testEnv.nativeConnection,
     taskQueue: TASK_QUEUE,
-    workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("../index.ts", import.meta.url).pathname,
+    ),
     activities: makeActivities(scenario),
   });
   return worker.runUntil(() =>
@@ -508,7 +511,11 @@ describe("goodMorningWakeUp", () => {
         maximumAttempts: 4,
       });
       await Worker.runReplayHistory(
-        { workflowsPath: new URL("../index.ts", import.meta.url).pathname },
+        {
+          workflowBundle: await workflowBundleFor(
+            new URL("../index.ts", import.meta.url).pathname,
+          ),
+        },
         history,
       );
     },

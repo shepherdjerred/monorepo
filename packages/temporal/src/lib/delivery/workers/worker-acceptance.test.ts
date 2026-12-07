@@ -252,7 +252,7 @@ describe("accepted worker restoration", () => {
       commands.some((command) => command.includes("scout-beta-workflows")),
     ).toBe(false);
     expect(commands.some((command) => command.includes("test:workflows"))).toBe(
-      true,
+      false,
     );
     expect(
       commands.some((command) =>

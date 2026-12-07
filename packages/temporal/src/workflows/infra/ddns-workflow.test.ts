@@ -4,6 +4,7 @@ import { Worker } from "@temporalio/worker";
 import type { DdnsActivities, DdnsSyncResult } from "#activities/infra/ddns.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runDdnsSyncWorkflow } from "./ddns-workflow.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 describe("runDdnsSyncWorkflow", () => {
   test("dispatches syncDdnsRecords onto the infra task queue and returns its result", async () => {
@@ -34,7 +35,9 @@ describe("runDdnsSyncWorkflow", () => {
       const workflowWorker = await Worker.create({
         connection: testEnv.nativeConnection,
         taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+        workflowBundle: await workflowBundleFor(
+          new URL("../index.ts", import.meta.url).pathname,
+        ),
       });
       const infraWorker = await Worker.create({
         connection: testEnv.nativeConnection,

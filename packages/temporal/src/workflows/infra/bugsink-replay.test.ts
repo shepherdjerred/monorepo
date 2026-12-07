@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 let environment: TestWorkflowEnvironment;
 beforeAll(async () => {
@@ -29,10 +30,10 @@ test("replays pre-retirement runBugsinkHousekeepingWorkflow histories and skips 
   const beforeWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: workflowQueue,
-    workflowsPath: new URL(
-      "fixtures/bugsink-before-retirement.ts",
-      import.meta.url,
-    ).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("fixtures/bugsink-before-retirement.ts", import.meta.url)
+        .pathname,
+    ),
   });
 
   const beforeId = `bugsink-before-retirement-${randomUUID()}`;
@@ -58,7 +59,11 @@ test("replays pre-retirement runBugsinkHousekeepingWorkflow histories and skips 
   ).toBe(true);
 
   await Worker.runReplayHistory(
-    { workflowsPath: new URL("../index.ts", import.meta.url).pathname },
+    {
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
+    },
     history,
   );
 
@@ -67,7 +72,9 @@ test("replays pre-retirement runBugsinkHousekeepingWorkflow histories and skips 
   const afterWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: afterQueue,
-    workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("../index.ts", import.meta.url).pathname,
+    ),
   });
   const afterId = `bugsink-after-retirement-${randomUUID()}`;
   await afterWorker.runUntil(

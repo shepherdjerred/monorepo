@@ -4,6 +4,7 @@ import { Worker } from "@temporalio/worker";
 import type { GlitterContextAuditResult } from "#activities/glitter/context/audit/glitter-context-audit-schema.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runGlitterContextAudit } from "./glitter-context-audit.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const TASK_QUEUE = TASK_QUEUES.GLITTER_CONTEXT;
 let testEnvironment: TestWorkflowEnvironment;
@@ -38,7 +39,9 @@ describe("runGlitterContextAudit", () => {
     const worker = await Worker.create({
       connection: testEnvironment.nativeConnection,
       taskQueue: TASK_QUEUE,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         auditGlitterContext: (input: unknown) => {
           inputs.push(input);

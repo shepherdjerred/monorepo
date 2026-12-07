@@ -3,6 +3,7 @@ import { Worker } from "@temporalio/worker";
 import { Context } from "@temporalio/activity";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 test.each(["old_completed_phase", "new_archive_phase"] as const)(
   "unchanged inventory Workflow consumes %s activity replies and replays",
@@ -35,7 +36,7 @@ test.each(["old_completed_phase", "new_archive_phase"] as const)(
     const workflow = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const running = network.run();
     try {
@@ -58,7 +59,7 @@ test.each(["old_completed_phase", "new_archive_phase"] as const)(
       });
       expect(calls).toHaveLength(mode === "old_completed_phase" ? 1 : 3);
       await Worker.runReplayHistory(
-        { workflowsPath },
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
         await handle.fetchHistory(),
       );
     } finally {

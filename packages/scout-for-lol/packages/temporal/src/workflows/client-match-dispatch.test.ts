@@ -48,6 +48,7 @@ import {
   scoutMatchActivityStubs,
   type ScoutMatchStore,
 } from "./match.test-fixtures.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import { useScoutWorkflowHarness } from "./workflow-harness.test-fixtures.ts";
 
 const harness = useScoutWorkflowHarness();
@@ -1190,7 +1191,11 @@ describe("an end-of-game-only game", () => {
 
     expect(commits).toEqual([MATCH_ID]);
     // No Workflow command changed for this: the history replays as recorded.
-    await Worker.runReplayHistory({ workflowsPath }, history, workflowId);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
+      history,
+      workflowId,
+    );
   }, 90_000);
 
   test("a history bundle before the deadline starts the game once, and the history replays", async () => {
@@ -1221,6 +1226,10 @@ describe("an end-of-game-only game", () => {
     await terminateDispatcher(workflowId, "test observed one start");
 
     expect(commits).toEqual([MATCH_ID]);
-    await Worker.runReplayHistory({ workflowsPath }, history, workflowId);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
+      history,
+      workflowId,
+    );
   }, 90_000);
 });

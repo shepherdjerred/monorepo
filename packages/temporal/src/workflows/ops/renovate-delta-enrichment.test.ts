@@ -5,6 +5,7 @@ import type { RenovateDeltaEnrichmentResult } from "#activities/ops/renovate-del
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runRenovateDeltaEnrichment } from "#workflows/index.ts";
 import { runWorkflowWithActivityWorker } from "#workflows/test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowPath = new URL("../index.ts", import.meta.url).pathname;
 
@@ -67,7 +68,10 @@ describe("runRenovateDeltaEnrichment workflow", () => {
     );
     expect(scheduledQueues).toEqual([TASK_QUEUES.OPS]);
 
-    await Worker.runReplayHistory({ workflowsPath: workflowPath }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowPath) },
+      history,
+    );
   }, 60_000);
 
   test("retries transient failure up to 2 attempts and returns skipped result when flag is disabled", async () => {

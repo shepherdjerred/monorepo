@@ -2,6 +2,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 describe("Red Warfare recording archive routing and replay", () => {
   let environment: TestWorkflowEnvironment | undefined;
@@ -22,7 +23,7 @@ describe("Red Warfare recording archive routing and replay", () => {
     const workflowWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const activityWorker = await Worker.create({
       connection: environment.nativeConnection,
@@ -48,6 +49,9 @@ describe("Red Warfare recording archive routing and replay", () => {
     const history = await environment.client.workflow
       .getHandle(workflowId)
       .fetchHistory();
-    await Worker.runReplayHistory({ workflowsPath }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
+      history,
+    );
   }, 60_000);
 });

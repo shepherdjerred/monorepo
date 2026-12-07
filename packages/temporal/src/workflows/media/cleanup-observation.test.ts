@@ -1,7 +1,5 @@
-import {
-  createMediaWorkflowTestWorker,
-  drainMediaWorkflowTestWorkers,
-} from "#activities/media/testing/workflow-workers.ts";
+import { drainMediaWorkflowTestWorkers } from "#activities/media/testing/workflow-workers.ts";
+import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { Context } from "@temporalio/activity";
@@ -9,6 +7,7 @@ import { defaultPayloadConverter } from "@temporalio/common";
 import { expect, test } from "vitest";
 import { createPlexCleanupActivities } from "#activities/media/plex-cleanup.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 test.each(["observed", "complete", "protected_then_observed"] as const)(
@@ -29,7 +28,7 @@ test.each(["observed", "complete", "protected_then_observed"] as const)(
     };
     let observations = 0;
     try {
-      const workflow = await createMediaWorkflowTestWorker(
+      const workflow = await createWorkflowTestWorker(
         environment,
         workflowsPath,
       );
@@ -140,7 +139,10 @@ test.each(["observed", "complete", "protected_then_observed"] as const)(
         id: "media-upgrade-cleanup-input-v2",
         deprecated: false,
       });
-      await Worker.runReplayHistory({ workflowsPath }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
+        history,
+      );
     } finally {
       await drainMediaWorkflowTestWorkers(environment, started);
     }

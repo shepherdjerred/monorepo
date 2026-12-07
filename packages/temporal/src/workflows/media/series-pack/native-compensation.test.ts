@@ -18,6 +18,7 @@ import {
   createSeriesPackNativeCompensationFileAdapterV1,
   createSeriesPackNativeCompensationNetworkAdapterV1,
 } from "#activities/media/series-pack/native-compensation.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../../index.ts", import.meta.url).pathname;
 const workflows = {
@@ -309,7 +310,7 @@ test.each([
       const workflow = await Worker.create({
         connection: environment.nativeConnection,
         taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowsPath,
+        workflowBundle: await workflowBundleFor(workflowsPath),
       });
       running.push(network.run(), files.run());
       const command =
@@ -365,7 +366,10 @@ test.each([
           ),
         ).toHaveLength(30);
       }
-      await Worker.runReplayHistory({ workflowsPath }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
+        history,
+      );
     } finally {
       state.release.resolve(undefined);
       for (const worker of workers) worker.shutdown();

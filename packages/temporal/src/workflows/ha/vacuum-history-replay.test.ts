@@ -4,6 +4,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import type { EntityState } from "@shepherdjerred/home-assistant";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 let environment: TestWorkflowEnvironment;
 beforeAll(async () => {
@@ -62,10 +63,10 @@ test.each(["runVacuumIfNotHome", "leavingHome"])(
     const worker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.HOME,
-      workflowsPath: new URL(
-        "../replay-fixtures/vacuum-before-history.ts",
-        import.meta.url,
-      ).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../replay-fixtures/vacuum-before-history.ts", import.meta.url)
+          .pathname,
+      ),
       activities: createVacuumReplayActivities(states),
     });
     const workflowId = `vacuum-history-replay-${workflowType}-${randomUUID()}`;
@@ -86,7 +87,11 @@ test.each(["runVacuumIfNotHome", "leavingHome"])(
       ),
     ).toBe(false);
     await Worker.runReplayHistory(
-      { workflowsPath: new URL("../index.ts", import.meta.url).pathname },
+      {
+        workflowBundle: await workflowBundleFor(
+          new URL("../index.ts", import.meta.url).pathname,
+        ),
+      },
       history,
     );
   },
@@ -116,10 +121,12 @@ test.each(["runVacuumIfNotHome", "leavingHome"])(
     const concurrentWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.HOME,
-      workflowsPath: new URL(
-        "../replay-fixtures/vacuum-concurrent-history.ts",
-        import.meta.url,
-      ).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL(
+          "../replay-fixtures/vacuum-concurrent-history.ts",
+          import.meta.url,
+        ).pathname,
+      ),
       activities,
     });
     const concurrentId = `vacuum-concurrent-history-${workflowType}-${randomUUID()}`;
@@ -134,7 +141,11 @@ test.each(["runVacuumIfNotHome", "leavingHome"])(
       .getHandle(concurrentId)
       .fetchHistory();
     await Worker.runReplayHistory(
-      { workflowsPath: new URL("../index.ts", import.meta.url).pathname },
+      {
+        workflowBundle: await workflowBundleFor(
+          new URL("../index.ts", import.meta.url).pathname,
+        ),
+      },
       concurrentHistory,
     );
 
@@ -144,7 +155,9 @@ test.each(["runVacuumIfNotHome", "leavingHome"])(
     const currentWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.HOME,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities,
     });
     const serializedId = `vacuum-serialized-history-${workflowType}-${randomUUID()}`;

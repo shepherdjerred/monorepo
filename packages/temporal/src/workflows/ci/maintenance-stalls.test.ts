@@ -18,6 +18,7 @@ import type {
   MaintenanceObservation,
   MaintenanceRequest,
 } from "#shared/ci-maintenance.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 const beforePath = new URL(
@@ -133,7 +134,7 @@ async function startWorkflowWorker(
     connection: environment.nativeConnection,
     namespace: "default",
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: path,
+    workflowBundle: await workflowBundleFor(path),
     // No sticky cache: a swapped-in worker takes the next task at once, and
     // every task replays the whole history, including the pre-patch part.
     maxCachedWorkflows: 0,
@@ -244,7 +245,10 @@ async function expectCleanReplay(handle: WorkflowHandle) {
         event.workflowTaskFailedEventAttributes !== null,
     ),
   ).toBe(false);
-  await Worker.runReplayHistory({ workflowsPath }, history);
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    history,
+  );
   return events;
 }
 
@@ -737,7 +741,7 @@ test("a tick publishes health beside the wake, tolerates an unregistered health 
     const workflows = await Worker.create({
       ...connection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath: path,
+      workflowBundle: await workflowBundleFor(path),
     });
     const workflowId = `maintenance-tick-${crypto.randomUUID()}`;
     const result = workflows.runUntil(
@@ -754,7 +758,7 @@ test("a tick publishes health beside the wake, tolerates an unregistered health 
   };
   const replay = async (workflowId: string) => {
     await Worker.runReplayHistory(
-      { workflowsPath },
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
       await environment.client.workflow.getHandle(workflowId).fetchHistory(),
     );
   };

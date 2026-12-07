@@ -54,6 +54,7 @@ import {
   registerAgentChatCatalogEntry,
   settleAgentChatCatalogTurn,
 } from "./agent-chat-catalog.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const CONFIG: AgentChatConfig = {
   chatId: "chat-workflow-test",
@@ -145,7 +146,9 @@ async function withWorkers(
   const workflowWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: new URL("index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("index.ts", import.meta.url).pathname,
+    ),
   });
   const activityWorker = await Worker.create({
     connection: environment.nativeConnection,

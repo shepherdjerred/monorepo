@@ -5,6 +5,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import type { PatchActivationCallback } from "@temporalio/worker";
 import { ReportRemediationV1Schema } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import type { TaskQueue } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const DeliveredReportSchema = z.object({
   execution: z.string().min(1),
@@ -104,7 +105,11 @@ export async function runScannerWorkflow(
         taskQueue: definition.taskQueue,
         activities: definition.activities,
         ...(definition.runsWorkflow === true
-          ? { workflowsPath: new URL("index.ts", import.meta.url).pathname }
+          ? {
+              workflowBundle: await workflowBundleFor(
+                new URL("index.ts", import.meta.url).pathname,
+              ),
+            }
           : {}),
         ...(input.patchActivationCallback === undefined
           ? {}

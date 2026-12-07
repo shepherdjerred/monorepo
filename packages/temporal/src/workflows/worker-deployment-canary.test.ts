@@ -5,6 +5,7 @@ import { Worker } from "@temporalio/worker";
 import { describe, expect, test } from "vitest";
 import { createLeasedLocalTemporalEnvironment } from "#lib/fixtures/temporal-lease.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const DEPLOYMENT_NAME = "monorepo-central-workflows";
 const BUILD_ID = "d".repeat(40);
@@ -35,7 +36,9 @@ async function createCanaryWorker(
     connection: environment.nativeConnection,
     namespace: "default",
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: new URL("index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("index.ts", import.meta.url).pathname,
+    ),
     workerDeploymentOptions: {
       version: { deploymentName: DEPLOYMENT_NAME, buildId: BUILD_ID },
       useWorkerVersioning: true,

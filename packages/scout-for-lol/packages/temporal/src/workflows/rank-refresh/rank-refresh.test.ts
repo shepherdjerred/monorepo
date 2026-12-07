@@ -5,7 +5,7 @@ import {
 } from "#src/rank-refresh-contracts.ts";
 import { useScoutScheduledWorkflowHarness } from "#src/workflows/worker-pool.test-fixtures.ts";
 
-// Needs the Temporal test server: run with the extended tier.
+// Runs against the time-skipping Temporal test server in the Node workflows CI step.
 const harness = useScoutScheduledWorkflowHarness("background");
 const startBackgroundWorkers = harness.start;
 

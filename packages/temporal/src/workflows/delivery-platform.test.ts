@@ -3,6 +3,7 @@ import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { createDeliveryWorkers } from "#workflows/testing/delivery-workers.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 test.each([false, true])(
   "TRMNL repair=%s preserves backend ordering and replays without Argo effects on repair",
@@ -51,7 +52,11 @@ test.each([false, true])(
           : ["argocd", "backend", "plugins", "finish"],
       );
       await Worker.runReplayHistory(
-        { workflowsPath: new URL("delivery.ts", import.meta.url).pathname },
+        {
+          workflowBundle: await workflowBundleFor(
+            new URL("delivery.ts", import.meta.url).pathname,
+          ),
+        },
         await environment.client.workflow.getHandle(workflowId).fetchHistory(),
       );
     } finally {
@@ -145,7 +150,11 @@ test.each(["platform", "controlPlane", "recovery"] as const)(
         kind === "controlPlane" ? 10 : 1,
       );
       await Worker.runReplayHistory(
-        { workflowsPath: new URL("delivery.ts", import.meta.url).pathname },
+        {
+          workflowBundle: await workflowBundleFor(
+            new URL("delivery.ts", import.meta.url).pathname,
+          ),
+        },
         history,
       );
     } finally {

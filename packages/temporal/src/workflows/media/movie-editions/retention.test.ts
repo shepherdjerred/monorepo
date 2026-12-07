@@ -8,6 +8,7 @@ import {
   retentionInput,
   workflowsPath,
 } from "./retention.test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 test.each(["quarantine", "purge"] as const)(
   "scoped %s retains authoritative refresh while Files verifies for over sixty seconds and replays",
@@ -69,7 +70,7 @@ test.each(["protected", "obsolete"] as const)(
     const workflowWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const networkWorker = await Worker.create({
       connection: environment.nativeConnection,
@@ -110,7 +111,7 @@ test.each(["protected", "obsolete"] as const)(
         },
       ]);
       await Worker.runReplayHistory(
-        { workflowsPath },
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
         await handle.fetchHistory(),
       );
     } finally {
@@ -163,7 +164,7 @@ test("warning/grace/quarantine durable timers retain scope and continue-as-new n
   const workflowWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath,
+    workflowBundle: await workflowBundleFor(workflowsPath),
   });
   const networkWorker = await Worker.create({
     connection: environment.nativeConnection,
@@ -231,10 +232,13 @@ test("warning/grace/quarantine durable timers retain scope and continue-as-new n
         (event) => event.workflowExecutionContinuedAsNewEventAttributes != null,
       ),
     ).toBe(true);
-    await Worker.runReplayHistory({ workflowsPath }, initialHistory);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
+      initialHistory,
+    );
     const latest = environment.client.workflow.getHandle(handle.workflowId);
     await Worker.runReplayHistory(
-      { workflowsPath },
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
       await latest.fetchHistory(),
     );
   } finally {

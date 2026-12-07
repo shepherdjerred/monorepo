@@ -11,6 +11,7 @@ import {
   scoutPrematchActivityStubs,
   GAME_REF,
 } from "./prematch.test-fixtures.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import { createScoutWorkerPool } from "./worker-pool.test-fixtures.ts";
 
 const workflowsPath = new URL("index.ts", import.meta.url).pathname;
@@ -102,5 +103,8 @@ test("replays a prematch history recorded before the live roster step existed", 
   const history = await handle.fetchHistory();
   expect(store.rosterReads).toEqual([]);
   expect(JSON.stringify(history)).not.toContain("recordLiveRosterRecentForm");
-  await Worker.runReplayHistory({ workflowsPath }, history);
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    history,
+  );
 }, 120_000);

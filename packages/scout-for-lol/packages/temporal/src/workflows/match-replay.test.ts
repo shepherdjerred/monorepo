@@ -38,6 +38,7 @@ import {
   scoutMatchActivityStubs,
   MATCH_ID,
 } from "./match.test-fixtures.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import { useScoutWorkflowHarness } from "./workflow-harness.test-fixtures.ts";
 import {
   createScoutPrematchStore,
@@ -217,7 +218,11 @@ test("a discovery recorded before the page carried matches still replays", async
   expect(RiotMatchIdSchema.parse(MATCH_ID)).toBe(MATCH_ID);
 
   await Worker.runReplayHistory(
-    { workflowsPath: new URL("index.ts", import.meta.url).pathname },
+    {
+      workflowBundle: await workflowBundleFor(
+        new URL("index.ts", import.meta.url).pathname,
+      ),
+    },
     rewritten.history,
   );
 }, 120_000);

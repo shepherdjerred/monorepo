@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/media/native-compensation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { compensationCall } from "#activities/media/compensation-execution.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 const modes = {
@@ -148,7 +149,7 @@ test.each([
     const workflow = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const running = [network.run(), files.run()];
     try {
@@ -186,7 +187,10 @@ test.each([
           events.some((event) => event.timerFiredEventAttributes != null),
         ).toBe(true);
       }
-      await Worker.runReplayHistory({ workflowsPath }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
+        history,
+      );
     } finally {
       network.shutdown();
       files.shutdown();

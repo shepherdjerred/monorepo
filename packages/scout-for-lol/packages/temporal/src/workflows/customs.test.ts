@@ -5,6 +5,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { scoutTaskQueues } from "#src/identifiers.ts";
 import type { ScoutCustomActivities } from "#src/customs-contracts.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import { createScoutWorkerPool } from "./worker-pool.test-fixtures.ts";
 
 const workflowsPath = new URL("index.ts", import.meta.url).pathname;
@@ -33,7 +34,9 @@ beforeEach(async () => {
       await Worker.create({
         connection: environment.nativeConnection,
         taskQueue,
-        ...(taskQueue === queues.workflow ? { workflowsPath } : {}),
+        ...(taskQueue === queues.workflow
+          ? { workflowBundle: await workflowBundleFor(workflowsPath) }
+          : {}),
         // Deliberately register each effect only on its owning process queue.
         activities:
           taskQueue === queues.gateway
@@ -68,7 +71,10 @@ test("voice work routes to the gateway, retries interruptions and replays its re
   expect(execute).toHaveBeenCalledTimes(2);
   expect(execute).toHaveBeenLastCalledWith(input);
   expect(publish).not.toHaveBeenCalled();
-  await Worker.runReplayHistory({ workflowsPath }, await handle.fetchHistory());
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    await handle.fetchHistory(),
+  );
 }, 30_000);
 
 test("an uncertain creation closes held without automatically retrying the effect", async () => {
@@ -103,5 +109,8 @@ test("publication retries on the application queue and replays independently of 
   expect(publish).toHaveBeenCalledTimes(2);
   expect(publish).toHaveBeenLastCalledWith(input);
   expect(execute).not.toHaveBeenCalled();
-  await Worker.runReplayHistory({ workflowsPath }, await handle.fetchHistory());
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    await handle.fetchHistory(),
+  );
 }, 30_000);

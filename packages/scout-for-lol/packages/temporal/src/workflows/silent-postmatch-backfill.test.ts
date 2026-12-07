@@ -17,6 +17,7 @@ import {
   type ScoutSilentPostmatchBackfillResult,
 } from "#src/silent-postmatch-backfill.ts";
 import { scoutSilentPostmatchBackfillWorkflow } from "./index.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import {
   applicationFailureOf,
   settleWorkflow,
@@ -147,7 +148,11 @@ async function startWorkers(store: Store): Promise<void> {
         connection: environment.nativeConnection,
         taskQueue,
         ...(taskQueue === "scout-dev"
-          ? { workflowsPath: new URL("index.ts", import.meta.url).pathname }
+          ? {
+              workflowBundle: await workflowBundleFor(
+                new URL("index.ts", import.meta.url).pathname,
+              ),
+            }
           : { activities }),
       }),
     );

@@ -7,6 +7,7 @@ import type {
   MaintenanceObservation,
   MaintenanceRequest,
 } from "#shared/ci-maintenance.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowPath = new URL("../index.ts", import.meta.url).pathname;
 test.each(["receipt", "absent"])(
@@ -149,7 +150,7 @@ test.each(["receipt", "absent"])(
             expect(submitted).toHaveLength(2);
             const history = await handle.fetchHistory();
             await Worker.runReplayHistory(
-              { workflowsPath: workflowPath },
+              { workflowBundle: await workflowBundleFor(workflowPath) },
               history,
             );
           } finally {
@@ -272,7 +273,7 @@ test("auto-retries pre-work cancellations and records blockedAt when started wor
 
           const history = await handle.fetchHistory();
           await Worker.runReplayHistory(
-            { workflowsPath: workflowPath },
+            { workflowBundle: await workflowBundleFor(workflowPath) },
             history,
           );
         } finally {

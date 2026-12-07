@@ -2,6 +2,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 test("LoL reconciliation uses its isolated Activity queue and replays its recorded history", async () => {
   const environment = await TestWorkflowEnvironment.createTimeSkipping();
@@ -15,7 +16,7 @@ test("LoL reconciliation uses its isolated Activity queue and replays its record
     const workflow = await Worker.create({
       ...common,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const activity = await Worker.create({
       ...common,
@@ -39,7 +40,10 @@ test("LoL reconciliation uses its isolated Activity queue and replays its record
     const history = await environment.client.workflow
       .getHandle(workflowId)
       .fetchHistory();
-    await Worker.runReplayHistory({ workflowsPath }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
+      history,
+    );
   } finally {
     await environment.teardown();
   }

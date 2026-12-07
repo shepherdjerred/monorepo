@@ -4,6 +4,10 @@ import { ApplicationFailure, Context, heartbeat } from "@temporalio/activity";
 import { WorkflowFailedError } from "@temporalio/client";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import {
+  createWorkflowTestWorker,
+  replayWorkflowHistory,
+} from "#workflows/test-support.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 test.each(["protected", "lost-file-ack", "publication-drift"] as const)(
@@ -14,11 +18,7 @@ test.each(["protected", "lost-file-ack", "publication-drift"] as const)(
     let physicalMoves = 0;
     let published = 0;
     const finished: string[] = [];
-    const worker = await Worker.create({
-      connection: environment.nativeConnection,
-      taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
-    });
+    const worker = await createWorkflowTestWorker(environment, workflowsPath);
     const networkWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.MEDIA_NETWORK,
@@ -80,10 +80,7 @@ test.each(["protected", "lost-file-ack", "publication-drift"] as const)(
       expect(physicalMoves).toBe(scenario === "protected" ? 0 : 1);
       expect(published).toBe(scenario === "protected" ? 0 : 1);
       if (scenario === "lost-file-ack") expect(attempts).toBe(2);
-      await Worker.runReplayHistory(
-        { workflowsPath },
-        await handle.fetchHistory(),
-      );
+      await replayWorkflowHistory(workflowsPath, handle);
     } finally {
       networkWorker.shutdown();
       fileWorker.shutdown();
@@ -103,11 +100,10 @@ test.each(["long-hash", "failure", "cancel", "lost-ack"] as const)(
     let observed = 0;
     let applied = false;
     const finished: string[] = [];
-    const workflowWorker = await Worker.create({
-      connection: environment.nativeConnection,
-      taskQueue: TASK_QUEUES.WORKFLOWS,
+    const workflowWorker = await createWorkflowTestWorker(
+      environment,
       workflowsPath,
-    });
+    );
     const networkWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.MEDIA_NETWORK,
@@ -181,10 +177,7 @@ test.each(["long-hash", "failure", "cancel", "lost-ack"] as const)(
       ]);
       expect(applied).toBe(scenario === "long-hash" || scenario === "lost-ack");
       if (scenario === "long-hash") expect(observed).toBeGreaterThanOrEqual(2);
-      await Worker.runReplayHistory(
-        { workflowsPath },
-        await handle.fetchHistory(),
-      );
+      await replayWorkflowHistory(workflowsPath, handle);
     } finally {
       release.resolve(undefined);
       networkWorker.shutdown();

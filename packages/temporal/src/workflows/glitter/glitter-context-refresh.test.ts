@@ -5,6 +5,7 @@ import { Worker } from "@temporalio/worker";
 import type { GlitterContextRefreshResult } from "#activities/glitter/context/refresh/glitter-context-refresh.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runGlitterContextRefresh } from "./glitter-context-refresh.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const TASK_QUEUE = TASK_QUEUES.GLITTER_CONTEXT;
 let testEnvironment: TestWorkflowEnvironment;
@@ -50,7 +51,9 @@ describe("runGlitterContextRefresh", () => {
     const worker = await Worker.create({
       connection: testEnvironment.nativeConnection,
       taskQueue: TASK_QUEUE,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         refreshGlitterContext: (input: unknown) => {
           inputs.push(input);
@@ -94,7 +97,9 @@ describe("runGlitterContextRefresh", () => {
     const worker = await Worker.create({
       connection: testEnvironment.nativeConnection,
       taskQueue: TASK_QUEUE,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         refreshGlitterContext: () => {
           attempts += 1;

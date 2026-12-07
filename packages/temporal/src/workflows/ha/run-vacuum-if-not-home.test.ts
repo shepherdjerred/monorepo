@@ -7,6 +7,7 @@ import type { VacuumStartEvidence } from "#shared/infra/vacuum-evidence.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runVacuumIfNotHome } from "./run-vacuum-if-not-home.ts";
 import { VACUUMS } from "./util.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const TASK_QUEUE = TASK_QUEUES.HOME;
 
@@ -93,7 +94,9 @@ describe("runVacuumIfNotHome", () => {
     const worker = await Worker.create({
       connection: testEnv.nativeConnection,
       taskQueue: TASK_QUEUE,
-      workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("../index.ts", import.meta.url).pathname,
+      ),
       activities: {
         getEntityState: async (entityId: string) => {
           const state = scenario.states.get(entityId);

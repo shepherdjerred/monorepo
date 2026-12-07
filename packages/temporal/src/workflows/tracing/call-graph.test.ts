@@ -19,6 +19,7 @@ import type {
   tracingProbeWorkflow,
   tracingReplayProbeWorkflow,
 } from "./test-support.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 test("exports one real client, Workflow and Activity call graph", async () => {
   const environment = await TestWorkflowEnvironment.createTimeSkipping();
@@ -51,10 +52,10 @@ test("exports one real client, Workflow and Activity call graph", async () => {
       connection: environment.nativeConnection,
       namespace: "default",
       taskQueue,
-      workflowsPath: new URL("test-support.ts", import.meta.url).pathname,
-      interceptors: {
-        workflowModules: tracing.workflowModules,
-      },
+      workflowBundle: await workflowBundleFor(
+        new URL("test-support.ts", import.meta.url).pathname,
+        { workflowInterceptorModules: tracing.workflowModules },
+      ),
       sinks: tracing.sinks,
     });
     const activityWorker = await Worker.create({
@@ -127,7 +128,7 @@ test("tracing replays an untraced history without changing UUIDs or exporting re
       connection: environment.nativeConnection,
       namespace: "default",
       taskQueue: "untraced-history",
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
       sinks: { uuidCapture },
     });
     const activityWorker = await Worker.create({
@@ -160,8 +161,9 @@ test("tracing replays an untraced history without changing UUIDs or exporting re
     });
     await Worker.runReplayHistory(
       {
-        workflowsPath,
-        interceptors: { workflowModules: tracing.workflowModules },
+        workflowBundle: await workflowBundleFor(workflowsPath, {
+          workflowInterceptorModules: tracing.workflowModules,
+        }),
         sinks: { ...tracing.sinks, uuidCapture },
       },
       original.history,

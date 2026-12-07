@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Worker } from "@temporalio/worker";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 describe("central Activity routing replay compatibility", () => {
   let environment: TestWorkflowEnvironment | undefined;
@@ -25,10 +26,10 @@ describe("central Activity routing replay compatibility", () => {
     const worker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue,
-      workflowsPath: new URL(
-        "replay-fixtures/activity-queue-before.ts",
-        import.meta.url,
-      ).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL("replay-fixtures/activity-queue-before.ts", import.meta.url)
+          .pathname,
+      ),
       activities: {
         completeActivityQueueReplayProbe: () => "complete",
       },
@@ -46,10 +47,10 @@ describe("central Activity routing replay compatibility", () => {
 
     await Worker.runReplayHistory(
       {
-        workflowsPath: new URL(
-          "replay-fixtures/activity-queue-after.ts",
-          import.meta.url,
-        ).pathname,
+        workflowBundle: await workflowBundleFor(
+          new URL("replay-fixtures/activity-queue-after.ts", import.meta.url)
+            .pathname,
+        ),
       },
       history,
     );
@@ -62,10 +63,12 @@ describe("central Activity routing replay compatibility", () => {
     const worker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue,
-      workflowsPath: new URL(
-        "replay-fixtures/report-delivery-failure-before.ts",
-        import.meta.url,
-      ).pathname,
+      workflowBundle: await workflowBundleFor(
+        new URL(
+          "replay-fixtures/report-delivery-failure-before.ts",
+          import.meta.url,
+        ).pathname,
+      ),
       activities: {
         deliverActivityReport: (input: { execution: string }) => {
           executions.push(input.execution);
@@ -89,10 +92,12 @@ describe("central Activity routing replay compatibility", () => {
     expect(executions).toEqual(["complete", "failed"]);
     await Worker.runReplayHistory(
       {
-        workflowsPath: new URL(
-          "replay-fixtures/report-delivery-failure-after.ts",
-          import.meta.url,
-        ).pathname,
+        workflowBundle: await workflowBundleFor(
+          new URL(
+            "replay-fixtures/report-delivery-failure-after.ts",
+            import.meta.url,
+          ).pathname,
+        ),
       },
       await environment.client.workflow.getHandle(workflowId).fetchHistory(),
     );

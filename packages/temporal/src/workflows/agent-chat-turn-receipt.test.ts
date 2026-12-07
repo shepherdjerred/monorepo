@@ -34,6 +34,7 @@ import {
   runAgentChatTurn,
 } from "#lib/agent-chat-client.ts";
 import { rolloverChatFixtureSignal } from "./replay-fixtures/agent-chat-receipt.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const CONFIG: AgentChatConfig = {
   chatId: "receipt-test",
@@ -85,10 +86,10 @@ async function withWorkers(
   const workflowWorker = await Worker.create({
     connection: env.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath: new URL(
-      "replay-fixtures/agent-chat-receipt.ts",
-      import.meta.url,
-    ).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("replay-fixtures/agent-chat-receipt.ts", import.meta.url)
+        .pathname,
+    ),
   });
   const agentWorker = await Worker.create({
     connection: env.nativeConnection,
@@ -328,7 +329,11 @@ describe("durable chat turn receipts", () => {
         expect(calls).toBe(101);
         const history = await receipt.fetchHistory();
         await Worker.runReplayHistory(
-          { workflowsPath: new URL("index.ts", import.meta.url).pathname },
+          {
+            workflowBundle: await workflowBundleFor(
+              new URL("index.ts", import.meta.url).pathname,
+            ),
+          },
           history,
         );
       },

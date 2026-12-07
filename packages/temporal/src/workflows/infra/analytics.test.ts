@@ -11,6 +11,7 @@ import {
   runAnalyticsMaintenanceWorkflow,
   runAnalyticsPinterestSyncWorkflow,
 } from "./analytics.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const WORKFLOW_BUNDLE_PATH = new URL("../index.ts", import.meta.url).pathname;
 
@@ -39,7 +40,7 @@ async function executeAndReplay<T>(input: {
     .getHandle(input.workflowId)
     .fetchHistory();
   await Worker.runReplayHistory(
-    { workflowsPath: WORKFLOW_BUNDLE_PATH },
+    { workflowBundle: await workflowBundleFor(WORKFLOW_BUNDLE_PATH) },
     history,
   );
   return result;

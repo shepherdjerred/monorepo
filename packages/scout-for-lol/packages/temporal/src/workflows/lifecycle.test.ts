@@ -14,16 +14,19 @@ import {
   scoutInteractiveRunWorkflow,
   scoutQueueCanaryWorkflow,
 } from "./index.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import { createScoutWorkerPool } from "./worker-pool.test-fixtures.ts";
 
 let environment: TestWorkflowEnvironment;
 const workers = createScoutWorkerPool();
 
-function workflowWorker(): Promise<Worker> {
+async function workflowWorker(): Promise<Worker> {
   return Worker.create({
     connection: environment.nativeConnection,
     taskQueue: "scout-dev",
-    workflowsPath: new URL("index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("index.ts", import.meta.url).pathname,
+    ),
     maxConcurrentWorkflowTaskExecutions: 4,
   });
 }

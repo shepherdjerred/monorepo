@@ -57,11 +57,35 @@ describe("test standardization guard", () => {
       name: "workflows",
       runtime: "node",
       runtimeReason: "Temporal workers require Node runtime primitives.",
-      args: ["src/workflows", "--no-file-parallelism"],
+      args: ["src/workflows"],
     };
+    const temporalSplitSteps: TestStep[] = [
+      {
+        runner: "vitest",
+        name: "workflows",
+        runtime: "node",
+        runtimeReason: "Temporal workers require Node runtime primitives.",
+        args: [
+          "src/workflows",
+          "--exclude",
+          "src/workflows/media/retention.test.ts",
+        ],
+      },
+      {
+        runner: "vitest",
+        name: "workflows-retention",
+        tier: "extended",
+        runtime: "node",
+        runtimeReason: "Temporal workers require Node runtime primitives.",
+        args: ["src/workflows/media/retention.test.ts"],
+      },
+    ];
 
     expect(
       manifestStepViolations("@shepherdjerred/temporal", [temporalStep]),
+    ).toEqual([]);
+    expect(
+      manifestStepViolations("@shepherdjerred/temporal", temporalSplitSteps),
     ).toEqual([]);
     expect(
       manifestStepViolations("@scout-for-lol/temporal", [temporalStep]),
@@ -76,7 +100,7 @@ describe("test standardization guard", () => {
           name: "workflows",
           runtime: "node",
           runtimeReason: "Temporal workers require Node runtime primitives.",
-          args: ["src/workflows"],
+          args: ["src/activities"],
         },
       ]),
     ).toHaveLength(1);
@@ -86,7 +110,18 @@ describe("test standardization guard", () => {
           runner: "vitest",
           name: "workflows",
           runtime: "node",
-          args: ["src/workflows", "--no-file-parallelism"],
+          runtimeReason: "Temporal workers require Node runtime primitives.",
+          args: ["src/workflows", "--exclude"],
+        },
+      ]),
+    ).toHaveLength(1);
+    expect(
+      manifestStepViolations("@shepherdjerred/temporal", [
+        {
+          runner: "vitest",
+          name: "workflows",
+          runtime: "node",
+          args: ["src/workflows"],
         },
       ]),
     ).toHaveLength(1);

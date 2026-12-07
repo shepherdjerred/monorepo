@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
-import { bundleWorkflowCode, Worker } from "@temporalio/worker";
+import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 test("new retired FreshRSS executions complete without an Activity and replay", async () => {
-  const workflowBundle = await bundleWorkflowCode({
-    workflowsPath: fileURLToPath(new URL("../index.ts", import.meta.url)),
-  });
+  const workflowBundle = await workflowBundleFor(
+    fileURLToPath(new URL("../index.ts", import.meta.url)),
+  );
   const environment = await TestWorkflowEnvironment.createTimeSkipping();
   try {
     const worker = await Worker.create({

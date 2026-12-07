@@ -8,6 +8,7 @@ import {
   watchCall,
   watchExecution,
 } from "#activities/media/watch-execution.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 const input = ObservePlexHintInputSchema.parse({
@@ -32,7 +33,7 @@ test.each(["observed", "superseded", "disabled", "retry", "failure"] as const)(
     const workflow = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const network = await Worker.create({
       connection: environment.nativeConnection,
@@ -97,7 +98,10 @@ test.each(["observed", "superseded", "disabled", "retry", "failure"] as const)(
       expect(encoded).not.toContain("private.invalid");
       if (mode === "failure")
         expect(encoded).toContain("WatchObservationFailure");
-      await Worker.runReplayHistory({ workflowsPath }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
+        history,
+      );
     } finally {
       network.shutdown();
       await running;
@@ -113,7 +117,7 @@ test("unchanged polling Workflow supplies a finite attempt budget without an ove
   const workflow = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath,
+    workflowBundle: await workflowBundleFor(workflowsPath),
   });
   const network = await Worker.create({
     connection: environment.nativeConnection,
@@ -141,7 +145,7 @@ test("unchanged polling Workflow supplies a finite attempt budget without an ove
     expect(await workflow.runUntil(handle.result())).toEqual({ processed: 1 });
     expect(calls).toBe(1);
     await Worker.runReplayHistory(
-      { workflowsPath },
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
       await handle.fetchHistory(),
     );
   } finally {

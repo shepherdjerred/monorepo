@@ -19,6 +19,7 @@ import {
   type ScoutQueueCanaryProbeResult,
 } from "#src/contracts.ts";
 import { scoutProbeTaskQueues, scoutTaskQueues } from "#src/identifiers.ts";
+import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
 import { createScoutWorkerPool } from "./worker-pool.test-fixtures.ts";
 
 let environment: TestWorkflowEnvironment;
@@ -111,7 +112,7 @@ beforeEach(async () => {
     await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: queues.workflow,
-      workflowsPath: new URL("index.ts", import.meta.url).pathname,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     }),
   );
   for (const queueClass of [
@@ -202,7 +203,8 @@ test("reports candidate-compiled capabilities instead of echoing the requested s
   const history = await handle.fetchHistory();
   expect(hasCapabilityPatch(history)).toBe(true);
   expect(hasCapabilityPatch(history, reservedProbePatch)).toBe(true);
-  await Worker.runReplayHistory({ workflowsPath }, history);
+  const workflowBundle = await workflowBundleFor(workflowsPath);
+  await Worker.runReplayHistory({ workflowBundle }, history);
   for (const kind of ["custom-nights-expiry", "unknown-job"]) {
     expect(
       ScoutBackgroundJobInputSchema.safeParse({ stage: "dev", kind }).success,
@@ -226,7 +228,7 @@ test("reports candidate-compiled capabilities instead of echoing the requested s
       ],
     };
     await expect(
-      Worker.runReplayHistory({ workflowsPath }, invalid),
+      Worker.runReplayHistory({ workflowBundle }, invalid),
     ).rejects.toThrow();
   }
 }, 120_000);
@@ -296,7 +298,10 @@ test.each(["v1", "v2", "v3"] as const)(
     expect(
       history.events?.at(-1)?.workflowExecutionCompletedEventAttributes,
     ).toBeDefined();
-    await Worker.runReplayHistory({ workflowsPath }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
+      history,
+    );
   },
   120_000,
 );
@@ -351,5 +356,8 @@ test("probes every work queue from its reserved sibling, never from a work slot"
   expect(scheduledActivityQueues(history).toSorted()).toEqual(
     [...Object.values(probeQueues), queues.gateway].toSorted(),
   );
-  await Worker.runReplayHistory({ workflowsPath }, history);
+  await Worker.runReplayHistory(
+    { workflowBundle: await workflowBundleFor(workflowsPath) },
+    history,
+  );
 }, 30_000);

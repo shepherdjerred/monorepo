@@ -18,6 +18,7 @@ import {
 // Already-submitted preclaims retry every 30 seconds. Give the selected
 // request three chances to poll, and never renew the window from a claim.
 const ORDINARY_TURN_MS = 90_000;
+const MAX_ORDINARY_TURN_WAVE = 4;
 const ORDINARY_KINDS = [
   "deploy",
   "promote",
@@ -125,8 +126,94 @@ const ORDINARY = {
   kind: { in: [...ORDINARY_KINDS] },
 } satisfies Prisma.DeploymentWhereInput;
 
-/** Derive one turn from the latest clean D8 completion, under delivery:claim. */
-async function findOrdinaryTurn(tx: Transaction, concurrency: number) {
+type OrdinaryTurnCandidate = {
+  id: string;
+  environmentId: string;
+};
+
+type OrdinaryTurnWave = {
+  candidates: OrdinaryTurnCandidate[];
+  primary: OrdinaryTurnCandidate;
+  boundary: Date;
+};
+
+type OrdinaryWaveReservations = {
+  platformHolderId: string | null;
+  environments: Set<string>;
+  instances: Set<string>;
+  platform: boolean;
+};
+
+async function tryReserveOrdinaryCandidate(
+  tx: Transaction,
+  candidate: QueuedCandidate,
+  reserved: OrdinaryWaveReservations,
+): Promise<boolean> {
+  if (reserved.environments.has(candidate.environmentId)) return false;
+  const env = await candidateEnvironment(tx, candidate);
+  if (env === null) return false;
+  const definition = await admissionDefinition(
+    tx,
+    candidate.pipelineRevisionId,
+  );
+  const targets = admissionTargets(definition, env.application);
+  if (targets.instances.length === 0) return false;
+  if (targets.instances.some((instance) => reserved.instances.has(instance)))
+    return false;
+  const platformBlocked =
+    reserved.platform ||
+    (reserved.platformHolderId !== null &&
+      reserved.platformHolderId !== candidate.id);
+  if (targets.shared && platformBlocked) return false;
+  await inspectQueuedAdmission(tx, candidate, {
+    promotionSourceEnvironmentId: env.promotionSourceEnvironmentId,
+    definition,
+    instances: targets.instances,
+  });
+  reserved.environments.add(candidate.environmentId);
+  for (const instance of targets.instances) reserved.instances.add(instance);
+  if (targets.shared) reserved.platform = true;
+  return true;
+}
+
+async function selectOrdinaryWaveCandidates(
+  tx: Transaction,
+  candidates: readonly QueuedCandidate[],
+  remainingSlots: number,
+): Promise<OrdinaryTurnCandidate[]> {
+  const platform = await tx.platformLock.findUnique({
+    where: { id: PLATFORM_LOCK },
+    select: { deploymentId: true },
+  });
+  const reserved: OrdinaryWaveReservations = {
+    platformHolderId: platform?.deploymentId ?? null,
+    environments: new Set<string>(),
+    instances: new Set<string>(),
+    platform: false,
+  };
+  const selected: OrdinaryTurnCandidate[] = [];
+  for (const candidate of candidates) {
+    try {
+      if (await tryReserveOrdinaryCandidate(tx, candidate, reserved)) {
+        selected.push({
+          id: candidate.id,
+          environmentId: candidate.environmentId,
+        });
+        if (selected.length >= remainingSlots) break;
+      }
+    } catch (error) {
+      if (!(error instanceof DeliveryError) || error.code !== "BUSY")
+        throw error;
+    }
+  }
+  return selected;
+}
+
+/** Derive a bounded full-concurrency ordinary wave from the latest clean D8 completion, under delivery:claim. */
+async function findOrdinaryTurnWave(
+  tx: Transaction,
+  concurrency: number,
+): Promise<OrdinaryTurnWave | null> {
   const cutoff = new Date(Date.now() - ORDINARY_TURN_MS);
   const previous = await tx.deployment.findFirst({
     where: {
@@ -148,15 +235,17 @@ async function findOrdinaryTurn(tx: Transaction, concurrency: number) {
   )
     return null;
   const boundary = previous.finishedAt;
-  const consumed = await tx.deployment.findFirst({
+  const startedInTurn = await tx.deployment.count({
     where: { ...ORDINARY, startedAt: { gte: boundary } },
-    select: { id: true },
   });
-  if (consumed !== null) return null;
-  if (
-    (await tx.deployment.count({ where: { status: "running" } })) >= concurrency
-  )
-    return null;
+  const turnLimit = Math.min(concurrency, MAX_ORDINARY_TURN_WAVE);
+  if (startedInTurn >= turnLimit) return null;
+  const running = await tx.deployment.count({ where: { status: "running" } });
+  const remainingSlots = Math.min(
+    turnLimit - startedInTurn,
+    concurrency - running,
+  );
+  if (remainingSlots <= 0) return null;
 
   const candidates = await tx.deployment.findMany({
     where: {
@@ -167,39 +256,19 @@ async function findOrdinaryTurn(tx: Transaction, concurrency: number) {
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: CANDIDATE_FIELDS,
   });
-  const platform = await tx.platformLock.findUnique({
-    where: { id: PLATFORM_LOCK },
-    select: { deploymentId: true },
-  });
-  const selected = await firstEligible(candidates, async (candidate) => {
-    const env = await candidateEnvironment(tx, candidate);
-    if (env === null) return false;
-    const definition = await admissionDefinition(
-      tx,
-      candidate.pipelineRevisionId,
-    );
-    const targets = admissionTargets(definition, env.application);
-    if (targets.instances.length === 0) return false;
-    if (
-      platform !== null &&
-      platform.deploymentId !== candidate.id &&
-      targets.shared
-    )
-      return false;
-    await inspectQueuedAdmission(tx, candidate, {
-      promotionSourceEnvironmentId: env.promotionSourceEnvironmentId,
-      definition,
-      instances: targets.instances,
-    });
-    return true;
-  });
-  return selected === null ||
+  const selected = await selectOrdinaryWaveCandidates(
+    tx,
+    candidates,
+    remainingSlots,
+  );
+  const primary = selected[0];
+  return primary === undefined ||
     boundary.getTime() <= Date.now() - ORDINARY_TURN_MS
     ? null
-    : { id: selected.id, environmentId: selected.environmentId, boundary };
+    : { candidates: selected, primary, boundary };
 }
 
-function ordinaryTurnBusy(turn: { id: string; environmentId: string }) {
+function ordinaryTurnBusy(turn: OrdinaryTurnCandidate) {
   return new DeliveryError(
     "BUSY",
     `Ordinary deployment ${turn.id} of ${turn.environmentId} has the next claim after a self-hosted release (D8)`,
@@ -227,9 +296,12 @@ export async function requireDispatchBarrier(
     const waiter = await findQueuedSelfHosted(tx);
     if (waiter === null) return;
 
-    const turn = await findOrdinaryTurn(tx, concurrency);
-    if (turn?.id === row.id) return turn.boundary;
-    if (turn !== null) throw ordinaryTurnBusy(turn);
+    const wave = await findOrdinaryTurnWave(tx, concurrency);
+    if (wave !== null) {
+      if (wave.candidates.some((candidate) => candidate.id === row.id))
+        return wave.boundary;
+      throw ordinaryTurnBusy(wave.primary);
+    }
     throw new DeliveryError(
       "BUSY",
       `Self-hosted deployment ${waiter.id} of ${waiter.environmentId} is draining running work before taking the dispatch barrier (D8)`,
@@ -256,7 +328,7 @@ export async function requireDispatchBarrier(
     );
   }
   if (row.status !== "queued" || row.kind === "upgrade-control-plane") return;
-  const turn = await findOrdinaryTurn(tx, concurrency);
-  if (turn === null) return;
-  throw ordinaryTurnBusy(turn);
+  const wave = await findOrdinaryTurnWave(tx, concurrency);
+  if (wave === null) return;
+  throw ordinaryTurnBusy(wave.primary);
 }

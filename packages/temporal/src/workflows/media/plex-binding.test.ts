@@ -9,6 +9,7 @@ import {
 } from "@shepherdjerred/media/plex-binding";
 import { createPlexBindingNetworkActivities } from "#activities/media/plex-binding.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 const input = ReverifyPlexBindingInputSchema.parse({
@@ -39,7 +40,7 @@ test.each(["verified", "superseded", "protected", "retry", "failure"] as const)(
       const workflow = await Worker.create({
         connection: environment.nativeConnection,
         taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowsPath,
+        workflowBundle: await workflowBundleFor(workflowsPath),
       });
       const activities = createPlexBindingNetworkActivities(() =>
         Promise.resolve({
@@ -111,7 +112,10 @@ test.each(["verified", "superseded", "protected", "retry", "failure"] as const)(
       const encoded = JSON.stringify(history);
       expect(encoded).not.toContain("PLEX_BINDING_SECRET_CANARY");
       expect(encoded).not.toContain("private.invalid");
-      await Worker.runReplayHistory({ workflowsPath }, history);
+      await Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
+        history,
+      );
     } finally {
       try {
         if (running !== undefined) {

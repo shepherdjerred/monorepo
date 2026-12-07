@@ -1,4 +1,4 @@
-import { createMediaWorkflowTestWorker } from "#activities/media/testing/workflow-workers.ts";
+import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
@@ -7,6 +7,7 @@ import { assertPrivateHistory } from "#activities/media/testing/history.ts";
 import { historyToJSON } from "@temporalio/common/proto-utils";
 import { Context } from "@temporalio/activity";
 import type { WorkflowHandle } from "@temporalio/client";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const currentPath = new URL("../core.ts", import.meta.url).pathname;
 const previousPath = new URL(
@@ -367,10 +368,7 @@ async function scenario(mode: Mode, workflowsPath = currentPath) {
       },
     },
   });
-  const worker = await createMediaWorkflowTestWorker(
-    environment,
-    workflowsPath,
-  );
+  const worker = await createWorkflowTestWorker(environment, workflowsPath);
   const running = [network.run(), files.run()];
   try {
     const handle = await environment.client.workflow.start(
@@ -392,7 +390,10 @@ async function scenario(mode: Mode, workflowsPath = currentPath) {
       "fixture-private-token",
     ]);
     assertFileBudgets(history);
-    await Worker.runReplayHistory({ workflowsPath: currentPath }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(currentPath) },
+      history,
+    );
     return { calls, result, history };
   } finally {
     network.shutdown();

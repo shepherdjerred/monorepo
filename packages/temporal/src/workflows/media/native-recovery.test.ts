@@ -4,6 +4,7 @@ import { ApplicationFailure, Context, heartbeat } from "@temporalio/activity";
 import { WorkflowFailedError } from "@temporalio/client";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("native-recovery.ts", import.meta.url).pathname;
 test.each(["long-hash", "failure", "cancel", "lost-ack"] as const)(
@@ -19,7 +20,7 @@ test.each(["long-hash", "failure", "cancel", "lost-ack"] as const)(
     const workflowWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const networkWorker = await Worker.create({
       connection: environment.nativeConnection,
@@ -95,7 +96,7 @@ test.each(["long-hash", "failure", "cancel", "lost-ack"] as const)(
       expect(applied).toBe(scenario === "long-hash" || scenario === "lost-ack");
       if (scenario === "long-hash") expect(observed).toBeGreaterThanOrEqual(2);
       await Worker.runReplayHistory(
-        { workflowsPath },
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
         await handle.fetchHistory(),
       );
     } finally {

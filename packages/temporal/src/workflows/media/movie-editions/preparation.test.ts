@@ -1,4 +1,4 @@
-import { createMediaWorkflowTestWorker } from "#activities/media/testing/workflow-workers.ts";
+import { createWorkflowTestWorker } from "#workflows/test-support.ts";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
@@ -6,6 +6,7 @@ import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { assertScopedMovieActivityBudgets } from "#activities/media/testing/history.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const current = new URL("acquisition.ts", import.meta.url).pathname;
 const historical = new URL(
@@ -168,10 +169,7 @@ async function runPreparation(
       },
     },
   });
-  const workflow = await createMediaWorkflowTestWorker(
-    environment,
-    workflowsPath,
-  );
+  const workflow = await createWorkflowTestWorker(environment, workflowsPath);
   const running = [files.run(), network.run()];
   try {
     const handle = await environment.client.workflow.start(
@@ -192,7 +190,10 @@ async function runPreparation(
     );
     const history = await handle.fetchHistory();
     assertScopedMovieActivityBudgets(history);
-    await Worker.runReplayHistory({ workflowsPath: current }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(current) },
+      history,
+    );
     return { result, calls, history };
   } finally {
     files.shutdown();

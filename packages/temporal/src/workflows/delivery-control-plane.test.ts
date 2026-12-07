@@ -12,6 +12,7 @@ import {
   controlPlaneHistoryFingerprint,
   requireFreshControlPlaneReplay,
 } from "#lib/delivery/platform/control-plane-history.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 test("dedicated SDK poller preserves its own pending upgrade history; incompatible candidate, enabled Schedule, foreign run and sibling execution fail", async () => {
   const environment = await createLeasedLocalTemporalEnvironment({
@@ -65,17 +66,21 @@ test("dedicated SDK poller preserves its own pending upgrade history; incompatib
           historySha256: controlPlaneHistoryFingerprint(history),
         };
         await Worker.runReplayHistory(
-          { workflowsPath: new URL("delivery.ts", import.meta.url).pathname },
+          {
+            workflowBundle: await workflowBundleFor(
+              new URL("delivery.ts", import.meta.url).pathname,
+            ),
+          },
           history,
           workflowId,
         );
         await expect(
           Worker.runReplayHistory(
             {
-              workflowsPath: new URL(
-                "testing/delivery-incompatible.ts",
-                import.meta.url,
-              ).pathname,
+              workflowBundle: await workflowBundleFor(
+                new URL("testing/delivery-incompatible.ts", import.meta.url)
+                  .pathname,
+              ),
             },
             history,
             workflowId,

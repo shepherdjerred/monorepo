@@ -10,6 +10,7 @@ import type {
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { plexBindingExecution } from "#activities/media/plex-binding-execution.ts";
 import { compensationExecution } from "#activities/media/compensation-execution.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("media/core.ts", import.meta.url).pathname;
 
@@ -404,7 +405,7 @@ async function runScenario(input: {
   const workflowWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath,
+    workflowBundle: await workflowBundleFor(workflowsPath),
   });
   const networkWorker = await Worker.create({
     connection: environment.nativeConnection,
@@ -453,7 +454,10 @@ async function runScenario(input: {
       cancellation,
     ]);
     const history = await handle.fetchHistory();
-    await Worker.runReplayHistory({ workflowsPath }, history);
+    await Worker.runReplayHistory(
+      { workflowBundle: await workflowBundleFor(workflowsPath) },
+      history,
+    );
     return result;
   } finally {
     networkWorker.shutdown();

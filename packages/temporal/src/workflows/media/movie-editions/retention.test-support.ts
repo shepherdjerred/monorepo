@@ -6,6 +6,7 @@ import { setTimeout } from "node:timers/promises";
 import { expect } from "vitest";
 import type { MovieNetworkActivitiesV4 } from "@shepherdjerred/media/movie-lifecycle";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 export const workflowsPath = new URL("retention.ts", import.meta.url).pathname;
 export const retentionInput = {
@@ -85,10 +86,11 @@ export async function runRetentionScenario(
       throw error;
     }
   };
+  const workflowBundle = await workflowBundleFor(workflowsPath);
   const workflowWorker = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowsPath,
+    workflowBundle,
   });
   const networkWorker = await Worker.create({
     connection: environment.nativeConnection,
@@ -167,7 +169,7 @@ export async function runRetentionScenario(
     await environment.sleep("1 minute");
     expect(observations).toBe(settledObservations);
     await Worker.runReplayHistory(
-      { workflowsPath },
+      { workflowBundle },
       await handle.fetchHistory(),
     );
     return {

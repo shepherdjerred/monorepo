@@ -3,6 +3,7 @@ import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
 import { setTimeout } from "node:timers/promises";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("maintenance.ts", import.meta.url).pathname;
 test.each(["complete", "interrupted", "cancelled", "recovery"] as const)(
@@ -14,7 +15,7 @@ test.each(["complete", "interrupted", "cancelled", "recovery"] as const)(
     const workflowWorker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const networkWorker = await Worker.create({
       connection: environment.nativeConnection,
@@ -108,7 +109,7 @@ test.each(["complete", "interrupted", "cancelled", "recovery"] as const)(
               ],
       );
       await Worker.runReplayHistory(
-        { workflowsPath },
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
         await handle.fetchHistory(),
       );
     } finally {

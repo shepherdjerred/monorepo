@@ -16,7 +16,7 @@ const CiTestsManifestSchema = z.object({
 });
 
 describe("temporalWorkflowVitestNodeArgs", () => {
-  test("passes --no-file-parallelism and stays aligned with ci-tests.json workflows step", async () => {
+  test("runs src/workflows with bounded file parallelism and aligns target with ci-tests.json", async () => {
     const packageRoot = path.resolve(import.meta.dirname, "..");
     const repositoryRoot = path.resolve(packageRoot, "../..");
     const manifest = CiTestsManifestSchema.parse(
@@ -27,7 +27,17 @@ describe("temporalWorkflowVitestNodeArgs", () => {
     );
     expect(workflowsStep?.args).toEqual([
       "src/workflows",
-      "--no-file-parallelism",
+      "--exclude",
+      "src/workflows/media/retention.test.ts",
+      "--exclude",
+      "src/workflows/media/movie-editions/retention.test.ts",
+    ]);
+    const retentionStep = manifest.steps.find(
+      (step) => step.name === "workflows-retention",
+    );
+    expect(retentionStep?.args).toEqual([
+      "src/workflows/media/retention.test.ts",
+      "src/workflows/media/movie-editions/retention.test.ts",
     ]);
 
     const nodeArgs = temporalWorkflowVitestNodeArgs({
@@ -39,8 +49,9 @@ describe("temporalWorkflowVitestNodeArgs", () => {
       "--config",
       path.join(repositoryRoot, "vitest.config.ts"),
       "run",
-      ...(workflowsStep?.args ?? []),
+      "src/workflows",
     ]);
+    expect(nodeArgs).not.toContain("--no-file-parallelism");
     expect(nodeArgs).not.toContain("--exclude");
     expect(nodeArgs).not.toContain("src/workflows/agent-task.test.ts");
   });
@@ -51,9 +62,8 @@ describe("temporalWorkflowVitestNodeArgs", () => {
       repositoryRoot: "/repo",
       extraArgs: ["src/workflows/agent-task.test.ts"],
     });
-    expect(nodeArgs.slice(-3)).toEqual([
+    expect(nodeArgs.slice(-2)).toEqual([
       "run",
-      "--no-file-parallelism",
       "src/workflows/agent-task.test.ts",
     ]);
   });
@@ -64,10 +74,6 @@ describe("temporalWorkflowVitestNodeArgs", () => {
       repositoryRoot: "/repo",
       extraArgs: ["--reporter=verbose"],
     });
-    expect(nodeArgs.slice(-3)).toEqual([
-      "src/workflows",
-      "--no-file-parallelism",
-      "--reporter=verbose",
-    ]);
+    expect(nodeArgs.slice(-2)).toEqual(["src/workflows", "--reporter=verbose"]);
   });
 });

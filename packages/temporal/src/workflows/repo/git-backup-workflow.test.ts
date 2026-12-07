@@ -9,6 +9,7 @@ import type {
 } from "#activities/reports/report-delivery.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runGitBackupWorkflow } from "./git-backup-workflow.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 describe("runGitBackupWorkflow", () => {
   test("dispatches runGitBackup onto repo-automation and delivers structured report onto reports queue", async () => {
@@ -59,7 +60,9 @@ describe("runGitBackupWorkflow", () => {
       const workflowWorker = await Worker.create({
         connection: testEnv.nativeConnection,
         taskQueue: TASK_QUEUES.WORKFLOWS,
-        workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+        workflowBundle: await workflowBundleFor(
+          new URL("../index.ts", import.meta.url).pathname,
+        ),
       });
       const repoWorker = await Worker.create({
         connection: testEnv.nativeConnection,

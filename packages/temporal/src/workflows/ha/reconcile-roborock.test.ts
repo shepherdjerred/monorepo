@@ -9,6 +9,7 @@ import {
   reconcileRoborock,
   roborockUnavailable,
 } from "./reconcile-roborock.ts";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 let env: TestWorkflowEnvironment;
 
@@ -28,7 +29,9 @@ async function createRoborockTestHost(initialStates: Record<string, string>) {
   const worker = await Worker.create({
     connection: env.nativeConnection,
     taskQueue: TASK_QUEUES.HOME,
-    workflowsPath: new URL("../index.ts", import.meta.url).pathname,
+    workflowBundle: await workflowBundleFor(
+      new URL("../index.ts", import.meta.url).pathname,
+    ),
     activities: {
       getEntityState: async (id: string): Promise<EntityState> => ({
         entity_id: id,

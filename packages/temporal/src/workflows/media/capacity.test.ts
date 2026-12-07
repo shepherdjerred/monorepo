@@ -3,6 +3,7 @@ import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { CapacityCycleSchema } from "@shepherdjerred/media/capacity";
+import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 const workflowsPath = new URL("../index.ts", import.meta.url).pathname;
 test.each(["observed", "disabled", "unavailable", "retry"] as const)(
@@ -21,7 +22,7 @@ test.each(["observed", "disabled", "unavailable", "retry"] as const)(
     const workflow = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue: TASK_QUEUES.WORKFLOWS,
-      workflowsPath,
+      workflowBundle: await workflowBundleFor(workflowsPath),
     });
     const network = await Worker.create({
       connection: environment.nativeConnection,
@@ -69,7 +70,7 @@ test.each(["observed", "disabled", "unavailable", "retry"] as const)(
           : { status: "completed", sampled: 2, unavailable: 0 },
       );
       await Worker.runReplayHistory(
-        { workflowsPath },
+        { workflowBundle: await workflowBundleFor(workflowsPath) },
         await handle.fetchHistory(),
       );
     } finally {
