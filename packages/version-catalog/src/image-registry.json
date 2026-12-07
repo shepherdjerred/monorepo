@@ -34,6 +34,7 @@
     { "name": "streambot", "visibility": "private" },
     { "name": "tasknotes-server", "visibility": "private" },
     { "name": "temporal-worker", "visibility": "private" },
+    { "name": "test-engine", "visibility": "private" },
     { "name": "the-storm-server", "visibility": "private" },
     { "name": "tracker", "visibility": "private" },
     { "name": "velero-plugin", "visibility": "private" },
