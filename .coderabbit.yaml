@@ -7,5 +7,6 @@ reviews:
   auto_review:
     enabled: false
   path_filters:
+    - "!sandbox/**"
     - "!packages/dotfiles/dot_agents/skills/modern-web-guidance/**"
     - "!packages/dotfiles-windows/dot_agents/skills/modern-web-guidance/**"

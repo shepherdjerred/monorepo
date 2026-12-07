@@ -17,6 +17,13 @@ pr_commands = []
 handle_push_trigger = false
 push_commands = []
 
+[ignore]
+glob = [
+  "sandbox/**",
+  "packages/dotfiles/dot_agents/skills/modern-web-guidance/**",
+  "packages/dotfiles-windows/dot_agents/skills/modern-web-guidance/**",
+]
+
 # Deliberately NO `ignore_pr_labels` / `ignore_pr_*` here. Telling Qodo to skip a
 # pull request does not tell the gate to skip it: `qodoProvider.detectSkip` is
 # null and the gate only skips bot authors, so a label Qodo honours would leave

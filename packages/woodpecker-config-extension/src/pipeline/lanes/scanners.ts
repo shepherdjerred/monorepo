@@ -193,6 +193,7 @@ export function scannerSteps(
           "**/Dockerfile.*",
           ...SEMGREP_SOURCE_GLOBS,
         ],
+        exclude: ["sandbox/**"],
       },
     },
   ];
