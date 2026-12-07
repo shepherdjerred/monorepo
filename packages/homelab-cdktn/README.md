@@ -142,7 +142,7 @@ Never run `apply`, `import`, or any `state` subcommand as part of a port.
   (`new TerraformLocal(this, "queries", Token.asAny(document))`) and encode
   `Fn.jsonencode(ref('local.queries["key"]'))`. A local is written as JSON,
   where every string is still a template: escape `${` as `$${` and `%{` as
-  `%%{`, as `literal()` in `src/stacks/posthog.ts` does.
+  `%%{`.
 - **A raw `"${var.x}"` string passed to `Fn.*` is escaped** and reaches
   OpenTofu as a literal. Refer to a variable through its token
   (`variable.stringValue`), and attach a validation after the variable

@@ -1,6 +1,5 @@
 import { Token } from "cdktn";
 import type { TerraformStack } from "cdktn";
-import { DnsRecord } from "#generated/providers/cloudflare/dns-record/index.ts";
 import { ManagedTransforms } from "#generated/providers/cloudflare/managed-transforms/index.ts";
 import { ZoneSetting } from "#generated/providers/cloudflare/zone-setting/index.ts";
 import type { Zone } from "#generated/providers/cloudflare/zone/index.ts";
@@ -13,7 +12,6 @@ import {
   wwwPlaceholders,
 } from "#src/stacks/cloudflare/records.ts";
 import { edgeRedirects, wwwToApexRule } from "#src/stacks/cloudflare/zones.ts";
-import { adopt } from "#src/state-migrations.ts";
 
 /**
  * Tunnel records of sjer.red that no TunnelBinding routes, as resource name
@@ -34,21 +32,6 @@ const UNROUTED_TUNNEL_HOSTS = {
 
 export function sjerRed(stack: TerraformStack, zone: Zone): void {
   tunnelCnames(stack, zone, UNROUTED_TUNNEL_HOSTS);
-
-  // PostHog's managed reverse proxy returns the target CNAME; this record is
-  // kept unproxied so PostHog can validate and terminate the analytics proxy
-  // directly.
-  adopt(
-    new DnsRecord(stack, "sjer_red_cname_posthog", {
-      zoneId: zone.id,
-      ttl: 3600,
-      name: "j",
-      type: "CNAME",
-      content: "a9373961b1c868668128.cf-prod-us-proxy.proxyhog.com",
-      proxied: false,
-    }),
-    "879487f81194d63121d0b8dddd16f08f/cf96abd1cc751274baa8e16df54e2b45",
-  );
 
   cname(stack, "sjer_red_cname_arcade", zone, {
     name: "arcade",

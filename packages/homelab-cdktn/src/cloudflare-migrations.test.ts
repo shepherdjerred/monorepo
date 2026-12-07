@@ -236,10 +236,6 @@ describe("cloudflare state migrations", () => {
           id: STATICALLY_TYPED,
         },
         {
-          to: "cloudflare_dns_record.sjer_red_cname_posthog",
-          id: "879487f81194d63121d0b8dddd16f08f/cf96abd1cc751274baa8e16df54e2b45",
-        },
-        {
           to: "cloudflare_dns_record.ts_mc_net_cname_mc",
           id: `${zoneId("ts-mc.net")}/56d46d8125013e5c7e2a20575f4455fc`,
         },

@@ -167,27 +167,12 @@ automation from clobbering an intervening edit.
 ## Analytics has a different ownership boundary
 
 PostHog records behaviour. It is not the switch that decides whether behaviour
-exists. Product rollout therefore remains in Flags, while PostHog's supported
-control-plane objects live in OpenTofu. That makes dashboards, insights,
-layouts, the project proxy, and their supported settings reviewable rather than
-personal UI state.
-
-This boundary is intentionally selective. A provider cannot represent every
-PostHog setting, so options such as IP anonymisation and retention remain
-UI-managed. Supported resources do not get that exception: a UI edit is drift
-and the next OpenTofu reconciliation restores the reviewed configuration.
-Dashboard layouts deserve special care because the provider treats each layout
-as complete, not partial. A missing tile is therefore a deletion, not an
-unmanaged detail. The [layout resource documentation](https://registry.terraform.io/providers/PostHog/posthog/latest/docs/resources/dashboard_layout)
-explains that authority model.
-
-The allowed browser origins come from the shared
-[analytics registry](https://github.com/shepherdjerred/monorepo/blob/main/config/analytics-sites.json),
-not from a hand-maintained PostHog list. This keeps the project URL policy and
-session-replay policy aligned with the sites that actually emit analytics. The
-unproxied [`j.sjer.red` CNAME](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab-cdktn/src/stacks/cloudflare/sjer-red.ts)
-is part of the same boundary: Cloudflare routes the hostname, while PostHog owns
-the ProxyHog target behind it.
+exists. Product rollout therefore remains in Flags. The PostHog OpenTofu stack
+stays registered so a later apply can destroy the objects still recorded in
+its state. The synthesized stack keeps the provider and the encrypted-state
+block only. The key provider name stays `posthog` because existing state names
+it. The `j.sjer.red` Cloudflare CNAME is no longer declared; removing it is
+what that apply destroys. Browser capture uses `t.sjer.red`.
 
 Analytics state is unusually sensitive because it contains the complete shape
 of the control plane. Its SeaweedFS state and plans use enforced,
@@ -196,11 +181,9 @@ The dedicated passphrase is deliberately not recoverable from the backend. That
 trade rejects convenient emergency access in favour of keeping state useful
 only to the intended operator.
 
-Finally, configuration success is not ingestion success. A clean plan and a
-resolving CNAME show that the control plane agrees with Git. They do not show
-that a browser event arrived or that replay persisted. Live Events across every
-registered site are the acceptance boundary because they observe the product
-path that the configuration exists to support.
+Finally, configuration success is not ingestion success. A clean plan shows
+that the control plane agrees with Git. It does not show that a browser event
+arrived. First-party capture on `t.sjer.red` is the acceptance boundary.
 
 ## Where a flag does nothing
 
