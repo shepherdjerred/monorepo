@@ -28,6 +28,7 @@
                     sidebarSectionRow(.inbox, badge: store.inboxCount)
                     sidebarSectionRow(.today, badge: store.todayCount)
                     sidebarSectionRow(.upcoming, badge: 0)
+                    sidebarSectionRow(.voiceNotes, badge: store.voiceNotesBadgeCount)
                 }
 
                 if !store.favoriteProjects.isEmpty || !store.favoriteFilters.isEmpty

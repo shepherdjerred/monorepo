@@ -102,7 +102,8 @@
                     selectedTab = .inbox
                 case .section(.upcoming):
                     selectedTab = .upcoming
-                case .section(.completed), .board, .project, .label, .filter:
+                case .section(.completed), .section(.voiceNotes), .board, .project, .label,
+                    .filter:
                     if browsePath.last.map(store.resolvedDestination) != store.destination {
                         browsePath = [store.destination]
                     }
@@ -212,6 +213,20 @@
             NavigationStack(path: $browsePath) {
                 List {
                     SwiftUI.Section {
+                        NavigationLink(value: FacetDestination.section(.voiceNotes)) {
+                            HStack {
+                                Label("Voice Notes", systemImage: "waveform")
+                                Spacer()
+                                if store.voiceNotesBadgeCount > 0 {
+                                    Text("\(store.voiceNotesBadgeCount)")
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier(
+                            AccessibilityIdentifier.sidebarSection(.voiceNotes)
+                        )
                         Button("Search", systemImage: "magnifyingglass", action: showSearch)
                     }
                     if !store.favoriteProjects.isEmpty || !store.favoriteLabels.isEmpty
@@ -341,21 +356,29 @@
             }
         }
 
+        @ViewBuilder
         private func browseDestinationPage(
             _ target: FacetDestination
         ) -> some View {
-            FacetTaskListView(
-                store: store,
-                onSelectTask: { task in
-                    store.selectedTaskId = task.id
-                    store.showsInspector = true
-                },
-                onPresentModal: onPresentModal
-            )
-            .toolbar { searchButton }
-            .navigationBarTitleDisplayMode(.inline)
-            .onAppear {
-                store.destination = target
+            if target == .section(.voiceNotes) {
+                FacetVoiceNotesView(store: store)
+                    .onAppear {
+                        store.destination = target
+                    }
+            } else {
+                FacetTaskListView(
+                    store: store,
+                    onSelectTask: { task in
+                        store.selectedTaskId = task.id
+                        store.showsInspector = true
+                    },
+                    onPresentModal: onPresentModal
+                )
+                .toolbar { searchButton }
+                .navigationBarTitleDisplayMode(.inline)
+                .onAppear {
+                    store.destination = target
+                }
             }
         }
     }

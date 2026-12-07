@@ -4,7 +4,7 @@ import type {
 } from "@shepherdjerred/facet-protocol";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { project, task } from "#workspace/fixtures.ts";
+import { project, task, voiceNote } from "#workspace/fixtures.ts";
 import { LOCAL_INBOX_ID } from "./local-projection.ts";
 import { memoryStore } from "./session-test-store.ts";
 import type { SyncFetch } from "./sync.ts";
@@ -266,5 +266,104 @@ describe("workspace engine", () => {
     await engine.enqueue(update);
     const attachment = await engine.attachment("local-task", "fixture-note");
     expect(await attachment.text()).toBe("Hello");
+  });
+});
+
+describe("workspace engine voice notes", () => {
+  test("merges voice note mutations, promotions, and deletions into storage immediately", async () => {
+    const initialNote = voiceNote({
+      id: "vn-1",
+      title: "Initial note",
+      suggested_tasks: [
+        {
+          id: "st-1",
+          title: "Book dentist",
+          description: "Call clinic tomorrow",
+          dismissed: false,
+        },
+      ],
+    });
+    const promotedTask = task({
+      id: "task-promoted",
+      title: "Book dentist",
+      project_id: "connected-inbox",
+    });
+    const promotedNote = voiceNote({
+      ...initialNote,
+      suggested_tasks: [
+        {
+          id: "st-1",
+          title: "Book dentist",
+          description: "Call clinic tomorrow",
+          created_task_id: promotedTask.id,
+          dismissed: false,
+        },
+      ],
+    });
+
+    const { createEngine } = setup((input, init) => {
+      const url = requestUrl(input);
+      if (url.endsWith("/whoami"))
+        return Promise.resolve(whoami(["read", "write"]));
+      if (url.endsWith("/sync"))
+        return Promise.resolve(
+          Response.json(snapshot({ voice_notes: [initialNote] })),
+        );
+      if (url.endsWith("/voice-notes/vn-1/suggested-tasks/st-1/promote")) {
+        expect(init?.method).toBe("POST");
+        return Promise.resolve(
+          Response.json({ task: promotedTask, voice_note: promotedNote }),
+        );
+      }
+      if (url.endsWith("/voice-notes/vn-1") && init?.method === "PATCH") {
+        return Promise.resolve(
+          Response.json({ ...promotedNote, title: "Dentist follow-up" }),
+        );
+      }
+      if (url.endsWith("/voice-notes/vn-1") && init?.method === "DELETE") {
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (url.endsWith("/voice-notes/vn-1/audio")) {
+        return Promise.resolve(
+          new Response(new Uint8Array([1, 2, 3, 4]), {
+            status: 200,
+            headers: { "content-type": "audio/wav" },
+          }),
+        );
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    const engine = createEngine();
+    await engine.connect(fixtureCredentials);
+    await engine.syncNow();
+    expect(engine.getSnapshot().data.voiceNotes).toHaveLength(1);
+
+    let notifications = 0;
+    const unsubscribe = engine.subscribe(() => {
+      notifications += 1;
+    });
+
+    const audio = await engine.voiceNotes.audio("vn-1");
+    expect(audio.size).toBe(4);
+
+    await engine.voiceNotes.promoteTask("vn-1", "st-1");
+    expect(engine.getSnapshot().data.tasks.map((item) => item.id)).toContain(
+      "task-promoted",
+    );
+    expect(
+      engine.getSnapshot().data.voiceNotes[0]?.suggested_tasks[0]
+        ?.created_task_id,
+    ).toBe("task-promoted");
+    expect(notifications).toBeGreaterThan(0);
+
+    await engine.voiceNotes.update("vn-1", { title: "Dentist follow-up" });
+    expect(engine.getSnapshot().data.voiceNotes[0]?.title).toBe(
+      "Dentist follow-up",
+    );
+
+    await engine.voiceNotes.remove("vn-1");
+    expect(engine.getSnapshot().data.voiceNotes[0]?.is_deleted).toBe(true);
+    unsubscribe();
   });
 });

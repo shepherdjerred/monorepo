@@ -329,5 +329,27 @@ function collectionProjection(
         ...data,
         reminders: deleteItem(data.reminders, command.args.id),
       };
+    case "VoiceNoteUpdate":
+      return {
+        ...data,
+        voiceNotes: patchItem(data.voiceNotes, command.args.id, (item) => {
+          const { restore_deleted: restore, ...changes } = command.args;
+          return {
+            ...item,
+            ...changes,
+            ...(restore === true ? { is_deleted: false } : {}),
+            updated_at: now,
+          };
+        }),
+      };
+    case "VoiceNoteDelete":
+      return {
+        ...data,
+        voiceNotes: patchItem(data.voiceNotes, command.args.id, (item) => ({
+          ...item,
+          is_deleted: true,
+          updated_at: now,
+        })),
+      };
   }
 }

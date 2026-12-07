@@ -14,6 +14,7 @@ struct FacetApp: App {
         let model = FacetStore()
         _store = State(initialValue: model)
         FacetBackgroundTasks.install(store: model)
+        FacetWatchBridge.shared.install(store: model)
     }
 
     var body: some Scene {
@@ -75,7 +76,12 @@ struct FacetApp: App {
             if let queue = try intentQueue() {
                 await store.processIntentCaptures(queue)
             }
+            _ = await store.drainPendingVoiceNoteUploads()
             FacetWidgetPublisher.publish(store: store)
+            FacetWatchBridge.shared.pushStatusSnapshot(
+                voiceNotes: store.activeVoiceNotes,
+                pendingUploads: store.pendingVoiceNoteUploads
+            )
         } catch {
             intentFailure = error.localizedDescription
         }
@@ -91,5 +97,9 @@ struct FacetApp: App {
             intentFailure = error.localizedDescription
         }
         FacetWidgetPublisher.publish(store: store)
+        FacetWatchBridge.shared.pushStatusSnapshot(
+            voiceNotes: store.activeVoiceNotes,
+            pendingUploads: store.pendingVoiceNoteUploads
+        )
     }
 }

@@ -8,6 +8,9 @@ import type {
   RecurrenceBasis,
   Section,
   Task,
+  VoiceNote,
+  VoiceNoteStatus,
+  VoiceNoteSuggestedTask,
 } from "../protocol/generated.ts";
 import type {
   ApiTokenSummary,
@@ -25,6 +28,18 @@ export class EntityNotFoundError extends Error {
   constructor(entity: string, entityId: string) {
     super(`${entity} not found: ${entityId}`);
     this.name = "EntityNotFoundError";
+    this.entity = entity;
+    this.entityId = entityId;
+  }
+}
+
+export class EntityConflictError extends Error {
+  readonly entity: string;
+  readonly entityId: string;
+
+  constructor(entity: string, entityId: string) {
+    super(`${entity} conflict: ${entityId}`);
+    this.name = "EntityConflictError";
     this.entity = entity;
     this.entityId = entityId;
   }
@@ -190,6 +205,70 @@ export type ListRemindersFilter = BaseListFilter & {
 
 export type ListFiltersFilter = BaseListFilter;
 
+export type CreateVoiceNoteInput = {
+  id?: string | undefined;
+  userId: string;
+  title?: string | undefined;
+  summary?: string | undefined;
+  transcript?: string | undefined;
+  rawTranscript?: string | undefined;
+  status?: VoiceNoteStatus | undefined;
+  errorMessage?: string | null | undefined;
+  durationSeconds?: number | undefined;
+  audioMimeType: string;
+  audioByteSize: number;
+  audioBytes: Uint8Array<ArrayBuffer>;
+  sourceDevice?: string | undefined;
+  tags?: string[] | undefined;
+  suggestedTasks?: VoiceNoteSuggestedTask[] | undefined;
+  recordedAt?: Date | undefined;
+};
+
+export type CreateVoiceNoteResult = {
+  voiceNote: VoiceNote;
+  created: boolean;
+};
+
+export type UpdateVoiceNoteInput = {
+  title?: string | undefined;
+  summary?: string | undefined;
+  transcript?: string | undefined;
+  rawTranscript?: string | undefined;
+  status?: VoiceNoteStatus | undefined;
+  errorMessage?: string | null | undefined;
+  durationSeconds?: number | undefined;
+  tags?: string[] | undefined;
+  suggestedTasks?: VoiceNoteSuggestedTask[] | undefined;
+  processedAt?: Date | null | undefined;
+  isArchived?: boolean | undefined;
+  isDeleted?: boolean | undefined;
+};
+
+export type ListVoiceNotesFilter = BaseListFilter & {
+  status?: VoiceNoteStatus | undefined;
+  tag?: string | undefined;
+  q?: string | undefined;
+  includeArchived?: boolean | undefined;
+  limit?: number | undefined;
+  offset?: number | undefined;
+};
+
+export type VoiceNoteAudio = {
+  audioBytes: Uint8Array<ArrayBuffer>;
+  audioMimeType: string;
+  audioByteSize: number;
+};
+
+export type PendingVoiceNoteRef = {
+  id: string;
+  userId: string;
+};
+
+export type PromoteVoiceNoteSuggestedTaskResult = {
+  task: Task;
+  voiceNote: VoiceNote;
+};
+
 export type FacetStore = {
   readonly getNow: () => Date;
   readonly withAuditContext: (ctx: AuditContext | undefined) => FacetStore;
@@ -307,4 +386,36 @@ export type FacetStore = {
   readonly deleteFilter: (id: string, userId: string) => Promise<boolean>;
   readonly getFilter: (id: string, userId?: string) => Promise<Filter | null>;
   readonly listFilters: (filter: ListFiltersFilter) => Promise<Filter[]>;
+
+  readonly createVoiceNote: (
+    data: CreateVoiceNoteInput,
+  ) => Promise<CreateVoiceNoteResult>;
+  readonly updateVoiceNote: (
+    id: string,
+    userId: string,
+    data: UpdateVoiceNoteInput,
+  ) => Promise<VoiceNote | null>;
+  readonly deleteVoiceNote: (id: string, userId: string) => Promise<boolean>;
+  readonly getVoiceNote: (
+    id: string,
+    userId?: string,
+  ) => Promise<VoiceNote | null>;
+  readonly listVoiceNotes: (
+    filter: ListVoiceNotesFilter,
+  ) => Promise<VoiceNote[]>;
+  readonly getVoiceNoteAudio: (
+    id: string,
+    userId: string,
+  ) => Promise<VoiceNoteAudio | null>;
+  readonly listPendingVoiceNoteIds: () => Promise<PendingVoiceNoteRef[]>;
+  readonly promoteVoiceNoteSuggestedTask: (
+    voiceNoteId: string,
+    suggestedTaskId: string,
+    userId: string,
+  ) => Promise<PromoteVoiceNoteSuggestedTaskResult>;
+  readonly dismissVoiceNoteSuggestedTask: (
+    voiceNoteId: string,
+    suggestedTaskId: string,
+    userId: string,
+  ) => Promise<VoiceNote>;
 };

@@ -472,4 +472,26 @@ export const commandHandlers: Record<ValidatedSyncCommand["type"], HandlerFn> =
       }
       return {};
     },
+    VoiceNoteUpdate: async (tx, userId, cmd, ctx) => {
+      if (cmd.type === "VoiceNoteUpdate") {
+        const id = resolveRequiredId(cmd.args.id, ctx.tempIdMapping);
+        const res = await tx.updateVoiceNote(id, userId, {
+          title: cmd.args.title,
+          summary: cmd.args.summary,
+          transcript: cmd.args.transcript,
+          tags: cmd.args.tags,
+          isArchived: cmd.args.is_archived,
+          isDeleted: cmd.args.restore_deleted === true ? false : undefined,
+        });
+        assertMutated(res !== null, "VoiceNote", id);
+      }
+      return {};
+    },
+    VoiceNoteDelete: async (tx, userId, cmd, ctx) => {
+      if (cmd.type === "VoiceNoteDelete") {
+        const id = resolveRequiredId(cmd.args.id, ctx.tempIdMapping);
+        assertMutated(await tx.deleteVoiceNote(id, userId), "VoiceNote", id);
+      }
+      return {};
+    },
   };

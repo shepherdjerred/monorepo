@@ -91,6 +91,9 @@ extension FacetLocalStore {
             sections = response.sections.filter { !$0.is_deleted }
             labels = response.labels.filter { !$0.is_deleted }
             filters = response.filters.filter { !$0.is_deleted }
+            voiceNotes = Self.sortedVoiceNotes(
+                (response.voice_notes ?? []).filter { !$0.is_deleted }
+            )
             return
         }
         Self.mergeEntities(&tasks, incoming: response.tasks, isDeleted: \.is_deleted)
@@ -98,6 +101,10 @@ extension FacetLocalStore {
         Self.mergeEntities(&sections, incoming: response.sections, isDeleted: \.is_deleted)
         Self.mergeEntities(&labels, incoming: response.labels, isDeleted: \.is_deleted)
         Self.mergeEntities(&filters, incoming: response.filters, isDeleted: \.is_deleted)
+        if let incomingVoiceNotes = response.voice_notes {
+            Self.mergeEntities(&voiceNotes, incoming: incomingVoiceNotes, isDeleted: \.is_deleted)
+            voiceNotes = Self.sortedVoiceNotes(voiceNotes)
+        }
     }
 
     internal func replayQueuedOutbox(
@@ -145,7 +152,7 @@ extension FacetLocalStore {
         case .taskComplete, .taskUncomplete, .projectAdd, .projectUpdate, .projectDelete,
             .sectionAdd, .sectionUpdate, .sectionDelete, .labelAdd, .labelUpdate, .labelDelete,
             .filterAdd, .filterUpdate, .filterDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete:
+            .reminderDelete, .voiceNoteUpdate, .voiceNoteDelete:
             return false
         }
     }
@@ -175,7 +182,7 @@ extension FacetLocalStore {
             .projectUpdate,
             .projectDelete, .sectionAdd, .sectionUpdate, .sectionDelete, .labelAdd, .labelUpdate,
             .labelDelete, .filterAdd, .filterUpdate, .filterDelete, .reminderAdd, .reminderUpdate,
-            .reminderDelete:
+            .reminderDelete, .voiceNoteUpdate, .voiceNoteDelete:
             return false
         }
     }
@@ -255,6 +262,10 @@ extension FacetLocalStore {
         case .projectUpdate(let args): applyProjectUpdate(args, now: now)
         case .labelAdd, .filterAdd, .labelUpdate, .filterUpdate, .labelDelete, .filterDelete:
             replayMetadata(queued.command, id: newId)
+        case .voiceNoteUpdate(let args):
+            applyVoiceNoteUpdate(args, now: now)
+        case .voiceNoteDelete(let args):
+            voiceNotes.removeAll(where: { $0.id == args.id })
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove,
             .projectAdd, .sectionAdd, .sectionUpdate, .reminderAdd, .reminderUpdate,
@@ -285,7 +296,8 @@ extension FacetLocalStore {
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove, .projectAdd, .projectDelete, .projectUpdate, .sectionAdd,
             .sectionDelete,
-            .sectionUpdate, .labelAdd, .filterAdd, .reminderAdd, .reminderUpdate, .reminderDelete:
+            .sectionUpdate, .labelAdd, .filterAdd, .reminderAdd, .reminderUpdate, .reminderDelete,
+            .voiceNoteUpdate, .voiceNoteDelete:
             break
         }
     }

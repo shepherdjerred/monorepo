@@ -35,6 +35,21 @@ public enum Priority
     P4,
 }
 
+/// <summary>Generated protocol enum VoiceNoteStatus.</summary>
+[GeneratedCode("facet-protocol", "0.1.0")]
+[JsonConverter(typeof(JsonStringEnumConverter<VoiceNoteStatus>))]
+public enum VoiceNoteStatus
+{
+    /// <summary>VoiceNoteStatus.Pending.</summary>
+    Pending,
+    /// <summary>VoiceNoteStatus.Processing.</summary>
+    Processing,
+    /// <summary>VoiceNoteStatus.Ready.</summary>
+    Ready,
+    /// <summary>VoiceNoteStatus.Failed.</summary>
+    Failed,
+}
+
 /// <summary>Generated protocol record Task.</summary>
 /// <param name="Id">Wire field <c>id</c>.</param>
 /// <param name="UserId">Wire field <c>user_id</c>.</param>
@@ -231,6 +246,84 @@ public sealed record Reminder(
     string? DueDatetime,
     [property: JsonPropertyName("is_notified")] bool IsNotified,
     [property: JsonPropertyName("is_deleted")] bool IsDeleted,
+    [property: JsonPropertyName("updated_at")] string UpdatedAt
+);
+
+/// <summary>Generated protocol record VoiceNoteSuggestedTask.</summary>
+/// <param name="Id">Wire field <c>id</c>.</param>
+/// <param name="Title">Wire field <c>title</c>.</param>
+/// <param name="Description">Wire field <c>description</c>.</param>
+/// <param name="SuggestedProjectName">Wire field <c>suggested_project_name</c>.</param>
+/// <param name="SuggestedDueDate">Wire field <c>suggested_due_date</c>.</param>
+/// <param name="SuggestedPriority">Wire field <c>suggested_priority</c>.</param>
+/// <param name="CreatedTaskId">Wire field <c>created_task_id</c>.</param>
+/// <param name="Dismissed">Wire field <c>dismissed</c>.</param>
+[GeneratedCode("facet-protocol", "0.1.0")]
+public sealed record VoiceNoteSuggestedTask(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("suggested_project_name")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? SuggestedProjectName,
+    [property: JsonPropertyName("suggested_due_date")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? SuggestedDueDate,
+    [property: JsonPropertyName("suggested_priority")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    Priority? SuggestedPriority,
+    [property: JsonPropertyName("created_task_id")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? CreatedTaskId,
+    [property: JsonPropertyName("dismissed")] bool Dismissed
+);
+
+/// <summary>Generated protocol record VoiceNote.</summary>
+/// <param name="Id">Wire field <c>id</c>.</param>
+/// <param name="UserId">Wire field <c>user_id</c>.</param>
+/// <param name="Title">Wire field <c>title</c>.</param>
+/// <param name="Summary">Wire field <c>summary</c>.</param>
+/// <param name="Transcript">Wire field <c>transcript</c>.</param>
+/// <param name="RawTranscript">Wire field <c>raw_transcript</c>.</param>
+/// <param name="Status">Wire field <c>status</c>.</param>
+/// <param name="ErrorMessage">Wire field <c>error_message</c>.</param>
+/// <param name="DurationSeconds">Wire field <c>duration_seconds</c>.</param>
+/// <param name="AudioMimeType">Wire field <c>audio_mime_type</c>.</param>
+/// <param name="AudioByteSize">Wire field <c>audio_byte_size</c>.</param>
+/// <param name="SourceDevice">Wire field <c>source_device</c>.</param>
+/// <param name="Tags">Wire field <c>tags</c>.</param>
+/// <param name="SuggestedTasks">Wire field <c>suggested_tasks</c>.</param>
+/// <param name="RecordedAt">Wire field <c>recorded_at</c>.</param>
+/// <param name="ProcessedAt">Wire field <c>processed_at</c>.</param>
+/// <param name="IsArchived">Wire field <c>is_archived</c>.</param>
+/// <param name="IsDeleted">Wire field <c>is_deleted</c>.</param>
+/// <param name="CreatedAt">Wire field <c>created_at</c>.</param>
+/// <param name="UpdatedAt">Wire field <c>updated_at</c>.</param>
+[GeneratedCode("facet-protocol", "0.1.0")]
+public sealed record VoiceNote(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("user_id")] string UserId,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("summary")] string Summary,
+    [property: JsonPropertyName("transcript")] string Transcript,
+    [property: JsonPropertyName("raw_transcript")] string RawTranscript,
+    [property: JsonPropertyName("status")] VoiceNoteStatus Status,
+    [property: JsonPropertyName("error_message")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ErrorMessage,
+    [property: JsonPropertyName("duration_seconds")] double DurationSeconds,
+    [property: JsonPropertyName("audio_mime_type")] string AudioMimeType,
+    [property: JsonPropertyName("audio_byte_size")] int AudioByteSize,
+    [property: JsonPropertyName("source_device")] string SourceDevice,
+    [property: JsonPropertyName("tags")] IReadOnlyList<string> Tags,
+    [property: JsonPropertyName("suggested_tasks")] IReadOnlyList<VoiceNoteSuggestedTask> SuggestedTasks,
+    [property: JsonPropertyName("recorded_at")] string RecordedAt,
+    [property: JsonPropertyName("processed_at")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ProcessedAt,
+    [property: JsonPropertyName("is_archived")] bool IsArchived,
+    [property: JsonPropertyName("is_deleted")] bool IsDeleted,
+    [property: JsonPropertyName("created_at")] string CreatedAt,
     [property: JsonPropertyName("updated_at")] string UpdatedAt
 );
 
@@ -740,6 +833,44 @@ public sealed record FilterDeleteArgs(
     [property: JsonPropertyName("id")] string Id
 );
 
+/// <summary>Generated protocol record VoiceNoteUpdateArgs.</summary>
+/// <param name="Id">Wire field <c>id</c>.</param>
+/// <param name="Title">Wire field <c>title</c>.</param>
+/// <param name="Summary">Wire field <c>summary</c>.</param>
+/// <param name="Transcript">Wire field <c>transcript</c>.</param>
+/// <param name="Tags">Wire field <c>tags</c>.</param>
+/// <param name="IsArchived">Wire field <c>is_archived</c>.</param>
+/// <param name="RestoreDeleted">Wire field <c>restore_deleted</c>.</param>
+[GeneratedCode("facet-protocol", "0.1.0")]
+public sealed record VoiceNoteUpdateArgs(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("title")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Title = null,
+    [property: JsonPropertyName("summary")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Summary = null,
+    [property: JsonPropertyName("transcript")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Transcript = null,
+    [property: JsonPropertyName("tags")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? Tags = null,
+    [property: JsonPropertyName("is_archived")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    bool? IsArchived = null,
+    [property: JsonPropertyName("restore_deleted")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    bool? RestoreDeleted = null
+);
+
+/// <summary>Generated protocol record VoiceNoteDeleteArgs.</summary>
+/// <param name="Id">Wire field <c>id</c>.</param>
+[GeneratedCode("facet-protocol", "0.1.0")]
+public sealed record VoiceNoteDeleteArgs(
+    [property: JsonPropertyName("id")] string Id
+);
+
 /// <summary>Generated protocol record QueuedCommand.</summary>
 /// <param name="Uuid">Wire field <c>uuid</c>.</param>
 /// <param name="TempId">Wire field <c>temp_id</c>.</param>
@@ -786,6 +917,7 @@ public sealed record CommandStatus(
 /// <param name="Labels">Wire field <c>labels</c>.</param>
 /// <param name="Reminders">Wire field <c>reminders</c>.</param>
 /// <param name="Filters">Wire field <c>filters</c>.</param>
+/// <param name="VoiceNotes">Wire field <c>voice_notes</c>.</param>
 [GeneratedCode("facet-protocol", "0.1.0")]
 public sealed record SyncResponse(
     [property: JsonPropertyName("sync_token")] string SyncToken,
@@ -797,7 +929,10 @@ public sealed record SyncResponse(
     [property: JsonPropertyName("sections")] IReadOnlyList<Section> Sections,
     [property: JsonPropertyName("labels")] IReadOnlyList<Label> Labels,
     [property: JsonPropertyName("reminders")] IReadOnlyList<Reminder> Reminders,
-    [property: JsonPropertyName("filters")] IReadOnlyList<Filter> Filters
+    [property: JsonPropertyName("filters")] IReadOnlyList<Filter> Filters,
+    [property: JsonPropertyName("voice_notes")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<VoiceNote>? VoiceNotes = null
 );
 
 /// <summary>Generated protocol discriminated union SyncCommand.</summary>
@@ -921,6 +1056,16 @@ public abstract record SyncCommand
     /// <param name="Args">Command arguments payload.</param>
     [GeneratedCode("facet-protocol", "0.1.0")]
     public sealed record FilterDelete(FilterDeleteArgs Args) : SyncCommand;
+
+    /// <summary>SyncCommand variant VoiceNoteUpdate.</summary>
+    /// <param name="Args">Command arguments payload.</param>
+    [GeneratedCode("facet-protocol", "0.1.0")]
+    public sealed record VoiceNoteUpdate(VoiceNoteUpdateArgs Args) : SyncCommand;
+
+    /// <summary>SyncCommand variant VoiceNoteDelete.</summary>
+    /// <param name="Args">Command arguments payload.</param>
+    [GeneratedCode("facet-protocol", "0.1.0")]
+    public sealed record VoiceNoteDelete(VoiceNoteDeleteArgs Args) : SyncCommand;
 }
 
 /// <summary>JSON converter for <see cref="SyncCommand"/>.</summary>
@@ -1038,6 +1183,12 @@ public sealed class SyncCommandJsonConverter : JsonConverter<SyncCommand>
             ),
             "FilterDelete" => new SyncCommand.FilterDelete(
                 DeserializeArgs<FilterDeleteArgs>(argsElement, commandType, options)
+            ),
+            "VoiceNoteUpdate" => new SyncCommand.VoiceNoteUpdate(
+                DeserializeArgs<VoiceNoteUpdateArgs>(argsElement, commandType, options)
+            ),
+            "VoiceNoteDelete" => new SyncCommand.VoiceNoteDelete(
+                DeserializeArgs<VoiceNoteDeleteArgs>(argsElement, commandType, options)
             ),
             _ => throw new JsonException($"Unknown SyncCommand type '{commandType}'."),
         };
@@ -1168,6 +1319,16 @@ public sealed class SyncCommandJsonConverter : JsonConverter<SyncCommand>
                 break;
             case SyncCommand.FilterDelete variant:
                 writer.WriteString("type", "FilterDelete");
+                writer.WritePropertyName("args");
+                JsonSerializer.Serialize(writer, variant.Args, options);
+                break;
+            case SyncCommand.VoiceNoteUpdate variant:
+                writer.WriteString("type", "VoiceNoteUpdate");
+                writer.WritePropertyName("args");
+                JsonSerializer.Serialize(writer, variant.Args, options);
+                break;
+            case SyncCommand.VoiceNoteDelete variant:
+                writer.WriteString("type", "VoiceNoteDelete");
                 writer.WritePropertyName("args");
                 JsonSerializer.Serialize(writer, variant.Args, options);
                 break;

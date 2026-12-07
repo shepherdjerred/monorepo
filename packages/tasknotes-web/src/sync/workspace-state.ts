@@ -76,6 +76,20 @@ export function syncCompletion(
   };
 }
 
+export function syncFailureSnapshot(
+  error: unknown,
+): Partial<WorkspaceSnapshot> {
+  const offline =
+    error instanceof TypeError ||
+    (typeof navigator !== "undefined" && !navigator.onLine);
+  return {
+    syncStatus: offline ? "offline" : "error",
+    error: offline
+      ? "Offline. Changes are saved on this browser and will sync when you reconnect."
+      : errorMessage(error),
+  };
+}
+
 export function connectedKey(
   origin: string,
   userId: string,
@@ -96,9 +110,38 @@ export function resolvedDraftKey(record: WorkspaceRecord, key: string): string {
     : key;
 }
 
+export function clearRecordDraft(
+  record: WorkspaceRecord,
+  key: string,
+): WorkspaceRecord {
+  const draftKey = resolvedDraftKey(record, key);
+  return {
+    ...record,
+    drafts: Object.fromEntries(
+      Object.entries(record.drafts).filter(([name]) => name !== draftKey),
+    ),
+  };
+}
+
 export function workspaceLock(
   name: string,
   action: () => Promise<void>,
 ): Promise<void> {
   return navigator.locks.request(name, action);
+}
+
+export function subscribeWorkspaceBrowserEvents(handlers: {
+  onChannelChange: () => void;
+  onStorage: (event: StorageEvent) => void;
+  onSyncTrigger: () => void;
+}): BroadcastChannel | undefined {
+  if (typeof window === "undefined") return undefined;
+  const channel = new BroadcastChannel("facet-workspace");
+  channel.addEventListener("message", handlers.onChannelChange);
+  globalThis.addEventListener("storage", (event) => {
+    if (event instanceof StorageEvent) handlers.onStorage(event);
+  });
+  globalThis.addEventListener("online", handlers.onSyncTrigger);
+  globalThis.addEventListener("focus", handlers.onSyncTrigger);
+  return channel;
 }

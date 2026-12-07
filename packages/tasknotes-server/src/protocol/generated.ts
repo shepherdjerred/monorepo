@@ -139,7 +139,9 @@ export type SyncCommand =
   | { type: "ReminderDelete"; args: ReminderDeleteArgs }
   | { type: "FilterAdd"; args: FilterAddArgs }
   | { type: "FilterUpdate"; args: FilterUpdateArgs }
-  | { type: "FilterDelete"; args: FilterDeleteArgs };
+  | { type: "FilterDelete"; args: FilterDeleteArgs }
+  | { type: "VoiceNoteUpdate"; args: VoiceNoteUpdateArgs }
+  | { type: "VoiceNoteDelete"; args: VoiceNoteDeleteArgs };
 
 export interface QueuedCommand {
   uuid: string;
@@ -251,6 +253,47 @@ export interface Task {
   recurrence_basis?: RecurrenceBasis;
 }
 
+export enum VoiceNoteStatus {
+  Pending = "Pending",
+  Processing = "Processing",
+  Ready = "Ready",
+  Failed = "Failed",
+}
+
+export interface VoiceNoteSuggestedTask {
+  id: string;
+  title: string;
+  description: string;
+  suggested_project_name?: string;
+  suggested_due_date?: string;
+  suggested_priority?: Priority;
+  created_task_id?: string;
+  dismissed: boolean;
+}
+
+export interface VoiceNote {
+  id: string;
+  user_id: string;
+  title: string;
+  summary: string;
+  transcript: string;
+  raw_transcript: string;
+  status: VoiceNoteStatus;
+  error_message?: string;
+  duration_seconds: number;
+  audio_mime_type: string;
+  audio_byte_size: number;
+  source_device: string;
+  tags: string[];
+  suggested_tasks: VoiceNoteSuggestedTask[];
+  recorded_at: string;
+  processed_at?: string;
+  is_archived: boolean;
+  is_deleted: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface SyncResponse {
   sync_token: string;
   full_sync: boolean;
@@ -262,6 +305,7 @@ export interface SyncResponse {
   labels: Label[];
   reminders: Reminder[];
   filters: Filter[];
+  voice_notes?: VoiceNote[];
 }
 
 export interface TaskAddArgs {
@@ -344,5 +388,19 @@ export interface TaskUpdateArgs {
   remove_attachment_id?: string;
   deadline?: string;
   recurrence_basis?: RecurrenceBasis;
+  restore_deleted?: boolean;
+}
+
+export interface VoiceNoteDeleteArgs {
+  id: string;
+}
+
+export interface VoiceNoteUpdateArgs {
+  id: string;
+  title?: string;
+  summary?: string;
+  transcript?: string;
+  tags?: string[];
+  is_archived?: boolean;
   restore_deleted?: boolean;
 }

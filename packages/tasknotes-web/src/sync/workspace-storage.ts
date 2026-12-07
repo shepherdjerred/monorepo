@@ -4,7 +4,7 @@ import type {
 } from "@shepherdjerred/facet-protocol";
 import { z } from "zod";
 import { applyLocal, LOCAL_INBOX_ID } from "./local-projection.ts";
-import { WorkspaceResourcesSchema } from "./sync-response.ts";
+import { VoiceNoteSchema, WorkspaceResourcesSchema } from "./sync-response.ts";
 import { emptyWorkspace, type WorkspaceData } from "./sync.ts";
 
 export const LOCAL_WORKSPACE_KEY = "local";
@@ -85,6 +85,7 @@ export type WorkspaceStorage = {
 
 const WorkspaceDataSchema = WorkspaceResourcesSchema.extend({
   syncToken: z.string().optional(),
+  voiceNotes: z.array(VoiceNoteSchema).optional(),
 });
 const WorkspaceRecordShape = z.object({
   version: z.literal(1),
@@ -112,14 +113,22 @@ const WorkspaceRecordSchema = z.custom<WorkspaceRecord>(
   (value) => WorkspaceRecordShape.safeParse(value).success,
 );
 
-function storedRecord(value: unknown): WorkspaceRecord | undefined {
+function normalizeWorkspaceData(data: WorkspaceData): WorkspaceData {
+  return Array.isArray(data.voiceNotes) ? data : { ...data, voiceNotes: [] };
+}
+
+export function storedRecord(value: unknown): WorkspaceRecord | undefined {
   if (value === undefined) return undefined;
   const parsed = WorkspaceRecordSchema.safeParse(value);
   if (!parsed.success)
     throw new Error(
       "Facet could not read its saved workspace on this browser.",
     );
-  return parsed.data;
+  return {
+    ...parsed.data,
+    base: normalizeWorkspaceData(parsed.data.base),
+    data: normalizeWorkspaceData(parsed.data.data),
+  };
 }
 
 const STORE = "workspaces";

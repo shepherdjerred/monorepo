@@ -202,7 +202,8 @@ internal static class ProtocolTestFactory
         IReadOnlyList<Section>? sections = null,
         IReadOnlyList<Label>? labels = null,
         IReadOnlyList<Reminder>? reminders = null,
-        IReadOnlyList<Filter>? filters = null
+        IReadOnlyList<Filter>? filters = null,
+        IReadOnlyList<VoiceNote>? voiceNotes = null
     ) =>
         new(
             SyncToken: syncToken,
@@ -214,6 +215,7 @@ internal static class ProtocolTestFactory
             Sections: sections ?? [],
             Labels: labels ?? [],
             Reminders: reminders ?? [],
-            Filters: filters ?? []
+            Filters: filters ?? [],
+            VoiceNotes: voiceNotes
         );
 }

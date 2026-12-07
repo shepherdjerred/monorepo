@@ -12,6 +12,7 @@ import { connectedKey, LOGOUT_KEY } from "./workspace-state.ts";
 import {
   createWorkspace,
   LOCAL_WORKSPACE_KEY,
+  type WorkspaceRecord,
   type WorkspaceStorage,
 } from "./workspace-storage.ts";
 import { attachLocalEntries, reconcileBatch } from "./workspace-sync.ts";
@@ -104,4 +105,40 @@ function restoreSession(
 ): void {
   if (prior === null) clearSession(stores);
   else saveSession(stores, prior);
+}
+
+export type CachedSessionResult =
+  | { kind: "logged_out" }
+  | { kind: "reconnect"; origin: string }
+  | {
+      kind: "cached";
+      key: string;
+      session: VerifiedSession;
+      record: WorkspaceRecord;
+    };
+
+export async function inspectSavedSession(input: {
+  saved: SavedSession;
+  stores: BrowserSessionStores;
+  storage: WorkspaceStorage;
+  pageOrigin: string;
+}): Promise<CachedSessionResult> {
+  const { saved, stores, storage, pageOrigin } = input;
+  const origin = connectionOrigin(saved.origin, pageOrigin);
+  if (saved.principal === undefined) return { kind: "reconnect", origin };
+  const key = connectedKey(origin, saved.principal.user_id, pageOrigin);
+  if (
+    (saved.logoutEpoch ?? "") !== (stores.local.getItem(LOGOUT_KEY + key) ?? "")
+  ) {
+    clearSession(stores);
+    return { kind: "logged_out" };
+  }
+  const record = await storage.read(key);
+  if (record === undefined) return { kind: "reconnect", origin };
+  return {
+    kind: "cached",
+    key,
+    session: { ...saved, origin, principal: saved.principal },
+    record,
+  };
 }
