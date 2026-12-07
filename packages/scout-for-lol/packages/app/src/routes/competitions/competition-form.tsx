@@ -8,7 +8,7 @@ import {
   type CompetitionVisibility,
 } from "@scout-for-lol/data";
 import { Loaded } from "@shepherdjerred/loaded";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSelector } from "@tanstack/react-form";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,7 +25,6 @@ import {
 import { CompetitionBuilder } from "#src/components/competition/competition-builder.tsx";
 import {
   CompetitionFormFields,
-  EMPTY_STATE,
   competitionFormOptions,
   type FormState,
 } from "#src/components/competition/competition-form-fields.tsx";
@@ -46,7 +45,7 @@ import { analyticsMeta } from "#src/lib/analytics.ts";
 import { validateForm } from "#src/lib/competitions/competition-form-state.ts";
 import { calendarDateInTimezone } from "#src/lib/competitions/competition-time.ts";
 import { CompetitionFormValueSchema } from "#src/lib/form-schemas.ts";
-import { useTRPC } from "#src/lib/query/trpc.ts";
+import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 
 export function CompetitionForm() {
   const { competitionId: idParam } = useParams();
@@ -55,8 +54,6 @@ export function CompetitionForm() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const safeGuildId = guildId ?? "";
-  const formElement = useRef<HTMLFormElement>(null);
-  const allowNavigation = useRef(false);
 
   const idResult =
     idParam === undefined
@@ -65,11 +62,6 @@ export function CompetitionForm() {
   const isEdit = idResult !== null;
   const competitionId =
     idResult?.success === true ? idResult.data : CompetitionIdSchema.parse(1);
-
-  const [hydratedCompetitionId, setHydratedCompetitionId] = useState<
-    number | null
-  >(null);
-  const [error, setError] = useState<string | null>(null);
 
   const channelsQuery = useQuery(
     trpc.guild.listChannels.queryOptions(
@@ -84,12 +76,97 @@ export function CompetitionForm() {
     ),
   );
   const existing = existingQuery.data;
-  const formDefaults = useMemo(
-    () =>
-      existing === undefined ? EMPTY_STATE : existingToFormState(existing),
-    [existing],
+
+  const invalidRoute = invalidEditRecordRoute(
+    guildId,
+    isEdit,
+    idResult?.success === true,
   );
-  const isDraft = existing?.status === "DRAFT";
+  const isEditWaitingForData = editRecordNeedsLoad(
+    isEdit,
+    existing?.id,
+    competitionId,
+    existing?.id ?? null,
+  );
+
+  if (invalidRoute || guildId === undefined) {
+    return (
+      <p className="text-sm text-scout-danger">Invalid competition route.</p>
+    );
+  }
+
+  if (isEditWaitingForData) {
+    return (
+      <EditRecordQueryState
+        recordName="competition"
+        listHref={`/g/${safeGuildId}/competitions`}
+        error={existingQuery.error}
+        onRetry={() => {
+          void existingQuery.refetch();
+        }}
+      />
+    );
+  }
+
+  if (isEdit && existing !== undefined) {
+    return (
+      <CompetitionEditForm
+        key={existing.id}
+        guildId={guildId}
+        competitionId={competitionId}
+        existing={existing}
+        existingError={existingQuery.error}
+        onRetryExisting={() => {
+          void existingQuery.refetch();
+        }}
+        channels={channelsQuery.data}
+        channelAvailability={channelAvailabilityForQuery(channelsQuery)}
+        onRetryChannels={() => {
+          void channelsQuery.refetch();
+        }}
+      />
+    );
+  }
+
+  return (
+    <CompetitionCreatePage
+      guildId={guildId}
+      channels={Loaded.fromQuery(channelsQuery, ["listChannels"])}
+      onRetryDependencies={() => {
+        void channelsQuery.refetch();
+      }}
+      onCreated={(createdId) => {
+        void queryClient.invalidateQueries({
+          queryKey: trpc.competition.list.pathKey(),
+        });
+        void navigate(`/g/${safeGuildId}/competitions/${createdId.toString()}`);
+      }}
+    />
+  );
+}
+
+type ExistingCompetition = RouterOutputs["competition"]["get"];
+
+function CompetitionEditForm(props: {
+  guildId: DiscordGuildId;
+  competitionId: ReturnType<typeof CompetitionIdSchema.parse>;
+  existing: ExistingCompetition;
+  existingError: { message: string } | null;
+  onRetryExisting: () => void;
+  channels: { id: DiscordChannelId; name: string }[] | undefined;
+  channelAvailability: ReturnType<typeof channelAvailabilityForQuery>;
+  onRetryChannels: () => void;
+}) {
+  const { guildId, competitionId, existing } = props;
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const formElement = useRef<HTMLFormElement>(null);
+  const allowNavigation = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const formDefaults = useMemo(() => existingToFormState(existing), [existing]);
+  const isDraft = existing.status === "DRAFT";
 
   const editMutation = useMutation(
     trpc.competition.edit.mutationOptions({
@@ -99,9 +176,7 @@ export function CompetitionForm() {
         void queryClient.invalidateQueries({
           queryKey: trpc.competition.list.pathKey(),
         });
-        void navigate(
-          `/g/${safeGuildId}/competitions/${competitionId.toString()}`,
-        );
+        void navigate(`/g/${guildId}/competitions/${competitionId.toString()}`);
       },
       onError: (err) => {
         setError(err.message);
@@ -123,7 +198,7 @@ export function CompetitionForm() {
       const { maxParticipants, criteria, dates } = validated;
       // Only the edit route renders this form; creation is the builder's.
       editMutation.mutate({
-        guildId: safeGuildId,
+        guildId,
         competitionId,
         title: parsed.title,
         description: parsed.description,
@@ -142,127 +217,68 @@ export function CompetitionForm() {
   });
   const isDirty = useSelector(form.store, (state) => state.isDirty);
   const state = useSelector(form.store, (formState) => formState.values);
-  const channelAvailability = channelAvailabilityForQuery(channelsQuery);
   const canSubmit =
-    channelsQuery.data?.some((channel) => channel.id === state.channelId) ===
-    true;
+    props.channels?.some((channel) => channel.id === state.channelId) === true;
   const blocker = useUnsavedForm(isDirty && !allowNavigation.current, pending);
-
-  useEffect(() => {
-    if (existing?.id !== competitionId) return;
-    setHydratedCompetitionId(competitionId);
-  }, [existing, competitionId]);
-
-  const invalidRoute = invalidEditRecordRoute(
-    guildId,
-    isEdit,
-    idResult?.success === true,
-  );
-  const isEditWaitingForData = editRecordNeedsLoad(
-    isEdit,
-    existing?.id,
-    competitionId,
-    hydratedCompetitionId,
-  );
-
-  const editForm = (
-    <>
-      <form
-        ref={formElement}
-        className="space-y-5"
-        aria-busy={pending}
-        onSubmit={(event) => {
-          handleFormSubmit(event, () => form.handleSubmit());
-        }}
-        onReset={(event) => {
-          handleFormReset(event, () => {
-            form.reset();
-          });
-          setError(null);
-        }}
-      >
-        <fieldset disabled={pending} className="m-0 space-y-4 border-0 p-0">
-          <CompetitionFormFields
-            form={form}
-            locked={!isDraft}
-            channels={channelsQuery.data}
-            channelAvailability={channelAvailability}
-            onRetryChannels={() => {
-              void channelsQuery.refetch();
-            }}
-          />
-        </fieldset>
-        <EditRecordRefreshWarning
-          recordName="competition"
-          error={existingQuery.error}
-          hasSavedRecord={existing !== undefined}
-          onRetry={() => {
-            void existingQuery.refetch();
-          }}
-        />
-        <ServerFormError error={error} />
-        <FormActions>
-          <Button asChild variant="outline">
-            <Link to={`/g/${safeGuildId}/competitions`}>Cancel</Link>
-          </Button>
-          <Button type="reset" variant="ghost" disabled={pending}>
-            Reset
-          </Button>
-          <Button type="submit" disabled={pending || !canSubmit}>
-            {recordSubmitLabel(pending, true)}
-          </Button>
-        </FormActions>
-        <FormPendingStatus pending={pending}>
-          Saving competition…
-        </FormPendingStatus>
-      </form>
-      <UnsavedFormDialog blocker={blocker} />
-    </>
-  );
 
   return (
     <form.AppForm>
-      {invalidRoute || guildId === undefined ? (
-        <p className="text-sm text-scout-danger">Invalid competition route.</p>
-      ) : isEditWaitingForData ? (
-        <EditRecordQueryState
-          recordName="competition"
-          listHref={`/g/${safeGuildId}/competitions`}
-          error={existingQuery.error}
-          onRetry={() => {
-            void existingQuery.refetch();
-          }}
-        />
-      ) : isEdit ? (
-        <div className="max-w-2xl space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold tracking-tight">
-              Edit competition
-            </h2>
-            <Button asChild variant="outline" size="sm">
-              <Link to={`/g/${safeGuildId}/competitions`}>Back</Link>
-            </Button>
-          </div>
-          {editForm}
+      <div className="max-w-2xl space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold tracking-tight">
+            Edit competition
+          </h2>
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/g/${guildId}/competitions`}>Back</Link>
+          </Button>
         </div>
-      ) : (
-        <CompetitionCreatePage
-          guildId={guildId}
-          channels={Loaded.fromQuery(channelsQuery, ["listChannels"])}
-          onRetryDependencies={() => {
-            void channelsQuery.refetch();
+        <form
+          ref={formElement}
+          className="space-y-5"
+          aria-busy={pending}
+          onSubmit={(event) => {
+            handleFormSubmit(event, () => form.handleSubmit());
           }}
-          onCreated={(createdId) => {
-            allowNavigation.current = true;
-            void queryClient.invalidateQueries({
-              queryKey: trpc.competition.list.pathKey(),
+          onReset={(event) => {
+            handleFormReset(event, () => {
+              form.reset();
             });
-            void navigate(
-              `/g/${safeGuildId}/competitions/${createdId.toString()}`,
-            );
+            setError(null);
           }}
-        />
-      )}
+        >
+          <fieldset disabled={pending} className="m-0 space-y-4 border-0 p-0">
+            <CompetitionFormFields
+              form={form}
+              locked={!isDraft}
+              channels={props.channels}
+              channelAvailability={props.channelAvailability}
+              onRetryChannels={props.onRetryChannels}
+            />
+          </fieldset>
+          <EditRecordRefreshWarning
+            recordName="competition"
+            error={props.existingError}
+            hasSavedRecord={true}
+            onRetry={props.onRetryExisting}
+          />
+          <ServerFormError error={error} />
+          <FormActions>
+            <Button asChild variant="outline">
+              <Link to={`/g/${guildId}/competitions`}>Cancel</Link>
+            </Button>
+            <Button type="reset" variant="ghost" disabled={pending}>
+              Reset
+            </Button>
+            <Button type="submit" disabled={pending || !canSubmit}>
+              {recordSubmitLabel(pending, true)}
+            </Button>
+          </FormActions>
+          <FormPendingStatus pending={pending}>
+            Saving competition…
+          </FormPendingStatus>
+        </form>
+        <UnsavedFormDialog blocker={blocker} />
+      </div>
     </form.AppForm>
   );
 }

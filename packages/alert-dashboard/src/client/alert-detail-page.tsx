@@ -228,6 +228,40 @@ function AlertMetadataPanel({
   );
 }
 
+function renderObservabilityPreviews(
+  previewsValue: Loaded<Previews>,
+): React.JSX.Element {
+  return Loaded.match(previewsValue, {
+    loading: () => <State kind="loading">Loading bounded previews…</State>,
+    error: () => (
+      <State kind="error">
+        Previews are unavailable; alert details remain available.
+      </State>
+    ),
+    available: (data, previewMeta) => (
+      <>
+        {/*
+          The previews are their own dependency: the outer
+          LoadingBlock joins only `alertValue`, so a failed preview
+          refetch over cached previews is invisible to the page's
+          StaleNotice. Without this the old Prometheus/Loki/Tempo
+          values read as current.
+        */}
+        <StaleNotice errors={previewMeta.errors} />
+        <div className="preview-grid">
+          <Preview
+            enablePrometheusChart
+            title="Prometheus"
+            value={data.prometheus}
+          />
+          <Preview title="Loki" value={data.loki} />
+          <Preview title="Tempo" value={data.tempo} />
+        </div>
+      </>
+    ),
+  });
+}
+
 function AlertDetailContent({
   id,
 }: {
@@ -401,37 +435,7 @@ function AlertDetailContent({
               ) : null}
             </SectionBlock>
             <SectionBlock title="Observability previews">
-              {Loaded.match(previewsValue, {
-                loading: () => (
-                  <State kind="loading">Loading bounded previews…</State>
-                ),
-                error: () => (
-                  <State kind="error">
-                    Previews are unavailable; alert details remain available.
-                  </State>
-                ),
-                available: (data, previewMeta) => (
-                  <>
-                    {/*
-                      The previews are their own dependency: the outer
-                      LoadingBlock joins only `alertValue`, so a failed preview
-                      refetch over cached previews is invisible to the page's
-                      StaleNotice. Without this the old Prometheus/Loki/Tempo
-                      values read as current.
-                    */}
-                    <StaleNotice errors={previewMeta.errors} />
-                    <div className="preview-grid">
-                      <Preview
-                        enablePrometheusChart
-                        title="Prometheus"
-                        value={data.prometheus}
-                      />
-                      <Preview title="Loki" value={data.loki} />
-                      <Preview title="Tempo" value={data.tempo} />
-                    </div>
-                  </>
-                ),
-              })}
+              {renderObservabilityPreviews(previewsValue)}
             </SectionBlock>
           </main>
         );

@@ -276,7 +276,11 @@ export function Actors() {
               <ErrorNotice error={created.moreError} />
             )}
             {created.hasMore && (
-              <button disabled={created.loadingMore} onClick={created.loadMore}>
+              <button
+                type="button"
+                disabled={created.loadingMore}
+                onClick={created.loadMore}
+              >
                 {created.loadingMore ? "Loading…" : "Load more issues"}
               </button>
             )}

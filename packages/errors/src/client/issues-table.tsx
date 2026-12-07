@@ -172,6 +172,15 @@ const SORT_OPTIONS: PickerOptions = [
 
 const ISSUE_NOUN = { one: "issue", other: "issues" } as const;
 
+function makeBulkActions(
+  isMutating: boolean,
+  onBulkState: (state: IssueState) => void,
+): () => React.JSX.Element {
+  return () => (
+    <BulkActions isMutating={isMutating} onBulkState={onBulkState} />
+  );
+}
+
 export function IssuesInboxView(
   props: IssuesInboxViewProps,
 ): React.JSX.Element {
@@ -290,12 +299,7 @@ export function IssuesInboxView(
         onSelectionChange={(keys) => {
           props.onSelectionChange(new Set(keys));
         }}
-        bulkActions={() => (
-          <BulkActions
-            isMutating={isMutating}
-            onBulkState={props.onBulkState}
-          />
-        )}
+        bulkActions={makeBulkActions(isMutating, props.onBulkState)}
       />
 
       {hasNextPage ? (

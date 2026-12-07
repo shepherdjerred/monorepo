@@ -5,7 +5,7 @@ import {
   RotateCcwIcon,
   SendIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { REPLY_EVENT } from "./reply-event.ts";
@@ -42,6 +42,27 @@ function safeExternalHref(href: string | undefined): string | null {
   }
 }
 
+function CommentMarkdownLink({
+  href,
+  children,
+}: {
+  readonly href?: string | undefined;
+  readonly children?: ReactNode;
+}): React.JSX.Element {
+  const safe = safeExternalHref(href);
+  return safe === null ? (
+    <span>{children}</span>
+  ) : (
+    <a href={safe} target="_blank" rel="noreferrer noopener">
+      {children}
+    </a>
+  );
+}
+
+const COMMENT_MARKDOWN_COMPONENTS = {
+  a: CommentMarkdownLink,
+};
+
 /** Re-renders each second while `until` is in the future, so edit windows close on screen. */
 function useNow(running: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -54,7 +75,7 @@ function useNow(running: boolean): number {
       clearInterval(timer);
     };
   }, [running]);
-  return running ? now : Date.now();
+  return now;
 }
 
 function CommentRow({
@@ -108,18 +129,7 @@ function CommentRow({
         <div className="ar-comment-body">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
-            components={{
-              a: ({ href, children }) => {
-                const safe = safeExternalHref(href);
-                return safe === null ? (
-                  <span>{children}</span>
-                ) : (
-                  <a href={safe} target="_blank" rel="noreferrer noopener">
-                    {children}
-                  </a>
-                );
-              },
-            }}
+            components={COMMENT_MARKDOWN_COMPONENTS}
           >
             {comment.body}
           </ReactMarkdown>
@@ -286,6 +296,35 @@ function ThreadPreview({
   );
 }
 
+function useThreadCollapsed(
+  initiallyCollapsed: boolean,
+  selected: boolean,
+  collapseSignal: CollapseSignal | undefined,
+): readonly [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
+  const [prevSelected, setPrevSelected] = useState(selected);
+  const [prevCollapseSeq, setPrevCollapseSeq] = useState(
+    collapseSignal?.seq ?? 0,
+  );
+
+  if (selected !== prevSelected) {
+    setPrevSelected(selected);
+    if (selected) setCollapsed(false);
+  }
+
+  if (collapseSignal !== undefined && collapseSignal.seq !== prevCollapseSeq) {
+    setPrevCollapseSeq(collapseSignal.seq);
+    setCollapsed(collapseSignal.collapsed);
+  }
+
+  return [
+    collapsed,
+    () => {
+      setCollapsed((value) => !value);
+    },
+  ];
+}
+
 /** One thread: its comments with delivery chips, a reply box, resolve and reopen. */
 export function ThreadCard({
   thread,
@@ -312,22 +351,11 @@ export function ThreadCard({
 }): React.JSX.Element {
   const resolve = useSetResolved();
   const open = thread.state === "open";
-  const [collapsed, setCollapsed] = useState(thread.state === "resolved");
-  const lastSeq = useRef(collapseSignal?.seq ?? 0);
-
-  useEffect(() => {
-    if (selected) setCollapsed(false);
-  }, [selected]);
-
-  useEffect(() => {
-    if (
-      collapseSignal !== undefined &&
-      collapseSignal.seq !== lastSeq.current
-    ) {
-      lastSeq.current = collapseSignal.seq;
-      setCollapsed(collapseSignal.collapsed);
-    }
-  }, [collapseSignal]);
+  const [collapsed, toggleCollapsed] = useThreadCollapsed(
+    thread.state === "resolved",
+    selected,
+    collapseSignal,
+  );
 
   const anyEditable = thread.comments.some(
     (comment) =>
@@ -352,9 +380,7 @@ export function ThreadCard({
           aria-expanded={!collapsed}
           aria-label={collapsed ? "Expand thread" : "Collapse thread"}
           title={collapsed ? "Expand thread" : "Collapse thread"}
-          onClick={() => {
-            setCollapsed((value) => !value);
-          }}
+          onClick={toggleCollapsed}
         >
           {collapsed ? (
             <ChevronRightIcon aria-hidden="true" size={14} />

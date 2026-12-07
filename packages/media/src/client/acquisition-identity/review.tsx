@@ -228,6 +228,7 @@ function ConfirmIdentity({
         episode.
       </label>
       <button
+        type="submit"
         className="button primary"
         disabled={
           !preview.confirmationAllowed ||

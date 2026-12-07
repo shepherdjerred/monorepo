@@ -106,8 +106,17 @@ export function FrozenPlatform({
       {snapshot.prerequisites.length > 0 && (
         <Disclosure title="Exact prerequisites">
           <ul className="plain-list">
-            {snapshot.prerequisites.map((entry, index) => (
-              <li key={index} className="mono">
+            {snapshot.prerequisites.map((entry) => (
+              <li
+                key={
+                  entry.kind === "site"
+                    ? `site:${entry.environmentId}:${entry.artifactId}`
+                    : entry.kind === "tofu"
+                      ? `tofu:${entry.stack}:${entry.sourceBuildId}`
+                      : `root:${entry.sourceBuildId}`
+                }
+                className="mono"
+              >
                 {entry.kind === "site"
                   ? `${entry.environmentId} accepts ${entry.artifactId}`
                   : entry.kind === "tofu"

@@ -1,5 +1,8 @@
 import { createContext, useContext } from "react";
-import ReactMarkdown, { type ExtraProps } from "react-markdown";
+import ReactMarkdown, {
+  type Components,
+  type ExtraProps,
+} from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { issueLinks } from "#shared/markdown-links.ts";
 
@@ -31,47 +34,49 @@ function TaskCheckbox({ checked }: { checked: boolean }) {
   );
 }
 
+const remarkPlugins = [remarkGfm, issueLinks];
+
+const markdownComponents: Components = {
+  a: ({ href, children }) => (
+    <a
+      href={href}
+      rel="noreferrer"
+      target={href?.startsWith("/") === true ? undefined : "_blank"}
+    >
+      {children}
+    </a>
+  ),
+  img: ({ src, alt }) =>
+    src?.startsWith("/attachments/") === true ? (
+      <a href={src} target="_blank" rel="noreferrer">
+        <img src={src} alt={alt ?? "Attachment"} loading="lazy" />
+      </a>
+    ) : (
+      <a href={src} target="_blank" rel="noreferrer">
+        {alt ?? "External image"}
+      </a>
+    ),
+  li: ({ node, className, children }) => (
+    <li className={className}>
+      <TaskText
+        value={
+          node === undefined ? undefined : ownText(node).trim() || undefined
+        }
+      >
+        {children}
+      </TaskText>
+    </li>
+  ),
+  // GFM task lists are the only inputs markdown produces.
+  input: ({ checked }) => <TaskCheckbox checked={checked === true} />,
+};
+
 /** The markdown pipeline; loaded on demand because it is the largest dependency. */
 export function MarkdownRenderer({ body }: { body: string }) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm, issueLinks]}
-      components={{
-        a: ({ href, children }) => (
-          <a
-            href={href}
-            rel="noreferrer"
-            target={href?.startsWith("/") === true ? undefined : "_blank"}
-          >
-            {children}
-          </a>
-        ),
-        img: ({ src, alt }) =>
-          src?.startsWith("/attachments/") === true ? (
-            <a href={src} target="_blank" rel="noreferrer">
-              <img src={src} alt={alt ?? "Attachment"} loading="lazy" />
-            </a>
-          ) : (
-            <a href={src} target="_blank" rel="noreferrer">
-              {alt ?? "External image"}
-            </a>
-          ),
-        li: ({ node, className, children }) => (
-          <li className={className}>
-            <TaskText
-              value={
-                node === undefined
-                  ? undefined
-                  : ownText(node).trim() || undefined
-              }
-            >
-              {children}
-            </TaskText>
-          </li>
-        ),
-        // GFM task lists are the only inputs markdown produces.
-        input: ({ checked }) => <TaskCheckbox checked={checked === true} />,
-      }}
+      remarkPlugins={remarkPlugins}
+      components={markdownComponents}
     >
       {body}
     </ReactMarkdown>

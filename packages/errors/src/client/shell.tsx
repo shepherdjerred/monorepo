@@ -136,6 +136,12 @@ function NavGroups({
   );
 }
 
+function makeErrorsNav(
+  nav: ShellNavProps,
+): (close?: () => void) => React.JSX.Element {
+  return (close) => <NavGroups {...nav} onNavigate={close} />;
+}
+
 /** The frame around every page: sidebar, phone bar and drawer, palette button. */
 export function ErrorsShell({
   theme,
@@ -152,7 +158,7 @@ export function ErrorsShell({
       theme={theme}
       navLabel="Primary"
       palette={{ store: paletteStore, label: PALETTE_LABEL }}
-      nav={(close) => <NavGroups {...nav} onNavigate={close} />}
+      nav={makeErrorsNav(nav)}
     >
       {children}
     </ConsoleShell>

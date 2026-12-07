@@ -51,7 +51,16 @@ export function OnboardingReportStep(props: {
   const trpc = useTRPC();
   const initialChannel = props.channels[0]?.id ?? "";
   const [error, setError] = useState<string | null>(null);
-  const [queryEditorOpen, setQueryEditorOpen] = useState(false);
+  const resetKey = `${props.exampleId ?? ""}:${initialChannel}`;
+  const [queryEditorState, setQueryEditorState] = useState({
+    key: resetKey,
+    open: false,
+  });
+  const queryEditorOpen =
+    queryEditorState.key === resetKey ? queryEditorState.open : false;
+  const setQueryEditorOpen = (open: boolean) => {
+    setQueryEditorState({ key: resetKey, open });
+  };
   const formElement = useRef<HTMLFormElement>(null);
 
   const mutation = useMutation(
@@ -96,7 +105,6 @@ export function OnboardingReportStep(props: {
 
   useEffect(() => {
     form.reset(initialState(props.exampleId ?? "", initialChannel));
-    setQueryEditorOpen(false);
   }, [form, initialChannel, props.exampleId]);
 
   return (

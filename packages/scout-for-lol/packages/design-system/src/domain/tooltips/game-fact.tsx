@@ -59,32 +59,41 @@ export type GameFactState =
  */
 export function useGameFact(kind: GameFactKind, key: string): GameFactState {
   const store = useGameFactStore();
-  const [state, setState] = useState<GameFactState>(() => {
-    const cached = store.peek(kind, key);
-    return cached === undefined
-      ? { status: "loading" }
-      : { status: "ready", fact: cached };
-  });
+  const cached = store.peek(kind, key);
+  const requestId = `${kind}:${key}`;
+  const [loaded, setLoaded] = useState<
+    | { store: GameFactStore; requestId: string; state: GameFactState }
+    | undefined
+  >(undefined);
 
   useEffect(() => {
-    if (store.peek(kind, key) === undefined) setState({ status: "loading" });
     const handle = store.load(kind, key);
     const live = { current: true };
     void (async () => {
       try {
         const fact = await handle.promise;
-        if (live.current) setState({ status: "ready", fact });
+        if (live.current) {
+          setLoaded({ store, requestId, state: { status: "ready", fact } });
+        }
       } catch (error: unknown) {
-        if (live.current && !isAbortError(error)) setState({ status: "error" });
+        if (live.current && !isAbortError(error)) {
+          setLoaded({ store, requestId, state: { status: "error" } });
+        }
       }
     })();
     return () => {
       live.current = false;
       handle.release();
     };
-  }, [store, kind, key]);
+  }, [store, kind, key, requestId]);
 
-  return state;
+  if (cached !== undefined) {
+    return { status: "ready", fact: cached };
+  }
+  if (loaded?.store === store && loaded.requestId === requestId) {
+    return loaded.state;
+  }
+  return { status: "loading" };
 }
 
 /**

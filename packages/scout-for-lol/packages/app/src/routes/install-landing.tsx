@@ -41,7 +41,8 @@ export function InstallLanding() {
   );
   const completeRef = useRef(completeMutation.mutateAsync);
   completeRef.current = completeMutation.mutateAsync;
-  const [result, setResult] = useState<InstallLandingResult | null>(null);
+  const [mutationResult, setMutationResult] =
+    useState<InstallLandingResult | null>(null);
   // Single-use consume: the token burns on first post, so React StrictMode's
   // double effect (or a re-render) must not fire the mutation twice.
   const firedRef = useRef(false);
@@ -49,14 +50,14 @@ export function InstallLanding() {
   const state = params.get("state");
   const guildIdParam = DiscordGuildIdSchema.safeParse(params.get("guild_id"));
   const guildId = guildIdParam.success ? guildIdParam.data : undefined;
+  const hasValidState = state !== null && state.length >= 32;
+  const result: InstallLandingResult | null = hasValidState
+    ? mutationResult
+    : { outcome: "invalid", guildId: null };
 
   useEffect(() => {
-    if (firedRef.current) return;
+    if (!hasValidState || firedRef.current) return;
     firedRef.current = true;
-    if (state === null || state.length < 32) {
-      setResult({ outcome: "invalid", guildId: null });
-      return;
-    }
     void (async () => {
       try {
         const response = await completeRef.current({
@@ -67,14 +68,14 @@ export function InstallLanding() {
         if (eventProps !== null) {
           track("bot_install_completed", eventProps);
         }
-        setResult(installLandingResult(response));
+        setMutationResult(installLandingResult(response));
       } catch {
         // Attribution is best-effort; a failed post still leaves the user a
         // way forward into setup.
-        setResult({ outcome: "invalid", guildId: null });
+        setMutationResult({ outcome: "invalid", guildId: null });
       }
     })();
-  }, [guildId, state]);
+  }, [guildId, hasValidState, state]);
 
   const copy = installLandingCopy(result);
   const continueTo = installContinueTarget(result);

@@ -12,6 +12,7 @@ import {
   formatTokenInt,
   formatUsdTrace,
   prettyPrintJson,
+  withUniqueKeys,
 } from "./traces-format.ts";
 import {
   CodexAgentBody,
@@ -90,6 +91,24 @@ function MessagePartView({
   }
 }
 
+function partKey(part: TrajectoryMessagePart): string {
+  switch (part.kind) {
+    case "text":
+    case "reasoning":
+      return `${part.kind}:${part.text}`;
+    case "tool-call":
+      return `tool-call:${part.callId ?? part.toolName}:${part.argumentsJson}`;
+    case "tool-result":
+      return `tool-result:${part.callId ?? part.toolName ?? ""}:${part.outputJson}`;
+    case "json":
+      return `json:${part.json}`;
+  }
+}
+
+function messageKey(message: TrajectoryMessage): string {
+  return `${message.role}:${message.parts.map(partKey).join("|")}`;
+}
+
 function MessageCard({
   message,
   labelPrefix,
@@ -112,8 +131,8 @@ function MessageCard({
             : `${labelPrefix} · ${message.role}`}
         </span>
       </div>
-      {message.parts.map((part, idx) => (
-        <MessagePartView key={idx} part={part} />
+      {withUniqueKeys(message.parts, partKey).map(({ key, item: part }) => (
+        <MessagePartView key={key} part={part} />
       ))}
     </div>
   );
@@ -169,11 +188,13 @@ function AiSdkEmbedBody({
           <Chip>{`${String(item.dimensions)} dimensions`}</Chip>
         )}
       </div>
-      {item.inputPreviews.map((preview, idx) => (
-        <div key={idx} className="traces-msg">
-          <p className="traces-msg-text">{preview}</p>
-        </div>
-      ))}
+      {withUniqueKeys(item.inputPreviews, (preview) => preview).map(
+        ({ key, item: preview }) => (
+          <div key={key} className="traces-msg">
+            <p className="traces-msg-text">{preview}</p>
+          </div>
+        ),
+      )}
     </div>
   );
 }
@@ -217,13 +238,15 @@ function ClaudeAgentBody({
         </div>
       )}
       <div className="traces-messages">
-        {item.assistantTurns.map((turn, idx) => (
-          <MessageCard
-            key={idx}
-            message={turn}
-            labelPrefix={`turn ${String(idx + 1)}`}
-          />
-        ))}
+        {withUniqueKeys(item.assistantTurns, messageKey).map(
+          ({ key, item: turn }, idx) => (
+            <MessageCard
+              key={key}
+              message={turn}
+              labelPrefix={`turn ${String(idx + 1)}`}
+            />
+          ),
+        )}
       </div>
     </>
   );

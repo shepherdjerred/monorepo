@@ -113,6 +113,57 @@ function NamespaceButton({
   );
 }
 
+function NamespaceNav({
+  counts,
+  selected,
+  onSelect,
+  close,
+}: {
+  readonly counts: NamespaceCounts;
+  readonly selected: NamespaceFilter;
+  readonly onSelect: (next: NamespaceFilter) => void;
+  readonly close?: (() => void) | undefined;
+}) {
+  return (
+    <SidebarGroup label="Namespaces">
+      {NAMESPACE_OPTIONS.map((option) => (
+        <SidebarItem
+          key={option.value}
+          href={option.value === "overview" ? "/" : `/?ns=${option.value}`}
+          label={option.label}
+          icon={option.icon}
+          count={counts[option.value]}
+          current={selected === option.value}
+          renderLink={(props) => (
+            <NamespaceButton
+              {...props}
+              onSelect={() => {
+                onSelect(option.value);
+                close?.();
+              }}
+            />
+          )}
+        />
+      ))}
+    </SidebarGroup>
+  );
+}
+
+function makeNamespaceNav(
+  counts: NamespaceCounts,
+  selected: NamespaceFilter,
+  onSelect: (next: NamespaceFilter) => void,
+): (close?: () => void) => ReactNode {
+  return (close) => (
+    <NamespaceNav
+      counts={counts}
+      selected={selected}
+      onSelect={onSelect}
+      close={close}
+    />
+  );
+}
+
 /** The app frame: sidebar on desktop, top bar and drawer on a phone. */
 export function CacheShell({
   counts,
@@ -133,29 +184,7 @@ export function CacheShell({
       apps={SWITCHER_APPS}
       navLabel="CI cache namespaces"
       theme={theme}
-      nav={(close) => (
-        <SidebarGroup label="Namespaces">
-          {NAMESPACE_OPTIONS.map((option) => (
-            <SidebarItem
-              key={option.value}
-              href={option.value === "overview" ? "/" : `/?ns=${option.value}`}
-              label={option.label}
-              icon={option.icon}
-              count={counts[option.value]}
-              current={selected === option.value}
-              renderLink={(props) => (
-                <NamespaceButton
-                  {...props}
-                  onSelect={() => {
-                    onSelect(option.value);
-                    close?.();
-                  }}
-                />
-              )}
-            />
-          ))}
-        </SidebarGroup>
-      )}
+      nav={makeNamespaceNav(counts, selected, onSelect)}
     >
       {children}
     </ConsoleShell>

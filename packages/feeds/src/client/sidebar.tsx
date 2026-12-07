@@ -87,6 +87,21 @@ export type FeedsShellProps = {
   readonly children: ReactNode;
 };
 
+function makeFeedsNav(
+  summary: SummaryResponse | undefined,
+  route: Route | undefined,
+  onNavigate: ((href: string) => void) | undefined,
+): (close?: () => void) => React.JSX.Element {
+  return (close) => (
+    <FeedsNav
+      summary={summary}
+      route={route}
+      onNavigate={onNavigate}
+      close={close}
+    />
+  );
+}
+
 /** The app frame: sidebar and phone drawer share one declared navigation. */
 export function FeedsShell({
   summary,
@@ -101,14 +116,7 @@ export function FeedsShell({
       apps={APPS}
       theme={theme}
       navLabel="Feeds navigation"
-      nav={(close) => (
-        <FeedsNav
-          summary={summary}
-          route={route}
-          onNavigate={onNavigate}
-          close={close}
-        />
-      )}
+      nav={makeFeedsNav(summary, route, onNavigate)}
     >
       {children}
     </ConsoleShell>

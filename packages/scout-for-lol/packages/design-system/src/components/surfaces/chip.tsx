@@ -37,23 +37,60 @@ export type ChipProps = ChipButtonProps | ChipLinkProps;
  */
 export function Chip(props: ChipProps) {
   if (props.href !== undefined) {
-    const { className, pressed, variant, ...rest } = props;
+    const { children, className, pressed, variant, ...rest } = props;
     return (
       <a
         {...rest}
         className={cn(chipVariants({ variant }), className)}
         aria-current={pressed === true ? "true" : rest["aria-current"]}
-      />
+      >
+        {children}
+      </a>
     );
   }
-  const { className, pressed, type = "button", variant, ...rest } = props;
+  const {
+    children,
+    className,
+    pressed,
+    type = "button",
+    variant,
+    ...rest
+  } = props;
+  const buttonClassName = cn(chipVariants({ variant }), className);
+  const ariaPressed = pressed ?? rest["aria-pressed"];
+  if (type === "submit") {
+    return (
+      <button
+        {...rest}
+        type="submit"
+        className={buttonClassName}
+        aria-pressed={ariaPressed}
+      >
+        {children}
+      </button>
+    );
+  }
+  if (type === "reset") {
+    return (
+      <button
+        {...rest}
+        type="reset"
+        className={buttonClassName}
+        aria-pressed={ariaPressed}
+      >
+        {children}
+      </button>
+    );
+  }
   return (
     <button
       {...rest}
-      type={type}
-      className={cn(chipVariants({ variant }), className)}
-      aria-pressed={pressed ?? rest["aria-pressed"]}
-    />
+      type="button"
+      className={buttonClassName}
+      aria-pressed={ariaPressed}
+    >
+      {children}
+    </button>
   );
 }
 

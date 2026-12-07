@@ -19,6 +19,7 @@ export function ChallengeDraft() {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const [nowMs] = useState(() => Date.now());
   const draft = useQuery(trpc.challenge.getDraft.queryOptions({ draftId }));
   const publish = useMutation(
     trpc.challenge.publishDraft.mutationOptions({
@@ -101,8 +102,7 @@ export function ChallengeDraft() {
                 ).toLocaleDateString()}{" "}
                 to{" "}
                 {new Date(
-                  draft.data.preview.coverage.selectedPeriod.endAt ??
-                    Date.now(),
+                  draft.data.preview.coverage.selectedPeriod.endAt ?? nowMs,
                 ).toLocaleDateString()}
                 . Missing timeline evidence:{" "}
                 {draft.data.preview.coverage.missingTimelineEvidence.toString()}

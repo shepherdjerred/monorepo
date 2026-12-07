@@ -27,7 +27,7 @@ import {
 } from "#client/ui/workflow.tsx";
 import { MigrationDiscovery } from "./discovery.tsx";
 import { ReviewFailure } from "./failure.tsx";
-import { RecordList, RecordRow } from "./records.tsx";
+import { RecordList, RecordRow, type ReportEntry } from "./records.tsx";
 import { REVIEW_STATUS, SOURCE_LABELS, when } from "./vocabulary.ts";
 import styles from "./migration.module.css";
 import { classNames } from "#client/ui/class-names.ts";
@@ -36,6 +36,16 @@ const cx = classNames(styles);
 
 type Proposal = z.infer<typeof MigrationProposalSchema>;
 export type Captures = z.infer<typeof MigrationProposalListSchema>;
+
+function renderCaptureRecordRow(entry: ReportEntry) {
+  return (
+    <RecordRow
+      key={entry.provenanceKey}
+      entry={entry}
+      note="Ready for a separately verified handoff."
+    />
+  );
+}
 
 /** Step 2: the captures Media holds, each to be reviewed before it counts. */
 export function CapturesSection({
@@ -214,13 +224,7 @@ function CaptureReview({
           entries={entries}
           label="Captured records"
           empty="This capture holds no records."
-          row={(entry) => (
-            <RecordRow
-              key={entry.provenanceKey}
-              entry={entry}
-              note="Ready for a separately verified handoff."
-            />
-          )}
+          row={renderCaptureRecordRow}
         />
       </section>
       <TechnicalDetails>

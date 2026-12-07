@@ -46,6 +46,7 @@ export function MovieListedKeepV4({
   return (
     <>
       <button
+        type="button"
         className="button subtle"
         disabled={
           keep.isPending ||

@@ -1,4 +1,10 @@
-import { CornerDownRightIcon } from "lucide-react";
+import {
+  CommandIcon,
+  CornerDownRightIcon,
+  GlobeIcon,
+  NetworkIcon,
+  PencilIcon,
+} from "lucide-react";
 import {
   Button,
   Chip,
@@ -6,12 +12,31 @@ import {
   RelativeTime,
   State,
 } from "@shepherdjerred/console-ui";
-import type { LinkItem } from "#shared/contract.ts";
+import type { LinkItem, LinkKind } from "#shared/contract.ts";
 import {
   describeDynamicKind,
   describeLinkKind,
-  sourceIcon,
 } from "./directory-sections.tsx";
+
+function SourceKindIcon({ kind }: { readonly kind: LinkKind }) {
+  switch (kind) {
+    case "manual": {
+      return <PencilIcon aria-hidden />;
+    }
+    case "ingress": {
+      return <NetworkIcon aria-hidden />;
+    }
+    case "site": {
+      return <GlobeIcon aria-hidden />;
+    }
+    case "alias": {
+      return <CornerDownRightIcon aria-hidden />;
+    }
+    case "shortcut": {
+      return <CommandIcon aria-hidden />;
+    }
+  }
+}
 
 /** The URL a `go/<short>` link answers at, for the copy button. */
 function shortUrl(short: string): string {
@@ -92,7 +117,6 @@ function LinkTableRow({
     item.detail === undefined || item.detail.length === 0
       ? {}
       : { title: item.detail };
-  const SourceIcon = sourceIcon(item.kind);
   const lastClicked =
     item.lastClickedAt === undefined || item.lastClickedAt === null
       ? Number.NaN
@@ -139,7 +163,7 @@ function LinkTableRow({
 
       <td data-label="Source">
         <Chip {...detailTitle}>
-          <SourceIcon aria-hidden />
+          <SourceKindIcon kind={item.kind} />
           {describeLinkKind(item.kind)}
         </Chip>
       </td>

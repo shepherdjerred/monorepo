@@ -348,7 +348,7 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
   const setSelected = (index: number): void => {
     setHighlight({ key: listKey, index });
   };
-  const back = useContext(PaletteBackContext);
+  const backRef = useContext(PaletteBackContext);
   const items = sections.flatMap((section) => section.items);
   const active = Math.min(selected, items.length - 1);
 
@@ -417,8 +417,8 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
         <PaletteCrumbs breadcrumb={breadcrumb} onBack={onBack} />
         <input
           ref={(input) => {
-            if (input === null || back === null) return;
-            back.current =
+            if (input === null || backRef === null) return;
+            backRef.current =
               onBack === undefined || breadcrumb.length === 0
                 ? null
                 : () => {
@@ -426,7 +426,7 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
                     return true;
                   };
             return () => {
-              back.current = null;
+              backRef.current = null;
             };
           }}
           role="combobox"

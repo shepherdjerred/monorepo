@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import type { MediaUser } from "#shared/contract.ts";
@@ -92,6 +93,7 @@ function MovieHistoryReviewPageV3({
   user: MediaUser;
   id: string;
 }) {
+  const [renderedAt] = useState(() => Date.now());
   const command = useMovieHistoryWriteV3();
   const result = useQuery({
     queryKey: ["movie-history", "review", user.id, id],
@@ -123,7 +125,7 @@ function MovieHistoryReviewPageV3({
   const title =
     view.kind === "owner" ? view.review.scope.media.title : view.review.title;
   const closed =
-    !isWaitingState(review.state) || Date.parse(review.expiresAt) <= Date.now();
+    !isWaitingState(review.state) || Date.parse(review.expiresAt) <= renderedAt;
   const subjects = movieHistorySubjectsV3(review, user);
   const state = reviewStateCopy(review.state);
   const where = standing(user, review);

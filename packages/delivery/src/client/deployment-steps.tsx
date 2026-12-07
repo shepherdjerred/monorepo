@@ -75,17 +75,23 @@ function EvidenceEntry({
 function EvidenceList({
   items,
   origin,
+  renderOrigin,
   limit,
 }: {
   items: EvidenceItem[];
-  origin?: (item: EvidenceItem) => ReactNode;
+  origin?: ReactNode;
+  renderOrigin?: (item: EvidenceItem) => ReactNode;
   /** Fold everything past this many items into a disclosure. */
   limit?: number;
 }) {
   const visible = limit === undefined ? items : items.slice(0, limit);
   const rest = limit === undefined ? [] : items.slice(limit);
   const entry = (item: EvidenceItem) => (
-    <EvidenceEntry key={item.id} item={item} origin={origin?.(item)} />
+    <EvidenceEntry
+      key={item.id}
+      item={item}
+      origin={renderOrigin === undefined ? origin : renderOrigin(item)}
+    />
   );
   return (
     <>
@@ -287,6 +293,14 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function renderItemIdOrigin(item: EvidenceItem): ReactNode {
+  return (
+    <>
+      id <Identifier value={item.id} />
+    </>
+  );
+}
+
 function OutsideSteps({ groups }: { groups: EvidenceGroups }) {
   return (
     <>
@@ -312,7 +326,7 @@ function OutsideSteps({ groups }: { groups: EvidenceGroups }) {
               key={`${settled.recovery}/${settled.intentId}`}
               items={settled.items}
               limit={VISIBLE_EVIDENCE}
-              origin={() => (
+              origin={
                 <>
                   {RECOVERY_LABELS[settled.recovery]} intent{" "}
                   <Link
@@ -322,7 +336,7 @@ function OutsideSteps({ groups }: { groups: EvidenceGroups }) {
                     <Identifier value={settled.intentId} />
                   </Link>
                 </>
-              )}
+              }
             />
           ))}
         </Group>
@@ -334,7 +348,7 @@ function OutsideSteps({ groups }: { groups: EvidenceGroups }) {
               key={step.key}
               items={step.items}
               limit={VISIBLE_EVIDENCE}
-              origin={() => <>step {step.key}</>}
+              origin={<>step {step.key}</>}
             />
           ))}
         </Group>
@@ -344,11 +358,7 @@ function OutsideSteps({ groups }: { groups: EvidenceGroups }) {
           <EvidenceList
             items={groups.other}
             limit={VISIBLE_EVIDENCE}
-            origin={(item) => (
-              <>
-                id <Identifier value={item.id} />
-              </>
-            )}
+            renderOrigin={renderItemIdOrigin}
           />
         </Group>
       )}
