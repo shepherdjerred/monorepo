@@ -70,6 +70,18 @@ export function createDeliveryWorker(
   const staticStorageEnvironment: Record<string, EnvValue> = {};
   const channelEnvironment: Record<string, EnvValue> = {};
   const registryEnvironment: Record<string, EnvValue> = {};
+  // Temporary INC-54 bridge: live delivery-control-plane (f6282b32) runs stale
+  // SCOPES["delivery-control-plane"] in credential-prune.ts and refuses sync
+  // while these two live OnePasswordItems are obsolete. Keep only the two
+  // OnePasswordItem manifests (without projecting their retired secrets into
+  // the worker container env) and remove in a follow-up PR once
+  // delivery-control-plane/prod rolls out this fix.
+  new OnePasswordItem(chart, "trmnl-archive-reader", {
+    spec: { itemPath: vaultItemPath("542onhpijguqgaukmyvbujbu74") },
+  });
+  new OnePasswordItem(chart, "trmnl-plugin-key", {
+    spec: { itemPath: vaultItemPath("p7th6tqeel7k2sm47mrrto7oca") },
+  });
   if (activation.workerRegistryItemId !== undefined) {
     const registryItem = new OnePasswordItem(
       chart,

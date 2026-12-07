@@ -38,20 +38,6 @@ const cases = [
       },
     ],
   },
-  {
-    app: "delivery-control-plane",
-    namespace: "temporal",
-    bindingNamespace: "delivery-platform-jobs",
-    environment: "delivery-control-plane/prod",
-    name: "discord-minecraft-credentials",
-    item: "q37vet77dfggoqbvu4bqle3gje",
-    replacements: [
-      {
-        name: "discord-minecraft-tsmc-credentials",
-        itemId: "yqp25gif2grm5gkg6l44e6vmxy",
-      },
-    ],
-  },
 ] as const;
 
 function fixture(scope: (typeof cases)[number] = cases[0]) {
@@ -158,12 +144,62 @@ describe("credential binding retirement", () => {
         },
       ),
     ).resolves.toBe(false);
+    await expect(
+      credentialSyncPrunes(
+        {
+          ...fixture().selection,
+          name: "delivery-control-plane",
+          namespace: "temporal",
+          environmentId: "delivery-control-plane/prod",
+          source: {
+            ...fixture().selection.source,
+            chart: "delivery-control-plane",
+          },
+        },
+        async () => {
+          throw new Error("Unexpected read");
+        },
+      ),
+    ).resolves.toBe(false);
     const f = fixture();
     f.desired.push(f.native);
     await expect(credentialSyncPrunes(f.selection, f.read)).resolves.toBe(
       false,
     );
   });
+  it.each(cases)(
+    "returns false for $app when its retired binding is already absent and only unrelated obsolete resources remain",
+    async (scope) => {
+      const f = fixture(scope);
+      // Remove the retired binding from managed resources (already retired in cluster)
+      f.managed.shift();
+      f.managed.push({
+        group: "onepassword.com",
+        kind: "OnePasswordItem",
+        name: "unrelated-retired-item",
+        namespace: scope.bindingNamespace,
+        liveState: JSON.stringify({
+          apiVersion: "onepassword.com/v1",
+          kind: "OnePasswordItem",
+          metadata: {
+            name: "unrelated-retired-item",
+            namespace: scope.bindingNamespace,
+          },
+        }),
+      });
+      await expect(credentialSyncPrunes(f.selection, f.read)).resolves.toBe(
+        false,
+      );
+    },
+  );
+  it("uses the exact render rather than stale cached target state", async () => {
+    const f = fixture();
+    f.managed[0]!.targetState = f.managed[0]!.liveState;
+    await expect(credentialSyncPrunes(f.selection, f.read)).resolves.toBe(true);
+  });
+});
+
+describe("credential binding retirement refusal guards", () => {
   it.each(["chart", "namespace", "environmentId"] as const)(
     "refuses the wrong %s",
     async (key) => {
@@ -199,11 +235,6 @@ describe("credential binding retirement", () => {
     await expect(credentialSyncPrunes(f.selection, f.read)).rejects.toThrow(
       "unrelated or storage",
     );
-  });
-  it("uses the exact render rather than stale cached target state", async () => {
-    const f = fixture();
-    f.managed[0]!.targetState = f.managed[0]!.liveState;
-    await expect(credentialSyncPrunes(f.selection, f.read)).resolves.toBe(true);
   });
   it.each(["missing", "wrong-owner", "duplicate"])(
     "refuses a %s canonical replacement",
