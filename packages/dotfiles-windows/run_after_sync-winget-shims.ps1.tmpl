@@ -5,8 +5,8 @@
 # Runs on every apply (idempotent) so WinGet upgrades refresh ~/.local/bin.
 $ErrorActionPreference = 'Stop'
 
-$localBin = [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir }}' '.local\bin'))
-$localAppData = if ($env:LOCALAPPDATA) { [System.IO.Path]::GetFullPath($env:LOCALAPPDATA) } else { [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir }}' 'AppData\Local')) }
+$localBin = [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.local\bin'))
+$localAppData = if ($env:LOCALAPPDATA) { [System.IO.Path]::GetFullPath($env:LOCALAPPDATA) } else { [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' 'AppData\Local')) }
 $wingetLinks = Join-Path $localAppData 'Microsoft\WinGet\Links'
 
 New-Item -ItemType Directory -Path $localBin -Force | Out-Null

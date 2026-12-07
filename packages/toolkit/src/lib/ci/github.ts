@@ -36,6 +36,7 @@ import {
   addLegacyProtection,
   checkRunState,
 } from "./github/schemas.ts";
+import { lookupExecutable } from "#lib/passthrough.ts";
 import { captureJson } from "./process.ts";
 import { sleep } from "./wait/sleep.ts";
 import { PullRequestSchema } from "#lib/github/schemas.ts";
@@ -487,9 +488,11 @@ export async function resolvePrNumber(
 ): Promise<number> {
   if (number !== undefined)
     return z.coerce.number().int().positive().parse(number);
-  const branchResult = Bun.spawnSync(["git", "branch", "--show-current"]);
+  const git = lookupExecutable("git", Bun.env["PATH"]);
+  const branchResult =
+    git === null ? null : Bun.spawnSync([git, "branch", "--show-current"]);
   const branch =
-    branchResult.exitCode === 0 ? branchResult.stdout.toString().trim() : "";
+    branchResult?.exitCode === 0 ? branchResult.stdout.toString().trim() : "";
   const args = ["gh", "pr", "view"];
   if (branch.length > 0) args.push(branch);
   args.push(

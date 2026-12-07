@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 # Registers the logon task that runs ~/.local/bin/riot-autoclose.ps1.
 # Script hash: {{ include "dot_local/bin/riot-autoclose.ps1" | sha256sum }}
 $name = 'RiotClientAutoClose'
-$script = '{{ .chezmoi.homeDir }}/.local/bin/riot-autoclose.ps1'
+$script = '{{ .chezmoi.homeDir | replace "'" "''" }}/.local/bin/riot-autoclose.ps1'
 $pwsh = (Get-Command pwsh).Source
 
 # -WindowStyle Hidden is ignored when Windows Terminal is the default console,

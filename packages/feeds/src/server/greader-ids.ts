@@ -33,6 +33,38 @@ const OPML_PARSER = new XMLParser({
   trimValues: true,
 });
 
+export const POSITIVE_INT_PATTERN = /^[1-9]\d*$/u;
+export const NON_NEGATIVE_INT_PATTERN = /^\d+$/u;
+
+export function matchesIfNoneMatch(
+  header: string | undefined,
+  etag: string,
+): boolean {
+  if (header === undefined) {
+    return false;
+  }
+  const trimmed = header.trim();
+  if (trimmed === "*") {
+    return true;
+  }
+  const unquoted = etag.replaceAll(/^"|"$/gu, "");
+  return trimmed
+    .split(",")
+    .map((token) => token.trim().replace(/^W\//u, ""))
+    .some((candidate) => candidate === etag || candidate === unquoted);
+}
+
+export function parseOptionalInt(
+  raw: string | null,
+  pattern: RegExp,
+): number | undefined {
+  if (raw === null || !pattern.test(raw)) {
+    return undefined;
+  }
+  const n = Number(raw);
+  return Number.isSafeInteger(n) ? n : undefined;
+}
+
 export function toLongItemId(id: number): string {
   const hex = BigInt.asUintN(64, BigInt(id)).toString(16).padStart(16, "0");
   return `${LONG_ITEM_ID_PREFIX}${hex}`;

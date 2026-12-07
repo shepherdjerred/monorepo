@@ -7,7 +7,7 @@
 {{- range (glob (joinPath $srcRoot "**" "*")) }}
 {{-   $info := stat . }}
 {{-   if and $info (eq $info.type "file") }}
-{{-     $manifest = append $manifest (printf "# %s %s" (trimPrefix $srcPrefix (. | replace "\\" "/")) (include . | sha256sum)) }}
+{{-     $manifest = append $manifest (printf "# %s %s" (trimPrefix $srcPrefix (. | replace "\\" "/") | replace "\r" "" | replace "\n" "") (include . | sha256sum)) }}
 {{-   end }}
 {{- end }}
 {{- range ($manifest | sortAlpha) }}
@@ -15,8 +15,8 @@
 {{- end }}
 $ErrorActionPreference = 'Stop'
 
-$sourceRoot = '{{ $srcRoot }}'
-$targetRoot = Join-Path '{{ .chezmoi.homeDir }}' '.agents\skills'
+$sourceRoot = '{{ $srcRoot | replace "'" "''" }}'
+$targetRoot = Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.agents\skills'
 
 if (-not (Test-Path $sourceRoot -PathType Container)) {
     throw "Canonical personal skills source not found: $sourceRoot"

@@ -855,3 +855,74 @@ describe("Google Reader subscriptions, categories, and OPML", () => {
     expect(importedFeed?.categoryLabel).toBe("Security");
   });
 });
+
+describe("Google Reader session credential binding", () => {
+  const rotationCases = [
+    {
+      label: "readerPassword",
+      before: { user: "jerred", password: "old-password" },
+      after: { user: "jerred", password: "new-password" },
+    },
+    {
+      label: "readerUser",
+      before: { user: "jerred", password: "same-password" },
+      after: { user: "jerred-v2", password: "same-password" },
+    },
+  ] as const;
+
+  for (const { label, before, after } of rotationCases) {
+    test(`invalidates existing sessions when ${label} rotates and allows fresh login`, async () => {
+      const world = createInMemoryReaderWorld(1_760_000_000);
+      const appBefore = createGoogleReaderRoutes({
+        store: world.store,
+        poller: world.poller,
+        readerUser: before.user,
+        readerPassword: before.password,
+        writeTokenSecret: "hmac-write-token-secret",
+        nowSeconds: world.nowSeconds,
+      });
+
+      const { authHeader: oldAuthHeader } = await loginAndFetchTokens(
+        appBefore,
+        before.user,
+        before.password,
+      );
+      const preSubRes = await appBefore.request(
+        "/api/greader.php/reader/api/0/subscription/list",
+        { headers: oldAuthHeader },
+      );
+      expect(preSubRes.status).toBe(200);
+
+      const appAfter = createGoogleReaderRoutes({
+        store: world.store,
+        poller: world.poller,
+        readerUser: after.user,
+        readerPassword: after.password,
+        writeTokenSecret: "hmac-write-token-secret",
+        nowSeconds: world.nowSeconds,
+      });
+
+      const staleSubsRes = await appAfter.request(
+        "/api/greader.php/reader/api/0/subscription/list",
+        { headers: oldAuthHeader },
+      );
+      expect(staleSubsRes.status).toBe(401);
+
+      const staleTokenRes = await appAfter.request(
+        "/api/greader.php/reader/api/0/token",
+        { headers: oldAuthHeader },
+      );
+      expect(staleTokenRes.status).toBe(401);
+
+      const { authHeader: newAuthHeader, writeToken: newWriteToken } =
+        await loginAndFetchTokens(appAfter, after.user, after.password);
+      expect(newWriteToken.length).toBeGreaterThan(0);
+
+      const freshSubsRes = await appAfter.request(
+        "/api/greader.php/reader/api/0/subscription/list",
+        { headers: newAuthHeader },
+      );
+      expect(freshSubsRes.status).toBe(200);
+    });
+  }
+});

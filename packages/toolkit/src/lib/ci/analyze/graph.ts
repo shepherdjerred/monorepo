@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import { requireTrustedExecutable } from "#lib/ci/process.ts";
 import type { Churn, TaskGraph } from "./report.ts";
 
 const DryRunSchema = z
@@ -86,7 +87,12 @@ async function output(
   cwd: string,
   what: string,
 ): Promise<string> {
-  const child = Bun.spawn([...command], {
+  const [executable, ...rest] = command;
+  if (executable === undefined || executable.length === 0) {
+    throw new Error(`${what}: command must not be empty`);
+  }
+  const resolved = requireTrustedExecutable(executable);
+  const child = Bun.spawn([resolved, ...rest], {
     cwd,
     stdin: "ignore",
     stdout: "pipe",

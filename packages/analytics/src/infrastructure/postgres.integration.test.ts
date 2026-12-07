@@ -222,7 +222,7 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
 
 describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards, and SQL sandbox", () => {
   it("computes Storm Pacific-midnight Monday cohorts, Pinterest attribution, dashboards, friction, timeline, and enforces analytics_ro sandbox", async () => {
-    const { r } = requireRepo();
+    const { r, pg } = requireRepo();
     const stormEvents = [
       normalizePostHogEvent({
         event: "storm_session_started",
@@ -390,6 +390,24 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
     await expect(
       r.executeReadOnlySql({ query: "DELETE FROM events", limit: 10 }),
     ).rejects.toThrow(/Only read-only SELECT or WITH/iu);
+
+    const beforeEventsCount = await pg.pool.query<{ count: string }>(
+      "SELECT COUNT(*) AS count FROM events",
+    );
+    const eventCountBefore = Number(beforeEventsCount.rows[0]?.count ?? 0);
+    expect(eventCountBefore).toBeGreaterThan(0);
+
+    await expect(
+      r.executeReadOnlySql({
+        query: String.raw`SELECT E'\''); COMMIT; DELETE FROM events; --'`,
+        limit: 10,
+      }),
+    ).rejects.toThrow(/Multiple SQL statements/iu);
+
+    const afterEventsCount = await pg.pool.query<{ count: string }>(
+      "SELECT COUNT(*) AS count FROM events",
+    );
+    expect(Number(afterEventsCount.rows[0]?.count ?? 0)).toBe(eventCountBefore);
   });
 });
 

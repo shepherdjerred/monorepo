@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $name = 'HerdrWorktreePool'
 $bun = (Get-Command bun).Source
-$worker = Join-Path '{{ .chezmoi.homeDir }}' 'bin\herdr-worktree-pool.ts'
+$worker = Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' 'bin\herdr-worktree-pool.ts'
 $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless `"$bun`" `"$worker`" --seed"
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
