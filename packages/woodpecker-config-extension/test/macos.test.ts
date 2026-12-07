@@ -14,6 +14,7 @@ describe("macOS native lanes", () => {
       "hkctl-native",
       "machine-vitals-native",
       "tasknotes-native",
+      "facet-ios-simulator",
     ]);
   });
 

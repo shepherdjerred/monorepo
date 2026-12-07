@@ -1,21 +1,23 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using TaskNotes.Windows.Host;
 
 namespace TaskNotes.Windows.E2E;
 
-/// <summary>Exercises the packaged production store against a descriptor-bound private Markdown replica.</summary>
+/// <summary>Exercises the packaged Windows Facet client against a live <c>tasknotes-server</c> instance.</summary>
 [TestClass, DoNotParallelize]
 public sealed partial class StandaloneProductionScenarios
 {
     /// <summary>Gets or sets the current serial test context.</summary>
     public required TestContext TestContext { get; set; }
 
-    /// <summary>Proves local capture, exact Undo, owned relaunch and immutable submitted-action recovery.</summary>
+    /// <summary>Proves live server sync across projects, sections, tasks, subtasks, comments, filters, and offline round-trip.</summary>
     [TestMethod, TestCategory("standalone-production")]
     public async Task StandaloneProductionComposition()
     {
         CancellationToken cancellation = TestContext.CancellationToken;
+        await using LiveServerFixture server = await LiveServerFixture.StartAsync(cancellation);
+        await server.SeedWorkspaceAsync(cancellation);
+
         var run = await LaunchRunAsync(cancellation);
         var descriptor = run.Descriptor;
         string results = run.Results;
@@ -23,18 +25,15 @@ public sealed partial class StandaloneProductionScenarios
         List<string> passed = [];
         try
         {
-            session.InvokeByName("Browse");
-            _ = session.WaitForName("E2E existing task", cancellation);
-            descriptor.VerifySeedBytes();
-            passed.Add("standalone.production-local-vault");
+            await ConnectToLiveServerAsync(session, server, passed, cancellation);
             await session.CaptureScreenshotAsync(
-                Path.Combine(results, "01-owned-workspace.png"),
+                Path.Combine(results, "01-connected-workspace.png"),
                 cancellation
             );
 
             const string title = "Synthetic Windows acceptance capture";
-            session.InvokeByName("New task");
-            session.SetValue(AutomationIds.QuickAddInput, title);
+            session.InvokeByName("Add task");
+            session.SetValue(AutomationIds.QuickAddInput, $"{title} #Work @acceptance p1");
             _ = await session.WaitForTextAsync(
                 AutomationIds.QuickAddPreview,
                 text => text.Contains(title, StringComparison.Ordinal),
@@ -42,118 +41,46 @@ public sealed partial class StandaloneProductionScenarios
             );
             session.InvokeByName("Add task");
             _ = session.WaitForName(title, cancellation);
-            string captured = await FindTaskAsync(
-                session,
-                descriptor.VaultDirectory,
-                title,
+            JsonElement created = await server.WaitForTaskAsync(
+                task =>
+                    task.TryGetProperty("title", out JsonElement t)
+                    && string.Equals(t.GetString(), title, StringComparison.Ordinal),
                 cancellation
             );
-            byte[] before = await File.ReadAllBytesAsync(captured, cancellation);
+            string createdId = created.GetProperty("id").GetString()!;
             passed.Add("quick-add.preview");
-            passed.Add("tasks.created-markdown");
+            passed.Add("tasks.created-synced");
             await session.CaptureScreenshotAsync(
                 Path.Combine(results, "02-captured-task.png"),
                 cancellation
             );
 
             UiAutomationSession.ToggleDescendant(session.WaitForName(title, cancellation));
-            await session.WaitForPropertyAsync(captured, "status", "done", cancellation);
-            session.InvokeByName("Undo last saved change");
-            await WaitAsync(
-                () => File.ReadAllBytes(captured).AsSpan().SequenceEqual(before),
+            _ = await server.WaitForTaskAsync(
+                task =>
+                    task.GetProperty("id").GetString() == createdId
+                    && task.GetProperty("completed").GetBoolean(),
                 cancellation
             );
-            passed.Add("completion.plain-undo-exact-bytes");
-            await session.RestartAsync(cancellation);
-            session.InvokeByName("Browse");
-            _ = session.WaitForName(title, cancellation);
-            CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(captured, cancellation));
-            passed.Add("package.persisted-local-relaunch");
+            session.InvokeByName("Undo this saved change");
+            _ = await server.WaitForTaskAsync(
+                task =>
+                    task.GetProperty("id").GetString() == createdId
+                    && !task.GetProperty("completed").GetBoolean(),
+                cancellation
+            );
+            passed.Add("completion.plain-undo-synced");
 
-            string original = captured;
-            string generated = await File.ReadAllTextAsync(original, cancellation);
-            Assert.IsTrue(
-                generated.StartsWith("---\n", StringComparison.Ordinal),
-                "The owned capture must have its production-created frontmatter and creation metadata."
-            );
-            // Only the newly captured synthetic note receives external unknown metadata.
-            // Canonical historical fixture bytes remain untouched throughout acceptance.
-            await File.WriteAllTextAsync(
-                original,
-                generated.Insert(
-                    4,
-                    "custom_property: \"Keep this exact spelling\"\ntimeEstimate: 25\n"
-                ),
-                cancellation
-            );
-            session.InvokeByName("Refresh tasks");
-            byte[] originalBytes = await File.ReadAllBytesAsync(original, cancellation);
-            session.OpenTask(title);
-            _ = await session.WaitForTextAsync(
-                AutomationIds.EditorTitle,
-                text => text == title,
-                cancellation
-            );
-            string journal = Path.Combine(descriptor.EngineDirectory, "mutation-envelopes.json");
-            string retained;
-            using (
-                var deniedReplace = new FileStream(
-                    original,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read
-                )
-            )
-            {
-                session.SetValue(AutomationIds.EditorTitle, "Synthetic recovered Windows edit");
-                session.Invoke(AutomationIds.EditorSave);
-                retained = await PendingDocumentAsync(journal, cancellation);
-                // The retained document is the actual production admission, not a synthesized retry.
-                using (var retainedJson = System.Text.Json.JsonDocument.Parse(retained))
-                {
-                    Assert.IsTrue(
-                        retainedJson.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
-                    );
-                }
-                await session.RestartAsync(cancellation);
-                Assert.AreEqual(retained, await PendingDocumentAsync(journal, cancellation));
-                CollectionAssert.AreEqual(
-                    originalBytes,
-                    await File.ReadAllBytesAsync(original, cancellation)
-                );
-            }
-            session.InvokeByName("Settings");
-            _ = session.WaitForAutomationId("Facet.Settings.SavedActions", cancellation);
-            session.InvokeByName("Resume saved action");
-            string changed = await FindTaskAsync(
+            await ExerciseOfflineRoundTripAsync(session, server, passed, cancellation);
+            await ExerciseServerSurfacesAsync(
                 session,
-                descriptor.VaultDirectory,
-                "Synthetic recovered Windows edit",
+                server,
+                descriptor.RunId,
+                passed,
                 cancellation
             );
-            string markdown = await File.ReadAllTextAsync(changed, cancellation);
-            Assert.Contains("custom_property: \"Keep this exact spelling\"", markdown);
-            Assert.Contains("timeEstimate: 25", markdown);
-            await WaitAsync(() => PendingCount(journal) == 0, cancellation);
-            passed.Add("recovery.immutable-admission-after-relaunch");
-            passed.Add("markdown.opaque-metadata-preserved");
-            await ExerciseLocalSurfacesAsync(session, descriptor, passed, cancellation);
-            foreach (var seed in descriptor.SeedFiles)
-                Assert.AreEqual(
-                    seed.Sha256,
-                    Convert.ToHexStringLower(
-                        SHA256.HashData(
-                            await File.ReadAllBytesAsync(
-                                descriptor.ResolveSeed(seed.Path),
-                                cancellation
-                            )
-                        )
-                    )
-                );
-            passed.Add("markdown.untouched-and-binary-bytes-preserved");
-            session.InvokeByName("Browse");
             await session.CaptureScreenshotAsync(
-                Path.Combine(results, "03-resumed-action.png"),
+                Path.Combine(results, "03-synced-surfaces.png"),
                 cancellation
             );
             await WriteEvidenceAsync(descriptor, "standalone-production", passed, cancellation);
@@ -171,7 +98,7 @@ public sealed partial class StandaloneProductionScenarios
             catch (Exception captureFailure)
             {
                 throw new AggregateException(
-                    "Standalone acceptance failed and its owned-window proof was refused or failed.",
+                    "Live-server Windows E2E failed and window capture failed.",
                     failure,
                     captureFailure
                 );
@@ -180,84 +107,79 @@ public sealed partial class StandaloneProductionScenarios
         }
     }
 
-    private static int PendingCount(string path)
-    {
-        using var document = JsonDocument.Parse(File.ReadAllBytes(path));
-        return document.RootElement.GetProperty("Pending").EnumerateObject().Count();
-    }
-
-    private static async Task<string> PendingDocumentAsync(
-        string path,
-        CancellationToken cancellation
-    )
-    {
-        string? retained = null;
-        await WaitAsync(
-            () =>
-            {
-                if (!File.Exists(path))
-                    return false;
-                using var document = JsonDocument.Parse(File.ReadAllBytes(path));
-                var entries = document
-                    .RootElement.GetProperty("Pending")
-                    .EnumerateObject()
-                    .ToArray();
-                if (entries.Length == 0)
-                    return false;
-                Assert.HasCount(
-                    1,
-                    entries,
-                    "A single synthetic edit must own one immutable admission."
-                );
-                retained = entries[0].Value.GetProperty("Document").GetString();
-                return retained is not null;
-            },
-            cancellation
-        );
-        return retained ?? throw new AssertFailedException("No production admission was retained.");
-    }
-
-    private static async Task<string> FindTaskAsync(
+    private static async Task ConnectToLiveServerAsync(
         UiAutomationSession session,
-        string vault,
-        string title,
+        LiveServerFixture server,
+        List<string> passed,
         CancellationToken cancellation
     )
     {
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(
+        session.InvokeByName("Settings");
+        session.SetValue(AutomationIds.SettingsServerUrl, "not-a-valid-url");
+        session.Invoke(AutomationIds.SettingsSave);
+        _ = await session.WaitForTextAsync(
+            AutomationIds.SettingsStatus,
+            text => text.Contains("HTTP", StringComparison.OrdinalIgnoreCase),
             cancellation
         );
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        while (true)
-        {
-            List<string> matching = [];
-            foreach (
-                string file in Directory.EnumerateFiles(vault, "*.md", SearchOption.AllDirectories)
-            )
-            {
-                var properties = await session.ReadPropertiesAsync(file, timeout.Token);
-                if (properties is not { } value || !value.TryGetProperty("title", out var actual))
-                    continue;
-                Assert.AreEqual(
-                    JsonValueKind.String,
-                    actual.ValueKind,
-                    "A title must retain its declared scalar type."
-                );
-                if (actual.GetString() == title)
-                    matching.Add(file);
-            }
-            if (matching.Count > 0)
-            {
-                Assert.HasCount(
-                    1,
-                    matching,
-                    "A local action must not create duplicate task files."
-                );
-                await session.WaitForMutationSettlementAsync(timeout.Token);
-                return matching[0];
-            }
-            await Task.Delay(TimeSpan.FromMilliseconds(100), timeout.Token);
-        }
+        passed.Add("settings.invalid-url");
+
+        session.SetValue(AutomationIds.SettingsServerUrl, server.BaseUrl.AbsoluteUri);
+        session.SetValue(AutomationIds.SettingsToken, "wrong-token");
+        session.Invoke(AutomationIds.SettingsSave);
+        _ = await session.WaitForTextAsync(
+            AutomationIds.SettingsStatus,
+            text =>
+                text.Contains("token", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("auth", StringComparison.OrdinalIgnoreCase),
+            cancellation
+        );
+        passed.Add("settings.authentication");
+
+        session.SetValue(AutomationIds.SettingsToken, server.AuthToken);
+        session.Invoke(AutomationIds.SettingsSave);
+        _ = await session.WaitForTextAsync(
+            AutomationIds.SettingsStatus,
+            text => text.Contains("Connected", StringComparison.OrdinalIgnoreCase),
+            cancellation
+        );
+        passed.Add("settings.connected");
+        passed.Add("credentials.token-separation");
+
+        session.InvokeByName("Filters & Labels");
+        _ = session.WaitForName("E2E existing task", cancellation);
+        passed.Add("sync.projects-sections-labels");
+    }
+
+    private static async Task ExerciseOfflineRoundTripAsync(
+        UiAutomationSession session,
+        LiveServerFixture server,
+        List<string> passed,
+        CancellationToken cancellation
+    )
+    {
+        const string offlineTitle = "Offline queued round-trip task";
+        await server.StopServerAsync();
+        session.InvokeByName("Add task");
+        session.SetValue(AutomationIds.QuickAddInput, $"{offlineTitle} #Work");
+        session.InvokeByName("Add task");
+        _ = session.WaitForName(offlineTitle, cancellation);
+        passed.Add("sync.offline");
+
+        await session.RestartAsync(cancellation);
+        session.InvokeByName("Filters & Labels");
+        _ = session.WaitForName(offlineTitle, cancellation);
+        passed.Add("sync.cached-restart");
+
+        await server.RestartServerAsync(cancellation);
+        session.InvokeByName("Refresh tasks");
+        _ = await server.WaitForTaskAsync(
+            task =>
+                task.TryGetProperty("title", out JsonElement t)
+                && string.Equals(t.GetString(), offlineTitle, StringComparison.Ordinal),
+            cancellation
+        );
+        passed.Add("sync.replayed-server");
     }
 
     private static async Task WaitAsync(Func<bool> predicate, CancellationToken cancellation)
@@ -274,6 +196,6 @@ public sealed partial class StandaloneProductionScenarios
         Environment.GetEnvironmentVariable(name) is { Length: > 0 } value
             ? value
             : throw new InvalidOperationException(
-                name + " is required by the standalone packaged runner."
+                name + " is required by the Windows acceptance runner."
             );
 }

@@ -7,7 +7,7 @@ extension FacetMobileUITests {
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ])
         app.buttons[AccessibilityIdentifier.TaskList.newTask].tap()
-        let field = app.textFields[AccessibilityIdentifier.QuickAdd.field]
+        let field = app.textViews[AccessibilityIdentifier.QuickAdd.field]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Library")
         app.buttons["Add Task"].tap()

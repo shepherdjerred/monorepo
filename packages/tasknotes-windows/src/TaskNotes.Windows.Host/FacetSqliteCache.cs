@@ -748,6 +748,12 @@ public sealed class FacetSqliteCache : IDisposable
                     args.RecurrenceRule,
                     current.RecurrenceRule
                 );
+                IReadOnlyList<TaskComment>? nextComments = ApplyCommentUpdate(
+                    current.Comments,
+                    args.AppendComment,
+                    args.RemoveCommentId,
+                    args.RemoveAttachmentId
+                );
                 entities.Tasks[args.Id] = current with
                 {
                     Title = args.Title ?? current.Title,
@@ -766,6 +772,7 @@ public sealed class FacetSqliteCache : IDisposable
                         ? current.IsRecurring
                         : nextRule is not null,
                     LabelIds = args.LabelIds is null ? current.LabelIds : [.. args.LabelIds],
+                    Comments = nextComments,
                     Deadline = ResolveNullableUpdate(args.Deadline, current.Deadline),
                     RecurrenceBasis = args.RecurrenceBasis ?? current.RecurrenceBasis,
                     IsDeleted = args.RestoreDeleted == true ? false : current.IsDeleted,
@@ -1840,6 +1847,35 @@ public sealed class FacetSqliteCache : IDisposable
 
     private static string? ResolveNullableUpdate(string? update, string? current) =>
         update is null ? current : (update.Length == 0 ? null : update);
+
+    private static IReadOnlyList<TaskComment>? ApplyCommentUpdate(
+        IReadOnlyList<TaskComment>? current,
+        CommentUpload? append,
+        string? removeCommentId,
+        string? removeAttachmentId
+    )
+    {
+        if (append is null && removeCommentId is null && removeAttachmentId is null)
+            return current;
+
+        List<TaskComment> list = current is null ? [] : [.. current];
+        if (append is not null && !list.Any(c => c.Id == append.Comment.Id))
+        {
+            list.Add(append.Comment);
+            list.Sort((a, b) => string.CompareOrdinal(a.CreatedAt, b.CreatedAt));
+        }
+        if (!string.IsNullOrEmpty(removeCommentId))
+            list.RemoveAll(c => c.Id == removeCommentId);
+        if (!string.IsNullOrEmpty(removeAttachmentId))
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Id == removeAttachmentId)
+                    list[i] = list[i] with { FileName = null };
+            }
+        }
+        return list.Count == 0 ? null : list;
+    }
 
     private static double NextTaskOrder(IEnumerable<ProtocolTask> tasks)
     {

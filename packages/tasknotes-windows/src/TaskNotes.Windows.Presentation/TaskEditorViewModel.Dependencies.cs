@@ -59,7 +59,7 @@ public sealed partial class TaskEditorViewModel
                 );
             string profileId = original.ProfileId
                 ?? throw new ArgumentException(
-                    "Select the task's owning vault before loading dependency relationships."
+                    "Select the task's workspace before loading dependency relationships."
                 );
             var metadata = await source.ReadDependencyEditorMetadataAsync(
                 profileId,

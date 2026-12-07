@@ -5,65 +5,178 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:host="using:TaskNotes.Windows.Host"
     xmlns:presentation="using:TaskNotes.Windows.Presentation">
-    <Grid>
+    <Grid RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal" Spacing="12">
-            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Board" />
-            <Button Click="Refresh_Click" Content="Refresh" />
-        </StackPanel>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="2">
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind ViewModel.HeaderTitle, Mode=OneWay}" />
+                <TextBlock
+                    FontSize="{StaticResource FacetCaptionSize}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.HeaderSubtitle, Mode=OneWay}" />
+            </StackPanel>
+            <StackPanel
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="6">
+                <Button
+                    AutomationProperties.Name="Switch to list layout"
+                    Click="ListLayout_Click"
+                    Visibility="{x:Bind ViewModel.IsProjectView, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="13"
+                            Glyph="&#xE8FD;" />
+                        <TextBlock Text="List" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    AutomationProperties.Name="Add section"
+                    Click="AddSection_Click"
+                    Visibility="{x:Bind ViewModel.IsProjectView, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="13"
+                            Glyph="&#xE710;" />
+                        <TextBlock Text="Add section" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    AutomationProperties.Name="Refresh board"
+                    Click="Refresh_Click"
+                    ToolTipService.ToolTip="Refresh (Ctrl+R)">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="14"
+                        Glyph="&#xE72C;" />
+                </Button>
+            </StackPanel>
+        </Grid>
         <ScrollViewer
             Grid.Row="1"
-            Margin="0,18,0,0"
             AutomationProperties.AutomationId="TaskNotes.Board"
             AutomationProperties.Name="Kanban board"
             HorizontalScrollBarVisibility="Auto"
-            HorizontalScrollMode="Enabled">
+            HorizontalScrollMode="Enabled"
+            VerticalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{x:Bind ViewModel.BoardColumns, Mode=OneWay}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="12" />
+                        <StackPanel Orientation="Horizontal" Spacing="14" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="presentation:BoardColumn">
-                        <StackPanel Width="280" Spacing="8">
-                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind Label}" />
-                            <ListView
-                                AllowDrop="True"
-                                AutomationProperties.AutomationId="{x:Bind AutomationId}"
-                                AutomationProperties.Name="{x:Bind Label}"
-                                CanDragItems="True"
-                                DragItemsCompleted="Board_DragItemsCompleted"
-                                DragItemsStarting="Board_DragItemsStarting"
-                                Drop="Board_Drop"
-                                ItemsSource="{x:Bind Tasks}"
-                                SelectionMode="Single"
-                                Tag="{x:Bind Value}">
-                                <ListView.ItemTemplate>
-                                    <DataTemplate x:DataType="host:TaskItem">
-                                        <Grid
-                                            Padding="8"
-                                            AutomationProperties.AutomationId="{x:Bind AutomationId}"
-                                            AutomationProperties.Name="{x:Bind Title}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
-                                            <Button
-                                                Grid.Column="1"
-                                                AutomationProperties.Name="Move task to next configured status"
-                                                Click="AdvanceBoardTask_Click"
-                                                Content="Move next"
-                                                Tag="{x:Bind}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListView.ItemTemplate>
-                            </ListView>
-                        </StackPanel>
+                        <Border
+                            Width="288"
+                            Padding="10"
+                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource FacetMediumRadius}">
+                            <Grid RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Padding="4,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        FontWeight="SemiBold"
+                                        Text="{x:Bind Label}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        FontSize="{StaticResource FacetCaptionSize}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind Count}" />
+                                </Grid>
+                                <ListView
+                                    Grid.Row="1"
+                                    AllowDrop="True"
+                                    AutomationProperties.AutomationId="{x:Bind AutomationId}"
+                                    AutomationProperties.Name="{x:Bind Label}"
+                                    CanDragItems="True"
+                                    DragItemsCompleted="Board_DragItemsCompleted"
+                                    DragItemsStarting="Board_DragItemsStarting"
+                                    DragLeave="Board_DragLeave"
+                                    DragOver="Board_DragOver"
+                                    Drop="Board_Drop"
+                                    IsItemClickEnabled="True"
+                                    ItemClick="BoardCard_Click"
+                                    ItemsSource="{x:Bind Tasks}"
+                                    SelectionMode="None"
+                                    Tag="{x:Bind Value}">
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem">
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="Padding" Value="0,0,0,8" />
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="host:TaskItem">
+                                            <Border
+                                                Padding="10"
+                                                AutomationProperties.AutomationId="{x:Bind AutomationId}"
+                                                AutomationProperties.Name="{x:Bind Title}"
+                                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="{StaticResource FacetMediumRadius}">
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox
+                                                        VerticalAlignment="Top"
+                                                        AutomationProperties.Name="{x:Bind Title}"
+                                                        Background="{x:Bind Converter={StaticResource ConfiguredColorConverter}, ConverterParameter=tint}"
+                                                        BorderBrush="{x:Bind Converter={StaticResource ConfiguredColorConverter}}"
+                                                        Click="BoardCompletion_Click"
+                                                        IsChecked="{x:Bind IsCompleted, Mode=OneWay}"
+                                                        Style="{StaticResource FacetCircularCheckBoxStyle}"
+                                                        Tag="{x:Bind}" />
+                                                    <StackPanel Grid.Column="1" Spacing="4">
+                                                        <TextBlock
+                                                            FontSize="{StaticResource FacetBodySize}"
+                                                            Text="{x:Bind Title}"
+                                                            TextWrapping="Wrap" />
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <TextBlock
+                                                                FontSize="{StaticResource FacetCaptionSize}"
+                                                                Foreground="{ThemeResource FacetDueTodayBrush}"
+                                                                Text="{x:Bind DateLabel}"
+                                                                Visibility="{x:Bind DateLabel, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                            <TextBlock
+                                                                FontSize="{StaticResource FacetCaptionSize}"
+                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                Text="{x:Bind SubtaskCount}"
+                                                                Visibility="{x:Bind SubtaskCount, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </Grid>
+                                                <Border.ContextFlyout>
+                                                    <MenuFlyout Opening="CardContextMenu_Opening" />
+                                                </Border.ContextFlyout>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Grid>
+                        </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

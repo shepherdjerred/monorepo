@@ -57,7 +57,7 @@ public sealed partial class TaskEditorViewModel
     {
         if (!CanAddDependency)
             throw new ArgumentException(
-                "Load this vault's dependency relationships before adding a dependency."
+                "Load this workspace's dependency relationships before adding a dependency."
             );
         AddDependencyRow(
             new DependencyEditorRow(null, DependencyChoices)
@@ -154,6 +154,7 @@ public sealed partial class TaskEditorViewModel
         CompleteInstances = List(task, "completeInstances");
         SkippedInstances = List(task, "skippedInstances");
         Attachments = List(task, "attachments", "\n");
+        LoadFacetFields(task);
     }
 
     private void ClearAdditionalFields()
@@ -165,6 +166,7 @@ public sealed partial class TaskEditorViewModel
         NotifyDependencyListChanged();
         _statusChoices = _priorityChoices = [];
         DateCreated = string.Empty;
+        ClearFacetFields();
     }
 
     private Dictionary<string, JsonElement> ChangedFields(
@@ -195,6 +197,9 @@ public sealed partial class TaskEditorViewModel
         Text("scheduled", Scheduled, original.Scheduled);
         Text("recurrence", Recurrence, original.Recurrence);
         Text("recurrenceAnchor", RecurrenceAnchor, original.RecurrenceAnchor);
+        Text("deadline", Deadline, original.Deadline);
+        Text("recurrenceBasis", RecurrenceBasis, original.RecurrenceBasis);
+        Text("sectionId", SectionId, original.SectionId);
         Values("projects", Projects, string.Join(", ", original.Projects));
         Values("contexts", Contexts, string.Join(", ", original.Contexts));
         Values("tags", Tags, string.Join(", ", original.Tags));
@@ -234,6 +239,9 @@ public sealed partial class TaskEditorViewModel
             ["scheduled"] = Scheduled,
             ["recurrence"] = Recurrence,
             ["recurrenceAnchor"] = RecurrenceAnchor,
+            ["deadline"] = Deadline,
+            ["recurrenceBasis"] = RecurrenceBasis,
+            ["sectionId"] = SectionId,
             ["projects"] = Projects,
             ["contexts"] = Contexts,
             ["tags"] = Tags,
@@ -256,6 +264,9 @@ public sealed partial class TaskEditorViewModel
             ["scheduled"] = task.Scheduled,
             ["recurrence"] = task.Recurrence,
             ["recurrenceAnchor"] = task.RecurrenceAnchor,
+            ["deadline"] = task.Deadline,
+            ["recurrenceBasis"] = task.RecurrenceBasis,
+            ["sectionId"] = task.SectionId,
             ["projects"] = string.Join(", ", task.Projects),
             ["contexts"] = string.Join(", ", task.Contexts),
             ["tags"] = string.Join(", ", task.Tags),
@@ -298,6 +309,15 @@ public sealed partial class TaskEditorViewModel
                 break;
             case "recurrenceAnchor":
                 RecurrenceAnchor = value;
+                break;
+            case "deadline":
+                Deadline = value;
+                break;
+            case "recurrenceBasis":
+                RecurrenceBasis = value;
+                break;
+            case "sectionId":
+                SectionId = value;
                 break;
             case "projects":
                 Projects = value!;

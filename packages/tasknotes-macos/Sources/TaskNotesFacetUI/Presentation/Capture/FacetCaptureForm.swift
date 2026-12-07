@@ -17,13 +17,17 @@ public struct FacetCaptureForm: View {
     @State internal var pendingSave: FacetPendingCapture?
     @State internal var saving = false
     @State internal var saveError: String?
-    @State private var lastCaptureReceipt: String?
+    internal var lastCaptureReceipt: String? {
+        get { storedLastCaptureReceipt }
+        nonmutating set { storedLastCaptureReceipt = newValue }
+    }
+    @State private var storedLastCaptureReceipt: String?
     @State internal var showingDeadlinePopover = false
     @State internal var showingLabelsPopover = false
     @State internal var deadlinePickerDate = Date.now
     @Environment(\.dynamicTypeSize) private var textSize
 
-    private var stackControls: Bool {
+    internal var stackControls: Bool {
         #if os(iOS)
             textSize.isAccessibilitySize
         #else
@@ -31,7 +35,7 @@ public struct FacetCaptureForm: View {
         #endif
     }
 
-    private var controlsLayout: AnyLayout {
+    internal var controlsLayout: AnyLayout {
         stackControls
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
             : AnyLayout(HStackLayout(spacing: 12))
@@ -79,120 +83,11 @@ public struct FacetCaptureForm: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .presentationDetents([.height(contentHeight + 8)])
+            .presentationDetents([.height(max(260, contentHeight + 8)), .large])
         #else
             desktopFormContent
         #endif
     }
-
-    #if os(iOS)
-        private var mobileFormContent: some View {
-            let preview = parsedPreview
-            return VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Quick Add").font(.headline)
-                    Spacer()
-                    Button("Done") {
-                        resetDraft()
-                        close()
-                    }
-                    .disabled(saving)
-                    .accessibilityIdentifier("facet.quickAdd.close")
-                    .keyboardShortcut(.cancelAction)
-                }
-                FacetCaptureTitleField(
-                    text: $draft.rawInput, tokens: preview.tokens, focusRequest: keyboardRequest,
-                    makeLiteral: { draft.literalTokens.insert($0) }, submit: submitTask
-                )
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: 46)
-                .disabled(saveError != nil)
-
-                if !preview.chips.isEmpty {
-                    parsedChipsStrip(preview.chips)
-                }
-
-                if !preview.tokens.isEmpty || !draft.literalTokens.isEmpty {
-                    tokenCorrectionMenu(preview: preview)
-                }
-
-                if draft.showDetails {
-                    mobileDetailsSection
-                }
-
-                Divider()
-
-                controlsLayout {
-                    Button(draft.showDetails ? "Hide Options" : "Options…") {
-                        draft.showDetails.toggle()
-                        expandedChanged?(draft.showDetails)
-                    }
-                    .buttonStyle(.borderless)
-                    .font(.caption)
-
-                    if !stackControls { Spacer() }
-
-                    Button(action: submitTask) {
-                        Label(saveError == nil ? "Add Task" : "Retry save", systemImage: "arrow.up")
-                            .frame(maxWidth: stackControls ? .infinity : nil)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(FacetNativeStyle.actionFill)
-                    .disabled((pendingSave == nil && preview.isEmpty) || saving)
-                    .keyboardShortcut(.defaultAction)
-                }
-                if let saveError { Text(saveError).font(.caption).foregroundStyle(.red) }
-                if let lastCaptureReceipt, lastCaptureReceipt == store.toastReceiptID {
-                    FacetUndoNotice(store: store)
-                }
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .tint(FacetNativeStyle.brand)
-            .onAppear { applyPendingCaptureText() }
-            .onDisappear {
-                if !retainedPanel {
-                    windowModel.captureSectionId = nil
-                    windowModel.captureDestination = nil
-                }
-            }
-            .onChange(of: windowModel.pendingCaptureText) { applyPendingCaptureText() }
-            .onChange(of: draft.rawInput) { old, new in
-                draft.literalTokens = FacetCaptureToken.reposition(
-                    draft.literalTokens, afterEditing: old, to: new)
-            }
-            .onChange(of: focusRequest) { keyboardRequest += 1 }
-        }
-
-        private var mobileDetailsSection: some View {
-            VStack(alignment: .leading, spacing: 10) {
-                TextField(
-                    "Description (Markdown supported)", text: $draft.descriptionText,
-                    axis: .vertical
-                )
-                .lineLimit(2...5)
-                .textFieldStyle(.roundedBorder)
-
-                controlsLayout {
-                    Picker("Project", selection: $draft.selectedProjectOverride) {
-                        Text("Auto (from input or view)").tag("")
-                        ForEach(store.activeProjects) { project in
-                            Text(project.name).tag(project.id)
-                        }
-                    }
-                    .frame(maxWidth: stackControls ? .infinity : 220, alignment: .leading)
-
-                    Picker("Priority", selection: $draft.selectedPriorityOverride) {
-                        Text("Auto").tag("")
-                        ForEach(Priority.allCases, id: \.self) { level in
-                            Text(FacetNativeStyle.priorityTitle(level)).tag(level.rawValue)
-                        }
-                    }
-                    .frame(maxWidth: stackControls ? .infinity : 140, alignment: .leading)
-                }
-            }
-        }
-    #endif
 
     internal func parsedChipsStrip(_ chips: [FacetCaptureChip]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -303,17 +198,27 @@ internal struct FacetPendingCapture {
 }
 
 extension FacetCaptureForm {
-    /// Strips redundant leading `#` / `@` from project and label chips because the chip
-    /// already displays the corresponding `#` (`number`) or `@` (`at`) SF Symbol icon.
+    /// Strips any redundant leading `#` / `@` (including double prefixes like `# #Home` or
+    /// `@ @phone`) because the chip already displays the corresponding `#` or `@` SF Symbol icon.
     internal static func chipDisplayText(for chip: FacetCaptureChip) -> String {
         switch chip.kind {
         case .project:
-            return chip.text.hasPrefix("#") ? String(chip.text.dropFirst()) : chip.text
+            return stripLeadingSigils(chip.text, sigil: "#")
         case .label:
-            return chip.text.hasPrefix("@") ? String(chip.text.dropFirst()) : chip.text
+            return stripLeadingSigils(chip.text, sigil: "@")
         case .date, .deadline, .recurrence, .priority:
             return chip.text
         }
+    }
+
+    private static func stripLeadingSigils(_ raw: String, sigil: Character) -> String {
+        var remaining = Substring(raw)
+        while true {
+            remaining = remaining.drop(while: \.isWhitespace)
+            guard remaining.first == sigil else { break }
+            remaining = remaining.dropFirst()
+        }
+        return String(remaining)
     }
 
     internal func applyPendingCaptureText() {

@@ -14,9 +14,11 @@ public sealed partial class StandaloneProductionScenarios
         Assert.AreEqual(requested, Required("TASKNOTES_E2E_VISUAL_ACTUAL"));
         var parts = requested.Split('-');
         if (parts.Length < 2 || parts[0] is not ("100" or "200"))
+        {
             throw new InvalidOperationException(
                 "A declared 100/200 light, dark or high-contrast profile is required."
             );
+        }
         string theme = string.Join('-', parts.Skip(1));
         Assert.IsTrue(theme is "light" or "dark" or "high-contrast");
         Assert.AreEqual(theme == "high-contrast", SystemInformation.HighContrast);
@@ -30,13 +32,16 @@ public sealed partial class StandaloneProductionScenarios
                 );
             Assert.AreEqual(theme == "light" ? 1 : 0, personalize.GetValue("AppsUseLightTheme"));
         }
-        var cancellation = TestContext.CancellationToken;
+
+        CancellationToken cancellation = TestContext.CancellationToken;
+        await using LiveServerFixture server = await LiveServerFixture.StartAsync(cancellation);
+        await server.SeedWorkspaceAsync(cancellation);
         var run = await LaunchRunAsync(cancellation);
         string results = run.Results;
         await using var session = run.Session;
         session.RequireWindowScale(parts[0] == "100" ? 96u : 192u);
-        session.InvokeByName("Browse");
-        _ = session.WaitForName("E2E existing task", cancellation);
+        await ConnectToLiveServerAsync(session, server, [], cancellation);
+
         var bounds = session.Window.Current.BoundingRectangle;
         Assert.IsGreaterThan(760, bounds.Width);
         Assert.IsGreaterThan(560, bounds.Height);
@@ -61,13 +66,13 @@ public sealed partial class StandaloneProductionScenarios
         session.OpenTask("E2E existing task");
         _ = session.WaitForAutomationId(AutomationIds.EditorTitle, cancellation);
         await session.CaptureScreenshotAsync(
-            Path.Combine(results, "02-inspector-" + requested + ".png"),
+            Path.Combine(results, "02-detail-" + requested + ".png"),
             cancellation
         );
-        session.InvokeByName("New task");
+        session.InvokeByName("Add task");
         session.SetValue(
             AutomationIds.QuickAddInput,
-            "Synthetic visual preview tomorrow #acceptance"
+            "Synthetic visual preview tomorrow #Work @acceptance"
         );
         _ = await session.WaitForTextAsync(
             AutomationIds.QuickAddPreview,
@@ -75,12 +80,12 @@ public sealed partial class StandaloneProductionScenarios
             cancellation
         );
         await session.CaptureScreenshotAsync(
-            Path.Combine(results, "03-capture-" + requested + ".png"),
+            Path.Combine(results, "03-quick-add-" + requested + ".png"),
             cancellation
         );
-        session.InvokeByName("Discard draft");
-        session.InvokeByName("Keep draft");
-        session.InvokeByName("Board");
+        session.InvokeByName("Clear");
+        session.InvokeByName("Cancel");
+        session.InvokeByName("Priority Board");
         _ = session.WaitForAutomationId(AutomationIds.Board, cancellation);
         await session.CaptureScreenshotAsync(
             Path.Combine(results, "04-board-" + requested + ".png"),

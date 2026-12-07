@@ -11,6 +11,47 @@ public struct FacetWidgetEnvelope: Codable, Sendable, Equatable {
         self.generatedAt = generatedAt
         self.projections = projections
     }
+
+    public func projection(for date: Date, timeZone: TimeZone = .current) -> FacetWidgetDay? {
+        let key = ViewerCalendar.civilDateString(for: date, timeZone: timeZone)
+        return projections[key]
+    }
+
+    /// Returns a copy with `taskId` marked completed for immediate optimistic widget feedback.
+    public func completing(taskId: String) -> FacetWidgetEnvelope {
+        var updated: [String: FacetWidgetDay] = [:]
+        updated.reserveCapacity(projections.count)
+        for (dayKey, day) in projections {
+            guard let match = day.todayTasks.first(where: { $0.id == taskId && !$0.completed })
+            else {
+                updated[dayKey] = day
+                continue
+            }
+            let updatedTasks = day.todayTasks.map { item -> FacetWidgetTask in
+                guard item.id == taskId else { return item }
+                return FacetWidgetTask(
+                    id: item.id,
+                    title: item.title,
+                    priority: item.priority,
+                    completed: true,
+                    due: item.due,
+                    dateLabel: item.dateLabel,
+                    project: item.project
+                )
+            }
+            let wasOverdue = match.dateLabel == "Overdue"
+            let nextOverdue =
+                wasOverdue && day.stats.overdue > 0 ? day.stats.overdue - 1 : day.stats.overdue
+            let nextToday =
+                !wasOverdue && day.stats.today > 0 ? day.stats.today - 1 : day.stats.today
+            let nextTotal = day.stats.total > 0 ? day.stats.total - 1 : 0
+            updated[dayKey] = FacetWidgetDay(
+                todayTasks: updatedTasks,
+                stats: FacetWidgetStats(total: nextTotal, overdue: nextOverdue, today: nextToday)
+            )
+        }
+        return FacetWidgetEnvelope(generatedAt: generatedAt, projections: updated)
+    }
 }
 
 public struct FacetWidgetDay: Codable, Sendable, Equatable {
@@ -90,12 +131,20 @@ public enum FacetWidgetProjection {
         calendar.timeZone = viewerTimeZone
         let start = calendar.startOfDay(for: now)
         let generatedAt = ISO8601DateFormatter().string(from: now)
+        let inactiveProjectIDs = Set(
+            projects.filter { $0.is_deleted || $0.is_archived }.map(\.id)
+        )
         let projectNames = Dictionary(
-            uniqueKeysWithValues: projects.filter { !$0.is_deleted && !$0.is_inbox }.map {
+            uniqueKeysWithValues: projects.filter {
+                !$0.is_deleted && !$0.is_archived && !$0.is_inbox
+            }.map {
                 ($0.id, $0.name)
             }
         )
-        let openTasks = tasks.filter { !$0.is_deleted && !$0.completed }
+        let openTasks = tasks.filter {
+            !$0.is_deleted && !$0.completed && $0.parent_id == nil
+                && !inactiveProjectIDs.contains($0.project_id)
+        }
         let viewer = ViewerCalendar(instant: now, timeZone: viewerTimeZone)
 
         var projections: [String: FacetWidgetDay] = [:]
@@ -121,6 +170,7 @@ public enum FacetWidgetProjection {
         viewer: ViewerCalendar
     ) -> FacetWidgetDay {
         var overdueCount: UInt64 = 0
+        var dueTodayCount: UInt64 = 0
         var matching: [(task: Task, dueCivil: String)] = []
 
         for task in openTasks {
@@ -134,6 +184,7 @@ public enum FacetWidgetProjection {
                 overdueCount += 1
                 matching.append((task, dueCivil))
             } else if dueCivil == civilDay {
+                dueTodayCount += 1
                 matching.append((task, dueCivil))
             }
         }
@@ -162,7 +213,7 @@ public enum FacetWidgetProjection {
             stats: FacetWidgetStats(
                 total: UInt64(openTasks.count),
                 overdue: overdueCount,
-                today: UInt64(matching.count)
+                today: dueTodayCount
             )
         )
     }

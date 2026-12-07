@@ -19,7 +19,11 @@ extension FacetTaskListView {
                     )
 
                     if spec.tasks.isEmpty {
-                        emptyPlaceholder(title: spec.emptyTitle, message: spec.emptyMessage)
+                        emptyPlaceholder(
+                            icon: spec.emptyIcon,
+                            title: spec.emptyTitle,
+                            message: spec.emptyMessage
+                        )
                     } else {
                         LazyVStack(alignment: .leading, spacing: 2) {
                             ForEach(spec.tasks) { task in
@@ -104,7 +108,11 @@ extension FacetTaskListView {
                     }
 
                     if totalTasks == 0 && !spec.showWeekStrip && spec.projectIdForSections == nil {
-                        emptyPlaceholder(title: spec.emptyTitle, message: spec.emptyMessage)
+                        emptyPlaceholder(
+                            icon: spec.emptyIcon,
+                            title: spec.emptyTitle,
+                            message: spec.emptyMessage
+                        )
                     } else {
                         ForEach(spec.groups) { group in
                             FacetTaskGroupSectionView(
@@ -190,20 +198,11 @@ extension FacetTaskListView {
         inlineComposeText = ""
     }
 
-    internal func emptyPlaceholder(title: String, message: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: "checkmark.seal")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-            Text(title)
-                .font(.headline)
-            Text(message)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 44)
-        .accessibilityIdentifier(AccessibilityIdentifier.TaskList.empty)
+    internal func emptyPlaceholder(
+        icon: String = "checkmark.seal.fill",
+        title: String,
+        message: String
+    ) -> some View {
+        FacetEmptyStateView(icon: icon, title: title, message: message)
     }
 }

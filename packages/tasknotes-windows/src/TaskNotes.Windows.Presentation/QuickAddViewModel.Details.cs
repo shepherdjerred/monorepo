@@ -13,7 +13,9 @@ public sealed partial class QuickAddViewModel
     private string _body = "";
     private DateTimeOffset? _due;
     private DateTimeOffset? _scheduled;
+    private DateTimeOffset? _deadline;
     private WorkflowChoice? _priority;
+    private string _selectedProjectName = "Inbox";
     private string _projectEntry = "";
     private string _contextEntry = "";
     private string _tagEntry = "";
@@ -107,6 +109,46 @@ public sealed partial class QuickAddViewModel
         }
     }
 
+    /// <summary>Gets inline natural-language highlight spans for the current Quick Add input.</summary>
+    public IReadOnlyList<FacetQuickAddHighlightToken> HighlightTokens =>
+        QuickCaptureParser.HighlightTokens(Input);
+
+    /// <summary>Gets or sets the target project selected from the Quick Add <c># Project</c> picker.</summary>
+    public string SelectedProjectName
+    {
+        get => _selectedProjectName;
+        set
+        {
+            string normalized = string.IsNullOrWhiteSpace(value) ? "Inbox" : value.Trim();
+            if (string.Equals(_selectedProjectName, normalized, StringComparison.Ordinal))
+                return;
+            _selectedProjectName = normalized;
+            if (string.Equals(normalized, "Inbox", StringComparison.OrdinalIgnoreCase))
+            {
+                SetTokens("projects", []);
+            }
+            else
+            {
+                SetTokens("projects", [normalized]);
+            }
+            OnPropertyChanged(nameof(SelectedProjectName));
+        }
+    }
+
+    /// <summary>Explicit civil-date deadline override.</summary>
+    public DateTimeOffset? Deadline
+    {
+        get => _deadline;
+        set
+        {
+            if (_deadline == value)
+                return;
+            ResetEmptyDraftOwner();
+            _deadline = value;
+            Changed(nameof(Deadline));
+        }
+    }
+
     /// <summary>Null deliberately clears a parsed due date.</summary>
     public DateTimeOffset? Due
     {
@@ -164,13 +206,13 @@ public sealed partial class QuickAddViewModel
     /// <summary>Configured native priority choices.</summary>
     public IReadOnlyList<WorkflowChoice> PriorityChoices => _store.State.PriorityChoices;
 
-    /// <summary>Whole-vault project suggestions.</summary>
+    /// <summary>Workspace project suggestions.</summary>
     public IReadOnlyList<string> ProjectChoices => _store.State.Projects;
 
-    /// <summary>Whole-vault context suggestions.</summary>
+    /// <summary>Workspace context suggestions.</summary>
     public IReadOnlyList<string> ContextChoices => _store.State.Contexts;
 
-    /// <summary>Whole-vault tag suggestions.</summary>
+    /// <summary>Workspace label suggestions.</summary>
     public IReadOnlyList<string> TagChoices => _store.State.Tags;
 
     /// <summary>Removable fields from the core parse and deliberate overrides.</summary>
@@ -185,16 +227,23 @@ public sealed partial class QuickAddViewModel
                 .. preview.Scheduled is null
                     ? Array.Empty<CaptureChip>()
                     : [new("scheduled", preview.Scheduled, $"Planned {preview.Scheduled}")],
+                .. preview.Deadline is null
+                    ? Array.Empty<CaptureChip>()
+                    : [new("deadline", preview.Deadline, $"Deadline {preview.Deadline}")],
                 .. string.IsNullOrEmpty(preview.Priority)
                     ? Array.Empty<CaptureChip>()
-                    : [new("priority", preview.Priority, preview.Priority)],
-                .. preview.Projects.Select(value => new CaptureChip("projects", value, value)),
+                    : [new("priority", preview.Priority, preview.Priority.ToUpperInvariant())],
+                .. preview.Projects.Select(value => new CaptureChip(
+                    "projects",
+                    value,
+                    "#" + value
+                )),
                 .. preview.Contexts.Select(value => new CaptureChip(
                     "contexts",
                     value,
                     "@" + value
                 )),
-                .. preview.Tags.Select(value => new CaptureChip("tags", value, "#" + value)),
+                .. preview.Tags.Select(value => new CaptureChip("tags", value, "@" + value)),
                 .. preview.Recurrence is null
                     ? Array.Empty<CaptureChip>()
                     : [new("recurrence", preview.Recurrence, preview.Recurrence)],
@@ -324,7 +373,9 @@ public sealed partial class QuickAddViewModel
         _body = "";
         _due = null;
         _scheduled = null;
+        _deadline = null;
         _priority = null;
+        _selectedProjectName = "Inbox";
         _projectEntry = "";
         _contextEntry = "";
         _tagEntry = "";
@@ -340,10 +391,13 @@ public sealed partial class QuickAddViewModel
                 nameof(Body),
                 nameof(Due),
                 nameof(Scheduled),
+                nameof(Deadline),
                 nameof(Priority),
+                nameof(SelectedProjectName),
                 nameof(ProjectEntry),
                 nameof(ContextEntry),
                 nameof(TagEntry),
+                nameof(HighlightTokens),
                 nameof(HasDraft),
             }
         )

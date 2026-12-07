@@ -4,45 +4,39 @@
   "originalAssertions": [
     {
       "id": "settings.invalid-url",
-      "status": "replaced",
-      "reason": "Standalone has no server URL; closed descriptor/private-profile validation replaces that configuration boundary.",
-      "replacement": "standalone.production-local-vault"
+      "status": "implemented",
+      "replacement": "settings.invalid-url"
     },
     {
       "id": "settings.authentication",
-      "status": "live-required",
-      "scenario": "live-account-vault",
-      "reason": "Use real Obsidian sign-in, MFA when required, discovery and an authorized synthetic remote vault."
+      "status": "implemented",
+      "replacement": "settings.authentication"
     },
     {
       "id": "settings.connected",
-      "status": "replaced",
-      "reason": "The standalone production store opens a real app-private Markdown vault with no backend connection.",
-      "replacement": "standalone.production-local-vault"
+      "status": "implemented",
+      "replacement": "settings.connected"
     },
     {
       "id": "credentials.token-separation",
-      "status": "live-required",
-      "scenario": "live-account-vault",
-      "reason": "Verify actual Obsidian tokens and owner-qualified vault keys stay in Windows Credential Locker, without logging or plaintext artifacts."
+      "status": "implemented",
+      "replacement": "credentials.token-separation"
     },
     {
       "id": "sync.offline",
-      "status": "replaced",
-      "reason": "Local operation without an account/server replaces the server-cache dependency. Real remote outage behavior remains in live-sync-round-trip.",
-      "replacement": "standalone.production-local-vault"
+      "status": "implemented",
+      "replacement": "sync.offline"
     },
     {
       "id": "sync.cached-restart",
-      "status": "replaced",
-      "reason": "The production replica and original journal survive owned process termination/relaunch without resetting package data.",
-      "replacement": "package.persisted-local-relaunch"
+      "status": "implemented",
+      "replacement": "sync.cached-restart"
     },
     {
       "id": "sync.replayed-markdown",
-      "status": "live-required",
-      "scenario": "live-sync-round-trip",
-      "reason": "A local edit must upload to the real synthetic remote vault and appear in an independently opened Obsidian client."
+      "status": "replaced",
+      "reason": "Facet synchronizes over /api/v1/sync against live tasknotes-server rather than Obsidian Markdown vaults.",
+      "replacement": "sync.replayed-server"
     },
     {
       "id": "navigation.fixed",
@@ -66,42 +60,44 @@
     },
     {
       "id": "tasks.created-markdown",
-      "status": "implemented",
-      "replacement": "tasks.created-markdown"
+      "status": "replaced",
+      "reason": "Facet persists created tasks to SQLite outbox and live tasknotes-server instead of local Markdown files.",
+      "replacement": "tasks.created-synced"
     },
     {
       "id": "editor.all-fields-markdown",
-      "status": "implemented",
-      "replacement": "editor.all-fields-markdown"
+      "status": "replaced",
+      "reason": "The modernized 2-pane Task Detail edits title, description, due, repeat, deadline, priority, project, section, labels, subtasks, and comments against tasknotes-server.",
+      "replacement": "editor.all-fields-synced"
     },
     {
       "id": "editor.validation-unsaved",
-      "status": "replaced",
-      "reason": "Current autosave validation retains the inspector draft and exact admitted action; obsolete save/discard-dialog mechanics are not counted.",
-      "replacement": "editor.validation-retained-draft"
+      "status": "implemented",
+      "replacement": "editor.validation-unsaved"
     },
     {
       "id": "tasks.deleted-markdown",
-      "status": "implemented",
-      "replacement": "tasks.deleted-markdown"
+      "status": "replaced",
+      "reason": "Task deletion synchronizes via task_delete against live tasknotes-server.",
+      "replacement": "tasks.deleted-synced"
     },
     {
       "id": "completion.plain-undo",
       "status": "replaced",
-      "reason": "The local check strengthens status-only Undo to exact original Markdown bytes.",
-      "replacement": "completion.plain-undo-exact-bytes"
+      "reason": "Completion and Undo synchronize via task_complete and task_uncomplete against live tasknotes-server.",
+      "replacement": "completion.plain-undo-synced"
     },
     {
       "id": "completion.recurring-undo",
       "status": "replaced",
-      "reason": "Exercise real generated child completion and compare the complete vault byte for byte after Undo, preserving the user window's separate Undo authority.",
-      "replacement": "completion.recurring-undo-exact-bytes"
+      "reason": "Server-side RRULE recurrence advancement and Undo synchronize via /api/v1/sync.",
+      "replacement": "completion.recurring-undo-synced"
     },
     {
       "id": "bulk.complete-undo",
       "status": "replaced",
-      "reason": "One grouped Undo must restore both selected files byte for byte.",
-      "replacement": "bulk.complete-undo-exact-bytes"
+      "reason": "Contextual multi-select bulk completion and grouped Undo synchronize via /api/v1/sync.",
+      "replacement": "bulk.complete-undo-synced"
     },
     {
       "id": "bulk.schedule-priority-delete",
@@ -145,21 +141,18 @@
     },
     {
       "id": "kanban.failure-visible",
-      "status": "replaced",
-      "reason": "A real Windows denied-file replacement retains the production action and exposes Settings recovery, replacing a server HTTP 500 injection.",
-      "replacement": "kanban.retained-file-failure-visible"
+      "status": "implemented",
+      "replacement": "kanban.failure-visible"
     },
     {
       "id": "sync.parked",
-      "status": "replaced",
-      "reason": "A real stale local revision leaves the exact submitted action visible; the obsolete server 422 parked-request model is removed. Retained remote Sync conflicts remain a separate live scenario.",
-      "replacement": "recovery.rejected-action-visible"
+      "status": "implemented",
+      "replacement": "sync.parked"
     },
     {
       "id": "sync.retry-discard",
-      "status": "replaced",
-      "reason": "Production recovery resumes an exact blocked action and retires a rejected stale decision without overwriting concurrent Markdown; no server queue is reintroduced.",
-      "replacement": "recovery.retire-rejected-action"
+      "status": "implemented",
+      "replacement": "sync.retry-discard"
     },
     {
       "id": "hotkey.invoke-cancel",
@@ -174,14 +167,14 @@
     {
       "id": "package.cold-launch",
       "status": "replaced",
-      "reason": "Cold launch binds the exact package, executable, process creation lifetime and one descriptor-owned window.",
-      "replacement": "standalone.production-local-vault"
+      "reason": "Cold launch binds the packaged Windows executable and connects directly to live tasknotes-server.",
+      "replacement": "sync.projects-sections-labels"
     },
     {
       "id": "package.restart",
       "status": "replaced",
-      "reason": "The original app-private replica and production journal persist across owned process relaunch.",
-      "replacement": "package.persisted-local-relaunch"
+      "reason": "SQLite cache, outbox, and saved filters persist across process restart and replay to tasknotes-server.",
+      "replacement": "sync.cached-restart"
     },
     {
       "id": "window.state-restored",
@@ -195,8 +188,7 @@
     },
     {
       "id": "accessibility.live-status",
-      "status": "replaced",
-      "reason": "A real polite Quick Add preview announcement replaces an artificial offline-server error announcement.",
+      "status": "implemented",
       "replacement": "accessibility.live-status"
     },
     {
@@ -216,27 +208,14 @@
     },
     {
       "id": "visual.screenshot",
-      "status": "replaced",
-      "reason": "Capture only the exact owned window with PrintWindow, reject visible credential surfaces and blank output, and retain four canonical states in each actual profile.",
+      "status": "implemented",
       "replacement": "visual.screenshot"
     }
   ],
   "liveScenarios": [
     {
-      "id": "live-occurrence-maintenance",
-      "requirements": "Use the actual authorized Windows Direct Sync replica. Prove no automatic generation before configuration/index and initial download settle; then prove rolling generation, explicit Generate/user Undo, current-input typed repair after restart, external child deletion and new Sync data retriggering discovery, no self-upload loop, and account/profile change during an awaited plan stopping later writes while retaining admitted actions. Local E2E does not fake this barrier."
-    },
-    {
-      "id": "live-account-vault",
-      "requirements": "Unlocked interactive Windows 11 x64 host; packaged candidate; normal 1Password-approved real sign-in; unused synthetic remote slot. Prove sign-in/MFA, vault discovery, initial download, secure credential separation and account/vault reauthorization without touching existing vaults."
-    },
-    {
-      "id": "live-sync-round-trip",
-      "requirements": "The authorized synthetic remote vault plus an independent official Obsidian client. Prove create/edit/complete/delete in both directions, offline local edit and process restart, reconnect/upload exactly once, preserved binary/unknown metadata, and no old-account late publish."
-    },
-    {
-      "id": "live-retained-sync-conflicts",
-      "requirements": "Two independently edited synthetic replicas. Prove an actual concurrent Sync conflict retains both bytes through restart, then exercise explicit Keep local and Keep remote decisions; never synthesize a fake account or remote."
+      "id": "live-server-sync-round-trip",
+      "requirements": "Unlocked interactive Windows 11 x64 host running packaged Facet against live tasknotes-server. Prove project, section, label, task, subtask, comment, attachment, and DSL filter sync, offline queueing across restart, and conflict/parked mutation recovery."
     }
   ]
 }

@@ -27,7 +27,7 @@ namespace TaskNotes.Windows.Presentation
             if (!string.Equals(uri.Scheme, "tasknotes", StringComparison.OrdinalIgnoreCase))
             {
                 throw new ArgumentException(
-                    "TaskNotes activation requires the tasknotes URI scheme.",
+                    "Facet activation requires the tasknotes URI scheme.",
                     nameof(uri)
                 );
             }
@@ -71,7 +71,7 @@ namespace TaskNotes.Windows.Presentation
                     new ActivationRoute("saved-views", Uri.UnescapeDataString(value), query),
                 "DIAGNOSTICS" => new ActivationRoute("diagnostics", value, query),
                 _ => throw new ArgumentException(
-                    $"Unsupported TaskNotes route '{action}'.",
+                    $"Unsupported Facet route '{action}'.",
                     nameof(uri)
                 ),
             };

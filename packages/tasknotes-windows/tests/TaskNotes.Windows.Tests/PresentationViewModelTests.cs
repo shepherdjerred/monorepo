@@ -369,7 +369,7 @@ namespace TaskNotes.Windows.Tests
             Assert.AreEqual(SettingsViewModel.DefaultServerUrl, viewModel.ServerUrl);
             viewModel.Load();
             Assert.AreEqual(SettingsViewModel.DefaultServerUrl, viewModel.ServerUrl);
-            Assert.AreEqual("Unconfigured", viewModel.StatusMessage);
+            Assert.AreEqual("Not connected", viewModel.StatusMessage);
             viewModel.ServerUrl = "not a url";
             Assert.IsFalse(await viewModel.SaveAndSyncAsync(TestContext.CancellationToken));
             Assert.AreEqual(0, configuration.SaveCount);
@@ -515,6 +515,12 @@ namespace TaskNotes.Windows.Tests
                 SaveCount++;
                 ServerUrl = serverUrl;
                 Token = token;
+            }
+
+            public void Clear()
+            {
+                ServerUrl = null;
+                Token = null;
             }
         }
     }

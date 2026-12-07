@@ -1,3 +1,5 @@
+using TaskNotes.Windows.Host;
+
 namespace TaskNotes.Windows.Presentation
 {
     /// <summary>Server configuration with the secret kept behind a platform store.</summary>
@@ -10,7 +12,8 @@ namespace TaskNotes.Windows.Presentation
         string QuickAddHotkey,
         double WindowWidth,
         double WindowHeight,
-        bool TaskSounds = true
+        bool TaskSounds = true,
+        FacetAppearancePreference Appearance = FacetAppearancePreference.System
     );
 
     /// <summary>Loads and saves server configuration through platform-secure storage.</summary>
@@ -21,6 +24,9 @@ namespace TaskNotes.Windows.Presentation
 
         /// <summary>Saves the URL and token after successful validation.</summary>
         void Save(string serverUrl, string? token);
+
+        /// <summary>Clears the saved server URL and removes the token from platform-secure storage.</summary>
+        void Clear();
     }
 
     /// <summary>Loads and saves non-secret shell preferences.</summary>

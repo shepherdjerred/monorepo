@@ -112,3 +112,28 @@ public sealed class DueToneBrushConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
         throw new NotSupportedException("Due-date tone coloring is one-way.");
 }
+
+/// <summary>Maps booleans (or non-empty strings/counts) to WinUI <see cref="Visibility"/>.</summary>
+public sealed class BoolToVisibilityConverter : IValueConverter
+{
+    /// <inheritdoc />
+    public object Convert(object value, Type targetType, object parameter, string language)
+    {
+        _ = targetType;
+        _ = language;
+        bool flag = value switch
+        {
+            bool b => b,
+            int count => count > 0,
+            string text => !string.IsNullOrWhiteSpace(text),
+            _ => value is not null,
+        };
+        if (string.Equals(parameter as string, "invert", StringComparison.OrdinalIgnoreCase))
+            flag = !flag;
+        return flag ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <inheritdoc />
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException("Visibility conversion is one-way.");
+}

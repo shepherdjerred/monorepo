@@ -761,12 +761,58 @@ public sealed partial class FacetSyncStore
             .Projects.Where(p => !inactiveProjects.Contains(p.Id))
             .ToDictionary(p => p.Id, StringComparer.Ordinal);
         string? inboxProjectId = activeProjectsById.Values.FirstOrDefault(p => p.IsInbox)?.Id;
+        Dictionary<string, Section> activeSectionsById = snapshot
+            .Sections.Where(s =>
+                !s.IsDeleted && !s.IsArchived && !inactiveProjects.Contains(s.ProjectId)
+            )
+            .ToDictionary(s => s.Id, StringComparer.Ordinal);
         Dictionary<string, Label> labelsById = snapshot
             .Labels.Where(l => !l.IsDeleted)
             .ToDictionary(l => l.Id, StringComparer.Ordinal);
 
         List<ProtocolTask> sortedProtocolTasks = snapshot.Tasks.Where(t => !t.IsDeleted).ToList();
         sortedProtocolTasks.Sort(FacetWorkspaceViews.CompareTasks);
+
+        Dictionary<string, (int Total, int Completed)> subtasksByParent = new(
+            StringComparer.Ordinal
+        );
+        Dictionary<string, int> projectTaskCounts = new(StringComparer.Ordinal);
+        Dictionary<string, int> labelTaskCounts = new(StringComparer.Ordinal);
+        foreach (ProtocolTask t in sortedProtocolTasks)
+        {
+            if (!string.IsNullOrEmpty(t.ParentId))
+            {
+                (int total, int completed) = subtasksByParent.GetValueOrDefault(t.ParentId);
+                subtasksByParent[t.ParentId] = (total + 1, completed + (t.Completed ? 1 : 0));
+                continue;
+            }
+            if (!t.Completed && !inactiveProjects.Contains(t.ProjectId))
+            {
+                projectTaskCounts[t.ProjectId] =
+                    projectTaskCounts.GetValueOrDefault(t.ProjectId) + 1;
+                foreach (string labelId in t.LabelIds)
+                    labelTaskCounts[labelId] = labelTaskCounts.GetValueOrDefault(labelId) + 1;
+            }
+        }
+
+        IReadOnlyList<FacetProjectSummary> projectEntities = BuildProjectSummariesDfs(
+            snapshot.Projects,
+            inactiveProjects,
+            projectTaskCounts
+        );
+        IReadOnlyList<FacetSectionSummary> sectionEntities = BuildSectionSummaries(
+            snapshot.Sections,
+            inactiveProjects
+        );
+        IReadOnlyList<FacetLabelSummary> labelEntities = BuildLabelSummaries(
+            snapshot.Labels,
+            labelTaskCounts
+        );
+        Dictionary<string, FacetLabelSummary> labelSummariesById = labelEntities.ToDictionary(
+            l => l.Id,
+            StringComparer.Ordinal
+        );
+
         TaskListQuery activeQuery = ResolveSavedViewPresentation(
             snapshot,
             RemapQuery(_query, snapshot.TempIdMapping)
@@ -778,7 +824,10 @@ public sealed partial class FacetSyncStore
                     task,
                     activeProjectsById,
                     inboxProjectId,
+                    activeSectionsById,
                     labelsById,
+                    labelSummariesById,
+                    subtasksByParent,
                     pendingIds.Contains(task.Id),
                     activeQuery,
                     today,
@@ -814,6 +863,13 @@ public sealed partial class FacetSyncStore
             })
             .ToList();
 
+        int inboxCount = FacetWorkspaceViews
+            .ProjectInbox(snapshot.Tasks, snapshot.Projects)[0]
+            .Tasks.Count;
+        int upcomingCount = FacetWorkspaceViews
+            .ProjectUpcoming(snapshot.Tasks, snapshot.Projects, today, viewerZone, offset: 0)
+            .Sum(g => g.Tasks.Count);
+
         IReadOnlyList<SavedViewDefinition> savedViews = snapshot
             .Filters.Where(f => !f.IsDeleted)
             .OrderBy(f => f.ItemOrder)
@@ -825,23 +881,18 @@ public sealed partial class FacetSyncStore
             snapshot,
             itemsById,
             inactiveProjects,
+            activeSectionsById,
             activeQuery,
             today,
             viewerZone
         );
 
-        string[] projectNames = activeProjectsById
-            .Values.Where(p => !p.IsInbox)
-            .OrderBy(p => p.ChildOrder)
-            .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+        string[] projectNames = projectEntities
             .Select(p => p.Name)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        string[] tagNames = snapshot
-            .Labels.Where(l => !l.IsDeleted)
-            .OrderBy(l => l.ItemOrder)
-            .ThenBy(l => l.Name, StringComparer.OrdinalIgnoreCase)
+        string[] tagNames = labelEntities
             .Select(l => l.Name)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -870,6 +921,12 @@ public sealed partial class FacetSyncStore
             Projects = projectNames,
             Contexts = [],
             Tags = tagNames,
+            ProjectEntities = projectEntities,
+            SectionEntities = sectionEntities,
+            LabelEntities = labelEntities,
+            InboxCount = inboxCount,
+            TodayCount = todayTasks.Count,
+            UpcomingCount = upcomingCount,
             StatusChoices = DefaultStatusChoices,
             PriorityChoices = DefaultPriorityChoices,
             BoardColumns = boardColumns,
@@ -884,7 +941,10 @@ public sealed partial class FacetSyncStore
         ProtocolTask task,
         Dictionary<string, Project> activeProjectsById,
         string? inboxProjectId,
+        Dictionary<string, Section> activeSectionsById,
         Dictionary<string, Label> labelsById,
+        Dictionary<string, FacetLabelSummary> labelSummariesById,
+        Dictionary<string, (int Total, int Completed)> subtasksByParent,
         bool isPending,
         TaskListQuery query,
         DateOnly today,
@@ -899,30 +959,55 @@ public sealed partial class FacetSyncStore
         string statusLabel = task.Completed ? "Completed" : "Open";
 
         IReadOnlyList<string> projectNames = [];
+        string? projectColor = null;
         if (
             !string.IsNullOrEmpty(task.ProjectId)
-            && task.ProjectId != inboxProjectId
             && activeProjectsById.TryGetValue(task.ProjectId, out Project? project)
-            && !project.IsInbox
         )
         {
-            projectNames = [project.Name];
+            projectColor = project.Color;
+            if (task.ProjectId != inboxProjectId && !project.IsInbox)
+                projectNames = [project.Name];
         }
 
-        string[] tagNames = task
-            .LabelIds.Select(id => labelsById.TryGetValue(id, out Label? label) ? label.Name : null)
-            .Where(name => !string.IsNullOrEmpty(name))
-            .Select(name => name!)
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
+        string? sectionName =
+            !string.IsNullOrEmpty(task.SectionId)
+            && activeSectionsById.TryGetValue(task.SectionId, out Section? section)
+                ? section.Name
+                : null;
+
+        List<string> tagNames = [];
+        List<FacetLabelSummary> labelChips = [];
+        foreach (string id in task.LabelIds)
+        {
+            if (labelsById.TryGetValue(id, out Label? label) && !string.IsNullOrEmpty(label.Name))
+            {
+                if (!tagNames.Contains(label.Name, StringComparer.Ordinal))
+                {
+                    tagNames.Add(label.Name);
+                    if (labelSummariesById.TryGetValue(id, out FacetLabelSummary? summary))
+                        labelChips.Add(summary);
+                }
+            }
+        }
+
+        (int subtaskCount, int completedSubtaskCount) = subtasksByParent.GetValueOrDefault(task.Id);
+        FacetCommentItem[] comments = task.Comments is { Count: > 0 }
+            ? task
+                .Comments.Select(c => new FacetCommentItem(c.Id, c.Body, c.CreatedAt, c.FileName))
+                .ToArray()
+            : [];
 
         string? effectiveDue = CivilDay.EffectiveCivilDay(task, viewerZone);
         string groupLabel = ComputeGroupLabel(
-            query.Group,
+            query,
             statusWire,
             priorityWire,
             projectNames,
+            sectionName,
             effectiveDue,
+            task.CompletedAt,
+            hasProjectSections: false,
             today
         );
 
@@ -970,6 +1055,15 @@ public sealed partial class FacetSyncStore
             SectionId = task.SectionId,
             ParentId = task.ParentId,
             ChildOrder = task.ChildOrder,
+            Deadline = task.Deadline,
+            RecurrenceBasis = task.RecurrenceBasis?.ToString(),
+            CompletedAt = task.CompletedAt,
+            Comments = comments,
+            SubtaskCount = subtaskCount,
+            CompletedSubtaskCount = completedSubtaskCount,
+            SectionName = sectionName,
+            ProjectColor = projectColor,
+            LabelChips = labelChips,
         };
     }
 
@@ -1088,6 +1182,7 @@ public sealed partial class FacetSyncStore
         FacetCacheSnapshot snapshot,
         Dictionary<string, TaskItem> itemsById,
         HashSet<string> inactiveProjects,
+        Dictionary<string, Section> activeSectionsById,
         TaskListQuery query,
         DateOnly today,
         TimeZoneInfo viewerZone
@@ -1095,6 +1190,7 @@ public sealed partial class FacetSyncStore
     {
         TaskListQuery effectiveQuery = query;
         IEnumerable<ProtocolTask> baseTasks;
+        bool hasProjectSections = false;
 
         if (query.Kind == TaskListKind.SavedView && !string.IsNullOrWhiteSpace(query.Scope))
         {
@@ -1160,10 +1256,30 @@ public sealed partial class FacetSyncStore
                 today,
                 viewerZone
             );
+            if (
+                effectiveQuery.Kind == TaskListKind.Project
+                && !string.IsNullOrWhiteSpace(effectiveQuery.Scope)
+            )
+            {
+                string resolvedScope = FacetSqliteCache.ResolveEntityId(
+                    effectiveQuery.Scope,
+                    snapshot.TempIdMapping
+                );
+                Project? project = snapshot.Projects.FirstOrDefault(p =>
+                    !inactiveProjects.Contains(p.Id)
+                    && (
+                        string.Equals(p.Id, resolvedScope, StringComparison.Ordinal)
+                        || string.Equals(p.Name, resolvedScope, StringComparison.OrdinalIgnoreCase)
+                    )
+                );
+                hasProjectSections =
+                    project is not null
+                    && activeSectionsById.Values.Any(s => s.ProjectId == project.Id);
+            }
         }
 
         IEnumerable<TaskItem> filtered = baseTasks.Select(t => itemsById[t.Id]);
-        return ApplyQueryRefinements(filtered, effectiveQuery, today);
+        return ApplyQueryRefinements(filtered, effectiveQuery, hasProjectSections, today);
     }
 
     private static IEnumerable<ProtocolTask> SelectDestinationTasks(
@@ -1174,15 +1290,65 @@ public sealed partial class FacetSyncStore
         TimeZoneInfo viewerZone
     )
     {
+        bool showCompleted =
+            query.ShowCompleted
+            || query.Statuses.Contains("done", StringComparer.OrdinalIgnoreCase);
         switch (query.Kind)
         {
             case TaskListKind.Inbox:
-                return FacetWorkspaceViews.ProjectInbox(snapshot.Tasks, snapshot.Projects)[0].Tasks;
+            {
+                IEnumerable<ProtocolTask> open = FacetWorkspaceViews
+                    .ProjectInbox(snapshot.Tasks, snapshot.Projects)[0]
+                    .Tasks;
+                if (!showCompleted)
+                    return open;
+                HashSet<string> inboxIds = snapshot
+                    .Projects.Where(p => !inactiveProjects.Contains(p.Id) && p.IsInbox)
+                    .Select(p => p.Id)
+                    .ToHashSet(StringComparer.Ordinal);
+                return open.Concat(
+                    snapshot
+                        .Tasks.Where(t =>
+                            !t.IsDeleted
+                            && t.Completed
+                            && string.IsNullOrEmpty(t.ParentId)
+                            && (
+                                inboxIds.Count == 0
+                                    ? string.IsNullOrEmpty(t.ProjectId)
+                                    : inboxIds.Contains(t.ProjectId)
+                                        || string.IsNullOrEmpty(t.ProjectId)
+                            )
+                        )
+                        .OrderByDescending(
+                            t => t.CompletedAt ?? t.UpdatedAt,
+                            StringComparer.Ordinal
+                        )
+                );
+            }
 
             case TaskListKind.Today:
-                return FacetWorkspaceViews
+            {
+                IEnumerable<ProtocolTask> open = FacetWorkspaceViews
                     .ProjectToday(snapshot.Tasks, snapshot.Projects, today, viewerZone)
                     .SelectMany(g => g.Tasks);
+                if (!showCompleted)
+                    return open;
+                string todayText = CivilDay.Format(today);
+                return open.Concat(
+                    snapshot
+                        .Tasks.Where(t =>
+                            !t.IsDeleted
+                            && t.Completed
+                            && string.IsNullOrEmpty(t.ParentId)
+                            && !inactiveProjects.Contains(t.ProjectId)
+                            && ExtractDatePrefix(t.CompletedAt) == todayText
+                        )
+                        .OrderByDescending(
+                            t => t.CompletedAt ?? t.UpdatedAt,
+                            StringComparer.Ordinal
+                        )
+                );
+            }
 
             case TaskListKind.Upcoming:
                 return FacetWorkspaceViews
@@ -1216,11 +1382,29 @@ public sealed partial class FacetSyncStore
                 if (project is null)
                     return [];
                 List<ProtocolTask> projectTasks = FacetWorkspaceViews
-                    .TopLevelOpenTasks(snapshot.Tasks, snapshot.Projects)
-                    .Where(t => t.ProjectId == project.Id)
+                    .ProjectProject(
+                        snapshot.Tasks,
+                        snapshot.Projects,
+                        snapshot.Sections,
+                        project.Id
+                    )
+                    .SelectMany(g => g.Tasks)
                     .ToList();
-                projectTasks.Sort(FacetWorkspaceViews.CompareTasks);
-                return projectTasks;
+                if (!showCompleted)
+                    return projectTasks;
+                return projectTasks.Concat(
+                    snapshot
+                        .Tasks.Where(t =>
+                            !t.IsDeleted
+                            && t.Completed
+                            && string.IsNullOrEmpty(t.ParentId)
+                            && t.ProjectId == project.Id
+                        )
+                        .OrderByDescending(
+                            t => t.CompletedAt ?? t.UpdatedAt,
+                            StringComparer.Ordinal
+                        )
+                );
             }
 
             case TaskListKind.Tag:
@@ -1241,9 +1425,25 @@ public sealed partial class FacetSyncStore
                 );
                 if (label is null)
                     return [];
-                return FacetWorkspaceViews
+                IEnumerable<ProtocolTask> open = FacetWorkspaceViews
                     .ProjectLabel(snapshot.Tasks, snapshot.Projects, snapshot.Labels, label.Id)[0]
                     .Tasks;
+                if (!showCompleted)
+                    return open;
+                return open.Concat(
+                    snapshot
+                        .Tasks.Where(t =>
+                            !t.IsDeleted
+                            && t.Completed
+                            && string.IsNullOrEmpty(t.ParentId)
+                            && !inactiveProjects.Contains(t.ProjectId)
+                            && t.LabelIds.Contains(label.Id, StringComparer.Ordinal)
+                        )
+                        .OrderByDescending(
+                            t => t.CompletedAt ?? t.UpdatedAt,
+                            StringComparer.Ordinal
+                        )
+                );
             }
 
             case TaskListKind.Board:
@@ -1258,16 +1458,12 @@ public sealed partial class FacetSyncStore
 
             default:
             {
-                bool includeCompleted = query.Statuses.Contains(
-                    "done",
-                    StringComparer.OrdinalIgnoreCase
-                );
                 List<ProtocolTask> browse = snapshot
                     .Tasks.Where(t =>
                         !t.IsDeleted
                         && string.IsNullOrEmpty(t.ParentId)
                         && !inactiveProjects.Contains(t.ProjectId)
-                        && (!t.Completed || includeCompleted)
+                        && (!t.Completed || showCompleted)
                     )
                     .ToList();
                 browse.Sort(FacetWorkspaceViews.CompareTasks);
@@ -1279,6 +1475,7 @@ public sealed partial class FacetSyncStore
     private static TaskItem[] ApplyQueryRefinements(
         IEnumerable<TaskItem> filtered,
         TaskListQuery query,
+        bool hasProjectSections,
         DateOnly today
     )
     {
@@ -1361,73 +1558,93 @@ public sealed partial class FacetSyncStore
             .Select(task =>
             {
                 string label = ComputeGroupLabel(
-                    query.Group,
+                    query,
                     task.Status,
                     task.Priority,
                     task.Projects,
+                    task.SectionName,
                     task.Due,
+                    task.CompletedAt,
+                    hasProjectSections,
                     today
                 );
-                return label == task.GroupLabel ? task : MakeTaskWithGroup(task, label);
+                return label == task.GroupLabel ? task : task with { GroupLabel = label };
             })
             .ToArray();
     }
 
-    private static TaskItem MakeTaskWithGroup(TaskItem source, string groupLabel) =>
-        new(
-            source.Id,
-            source.Title,
-            source.Details,
-            source.Status,
-            source.StatusLabel,
-            source.Priority,
-            source.PriorityLabel,
-            source.Due,
-            source.Scheduled,
-            source.Recurrence,
-            source.RecurrenceAnchor,
-            source.Projects,
-            source.Contexts,
-            source.Tags,
-            source.IsBlocked,
-            source.IsBlocking,
-            source.IsCompleted,
-            source.IsRecurring,
-            source.IsPending,
-            source.OccurrenceDate,
-            groupLabel
-        )
-        {
-            ProfileId = source.ProfileId,
-            VaultPath = source.VaultPath,
-            ExpectedRevision = source.ExpectedRevision,
-            EffectiveDate = source.EffectiveDate,
-            HasCoreEffectiveDate = source.HasCoreEffectiveDate,
-            StatusColor = source.StatusColor,
-            PriorityColor = source.PriorityColor,
-            Properties = source.Properties,
-            ProjectId = source.ProjectId,
-            SectionId = source.SectionId,
-            ParentId = source.ParentId,
-            ChildOrder = source.ChildOrder,
-        };
-
     private static string ComputeGroupLabel(
-        TaskGroupChoice group,
+        TaskListQuery query,
         string status,
         string priority,
         IReadOnlyList<string> projects,
+        string? sectionName,
         string? due,
+        string? completedAt,
+        bool hasProjectSections,
         DateOnly today
     ) =>
-        group switch
+        query.Group switch
         {
             TaskGroupChoice.Status => status,
             TaskGroupChoice.Priority => priority,
             TaskGroupChoice.Project => projects.Count > 0 ? projects[0] : "Inbox",
+            TaskGroupChoice.Section => sectionName ?? "No section",
             TaskGroupChoice.Date => ClassifyDateBucket(due, today),
+            _ => DefaultDestinationGroupLabel(
+                query.Kind,
+                sectionName,
+                due,
+                completedAt,
+                hasProjectSections,
+                today
+            ),
+        };
+
+    private static string DefaultDestinationGroupLabel(
+        TaskListKind kind,
+        string? sectionName,
+        string? due,
+        string? completedAt,
+        bool hasProjectSections,
+        DateOnly today
+    ) =>
+        kind switch
+        {
+            TaskListKind.Today => CivilDay.TryParse(due, out DateOnly d) && d < today
+                ? "Overdue"
+                : "Today",
+            TaskListKind.Upcoming => FormatUpcomingDayLabel(due, today),
+            TaskListKind.Completed => FormatCompletedDayLabel(completedAt, today),
+            TaskListKind.Project when hasProjectSections => sectionName ?? "No section",
             _ => string.Empty,
         };
+
+    private static string FormatUpcomingDayLabel(string? due, DateOnly today)
+    {
+        if (!CivilDay.TryParse(due, out DateOnly date))
+            return "No date";
+        if (date < today)
+            return "Overdue";
+        string monthDay = date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+        if (date == today)
+            return $"Today · {monthDay}";
+        if (date == today.AddDays(1))
+            return $"Tomorrow · {monthDay}";
+        return $"{date.ToString("dddd", System.Globalization.CultureInfo.InvariantCulture)} · {monthDay}";
+    }
+
+    private static string FormatCompletedDayLabel(string? completedAt, DateOnly today)
+    {
+        string? prefix = ExtractDatePrefix(completedAt);
+        if (!CivilDay.TryParse(prefix, out DateOnly date))
+            return "Earlier";
+        if (date == today)
+            return "Today";
+        if (date == today.AddDays(-1))
+            return "Yesterday";
+        return date.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     private static string ClassifyDateBucket(string? due, DateOnly today)
     {

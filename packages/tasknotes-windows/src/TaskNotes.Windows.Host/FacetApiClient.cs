@@ -117,6 +117,42 @@ public sealed class FacetApiClient : IDisposable
         }
     }
 
+    /// <summary>Downloads raw attachment bytes from <c>GET /api/v1/tasks/{taskId}/comments/{commentId}/file</c>.</summary>
+    public async Task<byte[]> DownloadAttachmentAsync(
+        string serverUrl,
+        string? token,
+        string taskId,
+        string commentId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(commentId);
+        string relative =
+            $"/api/v1/tasks/{Uri.EscapeDataString(taskId)}/comments/{Uri.EscapeDataString(commentId)}/file";
+        Uri endpoint = BuildEndpoint(serverUrl, relative);
+        using HttpRequestMessage message = new(HttpMethod.Get, endpoint);
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
+        }
+
+        using HttpResponseMessage response = await SendAsync(message, cancellationToken)
+            .ConfigureAwait(false);
+        if ((int)response.StatusCode is >= 200 and <= 299)
+        {
+            return await response
+                .Content.ReadAsByteArrayAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        string errorBody = await response
+            .Content.ReadAsStringAsync(cancellationToken)
+            .ConfigureAwait(false);
+        EnsureSuccess(response.StatusCode, errorBody);
+        return [];
+    }
+
     /// <summary>Disposes the underlying <see cref="HttpClient"/> when owned by this wrapper.</summary>
     public void Dispose()
     {
