@@ -9,6 +9,7 @@ import { App } from "./app.tsx";
 import "./styles/tokens.css";
 import "./styles/layout.css";
 import "./styles/components.css";
+import "./styles/domains.css";
 
 function requireElement(selector: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(selector);

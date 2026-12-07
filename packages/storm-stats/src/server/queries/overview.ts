@@ -401,7 +401,7 @@ export function queryServerOverview(
       peak: state.peak_online_all_time,
       peakAt: state.peak_online_at,
     }),
-    liveHealth: loadLatestServerHealthSummary(db),
+    liveHealth: loadLatestServerHealthSummary(db, nowIso),
     highlights: buildOverviewHighlights(db, state.economy_json),
     dailyActivity30d: buildDailyActivitySeries(db, todayPacific, 30),
     playerbaseGroups,

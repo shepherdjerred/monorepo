@@ -358,8 +358,6 @@ function queryArenaSection(
       )
       .get()?.v ?? 0;
 
-  const detailRuns = arenaDetails.reduce((s, d) => s + d.runs, 0);
-  const detailVictories = arenaDetails.reduce((s, d) => s + d.victories, 0);
   const detailVaults = arenaDetails.reduce((s, d) => s + d.vaults_claimed, 0);
 
   const survivalRows = db
@@ -384,8 +382,8 @@ function queryArenaSection(
 
   return {
     arenaKpis: {
-      totalRuns: Math.max(detailRuns, runAgg?.total_runs ?? 0),
-      totalVictories: Math.max(detailVictories, runAgg?.victories ?? 0),
+      totalRuns: runAgg?.total_runs ?? 0,
+      totalVictories: runAgg?.victories ?? 0,
       highestWave: Math.max(maxWaveFromPlayers, runAgg?.max_wave ?? 0),
       totalVaultsClaimed: Math.max(detailVaults, runVaults),
       activeRuns,

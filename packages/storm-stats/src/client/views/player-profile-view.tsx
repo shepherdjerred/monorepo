@@ -1,11 +1,12 @@
-import { useId, useState } from "react";
-import { Clock, Shield, Wifi } from "lucide-react";
+import { useId, type ReactNode } from "react";
+import { Clock, HeartPulse, Shield, Wifi } from "lucide-react";
 import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   PlayerProfileResponseSchema,
   type PlayerGameplayCard,
   type PlayerProfileIdentity,
   type PlayerProfileResponse,
+  type PlayerProgressionCard,
 } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import {
   buildPlayerApiUrl,
@@ -49,29 +50,62 @@ import {
   type TabDescriptor,
 } from "@shepherdjerred/storm-stats/client/components/tabs.tsx";
 import {
-  PlayerCombatPanel,
-  PlayerGameplayPanel,
+  PlayerEconomyPanel,
+  PlayerMinigamesPanel,
+  PlayerSurvivalPanel,
+} from "./player-domain-panels.tsx";
+import { PlayerCombatPanel } from "@shepherdjerred/storm-stats/client/components/combat-feed-table.tsx";
+import {
+  formatStormTierBadge,
+  kpi,
+  KpiGrid,
+  PanelFrame,
+  PlayerProgressionPanel,
 } from "./player-profile-panels.tsx";
 import { PlayerStaffInspectPanel } from "./player-staff-panel.tsx";
 
-type ProfileTabId = "overview" | "gameplay" | "combat" | "staff";
+type ProfileTabId =
+  | "overview"
+  | "progression"
+  | "survival"
+  | "combat"
+  | "economy"
+  | "minigames"
+  | "staff";
+
+const PROFILE_TABS_MAP: Readonly<Record<string, ProfileTabId>> = {
+  overview: "overview",
+  progression: "progression",
+  survival: "survival",
+  combat: "combat",
+  economy: "economy",
+  minigames: "minigames",
+  staff: "staff",
+};
+
+function resolveProfileTab(rawTab: string, isStaff: boolean): ProfileTabId {
+  const parsed = PROFILE_TABS_MAP[rawTab] ?? "overview";
+  return !isStaff && parsed === "staff" ? "overview" : parsed;
+}
 
 export function PlayerProfileView({
   playerId,
+  tab,
   viewerRole,
+  onTabChange,
 }: {
   readonly playerId: string;
+  readonly tab: string;
   readonly viewerRole: ViewerRole;
+  readonly onTabChange: (nextTab: string) => void;
 }) {
   const query = useApiQuery(
     buildPlayerApiUrl(playerId),
     PlayerProfileResponseSchema,
   );
-
   if (query.state.status === "done" || query.state.status === "degraded") {
     setPageDocumentTitle(`${query.state.data.player.name} · Player Profile`);
   }
-
   if (
     query.state.status === "error" &&
     query.state.errors.some((entry) => isNotFoundError(entry.error))
@@ -89,18 +123,19 @@ export function PlayerProfileView({
               Player Profile · {playerId}
             </h1>
             <p className="page-subtitle">
-              Inspecting Storm session history, gameplay progression, and combat
-              statistics.
+              Inspecting Storm session history, progression, survival, combat,
+              economy, and minigame statistics.
             </p>
           </div>
         </div>
       )}
-
       {renderQueryGate(query, `Loading profile for ${playerId}…`, (data) => (
         <PlayerProfileLoaded
           key={data.player.uuid}
           data={data}
+          tab={tab}
           viewerRole={viewerRole}
+          onTabChange={onTabChange}
         />
       ))}
     </div>
@@ -138,14 +173,13 @@ function PlayerNotFoundNotice({ playerId }: { readonly playerId: string }) {
 
 function formatOnlineStatusText(player: PlayerProfileIdentity): string {
   const base = player.afk ? "Online (AFK)" : "Online Now";
-  const worldLabel =
+  const world =
     player.currentWorld === null ? null : formatWorldLabel(player.currentWorld);
-  const modeLabel =
+  const mode =
     player.currentMode === null ? null : formatModeLabel(player.currentMode);
-  const worldSuffix = worldLabel === null ? "" : ` · ${worldLabel}`;
-  const modeSuffix =
-    modeLabel === null || modeLabel === worldLabel ? "" : ` (${modeLabel})`;
-  return `${base}${worldSuffix}${modeSuffix}`;
+  const w = world === null ? "" : ` · ${world}`;
+  const m = mode === null || mode === world ? "" : ` (${mode})`;
+  return `${base}${w}${m}`;
 }
 
 function formatTownBadge(gameplay: PlayerGameplayCard | null): string | null {
@@ -153,49 +187,33 @@ function formatTownBadge(gameplay: PlayerGameplayCard | null): string | null {
   if (townName === null) {
     return null;
   }
-  const campPrefix = gameplay?.townKind === "camp" ? "Camp · " : "";
-  const townRole = gameplay?.townRole ?? null;
-  return townRole === null
-    ? `${campPrefix}${townName}`
-    : `${campPrefix}${townName} · ${formatTitleIdentifier(townRole)}`;
+  const prefix = gameplay?.townKind === "camp" ? "Camp · " : "";
+  const role = gameplay?.townRole ?? null;
+  return role === null
+    ? `${prefix}${townName}`
+    : `${prefix}${townName} · ${formatTitleIdentifier(role)}`;
 }
 
 function PlayerIdentityHeader({
   player,
   gameplay,
+  progression,
 }: {
   readonly player: PlayerProfileIdentity;
   readonly gameplay: PlayerGameplayCard | null;
+  readonly progression: PlayerProgressionCard | null;
 }) {
   const townLabel = formatTownBadge(gameplay);
+  const highestTier = progression?.highestStormTier ?? 0;
 
   return (
     <div className="panel">
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "1rem",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+      <div className="profile-header-row">
+        <div className="profile-identity-main">
           <PlayerAvatar seed={player.uuid} large />
           <div>
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: "0.55rem",
-              }}
-            >
-              <h1
-                id="page-heading"
-                tabIndex={-1}
-                style={{ margin: 0, fontSize: "1.65rem" }}
-              >
+            <div className="profile-name-row">
+              <h1 id="page-heading" tabIndex={-1}>
                 {player.name}
               </h1>
               {player.nickname === null ||
@@ -213,14 +231,7 @@ function PlayerIdentityHeader({
               )}
             </div>
 
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "0.45rem",
-                marginBlockStart: "0.5rem",
-              }}
-            >
+            <div className="profile-badges-row">
               <ActivityGroupBadge
                 group={player.activityGroup}
                 index={player.activityIndex}
@@ -232,6 +243,14 @@ function PlayerIdentityHeader({
               {townLabel === null ? null : (
                 <span className="pill pill-gold">{townLabel}</span>
               )}
+              {highestTier > 0 ? (
+                <span className="pill pill-group pill-active">
+                  {formatStormTierBadge(highestTier)}
+                </span>
+              ) : null}
+              {progression?.discordLinked === true ? (
+                <span className="pill">Discord Linked</span>
+              ) : null}
               <PlatformBadge
                 platform={player.platform}
                 version={player.clientVersion}
@@ -240,9 +259,9 @@ function PlayerIdentityHeader({
           </div>
         </div>
 
-        <div style={{ textAlign: "end", fontSize: "0.82rem" }}>
+        <div className="profile-timestamps">
           <div className="mono-code panel-subtitle">{player.uuid}</div>
-          <div style={{ marginBlockStart: "0.25rem" }}>
+          <div>
             First seen: <strong>{formatDateTime(player.firstSeenAt)}</strong>
           </div>
           <div>
@@ -254,204 +273,210 @@ function PlayerIdentityHeader({
   );
 }
 
+function buildProfileTabs(
+  data: PlayerProfileResponse,
+  isStaff: boolean,
+  domId: (id: ProfileTabId) => string,
+): TabDescriptor<ProfileTabId>[] {
+  const { player, gameplay } = data;
+  const tab = (
+    id: ProfileTabId,
+    label: string,
+    badge?: string,
+  ): TabDescriptor<ProfileTabId> => ({ id, tabDomId: domId(id), label, badge });
+  return [
+    tab("overview", "Overview", formatInt(player.sessionsCount)),
+    tab(
+      "progression",
+      "Progression",
+      gameplay !== null && gameplay.powerLevel > 0
+        ? `Pwr ${formatInt(gameplay.powerLevel)}`
+        : undefined,
+    ),
+    tab("survival", "Survival & Vanilla"),
+    tab("combat", "Combat", `${formatInt(data.combat.pvpKills)}K`),
+    tab("economy", "Economy & Builds"),
+    tab(
+      "minigames",
+      "Minigames",
+      gameplay !== null && gameplay.rwfMatches > 0
+        ? `${formatInt(gameplay.rwfWins)}W`
+        : undefined,
+    ),
+    ...(isStaff ? [tab("staff", "Staff Inspect")] : []),
+  ];
+}
+
+function PlayerOverviewTab({ data }: { readonly data: PlayerProfileResponse }) {
+  return (
+    <>
+      <PanelFrame
+        title="365-Day Personal Activity Calendar"
+        subtitle="Daily active hours over the past year"
+      >
+        <ActivityCalendarHeatmap
+          days={data.calendar365d}
+          caption={`${data.player.name} 365-day activity heatmap`}
+          maxDays={365}
+        />
+      </PanelFrame>
+      <div className="grid-2">
+        <ShareBreakdownPanel
+          title="World Playtime Breakdown"
+          subtitle="Personal active hours by world"
+          items={data.worldBreakdown.map((w) => ({
+            key: w.world,
+            label: w.label,
+            sharePercent: w.sharePercent,
+            detail: `${formatHours(w.activeHours)} active`,
+          }))}
+        />
+        <ShareBreakdownPanel
+          title="Game Mode Breakdown"
+          subtitle="Personal active hours by mode"
+          items={data.modeBreakdown.map((m) => ({
+            key: m.mode,
+            label: m.label,
+            sharePercent: m.sharePercent,
+            detail: `${formatHours(m.activeHours)} active`,
+          }))}
+        />
+      </div>
+      <PanelFrame
+        title="Recent Sessions"
+        subtitle={`Latest ${formatCount(data.recentSessions.length, "session")} for ${data.player.name}`}
+      >
+        <SessionsAccordion
+          sessions={data.recentSessions}
+          showPlayerIdentity={false}
+        />
+      </PanelFrame>
+    </>
+  );
+}
+
 function PlayerProfileLoaded({
   data,
+  tab,
   viewerRole,
+  onTabChange,
 }: {
   readonly data: PlayerProfileResponse;
+  readonly tab: string;
   readonly viewerRole: ViewerRole;
+  readonly onTabChange: (nextTab: string) => void;
 }) {
-  const { player, gameplay } = data;
+  const { player, gameplay, progression, vanilla } = data;
   const isStaff = viewerRole === "staff";
-  const [activeTab, setActiveTab] = useState<ProfileTabId>("overview");
+  const resolvedTab = resolveProfileTab(tab, isStaff);
   const baseId = useId();
+  const domId = (id: ProfileTabId) => `${baseId}-tab-${id}`;
+  const activePct = formatActiveRatio(player.activeMs, player.connectedMs);
+  const survivalTicks = vanilla?.timeSinceDeathTicks ?? null;
 
-  const overviewTabDomId = `${baseId}-tab-overview`;
-  const gameplayTabDomId = `${baseId}-tab-gameplay`;
-  const combatTabDomId = `${baseId}-tab-combat`;
-  const staffTabDomId = `${baseId}-tab-staff`;
-
-  const tabs: TabDescriptor<ProfileTabId>[] = [
+  const panels: readonly {
+    readonly id: ProfileTabId;
+    readonly content: ReactNode;
+  }[] = [
+    { id: "overview", content: <PlayerOverviewTab data={data} /> },
     {
-      id: "overview",
-      tabDomId: overviewTabDomId,
-      label: "Overview & Activity",
-      badge: formatInt(player.sessionsCount),
+      id: "progression",
+      content: (
+        <PlayerProgressionPanel gameplay={gameplay} progression={progression} />
+      ),
     },
     {
-      id: "gameplay",
-      tabDomId: gameplayTabDomId,
-      label: "Storm Gameplay",
-      badge:
-        gameplay === null || gameplay.powerLevel === 0
-          ? undefined
-          : `Power ${formatInt(gameplay.powerLevel)}`,
+      id: "survival",
+      content: <PlayerSurvivalPanel vanilla={vanilla} economy={data.economy} />,
     },
     {
       id: "combat",
-      tabDomId: combatTabDomId,
-      label: "PvP & PvE",
-      badge: `${formatInt(data.combat.pvpKills)}K`,
+      content: (
+        <PlayerCombatPanel
+          combat={data.combat}
+          highestMobLevelSlain={data.combat.highestMobLevelSlain}
+        />
+      ),
+    },
+    {
+      id: "economy",
+      content: (
+        <PlayerEconomyPanel gameplay={gameplay} economy={data.economy} />
+      ),
+    },
+    {
+      id: "minigames",
+      content: (
+        <PlayerMinigamesPanel gameplay={gameplay} minigames={data.minigames} />
+      ),
     },
     ...(isStaff
       ? [
           {
             id: "staff" as const,
-            tabDomId: staffTabDomId,
-            label: "Staff Inspect",
+            content: <PlayerStaffInspectPanel playerId={player.uuid} />,
           },
         ]
       : []),
   ];
 
-  const resolvedTab: ProfileTabId =
-    !isStaff && activeTab === "staff" ? "overview" : activeTab;
-
-  const activePct = formatActiveRatio(player.activeMs, player.connectedMs);
-
   return (
     <div className="stack-lg">
-      <PlayerIdentityHeader player={player} gameplay={gameplay} />
-
-      <section aria-label="Player lifetime statistics" className="kpi-grid">
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Active Playtime</span>
-            <Clock size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">{formatDurationMs(player.activeMs)}</div>
-          <div className="kpi-detail">
-            {formatPercent(activePct, 1)} of{" "}
-            <strong>{formatDurationMs(player.connectedMs)}</strong> connected ·{" "}
-            {formatDurationMs(player.afkMs)} AFK
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Total Sessions</span>
-            <Clock size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">{formatInt(player.sessionsCount)}</div>
-          <div className="kpi-detail">
-            Mean: <strong>{formatDurationMs(player.meanSessionMs)}</strong> ·
-            Longest:{" "}
-            <strong>{formatDurationMs(player.longestSessionMs)}</strong>
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Latency (Min / Avg / Max)</span>
-            <Wifi size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value mono">{formatPing(player.pingAvgMs)}</div>
-          <div className="kpi-detail mono">
-            Min {formatPing(player.pingMinMs)} · Max{" "}
-            {formatPing(player.pingMaxMs)}
-          </div>
-        </div>
-      </section>
-
+      <PlayerIdentityHeader
+        player={player}
+        gameplay={gameplay}
+        progression={progression}
+      />
+      <KpiGrid
+        ariaLabel="Player lifetime statistics"
+        items={[
+          kpi(
+            "Active Playtime",
+            Clock,
+            formatDurationMs(player.activeMs),
+            `${formatPercent(activePct, 1)} of ${formatDurationMs(player.connectedMs)} connected · ${formatDurationMs(player.afkMs)} AFK`,
+          ),
+          kpi(
+            "Total Sessions",
+            Clock,
+            formatInt(player.sessionsCount),
+            `Mean: ${formatDurationMs(player.meanSessionMs)} · Longest: ${formatDurationMs(player.longestSessionMs)}`,
+          ),
+          kpi(
+            "Survival Streak",
+            HeartPulse,
+            survivalTicks === null ? "—" : formatDurationMs(survivalTicks * 50),
+            survivalTicks === null
+              ? "No vanilla survival sync yet"
+              : `${formatHours(survivalTicks / 72_000)} since last death`,
+          ),
+          kpi(
+            "Latency (Min / Avg / Max)",
+            Wifi,
+            <span className="mono">{formatPing(player.pingAvgMs)}</span>,
+            <span className="mono">
+              Min {formatPing(player.pingMinMs)} · Max{" "}
+              {formatPing(player.pingMaxMs)}
+            </span>,
+          ),
+        ]}
+      />
       <div className="tabs-container">
         <TabListBar
           ariaLabel="Player profile sections"
-          tabs={tabs}
+          tabs={buildProfileTabs(data, isStaff, domId)}
           activeTab={resolvedTab}
-          onSelect={setActiveTab}
+          onSelect={onTabChange}
         />
-
-        <SearchableTabPanel
-          tabDomId={overviewTabDomId}
-          active={resolvedTab === "overview"}
-          onBeforeMatchActivate={() => {
-            setActiveTab("overview");
-          }}
-        >
-          <div className="panel">
-            <div className="panel-header">
-              <h2>365-Day Personal Activity Calendar</h2>
-              <span className="panel-subtitle">
-                Daily active hours over the past year
-              </span>
-            </div>
-            <ActivityCalendarHeatmap
-              days={data.calendar365d}
-              caption={`${player.name} 365-day activity heatmap`}
-              maxDays={365}
-            />
-          </div>
-
-          <div className="grid-2">
-            <ShareBreakdownPanel
-              title="World Playtime Breakdown"
-              subtitle="Personal active hours by world"
-              items={data.worldBreakdown.map((world) => ({
-                key: world.world,
-                label: world.label,
-                sharePercent: world.sharePercent,
-                detail: `${formatHours(world.activeHours)} active`,
-              }))}
-            />
-
-            <ShareBreakdownPanel
-              title="Game Mode Breakdown"
-              subtitle="Personal active hours by mode"
-              items={data.modeBreakdown.map((mode) => ({
-                key: mode.mode,
-                label: mode.label,
-                sharePercent: mode.sharePercent,
-                detail: `${formatHours(mode.activeHours)} active`,
-              }))}
-            />
-          </div>
-
-          <div className="panel">
-            <div className="panel-header">
-              <h2>Recent Sessions</h2>
-              <span className="panel-subtitle">
-                Latest {formatCount(data.recentSessions.length, "session")} for{" "}
-                {player.name}
-              </span>
-            </div>
-            <SessionsAccordion
-              sessions={data.recentSessions}
-              showPlayerIdentity={false}
-            />
-          </div>
-        </SearchableTabPanel>
-
-        <SearchableTabPanel
-          tabDomId={gameplayTabDomId}
-          active={resolvedTab === "gameplay"}
-          onBeforeMatchActivate={() => {
-            setActiveTab("gameplay");
-          }}
-        >
-          <PlayerGameplayPanel gameplay={data.gameplay} />
-        </SearchableTabPanel>
-
-        <SearchableTabPanel
-          tabDomId={combatTabDomId}
-          active={resolvedTab === "combat"}
-          onBeforeMatchActivate={() => {
-            setActiveTab("combat");
-          }}
-        >
-          <PlayerCombatPanel combat={data.combat} />
-        </SearchableTabPanel>
-
-        {isStaff ? (
+        {panels.map((panel) => (
           <SearchableTabPanel
-            tabDomId={staffTabDomId}
-            active={resolvedTab === "staff"}
-            onBeforeMatchActivate={() => {
-              setActiveTab("staff");
-            }}
+            key={panel.id}
+            tabDomId={domId(panel.id)}
+            active={resolvedTab === panel.id}
           >
-            <PlayerStaffInspectPanel playerId={player.uuid} />
+            {panel.content}
           </SearchableTabPanel>
-        ) : null}
+        ))}
       </div>
     </div>
   );

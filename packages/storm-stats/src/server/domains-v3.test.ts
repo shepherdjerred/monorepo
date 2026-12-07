@@ -756,3 +756,76 @@ test("migrates on-disk v2 SQLite database cleanly to v3 and accepts v3 ingests",
     }
   }
 });
+
+test("profile highestMobLevelSlain includes combat events and stale health is omitted from liveHealth", () => {
+  const store = StormStatsStore.open(":memory:");
+  const playerUuid = "f1f1f1f1-f1f1-4000-8000-000000000099";
+  try {
+    store.ingestBatch({
+      schemaVersion: 3,
+      batchId: "f2f2f2f2-f2f2-4000-8000-000000000010",
+      serverName: "The Storm",
+      sentAt: "2026-11-22T17:00:00Z",
+      events: [
+        {
+          type: "combat_event",
+          eventId: "f2f2f2f2-f2f2-4000-8000-000000000011",
+          occurredAt: "2026-11-22T16:59:30Z",
+          sessionId: null,
+          combatKind: "pve_kill",
+          killerUuid: playerUuid,
+          killerName: "MobHunter",
+          victimUuid: null,
+          victimName: null,
+          mobType: "WARDEN",
+          weapon: "NETHERITE_SWORD",
+          world: "frontier",
+          mobLevel: 42,
+        },
+      ],
+      playerSnapshots: [],
+      serverSnapshot: {
+        capturedAt: "2026-11-22T17:00:00Z",
+        onlinePlayers: [],
+        maxPlayers: 100,
+        townsCount: 0,
+        towns: [],
+        health: {
+          tps1m: 19.9,
+          tps5m: 19.9,
+          tps15m: 19.9,
+          msptAvg: 12,
+          msptP95: 18,
+          msptMax: 24,
+          heapUsedMb: 4000,
+          heapMaxMb: 12_288,
+          activeBots: 0,
+          activeRwfMatches: 0,
+          activeArenaRuns: 0,
+          windmillRaining: false,
+          windmillThundering: false,
+          moonPhase: 0,
+          worlds: [],
+        },
+        economy: null,
+      },
+      domainSnapshots: null,
+    });
+    const profileAfterKill = PlayerProfileResponseSchema.parse(
+      store.getPlayerProfile(playerUuid, "2026-11-22T17:05:00Z"),
+    );
+    expect(profileAfterKill.progression).toBeNull();
+    expect(profileAfterKill.combat.highestMobLevelSlain).toBe(42);
+
+    const staleOverview = ServerOverviewResponseSchema.parse(
+      store.getOverview("2026-11-22T18:00:00Z"),
+    );
+    expect(staleOverview.liveHealth).toBeNull();
+    const freshOverview = ServerOverviewResponseSchema.parse(
+      store.getOverview("2026-11-22T17:05:00Z"),
+    );
+    expect(freshOverview.liveHealth).not.toBeNull();
+  } finally {
+    store.close();
+  }
+});

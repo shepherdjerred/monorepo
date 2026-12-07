@@ -412,3 +412,78 @@ export function buildAvatarDescriptor(seed: string): AvatarDescriptor {
     activePixels: pixels,
   };
 }
+
+export function formatDistanceKm(cm: number): string {
+  const km = Math.max(0, cm) / 100_000;
+  return km < 1
+    ? `${INT_FORMAT.format(Math.round(Math.max(0, cm) / 100))} m`
+    : `${ONE_DEC_FORMAT.format(km)} km`;
+}
+
+const MOON_PHASE_LABELS: readonly string[] = [
+  "Full Moon",
+  "Waning Gibbous",
+  "Last Quarter",
+  "Waning Crescent",
+  "New Moon",
+  "Waxing Crescent",
+  "First Quarter",
+  "Waxing Gibbous",
+];
+
+export function formatMoonPhase(phase: number): string {
+  const normalized = ((Math.trunc(phase) % 8) + 8) % 8;
+  return MOON_PHASE_LABELS[normalized] ?? "Full Moon";
+}
+
+export function formatMinecraftTime(dayTime: number): string {
+  const ticks = ((Math.trunc(dayTime) % 24_000) + 24_000) % 24_000;
+  const totalMinutes = Math.floor(((ticks + 6000) % 24_000) * (1440 / 24_000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const period = hours >= 12 ? "PM" : "AM";
+  const displayHour = hours % 12 === 0 ? 12 : hours % 12;
+  return `${String(displayHour)}:${String(minutes).padStart(2, "0")} ${period}`;
+}
+
+export function buildLiveMapUrl(
+  world: string,
+  x: number,
+  z: number,
+  y = 64,
+): string {
+  return `https://bluemap.ts-mc.net/#${encodeURIComponent(world)}:${String(Math.round(x))}:${String(Math.round(y))}:${String(Math.round(z))}:250:0:0:0:0:perspective`;
+}
+
+const ADVANCEMENT_TAB_LABELS: Readonly<Record<string, string>> = {
+  a_survival: "Survival",
+  b_tracks: "Tracks",
+  c_skills: "Skills",
+  d_spells: "Spells",
+  e_arena: "Mob Arena",
+  f_search: "Search & Destroy",
+  vanilla: "Vanilla",
+};
+
+export function formatAdvancementTab(tab: string): string {
+  return ADVANCEMENT_TAB_LABELS[tab] ?? formatTitleIdentifier(tab);
+}
+
+export function formatShardOutcome(outcome: string): string {
+  switch (outcome) {
+    case "upgraded":
+      return "Forged";
+    case "failed":
+      return "Failed";
+    case "shattered":
+      return "Shattered";
+    default:
+      return formatTitleIdentifier(outcome);
+  }
+}
+
+export function formatStarRating(avg: number, count: number): string {
+  return count <= 0
+    ? "Unrated"
+    : `${ONE_DEC_FORMAT.format(avg)} ★ (${INT_FORMAT.format(count)})`;
+}

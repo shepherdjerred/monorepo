@@ -210,16 +210,18 @@ export function queryEconomyOverview(
     0,
   );
 
+  const resolvedActiveChestShops =
+    shopMarket.activeChestShops > 0
+      ? shopMarket.activeChestShops
+      : (storedEcon?.activeChestShops ?? 0);
+
   return {
     generatedAt: nowIso,
     supply: {
       totalPlayerCrystals: storedEcon?.totalPlayerCrystals ?? sumPlayerCrystals,
       totalTownCrystals: storedEcon?.totalTownCrystals ?? sumTownTreasury,
       totalRwfCredits: storedEcon?.totalRwfCredits ?? sumRwfCredits,
-      activeChestShops:
-        shopMarket.activeChestShops > 0
-          ? shopMarket.activeChestShops
-          : (storedEcon?.activeChestShops ?? 0),
+      activeChestShops: resolvedActiveChestShops,
       totalTowns,
       totalCamps: Math.max(campsInDirectory, campsFromPlayers),
       totalCreativePlots: creativePlots.length,
@@ -230,7 +232,10 @@ export function queryEconomyOverview(
     },
     dailyFlows,
     baltop,
-    shopMarket,
+    shopMarket: {
+      ...shopMarket,
+      activeChestShops: resolvedActiveChestShops,
+    },
     towns,
     stargateNetworks,
     creativePlots,

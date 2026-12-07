@@ -3,6 +3,7 @@ import { RotateCcw, Search } from "lucide-react";
 import {
   ActivityGroupSchema,
   PlatformSchema,
+  PlayerSortFieldSchema,
   PlayersDirectoryResponseSchema,
   type PlayerSortField,
   type ViewerRole,
@@ -34,6 +35,34 @@ import { StatsGlossary } from "@shepherdjerred/storm-stats/client/components/glo
 import { PlayersDirectoryTable } from "@shepherdjerred/storm-stats/client/views/players-directory-table.tsx";
 import { PlayersPagination } from "@shepherdjerred/storm-stats/client/views/players-pagination.tsx";
 import "@shepherdjerred/storm-stats/client/styles/players.css";
+
+const TOOLBAR_SORT_OPTIONS: readonly {
+  readonly value: PlayerSortField;
+  readonly label: string;
+}[] = [
+  { value: "activePlaytime", label: "Active Playtime" },
+  { value: "connectedPlaytime", label: "Connected Playtime" },
+  { value: "activityIndex", label: "Activity Index" },
+  { value: "sessions", label: "Sessions" },
+  { value: "crystals", label: "Crystals" },
+  { value: "powerLevel", label: "Skill Power" },
+  { value: "pvpKills", label: "PvP Kills" },
+  { value: "advancements", label: "Advancements" },
+  { value: "rwfWins", label: "RWF Wins" },
+  { value: "questPoints", label: "Quest Points" },
+  { value: "blocksMined", label: "Blocks Mined" },
+  { value: "lastSeen", label: "Last Seen" },
+  { value: "firstSeen", label: "First Seen" },
+  { value: "name", label: "Name (A–Z)" },
+];
+
+const EXTRA_SORT_LABELS: Readonly<Partial<Record<PlayerSortField, string>>> = {
+  advancements: "Advancements",
+  rwfWins: "RWF Wins",
+  questPoints: "Quest Points",
+  blocksMined: "Blocks Mined",
+  firstSeen: "First Seen",
+};
 
 function computeNextSortDir(
   currentSort: PlayerSortField,
@@ -93,7 +122,8 @@ export function PlayersView({
     return queryParams.dir === "asc" ? "ascending" : "descending";
   }
 
-  const formKey = `${queryParams.q}|${queryParams.group}|${queryParams.platform}|${String(queryParams.pageSize)}`;
+  const formKey = `${queryParams.q}|${queryParams.group}|${queryParams.platform}|${queryParams.sort}|${String(queryParams.pageSize)}`;
+  const extraSortLabel = EXTRA_SORT_LABELS[queryParams.sort];
 
   return (
     <div className="stack-lg players-page">
@@ -131,6 +161,12 @@ export function PlayersView({
             <div className="panel-header">
               <h2 id="players-results-heading">
                 {formatCount(data.total, "player")}
+                {extraSortLabel === undefined ? null : (
+                  <span className="panel-subtitle">
+                    {" "}
+                    · Sorted by {extraSortLabel}
+                  </span>
+                )}
               </h2>
               {totalPages > 1 ? (
                 <PlayersPagination
@@ -186,16 +222,21 @@ function PlayersFilterBar({
   const [platform, setPlatform] = useState<PlayersRouteQuery["platform"]>(
     initial.platform,
   );
+  const [sort, setSort] = useState<PlayerSortField>(initial.sort);
   const [pageSize, setPageSize] = useState(initial.pageSize);
   const announce = useAnnounce();
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
+    const nextDir =
+      sort === initial.sort ? initial.dir : sort === "name" ? "asc" : "desc";
     const next: PlayersRouteQuery = {
       ...initial,
       q: q.trim(),
       group,
       platform,
+      sort,
+      dir: nextDir,
       pageSize,
       page: 1,
     };
@@ -207,6 +248,7 @@ function PlayersFilterBar({
     setQ("");
     setGroup("all");
     setPlatform("all");
+    setSort(DEFAULT_PLAYERS_QUERY.sort);
     setPageSize(25);
     navigate(buildRouteHref({ kind: "players", query: DEFAULT_PLAYERS_QUERY }));
     announce("Reset player directory filters.");
@@ -270,6 +312,44 @@ function PlayersFilterBar({
             <option value="all">All Platforms</option>
             <option value="java">Java Edition</option>
             <option value="bedrock">Bedrock (Geyser)</option>
+          </select>
+        </div>
+
+        <div className="field players-field-select">
+          <label htmlFor="players-filter-sort">Sort By</label>
+          <select
+            id="players-filter-sort"
+            name="sort"
+            value={sort}
+            onChange={(event) => {
+              const parsed = PlayerSortFieldSchema.safeParse(
+                event.target.value,
+              );
+              if (!parsed.success) {
+                return;
+              }
+              const nextSort = parsed.data;
+              setSort(nextSort);
+              const nextQuery: PlayersRouteQuery = {
+                ...initial,
+                q: q.trim(),
+                group,
+                platform,
+                sort: nextSort,
+                dir: nextSort === "name" ? "asc" : "desc",
+                pageSize,
+                page: 1,
+              };
+              navigate(buildRouteHref({ kind: "players", query: nextQuery }), {
+                preserveScroll: true,
+              });
+            }}
+          >
+            {TOOLBAR_SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
         </div>
 

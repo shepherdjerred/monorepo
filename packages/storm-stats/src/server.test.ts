@@ -231,6 +231,17 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       expect(playerProfileRes.status).toBe(200);
       expect(await playerProfileRes.text()).toContain('<div id="root"></div>');
 
+      for (const route of [
+        "/progression",
+        "/economy",
+        "/minigames",
+        "/server",
+        "/gameplay",
+      ]) {
+        const res = await fetch(`${pubBase}${route}`);
+        expect(res.status, `expected 200 for ${route}`).toBe(200);
+      }
+
       // Unknown SPA routes return HTTP 404 with SPA HTML (no soft-404)
       const unknownSpaRes = await fetch(`${pubBase}/does-not-exist`);
       expect(unknownSpaRes.status).toBe(404);

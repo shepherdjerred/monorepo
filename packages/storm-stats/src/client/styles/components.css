@@ -311,8 +311,10 @@
 
 .tablist-bar {
   display: flex;
+  flex-wrap: nowrap;
   gap: 2px;
   overflow-x: auto;
+  scrollbar-width: thin;
   scroll-snap-type: inline proximity;
   border-block-end: 1px solid var(--border);
 }
@@ -862,4 +864,136 @@ figure.chart-figure figcaption {
   .query-results-stale {
     transition: none;
   }
+}
+
+/* Mob level badge beside mob names in combat feeds */
+.mob-label-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mob-level-badge {
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-emphasized);
+  font-weight: bold;
+}
+
+/* Live world & server status strip on Overview */
+.live-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.live-status-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.live-status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.live-status-label {
+  color: var(--text-muted);
+  font-weight: bold;
+  font-size: 12px;
+}
+
+/* Clickable highlight cards on Overview */
+.stormSiteMain a.kpi-card-link {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.stormSiteMain a.kpi-card-link:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+.stormSiteMain a.kpi-card-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Compact stat pairs & tile highlight for player profile tabs */
+.skill-tile-primary {
+  border-color: var(--accent);
+  background: var(--bg-selected);
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 8px 14px;
+}
+
+.kv-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+}
+
+.kv-item-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.kv-item-value {
+  font-size: 15px;
+  font-weight: bold;
+  color: var(--text-emphasized);
+}
+
+.profile-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.profile-identity-main {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.profile-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.profile-name-row h1 {
+  margin: 0;
+  font-size: 1.65rem;
+}
+
+.profile-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-block-start: 0.5rem;
+}
+
+.profile-timestamps {
+  text-align: end;
+  font-size: 0.82rem;
 }
