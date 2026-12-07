@@ -243,7 +243,7 @@ function optionalEnvMap(
   if (value === undefined || value === null) return undefined;
   const out: Record<string, string> = {};
   for (const [k, v] of fields(value, `Request ${field}`)) {
-    if (k.trim() === "" || typeof v !== "string" || v.length === 0)
+    if (typeof v !== "string" || v.length === 0 || k.trim() === "")
       throw new TypeError(`Request ${field} must map non-empty strings.`);
     out[k] = v;
   }

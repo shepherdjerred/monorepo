@@ -353,9 +353,9 @@ describe("DataTable groups, copy, keys and windowing", () => {
     // Hub gallery's Playwright spec checks the real window and scrolling.
     expect(rendered).toBeLessThan(300);
     expect(
-      view.querySelector(".ui-datatable")?.hasAttribute("data-page-sticky"),
-    ).toBe(true);
-    expect(view.querySelector("table")?.hasAttribute("data-sticky")).toBe(true);
+      view.querySelector<HTMLElement>(".ui-datatable")?.dataset["pageSticky"],
+    ).toBeDefined();
+    expect(view.querySelector("table")?.dataset["sticky"]).toBeDefined();
     // No cap while virtualized: the count still says all 300 match.
     expect(view.textContent).not.toContain("Show all");
   });

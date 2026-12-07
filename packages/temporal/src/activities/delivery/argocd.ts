@@ -2,8 +2,10 @@ import { Context } from "@temporalio/activity";
 import { z } from "zod";
 import { argoApplicationRequest } from "#lib/delivery/argo-client.ts";
 import { effectSignal } from "#lib/delivery/model/effect-signal.ts";
-import { verifyArgoRelease as verifyOwnedArgoRelease } from "#lib/delivery/argocd-proof.ts";
-import { observePendingArgoRelease } from "#lib/delivery/argocd-proof.ts";
+import {
+  verifyArgoRelease as verifyOwnedArgoRelease,
+  observePendingArgoRelease,
+} from "#lib/delivery/argocd-proof.ts";
 import { forumSyncPrunes } from "#lib/delivery/forum-prune.ts";
 import { arcadeSyncPrunes } from "#lib/delivery/arcade/prune.ts";
 import { alertDashboardSyncPrunes } from "#lib/delivery/alert-dashboard/prune.ts";

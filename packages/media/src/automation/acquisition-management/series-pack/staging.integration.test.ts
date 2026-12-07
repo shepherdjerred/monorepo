@@ -10,11 +10,13 @@ import { createSeriesPackStagingFileFacetV1 } from "#automation/files/series-pac
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { readSeriesPackStagingReceiptV1 } from "#infrastructure/acquisition-identity/series-pack/staging/receipts.ts";
-import { completeSeriesPackStagingPartitionV1 } from "#infrastructure/acquisition-identity/series-pack/staging/seal.ts";
+import {
+  completeSeriesPackStagingPartitionV1,
+  readSeriesPackStagingSealV1,
+} from "#infrastructure/acquisition-identity/series-pack/staging/seal.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
 import { validateSubtitle } from "#integrations/subtitle-validation.ts";
-import { readSeriesPackStagingSealV1 } from "#infrastructure/acquisition-identity/series-pack/staging/seal.ts";
 import { assertSeriesPackStagingObservationCurrentV1 } from "#infrastructure/acquisition-identity/series-pack/staging/observation.ts";
 import type { SeriesPackStagingScopeV1 } from "#shared/acquisition/series-pack-staging-v1.ts";
 

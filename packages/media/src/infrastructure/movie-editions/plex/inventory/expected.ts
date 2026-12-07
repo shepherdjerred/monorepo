@@ -1,15 +1,15 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { MoviePublicationAssetV2 } from "#shared/movie-editions/publication-v2.ts";
-import type { PlexPhysicalGroup } from "#shared/plex-binding/contract.ts";
+import type {
+  PlexPhysicalGroup,
+  PlexAccess,
+  PlexBindingFreshness,
+} from "#shared/plex-binding/contract.ts";
 import {
   PlexBindingExpectedSchema,
   type PlexBindingExpected,
   type PlexBindingLockScope,
 } from "#shared/plex-binding/expected.ts";
-import type {
-  PlexAccess,
-  PlexBindingFreshness,
-} from "#shared/plex-binding/contract.ts";
 import {
   captureMovieInventoryParent,
   type MovieInventoryParent,

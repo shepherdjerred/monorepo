@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { State } from "@shepherdjerred/console-ui";
+import {
+  State,
+  RelativeTime,
+  formatRelative,
+  useNow,
+} from "@shepherdjerred/console-ui";
 import type { DeploymentListItem } from "#shared/hub/hub-contract.ts";
 import {
   Identifier,
@@ -10,11 +15,6 @@ import {
 } from "./identifier.tsx";
 import { Status, statusLabel } from "./status.tsx";
 import { CatalogName, type CatalogNames } from "./catalog-name.tsx";
-import {
-  RelativeTime,
-  formatRelative,
-  useNow,
-} from "@shepherdjerred/console-ui";
 
 /** What a deployment releases, as people say it: `r274`, or the source build's short id. */
 export function releaseLabel(deployment: DeploymentListItem) {

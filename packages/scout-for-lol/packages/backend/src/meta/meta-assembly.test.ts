@@ -3,6 +3,7 @@ import {
   ChampionMetaFileSchema,
   MatchupFileSchema,
   MetaManifestSchema,
+  DEFAULT_META_THRESHOLDS,
 } from "@scout-for-lol/data/meta/meta-serving.ts";
 import {
   assembleMetaServing,
@@ -15,7 +16,6 @@ import {
   FIXTURE_ROWS,
   fixtureMetaReader,
 } from "#src/meta/meta-test-fixture.ts";
-import { DEFAULT_META_THRESHOLDS } from "@scout-for-lol/data/meta/meta-serving.ts";
 import { wilsonInterval } from "#src/meta/wilson.ts";
 
 const serving = assembleMetaServing({

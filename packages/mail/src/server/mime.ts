@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { createTransport } from "nodemailer";
 import PostalMime, { type Address } from "postal-mime";
 import {
   MailboxAddressSchema,
@@ -17,7 +17,7 @@ const RESERVED_HEADERS = new Set([
   "content-transfer-encoding",
 ]);
 
-const streamTransporter = nodemailer.createTransport({
+const streamTransporter = createTransport({
   streamTransport: true,
   buffer: true,
   newline: "windows",

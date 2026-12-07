@@ -11,15 +11,13 @@ import type {
   MovieRequestV4,
   MovieLifecycleCommandV4,
   MovieLifecycleResultV4,
-} from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
-import type { z } from "zod";
-import type {
   CancelMovieRequestV4Schema,
   CancelMovieRequestResultV4Schema,
   RevokeMovieEditionChoiceV4Schema,
   RevokeMovieEditionChoiceResultV4Schema,
   MovieRequestResultV4Schema,
 } from "#shared/movie-editions/lifecycle/lifecycle-v4.ts";
+import type { z } from "zod";
 
 /** Distinct public v4 port; historical v3 methods and their stored ACKs remain available separately. */
 export type MovieLifecycleApplicationV4 = {

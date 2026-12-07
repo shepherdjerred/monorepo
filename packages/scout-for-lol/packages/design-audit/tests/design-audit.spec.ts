@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { signInForAudit } from "#src/auth.ts";
 import { isExpectedNavigationProbe } from "#src/browser-errors.ts";

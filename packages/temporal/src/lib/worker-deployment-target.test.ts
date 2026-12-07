@@ -2,9 +2,11 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { withWorkerCandidateCheckout } from "#lib/delivery/workers/worker-candidate-checkout.ts";
-import { candidateSourceCommand } from "#lib/delivery/workers/worker-candidate-checkout.ts";
-import { workerCandidateEnvironment } from "#lib/delivery/workers/worker-candidate-checkout.ts";
+import {
+  withWorkerCandidateCheckout,
+  candidateSourceCommand,
+  workerCandidateEnvironment,
+} from "#lib/delivery/workers/worker-candidate-checkout.ts";
 import { timedWorkerPhase } from "#lib/delivery/workers/worker-phase-timing.ts";
 import { z } from "zod";
 import {

@@ -5,12 +5,10 @@ import {
   compensationDependencyPaths,
   compensationDependencyEvidence,
   compensationDependencyJournals,
-} from "./compensation-proof.ts";
-import { inspectCompensationJournals } from "./compensation-journals.ts";
-import {
   prepareCompensationSubtitleLineages,
   type CompensationSubtitleLineages,
 } from "./compensation-proof.ts";
+import { inspectCompensationJournals } from "./compensation-journals.ts";
 import { z } from "zod";
 import {
   captureNativeReviewProof,

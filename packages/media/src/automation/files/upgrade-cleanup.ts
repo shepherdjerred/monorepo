@@ -10,6 +10,7 @@ import type { SubtitleAsset } from "#generated/prisma/client.ts";
 import {
   ownedSubtitleSidecars,
   advanceSubtitleBindings,
+  videoSubtitleWhere,
 } from "./subtitle-lifecycle/ownership.ts";
 import { prepareContentProof } from "./content-proof.ts";
 import {
@@ -29,7 +30,6 @@ import {
 } from "./plex-binding/cleanup.ts";
 import { assertPublicationUnfenced } from "#automation/publication-proof/fence.ts";
 import { assertNoSubtitleReplacement } from "#infrastructure/subtitle-replacement/locks.ts";
-import { videoSubtitleWhere } from "./subtitle-lifecycle/ownership.ts";
 import { recordsAuthorized } from "#infrastructure/handoff/authority.ts";
 import {
   PendingLegacyClaimsError,

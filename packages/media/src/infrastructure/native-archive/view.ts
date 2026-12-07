@@ -3,7 +3,10 @@ import { nativeInventoryContext } from "#infrastructure/native-recovery/inventor
 import { snapshotArchiveFile } from "./file-snapshot.ts";
 import { NativeArchiveScopeProtection } from "./errors.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
-import { NativeArchiveContinuationSchema } from "#shared/native-recovery/archive.ts";
+import {
+  NativeArchiveContinuationSchema,
+  NativeArchiveSupersessionSchema,
+} from "#shared/native-recovery/archive.ts";
 import {
   NativeArchiveInventorySchema,
   NativeArchiveContinuationViewSchema,
@@ -13,7 +16,6 @@ import type { z } from "zod";
 import { MediaError } from "#application/errors.ts";
 import { assertDefaultPhysicalAsset } from "#infrastructure/handoff/default-edition.ts";
 import { deriveArchiveSupersessions } from "./supersession.ts";
-import { NativeArchiveSupersessionSchema } from "#shared/native-recovery/archive.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 
 export async function archiveInventory(

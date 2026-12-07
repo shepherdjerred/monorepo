@@ -79,9 +79,9 @@ export async function observeWorkerRecovery(
       ? ["temporal", "temporal-workers"]
       : [host.application];
   if (
+    application === undefined ||
     pool.environmentId !== detail.deployment.environmentId ||
     workerRolloutOf(definition)?.target !== pool.target ||
-    application === undefined ||
     !allowedApplications.includes(application)
   )
     throw new DeliveryError(

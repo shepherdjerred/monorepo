@@ -9,14 +9,13 @@ import type {
   ScoutQlScalarExpr,
 } from "@scout-for-lol/data/model/scoutql/parse/expression.ts";
 import { GLOBAL_SCOPE } from "#src/reports/duckdb/scope.ts";
-import type { LakeFiles } from "#src/reports/duckdb/lake.ts";
+import type { LakeFiles, BoundParam } from "#src/reports/duckdb/lake.ts";
 import {
   compileScoutQlPlanQuery,
   type CompiledPlanQuery,
   type PlanQueryInput,
 } from "#src/reports/duckdb/compile-plan.ts";
 import { withDuckDBConnection } from "#src/reports/duckdb/instance.ts";
-import type { BoundParam } from "#src/reports/duckdb/lake.ts";
 
 /**
  * Compile a ScoutQL plan and run it against a real DuckDB lake, for

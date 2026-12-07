@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { createThemeStore } from "@shepherdjerred/console-ui";
+import { createThemeStore, formatBytes } from "@shepherdjerred/console-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./app.tsx";
 import {
@@ -11,7 +11,6 @@ import {
   storageWatermarkSeverity,
 } from "./fixture.ts";
 import { CacheShell, SWITCHER_APPS } from "./shell.tsx";
-import { formatBytes } from "@shepherdjerred/console-ui";
 
 const noop = (): void => {
   // Static render does not dispatch DOM events.

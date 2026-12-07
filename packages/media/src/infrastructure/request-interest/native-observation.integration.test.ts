@@ -7,7 +7,10 @@ import { sharedTvFileFixture } from "#automation/native-archive/fixtures/shared-
 import { preparePhysicalPublication } from "#automation/plex-binding/test-fixture.ts";
 import { retentionPlexContext } from "#automation/retention/fixtures/plex.ts";
 import { createPublicationActivities } from "#automation/publication.ts";
-import { observeRequesterWatch } from "#automation/watch.ts";
+import {
+  observeRequesterWatch,
+  queueRetentionCheck,
+} from "#automation/watch.ts";
 import { MediaRequestCommands } from "#infrastructure/request-commands.ts";
 import { createCoverageActivities } from "#automation/reconciliation/coverage.ts";
 import { queryFixtureDatabase } from "#testing/query-client.ts";
@@ -30,7 +33,6 @@ import { PrismaPlaybackCollector } from "#infrastructure/playback/collector.ts";
 import { PrismaPlaybackHistory } from "#infrastructure/playback/service.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import type { PlexPlaybackSession } from "#integrations/plex-playback.ts";
-import { queueRetentionCheck } from "#automation/watch.ts";
 import { createRetentionActivities } from "#automation/retention.ts";
 import { elapsedInterestNoticeQueries } from "#automation/retention/fixtures/elapsed.ts";
 import { sampleFixturePlayback } from "#testing/retention-interest.ts";

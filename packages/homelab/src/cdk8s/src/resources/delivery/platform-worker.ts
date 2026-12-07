@@ -1,4 +1,8 @@
-import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
+import {
+  temporalMetricsAddressEnv,
+  temporalTelemetryEnvironment,
+  temporalTelemetryEgressRules,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
 import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
@@ -14,10 +18,6 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { createTemporalDomainWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/domain-worker.ts";
 import { createDeliveryJobs } from "./jobs.ts";
-import {
-  temporalTelemetryEnvironment,
-  temporalTelemetryEgressRules,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { DELIVERY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 const ports = (...numbers: number[]) => numbers.map((port) => tcp(port));
 

@@ -1,6 +1,9 @@
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
-import type { LeaguePuuidSchema } from "@scout-for-lol/data";
-import { RawMatchSchema, type RawMatch } from "@scout-for-lol/data";
+import {
+  type LeaguePuuidSchema,
+  RawMatchSchema,
+  type RawMatch,
+} from "@scout-for-lol/data";
 import type { z } from "zod";
 
 export type TestSeat = {

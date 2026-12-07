@@ -1,12 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { Chip, Section, State, Disclosure } from "@shepherdjerred/console-ui";
-import type { ApprovalQueueItem } from "#shared/model/contract.ts";
-import { Status } from "#client/components/status.tsx";
 import {
+  Chip,
+  Section,
+  State,
+  Disclosure,
   RelativeTime,
   formatRelative,
   useNow,
 } from "@shepherdjerred/console-ui";
+import type { ApprovalQueueItem } from "#shared/model/contract.ts";
+import { Status } from "#client/components/status.tsx";
 import {
   Identifier,
   Revision,

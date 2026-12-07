@@ -1,7 +1,10 @@
 import { SeriesPackNativeFileEvidenceV3Schema } from "#shared/native-recovery/series-pack/evidence.ts";
 import { type SeriesPackNativeCompensationScopeV3 } from "#shared/native-recovery/series-pack/scope.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { inspectPublicationRecords } from "#filesystem/publication-proof/records.ts";
+import {
+  inspectPublicationRecords,
+  publicationRecordNamespace,
+} from "#filesystem/publication-proof/records.ts";
 import { FileOperationConflict } from "#filesystem/operations-types.ts";
 import { prepareContentProof } from "#automation/files/content-proof.ts";
 import {
@@ -14,7 +17,6 @@ import {
   effectHash,
 } from "#automation/publication-proof/effect-state.ts";
 import { ContentProof } from "#filesystem/content-proof.ts";
-import { publicationRecordNamespace } from "#filesystem/publication-proof/records.ts";
 import { safePath } from "#filesystem/operations-io.ts";
 import { capturePublicationJournalSet } from "#automation/publication-proof/journal-set.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";

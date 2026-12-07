@@ -1,11 +1,13 @@
-import { DiscordMessageIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
+import {
+  DiscordMessageIdSchema,
+  RiotMatchIdSchema,
+} from "@scout-for-lol/domain/identity/brands.ts";
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import {
   DiscordGuildIdSchema,
   DiscordChannelIdSchema,
   DiscordAccountIdSchema,
 } from "@scout-for-lol/domain/identity/discord.ts";
-import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { z } from "zod";
 import { DivisionSchema } from "#src/model/riot/division.ts";
 import { RankSchema, RankedQueueTypeSchema } from "#src/model/riot/rank.ts";

@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
 import { FleetController } from "@shepherdjerred/pr-fleet-controller/src/controller/fleet-controller.ts";
-import { ControllerStopError } from "@shepherdjerred/pr-fleet-controller/src/domain/errors.ts";
+import {
+  ControllerStopError,
+  PrHeadChangedDuringRefreshError,
+} from "@shepherdjerred/pr-fleet-controller/src/domain/errors.ts";
 import { TelemetryCaptureError } from "@shepherdjerred/pr-fleet-controller/src/runtime/telemetry.ts";
-import { PrHeadChangedDuringRefreshError } from "@shepherdjerred/pr-fleet-controller/src/domain/errors.ts";
 import { currentCommandCorrelation } from "@shepherdjerred/pr-fleet-controller/src/runtime/command-correlation.ts";
 import type {
   CommandRequest,

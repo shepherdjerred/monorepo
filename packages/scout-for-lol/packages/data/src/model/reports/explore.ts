@@ -7,8 +7,10 @@ import {
 import { ReportQueryTextSchema } from "#src/model/reports/report.ts";
 import { VisualizationSnapshotSchema } from "#src/model/reports/temporal-analysis.ts";
 import { ReportAiPreviewSummarySchema } from "#src/model/reports/report-ai.ts";
-import { EXPLORE_ANSWER_MAX_LENGTH } from "#src/model/reports/explore-answer.ts";
-import { CoachOptionsSchema } from "#src/model/reports/explore-answer.ts";
+import {
+  EXPLORE_ANSWER_MAX_LENGTH,
+  CoachOptionsSchema,
+} from "#src/model/reports/explore-answer.ts";
 import { ExploreMatchCardSchema } from "#src/model/reports/explore-match-card.ts";
 import { ExploreLoadoutCardSchema } from "#src/model/reports/explore-loadout-card.ts";
 import { ExploreConversationOriginSchema } from "#src/model/reports/explore-origin.ts";
@@ -81,11 +83,9 @@ export const ExploreRunIdSchema = z.uuid();
 export const ExploreShareTokenSchema = z
   .string()
   .regex(/^[0-9a-f]{32}$/, "Share tokens are 32 lowercase hex characters.");
-export const ExploreQuestionSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(EXPLORE_QUESTION_MAX_LENGTH);
+const trimmedString = (max: number) => z.string().trim().min(1).max(max);
+
+export const ExploreQuestionSchema = trimmedString(EXPLORE_QUESTION_MAX_LENGTH);
 
 /**
  * Where a turn attaches in the conversation tree.
@@ -474,7 +474,7 @@ export const ExploreRunSnapshotEventSchema = z
     versionCountAtStart: z.number().int().nonnegative().default(0),
     startedAt: z.iso.datetime(),
     answer: z.string().max(EXPLORE_ANSWER_MAX_LENGTH).nullable(),
-    activity: z.string().trim().min(1).max(500).nullable(),
+    activity: trimmedString(500).nullable(),
     trace: z.array(ExploreTraceEntrySchema),
   })
   .strict();
@@ -544,9 +544,9 @@ export const ExploreStreamEventSchema = z.discriminatedUnion("type", [
   z
     .object({
       type: z.literal("activity"),
-      text: z.string().trim().min(1).max(EXPLORE_ACTIVITY_MAX_LENGTH),
+      text: trimmedString(EXPLORE_ACTIVITY_MAX_LENGTH),
       /** The provider call this narrates, when there is one. */
-      toolCallId: z.string().trim().min(1).max(200).nullable().default(null),
+      toolCallId: trimmedString(200).nullable().default(null),
       /**
        * Says a client too old to know this member may drop it and still
        * render a correct transcript — which is true here, because a status
@@ -563,9 +563,9 @@ export const ExploreStreamEventSchema = z.discriminatedUnion("type", [
   z
     .object({
       type: z.literal("tool_call"),
-      toolCallId: z.string().trim().min(1).max(200),
-      toolName: z.string().trim().min(1).max(100),
-      message: z.string().trim().min(1).max(500),
+      toolCallId: trimmedString(200),
+      toolName: trimmedString(100),
+      message: trimmedString(500),
       details: ExploreTraceDetailsSchema.nullable(),
       rawInput: ExploreTraceRawValueSchema.nullable(),
     })
@@ -573,10 +573,10 @@ export const ExploreStreamEventSchema = z.discriminatedUnion("type", [
   z
     .object({
       type: z.literal("tool_result"),
-      toolCallId: z.string().trim().min(1).max(200),
-      toolName: z.string().trim().min(1).max(100),
+      toolCallId: trimmedString(200),
+      toolName: trimmedString(100),
       status: z.enum(["succeeded", "failed"]),
-      message: z.string().trim().min(1).max(500),
+      message: trimmedString(500),
       durationMs: z.number().int().nonnegative().nullable(),
       details: ExploreTraceDetailsSchema.nullable(),
       rawOutput: ExploreTraceRawValueSchema.nullable(),
@@ -606,7 +606,7 @@ export const ExploreStreamEventSchema = z.discriminatedUnion("type", [
   z
     .object({
       type: z.literal("error"),
-      message: z.string().trim().min(1).max(1000),
+      message: trimmedString(1000),
       retryAfterSeconds: z.number().int().positive().nullable().default(null),
       quota: z.array(ExploreQuotaSnapshotSchema).nullable().default(null),
     })
@@ -695,10 +695,10 @@ export function parseExploreStreamEvent(
 export const ExploreMentionCandidateSchema = z
   .object({
     kind: z.enum(["player", "champion", "queue"]),
-    label: z.string().trim().min(1).max(120),
-    insertText: z.string().trim().min(1).max(120),
+    label: trimmedString(120),
+    insertText: trimmedString(120),
     /** Games seen in the lake, for ordering and for telling collisions apart. */
-    detail: z.string().trim().min(1).max(120).nullable().default(null),
+    detail: trimmedString(120).nullable().default(null),
   })
   .strict();
 
@@ -707,12 +707,12 @@ export type ExploreMentionCandidate = z.infer<
 >;
 
 export const ExploreMentionSearchSchema = z
-  .object({ query: z.string().trim().min(1).max(100) })
+  .object({ query: trimmedString(100) })
   .strict();
 
 export const ExploreHttpErrorSchema = z
   .object({
-    error: z.string().trim().min(1).max(1000),
+    error: trimmedString(1000),
     retryAfterSeconds: z.number().int().positive().nullable().default(null),
     quota: z.array(ExploreQuotaSnapshotSchema).nullable().default(null),
   })

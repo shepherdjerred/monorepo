@@ -1,4 +1,4 @@
-import { writerObservation } from "#testing/authority.ts";
+import { writerObservation, grantTestLease } from "#testing/authority.ts";
 import { afterAll, expect, test } from "vitest";
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -6,7 +6,6 @@ import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
 import { mappedPublicationFixture } from "#automation/publication-proof/test-fixture.ts";
 import { grantTestManagedStorage } from "#testing/managed-storage.ts";
-import { grantTestLease } from "#testing/authority.ts";
 import { grantTestExclusionProofs } from "#testing/exclusion.ts";
 import { setManagedRuntime } from "#infrastructure/handoff/parallel-runtime.ts";
 import { readRuntimeProof } from "#infrastructure/handoff/runtime-proof.ts";

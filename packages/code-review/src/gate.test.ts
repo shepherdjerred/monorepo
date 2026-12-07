@@ -13,8 +13,10 @@ import {
   reviewGateSkipReasonForAuthor,
   type ProviderGateSnapshot,
 } from "./gate.ts";
-import { CODERABBIT_LOGIN } from "./providers/coderabbit.ts";
-import { coderabbitProvider } from "./providers/coderabbit.ts";
+import {
+  CODERABBIT_LOGIN,
+  coderabbitProvider,
+} from "./providers/coderabbit.ts";
 import { codexProvider } from "./providers/codex.ts";
 import { greptileProvider } from "./providers/greptile.ts";
 import { qodoProvider } from "./providers/qodo.ts";

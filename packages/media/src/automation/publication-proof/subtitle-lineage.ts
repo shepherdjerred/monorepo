@@ -14,13 +14,15 @@ import {
   terminalFileEvidence,
 } from "#automation/native-recovery/terminal-proof.ts";
 import type { PublicationSubtitleLineage } from "#shared/publication-proof/subtitle-lineage.ts";
-import { durablePublicationJournal } from "#filesystem/publication-proof/journal.ts";
+import {
+  durablePublicationJournal,
+  assertPublicationJournalIdentity,
+} from "#filesystem/publication-proof/journal.ts";
 import { FileOperationConflict } from "#filesystem/operations-types.ts";
 import { PublicationSubtitleEvidenceSchema } from "#shared/publication-proof/subtitle-lineage.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import type { ContentProof } from "#filesystem/content-proof.ts";
-import { assertPublicationJournalIdentity } from "#filesystem/publication-proof/journal.ts";
 import type { PublicationIOIntent } from "#shared/publication-proof/io.ts";
 
 export type PreparedSubtitleLineages = Awaited<

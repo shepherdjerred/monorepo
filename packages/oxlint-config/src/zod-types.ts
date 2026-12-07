@@ -1,10 +1,24 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type tsTypes from "typescript";
-import type { LintDiagnostic } from "./suppressions.js";
-import { isFileWithinTargets, normalizeRelativePath } from "./suppressions.js";
+import {
+  type LintDiagnostic,
+  isFileWithinTargets,
+  normalizeRelativePath,
+} from "./suppressions.js";
 
-const RULE_NAME = "custom-rules/no-redundant-zod-parse";
+const REDUNDANT_PARSE_RULE = "custom-rules/no-redundant-zod-parse";
+const SCHEMA_NAMING_RULE = "custom-rules/zod-schema-naming";
+
+const CANDIDATE_SCHEMA_DECL_PATTERN = /\bconst\s+\w*Schema\b/;
+const PASCAL_CASE_PATTERN = /^_?[A-Z][a-zA-Z0-9]*$/;
+const CAMEL_CASE_PATTERN = /^_?[a-z][a-zA-Z0-9]*$/;
+
+function needsZodTypeCheck(content: string): boolean {
+  return (
+    content.includes(".parse(") || CANDIDATE_SCHEMA_DECL_PATTERN.test(content)
+  );
+}
 
 const DEFAULT_IGNORED_SEGMENTS = new Set([
   "node_modules",
@@ -54,7 +68,7 @@ function collectCandidateFiles(
         ) {
           try {
             const content = readFileSync(fullPath, "utf8");
-            if (content.includes(".parse(")) {
+            if (needsZodTypeCheck(content)) {
               candidates.push(fullPath);
             }
           } catch {
@@ -80,7 +94,7 @@ function collectCandidateFiles(
         !absTarget.endsWith(".d.ts")
       ) {
         const content = readFileSync(absTarget, "utf8");
-        if (content.includes(".parse(")) {
+        if (needsZodTypeCheck(content)) {
           candidates.push(absTarget);
         }
       }
@@ -212,6 +226,7 @@ function isInSafeParseConditional(
 function hasInlineDisableComment(
   lines: readonly string[],
   zeroBasedLine: number,
+  ruleName: string,
 ): boolean {
   const candidateLines: string[] = [];
   if (zeroBasedLine > 0) {
@@ -228,7 +243,7 @@ function hasInlineDisableComment(
   for (const text of candidateLines) {
     if (
       /(?:oxlint|eslint)-disable(?:-next-line|-line)?\b/.test(text) &&
-      text.includes(RULE_NAME)
+      text.includes(ruleName)
     ) {
       return true;
     }
@@ -267,7 +282,7 @@ export async function checkZodTypes(
       ? collectCandidateFiles(cwd, targets)
       : options.explicitFiles.filter((absFile) => {
           try {
-            return readFileSync(absFile, "utf8").includes(".parse(");
+            return needsZodTypeCheck(readFileSync(absFile, "utf8"));
           } catch {
             return false;
           }
@@ -361,7 +376,13 @@ export async function checkZodTypes(
                 const pos = sourceFile.getLineAndCharacterOfPosition(
                   node.expression.name.getStart(sourceFile),
                 );
-                if (!hasInlineDisableComment(lines, pos.line)) {
+                if (
+                  !hasInlineDisableComment(
+                    lines,
+                    pos.line,
+                    REDUNDANT_PARSE_RULE,
+                  )
+                ) {
                   const valueName = ts.isIdentifier(argument)
                     ? argument.text
                     : argument.getText(sourceFile);
@@ -370,7 +391,7 @@ export async function checkZodTypes(
                     line: pos.line + 1,
                     column: pos.character + 1,
                     severity: "error",
-                    code: RULE_NAME,
+                    code: REDUNDANT_PARSE_RULE,
                     message: `Redundant Zod parse: the value '${valueName}' already has type '${argTypeString}' which matches the schema output. Zod validation is for unknown/untrusted data.`,
                   });
                 }
@@ -378,6 +399,38 @@ export async function checkZodTypes(
             }
           } catch {
             // Skip unanalyzable nodes
+          }
+        }
+      } else if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer !== undefined &&
+        ts.isVariableDeclarationList(node.parent) &&
+        (node.parent.flags & ts.NodeFlags.Const) !== 0 &&
+        node.name.text.endsWith("Schema")
+      ) {
+        const varName = node.name.text;
+        const isZod =
+          getZodSchemaTypeString(checker, node.initializer) !== null;
+        let namingMessage: string | null = null;
+        if (isZod && !PASCAL_CASE_PATTERN.test(varName)) {
+          namingMessage = `Zod schema variables should use PascalCase naming convention. Found '${varName}', expected PascalCase.`;
+        } else if (!isZod && !CAMEL_CASE_PATTERN.test(varName)) {
+          namingMessage = `Non-Zod variables ending with 'Schema' should use camelCase naming convention. Found '${varName}', expected camelCase.`;
+        }
+        if (namingMessage !== null) {
+          const pos = sourceFile.getLineAndCharacterOfPosition(
+            node.name.getStart(sourceFile),
+          );
+          if (!hasInlineDisableComment(lines, pos.line, SCHEMA_NAMING_RULE)) {
+            diagnostics.push({
+              filename: relPath,
+              line: pos.line + 1,
+              column: pos.character + 1,
+              severity: "error",
+              code: SCHEMA_NAMING_RULE,
+              message: namingMessage,
+            });
           }
         }
       }

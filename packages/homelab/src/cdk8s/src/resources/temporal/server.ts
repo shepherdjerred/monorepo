@@ -1,8 +1,10 @@
-import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import versions, {
+  firstPartyImageRecipe,
+} from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import type { Chart } from "cdk8s";
 import { Duration, Size } from "cdk8s";
-import type { ConfigMap } from "cdk8s-plus-31";
+import type { ConfigMap, ISecret } from "cdk8s-plus-31";
 import {
   Cpu,
   Deployment,
@@ -13,7 +15,6 @@ import {
   Service,
   Volume,
 } from "cdk8s-plus-31";
-import type { ISecret } from "cdk8s-plus-31";
 import {
   withCommonProps,
   setRevisionHistoryLimit,
@@ -30,7 +31,6 @@ import {
   TEMPORAL_SERVER_POSTGRES_TLS_DIRECTORY,
   addConfigRenderInitContainer,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/server-config.ts";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import {
   TEMPORAL_EXTERNAL_GATEWAY_PORT,
   TEMPORAL_GRPC_GATEWAY_CONFIG,

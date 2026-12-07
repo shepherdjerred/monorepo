@@ -17,6 +17,7 @@ import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import {
   ExploreRunManager,
   ExploreRunUnavailableError,
+  ExploreRunRateLimitedError,
 } from "#src/explore/runs/run-manager.ts";
 import type { ExploreAgentRunner } from "#src/explore/runs/run-manager-types.ts";
 import {
@@ -25,7 +26,6 @@ import {
   getExploreQuotaStatus,
   tryStartExploreTurn,
 } from "#src/explore/rate-limit.ts";
-import { ExploreRunRateLimitedError } from "#src/explore/runs/run-manager.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import type { ExploreAgentResult } from "#src/explore/agent.ts";
 

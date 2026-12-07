@@ -24,8 +24,8 @@ import {
   compensationDependencyPaths,
   compensationDependencyJournals,
   compensationDependencyEvidence,
+  compensationSubtitleOperations,
 } from "./compensation-proof.ts";
-import { compensationSubtitleOperations } from "./compensation-proof.ts";
 import {
   FinishedNativeSchema,
   stableNativeFiles,

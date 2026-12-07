@@ -1,10 +1,8 @@
 import { z } from "zod";
-import type {
-  ScoutClientObservation,
-  ScoutClientObservationQuarantineReason,
-  ScoutClientPostGameOutcome,
-} from "@scout-for-lol/data";
 import {
+  type ScoutClientObservation,
+  type ScoutClientObservationQuarantineReason,
+  type ScoutClientPostGameOutcome,
   classifyGame,
   DiscordAccountIdSchema,
   type QueueType,

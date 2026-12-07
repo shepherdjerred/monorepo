@@ -1,17 +1,19 @@
-import type { DeploymentDetail } from "#shared/contract.ts";
+import {
+  CompletePlatformRecoverySchema,
+  type CompletePlatformRecovery,
+  type DeploymentDetail,
+} from "#shared/contract.ts";
 import { beforeEach, expect, test } from "vitest";
 import { useDeliveryFixture } from "#testing/delivery-fixture.ts";
 import { controlPlaneFixture } from "#testing/control-plane-fixture.ts";
 import { testExecutor, testOperator, testPublisher } from "#testing/seed.ts";
-import { testNativeReceipt } from "#testing/platform-execution.ts";
-import type { CompletePlatformRecovery } from "#shared/contract.ts";
-import { CompletePlatformRecoverySchema } from "#shared/contract.ts";
 import { platformFixture } from "#testing/platform-fixture.ts";
 import {
   checkpointTestPlan,
   finishTestPlatform,
   requestTestPlan,
   testApply,
+  testNativeReceipt,
 } from "#testing/platform-execution.ts";
 import { platformSettlements } from "./context.ts";
 

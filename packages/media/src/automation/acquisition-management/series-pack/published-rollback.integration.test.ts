@@ -19,8 +19,10 @@ import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { readCurrentPlexBindings } from "#infrastructure/plex-binding/read.ts";
-import { readPlexPhysicalGroup } from "#infrastructure/plex-binding/read.ts";
+import {
+  readCurrentPlexBindings,
+  readPlexPhysicalGroup,
+} from "#infrastructure/plex-binding/read.ts";
 import { seriesPackLibraryRollbackOriginsV1 } from "#infrastructure/acquisition-identity/series-pack/publication/rollback-origin.ts";
 import { loadSeriesPackPublicationRecordV1 } from "#infrastructure/acquisition-identity/series-pack/publication/store.ts";
 

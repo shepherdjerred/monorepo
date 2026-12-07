@@ -255,5 +255,10 @@ export default recommended({
       files: ["packages/design-audit/src/static-token-check.ts"],
       rules: { "no-console": "off" },
     },
+    // Vite generates the default export at bundle time for `?worker` virtual module imports.
+    {
+      files: ["packages/app/src/lib/scoutql/monaco-setup.ts"],
+      rules: { "import/default": "off" },
+    },
   ],
 });

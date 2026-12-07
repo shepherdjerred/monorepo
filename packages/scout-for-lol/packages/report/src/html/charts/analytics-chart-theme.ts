@@ -1,5 +1,5 @@
 import type { ReportChartPalette, ReportChartTheme } from "@scout-for-lol/data";
-import chroma from "chroma-js";
+import chroma, { contrast } from "chroma-js";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 
 export type AnalyticsChartStyle = {
@@ -117,11 +117,7 @@ function ensureContrast(color: string, background: string | object): string {
   if (typeof background !== "string") return color;
   let candidate = chroma(color);
   const backdrop = chroma(background);
-  for (
-    let step = 0;
-    step < 6 && chroma.contrast(candidate, backdrop) < 3;
-    step++
-  ) {
+  for (let step = 0; step < 6 && contrast(candidate, backdrop) < 3; step++) {
     candidate =
       backdrop.luminance() < 0.5
         ? candidate.brighten(0.55)

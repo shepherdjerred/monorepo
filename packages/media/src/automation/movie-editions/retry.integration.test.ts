@@ -1,13 +1,12 @@
 import { afterEach, beforeAll, expect, test } from "vitest";
 import { z } from "zod";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { createMovieWorkflowFixture } from "#testing/movie-workflow/fixture.ts";
 import { createManagedMovieFixture } from "#testing/movie-workflow/managed-fixture.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { createSweepActivities } from "#automation/sweeps.ts";
-import { rm } from "node:fs/promises";
 import { movieVideoFixture } from "#testing/movie-video.ts";
 import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";

@@ -1,4 +1,4 @@
-import nodemailer, { type Transporter } from "nodemailer";
+import { createTransport, type Transporter } from "nodemailer";
 import { z } from "zod";
 import type { AttemptOutcome } from "@shepherdjerred/mail/shared/contract.ts";
 import type { MailMetrics } from "./metrics.ts";
@@ -148,7 +148,7 @@ export class RelayWorker {
       this.#missingCredentials = true;
     } else {
       this.#missingCredentials = false;
-      this.#transporter = nodemailer.createTransport({
+      this.#transporter = createTransport({
         host: options.fastmailHost,
         port: options.fastmailPort,
         secure: options.fastmailPort === 465,

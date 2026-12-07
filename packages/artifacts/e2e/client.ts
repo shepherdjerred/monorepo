@@ -1,7 +1,6 @@
 /** A typed tRPC client for specs and the seed, optionally speaking as an agent. */
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
-import { ACTOR_HEADER, type Actor } from "#shared/contract.ts";
-import type { AppRouter } from "#shared/contract.ts";
+import { ACTOR_HEADER, type Actor, type AppRouter } from "#shared/contract.ts";
 
 export function encodeActor(actor: Actor): string {
   return btoa(JSON.stringify(actor));

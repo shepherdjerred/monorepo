@@ -1,7 +1,10 @@
 import { DeliveryError } from "#domain/error.ts";
-import { deliveryWorkflowId, type Principal } from "#shared/contract.ts";
+import {
+  deliveryWorkflowId,
+  type Principal,
+  PipelineRevisionSchema,
+} from "#shared/contract.ts";
 import { monitorOf } from "#shared/model/recipe-view.ts";
-import { PipelineRevisionSchema } from "#shared/contract.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import { id } from "#infrastructure/delivery-data.ts";
 import {

@@ -4,10 +4,11 @@ import {
   type ScriptElementLike,
   type SjAnalyticsGlobal,
 } from "./iife.ts";
-import { createFakeBrowserEnv } from "./test-browser-env.ts";
+import { buildDataset, createFakeBrowserEnv } from "./test-browser-env.ts";
 
 function createScriptTag(attrs: Record<string, string>): ScriptElementLike {
   return {
+    dataset: buildDataset(attrs),
     getAttribute: (name: string) =>
       Object.hasOwn(attrs, name) ? (attrs[name] ?? null) : null,
   };

@@ -1,8 +1,13 @@
 import type { Actor } from "xstate";
 import type { PrepareSportsInput } from "@shepherdjerred/streambot/sports/prepared-input.ts";
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
-import type { UserbotProvider } from "@shepherdjerred/streambot/pool/userbot-pool.ts";
 import type {
+  UserbotProvider,
+  UserbotEntry,
+} from "@shepherdjerred/streambot/pool/userbot-pool.ts";
+import type {
+  PlaybackEvent,
+  PlaybackInput,
   ResolveSourceInput,
   ResolvedSource,
 } from "@shepherdjerred/streambot/machine/types.ts";
@@ -12,12 +17,13 @@ import type {
   LocalVoiceModels,
   SpokenFeedbackClips,
 } from "@shepherdjerred/voice-assistant";
-import type { VoiceCaptureManager } from "@shepherdjerred/streambot/voice/capture-manager.ts";
-import type { createPlaybackMachine } from "@shepherdjerred/streambot/machine/playback-machine.ts";
 import type {
-  PlaybackEvent,
-  PlaybackInput,
-} from "@shepherdjerred/streambot/machine/types.ts";
+  VoiceCaptureManager,
+  VoiceDebugCaptureStatus,
+  VoiceDebugStartResult,
+  VoiceDebugStopResult,
+} from "@shepherdjerred/streambot/voice/capture-manager.ts";
+import type { createPlaybackMachine } from "@shepherdjerred/streambot/machine/playback-machine.ts";
 import type { PlaybackView } from "@shepherdjerred/streambot/machine/view.ts";
 import type {
   DispatchedItem,
@@ -28,7 +34,6 @@ import type {
   PlayerCardPort,
 } from "@shepherdjerred/streambot/discord/player-card/player-card-manager.ts";
 import type { StatusReporter } from "@shepherdjerred/streambot/discord/status-reporter.ts";
-import type { UserbotEntry } from "@shepherdjerred/streambot/pool/userbot-pool.ts";
 import type { SubtitleCandidate } from "@shepherdjerred/streambot/sources/subtitles.ts";
 import type { PersistedStation } from "@shepherdjerred/streambot/state/station-schema.ts";
 import type { StationCuratorRegistry } from "@shepherdjerred/streambot/station/station-types.ts";
@@ -44,11 +49,6 @@ import type { MediaFeatureGate } from "@shepherdjerred/streambot/config/media-fe
 import type { SportsCatalog } from "@shepherdjerred/streambot/sports/types.ts";
 import type { TeardownHold } from "@shepherdjerred/streambot/session/teardown-hold.ts";
 import type { PlaybackChannelNumber } from "@shepherdjerred/streambot/types/playback-channel.ts";
-import type {
-  VoiceDebugCaptureStatus,
-  VoiceDebugStartResult,
-  VoiceDebugStopResult,
-} from "@shepherdjerred/streambot/voice/capture-manager.ts";
 
 /** How often to checkpoint a session's playback state to disk for resume. */
 export const CHECKPOINT_MS = 10 * 1000;

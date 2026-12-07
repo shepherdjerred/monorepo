@@ -11,6 +11,7 @@ import {
   PlexWatchProjectionV1Schema,
   type BoundWatchAuthority,
   type BoundWatchRead,
+  CommittedQuarantinePlexReceiptSchema,
 } from "#shared/plex-binding/watch.ts";
 import {
   PlexAssociationSchema,
@@ -21,7 +22,6 @@ import { readCurrentPlexBinding } from "./read.ts";
 import { readQuarantinedPlexWatchAuthority } from "./quarantine.ts";
 import { parsePlexRecord } from "./records.ts";
 import { PlexBindingProtection } from "./errors.ts";
-import { CommittedQuarantinePlexReceiptSchema } from "#shared/plex-binding/watch.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import { queueOperation } from "#automation/store.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";

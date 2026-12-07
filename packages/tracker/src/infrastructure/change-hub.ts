@@ -1,4 +1,4 @@
-import pg from "pg";
+import { Client } from "pg";
 import type {
   ChangeStream,
   ChangeSubscriber,
@@ -39,7 +39,7 @@ export function createChangeHub(
 ) {
   const report = options.report ?? reportError;
   const subscribers = new Set<ChangeSubscriber>();
-  let client: pg.Client | null = null;
+  let client: Client | null = null;
   let started: Promise<void> | undefined;
   let stopped = false;
   const isStopped = () => stopped;
@@ -49,7 +49,7 @@ export function createChangeHub(
   }
 
   function listen() {
-    const next = new pg.Client({
+    const next = new Client({
       connectionString,
       application_name: CHANGE_HUB_APPLICATION,
       keepAlive: true,
@@ -80,7 +80,7 @@ export function createChangeHub(
   }
 
   /** Only a listening client owns reconnection; a failed attempt never does. */
-  async function connect(next: pg.Client) {
+  async function connect(next: Client) {
     await next.connect();
     await next.query(`LISTEN ${CHANGE_CHANNEL}`);
     if (isStopped()) {
@@ -120,7 +120,7 @@ export function createChangeHub(
     if (client !== null) publish({ type: "resync" });
   }
 
-  async function reconnect(previous: pg.Client) {
+  async function reconnect(previous: Client) {
     if (client !== previous || isStopped()) return;
     client = null;
     await establish(1);

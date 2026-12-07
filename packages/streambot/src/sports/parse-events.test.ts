@@ -4,8 +4,10 @@ import {
   parseTVSportsLiveEvents,
   sportsEventTimeLabel,
 } from "@shepherdjerred/streambot/sports/parse-events.ts";
-import { matchSportsEvents } from "@shepherdjerred/streambot/sports/sports-service.ts";
-import { SportsService } from "@shepherdjerred/streambot/sports/sports-service.ts";
+import {
+  matchSportsEvents,
+  SportsService,
+} from "@shepherdjerred/streambot/sports/sports-service.ts";
 import { sportsListingText } from "@shepherdjerred/streambot/sports/listing-text.ts";
 import { selectSportsPlayback } from "@shepherdjerred/streambot/sports/playback-selection.ts";
 import { SportsProOnlyError } from "@shepherdjerred/streambot/sports/sports-resolver.ts";

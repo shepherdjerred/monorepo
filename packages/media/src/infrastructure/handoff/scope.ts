@@ -1,5 +1,4 @@
-import { defaultIntent } from "#shared/editions/scope.ts";
-import { defaultScope } from "#shared/editions/scope.ts";
+import { defaultIntent, defaultScope } from "#shared/editions/scope.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { assertNoPublicationCompensationFence } from "#infrastructure/native-compensation/fence.ts";
 import path from "node:path";

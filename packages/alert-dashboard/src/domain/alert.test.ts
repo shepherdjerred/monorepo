@@ -13,8 +13,8 @@ import {
   suppressionFromSnapshot,
   truncationEmail,
   type AlertOccurrenceRecord,
+  AlertOccurrenceRecordSchema,
 } from "#domain/alert";
-import { AlertOccurrenceRecordSchema } from "#domain/alert";
 import { AlertmanagerSnapshotAlertSchema } from "#shared/schema";
 
 function occurrence(

@@ -1,6 +1,5 @@
 import { ApiObject, Chart, JsonPatch } from "cdk8s";
-import type { Deployment } from "cdk8s-plus-31";
-import { EnvValue, Secret, type ISecret } from "cdk8s-plus-31";
+import { type Deployment, EnvValue, Secret, type ISecret } from "cdk8s-plus-31";
 import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { loadLlmCredentialItems } from "@shepherdjerred/homelab/scripts/platform-desired-state.ts";

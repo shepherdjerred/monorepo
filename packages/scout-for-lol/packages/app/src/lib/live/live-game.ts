@@ -1,10 +1,12 @@
-import { LaneSchema, type Lane, type Rank } from "@scout-for-lol/data";
-import type { ScoutRank } from "@scout-for-lol/design-system/assets";
 import {
+  LaneSchema,
+  type Lane,
+  type Rank,
   divisionToString,
   parseQueueType,
   queueTypeToDisplayString,
 } from "@scout-for-lol/data";
+import type { ScoutRank } from "@scout-for-lol/design-system/assets";
 import { getBrowserChampionName } from "@scout-for-lol/data/browser-assets";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
 

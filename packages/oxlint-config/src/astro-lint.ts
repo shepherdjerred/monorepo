@@ -127,7 +127,8 @@ type ExtractedDefineVars = {
   identifiers: string[];
 };
 
-const VALID_IDENTIFIER = /^[$_\p{ID_Start}][$\u200C\u200D\p{ID_Continue}]*$/u;
+const VALID_IDENTIFIER =
+  /^[$_\p{ID_Start}][$\u{200C}\u{200D}\p{ID_Continue}]*$/u;
 
 /**
  * Extract the expression and top-level object-literal property names from a
@@ -153,7 +154,25 @@ function extractScriptDefineVars(
   let quote: string | null = null;
   while (i < openTag.length && depth > 0) {
     const ch = openTag[i];
-    if (quote !== null) {
+    if (quote === null) {
+      switch (ch) {
+        case '"':
+        case "'":
+        case "`": {
+          quote = ch;
+          break;
+        }
+        case "{": {
+          depth += 1;
+          break;
+        }
+        case "}": {
+          depth -= 1;
+          break;
+        }
+        // No default
+      }
+    } else {
       if (ch === "\\") {
         i += 2;
         continue;
@@ -161,12 +180,6 @@ function extractScriptDefineVars(
       if (ch === quote) {
         quote = null;
       }
-    } else if (ch === '"' || ch === "'" || ch === "`") {
-      quote = ch;
-    } else if (ch === "{") {
-      depth += 1;
-    } else if (ch === "}") {
-      depth -= 1;
     }
     i += 1;
   }

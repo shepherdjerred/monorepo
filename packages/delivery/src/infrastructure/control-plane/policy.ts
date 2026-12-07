@@ -69,8 +69,8 @@ export async function controlPlaneArtifact(
         `https://chartmuseum.tailnet-1a49.ts.net/charts/delivery-control-plane-${selected.version}.tgz`;
   if (
     !validUri ||
-    selected.kind !== kind ||
     !validService ||
+    selected.kind !== kind ||
     selected.component !== component ||
     selected.origin.kind !== "first-party" ||
     build.sourceKind !== "ci" ||

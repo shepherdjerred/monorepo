@@ -16,9 +16,9 @@ import type { Source } from "@shepherdjerred/streambot/sources/source.ts";
 import {
   HistoryPageSchema,
   RoomSchema,
+  CommandResultSchema,
 } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import { getRequest } from "./web-room-harness.ts";
-import { CommandResultSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import {
   BrowsePageSchema,
   SearchResponseSchema,

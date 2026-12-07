@@ -1,6 +1,9 @@
 import type { z } from "zod";
-import type { CapturePrivacyOmissionSchema } from "./contract.ts";
-import { InstalledCaptureSchema, type InstalledCapture } from "./contract.ts";
+import {
+  type CapturePrivacyOmissionSchema,
+  InstalledCaptureSchema,
+  type InstalledCapture,
+} from "./contract.ts";
 import { PrivateCaptureContentError } from "./diagnostics.ts";
 import { assertPrivateCaptureContent } from "./private.ts";
 

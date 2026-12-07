@@ -1,9 +1,8 @@
 import { createTestDatabase } from "#testing/postgres.ts";
-import { seedDelivery } from "#testing/seed.ts";
+import { seedDelivery, testPublisher } from "#testing/seed.ts";
 import { workerFixture } from "#testing/worker-fixture.ts";
 import { environmentSelection } from "#infrastructure/selection/views.ts";
 import { Delivery } from "#infrastructure/delivery.ts";
-import { testPublisher } from "#testing/seed.ts";
 import { declareAcquisitions } from "#testing/services.ts";
 import { createHash } from "node:crypto";
 import { seedMinecraftRecovery } from "./minecraft.ts";

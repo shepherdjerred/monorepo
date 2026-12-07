@@ -1,12 +1,11 @@
 import path from "node:path";
-import { parseArgs } from "node:util";
+import { parseArgs, isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import curriculum from "./curriculum.json";
 import { PilotLedger } from "./pilot-ledger.ts";
 import { runPaperWorker } from "./owner.ts";
 import { frozenManifest, frozenTrainingMaps } from "./sandbox.ts";
 import { MapBinding } from "./maps/plan.ts";
-import { isDeepStrictEqual } from "node:util";
 
 const args = parseArgs({
   options: {

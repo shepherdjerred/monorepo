@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { parseStreamEastEvents } from "@shepherdjerred/streambot/sports/parse-events.ts";
-import { isSportsArtworkUrl } from "@shepherdjerred/streambot/sports/artwork.ts";
 import {
+  isSportsArtworkUrl,
   isSportsThumbnailUrl,
   SportsArtworkSchema,
 } from "@shepherdjerred/streambot/sports/artwork.ts";
