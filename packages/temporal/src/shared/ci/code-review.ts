@@ -57,10 +57,10 @@ export const DEFAULT_CODE_REVIEW_SETTINGS: CodeReviewSettings = {
   weights: {
     coderabbit: 3,
     codex: 1,
-    cubic: 0,
-    codeant: 0,
-    qodo: 0,
-    greptile: 0,
+    cubic: 1,
+    codeant: 1,
+    qodo: 1,
+    greptile: 1,
   },
   quotaCooldownSeconds: 3600,
   timeoutCooldownSeconds: 900,
@@ -69,7 +69,7 @@ export const DEFAULT_CODE_REVIEW_SETTINGS: CodeReviewSettings = {
 };
 
 export const DEFAULT_CODE_REVIEW_SETTINGS_JSON =
-  '{"weights":{"coderabbit":3,"codex":1,"cubic":0,"codeant":0,"qodo":0,"greptile":0},"quotaCooldownSeconds":3600,"timeoutCooldownSeconds":900,"requestRetrySeconds":720,"providerTimeoutSeconds":1500}';
+  '{"weights":{"coderabbit":3,"codex":1,"cubic":1,"codeant":1,"qodo":1,"greptile":1},"quotaCooldownSeconds":3600,"timeoutCooldownSeconds":900,"requestRetrySeconds":720,"providerTimeoutSeconds":1500}';
 
 export const PullRequestAuthorSchema = z.strictObject({
   login: z.string().min(1),

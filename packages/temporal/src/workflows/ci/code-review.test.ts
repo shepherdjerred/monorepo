@@ -251,7 +251,7 @@ describe("PR code-review assignment and quota failover", () => {
     });
   }, 60_000);
 
-  test("quota failover + advisory pass: coderabbit usage-limited fails over to codex; when codex is also usage-limited, ring exhaustion passes advisories", async () => {
+  test("quota failover + advisory pass: usage limits walk the weighted ring, then exhaustion passes advisories", async () => {
     const environment = getEnvironment();
     const statuses: PostCodeReviewCommitStatusInput[] = [];
     const triedProviders: ProviderId[] = [];
@@ -273,8 +273,19 @@ describe("PR code-review assignment and quota failover", () => {
         try {
           await executePrReview(workflowClient, 102);
 
-          expect(triedProviders).toEqual(["coderabbit", "codex"]);
+          expect(triedProviders).toEqual([
+            "coderabbit",
+            "codex",
+            "greptile",
+            "qodo",
+            "cubic",
+            "codeant",
+          ]);
           expect(statuses.map((s) => s.state)).toEqual([
+            "pending",
+            "pending",
+            "pending",
+            "pending",
             "pending",
             "pending",
             "success",
@@ -292,7 +303,7 @@ describe("PR code-review assignment and quota failover", () => {
     });
   }, 60_000);
 
-  test("cooldown persistence: subsequent PR skips cooled-down coderabbit immediately and assigns codex", async () => {
+  test("cooldown persistence: cooled-down CodeRabbit is skipped until its quota window passes", async () => {
     const environment = getEnvironment();
     const observedByPr = new Map<number, ProviderId[]>();
 
@@ -314,19 +325,23 @@ describe("PR code-review assignment and quota failover", () => {
           await executePrReview(workflowClient, 202);
 
           expect(observedByPr.get(201)).toEqual(["coderabbit", "codex"]);
-          expect(observedByPr.get(202)).toEqual(["codex"]);
+          expect(observedByPr.get(202)).toEqual(["greptile"]);
 
           await environment.sleep("61m");
           await executePrReview(workflowClient, 203);
           await executePrReview(workflowClient, 204);
-          expect(observedByPr.get(203)).toEqual(["codex"]);
-          expect(observedByPr.get(204)).toEqual(["coderabbit", "codex"]);
+          await executePrReview(workflowClient, 205);
+          await executePrReview(workflowClient, 206);
+          expect(observedByPr.get(203)).toEqual(["qodo"]);
+          expect(observedByPr.get(204)).toEqual(["cubic"]);
+          expect(observedByPr.get(205)).toEqual(["codeant"]);
+          expect(observedByPr.get(206)).toEqual(["coderabbit", "codex"]);
         } finally {
           await terminateCoordinatorIfRunning(environment);
         }
       },
     });
-  }, 60_000);
+  }, 90_000);
 });
 
 describe("PR code-review blocking thread watch and prior-round gates", () => {
