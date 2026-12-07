@@ -37,9 +37,13 @@ public final class StatsService implements AutoCloseable {
   private final Logger logger;
   private final SessionLedger ledger;
 
+  private static final int MAX_PENDING_PLAYER_SNAPSHOTS = 2_000;
+
   private final Map<UUID, StatsWire.PlayerGameplaySnapshot> pendingPlayerSnapshots =
       new ConcurrentHashMap<>();
   private final AtomicReference<StatsWire.@Nullable ServerSnapshot> pendingServerSnapshot =
+      new AtomicReference<>();
+  private final AtomicReference<StatsWire.@Nullable DomainSnapshots> pendingDomainSnapshots =
       new AtomicReference<>();
   private final Object flushLock = new Object();
   private CompletableFuture<Void> inFlight = CompletableFuture.completedFuture(null);
@@ -70,6 +74,18 @@ public final class StatsService implements AutoCloseable {
 
   public StatsConfig config() {
     return config;
+  }
+
+  public UUID nextId() {
+    return ids.get();
+  }
+
+  public Instant currentTime() {
+    return now();
+  }
+
+  public int pendingPlayerSnapshotCount() {
+    return pendingPlayerSnapshots.size();
   }
 
   public CompletableFuture<Integer> recoverInterrupted() {
@@ -144,7 +160,8 @@ public final class StatsService implements AutoCloseable {
             combat.victim() == null ? null : combat.victim().name(),
             combat.mobType(),
             combat.weapon(),
-            combat.world().wire());
+            combat.world().wire(),
+            combat.mobLevel());
     var deltas = combatDeltas(combat, at.toEpochMilli());
     observe(
         store.save(
@@ -186,6 +203,48 @@ public final class StatsService implements AutoCloseable {
         "save connection bounce");
   }
 
+  public void recordEvent(UUID eventId, Instant occurredAt, StatsWire.IngestEvent wireEvent) {
+    if (stopped) {
+      return;
+    }
+    observe(
+        store.save(
+            new StatsWrite(
+                List.of(),
+                null,
+                null,
+                List.of(new StatsWrite.OutboxDraft.Ready(eventId, occurredAt, wireEvent)))),
+        "save " + wireEvent.type());
+  }
+
+  public void recordSpellCast(UUID playerUuid, String spellId) {
+    if (stopped) {
+      return;
+    }
+    observe(store.recordSpellCast(playerUuid, spellId), "record spell cast");
+  }
+
+  public void recordHighestMobLevel(UUID playerUuid, int mobLevel) {
+    if (stopped || mobLevel <= 0) {
+      return;
+    }
+    observe(store.recordHighestMobLevel(playerUuid, mobLevel), "record highest mob level");
+  }
+
+  public void recordHighestStormTier(UUID playerUuid, int tier) {
+    if (stopped || tier <= 0) {
+      return;
+    }
+    observe(store.recordHighestStormTier(playerUuid, tier), "record highest storm tier");
+  }
+
+  public void recordArenaRun(UUID playerUuid, boolean victory) {
+    if (stopped) {
+      return;
+    }
+    observe(store.recordArenaRun(playerUuid, victory), "record arena run");
+  }
+
   public void bufferSnapshots(
       StatsWire.ServerSnapshot serverSnapshot,
       List<StatsWire.PlayerGameplaySnapshot> playerSnapshots) {
@@ -205,6 +264,13 @@ public final class StatsService implements AutoCloseable {
     putPlayerSnapshot(snapshot);
   }
 
+  public void bufferDomainSnapshots(StatsWire.DomainSnapshots snapshots) {
+    if (stopped || transport == null) {
+      return;
+    }
+    putDomainSnapshots(snapshots);
+  }
+
   private void putServerSnapshot(StatsWire.ServerSnapshot incoming) {
     while (true) {
       var existing = pendingServerSnapshot.get();
@@ -213,6 +279,19 @@ public final class StatsService implements AutoCloseable {
         return;
       }
       if (pendingServerSnapshot.compareAndSet(existing, incoming)) {
+        return;
+      }
+    }
+  }
+
+  private void putDomainSnapshots(StatsWire.DomainSnapshots incoming) {
+    while (true) {
+      var existing = pendingDomainSnapshots.get();
+      if (existing != null
+          && Instant.parse(incoming.capturedAt()).isBefore(Instant.parse(existing.capturedAt()))) {
+        return;
+      }
+      if (pendingDomainSnapshots.compareAndSet(existing, incoming)) {
         return;
       }
     }
@@ -227,7 +306,7 @@ public final class StatsService implements AutoCloseable {
             Instant.parse(incoming.capturedAt()).isBefore(Instant.parse(existing.capturedAt()))
                 ? existing
                 : incoming);
-    if (pendingPlayerSnapshots.size() > 500) {
+    if (pendingPlayerSnapshots.size() > MAX_PENDING_PLAYER_SNAPSHOTS) {
       var first = pendingPlayerSnapshots.keySet().iterator();
       if (first.hasNext()) {
         pendingPlayerSnapshots.remove(first.next());
@@ -275,8 +354,9 @@ public final class StatsService implements AutoCloseable {
       return CompletableFuture.completedFuture(null);
     }
     var serverSnap = pendingServerSnapshot.getAndSet(null);
+    var domainSnaps = pendingDomainSnapshots.getAndSet(null);
     var playerSnaps = takePlayerSnapshots();
-    if (pending.isEmpty() && playerSnaps.isEmpty() && serverSnap == null) {
+    if (pending.isEmpty() && playerSnaps.isEmpty() && serverSnap == null && domainSnaps == null) {
       return CompletableFuture.completedFuture(null);
     }
     var parsedEvents =
@@ -289,23 +369,21 @@ public final class StatsService implements AutoCloseable {
             now().toString(),
             parsedEvents,
             playerSnaps,
-            serverSnap);
+            serverSnap,
+            domainSnaps);
+    var snapshots = new BatchSnapshots(serverSnap, domainSnaps, playerSnaps);
     return activeTransport
         .send(batch)
-        .handle(
-            (done, failure) -> handleBatchOutcome(failure, pending.size(), serverSnap, playerSnaps))
+        .handle((done, failure) -> handleBatchOutcome(failure, pending.size(), snapshots))
         .thenCompose(sent -> afterBatchSent(activeTransport, pending, sent));
   }
 
   private boolean handleBatchOutcome(
-      @Nullable Throwable failure,
-      int eventCount,
-      StatsWire.@Nullable ServerSnapshot serverSnap,
-      List<StatsWire.PlayerGameplaySnapshot> playerSnaps) {
+      @Nullable Throwable failure, int eventCount, BatchSnapshots snapshots) {
     if (failure == null) {
       return true;
     }
-    restoreSnapshots(serverSnap, playerSnaps);
+    restoreSnapshots(snapshots);
     if (!stopped) {
       logger.warn(
           "Could not export stats batch ({} events); queued events will retry: {}",
@@ -326,7 +404,9 @@ public final class StatsService implements AutoCloseable {
             ? CompletableFuture.<Void>completedFuture(null)
             : store.acknowledgeEvents(ackIds);
     boolean hasMore =
-        pending.size() == StatsWire.MAX_EVENTS_PER_BATCH || !pendingPlayerSnapshots.isEmpty();
+        pending.size() == StatsWire.MAX_EVENTS_PER_BATCH
+            || !pendingPlayerSnapshots.isEmpty()
+            || pendingDomainSnapshots.get() != null;
     return hasMore ? ackFuture.thenCompose(ignored -> drain(activeTransport)) : ackFuture;
   }
 
@@ -342,16 +422,22 @@ public final class StatsService implements AutoCloseable {
     return List.copyOf(taken);
   }
 
-  private void restoreSnapshots(
-      StatsWire.@Nullable ServerSnapshot serverSnap,
-      List<StatsWire.PlayerGameplaySnapshot> playerSnaps) {
-    if (serverSnap != null) {
-      putServerSnapshot(serverSnap);
+  private void restoreSnapshots(BatchSnapshots snapshots) {
+    if (snapshots.server() != null) {
+      putServerSnapshot(snapshots.server());
     }
-    for (var snap : playerSnaps) {
+    if (snapshots.domain() != null) {
+      putDomainSnapshots(snapshots.domain());
+    }
+    for (var snap : snapshots.players()) {
       putPlayerSnapshot(snap);
     }
   }
+
+  private record BatchSnapshots(
+      StatsWire.@Nullable ServerSnapshot server,
+      StatsWire.@Nullable DomainSnapshots domain,
+      List<StatsWire.PlayerGameplaySnapshot> players) {}
 
   private void persistTransition(SessionLedger.LedgerTransition transition) {
     var delta =

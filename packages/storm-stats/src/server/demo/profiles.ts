@@ -10,14 +10,23 @@ import {
   WorldBucketSchema,
   type ActivityGroup,
   type GameMode,
-  type IngestEvent,
   type Platform,
-  type PlayerGameplaySnapshot,
   type PlayerHomeKind,
-  type TownSummarySnapshot,
   type WorldBucket,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { DAY_MS, HOUR_MS } from "./time.ts";
+import type {
+  IngestEvent,
+  PlayerGameplaySnapshot,
+} from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import {
+  buildDemoPlayerArenaDetail,
+  buildDemoPlayerProgression,
+  buildDemoPlayerRwfDetail,
+  buildDemoPlayerVanillaStats,
+  buildDemoPlayerWorldExtras,
+} from "./domains-players.ts";
+import { DEMO_TOWNS_V3 } from "./domains-catalog.ts";
+import { DAY_MS, HOUR_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 
 export type DemoPlayerSeed = {
   readonly index: number;
@@ -42,14 +51,6 @@ export type DemoPlayerSeed = {
   readonly firstSeenDaysAgo: number;
   readonly onlineNow: boolean;
 };
-
-export const DEMO_TOWNS: readonly TownSummarySnapshot[] = [
-  { name: "Altaria", members: 7, claims: 64, kind: "player" },
-  { name: "Karthil", members: 5, claims: 52, kind: "player" },
-  { name: "Frost Falls", members: 4, claims: 41, kind: "player" },
-  { name: "Starvationville", members: 4, claims: 28, kind: "player" },
-  { name: "Leronfell", members: 3, claims: 19, kind: "player" },
-];
 
 const COMPACT_SPECS = [
   "1, Jerred, Stormwarden, regular, java, 26.3, fabric, admin, Altaria, town, owner, 0, US, United States, ts-mc.net, 24, frontier, survival, Netherite Sword, 89, 1",
@@ -189,7 +190,7 @@ function resolveHomeClaims(player: DemoPlayerSeed): number {
   }
   return player.townKind === "camp"
     ? player.campClaims
-    : (DEMO_TOWNS.find((t) => t.name === player.townName)?.claims ?? 16);
+    : (DEMO_TOWNS_V3.find((t) => t.name === player.townName)?.claims ?? 16);
 }
 
 export function buildDemoGameplaySnapshot(
@@ -231,9 +232,33 @@ export function buildDemoGameplaySnapshot(
       : Math.min(72, Math.max(1, Math.round((4 + rand() * 14) * mult)));
   const arenaBestWaves: Record<string, number> =
     colosseumWave > 0 ? { colosseum: colosseumWave } : {};
+  const tracks = buildDemoTracks(player, rand);
+  const primaryTrack =
+    player.index === 28
+      ? null
+      : (STORM_TRACKS[player.index % STORM_TRACKS.length] ?? null);
+  const highestTrackLevel = Object.values(tracks).reduce(
+    (max, v) => Math.max(max, v),
+    0,
+  );
+  const rwfKills = rwfMatches * Math.round(2 + rand() * 5);
+  const rwfDeaths = rwfMatches * Math.round(1 + rand() * 4);
+  const playerRef = {
+    index: player.index,
+    uuid: playerUuidFor(player.index),
+    name: player.name,
+    mult,
+    primaryTrack,
+    highestTrackLevel,
+    skills,
+    rwfMatches,
+    rwfWins,
+    rwfKills,
+    rwfDeaths,
+  };
 
   return {
-    playerUuid: playerUuidFor(player.index),
+    playerUuid: playerRef.uuid,
     playerName: player.name,
     capturedAt,
     nickname: player.nickname,
@@ -248,14 +273,19 @@ export function buildDemoGameplaySnapshot(
     topSkill,
     topSkillLevel,
     skills,
-    tracks: buildDemoTracks(player, rand),
+    tracks,
     questsCompleted: Math.round((5 + rand() * 38) * mult),
     arenaBestWaves,
     rwfMatches,
     rwfWins,
     rwfLosses: Math.max(0, rwfMatches - rwfWins),
-    rwfKills: rwfMatches * Math.round(2 + rand() * 5),
-    rwfDeaths: rwfMatches * Math.round(1 + rand() * 4),
+    rwfKills,
+    rwfDeaths,
+    progression: buildDemoPlayerProgression(playerRef, rand),
+    rwfDetail: buildDemoPlayerRwfDetail(playerRef, rand),
+    arenaDetail: buildDemoPlayerArenaDetail(playerRef, rand),
+    vanillaStats: buildDemoPlayerVanillaStats(playerRef, rand),
+    worldExtras: buildDemoPlayerWorldExtras(playerRef, rand),
   };
 }
 

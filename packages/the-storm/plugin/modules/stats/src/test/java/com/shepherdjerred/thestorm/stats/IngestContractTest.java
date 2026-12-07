@@ -3,11 +3,16 @@ package com.shepherdjerred.thestorm.stats;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
+import com.shepherdjerred.thestorm.stats.domain.AdvancementNamespace;
+import com.shepherdjerred.thestorm.stats.domain.AdvancementTab;
+import com.shepherdjerred.thestorm.stats.domain.ArenaRunMode;
 import com.shepherdjerred.thestorm.stats.domain.BounceCategory;
 import com.shepherdjerred.thestorm.stats.domain.CombatKind;
 import com.shepherdjerred.thestorm.stats.domain.EndReason;
 import com.shepherdjerred.thestorm.stats.domain.GameModeBucket;
 import com.shepherdjerred.thestorm.stats.domain.Platform;
+import com.shepherdjerred.thestorm.stats.domain.ShardOutcome;
+import com.shepherdjerred.thestorm.stats.domain.TownKind;
 import com.shepherdjerred.thestorm.stats.domain.WorldBucket;
 import java.io.IOException;
 import java.lang.reflect.RecordComponent;
@@ -50,15 +55,61 @@ final class IngestContractTest {
         .containsExactlyElementsOf(stringArray(contract.required("endReasons")));
     assertThat(Arrays.stream(BounceCategory.values()).map(BounceCategory::wire).toList())
         .containsExactlyElementsOf(stringArray(contract.required("bounceCategories")));
+    assertThat(Arrays.stream(TownKind.values()).map(TownKind::wire).toList())
+        .containsExactlyElementsOf(stringArray(contract.required("townKinds")));
+    assertThat(Arrays.stream(ShardOutcome.values()).map(ShardOutcome::wire).toList())
+        .containsExactlyElementsOf(stringArray(contract.required("shardOutcomes")));
+    assertThat(Arrays.stream(ArenaRunMode.values()).map(ArenaRunMode::wire).toList())
+        .containsExactlyElementsOf(stringArray(contract.required("arenaRunModes")));
+    assertThat(
+            Arrays.stream(AdvancementNamespace.values()).map(AdvancementNamespace::wire).toList())
+        .containsExactlyElementsOf(stringArray(contract.required("advancementNamespaces")));
+    assertThat(Arrays.stream(AdvancementTab.values()).map(AdvancementTab::wire).toList())
+        .containsExactlyElementsOf(stringArray(contract.required("advancementTabs")));
 
     assertRecordMatches(contract.required("batchFields"), StatsWire.IngestBatch.class);
     assertRecordMatches(
         contract.required("playerSnapshotFields"), StatsWire.PlayerGameplaySnapshot.class);
+    assertRecordMatches(
+        contract.required("playerProgressionFields"), StatsWire.PlayerProgressionSnapshot.class);
+    assertRecordMatches(
+        contract.required("playerRwfDetailFields"), StatsWire.PlayerRwfDetailSnapshot.class);
+    assertRecordMatches(contract.required("playerRwfKitFields"), StatsWire.PlayerRwfKit.class);
+    assertRecordMatches(contract.required("playerBotBondFields"), StatsWire.PlayerBotBond.class);
+    assertRecordMatches(
+        contract.required("playerArenaDetailFields"), StatsWire.PlayerArenaDetailSnapshot.class);
+    assertRecordMatches(
+        contract.required("survivalArenaProgressFields"), StatsWire.SurvivalArenaProgress.class);
+    assertRecordMatches(
+        contract.required("playerVanillaStatsFields"), StatsWire.PlayerVanillaStatsSnapshot.class);
+    assertRecordMatches(
+        contract.required("playerWorldExtrasFields"), StatsWire.PlayerWorldExtrasSnapshot.class);
     assertRecordMatches(contract.required("serverSnapshotFields"), StatsWire.ServerSnapshot.class);
     assertRecordMatches(
         contract.required("onlinePlayerFields"), StatsWire.OnlinePlayerSummary.class);
     assertRecordMatches(
         contract.required("townSummaryFields"), StatsWire.TownSummarySnapshot.class);
+    assertRecordMatches(
+        contract.required("serverHealthFields"), StatsWire.ServerHealthSnapshot.class);
+    assertRecordMatches(
+        contract.required("worldHealthFields"), StatsWire.WorldHealthSnapshot.class);
+    assertRecordMatches(
+        contract.required("economySummaryFields"), StatsWire.EconomySummarySnapshot.class);
+    assertRecordMatches(
+        contract.required("economyFlowFields"), StatsWire.EconomyFlowSnapshot.class);
+    assertRecordMatches(
+        contract.required("domainSnapshotsFields"), StatsWire.DomainSnapshots.class);
+    assertRecordMatches(contract.required("shopMarketFields"), StatsWire.ShopMarketSnapshot.class);
+    assertRecordMatches(contract.required("shopMarketItemFields"), StatsWire.ShopMarketItem.class);
+    assertRecordMatches(contract.required("shopMerchantFields"), StatsWire.ShopMerchant.class);
+    assertRecordMatches(
+        contract.required("creativePlotFields"), StatsWire.CreativePlotSnapshot.class);
+    assertRecordMatches(
+        contract.required("stargateNetworkFields"), StatsWire.StargateNetworkSnapshot.class);
+    assertRecordMatches(contract.required("rwfBotFields"), StatsWire.RwfBotSnapshot.class);
+    assertRecordMatches(contract.required("rwfMapFields"), StatsWire.RwfMapSnapshot.class);
+    assertRecordMatches(contract.required("rwfMatchPlayerFields"), StatsWire.RwfMatchPlayer.class);
+    assertRecordMatches(contract.required("arenaRunPlayerFields"), StatsWire.ArenaRunPlayer.class);
 
     var eventFields = contract.required("eventFields");
     assertRecordMatches(
@@ -69,6 +120,13 @@ final class IngestContractTest {
     assertRecordMatches(eventFields.required("combat_event"), StatsWire.CombatWireEvent.class);
     assertRecordMatches(
         eventFields.required("connection_bounce"), StatsWire.ConnectionBounceEvent.class);
+    assertRecordMatches(
+        eventFields.required("rwf_match_completed"), StatsWire.RwfMatchCompletedEvent.class);
+    assertRecordMatches(
+        eventFields.required("arena_run_completed"), StatsWire.ArenaRunCompletedEvent.class);
+    assertRecordMatches(eventFields.required("shard_upgrade"), StatsWire.ShardUpgradeEvent.class);
+    assertRecordMatches(
+        eventFields.required("advancement_unlocked"), StatsWire.AdvancementUnlockedEvent.class);
   }
 
   @Test
@@ -122,13 +180,71 @@ final class IngestContractTest {
             "Bob",
             null,
             "DIAMOND_SWORD",
-            "world");
+            "world",
+            null);
     var bounce =
         new StatsWire.ConnectionBounceEvent(
             "connection_bounce", id, ts, id, "Alice", "maintenance", "Server restarting", null);
+    var rwfPlayer =
+        new StatsWire.RwfMatchPlayer(
+            id, "Alice", "red", "trooper", "WIN", 5, 2, 1, 120, 80, 1, 0, 1, 1, 2, 15, 8, 2,
+            180_000L, 50L);
+    var rwfMatch =
+        new StatsWire.RwfMatchCompletedEvent(
+            "rwf_match_completed",
+            id,
+            ts,
+            id,
+            "dust",
+            ts,
+            ts,
+            240_000L,
+            "red",
+            "BOMB_EXPLODED",
+            2,
+            4,
+            List.of(rwfPlayer));
+    var arenaPlayer = new StatsWire.ArenaRunPlayer(id, "Alice", "knight", 25, 0, 100L, 1, 500L);
+    var arenaRun =
+        new StatsWire.ArenaRunCompletedEvent(
+            "arena_run_completed",
+            id,
+            ts,
+            id,
+            "colosseum",
+            "classic",
+            ts,
+            ts,
+            20,
+            true,
+            null,
+            List.of(arenaPlayer));
+    var shardUpgrade =
+        new StatsWire.ShardUpgradeEvent(
+            "shard_upgrade", id, ts, id, "Alice", "NETHERITE_SWORD", 2, 3, "upgraded", 4, "world");
+    var advancement =
+        new StatsWire.AdvancementUnlockedEvent(
+            "advancement_unlocked",
+            id,
+            ts,
+            id,
+            "Alice",
+            "thestorm:a_survival/home",
+            "thestorm",
+            "a_survival",
+            "Spawn set");
 
     var eventTypes =
-        List.of(started.type(), interval.type(), ended.type(), combat.type(), bounce.type());
+        List.of(
+            started.type(),
+            interval.type(),
+            ended.type(),
+            combat.type(),
+            bounce.type(),
+            rwfMatch.type(),
+            arenaRun.type(),
+            shardUpgrade.type(),
+            advancement.type());
     assertThat(eventTypes).containsExactlyElementsOf(stringArray(contract.required("eventTypes")));
 
     var eventFields = contract.required("eventFields");
@@ -137,7 +253,61 @@ final class IngestContractTest {
     assertJsonKeysMatch(eventFields.required("session_ended"), ended);
     assertJsonKeysMatch(eventFields.required("combat_event"), combat);
     assertJsonKeysMatch(eventFields.required("connection_bounce"), bounce);
+    assertJsonKeysMatch(eventFields.required("rwf_match_completed"), rwfMatch);
+    assertJsonKeysMatch(eventFields.required("arena_run_completed"), arenaRun);
+    assertJsonKeysMatch(eventFields.required("shard_upgrade"), shardUpgrade);
+    assertJsonKeysMatch(eventFields.required("advancement_unlocked"), advancement);
+    assertJsonKeysMatch(contract.required("rwfMatchPlayerFields"), rwfPlayer);
+    assertJsonKeysMatch(contract.required("arenaRunPlayerFields"), arenaPlayer);
 
+    var progression =
+        new StatsWire.PlayerProgressionSnapshot(
+            Map.of("mining", 1200L),
+            "governor",
+            3,
+            true,
+            false,
+            250L,
+            List.of("relics"),
+            Map.of("keepers", 40L),
+            5,
+            2,
+            14,
+            3,
+            2,
+            Map.of("blink", 14),
+            12,
+            28,
+            Map.of("a_survival", 6, "vanilla", 28),
+            45);
+    var rwfKit = new StatsWire.PlayerRwfKit("trooper", 4, 2, 2, 8, 3, 5, 4, 900_000L);
+    var botBond = new StatsWire.PlayerBotBond("vex", "Vex", 2, 140, 6, 4, 2, 1, 2);
+    var rwfDetail =
+        new StatsWire.PlayerRwfDetailSnapshot(
+            3,
+            1,
+            2,
+            3,
+            4,
+            900_000L,
+            5,
+            2,
+            1,
+            1,
+            400L,
+            50,
+            25,
+            4,
+            List.of(rwfKit),
+            List.of(botBond));
+    var survivalProgress = new StatsWire.SurvivalArenaProgress("survival", 3, 1200L, 12);
+    var arenaDetail =
+        new StatsWire.PlayerArenaDetailSnapshot(5, 2, 3, null, List.of(survivalProgress));
+    var vanillaStats =
+        new StatsWire.PlayerVanillaStatsSnapshot(
+            1000L, 120L, 500L, 200L, 50_000L, 25_000L, 10_000L, 30_000L, 5_000L, 2000L, 1500L, 300L,
+            12_000L, 150L, 2L, 1L, 12L, 8L, 20L, 40L, 72_000L);
+    var worldExtras = new StatsWire.PlayerWorldExtrasSnapshot(3, 4, 3, 1, 1, 2, 1, 2);
     var playerSnapshot =
         new StatsWire.PlayerGameplaySnapshot(
             id,
@@ -162,17 +332,87 @@ final class IngestContractTest {
             2,
             2,
             8,
-            5);
+            5,
+            progression,
+            rwfDetail,
+            arenaDetail,
+            vanillaStats,
+            worldExtras);
     assertJsonKeysMatch(contract.required("playerSnapshotFields"), playerSnapshot);
+    assertJsonKeysMatch(contract.required("playerProgressionFields"), progression);
+    assertJsonKeysMatch(contract.required("playerRwfDetailFields"), rwfDetail);
+    assertJsonKeysMatch(contract.required("playerRwfKitFields"), rwfKit);
+    assertJsonKeysMatch(contract.required("playerBotBondFields"), botBond);
+    assertJsonKeysMatch(contract.required("playerArenaDetailFields"), arenaDetail);
+    assertJsonKeysMatch(contract.required("survivalArenaProgressFields"), survivalProgress);
+    assertJsonKeysMatch(contract.required("playerVanillaStatsFields"), vanillaStats);
+    assertJsonKeysMatch(contract.required("playerWorldExtrasFields"), worldExtras);
 
     var onlinePlayer =
         new StatsWire.OnlinePlayerSummary(id, "Alice", "survival", "world", false, 32, ts);
-    var townSummary = new StatsWire.TownSummarySnapshot("Spawn", 4, 16, "player");
+    var townSummary =
+        new StatsWire.TownSummarySnapshot(
+            "Spawn", 4, 16, "town", 2, 5000L, ts, "Alice", "world", 100, -50, 1, 2);
+    var worldHealth = new StatsWire.WorldHealthSnapshot("world", 3, 250, 420, 6000L, false, false);
+    var serverHealth =
+        new StatsWire.ServerHealthSnapshot(
+            20.0,
+            20.0,
+            19.9,
+            12.5,
+            22.0,
+            35.0,
+            1024,
+            4096,
+            4,
+            1,
+            1,
+            false,
+            false,
+            3,
+            List.of(worldHealth));
+    var economyFlow =
+        new StatsWire.EconomyFlowSnapshot("2026-11-22", "quest_reward", 500L, 0L, 500L);
+    var economySummary =
+        new StatsWire.EconomySummarySnapshot(10_000L, 5_000L, 2_000L, 12, List.of(economyFlow));
     var serverSnapshot =
-        new StatsWire.ServerSnapshot(ts, List.of(onlinePlayer), 100, 1, List.of(townSummary));
+        new StatsWire.ServerSnapshot(
+            ts, List.of(onlinePlayer), 100, 1, List.of(townSummary), serverHealth, economySummary);
     assertJsonKeysMatch(contract.required("onlinePlayerFields"), onlinePlayer);
     assertJsonKeysMatch(contract.required("townSummaryFields"), townSummary);
+    assertJsonKeysMatch(contract.required("worldHealthFields"), worldHealth);
+    assertJsonKeysMatch(contract.required("serverHealthFields"), serverHealth);
+    assertJsonKeysMatch(contract.required("economyFlowFields"), economyFlow);
+    assertJsonKeysMatch(contract.required("economySummaryFields"), economySummary);
     assertJsonKeysMatch(contract.required("serverSnapshotFields"), serverSnapshot);
+
+    var marketItem = new StatsWire.ShopMarketItem("DIAMOND", 10, 64L, 6400L, 100L, 8, 2);
+    var merchant = new StatsWire.ShopMerchant(id, "Alice", 3, 15, 9500L);
+    var shopMarket =
+        new StatsWire.ShopMarketSnapshot(
+            30, 12, 40, 25_000L, List.of(marketItem), List.of(merchant));
+    var creativePlot =
+        new StatsWire.CreativePlotSnapshot(
+            1, -2, id, "Alice", "Citadel", "Castle build", "PLAINS", 128, -256, 4.8, 5, 2);
+    var stargate = new StatsWire.StargateNetworkSnapshot("Central", "town", "Alice", "Spawn", 3);
+    var rwfBot = new StatsWire.RwfBotSnapshot("vex", "Vex", 20, 11, 45, 38, 6, 4, 26.5, 4.2);
+    var rwfMap = new StatsWire.RwfMapSnapshot("dust", 15, 8, 6, 1, 210_000L, 140, 18, 9);
+    var domainSnapshots =
+        new StatsWire.DomainSnapshots(
+            ts,
+            shopMarket,
+            List.of(creativePlot),
+            List.of(stargate),
+            List.of(rwfBot),
+            List.of(rwfMap));
+    assertJsonKeysMatch(contract.required("shopMarketItemFields"), marketItem);
+    assertJsonKeysMatch(contract.required("shopMerchantFields"), merchant);
+    assertJsonKeysMatch(contract.required("shopMarketFields"), shopMarket);
+    assertJsonKeysMatch(contract.required("creativePlotFields"), creativePlot);
+    assertJsonKeysMatch(contract.required("stargateNetworkFields"), stargate);
+    assertJsonKeysMatch(contract.required("rwfBotFields"), rwfBot);
+    assertJsonKeysMatch(contract.required("rwfMapFields"), rwfMap);
+    assertJsonKeysMatch(contract.required("domainSnapshotsFields"), domainSnapshots);
 
     var batch =
         new StatsWire.IngestBatch(
@@ -180,9 +420,19 @@ final class IngestContractTest {
             id,
             "The Storm",
             ts,
-            List.of(started, interval, ended, combat, bounce),
+            List.of(
+                started,
+                interval,
+                ended,
+                combat,
+                bounce,
+                rwfMatch,
+                arenaRun,
+                shardUpgrade,
+                advancement),
             List.of(playerSnapshot),
-            serverSnapshot);
+            serverSnapshot,
+            domainSnapshots);
     assertJsonKeysMatch(contract.required("batchFields"), batch);
   }
 

@@ -5,22 +5,107 @@ import type {
   PunchcardCell,
   RetentionCohortRow,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { MONITOR_BOT_UUIDS_SQL_LIST, filterHumanEntries } from "./hygiene.ts";
+import {
+  MONITOR_BOT_UUIDS_SQL_LIST,
+  filterHumanEntries,
+} from "@shepherdjerred/storm-stats/server/hygiene.ts";
+import type { PlayerCalendarDay } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import {
   loadAllPlayerActivityScores,
   summarizePlayerbaseGroups,
-} from "./player-activity.ts";
-import { buildDailyActivitySeries } from "./queries-overview.ts";
+} from "@shepherdjerred/storm-stats/server/player-activity.ts";
+import { buildDailyActivitySeries } from "./overview.ts";
 import {
   MINUTE_MS,
   PACIFIC_TIME_ZONE,
   addCalendarDays,
+  buildCalendarDaySeries,
   mondayOfCalendarDay,
   msToHours,
   msToMinutes,
   safePercent,
   toPacificDay,
-} from "./time.ts";
+} from "@shepherdjerred/storm-stats/server/time.ts";
+
+export function buildPlayerCalendar365d(
+  db: Database,
+  playerUuid: string,
+  todayPacific: string,
+): PlayerCalendarDay[] {
+  const days = buildCalendarDaySeries(todayPacific, 365);
+  const startDay = days[0] ?? todayPacific;
+  const byDay = new Map<
+    string,
+    { connectedMs: number; activeMs: number; sessions: Set<string> }
+  >();
+
+  const intervals = db
+    .query<
+      {
+        pacific_day: string;
+        session_id: string;
+        connected_ms: number;
+        active_ms: number;
+      },
+      [string, string, string]
+    >(
+      `SELECT pacific_day, session_id, connected_ms, active_ms
+       FROM session_intervals
+       WHERE player_uuid = ? AND pacific_day >= ? AND pacific_day <= ?`,
+    )
+    .all(playerUuid, startDay, todayPacific);
+
+  for (const row of intervals) {
+    let entry = byDay.get(row.pacific_day);
+    if (entry === undefined) {
+      entry = { connectedMs: 0, activeMs: 0, sessions: new Set<string>() };
+      byDay.set(row.pacific_day, entry);
+    }
+    entry.connectedMs += row.connected_ms;
+    entry.activeMs += row.active_ms;
+    entry.sessions.add(row.session_id);
+  }
+
+  const remainders = db
+    .query<
+      { session_id: string; ref_at: string; rem_c: number; rem_a: number },
+      [string]
+    >(
+      `SELECT session_id,
+              COALESCE(ended_at, started_at) AS ref_at,
+              MAX(0, connected_ms - interval_connected_ms) AS rem_c,
+              MAX(0, active_ms - interval_active_ms) AS rem_a
+       FROM sessions
+       WHERE player_uuid = ?
+         AND (connected_ms > interval_connected_ms OR interval_connected_ms = 0)`,
+    )
+    .all(playerUuid);
+
+  for (const s of remainders) {
+    const day = toPacificDay(s.ref_at);
+    if (day < startDay || day > todayPacific) {
+      continue;
+    }
+    let entry = byDay.get(day);
+    if (entry === undefined) {
+      entry = { connectedMs: 0, activeMs: 0, sessions: new Set<string>() };
+      byDay.set(day, entry);
+    }
+    entry.connectedMs += s.rem_c;
+    entry.activeMs += s.rem_a;
+    entry.sessions.add(s.session_id);
+  }
+
+  return days.map((day) => {
+    const entry = byDay.get(day);
+    return {
+      day,
+      connectedHours: msToHours(entry?.connectedMs ?? 0),
+      activeHours: msToHours(entry?.activeMs ?? 0),
+      sessions: entry?.sessions.size ?? 0,
+    };
+  });
+}
 
 function buildPunchcard(db: Database): PunchcardCell[] {
   const rows = db

@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier.CombatActor;
+import com.shepherdjerred.thestorm.stats.domain.CombatClassifier.MobTarget;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier.SurvivalContext;
 import java.util.Optional;
 import org.bukkit.entity.AreaEffectCloud;
@@ -61,8 +62,9 @@ public final class StatsCombatListener implements Listener {
     if (damage instanceof EntityDamageByEntityEvent byEntity) {
       var mob = resolveNonHumanEntity(byEntity.getDamager());
       if (mob.isPresent() && !mob.orElseThrow().getUniqueId().equals(victim.getUniqueId())) {
-        CombatClassifier.pveDeath(
-                victimActor, mob.orElseThrow().getType().name(), damagerWeapon(byEntity), context)
+        var mobEntity = mob.orElseThrow();
+        var target = new MobTarget(mobEntity.getType().name(), stateReader.mobLevelOf(mobEntity));
+        CombatClassifier.pveDeath(victimActor, target, damagerWeapon(byEntity), context)
             .ifPresent(service::recordCombat);
         return;
       }
@@ -85,12 +87,18 @@ public final class StatsCombatListener implements Listener {
     if (!context.eligible()) {
       return;
     }
+    var mobLevel = stateReader.mobLevelOf(entity);
     CombatClassifier.pveKill(
             new CombatActor(killer.getUniqueId(), killer.getName()),
-            entity.getType().name(),
+            new MobTarget(entity.getType().name(), mobLevel),
             playerWeapon(killer, entity.getLastDamageCause()),
             context)
-        .ifPresent(service::recordCombat);
+        .ifPresent(combat -> {
+          service.recordCombat(combat);
+          if (mobLevel != null && mobLevel > 0) {
+            service.recordHighestMobLevel(killer.getUniqueId(), mobLevel);
+          }
+        });
   }
 
   private static boolean isHostileMob(Entity entity) {

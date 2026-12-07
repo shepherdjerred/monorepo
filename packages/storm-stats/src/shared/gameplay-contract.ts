@@ -2,15 +2,16 @@ import { z } from "zod";
 import {
   CombatKindSchema,
   IsoTimestampSchema,
+  MobLevelSchema,
   NonNegFloatSchema,
   NonNegIntSchema,
   PercentSchema,
   PlayerHomeKindSchema,
   PlayerUuidSchema,
-  TownSummarySnapshotSchema,
   UuidSchema,
   WorldBucketSchema,
 } from "./contract.ts";
+import { TownSummarySnapshotSchema } from "./ingest-domain-schemas.ts";
 
 export const WeaponStatSchema = z.strictObject({
   weapon: z.string(),
@@ -30,6 +31,7 @@ export const CombatFeedRowSchema = z.strictObject({
   mobType: z.string().nullable(),
   weapon: z.string(),
   world: WorldBucketSchema,
+  mobLevel: MobLevelSchema.nullable(),
 });
 export type CombatFeedRow = z.infer<typeof CombatFeedRowSchema>;
 
@@ -51,6 +53,33 @@ export const MobCombatRowSchema = z.strictObject({
 });
 export type MobCombatRow = z.infer<typeof MobCombatRowSchema>;
 
+export const HighestMobKillRowSchema = z.strictObject({
+  uuid: PlayerUuidSchema,
+  name: z.string(),
+  highestMobLevel: NonNegIntSchema,
+  mobKills: NonNegIntSchema,
+});
+export type HighestMobKillRow = z.infer<typeof HighestMobKillRowSchema>;
+
+export const BossSlayerRowSchema = z.strictObject({
+  uuid: PlayerUuidSchema,
+  name: z.string(),
+  enderDragon: NonNegIntSchema,
+  wither: NonNegIntSchema,
+  warden: NonNegIntSchema,
+  elderGuardian: NonNegIntSchema,
+  totalBosses: NonNegIntSchema,
+});
+export type BossSlayerRow = z.infer<typeof BossSlayerRowSchema>;
+
+export const SurvivalStreakRowSchema = z.strictObject({
+  uuid: PlayerUuidSchema,
+  name: z.string(),
+  timeSinceDeathTicks: NonNegIntSchema,
+  hoursSurvived: NonNegFloatSchema,
+});
+export type SurvivalStreakRow = z.infer<typeof SurvivalStreakRowSchema>;
+
 export const PvpOverviewResponseSchema = z.strictObject({
   generatedAt: IsoTimestampSchema,
   kpis: z.strictObject({
@@ -65,6 +94,9 @@ export const PvpOverviewResponseSchema = z.strictObject({
   topWeapons: z.array(WeaponStatSchema),
   mobBreakdown: z.array(MobCombatRowSchema),
   recentKills: z.array(CombatFeedRowSchema),
+  highestMobKills: z.array(HighestMobKillRowSchema),
+  bossSlayers: z.array(BossSlayerRowSchema),
+  survivalStreaks: z.array(SurvivalStreakRowSchema),
 });
 export type PvpOverviewResponse = z.infer<typeof PvpOverviewResponseSchema>;
 

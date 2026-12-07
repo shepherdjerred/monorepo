@@ -138,7 +138,8 @@ final class HttpStatsTransportTest {
                 "Server full",
                 "ts-mc.net"));
         service.bufferSnapshots(
-            new StatsWire.ServerSnapshot("2026-11-22T15:00:00Z", List.of(), 100, 0, List.of()),
+            new StatsWire.ServerSnapshot(
+                "2026-11-22T15:00:00Z", List.of(), 100, 0, List.of(), null, null),
             List.of());
 
         // Wait for async bounce write to settle in SQLite
@@ -163,7 +164,7 @@ final class HttpStatsTransportTest {
         assertThat(store.pendingEvents(10).get()).isEmpty();
 
         var delivered = receivedBodies.getLast();
-        assertThat(delivered.required("schemaVersion").asInt()).isEqualTo(2);
+        assertThat(delivered.required("schemaVersion").asInt()).isEqualTo(3);
         assertThat(delivered.required("serverName").asString()).isEqualTo("The Storm");
         assertThat(delivered.required("events").size()).isEqualTo(1);
         assertThat(delivered.required("serverSnapshot").isNull()).isFalse();

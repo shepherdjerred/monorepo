@@ -1,20 +1,21 @@
 import os from "node:os";
 import path from "node:path";
 import { Database } from "bun:sqlite";
-import type { Hono } from "hono";
 import { expect, test } from "vitest";
 import {
   INGEST_CONTRACT,
   IngestBatchAckSchema,
   OnlineActivityResponseSchema,
-  PlayerGameplaySnapshotSchema,
   PlayersDirectoryResponseSchema,
   STORM_SKILLS,
   ServerOverviewResponseSchema,
   ViewerInfoSchema,
   WORLD_BUCKETS,
-  type IngestBatch,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import {
+  PlayerGameplaySnapshotSchema,
+  type IngestBatch,
+} from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import {
   GameplayOverviewResponseSchema,
   PvpOverviewResponseSchema,
@@ -29,18 +30,13 @@ import {
 import { seedDemoData } from "@shepherdjerred/storm-stats/seed-demo.ts";
 import { createIngestApp, createPublicApp, createStaffApp } from "./app.ts";
 import { StormStatsStore } from "./store.ts";
+import { openSeededTestApps, requestJson } from "./test-harness.ts";
 
 const FIXED_NOW = new Date("2026-11-22T20:00:00Z");
 const TEST_TOKEN = "storm-stats-unit-test-bearer-token-0001";
 
-async function requestJson(app: Hono, pathName: string): Promise<unknown> {
-  const response = await app.request(pathName);
-  expect(response.status).toBe(200);
-  return response.json();
-}
-
 test("shared Zod contract aligns field-for-field with contracts/ingest-v1.json", () => {
-  expect(INGEST_CONTRACT.schemaVersion).toBe(2);
+  expect(INGEST_CONTRACT.schemaVersion).toBe(3);
   expect([...WORLD_BUCKETS]).toEqual(INGEST_CONTRACT.worlds);
   expect(Object.keys(PlayerGameplaySnapshotSchema.shape)).toEqual(
     INGEST_CONTRACT.playerSnapshotFields,
@@ -146,8 +142,10 @@ test("public v1 endpoints validate strictly against contract Zod schemas on seed
       await requestJson(publicApp, "/api/v1/gameplay"),
     );
     expect(gameplay.economyTop.length).toBeGreaterThan(0);
-    expect(gameplay.towns).toHaveLength(5);
-    expect(gameplay.towns.every((t) => t.kind === "player")).toBe(true);
+    expect(gameplay.towns).toHaveLength(7);
+    expect(gameplay.towns.some((t) => t.kind === "town")).toBe(true);
+    expect(gameplay.towns.some((t) => t.kind === "camp")).toBe(true);
+    expect(gameplay.towns.some((t) => t.kind === "heritage")).toBe(true);
     expect(gameplay.skillsTop.length).toBeGreaterThan(0);
     expect(gameplay.rwfTop.length).toBeGreaterThan(0);
     expect(gameplay.arenaTop.length).toBeGreaterThan(0);
@@ -159,21 +157,9 @@ test("public v1 endpoints validate strictly against contract Zod schemas on seed
 });
 
 test("staff endpoints & publicEnabled gate validate cleanly against contract schemas", async () => {
-  const store = StormStatsStore.open(":memory:");
+  const { store, publicApp, staffApp, setPublicEnabled } =
+    openSeededTestApps(FIXED_NOW);
   try {
-    seedDemoData(store, FIXED_NOW);
-    let publicEnabled = true;
-    const publicApp = createPublicApp({
-      store,
-      publicEnabled: async () => publicEnabled,
-      now: () => FIXED_NOW,
-    });
-    const staffApp = createStaffApp({
-      store,
-      publicEnabled: async () => publicEnabled,
-      now: () => FIXED_NOW,
-    });
-
     const staffViewer = ViewerInfoSchema.parse(
       await requestJson(staffApp, "/api/v1/viewer"),
     );
@@ -228,7 +214,7 @@ test("staff endpoints & publicEnabled gate validate cleanly against contract sch
     const staffRaw = await staffRawRes.json();
     expect(staffRaw.profile.player.name).toBe("Jerred");
 
-    publicEnabled = false;
+    setPublicEnabled(false);
     const disabledViewerRes = await publicApp.request("/api/v1/viewer");
     expect(disabledViewerRes.status).toBe(200);
     const disabledViewerBody = await disabledViewerRes.json();
@@ -262,7 +248,7 @@ test("ingest endpoint enforces auth, ingestEnabled flag, payload size limit, sch
     const playerUuid = "11111111-1111-4000-8000-000000000001";
     const sessionId = "22222222-2222-4000-8000-000000000001";
     const validBatch: IngestBatch = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       batchId: "33333333-3333-4000-8000-000000000001",
       serverName: "The Storm",
       sentAt: "2026-11-22T19:05:00Z",
@@ -314,6 +300,7 @@ test("ingest endpoint enforces auth, ingestEnabled flag, payload size limit, sch
       ],
       playerSnapshots: [],
       serverSnapshot: null,
+      domainSnapshots: null,
     };
 
     const postBatch = (body: string, token = TEST_TOKEN) =>
@@ -370,6 +357,43 @@ test("ingest endpoint enforces auth, ingestEnabled flag, payload size limit, sch
   }
 });
 
+function makeChronoSnapshot(
+  playerUuid: string,
+  overrides: Partial<IngestBatch["playerSnapshots"][number]>,
+): IngestBatch["playerSnapshots"][number] {
+  return {
+    playerUuid,
+    playerName: "Chrono",
+    capturedAt: "2026-11-22T12:00:00Z",
+    nickname: null,
+    primaryGroup: "default",
+    crystals: 500,
+    rwfCredits: 120,
+    townName: null,
+    townKind: null,
+    townRole: null,
+    townClaims: 0,
+    powerLevel: 10,
+    topSkill: null,
+    topSkillLevel: 0,
+    skills: {},
+    tracks: { engineer: 4 },
+    questsCompleted: 9,
+    arenaBestWaves: {},
+    rwfMatches: 0,
+    rwfWins: 0,
+    rwfLosses: 0,
+    rwfKills: 0,
+    rwfDeaths: 0,
+    progression: null,
+    rwfDetail: null,
+    arenaDetail: null,
+    vanillaStats: null,
+    worldExtras: null,
+    ...overrides,
+  };
+}
+
 test("normalizes mixed-precision and offset timestamps and expires stale online rosters", () => {
   const store = StormStatsStore.open(":memory:");
   try {
@@ -377,7 +401,7 @@ test("normalizes mixed-precision and offset timestamps and expires stale online 
     const sessionId = "66666666-6666-4000-8000-000000000006";
 
     store.ingestBatch({
-      schemaVersion: 2,
+      schemaVersion: 3,
       batchId: "77777777-7777-4000-8000-000000000001",
       serverName: "The Storm",
       sentAt: "2026-11-22T12:00:00Z",
@@ -410,35 +434,10 @@ test("normalizes mixed-precision and offset timestamps and expires stale online 
           mobType: "Zombie",
           weapon: "Diamond Sword",
           world: "frontier",
+          mobLevel: 24,
         },
       ],
-      playerSnapshots: [
-        {
-          playerUuid,
-          playerName: "Chrono",
-          capturedAt: "2026-11-22T12:00:00Z",
-          nickname: null,
-          primaryGroup: "default",
-          crystals: 500,
-          rwfCredits: 120,
-          townName: null,
-          townKind: null,
-          townRole: null,
-          townClaims: 0,
-          powerLevel: 10,
-          topSkill: null,
-          topSkillLevel: 0,
-          skills: {},
-          tracks: { engineer: 4 },
-          questsCompleted: 9,
-          arenaBestWaves: {},
-          rwfMatches: 0,
-          rwfWins: 0,
-          rwfLosses: 0,
-          rwfKills: 0,
-          rwfDeaths: 0,
-        },
-      ],
+      playerSnapshots: [makeChronoSnapshot(playerUuid, {})],
       serverSnapshot: {
         capturedAt: "2026-11-22T12:00:00Z",
         onlinePlayers: [
@@ -455,21 +454,22 @@ test("normalizes mixed-precision and offset timestamps and expires stale online 
         maxPlayers: 64,
         townsCount: 0,
         towns: [],
+        health: null,
+        economy: null,
       },
+      domainSnapshots: null,
     });
 
     // Sub-second snapshot 50ms after whole-second "12:00:00Z" must supersede 500 -> 950 crystals
     // while null unloaded tracks/questsCompleted preserve existing progression!
     store.ingestBatch({
-      schemaVersion: 2,
+      schemaVersion: 3,
       batchId: "77777777-7777-4000-8000-000000000002",
       serverName: "The Storm",
       sentAt: "2026-11-22T12:00:00.050Z",
       events: [],
       playerSnapshots: [
-        {
-          playerUuid,
-          playerName: "Chrono",
+        makeChronoSnapshot(playerUuid, {
           capturedAt: "2026-11-22T12:00:00.050Z",
           nickname: "ChronoPrime",
           primaryGroup: "vip",
@@ -480,57 +480,35 @@ test("normalizes mixed-precision and offset timestamps and expires stale online 
           townRole: "owner",
           townClaims: 6,
           powerLevel: 12,
-          topSkill: null,
-          topSkillLevel: 0,
-          skills: {},
           tracks: null,
           questsCompleted: null,
-          arenaBestWaves: {},
-          rwfMatches: 0,
-          rwfWins: 0,
-          rwfLosses: 0,
-          rwfKills: 0,
-          rwfDeaths: 0,
-        },
+        }),
       ],
       serverSnapshot: null,
+      domainSnapshots: null,
     });
 
     // Late arrival of an older periodic snapshot must not overwrite nickname, group, or crystals
     store.ingestBatch({
-      schemaVersion: 2,
+      schemaVersion: 3,
       batchId: "77777777-7777-4000-8000-000000000003",
       serverName: "The Storm",
       sentAt: "2026-11-22T12:00:00.090Z",
       events: [],
       playerSnapshots: [
-        {
-          playerUuid,
+        makeChronoSnapshot(playerUuid, {
           playerName: "ChronoOld",
           capturedAt: "2026-11-22T12:00:00.010Z",
           nickname: "StaleNick",
-          primaryGroup: "default",
           crystals: 10,
           rwfCredits: 0,
-          townName: null,
-          townKind: null,
-          townRole: null,
-          townClaims: 0,
           powerLevel: 1,
-          topSkill: null,
-          topSkillLevel: 0,
-          skills: {},
           tracks: {},
           questsCompleted: 0,
-          arenaBestWaves: {},
-          rwfMatches: 0,
-          rwfWins: 0,
-          rwfLosses: 0,
-          rwfKills: 0,
-          rwfDeaths: 0,
-        },
+        }),
       ],
       serverSnapshot: null,
+      domainSnapshots: null,
     });
 
     const freshNow = new Date("2026-11-22T12:03:00Z");
@@ -591,7 +569,7 @@ test("accepts Floodgate Bedrock player UUIDs while keeping RFC checks for batch 
     const sessionId = "99999999-9999-4000-8000-000000000001";
 
     const bedrockBatch = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       batchId: "99999999-9999-4000-8000-000000000002",
       serverName: "The Storm",
       sentAt: "2026-11-22T18:00:00Z",
@@ -647,6 +625,11 @@ test("accepts Floodgate Bedrock player UUIDs while keeping RFC checks for batch 
           rwfLosses: 0,
           rwfKills: 0,
           rwfDeaths: 0,
+          progression: null,
+          rwfDetail: null,
+          arenaDetail: null,
+          vanillaStats: null,
+          worldExtras: null,
         },
       ],
       serverSnapshot: {
@@ -665,7 +648,10 @@ test("accepts Floodgate Bedrock player UUIDs while keeping RFC checks for batch 
         maxPlayers: 64,
         townsCount: 0,
         towns: [],
+        health: null,
+        economy: null,
       },
+      domainSnapshots: null,
     };
 
     const okRes = await ingestApp.request("/api/v1/ingest", {
@@ -838,8 +824,16 @@ test("migrates legacy v1 SQLite database on disk cleanly to v2 schema and scrubs
     );
     expect(gameplay.economyTop[0]?.crystals).toBe(500);
     expect(gameplay.economyTop[0]?.townKind).toBeNull();
-    expect(gameplay.towns).toEqual([
-      { name: "Altaria", members: 7, claims: 64, kind: "player" },
+    expect(
+      gameplay.towns.map((t) => ({
+        name: t.name,
+        members: t.members,
+        claims: t.claims,
+        kind: t.kind,
+      })),
+    ).toEqual([
+      { name: "Altaria", members: 7, claims: 64, kind: "town" },
+      { name: "OldHeritage", members: 2, claims: 15, kind: "heritage" },
     ]);
   } finally {
     store.close();
@@ -872,6 +866,7 @@ function makePveKillEvent(opts: {
     mobType: opts.mobType,
     weapon: opts.weapon,
     world: "frontier",
+    mobLevel: null,
   };
 }
 
@@ -906,6 +901,11 @@ function makePlayerSnapshot(opts: {
     rwfLosses: 0,
     rwfKills: 0,
     rwfDeaths: 0,
+    progression: null,
+    rwfDetail: null,
+    arenaDetail: null,
+    vanillaStats: null,
+    worldExtras: null,
   };
 }
 
@@ -916,7 +916,7 @@ test("populates economyTop townKind and falls back PvP weapons to PvE kills unti
     const townPlayerUuid = "bbbbbbbb-bbbb-4000-8000-000000000002";
 
     store.ingestBatch({
-      schemaVersion: 2,
+      schemaVersion: 3,
       batchId: "cccccccc-cccc-4000-8000-000000000001",
       serverName: "The Storm",
       sentAt: "2026-11-22T18:00:00Z",
@@ -974,6 +974,7 @@ test("populates economyTop townKind and falls back PvP weapons to PvE kills unti
         }),
       ],
       serverSnapshot: null,
+      domainSnapshots: null,
     });
 
     const publicApp = createPublicApp({
@@ -1036,7 +1037,7 @@ test("populates economyTop townKind and falls back PvP weapons to PvE kills unti
 
     // Once a PvP kill occurs, topWeapons and killer's topWeapon prefer PvP while PvE-only combatants retain their PvE weapon
     store.ingestBatch({
-      schemaVersion: 2,
+      schemaVersion: 3,
       batchId: "cccccccc-cccc-4000-8000-000000000002",
       serverName: "The Storm",
       sentAt: "2026-11-22T18:05:00Z",
@@ -1054,10 +1055,12 @@ test("populates economyTop townKind and falls back PvP weapons to PvE kills unti
           mobType: null,
           weapon: "IRON_AXE",
           world: "frontier",
+          mobLevel: null,
         },
       ],
       playerSnapshots: [],
       serverSnapshot: null,
+      domainSnapshots: null,
     });
 
     const afterPvp = PvpOverviewResponseSchema.parse(
@@ -1140,7 +1143,7 @@ test("hygiene: skips v2-UUID Citizens NPC ingest, purges legacy NPC rows on open
 
     // Ingest new NPC combat event (must be skipped), human timeout session, config_drop bounce, and MCList bot probe.
     store.ingestBatch({
-      schemaVersion: 2,
+      schemaVersion: 3,
       batchId: "eeeeeeee-eeee-4000-8000-000000000010",
       serverName: "The Storm",
       sentAt: "2026-11-22T19:00:00Z",
@@ -1158,6 +1161,7 @@ test("hygiene: skips v2-UUID Citizens NPC ingest, purges legacy NPC rows on open
           mobType: null,
           weapon: "IRON_SWORD",
           world: "world",
+          mobLevel: null,
         },
         {
           type: "session_started",
@@ -1232,6 +1236,7 @@ test("hygiene: skips v2-UUID Citizens NPC ingest, purges legacy NPC rows on open
       ],
       playerSnapshots: [],
       serverSnapshot: null,
+      domainSnapshots: null,
     });
 
     // NPC still absent; MCList exists in raw players table but is excluded from human KPIs.
