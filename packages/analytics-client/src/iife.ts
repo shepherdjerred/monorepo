@@ -25,6 +25,7 @@ export type SjAnalyticsGlobal = {
 };
 
 export type ScriptElementLike = {
+  readonly dataset: Readonly<Record<string, string | undefined>>;
   getAttribute: (name: string) => string | null;
 };
 
@@ -36,9 +37,9 @@ function kebabToCamel(input: string): string {
 
 function readPageKey(
   doc: BrowserDocumentLike,
-  pageKeyAttr: string | null,
+  pageKeyAttr: string | undefined,
 ): string | undefined {
-  if (pageKeyAttr === null || pageKeyAttr.trim().length === 0) {
+  if (pageKeyAttr === undefined || pageKeyAttr.trim().length === 0) {
     return undefined;
   }
   const trimmed = pageKeyAttr.trim();
@@ -54,8 +55,10 @@ function readPageKey(
   return fromAttr !== null && fromAttr.length > 0 ? fromAttr : undefined;
 }
 
-function parseAllowedHosts(raw: string | null): readonly string[] | undefined {
-  if (raw === null || raw.trim().length === 0) {
+function parseAllowedHosts(
+  raw: string | undefined,
+): readonly string[] | undefined {
+  if (raw === undefined || raw.trim().length === 0) {
     return undefined;
   }
   const hosts = raw
@@ -95,8 +98,11 @@ function exposeGlobalApi(
   return api;
 }
 
-function parseBooleanFlag(raw: string | null, defaultValue: boolean): boolean {
-  if (raw === null) {
+function parseBooleanFlag(
+  raw: string | undefined,
+  defaultValue: boolean,
+): boolean {
+  if (raw === undefined) {
     return defaultValue;
   }
   const normalized = raw.trim().toLowerCase();
@@ -118,9 +124,9 @@ function readRequiredScriptAttrs(script: ScriptElementLike):
       readonly ingestHost: string;
     }
   | undefined {
-  const siteKey = script.getAttribute("data-site")?.trim() ?? "";
-  const writeToken = script.getAttribute("data-token")?.trim() ?? "";
-  const ingestHost = script.getAttribute("data-ingest")?.trim() ?? "";
+  const siteKey = script.dataset["site"]?.trim() ?? "";
+  const writeToken = script.dataset["token"]?.trim() ?? "";
+  const ingestHost = script.dataset["ingest"]?.trim() ?? "";
   return siteKey.length === 0 ||
     writeToken.length === 0 ||
     ingestHost.length === 0
@@ -151,16 +157,13 @@ export function initAnalyticsFromScript(
     return undefined;
   }
 
-  const isSpa = parseBooleanFlag(script.getAttribute("data-spa"), false);
-  const captureFriction = parseBooleanFlag(
-    script.getAttribute("data-friction"),
-    true,
-  );
-  const pageKey = readPageKey(doc, script.getAttribute("data-page-key-attr"));
+  const isSpa = parseBooleanFlag(script.dataset["spa"], false);
+  const captureFriction = parseBooleanFlag(script.dataset["friction"], true);
+  const pageKey = readPageKey(doc, script.dataset["pageKeyAttr"]);
 
   const client = createAnalyticsBrowserClient({
     ...required,
-    allowedHosts: parseAllowedHosts(script.getAttribute("data-allowed-hosts")),
+    allowedHosts: parseAllowedHosts(script.dataset["allowedHosts"]),
     capturePageview: isSpa ? "history_change" : true,
     captureFriction,
     initialProperties: {

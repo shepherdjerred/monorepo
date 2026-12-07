@@ -1,7 +1,6 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { assertDefaultPhysicalAsset } from "#infrastructure/handoff/default-edition.ts";
-import { queueOperation } from "#automation/store.ts";
-import { serializable } from "#automation/store.ts";
+import { queueOperation, serializable } from "#automation/store.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import { assertCleanupPhysicalAsset } from "#infrastructure/movie-editions/cleanup/authority.ts";

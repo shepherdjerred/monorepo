@@ -29,7 +29,10 @@ import voiceTurnFixture from "./desktop-fixtures/coach-voice-turns.json" with { 
 import coachTriggersFixture from "./desktop-fixtures/coach-triggers.json" with { type: "json" };
 import coachTriggersSpeechFixture from "./desktop-fixtures/coach-triggers-speech.json" with { type: "json" };
 import { ScoutClientCreatePairingSchema } from "./protocol.schema.ts";
-import { ScoutDesktopAppTurnRequestSchema } from "./coach-context.schema.ts";
+import {
+  ScoutDesktopAppTurnRequestSchema,
+  COACH_GAME_CONTEXT_MAX_BYTES,
+} from "./coach-context.schema.ts";
 import {
   COACH_TRIGGER_KINDS,
   CoachTriggerSchema,
@@ -101,7 +104,6 @@ import {
   ScoutDesktopVoiceTurnRequestSchema,
   ScoutDesktopVoiceTurnStreamResponseSchema,
 } from "./desktop-voice.schema.ts";
-import { COACH_GAME_CONTEXT_MAX_BYTES } from "./coach-context.schema.ts";
 
 type RouteFixture = {
   readonly route: string;

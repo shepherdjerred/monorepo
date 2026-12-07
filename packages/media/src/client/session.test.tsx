@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
-import { vi } from "vitest";
 import {
   pollPlexLogin,
   queryClient,

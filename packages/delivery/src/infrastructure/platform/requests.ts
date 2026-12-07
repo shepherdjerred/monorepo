@@ -1,13 +1,18 @@
 import { beginDeploymentRequest } from "#infrastructure/deployment-request-store.ts";
-import { persistDeploymentRequest } from "#infrastructure/delivery-records.ts";
+import {
+  persistDeploymentRequest,
+  audit,
+  required,
+  wire,
+} from "#infrastructure/delivery-records.ts";
 import { tofuStackPolicy } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { DeliveryError } from "#domain/error.ts";
-import type { PlatformReleaseSnapshotSchema } from "#shared/contract.ts";
 import {
   CreatePlatformDeploymentSchema,
   DeploymentSchema,
   LegacyPipelineRevisionSchema,
   type CreatePlatformDeployment,
+  type PlatformReleaseSnapshotSchema,
   type Principal,
 } from "#shared/contract.ts";
 import { requireScope } from "#infrastructure/auth.ts";
@@ -17,7 +22,6 @@ import {
   requestApproval,
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
-import { audit, required, wire } from "#infrastructure/delivery-records.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import { freezePlatformSnapshot } from "./snapshot.ts";
 import { requirePlatformOwner, validatePlatformEnvironment } from "./policy.ts";

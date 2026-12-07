@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createServer, type Server as HttpServer } from "node:http";
 import type { Server as SocketIoServer } from "socket.io";
 import { io as ioClient, type Socket } from "socket.io-client";
-import WebSocket from "ws";
+import { WebSocket } from "ws";
 import { z } from "zod";
 import {
   DRIVER_FEED_PATH,

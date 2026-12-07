@@ -1,4 +1,4 @@
-import pg from "pg";
+import { Client, type Notification } from "pg";
 import { z } from "zod";
 import { logEvent, reportError } from "./log.ts";
 
@@ -36,7 +36,7 @@ const backoff = (failures: number) =>
  */
 export function createChangeHub(connectionString: string) {
   const subscribers = new Set<HubSubscriber>();
-  let client: pg.Client | null = null;
+  let client: Client | null = null;
   let supervision: Promise<void> | undefined;
   let stopped = false;
   const isStopped = () => stopped;
@@ -46,7 +46,7 @@ export function createChangeHub(connectionString: string) {
     for (const subscriber of subscribers) subscriber.message(message);
   }
 
-  function onNotification(notification: pg.Notification) {
+  function onNotification(notification: Notification) {
     if (notification.channel !== CHANGE_CHANNEL) return;
     try {
       const parsed = NotificationSchema.parse(
@@ -66,7 +66,7 @@ export function createChangeHub(connectionString: string) {
    * ends; `live` is false when the attempt failed and was cleaned up.
    */
   async function dial() {
-    const next = new pg.Client({
+    const next = new Client({
       connectionString,
       application_name: CHANGE_HUB_APPLICATION,
       keepAlive: true,

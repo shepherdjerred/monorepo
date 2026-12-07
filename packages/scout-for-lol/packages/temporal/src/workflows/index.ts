@@ -20,6 +20,10 @@ import type {
   ScoutDuelSeriesInput,
   ScoutCoachReviewInput,
   ScoutCoachReviewResult,
+  ScoutCrawlFrontierPruneInput,
+  ScoutCrawlFrontierPruneResult,
+  ScoutParticipantCrawlInput,
+  ScoutParticipantCrawlResult,
 } from "#src/contracts.ts";
 import type {
   ScoutLakeProjectionInputEnvelope,
@@ -44,15 +48,19 @@ import type {
   ScoutSilentPostmatchBackfillInputEnvelope,
   ScoutSilentPostmatchBackfillResultEnvelope,
 } from "#src/silent-postmatch-backfill.ts";
-import { scoutInitialHistoryWorkflow as initialHistory } from "./background.ts";
-import { scoutExploreHistoryWorkflow as exploreHistory } from "./background.ts";
-import { scoutExploreTimelineWorkflow as exploreTimeline } from "./background.ts";
-import { scoutIngestionReconciliationWorkflow as ingestionReconciliation } from "./background.ts";
-import { scoutBackgroundJobWorkflow as backgroundJob } from "./background.ts";
-import { scoutChampionMasteryRefreshWorkflow as championMasteryRefresh } from "./background.ts";
-import { scoutReportLakeWorkflow as reportLake } from "./reports.ts";
-import { scoutReportRunWorkflow as reportRun } from "./reports.ts";
-import { scoutReportScheduleReconcilerWorkflow as reportScheduleReconciler } from "./reports.ts";
+import {
+  scoutBackgroundJobWorkflow as backgroundJob,
+  scoutChampionMasteryRefreshWorkflow as championMasteryRefresh,
+  scoutExploreHistoryWorkflow as exploreHistory,
+  scoutExploreTimelineWorkflow as exploreTimeline,
+  scoutIngestionReconciliationWorkflow as ingestionReconciliation,
+  scoutInitialHistoryWorkflow as initialHistory,
+} from "./background.ts";
+import {
+  scoutReportLakeWorkflow as reportLake,
+  scoutReportRunWorkflow as reportRun,
+  scoutReportScheduleReconcilerWorkflow as reportScheduleReconciler,
+} from "./reports.ts";
 import { scoutInteractiveRunWorkflow as interactiveRun } from "./interactive.ts";
 import { scoutQueueCanaryWorkflow as queueCanary } from "./canary.ts";
 import {
@@ -80,12 +88,6 @@ import {
   scoutCrawlFrontierPruneWorkflow as crawlFrontierPrune,
   scoutParticipantCrawlWorkflow as participantCrawl,
 } from "./crawl.ts";
-import type {
-  ScoutCrawlFrontierPruneInput,
-  ScoutCrawlFrontierPruneResult,
-  ScoutParticipantCrawlInput,
-  ScoutParticipantCrawlResult,
-} from "#src/contracts.ts";
 import { scoutRankRefreshWorkflow as rankRefresh } from "./rank-refresh/rank-refresh.ts";
 import type {
   ScoutRankRefreshInput,

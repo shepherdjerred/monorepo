@@ -1,6 +1,6 @@
 import { withoutNeighborDerived } from "@shepherdjerred/mc-build/core/block-state.ts";
-import type { BlockGrid } from "@shepherdjerred/mc-build/core/grid.ts";
 import {
+  type BlockGrid,
   gridFromRegionRead,
   type Vec3,
 } from "@shepherdjerred/mc-build/core/grid.ts";

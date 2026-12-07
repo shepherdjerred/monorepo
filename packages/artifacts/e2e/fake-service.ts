@@ -24,13 +24,8 @@ import {
   type Actor,
   type FeedbackScope,
 } from "#shared/contract.ts";
-import type { FakeServiceOptions } from "./fake-types.ts";
-import type { FakeContext } from "./fake-trpc.ts";
-import { createContentHandler } from "./fake-content.ts";
-import { addWaiter, sseResponse, subscribe } from "./fake-hub.ts";
-import { createFakeRouter } from "./fake-router.ts";
-import { defaultScope } from "./fake-threads.ts";
 import {
+  type FakeServiceOptions,
   BROWSER_ACTOR,
   actorRef,
   createStore,
@@ -39,6 +34,11 @@ import {
   type Origins,
   type RequestScope,
 } from "./fake-types.ts";
+import type { FakeContext } from "./fake-trpc.ts";
+import { createContentHandler } from "./fake-content.ts";
+import { addWaiter, sseResponse, subscribe } from "./fake-hub.ts";
+import { createFakeRouter } from "./fake-router.ts";
+import { defaultScope } from "./fake-threads.ts";
 import { handleUploadRoute } from "./fake-uploads.ts";
 
 export type FakeService = {

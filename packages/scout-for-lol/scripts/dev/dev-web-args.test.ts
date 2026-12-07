@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { parseDevWebArgs } from "./dev-web.ts";
 import {
+  parseDevWebArgs,
   resolveBackendEntrypoint,
   shouldPrepareReportLake,
 } from "./dev-web.ts";

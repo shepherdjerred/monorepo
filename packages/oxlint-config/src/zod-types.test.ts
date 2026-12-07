@@ -138,4 +138,38 @@ export function validate(value: string, obj: { id: string }) {
     const diagnostics = await checkZodTypes({ cwd: dir });
     expect(diagnostics).toEqual([]);
   });
+
+  it("enforces TypeChecker-backed custom-rules/zod-schema-naming including helper-returned schemas", async () => {
+    const dir = createFixtureProject({
+      "src/helpers.ts": `import { StringSchema, type ZodType } from "./zod-stub.ts";
+export function makeValidator(): ZodType<string> {
+  return StringSchema;
+}
+export function makePlainConfig(): { kind: string } {
+  return { kind: "json" };
+}
+`,
+      "src/naming.ts": `import { makeValidator, makePlainConfig } from "./helpers.ts";
+export const badZodSchema = makeValidator();
+export const GoodZodSchema = makeValidator();
+export const BadPlainSchema = makePlainConfig();
+export const goodPlainSchema = makePlainConfig();
+`,
+    });
+
+    const diagnostics = await checkZodTypes({ cwd: dir });
+    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics[0]).toMatchObject({
+      filename: "src/naming.ts",
+      line: 2,
+      code: "custom-rules/zod-schema-naming",
+    });
+    expect(diagnostics[0]?.message).toContain("PascalCase");
+    expect(diagnostics[1]).toMatchObject({
+      filename: "src/naming.ts",
+      line: 4,
+      code: "custom-rules/zod-schema-naming",
+    });
+    expect(diagnostics[1]?.message).toContain("camelCase");
+  });
 });

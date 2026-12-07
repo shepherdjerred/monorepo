@@ -4,8 +4,10 @@ import {
   PlexPublicationParentSchema,
   type PlexPublicationParent,
 } from "#shared/plex-binding/expected.ts";
-import type { PlexAccess } from "#shared/plex-binding/contract.ts";
-import type { PlexPhysicalGroup } from "#shared/plex-binding/contract.ts";
+import type {
+  PlexAccess,
+  PlexPhysicalGroup,
+} from "#shared/plex-binding/contract.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { findPublicationOriginalGrant } from "#infrastructure/publication-proof/grants.ts";
 import { snapshotPublicationAsset } from "#infrastructure/publication-proof/snapshots.ts";
@@ -20,8 +22,7 @@ import { readPlexPhysicalGroup } from "./read.ts";
 import { capturePlexBindingExpected } from "./authority.ts";
 import { PlexBindingProtection } from "./errors.ts";
 import { readPlexGroupUnion } from "./groups.ts";
-import { findPlexRollbackParent } from "./rollback.ts";
-import { readPlexRollbackAttempt } from "./rollback.ts";
+import { findPlexRollbackParent, readPlexRollbackAttempt } from "./rollback.ts";
 import { FilePlanEntrySchema } from "#shared/file-plan.ts";
 import { compensationRecord } from "#infrastructure/native-compensation/records.ts";
 import {

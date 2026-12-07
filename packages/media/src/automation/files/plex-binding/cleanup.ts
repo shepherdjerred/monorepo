@@ -18,11 +18,14 @@ import {
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { publicationAuthorityDeadline } from "#automation/publication-proof/authority.ts";
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
-import { FileGuardError, type Transaction } from "#automation/files/types.ts";
+import {
+  FileGuardError,
+  type Transaction,
+  now,
+} from "#automation/files/types.ts";
 import type { UpgradeCleanupPlan } from "#automation/files/upgrade-cleanup-plan.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import type { CleanupReadInvocation } from "#infrastructure/plex-binding/cleanup/invocation.ts";
-import { now } from "#automation/files/types.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import { assertMovieLegacyClaimsResolvedV3 } from "#infrastructure/recovery/legacy-claims/movie/protection.ts";
 import {

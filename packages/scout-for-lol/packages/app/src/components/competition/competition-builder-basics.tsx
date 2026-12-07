@@ -6,9 +6,9 @@ import {
 } from "@scout-for-lol/data";
 import {
   Input,
+  Label,
   Textarea,
 } from "@scout-for-lol/design-system/components/forms/field";
-import { Label } from "@scout-for-lol/design-system/components/label";
 import {
   BuilderFieldError,
   builderErrorAttributes,

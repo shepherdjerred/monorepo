@@ -2,14 +2,16 @@ import { defaultScope } from "#shared/editions/scope.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { Prisma } from "#generated/prisma/client.ts";
 import { z } from "zod";
-import type { HandoffFileEvidenceSchema } from "#shared/handoff.ts";
+import type {
+  HandoffFileEvidenceSchema,
+  HandoffScope,
+} from "#shared/handoff.ts";
 import {
   LibraryHandoffNetworkProtocolSchema,
   type HandoffProtocolScope,
   type HandoffNetworkProtocolSchema,
   handoffFileEdition,
 } from "#shared/handoff/protocol.ts";
-import type { HandoffScope } from "#shared/handoff.ts";
 import { adoptLibraryTargets } from "./library-adopt.ts";
 import { queueOperation } from "#automation/store.ts";
 import { invalidateRetention } from "#infrastructure/action-guards.ts";

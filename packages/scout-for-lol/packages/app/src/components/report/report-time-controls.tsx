@@ -7,8 +7,10 @@ import {
   type ReportTimeWindow,
 } from "@scout-for-lol/data/model/scoutql/editor/report-time-spec.ts";
 import type { ReportTimeBucket } from "@scout-for-lol/data/model/scoutql/editor/report-time-spec-bucket.ts";
-import { Input } from "@scout-for-lol/design-system/components/forms/field";
-import { Label } from "@scout-for-lol/design-system/components/label";
+import {
+  Input,
+  Label,
+} from "@scout-for-lol/design-system/components/forms/field";
 
 // ── The report's time controls ───────────────────────────────────────────────
 // Period, bucket, comparison and time zone are all facets of the QUERY, so

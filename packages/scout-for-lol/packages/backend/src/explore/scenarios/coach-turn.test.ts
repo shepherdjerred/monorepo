@@ -2,8 +2,10 @@ import {
   COACH_APP_INITIATIONS,
   ExploreScenarioInitiationSchema,
   type ExploreScenarioGameContext,
+  DiscordAccountIdSchema,
+  LeaguePuuidSchema,
+  ExploreAnswerSchema,
 } from "@scout-for-lol/data";
-import { DiscordAccountIdSchema, LeaguePuuidSchema } from "@scout-for-lol/data";
 import { DiscordGuildIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
 import { describe, expect, test } from "vitest";
 import {
@@ -20,7 +22,6 @@ import {
 import { loadScenarioCorpus } from "#src/explore/scenarios/plan.ts";
 import { runReplayCase } from "#src/explore/replay/runner.ts";
 import type { ScenarioGateWorld } from "#src/explore/scenarios/coach-turn.ts";
-import { ExploreAnswerSchema } from "@scout-for-lol/data";
 
 const { corpus } = await loadScenarioCorpus();
 

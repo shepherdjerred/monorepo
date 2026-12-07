@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { App, Chart } from "cdk8s";
 import { parse } from "yaml";
 import { z } from "zod";
-import { CI_AGENT_MAX_WORKFLOWS_LABEL } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
+import {
+  CI_AGENT_MAX_WORKFLOWS_LABEL,
+  CI_ADMISSION_BUDGET,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { createWoodpeckerAgent } from "./agent.ts";
-import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 
 const DeploymentSchema = z.object({
   kind: z.literal("Deployment"),

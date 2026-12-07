@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as fixtures from "#testing/model-fixtures.ts";
-import { PipelineDefinitionSchema } from "#shared/contract.ts";
+import { PipelineDefinitionSchema, diffVersionSets } from "#shared/contract.ts";
 import { renderWithRouter } from "#client/test-router.tsx";
 import { queries } from "#client/queries.ts";
 import { ApprovalQueue } from "./approval-queue.tsx";
@@ -12,7 +12,6 @@ import { MonitorPanel } from "./monitor-panel.tsx";
 import { PlanApproval } from "./plan-approval.tsx";
 import { ReleaseForm } from "#client/release-form.tsx";
 import { ApprovalForm } from "#client/forms/approval-form.tsx";
-import { diffVersionSets } from "#shared/contract.ts";
 import {
   environmentBlocker,
   formatEvidence,

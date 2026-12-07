@@ -6,8 +6,10 @@ import { ClientNameSchema } from "#protocol/client.ts";
 import { MediaName } from "#protocol/media.ts";
 import { MapSourceSchema } from "#protocol/ipc.ts";
 
-import { PlayerCheckpointSchema } from "#protocol/capture.ts";
-import { CaptureResourceSchema } from "#protocol/capture.ts";
+import {
+  PlayerCheckpointSchema,
+  CaptureResourceSchema,
+} from "#protocol/capture.ts";
 
 const CleanupSchema = z.union([
   z.strictObject({ kind: z.literal("command"), command: z.string() }),

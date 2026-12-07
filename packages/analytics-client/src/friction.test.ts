@@ -10,6 +10,7 @@ import {
   type FrictionWindowLike,
   isInteractiveElement,
 } from "./friction.ts";
+import { buildDataset } from "./test-browser-env.ts";
 
 type MockElement = FrictionElementLike & {
   textContent: string;
@@ -31,6 +32,7 @@ function createMockElement(options: {
   const element: MockElement = {
     tagName: options.tagName.toUpperCase(),
     parentElement: parent,
+    dataset: buildDataset(attrs),
     textContent: options.sensitiveText ?? "Secret Player Name",
     innerText: options.sensitiveText ?? "Secret Player Name",
     href: "https://example.com/private?token=secret",
@@ -46,7 +48,7 @@ function createMockElement(options: {
       }
       let current: FrictionElementLike | null = element;
       while (current !== null) {
-        if (current.getAttribute("data-track") !== null) {
+        if (current.dataset?.["track"] !== undefined) {
           return current;
         }
         current = current.parentElement;

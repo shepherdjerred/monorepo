@@ -12,8 +12,8 @@ import {
   LegacyObservationError,
   ResourceSchema,
   type ObserverRequest,
+  type Resource,
 } from "./wire.ts";
-import type { Resource } from "./wire.ts";
 import { readInventory } from "./inventory.ts";
 import { canonicalWorkerPod } from "./worker-pod.ts";
 const posix = nodePath.posix;

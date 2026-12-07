@@ -24,9 +24,10 @@ const day = (page: Page, date: string) =>
 /** The date of the day focus is on, or null when focus is on no day. */
 async function focusedDay(page: Page): Promise<string | null> {
   const focused = page.locator("td:focus");
-  return (await focused.count()) === 0
-    ? null
-    : focused.getAttribute("data-date");
+  if ((await focused.count()) === 0) return null;
+  return focused.evaluate((cell) =>
+    cell instanceof HTMLElement ? (cell.dataset["date"] ?? null) : null,
+  );
 }
 
 test("the calendar opens as a month grid, and a full day says how many more it has", async ({

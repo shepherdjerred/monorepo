@@ -1,5 +1,9 @@
 import type { ParseArgsOptionsConfig } from "node:util";
-import { CAPTURE_ENTRY } from "@shepherdjerred/mc-harness/protocol/paths.ts";
+import {
+  CAPTURE_ENTRY,
+  DEFAULT_DAEMON_TTL_SECONDS,
+  DEFAULT_SANDBOX_TTL_SECONDS,
+} from "@shepherdjerred/mc-harness/protocol/paths.ts";
 import { runBuildCli } from "#lib/mc/build.ts";
 import { publishedProfileInputs } from "#lib/mc/published-profile.ts";
 import { mcBuildCommand } from "#commands/mc/build.ts";
@@ -58,10 +62,6 @@ import {
 import { parseAffects } from "@shepherdjerred/mc-harness/protocol/live.ts";
 import { parseTtl } from "@shepherdjerred/unix-socket-daemon";
 import { wantsHelp } from "@shepherdjerred/mc-harness/protocol/argv.ts";
-import {
-  DEFAULT_DAEMON_TTL_SECONDS,
-  DEFAULT_SANDBOX_TTL_SECONDS,
-} from "@shepherdjerred/mc-harness/protocol/paths.ts";
 
 const COMMON = {
   target: { type: "string" },

@@ -5,11 +5,13 @@ import { automationTestHarness } from "#testing/automation.ts";
 import { nativeLocalPath } from "#automation/native-recovery/files.ts";
 import { createNativeArchiveFileActivities } from "./activities.ts";
 import { readyArchiveCleanup } from "./cleanup-test-support.ts";
-import { NativeArchiveExecutionSchema } from "#shared/native-recovery/archive.ts";
+import {
+  NativeArchiveExecutionSchema,
+  NativeArchiveCleanupNetworkEvidenceSchema,
+} from "#shared/native-recovery/archive.ts";
 import { archivePurgeId, archivePurgeManifest } from "./purge-manifest.ts";
 import { prepareMediaRestore } from "#infrastructure/recovery.ts";
 import { assertArchiveCleanupFresh } from "./cleanup-authority.ts";
-import { NativeArchiveCleanupNetworkEvidenceSchema } from "#shared/native-recovery/archive.ts";
 import { reserveArchiveCurrentSubtitle } from "./fixtures/replacement.ts";
 
 const harness = automationTestHarness();

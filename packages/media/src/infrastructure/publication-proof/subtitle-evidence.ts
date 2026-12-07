@@ -2,11 +2,13 @@ import type {
   PublicationSubtitleLineage,
   PublicationSubtitleEvidence,
 } from "#shared/publication-proof/subtitle-lineage.ts";
-import type { PublicationAssetSnapshot } from "#shared/publication-proof/intent.ts";
+import type {
+  PublicationAssetSnapshot,
+  PublicationEntryIntent,
+} from "#shared/publication-proof/intent.ts";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { PublicationEntryIntent } from "#shared/publication-proof/intent.ts";
 import { NativeTerminalDependencySchema } from "#shared/native-recovery/terminal.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { snapshotHash } from "#migration/profile-import.ts";

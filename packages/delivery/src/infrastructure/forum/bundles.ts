@@ -8,8 +8,10 @@ import {
   PublishForumBundleSchema,
   QualifiedForumBundleQuerySchema,
 } from "#shared/forum-contract.ts";
-import type { QualifiedForumBundleQuery } from "#shared/forum-contract.ts";
-import type { PublishForumBundle } from "#shared/forum-contract.ts";
+import type {
+  QualifiedForumBundleQuery,
+  PublishForumBundle,
+} from "#shared/forum-contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";

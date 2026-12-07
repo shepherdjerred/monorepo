@@ -1,6 +1,8 @@
 import { z } from "zod";
-import type { EnrichedTransaction } from "../enrichment/types.ts";
-import type { TransactionEnrichment } from "../enrichment/types.ts";
+import type {
+  EnrichedTransaction,
+  TransactionEnrichment,
+} from "../enrichment/types.ts";
 import type { ProposedChange, ProposedSplit } from "./types.ts";
 import type { CategoryDefinition } from "../knowledge/types.ts";
 import {
@@ -8,8 +10,8 @@ import {
   getModelId,
   getTracker,
   isWebSearchEnabled,
+  computeSplits,
 } from "./llm.ts";
-import { computeSplits } from "./llm.ts";
 import { formatCategoryDefinitions } from "../knowledge/definitions.ts";
 import { log } from "../logger.ts";
 import {

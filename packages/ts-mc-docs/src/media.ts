@@ -178,8 +178,11 @@ class StormMedia extends HTMLElement {
   }
 
   private async enhance(signal: AbortSignal): Promise<void> {
-    const source = this.getAttribute("data-manifest");
-    if (source === null || !/^\/media\/[a-z0-9-]+\/media\.json$/u.test(source))
+    const source = this.dataset["manifest"];
+    if (
+      source === undefined ||
+      !/^\/media\/[a-z0-9-]+\/media\.json$/u.test(source)
+    )
       throw new Error("Invalid media manifest path");
     const response = await fetch(source, { signal });
     if (!response.ok)

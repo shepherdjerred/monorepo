@@ -1,6 +1,7 @@
 import {
   FeedbackClaimResponseSchema,
   type FeedbackScope,
+  BoardSlugSchema,
 } from "@shepherdjerred/artifacts/contract";
 import { parseTimeout } from "#lib/ci/arguments.ts";
 import { agentWaitHint } from "#lib/ci/wait/agent-hint.ts";
@@ -15,7 +16,6 @@ import {
 } from "#lib/artifacts/wait.ts";
 import { parseCommandArgs, noPositionals, parseId } from "./options.ts";
 import type { Runtime } from "./runtime.ts";
-import { BoardSlugSchema } from "@shepherdjerred/artifacts/contract";
 
 export const WAIT_HELP = `toolkit artifacts wait [OPTIONS]
 

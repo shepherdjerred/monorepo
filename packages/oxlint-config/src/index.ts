@@ -15,7 +15,8 @@ import {
   type OxlintOverride,
 } from "oxlint";
 import { coreRules, jsPluginBaseRules } from "./configs/base-rules.js";
-import { unicornRules } from "./configs/unicorn-rules.js";
+import { importRules } from "./configs/import-rules.js";
+import { unicornExtraRules, unicornRules } from "./configs/unicorn-rules.js";
 import {
   typescriptFileDisabledCoreRules,
   typescriptRules,
@@ -99,6 +100,10 @@ export function baseJsPlugins(): ExternalPluginEntry[] {
       specifier: resolvePlugin("./plugins/sonarjs-cognitive.js"),
     },
     {
+      name: "unicorn-extra",
+      specifier: resolvePlugin("./plugins/unicorn-extra.js"),
+    },
+    {
       name: "custom-rules",
       specifier: resolvePlugin("./rules/plugin.js"),
     },
@@ -124,8 +129,7 @@ function buildCustomRuleSettings(
     // Bun-specific
     "custom-rules/prefer-bun-apis": "error",
     "custom-rules/require-ts-extensions": "error",
-    // Always on — Zod (note: `no-redundant-zod-parse` is checked by `oxlint-run`)
-    "custom-rules/zod-schema-naming": "error",
+    // Always on — Zod (`no-redundant-zod-parse` and TypeChecker `zod-schema-naming` run via `oxlint-run`)
     "custom-rules/prefer-zod-validation": "error",
   };
 
@@ -246,7 +250,7 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
   );
 
   const config: OxlintConfig = {
-    plugins: ["typescript", "unicorn"],
+    plugins: ["typescript", "unicorn", "import"],
     jsPlugins: [...baseJsPlugins(), ...extraJsPlugins],
     categories: {
       correctness: "off",
@@ -258,13 +262,16 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
     },
     env: {
       builtin: true,
+      browser: true,
       es2026: true,
       ...env,
     },
     ignorePatterns,
     rules: {
       ...coreRules,
+      ...importRules,
       ...unicornRules,
+      ...unicornExtraRules,
       ...jsPluginBaseRules,
       ...typescriptRules,
       ...customRuleSettings,

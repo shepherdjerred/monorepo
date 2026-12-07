@@ -88,7 +88,7 @@ async function admitFailedReceiptResultUpdate(
   resultUpdateStarted: () => boolean,
 ): Promise<void> {
   const admitResultUpdate = patched(RESULT_UPDATE_ADMISSION_PATCH);
-  if (outcome.status === "failed" && admitResultUpdate) {
+  if (admitResultUpdate && outcome.status === "failed") {
     await condition(() => resultUpdateStarted());
   }
 }

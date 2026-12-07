@@ -11,8 +11,8 @@ import { DockerSandboxProvider } from "#providers/docker/provider.ts";
 import {
   MC_HARNESS_SERVICE_ACCOUNT,
   MC_SANDBOX_NAMESPACE,
+  Kubectl,
 } from "#providers/kubernetes/kubectl.ts";
-import { Kubectl } from "#providers/kubernetes/kubectl.ts";
 import { KubernetesSandboxProvider } from "#providers/kubernetes/provider.ts";
 import { LIVE_TOKEN_ENV } from "#protocol/live.ts";
 import { SandboxProviders } from "#sandbox/backend.ts";

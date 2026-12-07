@@ -11,8 +11,8 @@ import type {
   ScoutIntentRef,
   ScoutRecoveryBatchRef,
 } from "#src/pipeline-contracts.ts";
-import type { ScoutRecoveryCountsReport } from "#src/workflow-contracts.ts";
 import {
+  type ScoutRecoveryCountsReport,
   scoutLakeProjectionInputCodec,
   scoutLakeProjectionResultCodec,
   scoutNotificationInputCodec,

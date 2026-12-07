@@ -6,8 +6,10 @@ import type { PrepareNativeCompensation } from "#shared/native-recovery/compensa
 import { SeriesPackNativeCompensationScopeV3Schema } from "#shared/native-recovery/series-pack/scope.ts";
 import { assertNativeRestore } from "#infrastructure/native-recovery/scope.ts";
 import { resolveNativeStorageRoots } from "#infrastructure/native-recovery/storage-provenance.ts";
-import { nativeHousehold } from "#infrastructure/native-recovery/snapshots.ts";
-import { nativeAttempt } from "#infrastructure/native-recovery/snapshots.ts";
+import {
+  nativeHousehold,
+  nativeAttempt,
+} from "#infrastructure/native-recovery/snapshots.ts";
 import { canonicalJson } from "#migration/profile-import.ts";
 import {
   archiveMedia,

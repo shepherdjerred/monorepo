@@ -1,5 +1,5 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import { Chart, JsonPatch } from "cdk8s";
+import { Chart, JsonPatch, ApiObject } from "cdk8s";
 import { Construct } from "constructs";
 import {
   platformModel,
@@ -18,7 +18,6 @@ import {
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { withCommonProps } from "./common.ts";
-import { ApiObject } from "cdk8s";
 import { Probe } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com.ts";
 import {
   mailPolicyText,

@@ -15,13 +15,15 @@ import {
   playerSummaryInput,
 } from "#src/lib/player/player-history-input.ts";
 import { parsePlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
-import { ConsumerMatchupParamsSchema } from "#src/lib/routes/route-params.ts";
+import {
+  ConsumerMatchupParamsSchema,
+  ConsumerMatchParamsSchema,
+} from "#src/lib/routes/route-params.ts";
 import { queryClient } from "#src/lib/query/query-client.ts";
 import { trpcOptions } from "#src/lib/query/trpc-options.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { PROTECTED_QUERY_OPTIONS } from "#src/lib/query/protected-query-options.ts";
 import { SESSION_QUERY_OPTIONS } from "#src/lib/query/session-query.ts";
-import { ConsumerMatchParamsSchema } from "#src/lib/routes/route-params.ts";
 
 /**
  * Data-router loaders. Every loader is **non-blocking**: it kicks off a

@@ -1,7 +1,7 @@
 import { tofuStackPolicy } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { DeliveryError } from "#domain/error.ts";
-import type { PlatformChangesSchema } from "#shared/contract.ts";
 import {
+  type PlatformChangesSchema,
   PlatformReleaseSnapshotSchema,
   type CreatePlatformDeployment,
   type PlatformReleaseSnapshot,
