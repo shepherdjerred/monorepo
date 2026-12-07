@@ -118,7 +118,7 @@ export function ogTemplate({
         {
           style: {
             fontFamily: "Luckiest Guy",
-            fontSize: `${titleFontSize}px`,
+            fontSize: `${String(titleFontSize)}px`,
             lineHeight: 1.08,
             letterSpacing: "0.02em",
             color: "#f8edf5",
