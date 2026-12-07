@@ -37,6 +37,11 @@ import {
 import { generateValidatedObject as innerGenerateValidatedObject } from "./validated-object.ts";
 import { webSearchTool as innerWebSearchTool } from "./web-search.ts";
 import {
+  AudioTranscriptionError as InnerAudioTranscriptionError,
+  createAudioTranscription as innerCreateAudioTranscription,
+  DEFAULT_AUDIO_TRANSCRIPTION_MODEL as INNER_DEFAULT_AUDIO_TRANSCRIPTION_MODEL,
+} from "./audio-transcription.ts";
+import {
   createTextModeration as innerCreateTextModeration,
   TextModerationError as InnerTextModerationError,
 } from "./text-moderation.ts";
@@ -118,6 +123,12 @@ type IdentityUnion<T> = T extends unknown
 type LocalType<T> = Parameters<(value: T) => void>[0];
 const passthrough = <T>(value: T): T => value;
 
+export const AudioTranscriptionError = passthrough(
+  InnerAudioTranscriptionError,
+);
+export const DEFAULT_AUDIO_TRANSCRIPTION_MODEL: string = passthrough(
+  INNER_DEFAULT_AUDIO_TRANSCRIPTION_MODEL,
+);
 export const TextModerationError = passthrough(InnerTextModerationError);
 export const DecisionApiError = passthrough(InnerDecisionApiError);
 export type DecisionApiError = Identity<InnerDecisionApiError>;
@@ -332,6 +343,12 @@ export function webSearchTool(
   ...args: Parameters<typeof innerWebSearchTool>
 ): ReturnType<typeof innerWebSearchTool> {
   return innerWebSearchTool(...args);
+}
+
+export function createAudioTranscription(
+  ...args: Parameters<typeof innerCreateAudioTranscription>
+): ReturnType<typeof innerCreateAudioTranscription> {
+  return innerCreateAudioTranscription(...args);
 }
 
 export function createTextModeration(
