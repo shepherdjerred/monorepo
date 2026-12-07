@@ -92,10 +92,16 @@ function Pill(p: {
 
 export function ExtLink(p: {
   readonly href: string;
+  readonly className?: string;
   readonly children: ReactNode;
 }): React.JSX.Element {
   return (
-    <a className="eng-ext-link" href={p.href} target="_blank" rel="noreferrer">
+    <a
+      className={p.className ?? "eng-ext-link"}
+      href={p.href}
+      target="_blank"
+      rel="noreferrer"
+    >
       {p.children}
       <ExternalLinkIcon aria-hidden="true" />
     </a>

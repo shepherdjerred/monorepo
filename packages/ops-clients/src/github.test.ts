@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { GitHubClient } from "@shepherdjerred/ops-clients/github.ts";
+import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import {
   fakeFetch,
   sequence,
@@ -483,5 +484,308 @@ describe("GitHubClient rate limits and release deltas", () => {
     expect(requests[2]?.url).toBe(
       "https://api.github.com/repos/acme/foo/compare/v1.0.0...v2.0.0",
     );
+  });
+});
+
+function sampleRelease(overrides?: Record<string, unknown>) {
+  return {
+    tag_name: "v2.0.0",
+    name: "Release 2.0.0",
+    body: "Release notes",
+    html_url: "https://github.com/acme/foo/releases/tag/v2.0.0",
+    draft: false,
+    prerelease: false,
+    published_at: "2026-09-20T00:00:00Z",
+    created_at: "2026-09-20T00:00:00Z",
+    ...overrides,
+  };
+}
+
+function makeClient(fetchImpl: Fetch) {
+  return new GitHubClient({
+    owner: "shepherdjerred",
+    name: "monorepo",
+    token: () => Promise.resolve("gh-token"),
+    fetch: fetchImpl,
+    retryDelayMs: 0,
+  });
+}
+
+describe("GitHubClient transient retries and page salvage", () => {
+  test("retries transient 502 once and succeeds on second attempt", async () => {
+    const fake = fakeFetch((_request, index) =>
+      index === 0
+        ? new Response("Bad Gateway", { status: 502 })
+        : Response.json(sampleRelease()),
+    );
+    const client = makeClient(fake.fetch);
+    const release = await client.releaseByTag({
+      owner: "acme",
+      name: "foo",
+      tag: "v2.0.0",
+    });
+    expect(release?.tagName).toBe("v2.0.0");
+    expect(fake.requests).toHaveLength(2);
+  });
+
+  test("retries transient network error once and succeeds", async () => {
+    let attempts = 0;
+    const client = makeClient(() => {
+      attempts += 1;
+      if (attempts === 1) {
+        return Promise.reject(new TypeError("network reset"));
+      }
+      return Promise.resolve(Response.json(sampleRelease()));
+    });
+    const release = await client.releaseByTag({
+      owner: "acme",
+      name: "foo",
+      tag: "v2.0.0",
+    });
+    expect(release?.tagName).toBe("v2.0.0");
+    expect(attempts).toBe(2);
+  });
+
+  test("does not retry 404, 403, or schema mismatch", async () => {
+    const notFound = fakeFetch(
+      () => new Response("Not Found", { status: 404 }),
+    );
+    await expect(
+      makeClient(notFound.fetch).releaseByTag({
+        owner: "acme",
+        name: "foo",
+        tag: "v9.9.9",
+      }),
+    ).resolves.toBeUndefined();
+    expect(notFound.requests).toHaveLength(1);
+
+    const forbidden = fakeFetch(
+      () => new Response("Forbidden", { status: 403 }),
+    );
+    await expect(
+      makeClient(forbidden.fetch).releaseByTag({
+        owner: "acme",
+        name: "foo",
+        tag: "v2.0.0",
+      }),
+    ).rejects.toThrow("github: HTTP 403");
+    expect(forbidden.requests).toHaveLength(1);
+
+    const badSchema = fakeFetch(() => Response.json({ unexpected: true }));
+    await expect(
+      makeClient(badSchema.fetch).releaseByTag({
+        owner: "acme",
+        name: "foo",
+        tag: "v2.0.0",
+      }),
+    ).rejects.toThrow(/response did not match schema/u);
+    expect(badSchema.requests).toHaveLength(1);
+  });
+
+  test("salvages page 1 releases when page 2 fails 503 twice", async () => {
+    const fake = fakeFetch((_request, index) => {
+      if (index === 0) {
+        return Response.json([sampleRelease({ tag_name: "v2.0.0" })], {
+          headers: { link: '<next-page>; rel="next"' },
+        });
+      }
+      return new Response("Service Unavailable", { status: 503 });
+    });
+    const history = await makeClient(fake.fetch).releasesBetweenWithCoverage({
+      owner: "acme",
+      name: "foo",
+      maxPages: 3,
+      pageSize: 20,
+    });
+    expect(history.complete).toBe(false);
+    expect(history.failedAtPage).toBe(2);
+    expect(history.errorMessage).toContain("HTTP 503");
+    expect(history.releases.map((entry) => entry.tagName)).toEqual(["v2.0.0"]);
+    // Page 1 (1 request) + Page 2 initial + 1 retry = 3 requests
+    expect(fake.requests).toHaveLength(3);
+  });
+
+  test("rejects when page 1 of releasesBetweenWithCoverage fails after retry", async () => {
+    const fake = fakeFetch(
+      () => new Response("Service Unavailable", { status: 503 }),
+    );
+    await expect(
+      makeClient(fake.fetch).releasesBetweenWithCoverage({
+        owner: "acme",
+        name: "foo",
+        maxPages: 3,
+      }),
+    ).rejects.toThrow("github: HTTP 503");
+    expect(fake.requests).toHaveLength(2);
+  });
+});
+
+describe("GitHubClient releaseByTag, matchingTags, rawRepoFile, and repoInfo", () => {
+  test("releaseByTag returns release on hit, ignores draft, and returns undefined on 404", async () => {
+    const fake = fakeFetch((_request, index) => {
+      if (index === 0) {
+        return Response.json(
+          sampleRelease({ tag_name: "@scope/pkg@1.2.3", name: "1.2.3" }),
+        );
+      }
+      if (index === 1) {
+        return Response.json(sampleRelease({ draft: true }));
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+    const client = makeClient(fake.fetch);
+
+    await expect(
+      client.releaseByTag({
+        owner: "acme",
+        name: "foo",
+        tag: "@scope/pkg@1.2.3",
+      }),
+    ).resolves.toMatchObject({
+      tagName: "@scope/pkg@1.2.3",
+      name: "1.2.3",
+    });
+    expect(fake.requests[0]?.url).toBe(
+      "https://api.github.com/repos/acme/foo/releases/tags/%40scope%2Fpkg%401.2.3",
+    );
+
+    await expect(
+      client.releaseByTag({ owner: "acme", name: "foo", tag: "v2.0.0-draft" }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      client.releaseByTag({ owner: "acme", name: "foo", tag: "missing" }),
+    ).resolves.toBeUndefined();
+  });
+
+  test("matchingTags strips refs/tags/, respects prefix and maxTags, and returns [] on 404", async () => {
+    const fake = fakeFetch((_request, index) => {
+      if (index === 0) {
+        return Response.json([
+          { ref: "refs/tags/v1.0.0", object: { sha: "aaa", type: "tag" } },
+          { ref: "refs/tags/v1.1.0", object: { sha: "bbb", type: "commit" } },
+          { ref: "refs/tags/v1.2.0", object: { sha: "ccc", type: "commit" } },
+        ]);
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+    const client = makeClient(fake.fetch);
+
+    await expect(
+      client.matchingTags({
+        owner: "acme",
+        name: "foo",
+        prefix: "v1.",
+        maxTags: 2,
+      }),
+    ).resolves.toEqual(["v1.0.0", "v1.1.0"]);
+    expect(fake.requests[0]?.url).toBe(
+      "https://api.github.com/repos/acme/foo/git/matching-refs/tags/v1.",
+    );
+
+    await expect(
+      client.matchingTags({ owner: "acme", name: "foo" }),
+    ).resolves.toEqual([]);
+    expect(fake.requests[1]?.url).toBe(
+      "https://api.github.com/repos/acme/foo/git/matching-refs/tags",
+    );
+  });
+
+  test("rawRepoFile returns text, encodes path segments, retries transient errors, and handles 404/oversized", async () => {
+    const fake = fakeFetch((_request, index) => {
+      if (index === 0) {
+        return new Response("Bad Gateway", { status: 502 });
+      }
+      if (index === 1) {
+        return new Response("# Changelog\n- v2.0.0\n", { status: 200 });
+      }
+      if (index === 2) {
+        return new Response("Not Found", { status: 404 });
+      }
+      if (index === 3) {
+        return new Response("x".repeat(64), { status: 200 });
+      }
+      return new Response("small", {
+        status: 200,
+        headers: { "content-length": "999999" },
+      });
+    });
+    const client = makeClient(fake.fetch);
+
+    await expect(
+      client.rawRepoFile({
+        owner: "acme",
+        name: "foo",
+        path: "docs/my changelog/CHANGELOG.md",
+        ref: "v2.0.0",
+      }),
+    ).resolves.toBe("# Changelog\n- v2.0.0\n");
+    expect(fake.requests[0]?.url).toBe(
+      "https://api.github.com/repos/acme/foo/contents/docs/my%20changelog/CHANGELOG.md?ref=v2.0.0",
+    );
+    expect(fake.requests[0]?.headers.get("accept")).toBe(
+      "application/vnd.github.raw+json",
+    );
+    expect(fake.requests[0]?.headers.get("authorization")).toBe(
+      "Bearer gh-token",
+    );
+
+    await expect(
+      client.rawRepoFile({
+        owner: "acme",
+        name: "foo",
+        path: "MISSING.md",
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      client.rawRepoFile({
+        owner: "acme",
+        name: "foo",
+        path: "CHANGELOG.md",
+        maxBytes: 32,
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      client.rawRepoFile({
+        owner: "acme",
+        name: "foo",
+        path: "HUGE.md",
+        maxBytes: 32,
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  test("repoInfo parses canonical renamed full_name and returns undefined on 404", async () => {
+    const fake = fakeFetch((_request, index) => {
+      if (index === 0) {
+        return Response.json({
+          full_name: "k2-fsa/sherpa-onnx",
+          default_branch: "master",
+          html_url: "https://github.com/k2-fsa/sherpa-onnx",
+          homepage: "https://k2-fsa.github.io/sherpa/onnx/",
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+    const client = makeClient(fake.fetch);
+
+    await expect(
+      client.repoInfo({ owner: "csukuangfj", name: "sherpa-onnx" }),
+    ).resolves.toEqual({
+      owner: "k2-fsa",
+      name: "sherpa-onnx",
+      defaultBranch: "master",
+      htmlUrl: "https://github.com/k2-fsa/sherpa-onnx",
+      homepage: "https://k2-fsa.github.io/sherpa/onnx/",
+    });
+    expect(fake.requests[0]?.url).toBe(
+      "https://api.github.com/repos/csukuangfj/sherpa-onnx",
+    );
+
+    await expect(
+      client.repoInfo({ owner: "acme", name: "deleted-repo" }),
+    ).resolves.toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UpstreamError } from "@shepherdjerred/ops-clients/http.ts";
 
 export const PageInfoSchema = z.object({
   hasNextPage: z.boolean(),
@@ -157,6 +158,105 @@ export const RestCompareSchema = z.object({
   ),
 });
 
+export const RestGitRefSchema = z.object({
+  ref: z.string(),
+  object: z.object({ sha: z.string(), type: z.string() }),
+});
+
+export const RestRepoMetaSchema = z.object({
+  full_name: z.string(),
+  default_branch: z.string(),
+  html_url: z.url(),
+  homepage: z.string().nullable().optional(),
+});
+
+export function toOpenPullRequest(pr: z.infer<typeof OpenPullRequestSchema>) {
+  const headCommit = pr.commits.nodes[0]?.commit;
+  const headOid = headCommit?.oid;
+  const checks: z.infer<typeof RollupStateSchema> | "NONE" =
+    headCommit?.statusCheckRollup?.state ?? "NONE";
+  return {
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    author: toAuthor(pr.author),
+    draft: pr.isDraft,
+    createdAt: pr.createdAt,
+    updatedAt: pr.updatedAt,
+    reviewDecision: pr.reviewDecision,
+    mergeable: pr.mergeable,
+    branch: pr.headRefName,
+    baseRefName: pr.baseRefName,
+    headOid,
+    exactHeadApproved: isExactHeadApproved(headOid, pr.reviews.nodes),
+    labels: pr.labels.nodes.map((label) => label.name),
+    checks,
+  };
+}
+
+export function toMergedPullRequest(
+  pr: z.infer<typeof MergedPullRequestSchema>,
+  mergedAt: string,
+): {
+  number: number;
+  title: string;
+  url: string;
+  branch?: string;
+  author: ReturnType<typeof toAuthor>;
+  createdAt: string;
+  mergedAt: string;
+} {
+  return {
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    ...(pr.headRefName === undefined ? {} : { branch: pr.headRefName }),
+    author: toAuthor(pr.author),
+    createdAt: pr.createdAt,
+    mergedAt,
+  };
+}
+
+export function toCommitComparison(data: z.infer<typeof RestCompareSchema>) {
+  return {
+    aheadBy: data.ahead_by,
+    htmlUrl: data.html_url,
+    commits: data.commits.map((entry) => ({
+      sha: entry.sha,
+      headline: (entry.commit.message.split("\n")[0] ?? "").trim(),
+      committedAt:
+        entry.commit.committer?.date ?? entry.commit.author?.date ?? "",
+    })),
+  };
+}
+
+export function toGitHubRepoInfo(meta: z.infer<typeof RestRepoMetaSchema>): {
+  owner: string;
+  name: string;
+  defaultBranch: string;
+  htmlUrl: string;
+  homepage: string | null;
+} {
+  const parts = meta.full_name.split("/");
+  const [owner, name] = parts;
+  if (
+    parts.length !== 2 ||
+    owner === undefined ||
+    owner === "" ||
+    name === undefined ||
+    name === ""
+  ) {
+    throw new UpstreamError("github", "repository full_name is invalid");
+  }
+  return {
+    owner,
+    name,
+    defaultBranch: meta.default_branch,
+    htmlUrl: meta.html_url,
+    homepage: meta.homepage ?? null,
+  };
+}
+
 const EXACT_APPROVER_LOGIN = "shepherdjerred";
 
 export function toAuthor(
@@ -196,6 +296,123 @@ export function isExactHeadApproved(
 
 export function connection<T extends z.ZodType>(item: T) {
   return z.object({ pageInfo: PageInfoSchema, nodes: z.array(item) });
+}
+
+export const OpenPullRequestsResponseSchema = z.object({
+  repository: z.object({ pullRequests: connection(OpenPullRequestSchema) }),
+});
+
+export const MergedPullRequestsResponseSchema = z.object({
+  repository: z.object({ pullRequests: connection(MergedPullRequestSchema) }),
+});
+
+export const PathHistoryResponseSchema = z.object({
+  repository: z.object({
+    ref: z
+      .object({ target: z.object({ history: connection(CommitSchema) }) })
+      .nullable(),
+  }),
+});
+
+export const BranchHeadResponseSchema = z.object({
+  repository: z.object({
+    ref: z
+      .object({
+        target: CommitSchema.extend({
+          statusCheckRollup: z.object({ state: RollupStateSchema }).nullable(),
+        }),
+      })
+      .nullable(),
+  }),
+});
+
+export const IssueSearchResponseSchema = z.object({
+  search: z.object({
+    nodes: z.array(
+      z.object({
+        number: z.number().int(),
+        title: z.string(),
+        url: z.url(),
+        body: z.string(),
+      }),
+    ),
+  }),
+});
+
+export function toCommit(commit: z.infer<typeof CommitSchema>) {
+  return {
+    oid: commit.oid,
+    headline: commit.messageHeadline,
+    committedAt: commit.committedDate,
+    url: commit.url,
+  };
+}
+
+export function toBranchHead(
+  data: z.infer<typeof BranchHeadResponseSchema>,
+  branch: string,
+) {
+  const target = data.repository.ref?.target;
+  if (target === undefined) {
+    throw new Error(`GitHub branch ${branch} does not exist`);
+  }
+  const checks: z.infer<typeof RollupStateSchema> | "NONE" =
+    target.statusCheckRollup?.state ?? "NONE";
+  return { ...toCommit(target), checks };
+}
+
+export function toOpenIssue(
+  data: z.infer<typeof IssueSearchResponseSchema>,
+  title: string,
+) {
+  const matches = data.search.nodes.filter((issue) => issue.title === title);
+  const [issue] = matches;
+  if (issue === undefined || matches.length > 1) {
+    throw new Error(
+      `Expected one open issue titled "${title}", found ${String(matches.length)}`,
+    );
+  }
+  return { number: issue.number, url: issue.url, body: issue.body };
+}
+
+export function toRateLimits(
+  graphqlData: z.infer<typeof GraphqlRateLimitSchema>,
+  restData: z.infer<typeof RestRateLimitSchema>,
+) {
+  const gql = graphqlData.rateLimit;
+  const core = restData.resources.core;
+  return {
+    graphql: {
+      limit: gql.limit,
+      remaining: gql.remaining,
+      used: gql.used,
+      resetAt: gql.resetAt,
+      cost: gql.cost,
+    },
+    core: {
+      limit: core.limit,
+      remaining: core.remaining,
+      used: core.used,
+      resetAt: new Date(core.reset * 1000).toISOString(),
+    },
+  };
+}
+
+export function toPullRequestBody(
+  data: z.infer<typeof PullRequestBodySchema>,
+  number: number,
+) {
+  const pr = data.repository.pullRequest;
+  if (pr === null) {
+    throw new UpstreamError("github", `PR #${String(number)} not found`, 404);
+  }
+  return {
+    number: pr.number,
+    title: pr.title,
+    body: pr.body,
+    headRefName: pr.headRefName,
+    url: pr.url,
+  };
 }
 
 export const OPEN_PULL_REQUESTS = `

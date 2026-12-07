@@ -18,6 +18,7 @@ import { Field } from "@shepherdjerred/console-ui";
 import { useState } from "react";
 
 import { age, formatInstant } from "#client/time.ts";
+import { toneProps } from "#client/visuals/pill.ts";
 import {
   durationMilliseconds,
   instantTextToEpochNanoseconds,
@@ -26,6 +27,14 @@ import {
 } from "#shared/time";
 
 import { CandidateReleaseNotes } from "./renovate-drawer.tsx";
+import {
+  candidateEvidenceBucket,
+  EVIDENCE_BUCKET_CHIP,
+  EVIDENCE_FILTER_OPTIONS,
+  hasBreakingChanges,
+  hasPrimaryAnnouncement,
+  type EvidenceBucket,
+} from "./renovate-evidence.ts";
 import { ExtLink } from "./renovate-helpers.tsx";
 
 const URGENCY = { high: "High", medium: "Medium", low: "Low" };
@@ -61,6 +70,9 @@ type RankedRow = {
   readonly candidate: RankedRenovateUpdate;
   readonly disposition: RenovateDisposition | undefined;
   readonly status: keyof typeof STATUS;
+  readonly evidence: EvidenceBucket;
+  readonly hasOfficialPost: boolean;
+  readonly hasBreaking: boolean;
 };
 
 function executionStatus(
@@ -117,6 +129,22 @@ const COLUMNS: readonly DataTableColumn<RankedRow>[] = [
         )}
       </div>
     ),
+  },
+  {
+    key: "notes",
+    header: "Notes",
+    render: ({ evidence, hasOfficialPost, hasBreaking }) => {
+      const chip = EVIDENCE_BUCKET_CHIP[evidence];
+      return (
+        <div className="eng-pill-row">
+          <Chip {...toneProps(chip.tone)}>{chip.label}</Chip>
+          {hasOfficialPost ? (
+            <Chip {...toneProps("info")}>Official post</Chip>
+          ) : null}
+          {hasBreaking ? <Chip {...toneProps("error")}>Breaking</Chip> : null}
+        </div>
+      );
+    },
   },
   {
     key: "execution",
@@ -260,6 +288,64 @@ function RankingFilter(props: {
   );
 }
 
+function CoverageSummary({
+  rows,
+}: {
+  readonly rows: readonly RankedRow[];
+}): React.JSX.Element {
+  const counts: Record<EvidenceBucket, number> = {
+    complete: 0,
+    "verified-none": 0,
+    "digest-only": 0,
+    partial: 0,
+    pending: 0,
+  };
+  for (const row of rows) {
+    counts[row.evidence] += 1;
+  }
+  const parts = [`Notes found (${String(counts.complete)})`];
+  if (counts["verified-none"] > 0) {
+    parts.push(`Verified no notes (${String(counts["verified-none"])})`);
+  }
+  if (counts["digest-only"] > 0) {
+    parts.push(`Digest-only (${String(counts["digest-only"])})`);
+  }
+  if (counts.partial > 0) {
+    parts.push(`Partial (${String(counts.partial)})`);
+  }
+  if (counts.pending > 0) {
+    parts.push(`Pending (${String(counts.pending)})`);
+  }
+  return <span className="eng-renovate-coverage">{parts.join(" · ")}</span>;
+}
+
+function buildRankedRows(
+  ranking: RenovateRankedQueue,
+  enrichment: Enrichment,
+  stale: boolean,
+): readonly RankedRow[] {
+  const { snapshot, dispositions } = ranking;
+  return snapshot.candidates
+    .map((candidate): RankedRow => {
+      const disposition = dispositions[candidate.id];
+      const entries = enrichment?.[candidate.id];
+      return {
+        candidate: {
+          ...candidate,
+          effort: disposition?.revisedEffort ?? candidate.effort,
+        },
+        disposition,
+        status: executionStatus(candidate, disposition, stale),
+        evidence: candidateEvidenceBucket(entries),
+        hasOfficialPost: hasPrimaryAnnouncement(entries),
+        hasBreaking: hasBreakingChanges(entries),
+      };
+    })
+    .sort((left, right) =>
+      compareRankedRenovateUpdates(left.candidate, right.candidate),
+    );
+}
+
 export function RenovateRanking({
   ranking,
   latestAttempt,
@@ -274,6 +360,7 @@ export function RenovateRanking({
   const [urgency, setUrgency] = useState("all");
   const [effort, setEffort] = useState("all");
   const [status, setStatus] = useState("all");
+  const [evidence, setEvidence] = useState("all");
   if (ranking === undefined) {
     return (
       <SectionBlock title="Ranked dependency queue">
@@ -285,7 +372,7 @@ export function RenovateRanking({
     );
   }
 
-  const { snapshot, dispositions } = ranking;
+  const { snapshot } = ranking;
   const attempt = ranking.latestAttempt ?? latestAttempt;
   const stale =
     durationMilliseconds(
@@ -298,27 +385,14 @@ export function RenovateRanking({
     ...snapshot.warnings,
     ...(snapshot.lookupWarnings ?? []),
   ]);
-  const rows = snapshot.candidates
-    .map((candidate): RankedRow => {
-      const disposition = dispositions[candidate.id];
-      return {
-        candidate: {
-          ...candidate,
-          effort: disposition?.revisedEffort ?? candidate.effort,
-        },
-        disposition,
-        status: executionStatus(candidate, disposition, stale),
-      };
-    })
-    .sort((left, right) =>
-      compareRankedRenovateUpdates(left.candidate, right.candidate),
-    )
-    .filter(
-      (row) =>
-        (urgency === "all" || row.candidate.urgency === urgency) &&
-        (effort === "all" || row.candidate.effort === effort) &&
-        (status === "all" || row.status === status),
-    );
+  const allRows = buildRankedRows(ranking, enrichment, stale);
+  const rows = allRows.filter(
+    (row) =>
+      (urgency === "all" || row.candidate.urgency === urgency) &&
+      (effort === "all" || row.candidate.effort === effort) &&
+      (status === "all" || row.status === status) &&
+      (evidence === "all" || row.evidence === evidence),
+  );
   return (
     <SectionBlock title="Ranked dependency queue">
       <ScanFailure attempt={attempt} />
@@ -350,6 +424,7 @@ export function RenovateRanking({
           <span>Renovate {snapshot.renovateVersion}</span>
         )}
         <span>{snapshot.candidates.length} tracked updates</span>
+        {enrichment === undefined ? null : <CoverageSummary rows={allRows} />}
         {stale ? (
           <strong>Stale scan · new PRs require a fresh scan</strong>
         ) : null}
@@ -384,6 +459,12 @@ export function RenovateRanking({
           options={STATUS}
           value={status}
           onChange={setStatus}
+        />
+        <RankingFilter
+          label="Evidence"
+          options={EVIDENCE_FILTER_OPTIONS}
+          value={evidence}
+          onChange={setEvidence}
         />
       </div>
       <DataTable

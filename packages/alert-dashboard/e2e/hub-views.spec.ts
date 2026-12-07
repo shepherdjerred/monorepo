@@ -35,7 +35,7 @@ test("/renovate shows scan health, release-note evidence, and dependency history
     "Custom streaming adapters must pass an abort signal.",
   );
   await expect(
-    drawer.getByRole("link", { name: "Release notes 1" }),
+    drawer.getByRole("link", { name: "Hono v4.13 release post" }),
   ).toBeVisible();
 
   await page
