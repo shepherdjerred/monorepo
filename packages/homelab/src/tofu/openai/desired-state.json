@@ -46,6 +46,9 @@
     },
     "justin": {
       "name": "Justin"
+    },
+    "tasknotes": {
+      "name": "TaskNotes"
     }
   },
   "openai_service_accounts": {
@@ -115,6 +118,16 @@
       "onepassword_targets": [
         {
           "vault_item_id": "mpv7cti3fpwrfobgr6ydnemydy",
+          "vault_field": "OPENAI_API_KEY"
+        }
+      ]
+    },
+    "tasknotes-2026-12": {
+      "project_key": "tasknotes",
+      "name": "tasknotes 2026-12",
+      "onepassword_targets": [
+        {
+          "vault_item_id": "muazxsc3leo4smomvqvwqxzw5q",
           "vault_field": "OPENAI_API_KEY"
         }
       ]
@@ -190,6 +203,15 @@
       "notification_channel_type": "email",
       "notification_channel_recipients": ["openai@sjer.red"],
       "notification_channel_subject_prefix": "justin-openai"
+    },
+    "tasknotes-monthly": {
+      "project_key": "tasknotes",
+      "threshold_amount": 5,
+      "currency": "USD",
+      "interval": "month",
+      "notification_channel_type": "email",
+      "notification_channel_recipients": ["openai@sjer.red"],
+      "notification_channel_subject_prefix": "tasknotes-openai"
     }
   },
   "openai_groups": {},
@@ -269,6 +291,11 @@
       "project_key": "justin",
       "mode": "allow_list",
       "model_ids": ["gpt-6-luna"]
+    },
+    "tasknotes": {
+      "project_key": "tasknotes",
+      "mode": "allow_list",
+      "model_ids": ["gpt-5.4-mini", "gpt-4o-mini-transcribe"]
     }
   },
   "openai_project_hosted_tool_permissions": {},
@@ -317,6 +344,12 @@
     },
     "justin-monthly": {
       "project_key": "justin",
+      "threshold_amount": 5000,
+      "currency": "USD",
+      "interval": "month"
+    },
+    "tasknotes-monthly": {
+      "project_key": "tasknotes",
       "threshold_amount": 5000,
       "currency": "USD",
       "interval": "month"

@@ -3406,7 +3406,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-openai/prod/1",
-      "configurationRevisionId": "tofu-openai/prod/7"
+      "configurationRevisionId": "tofu-openai/prod/8"
     },
     {
       "id": "tofu-posthog/prod",
