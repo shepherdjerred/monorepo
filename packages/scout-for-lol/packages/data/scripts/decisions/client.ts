@@ -77,10 +77,8 @@ export function createTipDecisions() {
     const result = await runtime.decide({
       model: DECISION_MODEL,
       workload: "scout.tips.decisions",
-      // The API has no `system` parameter (the runtime's field is rejected
-      // with a 400) and takes the cache breakpoint as an object, not the
-      // runtime's boolean, so the instructions go in a developer message and
-      // the grounding leads for the implicit prefix cache.
+      // Instructions go in a developer message and the grounding leads for
+      // the implicit prefix cache.
       input: [
         { role: "developer", content: DECISION_SYSTEM },
         {

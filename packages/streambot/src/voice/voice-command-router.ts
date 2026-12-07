@@ -393,14 +393,22 @@ export function createStreambotVoiceCommandRouter(
       model: VOICE_DECISIONS_MODEL,
       workload: VOICE_DECISIONS_WORKLOAD,
       promptCacheKey: VOICE_DECISIONS_PROMPT_CACHE_KEY,
-      system: [
+      input: [
         {
-          type: "input_text",
-          text: STATIC_VOICE_ROUTER_SYSTEM_PROMPT,
-          prompt_cache_breakpoint: true,
+          role: "developer",
+          content: [
+            {
+              type: "input_text",
+              text: STATIC_VOICE_ROUTER_SYSTEM_PROMPT,
+              prompt_cache_breakpoint: { mode: "explicit" },
+            },
+          ],
+        },
+        {
+          role: "user",
+          content: input.command,
         },
       ],
-      input: input.command,
       abortSignal: input.signal,
       questions: [
         {

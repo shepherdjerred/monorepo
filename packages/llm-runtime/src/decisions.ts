@@ -107,7 +107,6 @@ function buildWirePayload(
 ): Record<string, unknown> {
   return {
     model: routeModelId,
-    ...(input.system === undefined ? {} : { system: input.system }),
     input: input.input,
     questions: input.questions,
     ...(input.promptCacheKey === undefined
@@ -120,6 +119,22 @@ function buildWirePayload(
       ? {}
       : { safety_identifier: input.safetyIdentifier }),
   };
+}
+
+function extractDeveloperInstructions(
+  input: DecisionRequest["input"],
+): unknown {
+  if (typeof input === "string") return undefined;
+  const developerContents: unknown[] = [];
+  for (const item of input) {
+    if ("role" in item && item.role === "developer") {
+      developerContents.push(item.content);
+    }
+  }
+  if (developerContents.length === 0) return undefined;
+  return developerContents.length === 1
+    ? developerContents[0]
+    : developerContents;
 }
 
 function spanTraceId(span: Span): string | undefined {
@@ -358,14 +373,15 @@ export async function executeDecision(
     async (span) => {
       const startedAt = performance.now();
       const traceId = spanTraceId(span);
+      const developerInstructions = extractDeveloperInstructions(input.input);
       span.setAttributes({
         ...activeLlmSubjectAttributes(),
         "gen_ai.provider.name": "openai",
-        ...(input.system === undefined
+        ...(developerInstructions === undefined
           ? {}
           : {
               "gen_ai.system_instructions": serializeBodyAttribute(
-                input.system,
+                developerInstructions,
               ),
             }),
         "gen_ai.input.messages": serializeBodyAttribute({

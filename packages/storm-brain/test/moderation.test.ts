@@ -12,7 +12,7 @@ import {
   ModerationRequestSchema,
   ModerationResponseSchema,
 } from "#src/moderation-schema.ts";
-import { CapturedDecisionWireSchema } from "./fixtures.ts";
+import { parsePromptCachedDecisionWire } from "./fixtures.ts";
 
 type RuntimeFetch = NonNullable<LlmRuntimeOptions["fetch"]>;
 
@@ -408,10 +408,10 @@ describe("OpenAI Decisions API contextual moderation", () => {
 
     expect(capturedCalls).toHaveLength(1);
     expect(capturedCalls[0]?.url).toBe("https://api.openai.com/v1/decisions");
-    const wire = CapturedDecisionWireSchema.parse(capturedCalls[0]?.body);
-    expect(wire.model).toBe("gpt-6-luna");
-    expect(wire.prompt_cache_key).toBe("storm-brain:moderate:v1");
-    expect(wire.system[0]?.prompt_cache_breakpoint).toBe(true);
+    const wire = parsePromptCachedDecisionWire(
+      capturedCalls[0]?.body,
+      "storm-brain:moderate:v1",
+    );
     expect(wire.questions.map((question) => question.name)).toEqual([
       "decision",
       "category",

@@ -62,12 +62,12 @@ import {
   DecisionInputBlockSchema as InnerDecisionInputBlockSchema,
   DecisionInputSchema as InnerDecisionInputSchema,
   DecisionJsonBlockSchema as InnerDecisionJsonBlockSchema,
+  DecisionPromptCacheBreakpointSchema as InnerDecisionPromptCacheBreakpointSchema,
   DecisionPromptCacheOptionsSchema as InnerDecisionPromptCacheOptionsSchema,
   DecisionQuestionInputPartSchema as InnerDecisionQuestionInputPartSchema,
   DecisionQuestionSchema as InnerDecisionQuestionSchema,
   DecisionRequestSchema as InnerDecisionRequestSchema,
   DecisionScoreLevelSchema as InnerDecisionScoreLevelSchema,
-  DecisionSystemBlockSchema as InnerDecisionSystemBlockSchema,
   DecisionTextBlockSchema as InnerDecisionTextBlockSchema,
   DecisionWireResponseSchema as InnerDecisionWireResponseSchema,
   DecisionWireUsageSchema as InnerDecisionWireUsageSchema,
@@ -87,6 +87,7 @@ import {
   type DecisionInput as InnerDecisionInput,
   type DecisionInputBlock as InnerDecisionInputBlock,
   type DecisionJsonBlock as InnerDecisionJsonBlock,
+  type DecisionPromptCacheBreakpoint as InnerDecisionPromptCacheBreakpoint,
   type DecisionPromptCacheOptions as InnerDecisionPromptCacheOptions,
   type DecisionQuestion as InnerDecisionQuestion,
   type DecisionQuestionInputPart as InnerDecisionQuestionInputPart,
@@ -94,7 +95,6 @@ import {
   type DecisionResult as InnerDecisionResult,
   type DecisionResultUsage as InnerDecisionResultUsage,
   type DecisionScoreLevel as InnerDecisionScoreLevel,
-  type DecisionSystemBlock as InnerDecisionSystemBlock,
   type DecisionTextBlock as InnerDecisionTextBlock,
   type DecisionWireResponse as InnerDecisionWireResponse,
   type DecisionWireUsage as InnerDecisionWireUsage,
@@ -125,8 +125,8 @@ export type DecisionApiError = Identity<InnerDecisionApiError>;
 export const DecisionTextBlockSchema = passthrough(
   InnerDecisionTextBlockSchema,
 );
-export const DecisionSystemBlockSchema = passthrough(
-  InnerDecisionSystemBlockSchema,
+export const DecisionPromptCacheBreakpointSchema = passthrough(
+  InnerDecisionPromptCacheBreakpointSchema,
 );
 export const DecisionJsonBlockSchema = passthrough(
   InnerDecisionJsonBlockSchema,
@@ -177,7 +177,8 @@ export const DecisionWireResponseSchema = passthrough(
 );
 
 export type DecisionTextBlock = Identity<InnerDecisionTextBlock>;
-export type DecisionSystemBlock = Identity<InnerDecisionSystemBlock>;
+export type DecisionPromptCacheBreakpoint =
+  Identity<InnerDecisionPromptCacheBreakpoint>;
 export type DecisionJsonBlock = Identity<InnerDecisionJsonBlock>;
 export type DecisionImageBlock = Identity<InnerDecisionImageBlock>;
 export type DecisionInputBlock = LocalType<InnerDecisionInputBlock>;

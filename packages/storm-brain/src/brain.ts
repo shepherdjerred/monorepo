@@ -311,14 +311,22 @@ export function createBrain(options: CreateBrainOptions): BrainDependencies {
         model: decisionsModel,
         workload: "classify",
         promptCacheKey: "storm-brain:classify:v1",
-        system: [
+        input: [
           {
-            type: "input_text",
-            text: CLASSIFY_SYSTEM,
-            prompt_cache_breakpoint: true,
+            role: "developer",
+            content: [
+              {
+                type: "input_text",
+                text: CLASSIFY_SYSTEM,
+                prompt_cache_breakpoint: { mode: "explicit" },
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: classifyPrompt(request),
           },
         ],
-        input: classifyPrompt(request),
         questions: [CLASSIFY_OFFENSE_QUESTION],
         abortSignal: AbortSignal.timeout(options.timeoutMs),
       });
