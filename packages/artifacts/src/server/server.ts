@@ -1,4 +1,5 @@
 import type { Server } from "bun";
+import { createArtifactsAgentsReporter } from "#infrastructure/agents-registry.ts";
 import { reportError } from "#infrastructure/log.ts";
 import type { ChangeHub } from "#infrastructure/change-hub.ts";
 import type { Bootstrap, Settings } from "#infrastructure/config.ts";
@@ -24,6 +25,10 @@ export async function startServer(options: {
     hub: options.hub,
     appOrigin: config.ARTIFACTS_APP_ORIGIN,
     contentOrigin: config.ARTIFACTS_CONTENT_ORIGIN,
+    agents: createArtifactsAgentsReporter({
+      baseUrl: config.AGENTS_API_URL,
+      token: config.AGENTS_SERVICE_TOKEN,
+    }),
   });
   const server = Bun.serve({
     hostname: config.HOST,

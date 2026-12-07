@@ -69,11 +69,13 @@ never consulted when everything not denied/asked is already permitted).
 
 ## Files
 
-The managed `SessionStart` hook runs `toolkit tracker identity-hook claude-code`
-to persist the native session ID and exact transcript path in `CLAUDE_ENV_FILE`.
-It appends its exports and leaves other hooks intact. Install
-a toolkit build containing `tracker` before installing this policy, then
-restart Claude Code to load it.
+The managed `SessionStart` and `SessionEnd` hooks run
+`toolkit agent identity-hook claude-code` (with a 3-second timeout so an
+offline or missing `toolkit` never blocks Claude Code) to persist the native
+session ID and exact transcript path in `CLAUDE_ENV_FILE` and report session
+lifecycle updates to the Central Agent Registry. It appends its exports and
+leaves other hooks intact. Install a toolkit build containing `agent` before
+installing this policy, then restart Claude Code to load it.
 
 - `managed-settings.json` — the authoritative policy (permissions + plugins).
   Its `permissions.deny` array is generated; edit `../agent-policy/` instead.

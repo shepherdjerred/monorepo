@@ -8,6 +8,7 @@ import {
 } from "#shared/contract.ts";
 import { inferKind, requestDigest } from "#domain/artifact-kind.ts";
 import { mintContentToken } from "#domain/paths.ts";
+import type { PublishedArtifactEvent } from "#infrastructure/agents-registry.ts";
 import { transact, type Tx } from "#infrastructure/database.ts";
 import { applyOpsLocked, lockBoardById } from "./boards.ts";
 import { ArtifactsError } from "./errors.ts";
@@ -281,9 +282,13 @@ export function createUploads(deps: Deps) {
       requestId: string,
     ): Promise<CommitUploadResponse> {
       await assertWritable(deps);
-      return transact(db, async (tx) =>
+      const committed = await transact(db, async (tx) =>
         commitLocked(tx, deps, uploadId, { actor, requestId }),
       );
+      if (committed.published !== undefined) {
+        deps.agents?.recordArtifactPublished(actor, committed.published);
+      }
+      return committed.response;
     },
   };
 }
@@ -293,7 +298,10 @@ async function commitLocked(
   deps: Deps,
   uploadId: string,
   audit: Audit,
-): Promise<CommitUploadResponse> {
+): Promise<{
+  response: CommitUploadResponse;
+  published?: PublishedArtifactEvent;
+}> {
   await tx.$queryRaw`SELECT "id" FROM "UploadSession" WHERE "id" = ${uploadId} FOR UPDATE`;
   const session = await tx.uploadSession.findUnique({
     where: { id: uploadId },
@@ -306,12 +314,14 @@ async function commitLocked(
       where: { id: session.committedVersionId },
     });
     return {
-      artifactId: version.artifactId,
-      versionId: version.id,
-      number: version.number,
-      reviewUrl: `${deps.origins.app}/a/${version.artifactId}`,
-      boardUrl: `${deps.origins.app}/b/${session.board.slug}`,
-      deduplicated: true,
+      response: {
+        artifactId: version.artifactId,
+        versionId: version.id,
+        number: version.number,
+        reviewUrl: `${deps.origins.app}/a/${version.artifactId}`,
+        boardUrl: `${deps.origins.app}/b/${session.board.slug}`,
+        deduplicated: true,
+      },
     };
   }
   if (session.expiresAt <= deps.now())
@@ -379,13 +389,25 @@ async function commitLocked(
       payload: { artifactId, number: version.number },
     },
   ]);
+  const reviewUrl = `${deps.origins.app}/a/${artifactId}`;
   return {
-    artifactId,
-    versionId: version.id,
-    number: version.number,
-    reviewUrl: `${deps.origins.app}/a/${artifactId}`,
-    boardUrl: `${deps.origins.app}/b/${session.board.slug}`,
-    deduplicated: false,
+    response: {
+      artifactId,
+      versionId: version.id,
+      number: version.number,
+      reviewUrl,
+      boardUrl: `${deps.origins.app}/b/${session.board.slug}`,
+      deduplicated: false,
+    },
+    published: {
+      artifactId,
+      kind: artifact.kind,
+      boardSlug: session.board.slug,
+      versionNumber: version.number,
+      title: request.title,
+      entryPath: request.entryPath,
+      reviewUrl,
+    },
   };
 }
 

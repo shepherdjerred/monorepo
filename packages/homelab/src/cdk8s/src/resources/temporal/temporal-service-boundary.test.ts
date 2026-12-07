@@ -15,7 +15,7 @@ function resources() {
   return synthesizeTemporalResources(".test-synth-temporal-service-boundary");
 }
 
-test("only the Temporal infra worker gets Brim archive refresh access when enabled", () => {
+test("only the Temporal infra worker gets Agents archive and sync access when enabled", () => {
   const chart = new Chart(new App(), "temporal", {
     namespace: "temporal",
     disableResourceNameHashes: true,
@@ -66,7 +66,7 @@ test("only the Temporal infra worker gets Brim archive refresh access when enabl
     .parse(manifests.filter((resource) => resource.kind === "Deployment"));
   const consumers = deployments.filter(({ spec }) =>
     spec.template.spec.containers.some(({ env }) =>
-      env.some(({ name }) => name.startsWith("BRIM_")),
+      env.some(({ name }) => name.startsWith("AGENTS_")),
     ),
   );
   expect(consumers.map(({ metadata }) => metadata.name)).toEqual([
@@ -75,13 +75,16 @@ test("only the Temporal infra worker gets Brim archive refresh access when enabl
   expect(consumers[0]?.spec.template.spec.containers[0]?.env).toEqual(
     expect.arrayContaining([
       {
-        name: "BRIM_API_URL",
-        value: "http://brim-service.brim-service.svc.cluster.local:7458",
+        name: "AGENTS_API_URL",
+        value: "http://agents.agents.svc.cluster.local:7460",
       },
       {
-        name: "BRIM_SCHEDULER_TOKEN",
+        name: "AGENTS_SCHEDULER_TOKEN",
         valueFrom: {
-          secretKeyRef: { name: "fixture-secret", key: "BRIM_SCHEDULER_TOKEN" },
+          secretKeyRef: {
+            name: "fixture-secret",
+            key: "AGENTS_SCHEDULER_TOKEN",
+          },
         },
       },
     ]),
@@ -98,13 +101,13 @@ test("only the Temporal infra worker gets Brim archive refresh access when enabl
               {
                 namespaceSelector: {
                   matchLabels: {
-                    "kubernetes.io/metadata.name": "brim-service",
+                    "kubernetes.io/metadata.name": "agents",
                   },
                 },
-                podSelector: { matchLabels: { app: "brim-service" } },
+                podSelector: { matchLabels: { app: "agents" } },
               },
             ],
-            ports: [{ port: 7458, protocol: "TCP" }],
+            ports: [{ port: 7460, protocol: "TCP" }],
           },
         ]),
       }),

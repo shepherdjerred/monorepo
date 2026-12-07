@@ -783,6 +783,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // Awaits one bounded HA + Whisker LR5 poll Activity on temporal-home-worker;
   // no Workflow-level sleeps.
   "runLitterRobotMetricsPoll",
+  // One bounded Delivery -> Agents reconciliation + stale sweep Activity; no Workflow-level sleeps.
+  "runAgentDeliverySync",
 ]);
 
 const SLACK_MS = 5 * ONE_MINUTE;

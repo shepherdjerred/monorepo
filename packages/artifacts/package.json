@@ -31,6 +31,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "^7.10.1",
     "@prisma/client-runtime-utils": "7.10.1",
+    "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",

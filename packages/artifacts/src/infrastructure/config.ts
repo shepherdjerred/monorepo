@@ -36,6 +36,11 @@ export const BootstrapSchema = z.object({
   ARTIFACTS_APP_ORIGIN: OriginSchema,
   /** `https://artifacts-content.tailnet-1a49.ts.net`: sandboxed content. */
   ARTIFACTS_CONTENT_ORIGIN: OriginSchema,
+  AGENTS_API_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+  AGENTS_SERVICE_TOKEN: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   FEATURE_FLAGS_MODE: z.preprocess(
     emptyToUndefined,
     FeatureFlagModeSchema.optional(),

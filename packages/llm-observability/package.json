@@ -36,6 +36,7 @@
     "@opentelemetry/api-logs": "^0.223.2",
     "@opentelemetry/core": "^2.12.0",
     "@opentelemetry/sdk-trace-base": "^2.12.0",
+    "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/s3-signed-request": "workspace:*",
     "prom-client": "^15.1.3",

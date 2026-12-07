@@ -999,8 +999,9 @@ export default class Takeover extends View {
       return "Choose a different agent on this machine, or move to another machine.";
     let args = [];
     let safe = false;
+    let env = {};
     try {
-      ({ args, safe } = agentArgs(provider, this.choiceFor(provider)));
+      ({ args, safe, env } = agentArgs(provider, this.choiceFor(provider)));
     } catch (error) {
       return error.message;
     }
@@ -1037,6 +1038,7 @@ export default class Takeover extends View {
       targetRepoCandidates,
       agentArgs: args,
       safe,
+      ...(Object.keys(env).length > 0 ? { agentEnv: env } : {}),
       launcher: this.windowsTarget ? "profile" : "brim",
       note,
       prepared: !crossMachine && this.prepared ? this.prepared : null,

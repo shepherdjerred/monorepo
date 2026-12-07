@@ -106,8 +106,10 @@ export async function createForumPost(
 export async function createForumReply(
   ctx: MutationContext,
   input: ReplyForumInput,
+  onPost?: (post: { identifier: string; title: string }) => void,
 ) {
   const post = await lockPost(ctx.db, input.id);
+  onPost?.({ identifier: forumIdentifier(post.number), title: post.title });
   if (input.parentReplyId != null) {
     const parent = await ctx.db.forumReply.findFirst({
       where: { id: input.parentReplyId, postId: post.id },

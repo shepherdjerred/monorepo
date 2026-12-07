@@ -2,13 +2,18 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { resolveCredentialValues } from "#lib/credentials.ts";
-import { loadToolkitConfig } from "#lib/toolkit-config.ts";
+import {
+  loadToolkitConfig,
+  type ToolkitConfigOptions,
+} from "#lib/toolkit-config.ts";
 import {
   loadSnapshots,
   SnapshotCacheMissingError,
   UsageSnapshotSchema,
 } from "./cache.ts";
 import { writePrivateFile } from "./sync/manifest.ts";
+
+export const DEFAULT_BRIM_SERVICE_URL = "https://agents.tailnet-1a49.ts.net";
 
 const QuotaResponseSchema = z.object({
   version: z.literal(1),
@@ -17,17 +22,55 @@ const QuotaResponseSchema = z.object({
 
 export class BrimServiceUnavailableError extends Error {}
 
+function nonEmpty(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+}
+
+/**
+ * Resolves the Brim/Agents service base URL, preferring:
+ * `AGENTS_API_URL` ?? `BRIM_API_URL` ?? config `brimServiceUrl` ?? `"https://agents.tailnet-1a49.ts.net"`.
+ */
+export async function resolveBrimServiceUrl(
+  options: ToolkitConfigOptions = {},
+): Promise<string> {
+  const env = options.environment ?? Bun.env;
+  const fromAgents = nonEmpty(env["AGENTS_API_URL"]);
+  if (fromAgents !== undefined) return fromAgents;
+  const fromBrim = nonEmpty(env["BRIM_API_URL"]);
+  if (fromBrim !== undefined) return fromBrim;
+  const config = await loadToolkitConfig(options);
+  const configured = await config.value("brimServiceUrl");
+  return configured ?? config.value("agentsApiUrl");
+}
+
+async function resolveBrimDeviceToken(): Promise<string | undefined> {
+  const ambient =
+    nonEmpty(Bun.env["AGENTS_DEVICE_TOKEN"]) ??
+    nonEmpty(Bun.env["BRIM_DEVICE_TOKEN"]);
+  if (ambient !== undefined) return ambient;
+  for (const name of ["AGENTS_DEVICE_TOKEN", "BRIM_DEVICE_TOKEN"] as const) {
+    try {
+      const resolved = await resolveCredentialValues([name]);
+      const value = nonEmpty(resolved[name]);
+      if (value !== undefined) return value;
+    } catch {
+      // Try next credential name.
+    }
+  }
+  return undefined;
+}
+
 export async function brimServiceRequest(
   route: string,
   options: RequestInit = {},
 ) {
-  const config = await loadToolkitConfig();
-  const url = await config.value("brimServiceUrl");
-  if (url === null)
-    throw new BrimServiceUnavailableError("Brim service is not configured");
-  const credentials = await resolveCredentialValues(["BRIM_DEVICE_TOKEN"]);
-  const token = credentials["BRIM_DEVICE_TOKEN"];
-  if (token === undefined) throw new Error("Missing Brim device credential");
+  const url = await resolveBrimServiceUrl();
+  const token = await resolveBrimDeviceToken();
+  if (token === undefined) {
+    throw new Error("Missing Brim/Agents device credential");
+  }
   const headers = new Headers(options.headers);
   headers.set("authorization", `Bearer ${token}`);
   let response: Response;
@@ -56,8 +99,13 @@ export async function loadBrimRankingSnapshots(
 ) {
   if (useLocalFile) return loadSnapshots(cachePath);
   const config = await loadToolkitConfig();
-  if ((await config.value("brimServiceUrl")) === null)
+  const explicitService =
+    nonEmpty(Bun.env["AGENTS_API_URL"]) !== undefined ||
+    nonEmpty(Bun.env["BRIM_API_URL"]) !== undefined ||
+    (await config.value("brimServiceUrl")) !== null;
+  if (!explicitService) {
     return loadSnapshots(cachePath);
+  }
 
   const cache = path.join(
     os.homedir(),

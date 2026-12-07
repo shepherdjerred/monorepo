@@ -7,6 +7,10 @@
  * `AppRouter` is a type-only import, erased at build time.
  */
 import { z } from "zod";
+import {
+  AgentKeySchema,
+  AgentMetadataSchema,
+} from "@shepherdjerred/agent-identity/schema";
 import { Coordinate, PageIndex, Size, Unit } from "./board-primitives.ts";
 import { NoteSchema } from "./notes.ts";
 import type { AppRouter as ServerRouter } from "#server/router.ts";
@@ -59,26 +63,7 @@ const MAX_PATH_BYTES = 512;
 
 // ── Actor ───────────────────────────────────────────────────────────────────
 
-/** An optional metadata string bounded to `max` characters. */
-const metadataText = (max: number) => z.string().max(max).optional();
-
-const ActorMetadataSchema = z.strictObject({
-  harness: metadataText(200),
-  harnessVersion: metadataText(200),
-  model: metadataText(200),
-  sessionId: metadataText(500),
-  sessionLink: metadataText(2000),
-  executable: metadataText(2000),
-  hostname: metadataText(200),
-  branch: metadataText(1000),
-  worktree: metadataText(2000),
-  repoHead: metadataText(200),
-  cwd: metadataText(2000),
-  herdrWorkspace: metadataText(500),
-  hcTerminal: metadataText(500),
-  parentKey: metadataText(500),
-  plan: metadataText(2000),
-});
+export const ActorMetadataSchema = AgentMetadataSchema.extend({});
 
 /**
  * The caller identity. Everything Tracker's actor carries parses here, so the
@@ -87,10 +72,7 @@ const ActorMetadataSchema = z.strictObject({
  * `metadata.hostname` and `metadata.worktree` when the field is absent.
  */
 export const ActorSchema = z.strictObject({
-  key: z
-    .string()
-    .max(500)
-    .regex(/^[a-z0-9][a-z0-9._-]*:\S+$/u),
+  key: AgentKeySchema,
   kind: z.enum(["human", "agent", "runner"]),
   name: z.string().trim().min(1).max(200),
   workspaceKey: z.string().min(1).max(2500).optional(),

@@ -27,31 +27,37 @@ test("defaults add no flags", () => {
   for (const provider of Object.keys(AGENTS))
     expect(
       agentArgs(provider, { mode: null, model: null, effort: null }),
-    ).toEqual({ args: [], safe: false });
+    ).toEqual({ args: [], safe: false, env: {} });
 });
 
-test("choices become each CLI's own flags", () => {
+test("choices become each CLI's own flags and export AGENT_EFFORT when configured", () => {
   expect(
     agentArgs("claude-code", { mode: "plan", model: "opus", effort: "high" }),
   ).toEqual({
     args: ["--permission-mode", "plan", "--model", "opus", "--effort", "high"],
     safe: true,
+    env: { AGENT_EFFORT: "high" },
   });
   expect(
     agentArgs("codex", { mode: null, model: "gpt-6-sol", effort: "xhigh" }),
   ).toEqual({
     args: ["-m", "gpt-6-sol", "-c", 'model_reasoning_effort="xhigh"'],
     safe: false,
+    env: { AGENT_EFFORT: "xhigh" },
   });
   expect(
     agentArgs("antigravity", { mode: "plan", model: null, effort: "max" }),
-  ).toEqual({ args: ["--mode", "plan", "--effort", "max"], safe: false });
+  ).toEqual({
+    args: ["--mode", "plan", "--effort", "max"],
+    safe: false,
+    env: { AGENT_EFFORT: "max" },
+  });
   expect(
     agentArgs("kimi", { mode: "plan", model: null, effort: null }),
-  ).toEqual({ args: ["--plan"], safe: false });
+  ).toEqual({ args: ["--plan"], safe: false, env: {} });
   expect(
     agentArgs("grok", { mode: "plan", model: null, effort: null }),
-  ).toEqual({ args: ["--permission-mode", "plan"], safe: true });
+  ).toEqual({ args: ["--permission-mode", "plan"], safe: true, env: {} });
 });
 
 test("a choice the agent doesn't offer is an error", () => {

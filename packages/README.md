@@ -5,40 +5,40 @@ hold only scoped invariants that agents must keep in context.
 
 ## Apps & services
 
-| Package                                                         | Description                                                                                               |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [alert-dashboard](alert-dashboard/)                             | Hub — snapshot overview, alert ledger, digest email, Grafana previews                                     |
-| [analytics](analytics/)                                         | First-party web & product analytics console, public ingest, UX friction timelines, and Pinterest sync     |
-| [analytics-client](analytics-client/)                           | Lightweight first-party browser (`/t.js`, ESM) and Node/Bun analytics SDK                                 |
-| [arcade](arcade/)                                               | Multi-game Discord arcade with dedicated streaming accounts, browser controllers, and per-game statistics |
-| [artifacts](artifacts/)                                         | Agent artifact review service: two-host isolated content, boards, threaded feedback, and `wait` delivery  |
-| [tracker](tracker/)                                             | Issue tracker — teams, projects, board, session actors, votes, attachments and audit history              |
-| [experiments](experiments/)                                     | Experiment plans, evidence, and review decisions with a native Hub module                                 |
-| [delivery](delivery/)                                           | Deployment catalog, immutable version sets, approvals, and durable release execution                      |
-| [golink](golink/)                                               | Tailnet shortlink service with live cluster/platform dynamic aliases and manual overrides                 |
-| [feeds](feeds/)                                                 | Tailnet feed listing console and isolated NetNewsWire Reader API over SQLite + FTS5                       |
-| [flags](flags/)                                                 | Deployment flag documents, credentialless evaluation, and operator edits                                  |
-| [errors](errors/)                                               | First-party Sentry-envelope error tracker with Hub console UI, Bugsink import, and Tracker AI linking     |
-| [incidents](incidents/)                                         | Hub incident records — single commander claims, dispatch leases, and Alertmanager/main-ci auto-open       |
-| [mail](mail/)                                                   | Outbound mail broker — SQLite WAL outbox, REST submission API, cluster STARTTLS SMTP, and console UI      |
-| [charts](charts/)                                               | Helm chart registry (`index.yaml`, `/api/charts*`, SQLite WAL index) and read-only console UI             |
-| [ci-cache](ci-cache/)                                           | Streaming Rust remote cache for Turborepo (`/v8/*`), Gradle (`/cache/*`), and `sccache` WebDAV            |
-| [brim-service](brim-service/)                                   | Private workstation history, quota, billing, and Herdr priority API for Hub                               |
-| [glitter-boys-launcher](glitter-boys-launcher/)                 | Native Rust/egui game installer and launcher for Windows x64                                              |
-| [monarch](monarch/)                                             | AI transaction categorization pipeline for Monarch Money                                                  |
-| [media](media/)                                                 | Unified media requests, acquisition policies, library lifecycle, and household retention                  |
-| [scout-for-lol](scout-for-lol/)                                 | Discord bot tracking friends' League of Legends matches with rich post-game reports                       |
-| [starlight-karma-bot](starlight-karma-bot/)                     | Discord karma bot — points, leaderboards, scheduled recaps                                                |
-| [macos-ai-subscription-tracker](macos-ai-subscription-tracker/) | Brim (QuotaBar) — native macOS menu-bar tracker for AI subscription quotas                                |
-| [macos-machine-vitals](macos-machine-vitals/)                   | Native macOS menu bar app for machine vitals and process diagnostics                                      |
-| [macos-cross-compiler](macos-cross-compiler/)                   | Public Docker images that build macOS, iOS, and Catalyst apps on Linux                                    |
-| [temporal](temporal/)                                           | Temporal worker: scheduled automation, agent tasks, homelab audits, PR-opening refreshes                  |
-| [test-engine](test-engine/)                                     | Test analytics console and ingestion service for CI test runs, flakiness, and coverage                    |
-| [storm-brain](storm-brain/)                                     | LLM classify/triage brain for The Storm's AI staff agent (Bun + Hono)                                     |
-| [storm-forum](storm-forum/)                                     | XenForo runtime, owned community portal, release configuration and Activity worker                        |
-| [storm-livemap](storm-livemap/)                                 | First-party Concept C LiveMap UI driving BlueMap 5.29's WebGL engine with Storm theme and auto-locate     |
-| [storm-stats](storm-stats/)                                     | Plan-style player and gameplay analytics for The Storm (`stats.ts-mc.net` + tailnet staff views)          |
-| [storm-theme](storm-theme/)                                     | Shared Storm calendar, palettes, artwork, preferences, and social-card renderer                           |
+| Package                                                         | Description                                                                                                |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [agents](agents/)                                               | Central Agent Registry & Brim service — fleet discovery, links, plans, quota history, and Herdr priorities |
+| [alert-dashboard](alert-dashboard/)                             | Hub — snapshot overview, alert ledger, digest email, Grafana previews                                      |
+| [analytics](analytics/)                                         | First-party web & product analytics console, public ingest, UX friction timelines, and Pinterest sync      |
+| [analytics-client](analytics-client/)                           | Lightweight first-party browser (`/t.js`, ESM) and Node/Bun analytics SDK                                  |
+| [arcade](arcade/)                                               | Multi-game Discord arcade with dedicated streaming accounts, browser controllers, and per-game statistics  |
+| [artifacts](artifacts/)                                         | Agent artifact review service: two-host isolated content, boards, threaded feedback, and `wait` delivery   |
+| [tracker](tracker/)                                             | Issue tracker — teams, projects, board, session actors, votes, attachments and audit history               |
+| [experiments](experiments/)                                     | Experiment plans, evidence, and review decisions with a native Hub module                                  |
+| [delivery](delivery/)                                           | Deployment catalog, immutable version sets, approvals, and durable release execution                       |
+| [golink](golink/)                                               | Tailnet shortlink service with live cluster/platform dynamic aliases and manual overrides                  |
+| [feeds](feeds/)                                                 | Tailnet feed listing console and isolated NetNewsWire Reader API over SQLite + FTS5                        |
+| [flags](flags/)                                                 | Deployment flag documents, credentialless evaluation, and operator edits                                   |
+| [errors](errors/)                                               | First-party Sentry-envelope error tracker with Hub console UI, Bugsink import, and Tracker AI linking      |
+| [incidents](incidents/)                                         | Hub incident records — single commander claims, dispatch leases, and Alertmanager/main-ci auto-open        |
+| [mail](mail/)                                                   | Outbound mail broker — SQLite WAL outbox, REST submission API, cluster STARTTLS SMTP, and console UI       |
+| [charts](charts/)                                               | Helm chart registry (`index.yaml`, `/api/charts*`, SQLite WAL index) and read-only console UI              |
+| [ci-cache](ci-cache/)                                           | Streaming Rust remote cache for Turborepo (`/v8/*`), Gradle (`/cache/*`), and `sccache` WebDAV             |
+| [glitter-boys-launcher](glitter-boys-launcher/)                 | Native Rust/egui game installer and launcher for Windows x64                                               |
+| [monarch](monarch/)                                             | AI transaction categorization pipeline for Monarch Money                                                   |
+| [media](media/)                                                 | Unified media requests, acquisition policies, library lifecycle, and household retention                   |
+| [scout-for-lol](scout-for-lol/)                                 | Discord bot tracking friends' League of Legends matches with rich post-game reports                        |
+| [starlight-karma-bot](starlight-karma-bot/)                     | Discord karma bot — points, leaderboards, scheduled recaps                                                 |
+| [macos-ai-subscription-tracker](macos-ai-subscription-tracker/) | Brim (QuotaBar) — native macOS menu-bar tracker for AI subscription quotas                                 |
+| [macos-machine-vitals](macos-machine-vitals/)                   | Native macOS menu bar app for machine vitals and process diagnostics                                       |
+| [macos-cross-compiler](macos-cross-compiler/)                   | Public Docker images that build macOS, iOS, and Catalyst apps on Linux                                     |
+| [temporal](temporal/)                                           | Temporal worker: scheduled automation, agent tasks, homelab audits, PR-opening refreshes                   |
+| [test-engine](test-engine/)                                     | Test analytics console and ingestion service for CI test runs, flakiness, and coverage                     |
+| [storm-brain](storm-brain/)                                     | LLM classify/triage brain for The Storm's AI staff agent (Bun + Hono)                                      |
+| [storm-forum](storm-forum/)                                     | XenForo runtime, owned community portal, release configuration and Activity worker                         |
+| [storm-livemap](storm-livemap/)                                 | First-party Concept C LiveMap UI driving BlueMap 5.29's WebGL engine with Storm theme and auto-locate      |
+| [storm-stats](storm-stats/)                                     | Plan-style player and gameplay analytics for The Storm (`stats.ts-mc.net` + tailnet staff views)           |
+| [storm-theme](storm-theme/)                                     | Shared Storm calendar, palettes, artwork, preferences, and social-card renderer                            |
 
 ## Discord streaming
 
@@ -80,29 +80,30 @@ hold only scoped invariants that agents must keep in context.
 
 ## Libraries
 
-| Package                                           | Description                                                                    |
-| ------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [astro-opengraph-images](astro-opengraph-images/) | Astro integration generating Open Graph images (published to npm)              |
-| [webring](webring/)                               | RSS-fed webring component (published to npm)                                   |
-| [code-review](code-review/)                       | Provider-neutral PR review-signal library (Codex, Greptile) behind the CI gate |
-| [oxlint-config](oxlint-config/)                   | Shared Oxlint configuration, custom rules, and `.astro` ESLint bridge          |
-| [architecture](architecture/)                     | Shared dependency-cruiser harness enforcing module and layer boundaries        |
-| [glitter-context](glitter-context/)               | Typed friend-group context data (people, lore, style cards)                    |
-| [home-assistant](home-assistant/)                 | Type-safe Home Assistant client + schema codegen                               |
-| [llm-models](llm-models/)                         | Language-neutral LLM model catalog (JSON + schema) with upstream pricing sync  |
-| [llm-observability](llm-observability/)           | LLM tracing/metrics: OTel wrappers + S3 span-body archive                      |
-| [llm-runtime](llm-runtime/)                       | Shared AI SDK LLM runtime: validated structured outputs, moderation, and usage |
-| [s3-signed-request](s3-signed-request/)           | Minimal AWS Signature V4 S3 client for signed GET, HEAD, and PUT requests      |
-| [loaded](loaded/)                                 | `Loaded<T>` renderability algebra + `LoadingBlock` for async UI state          |
-| [console-client](console-client/)                 | Console kit, browser half: TanStack Query, tRPC bindings and router adapters   |
-| [console-server](console-server/)                 | Console kit, server half: Hono on Bun with health, metrics, identity and tRPC  |
-| [console-ui](console-ui/)                         | Shared console shell, components and colour tokens for the ops consoles        |
-| [ops-clients](ops-clients/)                       | Zod-validated upstream clients for the ops snapshot collector                  |
-| [ops-model](ops-model/)                           | Ops snapshot contract, severity policy, and the service catalog                |
-| [bugsink-config](bugsink-config/)                 | Browser-safe Bugsink data collection policy shared by application clients      |
-| [text](text/)                                     | Grapheme-safe truncation and chunking for user-facing text                     |
-| [script-kit](script-kit/)                         | Self-contained Temporal replay and commit-message script helpers               |
-| [voice-assistant](voice-assistant/)               | Shared wake-word voice pipeline (local cascade + OpenAI Realtime turn)         |
+| Package                                           | Description                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [agent-identity](agent-identity/)                 | Canonical agent identity schemas, environment detection, header codecs, and registry client |
+| [astro-opengraph-images](astro-opengraph-images/) | Astro integration generating Open Graph images (published to npm)                           |
+| [webring](webring/)                               | RSS-fed webring component (published to npm)                                                |
+| [code-review](code-review/)                       | Provider-neutral PR review-signal library (Codex, Greptile) behind the CI gate              |
+| [oxlint-config](oxlint-config/)                   | Shared Oxlint configuration, custom rules, and `.astro` ESLint bridge                       |
+| [architecture](architecture/)                     | Shared dependency-cruiser harness enforcing module and layer boundaries                     |
+| [glitter-context](glitter-context/)               | Typed friend-group context data (people, lore, style cards)                                 |
+| [home-assistant](home-assistant/)                 | Type-safe Home Assistant client + schema codegen                                            |
+| [llm-models](llm-models/)                         | Language-neutral LLM model catalog (JSON + schema) with upstream pricing sync               |
+| [llm-observability](llm-observability/)           | LLM tracing/metrics: OTel wrappers + S3 span-body archive                                   |
+| [llm-runtime](llm-runtime/)                       | Shared AI SDK LLM runtime: validated structured outputs, moderation, and usage              |
+| [s3-signed-request](s3-signed-request/)           | Minimal AWS Signature V4 S3 client for signed GET, HEAD, and PUT requests                   |
+| [loaded](loaded/)                                 | `Loaded<T>` renderability algebra + `LoadingBlock` for async UI state                       |
+| [console-client](console-client/)                 | Console kit, browser half: TanStack Query, tRPC bindings and router adapters                |
+| [console-server](console-server/)                 | Console kit, server half: Hono on Bun with health, metrics, identity and tRPC               |
+| [console-ui](console-ui/)                         | Shared console shell, components and colour tokens for the ops consoles                     |
+| [ops-clients](ops-clients/)                       | Zod-validated upstream clients for the ops snapshot collector                               |
+| [ops-model](ops-model/)                           | Ops snapshot contract, severity policy, and the service catalog                             |
+| [bugsink-config](bugsink-config/)                 | Browser-safe Bugsink data collection policy shared by application clients                   |
+| [text](text/)                                     | Grapheme-safe truncation and chunking for user-facing text                                  |
+| [script-kit](script-kit/)                         | Self-contained Temporal replay and commit-message script helpers                            |
+| [voice-assistant](voice-assistant/)               | Shared wake-word voice pipeline (local cascade + OpenAI Realtime turn)                      |
 
 ## Plugins & extensions
 

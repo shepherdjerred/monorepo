@@ -55,6 +55,7 @@ describe("the composed module registry", () => {
           "Review /review",
           "Reports /reports",
           "Traces /traces",
+          "Agents /agents",
           "Brim /brim",
           "Experiments /experiments",
         ],
@@ -98,6 +99,7 @@ describe("the composed module registry", () => {
       "Promotion",
       "Open incidents",
       "LLM traces",
+      "Agents",
       "Brim",
       "Experiments",
     ]);

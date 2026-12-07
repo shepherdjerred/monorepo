@@ -198,6 +198,11 @@ type = "command"
 command = 'bun "$HOME/bin/codex_theme_restart_identity.ts"'
 timeout = 3
 
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = 'toolkit agent identity-hook codex'
+timeout = 3
+
 [[hooks.UserPromptSubmit]]
 
 [[hooks.UserPromptSubmit.hooks]]

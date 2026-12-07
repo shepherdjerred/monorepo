@@ -32,6 +32,8 @@ FROM deps AS build
 # The bundle includes Incidents pages, so generate its Prisma client here.
 COPY --parents \
   tsconfig.base.json \
+  packages/agent-identity \
+  packages/agents \
   packages/alert-dashboard \
   packages/console-client \
   packages/console-ui \
@@ -77,6 +79,7 @@ COPY --from=build --exclude=node_modules /app/packages/alert-dashboard /app/pack
 # init container needs it too.
 COPY --parents \
   tsconfig.base.json \
+  packages/agent-identity \
   packages/console-server \
   packages/loaded \
   packages/experiments/src \

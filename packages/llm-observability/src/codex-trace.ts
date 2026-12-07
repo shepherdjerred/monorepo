@@ -9,13 +9,20 @@
 // hardcoded `pokemon.*` values.
 
 import { context, trace, type Span, type Tracer } from "@opentelemetry/api";
+import type { AgentKey } from "@shepherdjerred/agent-identity/schema";
 import {
   costForTextUsage,
   costForTextUsageByTurn,
 } from "@shepherdjerred/llm-models";
 import type { Registry } from "prom-client";
 import { z } from "zod";
+import { agentKeyAttributes, resolveAgentKey } from "./agent-key.ts";
+import {
+  notifyTraceRecorded,
+  type OnTraceRecorded,
+} from "./agent-trace-links.ts";
 import { getLlmTracer } from "./span-helpers.ts";
+import { activeLlmSubjectAttributes } from "./subject.ts";
 import { redactText } from "./redact.ts";
 import {
   type CodexLogger,
@@ -60,6 +67,8 @@ export type CodexTraceOptions = {
   logger?: CodexLogger | undefined;
   metricsRegister?: Registry | undefined;
   workload?: string | undefined;
+  agentKey?: AgentKey | undefined;
+  onTraceRecorded?: OnTraceRecorded | undefined;
 };
 
 export type CodexTrace = {
@@ -104,6 +113,13 @@ export function attachCodexTrace(
   const spanPrefix = options.spanPrefix ?? "codex.agent";
   const toolAttrPrefix = options.toolAttributePrefix ?? `${spanPrefix}.tool`;
   const startedAtMs = Date.now();
+  const resolvedAgentKey = resolveAgentKey(options.agentKey);
+  const correlationAttrs: Record<string, string> = {
+    ...activeLlmSubjectAttributes(),
+    ...(resolvedAgentKey === undefined
+      ? {}
+      : agentKeyAttributes(resolvedAgentKey)),
+  };
 
   // Copied onto every tool span. OTel span attributes are NOT inherited from
   // the parent, yet the archive processor reads gen_ai.system,
@@ -113,6 +129,7 @@ export function attachCodexTrace(
   // reserved identity keys below always win.
   const toolSpanIdentity: Record<string, string | number | boolean> = {
     ...options.rootAttributes,
+    ...correlationAttrs,
     "gen_ai.system": system,
     "gen_ai.request.model": options.model,
     "llm.service": options.service,
@@ -123,6 +140,7 @@ export function attachCodexTrace(
   const rootSpan = tracer.startSpan(`${spanPrefix}.run`, {
     attributes: {
       ...options.rootAttributes,
+      ...correlationAttrs,
       "gen_ai.system": system,
       "gen_ai.request.model": options.model,
       "llm.service": options.service,
@@ -156,6 +174,7 @@ export function attachCodexTrace(
           `${spanPrefix}.turn`,
           {
             attributes: {
+              ...correlationAttrs,
               // Prefix-derived so dpp keeps its historical
               // `pokemon.goal.turn_index` attribute name.
               [`${spanPrefix}.turn_index`]: turnCounter,
@@ -252,6 +271,16 @@ export function attachCodexTrace(
         outcome,
       });
       rootSpan.end();
+      if (resolvedAgentKey !== undefined) {
+        notifyTraceRecorded(options.onTraceRecorded, {
+          agentKey: resolvedAgentKey,
+          traceId: rootSpan.spanContext().traceId,
+          service: options.service,
+          callSite: options.callSite,
+          model: options.model,
+          spanName: `${spanPrefix}.run`,
+        });
+      }
     },
   };
 }

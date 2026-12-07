@@ -1,5 +1,11 @@
-import type { Chart } from "cdk8s";
-import { EnvValue, type ISecret, Secret } from "cdk8s-plus-31";
+import { Size, type Chart } from "cdk8s";
+import {
+  Cpu,
+  EnvValue,
+  type ContainerProps,
+  type ISecret,
+  Secret,
+} from "cdk8s-plus-31";
 import type { PostgresqlSpecUsers } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
@@ -66,6 +72,31 @@ export type SingleAppDatabase = {
     metadata?: { name: string },
   ) => KubeNetworkPolicy;
 };
+
+/**
+ * Init container that runs `prisma migrate deploy` before the app container
+ * starts, using the same image and restricted security context.
+ */
+export function prismaMigrateInitContainer(options: {
+  readonly image: string;
+  readonly securityContext: ContainerProps["securityContext"];
+  readonly dbEnv: Readonly<Record<string, EnvValue>>;
+}) {
+  return {
+    name: "prisma-migrate",
+    image: options.image,
+    command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
+    securityContext: options.securityContext,
+    resources: {
+      cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
+      memory: {
+        request: Size.mebibytes(64),
+        limit: Size.mebibytes(256),
+      },
+    },
+    envVariables: { ...options.dbEnv, HOME: EnvValue.fromValue("/tmp") },
+  };
+}
 
 /**
  * A first-party app's single-instance PostgreSQL cluster and everything the

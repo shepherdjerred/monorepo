@@ -49,6 +49,7 @@
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"
   },
   "dependencies": {
+    "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/analytics": "workspace:*",
     "@shepherdjerred/delivery": "workspace:*",
     "@shepherdjerred/incidents": "workspace:*",

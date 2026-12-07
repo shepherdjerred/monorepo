@@ -114,16 +114,16 @@
     "reason": "Alert dashboard SQLite ledger and lifecycle history"
   },
   {
-    "namespace": "brim-service",
-    "name": "brim-service-data",
+    "namespace": "agents",
+    "name": "pgdata-agents-postgresql-0",
     "backup": "enabled",
-    "reason": "Brim quota history, billing snapshots and shared Herdr priorities"
+    "reason": "Agents PostgreSQL database: agent registry, worktrees, links, plans, Brim quota history, billing snapshots, and shared Herdr priorities"
   },
   {
-    "namespace": "brim-service",
-    "name": "brim-service-archive",
+    "namespace": "agents",
+    "name": "agents-archive",
     "backup": "disabled",
-    "reason": "Rebuildable decrypted mirror and indexes of the encrypted SeaweedFS archive"
+    "reason": "Rebuildable decrypted mirror and HistoryIndex cache of the encrypted SeaweedFS Brim archive"
   },
   {
     "namespace": "bugsink",

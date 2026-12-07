@@ -14,6 +14,19 @@ import {
   type LlmRequestAttrs as InnerLlmRequestAttrs,
   type LlmResponseAttrs as InnerLlmResponseAttrs,
 } from "./span-helpers.ts";
+import {
+  activeAgentKey as innerActiveAgentKey,
+  activeAgentKeyAttributes as innerActiveAgentKeyAttributes,
+  agentKeyAttributes as innerAgentKeyAttributes,
+  setAgentKey as innerSetAgentKey,
+  withAgentKey as innerWithAgentKey,
+} from "./agent-key.ts";
+import {
+  createAgentTraceLinkRecorder as innerCreateAgentTraceLinkRecorder,
+  type AgentTraceLinkRecorderOptions as InnerAgentTraceLinkRecorderOptions,
+  type OnTraceRecorded as InnerOnTraceRecorded,
+  type RecordedTraceEvent as InnerRecordedTraceEvent,
+} from "./agent-trace-links.ts";
 import { activeLlmSubjectAttributes as innerActiveLlmSubjectAttributes } from "./subject.ts";
 import {
   LlmArchiveSpanProcessor as InnerLlmArchiveSpanProcessor,
@@ -186,3 +199,46 @@ export function serializeBodyAttribute(
 export function activeLlmSubjectAttributes(): Record<string, string> {
   return innerActiveLlmSubjectAttributes();
 }
+
+export const AGENT_KEY_ATTRIBUTE = "agent.key";
+export const GEN_AI_CONVERSATION_ID_ATTRIBUTE = "gen_ai.conversation.id";
+
+export function agentKeyAttributes(
+  ...args: Parameters<typeof innerAgentKeyAttributes>
+): ReturnType<typeof innerAgentKeyAttributes> {
+  return innerAgentKeyAttributes(...args);
+}
+
+export function setAgentKey(
+  ...args: Parameters<typeof innerSetAgentKey>
+): ReturnType<typeof innerSetAgentKey> {
+  return innerSetAgentKey(...args);
+}
+
+export function withAgentKey<T>(
+  agentKey: Parameters<typeof innerWithAgentKey>[0],
+  fn: () => T,
+): T {
+  return innerWithAgentKey(agentKey, fn);
+}
+
+export function activeAgentKey(): ReturnType<typeof innerActiveAgentKey> {
+  return innerActiveAgentKey();
+}
+
+export function activeAgentKeyAttributes(): Record<string, string> {
+  return innerActiveAgentKeyAttributes();
+}
+
+export function createAgentTraceLinkRecorder(
+  ...args: Parameters<typeof innerCreateAgentTraceLinkRecorder>
+): ReturnType<typeof innerCreateAgentTraceLinkRecorder> {
+  return innerCreateAgentTraceLinkRecorder(...args);
+}
+
+export type RecordedTraceEvent = Identity<InnerRecordedTraceEvent>;
+export type AgentTraceLinkRecorderOptions =
+  Identity<InnerAgentTraceLinkRecorderOptions>;
+export type OnTraceRecorded = (
+  event: Parameters<InnerOnTraceRecorded>[0],
+) => void;

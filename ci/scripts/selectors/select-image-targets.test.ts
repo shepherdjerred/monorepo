@@ -24,7 +24,11 @@ import {
 import { classifyManifestChange } from "./select-image-targets-manifests.ts";
 
 const REPO_ROOT = new URL("../../..", import.meta.url).pathname;
-const TOOLKIT_IMAGE_CONSUMERS = ["brim-service", "temporal-worker"];
+const TOOLKIT_IMAGE_CONSUMERS = [
+  "agents",
+  "alert-dashboard",
+  "temporal-worker",
+];
 function selectorInputs(inputs?: SelectorInputs): SelectorInputs {
   return { ...inputs };
 }
@@ -113,10 +117,10 @@ test("service catalog changes rebuild only the images that copy the catalog", as
   // (includeMissingQualifiedImages). services.json still ships inside every
   // image whose Dockerfile copies ops-model.
   expect(await select(["packages/ops-model/services.json"])).toEqual([
+    "agents",
     "alert-dashboard",
     "analytics",
     "artifacts",
-    "brim-service",
     "charts",
     "ci-cache",
     "delivery",

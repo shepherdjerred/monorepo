@@ -18,6 +18,10 @@ import {
   type SpiceRepoConfig,
   type SubmitScope,
 } from "./merge.ts";
+import {
+  registerSubmittedPrLinksForSubmit,
+  type GitSpiceAgentsClient,
+} from "./agents-link.ts";
 import { parseGitSpiceArgs } from "./spice-args.ts";
 import { readSpiceBranches, type SpiceBranchMetadata } from "./spice-state.ts";
 
@@ -31,6 +35,7 @@ export type GitSpiceSubmitOptions = GitSpiceMergeOptions & {
   readonly sleep?: ((ms: number) => Promise<void>) | undefined;
   readonly now?: (() => number) | undefined;
   readonly readyPollTimeoutMs?: number | undefined;
+  readonly agentsClient?: GitSpiceAgentsClient | null | undefined;
 };
 const SEP_VAL_FLAGS = new Set(
   "-C --dir --branch --title --body --body-file -l --label -r --reviewer -a --assign".split(
@@ -486,5 +491,9 @@ export async function runGitSpiceSubmit(
   const hasMeta =
     scan.scope === "branch" &&
     (parsed.title !== undefined || parsed.body !== undefined);
-  return hasMeta ? syncOpenPrMetadata(rt, postMap, api) : 0;
+  const finalCode = hasMeta ? await syncOpenPrMetadata(rt, postMap, api) : 0;
+  if (finalCode === 0) {
+    await registerSubmittedPrLinksForSubmit(rt, postMap, api);
+  }
+  return finalCode;
 }

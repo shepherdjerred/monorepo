@@ -5,7 +5,13 @@ import {
 } from "#commands/brim/capture.ts";
 import { defaultBrimCapturePaths } from "#lib/brim/capture/paths.ts";
 import { loadBrimCaptureSettings } from "#lib/brim/capture/settings.ts";
+import { createAgentsClient } from "#lib/agent/client.ts";
 import { createResealer, createSealer } from "#lib/brim/sync/crypto.ts";
+import {
+  printPlanSyncReport,
+  syncPlanFiles,
+  type PlanSyncReport,
+} from "#lib/brim/sync/plans.ts";
 import { pushCaptureArchive } from "#lib/history/captures/archive-export.ts";
 import { defaultHistoryRuntimePaths } from "#lib/history/paths.ts";
 import {
@@ -185,6 +191,26 @@ function printReencrypt(report: ReencryptReport): void {
   for (const error of report.errors) {
     console.error(`reencrypt: ${error.key}: ${error.message}`);
   }
+}
+
+async function runPlanSync(
+  settings: BrimSyncSettings,
+  paths: BrimSyncPaths,
+): Promise<PlanSyncReport> {
+  const agentsClient = await createAgentsClient({ timeoutMs: 5000 }).catch(
+    () => null,
+  );
+  return syncPlanFiles({
+    home: paths.home,
+    machineId: settings.machineId,
+    store: await store(settings),
+    seal: createSealer(settings.recipient),
+    statePath: paths.plansState,
+    agentsClient,
+    log: (line) => {
+      console.log(line);
+    },
+  });
 }
 
 async function runPull(
@@ -418,13 +444,15 @@ async function dispatch(
     case "run":
       return withLock(paths, async () => {
         const push = await runPush(settings, paths);
+        const plans = await runPlanSync(settings, paths);
         const pull = await runPull(settings, paths, false);
-        if (json) console.log(JSON.stringify({ push, pull }, null, 2));
+        if (json) console.log(JSON.stringify({ push, plans, pull }, null, 2));
         else {
           printPush(push);
+          printPlanSyncReport(plans, formatBytes);
           printPull(pull);
         }
-        return push.errors.length === 0 && pull.errors.length === 0;
+        return [push, plans, pull].every((r) => r.errors.length === 0);
       });
     case "redact":
       return withLock(paths, async () => {

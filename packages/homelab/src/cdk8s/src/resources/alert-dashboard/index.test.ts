@@ -104,7 +104,7 @@ function synthesizeDeployment(): z.infer<typeof DeploymentSchema> {
   return deployment;
 }
 
-test("Brim uses a projected token and read-only ingress observation after activation", () => {
+test("Agents uses a projected token and read-only ingress observation after activation", () => {
   resetProbeRegistry();
   const chart = new Chart(new App(), "alert-dashboard", {
     namespace: "alert-dashboard",
@@ -122,25 +122,25 @@ test("Brim uses a projected token and read-only ingress observation after activa
   ).spec.template.spec;
   expect(pod).toMatchObject({
     automountServiceAccountToken: false,
-    serviceAccountName: "brim-hub-ingress-observer",
+    serviceAccountName: "agents-hub-ingress-observer",
   });
   expect(pod.containers[0]).toMatchObject({
     volumeMounts: expect.arrayContaining([
       {
         name: "ingress-observer",
-        mountPath: "/var/run/brim-hub-ingress",
+        mountPath: "/var/run/hub-agents-ingress",
         readOnly: true,
       },
     ]),
     env: expect.arrayContaining([
       {
-        name: "BRIM_API_URL",
-        value: "http://brim-service.brim-service.svc.cluster.local:7458",
+        name: "AGENTS_INTERNAL_URL",
+        value: "http://agents.agents.svc.cluster.local:7460",
       },
       {
-        name: "BRIM_HUB_TOKEN",
+        name: "AGENTS_HUB_TOKEN",
         valueFrom: {
-          secretKeyRef: expect.objectContaining({ key: "BRIM_HUB_TOKEN" }),
+          secretKeyRef: expect.objectContaining({ key: "AGENTS_HUB_TOKEN" }),
         },
       },
     ]),
@@ -149,7 +149,7 @@ test("Brim uses a projected token and read-only ingress observation after activa
     expect.arrayContaining([
       expect.objectContaining({
         metadata: {
-          name: "brim-hub-ingress-observer",
+          name: "agents-hub-ingress-observer",
           namespace: "alert-dashboard",
         },
         rules: [
@@ -164,7 +164,10 @@ test("Brim uses a projected token and read-only ingress observation after activa
         ],
       }),
       expect.objectContaining({
-        metadata: { name: "brim-hub-ingress-observer", namespace: "tailscale" },
+        metadata: {
+          name: "agents-hub-ingress-observer",
+          namespace: "tailscale",
+        },
         rules: [
           { apiGroups: [""], resources: ["pods"], verbs: ["list"] },
           { apiGroups: ["apps"], resources: ["statefulsets"], verbs: ["get"] },
@@ -175,10 +178,12 @@ test("Brim uses a projected token and read-only ingress observation after activa
   resetProbeRegistry();
 });
 
-test("the prepared Hub deployment has no Brim credentials", () => {
+test("the prepared Hub deployment has no Agents or Brim credentials", () => {
   const pod = synthesizeDeployment().spec.template.spec;
   expect(
-    pod.containers[0]?.env?.some(({ name }) => name.startsWith("BRIM_")),
+    pod.containers[0]?.env?.some(
+      ({ name }) => name.startsWith("AGENTS_") || name.startsWith("BRIM_"),
+    ),
   ).toBe(false);
 });
 

@@ -52,6 +52,7 @@ import {
   type Transition,
 } from "#domain/model.ts";
 import { SystemsTakenError } from "#infrastructure/repository.ts";
+import type { IncidentAgentRole } from "#server/agents-registry.ts";
 import {
   actorRef,
   createServiceCore,
@@ -76,7 +77,7 @@ function plain(
 
 export function createIncidentsService(options: ServiceOptions) {
   const core = createServiceCore(options);
-  const { repository } = core;
+  const { repository, agents } = core;
   const signals = createSignalIngest(core);
 
   const detailOf = async (record: IncidentRecord): Promise<IncidentDetail> =>
@@ -119,12 +120,16 @@ export function createIncidentsService(options: ServiceOptions) {
     const incidents = open.map((record, index) => {
       const incident = summaries[index];
       if (incident === undefined) throw new Error("summary missing");
+      const suspect = ref !== null && isSuspect(record.suspect, ref.metadata);
+      if (suspect && input.actor !== undefined && agents.enabled) {
+        agents.recordParticipation(input.actor, record, ["suspect"]);
+      }
       return {
         incident,
         relation: {
           commander: ref !== null && isCommander(record, ref),
           creator: ref !== null && record.creatorId === ref.id,
-          suspect: ref !== null && isSuspect(record.suspect, ref.metadata),
+          suspect,
           affected:
             ref !== null &&
             record.affected.some((entry) => entry.actorId === ref.id),
@@ -137,6 +142,18 @@ export function createIncidentsService(options: ServiceOptions) {
       };
     });
     return { checkedAt: now.toISOString(), incidents };
+  };
+
+  const recordDeclaredParticipation = (
+    input: Out<typeof DeclareIncidentInputSchema>,
+    committed: IncidentRecord,
+    metadata: Out<typeof DeclareIncidentInputSchema>["actor"]["metadata"],
+  ): void => {
+    if (!agents.enabled) return;
+    const roles: IncidentAgentRole[] = ["creator"];
+    if (input.takeCommand) roles.push("commander");
+    if (isSuspect(committed.suspect, metadata ?? null)) roles.push("suspect");
+    agents.recordParticipation(input.actor, committed, roles);
   };
 
   const declareIncident = async (
@@ -152,7 +169,13 @@ export function createIncidentsService(options: ServiceOptions) {
         takeoverGraceSeconds: settings.takeoverGraceSeconds,
       });
       try {
-        return await detailOf(await core.commitOrCreate(null, transition));
+        const committed = await core.commitOrCreate(null, transition);
+        recordDeclaredParticipation(
+          input,
+          committed,
+          actor.metadata ?? undefined,
+        );
+        return await detailOf(committed);
       } catch (error: unknown) {
         if (!(error instanceof SystemsTakenError)) throw error;
         const duplicate = await core.duplicateFrom(error, transition.next);
@@ -212,7 +235,11 @@ export function createIncidentsService(options: ServiceOptions) {
     if (incident === undefined) throw new Error("summary missing");
     if (result.outcome === "taken")
       return { outcome: "taken", incident, reason: result.reason };
-    if (result.outcome === "owned") return { outcome: "owned", incident };
+    if (result.outcome === "owned") {
+      agents.recordParticipation(input.actor, record, ["commander"]);
+      return { outcome: "owned", incident };
+    }
+    agents.recordParticipation(input.actor, record, ["dispatcher"]);
     return {
       outcome: "dispatching",
       incident,
@@ -232,17 +259,24 @@ export function createIncidentsService(options: ServiceOptions) {
         "NOT_FOUND",
         `No actor ${input.to}; the new commander must have used incidents before`,
       );
-    return simple(
-      input,
-      plain((record, context) =>
+    const { record } = await core.mutate({
+      ref: input.ref,
+      actor: input.actor,
+      expectedRevision: input.expectedRevision,
+      decide: plain((current, context) =>
         handoff(
-          record,
+          current,
           context,
           target === null ? null : actorRef(target),
           input.note ?? null,
         ),
       ),
-    );
+    });
+    if (target !== null && agents.enabled) {
+      agents.recordActor(input.actor);
+      agents.recordKeyParticipation(target.key, record, ["commander"]);
+    }
+    return detailOf(record);
   };
 
   return {
@@ -274,29 +308,48 @@ export function createIncidentsService(options: ServiceOptions) {
         true,
       );
     },
-    addLink: async (input: Out<typeof AddLinkInputSchema>) =>
-      simple(
-        input,
-        plain((record, context) => addLink(record, context, input.link)),
-      ),
-    join: async (input: Out<typeof JoinInputSchema>) =>
-      simple(
-        input,
-        plain((record, context) => join(record, context, input.note ?? null)),
-      ),
+    addLink: async (input: Out<typeof AddLinkInputSchema>) => {
+      const { record } = await core.mutate({
+        ref: input.ref,
+        actor: input.actor,
+        decide: plain((current, context) =>
+          addLink(current, context, input.link),
+        ),
+      });
+      if (input.link.kind === "alert" && agents.enabled) {
+        const keys = await core.participantKeysOf(record);
+        agents.recordAttachedAlerts(keys, record);
+      }
+      return detailOf(record);
+    },
+    join: async (input: Out<typeof JoinInputSchema>) => {
+      const { record } = await core.mutate({
+        ref: input.ref,
+        actor: input.actor,
+        decide: plain((current, context) =>
+          join(current, context, input.note ?? null),
+        ),
+      });
+      agents.recordParticipation(input.actor, record, ["affected"]);
+      return detailOf(record);
+    },
     leave: async (input: Out<typeof JoinInputSchema>) =>
       simple(
         input,
         plain((record, context) => leave(record, context, input.note ?? null)),
       ),
     take: takeCommand,
-    claimDispatch: async (input: Out<typeof ClaimDispatchInputSchema>) =>
-      simple(
-        input,
-        plain((record, context) =>
-          claimDispatch(record, context, input.dispatchToken),
+    claimDispatch: async (input: Out<typeof ClaimDispatchInputSchema>) => {
+      const { record } = await core.mutate({
+        ref: input.ref,
+        actor: input.actor,
+        decide: plain((current, context) =>
+          claimDispatch(current, context, input.dispatchToken),
         ),
-      ),
+      });
+      agents.recordParticipation(input.actor, record, ["commander"]);
+      return detailOf(record);
+    },
     releaseDispatch: async (input: Out<typeof ReleaseDispatchInputSchema>) =>
       simple(
         input,

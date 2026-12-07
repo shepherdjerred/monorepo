@@ -87,6 +87,123 @@ export EDITOR VISUAL GIT_EDITOR PAGER GIT_PAGER ASTRO_DEV_BACKGROUND ASTRO_PREVI
   CLAUDE_CODE_DISABLE_AUTO_MEMORY GROK_MEMORY \
   GIT_CONFIG_GLOBAL AGENT_CLI AI_AGENT AGENT_LAUNCH_ID
 
+# Infer AGENT_EFFORT from explicit CLI flags when the caller did not set it.
+if [ -z "${AGENT_EFFORT:-}" ]; then
+  parsed_effort=""
+  expect_next=""
+  for arg in "$@"; do
+    if [ "$expect_next" = effort ]; then
+      parsed_effort=$arg
+      expect_next=""
+      continue
+    elif [ "$expect_next" = config ]; then
+      expect_next=""
+      case "$arg" in
+        model_reasoning_effort=*)
+          effort_val=${arg#model_reasoning_effort=}
+          effort_val=${effort_val#\"}; effort_val=${effort_val%\"}
+          effort_val=${effort_val#\'}; effort_val=${effort_val%\'}
+          parsed_effort=$effort_val
+          ;;
+      esac
+      continue
+    fi
+    case "$arg" in
+      --)
+        break
+        ;;
+      --effort)
+        expect_next=effort
+        ;;
+      --effort=*)
+        parsed_effort=${arg#--effort=}
+        ;;
+      -c)
+        expect_next=config
+        ;;
+      -cmodel_reasoning_effort=*)
+        effort_val=${arg#-cmodel_reasoning_effort=}
+        effort_val=${effort_val#\"}; effort_val=${effort_val%\"}
+        effort_val=${effort_val#\'}; effort_val=${effort_val%\'}
+        parsed_effort=$effort_val
+        ;;
+    esac
+  done
+  if [ -n "$parsed_effort" ]; then
+    AGENT_EFFORT=$parsed_effort
+    export AGENT_EFFORT
+  fi
+fi
+
+# Cache AGENT_HARNESS_VERSION by binary mtime and path; never fail launch if
+# probing `--version` fails or times out.
+if [ -z "${AGENT_HARNESS_VERSION:-}" ] && [ -n "${HOME:-}" ]; then
+  version_cache_dir="$HOME/.cache/agent-bin/versions"
+  version_cache="$version_cache_dir/$name"
+  bin_mtime=""
+  if [ "$(uname -s)" = "Darwin" ]; then
+    if mtime_val=$(stat -L -f '%m' "$real"); then
+      bin_mtime=$mtime_val
+    elif mtime_val=$(stat -f '%m' "$real"); then
+      bin_mtime=$mtime_val
+    fi
+  else
+    if mtime_val=$(stat -L -c '%Y' "$real"); then
+      bin_mtime=$mtime_val
+    elif mtime_val=$(stat -c '%Y' "$real"); then
+      bin_mtime=$mtime_val
+    fi
+  fi
+  cached_mtime=""
+  cached_real=""
+  cached_version=""
+  if [ -r "$version_cache" ]; then
+    cache_line_num=0
+    while IFS= read -r cache_line || [ -n "$cache_line" ]; do
+      cache_line_num=$((cache_line_num + 1))
+      case "$cache_line_num" in
+        1) cached_mtime=$cache_line ;;
+        2) cached_real=$cache_line ;;
+        3) cached_version=$cache_line ;;
+      esac
+    done < "$version_cache"
+  fi
+  harness_version=""
+  if [ -n "$bin_mtime" ] && [ "$cached_mtime" = "$bin_mtime" ] && [ "$cached_real" = "$real" ]; then
+    harness_version=$cached_version
+  else
+    raw_version=""
+    if command -v timeout >/dev/null 2>&1; then
+      if version_out=$(env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" TMPDIR="${TMPDIR:-/tmp}" timeout 2 "$real" --version </dev/null); then
+        raw_version=$version_out
+      fi
+    elif command -v gtimeout >/dev/null 2>&1; then
+      if version_out=$(env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" TMPDIR="${TMPDIR:-/tmp}" gtimeout 2 "$real" --version </dev/null); then
+        raw_version=$version_out
+      fi
+    elif version_out=$(env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" TMPDIR="${TMPDIR:-/tmp}" "$real" --version </dev/null); then
+      raw_version=$version_out
+    fi
+    if [ -n "$raw_version" ]; then
+      harness_version=$(printf '%s\n' "$raw_version" | awk 'NF { gsub(/\r/, ""); sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, ""); print; exit }')
+    fi
+    if [ -n "$bin_mtime" ] && mkdir -p "$version_cache_dir"; then
+      tmp_cache="$version_cache.$$.tmp"
+      if printf '%s\n%s\n%s\n' "$bin_mtime" "$real" "$harness_version" > "$tmp_cache"; then
+        if ! mv -f "$tmp_cache" "$version_cache"; then
+          rm -f "$tmp_cache"
+        fi
+      else
+        rm -f "$tmp_cache"
+      fi
+    fi
+  fi
+  if [ -n "$harness_version" ]; then
+    AGENT_HARNESS_VERSION=$harness_version
+    export AGENT_HARNESS_VERSION
+  fi
+fi
+
 # This wrapper execs Codex in place. Its SessionStart hook can bind the
 # conversation to the actual foreground process, including for resumed threads.
 unset HERDR_CODEX_PID

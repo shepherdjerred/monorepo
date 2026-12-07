@@ -22,6 +22,10 @@ import {
   VoteForumSchema,
 } from "#shared/forum.ts";
 import type { z } from "zod";
+import {
+  NOOP_TRACKER_AGENTS_REPORTER,
+  type TrackerAgentsReporter,
+} from "./agents-registry.ts";
 import type { Database } from "./database.ts";
 import {
   linkForumIssue,
@@ -62,6 +66,7 @@ export class Forum {
   constructor(
     private readonly database: Database,
     private readonly unit: UnitOfWork,
+    private readonly agents: TrackerAgentsReporter = NOOP_TRACKER_AGENTS_REPORTER,
   ) {}
 
   list(input: z.input<typeof ForumListSchema>, now = new Date()) {
@@ -116,25 +121,52 @@ export class Forum {
     };
   }
 
-  create(rawInput: z.input<typeof CreateForumPostSchema>, requestId: string) {
+  async create(
+    rawInput: z.input<typeof CreateForumPostSchema>,
+    requestId: string,
+  ) {
     const input = CreateForumPostSchema.parse(rawInput);
-    return this.unit.run(input.actor, requestId, (ctx) =>
+    const result = await this.unit.run(input.actor, requestId, (ctx) =>
       createForumPost(ctx, input),
     );
+    this.agents.recordForumPostCreated(
+      input.actor,
+      { identifier: result.identifier, title: result.title },
+      result.owner?.key,
+    );
+    return result;
   }
 
-  update(rawInput: z.input<typeof UpdateForumPostSchema>, requestId: string) {
+  async update(
+    rawInput: z.input<typeof UpdateForumPostSchema>,
+    requestId: string,
+  ) {
     const input = UpdateForumPostSchema.parse(rawInput);
-    return this.unit.run(input.actor, requestId, (ctx) =>
+    const result = await this.unit.run(input.actor, requestId, (ctx) =>
       updateForumPost(ctx, input),
     );
+    if (typeof input.ownerKey === "string" && result.owner !== null) {
+      this.agents.recordForumPostOwned(
+        input.actor,
+        { identifier: result.identifier, title: result.title },
+        result.owner.key,
+      );
+    }
+    return result;
   }
 
-  reply(rawInput: z.input<typeof ReplyForumSchema>, requestId: string) {
+  async reply(rawInput: z.input<typeof ReplyForumSchema>, requestId: string) {
     const input = ReplyForumSchema.parse(rawInput);
-    return this.unit.run(input.actor, requestId, (ctx) =>
-      createForumReply(ctx, input),
+    let postRef: { identifier: string; title: string } | undefined;
+    const result = await this.unit.run(input.actor, requestId, (ctx) =>
+      createForumReply(ctx, input, (post) => {
+        postRef = post;
+      }),
     );
+    if (postRef !== undefined) {
+      this.agents.recordForumReplyCreated(input.actor, postRef);
+    }
+    return result;
   }
 
   updateReply(
@@ -188,9 +220,12 @@ export class Forum {
     );
   }
 
-  claim(rawInput: z.input<typeof ClaimForumNoticeSchema>, requestId: string) {
+  async claim(
+    rawInput: z.input<typeof ClaimForumNoticeSchema>,
+    requestId: string,
+  ) {
     const input = ClaimForumNoticeSchema.parse(rawInput);
-    return this.unit.run(input.actor, requestId, (ctx) =>
+    const result = await this.unit.run(input.actor, requestId, (ctx) =>
       claimOrHandoffNotice(ctx, {
         id: input.id,
         actorKey: input.actor.key,
@@ -199,14 +234,20 @@ export class Forum {
         note: input.note,
       }),
     );
+    this.agents.recordForumPostOwned(
+      input.actor,
+      { identifier: result.identifier, title: result.title },
+      result.owner?.key ?? input.actor.key,
+    );
+    return result;
   }
 
-  handoff(
+  async handoff(
     rawInput: z.input<typeof HandoffForumNoticeSchema>,
     requestId: string,
   ) {
     const input = HandoffForumNoticeSchema.parse(rawInput);
-    return this.unit.run(input.actor, requestId, (ctx) =>
+    const result = await this.unit.run(input.actor, requestId, (ctx) =>
       claimOrHandoffNotice(ctx, {
         id: input.id,
         actorKey: input.actor.key,
@@ -215,6 +256,14 @@ export class Forum {
         note: input.note,
       }),
     );
+    if (result.owner !== null) {
+      this.agents.recordForumPostOwned(
+        input.actor,
+        { identifier: result.identifier, title: result.title },
+        result.owner.key,
+      );
+    }
+    return result;
   }
 
   vote(rawInput: z.input<typeof VoteForumSchema>, requestId: string) {
@@ -292,15 +341,21 @@ export class Forum {
     );
   }
 
-  promoteToIssue(
+  async promoteToIssue(
     rawInput: z.input<typeof PromoteForumToIssueSchema>,
     requestId: string,
   ) {
     const input = PromoteForumToIssueSchema.parse(rawInput);
-    return this.unit.run(input.actor, requestId, async (ctx) => {
+    const result = await this.unit.run(input.actor, requestId, async (ctx) => {
       const { issue, postId } = await promoteForumToIssue(ctx, input);
       const post = await this.byId(postId, input.actor.key, ctx.db);
       return { issue, post };
     });
+    this.agents.recordIssueCreated(
+      input.actor,
+      { identifier: result.issue.identifier, title: result.issue.title },
+      result.issue.assignee?.key,
+    );
+    return result;
   }
 }

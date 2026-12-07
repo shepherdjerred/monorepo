@@ -253,6 +253,7 @@ describe("the repository", () => {
 
   test("covers the twelve consoles and console-ui", () => {
     expect(CONSOLES.map((definition) => definition.id)).toEqual([
+      "agents",
       "hub",
       "delivery",
       "tracker",

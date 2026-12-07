@@ -43,7 +43,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "toolkit tracker identity-hook claude-code"
+            "command": "toolkit agent identity-hook claude-code",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "toolkit agent identity-hook claude-code",
+            "timeout": 3
           }
         ]
       }

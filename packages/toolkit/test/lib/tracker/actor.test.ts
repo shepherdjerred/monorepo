@@ -277,4 +277,36 @@ describe("tracker actor guards and overrides", () => {
       ),
     ).toThrow();
   });
+
+  test("captures effort, sessionFile, machineId, launchId, and real harnessVersion without conflating AI_AGENT", () => {
+    const actor = detectActor(
+      {
+        CLAUDE_CODE_SESSION_ID: "session-42",
+        AI_AGENT: "claude",
+        AGENT_HARNESS_VERSION: "2.1.7",
+        CLAUDE_CODE_EFFORT: "high",
+        CLAUDE_TRANSCRIPT_PATH:
+          "/Users/jerred/.claude/projects/repo/session-42.jsonl",
+        AGENT_LAUNCH_ID: "launch-uuid-1",
+      },
+      { ...context, hostname: "Karpathy.local" },
+    );
+    expect(actor.metadata).toMatchObject({
+      harness: "claude-code",
+      harnessVersion: "2.1.7",
+      effort: "high",
+      sessionFile: "/Users/jerred/.claude/projects/repo/session-42.jsonl",
+      machineId: "karpathy",
+      launchId: "launch-uuid-1",
+    });
+
+    const withoutVersion = detectActor(
+      {
+        CLAUDE_CODE_SESSION_ID: "session-43",
+        AI_AGENT: "claude",
+      },
+      context,
+    );
+    expect(withoutVersion.metadata.harnessVersion).toBeUndefined();
+  });
 });

@@ -10,8 +10,14 @@ import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import type { AlertDashboardConfig } from "#infrastructure/config";
 import type { ServerModule } from "#server/platform/module";
 import {
+  createAgentsOperatorCheck,
+  createAgentsServerModule,
+  resolveAgentsUpstreamConfig,
+} from "../modules/agents/server.ts";
+import {
   createBrimOperatorCheck,
   createBrimServerModule,
+  resolveBrimUpstreamConfig,
 } from "../modules/brim/server.ts";
 import {
   createExperimentsServerModule,
@@ -97,12 +103,8 @@ export function createServerModules(
       : new TempoClient({ baseUrl: config.TEMPO_URL });
   const archive = configuredArchive(config);
   const experiments = configuredExperiments(config, verifyOperator);
-  const {
-    BRIM_API_URL,
-    BRIM_HUB_TOKEN,
-    BRIM_INGRESS_IDENTITY_DIR,
-    BRIM_OPERATOR_LOGINS,
-  } = config;
+  const agentsUpstream = resolveAgentsUpstreamConfig(config);
+  const brimUpstream = resolveBrimUpstreamConfig(config);
   return [
     // Flags come from the module's default reader: Hub's process-wide flag
     // client (`alert-dashboard/prod`), initialised before this runs.
@@ -122,20 +124,28 @@ export function createServerModules(
     ...(experiments === undefined
       ? []
       : [createExperimentsServerModule(experiments)]),
-    createBrimServerModule(
-      BRIM_API_URL === undefined ||
-        BRIM_HUB_TOKEN === undefined ||
-        BRIM_INGRESS_IDENTITY_DIR === undefined ||
-        BRIM_OPERATOR_LOGINS === undefined
+    createAgentsServerModule(
+      agentsUpstream === null
         ? null
         : {
-            origin: BRIM_API_URL,
-            token: BRIM_HUB_TOKEN,
+            origin: agentsUpstream.origin,
+            token: agentsUpstream.token,
+            authorize: createAgentsOperatorCheck({
+              identityDirectory: agentsUpstream.identityDirectory,
+              operatorLogins: agentsUpstream.operatorLogins,
+              peerAddress,
+            }),
+          },
+    ),
+    createBrimServerModule(
+      brimUpstream === null
+        ? null
+        : {
+            origin: brimUpstream.origin,
+            token: brimUpstream.token,
             authorize: createBrimOperatorCheck({
-              identityDirectory: BRIM_INGRESS_IDENTITY_DIR,
-              operatorLogins: BRIM_OPERATOR_LOGINS.split(",")
-                .map((login) => login.trim())
-                .filter((login) => login !== ""),
+              identityDirectory: brimUpstream.identityDirectory,
+              operatorLogins: brimUpstream.operatorLogins,
               peerAddress,
             }),
           },

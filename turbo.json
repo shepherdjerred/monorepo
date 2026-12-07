@@ -297,6 +297,7 @@
     "//#check-console-stack": {
       "inputs": [
         "package.json",
+        "packages/agents/package.json",
         "packages/alert-dashboard/package.json",
         "packages/delivery/package.json",
         "packages/tracker/package.json",
@@ -455,6 +456,7 @@
       // nested generation inside Knip would race these same producers.
       "dependsOn": [
         "@homelab/cdktn#generate",
+        "@shepherdjerred/agents#generate",
         "@shepherdjerred/alert-dashboard#generate",
         "@shepherdjerred/analytics#generate",
         "@shepherdjerred/artifacts#generate",

@@ -16,6 +16,19 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
       "Awaiting published Brim service, its read-only archive grant, and a compatible workflow worker",
   },
   {
+    id: "agent-delivery-sync",
+    workflowType: "runAgentDeliverySync",
+    args: [],
+    timing: { kind: "interval", every: "5 minutes" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "5 minutes",
+    workflowExecutionTimeout: "5 minutes",
+    memo: "Reconcile Delivery builds/deployments into packages/agents transitive links and sweep stale agents",
+    initialPauseNote:
+      "Awaiting published packages/agents service, AGENTS_SCHEDULER_TOKEN, and a compatible workflow worker",
+  },
+  {
     namespace: "beta",
     id: "daily-notification-policy-canary",
     workflowType: "runDailyNotificationCanary",

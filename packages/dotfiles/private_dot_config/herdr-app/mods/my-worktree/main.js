@@ -689,9 +689,10 @@ export default class Worktree extends View {
     const provider = this.provider();
     let args = [];
     let safe = false;
+    let env = {};
     try {
       if (provider)
-        ({ args, safe } = agentArgs(provider, this.choiceFor(provider)));
+        ({ args, safe, env } = agentArgs(provider, this.choiceFor(provider)));
     } catch (error) {
       return error.message;
     }
@@ -705,6 +706,7 @@ export default class Worktree extends View {
       root: `${ROOT(this.userHome)}/${this.repo.name}`,
       agentArgs: args,
       safe,
+      ...(Object.keys(env).length > 0 ? { agentEnv: env } : {}),
       launcher: this.windowsTarget ? "profile" : "brim",
       // A caller's own program and tab, when it gave them instead of a pick.
       argv: this.picking ? null : (props().argv ?? null),

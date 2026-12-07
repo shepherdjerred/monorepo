@@ -7,6 +7,7 @@
  * both sides. Unknown enum values fail loudly; producers are fixed instead.
  */
 import { z } from "zod";
+import { AgentMetadataSchema } from "@shepherdjerred/agent-identity/schema";
 
 /** Hub module id: UI under `/incidents`, API under `/api/incidents`. */
 export const INCIDENTS_MODULE_ID = "incidents";
@@ -163,24 +164,7 @@ export type IncidentEventType = z.infer<typeof IncidentEventTypeSchema>;
 export const ActorKindSchema = z.enum(["human", "agent", "runner", "system"]);
 export type ActorKind = z.infer<typeof ActorKindSchema>;
 
-export const ActorMetadataSchema = z
-  .object({
-    hostname: z.string().optional(),
-    cwd: z.string().optional(),
-    branch: z.string().optional(),
-    worktree: z.string().optional(),
-    repoHead: z.string().optional(),
-    harness: z.string().optional(),
-    sessionId: z.string().optional(),
-    harnessVersion: z.string().optional(),
-    executable: z.string().optional(),
-    sessionLink: z.string().optional(),
-    model: z.string().optional(),
-    hcTerminal: z.string().optional(),
-    parentKey: z.string().optional(),
-    plan: z.string().optional(),
-  })
-  .strict();
+export const ActorMetadataSchema = AgentMetadataSchema.extend({});
 export type ActorMetadata = z.infer<typeof ActorMetadataSchema>;
 
 export const ActorInputSchema = z

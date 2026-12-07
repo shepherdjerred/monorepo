@@ -218,12 +218,6 @@
       "package": "errors"
     },
     {
-      "id": "brim-service",
-      "title": "Brim",
-      "kind": "product",
-      "package": "brim-service"
-    },
-    {
       "id": "artifacts",
       "title": "Artifacts",
       "kind": "product",
@@ -246,6 +240,12 @@
       "title": "Test Engine",
       "kind": "product",
       "package": "test-engine"
+    },
+    {
+      "id": "agents",
+      "title": "Agents",
+      "kind": "product",
+      "package": "agents"
     }
   ],
   "services": [
@@ -2684,34 +2684,6 @@
       }
     },
     {
-      "id": "brim-service",
-      "title": "Brim",
-      "package": "brim-service",
-      "lifecycle": "active",
-      "selfHosted": false,
-      "group": "brim-service",
-      "components": [
-        {
-          "name": "image:brim-service",
-          "producer": "first-party"
-        },
-        {
-          "name": "chart:brim-service",
-          "producer": "first-party"
-        }
-      ],
-      "ops": {
-        "kind": "product",
-        "namespaces": ["brim-service"]
-      },
-      "legacy": {
-        "rootReleaseExclusions": {
-          "brim-service": "inactive"
-        },
-        "charts": ["brim-service"]
-      }
-    },
-    {
       "id": "artifacts",
       "title": "Artifacts",
       "package": "artifacts",
@@ -2833,6 +2805,34 @@
           "test-engine": "inactive"
         },
         "charts": ["test-engine"]
+      }
+    },
+    {
+      "id": "agents",
+      "title": "Agents",
+      "package": "agents",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "agents",
+      "components": [
+        {
+          "name": "image:agents",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:agents",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["agents"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "agents": "inactive"
+        },
+        "charts": ["agents"]
       }
     }
   ],

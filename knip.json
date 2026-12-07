@@ -51,6 +51,10 @@
     "packages/delivery": {
       "entry": ["playwright.config.ts", "e2e/**/*.ts"]
     },
+    "packages/agents": {
+      "entry": ["architecture.config.ts", "src/**/*.test.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}", "prisma/**/*.prisma", "*.ts"]
+    },
     "packages/alert-dashboard": {
       "entry": [
         "src/client/promotion/main.tsx",
@@ -518,11 +522,6 @@
         "test/**/*.ts",
         "test-integration/**/*.ts"
       ]
-    },
-    "packages/brim-service": {
-      // The container image runs this compiled smoke program by path.
-      "entry": ["src/index.ts", "src/smoke.ts", "src/**/*.test.ts"],
-      "project": ["src/**/*.ts"]
     },
     "packages/tasknotes-macos": {
       "entry": ["scripts/*.ts"],

@@ -4,7 +4,18 @@ import {
   type Context,
   type Span,
 } from "@opentelemetry/api";
+import {
+  AgentKeySchema,
+  type AgentKey,
+} from "@shepherdjerred/agent-identity/schema";
 import { z } from "zod";
+import {
+  activeAgentKey as innerActiveAgentKey,
+  activeAgentKeyAttributes as innerActiveAgentKeyAttributes,
+  agentKeyAttributes as innerAgentKeyAttributes,
+  setAgentKey as innerSetAgentKey,
+  withAgentKey as innerWithAgentKey,
+} from "./agent-key.ts";
 import { getLlmTracer, runSpanLifecycle } from "./span-helpers.ts";
 
 /**
@@ -28,10 +39,34 @@ export type LlmSubjectKind = (typeof LLM_SUBJECT_KINDS)[number];
 export type LlmSubject = {
   kind: LlmSubjectKind;
   id: string;
+  agentKey?: AgentKey | undefined;
 };
 
 export const LLM_SUBJECT_KIND_ATTRIBUTE = "llm.subject.kind";
 export const LLM_SUBJECT_ID_ATTRIBUTE = "llm.subject.id";
+export const AGENT_KEY_ATTRIBUTE = "agent.key";
+export const GEN_AI_CONVERSATION_ID_ATTRIBUTE = "gen_ai.conversation.id";
+
+export function agentKeyAttributes(agentKey: AgentKey): Record<string, string> {
+  return innerAgentKeyAttributes(agentKey);
+}
+
+export function setAgentKey(ctx: Context, agentKey: AgentKey): Context {
+  return innerSetAgentKey(ctx, agentKey);
+}
+
+export function withAgentKey<T>(agentKey: AgentKey, fn: () => T): T {
+  return innerWithAgentKey(agentKey, fn);
+}
+
+export function activeAgentKey(): AgentKey | undefined {
+  return innerActiveAgentKey() ?? activeLlmSubject()?.agentKey;
+}
+
+export function activeAgentKeyAttributes(): Record<string, string> {
+  const key = activeAgentKey();
+  return key === undefined ? {} : innerAgentKeyAttributes(key);
+}
 
 /**
  * Build the span attributes for a subject.
@@ -55,6 +90,9 @@ export function llmSubjectAttributes(
   return {
     [LLM_SUBJECT_KIND_ATTRIBUTE]: subject.kind,
     [LLM_SUBJECT_ID_ATTRIBUTE]: subject.id,
+    ...(subject.agentKey === undefined
+      ? {}
+      : innerAgentKeyAttributes(subject.agentKey)),
   };
 }
 
@@ -63,11 +101,15 @@ const SUBJECT_CONTEXT_KEY = createContextKey("shepherdjerred.llm.subject");
 const LlmSubjectContextValueSchema = z.object({
   kind: z.enum(LLM_SUBJECT_KINDS),
   id: z.string(),
+  agentKey: AgentKeySchema.optional(),
 });
 
 /** Attach `subject` to `ctx` so nested model calls can find it. */
 export function setLlmSubject(ctx: Context, subject: LlmSubject): Context {
-  return ctx.setValue(SUBJECT_CONTEXT_KEY, subject);
+  const next = ctx.setValue(SUBJECT_CONTEXT_KEY, subject);
+  return subject.agentKey === undefined
+    ? next
+    : innerSetAgentKey(next, subject.agentKey);
 }
 
 /**
@@ -101,7 +143,10 @@ export function activeLlmSubject(): LlmSubject | undefined {
  */
 export function activeLlmSubjectAttributes(): Record<string, string> {
   const subject = activeLlmSubject();
-  return subject === undefined ? {} : llmSubjectAttributes(subject);
+  return {
+    ...(subject === undefined ? {} : llmSubjectAttributes(subject)),
+    ...innerActiveAgentKeyAttributes(),
+  };
 }
 
 /**

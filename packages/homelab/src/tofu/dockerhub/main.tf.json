@@ -47,7 +47,6 @@
         { "name": "alert-dashboard", "visibility": "private" },
         { "name": "analytics", "visibility": "private" },
         { "name": "artifacts", "visibility": "private" },
-        { "name": "brim-service", "visibility": "private" },
         { "name": "caddy-s3proxy", "visibility": "private" },
         { "name": "charts", "visibility": "private" },
         { "name": "ci-base", "visibility": "private" },
@@ -106,6 +105,10 @@
     {
       "from": "docker_hub_repository.image[\"trmnl-dashboard\"]",
       "to": "docker_hub_repository.retired_trmnl_dashboard"
+    },
+    {
+      "from": "docker_hub_repository.image[\"brim-service\"]",
+      "to": "docker_hub_repository.retired_brim_service"
     }
   ],
   "provider": { "docker": [{}] },
@@ -128,6 +131,10 @@
     },
     {
       "from": "docker_hub_repository.retired_trmnl_dashboard",
+      "lifecycle": { "destroy": false }
+    },
+    {
+      "from": "docker_hub_repository.retired_brim_service",
       "lifecycle": { "destroy": false }
     }
   ],

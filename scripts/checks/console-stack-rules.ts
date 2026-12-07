@@ -18,6 +18,12 @@ export type ConsoleDefinition = {
 
 export const CONSOLES: readonly ConsoleDefinition[] = [
   {
+    id: "agents",
+    label: "Agents",
+    directory: "packages/agents",
+    kind: "typescript",
+  },
+  {
     id: "hub",
     label: "Hub",
     directory: "packages/alert-dashboard",

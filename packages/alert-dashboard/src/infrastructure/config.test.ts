@@ -195,4 +195,36 @@ describe("environment boundary", () => {
     expect(full.AWS_ACCESS_KEY_ID).toBe("key-id");
     expect(full.AWS_SECRET_ACCESS_KEY).toBe("secret-key");
   });
+
+  test("accepts AGENTS_* proxy settings, supports BRIM_* fallback, and rejects incomplete pairs", () => {
+    const agentsOnly = readConfig({
+      ...base,
+      AGENTS_INTERNAL_URL: "http://agents.agents.svc:7460",
+      AGENTS_HUB_TOKEN: "a".repeat(32),
+      AGENTS_INGRESS_IDENTITY_DIR: "/var/run/agents",
+      AGENTS_OPERATOR_LOGINS: "jerred@example.com",
+    });
+    expect(agentsOnly.AGENTS_INTERNAL_URL).toBe(
+      "http://agents.agents.svc:7460",
+    );
+
+    const brimFallback = readConfig({
+      ...base,
+      AGENTS_INTERNAL_URL: "http://agents.agents.svc:7460",
+      BRIM_HUB_TOKEN: "b".repeat(32),
+      BRIM_INGRESS_IDENTITY_DIR: "/var/run/brim",
+      BRIM_OPERATOR_LOGINS: "jerred@example.com",
+    });
+    expect(brimFallback.AGENTS_INTERNAL_URL).toBe(
+      "http://agents.agents.svc:7460",
+    );
+    expect(brimFallback.BRIM_HUB_TOKEN).toBe("b".repeat(32));
+
+    expect(() =>
+      readConfig({
+        ...base,
+        AGENTS_INTERNAL_URL: "http://agents.agents.svc:7460",
+      }),
+    ).toThrow(/AGENTS_HUB_TOKEN/u);
+  });
 });

@@ -154,6 +154,7 @@ COPY --parents \
   packages/feature-flags \
   packages/llm-models \
   packages/llm-observability \
+  packages/agent-identity \
   packages/s3-signed-request \
   packages/llm-runtime \
   packages/temporal-observability \

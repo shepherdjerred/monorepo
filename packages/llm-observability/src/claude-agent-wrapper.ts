@@ -5,12 +5,16 @@ import {
   type AttributeValue,
   type Span,
 } from "@opentelemetry/api";
+import type { AgentKey } from "@shepherdjerred/agent-identity/schema";
 import type { Registry } from "prom-client";
+import { agentKeyAttributes, resolveAgentKey } from "./agent-key.ts";
+import { notifyTraceRecorded } from "./agent-trace-links.ts";
 import {
   getLlmTracer,
   serializeBodyAttribute,
   type LlmCallMetadata,
 } from "./span-helpers.ts";
+import { activeLlmSubjectAttributes } from "./subject.ts";
 import {
   AssistantMessageSchema,
   InitMessageSchema,
@@ -72,10 +76,11 @@ export async function* traceClaudeAgent<TMessage>(
   transformMessage?: (message: TMessage) => TMessage | Promise<TMessage>,
 ): AsyncGenerator<TMessage, void> {
   const tracer = getLlmTracer();
+  const resolvedAgentKey = resolveAgentKey(metadata.agentKey);
   const span = tracer.startSpan("gen_ai.chat");
   const startedAtMs = Date.now();
 
-  span.setAttributes(buildInitialAttrs(metadata));
+  span.setAttributes(buildInitialAttrs(metadata, resolvedAgentKey));
 
   const accumulator: Accumulator = newAccumulator();
   const parentContext = trace.setSpan(context.active(), span);
@@ -134,6 +139,16 @@ export async function* traceClaudeAgent<TMessage>(
     } finally {
       recordMetrics(metadata, accumulator, startedAtMs);
       span.end();
+      if (resolvedAgentKey !== undefined) {
+        notifyTraceRecorded(metadata.onTraceRecorded, {
+          agentKey: resolvedAgentKey,
+          traceId: span.spanContext().traceId,
+          service: metadata.service,
+          callSite: metadata.callSite,
+          model: metadata.request.model ?? accumulator.initModel,
+          spanName: "gen_ai.chat",
+        });
+      }
     }
   }
 }
@@ -192,8 +207,13 @@ function newAccumulator(): Accumulator {
 
 function buildInitialAttrs(
   metadata: TraceClaudeAgentMetadata,
+  resolvedAgentKey: AgentKey | undefined,
 ): Record<string, AttributeValue> {
   const initialAttrs: Record<string, AttributeValue> = {
+    ...activeLlmSubjectAttributes(),
+    ...(resolvedAgentKey === undefined
+      ? {}
+      : agentKeyAttributes(resolvedAgentKey)),
     "gen_ai.system": "claude_code_sdk",
     "gen_ai.operation.name": "chat",
     "llm.service": metadata.service,
