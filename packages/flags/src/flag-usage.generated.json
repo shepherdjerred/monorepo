@@ -2636,11 +2636,5 @@
       }
     ]
   },
-  "unreferenced": [
-    "mvp_votes_enabled",
-    "scout_durable_orchestration_enabled",
-    "streambot-assistant-v2-enabled",
-    "tracker-writes-enabled",
-    "woodpecker-delivery-catalog-v2-enabled"
-  ]
+  "unreferenced": ["mvp_votes_enabled", "scout_durable_orchestration_enabled"]
 }

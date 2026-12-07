@@ -170,7 +170,7 @@ test("apply conflict writes nothing", async () => {
         added,
         {
           type: "boolean",
-          key: "tracker-writes-enabled",
+          key: "woodpecker-delivery-publication-enabled",
           default: false,
           rollouts: [],
         },
@@ -183,7 +183,9 @@ test("apply conflict writes nothing", async () => {
   expect(body.flags.map((flag) => flag.key)).not.toContain(
     "delivery-writes-enabled",
   );
-  expect(store.flag("scout/prod", "tracker-writes-enabled")).toBeUndefined();
+  expect(
+    store.flag("scout/prod", "woodpecker-delivery-publication-enabled"),
+  ).toBeUndefined();
   expect(store.document("scout/prod")?.revision).toBe(before.revision);
 });
 

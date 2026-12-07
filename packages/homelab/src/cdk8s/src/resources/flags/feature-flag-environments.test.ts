@@ -268,8 +268,13 @@ describe("First-party Flags consumer deployments", () => {
     expect(minecraftEnv["FLAGS_URL"]).toBe(FLAGS_EVALUATION_URL);
     expect(minecraftEnv["FLAGS_DEPLOYMENT"]).toBe("minecraft/tsmc");
     selected.add(String(minecraftEnv["FLAGS_DEPLOYMENT"]));
+    // Host LaunchAgent workloads select their deployment outside cdk8s charts.
+    const nonChartDeployments = new Set(["justin/prod"]);
     expect([...selected].sort()).toEqual(
-      flagDeployments.map((deployment) => deployment.id).sort(),
+      flagDeployments
+        .map((deployment) => deployment.id)
+        .filter((id) => !nonChartDeployments.has(id))
+        .sort(),
     );
   });
 });
