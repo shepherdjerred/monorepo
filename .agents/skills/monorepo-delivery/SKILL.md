@@ -30,10 +30,10 @@ register submitted stacks with GitHub's native stack feature itself).
    needs `bunx playwright install`), adding `-- --linux` for visual-snapshot
    projects (sjer.red). The Paper smoke runs only nightly; for a The Storm diff
    run `bun run --cwd packages/the-storm test:smoke`.
-4. Capture `Demo` material so a reviewer skimming the PR immediately sees what
-   changed and that it works, `before` from `main` first when a prior state
-   exists. `references/demo-evidence.md` lists the capture for each surface;
-   only purely mechanical chores write `None — <reason>`.
+4. Capture `Demo` material (`before` from `main` first when a prior state
+   exists; see `references/demo-evidence.md`; mechanical chores write
+   `None — <reason>`). Link the Hub Experiment URL in `## Why`/`## Demo` when
+   the PR implements an experiment (`experiments` skill).
 5. Stage exact paths and run `bunx lefthook run pre-commit` (enforces `jscpd`).
 6. Commit as `type(scope): outcome`; body: `Why`, `What`, `Verification`.
 7. Inspect the complete branch diff before submission.
@@ -146,13 +146,15 @@ emergency overrides require `--force-allow-red-main --reason <text>`. Never use
 Before answering "are we done?" or ending the task, confirm each item and
 finish any that remain in scope rather than listing it:
 
-- every planned change is delivered, and nothing in the plan was deferred;
-- authorized PRs are merged; others are named with their state;
-- the PR body includes `## Demo` (before/after for changed UI/sites/docs, cast or
-  concrete output for CLI/backend/infra), and the final report links it;
+- every planned change is delivered; authorized PRs are merged (others named
+  with state); `## Demo` is in the PR body and linked in the final report;
 - a new feature's flag is on in the intended live environment;
-- Tracker issues for friction, inefficiency, automation candidates, and tech
-  debt found along the way are filed or upvoted, and named.
+- uncertain improvements use a Hub Experiment (`experiments` skill): deployed,
+  measured, and decided for short-window trials, or deployed + `running` with
+  `reviewDate` set for multi-day trials;
+- Tracker issues for friction, inefficiency, automation, and tech debt are
+  filed or upvoted, and named.
 
-Deployment still moving through the normal release path does not hold the
-session open; report which acceptance layers were verified and which remain.
+Deterministic deployments in flight do not hold the session open (report
+remaining layers). Short-window experiments wait through deploy, measurement,
+and decision before `Done — safe to close.`; multi-day ones report `Not done`.

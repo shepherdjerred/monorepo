@@ -48,3 +48,8 @@ its objects are copied to the Backblaze `seaweedfs-backups` bucket by
 Prefer a GitOps repair when the source is wrong. A narrowly scoped live action
 is appropriate for diagnosis or emergency recovery only when authorized; record
 what must be reconciled back to source.
+
+For uncertain tuning or optimization changes (SSD writes, ZFS/storage IO,
+memory/CPU sizing, caching, CI runners), follow the `experiments` skill: capture
+a quantitative baseline before rollout, create and start a Hub Experiment,
+measure after rollout, and record `keep` or `revert` before closing out.

@@ -56,11 +56,25 @@ const RECORD = {
   timeline: [],
 };
 
-async function run(args: string[], url: URL, input?: string) {
+async function run(
+  args: string[],
+  url: URL,
+  input?: string,
+  extraEnv: Record<string, string | undefined> = {},
+) {
+  const entries = new Map<string, string>();
+  for (const [key, value] of Object.entries({
+    ...Bun.env,
+    EXPERIMENTS_MACHINE_TOKEN: TOKEN,
+    ...extraEnv,
+  })) {
+    if (value !== undefined) entries.set(key, value);
+  }
+  const env = Object.fromEntries(entries);
   const child = Bun.spawn(
     ["bun", ENTRYPOINT, "experiments", ...args, "--url", url.origin],
     {
-      env: { ...Bun.env, EXPERIMENTS_MACHINE_TOKEN: TOKEN },
+      env,
       stdin: input === undefined ? "ignore" : new Blob([input]),
       stdout: "pipe",
       stderr: "pipe",
@@ -178,6 +192,278 @@ describe("toolkit experiments", () => {
         "Experiments API request failed (409). Revision changed ([redacted]).",
       );
       expect(result.stderr).not.toContain(TOKEN);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
+
+const DRAFT = {
+  ...RECORD,
+  revision: 1,
+  status: "draft",
+  startedAt: null,
+  originalPlan: null,
+  originalReviewDate: null,
+  isDue: false,
+};
+
+const CREATE_PAYLOAD = {
+  title: "Speed up Woodpecker verify",
+  reviewDate: "2026-12-07",
+  plan: PLAN,
+};
+
+const ACTOR_ENV: Record<string, string | undefined> = {
+  AGENT_KEY: undefined,
+  AGENT_KIND: undefined,
+  AGENT_NAME: undefined,
+  TRACKER_ACTOR_KEY: "claude:11111111-1111-4111-8111-111111111111",
+  TRACKER_ACTOR_KIND: "agent",
+  TRACKER_ACTOR_NAME: "claude",
+};
+
+type Call = { procedure: string; body: unknown };
+
+/** A tRPC server that records each procedure call and answers via `respond`. */
+function recordingServer(respond: (procedure: string) => Response) {
+  const calls: Call[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const procedure = new URL(request.url).pathname.slice(TRPC.length + 1);
+      calls.push({ procedure, body: await request.json() });
+      return respond(procedure);
+    },
+  });
+  return { server, calls };
+}
+
+describe("toolkit experiments create owner defaulting", () => {
+  test("defaults owner from the session actor and lets --owner override it", async () => {
+    const { server, calls } = recordingServer(() => answer(DRAFT));
+    try {
+      const defaulted = await run(
+        ["create", "--file", "-", "--request-id", REQUEST_ID, "--json"],
+        server.url,
+        JSON.stringify(CREATE_PAYLOAD),
+        ACTOR_ENV,
+      );
+      expect(defaulted).toMatchObject({ code: 0, stderr: "" });
+      expect(calls[0]).toMatchObject({
+        procedure: "experiments.create",
+        body: {
+          title: CREATE_PAYLOAD.title,
+          owner: "claude:11111111-1111-4111-8111-111111111111",
+          requestId: REQUEST_ID,
+        },
+      });
+
+      const overridden = await run(
+        ["create", "--file", "-", "--owner", "Jerred", "--json"],
+        server.url,
+        JSON.stringify(CREATE_PAYLOAD),
+        ACTOR_ENV,
+      );
+      expect(overridden).toMatchObject({ code: 0, stderr: "" });
+      expect(calls[1]).toMatchObject({ body: { owner: "Jerred" } });
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
+
+describe("toolkit experiments create --start", () => {
+  test("validates the plan locally before calling the server", async () => {
+    const { server, calls } = recordingServer(() => answer(RECORD));
+    try {
+      const result = await run(
+        ["create", "--start", "--owner", "Operator", "--file", "-", "--json"],
+        server.url,
+        JSON.stringify({
+          title: "Incomplete trial",
+          plan: { change: "Only a change" },
+        }),
+      );
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        "Cannot --start an incomplete experiment plan",
+      );
+      expect(result.stderr).toContain("Hypothesis");
+      expect(result.stderr).toContain("Review date");
+      expect(calls).toHaveLength(0);
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test("creates the draft and immediately starts it", async () => {
+    const { server, calls } = recordingServer((procedure) =>
+      answer(procedure === "experiments.create" ? DRAFT : RECORD),
+    );
+    try {
+      const result = await run(
+        ["create", "--start", "--owner", "Operator", "--file", "-", "--json"],
+        server.url,
+        JSON.stringify(CREATE_PAYLOAD),
+      );
+      expect(result).toMatchObject({ code: 0, stderr: "" });
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        id: ID,
+        status: "running",
+        revision: 2,
+        url: HUB_URL,
+      });
+      expect(calls.map((call) => call.procedure)).toEqual([
+        "experiments.create",
+        "experiments.start",
+      ]);
+      expect(calls[1]).toMatchObject({
+        body: { id: ID, input: { expectedRevision: 1 } },
+      });
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test("surfaces resume details when start fails after create", async () => {
+    const { server } = recordingServer((procedure) =>
+      procedure === "experiments.create"
+        ? answer(DRAFT)
+        : refusal(503, "SERVICE_UNAVAILABLE", "Temporary error"),
+    );
+    try {
+      const result = await run(
+        ["create", "--start", "--owner", "Operator", "--file", "-", "--json"],
+        server.url,
+        JSON.stringify(CREATE_PAYLOAD),
+      );
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(ID);
+      expect(result.stderr).toContain(HUB_URL);
+      expect(result.stderr).toContain(
+        `toolkit experiments start ${ID} --expected-revision 1`,
+      );
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
+
+describe("toolkit experiments inline flags", () => {
+  test("builds link, evidence, and review writes without --file", async () => {
+    const { server, calls } = recordingServer(() => answer(RECORD));
+    const inline = (revision: string, ...flags: string[]) =>
+      run(
+        [
+          ...flags.slice(0, 1),
+          ID,
+          "--expected-revision",
+          revision,
+          ...flags.slice(1),
+          "--request-id",
+          REQUEST_ID,
+          "--json",
+        ],
+        server.url,
+      );
+    try {
+      const results = [
+        await inline("2", "link", "--tracker", "AI-42"),
+        await inline("3", "link", "--flag", "scout/prod:dares_enabled"),
+        await inline(
+          "4",
+          "evidence",
+          "--note",
+          "Median CI duration dropped from 12m to 8m.",
+          "--link-url",
+          "https://github.com/shepherdjerred/monorepo/pull/5850",
+          "--label",
+          "PR #5850",
+        ),
+        await inline(
+          "5",
+          "review",
+          "--outcome",
+          "extend",
+          "--rationale",
+          "Need 2 more days of traffic.",
+          "--review-date",
+          "2026-12-10",
+        ),
+      ];
+      for (const result of results) {
+        expect(result).toMatchObject({ code: 0, stderr: "" });
+      }
+      const write = (revision: number, input: object) => ({
+        id: ID,
+        input: { ...input, expectedRevision: revision, requestId: REQUEST_ID },
+      });
+      expect(calls).toEqual([
+        {
+          procedure: "experiments.link",
+          body: write(2, { link: { kind: "tracker", issue: "AI-42" } }),
+        },
+        {
+          procedure: "experiments.link",
+          body: write(3, {
+            link: {
+              kind: "flag",
+              deployment: "scout/prod",
+              key: "dares_enabled",
+            },
+          }),
+        },
+        {
+          procedure: "experiments.evidence",
+          body: write(4, {
+            note: "Median CI duration dropped from 12m to 8m.",
+            link: {
+              kind: "url",
+              label: "PR #5850",
+              url: "https://github.com/shepherdjerred/monorepo/pull/5850",
+            },
+          }),
+        },
+        {
+          procedure: "experiments.review",
+          body: write(5, {
+            outcome: "extend",
+            rationale: "Need 2 more days of traffic.",
+            reviewDate: "2026-12-10",
+          }),
+        },
+      ]);
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test("rejects mixing --file with inline flags", async () => {
+    const { server, calls } = recordingServer(() => answer(RECORD));
+    try {
+      const result = await run(
+        [
+          "review",
+          ID,
+          "--expected-revision",
+          "2",
+          "--file",
+          "-",
+          "--outcome",
+          "keep",
+          "--rationale",
+          "Met criteria",
+        ],
+        server.url,
+        JSON.stringify({ outcome: "keep", rationale: "Met criteria" }),
+      );
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(
+        "Pass either --file or inline flags, not both.",
+      );
+      expect(calls).toHaveLength(0);
     } finally {
       await server.stop(true);
     }
