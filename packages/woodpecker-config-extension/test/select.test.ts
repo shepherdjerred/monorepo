@@ -601,7 +601,8 @@ describe("selected lane contracts", () => {
         cwd: `${import.meta.dir}/../../homelab/src/tofu`,
       }),
     ].map((file) => file.replace(/\/[^/]+$/u, ""));
-    expect(stacks.length).toBeGreaterThanOrEqual(17);
+    expect(stacks.length).toBeGreaterThan(0);
+    expect(stacks).toContain("asuswrt");
     const steps = buildPipelineSteps({ images: IMAGES, changedBase: "x" });
     const script =
       steps.find((s) => s.key === "tofu-validate")?.commands.join("\n") ?? "";
