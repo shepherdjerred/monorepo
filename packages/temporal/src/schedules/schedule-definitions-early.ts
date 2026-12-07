@@ -61,6 +61,22 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
       "Awaiting 100% candidate traffic for runLlmBilledCostReconciliation; stable workers do not register this Workflow",
   },
   {
+    id: "external-account-monitoring",
+    workflowType: "runExternalAccountMonitoring",
+    args: [],
+    timing: {
+      kind: "cron",
+      expression: "23 */6 * * *",
+      timezone: "UTC",
+    },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "10 minutes",
+    memo: "Every-6-hour Anti-Captcha balance and AirVPN subscription expiry poll",
+    initialPauseNote:
+      "Awaiting 100% candidate traffic for runExternalAccountMonitoring; stable workers do not register this Workflow",
+  },
+  {
     id: "report-freshness-monitor",
     workflowType: "monitorReportFreshness",
     args: [],

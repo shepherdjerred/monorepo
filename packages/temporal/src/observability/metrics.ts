@@ -59,6 +59,74 @@ export const llmBilledReconciliationLastSuccessTimestampSeconds = new Gauge({
 });
 
 // ---------------------------------------------------------------------------
+// External account monitoring (Anti-Captcha balance & AirVPN subscription)
+// and Anti-Captcha runtime solver health
+// ---------------------------------------------------------------------------
+
+// Labeled with `provider` so prom-client emits no series until the first
+// successful poll (an unlabeled Gauge defaults to 0 on import, which would
+// false-page low-balance / expired-subscription alerts on worker restart).
+export const anticaptchaBalanceUsd = new Gauge({
+  name: "anticaptcha_balance_usd",
+  help: "Current prepaid Anti-Captcha account balance in USD",
+  labelNames: ["provider"] as const,
+  registers: [register],
+});
+
+export const anticaptchaBalanceLastSuccessTimestampSeconds = new Gauge({
+  name: "anticaptcha_balance_last_success_timestamp_seconds",
+  help: "Unix timestamp of the last successful Anti-Captcha getBalance poll",
+  labelNames: ["provider"] as const,
+  registers: [register],
+});
+
+export const anticaptchaSolveAttemptsTotal = new Counter({
+  name: "anticaptcha_solve_attempts_total",
+  help: "Anti-Captcha promotion solve attempts by outcome",
+  labelNames: ["outcome"] as const,
+  registers: [register],
+});
+
+export const anticaptchaSolveCostUsdTotal = new Counter({
+  name: "anticaptcha_solve_cost_usd_total",
+  help: "Cumulative USD spent on Anti-Captcha promotion solves",
+  registers: [register],
+});
+
+export const anticaptchaMonthlyReservedUsd = new Gauge({
+  name: "anticaptcha_monthly_reserved_usd",
+  help: "Reserved plus charged Anti-Captcha spend for the current UTC month in USD",
+  registers: [register],
+});
+
+export const anticaptchaMonthlyAllowanceUsd = new Gauge({
+  name: "anticaptcha_monthly_allowance_usd",
+  help: "Configured monthly Anti-Captcha spend allowance in USD",
+  registers: [register],
+});
+
+export const airvpnSubscriptionExpiryTimestampSeconds = new Gauge({
+  name: "airvpn_subscription_expiry_timestamp_seconds",
+  help: "Unix timestamp when the AirVPN subscription expires",
+  labelNames: ["provider"] as const,
+  registers: [register],
+});
+
+export const airvpnSubscriptionPremium = new Gauge({
+  name: "airvpn_subscription_premium",
+  help: "Whether the AirVPN account currently has an active premium subscription (1 = premium, 0 = not premium)",
+  labelNames: ["provider"] as const,
+  registers: [register],
+});
+
+export const airvpnAccountLastSuccessTimestampSeconds = new Gauge({
+  name: "airvpn_account_last_success_timestamp_seconds",
+  help: "Unix timestamp of the last successful AirVPN userinfo poll",
+  labelNames: ["provider"] as const,
+  registers: [register],
+});
+
+// ---------------------------------------------------------------------------
 // GitHub webhook metrics (merge-conflict check + PR-closed build cancel). The
 // webhook server is the ingress for those two features; the PR review /
 // summary / babysit bots that formerly shared it have been removed.

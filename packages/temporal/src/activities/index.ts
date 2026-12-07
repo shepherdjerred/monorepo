@@ -47,6 +47,7 @@ import { ciMaintenanceHealthActivities } from "./ops/ci-maintenance/ci-maintenan
 import { feedsActivities } from "./maintenance/feeds/feeds.ts";
 import { flagInventoryActivities } from "./flag-inventory-sync.ts";
 import { llmBilledCostActivities } from "./agent/llm-billed-cost.ts";
+import { externalAccountActivities } from "./agent/external-accounts.ts";
 import { opsActivities } from "./ops/ops-activities.ts";
 import { refreshBrimArchive } from "./ops/brim/refresh.ts";
 import { agentDeliverySyncActivities } from "./ops/agents/delivery-sync.ts";
@@ -196,6 +197,7 @@ export const maintenanceWorkerActivities = {
 };
 export const billingActivities = {
   ...llmBilledCostActivities,
+  ...externalAccountActivities,
 };
 
 export const agentChatIngressActivities = {

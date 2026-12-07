@@ -29,6 +29,7 @@ import { getDiscordPlaysGoalRuleGroups } from "./rules/discord-plays-goal.ts";
 import { getAlertDashboardRuleGroups } from "./rules/alert-dashboard.ts";
 import { getFlagsRuleGroups } from "./rules/flags.ts";
 import { getLlmRuleGroups } from "./rules/llm.ts";
+import { getExternalAccountRuleGroups } from "./rules/external-accounts/index.ts";
 import { createWoodpeckerMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/woodpecker.ts";
 import { getOpsSnapshotRuleGroups } from "./rules/ops-snapshot.ts";
 import { getJustinRuleGroups } from "./rules/host-automation/justin.ts";
@@ -443,6 +444,17 @@ export function createPrometheusMonitoring(chart: Chart) {
     },
     spec: {
       groups: getStormBrainRuleGroups(),
+    },
+  });
+
+  new PrometheusRule(chart, "prometheus-external-accounts-rules", {
+    metadata: {
+      name: "prometheus-external-accounts-rules",
+      namespace: "prometheus",
+      labels: { release: "prometheus" },
+    },
+    spec: {
+      groups: getExternalAccountRuleGroups(),
     },
   });
 }

@@ -1,0 +1,245 @@
+import { expect, test } from "vitest";
+import {
+  alertExpression,
+  runPromtoolFixture,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import {
+  AIRVPN_ACCOUNT_STALE_EXPR,
+  AIRVPN_EXPIRY_CRITICAL_EXPR,
+  AIRVPN_EXPIRY_WARNING_EXPR,
+  AIRVPN_NOT_PREMIUM_EXPR,
+  AIRVPN_TUNNEL_RESTARTING_EXPR,
+  AIRVPN_TUNNEL_UNHEALTHY_EXPR,
+  ANTI_CAPTCHA_ALLOWANCE_EXHAUSTED_EXPR,
+  ANTI_CAPTCHA_BALANCE_CRITICAL_EXPR,
+  ANTI_CAPTCHA_BALANCE_LOW_EXPR,
+  ANTI_CAPTCHA_BALANCE_STALE_EXPR,
+  ANTI_CAPTCHA_SOLVE_FAILURES_EXPR,
+  getExternalAccountRuleGroups,
+} from "./index.ts";
+
+const ANTI_CAPTCHA_LABELS =
+  'namespace="temporal",container="temporal-billing-worker",provider="anticaptcha"';
+const AIRVPN_LABELS =
+  'namespace="temporal",container="temporal-billing-worker",provider="airvpn"';
+const DAY = 86_400;
+
+test("exports every Anti-Captcha and AirVPN alert rule", () => {
+  const rules = getExternalAccountRuleGroups().flatMap(
+    (group) => group.rules ?? [],
+  );
+  expect(rules.map((rule) => rule.alert)).toEqual([
+    "AntiCaptchaBalanceLow",
+    "AntiCaptchaBalanceCritical",
+    "AntiCaptchaBalanceCheckStale",
+    "AntiCaptchaMonthlyAllowanceExhausted",
+    "AntiCaptchaSolveFailures",
+    "AirVpnSubscriptionExpiringSoon",
+    "AirVpnSubscriptionExpiryCritical",
+    "AirVpnNotPremium",
+    "AirVpnAccountCheckStale",
+    "AirVpnTunnelUnhealthy",
+    "AirVpnTunnelRestarting",
+  ]);
+  expect(alertExpression(rules, "AntiCaptchaBalanceLow")).toBe(
+    ANTI_CAPTCHA_BALANCE_LOW_EXPR,
+  );
+  expect(alertExpression(rules, "AirVpnSubscriptionExpiryCritical")).toBe(
+    AIRVPN_EXPIRY_CRITICAL_EXPR,
+  );
+});
+
+test("Anti-Captcha balance thresholds separate healthy, warning, and critical", async () => {
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        interval: "1m",
+        input_series: [
+          {
+            series: `anticaptcha_balance_usd{${ANTI_CAPTCHA_LABELS}}`,
+            values: "10 4.5 0.5",
+          },
+          {
+            series: `anticaptcha_balance_last_success_timestamp_seconds{${ANTI_CAPTCHA_LABELS}}`,
+            values: "0 60 120",
+          },
+        ],
+        promql_expr_test: [
+          {
+            expr: ANTI_CAPTCHA_BALANCE_LOW_EXPR,
+            eval_time: "0m",
+            exp_samples: [],
+          },
+          {
+            expr: ANTI_CAPTCHA_BALANCE_LOW_EXPR,
+            eval_time: "1m",
+            exp_samples: [
+              {
+                labels: `{__name__="anticaptcha_balance_usd", container="temporal-billing-worker", namespace="temporal", provider="anticaptcha"}`,
+                value: 4.5,
+              },
+            ],
+          },
+          {
+            expr: ANTI_CAPTCHA_BALANCE_LOW_EXPR,
+            eval_time: "2m",
+            exp_samples: [],
+          },
+          {
+            expr: ANTI_CAPTCHA_BALANCE_CRITICAL_EXPR,
+            eval_time: "1m",
+            exp_samples: [],
+          },
+          {
+            expr: ANTI_CAPTCHA_BALANCE_CRITICAL_EXPR,
+            eval_time: "2m",
+            exp_samples: [
+              {
+                labels: `{__name__="anticaptcha_balance_usd", container="temporal-billing-worker", namespace="temporal", provider="anticaptcha"}`,
+                value: 0.5,
+              },
+            ],
+          },
+          {
+            expr: ANTI_CAPTCHA_BALANCE_STALE_EXPR,
+            eval_time: "2m",
+            exp_samples: [],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("Anti-Captcha runtime failure and allowance expressions fire on breaches", async () => {
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        interval: "1m",
+        input_series: [
+          {
+            series:
+              'anticaptcha_solve_attempts_total{namespace="temporal",outcome="allowance_exhausted"}',
+            values: "0 1 1",
+          },
+          {
+            series:
+              'anticaptcha_solve_attempts_total{namespace="temporal",outcome="solve_failed"}',
+            values: "0 1 2",
+          },
+        ],
+        promql_expr_test: [
+          {
+            expr: ANTI_CAPTCHA_ALLOWANCE_EXHAUSTED_EXPR,
+            eval_time: "2m",
+            exp_samples: [{ labels: "{}", value: 1 }],
+          },
+          {
+            expr: ANTI_CAPTCHA_SOLVE_FAILURES_EXPR,
+            eval_time: "2m",
+            exp_samples: [{ labels: "{}", value: 2 }],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("AirVPN expiry, premium, and Gluetun health expressions fire accurately", async () => {
+  await runPromtoolFixture({
+    evaluation_interval: "1m",
+    tests: [
+      {
+        interval: "1m",
+        input_series: [
+          {
+            series: `airvpn_subscription_expiry_timestamp_seconds{${AIRVPN_LABELS}}`,
+            values: `${String(40 * DAY)} ${String(20 * DAY)} ${String(5 * DAY)}`,
+          },
+          {
+            series: `airvpn_subscription_premium{${AIRVPN_LABELS}}`,
+            values: "1 1 0",
+          },
+          {
+            series: `airvpn_account_last_success_timestamp_seconds{${AIRVPN_LABELS}}`,
+            values: "0 60 120",
+          },
+          {
+            series:
+              'kube_pod_container_status_ready{namespace="media",container="gluetun"}',
+            values: "1 0 0",
+          },
+          {
+            series:
+              'kube_pod_container_status_restarts_total{namespace="media",container="gluetun"}',
+            values: "0 2 3",
+          },
+        ],
+        promql_expr_test: [
+          {
+            expr: AIRVPN_EXPIRY_WARNING_EXPR,
+            eval_time: "0m",
+            exp_samples: [],
+          },
+          {
+            expr: AIRVPN_EXPIRY_WARNING_EXPR,
+            eval_time: "1m",
+            exp_samples: [
+              {
+                labels: `{container="temporal-billing-worker", namespace="temporal", provider="airvpn"}`,
+                value: 20 * DAY - 60,
+              },
+            ],
+          },
+          {
+            expr: AIRVPN_EXPIRY_WARNING_EXPR,
+            eval_time: "2m",
+            exp_samples: [],
+          },
+          {
+            expr: AIRVPN_EXPIRY_CRITICAL_EXPR,
+            eval_time: "2m",
+            exp_samples: [
+              {
+                labels: `{container="temporal-billing-worker", namespace="temporal", provider="airvpn"}`,
+                value: 5 * DAY - 120,
+              },
+            ],
+          },
+          {
+            expr: AIRVPN_NOT_PREMIUM_EXPR,
+            eval_time: "2m",
+            exp_samples: [
+              {
+                labels: `{__name__="airvpn_subscription_premium", container="temporal-billing-worker", namespace="temporal", provider="airvpn"}`,
+                value: 0,
+              },
+            ],
+          },
+          {
+            expr: AIRVPN_ACCOUNT_STALE_EXPR,
+            eval_time: "2m",
+            exp_samples: [],
+          },
+          {
+            expr: AIRVPN_TUNNEL_UNHEALTHY_EXPR,
+            eval_time: "1m",
+            exp_samples: [
+              {
+                labels: `{__name__="kube_pod_container_status_ready", container="gluetun", namespace="media"}`,
+                value: 0,
+              },
+            ],
+          },
+          {
+            expr: AIRVPN_TUNNEL_RESTARTING_EXPR,
+            eval_time: "2m",
+            exp_samples: [{ labels: "{}", value: 3 }],
+          },
+        ],
+      },
+    ],
+  });
+});

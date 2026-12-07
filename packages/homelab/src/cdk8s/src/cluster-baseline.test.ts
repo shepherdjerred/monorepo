@@ -155,6 +155,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["prometheus", "llm"],
   ["prometheus", "ops-snapshot"],
   ["prometheus", "storm-brain"],
+  ["prometheus", "external-accounts"],
   // Release-expiry alerts exist only while a launcher release is published.
   ...(parsePublicationRecord(launcherPublication).release === null
     ? []

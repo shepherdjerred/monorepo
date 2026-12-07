@@ -236,6 +236,12 @@ describe("qBittorrent deployment", () => {
       timeoutSeconds: 3,
       failureThreshold: 24,
     });
+    expect(gluetun.readinessProbe).toEqual({
+      exec: { command: ["/gluetun-entrypoint", "healthcheck"] },
+      periodSeconds: 30,
+      timeoutSeconds: 5,
+      failureThreshold: 3,
+    });
     expect(gluetun.env).toEqual(
       expect.arrayContaining([
         { name: "VPN_SERVICE_PROVIDER", value: "airvpn" },

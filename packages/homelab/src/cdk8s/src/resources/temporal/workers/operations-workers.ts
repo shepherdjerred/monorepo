@@ -83,6 +83,8 @@ export type TemporalOperationsWorkerProps = {
   gitBackupTokenVolume: Volume;
   gitMirrorCacheVolume: Volume;
   billingSecret: ISecret;
+  billingAntiCaptchaSecret: ISecret;
+  billingAirVpnSecret: ISecret;
 };
 
 export function createTemporalOperationsWorkers(
@@ -238,6 +240,14 @@ export function createTemporalOperationsWorkers(
       ANTHROPIC_ADMIN_API_KEY: EnvValue.fromSecretValue({
         secret: props.billingSecret,
         key: "ANTHROPIC_ADMIN_API_KEY",
+      }),
+      ANTI_CAPTCHA_API_KEY: EnvValue.fromSecretValue({
+        secret: props.billingAntiCaptchaSecret,
+        key: "credential",
+      }),
+      AIRVPN_API_KEY: EnvValue.fromSecretValue({
+        secret: props.billingAirVpnSecret,
+        key: "API_KEY",
       }),
     },
   });

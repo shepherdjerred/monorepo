@@ -393,6 +393,17 @@ test("billed LLM cost reconciles hourly on the shared Workflow queue", () => {
   });
 });
 
+test("external account monitoring polls every 6 hours on the shared Workflow queue", () => {
+  expect(findScheduleById("external-account-monitoring")).toMatchObject({
+    workflowType: "runExternalAccountMonitoring",
+    args: [],
+    timing: { kind: "cron", expression: "23 */6 * * *", timezone: "UTC" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    workflowExecutionTimeout: "10 minutes",
+  });
+});
+
 test.each([
   "ci-maintenance-dispatch",
   "the-storm-rwf-recording-archive",
@@ -785,6 +796,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runLitterRobotMetricsPoll",
   // One bounded Delivery -> Agents reconciliation + stale sweep Activity; no Workflow-level sleeps.
   "runAgentDeliverySync",
+  // Single billing-queue Activity polling Anti-Captcha balance and AirVPN userinfo.
+  "runExternalAccountMonitoring",
 ]);
 
 const SLACK_MS = 5 * ONE_MINUTE;
