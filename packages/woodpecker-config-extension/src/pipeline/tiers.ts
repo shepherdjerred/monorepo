@@ -113,6 +113,7 @@ export const NON_LEAF_VERIFY_PACKAGES: ReadonlySet<string> = new Set([
   "temporal",
   "terraform-provider-asuswrt",
   "the-storm",
+  "ts-mc-docs",
   "windows-cross-compiler",
   // Shared workspace libraries, configs, lint packages, and transitive fan-out
   // into heavy packages (homelab, scout-for-lol, the-storm, toolkit, media)

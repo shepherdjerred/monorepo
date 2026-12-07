@@ -238,6 +238,7 @@ describe("isLeafVerifyPr", () => {
   test("fails closed on heavy-toolchain or high-fan-out shared packages", () => {
     const nonLeafPackages = [
       "the-storm",
+      "ts-mc-docs",
       "homelab",
       "homelab-cdktn",
       "docs",
