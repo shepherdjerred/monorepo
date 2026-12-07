@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { unresolvedSecrets } from "#scripts/migration-core.ts";
+import { requireCliValue, unresolvedSecrets } from "#scripts/migration-core.ts";
 
 test("reports missing and unresolved 1Password values", () => {
   expect(
@@ -9,4 +9,11 @@ test("reports missing and unresolved 1Password values", () => {
       JWT_SIGNING_SECRET: "secret",
     }),
   ).toEqual(["DISCORD_TOKEN", "RIOT_API_KEY"]);
+});
+
+test("requires a value after a CLI flag", () => {
+  expect(requireCliValue(["--web-port", "4321"], 0, "--web-port")).toBe("4321");
+  expect(() => requireCliValue(["--web-port"], 0, "--web-port")).toThrow(
+    "--web-port requires a value",
+  );
 });

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sjer.red/schemas/script-migrations.schema.json",
-  "title": "Shell to Bun migration manifest",
+  "title": "Retained shell script allowlist",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "scripts"],
@@ -15,26 +15,8 @@
         "required": ["source", "disposition", "reason"],
         "properties": {
           "source": { "type": "string", "pattern": "\\.sh$" },
-          "disposition": {
-            "enum": ["port", "remove-wrapper", "delete", "retain"]
-          },
-          "reason": { "type": "string", "minLength": 1 },
-          "replacement": { "type": "string", "pattern": "\\.ts$" },
-          "owner": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["packageJson", "tsconfig", "oxlintConfig"],
-            "properties": {
-              "packageJson": { "type": "string" },
-              "tsconfig": { "type": "string" },
-              "oxlintConfig": { "type": "string" }
-            }
-          },
-          "tests": {
-            "type": "array",
-            "minItems": 1,
-            "items": { "type": "string", "pattern": "\\.test\\.ts$" }
-          }
+          "disposition": { "const": "retain" },
+          "reason": { "type": "string", "minLength": 1 }
         }
       }
     }

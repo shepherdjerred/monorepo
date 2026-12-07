@@ -458,7 +458,6 @@ const HOMELAB_VITEST_ARGS = [
   "scripts/helm/helm-release-core.test.ts",
   "scripts/helm/helm-set-version.test.ts",
   "scripts/helm/lint-helm.test.ts",
-  "scripts/migration-smoke.test.ts",
   "scripts/zfs-nvme-lz4.test.ts",
   "scripts/argocd/argocd-apply-safety.test.ts",
   "scripts/argocd/argocd-comparison.test.ts",

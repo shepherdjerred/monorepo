@@ -27,16 +27,3 @@ export function unresolvedSecrets(
     );
   });
 }
-
-export async function filesEqual(
-  left: string,
-  right: string,
-): Promise<boolean> {
-  if (!(await Bun.file(right).exists())) return false;
-  const leftBytes = await Bun.file(left).bytes();
-  const rightBytes = await Bun.file(right).bytes();
-  return (
-    leftBytes.length === rightBytes.length &&
-    leftBytes.every((byte, index) => rightBytes[index] === byte)
-  );
-}

@@ -8,81 +8,6 @@
       "reason": "Linux clone-container entrypoint owns inherited flock descriptors across exec; Git validation and checkout logic live in the typed Bun helper."
     },
     {
-      "source": "ci/scripts/bake-images.sh",
-      "disposition": "port",
-      "reason": "Complex image orchestration benefits from typed process handling",
-      "replacement": "ci/scripts/images/bake-images.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "ci/scripts/images/bake-images.test.ts",
-        "ci/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "ci/scripts/bake-retry.sh",
-      "disposition": "port",
-      "reason": "Retry classification is shared with the typed image workflow",
-      "replacement": "ci/scripts/images/bake-retry.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "ci/scripts/images/bake-retry.test.ts",
-        "ci/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "ci/scripts/bake-retry.test.sh",
-      "disposition": "port",
-      "reason": "Bun test replaces the shell harness",
-      "replacement": "ci/scripts/images/bake-retry.test.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "ci/scripts/images/bake-retry.test.ts",
-        "ci/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "ci/scripts/build-ci-image.sh",
-      "disposition": "port",
-      "reason": "CI runtime includes Bun",
-      "replacement": "ci/scripts/images/build-ci-image.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "ci/scripts/images/build-ci-image.test.ts",
-        "ci/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "ci/scripts/buildkit-env.sh",
-      "disposition": "port",
-      "reason": "The sourced file only performs registry login and exports nothing",
-      "replacement": "ci/scripts/reporting/buildkit-env.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "ci/scripts/reporting/buildkit-env.test.ts",
-        "ci/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
       "source": "ci/scripts/macos-native-env.sh",
       "disposition": "retain",
       "reason": "Sourced native macOS job environment must export host-local tool and cache settings before Bun is invoked"
@@ -91,36 +16,6 @@
       "source": "ci/scripts/bun-install.sh",
       "disposition": "retain",
       "reason": "Must acquire a Linux flock file descriptor before invoking Bun"
-    },
-    {
-      "source": "ci/scripts/ci-changed.sh",
-      "disposition": "port",
-      "reason": "Large lane selector benefits from typed data and fixtures",
-      "replacement": "ci/scripts/selectors/ci-changed.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "ci/scripts/selectors/ci-changed.test.ts",
-        "ci/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "ci/scripts/ci-changed.test.sh",
-      "disposition": "port",
-      "reason": "Bun test replaces the shell harness",
-      "replacement": "ci/scripts/selectors/ci-changed.test.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "ci/scripts/selectors/ci-changed.test.ts",
-        "ci/scripts/migration-smoke.test.ts"
-      ]
     },
     {
       "source": "ci/scripts/toolchain.sh",
@@ -133,36 +28,6 @@
       "reason": "Thirty-three-line test directly validates the shell bootstrap contract"
     },
     {
-      "source": "packages/anki/generate.sh",
-      "disposition": "port",
-      "reason": "Generation already requires Bun",
-      "replacement": "scripts/misc/generate-anki.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "scripts/misc/generate-anki.test.ts",
-        "scripts/misc/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "packages/discord-plays-pokemon/scripts/build-wasm.sh",
-      "disposition": "port",
-      "reason": "Complex reproducible WASM build already requires Bun tooling",
-      "replacement": "packages/discord-plays-pokemon/scripts/build-wasm.ts",
-      "owner": {
-        "packageJson": "packages/discord-plays-pokemon/package.json",
-        "tsconfig": "packages/discord-plays-pokemon/tsconfig.json",
-        "oxlintConfig": "packages/discord-plays-pokemon/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/discord-plays-pokemon/scripts/build-wasm.test.ts",
-        "packages/discord-plays-pokemon/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
       "source": "packages/discord-plays-pokemon/packages/backend/src/goal/control/pokemonctl-entrypoint.sh",
       "disposition": "retain",
       "reason": "Minimal executable image shim delegates directly to the installed Bun CLI module"
@@ -171,21 +36,6 @@
       "source": "packages/dotfiles/bin/executable_chezmoi_watchman.sh",
       "disposition": "retain",
       "reason": "Five-line command shim runs during bootstrap"
-    },
-    {
-      "source": "packages/dotfiles/bin/executable_git_cleanup.sh",
-      "disposition": "port",
-      "reason": "Large stateful Git workflow benefits from typed planning and safety",
-      "replacement": "packages/dotfiles/bin/executable_git_cleanup.ts",
-      "owner": {
-        "packageJson": "packages/dotfiles/package.json",
-        "tsconfig": "packages/dotfiles/tsconfig.json",
-        "oxlintConfig": "packages/dotfiles/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/dotfiles/scripts/git-cleanup.test.ts",
-        "packages/dotfiles/scripts/git-cleanup-smoke.test.ts"
-      ]
     },
     {
       "source": "packages/dotfiles/bin/executable_write_brewfile.sh",
@@ -248,36 +98,6 @@
       "reason": "Small developer-local macOS smoke harness coordinates Xcode, LaunchServices, and signed HomeKit entitlement verification"
     },
     {
-      "source": "packages/homelab/scripts/helm-set-version.sh",
-      "disposition": "port",
-      "reason": "Homelab tooling already requires Bun",
-      "replacement": "packages/homelab/scripts/helm/helm-set-version.ts",
-      "owner": {
-        "packageJson": "packages/homelab/package.json",
-        "tsconfig": "packages/homelab/tsconfig.scripts.json",
-        "oxlintConfig": "packages/homelab/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/homelab/scripts/helm/helm-set-version.test.ts",
-        "packages/homelab/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "packages/homelab/scripts/lint-helm.sh",
-      "disposition": "port",
-      "reason": "Homelab tooling already requires Bun",
-      "replacement": "packages/homelab/scripts/helm/lint-helm.ts",
-      "owner": {
-        "packageJson": "packages/homelab/package.json",
-        "tsconfig": "packages/homelab/tsconfig.scripts.json",
-        "oxlintConfig": "packages/homelab/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/homelab/scripts/helm/lint-helm.test.ts",
-        "packages/homelab/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
       "source": "packages/homelab/src/cdk8s/src/resources/woodpecker/bun-cache-gc.sh",
       "disposition": "retain",
       "reason": "ConfigMap-mounted maintenance entrypoint coordinates Linux filesystem utilities under flock"
@@ -318,36 +138,6 @@
       "reason": "Container startup runs with shell utilities before the Paper server starts"
     },
     {
-      "source": "packages/llm-observability/test/e2e/run-ci.sh",
-      "disposition": "port",
-      "reason": "Package test runtime already includes Bun",
-      "replacement": "packages/llm-observability/test/e2e/run-ci.ts",
-      "owner": {
-        "packageJson": "packages/llm-observability/package.json",
-        "tsconfig": "packages/llm-observability/tsconfig.json",
-        "oxlintConfig": "packages/llm-observability/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/llm-observability/test/e2e/run.test.ts",
-        "packages/llm-observability/test/e2e/run-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "packages/llm-observability/test/e2e/run.sh",
-      "disposition": "port",
-      "reason": "Package test runtime already includes Bun",
-      "replacement": "packages/llm-observability/test/e2e/run.ts",
-      "owner": {
-        "packageJson": "packages/llm-observability/package.json",
-        "tsconfig": "packages/llm-observability/tsconfig.json",
-        "oxlintConfig": "packages/llm-observability/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/llm-observability/test/e2e/run.test.ts",
-        "packages/llm-observability/test/e2e/run-smoke.test.ts"
-      ]
-    },
-    {
       "source": "packages/macos-cross-compiler/macros/check-against-xcode.sh",
       "disposition": "retain",
       "reason": "Public product tool for users without Bun; only drives Xcode's swift-frontend and the Linux plugin"
@@ -378,36 +168,6 @@
       "reason": "Standalone macOS build and installer usable with the Swift toolchain and system signing and application utilities"
     },
     {
-      "source": "packages/scout-for-lol/scripts/dev-web.sh",
-      "disposition": "port",
-      "reason": "Long-lived process supervision needs explicit typed signal handling",
-      "replacement": "packages/scout-for-lol/scripts/dev/dev-web.ts",
-      "owner": {
-        "packageJson": "packages/scout-for-lol/package.json",
-        "tsconfig": "packages/scout-for-lol/tsconfig.scripts.json",
-        "oxlintConfig": "packages/scout-for-lol/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/scout-for-lol/scripts/dev/dev-web.test.ts",
-        "packages/scout-for-lol/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "packages/scout-for-lol/scripts/install_pkgs.sh",
-      "disposition": "port",
-      "reason": "Workspace setup already requires Bun",
-      "replacement": "packages/scout-for-lol/scripts/install-pkgs.ts",
-      "owner": {
-        "packageJson": "packages/scout-for-lol/package.json",
-        "tsconfig": "packages/scout-for-lol/tsconfig.scripts.json",
-        "oxlintConfig": "packages/scout-for-lol/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/scout-for-lol/scripts/install-pkgs.test.ts",
-        "packages/scout-for-lol/scripts/migration-smoke.test.ts"
-      ]
-    },
-    {
       "source": "packages/tasknotes-macos/ci/no-suppressions.sh",
       "disposition": "retain",
       "reason": "Portable shell guard enforces Swift package invariants in the Linux lint lane without requiring a Swift toolchain"
@@ -418,159 +178,9 @@
       "reason": "Required Xcode Cloud shell entrypoint runs the pinned Bun, Rust, and XcodeGen native producer"
     },
     {
-      "source": "packages/tasks-for-obsidian/scripts/clean-ios.sh",
-      "disposition": "port",
-      "reason": "App tooling already requires Bun",
-      "replacement": "packages/tasks-for-obsidian/scripts/clean-ios.ts",
-      "owner": {
-        "packageJson": "packages/tasks-for-obsidian/package.json",
-        "tsconfig": "packages/tasks-for-obsidian/scripts/tsconfig.json",
-        "oxlintConfig": "packages/tasks-for-obsidian/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/tasks-for-obsidian/scripts/clean-ios.test.ts",
-        "packages/tasks-for-obsidian/scripts/ios-scripts-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "packages/tasks-for-obsidian/scripts/ios-logs.sh",
-      "disposition": "port",
-      "reason": "App tooling already requires Bun",
-      "replacement": "packages/tasks-for-obsidian/scripts/ios-logs.ts",
-      "owner": {
-        "packageJson": "packages/tasks-for-obsidian/package.json",
-        "tsconfig": "packages/tasks-for-obsidian/scripts/tsconfig.json",
-        "oxlintConfig": "packages/tasks-for-obsidian/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/tasks-for-obsidian/scripts/ios-logs.test.ts",
-        "packages/tasks-for-obsidian/scripts/ios-scripts-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "packages/toolkit/install.sh",
-      "disposition": "port",
-      "reason": "Toolkit build already requires Bun",
-      "replacement": "packages/toolkit/scripts/install.ts",
-      "owner": {
-        "packageJson": "packages/toolkit/package.json",
-        "tsconfig": "packages/toolkit/tsconfig.json",
-        "oxlintConfig": "packages/toolkit/oxlint.config.ts"
-      },
-      "tests": [
-        "packages/toolkit/scripts/install.test.ts",
-        "packages/toolkit/scripts/install-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "scripts/check-env-var-names.sh",
-      "disposition": "port",
-      "reason": "Repository checks already require Bun",
-      "replacement": "scripts/checks/ci/check-env-var-names.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "scripts/checks/ci/check-env-var-names.test.ts",
-        "scripts/misc/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "scripts/check-merge-conflicts.sh",
-      "disposition": "port",
-      "reason": "Repository checks already require Bun",
-      "replacement": "scripts/checks/check-merge-conflicts.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "scripts/checks/check-merge-conflicts.test.ts",
-        "scripts/misc/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "scripts/compliance-check.sh",
-      "disposition": "port",
-      "reason": "Repository checks already require Bun",
-      "replacement": "scripts/checks/compliance-check.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "scripts/checks/compliance-check.test.ts",
-        "scripts/misc/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "scripts/new-package.sh",
-      "disposition": "port",
-      "reason": "Workspace scaffolding should emit strict Bun packages",
-      "replacement": "scripts/misc/new-package.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "scripts/misc/new-package.test.ts",
-        "scripts/misc/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "scripts/prettier-staged.sh",
-      "disposition": "port",
-      "reason": "Repository hooks already require Bun",
-      "replacement": "scripts/tools/format-staged.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "scripts/tools/format-staged.test.ts",
-        "scripts/misc/migration-smoke.test.ts"
-      ]
-    },
-    {
-      "source": "scripts/pyright-check.sh",
-      "disposition": "port",
-      "reason": "Repository checks already require Bun",
-      "replacement": "scripts/tools/pyright-check.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "scripts/tools/pyright-check.test.ts",
-        "scripts/misc/migration-smoke.test.ts"
-      ]
-    },
-    {
       "source": "scripts/onepassword/with-service-account.sh",
       "disposition": "retain",
       "reason": "Small credential bootstrap reads the macOS Keychain token and execs the requested command with process-local service-account authentication"
-    },
-    {
-      "source": "scripts/shellcheck.sh",
-      "disposition": "port",
-      "reason": "Repository checks already require Bun",
-      "replacement": "scripts/tools/shellcheck.ts",
-      "owner": {
-        "packageJson": "scripts/package.json",
-        "tsconfig": "scripts/tsconfig.json",
-        "oxlintConfig": "scripts/oxlint.config.ts"
-      },
-      "tests": [
-        "scripts/tools/shellcheck.test.ts",
-        "scripts/misc/migration-smoke.test.ts"
-      ]
     },
     {
       "source": "packages/homelab/src/tofu/asuswrt/import.sh",

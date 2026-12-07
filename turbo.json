@@ -371,23 +371,14 @@
       ]
     },
     "//#check-script-migrations": {
-      "dependsOn": ["@shepherdjerred/oxlint-config#build"],
       "inputs": [
         "scripts/script-migrations.json",
         "scripts/script-migrations.schema.json",
         "scripts/checks/check-script-migrations.ts",
-        "scripts/**/*.ts",
-        "ci/scripts/**",
+        "scripts/lib/run.ts",
         "**/*.sh",
-        "packages/**/*.ts",
-        "packages/**/package.json",
-        "packages/**/tsconfig*.json",
-        "packages/**/oxlint.config.ts",
-        "packages/**/eslint.config.astro.ts",
         "!**/node_modules/**",
-        "!sandbox/**",
-        "!**/dist/**",
-        "!**/generated/**"
+        "!sandbox/**"
       ]
     },
     "//#script-coverage": {
