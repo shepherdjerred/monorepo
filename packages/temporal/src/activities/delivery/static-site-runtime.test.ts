@@ -134,6 +134,9 @@ beforeEach(async () => {
     vi.fn((input: string | URL, init?: RequestInit) => {
       const url = new URL(input);
       if (init?.method === "POST") {
+        if (url.href === "https://api.indexnow.org/indexnow") {
+          return Promise.resolve(new Response(null, { status: 200 }));
+        }
         expect(url.href).toBe(
           `https://api.cloudflare.com/client/v4/zones/${"1".repeat(32)}/purge_cache`,
         );

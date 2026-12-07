@@ -17,6 +17,7 @@ import {
   run,
   runAllowExit,
 } from "@shepherdjerred/root-scripts/lib/run.ts";
+import type { IndexNowFetcher } from "@shepherdjerred/root-scripts/lib/sites/indexnow.ts";
 import {
   activateStaticArchive,
   activationReceiptMatches,
@@ -27,6 +28,7 @@ import {
 import type { StaticActivationReceipt } from "./static-site-effects.ts";
 import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { effectContext } from "#lib/delivery/model/effect-signal.ts";
+import { notifyIndexNow } from "./static-site-indexnow.ts";
 import { verifyPublicStaticEntrypoint } from "./static-site-public.ts";
 import { purgeCloudflareUrls } from "./static-site-purge.ts";
 import {
@@ -77,6 +79,8 @@ export type StaticSiteIo = {
     signal: AbortSignal;
   }) => Promise<void>;
   fetch: (input: string | URL, init: RequestInit) => Promise<Response>;
+  /** Best-effort IndexNow notifier after public verification; tests may omit or inject a mock. */
+  indexNowFetch?: IndexNowFetcher;
   cloudflareToken: () => string;
 };
 
@@ -181,6 +185,7 @@ export const LIVE_STATIC_SITE_IO: StaticSiteIo = {
     });
   },
   fetch: async (input, init) => await fetch(input, init),
+  indexNowFetch: async (input, init) => await fetch(input, init),
   cloudflareToken: () => requireEnv("CLOUDFLARE_API_TOKEN"),
 };
 
@@ -479,7 +484,13 @@ export async function activateStaticSelection(
     site,
     async (opened) => {
       await activateOpened(site, opened, runtime, { io, fence: beforeEffect });
-      return await verifyOpened(site, opened, io);
+      const evidence = await verifyOpened(site, opened, io);
+      await notifyIndexNow(
+        site.pipeline.verification.url,
+        opened.source,
+        io.indexNowFetch,
+      );
+      return evidence;
     },
     runtime,
     io,
