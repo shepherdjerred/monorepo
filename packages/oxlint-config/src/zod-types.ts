@@ -240,6 +240,8 @@ export type CheckZodTypesOptions = {
   cwd: string;
   targets?: readonly string[];
   tsconfigPath?: string;
+  /** Optional explicit candidate file paths (skips directory walk when provided). */
+  explicitFiles?: readonly string[];
 };
 
 /**
@@ -260,7 +262,16 @@ export async function checkZodTypes(
     return [];
   }
 
-  const candidateFiles = collectCandidateFiles(cwd, targets);
+  const candidateFiles =
+    options.explicitFiles === undefined
+      ? collectCandidateFiles(cwd, targets)
+      : options.explicitFiles.filter((absFile) => {
+          try {
+            return readFileSync(absFile, "utf8").includes(".parse(");
+          } catch {
+            return false;
+          }
+        });
   if (candidateFiles.length === 0) {
     return [];
   }

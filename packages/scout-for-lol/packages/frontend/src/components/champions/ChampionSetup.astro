@@ -5,10 +5,10 @@ import { SetupRow } from "@scout-for-lol/design-system/domain/rows/setup-row";
 import { otherOptions, setupRows } from "#src/components/champions/setup.ts";
 import type { SnapshotChampion } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
 
-interface Props {
+type Props = {
   champion: SnapshotChampion;
   slice: SnapshotChampion["slices"][number];
-}
+};
 
 const { champion, slice } = Astro.props;
 const rows = setupRows(champion.id, slice);

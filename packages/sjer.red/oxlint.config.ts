@@ -1,12 +1,7 @@
 import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
-  extraIgnores: [
-    "src/env.d.ts",
-    "astro.config.ts",
-    "oxlint.config.ts",
-    "eslint.config.astro.ts",
-  ],
+  extraIgnores: ["src/env.d.ts", "astro.config.ts", "oxlint.config.ts"],
   overrides: [
     {
       files: ["astro.config.*", "playwright.config.*"],

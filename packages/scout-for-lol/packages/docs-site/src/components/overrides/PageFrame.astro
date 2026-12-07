@@ -28,14 +28,14 @@ const { hasSidebar } = Astro.locals.starlightRoute;
               this.popover = desktopMediaQuery.matches ? null : "auto";
             };
             resetPopoverAttribute();
-            desktopMediaQuery.addEventListener("change", () =>
-              resetPopoverAttribute(),
-            );
+            desktopMediaQuery.addEventListener("change", () => {
+              resetPopoverAttribute();
+            });
 
             // Update the menu state when the sidebar popover is toggled.
-            this.addEventListener("toggle", ({ newState }) =>
-              this.trapFocus(newState === "open"),
-            );
+            this.addEventListener("toggle", ({ newState }) => {
+              this.trapFocus(newState === "open");
+            });
           }
           /** Trap keyboard focus inside the header and menu when the menu is expanded. */
           trapFocus(shouldTrap: boolean) {

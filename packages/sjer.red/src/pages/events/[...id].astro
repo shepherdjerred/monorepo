@@ -44,7 +44,7 @@ const { Content } = await render(entry);
           <p class="m-0 mt-4">{location.parking}</p>
         </div>
       </div>
-      {cost && (
+      {cost !== undefined && cost > 0 && (
         <h2>
           <span>Cost: {"$" + cost.toString()}</span>
           <span class="text-sm">

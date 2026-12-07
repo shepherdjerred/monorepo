@@ -1,20 +1,20 @@
 ---
-import Layout from "../layouts/Layout.astro";
-import Navbar from "../components/layout/Navbar.astro";
-import Footer from "../components/layout/Footer.astro";
-import WhatsNewBanner from "../components/marketing/WhatsNewBanner.astro";
-import Hero from "../components/marketing/Hero.astro";
-import SectionHeader from "../components/layout/SectionHeader.astro";
-import FeatureCard from "../components/marketing/FeatureCard.astro";
-import FeatureGrid from "../components/marketing/FeatureGrid.astro";
-import CTA from "../components/marketing/CTA.astro";
-import GalleryItem from "../components/marketing/GalleryItem.astro";
-import ProcessStep from "../components/marketing/ProcessStep.astro";
-import ConsumerExperiencePreviews from "../components/marketing/ConsumerExperiencePreviews.astro";
+import Layout from "#src/layouts/Layout.astro";
+import Navbar from "#src/components/layout/Navbar.astro";
+import Footer from "#src/components/layout/Footer.astro";
+import WhatsNewBanner from "#src/components/marketing/WhatsNewBanner.astro";
+import Hero from "#src/components/marketing/Hero.astro";
+import SectionHeader from "#src/components/layout/SectionHeader.astro";
+import FeatureCard from "#src/components/marketing/FeatureCard.astro";
+import FeatureGrid from "#src/components/marketing/FeatureGrid.astro";
+import CTA from "#src/components/marketing/CTA.astro";
+import GalleryItem from "#src/components/marketing/GalleryItem.astro";
+import ProcessStep from "#src/components/marketing/ProcessStep.astro";
+import ConsumerExperiencePreviews from "#src/components/marketing/ConsumerExperiencePreviews.astro";
 import {
   generatedScoutShowcaseAssets,
   getGeneratedScoutShowcaseAssetSrc,
-} from "../data/scout-showcase";
+} from "#src/data/scout-showcase.ts";
 import { loadShowcaseVariantManifest } from "#src/data/scout-showcase-variant-manifest.ts";
 import { showcaseSrcSet } from "#src/data/scout-showcase-variants.ts";
 import {
@@ -286,7 +286,12 @@ const initialShowcasePreview = showcasePreviews.at(0)?.asset;
           const src = trigger.dataset["lightboxSrc"];
           const alt = trigger.dataset["lightboxAlt"];
 
-          if (!src || !alt) {
+          if (
+            src === undefined ||
+            src === "" ||
+            alt === undefined ||
+            alt === ""
+          ) {
             return;
           }
 

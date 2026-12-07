@@ -14,11 +14,11 @@ import PublicTooltips from "#src/components/tooltips/public-tooltips.tsx";
 import { roleLabel, roleSlug } from "#src/lib/champion-meta/snapshot.ts";
 import type { MetaRole } from "@scout-for-lol/data/meta/meta-serving.ts";
 
-interface Props {
+type Props = {
   slug: string;
   role: MetaRole;
   opponent: string;
-}
+};
 
 const { slug, role, opponent } = Astro.props;
 const snapshot = await championMetaSnapshot;

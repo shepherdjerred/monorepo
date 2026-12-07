@@ -1,9 +1,9 @@
 ---
-interface Props {
+type Props = {
   title?: string;
   variant?: "info" | "warning" | "success" | "danger" | "note";
   icon?: string;
-}
+};
 
 const { title, variant = "info", icon } = Astro.props;
 
@@ -45,9 +45,9 @@ const classes = variantClasses[variant];
 ---
 
 <div class={`${classes.bg} border ${classes.border} rounded-lg p-6`}>
-  {title && (
+  {title !== undefined && title !== "" && (
     <h2 class={`font-semibold ${classes.title} mb-2 flex items-center`}>
-      {icon && <span class="mr-2">{icon}</span>}
+      {icon !== undefined && icon !== "" && <span class="mr-2">{icon}</span>}
       {title}
     </h2>
   )}

@@ -2,7 +2,7 @@
 import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import { Code } from "@astrojs/starlight/components";
-import samples from "../assets/generated/render-samples.json";
+import samples from "#src/assets/generated/render-samples.json";
 
 /**
  * Shows one worked sample per ScoutQL `RENDER` kind.
@@ -13,10 +13,10 @@ import samples from "../assets/generated/render-samples.json";
  * in these images the next time the generator runs (and CI fails if the
  * committed output no longer matches).
  */
-interface Props {
+type Props = {
   /** Render only these kinds, in this order. Omit for all of them. */
   kinds?: string[];
-}
+};
 
 const { kinds } = Astro.props;
 
@@ -50,7 +50,7 @@ function imageFor(fileName: string): ImageMetadata {
     </h3>
     <Code code={sample.query} lang="scoutql" />
     {sample.image === null ? (
-      <Code code={sample.content ?? ""} lang="text" title="Posted to Discord" />
+      <Code code={sample.content} lang="text" title="Posted to Discord" />
     ) : (
       <Image
         src={imageFor(sample.image)}

@@ -10,10 +10,10 @@ import { matchupHref } from "#src/components/champions/matchup/pages.ts";
 import type { SnapshotMatchup } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
 import { roleSlug } from "#src/lib/champion-meta/snapshot.ts";
 
-interface Props {
+type Props = {
   matchup: SnapshotMatchup;
   model: MatchupPageModel;
-}
+};
 
 const { matchup, model } = Astro.props;
 const { champion, opponent } = matchup;

@@ -3,11 +3,11 @@ import { AssetIcon } from "@scout-for-lol/design-system/domain/rows/asset-icon";
 import { gameFactAttributes } from "@scout-for-lol/data/game-facts/trigger.ts";
 import type { TooltipAsset } from "#src/components/champions/catalog.ts";
 
-interface Props {
+type Props = {
   assets: TooltipAsset[];
   /** Punctuation after the last spell's name, inside its element so it never wraps alone. */
   suffix?: string;
-}
+};
 
 const { assets, suffix = "" } = Astro.props;
 ---
