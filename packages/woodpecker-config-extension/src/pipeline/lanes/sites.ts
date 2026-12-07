@@ -21,7 +21,12 @@ import {
 const SITE_ARCHIVE_GROUP = { limit: 1, group: "site-archives" } as const;
 
 /** Sites built from source in this step, with the workspace each needs. */
-const SOURCE_BUILT_SITES = [
+const SOURCE_BUILT_SITES: readonly {
+  readonly lane: string;
+  readonly site: string;
+  readonly filter: string;
+  readonly extraFilters?: readonly string[];
+}[] = [
   {
     lane: "site-statically-typed",
     site: "statically-typed",
@@ -50,20 +55,27 @@ const SOURCE_BUILT_SITES = [
     filter: "better-skill-capped",
   },
   // The build reaches @shepherdjerred/glitter-context through Glitter's
-  // declared workspace dependency; under Bun's isolated linker the consumer
-  // has to be selected so its production closure is installed.
-  { lane: "site-glitter", site: "glitter", filter: "glitter" },
+  // declared workspace dependency; direct-filter the producer so its build
+  // toolchain is installed under Bun's isolated linker even when Storybook
+  // is not selected.
+  {
+    lane: "site-glitter",
+    site: "glitter",
+    filter: "glitter",
+    extraFilters: ["--filter '@shepherdjerred/glitter-context'"],
+  },
   {
     lane: "site-glitter-boys",
     site: "glitter-boys",
     filter: "'@shepherdjerred/glitter-boys'",
+    extraFilters: ["--filter astro-opengraph-images"],
   },
   {
     lane: "site-ts-mc-docs",
     site: "ts-mc-docs",
     filter: "'@shepherdjerred/ts-mc-docs'",
   },
-] as const;
+];
 
 /**
  * The Scout Storybook catalogs.
@@ -102,12 +114,15 @@ function siteCommands(): string[] {
     "filters=(--filter '@shepherdjerred/root-scripts')",
   ];
 
-  for (const { lane, filter } of SOURCE_BUILT_SITES) {
+  for (const { lane, filter, extraFilters } of SOURCE_BUILT_SITES) {
+    const allFilters = [`--filter ${filter}`, ...(extraFilters ?? [])].join(
+      " ",
+    );
     lines.push(
       `${lane.replaceAll("-", "_")}=false`,
       `if bun --no-install ci/scripts/selectors/ci-changed.ts ${lane}; then`,
       `  ${lane.replaceAll("-", "_")}=true`,
-      `  filters+=(--filter ${filter})`,
+      `  filters+=(${allFilters})`,
       "fi",
     );
   }

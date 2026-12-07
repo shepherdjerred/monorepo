@@ -314,6 +314,7 @@ test("release lanes include their complete imported helper closure", () => {
 test("Glitter Boys archives track the site and reviewed launcher publication inputs", () => {
   const paths = selectorPathsForLane("site-glitter-boys");
   expect(paths).toContain("packages/glitter-boys");
+  expect(paths).toContain("packages/astro-opengraph-images");
   expect(paths).toContain(
     "packages/glitter-boys-launcher/published-release.json",
   );
@@ -322,6 +323,12 @@ test("Glitter Boys archives track the site and reviewed launcher publication inp
   );
   expect(paths).toContain(
     "packages/glitter-boys-launcher/scripts/release-manifest.ts",
+  );
+  expect(paths).toContain(
+    "packages/glitter-boys-launcher/assets/LuckiestGuy-Regular.ttf",
+  );
+  expect(paths).toContain(
+    "packages/glitter-boys-launcher/assets/AtkinsonHyperlegible-Regular.ttf",
   );
   expect(paths).toContain("scripts/checks/check-built-internal-links.ts");
   expect(paths).not.toContain("packages/glitter-boys-launcher/crates");
