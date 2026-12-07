@@ -254,7 +254,7 @@ spec:
                   key: AGENTS_SERVICE_TOKEN
                   name: alert-dashboard-alert-dashboard-1p
             - name: AGENTS_INGRESS_IDENTITY_DIR
-              value: /var/run/hub-agents-ingress
+              value: /var/run/hub-experiments-ingress
             - name: AGENTS_OPERATOR_LOGINS
               value: shepherdjerred@gmail.com
           image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'
@@ -309,9 +309,6 @@ spec:
             - mountPath: /tmp
               name: tmp
             - mountPath: /var/run/hub-experiments-ingress
-              name: ingress-observer
-              readOnly: true
-            - mountPath: /var/run/hub-agents-ingress
               name: ingress-observer
               readOnly: true
       dnsPolicy: ClusterFirst
@@ -412,7 +409,7 @@ spec:
         fsGroup: 1000
         fsGroupChangePolicy: Always
         runAsNonRoot: true
-      serviceAccountName: agents-hub-ingress-observer
+      serviceAccountName: hub-experiments-ingress-observer
       setHostnameAsFQDN: false
       shareProcessNamespace: false
       terminationGracePeriodSeconds: 30
@@ -423,18 +420,6 @@ spec:
             readOnly: false
         - emptyDir: {}
           name: tmp
-        - name: ingress-observer
-          projected:
-            defaultMode: 288
-            sources:
-              - serviceAccountToken:
-                  expirationSeconds: 600
-                  path: token
-              - configMap:
-                  items:
-                    - key: ca.crt
-                      path: ca.crt
-                  name: kube-root-ca.crt
         - name: ingress-observer
           projected:
             defaultMode: 288
@@ -761,75 +746,6 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: hub-experiments-ingress-observer
-    namespace: alert-dashboard
----
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: agents-hub-ingress-observer
-  namespace: alert-dashboard
-automountServiceAccountToken: false
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: agents-hub-ingress-observer
-  namespace: alert-dashboard
-rules:
-  - apiGroups:
-      - networking.k8s.io
-    resourceNames:
-      - alert-dashboard-alert-dashboard-hub-ingress-ingress
-    resources:
-      - ingresses
-    verbs:
-      - get
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: agents-hub-ingress-observer
-  namespace: alert-dashboard
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: agents-hub-ingress-observer
-subjects:
-  - kind: ServiceAccount
-    name: agents-hub-ingress-observer
-    namespace: alert-dashboard
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: agents-hub-ingress-observer
-  namespace: tailscale
-rules:
-  - apiGroups:
-      - ""
-    resources:
-      - pods
-    verbs:
-      - list
-  - apiGroups:
-      - apps
-    resources:
-      - statefulsets
-    verbs:
-      - get
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: agents-hub-ingress-observer
-  namespace: tailscale
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: agents-hub-ingress-observer
-subjects:
-  - kind: ServiceAccount
-    name: agents-hub-ingress-observer
     namespace: alert-dashboard
 ---
 apiVersion: onepassword.com/v1

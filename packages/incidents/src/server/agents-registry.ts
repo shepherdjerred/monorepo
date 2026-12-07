@@ -165,8 +165,21 @@ export function createIncidentsAgentsReporter(
       void client.registerAgent({ agent: toEnvelope(actor), source: SOURCE });
     },
     recordParticipation(actor, record, roles) {
-      void client.registerAgent({ agent: toEnvelope(actor), source: SOURCE });
-      upsert(actor.key, buildParticipationLinks(record, roles, publicOrigin));
+      const links = buildParticipationLinks(record, roles, publicOrigin);
+      const push = async (): Promise<void> => {
+        await client.registerAgent({
+          agent: toEnvelope(actor),
+          source: SOURCE,
+        });
+        if (links.length > 0) {
+          await client.upsertLinks({
+            agentKey: actor.key,
+            links,
+            source: SOURCE,
+          });
+        }
+      };
+      void push();
     },
     recordKeyParticipation(agentKey, record, roles) {
       upsert(agentKey, buildParticipationLinks(record, roles, publicOrigin));

@@ -115,21 +115,30 @@ export function createTrackerAgentsReporter(
     actorLinks: AgentLinkInput[],
     otherTarget?: { readonly agentKey: string; readonly link: AgentLinkInput },
   ): void => {
-    void client.registerAgent({ agent: actor, source: SOURCE });
-    if (actorLinks.length > 0) {
-      void client.upsertLinks({
-        agentKey: actor.key,
-        links: actorLinks,
-        source: SOURCE,
-      });
-    }
-    if (otherTarget !== undefined) {
-      void client.upsertLinks({
-        agentKey: otherTarget.agentKey,
-        links: [otherTarget.link],
-        source: SOURCE,
-      });
-    }
+    const push = async (): Promise<void> => {
+      await client.registerAgent({ agent: actor, source: SOURCE });
+      const pending: Promise<unknown>[] = [];
+      if (actorLinks.length > 0) {
+        pending.push(
+          client.upsertLinks({
+            agentKey: actor.key,
+            links: actorLinks,
+            source: SOURCE,
+          }),
+        );
+      }
+      if (otherTarget !== undefined) {
+        pending.push(
+          client.upsertLinks({
+            agentKey: otherTarget.agentKey,
+            links: [otherTarget.link],
+            source: SOURCE,
+          }),
+        );
+      }
+      await Promise.all(pending);
+    };
+    void push();
   };
 
   return {
