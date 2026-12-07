@@ -89,6 +89,19 @@ test("only the Temporal infra worker gets Agents archive and sync access when en
           },
         },
       },
+      {
+        name: "DELIVERY_API_URL",
+        value: "http://delivery.delivery.svc.cluster.local:7353",
+      },
+      {
+        name: "DELIVERY_READ_TOKEN",
+        valueFrom: {
+          secretKeyRef: {
+            name: "fixture-secret",
+            key: "DELIVERY_READ_TOKEN",
+          },
+        },
+      },
     ]),
   );
   expect(manifests).toContainEqual(
@@ -110,6 +123,19 @@ test("only the Temporal infra worker gets Agents archive and sync access when en
               },
             ],
             ports: [{ port: 7460, protocol: "TCP" }],
+          },
+          {
+            to: [
+              {
+                namespaceSelector: {
+                  matchLabels: {
+                    "kubernetes.io/metadata.name": "delivery",
+                  },
+                },
+                podSelector: { matchLabels: { app: "delivery" } },
+              },
+            ],
+            ports: [{ port: 7353, protocol: "TCP" }],
           },
         ]),
       }),

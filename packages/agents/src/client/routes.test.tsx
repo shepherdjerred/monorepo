@@ -261,6 +261,9 @@ const LIST_DATA: ListAgentsOutput = {
   items: [COORDINATOR_AGENT, KARPATHY_SUBAGENT],
   nextCursor: null,
   total: 2,
+  countsByKey: {
+    [COORDINATOR_AGENT.key]: countProfileLinks(COORDINATOR_PROFILE),
+  },
 };
 
 const DISCOVER_DATA: DiscoverAgentsOutput = {
@@ -494,10 +497,6 @@ describe("Agents standalone UI routes", () => {
       queryClient.setQueryData(
         trpc.agents.list.queryKey({ activeOnly: true, limit: 100 }),
         LIST_DATA,
-      );
-      queryClient.setQueryData(
-        trpc.agents.byKey.queryKey({ key: COORDINATOR_AGENT.key }),
-        COORDINATOR_PROFILE,
       );
     });
 

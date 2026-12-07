@@ -146,7 +146,12 @@ const PROFILE: AgentProfile = {
 
 function mockReadClient(): AgentRegistryReadPort {
   return {
-    list: async () => ({ items: [AGENT], nextCursor: null, total: 1 }),
+    list: async () => ({
+      items: [AGENT],
+      nextCursor: null,
+      total: 1,
+      countsByKey: {},
+    }),
     discover: async (input) => ({
       query: input.query,
       hits: [

@@ -1,4 +1,4 @@
-import type { AgentProfile, AgentRecord } from "#shared/contract.ts";
+import type { AgentLinkCounts, AgentRecord } from "#shared/contract.ts";
 import {
   Chip,
   CopyButton,
@@ -10,7 +10,6 @@ import {
   AGENT_STATUS_LABEL,
   buildReachCommand,
   buildSendCommand,
-  countProfileLinks,
   statusSeverity,
 } from "#client/format.ts";
 import { AgentMetaChips } from "#client/ui.tsx";
@@ -21,15 +20,14 @@ type LinkCountChip = {
   readonly tab: "links" | "plans";
 };
 
-function AgentLinkCounts({
+function AgentLinkCountChips({
   agentKey,
-  profile,
+  counts,
 }: {
   readonly agentKey: string;
-  readonly profile: AgentProfile | undefined;
+  readonly counts: AgentLinkCounts | undefined;
 }): React.JSX.Element | null {
-  if (profile === undefined) return null;
-  const counts = countProfileLinks(profile);
+  if (counts === undefined) return null;
   const candidates: readonly LinkCountChip[] = [
     { label: "Issues", count: counts.issues, tab: "links" },
     { label: "Incidents", count: counts.incidents, tab: "links" },
@@ -60,10 +58,10 @@ function AgentLinkCounts({
 
 export function AgentRow({
   agent,
-  profile,
+  counts,
 }: {
   readonly agent: AgentRecord;
-  readonly profile: AgentProfile | undefined;
+  readonly counts: AgentLinkCounts | undefined;
 }): React.JSX.Element {
   const reachCommand = buildReachCommand(agent);
   const sendCommand = buildSendCommand(agent);
@@ -109,7 +107,7 @@ export function AgentRow({
       />
 
       <div className="agents-row-head">
-        <AgentLinkCounts agentKey={agent.key} profile={profile} />
+        <AgentLinkCountChips agentKey={agent.key} counts={counts} />
         <div className="agents-actions-row">
           <span className="agents-command-pill">
             <code>{reachCommand}</code>

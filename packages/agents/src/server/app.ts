@@ -153,6 +153,7 @@ export function createAgentsServer(
       release: Bun.env["VERSION"],
     },
     port: options.port ?? 7460,
+    idleTimeout: 255,
     ...(options.hostname === undefined ? {} : { hostname: options.hostname }),
     identity: schemes,
     metrics: { registry },

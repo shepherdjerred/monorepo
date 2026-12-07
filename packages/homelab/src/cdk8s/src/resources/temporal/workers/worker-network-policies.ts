@@ -27,6 +27,7 @@ import {
   AGENTS_ENDPOINT,
   ANALYTICS_ADMIN_ENDPOINT,
   ARTIFACTS_ENDPOINT,
+  DELIVERY_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
   FEEDS_ENDPOINT,
@@ -294,7 +295,13 @@ export function createTemporalWorkerNetworkPolicies(
           : []),
         { to: [GOLINK_ENDPOINT.peer()], ports: [GOLINK_ENDPOINT.tcp()] },
         ...(agentsEnabled
-          ? [{ to: [AGENTS_ENDPOINT.peer()], ports: [AGENTS_ENDPOINT.tcp()] }]
+          ? [
+              { to: [AGENTS_ENDPOINT.peer()], ports: [AGENTS_ENDPOINT.tcp()] },
+              {
+                to: [DELIVERY_ENDPOINT.peer()],
+                ports: [DELIVERY_ENDPOINT.tcp()],
+              },
+            ]
           : []),
         {
           to: [ERRORS_ADMIN_ENDPOINT.peer()],

@@ -3,7 +3,7 @@ import {
   AgentHarnessSchema,
   AgentStatusSchema,
   KNOWN_AGENT_HARNESSES,
-  type AgentProfile,
+  type AgentLinkCounts,
   type AgentRecord,
   type AgentStatus,
 } from "@shepherdjerred/agents/contract";
@@ -11,7 +11,6 @@ import {
   AGENT_STATUS_LABEL,
   buildReachCommand,
   buildSendCommand,
-  countProfileLinks,
   formatMachineGroupLabel,
   machineGroupOf,
   statusSeverity,
@@ -37,7 +36,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -45,7 +44,6 @@ import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 
 import {
-  agentByKeyQuery,
   agentsFleetSearch,
   agentsListQuery,
   type AgentsFleetSearch,
@@ -93,16 +91,15 @@ export function HubAgentsShell({
 
 function HubAgentRow({
   agent,
-  profile,
+  counts,
 }: {
   readonly agent: AgentRecord;
-  readonly profile: AgentProfile | undefined;
+  readonly counts: AgentLinkCounts | undefined;
 }): React.JSX.Element {
   const reachCmd = buildReachCommand(agent);
   const sendCmd = buildSendCommand(agent);
-  const counts = profile === undefined ? null : countProfileLinks(profile);
   const countItems =
-    counts === null
+    counts === undefined
       ? []
       : [
           { label: "Issues", count: counts.issues, tab: "links" as const },
@@ -201,17 +198,6 @@ export function AgentsFleetPageView(): React.JSX.Element {
   const groupBy = search.groupBy ?? "machine";
 
   const listQuery = useQuery(agentsListQuery(buildFleetListQueryInput(search)));
-
-  const visible = listQuery.data?.items ?? [];
-  const profileQueries = useQueries({
-    queries: visible.map((agent) => agentByKeyQuery(agent.key)),
-  });
-  const profilesByKey = new Map<string, AgentProfile>();
-  for (const query of profileQueries) {
-    if (query.data !== undefined) {
-      profilesByKey.set(query.data.agent.key, query.data);
-    }
-  }
 
   function updateSearch(patch: Partial<AgentsFleetSearch>): void {
     const next: Record<string, string> = {};
@@ -415,7 +401,7 @@ export function AgentsFleetPageView(): React.JSX.Element {
                         <HubAgentRow
                           key={agent.key}
                           agent={agent}
-                          profile={profilesByKey.get(agent.key)}
+                          counts={list.countsByKey[agent.key]}
                         />
                       ))}
                     </ul>
@@ -428,7 +414,7 @@ export function AgentsFleetPageView(): React.JSX.Element {
                       <HubAgentRow
                         key={agent.key}
                         agent={agent}
-                        profile={profilesByKey.get(agent.key)}
+                        counts={list.countsByKey[agent.key]}
                       />
                     ))}
                   </ul>
