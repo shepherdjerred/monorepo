@@ -443,17 +443,23 @@ export async function staleCommand(
     context.gitDiff,
   );
 
+  const STALE_MARK_BATCH_SIZE = 500;
   let markedCount = 0;
-  let markedPointIds: string[] = [];
+  const markedPointIds: string[] = [];
   if (options.mark && analysis.stalePoints.length > 0) {
-    const markedResult = await context.api.markPointsStale({
-      actor: await context.actor(),
-      projectSlug,
-      pointIds: analysis.stalePoints.map((point) => point.id),
-      ...(options.reason === undefined ? {} : { reason: options.reason }),
-    });
-    markedCount = markedResult.updatedCount;
-    markedPointIds = markedResult.pointIds;
+    const actor = await context.actor();
+    const allIds = analysis.stalePoints.map((point) => point.id);
+    for (let i = 0; i < allIds.length; i += STALE_MARK_BATCH_SIZE) {
+      const batch = allIds.slice(i, i + STALE_MARK_BATCH_SIZE);
+      const markedResult = await context.api.markPointsStale({
+        actor,
+        projectSlug,
+        pointIds: batch,
+        ...(options.reason === undefined ? {} : { reason: options.reason }),
+      });
+      markedCount += markedResult.updatedCount;
+      markedPointIds.push(...markedResult.pointIds);
+    }
   }
 
   const report: StaleCommandReport = {

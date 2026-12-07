@@ -15,13 +15,17 @@ import {
 } from "@shepherdjerred/console-client";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { LearningSummary } from "#shared/contract.ts";
 import {
   actingActor,
-  learningsQuery,
+  learningsInfiniteQuery,
   runSecurityMutation,
   submodulesQuery,
   viewerQuery,
@@ -32,6 +36,8 @@ import { actorLabel } from "#client/format.ts";
 import { SecurityProjectShell } from "#client/layout.tsx";
 import { securityLearningsSearch } from "#client/search.ts";
 import {
+  loadedFromInfiniteOutcome,
+  LoadMoreBar,
   MarkdownContent,
   SecurityLoadError,
   SecurityRefreshWarning,
@@ -242,8 +248,10 @@ export function ProjectLearningsPage({
     null,
   );
 
-  const query = useQuery(learningsQuery({ projectSlug, limit: 200 }));
-  const learnings = Loaded.fromQueryOutcome(query);
+  const query = useInfiniteQuery(
+    learningsInfiniteQuery({ projectSlug, limit: 200 }),
+  );
+  const learnings = loadedFromInfiniteOutcome(query);
   const loaded = Loaded.getOrElse(learnings, null);
   const submodulesResult = useQuery(submodulesQuery(projectSlug));
   const submodules =
@@ -312,6 +320,14 @@ export function ProjectLearningsPage({
                   setDeleteTarget(item);
                 }}
               />
+              <LoadMoreBar
+                hasNextPage={query.hasNextPage}
+                fetching={query.isFetchingNextPage}
+                onLoadMore={() => {
+                  void query.fetchNextPage();
+                }}
+                label="Load more learnings"
+              />
             </>
           )}
         </LoadingBlock>
@@ -327,6 +343,7 @@ export function ProjectLearningsPage({
 
       {editTarget === null ? null : (
         <LearningFormDialog
+          key={editTarget.id}
           open
           onOpenChange={(open) => {
             if (!open) setEditTarget(null);
@@ -337,6 +354,7 @@ export function ProjectLearningsPage({
           initial={{
             id: editTarget.id,
             submoduleSlug: editTarget.submoduleSlug,
+            submoduleName: editTarget.submoduleName,
             title: editTarget.title,
             body: editTarget.body,
             tags: editTarget.tags,

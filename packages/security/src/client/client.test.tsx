@@ -31,6 +31,7 @@ import {
   type SurfaceFilterState,
 } from "#client/surface-matrix.tsx";
 import { PointConnectionsSection } from "#client/point-connections.tsx";
+import { parseOptionalInt } from "#client/ui.tsx";
 import {
   makeFinding,
   makeFindingDetail,
@@ -425,6 +426,22 @@ describe("scans, learnings, home card, search params, and palette search", () =>
         if (path.includes("listProjects")) {
           return Promise.resolve(trpcValue([makeProject()]));
         }
+        if (path.includes("getFinding")) {
+          if (path.includes("SEC-99")) {
+            return Promise.resolve(
+              trpcValue(
+                makeFindingDetail({
+                  id: "00000000-0000-4000-8000-000000000099",
+                  number: 99,
+                  identifier: "SEC-99",
+                  projectSlug: "dotfiles",
+                  title: "Remote command injection",
+                }),
+              ),
+            );
+          }
+          return Promise.resolve(trpcError("NOT_FOUND", 404));
+        }
         return Promise.resolve(trpcValue([makeFinding()]));
       }),
     );
@@ -446,8 +463,13 @@ describe("scans, learnings, home card, search params, and palette search", () =>
 
     const directJump = await securityPaletteSearch("SEC-99", signal);
     expect(directJump[0]).toMatchObject({
-      label: "Open SEC-99",
-      to: "/security/monorepo/findings/SEC-99",
+      label: "SEC-99 · Remote command injection",
+      to: "/security/dotfiles/findings/SEC-99",
     });
+
+    expect(parseOptionalInt("1e3")).toBe(1000);
+    expect(parseOptionalInt("42")).toBe(42);
+    expect(parseOptionalInt("12px")).toBeNull();
+    expect(parseOptionalInt("1.5")).toBeNull();
   });
 });

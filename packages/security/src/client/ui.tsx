@@ -9,8 +9,16 @@ import {
   StatusDot,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
-import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
-import { useQuery } from "@tanstack/react-query";
+import {
+  Loaded,
+  type LoadedMeta,
+  type QueryOutcome,
+} from "@shepherdjerred/loaded/index.ts";
+import {
+  useQuery,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+} from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type {
@@ -27,10 +35,10 @@ import type {
 import {
   actingActor,
   pointsQuery,
-  SecurityApiError,
   submodulesQuery,
   viewerQuery,
 } from "#client/api.ts";
+import { SecurityApiError } from "#client/api-wire.ts";
 import {
   EXPOSURE_LABEL,
   exposureTone,
@@ -222,14 +230,91 @@ export function parseCsvList(raw: string | undefined): string[] {
 
 export function parseOptionalInt(raw: string | undefined): number | null {
   if (raw === undefined) return null;
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isNaN(parsed) ? null : parsed;
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
 export function useActingActor(): ActorInput {
   const viewerResult = useQuery(viewerQuery());
   return actingActor(
     Loaded.getOrElse(Loaded.fromQueryOutcome(viewerResult), null),
+  );
+}
+
+function mergeOutcomePages<T extends { readonly id: string }>(
+  pages: readonly QueryOutcome<T[]>[],
+): { readonly items: T[]; readonly unavailableError: unknown } {
+  const seen = new Set<string>();
+  const items: T[] = [];
+  let unavailableError: unknown = null;
+  for (const page of pages) {
+    if (page.kind === "unavailable") {
+      unavailableError = page.error;
+      continue;
+    }
+    for (const item of page.value) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        items.push(item);
+      }
+    }
+  }
+  return { items, unavailableError };
+}
+
+export function loadedFromInfiniteOutcome<T extends { readonly id: string }>(
+  query: UseInfiniteQueryResult<InfiniteData<QueryOutcome<T[]>>>,
+): Loaded<T[]> {
+  if (query.data === undefined) {
+    if (query.error !== null) {
+      return {
+        status: "error",
+        fetching: query.isFetching,
+        errors: [{ path: [], error: query.error }],
+      };
+    }
+    return { status: "loading", fetching: query.isFetching };
+  }
+  const { items, unavailableError } = mergeOutcomePages(query.data.pages);
+  if (unavailableError !== null && items.length === 0) {
+    return {
+      status: "error",
+      fetching: query.isFetching,
+      errors: [{ path: [], error: unavailableError }],
+    };
+  }
+  const refreshError = query.error ?? unavailableError;
+  if (refreshError !== null) {
+    return {
+      status: "degraded",
+      fetching: query.isFetching,
+      errors: [{ path: [], error: refreshError }],
+      data: items,
+    };
+  }
+  return { status: "done", fetching: query.isFetching, data: items };
+}
+
+export function LoadMoreBar({
+  hasNextPage,
+  fetching,
+  onLoadMore,
+  label,
+}: {
+  readonly hasNextPage: boolean;
+  readonly fetching: boolean;
+  readonly onLoadMore: () => void;
+  readonly label: string;
+}): React.JSX.Element | null {
+  if (!hasNextPage) return null;
+  return (
+    <div className="sec-row-center">
+      <Button type="button" disabled={fetching} onClick={onLoadMore}>
+        {fetching ? "Loading more…" : label}
+      </Button>
+    </div>
   );
 }
 

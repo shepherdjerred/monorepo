@@ -173,4 +173,28 @@ describe("bunGitDiffRunner (real temp git repo)", () => {
       "0000000000000000000000000000000000000000",
     ]);
   });
+
+  test("marks renamed files stale under their original verified path", async () => {
+    const { repoDir, headSha: firstSha } = await createTempGitRepo(
+      "security-stale-rename-",
+      {
+        "src/old-auth.ts":
+          "export function verifyToken(token: string) {\n  return token.length > 10;\n}\n",
+      },
+    );
+    tempDirs.push(repoDir);
+
+    await runGit(repoDir, ["mv", "src/old-auth.ts", "src/new-auth.ts"]);
+    await runGit(repoDir, ["commit", "-m", "rename auth file"]);
+
+    const points: StalePointCandidate[] = [
+      makePoint({
+        id: "renamed",
+        filePath: "src/old-auth.ts",
+        verifiedCommit: firstSha,
+      }),
+    ];
+    const result = await findStalePoints(points, repoDir, bunGitDiffRunner);
+    expect(result.stalePoints.map((p) => p.id)).toEqual(["renamed"]);
+  });
 });

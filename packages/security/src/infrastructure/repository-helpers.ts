@@ -14,6 +14,7 @@ import type {
 export type FindingsAndRecordsMethods = Pick<
   SecurityRepository,
   | "listFindings"
+  | "countFindingsByScanIds"
   | "findFindingById"
   | "findFindingByNumber"
   | "upsertFinding"

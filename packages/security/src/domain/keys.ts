@@ -23,6 +23,8 @@ export function slugify(name: string): string {
     .trim()
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/gu, "-")
-    .replaceAll(/^-+|-+$/gu, "");
-  return slug === "" ? "item" : slug.slice(0, 100);
+    .replaceAll(/^-+|-+$/gu, "")
+    .slice(0, 100)
+    .replaceAll(/-+$/gu, "");
+  return slug === "" ? "item" : slug;
 }

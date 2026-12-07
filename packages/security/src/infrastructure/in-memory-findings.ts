@@ -132,9 +132,24 @@ export function createInMemoryFindingsAndRecords(
         matchesFindingFilter(finding, filter),
       );
       results.sort(compareFindings);
+      const start = filter.offset ?? 0;
       return Promise.resolve(
-        filter.limit === undefined ? results : results.slice(0, filter.limit),
+        filter.limit === undefined
+          ? results.slice(start)
+          : results.slice(start, start + filter.limit),
       );
+    },
+
+    countFindingsByScanIds: (scanIds) => {
+      const allowed = new Set(scanIds);
+      const counts = new Map<string, number>();
+      if (allowed.size === 0) return Promise.resolve(counts);
+      for (const finding of store.findings.values()) {
+        if (finding.scanId !== null && allowed.has(finding.scanId)) {
+          counts.set(finding.scanId, (counts.get(finding.scanId) ?? 0) + 1);
+        }
+      }
+      return Promise.resolve(counts);
     },
 
     findFindingById: (id) => Promise.resolve(store.findings.get(id) ?? null),
@@ -185,7 +200,7 @@ export function createInMemoryFindingsAndRecords(
       return Promise.resolve();
     },
 
-    listScans: (projectId, limit): Promise<ScanRecord[]> => {
+    listScans: (projectId, limit, offset): Promise<ScanRecord[]> => {
       const results = [...store.scans.values()]
         .filter((scan) => scan.projectId === projectId)
         .sort(
@@ -193,8 +208,11 @@ export function createInMemoryFindingsAndRecords(
             right.startedAt.getTime() - left.startedAt.getTime() ||
             right.createdAt.getTime() - left.createdAt.getTime(),
         );
+      const start = offset ?? 0;
       return Promise.resolve(
-        limit === undefined ? results : results.slice(0, limit),
+        limit === undefined
+          ? results.slice(start)
+          : results.slice(start, start + limit),
       );
     },
 
@@ -239,8 +257,11 @@ export function createInMemoryFindingsAndRecords(
             right.updatedAt.getTime() - left.updatedAt.getTime() ||
             right.createdAt.getTime() - left.createdAt.getTime(),
         );
+      const start = filter.offset ?? 0;
       return Promise.resolve(
-        filter.limit === undefined ? results : results.slice(0, filter.limit),
+        filter.limit === undefined
+          ? results.slice(start)
+          : results.slice(start, start + filter.limit),
       );
     },
 

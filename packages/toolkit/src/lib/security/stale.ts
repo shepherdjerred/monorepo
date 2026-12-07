@@ -63,7 +63,15 @@ export async function bunGitDiffRunner(
   }
   try {
     const proc = Bun.spawn(
-      ["git", "diff", "--name-only", "-z", `${trimmed}..HEAD`, "--"],
+      [
+        "git",
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "-z",
+        `${trimmed}..HEAD`,
+        "--",
+      ],
       {
         cwd: repoRoot,
         stdout: "pipe",

@@ -633,8 +633,14 @@ export const ListFindingsInputSchema = z
     search: z.string().max(200).optional(),
     focusMode: z.boolean().optional(),
     limit: z.number().int().min(1).max(500).default(200),
+    offset: z.number().int().min(0).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      value.submoduleSlug === undefined || value.projectSlug !== undefined,
+    "submoduleSlug filter requires projectSlug",
+  );
 export type ListFindingsInput = z.input<typeof ListFindingsInputSchema>;
 
 export const GetFindingInputSchema = z
@@ -694,6 +700,7 @@ export const ListScansInputSchema = z
   .object({
     projectSlug: ProjectSlugSchema,
     limit: z.number().int().min(1).max(200).default(50),
+    offset: z.number().int().min(0).optional(),
   })
   .strict();
 export type ListScansInput = z.input<typeof ListScansInputSchema>;
@@ -733,6 +740,7 @@ export const ListLearningsInputSchema = z
     tag: z.string().min(1).max(100).optional(),
     search: z.string().max(200).optional(),
     limit: z.number().int().min(1).max(200).default(100),
+    offset: z.number().int().min(0).optional(),
   })
   .strict();
 export type ListLearningsInput = z.input<typeof ListLearningsInputSchema>;

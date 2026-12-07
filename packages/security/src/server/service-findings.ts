@@ -131,6 +131,8 @@ export function createFindingsService(deps: ServiceDeps): FindingsService {
           if (sub === null) return [];
           submoduleId = sub.id;
         }
+      } else if (input.submoduleSlug !== undefined) {
+        throw new ValidationError("submoduleSlug filter requires projectSlug");
       }
       const statuses = resolveStatusesFilter(
         input.status,
@@ -152,6 +154,7 @@ export function createFindingsService(deps: ServiceDeps): FindingsService {
         ...(input.category === undefined ? {} : { category: input.category }),
         ...(input.search === undefined ? {} : { search: input.search }),
         limit: input.limit,
+        ...(input.offset === undefined ? {} : { offset: input.offset }),
       });
       return hydrateFindingSummaries(repository, records);
     },

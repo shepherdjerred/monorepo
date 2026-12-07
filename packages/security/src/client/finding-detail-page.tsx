@@ -44,7 +44,11 @@ import {
   shortCommit,
 } from "#client/format.ts";
 import { useSecurityStream } from "#client/live.ts";
-import { projectFindingsPath, projectSurfacePath } from "#client/paths.ts";
+import {
+  findingDetailPath,
+  projectFindingsPath,
+  projectSurfacePath,
+} from "#client/paths.ts";
 import {
   errorMessage,
   FindingSeverityGlyph,
@@ -320,7 +324,10 @@ export function FindingDetailPage({
 
   const query = useQuery(findingDetailQuery(findingRef));
   const finding = Loaded.fromQueryOutcome(query);
-  const loaded = Loaded.getOrElse(finding, null);
+  const rawLoaded = Loaded.getOrElse(finding, null);
+  const projectMismatch =
+    rawLoaded !== null && rawLoaded.projectSlug !== projectSlug;
+  const loaded = projectMismatch ? null : rawLoaded;
 
   const { submodules, points, actor } = useProjectAuditContext(projectSlug);
   const stream = useSecurityStream(projectSlug, loaded !== null);
@@ -383,29 +390,47 @@ export function FindingDetailPage({
           />
         )}
       >
-        {({ finding: detail }, meta) => (
-          <>
-            <SecurityRefreshWarning errors={meta.errors} />
-            <FindingDetailView
-              finding={detail}
-              projectSlug={projectSlug}
-              onStatusChange={(next) => {
-                void handleStatusChange(next);
-              }}
-              statusPending={statusPending}
-              statusError={statusError}
-              onOpenEdit={() => {
-                setEditOpen(true);
-              }}
-              onOpenLearning={() => {
-                setLearningOpen(true);
-              }}
-              onOpenDelete={() => {
-                setDeleteOpen(true);
-              }}
-            />
-          </>
-        )}
+        {({ finding: detail }, meta) =>
+          detail.projectSlug === projectSlug ? (
+            <>
+              <SecurityRefreshWarning errors={meta.errors} />
+              <FindingDetailView
+                finding={detail}
+                projectSlug={projectSlug}
+                onStatusChange={(next) => {
+                  void handleStatusChange(next);
+                }}
+                statusPending={statusPending}
+                statusError={statusError}
+                onOpenEdit={() => {
+                  setEditOpen(true);
+                }}
+                onOpenLearning={() => {
+                  setLearningOpen(true);
+                }}
+                onOpenDelete={() => {
+                  setDeleteOpen(true);
+                }}
+              />
+            </>
+          ) : (
+            <State
+              kind="error"
+              action={
+                <RouterLink
+                  href={findingDetailPath(
+                    detail.projectSlug,
+                    detail.identifier,
+                  )}
+                >
+                  Open in {detail.projectSlug}
+                </RouterLink>
+              }
+            >
+              {`${detail.identifier} belongs to project "${detail.projectSlug}", not "${projectSlug}".`}
+            </State>
+          )
+        }
       </LoadingBlock>
 
       {loaded === null ? null : (

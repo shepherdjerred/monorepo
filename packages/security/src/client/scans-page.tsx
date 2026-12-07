@@ -14,14 +14,18 @@ import {
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ScanSummary } from "#shared/contract.ts";
 import {
   actingActor,
   runSecurityMutation,
-  scansQuery,
+  scansInfiniteQuery,
   viewerQuery,
 } from "#client/api.ts";
 import { ConfirmDeleteDialog } from "#client/dialogs/dialogs.tsx";
@@ -29,6 +33,8 @@ import { ScanFormDialog } from "#client/dialogs/secondary-dialogs.tsx";
 import { actorLabel, scanKindLabel, shortCommit } from "#client/format.ts";
 import { SecurityProjectShell } from "#client/layout.tsx";
 import {
+  loadedFromInfiniteOutcome,
+  LoadMoreBar,
   MarkdownContent,
   SecurityLoadError,
   SecurityRefreshWarning,
@@ -164,8 +170,8 @@ export function ProjectScansPage({
   const [selectedScan, setSelectedScan] = useState<ScanSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ScanSummary | null>(null);
 
-  const query = useQuery(scansQuery({ projectSlug, limit: 200 }));
-  const scans = Loaded.fromQueryOutcome(query);
+  const query = useInfiniteQuery(scansInfiniteQuery(projectSlug, 200));
+  const scans = loadedFromInfiniteOutcome(query);
   const loaded = Loaded.getOrElse(scans, null);
   const viewerResult = useQuery(viewerQuery());
   const actor = actingActor(
@@ -216,6 +222,14 @@ export function ProjectScansPage({
                 onSelectScan={(scan) => {
                   setSelectedScan(scan);
                 }}
+              />
+              <LoadMoreBar
+                hasNextPage={query.hasNextPage}
+                fetching={query.isFetchingNextPage}
+                onLoadMore={() => {
+                  void query.fetchNextPage();
+                }}
+                label="Load more scans"
               />
             </>
           )}

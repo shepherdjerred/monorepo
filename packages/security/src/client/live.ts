@@ -40,7 +40,6 @@ class SecurityEventChannel {
   private readonly listeners = new Set<Listener>();
   private source: EventSource | null = null;
   private state: SecurityStreamSnapshot = INITIAL_SNAPSHOT;
-  private hadDisconnect = false;
 
   constructor(private readonly url: string) {}
 
@@ -61,7 +60,6 @@ class SecurityEventChannel {
     if (this.listeners.size > 0 || this.source === null) return;
     this.source.close();
     this.source = null;
-    this.hadDisconnect = false;
     this.state = INITIAL_SNAPSHOT;
   }
 
@@ -81,13 +79,10 @@ class SecurityEventChannel {
   private connect(): EventSource {
     const eventSource = new EventSource(this.url);
     eventSource.addEventListener("open", () => {
-      if (this.hadDisconnect) {
-        this.invalidateAll();
-      }
+      this.invalidateAll();
       this.emit({ ...this.state, connected: true });
     });
     eventSource.addEventListener("error", () => {
-      this.hadDisconnect = true;
       this.emit({ ...this.state, connected: false });
     });
     eventSource.addEventListener(SECURITY_STREAM_EVENT, (event) => {
