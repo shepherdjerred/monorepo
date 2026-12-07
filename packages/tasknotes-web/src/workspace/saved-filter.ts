@@ -37,6 +37,12 @@ const namedConditions = new Set([
   "no deadline",
 ]);
 const dateCondition = /^(due|deadline) (before|after):(.*)$/i;
+const urlSchemePrefix = /^[a-z][a-z0-9+.-]*:\/\//i;
+const fieldConditionPrefix = /^[a-z][\w-]*:/i;
+
+function isUnsupportedFieldCondition(word: string): boolean {
+  return fieldConditionPrefix.test(word) && !urlSchemePrefix.test(word);
+}
 
 function textContains(haystack: string, needle: string): boolean {
   return haystack.toLocaleLowerCase().includes(needle);
@@ -133,7 +139,7 @@ function matchTerm(raw: string): Filter {
       includesCompleted: false,
     };
   }
-  if (term.includes(":") || ["@", "#", "/"].includes(term))
+  if (["@", "#", "/"].includes(term))
     throw new SavedFilterSyntaxError(
       "unsupported_condition",
       `Unsupported condition: ${raw}`,
@@ -142,6 +148,11 @@ function matchTerm(raw: string): Filter {
     namedConditions.has(term) || ["@", "#", "/"].includes(term.charAt(0))
       ? [term]
       : term.split(/\s+/);
+  if (terms.some((word) => isUnsupportedFieldCondition(word)))
+    throw new SavedFilterSyntaxError(
+      "unsupported_condition",
+      `Unsupported condition: ${raw}`,
+    );
   return {
     matches: (task, context) =>
       terms.every((word) => taskMatches(task, context, word)),

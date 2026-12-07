@@ -561,6 +561,27 @@ public sealed class RecurrenceCodecTests
         );
     }
 
+    /// <summary>Rejects invalid compact UNTIL calendar dates cleanly without throwing.</summary>
+    [TestMethod]
+    [DataRow("FREQ=DAILY;UNTIL=20261340")]
+    [DataRow("FREQ=DAILY;UNTIL=20260230")]
+    [DataRow("FREQ=DAILY;UNTIL=20261340T250000Z")]
+    public async Task InvalidCompactUntilDatesFailCleanlyWithoutThrowing(string invalidRule)
+    {
+        DateOnly today = new(2026, 10, 8);
+        NextOccurrenceResult advanced = RecurrenceCodec.ComputeNextOccurrence(
+            invalidRule,
+            "2026-10-08",
+            today
+        );
+        Assert.IsTrue(advanced.ShouldComplete);
+        Assert.IsNull(advanced.NextDate);
+        Assert.IsFalse(RecurrenceCodec.OccursOn(invalidRule, "2026-10-08", today));
+
+        RecurrenceProjection projection = await ProjectAsync(invalidRule);
+        Assert.IsNull(projection.Draft);
+    }
+
     private Task<RecurrenceProjection> ProjectAsync(string rule) =>
         _editor.ProjectAsync(rule, Start, null, Start, TestContext.CancellationToken);
 }

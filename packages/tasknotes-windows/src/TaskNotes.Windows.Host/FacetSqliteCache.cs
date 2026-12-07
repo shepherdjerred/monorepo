@@ -20,6 +20,14 @@ public sealed record ParkedCommandRecord(
     public ParkedChange ToParkedChange() => new(Id, ErrorName, Message, Status, FailedAt);
 }
 
+/// <summary>Device-local presentation preferences retained alongside a synced saved filter.</summary>
+public sealed record SavedViewPreferences(
+    TaskSortChoice Sort = TaskSortChoice.AsSynchronized,
+    bool Descending = false,
+    TaskGroupChoice Group = TaskGroupChoice.None,
+    string Symbol = "Filter"
+);
+
 /// <summary>Complete point-in-time reading of the local SQLite sync cache.</summary>
 public sealed record FacetCacheSnapshot(
     string? SyncToken,
@@ -31,7 +39,8 @@ public sealed record FacetCacheSnapshot(
     IReadOnlyList<Label> Labels,
     IReadOnlyList<Filter> Filters,
     IReadOnlyList<QueuedCommand> Outbox,
-    IReadOnlyList<ParkedCommandRecord> ParkedMutations
+    IReadOnlyList<ParkedCommandRecord> ParkedMutations,
+    IReadOnlyDictionary<string, SavedViewPreferences> SavedViewPreferences
 );
 
 /// <summary>Mutable dictionary set of protocol entities used during transactional cache updates.</summary>
@@ -51,6 +60,10 @@ public sealed class MutableEntitySet
 
     /// <summary>Active filters keyed by ID.</summary>
     public Dictionary<string, Filter> Filters { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Device-local saved-view presentation preferences keyed by filter ID.</summary>
+    public Dictionary<string, SavedViewPreferences> SavedViewPreferences { get; } =
+        new(StringComparer.Ordinal);
 }
 
 /// <summary>Transactional <c>Microsoft.Data.Sqlite</c> persistence for <c>/api/v1/sync</c> entities and outbox commands.</summary>
@@ -74,6 +87,10 @@ public sealed class FacetSqliteCache : IDisposable
             json TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS filters (
+            id TEXT PRIMARY KEY NOT NULL,
+            json TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS saved_view_preferences (
             id TEXT PRIMARY KEY NOT NULL,
             json TEXT NOT NULL
         );
@@ -171,6 +188,37 @@ public sealed class FacetSqliteCache : IDisposable
         FacetCacheSnapshot snapshot = ReadSnapshotInternal(connection, tx);
         tx.Commit();
         return snapshot;
+    }
+
+    /// <summary>Persists device-local presentation preferences for a saved filter.</summary>
+    public FacetCacheSnapshot SetSavedViewPreferences(
+        string filterId,
+        SavedViewPreferences preferences
+    )
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(filterId);
+        ArgumentNullException.ThrowIfNull(preferences);
+
+        using SqliteConnection connection = OpenConnection();
+        using SqliteTransaction tx = connection.BeginTransaction();
+        using (SqliteCommand upsert = connection.CreateCommand())
+        {
+            upsert.Transaction = tx;
+            upsert.CommandText = """
+                INSERT INTO saved_view_preferences (id, json) VALUES ($id, $json)
+                ON CONFLICT(id) DO UPDATE SET json = excluded.json;
+                """;
+            upsert.Parameters.AddWithValue("$id", filterId);
+            upsert.Parameters.AddWithValue(
+                "$json",
+                JsonSerializer.Serialize(preferences, FacetProtocolJson.Options)
+            );
+            upsert.ExecuteNonQuery();
+        }
+        FacetCacheSnapshot result = ReadSnapshotInternal(connection, tx);
+        tx.Commit();
+        return result;
     }
 
     /// <summary>Atomically applies one or more optimistic commands to local entities and appends them to the outbox.</summary>
@@ -297,11 +345,28 @@ public sealed class FacetSqliteCache : IDisposable
             item => item.Id,
             item => item.IsDeleted
         );
+        foreach (Filter filter in response.Filters)
+        {
+            if (filter.IsDeleted)
+                entities.SavedViewPreferences.Remove(filter.Id);
+        }
 
         if (response.FullSync && remainingOutbox.Count > 0)
         {
             foreach (QueuedCommand pending in remainingOutbox)
                 ApplyCommandToEntities(entities, pending, syncedAt);
+        }
+
+        if (response.FullSync)
+        {
+            foreach (
+                string staleId in entities
+                    .SavedViewPreferences.Keys.Where(id => !entities.Filters.ContainsKey(id))
+                    .ToArray()
+            )
+            {
+                entities.SavedViewPreferences.Remove(staleId);
+            }
         }
 
         ReplaceAllEntities(connection, tx, entities);
@@ -398,6 +463,7 @@ public sealed class FacetSqliteCache : IDisposable
                 "sections",
                 "labels",
                 "filters",
+                "saved_view_preferences",
                 "outbox",
                 "parked_mutations",
                 "sync_meta",
@@ -743,6 +809,7 @@ public sealed class FacetSqliteCache : IDisposable
 
             case SyncCommand.FilterDelete { Args: var args }:
                 entities.Filters.Remove(args.Id);
+                entities.SavedViewPreferences.Remove(args.Id);
                 break;
         }
     }
@@ -934,7 +1001,8 @@ public sealed class FacetSqliteCache : IDisposable
             Labels: ReadTable<Label>(connection, tx, "labels"),
             Filters: ReadTable<Filter>(connection, tx, "filters"),
             Outbox: ReadOutbox(connection, tx),
-            ParkedMutations: ReadParked(connection, tx)
+            ParkedMutations: ReadParked(connection, tx),
+            SavedViewPreferences: ReadSavedViewPreferences(connection, tx)
         );
     }
 
@@ -954,7 +1022,37 @@ public sealed class FacetSqliteCache : IDisposable
             set.Labels[item.Id] = item;
         foreach (Filter item in ReadTable<Filter>(connection, tx, "filters"))
             set.Filters[item.Id] = item;
+        foreach ((string id, SavedViewPreferences pref) in ReadSavedViewPreferences(connection, tx))
+        {
+            set.SavedViewPreferences[id] = pref;
+        }
         return set;
+    }
+
+    private static Dictionary<string, SavedViewPreferences> ReadSavedViewPreferences(
+        SqliteConnection connection,
+        SqliteTransaction tx
+    )
+    {
+        Dictionary<string, SavedViewPreferences> prefs = new(StringComparer.Ordinal);
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT id, json FROM saved_view_preferences;";
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            string id = reader.GetString(0);
+            string json = reader.GetString(1);
+            SavedViewPreferences item = JsonSerializer.Deserialize<SavedViewPreferences>(
+                json,
+                FacetProtocolJson.Options
+            )
+                ?? throw new InvalidDataException(
+                    "Corrupt JSON row in SQLite table 'saved_view_preferences'."
+                );
+            prefs[id] = item;
+        }
+        return prefs;
     }
 
     private static List<T> ReadTable<T>(
@@ -989,6 +1087,7 @@ public sealed class FacetSqliteCache : IDisposable
         ReplaceTable(connection, tx, "sections", entities.Sections);
         ReplaceTable(connection, tx, "labels", entities.Labels);
         ReplaceTable(connection, tx, "filters", entities.Filters);
+        ReplaceTable(connection, tx, "saved_view_preferences", entities.SavedViewPreferences);
     }
 
     private static void ReplaceTable<T>(
@@ -1234,6 +1333,14 @@ public sealed class FacetSqliteCache : IDisposable
             string id = MapReq(filter.Id);
             entities.Filters[id] = filter with { Id = id };
         }
+
+        KeyValuePair<string, SavedViewPreferences>[] savedPrefs =
+            entities.SavedViewPreferences.ToArray();
+        entities.SavedViewPreferences.Clear();
+        foreach ((string key, SavedViewPreferences pref) in savedPrefs)
+        {
+            entities.SavedViewPreferences[MapReq(key)] = pref;
+        }
     }
 
     private static void RemoveTempEntity(MutableEntitySet entities, string tempId)
@@ -1243,6 +1350,7 @@ public sealed class FacetSqliteCache : IDisposable
         entities.Sections.Remove(tempId);
         entities.Labels.Remove(tempId);
         entities.Filters.Remove(tempId);
+        entities.SavedViewPreferences.Remove(tempId);
     }
 
     private static void MergeEntityList<T>(

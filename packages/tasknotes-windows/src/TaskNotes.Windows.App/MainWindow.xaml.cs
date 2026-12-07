@@ -227,17 +227,9 @@ namespace TaskNotes.Windows.App
                 case "contexts":
                 case "tags":
                 case "saved-views":
-                    if (activation.Value is string scope)
+                    if (activation.ToNavigationRoute() is string scopedRoute)
                     {
-                        string prefix = route switch
-                        {
-                            "projects" => "project",
-                            "contexts" => "context",
-                            "tags" => "tag",
-                            "saved-views" => "saved",
-                            _ => throw new InvalidOperationException($"Unknown route {route}."),
-                        };
-                        await NavigateAsync($"{prefix}:{Uri.UnescapeDataString(scope)}");
+                        await NavigateAsync(scopedRoute);
                     }
                     break;
 #if TASKNOTES_E2E

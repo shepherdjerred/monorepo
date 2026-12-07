@@ -98,6 +98,62 @@ namespace TaskNotes.Windows.Tests
             );
         }
 
+        /// <summary>Decodes URI entity identifiers once so literal percent-escapes such as %2F survive navigation.</summary>
+        [TestMethod]
+        [DataRow("tasknotes://saved-views/view%252F1", "saved-views", "view%2F1", "saved:view%2F1")]
+        [DataRow(
+            "tasknotes://filter/team%252Fops",
+            "saved-views",
+            "team%2Fops",
+            "saved:team%2Fops"
+        )]
+        [DataRow("tasknotes://projects/R%252FD", "projects", "R%2FD", "project:R%2FD")]
+        [DataRow("tasknotes://contexts/a%252Fb", "contexts", "a%2Fb", "context:a%2Fb")]
+        [DataRow("tasknotes://tags/x%252Fy", "tags", "x%2Fy", "tag:x%2Fy")]
+        public void ActivationDecodesEntityIdsOnceWithoutDoubleDecodingLiteralPercentEscapes(
+            string uri,
+            string expectedAction,
+            string expectedValue,
+            string expectedNavRoute
+        )
+        {
+            ActivationRoute route = ActivationRouteParser.Parse(new Uri(uri, UriKind.Absolute));
+            Assert.AreEqual(expectedAction, route.Action);
+            Assert.AreEqual(expectedValue, route.Value);
+            Assert.AreEqual(expectedNavRoute, route.ToNavigationRoute());
+
+            NavigationRoute parsed = NavigationRoute.Parse(route.ToNavigationRoute()!);
+            Assert.AreEqual(expectedValue, parsed.Query?.Scope);
+        }
+
+        /// <summary>Maps non-scoped and non-navigation activations consistently.</summary>
+        [TestMethod]
+        public void ActivationToNavigationRouteCoversAllActions()
+        {
+            Assert.AreEqual(
+                "today",
+                ActivationRouteParser
+                    .Parse(new Uri("tasknotes://today", UriKind.Absolute))
+                    .ToNavigationRoute()
+            );
+            Assert.AreEqual(
+                "board",
+                ActivationRouteParser
+                    .Parse(new Uri("tasknotes://kanban", UriKind.Absolute))
+                    .ToNavigationRoute()
+            );
+            Assert.IsNull(
+                ActivationRouteParser
+                    .Parse(new Uri("tasknotes://search?q=ops", UriKind.Absolute))
+                    .ToNavigationRoute()
+            );
+            Assert.IsNull(
+                ActivationRouteParser
+                    .Parse(new Uri("tasknotes://tasks/t1", UriKind.Absolute))
+                    .ToNavigationRoute()
+            );
+        }
+
         /// <summary>Maps every synchronization state to a semantic severity and descriptive status.</summary>
         [TestMethod]
         public void ShellMapsAllSynchronizationStatesAndAppliesDirectDispatch()

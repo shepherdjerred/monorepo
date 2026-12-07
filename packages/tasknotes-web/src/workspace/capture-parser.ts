@@ -28,6 +28,62 @@ export type LiteralSpan = {
   text?: string;
 };
 
+function repositionSpan(
+  span: LiteralSpan,
+  next: string,
+  edit: { start: number; end: number; delta: number },
+): LiteralSpan | undefined {
+  let start: number;
+  let end: number;
+  if (span.end <= edit.start) {
+    start = span.start;
+    end = span.end;
+  } else if (span.start >= edit.end) {
+    start = span.start + edit.delta;
+    end = span.end + edit.delta;
+  } else {
+    return undefined;
+  }
+  if (start < 0 || end <= start || end > next.length) return undefined;
+  if (span.text !== undefined && next.slice(start, end) !== span.text)
+    return undefined;
+  return span.text === undefined
+    ? { start, end }
+    : { start, end, text: span.text };
+}
+
+export function repositionLiteralSpans(
+  previous: string,
+  next: string,
+  spans: readonly LiteralSpan[],
+): LiteralSpan[] {
+  if (spans.length === 0) return [];
+  const minLen = Math.min(previous.length, next.length);
+  let prefix = 0;
+  while (prefix < minLen && previous[prefix] === next[prefix]) {
+    prefix += 1;
+  }
+  let suffix = 0;
+  const maxSuffix = minLen - prefix;
+  while (
+    suffix < maxSuffix &&
+    previous[previous.length - 1 - suffix] === next[next.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  const edit = {
+    start: prefix,
+    end: previous.length - suffix,
+    delta: next.length - previous.length,
+  };
+  const updated: LiteralSpan[] = [];
+  for (const span of spans) {
+    const moved = repositionSpan(span, next, edit);
+    if (moved !== undefined) updated.push(moved);
+  }
+  return updated;
+}
+
 export type RecognizedSpan = {
   start: number;
   end: number;

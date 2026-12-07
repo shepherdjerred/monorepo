@@ -123,6 +123,43 @@ struct FacetWorkspaceAndSnapshotTests {
             store.workspaceTasks(matching: "milk", includeCompleted: true).map(\.id) == [child.id])
     }
 
+    @Test("Search deep link resets active search task path and inspector to show new results")
+    func searchDeepLinkResetsOpenTaskPath() throws {
+        let store = try Self.seededStore().store
+        let groceries = try #require(store.createQuickTask(rawInput: "Pick up groceries"))
+        let dentist = try #require(store.createQuickTask(rawInput: "Book dentist appointment"))
+
+        let searchState = FacetWorkspaceSearchState()
+        searchState.input = "groceries"
+        searchState.openTask(groceries.id)
+        store.selectedTaskId = groceries.id
+        store.showsInspector = true
+        #expect(searchState.path == [groceries.id])
+
+        let searchBefore = store.searchFocusedRequest
+        store.handleURL(try #require(URL(string: "tasknotes://search?q=dentist")))
+        #expect(store.searchFocusedRequest == searchBefore + 1)
+        #expect(store.showsInspector == false)
+        #expect(store.pendingSearchQuery == "dentist")
+
+        searchState.applySearchRequest(from: store)
+        #expect(searchState.path.isEmpty)
+        #expect(searchState.input == "dentist")
+        #expect(searchState.selectedResult == nil)
+        #expect(store.pendingSearchQuery == nil)
+        #expect(
+            store.workspaceTasks(
+                matching: searchState.input, includeCompleted: searchState.includeCompleted
+            ).map(\.id) == [dentist.id])
+
+        searchState.openTask(dentist.id)
+        #expect(searchState.path == [dentist.id])
+        store.handleURL(try #require(URL(string: "tasknotes://search")))
+        searchState.applySearchRequest(from: store)
+        #expect(searchState.path.isEmpty)
+        #expect(searchState.input == "dentist")
+    }
+
     @Test("A stale Undo notice cannot reverse an intervening task change")
     func undoUsesPresentedReceipt() throws {
         let store = try Self.seededStore().store

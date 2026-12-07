@@ -23,6 +23,7 @@ internal final class FacetWorkspaceSearchState {
     var selectedResult: String?
     var openedCollection: FacetDestination?
     var origin: FacetDestination?
+    var path: [String] = []
 
     func isShowingCollection(in store: FacetStore) -> Bool {
         openedCollection.map(store.resolvedDestination) == store.destination
@@ -35,6 +36,21 @@ internal final class FacetWorkspaceSearchState {
         let id = selectedResult[selectedResult.index(after: separator)...]
         return String(selectedResult[...separator]) + store.localStore.resolvedID(String(id))
     }
+
+    func openTask(_ taskID: String) {
+        selectedResult = "task." + taskID
+        path.append(taskID)
+    }
+
+    func applySearchRequest(from store: FacetStore) {
+        path = []
+        store.showsInspector = false
+        if let prefill = store.pendingSearchQuery {
+            input = prefill
+            store.pendingSearchQuery = nil
+            selectedResult = nil
+        }
+    }
 }
 
 internal struct FacetWorkspaceSearch: View {
@@ -42,7 +58,6 @@ internal struct FacetWorkspaceSearch: View {
     @Bindable var session: FacetWorkspaceSearchState
     let onDestination: (FacetDestination) -> Void
 
-    @State private var path: [String] = []
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: String?
     @AccessibilityFocusState private var accessibleResult: String?
@@ -52,12 +67,15 @@ internal struct FacetWorkspaceSearch: View {
     var body: some View {
         #if os(macOS)
             Group {
-                if let id = path.last, let task = store.task(for: id) {
+                if let id = session.path.last, let task = store.task(for: id) {
                     VStack(alignment: .leading) {
-                        Button("Back to Results", systemImage: "chevron.backward") { path = [] }
-                            .keyboardShortcut(.cancelAction)
-                            .padding([.top, .leading])
-                        FacetTaskInspectorView(task: task, store: store, onClose: { path = [] })
+                        Button("Back to Results", systemImage: "chevron.backward") {
+                            session.path = []
+                        }
+                        .keyboardShortcut(.cancelAction)
+                        .padding([.top, .leading])
+                        FacetTaskInspectorView(
+                            task: task, store: store, onClose: { session.path = [] })
                     }
                 } else {
                     searchForm
@@ -65,11 +83,12 @@ internal struct FacetWorkspaceSearch: View {
             }
             .frame(minWidth: 520, idealWidth: 720, minHeight: 350, idealHeight: 510)
         #else
-            NavigationStack(path: $path) {
+            NavigationStack(path: $session.path) {
                 searchForm
                     .navigationDestination(for: String.self) { id in
                         if let task = store.task(for: id) {
-                            FacetTaskInspectorView(task: task, store: store, onClose: { path = [] })
+                            FacetTaskInspectorView(
+                                task: task, store: store, onClose: { session.path = [] })
                         } else {
                             ContentUnavailableView("Task unavailable", systemImage: "tray")
                         }
@@ -103,10 +122,10 @@ internal struct FacetWorkspaceSearch: View {
         .padding()
         .onAppear { if session.selectedResult == nil { focused = "query" } }
         .onChange(of: query) { session.selectedResult = nil }
-        .onChange(of: path) { previous, current in
+        .onChange(of: session.path) { previous, current in
             if !previous.isEmpty, current.isEmpty {
                 let result = session.selectedResultID(in: store)
-                focused = result
+                focused = result ?? "query"
                 accessibleResult = result
             }
         }
@@ -142,8 +161,7 @@ internal struct FacetWorkspaceSearch: View {
     }
 
     private func openTask(_ task: Task) {
-        session.selectedResult = "task." + task.id
-        path.append(task.id)
+        session.openTask(task.id)
     }
 
     private var results: some View {

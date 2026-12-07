@@ -775,8 +775,9 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
                     byMonthDay = ParseByMonthDayList(val);
                     break;
                 case "UNTIL":
-                    if (TryParseCompactDate(val, endOfDay: true, out DateTimeOffset parsedUntil))
-                        until = parsedUntil;
+                    if (!TryParseCompactDate(val, endOfDay: true, out DateTimeOffset parsedUntil))
+                        return false;
+                    until = parsedUntil;
                     break;
                 case "COUNT":
                     if (
@@ -1113,40 +1114,53 @@ public sealed class RecurrenceCodec : IRecurrenceEditor
     private static bool TryParseCompactDate(string raw, bool endOfDay, out DateTimeOffset result)
     {
         string trimmed = raw.Trim();
-        Match dtMatch = Regex.Match(
-            trimmed,
-            @"^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-            TimeSpan.FromSeconds(1)
-        );
-        if (dtMatch.Success)
+        if (
+            DateTime.TryParseExact(
+                trimmed.ToUpperInvariant(),
+                ["yyyyMMdd'T'HHmmss'Z'", "yyyyMMdd'T'HHmmss"],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateTime compactDateTime
+            )
+        )
         {
             result = new DateTimeOffset(
-                int.Parse(dtMatch.Groups[1].Value, CultureInfo.InvariantCulture),
-                int.Parse(dtMatch.Groups[2].Value, CultureInfo.InvariantCulture),
-                int.Parse(dtMatch.Groups[3].Value, CultureInfo.InvariantCulture),
-                int.Parse(dtMatch.Groups[4].Value, CultureInfo.InvariantCulture),
-                int.Parse(dtMatch.Groups[5].Value, CultureInfo.InvariantCulture),
-                int.Parse(dtMatch.Groups[6].Value, CultureInfo.InvariantCulture),
+                DateTime.SpecifyKind(compactDateTime, DateTimeKind.Utc),
                 TimeSpan.Zero
             );
             return true;
         }
 
-        Match dateMatch = Regex.Match(
-            trimmed,
-            @"^(\d{4})-?(\d{2})-?(\d{2})$",
-            RegexOptions.CultureInvariant,
-            TimeSpan.FromSeconds(1)
-        );
-        if (dateMatch.Success)
+        if (
+            DateOnly.TryParseExact(
+                trimmed,
+                ["yyyyMMdd", "yyyy-MM-dd"],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateOnly compactDate
+            )
+        )
         {
-            int y = int.Parse(dateMatch.Groups[1].Value, CultureInfo.InvariantCulture);
-            int m = int.Parse(dateMatch.Groups[2].Value, CultureInfo.InvariantCulture);
-            int d = int.Parse(dateMatch.Groups[3].Value, CultureInfo.InvariantCulture);
             result = endOfDay
-                ? new DateTimeOffset(y, m, d, 23, 59, 59, 999, TimeSpan.Zero)
-                : new DateTimeOffset(y, m, d, 0, 0, 0, TimeSpan.Zero);
+                ? new DateTimeOffset(
+                    compactDate.Year,
+                    compactDate.Month,
+                    compactDate.Day,
+                    23,
+                    59,
+                    59,
+                    999,
+                    TimeSpan.Zero
+                )
+                : new DateTimeOffset(
+                    compactDate.Year,
+                    compactDate.Month,
+                    compactDate.Day,
+                    0,
+                    0,
+                    0,
+                    TimeSpan.Zero
+                );
             return true;
         }
 

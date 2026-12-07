@@ -93,7 +93,7 @@ extension FacetQuickCaptureParser {
             let name = substring(in: text, range: match.range(at: 2)).lowercased()
             if let targetWeekday = weekdayMap[name] {
                 let rawPhrase = substring(in: text, range: match.range).trimmingCharacters(
-                    in: .whitespaces
+                    in: .whitespacesAndNewlines
                 )
                 replaceRange(match.range, in: &text)
                 let resolved = upcomingWeekday(
