@@ -11,7 +11,6 @@ export const PASSTHROUGH_COMMANDS = [
   "woodpecker",
   "git-spice",
   "spice",
-  "posthog",
   "grafana",
   "prom",
   "loki",
@@ -151,15 +150,6 @@ export const PASSTHROUGH_REGISTRY: ReadonlyMap<string, PassthroughSpec> =
     ],
     ["git-spice", GIT_SPICE_SPEC],
     ["spice", GIT_SPICE_SPEC],
-    [
-      "posthog",
-      {
-        executable: "posthog-cli",
-        defaultEnvironment: [
-          { name: "POSTHOG_CLI_PROJECT_ID", value: "549883" },
-        ],
-      },
-    ],
     ["grafana", gcxSpec()],
     ["prom", gcxSpec(["metrics"])],
     ["loki", gcxSpec(["logs"])],

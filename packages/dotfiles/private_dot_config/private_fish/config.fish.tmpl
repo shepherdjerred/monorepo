@@ -19,7 +19,7 @@ set -gx MISE_FISH_AUTO_ACTIVATE 0
 mise activate fish --shims | source
 {{- if eq .profile "agent-host" }}
 # Agent hosts route credentialed CLIs (talosctl, argocd, gcx, woodpecker-cli,
-# temporal, posthog-cli) through toolkit shims, which resolve credentials at
+# temporal) through toolkit shims, which resolve credentials at
 # call time. They must precede mise shims and Homebrew. mise runs in --shims
 # mode, which prepends once and installs no hook-env prompt handler, so moving
 # the shim directory to the front here survives the session.
@@ -70,7 +70,7 @@ set -gx ASTRO_DEV_BACKGROUND 0
 set -gx ASTRO_PREVIEW_BACKGROUND 0
 
 # CLI tool credentials (via 1Password) - only set if op CLI is available.
-# Brokered secrets (Grafana/PostHog/ArgoCD/Discord/Bugsink/Cloudflare
+# Brokered secrets (Grafana/ArgoCD/Discord/Bugsink/Cloudflare
 # tokens) resolve via `toolkit` at call time and are scrubbed from agent
 # environments (see ~/.local/share/agent-bin/agent-exec); nothing is exported
 # for them here. Only the workstation renders secrets into files: agent hosts
@@ -86,10 +86,6 @@ set -gx HASS_BASE_URL 'https://homeassistant.sjer.red'
 # Dedicated local agent identities for toolkit discord. The user identity can
 # invoke other bots and join voice; the bot identity provides reliable message
 # content and voice-state access.
-# posthog-cli reads POSTHOG_CLI_*, not the POSTHOG_API_KEY label the value is
-# stored under. The dedicated item also supplies the encrypted state passphrase.
-set -gx POSTHOG_CLI_PROJECT_ID '549883'
-set -gx POSTHOG_TOFU_STATE_PASSPHRASE '{{ onepasswordRead "op://v64ocnykdqju4ui6j6pua56xw4/yh3xvqemmr4ic2up5zluo2rkcq/msdtltp4yy72ntrkanowlq7k24" }}'
 # Deliberately NOT exported here. src/tofu/cloudflare authenticates from
 # CLOUDFLARE_API_TOKEN ambiently, so a global export would let a bare
 # `tofu apply` with no `op run` authenticate and apply instead of failing
@@ -111,7 +107,6 @@ set -gx BUGSINK_URL 'https://bugsink.sjer.red'
 set -gx HASS_BASE_URL 'https://homeassistant.sjer.red'
 set -gx LOKI_ADDR 'https://loki.tailnet-1a49.ts.net'
 set -gx PROMETHEUS_URL 'https://prometheus.tailnet-1a49.ts.net'
-set -gx POSTHOG_CLI_PROJECT_ID '549883'
 {{ end -}}
 if status is-interactive
   {{/* Plaintext provider keys in a file agents can read would defeat the

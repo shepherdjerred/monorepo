@@ -822,7 +822,6 @@ values override the monorepo defaults.
 | `gh`         | `gh`             | `GH_REPO=shepherdjerred/monorepo`                    |
 | `woodpecker` | `woodpecker-cli` | Woodpecker CI; server and token from the environment |
 | `git-spice`  | `git-spice`      | Current checkout                                     |
-| `posthog`    | `posthog-cli`    | Project `549883`                                     |
 | `grafana`    | `gcx`            | Homelab Grafana, brokered token                      |
 | `prom`       | `gcx metrics`    | Homelab Grafana, brokered token                      |
 | `loki`       | `gcx logs`       | Homelab Grafana, brokered token                      |
@@ -860,7 +859,6 @@ status or signal and returns 127 when the native executable is missing.
 toolkit gh pr view
 toolkit woodpecker pipeline ls shepherdjerred/monorepo
 toolkit tracker issue view SJ-123
-toolkit posthog api search read-data-schema
 toolkit prom query 'up == 0'
 toolkit loki query '{namespace="temporal"} |= "error"' --since 1h
 toolkit tempo query --help
@@ -2166,7 +2164,7 @@ header values and root paths containing the same text are preserved.
 
 | Commands                                                                                                                      | Registered backend             |
 | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `woodpecker`, `pr health`, `pr land`, `posthog`, `cf`, `edge`, `argocd`, `grafana`, `prom`, `loki`, `tempo`, `temporal`       | 1Password service account      |
+| `woodpecker`, `pr health`, `pr land`, `cf`, `edge`, `argocd`, `grafana`, `prom`, `loki`, `tempo`, `temporal`                  | 1Password service account      |
 | `gsc` (`GSC_SERVICE_ACCOUNT_JSON`), `perf` (`GOOGLE_WEB_INSIGHTS_API_KEY`), `bing` (`BING_WEBMASTER_API_KEY`, `INDEXNOW_KEY`) | 1Password service account      |
 | `talosctl`, `kube credential`, `aws credential`, `run`                                                                        | 1Password service account      |
 | `discord`                                                                                                                     | macOS Keychain / Windows DPAPI |

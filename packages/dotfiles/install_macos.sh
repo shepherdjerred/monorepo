@@ -181,7 +181,7 @@ if command -v brew &>/dev/null; then
     # as the monorepo) `npm config` fails with ENOWORKSPACES. Assistant hosts
     # install no npm packages.
     if [ "${DOTFILES_PROFILE}" != "assistant-host" ]; then
-        npm_script_packages=(tree-sitter-cli @posthog/cli)
+        npm_script_packages=(tree-sitter-cli)
         (
             cd "${HOME}"
             npm config set allow-scripts="$(IFS=,; echo "${npm_script_packages[*]}")" --location=user

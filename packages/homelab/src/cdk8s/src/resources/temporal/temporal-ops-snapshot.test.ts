@@ -21,7 +21,7 @@ const InfraDeploymentSpecSchema = z.object({
   }),
 });
 
-const OPS_SECRETS = ["OPS_INGEST_TOKEN", "POSTHOG_PERSONAL_API_KEY"] as const;
+const OPS_SECRETS = ["OPS_INGEST_TOKEN"] as const;
 
 function resources(): TemporalResource[] {
   return synthesizeTemporalResources(".test-synth-temporal-ops-snapshot");
@@ -60,6 +60,9 @@ describe("Temporal ops snapshot collector", () => {
       value: "http://tracker.tracker.svc.cluster.local:7351",
     });
     expect(env.map((entry) => entry.name)).not.toContain("LINEAR_API_KEY");
+    expect(env.map((entry) => entry.name)).not.toContain(
+      "POSTHOG_PERSONAL_API_KEY",
+    );
     expect(env).toContainEqual({
       name: "TRACKER_PUBLIC_URL",
       value: "https://tracker.tailnet-1a49.ts.net",

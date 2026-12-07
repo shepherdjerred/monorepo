@@ -22,7 +22,6 @@ export type StackDefinition = {
   };
   platform?: PlatformStack;
   encrypted?: true;
-  validationPassphraseVariable?: "state_passphrase";
   localProvider?: "asuswrt";
   operatorOnly?: true;
   /**
@@ -281,17 +280,6 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
       {
         source: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
         target: "TF_VAR_tofu_state_encryption_passphrase",
-      },
-    ],
-  },
-  posthog: {
-    externalFiles: [],
-    validationPassphraseVariable: "state_passphrase",
-    credentials: [
-      { source: "POSTHOG_CLI_API_KEY", target: "POSTHOG_API_KEY" },
-      {
-        source: "POSTHOG_TOFU_STATE_PASSPHRASE",
-        target: "TF_VAR_state_passphrase",
       },
     ],
   },

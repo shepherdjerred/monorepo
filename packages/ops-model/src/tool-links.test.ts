@@ -53,9 +53,7 @@ describe("tool links", () => {
     for (const link of CONSOLE_LINKS) {
       expect(new URL(link.url).protocol).toBe("https:");
     }
-    expect(CONSOLE_LINKS.find((link) => link.id === "posthog")?.url).toBe(
-      "https://us.posthog.com/project/549883",
-    );
+    expect(CONSOLE_LINKS.find((link) => link.id === "posthog")).toBeUndefined();
     expect(CONSOLE_LINKS.find((link) => link.id === "analytics")).toEqual({
       id: "analytics",
       label: "Analytics",

@@ -11,7 +11,6 @@ export const TOOL_HOSTS = {
   argocd: "https://argocd.tailnet-1a49.ts.net",
   grafana: "https://grafana.tailnet-1a49.ts.net",
   temporal: "https://temporal-ui.tailnet-1a49.ts.net",
-  posthog: "https://us.posthog.com",
   prometheus: "https://prometheus.tailnet-1a49.ts.net",
   alertmanager: "https://alertmanager.tailnet-1a49.ts.net",
   homeassistant: "https://homeassistant.tailnet-1a49.ts.net",
@@ -38,8 +37,6 @@ export const APP_HOSTS = {
   charts: "https://charts.tailnet-1a49.ts.net",
   ciCache: "https://ci-cache.tailnet-1a49.ts.net",
 } as const;
-
-const POSTHOG_PROJECT_ID = 549_883;
 
 export const EXPERIMENTS_REVIEW_PATH = "/experiments?view=due";
 
@@ -108,12 +105,6 @@ export const CONSOLE_LINKS: readonly ConsoleLink[] = [
     group: "Tools",
   },
   { id: "github", label: "GitHub", url: TOOL_HOSTS.github, group: "Tools" },
-  {
-    id: "posthog",
-    label: "PostHog",
-    url: `${TOOL_HOSTS.posthog}/project/${String(POSTHOG_PROJECT_ID)}`,
-    group: "Tools",
-  },
   {
     id: "prometheus",
     label: "Prometheus",

@@ -73,19 +73,19 @@ describe("state and plan encryption", () => {
   test("keeps a stack's own variable, key provider and method names", async () => {
     const { terraform, variable } = await encrypted({
       variable: "state_passphrase",
-      keyProvider: "posthog",
-      method: "posthog",
+      keyProvider: "custom",
+      method: "custom",
       description:
         "Passphrase used to encrypt this stack's state and plan data.",
       errorMessage:
-        "The PostHog state passphrase must contain at least 16 characters.",
+        "The custom state passphrase must contain at least 16 characters.",
     });
     expect(Object.keys(variable)).toEqual(["state_passphrase"]);
     expect(terraform.encryption).toEqual(
       enforcedEncryption({
         variable: "state_passphrase",
-        keyProvider: "posthog",
-        method: "posthog",
+        keyProvider: "custom",
+        method: "custom",
       }),
     );
   });

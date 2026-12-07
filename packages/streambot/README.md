@@ -237,12 +237,12 @@ destination, such as `bun run smoke` or the CI in-image smoke, sets
 
 ### Browser telemetry
 
-The web remote (`src/web/client/telemetry/`) loads `posthog-js` only on
-`streambot.sjer.red`, after `/api/me` returns a non-null `analyticsId`, and only
+The web remote (`src/web/client/telemetry/`) initializes `@shepherdjerred/analytics-client`
+only on `streambot.sjer.red`, after `/api/me` returns a non-null `analyticsId`, and only
 when the browser sends neither Do Not Track nor Global Privacy Control;
-otherwise nothing is downloaded or sent. It identifies with that `analyticsId`,
-keeps its cookie on `streambot.sjer.red` alone, and talks only to the
-`j.sjer.red` proxy, whose public identity lives in
+otherwise nothing is sent. It identifies with that `analyticsId`,
+keeps its storage on `streambot.sjer.red` alone, and talks only to the
+first-party `t.sjer.red` ingest host, whose public identity lives in
 `src/web/shared/analytics-site.json` (checked against
 `config/analytics-sites.json` by `scripts/checks/check-analytics-sites.ts`).
 It sends only explicit events with closed properties: `$pageview` (route
@@ -251,11 +251,9 @@ pattern only, such as `/album/:id`), `streambot_result_chosen` (`kind`,
 `button`) and `streambot_error_shown` (`code` from the shared
 API code list or the client's own, else `other`; `surface`), plus page leave
 and web vitals. Autocapture, rage clicks, dead clicks and heatmaps are off,
-because autocapture records a clicked link's `href` whatever the masking
-settings say. `before_send` rewrites every URL, absolute or relative, to a
-route pattern (other sites keep only their origin) and drops titles, element
-text and labels. Session replay masks every text node and input and blanks
-every attribute but layout ones, so recorded links have an empty `href`.
+because autocapture records a clicked link's `href`. Every URL, absolute or
+relative, is rewritten to a route pattern (other sites keep only their origin)
+and titles, element text, and labels are dropped.
 
 Browser errors go to the server's own Bugsink project. `/api/me` carries
 `bugsink: { dsn, release, environment }`, the values the server itself reports
@@ -267,10 +265,10 @@ the category of click breadcrumbs, and carry the last API Reference as the
 `reference` tag.
 
 The Content-Security-Policy (`src/web/server/http/csp.ts`) is computed once at
-start. On the production origin it allows scripts only from
-`https://j.sjer.red/static/` and `https://j.sjer.red/array/<project token>/`
-and connections to `https://j.sjer.red`; on any other origin, where the client
-never loads the tracker, it allows neither. The public Bugsink origin is added
+start. On the production origin it adds `https://t.sjer.red` to `connect-src`
+(the analytics client is bundled as first-party ESM, so `script-src` stays
+`'self'`); on any other origin, where the client never runs the tracker, it
+omits it. The public Bugsink origin is added
 to `connect-src` only when `/api/me` hands out a DSN.
 
 ## Music discovery and playlists
