@@ -295,7 +295,7 @@ export async function resolveMonorepoRoot(
       stderr: "ignore",
     });
     if (gitTop.exitCode === 0) {
-      const candidate = gitTop.stdout.toString().trim();
+      const candidate = gitTop.stdout.toString().replace(/\r?\n$/u, "");
       if (candidate.length > 0 && (await hasWorkspacesArray(candidate))) {
         return candidate;
       }
