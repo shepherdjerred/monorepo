@@ -24,7 +24,7 @@ const ANALYTICS_LAYER_SPECS: readonly LayerSpec[] = [
     "infrastructure-is-transport-agnostic",
     "infrastructure",
     ["server", "client"],
-    "PostgreSQL repositories, in-memory fixtures, Prometheus metrics, and PostHog import stay below Hono and React.",
+    "PostgreSQL repositories, in-memory fixtures, and Prometheus metrics stay below Hono and React.",
   ],
   [
     "server-does-not-depend-on-client",

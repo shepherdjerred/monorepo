@@ -434,7 +434,7 @@ export function normalizeNativeEvent(
   );
 }
 
-/** Normalizes a PostHog-compatible `/batch/` or `/capture/` event. */
+/** Normalizes historical PostHog exports for read-only catch-up comparison. */
 export function normalizePostHogEvent(
   raw: PostHogWireEvent,
   ctx: NormalizeContext = {},
