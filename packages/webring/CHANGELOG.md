@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.13.0](https://github.com/shepherdjerred/monorepo/compare/webring-v1.12.0...webring-v1.13.0) (2026-12-07)
 
 
-### Features
+No public API changes.
 
-* **analytics:** cut over 14 sites, backends, ops-snapshot, and Hub to first-party analytics ([#5718](https://github.com/shepherdjerred/monorepo/issues/5718)) ([1f27e94](https://github.com/shepherdjerred/monorepo/commit/1f27e9406ee8c8d2748048f32592e2f481eca79e))
+- RSS previews now truncate at complete Unicode grapheme clusters, so emoji, flags, and ZWJ sequences are not split ([805d89b](https://github.com/shepherdjerred/monorepo/commit/805d89b965f82e27eaeec5327325d69bd8b39640))
 
 ## [1.12.0](https://github.com/shepherdjerred/monorepo/compare/webring-v1.11.0...webring-v1.12.0) (2026-10-09)
 
