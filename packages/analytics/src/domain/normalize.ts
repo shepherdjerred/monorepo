@@ -103,6 +103,7 @@ export type NormalizeContext = {
 function buildPersonAction(input: {
   readonly eventName: string;
   readonly distinctId: string;
+  readonly anonymousDistinctId: string | null;
   readonly rawProperties: Record<string, unknown>;
   readonly setProperties: Record<string, unknown>;
   readonly setOnceProperties: Record<string, unknown>;
@@ -116,6 +117,7 @@ function buildPersonAction(input: {
       kind: "identify",
       distinctId: input.distinctId,
       anonymousDistinctId: firstString([
+        input.anonymousDistinctId,
         input.rawProperties["$anon_distinct_id"],
         input.rawProperties["alias"],
       ]),
@@ -142,6 +144,7 @@ function buildPersonAction(input: {
 type RawNormalizedInput = {
   readonly event: string;
   readonly distinctId: string | null;
+  readonly anonymousDistinctId: string | null;
   readonly sessionId: string | null;
   readonly insertId: string | null;
   readonly occurredAt: Date;
@@ -229,6 +232,7 @@ function finalizeNormalized(
   const personAction = buildPersonAction({
     eventName,
     distinctId: input.distinctId,
+    anonymousDistinctId: input.anonymousDistinctId,
     rawProperties: input.rawProperties,
     setProperties: input.setProperties,
     setOnceProperties: input.setOnceProperties,
@@ -295,6 +299,28 @@ function mergeSetProps(
   };
 }
 
+/** Resolves the effective event source for a native `/v1/capture` event. */
+export function resolveNativeEventSource(
+  raw: NativeCaptureEvent,
+  defaultSource = "web",
+): string {
+  const props = readRecord(raw.properties);
+  const explicitSource = firstString([raw.source, props["source"]]);
+  const disableGeoip =
+    raw.disableGeoip === true ||
+    raw.disable_geoip === true ||
+    readBoolean(props["$geoip_disable"]);
+  const rawHost = firstString([
+    raw.host,
+    props["$host"],
+    props["host"],
+    props["$current_url"],
+  ]);
+  const fallbackSource =
+    disableGeoip && rawHost === null ? "backend" : defaultSource;
+  return inferSource(explicitSource, raw.event.trim(), props, fallbackSource);
+}
+
 /** Normalizes a native `/v1/capture` event. */
 export function normalizeNativeEvent(
   raw: NativeCaptureEvent,
@@ -307,6 +333,18 @@ export function normalizeNativeEvent(
     raw.$set,
     raw.$set_once,
   );
+  const disableGeoip =
+    raw.disableGeoip === true ||
+    raw.disable_geoip === true ||
+    readBoolean(props["$geoip_disable"]);
+  const rawHost = firstString([
+    raw.host,
+    props["$host"],
+    props["host"],
+    props["$current_url"],
+  ]);
+  const effectiveDefaultSource =
+    disableGeoip && rawHost === null ? "backend" : (ctx.defaultSource ?? "web");
 
   return finalizeNormalized(
     {
@@ -315,6 +353,12 @@ export function normalizeNativeEvent(
         raw.distinctId,
         raw.distinct_id,
         props["distinct_id"],
+      ]),
+      anonymousDistinctId: firstString([
+        raw.anonDistinctId,
+        raw.anon_distinct_id,
+        props["$anon_distinct_id"],
+        props["alias"],
       ]),
       sessionId: firstString([
         raw.sessionId,
@@ -337,12 +381,7 @@ export function normalizeNativeEvent(
       ]),
       explicitStage: firstString([raw.stage, props["stage"]]),
       explicitSource: firstString([raw.source, props["source"]]),
-      rawHost: firstString([
-        raw.host,
-        props["$host"],
-        props["host"],
-        props["$current_url"],
-      ]),
+      rawHost,
       rawPathname: firstString([
         raw.pathname,
         props["$pathname"],
@@ -386,13 +425,12 @@ export function normalizeNativeEvent(
         props["max_scroll_pct"],
         props["$prev_pageview_max_scroll_percentage"],
       ]),
-      disableGeoip:
-        raw.disableGeoip === true || readBoolean(props["$geoip_disable"]),
+      disableGeoip,
       rawProperties: props,
       setProperties,
       setOnceProperties,
     },
-    ctx,
+    { ...ctx, defaultSource: effectiveDefaultSource },
   );
 }
 
@@ -416,6 +454,10 @@ export function normalizePostHogEvent(
     {
       event: raw.event,
       distinctId: firstString([raw.distinct_id, props["distinct_id"]]),
+      anonymousDistinctId: firstString([
+        props["$anon_distinct_id"],
+        props["alias"],
+      ]),
       sessionId: firstString([props["$session_id"], props["session_id"]]),
       insertId: firstString([props["$insert_id"], props["event_id"], raw.uuid]),
       occurredAt: parseTimestamp(raw.timestamp, now),

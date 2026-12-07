@@ -4,6 +4,7 @@ import { isBotUserAgent } from "#domain/bot-filter.ts";
 import {
   normalizeNativeEvent,
   normalizePostHogEvent,
+  resolveNativeEventSource,
   type NormalizationResult,
   type NormalizedEvent,
   type PersonAction,
@@ -156,12 +157,7 @@ function normalizeNativeBatch(options: {
     events: options.rawEvents,
     c: options.c,
     runtime: options.runtime,
-    resolveSource: (rawEv) => {
-      const propSource = rawEv.properties?.["source"];
-      return (
-        rawEv.source ?? (typeof propSource === "string" ? propSource : "web")
-      );
-    },
+    resolveSource: (rawEv) => resolveNativeEventSource(rawEv, "web"),
     normalize: (rawEv, ctx) =>
       normalizeNativeEvent(rawEv, {
         defaultSiteKey: options.batchSiteKey,
@@ -246,7 +242,11 @@ async function handleNativeCapture(
   }
 
   const rawEvents =
-    "events" in parsed.data ? parsed.data.events : [parsed.data];
+    "events" in parsed.data
+      ? parsed.data.events
+      : "batch" in parsed.data
+        ? parsed.data.batch
+        : [parsed.data];
   const batchSiteKey = parsed.data.siteKey ?? parsed.data.site_key;
   runtime.metrics.ingestBatchSize.observe(rawEvents.length);
 
