@@ -387,7 +387,7 @@ export async function lintAstroFiles(
           ...emittedAbsFiles,
         ],
         cwd,
-        true,
+        "capture",
       ),
       runAstroTemplateEslint(astroFiles, cwd),
       runZodCheck
