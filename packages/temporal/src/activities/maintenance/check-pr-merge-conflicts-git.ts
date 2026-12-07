@@ -1,5 +1,29 @@
+import { mergeCommandEnvironment } from "#activities/command-runner.ts";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 import { writeGitAskpass } from "#activities/scout/scout-season-refresh-git.ts";
+
+const TRANSIENT_GIT_MERGE_TREE_PATTERNS: readonly RegExp[] = [
+  /Could not resolve host/i,
+  /unable to access/i,
+  /could not fetch .* from promisor remote/i,
+  /Failed to connect/i,
+  /Connection timed out/i,
+  /Connection reset by peer/i,
+  /RPC failed/i,
+  /The requested URL returned error: 5/i,
+];
+
+export function isTransientGitMergeTreeFailure(
+  exitCode: number,
+  stderr: string,
+): boolean {
+  if (exitCode !== 128) {
+    return false;
+  }
+  return TRANSIENT_GIT_MERGE_TREE_PATTERNS.some((pattern) =>
+    pattern.test(stderr),
+  );
+}
 
 /**
  * Parse the stdout of `git merge-tree --write-tree --merge-base=... main pr`
@@ -24,13 +48,17 @@ export async function defaultPrepareWorkDir(input: {
   owner: string;
   repo: string;
   prNumbers: number[];
-}): Promise<{ workDir: string; cleanup: () => Promise<void> }> {
+}): Promise<{
+  workDir: string;
+  gitEnv: Record<string, string>;
+  cleanup: () => Promise<void>;
+}> {
   const id = crypto.randomUUID();
   const workDir = `/tmp/pr-merge-conflict-${id}`;
   const askpassDir = `${workDir}-askpass`;
   await runCommand(["mkdir", "-p", askpassDir], { cwd: "/tmp" });
   const askpass = await writeGitAskpass(askpassDir);
-  const gitEnv = {
+  const gitEnv: Record<string, string> = {
     GH_TOKEN: input.token,
     GIT_ASKPASS: askpass,
     GIT_TERMINAL_PROMPT: "0",
@@ -80,6 +108,7 @@ export async function defaultPrepareWorkDir(input: {
   }
   return {
     workDir,
+    gitEnv,
     cleanup: async () => {
       await Bun.$`rm -rf ${workDir} ${askpassDir}`.quiet();
     },
@@ -128,6 +157,7 @@ export async function defaultRunMergeTree(
   workDir: string,
   mergeBase: string,
   prNumber: number,
+  env?: Record<string, string>,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   // Cannot use runCommand here — git merge-tree exits 1 on conflict, which is
   // a legitimate answer rather than an error condition.
@@ -140,7 +170,14 @@ export async function defaultRunMergeTree(
       "refs/heads/main",
       `refs/pull/${String(prNumber)}/head`,
     ],
-    { cwd: workDir, stdout: "pipe", stderr: "pipe" },
+    {
+      cwd: workDir,
+      ...(env === undefined
+        ? {}
+        : { env: mergeCommandEnvironment(Bun.env, env) }),
+      stdout: "pipe",
+      stderr: "pipe",
+    },
   );
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),
@@ -148,4 +185,74 @@ export async function defaultRunMergeTree(
     proc.exited,
   ]);
   return { exitCode, stdout, stderr };
+}
+
+const MERGE_TREE_RETRY_DELAYS_MS = [1000, 3000] as const;
+
+export type PrepareWorkDirFn = (input: {
+  token: string;
+  owner: string;
+  repo: string;
+  prNumbers: number[];
+}) => Promise<{
+  workDir: string;
+  gitEnv?: Record<string, string>;
+  cleanup: () => Promise<void>;
+}>;
+
+export type MergeBaseRunner = (
+  workDir: string,
+  prNumber: number,
+  expectedHeadSha: string,
+) => Promise<string>;
+
+export type MergeTreeRunner = (
+  workDir: string,
+  mergeBase: string,
+  prNumber: number,
+  env?: Record<string, string>,
+) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
+
+export async function runMergeTreeWithRetry(args: {
+  runMergeTree: MergeTreeRunner;
+  workDir: string;
+  mergeBase: string;
+  prNumber: number;
+  gitEnv: Record<string, string> | undefined;
+  sleep?: (ms: number) => Promise<void>;
+  onRetry: (info: {
+    attempt: number;
+    maxAttempts: number;
+    delayMs: number;
+    exitCode: number;
+    stderr: string;
+  }) => void;
+}): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const sleep = args.sleep ?? ((ms: number) => Bun.sleep(ms));
+  let attempt = 0;
+  for (;;) {
+    const result = await args.runMergeTree(
+      args.workDir,
+      args.mergeBase,
+      args.prNumber,
+      args.gitEnv,
+    );
+    const delayMs = MERGE_TREE_RETRY_DELAYS_MS[attempt];
+    if (
+      delayMs !== undefined &&
+      isTransientGitMergeTreeFailure(result.exitCode, result.stderr)
+    ) {
+      attempt += 1;
+      args.onRetry({
+        attempt,
+        maxAttempts: MERGE_TREE_RETRY_DELAYS_MS.length + 1,
+        delayMs,
+        exitCode: result.exitCode,
+        stderr: result.stderr.trim(),
+      });
+      await sleep(delayMs);
+      continue;
+    }
+    return result;
+  }
 }

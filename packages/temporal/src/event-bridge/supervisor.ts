@@ -1,6 +1,10 @@
 import type { Client } from "@temporalio/client";
 import * as Sentry from "@sentry/bun";
-import { startEventBridge, type EventBridgeHandle } from "./index.ts";
+import {
+  drainWithTimeout,
+  startEventBridge,
+  type EventBridgeHandle,
+} from "./index.ts";
 import {
   haEventBridgeConnected,
   haEventBridgeStartFailuresTotal,
@@ -37,16 +41,23 @@ function isEventBridgeSupervisorClosed(
 
 /** Consecutive start failures before escalating the outage to Bugsink. */
 const EVENT_BRIDGE_ESCALATION_ATTEMPTS = 10;
+const SUPERVISOR_DRAIN_TIMEOUT_MS = 3000;
+
+export type EventBridgeSupervisorDeps = {
+  readonly startBridge?: (client: Client) => Promise<EventBridgeHandle>;
+  readonly drainTimeoutMs?: number;
+};
 
 async function runEventBridgeSupervisor(
   client: Client,
   state: EventBridgeSupervisorState,
+  startBridge: (client: Client) => Promise<EventBridgeHandle>,
 ): Promise<void> {
   try {
     let attempt = 0;
     while (!isEventBridgeSupervisorClosed(state)) {
       try {
-        const handle = await startEventBridge(client);
+        const handle = await startBridge(client);
         if (isEventBridgeSupervisorClosed(state)) {
           await handle.close();
           return;
@@ -91,13 +102,18 @@ async function runEventBridgeSupervisor(
   }
 }
 
-export function startEventBridgeSupervisor(client: Client): EventBridgeHandle {
+export function startEventBridgeSupervisor(
+  client: Client,
+  deps?: EventBridgeSupervisorDeps,
+): EventBridgeHandle {
+  const startBridge = deps?.startBridge ?? startEventBridge;
+  const drainTimeoutMs = deps?.drainTimeoutMs ?? SUPERVISOR_DRAIN_TIMEOUT_MS;
   const state: EventBridgeSupervisorState = {
     closed: false,
     currentHandle: undefined,
   };
 
-  void runEventBridgeSupervisor(client, state);
+  const supervisorRun = runEventBridgeSupervisor(client, state, startBridge);
 
   return {
     async close() {
@@ -105,6 +121,7 @@ export function startEventBridgeSupervisor(client: Client): EventBridgeHandle {
       if (state.currentHandle !== undefined) {
         await state.currentHandle.close();
       }
+      await drainWithTimeout([supervisorRun], drainTimeoutMs);
     },
   };
 }

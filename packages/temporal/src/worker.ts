@@ -62,6 +62,7 @@ import { createQueueWorker } from "./worker-factory.ts";
 import { restoreGlitterCorpusMetricsAfterWorkerStart } from "./observability/restore-startup-metrics.ts";
 import { prepareAgentChatRuntimeRoot } from "./activities/agent/chat/runtime-root.ts";
 import { connectTemporalWhenReady } from "./lib/temporal-startup-connection.ts";
+import { createShutdownSafeGrpcRetryInterceptor } from "./lib/grpc-retry-shutdown.ts";
 import { createWorkerShutdown } from "./lib/worker-shutdown.ts";
 import { exitAfterDrain } from "./lib/worker-exit.ts";
 
@@ -234,7 +235,7 @@ async function registerGatewaySchedules(
 }
 
 async function startRoleServices(options: StartRoleServicesOptions): Promise<{
-  readonly clientConnection?: Connection;
+  readonly closeClientConnection?: () => Promise<void>;
   readonly eventBridge?: EventBridgeHandle;
   readonly httpServers?: EventBridgeHandle;
 }> {
@@ -244,10 +245,15 @@ async function startRoleServices(options: StartRoleServicesOptions): Promise<{
   ) {
     return {};
   }
+  const grpcRetry = createShutdownSafeGrpcRetryInterceptor();
   const clientConnection = await connectTemporalWhenReady({
     target: "client",
     address: options.address,
-    connect: () => Connection.connect({ address: options.address }),
+    connect: () =>
+      Connection.connect({
+        address: options.address,
+        interceptors: [grpcRetry.interceptor],
+      }),
   });
   const client = new Client({
     connection: clientConnection,
@@ -273,7 +279,10 @@ async function startRoleServices(options: StartRoleServicesOptions): Promise<{
     httpServers = startHttpServers(client);
   }
   return {
-    clientConnection,
+    closeClientConnection: async () => {
+      grpcRetry.close();
+      await clientConnection.close();
+    },
     ...(httpServers === undefined ? {} : { httpServers }),
     ...(options.roleContract.runsEventBridge
       ? { eventBridge: startEventBridgeSupervisor(client) }
@@ -394,7 +403,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const { clientConnection, httpServers, eventBridge } =
+  const { closeClientConnection, httpServers, eventBridge } =
     await startRoleServices({
       address,
       bootstrapMetadata,
@@ -434,7 +443,7 @@ async function main(): Promise<void> {
       try {
         await connection.close();
       } finally {
-        await clientConnection?.close();
+        await closeClientConnection?.();
       }
     },
     afterDrain: () => {
