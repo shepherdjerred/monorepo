@@ -77,3 +77,9 @@ test("CI does not publish webring to npm because the channel deployment owns it"
     "bun --no-install run --cwd packages/astro-opengraph-images publish:npm",
   );
 });
+
+test("publish installs @shepherdjerred/root-scripts before running release scripts", () => {
+  expect(publishCommands()).toContain(
+    "filters=(--filter '@shepherdjerred/root-scripts')",
+  );
+});

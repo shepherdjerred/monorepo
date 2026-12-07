@@ -182,7 +182,7 @@ function packagePublishCommands(): string[] {
     "if ! bun --no-install ci/scripts/selectors/ci-changed.ts cooklang; then cooklang_changed=false; fi",
     'if [ "$npm_changed" != "true" ] && [ "$cooklang_changed" != "true" ]; then exit 0; fi',
     ". ci/scripts/toolchain.sh",
-    "filters=()",
+    "filters=(--filter '@shepherdjerred/root-scripts')",
     'if [ "$npm_changed" = "true" ]; then',
     `  filters+=(${[...npmPackages.map((pkg) => `--filter ${pkg.filter}`), "--filter '@shepherdjerred/home-assistant'"].join(" ")})`,
     "fi",
