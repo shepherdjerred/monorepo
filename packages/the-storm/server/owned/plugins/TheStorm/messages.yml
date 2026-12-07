@@ -270,22 +270,91 @@ announcements:
   tips:
     interval: PT10M
     messages:
+      # Identity, crossplay, help & links
       - "Why is it always raining? Because it's <#4DCCC4>The Storm</#4DCCC4>."
+      - "Playing with friends on phone, console, or PC? The Storm supports both Java and Bedrock — cross-platform chat and Bedrock skins work out of the box."
+      - "New here? <#4DCCC4>/guide</#4DCCC4> opens the welcome book, and <#4DCCC4>/help</#4DCCC4> browses every command by category."
+      - "Need the docs, live map, or web stats? Run <#4DCCC4>/links</#4DCCC4> — Java players also have them in the Pause menu."
+      - "Join discussions and read server news on the forum at <#4DCCC4>/website</#4DCCC4>, or browse and download archived 2015–2016 worlds in <#4DCCC4>/docs</#4DCCC4>."
+      - "Tired of tips? <#4DCCC4>/toggle-tips</#4DCCC4> turns them off. We won't take it personally."
+
+      # Rules, safety & PvP
+      - "Respect other players and staff. Everyone came here to have fun."
+      - "No griefing: if someone built it, leave it be. Read <#4DCCC4>/rules</#4DCCC4> for the full server norms."
+      - "PvP is off in Spawn Town and on outside it. Run <#4DCCC4>/pvp off</#4DCCC4> if you'd rather build in peace — you can switch once a week."
+      - "New to survival? <#4DCCC4>/beginnersluck</#4DCCC4> eases leveled mobs and boosts early skill XP for your first 12 active hours."
+      - "Spot a bug or grief? Open a staff ticket with <#4DCCC4>/ticket</#4DCCC4>."
+
+      # Worlds, travel, graves & LiveMap
+      - "Lost in the rain? <#4DCCC4>/spawn</#4DCCC4> brings you back to the windmill to start fresh."
+      - "Every survival world is permanent. Visit Frontier, Skylands, and the restored 2015 and 2016 maps with <#4DCCC4>/worlds</#4DCCC4>, or jump into the wild with <#4DCCC4>/rtp</#4DCCC4>."
+      - "Want to hop between worlds without commands? Right-click the sign on the Welcome Plaza Stargate to pick a destination, press the button, and walk through."
+      - "Exploring Skylands? Stand on a launch tower pad out of combat and press the stone button to soar between floating islands — beacons are marked on <#4DCCC4>/map</#4DCCC4>."
+      - "Save up to three spots with <#4DCCC4>/sethome</#4DCCC4>, return with <#4DCCC4>/home</#4DCCC4> or <#4DCCC4>/back</#4DCCC4>, and check prices and cooldowns with <#4DCCC4>/tpinfo</#4DCCC4>."
+      - "Meet up with a friend using <#4DCCC4>/tpa</#4DCCC4> or <#4DCCC4>/tpahere</#4DCCC4>, check your coordinates with <#4DCCC4>/coords</#4DCCC4>, or check latency with <#4DCCC4>/ping</#4DCCC4>."
+      - "Want to skip the night? Only half of awake players in an overworld need to hop into bed."
+      - "Explore every world, town, creative plot, and active grave in 3D on the LiveMap — run <#4DCCC4>/map</#4DCCC4> for a link centered on you."
+      - "Died? <#4DCCC4>/graves</#4DCCC4> lists your graves and coordinates. Recover your things before their protection expires."
+      - "Died a few times in a row? We stop announcing it after a while. You're welcome."
+
+      # Camps, towns & locks
+      - "Protect your first build for free with a camp: run <#4DCCC4>/camp create</#4DCCC4> and <#4DCCC4>/claim</#4DCCC4> (up to 16 chunks), or check a chunk with <#4DCCC4>/claim info</#4DCCC4>."
+      - "Share a camp with up to 8 friends via <#4DCCC4>/camp invite</#4DCCC4> — use <#4DCCC4>/claim personal</#4DCCC4> to reserve your own chunk or <#4DCCC4>/claim shared</#4DCCC4> for the group."
+      - "Ready to outgrow a camp? Unlock Governor I in <#4DCCC4>/perks</#4DCCC4> and graduate it into a town with <#4DCCC4>/camp graduate</#4DCCC4> — higher Governor levels expand your land up to 80 chunks."
+      - "Chests, barrels, and doors lock automatically when you place them. Use <#4DCCC4>/lock</#4DCCC4> to trust friends or <#4DCCC4>/unlock</#4DCCC4> to open them up."
+      - "Beyond private locks, look at a container and try <#4DCCC4>/lock donation</#4DCCC4>, <#4DCCC4>/lock supply</#4DCCC4>, <#4DCCC4>/lock display</#4DCCC4>, or <#4DCCC4>/lock password</#4DCCC4> — inspect any lock with <#4DCCC4>/lock info</#4DCCC4>."
+      - "Building a redstone farm or hopper line? Toggle <#4DCCC4>/lock hopper on</#4DCCC4> or <#4DCCC4>/lock redstone on</#4DCCC4> on shared land, and use <#4DCCC4>/lock mode persist</#4DCCC4> to copy settings across chests."
+
+      # Economy, shops, sorting & banks
       - "Crystals are the currency here. Check yours with <#4DCCC4>/bal</#4DCCC4>."
       - "Pay a friend with <#4DCCC4>/pay</#4DCCC4>. Crystals are better spent than hoarded."
       - "See who's richest with <#4DCCC4>/baltop</#4DCCC4>. Then go outsell them."
-      - "Towns are the only way to protect your land. Find some friends and claim it together."
-      - "Storm Shards drop from mobs and ores. Bosses and rarer ores drop more of them."
-      - "To use a Storm Shard, stand on the emerald block inside the windmill at spawn. It only works while it's raining. Don't worry, it usually is."
-      - "A Storm Shard makes a weapon hit harder or armor hold up better, all the way up to Storm V."
-      - "Lost in the rain? Head back to the windmill at spawn and start again from there."
-      - "Died? <#4DCCC4>/graves</#4DCCC4> lists your graves. Recover your things before their protection expires."
-      - "New here? <#4DCCC4>/guide</#4DCCC4> explains your first home, town, quests and safety."
-      - "Respect other players and staff. Everyone came here to have fun."
-      - "No griefing: if someone built it, leave it be. Mobs are fair game."
-      - "Died a few times in a row? We stop announcing it after a while. You're welcome."
-      - "Tired of tips? <#4DCCC4>/toggle-tips</#4DCCC4> turns them off. We won't take it personally."
-      - "Towns grow as they gain residents, from a Settlement all the way to a Metropolis."
+      - "Open a player chest shop with Shopkeeper I — attach a sign to a stocked container, or check <#4DCCC4>/shop</#4DCCC4> and <#4DCCC4>/iteminfo</#4DCCC4>."
+      - "Tidy up fast: sneak-punch a chest with an empty hand to sort it, or configure auto-sorting with <#4DCCC4>/sort</#4DCCC4>."
+      - "Tired of sorting loot by hand? Put a [Bank] sign on a drop chest and [Shelf] signs on nearby storage to route items automatically — inspect with <#4DCCC4>/bank</#4DCCC4>."
+      - "Pockets full of cobble? <#4DCCC4>/trash</#4DCCC4> opens a portable disposal chest — anything left inside vanishes when you close it."
+
+      # Skills, titles & advancements
+      - "Level 20 survival skills up to 1000 with passives, specializations, and active abilities — open the menu with <#4DCCC4>/skills</#4DCCC4>."
+      - "Arm a skill's active ability by right-clicking with its tool, then act within 3 seconds. Customize your GUI, HUD, sounds, and trigger mode in <#4DCCC4>/skills settings</#4DCCC4>."
+      - "Want faster skill XP? Train in unclaimed wilderness, fight leveled mobs, or level a matching <#4DCCC4>/perks</#4DCCC4> track for stacking XP bonuses."
+      - "Skill and power-level milestones award crystal gifts in <#4DCCC4>/skills gifts</#4DCCC4>. See how you rank with <#4DCCC4>/mctop</#4DCCC4>."
+      - "See how your town stacks up with <#4DCCC4>/skills town</#4DCCC4>. Your Combat and Acrobatics perks and active abilities work inside Mob Arena too."
+      - "Hold damaged gear with its material in your offhand and right-click an iron block to repair it, or right-click a gold block to salvage materials."
+      - "Unlock chat prefix titles from skills, tracks, quests, playtime, and Mob Arena — browse and equip yours with <#4DCCC4>/title</#4DCCC4>."
+      - "The Storm tracks custom milestone advancements across survival, skills, towns, and quests — major milestones are celebrated in chat and Discord."
+
+      # Tracks, spells, mechanisms & Storm Shards
+      - "Spend crystals on permanent unlocks with <#4DCCC4>/perks</#4DCCC4> — Shopkeeper, Mechanic, Engineer, Spellcaster, and Governor. Pick your first track carefully; it sets your cap."
+      - "Unlock magic through the Spellcaster track: check <#4DCCC4>/spells</#4DCCC4>, bind a focus, and carry reagents to cast travel, gathering, and combat spells."
+      - "The Mechanic track unlocks cooking pots, hidden switches, elevators, moving bridges, and custom <#4DCCC4>/stargate</#4DCCC4> teleport networks."
+      - "Storm Shards drop from mobs and natural ores — bosses and rarer ores drop more. Run <#4DCCC4>/shards</#4DCCC4> to learn how they work."
+      - "Upgrade gear up to Storm V by holding it and right-clicking the emerald block inside the spawn windmill while it's raining. Don't worry, it usually is."
+
+      # Quests, world life & seasonal events
+      - "Talk to townsfolk around spawn for stories and quests, visit Anna for a daily reward, and track your journal with <#4DCCC4>/quests</#4DCCC4>."
+      - "Check the Spawn Quest Board for daily and weekly tasks — nearby players share objective credit, and rare pickups unlock regional field notes in <#4DCCC4>/quests</#4DCCC4>."
+      - "Ask <#4DCCC4>/crier</#4DCCC4> for main-world news and <#4DCCC4>/crier digest</#4DCCC4> for today's arrivals and deaths — and watch for the wandering barter merchant near the spawn windmill."
+      - "Keep an eye on Spawn Town during Stormnight (late October) and Winter Vigil (late December) — special seasonal doors around spawn hand out daily treats."
+
+      # Minigames & creative
+      - "Face 72 waves of monsters solo or with friends in Mob Arena — jump into the Colosseum with <#4DCCC4>/ma j</#4DCCC4> or watch with <#4DCCC4>/arena spec</#4DCCC4>."
+      - "In Mob Arena, clearing milestone waves unlocks daily vault loot waiting outside, and boss waves from wave 30 onward pay out crystals."
+      - "Looking for co-op Zombies survival? Run <#4DCCC4>/arena list</#4DCCC4> to join The Storm Settlement or Rustworks — open routes, power machines, and check <#4DCCC4>/survival guide</#4DCCC4>."
+      - "Play classic Red Warfare Search and Destroy with <#4DCCC4>/rwf join</#4DCCC4> — bots fill out the teams so a round is always ready."
+      - "Earn Red Warfare Credits in Search and Destroy to unlock 24 classic kits permanently with <#4DCCC4>/rwf kits</#4DCCC4> — four paid kits rotate free every Monday (<#4DCCC4>/rwf rotation</#4DCCC4>)."
+      - "Right-click any unlocked kit in <#4DCCC4>/rwf kits</#4DCCC4> to rearrange its hotbar layout — your arrangement saves automatically for every future round."
+      - "Chain kills in Search and Destroy for tracking compasses, attack dogs, supply crates, iron golems, and napalm — vote maps with <#4DCCC4>/rwf vote</#4DCCC4> or watch with <#4DCCC4>/rwf spectate</#4DCCC4>."
+      - "Search and Destroy bots call objectives in team chat and back you up on pushes. Check your record with <#4DCCC4>/rwf stats</#4DCCC4> and <#4DCCC4>/rwf top</#4DCCC4>."
+      - "Want to prototype a build with unlimited blocks? Run <#4DCCC4>/creative</#4DCCC4> and <#4DCCC4>/creative auto</#4DCCC4> to claim a plot — your survival gear stays safely stored."
+      - "In Creative, merge neighboring plots, use WorldEdit on your own or trusted plots, save copies with <#4DCCC4>/creative save</#4DCCC4>, and rate builds with <#4DCCC4>/creative rate</#4DCCC4>."
+
+      # Community, stats, chat & Discord
+      - "Check server analytics, leaderboards, and your full 6-tab player profile on the web — run <#4DCCC4>/stats</#4DCCC4> in game for a direct link."
+      - "Global chat, arena runs, and Search and Destroy highlights bridge live to Discord. Run <#4DCCC4>/discord</#4DCCC4> to join, link your account, or toggle result DMs."
+      - "Linked your account with <#4DCCC4>/discord</#4DCCC4>? You can check who's online, send in-game letters, view stats, and open staff tickets right from Discord."
+      - "Switch between Global, Town, and War chat with <#4DCCC4>/channels</#4DCCC4>, leave an offline friend a letter with <#4DCCC4>/mail</#4DCCC4>, or check when someone was last on with <#4DCCC4>/seen</#4DCCC4>."
+      - "Want a display name? Set one with <#4DCCC4>/nick</#4DCCC4> (check who's behind a nickname with <#4DCCC4>/realname</#4DCCC4>), or control whispers with <#4DCCC4>/msgtoggle</#4DCCC4> and <#4DCCC4>/rtoggle</#4DCCC4>."
   ads:
     interval: PT20M
     messages: []
