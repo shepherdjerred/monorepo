@@ -15,6 +15,34 @@ function chart() {
   });
 }
 
+const DeploymentEnvSchema = z.object({
+  spec: z.object({
+    template: z.object({
+      spec: z.object({
+        containers: z.array(z.object({ env: z.unknown() })),
+      }),
+    }),
+  }),
+});
+
+function synthDatabaseEnv(options: { app: string; envPrefix?: string }) {
+  const scope = chart();
+  const database = singleAppDatabase(scope, {
+    app: options.app,
+    provision: false,
+    ...(options.envPrefix === undefined
+      ? {}
+      : { envPrefix: options.envPrefix }),
+  });
+  new Deployment(scope, "app", {
+    containers: [{ image: "example", envVariables: database.env }],
+  });
+  return ContainerEnvSchema.parse(
+    DeploymentEnvSchema.parse(Testing.synth(scope)[0]).spec.template.spec
+      .containers[0]?.env,
+  );
+}
+
 describe("singleAppDatabase", () => {
   test("provisions the app's cluster in the chart", () => {
     const scope = chart();
@@ -44,27 +72,7 @@ describe("singleAppDatabase", () => {
   });
 
   test("declares the credentials before the URL that expands them", () => {
-    const scope = chart();
-    const database = singleAppDatabase(scope, {
-      app: "example",
-      provision: false,
-    });
-    new Deployment(scope, "app", {
-      containers: [{ image: "example", envVariables: database.env }],
-    });
-    const env = ContainerEnvSchema.parse(
-      z
-        .object({
-          spec: z.object({
-            template: z.object({
-              spec: z.object({
-                containers: z.array(z.object({ env: z.unknown() })),
-              }),
-            }),
-          }),
-        })
-        .parse(Testing.synth(scope)[0]).spec.template.spec.containers[0]?.env,
-    );
+    const env = synthDatabaseEnv({ app: "example" });
     expect(env.map((variable) => variable.name)).toEqual([
       "DB_USER",
       "DB_PASSWORD",
@@ -73,6 +81,23 @@ describe("singleAppDatabase", () => {
     expect(env[2]).toEqual({
       name: "DATABASE_URL",
       value: buildPostgresUrlExpr("example-postgresql:5432", "example_db"),
+    });
+  });
+
+  test("prefixes credential and URL environment variables when envPrefix is set", () => {
+    const env = synthDatabaseEnv({ app: "security", envPrefix: "SECURITY_" });
+    expect(env.map((variable) => variable.name)).toEqual([
+      "SECURITY_DB_USER",
+      "SECURITY_DB_PASSWORD",
+      "SECURITY_DATABASE_URL",
+    ]);
+    expect(env[2]).toEqual({
+      name: "SECURITY_DATABASE_URL",
+      value: buildPostgresUrlExpr(
+        "security-postgresql:5432",
+        "security_db",
+        "SECURITY_",
+      ),
     });
   });
 
@@ -107,5 +132,9 @@ describe("singleAppDatabase", () => {
 test("the connection URL references the kubelet-expanded credentials", () => {
   expect(buildPostgresUrlExpr("db:5432", "app_db")).toBe(
     "postgresql://$(DB_USER):$(DB_" + "PASSWORD)@db:5432/app_db",
+  );
+  expect(buildPostgresUrlExpr("db:5432", "app_db", "SECURITY_")).toBe(
+    "postgresql://$(SECURITY_DB_USER):$(SECURITY_DB_" +
+      "PASSWORD)@db:5432/app_db",
   );
 });

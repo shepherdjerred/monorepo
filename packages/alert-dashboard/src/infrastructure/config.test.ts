@@ -12,6 +12,8 @@ const base = {
   GRAFANA_URL: "http://grafana.monitoring.svc:3000",
   INCIDENTS_DATABASE_URL:
     "postgresql://incidents:secret@incidents-postgresql:5432/incidents_db",
+  SECURITY_DATABASE_URL:
+    "postgresql://security:secret@security-postgresql:5432/security_db",
   OPS_INGEST_TOKEN: "b".repeat(32),
   PROMETHEUS_URL: "http://prometheus-operated.prometheus:9090",
 };
@@ -46,6 +48,14 @@ describe("environment boundary", () => {
     );
     expect(() =>
       readConfig({ ...base, INCIDENTS_DATABASE_URL: "file:./incidents.db" }),
+    ).toThrow(/postgres/u);
+  });
+
+  test("requires a PostgreSQL URL for the security database", () => {
+    const { SECURITY_DATABASE_URL: _url, ...withoutSecurity } = base;
+    expect(() => readConfig(withoutSecurity)).toThrow(/SECURITY_DATABASE_URL/u);
+    expect(() =>
+      readConfig({ ...base, SECURITY_DATABASE_URL: "file:./security.db" }),
     ).toThrow(/postgres/u);
   });
 
@@ -153,7 +163,9 @@ describe("environment boundary", () => {
     );
     expect(configured.HOMEASSISTANT_TOKEN).toBe("ha-token");
   });
+});
 
+describe("module and proxy environment settings", () => {
   test("supplies LLM trace index defaults and requires all four S3 settings together", () => {
     const defaults = readConfig(base);
     expect(defaults.TEMPO_URL).toBeUndefined();

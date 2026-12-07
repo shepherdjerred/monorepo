@@ -88,6 +88,7 @@ COPY --parents \
   packages/errors/src/shared \
   packages/experiments/src/contract.ts \
   packages/incidents/src/shared \
+  packages/security/src/shared \
   packages/tracker/src/shared \
   packages/unix-socket-daemon/src \
   packages/mc-harness/src/protocol \

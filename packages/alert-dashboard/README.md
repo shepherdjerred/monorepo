@@ -291,9 +291,11 @@ Required configuration is validated at startup: `DATABASE_URL` (a SQLite
 `file:` URL), `ALERTMANAGER_URL`, `ALERT_DASHBOARD_WEBHOOK_TOKEN`,
 `GRAFANA_URL`, `GRAFANA_API_KEY`, `OPS_INGEST_TOKEN` (at least 32 characters;
 the bearer token the Temporal workflow presents), and `PROMETHEUS_URL` (the
-in-cluster Prometheus, `http://prometheus-operated.prometheus:9090`), and
+in-cluster Prometheus, `http://prometheus-operated.prometheus:9090`),
 `INCIDENTS_DATABASE_URL` (a `postgres://` URL for the incidents module's own
-database; Hub refuses to start without it). Outbound
+database; Hub refuses to start without it), and `SECURITY_DATABASE_URL` (a
+`postgres://` URL for the security attack-surface module's own database; Hub
+refuses to start without it). Outbound
 mail uses the credential `MAIL_API_TOKEN` and bootstrap connection setting
 `MAIL_API_URL`. The `traces` module uses
 `TRACES_INDEX_DB_PATH` (default `/data/llm-traces-index.db`) plus optional
@@ -657,6 +659,12 @@ The incident pages import only the package's shared contract, speak tRPC's
 HTTP format over `fetch`, and style themselves with console-ui tokens plus
 Hub's page-frame classes (`page-heading`, `eyebrow`, `back-link`,
 `block-heading`, and the loading, empty, and error states).
+
+`src/modules/security/` follows the same storage-backed pattern for
+[`@shepherdjerred/security`](../security/README.md) (`id: "security"`, mounted
+at `/security`, `/api/security`, and `/readyz/security`), connecting to
+`SECURITY_DATABASE_URL` and providing an in-memory seeded fixture via
+`createFixtureSecurityServerModule()`.
 
 `src/modules/traces/` (`id: "traces"`, mounted at `/traces`, `/api/traces`, and
 `/readyz/traces`) is Hub's LLM trace viewer: it queries Tempo (`<=30d` OTLP

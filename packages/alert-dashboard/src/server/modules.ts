@@ -24,6 +24,7 @@ import {
   type ExperimentsUpstream,
 } from "../modules/experiments/server.ts";
 import { createIncidentsServerModule } from "../modules/incidents/server.ts";
+import { createSecurityServerModule } from "../modules/security/server.ts";
 import { createTracesServerModule } from "../modules/traces/server.ts";
 
 function configuredExperiments(
@@ -113,6 +114,9 @@ export function createServerModules(
       webhookToken: config.ALERT_DASHBOARD_WEBHOOK_TOKEN,
       opsIngestToken: config.OPS_INGEST_TOKEN,
       publicOrigin: APP_HOSTS.hub,
+    }),
+    createSecurityServerModule({
+      databaseUrl: config.SECURITY_DATABASE_URL,
     }),
     createTracesServerModule({
       store,

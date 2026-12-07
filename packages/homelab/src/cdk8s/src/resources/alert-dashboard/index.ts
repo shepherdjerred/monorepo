@@ -117,9 +117,30 @@ function incidentsMigrateContainer(
   };
 }
 
+/** Applies the Security module's Prisma migrations before Hub starts. */
+function securityMigrateContainer(
+  securityEnv: Record<string, EnvValue>,
+): FirstPartyInitContainer {
+  return {
+    name: "security-prisma-migrate",
+    image: IMAGE,
+    command: ["/bin/sh", "-c"],
+    args: [
+      "cd /app/packages/security && bunx --no-install prisma migrate deploy",
+    ],
+    resources: {
+      cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
+      memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+    },
+    securityContext: restrictedContainer(1000),
+    envVariables: { ...securityEnv, HOME: EnvValue.fromValue("/tmp") },
+  };
+}
+
 export function createAlertDashboardDeployment(
   chart: Chart,
   incidentsDatabase: SingleAppDatabase,
+  securityDatabase: SingleAppDatabase,
   agentsEnabled = AGENTS_ACTIVE,
 ) {
   const incidentsEnv = incidentsDatabaseEnv(incidentsDatabase);
@@ -192,6 +213,7 @@ export function createAlertDashboardDeployment(
             },
           },
           incidentsMigrateContainer(incidentsEnv),
+          securityMigrateContainer(securityDatabase.env),
         ],
         server: {
           image: IMAGE,
@@ -209,6 +231,7 @@ export function createAlertDashboardDeployment(
           envVariables: {
             DATABASE_URL: EnvValue.fromValue("file:/data/alert-dashboard.db"),
             ...incidentsEnv,
+            ...securityDatabase.env,
             HOME: EnvValue.fromValue("/tmp"),
             HOST: EnvValue.fromValue("0.0.0.0"),
             PORT: EnvValue.fromValue("7341"),
@@ -320,6 +343,7 @@ export function createAlertDashboardDeployment(
           },
           dnsEgressRule(),
           incidentsDatabase.egress,
+          securityDatabase.egress,
           {
             to: [nsPeer("prometheus")],
             // Grafana, Alertmanager, and the ops series presets proxied from

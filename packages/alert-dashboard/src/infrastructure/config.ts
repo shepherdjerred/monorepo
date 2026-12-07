@@ -44,6 +44,12 @@ const EnvironmentSchema = z
     INCIDENTS_DATABASE_URL: z
       .string()
       .regex(/^postgres(?:ql)?:\/\//u, "must be a postgres:// URL"),
+    // Security keeps its own PostgreSQL database (`security_db`). It has no
+    // default: a production Hub without it must refuse to boot, not run the
+    // security module against nothing.
+    SECURITY_DATABASE_URL: z
+      .string()
+      .regex(/^postgres(?:ql)?:\/\//u, "must be a postgres:// URL"),
     OPS_INGEST_TOKEN: z.string().min(32),
     PROMOTION_STATUS_URL: z
       .url()

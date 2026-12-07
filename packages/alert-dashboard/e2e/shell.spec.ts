@@ -79,6 +79,14 @@ test("the sidebar lists every page under its group", async ({ page }) => {
         - listitem:
           - link "Promotion":
             - /url: /promotion
+      - paragraph: Security
+      - list "Security":
+        - listitem:
+          - link "Attack surface":
+            - /url: /security
+        - listitem:
+          - link "Findings":
+            - /url: /security/findings
   `);
   // The group names label their lists without joining the heading outline.
   await expect(
@@ -268,7 +276,7 @@ test("the phone drawer opens from the top bar, traps focus, and closes on Escape
   );
 
   // More Tab presses than the drawer has stops: focus wraps inside it.
-  for (let press = 0; press < 23; press += 1) {
+  for (let press = 0; press < NAV_LINK_COUNT + 6; press += 1) {
     await page.keyboard.press("Tab");
     await expect(
       drawer.locator(":focus"),

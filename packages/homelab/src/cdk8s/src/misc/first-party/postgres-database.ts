@@ -21,21 +21,29 @@ const PG_PORT = 5432;
 
 /**
  * A PostgreSQL connection URL whose credentials are kubelet `$(VAR)`
- * references to the container's `DB_USER` and `DB_PASSWORD`, so the password
- * never appears in a manifest. Both variables must be declared before the one
- * holding this URL; Kubernetes expands only earlier variables.
+ * references to the container's `<envPrefix>DB_USER` and
+ * `<envPrefix>DB_PASSWORD`, so the password never appears in a manifest. Both
+ * variables must be declared before the one holding this URL; Kubernetes
+ * expands only earlier variables.
  * @param host The database host, with its port
  * @param database The database name
+ * @param envPrefix Optional prefix for credential variable names (default `""`)
  */
-export function buildPostgresUrlExpr(host: string, database: string): string {
-  const user = "$(DB_USER)";
-  const password = "$(DB_" + "PASSWORD)";
+export function buildPostgresUrlExpr(
+  host: string,
+  database: string,
+  envPrefix = "",
+): string {
+  const user = `$(${envPrefix}DB_USER)`;
+  const password = `$(${envPrefix}DB_` + "PASSWORD)";
   return `${PG_PROTOCOL}://${user}:${password}@${host}/${database}`;
 }
 
 type SingleAppDatabaseOptions = {
   /** Cluster `<app>-postgresql`, owner role `<app>`, database `<app>_db`. */
   app: string;
+  /** Optional prefix for `DB_USER`, `DB_PASSWORD`, and `DATABASE_URL` env keys. */
+  envPrefix?: string;
 } & (
   | {
       /** Render the cluster in this chart with the owner's role flags. */
@@ -55,8 +63,8 @@ export type SingleAppDatabase = {
   /** The operator-generated owner credentials (`username`, `password`). */
   readonly credentials: ISecret;
   /**
-   * `DB_USER`, `DB_PASSWORD` and the `DATABASE_URL` that expands them, in
-   * that order.
+   * `<envPrefix>DB_USER`, `<envPrefix>DB_PASSWORD` and the
+   * `<envPrefix>DATABASE_URL` that expands them, in that order.
    */
   readonly env: Record<string, EnvValue>;
   /** Egress from an app pod to the cluster's pods on 5432. */
@@ -110,7 +118,7 @@ export function singleAppDatabase(
   chart: Chart,
   options: SingleAppDatabaseOptions,
 ): SingleAppDatabase {
-  const { app } = options;
+  const { app, envPrefix = "" } = options;
   const clusterName = `${app}-postgresql`;
   if (options.provision)
     createSingleAppPostgreSQL(chart, { app, userFlags: options.userFlags });
@@ -123,16 +131,20 @@ export function singleAppDatabase(
     clusterName,
     credentials,
     env: {
-      DB_USER: EnvValue.fromSecretValue({
+      [`${envPrefix}DB_USER`]: EnvValue.fromSecretValue({
         secret: credentials,
         key: "username",
       }),
-      DB_PASSWORD: EnvValue.fromSecretValue({
+      [`${envPrefix}DB_PASSWORD`]: EnvValue.fromSecretValue({
         secret: credentials,
         key: "password",
       }),
-      DATABASE_URL: EnvValue.fromValue(
-        buildPostgresUrlExpr(`${clusterName}:${String(PG_PORT)}`, `${app}_db`),
+      [`${envPrefix}DATABASE_URL`]: EnvValue.fromValue(
+        buildPostgresUrlExpr(
+          `${clusterName}:${String(PG_PORT)}`,
+          `${app}_db`,
+          envPrefix,
+        ),
       ),
     },
     egress: postgresEgress(clusterName),

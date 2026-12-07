@@ -740,6 +740,37 @@ or `take` for its suspect) as `incident` in JSON and an `Incident:` line in
 text. A failing lookup prints a warning line instead and never changes the CI
 exit code.
 
+## Security
+
+`toolkit security` provides composable primitives for Hub's security
+attack-surface module (`/api/security`, UI at `/security`). It resolves the Hub
+URL from `--url`, then `HUB_URL`, then `OPS_DASHBOARD_URL` /
+`~/.toolkit/config.toml`, defaulting to Hub on the tailnet. Reads need no
+identity; writes attach the same native session actor as `incident` and `forum`
+(`--actor-key`, `--actor-kind`, `--actor-name` override it). Every subcommand
+accepts `--json`, `--url`, and `--help`.
+
+```bash
+toolkit security summary --project monorepo --json
+toolkit security projects upsert --slug monorepo --name "Monorepo" --repo-url https://github.com/shepherdjerred/monorepo
+toolkit security submodules upsert --project monorepo --slug hub --name "Hub" --exposure tailnet --path-glob "packages/alert-dashboard/**"
+toolkit security points upsert --project monorepo --file - < points.json
+toolkit security points connect --project monorepo --from <ID_A> --to <ID_B> --relation flows_to
+toolkit security findings list --project monorepo --focus --json
+toolkit security findings upsert --project monorepo --title "Missing check" --severity high --category authz --description-file /tmp/desc.md
+toolkit security findings update SEC-1 --status in_progress --tracker-issue AI-123
+toolkit security scans log --project monorepo --title "Auth surface review" --kind manual --commit $(git rev-parse HEAD)
+toolkit security learnings add --project monorepo --title "Ingress identity boundary" --body-file /tmp/note.md --tag auth
+toolkit security stale --project monorepo --mark --json
+```
+
+`points upsert --file <path|->` and `findings upsert --file <path|->` accept a
+JSON object or array from a file or stdin (`-`). `stale` inspects verified
+points' `verifiedCommit` SHAs locally with `git diff --name-only <sha>..HEAD`,
+reports unreachable SHAs in `unknownCommits`, and with `--mark` transitions
+touched points to `stale` in Hub. Exits: `0` ok, `1` server refusal or
+transport failure, `2` usage/validation error.
+
 ## Agent registry and messaging
 
 `toolkit agent` is the consolidated CLI for the Central Agent Registry

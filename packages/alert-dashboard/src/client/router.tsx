@@ -36,6 +36,7 @@ import {
   tracesSearch,
 } from "./routes/search.ts";
 import { Shell } from "./shell.tsx";
+import { createSecurityRoutes } from "./security-routes.tsx";
 import {
   AgentDetailPage,
   AgentsArchivePage,
@@ -373,6 +374,9 @@ const brimPrioritiesRoute = createRoute({
   component: BrimPrioritiesPage,
 });
 
+// Security: pages from `@shepherdjerred/security`.
+const securityRoutes = createSecurityRoutes(() => rootRoute);
+
 // Experiments: served only once the service is configured; until then its
 // URLs are not found, as any other unknown path.
 function experimentsPage(page: ComponentType): () => React.JSX.Element {
@@ -446,6 +450,7 @@ export const routeTree = rootRoute.addChildren([
   brimSessionRoute,
   brimRequestRoute,
   brimPrioritiesRoute,
+  ...securityRoutes,
   experimentsRoute,
   newExperimentRoute,
   experimentRoute,
