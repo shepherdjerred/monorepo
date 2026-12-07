@@ -11,6 +11,32 @@ import {
   type ModelWorkerRecovery,
 } from "./worker-recovery-model.ts";
 
+const StableArgo = z.object({
+  operation: z.null().optional(),
+  status: z.object({
+    sync: z.object({ status: z.enum(["Synced", "OutOfSync"]) }),
+    health: z.object({ status: z.literal("Healthy") }),
+    operationState: z.object({ phase: z.literal("Succeeded") }).nullish(),
+  }),
+});
+
+/**
+ * Verifies the Application is quiescent and healthy. Operated recoveries
+ * require a Succeeded Argo operation and Synced (or prune-only OutOfSync)
+ * comparison; unsynced recoveries allow an Application freshly created by
+ * apply-safety with no Argo operation yet.
+ */
+export function recoverySync(raw: unknown, operated: boolean) {
+  const { status } = StableArgo.parse(raw);
+  if (operated && status.operationState == null)
+    throw new Error(
+      "Operated worker recovery requires a Succeeded Argo operation",
+    );
+  if (operated && status.sync.status !== "Synced" && !isPruneOnlyOutOfSync(raw))
+    throw new Error("Operated worker recovery requires a Synced Application");
+  return status.sync.status;
+}
+
 /**
  * Whether a rollout's candidate was not already live in the persisted pool
  * before this deployment: either newly introduced by this deployment, or

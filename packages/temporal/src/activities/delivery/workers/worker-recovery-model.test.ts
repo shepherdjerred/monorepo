@@ -493,6 +493,50 @@ describe("model worker recovery (T3, E5)", () => {
   });
 });
 
+describe("newly created unsynced worker Application (AI-1406)", () => {
+  test("settles when no operationState exists yet; an operated one still fails closed", async () => {
+    const { detail, written } = unsyncedFixture(true, (base) => base);
+    const newlyCreated = {
+      ...written,
+      status: {
+        sync: { status: "OutOfSync" as const },
+        health: { status: "Healthy" as const },
+      },
+    };
+    const proof = await proveSettledWorkerRecovery(
+      context(detail),
+      boundary(detail, {
+        application: newlyCreated,
+        hosts: [STABLE],
+        prod: STABLE,
+      }),
+    );
+    expect(
+      proof.evidence.some((entry) =>
+        entry.summary.includes("unsynced candidate body"),
+      ),
+    ).toBe(true);
+
+    const operated = failed(midRollout, [plan()]);
+    await expect(
+      proveSettledWorkerRecovery(
+        context(operated),
+        boundary(operated, {
+          application: {
+            ...application(operated, { request: REQUEST }),
+            status: {
+              sync: { status: "Synced" as const },
+              health: { status: "Healthy" as const },
+            },
+          },
+          hosts: [STABLE, CANDIDATE],
+          prod: CANDIDATE,
+        }),
+      ),
+    ).rejects.toThrow(/requires a Succeeded Argo operation/u);
+  });
+});
+
 describe("an owned sync that failed before any routing step", () => {
   test("settles a failed-sync rollout reusing an already-live accepted candidate (AI-1388)", async () => {
     const detail = failed(stoppedInSync, [], { introduced: false });
