@@ -6,6 +6,7 @@ import {
 import { useId, useRef, useState } from "react";
 import {
   parseCapture,
+  repositionLiteralSpans,
   type CaptureContext,
   type LiteralSpan,
 } from "./capture-parser.ts";
@@ -148,12 +149,7 @@ export function WorkspaceCapture(
             const nextRaw = event.target.value;
             setRaw(nextRaw);
             setLiteralSpans((spans) =>
-              spans.filter(
-                (span) =>
-                  span.end <= nextRaw.length &&
-                  (span.text === undefined ||
-                    nextRaw.slice(span.start, span.end) === span.text),
-              ),
+              repositionLiteralSpans(raw, nextRaw, spans),
             );
           }}
         />

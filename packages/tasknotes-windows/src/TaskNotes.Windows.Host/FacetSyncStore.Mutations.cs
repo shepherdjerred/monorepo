@@ -25,6 +25,29 @@ public sealed partial class FacetSyncStore
         string Tint = "Accent"
     );
 
+    private sealed record SavedViewSortDocument(TaskSortChoice Sort, bool Descending);
+
+    private static readonly HashSet<string> DslReservedKeywords = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "AND",
+        "OR",
+        "NOT",
+        "TODAY",
+        "TOMORROW",
+        "OVERDUE",
+        "UPCOMING",
+        "NODATE",
+        "DEADLINE",
+        "RECURRING",
+        "COMPLETED",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+    };
+
     /// <inheritdoc />
     public FacetFeedbackLease? CaptureFeedbackLease() => FeedbackScene?.Capture();
 
@@ -914,6 +937,12 @@ public sealed partial class FacetSyncStore
             {
                 string tempId = NewTempId("flt");
                 string serializedQuery = FormatQueryAsDsl(query);
+                SavedViewPreferences prefs = new(
+                    Sort: query.Sort,
+                    Descending: query.Descending,
+                    Group: query.Group,
+                    Symbol: string.IsNullOrWhiteSpace(symbol) ? "Filter" : symbol.Trim()
+                );
                 QueuedCommand command = new(
                     NewUuid(),
                     tempId,
@@ -928,6 +957,7 @@ public sealed partial class FacetSyncStore
                     )
                 );
                 _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                _snapshot = _cache.SetSavedViewPreferences(tempId, prefs);
                 await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
                 return State.SavedViews.FirstOrDefault(v => v.Id == tempId)
                     ?? State.SavedViews.Last(v => v.Name == trimmed);
@@ -949,16 +979,33 @@ public sealed partial class FacetSyncStore
             async () =>
             {
                 _ = RequireFilter(view.Id);
-                string queryPayload = TryParseLegacyFilterQuery(
+                bool hasSort = TryParseSortDocument(
+                    view.SortJson,
+                    out SavedViewSortDocument? sortDoc
+                );
+                bool isLegacy = TryParseLegacyFilterQuery(
                     view.FilterJson,
                     out SavedFilterPayload? legacy
-                )
+                );
+                TaskSortChoice sort = hasSort
+                    ? sortDoc!.Sort
+                    : (isLegacy ? legacy!.Query.Sort : TaskSortChoice.AsSynchronized);
+                bool descending = hasSort
+                    ? sortDoc!.Descending
+                    : (isLegacy && legacy!.Query.Descending);
+                string normalizedSymbol = string.IsNullOrWhiteSpace(view.Symbol)
+                    ? "Filter"
+                    : view.Symbol.Trim();
+                SavedViewPreferences prefs = new(sort, descending, view.Group, normalizedSymbol);
+                string queryPayload = isLegacy
                     ? SerializeSavedFilterPayload(
-                        legacy.Query with
+                        legacy!.Query with
                         {
+                            Sort = sort,
+                            Descending = descending,
                             Group = view.Group,
                         },
-                        view.Symbol,
+                        normalizedSymbol,
                         view.Tint
                     )
                     : view.FilterJson;
@@ -977,6 +1024,7 @@ public sealed partial class FacetSyncStore
                     )
                 );
                 _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                _snapshot = _cache.SetSavedViewPreferences(view.Id, prefs);
                 await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
             },
             cancellationToken
@@ -992,6 +1040,10 @@ public sealed partial class FacetSyncStore
             async () =>
             {
                 Filter source = RequireFilter(viewId);
+                _ = _snapshot.SavedViewPreferences.TryGetValue(
+                    viewId,
+                    out SavedViewPreferences? sourcePrefs
+                );
                 string copyName = $"{source.Name} copy";
                 string tempId = NewTempId("flt");
                 QueuedCommand command = new(
@@ -1008,6 +1060,8 @@ public sealed partial class FacetSyncStore
                     )
                 );
                 _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                if (sourcePrefs is not null)
+                    _snapshot = _cache.SetSavedViewPreferences(tempId, sourcePrefs);
                 await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
                 return State.SavedViews.FirstOrDefault(v => v.Id == tempId)
                     ?? State.SavedViews.Last(v => v.Name == copyName);
@@ -1405,23 +1459,59 @@ public sealed partial class FacetSyncStore
         _snapshot.Filters.FirstOrDefault(f => !f.IsDeleted && f.Id == viewId)
         ?? throw new FacetValidationException($"Saved view '{viewId}' no longer exists.");
 
-    private static SavedViewDefinition MapSavedView(Filter filter, int fallbackOrder)
+    private static SavedViewDefinition MapSavedView(
+        Filter filter,
+        int fallbackOrder,
+        IReadOnlyDictionary<string, SavedViewPreferences> savedPreferences
+    )
     {
+        bool hasPrefs = savedPreferences.TryGetValue(filter.Id, out SavedViewPreferences? prefs);
         bool isLegacy = TryParseLegacyFilterQuery(filter.Query, out SavedFilterPayload? legacy);
+        TaskSortChoice sort = hasPrefs
+            ? prefs!.Sort
+            : (isLegacy ? legacy!.Query.Sort : TaskSortChoice.AsSynchronized);
+        bool descending = hasPrefs ? prefs!.Descending : (isLegacy && legacy!.Query.Descending);
+        TaskGroupChoice group = hasPrefs
+            ? prefs!.Group
+            : (isLegacy ? legacy!.Query.Group : TaskGroupChoice.None);
+        string symbol = hasPrefs ? prefs!.Symbol : (isLegacy ? legacy!.Symbol : "Filter");
+        string? sortJson =
+            sort != TaskSortChoice.AsSynchronized || descending
+                ? JsonSerializer.Serialize(new SavedViewSortDocument(sort, descending))
+                : null;
         return new SavedViewDefinition
         {
             Id = filter.Id,
             Name = filter.Name,
-            Symbol = isLegacy ? legacy!.Symbol : "Filter",
+            Symbol = symbol,
             Tint = string.IsNullOrWhiteSpace(filter.Color)
                 ? (isLegacy ? legacy!.Tint : "Accent")
                 : filter.Color,
             IsFavorite = filter.IsFavorite,
             Order = (int)filter.ItemOrder >= 0 ? (int)filter.ItemOrder : fallbackOrder,
             FilterJson = filter.Query,
-            SortJson = null,
-            Group = isLegacy ? legacy!.Query.Group : TaskGroupChoice.None,
+            SortJson = sortJson,
+            Group = group,
         };
+    }
+
+    private static bool TryParseSortDocument(
+        string? raw,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SavedViewSortDocument? document
+    )
+    {
+        document = null;
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+        try
+        {
+            document = JsonSerializer.Deserialize<SavedViewSortDocument>(raw);
+            return document is not null;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static string FormatQueryAsDsl(TaskListQuery query)
@@ -1474,15 +1564,57 @@ public sealed partial class FacetSyncStore
         if (query.Statuses.Contains("done", StringComparer.OrdinalIgnoreCase))
             clauses.Add("completed");
         if (!string.IsNullOrWhiteSpace(query.Search))
-            clauses.Add(query.Search.Trim());
+            clauses.Add(FormatSearchTerm(query.Search));
 
         return string.Join(" & ", clauses);
+    }
+
+    private static string FormatSearchTerm(string value)
+    {
+        string trimmed = value.Trim();
+        return NeedsSearchQuoting(trimmed) ? QuoteDslLiteral(trimmed) : trimmed;
+    }
+
+    private static bool NeedsSearchQuoting(string trimmed)
+    {
+        if (DslReservedKeywords.Contains(trimmed))
+            return true;
+        if (trimmed[0] is '#' or '@' or '/' or '{')
+            return true;
+        foreach (char c in trimmed)
+        {
+            if (char.IsWhiteSpace(c) || c is '(' or ')' or '!' or '|' or '&' or ':' or '"' or '\\')
+                return true;
+        }
+        return false;
     }
 
     private static string FormatSigilTerm(char sigil, string value)
     {
         string trimmed = value.Trim();
-        return trimmed.Any(char.IsWhiteSpace) ? $"{sigil}\"{trimmed}\"" : $"{sigil}{trimmed}";
+        return NeedsSigilQuoting(trimmed)
+            ? $"{sigil}{QuoteDslLiteral(trimmed)}"
+            : $"{sigil}{trimmed}";
+    }
+
+    private static bool NeedsSigilQuoting(string trimmed)
+    {
+        if (trimmed is "AND" or "OR" or "NOT")
+            return true;
+        foreach (char c in trimmed)
+        {
+            if (char.IsWhiteSpace(c) || c is '(' or ')' or '!' or '|' or '&' or ':' or '"' or '\\')
+                return true;
+        }
+        return false;
+    }
+
+    private static string QuoteDslLiteral(string trimmed)
+    {
+        string escaped = trimmed
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "\\\"", StringComparison.Ordinal);
+        return $"\"{escaped}\"";
     }
 
     private static string SerializeSavedFilterPayload(

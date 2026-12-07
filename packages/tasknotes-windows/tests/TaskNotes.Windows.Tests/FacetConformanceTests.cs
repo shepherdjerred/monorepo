@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging.Abstractions;
 using TaskNotes.Protocol;
 using TaskNotes.Windows.Host;
+using TaskNotes.Windows.Presentation;
 using ProtocolTask = TaskNotes.Protocol.Task;
 using Task = System.Threading.Tasks.Task;
 
@@ -988,6 +990,397 @@ public sealed class FacetConformanceTests
                     : null
             ))
             .ToArray();
+
+    /// <summary>Excludes archived sections from section-sigil filter evaluation.</summary>
+    [TestMethod]
+    public void FilterEvaluatorExcludesArchivedSections()
+    {
+        Project work = ProtocolTestFactory.MakeProject("p-work", "Work");
+        Section active = ProtocolTestFactory.MakeSection("s-active", "p-work", "Active Lane");
+        Section archived = ProtocolTestFactory.MakeSection("s-arch", "p-work", "Old Archive") with
+        {
+            IsArchived = true,
+        };
+        FacetFilterContext ctx = new(
+            [
+                ProtocolTestFactory.MakeTask("t-active", "p-work", "Active task") with
+                {
+                    SectionId = "s-active",
+                },
+                ProtocolTestFactory.MakeTask("t-archived", "p-work", "Archived section task") with
+                {
+                    SectionId = "s-arch",
+                },
+            ],
+            [work],
+            [active, archived],
+            [],
+            new DateOnly(2026, 12, 5),
+            TimeZoneInfo.Utc
+        );
+
+        Assert.AreSequenceEqual(
+            ["t-active"],
+            FacetFilterEvaluator.Parse("/\"Active Lane\"").Evaluate(ctx).Select(t => t.Id).ToArray()
+        );
+        Assert.IsEmpty(FacetFilterEvaluator.Parse("/\"Old Archive\"").Evaluate(ctx));
+    }
+
+    /// <summary>Preserves sort, descending order, and grouping on saved DSL views across reopen, update, duplicate, sync remap, and cache reload.</summary>
+    [TestMethod]
+    public async Task SavedDslViewsPreserveSortDescendingAndGroupAcrossReopenAndSync()
+    {
+        using TemporaryDirectory dir = new();
+        ManualClock clock = new();
+        RecordingHttpHandler handler = new();
+        using HttpClient http = new(handler);
+        using FacetApiClient api = new(http, ownsClient: false);
+
+        Project inbox = ProtocolTestFactory.MakeProject("proj-inbox", "Inbox", isInbox: true);
+        Project work = ProtocolTestFactory.MakeProject("proj-work", "Work");
+        ProtocolTask zebra = ProtocolTestFactory.MakeTask(
+            "t-zebra",
+            "proj-work",
+            "Zebra task",
+            priority: Priority.P2
+        );
+        ProtocolTask alpha = ProtocolTestFactory.MakeTask(
+            "t-alpha",
+            "proj-work",
+            "Alpha task",
+            priority: Priority.P1
+        );
+
+        string viewId;
+        string duplicateId;
+        using (FacetSqliteCache cache = FacetSqliteCache.OpenDirectory(dir.Path))
+        {
+            cache.ApplySyncResponse(
+                ProtocolTestFactory.EmptySyncResponse(
+                    syncToken: "seq:1",
+                    fullSync: true,
+                    projects: [inbox, work],
+                    tasks: [alpha, zebra]
+                ),
+                new HashSet<string>(StringComparer.Ordinal),
+                clock.GetUtcNow(),
+                "https://facet.example"
+            );
+            await using FacetSyncStore store = new(
+                cache,
+                api,
+                clock,
+                autoSyncOnMutate: false,
+                ownsCache: false,
+                ownsClient: false
+            );
+
+            SavedViewDefinition created = await store.CreateSavedViewAsync(
+                "Grouped Sorted",
+                "SortLines",
+                "blue",
+                true,
+                new TaskListQuery(TaskListKind.Browse)
+                {
+                    Projects = ["Work"],
+                    Sort = TaskSortChoice.Title,
+                    Descending = true,
+                    Group = TaskGroupChoice.Priority,
+                },
+                TestContext.CancellationToken
+            );
+            viewId = created.Id;
+            Assert.AreEqual("#Work", created.FilterJson);
+            Assert.IsNotNull(created.SortJson);
+            Assert.AreEqual(TaskGroupChoice.Priority, created.Group);
+            Assert.AreEqual("SortLines", created.Symbol);
+
+            // Reopen the saved view via default SavedView query and verify sort, descending, and group are restored.
+            await store.SetQueryAsync(
+                new TaskListQuery(TaskListKind.SavedView, viewId),
+                TestContext.CancellationToken
+            );
+            Assert.AreEqual(TaskSortChoice.Title, store.State.Query.Sort);
+            Assert.IsTrue(store.State.Query.Descending);
+            Assert.AreEqual(TaskGroupChoice.Priority, store.State.Query.Group);
+            Assert.AreSequenceEqual(
+                ["t-zebra", "t-alpha"],
+                store.State.VisibleTasks.Select(t => t.Id).ToArray()
+            );
+            Assert.AreSequenceEqual(
+                ["p2", "p1"],
+                store.State.VisibleTasks.Select(t => t.GroupLabel).ToArray()
+            );
+
+            // ShellViewModel navigation retains the saved view's resolved Sort and Group.
+            using ShellViewModel shell = new(
+                store,
+                new ImmediateTestDispatcher(),
+                NullLogger<ShellViewModel>.Instance
+            );
+            await shell.NavigateAsync($"saved:{viewId}", TestContext.CancellationToken);
+            Assert.AreEqual(TaskSortChoice.Title, shell.CurrentQuery.Sort);
+            Assert.IsTrue(shell.CurrentQuery.Descending);
+            Assert.AreEqual(TaskGroupChoice.Priority, shell.CurrentQuery.Group);
+
+            // Duplicate copies Sort, Descending, and Group; Update preserves DSL and updates presentation.
+            SavedViewDefinition copy = await store.DuplicateSavedViewAsync(
+                viewId,
+                TestContext.CancellationToken
+            );
+            duplicateId = copy.Id;
+            Assert.AreEqual(created.SortJson, copy.SortJson);
+            Assert.AreEqual(TaskGroupChoice.Priority, copy.Group);
+
+            await store.UpdateSavedViewAsync(
+                copy with
+                {
+                    Name = "Grouped By Project",
+                    Group = TaskGroupChoice.Project,
+                },
+                TestContext.CancellationToken
+            );
+            await store.SetQueryAsync(
+                new TaskListQuery(TaskListKind.SavedView, duplicateId),
+                TestContext.CancellationToken
+            );
+            Assert.AreEqual(TaskGroupChoice.Project, store.State.Query.Group);
+            Assert.AreSequenceEqual(
+                ["Work", "Work"],
+                store.State.VisibleTasks.Select(t => t.GroupLabel).ToArray()
+            );
+
+            // Remapping temp filter IDs during sync preserves preferences under the server ID,
+            // and server-side deletion / full sync prunes stale preferences.
+            HashSet<string> ackedUuids = cache
+                .ReadSnapshot()
+                .Outbox.Select(c => c.Uuid)
+                .ToHashSet(StringComparer.Ordinal);
+            Dictionary<string, string> syncStatus = ackedUuids.ToDictionary(
+                id => id,
+                _ => "ok",
+                StringComparer.Ordinal
+            );
+            FacetCacheSnapshot afterSync = cache.ApplySyncResponse(
+                ProtocolTestFactory.EmptySyncResponse(
+                    syncToken: "seq:2",
+                    fullSync: false,
+                    filters:
+                    [
+                        new Filter(
+                            "flt-server-1",
+                            DefaultUserId,
+                            "Grouped Sorted",
+                            "#Work",
+                            "blue",
+                            0,
+                            true,
+                            false
+                        ),
+                        new Filter(
+                            duplicateId,
+                            DefaultUserId,
+                            "Grouped By Project",
+                            "#Work",
+                            "blue",
+                            1,
+                            true,
+                            true
+                        ),
+                    ],
+                    syncStatus: syncStatus,
+                    tempIdMapping: new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        [viewId] = "flt-server-1",
+                    }
+                ),
+                ackedUuids,
+                clock.GetUtcNow(),
+                "https://facet.example"
+            );
+            Assert.IsTrue(afterSync.SavedViewPreferences.ContainsKey("flt-server-1"));
+            Assert.IsFalse(afterSync.SavedViewPreferences.ContainsKey(duplicateId));
+        }
+
+        // Reopening the SQLite cache from disk retains the saved view's sort & group.
+        using (FacetSqliteCache reopened = FacetSqliteCache.OpenDirectory(dir.Path))
+        {
+            await using FacetSyncStore reopenedStore = new(
+                reopened,
+                api,
+                clock,
+                autoSyncOnMutate: false,
+                ownsCache: false,
+                ownsClient: false
+            );
+            SavedViewDefinition loaded = reopenedStore.State.SavedViews.Single(v =>
+                v.Id == "flt-server-1"
+            );
+            Assert.IsNotNull(loaded.SortJson);
+            Assert.AreEqual(TaskGroupChoice.Priority, loaded.Group);
+
+            await reopenedStore.SetQueryAsync(
+                new TaskListQuery(TaskListKind.SavedView, "flt-server-1"),
+                TestContext.CancellationToken
+            );
+            Assert.AreSequenceEqual(
+                ["t-zebra", "t-alpha"],
+                reopenedStore.State.VisibleTasks.Select(t => t.Id).ToArray()
+            );
+            Assert.AreSequenceEqual(
+                ["p2", "p1"],
+                reopenedStore.State.VisibleTasks.Select(t => t.GroupLabel).ToArray()
+            );
+
+            // Full sync removing the filter prunes its stored presentation preferences.
+            FacetCacheSnapshot pruned = reopened.ApplySyncResponse(
+                ProtocolTestFactory.EmptySyncResponse(
+                    syncToken: "seq:3",
+                    fullSync: true,
+                    projects: [inbox, work],
+                    tasks: [alpha, zebra],
+                    filters: []
+                ),
+                new HashSet<string>(StringComparer.Ordinal),
+                clock.GetUtcNow(),
+                "https://facet.example"
+            );
+            Assert.IsEmpty(pruned.SavedViewPreferences);
+        }
+    }
+
+    /// <summary>Quotes literal search terms containing DSL operators or keywords so they round-trip as literal text search.</summary>
+    [TestMethod]
+    public async Task SavedViewSerializesAndEvaluatesLiteralSearchWithOperatorsAndKeywords()
+    {
+        ManualClock clock = new();
+        RecordingHttpHandler handler = new();
+        using HttpClient http = new(handler);
+        using FacetSqliteCache cache = FacetSqliteCache.OpenSharedMemory();
+        using FacetApiClient api = new(http, ownsClient: false);
+
+        Project work = ProtocolTestFactory.MakeProject("proj-work", "R&D");
+        cache.ApplySyncResponse(
+            ProtocolTestFactory.EmptySyncResponse(
+                syncToken: "seq:1",
+                fullSync: true,
+                projects: [work],
+                tasks:
+                [
+                    ProtocolTestFactory.MakeTask(
+                        "t-phrase",
+                        "proj-work",
+                        "Schedule shipping OR repair"
+                    ),
+                    ProtocolTestFactory.MakeTask("t-ship", "proj-work", "Check shipping queue"),
+                    ProtocolTestFactory.MakeTask("t-repair", "proj-work", "Start repair ticket"),
+                    ProtocolTestFactory.MakeTask("t-or-only", "proj-work", "Review OR gate"),
+                    ProtocolTestFactory.MakeTask(
+                        "t-quoted",
+                        "proj-work",
+                        "Check \"alpha\" AND beta:1"
+                    ),
+                ]
+            ),
+            new HashSet<string>(StringComparer.Ordinal),
+            clock.GetUtcNow(),
+            "https://facet.example"
+        );
+        await using FacetSyncStore store = new(
+            cache,
+            api,
+            clock,
+            autoSyncOnMutate: false,
+            ownsCache: false,
+            ownsClient: false
+        );
+
+        SavedViewDefinition phraseView = await store.CreateSavedViewAsync(
+            "Phrase Search",
+            "Filter",
+            "blue",
+            false,
+            new TaskListQuery(TaskListKind.Browse)
+            {
+                Projects = ["R&D"],
+                Search = "shipping OR repair",
+            },
+            TestContext.CancellationToken
+        );
+        Assert.AreEqual("#\"R&D\" & \"shipping OR repair\"", phraseView.FilterJson);
+        await store.SetQueryAsync(
+            new TaskListQuery(TaskListKind.SavedView, phraseView.Id),
+            TestContext.CancellationToken
+        );
+        Assert.AreSequenceEqual(["t-phrase"], store.State.VisibleTasks.Select(t => t.Id).ToArray());
+
+        SavedViewDefinition orView = await store.CreateSavedViewAsync(
+            "Literal OR",
+            "Filter",
+            "blue",
+            false,
+            new TaskListQuery(TaskListKind.Browse) { Search = "OR" },
+            TestContext.CancellationToken
+        );
+        Assert.AreEqual("\"OR\"", orView.FilterJson);
+        await store.SetQueryAsync(
+            new TaskListQuery(TaskListKind.SavedView, orView.Id),
+            TestContext.CancellationToken
+        );
+        Assert.AreSequenceEqual(
+            ["t-phrase", "t-or-only"],
+            store.State.VisibleTasks.Select(t => t.Id).ToArray()
+        );
+
+        SavedViewDefinition escapedView = await store.CreateSavedViewAsync(
+            "Escaped Quotes And Colon",
+            "Filter",
+            "blue",
+            false,
+            new TaskListQuery(TaskListKind.Browse) { Search = "\"alpha\" AND beta:1" },
+            TestContext.CancellationToken
+        );
+        await store.SetQueryAsync(
+            new TaskListQuery(TaskListKind.SavedView, escapedView.Id),
+            TestContext.CancellationToken
+        );
+        Assert.AreSequenceEqual(["t-quoted"], store.State.VisibleTasks.Select(t => t.Id).ToArray());
+
+        // Edge cases for quoted syntax in FacetFilterEvaluator.
+        FacetFilterParseException unclosed = Assert.ThrowsExactly<FacetFilterParseException>(() =>
+            FacetFilterEvaluator.Parse("\"unclosed")
+        );
+        Assert.AreEqual(FacetFilterErrorKind.InvalidSyntax, unclosed.Kind);
+        FacetFilterParseException emptyQuoted = Assert.ThrowsExactly<FacetFilterParseException>(
+            () =>
+                FacetFilterEvaluator.Parse("\"\"")
+        );
+        Assert.AreEqual(FacetFilterErrorKind.MissingOperand, emptyQuoted.Kind);
+        Assert.AreSequenceEqual(
+            ["t-phrase"],
+            FacetFilterEvaluator
+                .Parse("(\"shipping OR repair\") #\"R&D\"")
+                .Evaluate(
+                    new FacetFilterContext(
+                        cache.ReadSnapshot().Tasks,
+                        cache.ReadSnapshot().Projects,
+                        [],
+                        [],
+                        new DateOnly(2026, 12, 5),
+                        TimeZoneInfo.Utc
+                    )
+                )
+                .Select(t => t.Id)
+                .ToArray()
+        );
+    }
+
+    private sealed class ImmediateTestDispatcher : IUiDispatcher
+    {
+        public bool HasThreadAccess => true;
+
+        public void Enqueue(Action action) => action();
+    }
 
     private static string ToSnakeErrorKind(FacetFilterErrorKind kind) =>
         kind switch

@@ -27,12 +27,16 @@
                 )
                 .frame(maxWidth: listWidth)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .sheet(isPresented: $searchFieldPresented) {
-                    FacetWorkspaceSearch(store: store, session: searchState) { destination in
-                        searchFieldPresented = false
-                        store.destination = destination
+                .sheet(
+                    isPresented: $searchFieldPresented,
+                    onDismiss: { searchState.path = [] },
+                    content: {
+                        FacetWorkspaceSearch(store: store, session: searchState) { destination in
+                            searchFieldPresented = false
+                            store.destination = destination
+                        }
                     }
-                }
+                )
                 .sheet(
                     isPresented: $store.showsInspector,
                     onDismiss: { inspectorDismissals += 1 },
@@ -92,10 +96,7 @@
                 store.destination = origin
                 searchState.openedCollection = nil
             }
-            if let prefill = store.pendingSearchQuery {
-                searchState.input = prefill
-                store.pendingSearchQuery = nil
-            }
+            searchState.applySearchRequest(from: store)
             searchFieldPresented = true
         }
 

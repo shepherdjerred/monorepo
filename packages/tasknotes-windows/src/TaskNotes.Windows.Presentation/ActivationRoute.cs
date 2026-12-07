@@ -1,7 +1,21 @@
 namespace TaskNotes.Windows.Presentation
 {
     /// <summary>A parsed tasknotes activation that does not depend on WinUI.</summary>
-    public sealed record ActivationRoute(string Action, string? Value, string? Query);
+    public sealed record ActivationRoute(string Action, string? Value, string? Query)
+    {
+        /// <summary>Maps a navigation activation to its shell route without re-decoding <see cref="Value"/>.</summary>
+        public string? ToNavigationRoute() =>
+            Action switch
+            {
+                "inbox" or "today" or "upcoming" or "browse" or "completed" or "settings" => Action,
+                "board" or "kanban" => "board",
+                "projects" when Value is not null => $"project:{Value}",
+                "contexts" when Value is not null => $"context:{Value}",
+                "tags" when Value is not null => $"tag:{Value}",
+                "saved-views" when Value is not null => $"saved:{Value}",
+                _ => null,
+            };
+    }
 
     /// <summary>Parses every supported tasknotes URI into a portable activation.</summary>
     public static class ActivationRouteParser

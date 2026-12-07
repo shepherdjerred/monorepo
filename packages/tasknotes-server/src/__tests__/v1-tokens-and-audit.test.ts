@@ -42,8 +42,8 @@ const WhoamiSchema = z.object({
     user_id: z.string(),
     actor_kind: z.enum(["human", "agent"]),
     actor_name: z.string(),
-    token_id: z.string().nullable(),
-    token_prefix: z.string().nullable(),
+    token_id: z.string().optional(),
+    token_prefix: z.string().optional(),
     scopes: z.array(z.enum(["read", "write"])),
   }),
 });

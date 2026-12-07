@@ -181,6 +181,7 @@ export type FacetStore = {
   readonly getOrCreateUser: (
     userId: string,
   ) => Promise<{ id: string; email: string; name: string }>;
+  readonly lockUser: (userId: string) => Promise<void>;
   readonly getSyncSequence: (userId: string) => Promise<bigint>;
 
   readonly getProcessedCommand: (

@@ -7,6 +7,7 @@ import viewVectors from "./conformance/views.vectors.json" with { type: "json" }
 import {
   computeNextOccurrence,
   effectiveCivilDay,
+  isValidCivilDay,
   taskCompletion,
 } from "./recurrence/index.ts";
 
@@ -339,4 +340,26 @@ describe("recurrence conformance vectors", () => {
       }
     },
   );
+
+  test("isValidCivilDay and effectiveCivilDay handle years 0000 through 9999 accurately", () => {
+    expect(isValidCivilDay("0000-01-01")).toBe(true);
+    expect(isValidCivilDay("0000-02-29")).toBe(true);
+    expect(isValidCivilDay("0001-02-29")).toBe(false);
+    expect(isValidCivilDay("0050-06-15")).toBe(true);
+    expect(isValidCivilDay("0099-12-31")).toBe(true);
+    expect(isValidCivilDay("0100-02-29")).toBe(false);
+    expect(isValidCivilDay("2026-02-29")).toBe(false);
+    expect(isValidCivilDay("9999-12-31")).toBe(true);
+
+    expect(effectiveCivilDay({ due_date: "0000-02-29" }, "UTC")).toBe(
+      "0000-02-29",
+    );
+    expect(effectiveCivilDay({ due_date: "0042-07-04" }, "UTC")).toBe(
+      "0042-07-04",
+    );
+    expect(effectiveCivilDay({ due_date: "0099-12-31" }, "UTC")).toBe(
+      "0099-12-31",
+    );
+    expect(effectiveCivilDay({ due_date: "0001-02-29" }, "UTC")).toBeNull();
+  });
 });

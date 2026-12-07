@@ -230,6 +230,18 @@ namespace TaskNotes.Windows.Presentation
             if (next.Query is not null)
             {
                 await _store.SetQueryAsync(next.Query, cancellationToken);
+                if (
+                    next.Query.Kind == TaskListKind.SavedView
+                    && _store.State.Query.Kind == TaskListKind.SavedView
+                    && string.Equals(
+                        _store.State.Query.Scope,
+                        next.Query.Scope,
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    next = next with { Query = _store.State.Query };
+                }
             }
             Route = next;
         }

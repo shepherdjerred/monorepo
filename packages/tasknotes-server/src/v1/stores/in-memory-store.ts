@@ -214,6 +214,10 @@ export class InMemoryFacetStore implements FacetStore {
     return { id: user.id, email: user.email, name: user.name };
   }
 
+  lockUser(_userId: string): Promise<void> {
+    return Promise.resolve();
+  }
+
   getSyncSequence(userId: string): Promise<bigint> {
     return Promise.resolve(this.state.users.get(userId)?.syncSequence ?? 0n);
   }

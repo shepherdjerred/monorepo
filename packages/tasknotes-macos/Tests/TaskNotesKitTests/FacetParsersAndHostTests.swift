@@ -71,6 +71,38 @@ struct FacetParsersAndHostTests {
         #expect(capture.recurrenceRule == "FREQ=DAILY;INTERVAL=3")
     }
 
+    @Test("Completion-based every! recurrence after a newline parses as completion basis")
+    func completionRecurrenceAfterNewline() throws {
+        let calendar = ViewerCalendar(
+            today: "2026-11-21", timeZone: .gmt,
+            instant: try #require(ViewerCalendar.parseISO8601("2026-11-21T12:00:00Z")))
+
+        let interval = FacetQuickCaptureParser.parse(
+            "Water plants\nevery! 3 days", calendar: calendar)
+        #expect(interval.title == "Water plants")
+        #expect(interval.recurrenceBasis == .completion)
+        #expect(interval.recurrenceRule == "FREQ=DAILY;INTERVAL=3")
+        #expect(interval.tokens.map(\.text) == ["every! 3 days"])
+
+        let fixed = FacetQuickCaptureParser.parse("Review\n every! week", calendar: calendar)
+        #expect(fixed.title == "Review")
+        #expect(fixed.recurrenceBasis == .completion)
+        #expect(fixed.recurrenceRule == "FREQ=WEEKLY")
+        #expect(fixed.tokens.map(\.text) == ["every! week"])
+
+        let weekdays = FacetQuickCaptureParser.parse(
+            "Check garden\r\nevery! mon, wed", calendar: calendar)
+        #expect(weekdays.title == "Check garden")
+        #expect(weekdays.recurrenceBasis == .completion)
+        #expect(weekdays.recurrenceRule == "FREQ=WEEKLY;BYDAY=MO,WE")
+
+        let scheduled = FacetQuickCaptureParser.parse(
+            "Water plants\nevery 3 days", calendar: calendar)
+        #expect(scheduled.title == "Water plants")
+        #expect(scheduled.recurrenceBasis == .scheduled)
+        #expect(scheduled.recurrenceRule == "FREQ=DAILY;INTERVAL=3")
+    }
+
     @Test("Scheduled and completion based repeat respect DST and late completion")
     func recurringAcrossDST() throws {
         let completion = try #require(ViewerCalendar.parseISO8601("2026-03-10T20:00:00Z"))

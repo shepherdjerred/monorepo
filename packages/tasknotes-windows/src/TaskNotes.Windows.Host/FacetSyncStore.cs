@@ -358,6 +358,7 @@ public sealed partial class FacetSyncStore
 
         List<ProtocolTask> sortedProtocolTasks = snapshot.Tasks.Where(t => !t.IsDeleted).ToList();
         sortedProtocolTasks.Sort(FacetWorkspaceViews.CompareTasks);
+        TaskListQuery activeQuery = ResolveSavedViewPresentation(snapshot, _query);
 
         List<TaskItem> allTasks = sortedProtocolTasks
             .Select(task =>
@@ -367,7 +368,7 @@ public sealed partial class FacetSyncStore
                     inboxProjectId,
                     labelsById,
                     pendingIds.Contains(task.Id),
-                    _query,
+                    activeQuery,
                     today,
                     viewerZone
                 )
@@ -405,14 +406,14 @@ public sealed partial class FacetSyncStore
             .Filters.Where(f => !f.IsDeleted)
             .OrderBy(f => f.ItemOrder)
             .ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
-            .Select((filter, index) => MapSavedView(filter, index))
+            .Select((filter, index) => MapSavedView(filter, index, snapshot.SavedViewPreferences))
             .ToArray();
 
         IReadOnlyList<TaskItem> visibleTasks = BuildVisibleTasks(
             snapshot,
             itemsById,
             inactiveProjects,
-            _query,
+            activeQuery,
             today,
             viewerZone
         );
@@ -437,7 +438,7 @@ public sealed partial class FacetSyncStore
             snapshot,
             itemsById,
             inactiveProjects,
-            _query
+            activeQuery
         );
 
         return new TaskNotesState(
@@ -453,7 +454,7 @@ public sealed partial class FacetSyncStore
             PublicationSequence = Interlocked.Increment(ref _publicationSequence),
             AllTasks = allTasks,
             VisibleTasks = visibleTasks,
-            Query = _query,
+            Query = activeQuery,
             Projects = projectNames,
             Contexts = [],
             Tags = tagNames,
@@ -630,6 +631,42 @@ public sealed partial class FacetSyncStore
             .ToArray();
     }
 
+    private static TaskListQuery ResolveSavedViewPresentation(
+        FacetCacheSnapshot snapshot,
+        TaskListQuery query
+    )
+    {
+        if (query.Kind != TaskListKind.SavedView || string.IsNullOrWhiteSpace(query.Scope))
+            return query;
+        Filter? filter = snapshot.Filters.FirstOrDefault(f => !f.IsDeleted && f.Id == query.Scope);
+        if (filter is null)
+            return query;
+
+        TaskSortChoice savedSort = TaskSortChoice.AsSynchronized;
+        bool savedDescending = false;
+        TaskGroupChoice savedGroup = TaskGroupChoice.None;
+        if (snapshot.SavedViewPreferences.TryGetValue(filter.Id, out SavedViewPreferences? prefs))
+        {
+            savedSort = prefs.Sort;
+            savedDescending = prefs.Descending;
+            savedGroup = prefs.Group;
+        }
+        else if (TryParseLegacyFilterQuery(filter.Query, out SavedFilterPayload? legacy))
+        {
+            savedSort = legacy.Query.Sort;
+            savedDescending = legacy.Query.Descending;
+            savedGroup = legacy.Query.Group;
+        }
+
+        bool callerOverrodeSort = query.Sort != TaskSortChoice.AsSynchronized || query.Descending;
+        return query with
+        {
+            Sort = callerOverrodeSort ? query.Sort : savedSort,
+            Descending = callerOverrodeSort ? query.Descending : savedDescending,
+            Group = query.Group != TaskGroupChoice.None ? query.Group : savedGroup,
+        };
+    }
+
     private static TaskItem[] BuildVisibleTasks(
         FacetCacheSnapshot snapshot,
         Dictionary<string, TaskItem> itemsById,
@@ -661,7 +698,9 @@ public sealed partial class FacetSyncStore
                     Search = string.IsNullOrWhiteSpace(query.Search)
                         ? legacy.Query.Search
                         : query.Search,
-                    Group = query.Group != TaskGroupChoice.None ? query.Group : legacy.Query.Group,
+                    Sort = query.Sort,
+                    Descending = query.Descending,
+                    Group = query.Group,
                 };
                 baseTasks = SelectDestinationTasks(
                     snapshot,

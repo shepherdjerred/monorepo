@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Text.RegularExpressions;
 using TaskNotes.Protocol;
 using ProtocolTask = TaskNotes.Protocol.Task;
@@ -100,7 +102,7 @@ public sealed class ParsedFacetFilter
                 .Projects.Where(p => !InactiveProjects.Contains(p.Id))
                 .ToDictionary(p => p.Id, StringComparer.Ordinal);
             ActiveSectionsById = context
-                .Sections.Where(s => !s.IsDeleted)
+                .Sections.Where(s => !s.IsDeleted && !s.IsArchived)
                 .ToDictionary(s => s.Id, StringComparer.Ordinal);
             ActiveLabelsById = context
                 .Labels.Where(l => !l.IsDeleted)
@@ -146,16 +148,7 @@ public static partial class FacetFilterEvaluator
             );
         }
 
-        string normalized = AndKeywordRegex().Replace(trimmed, "&");
-        normalized = OrKeywordRegex().Replace(normalized, "|");
-        normalized = NotKeywordRegex().Replace(normalized, "!");
-        normalized = ImplicitAndSigilRegex().Replace(normalized, " & ");
-
-        string[] tokens = TokenSplitRegex()
-            .Split(normalized)
-            .Select(t => t.Trim())
-            .Where(t => t.Length > 0)
-            .ToArray();
+        string[] tokens = Tokenize(trimmed);
 
         int position = 0;
         ParsedFacetFilter result = ParseExpression(tokens, ref position, depth: 0);
@@ -265,6 +258,23 @@ public static partial class FacetFilterEvaluator
     private static ParsedFacetFilter BuildTermFilter(string raw)
     {
         string trimmed = raw.Trim();
+        if (TryUnescapeQuotedLiteral(trimmed, out string? literalNeedle))
+        {
+            if (literalNeedle.Length == 0)
+            {
+                throw new FacetFilterParseException(
+                    FacetFilterErrorKind.MissingOperand,
+                    "Enter a condition, such as today or #Work."
+                );
+            }
+            return new ParsedFacetFilter(
+                (task, _) =>
+                    task.Title.Contains(literalNeedle, StringComparison.OrdinalIgnoreCase)
+                    || task.Description.Contains(literalNeedle, StringComparison.OrdinalIgnoreCase),
+                includesCompleted: false
+            );
+        }
+
         Match dateMatch = DateConditionRegex().Match(trimmed);
         if (dateMatch.Success)
         {
@@ -397,28 +407,167 @@ public static partial class FacetFilterEvaluator
     }
 
     private static string Unquote(string value) =>
-        value.Length >= 2 && value[0] == '"' && value[^1] == '"'
-            ? value[1..^1].Trim()
-            : value.Trim();
+        TryUnescapeQuotedLiteral(value, out string? unescaped) ? unescaped.Trim() : value.Trim();
 
-    [GeneratedRegex(@"\bAND\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex AndKeywordRegex();
+    private static string[] Tokenize(string input)
+    {
+        List<string> tokens = [];
+        StringBuilder current = new();
+        bool inQuotes = false;
 
-    [GeneratedRegex(@"\bOR\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex OrKeywordRegex();
+        void Flush()
+        {
+            string value = current.ToString().Trim();
+            if (value.Length > 0)
+                tokens.Add(value);
+            current.Clear();
+        }
 
-    [GeneratedRegex(@"\bNOT\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex NotKeywordRegex();
+        for (int i = 0; i < input.Length; i++)
+        {
+            char c = input[i];
+            if (inQuotes)
+            {
+                current.Append(c);
+                if (c == '\\' && i + 1 < input.Length)
+                {
+                    current.Append(input[++i]);
+                }
+                else if (c == '"')
+                {
+                    inQuotes = false;
+                }
+                continue;
+            }
 
-    [GeneratedRegex(
-        @"(?<=[^\s(&|!])\s+(?=[#@/])",
-        RegexOptions.CultureInvariant,
-        matchTimeoutMilliseconds: 1000
-    )]
-    private static partial Regex ImplicitAndSigilRegex();
+            if (c == '"')
+            {
+                inQuotes = true;
+                current.Append(c);
+                continue;
+            }
 
-    [GeneratedRegex(@"([()!|&])", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex TokenSplitRegex();
+            if (c is '(' or ')' or '!' or '|' or '&')
+            {
+                Flush();
+                tokens.Add(c.ToString());
+                continue;
+            }
+
+            if (TryMatchBooleanKeyword(input, i, out string? op, out int length))
+            {
+                Flush();
+                tokens.Add(op);
+                i += length - 1;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(c))
+            {
+                int next = i + 1;
+                while (next < input.Length && char.IsWhiteSpace(input[next]))
+                    next++;
+                if (
+                    next < input.Length
+                    && input[next] is '#' or '@' or '/'
+                    && (current.Length > 0 || (tokens.Count > 0 && tokens[^1] == ")"))
+                )
+                {
+                    Flush();
+                    tokens.Add("&");
+                    i = next - 1;
+                    continue;
+                }
+                if (current.Length == 0)
+                    continue;
+            }
+
+            current.Append(c);
+        }
+
+        if (inQuotes)
+        {
+            throw new FacetFilterParseException(
+                FacetFilterErrorKind.InvalidSyntax,
+                "Close the quoted text with \"."
+            );
+        }
+
+        Flush();
+        return tokens.ToArray();
+    }
+
+    private static bool TryMatchBooleanKeyword(
+        string input,
+        int index,
+        [NotNullWhen(true)] out string? op,
+        out int length
+    )
+    {
+        if (index > 0 && IsWordChar(input[index - 1]))
+        {
+            op = null;
+            length = 0;
+            return false;
+        }
+        if (MatchesKeywordAt(input, index, "AND"))
+        {
+            op = "&";
+            length = 3;
+            return true;
+        }
+        if (MatchesKeywordAt(input, index, "OR"))
+        {
+            op = "|";
+            length = 2;
+            return true;
+        }
+        if (MatchesKeywordAt(input, index, "NOT"))
+        {
+            op = "!";
+            length = 3;
+            return true;
+        }
+        op = null;
+        length = 0;
+        return false;
+    }
+
+    private static bool MatchesKeywordAt(string input, int index, string keyword) =>
+        index + keyword.Length <= input.Length
+        && input.AsSpan(index, keyword.Length).SequenceEqual(keyword)
+        && (index + keyword.Length == input.Length || !IsWordChar(input[index + keyword.Length]));
+
+    private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+    private static bool TryUnescapeQuotedLiteral(
+        string value,
+        [NotNullWhen(true)] out string? unescaped
+    )
+    {
+        unescaped = null;
+        if (value.Length < 2 || value[0] != '"' || value[^1] != '"')
+            return false;
+        StringBuilder sb = new(value.Length - 2);
+        for (int i = 1; i < value.Length - 1; i++)
+        {
+            char c = value[i];
+            if (c == '\\' && i + 1 < value.Length - 1)
+            {
+                sb.Append(value[++i]);
+            }
+            else if (c == '"')
+            {
+                return false;
+            }
+            else
+            {
+                sb.Append(c);
+            }
+        }
+        unescaped = sb.ToString();
+        return true;
+    }
 
     [GeneratedRegex(
         @"^(due|deadline)\s+(before|after):(.*)$",

@@ -82,21 +82,52 @@ test("accepts fct_-prefixed AUTH_TOKEN as admin on protected routes and /api/hea
   );
   expect(healthAdmin.data.authenticated).toBe(true);
 
-  const whoamiAdmin = await reqJson(
-    app,
-    "/api/v1/whoami",
-    z.object({ principal: z.object({ kind: z.string() }) }),
-    { headers: headers(ADMIN_TOKEN) },
-  );
+  const whoamiAdminRes = await app.request("/api/v1/whoami", {
+    headers: headers(ADMIN_TOKEN),
+  });
+  expect(whoamiAdminRes.status).toBe(200);
+  const whoamiAdminRaw: unknown = await whoamiAdminRes.json();
+  const whoamiAdmin = z
+    .object({
+      authenticated: z.literal(true),
+      principal: z.object({
+        kind: z.string(),
+        user_id: z.string(),
+        actor_kind: z.string(),
+        actor_name: z.string(),
+        scopes: z.array(z.string()),
+        token_id: z.string().optional(),
+        token_prefix: z.string().optional(),
+      }),
+    })
+    .parse(whoamiAdminRaw);
   expect(whoamiAdmin.principal.kind).toBe("admin");
+  expect(whoamiAdmin.principal.token_id).toBeUndefined();
+  expect(whoamiAdmin.principal.token_prefix).toBeUndefined();
+  expect(
+    typeof whoamiAdminRaw === "object" &&
+      whoamiAdminRaw !== null &&
+      "principal" in whoamiAdminRaw &&
+      typeof whoamiAdminRaw.principal === "object" &&
+      whoamiAdminRaw.principal !== null &&
+      !("token_id" in whoamiAdminRaw.principal) &&
+      !("token_prefix" in whoamiAdminRaw.principal),
+  ).toBe(true);
 
   const whoamiAgent = await reqJson(
     app,
     "/api/v1/whoami",
-    z.object({ principal: z.object({ kind: z.string() }) }),
+    z.object({
+      principal: z.object({
+        kind: z.string(),
+        token_id: z.string(),
+        token_prefix: z.string(),
+      }),
+    }),
     { headers: headers(rwToken) },
   );
   expect(whoamiAgent.principal.kind).toBe("api_token");
+  expect(whoamiAgent.principal.token_prefix.startsWith("fct_")).toBe(true);
 });
 
 test("read-only workspace snapshot and read-only sync do not recreate soft-deleted Inbox or advance syncSeq", async () => {

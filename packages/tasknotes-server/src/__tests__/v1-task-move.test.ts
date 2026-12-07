@@ -6,7 +6,13 @@ import {
   type PrismaTaskRefsDb,
   validatePrismaTaskRefs,
 } from "../v1/stores/prisma-task-refs.ts";
+import {
+  createPrismaTask,
+  type PrismaTaskCreateDb,
+} from "../v1/stores/prisma-tasks.ts";
 import { executeSync } from "../v1/sync.ts";
+import { moveTasks } from "../v1/task-move.ts";
+import type { FacetStore } from "../v1/types.ts";
 
 test("moves a hierarchy and its orders atomically, rejects stale children, and detaches a child alone", async () => {
   const store = new InMemoryFacetStore();
@@ -233,4 +239,158 @@ test("validatePrismaTaskRefs rejects moving a parent with children in another pr
       currentParentId: "parent-1",
     }),
   ).resolves.toBeUndefined();
+});
+
+test("createPrismaTask locks the user row before validating parent/project refs and inserting", async () => {
+  const events: string[] = [];
+  const now = new Date("2026-12-07T00:00:00.000Z");
+  const mockPrisma: PrismaTaskCreateDb = {
+    $queryRaw: () => {
+      events.push("lockUser");
+      return Promise.resolve([{ id: "u1" }]);
+    },
+    project: {
+      findFirst: () => {
+        events.push("project.findFirst");
+        return Promise.resolve({ id: "proj-a" });
+      },
+    },
+    section: {
+      findFirst: () => Promise.resolve(null),
+    },
+    label: {
+      findMany: () => Promise.resolve([]),
+    },
+    mutationEvent: {
+      create: () => Promise.resolve(null),
+    },
+    task: {
+      findFirst: () => {
+        events.push("task.findFirst");
+        return Promise.resolve({
+          id: "parent-1",
+          projectId: "proj-a",
+          parentId: null,
+        });
+      },
+      create: () => {
+        events.push("task.create");
+        return Promise.resolve({
+          id: "child-new",
+          userId: "u1",
+          projectId: "proj-a",
+          sectionId: null,
+          parentId: "parent-1",
+          title: "Child",
+          description: "",
+          priority: "P4",
+          childOrder: 0,
+          dueDate: null,
+          dueDatetime: null,
+          dueTimezone: null,
+          dueString: null,
+          isRecurring: false,
+          recurrenceRule: null,
+          deadline: null,
+          recurrenceBasis: null,
+          completed: false,
+          completedAt: null,
+          isDeleted: false,
+          syncSeq: 2n,
+          createdAt: now,
+          updatedAt: now,
+          labels: [],
+          comments: [],
+        });
+      },
+    },
+  };
+
+  const created = await createPrismaTask(
+    {
+      prisma: mockPrisma,
+      audit: undefined,
+      nextSyncSeq: () => {
+        events.push("nextSyncSeq");
+        return Promise.resolve(2n);
+      },
+      onCommit: () => {
+        // noop
+      },
+    },
+    {
+      userId: "u1",
+      projectId: "proj-a",
+      parentId: "parent-1",
+      title: "Child",
+    },
+  );
+
+  expect(created.id).toBe("child-new");
+  expect(events).toEqual([
+    "lockUser",
+    "project.findFirst",
+    "task.findFirst",
+    "nextSyncSeq",
+    "task.create",
+  ]);
+});
+
+test("moveTasks locks the user inside the transaction before reading tasks so concurrently added children are rejected", async () => {
+  const base = new InMemoryFacetStore();
+  const user = "race-user";
+  await base.getOrCreateUser(user);
+  const studio = await base.createProject({ userId: user, name: "Studio" });
+  const home = await base.createProject({ userId: user, name: "Home" });
+  const parent = await base.createTask({
+    userId: user,
+    projectId: studio.id,
+    title: "Parent",
+  });
+
+  const events: string[] = [];
+  let injectedConcurrentChild = false;
+  const wrap = (inner: FacetStore): FacetStore => ({
+    ...inner,
+    transaction: async (fn) => {
+      events.push("transaction");
+      return await inner.transaction(async (tx) => await fn(wrap(tx)));
+    },
+    lockUser: async (uid) => {
+      events.push("lockUser");
+      await inner.lockUser(uid);
+      if (!injectedConcurrentChild) {
+        injectedConcurrentChild = true;
+        // Simulate a concurrent writer committing a new child right before moveTasks acquires the user lock.
+        await inner.createTask({
+          userId: user,
+          projectId: studio.id,
+          parentId: parent.id,
+          title: "Concurrent child",
+        });
+      }
+    },
+    listTasks: async (filter) => {
+      events.push("listTasks");
+      return await inner.listTasks(filter);
+    },
+    updateTask: async (id, uid, data) => {
+      events.push("updateTask");
+      return await inner.updateTask(id, uid, data);
+    },
+  });
+
+  await expect(
+    moveTasks(
+      wrap(base),
+      user,
+      [{ id: parent.id, project_id: home.id, child_order: 1 }],
+      {},
+    ),
+  ).rejects.toThrow(/share a project/i);
+
+  expect(events.slice(0, 3)).toEqual(["transaction", "lockUser", "listTasks"]);
+  expect(events).not.toContain("updateTask");
+  const unchangedParent = await base.getTask(parent.id, user);
+  expect(unchangedParent?.project_id).toBe(studio.id);
 });

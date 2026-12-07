@@ -154,6 +154,7 @@ extension FacetStore {
             if let query = parsed.query {
                 pendingSearchQuery = query
             }
+            showsInspector = false
             searchFocusedRequest &+= 1
         case .settings:
             showsSettings = true

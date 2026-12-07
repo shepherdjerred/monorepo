@@ -10,10 +10,14 @@ import {
   buildTaskUpdateData,
   lockExistingPrismaUser,
   mapPrismaTask,
+  type PrismaTaskWithLabels,
   TASK_WITH_LABELS_INCLUDE,
   validatePrismaLabelIds,
 } from "./prisma-helpers.ts";
-import { validatePrismaTaskRefs } from "./prisma-task-refs.ts";
+import {
+  type PrismaTaskRefsDb,
+  validatePrismaTaskRefs,
+} from "./prisma-task-refs.ts";
 import { recordPrismaMutation } from "./prisma-tokens-audit.ts";
 import type * as V1 from "../types.ts";
 
@@ -24,10 +28,35 @@ export type PrismaTaskCtx = {
   onCommit: (fn: () => void) => void;
 };
 
+export type PrismaTaskCreateDb = PrismaTaskRefsDb & {
+  $queryRaw: (
+    query: TemplateStringsArray,
+    ...values: unknown[]
+  ) => PromiseLike<unknown>;
+  label: {
+    findMany: (args: {
+      where: { id: { in: string[] }; userId: string; isDeleted: boolean };
+      select: { id: true };
+    }) => PromiseLike<{ id: string }[]>;
+  };
+  task: PrismaTaskRefsDb["task"] & {
+    create: (args: {
+      data: Prisma.TaskUncheckedCreateInput;
+      include: typeof TASK_WITH_LABELS_INCLUDE;
+    }) => PromiseLike<PrismaTaskWithLabels>;
+  };
+  mutationEvent: {
+    create: (args: {
+      data: Prisma.MutationEventUncheckedCreateInput;
+    }) => PromiseLike<unknown>;
+  };
+};
+
 export async function createPrismaTask(
-  ctx: PrismaTaskCtx,
+  ctx: Omit<PrismaTaskCtx, "prisma"> & { prisma: PrismaTaskCreateDb },
   data: V1.CreateTaskInput,
 ): Promise<Task> {
+  await lockExistingPrismaUser(ctx.prisma, data.userId);
   await validatePrismaTaskRefs(ctx.prisma, data.userId, {
     projectId: data.projectId,
     sectionId: data.sectionId,

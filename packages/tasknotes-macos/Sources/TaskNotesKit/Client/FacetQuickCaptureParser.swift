@@ -345,7 +345,8 @@ extension FacetQuickCaptureParser {
     }
 
     private static func recurrenceBasis(for matchedPhrase: String) -> RecurrenceBasis {
-        matchedPhrase.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("every!")
+        matchedPhrase.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix(
+            "every!")
             ? .completion : .scheduled
     }
 

@@ -15,7 +15,10 @@ import type {
   ListMutationsFilter,
   MutationPage,
 } from "../auth-types.ts";
-import { sanitizeSavepointName } from "./prisma-helpers.ts";
+import {
+  lockExistingPrismaUser,
+  sanitizeSavepointName,
+} from "./prisma-helpers.ts";
 import {
   createPrismaFilter,
   deletePrismaFilter,
@@ -191,6 +194,10 @@ export class PrismaFacetStore implements V1.FacetStore {
       }
       return { id: user.id, email: user.email, name: user.name };
     });
+  }
+
+  async lockUser(userId: string): Promise<void> {
+    await lockExistingPrismaUser(this.prisma, userId);
   }
 
   async getSyncSequence(userId: string): Promise<bigint> {

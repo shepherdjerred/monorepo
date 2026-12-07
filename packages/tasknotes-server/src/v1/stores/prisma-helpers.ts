@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "#generated/prisma/client.ts";
+import type { Prisma } from "#generated/prisma/client.ts";
 import type { Task } from "../../protocol/generated.ts";
 import { storageComment } from "../comments.ts";
 import { toProtocolTask } from "../mappers.ts";
@@ -14,14 +14,26 @@ import {
 } from "../types.ts";
 
 export async function lockExistingPrismaUser(
-  prisma: PrismaClient | Prisma.TransactionClient,
+  prisma: {
+    $queryRaw: (
+      query: TemplateStringsArray,
+      ...values: unknown[]
+    ) => PromiseLike<unknown>;
+  },
   userId: string,
 ): Promise<void> {
   await prisma.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
 }
 
 export async function validatePrismaLabelIds(
-  prisma: PrismaClient | Prisma.TransactionClient,
+  prisma: {
+    label: {
+      findMany: (args: {
+        where: { id: { in: string[] }; userId: string; isDeleted: boolean };
+        select: { id: true };
+      }) => PromiseLike<{ id: string }[]>;
+    };
+  },
   userId: string,
   labelIds: string[],
 ): Promise<string[]> {
