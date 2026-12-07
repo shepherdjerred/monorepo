@@ -105,9 +105,9 @@ test("the API context lists only delegated leaf targets now that the root releas
         expectedGeneration: 0,
       })),
   });
-  expect(descriptor.targets).toHaveLength(30);
+  expect(descriptor.targets).toHaveLength(31);
   const observed = handoverContext(raw, descriptor);
-  expect(observed.targets).toHaveLength(30);
+  expect(observed.targets).toHaveLength(31);
   expect(observed.targets).toContainEqual(
     expect.objectContaining({
       application: "analytics",

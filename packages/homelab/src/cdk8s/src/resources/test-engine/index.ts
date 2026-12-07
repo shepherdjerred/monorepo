@@ -1,13 +1,21 @@
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { Cpu, EnvValue } from "cdk8s-plus-31";
+import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
+import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
   nsPeer,
+  prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { CI_TEST_ENGINE_INGEST_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -16,46 +24,84 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  * service is a reviewed change of its own: see the wiki how-to "Add a hosted
  * service".
  */
-export const TEST_ENGINE_ACTIVE = false;
+export const TEST_ENGINE_ACTIVE = true;
 
-export function createTestEngineDeployment(chart: Chart) {
+const TEST_ENGINE_PORT = 7420;
+const TEST_ENGINE_UID = 1000;
+
+export function createTestEngineDeployment(
+  chart: Chart,
+  database: SingleAppDatabase,
+) {
+  const securityContext = restrictedContainer(TEST_ENGINE_UID);
+  const dbEnv = database.env;
   return new FirstPartyWebService(chart, "test-engine-web-service", {
     name: "test-engine",
-    port: 7420,
-    probes: { live: "/healthz", ready: "/healthz" },
-    containers: () => ({
-      server: {
-        image: firstPartyImageRecipe("test-engine"),
-        securityContext: restrictedContainer(1000),
-        resources: {
-          cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
-          memory: { request: Size.mebibytes(128), limit: Size.mebibytes(512) },
+    port: TEST_ENGINE_PORT,
+    probes: {
+      live: "/healthz",
+      ready: "/healthz",
+      startup: { failureThreshold: 18 },
+    },
+    deployment: {
+      metadata: { labels: { app: "test-engine" } },
+      strategy: DeploymentStrategy.recreate(),
+      automountServiceAccountToken: false,
+    },
+    containers: () => {
+      const ingestItem = onePasswordSecret(
+        chart,
+        "test-engine-ingest-1p",
+        CI_TEST_ENGINE_INGEST_ITEM,
+        { name: "test-engine-ingest-secrets" },
+      );
+      const ingestSecret = Secret.fromSecretName(
+        chart,
+        "test-engine-ingest-secret",
+        ingestItem.name,
+      );
+      return {
+        init: [
+          prismaMigrateInitContainer({
+            image: firstPartyImageRecipe("test-engine"),
+            securityContext,
+            dbEnv,
+          }),
+        ],
+        server: {
+          image: firstPartyImageRecipe("test-engine"),
+          securityContext,
+          resources: {
+            cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
+            memory: {
+              request: Size.mebibytes(128),
+              limit: Size.mebibytes(512),
+            },
+          },
+          envVariables: {
+            ...dbEnv,
+            // Bun writes runtime state under $HOME; the root filesystem is
+            // read-only, so HOME points at the writable emptyDir.
+            HOME: EnvValue.fromValue("/tmp"),
+            HOST: EnvValue.fromValue("0.0.0.0"),
+            PORT: EnvValue.fromValue(String(TEST_ENGINE_PORT)),
+            ENVIRONMENT: EnvValue.fromValue("production"),
+            CHECKPOINT_DISABLE: EnvValue.fromValue("1"),
+            TEST_ENGINE_INGEST_TOKEN: EnvValue.fromSecretValue({
+              secret: ingestSecret,
+              key: "TEST_ENGINE_INGEST_TOKEN",
+            }),
+          },
         },
-        envVariables: {
-          // Bun writes runtime state under $HOME; the root filesystem is
-          // read-only, so HOME points at the writable emptyDir.
-          HOME: EnvValue.fromValue("/tmp"),
-          HOST: EnvValue.fromValue("0.0.0.0"),
-          PORT: EnvValue.fromValue("7420"),
-          ENVIRONMENT: EnvValue.fromValue("production"),
-          CHECKPOINT_DISABLE: EnvValue.fromValue("1"),
-        },
-      },
-    }),
+      };
+    },
     serviceName: "test-engine",
     tailscale: {
       probePath: "/healthz",
       hosts: [
         {
           id: "test-engine-ingress",
-          // A prepared service renders nothing, so the platform model cannot
-          // declare its tailnet name yet. Activation declares "tests" in
-          // platform-model.json and replaces this with tailnetService("tests").
-          host: {
-            host: "tests",
-            namespace: "test-engine",
-            exposure: "ingress",
-          },
+          host: tailnetService("tests"),
         },
       ],
     },
@@ -64,13 +110,13 @@ export function createTestEngineDeployment(chart: Chart) {
         name: "test-engine-app-netpol",
         selects: "app",
         ingress: [
+          prometheusIngressRule([TEST_ENGINE_PORT]),
           {
-            from: [nsPeer("tailscale"), nsPeer("prometheus")],
-            ports: [tcp(7420)],
+            from: [nsPeer("tailscale")],
+            ports: [tcp(TEST_ENGINE_PORT)],
           },
         ],
-        // Add an egress rule for each dependency the service calls.
-        egress: [dnsEgressRule()],
+        egress: [dnsEgressRule(), database.egress],
       },
     ],
   });

@@ -634,5 +634,11 @@
     "name": "pgdata-analytics-postgresql-0",
     "backup": "enabled",
     "reason": "Analytics PostgreSQL database"
+  },
+  {
+    "namespace": "test-engine",
+    "name": "pgdata-test-engine-postgresql-0",
+    "backup": "enabled",
+    "reason": "Test Engine PostgreSQL database: historical test runs, per-testcase flake metrics, and nightly coverage summaries. Raw JUnit XML and lcov blobs live in the test-engine SeaweedFS bucket."
   }
 ]

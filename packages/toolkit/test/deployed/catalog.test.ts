@@ -96,6 +96,7 @@ describe("deployed registry derived from the service catalog", () => {
         "tasknotes-server default shepherdjerred/tasknotes-server tasknotes",
         "the-storm tsmc shepherdjerred/the-storm-server minecraft-tsmc",
         "temporal default shepherdjerred/temporal-worker temporal-workers",
+        "test-engine default shepherdjerred/test-engine test-engine",
         "tracker default shepherdjerred/tracker tracker",
       ].toSorted(),
     );
