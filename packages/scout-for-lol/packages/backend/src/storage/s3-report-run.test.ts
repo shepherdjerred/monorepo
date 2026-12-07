@@ -3,7 +3,8 @@
  * Environment setup (S3_BUCKET_NAME) is handled by test-setup.ts.
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type * as SentryModule from "@sentry/bun";
 import {
   GetObjectCommand,
   PutObjectCommand,
@@ -12,12 +13,23 @@ import {
 import { mockClient } from "aws-sdk-client-mock";
 import { z } from "zod";
 import { VisualizationSnapshotSchema } from "@scout-for-lol/data";
-import {
+
+const sentryMocks = vi.hoisted(() => ({
+  captureException: vi.fn(),
+}));
+
+vi.mock("@sentry/bun", async (importOriginal) => ({
+  ...(await importOriginal<typeof SentryModule>()),
+  captureException: sentryMocks.captureException,
+}));
+
+const { isTransientS3Error } = await import("#src/storage/s3-client.ts");
+const {
   loadReportRunVisualization,
   loadReportRunImage,
   saveReportRunVisualization,
   saveReportRunImage,
-} from "#src/storage/s3-report-run.ts";
+} = await import("#src/storage/s3-report-run.ts");
 
 const s3Mock = mockClient(S3Client);
 
@@ -32,6 +44,7 @@ const PutObjectCommandSchema = z.object({
 beforeEach(() => {
   Bun.env["S3_BUCKET_NAME"] = "test-bucket";
   s3Mock.reset();
+  sentryMocks.captureException.mockClear();
 });
 
 afterEach(() => {
@@ -75,33 +88,102 @@ describe("loadReportRunImage", () => {
   });
 });
 
-describe("saveReportRunVisualization", () => {
-  test("propagates a configured archive upload failure", async () => {
-    s3Mock.on(PutObjectCommand).rejects(new Error("S3 network error"));
-    const snapshot = VisualizationSnapshotSchema.parse({
-      version: 1,
-      generatedAt: "2026-08-08T00:00:00.000Z",
-      kind: "TABLE",
-      title: null,
-      temporal: null,
-      bucket: null,
-      display: {
-        theme: null,
-        palette: null,
-        smooth: false,
-        stack: "none",
-        rollingWindow: null,
-        cumulative: false,
-        sparkline: false,
-      },
-      series: [],
-      annotations: [],
-      trends: [],
-    });
+describe("isTransientS3Error", () => {
+  test("recognizes transient S3 error names, network codes, and nested causes up to depth 3", () => {
+    expect(
+      isTransientS3Error(
+        Object.assign(
+          new Error("@smithy/node-http-handler - connection timeout 3000ms"),
+          { name: "TimeoutError" },
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      isTransientS3Error(
+        Object.assign(new Error("dns"), { code: "EAI_AGAIN" }),
+      ),
+    ).toBe(true);
+    expect(
+      isTransientS3Error(
+        new Error("outer", {
+          cause: new Error("mid", {
+            cause: new Error("inner", {
+              cause: Object.assign(new Error("reset"), { code: "ECONNRESET" }),
+            }),
+          }),
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isTransientS3Error(
+        new Error("d0", {
+          cause: new Error("d1", {
+            cause: new Error("d2", {
+              cause: new Error("d3", {
+                cause: Object.assign(new Error("d4"), { code: "ECONNRESET" }),
+              }),
+            }),
+          }),
+        }),
+      ),
+    ).toBe(false);
+    expect(isTransientS3Error(new Error("AccessDenied"))).toBe(false);
+    expect(isTransientS3Error(null)).toBe(false);
+  });
+});
 
-    await expect(saveReportRunVisualization(7, 42, snapshot)).rejects.toThrow(
-      "S3 network error",
+function sampleSnapshot() {
+  return VisualizationSnapshotSchema.parse({
+    version: 1,
+    generatedAt: "2026-08-08T00:00:00.000Z",
+    kind: "TABLE",
+    title: null,
+    temporal: null,
+    bucket: null,
+    display: {
+      theme: null,
+      palette: null,
+      smooth: false,
+      stack: "none",
+      rollingWindow: null,
+      cumulative: false,
+      sparkline: false,
+    },
+    series: [],
+    annotations: [],
+    trends: [],
+  });
+}
+
+describe("saveReportRunVisualization", () => {
+  test("propagates a non-transient archive upload failure and reports to Sentry", async () => {
+    const error = new Error("S3 access denied");
+    s3Mock.on(PutObjectCommand).rejects(error);
+
+    await expect(
+      saveReportRunVisualization(7, 42, sampleSnapshot()),
+    ).rejects.toThrow("S3 access denied");
+    expect(sentryMocks.captureException).toHaveBeenCalledOnce();
+    expect(sentryMocks.captureException).toHaveBeenCalledWith(error, {
+      tags: {
+        source: "s3-report-run-visualization-upload",
+        reportId: "7",
+        runId: "42",
+      },
+    });
+  });
+
+  test("re-throws a transient TimeoutError without calling Sentry.captureException", async () => {
+    const timeoutError = Object.assign(
+      new Error("@smithy/node-http-handler - connection timeout 3000ms"),
+      { name: "TimeoutError" },
     );
+    s3Mock.on(PutObjectCommand).rejects(timeoutError);
+
+    await expect(
+      saveReportRunVisualization(7, 42, sampleSnapshot()),
+    ).rejects.toThrow("connection timeout 3000ms");
+    expect(sentryMocks.captureException).not.toHaveBeenCalled();
   });
 });
 

@@ -1,7 +1,7 @@
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import { describe, test, expect, vi } from "vitest";
 import { RiotClient, type FetchFunction } from "./riot-client.ts";
-import { RiotHttpError } from "./errors.ts";
+import { RiotHttpError, RiotTransportError } from "./errors.ts";
 import { riotApiLimiterDecisionsTotal } from "#src/metrics/riot-rate-limit.ts";
 import { LeaguePuuidSchema, RiotMatchIdSchema } from "@scout-for-lol/data";
 
@@ -247,6 +247,45 @@ describe("RiotClient", () => {
       client.match.get(testMatchId, "AMERICAS", { maxRetries: 0 }),
     ).rejects.toThrow(RiotHttpError);
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("RiotClient request timeout", () => {
+  const apiKey = "RGAPI-test-api-key";
+  const testMatchId = RiotMatchIdSchema.parse("NA1_5123456789");
+
+  test("passes a timeout AbortSignal to fetchFn and aborts hung requests", async () => {
+    let capturedSignal: AbortSignal | null | undefined;
+    const mockFetch: FetchFunction = vi.fn(
+      (_input: string | URL | Request, init?: RequestInit): Promise<Response> =>
+        new Promise<Response>((_resolve, reject) => {
+          capturedSignal = init?.signal;
+          init?.signal?.addEventListener(
+            "abort",
+            () => {
+              reject(
+                init.signal?.reason instanceof Error
+                  ? init.signal.reason
+                  : new Error("aborted"),
+              );
+            },
+            { once: true },
+          );
+        }),
+    );
+
+    const client = new RiotClient({
+      apiKey,
+      fetchFn: mockFetch,
+      requestTimeoutMs: 25,
+      maxRetries: 0,
+    });
+
+    await expect(client.match.get(testMatchId, "AMERICAS")).rejects.toThrow(
+      RiotTransportError,
+    );
+    expect(capturedSignal).toBeInstanceOf(AbortSignal);
+    expect(capturedSignal?.aborted).toBe(true);
   });
 });
 

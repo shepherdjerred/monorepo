@@ -139,6 +139,7 @@ export async function collectNewMatches(input: {
   playersToCheck: MatchPollAccount[];
   currentTime: Date;
   requiredDarePuuids: ReadonlySet<string>;
+  signal?: AbortSignal | undefined;
 }): Promise<{
   complete: boolean;
   playersWithMatches: PlayerWithMatchIds[];
@@ -146,6 +147,11 @@ export async function collectNewMatches(input: {
   const playersWithMatches: PlayerWithMatchIds[] = [];
 
   for (const account of input.playersToCheck) {
+    if (input.signal?.aborted === true) {
+      throw input.signal.reason instanceof Error
+        ? input.signal.reason
+        : new Error("Post-match match discovery aborted");
+    }
     const requiredForActiveDare = input.requiredDarePuuids.has(
       account.config.league.leagueAccount.puuid,
     );

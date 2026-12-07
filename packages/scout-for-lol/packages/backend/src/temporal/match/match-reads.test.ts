@@ -110,4 +110,23 @@ describe("discoverPostMatchIds", () => {
       pollOwner: POLL_CLAIMED_AT.toISOString(),
     });
   });
+
+  test("forwards claimAt and signal to discoverPostMatchIntents", async () => {
+    const controller = new AbortController();
+    discovery.discoverPostMatchIntents.mockResolvedValueOnce({
+      outcome: "skipped",
+    });
+
+    expect(
+      await discoverPostMatchIds({
+        claimAt: POLL_CLAIMED_AT,
+        signal: controller.signal,
+      }),
+    ).toEqual({ outcome: "skipped" });
+
+    expect(discovery.discoverPostMatchIntents).toHaveBeenLastCalledWith({
+      startedAt: POLL_CLAIMED_AT,
+      signal: controller.signal,
+    });
+  });
 });

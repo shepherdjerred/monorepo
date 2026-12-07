@@ -41,9 +41,12 @@ export type FetchFunction = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+
 export type RiotClientOptions = RateLimiterOptions & {
   apiKey: string;
   fetchFn?: FetchFunction | undefined;
+  requestTimeoutMs?: number | undefined;
   onPayload?:
     | ((response: { url: string; payload: unknown }) => Promise<void>)
     | undefined;
@@ -55,6 +58,7 @@ export class RiotClient {
   private readonly apiKey: string;
   private readonly rateLimiter: RateLimiter;
   private readonly fetchFn: FetchFunction;
+  private readonly requestTimeoutMs: number;
   private readonly onPayload: RiotClientOptions["onPayload"];
 
   constructor(options: RiotClientOptions) {
@@ -68,6 +72,8 @@ export class RiotClient {
       onBudgetRefusal: options.onBudgetRefusal,
     });
     this.fetchFn = options.fetchFn ?? fetch;
+    this.requestTimeoutMs =
+      options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     this.onPayload = options.onPayload;
   }
 
@@ -83,6 +89,7 @@ export class RiotClient {
             "X-Riot-Token": this.apiKey,
             Accept: "application/json",
           },
+          signal: AbortSignal.timeout(this.requestTimeoutMs),
         }),
       requestOptions,
     );

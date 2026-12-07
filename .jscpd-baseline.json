@@ -2198,7 +2198,7 @@
     },
     "packages/scout-for-lol/packages/backend/src/storage/s3-report-run.test.ts|packages/scout-for-lol/packages/backend/src/storage/s3-report-run.test.ts": {
       "clones": 1,
-      "tokens": 83
+      "tokens": 80
     },
     "packages/scout-for-lol/packages/backend/src/temporal/match/end-of-game-match.integration.test.ts|packages/scout-for-lol/packages/backend/src/temporal/match/history-match.integration.test.ts": {
       "clones": 3,

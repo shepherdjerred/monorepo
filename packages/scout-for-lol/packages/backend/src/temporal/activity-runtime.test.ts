@@ -371,3 +371,72 @@ describe("heartbeatWhile cancellation and deadline resilience", () => {
     },
   );
 });
+
+describe("heartbeatWhile attempt abort signal", () => {
+  test("aborts the attempt signal when startToCloseTimeoutMs expires", async () => {
+    vi.useFakeTimers();
+    startToCloseTimeoutMs = 5000;
+
+    let capturedSignal: AbortSignal | undefined;
+    let abortEvents = 0;
+    const running = heartbeatWhile({ phase: "hung-io" }, (_update, signal) => {
+      capturedSignal = signal;
+      signal.addEventListener("abort", () => {
+        abortEvents += 1;
+      });
+      return neverSettling();
+    });
+    const settled = captureRejection(running);
+
+    expect(capturedSignal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    const error = await settled;
+
+    expect(error).toBeInstanceOf(ApplicationFailure);
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(capturedSignal?.reason).toBe(error);
+    expect(abortEvents).toBe(1);
+  });
+
+  test("aborts the attempt signal when Temporal cancels the activity", async () => {
+    vi.useFakeTimers();
+
+    let capturedSignal: AbortSignal | undefined;
+    let abortEvents = 0;
+    const running = heartbeatWhile({ phase: "hung-io" }, (_update, signal) => {
+      capturedSignal = signal;
+      signal.addEventListener("abort", () => {
+        abortEvents += 1;
+      });
+      return neverSettling();
+    });
+    const outcome = expect(running).rejects.toBeInstanceOf(CancelledFailure);
+
+    expect(capturedSignal?.aborted).toBe(false);
+    const failure = cancelActivity("TIMED_OUT");
+    await outcome;
+
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(capturedSignal?.reason).toBe(failure);
+    expect(abortEvents).toBe(1);
+  });
+
+  test("aborts the attempt signal when only context.cancelled rejects", async () => {
+    vi.useFakeTimers();
+
+    let capturedSignal: AbortSignal | undefined;
+    const running = heartbeatWhile({ phase: "hung-io" }, (_update, signal) => {
+      capturedSignal = signal;
+      return neverSettling();
+    });
+    const failure = new CancelledFailure("WORKFLOW_CANCELLED");
+    const outcome = expect(running).rejects.toBe(failure);
+
+    expect(capturedSignal?.aborted).toBe(false);
+    cancelledDeferred.reject(failure);
+    await outcome;
+
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(capturedSignal?.reason).toBe(failure);
+  });
+});
