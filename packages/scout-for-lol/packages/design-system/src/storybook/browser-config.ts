@@ -1,18 +1,20 @@
 import path from "node:path";
-import { playwright } from "@vitest/browser-playwright";
 import type { PluginOption } from "vite";
 
 /**
  * Vitest browser-mode configuration for Scout Storybook suites.
  *
- * Uses headless Chromium via `@vitest/browser-playwright` (picking up
- * `PLAYWRIGHT_BROWSERS_PATH` in CI so nothing downloads), writes JUnit XML when
+ * Uses headless Chromium via `@vitest/browser-playwright` (passed by each
+ * consumer's `vitest.browser.config.ts` so this shared helper never imports a
+ * dev-only package across workspace boundaries), picks up
+ * `PLAYWRIGHT_BROWSERS_PATH` in CI so nothing downloads, writes JUnit XML when
  * `CI_BROWSER_TEST_JUNIT_DIR` is set, and collects Istanbul `lcovonly` coverage
  * when `CI_COLLECT_COVERAGE === "1"`.
  */
 export function scoutBrowserTestConfig(options: {
   readonly packageName: string;
   readonly plugins: readonly PluginOption[];
+  readonly provider: unknown;
   readonly workspaceRoot?: string;
 }): Record<string, unknown> {
   const workspaceRoot = options.workspaceRoot ?? process.cwd();
@@ -74,7 +76,7 @@ export function scoutBrowserTestConfig(options: {
       browser: {
         enabled: true,
         headless: true,
-        provider: playwright(),
+        provider: options.provider,
         instances: [{ browser: "chromium" }],
         viewport: { width: 1280, height: 720 },
       },

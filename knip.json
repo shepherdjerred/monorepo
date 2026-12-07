@@ -416,10 +416,7 @@
       "entry": ["playwright.config.ts"]
     },
     "packages/scout-for-lol/packages/design-system": {
-      "entry": [
-        "src/**/*.stories.tsx",
-        "src/**/*.browser.test.{ts,tsx}"
-      ]
+      "entry": ["src/**/*.stories.tsx", "src/**/*.browser.test.{ts,tsx}"]
     },
     "packages/scout-for-lol": {
       "entry": ["scripts/**/*.ts"],
