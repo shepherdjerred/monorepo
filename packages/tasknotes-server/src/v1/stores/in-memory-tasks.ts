@@ -28,6 +28,7 @@ import {
   EntityNotFoundError,
   type ListTasksFilter,
   type UpdateTaskInput,
+  type VoiceNoteAudio,
 } from "../types.ts";
 
 export type StoredProcessedCommand = {
@@ -42,6 +43,7 @@ export type StoredProcessedCommand = {
 
 export type InMemoryBackingState = InMemoryEntityMaps & {
   attachments: Map<string, Map<string, Uint8Array<ArrayBuffer>>>;
+  voiceNoteAudio: Map<string, VoiceNoteAudio>;
   clock: MonotonicClock;
   metrics: MetricCommitStack;
   users: Map<string, StoredUser>;
@@ -52,6 +54,7 @@ export type InMemoryBackingState = InMemoryEntityMaps & {
 export function createEmptyBackingState(): InMemoryBackingState {
   return {
     attachments: new Map(),
+    voiceNoteAudio: new Map(),
     clock: new MonotonicClock(),
     metrics: new MetricCommitStack(),
     users: new Map(),
@@ -61,6 +64,7 @@ export function createEmptyBackingState(): InMemoryBackingState {
     labels: new Map(),
     reminders: new Map(),
     filters: new Map(),
+    voiceNotes: new Map(),
     processedCommands: new Map(),
     apiTokens: new Map(),
     mutationEvents: new Map(),
@@ -74,12 +78,14 @@ export async function runWithInMemorySavepoint<T>(
   const clockSnap = state.clock.snapshot();
   const usersSnap = structuredClone(state.users);
   const attachmentSnap = structuredClone(state.attachments);
+  const voiceNoteAudioSnap = structuredClone(state.voiceNoteAudio);
   const tasksSnap = structuredClone(state.tasks);
   const projectsSnap = structuredClone(state.projects);
   const sectionsSnap = structuredClone(state.sections);
   const labelsSnap = structuredClone(state.labels);
   const remindersSnap = structuredClone(state.reminders);
   const filtersSnap = structuredClone(state.filters);
+  const voiceNotesSnap = structuredClone(state.voiceNotes);
   const commandsSnap = structuredClone(state.processedCommands);
   const tokensSnap = structuredClone(state.apiTokens);
   const eventsSnap = structuredClone(state.mutationEvents);
@@ -94,11 +100,13 @@ export async function runWithInMemorySavepoint<T>(
     restoreMap(state.users, usersSnap);
     restoreMap(state.tasks, tasksSnap);
     restoreMap(state.attachments, attachmentSnap);
+    restoreMap(state.voiceNoteAudio, voiceNoteAudioSnap);
     restoreMap(state.projects, projectsSnap);
     restoreMap(state.sections, sectionsSnap);
     restoreMap(state.labels, labelsSnap);
     restoreMap(state.reminders, remindersSnap);
     restoreMap(state.filters, filtersSnap);
+    restoreMap(state.voiceNotes, voiceNotesSnap);
     restoreMap(state.processedCommands, commandsSnap);
     restoreMap(state.apiTokens, tokensSnap);
     restoreMap(state.mutationEvents, eventsSnap);

@@ -20,13 +20,15 @@ import { WorkspaceSettings } from "./settings.tsx";
 import { reportAction } from "./ui-action.ts";
 import { BulkSchedule, WorkspaceBoard } from "#workspace/workspace-board.tsx";
 import { useCapture } from "./workspace-capture.tsx";
-import { DecisionDialog } from "./workspace-dialog.tsx";
+import { BoardDeleteDialog, DecisionDialog } from "./workspace-dialog.tsx";
 import { workspaceEngine } from "#sync/workspace-engine.ts";
 import { useWorkspaceLocation } from "./workspace-location.ts";
 import { useWorkspaceMutations } from "./workspace-mutations.ts";
 import { WorkspaceScreen } from "#ui/workspace-screen.tsx";
+import { voiceNotesBadgeCount } from "#workspace/voice-notes-model.ts";
 import { WorkspaceSearch } from "#workspace/workspace-search.tsx";
 import { workspaceView } from "#workspace/workspace-view.ts";
+import { VoiceNotesScreen } from "./voice-notes-screen.tsx";
 import {
   defaultProjectPreferences,
   type ProjectPreferences,
@@ -37,6 +39,7 @@ const headings = {
   browse: "Browse",
   search: "Search",
   settings: "Settings",
+  "voice-notes": "Voice Notes",
   missing: "Page unavailable",
 };
 
@@ -257,6 +260,12 @@ function Workspace(props: WorkspaceProps) {
         onBrowse={() => {
           go("/browse");
         }}
+        voiceNotesActive={route.screen === "voice-notes"}
+        voiceNotesHref="/voice-notes"
+        voiceNotesCount={voiceNotesBadgeCount(data.voiceNotes)}
+        onVoiceNotes={() => {
+          go("/voice-notes");
+        }}
         onSearch={changeSearch}
         onOpenSearch={showSearch}
         onDestination={(next) => {
@@ -365,27 +374,6 @@ function Workspace(props: WorkspaceProps) {
   );
 }
 
-function BoardDeleteDialog(props: {
-  task: Task | null;
-  onDismiss: () => void;
-  onCommand: ReturnType<typeof useWorkspaceMutations>["onCommand"];
-}) {
-  const { task, onDismiss, onCommand } = props;
-  if (task === null) return null;
-  return (
-    <DecisionDialog
-      title="Delete task?"
-      detail={task.title}
-      action="Delete task"
-      onDismiss={onDismiss}
-      onDecision={() => {
-        onDismiss();
-        void onCommand({ type: "TaskDelete", args: { id: task.id } });
-      }}
-    />
-  );
-}
-
 function TaskGroupActions(props: {
   group: TaskGroup;
   today: string;
@@ -489,6 +477,14 @@ function workspaceBody(
           onToggle={props.mutations.toggle}
           onAskDelete={props.onAskDelete}
           canWrite={snapshot.canWrite}
+        />
+      );
+    case "voice-notes":
+      return (
+        <VoiceNotesScreen
+          snapshot={snapshot}
+          selectedNoteId={route.voiceNoteId}
+          onNavigate={go}
         />
       );
     case "browse":

@@ -3,9 +3,14 @@ import "./bugsink.ts";
 import { createFacetApp } from "./app.ts";
 import { config } from "./config.ts";
 import { getDatabase } from "./infrastructure/database.ts";
+import {
+  LlmRuntimeVoiceNoteAnalyzer,
+  OpenAiAudioTranscriber,
+} from "./infrastructure/voice-note-ai.ts";
 import { tasksTotal, uptimeSeconds } from "./metrics.ts";
 import { InMemoryFacetStore } from "./v1/stores/in-memory-store.ts";
 import { PrismaFacetStore } from "./v1/stores/prisma-store.ts";
+import { VoiceNoteProcessor } from "./v1/voice-notes/processor.ts";
 import { requireWebRoot, webIndexExists, webRootPath } from "./web-ui.ts";
 
 const hasDatabaseUrl =
@@ -19,8 +24,15 @@ if (Bun.env.NODE_ENV === "production") {
   requireWebRoot(webRoot);
 }
 
+const voiceNoteProcessor = new VoiceNoteProcessor({
+  store: v1Store,
+  transcriber: new OpenAiAudioTranscriber(),
+  analyzer: new LlmRuntimeVoiceNoteAnalyzer(),
+});
+
 const app = createFacetApp({
   store: v1Store,
+  voiceNoteProcessor,
   enableRequestLogging: true,
   ...(webIndexExists(webRoot) ? { webRoot } : {}),
 });
@@ -39,6 +51,7 @@ async function updateGauges(): Promise<void> {
 
 async function start(): Promise<void> {
   await updateGauges();
+  await voiceNoteProcessor.recoverPending();
   setInterval(() => {
     void updateGauges();
   }, 15_000);

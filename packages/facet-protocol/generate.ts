@@ -17,6 +17,7 @@ const IDENTIFIABLE_ENTITY_STRUCTS = new Set([
   "Label",
   "Reminder",
   "Filter",
+  "VoiceNote",
 ]);
 
 async function runCommand(cmd: readonly string[], cwd?: string): Promise<void> {
@@ -78,7 +79,7 @@ function postProcessSwift(rawSwift: string, spec: ProtocolSpec): string {
       )
       // Additive nullable fields retain source compatibility with older native callers.
       .replace(
-        /\b((?:deadline|recurrence_basis|comments|append_comment|remove_comment_id|remove_attachment_id|restore_deleted): [\w\[\]]+\?)(?=[,)])/gu,
+        /\b((?:deadline|recurrence_basis|comments|append_comment|remove_comment_id|remove_attachment_id|restore_deleted|voice_notes): [\w\[\]]+\?)(?=[,)])/gu,
         "$1 = nil",
       )
       .replaceAll("from decoder: Decoder", "from decoder: any Decoder")

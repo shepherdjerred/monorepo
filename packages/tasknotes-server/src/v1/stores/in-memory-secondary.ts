@@ -5,6 +5,7 @@ import type {
   Reminder,
   Section,
   Task,
+  VoiceNote,
 } from "../../protocol/generated.ts";
 import { inferDeleteOrRestoreAction } from "../audit-diff.ts";
 import type {
@@ -45,6 +46,7 @@ export type InMemoryEntityMaps = {
   labels: Map<string, StoredEntry<Label>>;
   reminders: Map<string, StoredEntry<Reminder>>;
   filters: Map<string, StoredEntry<Filter>>;
+  voiceNotes: Map<string, StoredEntry<VoiceNote>>;
 };
 
 export type InMemorySecondaryCtx = InMemoryEntityMaps & {

@@ -163,6 +163,16 @@ export const FilterUpdateArgsSchema = LabelUpdateArgsSchema.extend({
   query: z.string().optional(),
 });
 
+export const VoiceNoteUpdateArgsSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().optional(),
+  summary: z.string().optional(),
+  transcript: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+  is_archived: z.boolean().optional(),
+  restore_deleted: z.literal(true).optional(),
+});
+
 export const TaskMoveArgsSchema = z.object({
   tasks: z
     .array(
@@ -225,6 +235,11 @@ export const ValidatedSyncCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("FilterAdd"), args: FilterAddArgsSchema }),
   z.object({ type: z.literal("FilterUpdate"), args: FilterUpdateArgsSchema }),
   z.object({ type: z.literal("FilterDelete"), args: IdOnlyArgsSchema }),
+  z.object({
+    type: z.literal("VoiceNoteUpdate"),
+    args: VoiceNoteUpdateArgsSchema,
+  }),
+  z.object({ type: z.literal("VoiceNoteDelete"), args: IdOnlyArgsSchema }),
 ]);
 
 export type ValidatedSyncCommand = z.infer<typeof ValidatedSyncCommandSchema>;

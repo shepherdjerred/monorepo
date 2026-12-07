@@ -7,35 +7,53 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		012EFCE0E35E421821D42FDE /* WatchRecentNotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BEE22DBC58445B7745182FD /* WatchRecentNotesView.swift */; };
 		04812C73AFF34700D7EF5511 /* FacetScheduleAccessibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 051DFBAA64BFD3819EDDA696 /* FacetScheduleAccessibilityTests.swift */; };
 		15CCDA632D7D90E3CC9292AB /* AddTaskIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0551C3579148BC83303F1BF /* AddTaskIntent.swift */; };
 		1A0B5037D6A491F17C9C6CE8 /* FacetBackgroundTasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16E5FAAB06F3019475B51FBC /* FacetBackgroundTasks.swift */; };
 		2152BC46B66CE6EC5542E377 /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = F8C245C44AB0D651366FB161 /* ThirdPartyNotices.txt */; };
+		29851988B33BD828644E4ABD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2B9A043F9F352D4B0F88CCCF /* Assets.xcassets */; };
 		346852036A4FE2AD0150F607 /* WidgetTaskData.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA151A27A535E9FA36866B7 /* WidgetTaskData.swift */; };
 		3C44E83452BCAB256C22B944 /* FirstPartyLicense.txt in Resources */ = {isa = PBXBuildFile; fileRef = B3597F195C7228F52ACBCDA6 /* FirstPartyLicense.txt */; };
 		3CF03EA3A6136D76C0F60D02 /* TaskNotesFacetUI in Frameworks */ = {isa = PBXBuildFile; productRef = 8E93EF9EAB1C58E3A2EE7FE9 /* TaskNotesFacetUI */; };
+		3D2202F4822CCB5EC9F858D8 /* FacetWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 35DCD296CE4C988CA7729630 /* FacetWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		450C86296E7C5C954C7B83B5 /* TaskNotesKit in Frameworks */ = {isa = PBXBuildFile; productRef = E7863B45044A7056D1557AFF /* TaskNotesKit */; };
+		47AB2459DCE9E2F57CCF78CF /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = F8C245C44AB0D651366FB161 /* ThirdPartyNotices.txt */; };
 		4E6985EC943E01996BBC1153 /* TodayTasksProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6BF83CBECB8F58FCC65ADA5 /* TodayTasksProvider.swift */; };
+		5569F70D27965C13E39B8CB0 /* WatchVoiceNoteRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D94AC730D89E7F18E812B1C /* WatchVoiceNoteRecorder.swift */; };
 		5FD7C4C5B836E6573B5BC8D6 /* native-license-inventory.json in Resources */ = {isa = PBXBuildFile; fileRef = 8CDC691E8EC7FF52D91BE422 /* native-license-inventory.json */; };
 		627CDAC192B0737973D4B7D7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EC8628C61F82B35854041D56 /* PrivacyInfo.xcprivacy */; };
 		653D4BE33D88FAB27BA1D25F /* TaskNotesFacetUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5E72BC67665E5578FA52DD2C /* TaskNotesFacetUI */; };
 		68F2F34C40489D64B588431D /* FacetMobileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D596FD1D334E1F1CF601F129 /* FacetMobileTests.swift */; };
 		7334E2D08BECCBCFF0276DD4 /* ShowTodayIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAAE9579B3F7C4994E642188 /* ShowTodayIntent.swift */; };
+		7913071489030B5D1DDB3B86 /* WatchVoiceNoteSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BD0D67EC3E5B5FA8FC19A8 /* WatchVoiceNoteSession.swift */; };
 		7FC704D0EB54DDB12208A276 /* QuickAddControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53407DF630BC00824148CE26 /* QuickAddControl.swift */; };
 		8115E6B624D505275BD876C6 /* TasksWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF24620168AF2CDDE7ACD24 /* TasksWidgetBundle.swift */; };
 		90203752117D2A4D09AB1816 /* TaskShortcutsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 723F2DEE626C06A660A4022D /* TaskShortcutsProvider.swift */; };
+		9334881B0F2F622370DF6E21 /* WatchVoiceNotePendingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A0E0DA538E2E7516666E3A /* WatchVoiceNotePendingStore.swift */; };
+		933FA26530B5A47FFF896D56 /* FacetWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74CB8C99E5F73CF52C6F9BF4 /* FacetWatchApp.swift */; };
 		96EBFAA80520FA6A14F9B2B8 /* FacetApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2F39573B7D1B833BA08ACD /* FacetApp.swift */; };
+		992F113363738A122AD1AAAB /* TaskNotesWatchBridge in Frameworks */ = {isa = PBXBuildFile; productRef = E0A9C5F2B3166CE44B440A9F /* TaskNotesWatchBridge */; };
+		A29D6E14734C17FDD90BE275 /* native-license-inventory.json in Resources */ = {isa = PBXBuildFile; fileRef = 8CDC691E8EC7FF52D91BE422 /* native-license-inventory.json */; };
 		A6F3F9F4DDCF4D154097C4A4 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9AA2B4C15E18713C3F2425A2 /* Images.xcassets */; };
+		B4999F9BF345F92756B2781F /* FirstPartyLicense.txt in Resources */ = {isa = PBXBuildFile; fileRef = B3597F195C7228F52ACBCDA6 /* FirstPartyLicense.txt */; };
+		B5FEC41FCB98140A03830271 /* FacetWatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F1EE10A155E3BC28ED19763 /* FacetWatchBridge.swift */; };
 		BA193902757571848D61269F /* TodayTasksWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8E83C6DA31E3B637A745D46 /* TodayTasksWidget.swift */; };
 		BF0CFB45B46693E5B12E35D2 /* FacetMobileAccessibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A7E9DF1F1E3A40B7554AA1 /* FacetMobileAccessibilityTests.swift */; };
+		C1FA0BFA5A0180A3129479C3 /* RecordVoiceNoteIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB81E2A4BDFB8FD79A1F755C /* RecordVoiceNoteIntent.swift */; };
 		C67365CB821A80210909E7DE /* TaskNotesKit in Frameworks */ = {isa = PBXBuildFile; productRef = 6ED2E69C5C7F08C7894ED288 /* TaskNotesKit */; };
+		C85D143CDD38B98BC66D6843 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EC8628C61F82B35854041D56 /* PrivacyInfo.xcprivacy */; };
 		D3CC3658729B53AB92A1DBE8 /* FacetMobileUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDFED763ABC184B0C05D1221 /* FacetMobileUITests.swift */; };
 		D94E6F01B14AD5C645FBA019 /* TaskNotesKit in Frameworks */ = {isa = PBXBuildFile; productRef = EBD22684FB75EC82CEC4EDA0 /* TaskNotesKit */; };
+		DCFA9DE37502CA4A89ED9C5F /* TaskNotesWatchBridge in Frameworks */ = {isa = PBXBuildFile; productRef = E3FEE4AB8AF3432ACBA0132A /* TaskNotesWatchBridge */; };
 		E3D436BA38277C0B7D67D49C /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = F8C245C44AB0D651366FB161 /* ThirdPartyNotices.txt */; };
 		E5749667862993D2E64EBB46 /* TaskNotesKit in Frameworks */ = {isa = PBXBuildFile; productRef = EF3123F128552877ED5CD5F8 /* TaskNotesKit */; };
+		EB41D888C6F06ABDFC873D11 /* TaskNotesWatchBridge in Frameworks */ = {isa = PBXBuildFile; productRef = 67E7CE98065909BA0A2206E4 /* TaskNotesWatchBridge */; };
 		ED6889804A3E2E9123972097 /* FirstPartyLicense.txt in Resources */ = {isa = PBXBuildFile; fileRef = B3597F195C7228F52ACBCDA6 /* FirstPartyLicense.txt */; };
 		EF814BFF430D1C983C5BC731 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 198212E9090D23DE654809E2 /* PrivacyInfo.xcprivacy */; };
+		F206DB7FC15074331ADC965A /* FacetWatchBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35863AB864C53F5800D6993D /* FacetWatchBridgeTests.swift */; };
 		F510B6887C8F927D63054FA9 /* native-license-inventory.json in Resources */ = {isa = PBXBuildFile; fileRef = 8CDC691E8EC7FF52D91BE422 /* native-license-inventory.json */; };
+		FAA7F6B6E54ECE37551FF75E /* WatchRecordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDDC645F3274070245F13F92 /* WatchRecordView.swift */; };
 		FC9246240CCF7A1091C8FC9A /* TasksWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9881866560205578B184C28C /* TasksWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -53,6 +71,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = C472C3CC4582577161EB935C;
 			remoteInfo = TasksForObsidian;
+		};
+		C673BF859D7AAD3B13BF265D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0AD24AC74D13FFB8C544A0CC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 51BB6D6F448DBDDA863BE165;
+			remoteInfo = FacetWatch;
 		};
 		FBD5B756E8053DC0000384EA /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -75,23 +100,44 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BD6AB15DD67F9FA61651B72A /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				3D2202F4822CCB5EC9F858D8 /* FacetWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		051DFBAA64BFD3819EDDA696 /* FacetScheduleAccessibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacetScheduleAccessibilityTests.swift; sourceTree = "<group>"; };
+		1148A2AA6E3C977D533243A8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		16E5FAAB06F3019475B51FBC /* FacetBackgroundTasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacetBackgroundTasks.swift; sourceTree = "<group>"; };
 		198212E9090D23DE654809E2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		1EE9D7CEE006787A1AE6023F /* FacetPresentationTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FacetPresentationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2B9A043F9F352D4B0F88CCCF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		32DC94CF5EEA15A26B6B524F /* TasksForObsidianUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TasksForObsidianUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		35863AB864C53F5800D6993D /* FacetWatchBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacetWatchBridgeTests.swift; sourceTree = "<group>"; };
+		35DCD296CE4C988CA7729630 /* FacetWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FacetWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4F1EE10A155E3BC28ED19763 /* FacetWatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacetWatchBridge.swift; sourceTree = "<group>"; };
 		53407DF630BC00824148CE26 /* QuickAddControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAddControl.swift; sourceTree = "<group>"; };
 		723F2DEE626C06A660A4022D /* TaskShortcutsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskShortcutsProvider.swift; sourceTree = "<group>"; };
+		74CB8C99E5F73CF52C6F9BF4 /* FacetWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacetWatchApp.swift; sourceTree = "<group>"; };
+		7D94AC730D89E7F18E812B1C /* WatchVoiceNoteRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchVoiceNoteRecorder.swift; sourceTree = "<group>"; };
+		8BEE22DBC58445B7745182FD /* WatchRecentNotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRecentNotesView.swift; sourceTree = "<group>"; };
 		8CDC691E8EC7FF52D91BE422 /* native-license-inventory.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "native-license-inventory.json"; sourceTree = "<group>"; };
 		948471B3C8F8B0172CDCBCD5 /* tasknotes-macos */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "tasknotes-macos"; path = "../../tasknotes-macos"; sourceTree = SOURCE_ROOT; };
+		96BD0D67EC3E5B5FA8FC19A8 /* WatchVoiceNoteSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchVoiceNoteSession.swift; sourceTree = "<group>"; };
 		9881866560205578B184C28C /* TasksWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TasksWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9AA2B4C15E18713C3F2425A2 /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Images.xcassets; sourceTree = "<group>"; };
 		9E2F39573B7D1B833BA08ACD /* FacetApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacetApp.swift; sourceTree = "<group>"; };
 		A5B7AB076CD71F50C048C052 /* TasksForObsidian.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TasksForObsidian.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A8E83C6DA31E3B637A745D46 /* TodayTasksWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayTasksWidget.swift; sourceTree = "<group>"; };
+		AB81E2A4BDFB8FD79A1F755C /* RecordVoiceNoteIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordVoiceNoteIntent.swift; sourceTree = "<group>"; };
 		AB98B37994A7CE6C1C8EBEDA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		B0551C3579148BC83303F1BF /* AddTaskIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTaskIntent.swift; sourceTree = "<group>"; };
 		B3597F195C7228F52ACBCDA6 /* FirstPartyLicense.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = FirstPartyLicense.txt; sourceTree = "<group>"; };
@@ -102,8 +148,10 @@
 		D596FD1D334E1F1CF601F129 /* FacetMobileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacetMobileTests.swift; sourceTree = "<group>"; };
 		DDA151A27A535E9FA36866B7 /* WidgetTaskData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTaskData.swift; sourceTree = "<group>"; };
 		DDFED763ABC184B0C05D1221 /* FacetMobileUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacetMobileUITests.swift; sourceTree = "<group>"; };
+		E1A0E0DA538E2E7516666E3A /* WatchVoiceNotePendingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchVoiceNotePendingStore.swift; sourceTree = "<group>"; };
 		EAC0D0E1DE43BD5AD7367A49 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		EC8628C61F82B35854041D56 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		EDDC645F3274070245F13F92 /* WatchRecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRecordView.swift; sourceTree = "<group>"; };
 		F8C245C44AB0D651366FB161 /* ThirdPartyNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ThirdPartyNotices.txt; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -114,6 +162,7 @@
 			files = (
 				653D4BE33D88FAB27BA1D25F /* TaskNotesFacetUI in Frameworks */,
 				450C86296E7C5C954C7B83B5 /* TaskNotesKit in Frameworks */,
+				992F113363738A122AD1AAAB /* TaskNotesWatchBridge in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -139,6 +188,15 @@
 			files = (
 				3CF03EA3A6136D76C0F60D02 /* TaskNotesFacetUI in Frameworks */,
 				C67365CB821A80210909E7DE /* TaskNotesKit in Frameworks */,
+				DCFA9DE37502CA4A89ED9C5F /* TaskNotesWatchBridge in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DCB63D17F7BA032BA6636D67 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EB41D888C6F06ABDFC873D11 /* TaskNotesWatchBridge in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -149,6 +207,7 @@
 			isa = PBXGroup;
 			children = (
 				1EE9D7CEE006787A1AE6023F /* FacetPresentationTests.xctest */,
+				35DCD296CE4C988CA7729630 /* FacetWatch.app */,
 				A5B7AB076CD71F50C048C052 /* TasksForObsidian.app */,
 				32DC94CF5EEA15A26B6B524F /* TasksForObsidianUITests.xctest */,
 				9881866560205578B184C28C /* TasksWidget.appex */,
@@ -171,6 +230,7 @@
 			isa = PBXGroup;
 			children = (
 				D596FD1D334E1F1CF601F129 /* FacetMobileTests.swift */,
+				35863AB864C53F5800D6993D /* FacetWatchBridgeTests.swift */,
 			);
 			path = FacetPresentationTests;
 			sourceTree = "<group>";
@@ -180,6 +240,7 @@
 			children = (
 				9E2F39573B7D1B833BA08ACD /* FacetApp.swift */,
 				16E5FAAB06F3019475B51FBC /* FacetBackgroundTasks.swift */,
+				4F1EE10A155E3BC28ED19763 /* FacetWatchBridge.swift */,
 				EAC0D0E1DE43BD5AD7367A49 /* Info.plist */,
 			);
 			path = Facet;
@@ -191,6 +252,7 @@
 				500FA6BDBE5C4560D1709129 /* Facet */,
 				3025569A2F02805E1C62636A /* FacetPresentationTests */,
 				89466CA39BB94F6E5FC50406 /* FacetUITests */,
+				B2188752DB05D156E301351F /* FacetWatch */,
 				AA7F34AC8106BA1B07CDA3B5 /* Intents */,
 				1AAEB9824313465DDDA12145 /* ios */,
 				FB068F4E4FAA83256ACCAB33 /* Packages */,
@@ -233,6 +295,22 @@
 			);
 			name = Intents;
 			path = TasksForObsidian/Intents;
+			sourceTree = "<group>";
+		};
+		B2188752DB05D156E301351F /* FacetWatch */ = {
+			isa = PBXGroup;
+			children = (
+				2B9A043F9F352D4B0F88CCCF /* Assets.xcassets */,
+				74CB8C99E5F73CF52C6F9BF4 /* FacetWatchApp.swift */,
+				1148A2AA6E3C977D533243A8 /* Info.plist */,
+				AB81E2A4BDFB8FD79A1F755C /* RecordVoiceNoteIntent.swift */,
+				8BEE22DBC58445B7745182FD /* WatchRecentNotesView.swift */,
+				EDDC645F3274070245F13F92 /* WatchRecordView.swift */,
+				E1A0E0DA538E2E7516666E3A /* WatchVoiceNotePendingStore.swift */,
+				7D94AC730D89E7F18E812B1C /* WatchVoiceNoteRecorder.swift */,
+				96BD0D67EC3E5B5FA8FC19A8 /* WatchVoiceNoteSession.swift */,
+			);
+			path = FacetWatch;
 			sourceTree = "<group>";
 		};
 		FB068F4E4FAA83256ACCAB33 /* Packages */ = {
@@ -291,10 +369,31 @@
 			packageProductDependencies = (
 				5E72BC67665E5578FA52DD2C /* TaskNotesFacetUI */,
 				E7863B45044A7056D1557AFF /* TaskNotesKit */,
+				E0A9C5F2B3166CE44B440A9F /* TaskNotesWatchBridge */,
 			);
 			productName = FacetPresentationTests;
 			productReference = 1EE9D7CEE006787A1AE6023F /* FacetPresentationTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		51BB6D6F448DBDDA863BE165 /* FacetWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 624155F313EBECC2B6B122D4 /* Build configuration list for PBXNativeTarget "FacetWatch" */;
+			buildPhases = (
+				27CD0EFBA0F5BF3CE1433384 /* Sources */,
+				FCA7E1CBE4CAABCA9492A153 /* Resources */,
+				DCB63D17F7BA032BA6636D67 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FacetWatch;
+			packageProductDependencies = (
+				67E7CE98065909BA0A2206E4 /* TaskNotesWatchBridge */,
+			);
+			productName = FacetWatch;
+			productReference = 35DCD296CE4C988CA7729630 /* FacetWatch.app */;
+			productType = "com.apple.product-type.application";
 		};
 		AD0560CD53A29237C5B89EF1 /* TasksForObsidianUITests */ = {
 			isa = PBXNativeTarget;
@@ -324,16 +423,19 @@
 				803663BF41195A58A3C91BD0 /* Resources */,
 				B09DCDBD9015D1616365854C /* Frameworks */,
 				74F2661727D1A2924C8A5386 /* Embed Foundation Extensions */,
+				BD6AB15DD67F9FA61651B72A /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				DE6426495B3B454F53B1E73E /* PBXTargetDependency */,
+				786537012416584092451C8D /* PBXTargetDependency */,
 			);
 			name = TasksForObsidian;
 			packageProductDependencies = (
 				8E93EF9EAB1C58E3A2EE7FE9 /* TaskNotesFacetUI */,
 				6ED2E69C5C7F08C7894ED288 /* TaskNotesKit */,
+				E3FEE4AB8AF3432ACBA0132A /* TaskNotesWatchBridge */,
 			);
 			productName = TasksForObsidian;
 			productReference = A5B7AB076CD71F50C048C052 /* TasksForObsidian.app */;
@@ -346,12 +448,15 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					1C1FDA23D5E68FFBBB9F5DBA = {
 						ProvisioningStyle = Automatic;
 					};
 					349FC8E984C7BC055399DCB1 = {
+						ProvisioningStyle = Automatic;
+					};
+					51BB6D6F448DBDDA863BE165 = {
 						ProvisioningStyle = Automatic;
 					};
 					AD0560CD53A29237C5B89EF1 = {
@@ -382,6 +487,7 @@
 			targets = (
 				C472C3CC4582577161EB935C /* TasksForObsidian */,
 				1C1FDA23D5E68FFBBB9F5DBA /* TasksWidget */,
+				51BB6D6F448DBDDA863BE165 /* FacetWatch */,
 				AD0560CD53A29237C5B89EF1 /* TasksForObsidianUITests */,
 				349FC8E984C7BC055399DCB1 /* FacetPresentationTests */,
 			);
@@ -412,9 +518,35 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FCA7E1CBE4CAABCA9492A153 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				29851988B33BD828644E4ABD /* Assets.xcassets in Resources */,
+				B4999F9BF345F92756B2781F /* FirstPartyLicense.txt in Resources */,
+				C85D143CDD38B98BC66D6843 /* PrivacyInfo.xcprivacy in Resources */,
+				47AB2459DCE9E2F57CCF78CF /* ThirdPartyNotices.txt in Resources */,
+				A29D6E14734C17FDD90BE275 /* native-license-inventory.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		27CD0EFBA0F5BF3CE1433384 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				933FA26530B5A47FFF896D56 /* FacetWatchApp.swift in Sources */,
+				C1FA0BFA5A0180A3129479C3 /* RecordVoiceNoteIntent.swift in Sources */,
+				012EFCE0E35E421821D42FDE /* WatchRecentNotesView.swift in Sources */,
+				FAA7F6B6E54ECE37551FF75E /* WatchRecordView.swift in Sources */,
+				9334881B0F2F622370DF6E21 /* WatchVoiceNotePendingStore.swift in Sources */,
+				5569F70D27965C13E39B8CB0 /* WatchVoiceNoteRecorder.swift in Sources */,
+				7913071489030B5D1DDB3B86 /* WatchVoiceNoteSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		75372319AD467F95D7A73878 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -432,6 +564,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				68F2F34C40489D64B588431D /* FacetMobileTests.swift in Sources */,
+				F206DB7FC15074331ADC965A /* FacetWatchBridgeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -452,6 +585,7 @@
 				15CCDA632D7D90E3CC9292AB /* AddTaskIntent.swift in Sources */,
 				96EBFAA80520FA6A14F9B2B8 /* FacetApp.swift in Sources */,
 				1A0B5037D6A491F17C9C6CE8 /* FacetBackgroundTasks.swift in Sources */,
+				B5FEC41FCB98140A03830271 /* FacetWatchBridge.swift in Sources */,
 				7334E2D08BECCBCFF0276DD4 /* ShowTodayIntent.swift in Sources */,
 				90203752117D2A4D09AB1816 /* TaskShortcutsProvider.swift in Sources */,
 			);
@@ -469,6 +603,11 @@
 			isa = PBXTargetDependency;
 			target = C472C3CC4582577161EB935C /* TasksForObsidian */;
 			targetProxy = 27DC1F75260E4DF2B38D6FC2 /* PBXContainerItemProxy */;
+		};
+		786537012416584092451C8D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 51BB6D6F448DBDDA863BE165 /* FacetWatch */;
+			targetProxy = C673BF859D7AAD3B13BF265D /* PBXContainerItemProxy */;
 		};
 		DE6426495B3B454F53B1E73E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -610,13 +749,13 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 				SWIFT_VERSION = 6;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Debug;
 		};
@@ -672,13 +811,13 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 				SWIFT_VERSION = 6;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Release;
 		};
@@ -696,6 +835,38 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = TasksForObsidian;
+			};
+			name = Release;
+		};
+		882F26F615680D0458CE6F59 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = FacetWatch/Info.plist;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = org.reactjs.native.example.TasksForObsidian;
+				PRODUCT_BUNDLE_IDENTIFIER = org.reactjs.native.example.TasksForObsidian.watchkitapp;
+				PRODUCT_NAME = FacetWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		BA8DE6CE16E779E59FDCB4F5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = FacetWatch/Info.plist;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = org.reactjs.native.example.TasksForObsidian;
+				PRODUCT_BUNDLE_IDENTIFIER = org.reactjs.native.example.TasksForObsidian.watchkitapp;
+				PRODUCT_NAME = FacetWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Release;
 		};
@@ -774,6 +945,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		624155F313EBECC2B6B122D4 /* Build configuration list for PBXNativeTarget "FacetWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				882F26F615680D0458CE6F59 /* Debug */,
+				BA8DE6CE16E779E59FDCB4F5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		CCECDE03C38CD1A1A9A35DE5 /* Build configuration list for PBXNativeTarget "TasksWidget" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -815,6 +995,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = TaskNotesFacetUI;
 		};
+		67E7CE98065909BA0A2206E4 /* TaskNotesWatchBridge */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TaskNotesWatchBridge;
+		};
 		6ED2E69C5C7F08C7894ED288 /* TaskNotesKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TaskNotesKit;
@@ -822,6 +1006,14 @@
 		8E93EF9EAB1C58E3A2EE7FE9 /* TaskNotesFacetUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TaskNotesFacetUI;
+		};
+		E0A9C5F2B3166CE44B440A9F /* TaskNotesWatchBridge */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TaskNotesWatchBridge;
+		};
+		E3FEE4AB8AF3432ACBA0132A /* TaskNotesWatchBridge */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TaskNotesWatchBridge;
 		};
 		E7863B45044A7056D1557AFF /* TaskNotesKit */ = {
 			isa = XCSwiftPackageProductDependency;

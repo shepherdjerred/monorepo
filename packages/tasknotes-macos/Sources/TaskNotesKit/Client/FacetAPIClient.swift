@@ -53,9 +53,9 @@ public final class FacetAPIClient: Sendable {
         return data
     }
 
-    // MARK: - Private Helpers
+    // MARK: - Internal Helpers
 
-    private func makeURL(path: String) -> URL {
+    internal func makeURL(path: String) -> URL {
         let trimmedBase =
             baseURL.absoluteString.hasSuffix("/")
             ? String(baseURL.absoluteString.dropLast())
@@ -67,7 +67,7 @@ public final class FacetAPIClient: Sendable {
         return baseURL.appendingPathComponent(path)
     }
 
-    private func makeRequest(
+    internal func makeRequest(
         path: String,
         method: String,
         body: Data? = nil
@@ -86,7 +86,7 @@ public final class FacetAPIClient: Sendable {
         return request
     }
 
-    private func execute<T: Decodable>(_ request: URLRequest) async throws -> T {
+    internal func execute<T: Decodable>(_ request: URLRequest) async throws -> T {
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw FacetAPIError.badServerResponse(statusCode: -1, body: "Non-HTTP response")

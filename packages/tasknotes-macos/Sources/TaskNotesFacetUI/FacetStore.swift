@@ -130,6 +130,7 @@ public final class FacetStore {
     public internal(set) var hasConfiguredToken: Bool = false
     public internal(set) var errorBanner: String?
     public internal(set) var undoToastMessage: String?
+    public internal(set) var pendingVoiceNoteUploads: [FacetPendingVoiceNoteUpload] = []
     internal var toastReceiptID: String?
     internal var completionRows: [String: FacetCompletionRow] = [:]
     @ObservationIgnored internal var completionCollapseTask: _Concurrency.Task<Void, Never>?
@@ -142,6 +143,7 @@ public final class FacetStore {
     internal let tokenStore: any ServerTokenStore
     internal let defaults: UserDefaults
     internal let urlSession: URLSession
+    internal let voiceNoteUploadQueue: FacetVoiceNoteUploadQueue?
     @ObservationIgnored internal var startupTask: _Concurrency.Task<Void, Never>?
     @ObservationIgnored internal var undoDismissTask: _Concurrency.Task<Void, Never>?
 
@@ -155,6 +157,8 @@ public final class FacetStore {
         let tokenBackend = Self.resolveTokenBackend(isolated: isolated, defaults: standardDefaults)
         let database = Self.openDefaultDatabase(
             releaseSmoke: releaseSmoke, defaults: standardDefaults)
+        let uploadQueue = Self.openDefaultVoiceNoteUploadQueue(
+            releaseSmoke: releaseSmoke, defaults: standardDefaults)
 
         self.init(
             localStore: FacetLocalStore(database: database),
@@ -162,7 +166,8 @@ public final class FacetStore {
             serverConfig: FacetServerConfiguration(),
             defaults: standardDefaults,
             calendar: ViewerCalendar(),
-            isIsolatedLaunch: isolated
+            isIsolatedLaunch: isolated,
+            voiceNoteUploadQueue: uploadQueue
         )
     }
 
@@ -173,12 +178,14 @@ public final class FacetStore {
         defaults: UserDefaults = .standard,
         urlSession: URLSession = .shared,
         calendar: ViewerCalendar = ViewerCalendar(),
-        isIsolatedLaunch: Bool = true
+        isIsolatedLaunch: Bool = true,
+        voiceNoteUploadQueue: FacetVoiceNoteUploadQueue? = nil
     ) {
         self.localStore = localStore
         self.tokenStore = tokenStore
         self.serverConfig = serverConfig
         self.defaults = defaults
+        self.voiceNoteUploadQueue = voiceNoteUploadQueue
         projectSorts = defaults.dictionary(forKey: "Facet.projectSorts") as? [String: String] ?? [:]
         projectGroups =
             defaults.dictionary(forKey: "Facet.projectGroups") as? [String: String] ?? [:]
@@ -194,6 +201,7 @@ public final class FacetStore {
             enabledForLaunch: !isIsolatedLaunch
         )
         refreshTokenPresence()
+        refreshPendingVoiceNoteUploads()
     }
 
     private static func resolveTokenBackend(
@@ -278,6 +286,7 @@ public final class FacetStore {
 
     public func syncNow() async {
         guard let client = makeAPIClient() else { return }
+        _ = await drainPendingVoiceNoteUploads()
         do {
             try await localStore.sync(client: client)
             resolveProjectPreferences()

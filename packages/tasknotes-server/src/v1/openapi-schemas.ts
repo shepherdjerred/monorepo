@@ -15,9 +15,11 @@ import {
   UpdateReminderBodySchema,
   UpdateSectionBodySchema,
   UpdateTaskBodySchema,
+  UpdateVoiceNoteBodySchema,
 } from "./rest-schemas.ts";
 import { SyncRequestSchema } from "./schemas.ts";
 import { CreateApiTokenBodySchema } from "./token-and-audit-routes.ts";
+import { buildVoiceNoteOpenApiSchemas } from "./openapi-voice-notes.ts";
 
 function zodInputSchema(schema: z.ZodType): Record<string, unknown> {
   const raw = z.toJSONSchema(schema, {
@@ -218,6 +220,7 @@ function buildEntitySchemas() {
         is_deleted: { type: "boolean" },
       },
     },
+    ...buildVoiceNoteOpenApiSchemas(),
   };
 }
 
@@ -277,7 +280,15 @@ function buildAuthAndRequestSchemas() {
         sync_seq: { type: "string" },
         entity_type: {
           type: "string",
-          enum: ["task", "project", "section", "label", "reminder", "filter"],
+          enum: [
+            "task",
+            "project",
+            "section",
+            "label",
+            "reminder",
+            "filter",
+            "voice_note",
+          ],
         },
         entity_id: { type: "string" },
         action: { type: "string" },
@@ -332,6 +343,7 @@ function buildAuthAndRequestSchemas() {
     UpdateReminderRequest: zodInputSchema(UpdateReminderBodySchema),
     CreateFilterRequest: zodInputSchema(CreateFilterBodySchema),
     UpdateFilterRequest: zodInputSchema(UpdateFilterBodySchema),
+    UpdateVoiceNoteRequest: zodInputSchema(UpdateVoiceNoteBodySchema),
     CreateApiTokenRequest: zodInputSchema(CreateApiTokenBodySchema),
   };
 }

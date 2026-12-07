@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { Priority, type Task } from "../protocol/generated.ts";
+import {
+  Priority,
+  type Task,
+  type VoiceNote,
+  VoiceNoteStatus,
+} from "../protocol/generated.ts";
 import type { AuthPrincipal } from "./auth-types.ts";
 import { summarizePrincipal } from "./request-context.ts";
 import type { FacetStore } from "./types.ts";
@@ -207,6 +212,33 @@ export async function queryFilteredTasks(
     : filtered.slice(start, start + query.limit);
 }
 
+function computeVoiceNoteCounts(voiceNotes: readonly VoiceNote[]) {
+  let processing = 0;
+  let unreviewedSuggestions = 0;
+  for (const note of voiceNotes) {
+    if (
+      note.status === VoiceNoteStatus.Pending ||
+      note.status === VoiceNoteStatus.Processing
+    ) {
+      processing += 1;
+    }
+    for (const suggestion of note.suggested_tasks) {
+      if (
+        !suggestion.dismissed &&
+        (suggestion.created_task_id === undefined ||
+          suggestion.created_task_id === "")
+      ) {
+        unreviewedSuggestions += 1;
+      }
+    }
+  }
+  return {
+    total: voiceNotes.length,
+    processing,
+    unreviewed_suggestions: unreviewedSuggestions,
+  };
+}
+
 export async function buildWorkspaceSnapshot(
   store: FacetStore,
   userId: string,
@@ -216,13 +248,19 @@ export async function buildWorkspaceSnapshot(
   const now = store.getNow();
   const today = civilDateInZone(now, tz);
 
-  const [projects, sections, labels, filters, tasks] = await Promise.all([
-    store.listProjects({ userId, includeDeleted: false }),
-    store.listSections({ userId, includeDeleted: false }),
-    store.listLabels({ userId, includeDeleted: false }),
-    store.listFilters({ userId, includeDeleted: false }),
-    store.listTasks({ userId, includeDeleted: false }),
-  ]);
+  const [projects, sections, labels, filters, tasks, voiceNotes] =
+    await Promise.all([
+      store.listProjects({ userId, includeDeleted: false }),
+      store.listSections({ userId, includeDeleted: false }),
+      store.listLabels({ userId, includeDeleted: false }),
+      store.listFilters({ userId, includeDeleted: false }),
+      store.listTasks({ userId, includeDeleted: false }),
+      store.listVoiceNotes({
+        userId,
+        includeDeleted: false,
+        includeArchived: false,
+      }),
+    ]);
 
   let open = 0;
   let completed = 0;
@@ -256,6 +294,7 @@ export async function buildWorkspaceSnapshot(
       overdue,
       due_today: dueToday,
     },
+    voice_note_counts: computeVoiceNoteCounts(voiceNotes),
     projects,
     sections,
     labels,

@@ -11,6 +11,7 @@ import {
   scopedStoreForRequest,
 } from "../request-context.ts";
 import type { FacetStore } from "../types.ts";
+import type { VoiceNoteProcessor } from "../voice-notes/processor.ts";
 
 const JSON_RPC_PARSE_ERROR = -32_700;
 const JSON_RPC_INVALID_REQUEST = -32_600;
@@ -28,6 +29,11 @@ const ToolCallParamsSchema = z.object({
   name: z.string().min(1),
   arguments: z.record(z.string(), z.unknown()).default({}),
 });
+
+type McpRouteDeps = {
+  store: FacetStore;
+  voiceNoteProcessor?: VoiceNoteProcessor | undefined;
+};
 
 type McpDispatchOutcome =
   | { kind: "http"; response: Response }
@@ -47,7 +53,7 @@ function invalidRequestPayload(): Record<string, unknown> {
 
 async function handleToolsCall(
   c: Context,
-  baseStore: FacetStore,
+  deps: McpRouteDeps,
   rpcId: string | number | null,
   params: Record<string, unknown> | undefined,
 ): Promise<McpDispatchOutcome> {
@@ -97,12 +103,13 @@ async function handleToolsCall(
   }
 
   const execCtx: McpExecCtx = {
-    store: scopedStoreForRequest(c, baseStore, {
+    store: scopedStoreForRequest(c, deps.store, {
       source: "mcp",
       actorMetadata: metaResult.metadata,
     }),
     userId: resolvedUser.userId,
     principal: getRequestPrincipal(c),
+    voiceNoteProcessor: deps.voiceNoteProcessor,
   };
 
   try {
@@ -145,7 +152,7 @@ async function handleToolsCall(
 
 async function dispatchValidatedRpc(
   c: Context,
-  baseStore: FacetStore,
+  deps: McpRouteDeps,
   rpc: z.infer<typeof JsonRpcRequestSchema>,
 ): Promise<McpDispatchOutcome> {
   if (rpc.id === undefined) {
@@ -197,7 +204,7 @@ async function dispatchValidatedRpc(
       };
     }
     case "tools/call": {
-      return await handleToolsCall(c, baseStore, rpc.id, rpc.params);
+      return await handleToolsCall(c, deps, rpc.id, rpc.params);
     }
     default: {
       return {
@@ -217,7 +224,7 @@ async function dispatchValidatedRpc(
 
 async function handleBatchMcp(
   c: Context,
-  baseStore: FacetStore,
+  deps: McpRouteDeps,
   items: unknown[],
 ): Promise<Response> {
   if (items.length === 0) {
@@ -230,7 +237,7 @@ async function handleBatchMcp(
       responses.push(invalidRequestPayload());
       continue;
     }
-    const outcome = await dispatchValidatedRpc(c, baseStore, parsed.data);
+    const outcome = await dispatchValidatedRpc(c, deps, parsed.data);
     if (outcome.kind === "http") {
       return outcome.response;
     }
@@ -241,7 +248,12 @@ async function handleBatchMcp(
   return responses.length === 0 ? c.body(null, 202) : c.json(responses);
 }
 
-export function mountMcpRoutes(app: Hono, baseStore: FacetStore): void {
+export function mountMcpRoutes(
+  app: Hono,
+  baseStore: FacetStore,
+  voiceNoteProcessor?: VoiceNoteProcessor,
+): void {
+  const deps: McpRouteDeps = { store: baseStore, voiceNoteProcessor };
   app.get("/api/v1/mcp", (c) =>
     c.json({ error: "Facet MCP uses stateless HTTP POST requests" }, 405, {
       Allow: "POST",
@@ -264,7 +276,7 @@ export function mountMcpRoutes(app: Hono, baseStore: FacetStore): void {
     }
 
     if (Array.isArray(rawJson)) {
-      return await handleBatchMcp(c, baseStore, rawJson);
+      return await handleBatchMcp(c, deps, rawJson);
     }
 
     const parsed = JsonRpcRequestSchema.safeParse(rawJson);
@@ -272,7 +284,7 @@ export function mountMcpRoutes(app: Hono, baseStore: FacetStore): void {
       return c.json(invalidRequestPayload(), 400);
     }
 
-    const outcome = await dispatchValidatedRpc(c, baseStore, parsed.data);
+    const outcome = await dispatchValidatedRpc(c, deps, parsed.data);
     if (outcome.kind === "http") {
       return outcome.response;
     }

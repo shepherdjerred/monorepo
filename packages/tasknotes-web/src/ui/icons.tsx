@@ -21,6 +21,7 @@ const ICONS = {
   subtasks: "M5 5h4v4H5zM15 15h4v4h-4zM7 9v8h8M13 7h6",
   repeat:
     "M17 2l4 4-4 4m4-4H7a4 4 0 0 0-4 4m4 12-4-4 4-4m-4 4h14a4 4 0 0 0 4-4",
+  waveform: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
 } as const;
 
 export type IconName = keyof typeof ICONS | "plus-circle";

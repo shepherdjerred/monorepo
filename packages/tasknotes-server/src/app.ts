@@ -6,10 +6,12 @@ import { createHealthRoutes } from "./routes/health.ts";
 import { requireAdminPrincipal } from "./v1/request-context.ts";
 import { v1Routes } from "./v1/routes.ts";
 import type { FacetStore } from "./v1/types.ts";
+import type { VoiceNoteProcessor } from "./v1/voice-notes/processor.ts";
 import { mountWebUi } from "./web-ui.ts";
 
 export type CreateFacetAppOptions = {
   store: FacetStore;
+  voiceNoteProcessor?: VoiceNoteProcessor | undefined;
   getAuthToken?: (() => string) | undefined;
   enableRequestLogging?: boolean | undefined;
   /** Built `tasknotes-web` directory. Omitted when the client has not been built. */
@@ -38,7 +40,13 @@ export function createFacetApp(options: CreateFacetAppOptions): Hono {
       getAuthToken: options.getAuthToken,
     }),
   );
-  app.route("/", v1Routes({ store: options.store }));
+  app.route(
+    "/",
+    v1Routes({
+      store: options.store,
+      voiceNoteProcessor: options.voiceNoteProcessor,
+    }),
+  );
 
   app.get("/api/engine-status", async (c) => {
     const adminDenied = requireAdminPrincipal(c);

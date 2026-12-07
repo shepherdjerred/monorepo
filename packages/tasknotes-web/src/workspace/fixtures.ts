@@ -1,9 +1,11 @@
 import {
   Priority,
+  VoiceNoteStatus,
   type Label,
   type Project,
   type Section,
   type Task,
+  type VoiceNote,
 } from "@shepherdjerred/facet-protocol";
 import { emptyWorkspace, type WorkspaceData } from "#sync/sync.ts";
 
@@ -66,6 +68,32 @@ export function label(
     item_order: 0,
     is_favorite: false,
     is_deleted: false,
+    ...overrides,
+  };
+}
+
+export function voiceNote(
+  overrides: Partial<VoiceNote> & Pick<VoiceNote, "id">,
+): VoiceNote {
+  return {
+    user_id: "user",
+    title: "Weekly standup notes",
+    summary: "Discussed shipping voice notes and roadmap tasks.",
+    transcript: "We need to finish voice notes and ship the update.",
+    raw_transcript: "uh we need to finish voice notes and ship the update",
+    status: VoiceNoteStatus.Ready,
+    duration_seconds: 95,
+    audio_mime_type: "audio/mp4",
+    audio_byte_size: 16_384,
+    source_device: "iPhone",
+    tags: ["work", "roadmap"],
+    suggested_tasks: [],
+    recorded_at: "2026-11-25T16:30:00.000Z",
+    processed_at: "2026-11-25T16:31:00.000Z",
+    is_archived: false,
+    is_deleted: false,
+    created_at: "2026-11-25T16:30:00.000Z",
+    updated_at: "2026-11-25T16:31:00.000Z",
     ...overrides,
   };
 }

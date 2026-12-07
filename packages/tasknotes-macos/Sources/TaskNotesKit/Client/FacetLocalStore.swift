@@ -11,6 +11,7 @@ public final class FacetLocalStore {
     public var sections: [Section] = []
     public var labels: [Label] = []
     public var filters: [Filter] = []
+    public var voiceNotes: [VoiceNote] = []
     public var syncToken: String?
     public var outbox: [QueuedCommand] = []
     public var isSyncing: Bool = false
@@ -43,6 +44,7 @@ public final class FacetLocalStore {
         sections: [Section] = [],
         labels: [Label] = [],
         filters: [Filter] = [],
+        voiceNotes: [VoiceNote] = [],
         syncToken: String? = nil,
         outbox: [QueuedCommand] = [],
         database: FacetSQLiteDatabase? = nil
@@ -52,6 +54,7 @@ public final class FacetLocalStore {
         self.sections = sections
         self.labels = labels
         self.filters = filters
+        self.voiceNotes = voiceNotes
         self.syncToken = syncToken
         self.outbox = outbox
         self.database = database
@@ -79,6 +82,7 @@ public final class FacetLocalStore {
         sections = persisted.sections
         labels = persisted.labels
         filters = persisted.filters
+        voiceNotes = persisted.voiceNotes
         outbox = persisted.outbox
         syncToken = persisted.syncToken
     }
@@ -111,6 +115,7 @@ public final class FacetLocalStore {
             sections: sections,
             labels: labels,
             filters: filters,
+            voiceNotes: voiceNotes,
             outbox: outbox,
             syncToken: syncToken
         )
@@ -331,7 +336,9 @@ extension FacetLocalStore {
         do {
             let request = SyncRequest(
                 sync_token: syncToken,
-                resource_types: ["tasks", "projects", "sections", "labels", "filters"],
+                resource_types: [
+                    "tasks", "projects", "sections", "labels", "filters", "voice_notes",
+                ],
                 commands: sentCommands
             )
             let response = try await client.sync(request: request)

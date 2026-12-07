@@ -250,6 +250,8 @@ function buildTaskPaths() {
   };
 }
 
+import { buildVoiceNotePaths } from "./openapi-voice-notes.ts";
+
 function buildTokenAndMcpPaths() {
   const tokenRef = { $ref: "#/components/schemas/ApiTokenSummary" };
   return {
@@ -434,6 +436,7 @@ function buildOpenApiPaths() {
       createSchema: "CreateFilterRequest",
       updateSchema: "UpdateFilterRequest",
     }),
+    ...buildVoiceNotePaths(),
     ...buildTokenAndMcpPaths(),
   };
 }

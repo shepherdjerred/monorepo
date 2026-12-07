@@ -39,6 +39,8 @@
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Facet records voice notes so they can be transcribed and summarized in your workspace.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>processing</string>

@@ -16,56 +16,50 @@
                 FacetNativeSidebar(store: store, onPresentModal: onPresentModal)
                     .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 320)
             } detail: {
-                FacetTaskListView(
-                    store: store,
-                    onSelectTask: { task in
-                        store.selectedTaskId = task.id
-                        store.showsInspector = true
-                    },
-                    onPresentModal: onPresentModal,
-                    inspectorDismissals: inspectorDismissals
-                )
-                .frame(maxWidth: listWidth)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .sheet(isPresented: $searchFieldPresented) {
-                    FacetWorkspaceSearch(store: store, session: searchState) { destination in
-                        searchFieldPresented = false
-                        store.destination = destination
+                detailWorkspaceContent
+                    .frame(maxWidth: listWidth)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .sheet(isPresented: $searchFieldPresented) {
+                        FacetWorkspaceSearch(store: store, session: searchState) { destination in
+                            searchFieldPresented = false
+                            store.destination = destination
+                        }
                     }
-                }
-                .sheet(
-                    isPresented: $store.showsInspector,
-                    onDismiss: { inspectorDismissals += 1 },
-                    content: {
-                        inspectorColumn
-                            .frame(minWidth: 420, idealWidth: 740, minHeight: 360, idealHeight: 520)
-                    }
-                )
-                .toolbar {
-                    if searchState.isShowingCollection(in: store) {
-                        ToolbarItem(placement: .navigation) {
-                            Button("Back to Search", systemImage: "chevron.backward") {
-                                showSearch()
+                    .sheet(
+                        isPresented: $store.showsInspector,
+                        onDismiss: { inspectorDismissals += 1 },
+                        content: {
+                            inspectorColumn
+                                .frame(
+                                    minWidth: 420, idealWidth: 740, minHeight: 360, idealHeight: 520
+                                )
+                        }
+                    )
+                    .toolbar {
+                        if searchState.isShowingCollection(in: store) {
+                            ToolbarItem(placement: .navigation) {
+                                Button("Back to Search", systemImage: "chevron.backward") {
+                                    showSearch()
+                                }
+                                .keyboardShortcut(.cancelAction)
                             }
-                            .keyboardShortcut(.cancelAction)
+                        }
+                        ToolbarItemGroup(placement: .primaryAction) {
+                            Button {
+                                _Concurrency.Task { await store.syncNow() }
+                            } label: {
+                                Label(
+                                    "Sync",
+                                    systemImage: store.isSyncing
+                                        ? "arrow.triangle.2.circlepath.circle.fill"
+                                        : "arrow.clockwise"
+                                )
+                            }
+                            .disabled(store.isSyncing || !store.hasConfiguredToken)
+                            .help("Sync Now (⌘R)")
+                            .accessibilityIdentifier(AccessibilityIdentifier.TaskList.refresh)
                         }
                     }
-                    ToolbarItemGroup(placement: .primaryAction) {
-                        Button {
-                            _Concurrency.Task { await store.syncNow() }
-                        } label: {
-                            Label(
-                                "Sync",
-                                systemImage: store.isSyncing
-                                    ? "arrow.triangle.2.circlepath.circle.fill"
-                                    : "arrow.clockwise"
-                            )
-                        }
-                        .disabled(store.isSyncing || !store.hasConfiguredToken)
-                        .help("Sync Now (⌘R)")
-                        .accessibilityIdentifier(AccessibilityIdentifier.TaskList.refresh)
-                    }
-                }
             }
             .onChange(of: store.searchFocusedRequest) {
                 showSearch()
@@ -95,9 +89,26 @@
             searchFieldPresented = true
         }
 
+        @ViewBuilder
+        private var detailWorkspaceContent: some View {
+            if store.destination == .section(.voiceNotes) {
+                FacetVoiceNotesView(store: store)
+            } else {
+                FacetTaskListView(
+                    store: store,
+                    onSelectTask: { task in
+                        store.selectedTaskId = task.id
+                        store.showsInspector = true
+                    },
+                    onPresentModal: onPresentModal,
+                    inspectorDismissals: inspectorDismissals
+                )
+            }
+        }
+
         private var listWidth: CGFloat {
             switch store.destination {
-            case .board: .infinity
+            case .board, .section(.voiceNotes): .infinity
             case .project(let id) where store.layout(forProject: id) == .board: .infinity
             case .section, .project, .filter, .label: 800
             }
@@ -147,6 +158,8 @@
                         store.destination = .section(.upcoming)
                     } else if target == "completed" {
                         store.destination = .section(.completed)
+                    } else if target == "voice-notes" {
+                        store.destination = .section(.voiceNotes)
                     } else if target == "board" {
                         store.destination = .board
                     }

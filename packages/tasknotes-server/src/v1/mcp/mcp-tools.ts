@@ -1,3 +1,5 @@
+import { VOICE_NOTE_MCP_TOOL_DEFINITIONS } from "./mcp-voice-note-tools.ts";
+
 export type McpToolDefinition = {
   name: string;
   description: string;
@@ -389,7 +391,15 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
         actor_kind: { type: "string", enum: ["human", "agent"] },
         entity_type: {
           type: "string",
-          enum: ["task", "project", "section", "label", "reminder", "filter"],
+          enum: [
+            "task",
+            "project",
+            "section",
+            "label",
+            "reminder",
+            "filter",
+            "voice_note",
+          ],
         },
         entity_id: { type: "string" },
         action: { type: "string" },
@@ -400,4 +410,5 @@ export const MCP_TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  ...VOICE_NOTE_MCP_TOOL_DEFINITIONS,
 ];

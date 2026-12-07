@@ -48,6 +48,13 @@ export const mutationsTotal = new Counter({
   registers: [registry],
 });
 
+export const voiceNotesProcessedTotal = new Counter({
+  name: "tasknotes_voice_notes_processed_total",
+  help: "Total number of voice notes processed",
+  labelNames: ["status"] as const,
+  registers: [registry],
+});
+
 export const uptimeSeconds = new Gauge({
   name: "tasknotes_uptime_seconds",
   help: "Server uptime in seconds",

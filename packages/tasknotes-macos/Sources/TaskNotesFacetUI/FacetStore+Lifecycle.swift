@@ -29,6 +29,7 @@ extension FacetStore {
             }
             bumpRevision()
             refreshTokenPresence()
+            refreshPendingVoiceNoteUploads()
 
             #if os(macOS)
                 do {

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   tasksCreatedTotal,
   tasksDeletedTotal,
@@ -12,6 +13,9 @@ import {
   type Reminder,
   type Section,
   type Task,
+  type VoiceNote,
+  VoiceNoteStatus,
+  type VoiceNoteSuggestedTask,
 } from "../protocol/generated.ts";
 
 export function recordTaskMutationMetric(
@@ -265,4 +269,131 @@ export function toProtocolFilter(p: {
     is_favorite: p.isFavorite,
     is_deleted: p.isDeleted,
   };
+}
+
+const VoiceNoteStatusSchema = z.enum([
+  VoiceNoteStatus.Pending,
+  VoiceNoteStatus.Processing,
+  VoiceNoteStatus.Ready,
+  VoiceNoteStatus.Failed,
+]);
+
+const PriorityEnumSchema = z.enum([
+  Priority.P1,
+  Priority.P2,
+  Priority.P3,
+  Priority.P4,
+]);
+
+export const VoiceNoteSuggestedTaskSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  description: z.string(),
+  suggested_project_name: z.string().optional(),
+  suggested_due_date: z.string().optional(),
+  suggested_priority: PriorityEnumSchema.optional(),
+  created_task_id: z.string().optional(),
+  dismissed: z.boolean(),
+});
+
+const VoiceNoteSuggestedTaskArraySchema = z.array(VoiceNoteSuggestedTaskSchema);
+
+export function parseVoiceNoteSuggestedTasks(
+  raw: unknown,
+): VoiceNoteSuggestedTask[] {
+  const parsed = VoiceNoteSuggestedTaskArraySchema.parse(raw);
+  return parsed.map((item) => {
+    const out: VoiceNoteSuggestedTask = {
+      id: item.id,
+      title: item.title,
+      description: item.description,
+      dismissed: item.dismissed,
+    };
+    if (
+      item.suggested_project_name !== undefined &&
+      item.suggested_project_name !== ""
+    ) {
+      out.suggested_project_name = item.suggested_project_name;
+    }
+    if (
+      item.suggested_due_date !== undefined &&
+      item.suggested_due_date !== ""
+    ) {
+      out.suggested_due_date = item.suggested_due_date;
+    }
+    if (item.suggested_priority !== undefined) {
+      out.suggested_priority = item.suggested_priority;
+    }
+    if (item.created_task_id !== undefined && item.created_task_id !== "") {
+      out.created_task_id = item.created_task_id;
+    }
+    return out;
+  });
+}
+
+export function toProtocolVoiceNote(p: {
+  id: string;
+  userId: string;
+  title: string;
+  summary: string;
+  transcript: string;
+  rawTranscript: string;
+  status: string;
+  errorMessage: string | null;
+  durationSeconds: number;
+  audioMimeType: string;
+  audioByteSize: number;
+  sourceDevice: string;
+  tags: string[];
+  suggestedTasks: unknown;
+  recordedAt: Date;
+  processedAt: Date | null;
+  isArchived: boolean;
+  isDeleted: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): VoiceNote {
+  const result: VoiceNote = {
+    id: p.id,
+    user_id: p.userId,
+    title: p.title,
+    summary: p.summary,
+    transcript: p.transcript,
+    raw_transcript: p.rawTranscript,
+    status: VoiceNoteStatusSchema.parse(p.status),
+    duration_seconds: p.durationSeconds,
+    audio_mime_type: p.audioMimeType,
+    audio_byte_size: p.audioByteSize,
+    source_device: p.sourceDevice,
+    tags: [...p.tags],
+    suggested_tasks: parseVoiceNoteSuggestedTasks(p.suggestedTasks),
+    recorded_at: p.recordedAt.toISOString(),
+    is_archived: p.isArchived,
+    is_deleted: p.isDeleted,
+    created_at: p.createdAt.toISOString(),
+    updated_at: p.updatedAt.toISOString(),
+  };
+  if (p.errorMessage !== null && p.errorMessage !== "") {
+    result.error_message = p.errorMessage;
+  }
+  if (p.processedAt !== null) {
+    result.processed_at = p.processedAt.toISOString();
+  }
+  return result;
+}
+
+export function findSuggestedTargetProjectId(
+  projects: readonly Project[],
+  suggestedProjectName: string | undefined,
+): string | undefined {
+  const normalizedTarget = suggestedProjectName?.trim().toLowerCase();
+  if (normalizedTarget !== undefined && normalizedTarget !== "") {
+    const matched = projects.find(
+      (p) => p.name.trim().toLowerCase() === normalizedTarget,
+    );
+    if (matched !== undefined) {
+      return matched.id;
+    }
+  }
+  return projects.find((p) => p.is_inbox)?.id;
 }
