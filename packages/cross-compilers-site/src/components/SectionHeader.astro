@@ -1,10 +1,10 @@
 ---
-interface Props {
+type Props = {
   id: string;
   eyebrow: string;
   title: string;
   subtitle?: string;
-}
+};
 
 const { id, eyebrow, title, subtitle } = Astro.props;
 ---
@@ -19,7 +19,7 @@ const { id, eyebrow, title, subtitle } = Astro.props;
   >
     {title}
   </h2>
-  {subtitle && (
+  {subtitle !== undefined && subtitle !== "" && (
     <p class="mt-4 text-base leading-relaxed text-stone-600 dark:text-stone-400">
       {subtitle}
     </p>

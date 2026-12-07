@@ -1,7 +1,7 @@
 ---
-import font from "../assets/fonts/LuckiestGuy-Latin.woff2?url";
-import Wordmark from "../components/Wordmark.astro";
-import "../styles/brand.css";
+import font from "#src/assets/fonts/LuckiestGuy-Latin.woff2?url";
+import Wordmark from "#src/components/Wordmark.astro";
+import "#src/styles/brand.css";
 
 const ogImageUrl = new URL(
   "/index.png",
@@ -52,11 +52,11 @@ const glints = Array.from({ length: 32 }, (_, i) => ({
         <span
           class:list={{ star: glint.star }}
           style={{
-            left: glint.x + "%",
-            top: glint.y + "%",
-            "--size": glint.size + "px",
-            "--delay": glint.delay + "s",
-            "--duration": glint.duration + "s",
+            left: `${String(glint.x)}%`,
+            top: `${String(glint.y)}%`,
+            "--size": `${String(glint.size)}px`,
+            "--delay": `${String(glint.delay)}s`,
+            "--duration": `${String(glint.duration)}s`,
           }}
         />
       ))}

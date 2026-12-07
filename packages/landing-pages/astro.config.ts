@@ -1,8 +1,57 @@
 import { readFileSync } from "node:fs";
 import sitemap from "@astrojs/sitemap";
 import { defineConfig, fontProviders } from "astro/config";
-import discordInvites from "../the-storm/promotion/discord-invites.json" with { type: "json" };
-import { server } from "./src/items/the-storm/server.ts";
+import { z } from "astro/zod";
+import { serverFacts } from "./src/items/the-storm/server-facts.ts";
+
+const analyticsRegistry = z
+  .object({ projectToken: z.string().min(1) })
+  .parse(
+    JSON.parse(
+      readFileSync(
+        new URL("../../config/analytics-sites.json", import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
+
+const forum = z
+  .object({
+    minecraft: z.object({
+      connections: z.object({
+        java: z.object({ address: z.string().min(1) }),
+        bedrock: z.object({
+          host: z.string().min(1),
+          port: z.number().int().positive(),
+        }),
+      }),
+    }),
+  })
+  .parse(
+    JSON.parse(
+      readFileSync(
+        new URL("../storm-forum/config/forum.json", import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
+
+const discordInvites = z
+  .object({
+    surfaces: z.object({
+      "landing-paid": z.object({ url: z.string().min(1) }),
+      "join-page": z.object({ url: z.string().min(1) }),
+      docs: z.object({ url: z.string().min(1) }),
+    }),
+  })
+  .parse(
+    JSON.parse(
+      readFileSync(
+        new URL("../the-storm/promotion/discord-invites.json", import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
 
 // The Storm page repeats facts that live in other packages without a shared
 // data file. Fail the build when a source moves on without the page.
@@ -13,12 +62,12 @@ function requireInSource(path: string, needle: string, what: string) {
 }
 requireInSource(
   "../the-storm/server/Dockerfile",
-  `VERSION=${server.java.serverVersion} `,
+  `VERSION=${serverFacts.java.serverVersion} `,
   "The Storm Java version",
 );
 const surfaceInvites = [
-  server.discord.landing,
-  server.discord.about,
+  discordInvites.surfaces["landing-paid"].url,
+  discordInvites.surfaces["join-page"].url,
   discordInvites.surfaces.docs.url,
 ];
 for (const url of surfaceInvites) {
@@ -39,8 +88,8 @@ requireInSource(
 );
 
 for (const dns of [
-  server.bedrockConnect.switchXboxDns,
-  server.bedrockConnect.playStationDns,
+  serverFacts.bedrockConnect.switchXboxDns,
+  serverFacts.bedrockConnect.playStationDns,
 ]) {
   requireInSource(
     "../ts-mc-docs/src/content/docs/join.md",
@@ -69,6 +118,28 @@ export default defineConfig({
   ],
   // Pages are small; inline styles save the only render-blocking request.
   build: { format: "directory", inlineStylesheets: "always" },
+  vite: {
+    define: {
+      "import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN": JSON.stringify(
+        analyticsRegistry.projectToken,
+      ),
+      "import.meta.env.THE_STORM_JAVA_ADDRESS": JSON.stringify(
+        forum.minecraft.connections.java.address,
+      ),
+      "import.meta.env.THE_STORM_BEDROCK_HOST": JSON.stringify(
+        forum.minecraft.connections.bedrock.host,
+      ),
+      "import.meta.env.THE_STORM_BEDROCK_PORT": JSON.stringify(
+        String(forum.minecraft.connections.bedrock.port),
+      ),
+      "import.meta.env.THE_STORM_DISCORD_LANDING": JSON.stringify(
+        discordInvites.surfaces["landing-paid"].url,
+      ),
+      "import.meta.env.THE_STORM_DISCORD_ABOUT": JSON.stringify(
+        discordInvites.surfaces["join-page"].url,
+      ),
+    },
+  },
   // Fonts come from the installed Fontsource files, so the build stays
   // offline. Astro preloads them and emits metric-matched fallbacks, so the
   // swap from the fallback face does not shift the layout.

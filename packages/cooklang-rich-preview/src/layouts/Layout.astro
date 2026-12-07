@@ -1,5 +1,7 @@
 ---
-import "../styles/global.css";
+import "#src/styles/global.css";
+
+const analyticsToken = import.meta.env.PUBLIC_ANALYTICS_PROJECT_TOKEN;
 
 const title =
   "Cooklang Rich Preview - Preview Cooklang .cook files in Obsidian";
@@ -29,13 +31,13 @@ const jsonLd = JSON.stringify({
     name: "Jerred Shepherd",
     url: "https://sjer.red",
   },
-}).replaceAll("<", "\\u003c");
+}).replaceAll("<", String.raw`\u003c`);
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" href="/favicon.ico" sizes="16x16 32x32" />
@@ -65,20 +67,16 @@ const jsonLd = JSON.stringify({
       defer
       src="https://t.sjer.red/t.js"
       data-site="cook"
-      data-token="phc_uHgQEjvzAfgawsBscWRWKdynJ2bFtpPAECMEwoLWSSXh"
+      data-token={analyticsToken}
       data-ingest="https://t.sjer.red"
       data-allowed-hosts="cook.sjer.red"
     ></script>
     <script is:inline>
-      if (
-        localStorage.theme === "dark" ||
-        (!("theme" in localStorage) &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches)
-      ) {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
+      const isDark =
+        localStorage.getItem("theme") === "dark" ||
+        (localStorage.getItem("theme") === null &&
+          globalThis.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.classList.toggle("dark", isDark);
     </script>
   </head>
   <body class="text-gray-900 dark:text-white bg-white dark:bg-gray-900">

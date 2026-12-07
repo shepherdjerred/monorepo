@@ -1,14 +1,14 @@
 ---
 import type { PricePoint } from "@data/schema";
 
-interface Props {
+type Props = {
   history: readonly PricePoint[];
   width?: number;
   height?: number;
   showAxis?: boolean;
   interactive?: boolean;
   ariaLabel: string;
-}
+};
 
 const {
   history,
@@ -40,21 +40,35 @@ const pad = (max - min) * 0.08 || max * 0.08 || 1;
 const yMin = Math.max(0, min - pad);
 const yMax = max + pad;
 
-const xs = sorted.map((p) => new Date(p.date + "T00:00:00Z").getTime());
-const tMin = xs[0]!;
-const tMax = xs[xs.length - 1]!;
+const dated = sorted.map((p) => ({
+  ...p,
+  t: new Date(p.date + "T00:00:00Z").getTime(),
+}));
+const firstDated = dated[0];
+const lastDated = dated.at(-1);
+if (firstDated === undefined || lastDated === undefined) {
+  throw new Error(`StockChart requires history; got ${String(sorted.length)}`);
+}
+const tMin = firstDated.t;
+const tMax = lastDated.t;
 const tSpan = tMax - tMin || 1;
 
 const xFor = (t: number): number => padL + ((t - tMin) / tSpan) * plotW;
 const yFor = (price: number): number =>
   padT + plotH - ((price - yMin) / (yMax - yMin)) * plotH;
 
-const points = sorted.map((p, i) => ({
-  x: xFor(xs[i]!),
+const points = dated.map((p) => ({
+  x: xFor(p.t),
   y: yFor(p.price),
   date: p.date,
   price: p.price,
 }));
+
+const firstPoint = points[0];
+const lastPoint = points.at(-1);
+if (firstPoint === undefined || lastPoint === undefined) {
+  throw new Error(`StockChart requires points; got ${String(points.length)}`);
+}
 
 const linePath = points
   .map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`)
@@ -62,8 +76,8 @@ const linePath = points
 
 const areaPath =
   linePath +
-  ` L${points[points.length - 1]!.x.toFixed(2)} ${(padT + plotH).toFixed(2)}` +
-  ` L${points[0]!.x.toFixed(2)} ${(padT + plotH).toFixed(2)} Z`;
+  ` L${lastPoint.x.toFixed(2)} ${(padT + plotH).toFixed(2)}` +
+  ` L${firstPoint.x.toFixed(2)} ${(padT + plotH).toFixed(2)} Z`;
 
 const isUp = last.price >= first.price;
 const stroke = isUp ? "var(--color-up)" : "var(--color-down)";
@@ -208,30 +222,17 @@ const pointsJson = JSON.stringify(
 </div>
 
 <script>
-  interface Point {
-    x: number;
-    y: number;
-    date: string;
-    price: number;
-  }
+  import { z } from "zod";
+
+  const PointSchema = z.object({
+    x: z.number(),
+    y: z.number(),
+    date: z.string(),
+    price: z.number(),
+  });
+  const PointsSchema = z.array(PointSchema).min(2);
 
   type InteractionMode = "hover" | "touch";
-
-  function isPoint(value: unknown): value is Point {
-    if (typeof value !== "object" || value === null) return false;
-
-    const x = Reflect.get(value, "x");
-    const y = Reflect.get(value, "y");
-    const date = Reflect.get(value, "date");
-    const price = Reflect.get(value, "price");
-
-    return (
-      typeof x === "number" &&
-      typeof y === "number" &&
-      typeof date === "string" &&
-      typeof price === "number"
-    );
-  }
 
   function fmtPrice(n: number): string {
     return n.toLocaleString("en-US", {
@@ -258,10 +259,11 @@ const pointsJson = JSON.stringify(
 
     const raw = svg.dataset.points;
     if (raw === undefined || raw === "") return;
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length < 2) return;
-    const points: Point[] = parsed.filter(isPoint);
-    if (points.length < 2) return;
+    const parsed = PointsSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) return;
+    const points = parsed.data;
+    const firstPoint = points[0];
+    if (firstPoint === undefined) return;
 
     const wrap = svg.closest<HTMLElement>(".chart-wrap");
     if (!wrap) return;
@@ -274,21 +276,21 @@ const pointsJson = JSON.stringify(
     if (!crosshair || !marker || !tooltip || !ttDate || !ttPrice) return;
 
     const vb = svg.viewBox.baseVal;
-    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    const coarsePointer = globalThis.matchMedia("(pointer: coarse)").matches;
     let activeTouchPointer: number | undefined;
-    let hideTimer: number | undefined;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
     const hide = (): void => {
       wrap.classList.remove("chart-hover", "chart-touching");
     };
 
     const scheduleHide = (): void => {
-      if (hideTimer !== undefined) window.clearTimeout(hideTimer);
-      hideTimer = window.setTimeout(hide, 1200);
+      if (hideTimer !== undefined) globalThis.clearTimeout(hideTimer);
+      hideTimer = globalThis.setTimeout(hide, 1200);
     };
 
     const showAt = (clientX: number, mode: InteractionMode): void => {
-      if (hideTimer !== undefined) window.clearTimeout(hideTimer);
+      if (hideTimer !== undefined) globalThis.clearTimeout(hideTimer);
 
       const rect = svg.getBoundingClientRect();
       const ratio = Math.min(
@@ -297,7 +299,7 @@ const pointsJson = JSON.stringify(
       );
       const svgX = ratio * vb.width;
 
-      let nearest = points[0]!;
+      let nearest = firstPoint;
       let minDist = Math.abs(svgX - nearest.x);
       for (const p of points) {
         const d = Math.abs(svgX - p.x);
@@ -384,9 +386,11 @@ const pointsJson = JSON.stringify(
   }
 
   function initAll(): void {
-    document
-      .querySelectorAll<SVGSVGElement>("svg.chart-interactive")
-      .forEach(initChart);
+    for (const svg of document.querySelectorAll<SVGSVGElement>(
+      "svg.chart-interactive",
+    )) {
+      initChart(svg);
+    }
   }
 
   if (document.readyState === "loading") {

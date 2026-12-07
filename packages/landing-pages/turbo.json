@@ -1,6 +1,15 @@
 {
+  "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/config/analytics-sites.json",
+        "$TURBO_ROOT$/packages/storm-forum/config/forum.json",
+        "$TURBO_ROOT$/packages/the-storm/promotion/discord-invites.json"
+      ]
+    },
     "lint": {
       "dependsOn": ["build"]
     }
