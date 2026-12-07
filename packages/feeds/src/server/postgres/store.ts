@@ -19,6 +19,7 @@ import {
   deleteUserCategory,
   deleteUserFeed,
   renameUserCategory,
+  syncReaderCredentialFingerprint,
   updateUserFeed,
   validateReaderSession,
 } from "./mutations.ts";
@@ -371,6 +372,10 @@ export class PostgresFeedsStore implements FeedsRepository {
 
   async deleteUserFeed(id: number): Promise<OkMutationResult> {
     return await deleteUserFeed(this.#inTransaction, id);
+  }
+
+  async syncReaderCredentialFingerprint(fingerprint: string): Promise<void> {
+    await syncReaderCredentialFingerprint(this.#inTransaction, fingerprint);
   }
 
   async createReaderSession(input: ReaderSessionInput): Promise<void> {

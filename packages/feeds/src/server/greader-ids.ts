@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 import type {
@@ -372,4 +372,54 @@ export async function importOpmlXml(
     }
   }
   return true;
+}
+
+export function sha256Buffer(value: string): Buffer {
+  return createHash("sha256").update(value).digest();
+}
+
+function deriveReaderCredentialKey(user: string, password: string): Buffer {
+  return createHash("sha256")
+    .update(
+      `feeds:reader-session:v1:${String(Buffer.byteLength(user))}:${user}:${String(Buffer.byteLength(password))}:${password}`,
+    )
+    .digest();
+}
+
+export function deriveReaderCredentialFingerprint(
+  user: string,
+  password: string,
+): string {
+  return createHash("sha256")
+    .update("feeds:reader-credential-fingerprint:v1:")
+    .update(deriveReaderCredentialKey(user, password))
+    .digest("hex");
+}
+
+export function createReaderSessionTokenHasher(
+  user: string,
+  password: string,
+): (rawToken: string) => string {
+  const credentialKey = deriveReaderCredentialKey(user, password);
+  return (rawToken: string): string =>
+    createHmac("sha256", credentialKey).update(rawToken).digest("hex");
+}
+
+export function createCredentialSyncOnce(
+  store: FeedsRepository,
+  fingerprint: string,
+): () => Promise<void> {
+  let inflight: Promise<void> | undefined;
+  const runSync = async (): Promise<void> => {
+    try {
+      await store.syncReaderCredentialFingerprint(fingerprint);
+    } catch (error) {
+      inflight = undefined;
+      throw error;
+    }
+  };
+  return async () => {
+    inflight ??= runSync();
+    await inflight;
+  };
 }

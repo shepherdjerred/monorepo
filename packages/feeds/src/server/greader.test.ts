@@ -288,6 +288,7 @@ function createInMemoryReaderWorld(initialNow: number) {
   let etagCounter = 1;
   let nextFeedId = 4;
   let nextCategoryId = 4;
+  let credentialFingerprint: string | undefined;
 
   const sessions = new Map<string, { username: string; expiresAt: number }>();
   const categories = new Map<string, StoredCategory>([
@@ -380,6 +381,12 @@ function createInMemoryReaderWorld(initialNow: number) {
       feeds.delete(id);
       etagCounter += 1;
       return { ok: true };
+    },
+    syncReaderCredentialFingerprint: (fingerprint) => {
+      if (credentialFingerprint !== fingerprint) {
+        sessions.clear();
+        credentialFingerprint = fingerprint;
+      }
     },
     createReaderSession: (input) => {
       sessions.set(input.tokenSha256, {
@@ -923,6 +930,38 @@ describe("Google Reader session credential binding", () => {
         { headers: newAuthHeader },
       );
       expect(freshSubsRes.status).toBe(200);
+
+      const appReverted = createGoogleReaderRoutes({
+        store: world.store,
+        poller: world.poller,
+        readerUser: before.user,
+        readerPassword: before.password,
+        writeTokenSecret: "hmac-write-token-secret",
+        nowSeconds: world.nowSeconds,
+      });
+
+      const reactivatedOldRes = await appReverted.request(
+        "/api/greader.php/reader/api/0/subscription/list",
+        { headers: oldAuthHeader },
+      );
+      expect(reactivatedOldRes.status).toBe(401);
+
+      const rotatedOutRes = await appReverted.request(
+        "/api/greader.php/reader/api/0/subscription/list",
+        { headers: newAuthHeader },
+      );
+      expect(rotatedOutRes.status).toBe(401);
+
+      const { authHeader: revertedAuthHeader } = await loginAndFetchTokens(
+        appReverted,
+        before.user,
+        before.password,
+      );
+      const revertedFreshRes = await appReverted.request(
+        "/api/greader.php/reader/api/0/subscription/list",
+        { headers: revertedAuthHeader },
+      );
+      expect(revertedFreshRes.status).toBe(200);
     });
   }
 });

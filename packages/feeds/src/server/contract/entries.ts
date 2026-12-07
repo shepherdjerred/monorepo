@@ -253,17 +253,28 @@ export async function servesReaderSessionsAndStreams(
       throw new Error("Expected hidden feed");
     }
 
+    await store.syncReaderCredentialFingerprint("fp-v1");
     await store.createReaderSession({
       tokenSha256: "hash-valid",
       username: "jerred",
       nowSeconds: 1000,
       ttlSeconds: 300,
     });
+    await store.syncReaderCredentialFingerprint("fp-v1");
     expect(await store.validateReaderSession("hash-valid", 1200)).toEqual({
       username: "jerred",
     });
     expect(
       await store.validateReaderSession("hash-valid", 1300),
+    ).toBeUndefined();
+
+    await store.syncReaderCredentialFingerprint("fp-v2");
+    expect(
+      await store.validateReaderSession("hash-valid", 1200),
+    ).toBeUndefined();
+    await store.syncReaderCredentialFingerprint("fp-v1");
+    expect(
+      await store.validateReaderSession("hash-valid", 1200),
     ).toBeUndefined();
 
     await store.recordPollSuccess({

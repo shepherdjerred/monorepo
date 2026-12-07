@@ -1,12 +1,10 @@
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-} from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import {
   buildOpmlXml,
+  createCredentialSyncOnce,
+  createReaderSessionTokenHasher,
+  deriveReaderCredentialFingerprint,
   extractLabel,
   extractLabels,
   formatEntryItem,
@@ -19,6 +17,7 @@ import {
   parseStreamTarget,
   POSITIVE_INT_PATTERN,
   resolveFeedFromStream,
+  sha256Buffer,
   STATE_KEPT_UNREAD_PATTERN,
   STATE_READ_PATTERN,
   STATE_STARRED_PATTERN,
@@ -48,16 +47,6 @@ type ParamsBag = {
 
 const SESSION_TTL_SECONDS = 90 * 24 * 60 * 60;
 const GOOGLE_LOGIN_PATTERN = /^GoogleLogin\s+auth=(\S+)$/iu;
-
-const sha256Buffer = (value: string): Buffer =>
-  createHash("sha256").update(value).digest();
-
-const deriveCredentialKey = (user: string, password: string): Buffer =>
-  createHash("sha256")
-    .update(
-      `feeds:reader-session:v1:${String(Buffer.byteLength(user))}:${user}:${String(Buffer.byteLength(password))}:${password}`,
-    )
-    .digest();
 
 async function readParams(c: ReaderContext): Promise<ParamsBag> {
   const queryParams = new URL(c.req.url).searchParams;
@@ -267,12 +256,14 @@ function buildInnerReaderApp(
   deps: CreateGoogleReaderRoutesDeps,
 ): Hono<ReaderEnv> {
   const getNow = deps.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
-  const credentialKey = deriveCredentialKey(
+  const ensureCredentialSync = createCredentialSyncOnce(
+    deps.store,
+    deriveReaderCredentialFingerprint(deps.readerUser, deps.readerPassword),
+  );
+  const sessionTokenHash = createReaderSessionTokenHasher(
     deps.readerUser,
     deps.readerPassword,
   );
-  const sessionTokenHash = (rawToken: string): string =>
-    createHmac("sha256", credentialKey).update(rawToken).digest("hex");
   const app = new Hono<ReaderEnv>();
   const checkToken = (c: ReaderContext, token: string | undefined): boolean =>
     verifyWriteToken({
@@ -300,6 +291,7 @@ function buildInnerReaderApp(
     ) {
       return c.text("Error=BadAuthentication\n", 403);
     }
+    await ensureCredentialSync();
     const authToken = randomBytes(32).toString("hex");
     await deps.store.createReaderSession({
       tokenSha256: sessionTokenHash(authToken),
@@ -319,13 +311,14 @@ function buildInnerReaderApp(
       authHeader === undefined
         ? undefined
         : GOOGLE_LOGIN_PATTERN.exec(authHeader)?.[1];
-    const session =
-      rawToken !== undefined && rawToken.length > 0
-        ? await deps.store.validateReaderSession(
-            sessionTokenHash(rawToken),
-            getNow(),
-          )
-        : undefined;
+    let session: { readonly username: string } | undefined;
+    if (rawToken !== undefined && rawToken.length > 0) {
+      await ensureCredentialSync();
+      session = await deps.store.validateReaderSession(
+        sessionTokenHash(rawToken),
+        getNow(),
+      );
+    }
     if (session === undefined || session.username !== deps.readerUser) {
       return c.text("Unauthorized", 401);
     }

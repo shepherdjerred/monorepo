@@ -199,6 +199,7 @@ export type FeedsRepository = {
   deleteUserFeed: (id: number) => Promise<OkMutationResult>;
 
   // Reader API sessions & operations
+  syncReaderCredentialFingerprint: (fingerprint: string) => Promise<void>;
   createReaderSession: (input: ReaderSessionInput) => Promise<void>;
   validateReaderSession: (
     tokenSha256: string,

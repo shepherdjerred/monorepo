@@ -248,6 +248,29 @@ export async function deleteUserCategory(
   });
 }
 
+const READER_CREDENTIAL_FINGERPRINT_KEY = "reader_credential_fingerprint";
+
+export async function syncReaderCredentialFingerprint(
+  inTransaction: InTransaction,
+  fingerprint: string,
+): Promise<void> {
+  await inTransaction(async (tx) => {
+    const row = await tx.meta.findUnique({
+      where: { key: READER_CREDENTIAL_FINGERPRINT_KEY },
+      select: { value: true },
+    });
+    if (row?.value === fingerprint) {
+      return;
+    }
+    await tx.readerSession.deleteMany();
+    await tx.meta.upsert({
+      where: { key: READER_CREDENTIAL_FINGERPRINT_KEY },
+      create: { key: READER_CREDENTIAL_FINGERPRINT_KEY, value: fingerprint },
+      update: { value: fingerprint },
+    });
+  });
+}
+
 export async function createReaderSession(
   inTransaction: InTransaction,
   input: ReaderSessionInput,
