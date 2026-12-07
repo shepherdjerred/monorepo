@@ -378,7 +378,7 @@ export function createAlertDashboardDeployment(
       },
     ],
   });
-  if (experimentsHubConfig.active || agentsEnabled) {
+  if (agentsEnabled || experimentsHubConfig.active) {
     createTailscaleIngressObserver(web.deployment, {
       accountConstructId: "hub-experiments-ingress-observer-account",
       accountName: "hub-experiments-ingress-observer",
