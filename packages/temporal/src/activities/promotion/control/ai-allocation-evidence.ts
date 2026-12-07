@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { costForTextUsage, getModel } from "@shepherdjerred/llm-models";
 import type { PromotionAiAllocationRequest } from "@shepherdjerred/ops-model/promotion/ai-allocation.ts";
-import { openAiBillingUrl } from "#shared/llm-billing.ts";
+import { openAiBillingUrl } from "#shared/llm-billing/openai.ts";
 
 function providerWindow(input: PromotionAiAllocationRequest) {
   const provider = input.provider;

@@ -20,10 +20,13 @@ export const TAILNET_METRICS_PORT = 4319;
 
 /**
  * Metric-name prefixes the tailnet receiver admits. The toolkit history
- * daemon on Jerred's Mac pushes AI usage and subscription quota. Justin's
- * runner metrics use an exact allowlist on the same metrics-only route.
+ * daemon on Jerred's Mac pushes AI usage and subscription quota, and
+ * out-of-cluster paid API callers (Hermes on jobs, local monorepo batch/CLI
+ * runs) push `llm_external_*` counters. Justin's runner metrics use an exact
+ * allowlist on the same metrics-only route.
  */
-export const TAILNET_METRIC_NAME_PATTERN = "^(ai_usage_|ai_subscription_)";
+export const TAILNET_METRIC_NAME_PATTERN =
+  "^(ai_usage_|ai_subscription_|llm_external_)";
 export const JUSTIN_METRIC_NAMES = [
   "justin_reconcile_last_started_timestamp_seconds",
   "justin_reconcile_last_success_timestamp_seconds",

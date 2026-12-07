@@ -36,7 +36,7 @@ collectDefaultMetrics({ register, prefix: "temporal_worker_app_" });
 // how many projects and workspaces exist.
 export const llmBilledCostUsd = new Gauge({
   name: "llm_billed_cost_usd",
-  help: "Billed LLM spend from the provider's cost report, per account, for the current UTC day or the trailing seven days",
+  help: "Billed LLM spend from the provider's cost report, per account, for the current UTC day, trailing seven days, or month to date",
   labelNames: ["provider", "account", "window"] as const,
   registers: [register],
 });
@@ -48,6 +48,40 @@ export const llmBilledTokens = new Gauge({
   name: "llm_billed_tokens",
   help: "Current-UTC-day token usage from the provider's usage report, by account, model, service tier, and token type",
   labelNames: ["provider", "account", "model", "service_tier", "type"] as const,
+  registers: [register],
+});
+
+// Per-API-key, model, tier, and context-window usage cost estimate reconciled
+// from Anthropic's usage_report/messages endpoint. Bounded by active org keys.
+export const llmBilledKeyCostUsd = new Gauge({
+  name: "llm_billed_key_cost_usd",
+  help: "Catalog-priced usage cost reconciled from provider usage reports per API key, model, service tier, and context window",
+  labelNames: [
+    "provider",
+    "account",
+    "api_key",
+    "model",
+    "service_tier",
+    "context_window",
+    "window",
+  ] as const,
+  registers: [register],
+});
+
+// Current-UTC-day token breakdown per API key, model, service tier, context
+// window, and token type (input, cache_read, cache_write_5m, cache_write_1h, output).
+export const llmBilledKeyTokens = new Gauge({
+  name: "llm_billed_key_tokens",
+  help: "Current-UTC-day token usage per API key, model, service tier, context window, and token type",
+  labelNames: [
+    "provider",
+    "account",
+    "api_key",
+    "model",
+    "service_tier",
+    "context_window",
+    "type",
+  ] as const,
   registers: [register],
 });
 

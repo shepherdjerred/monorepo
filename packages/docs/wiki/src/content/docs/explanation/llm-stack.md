@@ -164,11 +164,23 @@ same money from opposite directions:
   service tier, and server-side tool calls. It moves within a scrape and carries
   workload labels, but it cannot see uninstrumented traffic (Codex, voice) or
   OpenAI's complimentary data-sharing tokens.
-- **Billed** — `llm_billed_cost_usd{provider,account,window}`: what OpenAI's
-  Costs API and Anthropic's Cost Report say they will charge, per project or
-  workspace, reconciled hourly by the `temporal-billing-worker`. It includes
-  everything and is net of complimentary tokens, but it is an hour late and has
-  no workload labels.
+- **Billed** — `llm_billed_cost_usd{provider,account,window}` (`today`, `7d`,
+  `mtd`) plus `llm_billed_key_cost_usd` and `llm_billed_key_tokens`: what
+  OpenAI's Costs API and Anthropic's Cost Report + Usage Report say they will
+  charge, per project/workspace and (for Anthropic) per API key, model, service
+  tier, and context window (`0-200k` vs `200k-1M`), reconciled hourly by the
+  `temporal-billing-worker`. It includes every org caller and is net of
+  complimentary tokens, catching uninstrumented or newly created keys within an
+  hour.
+- **External attributed** — `llm_external_cost_usd_total` and
+  `llm_external_tokens_total`: out-of-cluster paid API callers (Hermes sessions
+  on `jobs`, local monorepo batch/CLI scripts via `@shepherdjerred/llm-runtime`)
+  pushing workload-labeled counters to `alloy-gateway`'s tailnet metrics
+  receiver (`otlp-metrics:4319`), distinct from subscription estimates in
+  `ai_usage_*`. `LlmUnattributedBilledSpendHigh` alerts whenever 7-day
+  provider-billed spend exceeds `llm_cost_usd_total` plus
+  `llm_external_cost_usd_total` by more than `$25`, closing the attribution loop
+  without introducing an aggregating proxy.
 
 OpenAI's data-sharing program makes the two disagree on purpose: free tokens
 count in the live series and are absent from the billed one, so billed sitting
@@ -227,7 +239,7 @@ quota requirement justifies it.
 
 Structured-output attempts have their own counter. Billed cost, billed OpenAI
 tokens by service tier, and reconciliation freshness are gauges.
-[`llm-billing.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/shared/llm-billing.ts)
+[`llm-billing`](https://github.com/shepherdjerred/monorepo/tree/main/packages/temporal/src/shared/llm-billing)
 paginates `/v1/organization/usage/decisions` alongside
 `/v1/organization/usage/completions`, summing daily token rows when a project
 and model appear in both. Project IDs, generation IDs, user IDs, prompts, and

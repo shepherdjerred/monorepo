@@ -344,6 +344,27 @@ describe("ai", () => {
     ).toBeNull();
     expect(result.signals).toEqual([]);
   });
+
+  test("counts external provider-billed MTD spend against the monthly API budget", () => {
+    const over = OPS_POLICY.monthlyApiBudgetUsd + 50;
+    const result = mapAi(
+      ai({
+        clusterMtd: [sample(1.5)],
+        billedMtd: [
+          sample(over, { provider: "anthropic", account: "default" }),
+        ],
+        billed7d: [sample(72.5, { provider: "anthropic", account: "default" })],
+      }),
+      now,
+    );
+    expect(
+      result.metrics.find((m) => m.id === "ai.cost.month_to_date_usd"),
+    ).toMatchObject({ value: over, severity: "error" });
+    expect(result.signals.map((s) => [s.id, s.severity])).toEqual([
+      ["ai:budget", "error"],
+      ["ai:provider-billed-7d:anthropic:default", "info"],
+    ]);
+  });
 });
 
 type QuotaSamples = Pick<AiSamples, "quotas" | "quotaResets">;

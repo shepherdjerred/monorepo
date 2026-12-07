@@ -1,6 +1,6 @@
 import { proxyActivities } from "@temporalio/workflow";
 import type { LlmBilledCostActivities } from "#activities/agent/llm-billed-cost.ts";
-import type { LlmBillingSnapshot } from "#shared/llm-billing.ts";
+import type { LlmBillingSnapshot } from "#shared/llm-billing/shared.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 const { reconcileLlmBilledCost } = proxyActivities<LlmBilledCostActivities>({

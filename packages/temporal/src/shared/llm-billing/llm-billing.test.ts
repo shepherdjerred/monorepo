@@ -1,16 +1,13 @@
 import { describe, expect, test } from "vitest";
-import {
-  DEFAULT_ACCOUNT,
-  fetchAnthropicBilling,
-  fetchOpenAiBilling,
-  openAiBillingUrl,
-  type BillingFetch,
-} from "./llm-billing.ts";
+import { fetchOpenAiBilling, openAiBillingUrl } from "./openai.ts";
+import { fetchAnthropicBilling } from "./anthropic.ts";
+import { DEFAULT_ACCOUNT, type BillingFetch } from "./shared.ts";
 
 // 2026-09-24T15:00:00Z; the UTC day starts at 2026-09-24T00:00:00Z.
 const NOW = new Date("2026-09-24T15:00:00Z");
 const TODAY = Math.floor(Date.UTC(2026, 8, 24) / 1000);
 const YESTERDAY = TODAY - 86_400;
+const MONTH_START = Math.floor(Date.UTC(2026, 8, 1) / 1000);
 
 test("billing query metadata preserves reviewed query bytes without dispatch", () => {
   expect(
@@ -158,12 +155,14 @@ describe("OpenAI billed cost", () => {
           account: "Birmel",
           todayUsd: 0.25,
           trailingSevenDaysUsd: 1.75,
+          monthToDateUsd: 1.75,
         },
         {
           provider: "openai",
           account: "Scout for LoL",
           todayUsd: 3,
           trailingSevenDaysUsd: 3,
+          monthToDateUsd: 3,
         },
       ]),
     );
@@ -175,11 +174,9 @@ describe("OpenAI billed cost", () => {
       type: "input",
       tokens: 100,
     });
-    // The week starts six days before today, so today makes seven buckets.
+    // Costs window starts at the earlier of UTC month start and 6 days ago.
     const costsUrl = seen.find((url) => url.pathname.endsWith("/costs"));
-    expect(costsUrl?.searchParams.get("start_time")).toBe(
-      String(TODAY - 6 * 86_400),
-    );
+    expect(costsUrl?.searchParams.get("start_time")).toBe(String(MONTH_START));
     expect(costsUrl?.searchParams.getAll("group_by")).toEqual(["project_id"]);
   });
 
@@ -220,6 +217,7 @@ describe("OpenAI billed cost", () => {
         account: DEFAULT_ACCOUNT,
         todayUsd: 3,
         trailingSevenDaysUsd: 3,
+        monthToDateUsd: 3,
       },
     ]);
   });
@@ -408,14 +406,25 @@ describe("OpenAI decisions usage reconciliation", () => {
 });
 
 describe("Anthropic billed cost", () => {
-  test("converts cents and splits today from the trailing week", async () => {
+  test("converts cents, splits today/7d/mtd, and reconciles per-key usage with context windows", async () => {
+    const earlierInMonth = MONTH_START + 86_400;
     const { fetcher, seen } = router({
       "/v1/organizations/workspaces": () => ({
         data: [{ id: "wrkspc_prod", name: "prod" }],
         has_more: false,
       }),
+      "/v1/organizations/api_keys": () => ({
+        data: [{ id: "apikey_hermes", name: "hermes" }],
+        has_more: false,
+      }),
       "/v1/organizations/cost_report": () => ({
         data: [
+          {
+            starting_at: new Date(earlierInMonth * 1000).toISOString(),
+            results: [
+              { amount: "500", currency: "USD", workspace_id: "wrkspc_prod" },
+            ],
+          },
           {
             starting_at: new Date(YESTERDAY * 1000).toISOString(),
             results: [
@@ -434,27 +443,115 @@ describe("Anthropic billed cost", () => {
         has_more: false,
         next_page: null,
       }),
+      "/v1/organizations/usage_report/messages": () => ({
+        data: [
+          {
+            starting_at: new Date(YESTERDAY * 1000).toISOString(),
+            results: [
+              {
+                api_key_id: "apikey_hermes",
+                workspace_id: null,
+                model: "claude-opus-5-5",
+                service_tier: "standard",
+                context_window: "200k-1M",
+                uncached_input_tokens: 0,
+                cache_read_input_tokens: 10_000_000,
+                cache_creation: {
+                  ephemeral_5m_input_tokens: 0,
+                  ephemeral_1h_input_tokens: 0,
+                },
+                output_tokens: 0,
+              },
+            ],
+          },
+          {
+            starting_at: new Date(TODAY * 1000).toISOString(),
+            results: [
+              {
+                api_key_id: "apikey_hermes",
+                workspace_id: null,
+                model: "claude-opus-5-5",
+                service_tier: "standard",
+                context_window: "200k-1M",
+                uncached_input_tokens: 0,
+                cache_read_input_tokens: 5_000_000,
+                cache_creation: {
+                  ephemeral_5m_input_tokens: 0,
+                  ephemeral_1h_input_tokens: 250_000,
+                },
+                output_tokens: 50_000,
+              },
+            ],
+          },
+        ],
+        has_more: false,
+        next_page: null,
+      }),
     });
 
-    const costs = await fetchAnthropicBilling({
+    const result = await fetchAnthropicBilling({
       adminKey: "k",
       now: NOW,
       fetcher,
     });
 
-    expect(costs).toEqual(
+    const prodCost = result.costs.find((c) => c.account === "prod");
+    expect(prodCost).toBeDefined();
+    expect(prodCost?.todayUsd).toBeCloseTo(1.255, 6);
+    expect(prodCost?.trailingSevenDaysUsd).toBeCloseTo(3.755, 6);
+    expect(prodCost?.monthToDateUsd).toBeCloseTo(8.755, 6);
+    expect(result.costs).toContainEqual({
+      provider: "anthropic",
+      account: DEFAULT_ACCOUNT,
+      todayUsd: 0.1,
+      trailingSevenDaysUsd: 0.1,
+      monthToDateUsd: 0.1,
+    });
+    // Opus 5.5: cacheRead $0.20/M, cacheWrite1h $8/M, output $20/M
+    // Yesterday: 10M * 0.20 = $2.00
+    // Today: 5M * 0.20 ($1.00) + 0.25M * 8 ($2.00) + 0.05M * 20 ($1.00) = $4.00
+    expect(result.keyCosts).toHaveLength(1);
+    expect(result.keyCosts[0]).toMatchObject({
+      provider: "anthropic",
+      account: DEFAULT_ACCOUNT,
+      apiKey: "hermes",
+      model: "claude-opus-5-5",
+      serviceTier: "standard",
+      contextWindow: "200k-1M",
+    });
+    expect(result.keyCosts[0]?.todayUsd).toBeCloseTo(4, 6);
+    expect(result.keyCosts[0]?.trailingSevenDaysUsd).toBeCloseTo(6, 6);
+    expect(result.keyTokens).toEqual(
       expect.arrayContaining([
         {
           provider: "anthropic",
-          account: "prod",
-          todayUsd: 1.255,
-          trailingSevenDaysUsd: 3.755,
+          account: DEFAULT_ACCOUNT,
+          apiKey: "hermes",
+          model: "claude-opus-5-5",
+          serviceTier: "standard",
+          contextWindow: "200k-1M",
+          type: "cache_read",
+          tokens: 5_000_000,
         },
         {
           provider: "anthropic",
           account: DEFAULT_ACCOUNT,
-          todayUsd: 0.1,
-          trailingSevenDaysUsd: 0.1,
+          apiKey: "hermes",
+          model: "claude-opus-5-5",
+          serviceTier: "standard",
+          contextWindow: "200k-1M",
+          type: "cache_write_1h",
+          tokens: 250_000,
+        },
+        {
+          provider: "anthropic",
+          account: DEFAULT_ACCOUNT,
+          apiKey: "hermes",
+          model: "claude-opus-5-5",
+          serviceTier: "standard",
+          contextWindow: "200k-1M",
+          type: "output",
+          tokens: 50_000,
         },
       ]),
     );
@@ -464,11 +561,22 @@ describe("Anthropic billed cost", () => {
     expect(report?.searchParams.get("ending_at")).toBe(
       new Date((TODAY + 86_400) * 1000).toISOString(),
     );
+    const usage = seen.find((url) =>
+      url.pathname.endsWith("/usage_report/messages"),
+    );
+    expect(usage?.searchParams.getAll("group_by[]")).toEqual([
+      "api_key_id",
+      "workspace_id",
+      "model",
+      "service_tier",
+      "context_window",
+    ]);
   });
 
   test("a non-numeric amount fails rather than counting as zero", async () => {
     const { fetcher } = router({
       "/v1/organizations/workspaces": () => ({ data: [], has_more: false }),
+      "/v1/organizations/api_keys": () => ({ data: [], has_more: false }),
       "/v1/organizations/cost_report": () => ({
         data: [
           {
@@ -479,6 +587,7 @@ describe("Anthropic billed cost", () => {
         has_more: false,
         next_page: null,
       }),
+      "/v1/organizations/usage_report/messages": emptyPage,
     });
     await expect(
       fetchAnthropicBilling({ adminKey: "k", now: NOW, fetcher }),
