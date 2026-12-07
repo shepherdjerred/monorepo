@@ -99,7 +99,6 @@ import type {
 } from "#activities/scout/scout-season-refresh.ts";
 import { runHomelabAuditWorkflow as _runHomelabAuditWorkflow } from "./homelab/homelab-audit.ts";
 import * as maintenanceWorkflows from "./maintenance/index.ts";
-import { runTasknotesCanary as _runTasknotesCanary } from "./tasknotes-canary.ts";
 import { monitorReportFreshness as _monitorReportFreshness } from "./scout/report-freshness.ts";
 import { deliverReportWorkflow as _deliverReportWorkflow } from "./scout/report-delivery.ts";
 import type { ReportDeliveryResult } from "#activities/reports/report-delivery.ts";
@@ -311,10 +310,6 @@ export async function runHomelabAuditWorkflow(
   reportTaskQueue?: string,
 ): Promise<void> {
   return _runHomelabAuditWorkflow(input, reportTaskQueue);
-}
-
-export async function runTasknotesCanary(): Promise<void> {
-  return _runTasknotesCanary();
 }
 
 export async function monitorReportFreshness(): Promise<void> {

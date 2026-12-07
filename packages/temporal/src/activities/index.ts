@@ -39,7 +39,6 @@ import { linkRotScanActivities } from "./maintenance/link-rot/link-rot-scan.ts";
 import { linkRotRemediationActivities } from "./maintenance/link-rot/link-rot-remediation.ts";
 import { linkRotScanAlertActivities } from "./maintenance/link-rot/link-rot-scan-alerts.ts";
 import { reportDeliveryActivities } from "./reports/report-delivery.ts";
-import { tasknotesCanaryActivities } from "./maintenance/tasknotes-canary.ts";
 import { reportFreshnessActivities } from "./reports/report-freshness.ts";
 import { ciWorkspaceReaperActivities } from "./maintenance/ci-workspace-reaper.ts";
 import { ciWorkspaceGoldenActivities } from "./maintenance/ci-workspace-golden.ts";
@@ -112,7 +111,6 @@ export const infraActivities = {
   ...zfsMaintenanceActivities,
   ...veleroOrphanAuditActivities,
   ...homelabCrdImportsRefreshActivities,
-  ...tasknotesCanaryActivities,
   ...ciWorkspaceReaperActivities,
   ...ciWorkspaceGoldenActivities,
   ...opsActivities,

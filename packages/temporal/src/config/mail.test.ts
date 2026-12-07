@@ -46,9 +46,7 @@ describe("report mail routing", () => {
       recipient: "ops@sjer.red",
       sender: "Homelab Audit <ops@sjer.red>",
     });
-    await expect(
-      resolveMailAddressesForReport("tasknotes-canary"),
-    ).resolves.toEqual({
+    await expect(resolveMailAddressesForReport("git-backup")).resolves.toEqual({
       recipient: "ops@sjer.red",
       sender: "Homelab Audit <ops@sjer.red>",
     });

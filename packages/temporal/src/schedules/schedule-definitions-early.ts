@@ -183,20 +183,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     memo: "Weekly dependency summary email",
   },
   {
-    id: "tasknotes-skipped-files-canary",
-    workflowType: "runTasknotesCanary",
-    args: [],
-    timing: {
-      kind: "cron",
-      expression: "0 9 * * 1",
-      timezone: "America/Los_Angeles",
-    },
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    overlap: ScheduleOverlapPolicy.SKIP,
-    workflowExecutionTimeout: "20 minutes",
-    memo: "Weekly typed TaskNotes engine, pod, skipped-file, and accepted task-count baseline check",
-  },
-  {
     id: "dns-audit-daily",
     workflowType: "runDnsAudit",
     args: [],

@@ -332,27 +332,6 @@ const SUBJECT_CASES = [
     verdict: "inconclusive",
     expected: "The Storm promotion: Run failed",
   },
-  {
-    reportType: "tasknotes-canary",
-    title: "TaskNotes skipped-files canary",
-    execution: "complete",
-    verdict: "clear",
-    expected: "TaskNotes check: All clear",
-  },
-  {
-    reportType: "tasknotes-canary",
-    title: "TaskNotes skipped-files canary",
-    execution: "complete",
-    verdict: "attention",
-    expected: "TaskNotes check: Issue needs review",
-  },
-  {
-    reportType: "tasknotes-canary",
-    title: "TaskNotes skipped-files canary",
-    execution: "failed",
-    verdict: "inconclusive",
-    expected: "TaskNotes check: Run failed",
-  },
 ] satisfies SubjectCase[];
 
 describe("ReportEnvelopeV1", () => {
@@ -368,7 +347,7 @@ describe("ReportEnvelopeV1", () => {
         }),
       ).toBe(subjectCase.expected);
     }
-    expect(TAILORED_REPORT_TYPES).toHaveLength(12);
+    expect(TAILORED_REPORT_TYPES).toHaveLength(11);
     expect(
       TAILORED_REPORT_TYPES.every((reportType) =>
         hasTailoredReportPresentation(reportType),

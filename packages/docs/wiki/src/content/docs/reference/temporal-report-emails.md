@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-Temporal sends twelve source-defined scheduled reports plus report-only agent task results.
+Temporal sends eleven source-defined scheduled reports plus report-only agent task results.
 Schedule definitions own timing, while shared report contracts govern routing, quiet suppression, remediation, and Hub archival.
 
 Sources:
@@ -25,7 +25,7 @@ Report delivery resolves its sender and recipient per `reportType` through [`mai
 | Report families                                                                           | From (`Display Name <address>`)       | To                 |
 | ----------------------------------------------------------------------------------------- | ------------------------------------- | ------------------ |
 | `dependency-summary`                                                                      | `Repo Dependencies <deps@sjer.red>`   | `deps@sjer.red`    |
-| `homelab-audit`, `git-backup`, `tasknotes-canary`                                         | `Homelab Audit <ops@sjer.red>`        | `ops@sjer.red`     |
+| `homelab-audit`, `git-backup`                                                             | `Homelab Audit <ops@sjer.red>`        | `ops@sjer.red`     |
 | `scout-data-dragon`, `scout-lane-priors`, `scout-queue-windows`, `scout-season-refresh`   | `Scout Automation <scout@sjer.red>`   | `scout@sjer.red`   |
 | `main-vuln-scan`, `link-rot-scan`, `storm-promotion`, `agent-task`, and unmapped families | `Temporal Reports <reports@sjer.red>` | `reports@sjer.red` |
 
@@ -50,7 +50,6 @@ Subjects use `<Topic>: <plain outcome>` grammar without camelCase identifiers or
 | `link-rot-scan-weekly`             | Sunday 09:00 (`cadence`)        | `reports@sjer.red` | Auto-merge PR    | Link check: All links reachable · Link check: Broken links found                    |
 | `scout-season-refresh-weekly`      | Monday 07:00 (`cadence`)        | `scout@sjer.red`   | LLM review PR    | Scout season: Dates up to date · Scout season: Update PR opened                     |
 | `deps-summary-weekly`              | Monday 09:00 (`cadence`)        | `deps@sjer.red`    | LLM review PR    | Dependencies: Up to date · Dependencies: Updates available                          |
-| `tasknotes-skipped-files-canary`   | Monday 09:00 (`cadence`)        | `ops@sjer.red`     | Diagnostic       | TaskNotes check: All clear · TaskNotes check: Issue needs review                    |
 
 [`promotion/report.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/activities/promotion/report.ts) builds the `storm-promotion` envelope for `the-storm-promotion-daily`.
 Dynamic report-only agent tasks route to `reports@sjer.red` as `<title>: Report ready`, `<title>: Action needed`, or `<title>: Could not finish`.
@@ -92,7 +91,7 @@ Sources: [`tool-links.ts`](https://github.com/shepherdjerred/monorepo/blob/main/
 | Surface                          | Path or label                       | Contract                                                                                                          |
 | -------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Ingest endpoint                  | `POST /internal/v1/reports/runs`    | Accepts `ReportRunIngestBatch` (`OPS_INGEST_TOKEN`), upserts `ReportRun` rows, and publishes SSE `"reports"`.     |
-| Hub overview                     | `/reports`                          | Lists 14 recurring report and digest streams, 30-day Pacific strips, KPIs, and the unified outbound mail feed.    |
+| Hub overview                     | `/reports`                          | Lists 13 recurring report and digest streams, 30-day Pacific strips, KPIs, and the unified outbound mail feed.    |
 | Report deep link (`Open in Hub`) | `/reports/runs/:id`                 | Renders remediation metadata, state-filtered findings, all checks, raw evidence commands/excerpts, and HTML mail. |
 | Digest deep link (`Open in Hub`) | `/reports/digests/:kind/:periodKey` | Renders archived or live-preview `DigestReport` panels alongside the exact HTML and plain-text digest email.      |
 | Incident mail inspector          | `/reports/mail/:id`                 | Renders `EmailOutbox` delivery state, linked `/alerts/:id` occurrences, and the stored incident email.            |
@@ -101,7 +100,7 @@ Sources: [`tool-links.ts`](https://github.com/shepherdjerred/monorepo/blob/main/
 
 Every HTML and plain-text report projects `ReportEnvelopeV1` into the shared `EmailDocument` (`Hub Editorial`) layout in this order:
 
-1. Family eyebrow (`Homelab Check`, `Repo Dependencies`, `Scout Automation`, `Security Scan`, `Link Check`, `TaskNotes Check`, `The Storm Promotion`, or `Temporal Report`) in muted text, with the run status at the right as a small coloured dot plus the status word (no pill badges).
+1. Family eyebrow (`Homelab Check`, `Repo Dependencies`, `Scout Automation`, `Security Scan`, `Link Check`, `The Storm Promotion`, or `Temporal Report`) in muted text, with the run status at the right as a small coloured dot plus the status word (no pill badges).
 2. Plain-English outcome heading and one-sentence summary (`lead`) without repeating a clear-run callout box.
 3. Operator guidance (`Next step:` or `Next steps`), followed by **Review pull request** or **Open in Hub** as the primary action and secondary links for Hub or Temporal.
 4. Optional **Automated remediation** item and hairline-separated **Findings** list ordered `Critical`, `Warning`, then `Note` (with group headings when severities mix, coloured dots, optional kickers, and **View source** links).
