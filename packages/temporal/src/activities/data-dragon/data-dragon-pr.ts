@@ -6,16 +6,16 @@ import { findDataDragonPr } from "#shared/data-dragon-util.ts";
 const OPEN_PR_JSON_FIELDS =
   "title,url,baseRefName,headRefName,isCrossRepository,author";
 
-const OpenPrListSchema = z.array(
-  z.object({
-    title: z.string(),
-    url: z.string(),
-    baseRefName: z.string(),
-    headRefName: z.string(),
-    isCrossRepository: z.boolean(),
-    author: z.object({ is_bot: z.boolean(), login: z.string() }),
-  }),
-);
+export const OpenPrListItemSchema = z.object({
+  title: z.string(),
+  url: z.string(),
+  baseRefName: z.string(),
+  headRefName: z.string(),
+  isCrossRepository: z.boolean(),
+  author: z.object({ is_bot: z.boolean(), login: z.string() }),
+});
+
+const OpenPrListSchema = z.array(OpenPrListItemSchema);
 
 export type OpenPrListItem = z.infer<typeof OpenPrListSchema>[number];
 
