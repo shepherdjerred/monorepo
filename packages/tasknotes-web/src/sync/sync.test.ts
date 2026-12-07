@@ -265,9 +265,15 @@ describe("voice notes sync", () => {
       VoiceNoteStatus.Processing,
     );
 
-    const replaced = mergeSync(
+    const preserved = mergeSync(
       updated,
       response({ full_sync: true, sync_token: "seq:4" }),
+    );
+    expect(preserved.voiceNotes).toEqual(updated.voiceNotes);
+
+    const replaced = mergeSync(
+      updated,
+      response({ full_sync: true, sync_token: "seq:5", voice_notes: [] }),
     );
     expect(replaced.voiceNotes).toEqual([]);
   });

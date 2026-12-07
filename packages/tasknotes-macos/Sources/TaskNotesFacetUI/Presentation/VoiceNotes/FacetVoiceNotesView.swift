@@ -194,6 +194,18 @@ internal struct FacetVoiceNotesView: View {
                 await store.syncNow()
             }
             .toolbar {
+                if !store.archivedVoiceNotes.isEmpty || showArchived {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showArchived.toggle()
+                        } label: {
+                            Label(
+                                showArchived ? "Hide Archived" : "Show Archived",
+                                systemImage: showArchived ? "archivebox.fill" : "archivebox"
+                            )
+                        }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingRecorder = true

@@ -238,6 +238,7 @@ export function VoiceNoteDetailPane(props: VoiceNoteDetailProps) {
   }, [note.id]);
 
   const editable = canWrite && isConnected;
+  const titleEditable = editable && !isVoiceNoteInFlight(note);
   const unreviewedCount = unreviewedSuggestedTasks(note).length;
   const orderedSuggestions = [...note.suggested_tasks].sort((left, right) => {
     const leftRank = isSuggestedTaskUnreviewed(left) ? 0 : 1;
@@ -278,7 +279,7 @@ export function VoiceNoteDetailPane(props: VoiceNoteDetailProps) {
       <header className="voice-note-detail-header">
         <VoiceNoteTitleField
           note={note}
-          editable={editable}
+          editable={titleEditable}
           saving={busyAction === "title"}
           onSaveTitle={(title) =>
             runAction("title", "Could not update the title.", () =>

@@ -77,6 +77,21 @@ struct WatchRecentNotesView: View {
     var body: some View {
         NavigationStack {
             List {
+                if let errorMessage = session.lastErrorMessage {
+                    Section("Sync Error") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(errorMessage)
+                                .font(.caption2)
+                                .foregroundStyle(.red)
+                                .lineLimit(3)
+                            Button("Retry Sync") {
+                                session.retryPendingTransfers()
+                            }
+                            .font(.caption2.weight(.semibold))
+                        }
+                    }
+                }
+
                 if !session.pendingNotes.isEmpty {
                     Section("Queued for iPhone") {
                         ForEach(session.pendingNotes, id: \.id) { pending in
@@ -96,19 +111,6 @@ struct WatchRecentNotesView: View {
                                     .foregroundStyle(.secondary)
                                     .monospacedDigit()
                                 }
-                            }
-                        }
-
-                        if let errorMessage = session.lastErrorMessage {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(errorMessage)
-                                    .font(.caption2)
-                                    .foregroundStyle(.red)
-                                    .lineLimit(2)
-                                Button("Retry Sync") {
-                                    session.retryPendingTransfers()
-                                }
-                                .font(.caption2.weight(.semibold))
                             }
                         }
                     }
@@ -136,7 +138,10 @@ struct WatchRecentNotesView: View {
                     }
                 }
 
-                if session.pendingNotes.isEmpty && session.recentNotes.isEmpty {
+                if session.pendingNotes.isEmpty
+                    && session.recentNotes.isEmpty
+                    && session.lastErrorMessage == nil
+                {
                     VStack(spacing: 6) {
                         Image(systemName: "waveform")
                             .font(.title3)

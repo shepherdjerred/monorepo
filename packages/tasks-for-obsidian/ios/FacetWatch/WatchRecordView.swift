@@ -133,6 +133,7 @@ struct WatchRecordView: View {
             }
         }
         .buttonStyle(.plain)
+        .disabled(recorder.isStarting)
         .accessibilityLabel(recorder.isRecording ? "Stop and Save Recording" : "Record Voice Note")
     }
 
@@ -148,7 +149,7 @@ struct WatchRecordView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.mini)
-        } else if let errorMessage = recorder.errorMessage {
+        } else if let errorMessage = recorder.errorMessage ?? session.lastErrorMessage {
             Text(errorMessage)
                 .font(.caption2)
                 .foregroundStyle(.red)
@@ -162,6 +163,7 @@ struct WatchRecordView: View {
     }
 
     private func handleStartRecording() async {
+        guard !recorder.isRecording, !recorder.isStarting else { return }
         showQueuedBanner = false
         bannerDismissTask?.cancel()
         let started = await recorder.startRecording()
@@ -176,16 +178,22 @@ struct WatchRecordView: View {
         do {
             let fileURL = try recorder.stopAndSave()
             WKInterfaceDevice.current().play(.stop)
-            if let completed = recorder.lastCompletedRecording {
-                session.enqueueAndTransfer(
-                    id: completed.id,
-                    fileURL: fileURL,
-                    durationSeconds: completed.durationSeconds,
-                    recordedAt: completed.recordedAt
-                )
+            guard let completed = recorder.lastCompletedRecording else {
+                WKInterfaceDevice.current().play(.failure)
+                return
             }
-            WKInterfaceDevice.current().play(.success)
-            presentQueuedBanner()
+            let queued = session.enqueueAndTransfer(
+                id: completed.id,
+                fileURL: fileURL,
+                durationSeconds: completed.durationSeconds,
+                recordedAt: completed.recordedAt
+            )
+            if queued {
+                WKInterfaceDevice.current().play(.success)
+                presentQueuedBanner()
+            } else {
+                WKInterfaceDevice.current().play(.failure)
+            }
         } catch {
             WKInterfaceDevice.current().play(.failure)
         }

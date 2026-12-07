@@ -184,7 +184,7 @@ export async function executeSync(
       : [];
     const voiceNotes = shouldInclude("voice_notes")
       ? await tx.listVoiceNotes({ ...filter, includeArchived: true })
-      : [];
+      : undefined;
 
     return {
       sync_token: `seq:${String(currentSeq)}`,
@@ -197,7 +197,7 @@ export async function executeSync(
       labels,
       reminders,
       filters,
-      voice_notes: voiceNotes,
+      ...(voiceNotes === undefined ? {} : { voice_notes: voiceNotes }),
     };
   });
 }

@@ -91,9 +91,11 @@ extension FacetLocalStore {
             sections = response.sections.filter { !$0.is_deleted }
             labels = response.labels.filter { !$0.is_deleted }
             filters = response.filters.filter { !$0.is_deleted }
-            voiceNotes = Self.sortedVoiceNotes(
-                (response.voice_notes ?? []).filter { !$0.is_deleted }
-            )
+            if let incomingVoiceNotes = response.voice_notes {
+                voiceNotes = Self.sortedVoiceNotes(
+                    incomingVoiceNotes.filter { !$0.is_deleted }
+                )
+            }
             return
         }
         Self.mergeEntities(&tasks, incoming: response.tasks, isDeleted: \.is_deleted)

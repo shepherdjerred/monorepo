@@ -134,6 +134,12 @@ export async function inspectSavedSession(input: {
     return { kind: "logged_out" };
   }
   const record = await storage.read(key);
+  if (
+    (saved.logoutEpoch ?? "") !== (stores.local.getItem(LOGOUT_KEY + key) ?? "")
+  ) {
+    clearSession(stores);
+    return { kind: "logged_out" };
+  }
   if (record === undefined) return { kind: "reconnect", origin };
   return {
     kind: "cached",

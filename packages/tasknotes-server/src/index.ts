@@ -49,11 +49,32 @@ async function updateGauges(): Promise<void> {
   }
 }
 
+let voiceNotesRecovered = false;
+let recoveringVoiceNotes = false;
+
+async function tryRecoverPendingVoiceNotes(): Promise<void> {
+  if (voiceNotesRecovered || recoveringVoiceNotes) {
+    return;
+  }
+  recoveringVoiceNotes = true;
+  try {
+    await voiceNoteProcessor.recoverPending();
+    voiceNotesRecovered = true;
+  } catch (error: unknown) {
+    console.error("[voice-notes] failed to recover pending notes:", error);
+  } finally {
+    recoveringVoiceNotes = false;
+  }
+}
+
 async function start(): Promise<void> {
   await updateGauges();
-  await voiceNoteProcessor.recoverPending();
+  await tryRecoverPendingVoiceNotes();
   setInterval(() => {
     void updateGauges();
+    if (!voiceNotesRecovered) {
+      void tryRecoverPendingVoiceNotes();
+    }
   }, 15_000);
   console.log(
     `TaskNotes server listening on ${config.host}:${String(config.port)}`,
