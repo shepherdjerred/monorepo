@@ -2101,7 +2101,7 @@
       "source": "incidents",
       "purpose": "Agent provider a dispatcher should spawn as commander (or 'auto' to select the least-used available provider via Brim), returned with each dispatch lease.",
       "type": "variant",
-      "default": "claude-code",
+      "default": "auto",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

@@ -262,15 +262,15 @@ In the `alert-dashboard` namespace, read per call from `alert-dashboard/prod`
 through Hub's flag client (targeting key `alert-dashboard`). A failing flag
 source falls back to the default; a present invalid value throws.
 
-| Key                                                        | Default       | Effect                                                                           |
-| ---------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------- |
-| `alert-dashboard-incidents-enabled`                        | `true`        | Off: mutations are FORBIDDEN, signals are ignored, the stream is 404; reads stay |
-| `alert-dashboard-incidents-auto-open-alertmanager-enabled` | `true`        | Off: Alertmanager signals attach and clear but never open                        |
-| `alert-dashboard-incidents-auto-open-main-ci-enabled`      | `true`        | Off: main-ci signals attach and clear but never open                             |
-| `alert-dashboard-incidents-takeover-grace-seconds`         | `600`         | Grace fixed on each record at declaration                                        |
-| `alert-dashboard-incidents-dispatch-lease-seconds`         | `600`         | Dispatch lease length                                                            |
-| `alert-dashboard-incidents-takeover-spawn-enabled`         | `true`        | Off: `take` with `dispatch` is PRECONDITION_FAILED                               |
-| `alert-dashboard-incidents-takeover-provider`              | `claude-code` | Provider returned with each dispatch lease                                       |
+| Key                                                        | Default | Effect                                                                           |
+| ---------------------------------------------------------- | ------- | -------------------------------------------------------------------------------- |
+| `alert-dashboard-incidents-enabled`                        | `true`  | Off: mutations are FORBIDDEN, signals are ignored, the stream is 404; reads stay |
+| `alert-dashboard-incidents-auto-open-alertmanager-enabled` | `true`  | Off: Alertmanager signals attach and clear but never open                        |
+| `alert-dashboard-incidents-auto-open-main-ci-enabled`      | `true`  | Off: main-ci signals attach and clear but never open                             |
+| `alert-dashboard-incidents-takeover-grace-seconds`         | `600`   | Grace fixed on each record at declaration                                        |
+| `alert-dashboard-incidents-dispatch-lease-seconds`         | `600`   | Dispatch lease length                                                            |
+| `alert-dashboard-incidents-takeover-spawn-enabled`         | `true`  | Off: `take` with `dispatch` is PRECONDITION_FAILED                               |
+| `alert-dashboard-incidents-takeover-provider`              | `auto`  | Provider returned with each dispatch lease (`auto` picks via Brim ranking)       |
 
 ## Environment
 

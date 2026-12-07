@@ -43,7 +43,7 @@ export const DEFAULT_INCIDENTS_SETTINGS: IncidentsSettings = {
   takeoverSpawnEnabled: managedBooleanDefault(
     INCIDENTS_FLAG_KEYS.takeoverSpawnEnabled,
   ),
-  takeoverProvider: "claude-code",
+  takeoverProvider: "auto",
 };
 
 const FLAG_ONLY = ["flag", "default"] as const;

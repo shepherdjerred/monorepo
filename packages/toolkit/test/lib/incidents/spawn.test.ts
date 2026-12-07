@@ -1,5 +1,6 @@
 import {
   chmod,
+  mkdir,
   mkdtemp,
   readFile,
   realpath,
@@ -11,11 +12,13 @@ import path from "node:path";
 import { afterEach, expect, test } from "vitest";
 import type { IncidentDetail } from "@shepherdjerred/incidents/contract";
 import {
+  chooseIncidentBranch,
   commanderMessage,
   processSpawner,
   repoLocation,
   spawnerCommand,
   spawnRequest,
+  worktreeSlug,
   type SpawnRequest,
 } from "#lib/incidents/spawn.ts";
 import { loadToolkitConfig } from "#lib/toolkit-config.ts";
@@ -316,4 +319,80 @@ test("spawnerCommand falls back to bun ~/bin/herdr-new-worktree.ts on win32 when
       which: () => null,
     }),
   ).toEqual(["herdr-new-worktree", "--request-env"]);
+});
+
+test("chooseIncidentBranch suffixes colliding worktree paths and branch refs", async () => {
+  const repo = {
+    repoMain: "/repo/monorepo",
+    repoTop: "/repo/monorepo",
+    root: "/home/agent/.herdr/worktrees/monorepo",
+  };
+  expect(worktreeSlug("incident/inc-50")).toBe("incident-inc-50");
+  expect(worktreeSlug("incident/inc-50-2")).toBe("incident-inc-50-2");
+
+  // Neither path nor branch exists -> base branch.
+  await expect(
+    chooseIncidentBranch("INC-50", repo, {
+      pathExists: () => false,
+      branchExists: () => false,
+    }),
+  ).resolves.toBe("incident/inc-50");
+
+  // First attempt's worktree directory still exists on disk -> -2.
+  const firstPath = path.join(repo.root, "incident-inc-50");
+  await expect(
+    chooseIncidentBranch("INC-50", repo, {
+      pathExists: (candidate) => candidate === firstPath,
+      branchExists: () => false,
+    }),
+  ).resolves.toBe("incident/inc-50-2");
+
+  // First path exists and second branch ref exists -> -3.
+  const thirdBranch = await chooseIncidentBranch("INC-50", repo, {
+    pathExists: (candidate) => candidate === firstPath,
+    branchExists: (branch) => branch === "incident/inc-50-2",
+  });
+  expect(thirdBranch).toBe("incident/inc-50-3");
+
+  // spawnRequest uses the resolved branch override.
+  expect(
+    spawnRequest(
+      { ...INCIDENT, identifier: "INC-50" },
+      { ...LEASE, provider: "codex", branch: thirdBranch },
+      repo,
+      null,
+    ).branch,
+  ).toBe("incident/inc-50-3");
+});
+
+test("defaultWorktreeCollisionCheck detects real worktree directories and git branch refs", async () => {
+  const repoMain = await tempDir();
+  const root = await tempDir();
+  Bun.spawnSync(["git", "init", "-q", repoMain]);
+  Bun.spawnSync([
+    "git",
+    "-C",
+    repoMain,
+    "config",
+    "user.email",
+    "t@example.com",
+  ]);
+  Bun.spawnSync(["git", "-C", repoMain, "config", "user.name", "Test"]);
+  Bun.spawnSync([
+    "git",
+    "-C",
+    repoMain,
+    "commit",
+    "--allow-empty",
+    "-q",
+    "-m",
+    "init",
+  ]);
+  Bun.spawnSync(["git", "-C", repoMain, "branch", "incident/inc-50-2"]);
+  await mkdir(path.join(root, "incident-inc-50"), { recursive: true });
+
+  const repo = { repoMain, repoTop: repoMain, root };
+  await expect(chooseIncidentBranch("INC-50", repo)).resolves.toBe(
+    "incident/inc-50-3",
+  );
 });
