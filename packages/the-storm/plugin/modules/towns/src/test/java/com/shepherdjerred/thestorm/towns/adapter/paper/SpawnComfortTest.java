@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
@@ -17,12 +18,14 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityExhaustionEvent;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +40,8 @@ final class SpawnComfortTest {
   private ServerMock server;
   private World world;
   private World map2;
+  private World rwf;
+  private SealedWorlds sealed;
   private Player player;
   private SpawnComfort comfort;
   private Location spawn;
@@ -44,12 +49,16 @@ final class SpawnComfortTest {
   private Location wild;
   private Location map2Spawn;
   private Location map2Wild;
+  private Location rwfArena;
 
   @BeforeEach
   void start() {
     server = MockBukkit.mock();
     world = server.addSimpleWorld("world");
     map2 = server.addSimpleWorld("map2");
+    rwf = server.addSimpleWorld("rwf");
+    sealed = new SealedWorlds();
+    sealed.seal(rwf);
     player = server.addPlayer("Alice");
     var state = new TownsState(new RegionIndex(List.of()));
     state.attachHeritage(
@@ -58,12 +67,13 @@ final class SpawnComfortTest {
                 site("spawn", "world", 0, 31),
                 site("colosseum", "world", 32, 47),
                 site("map2-spawn", "map2", 0, 31))));
-    comfort = new SpawnComfort(state, Set.of("spawn", "map2-spawn"));
+    comfort = new SpawnComfort(state, sealed, Set.of("spawn", "map2-spawn"));
     spawn = at(world, 8);
     colosseum = at(world, 40);
     wild = at(world, 80);
     map2Spawn = at(map2, 8);
     map2Wild = at(map2, 80);
+    rwfArena = at(rwf, 8);
     player.teleport(wild);
   }
 
@@ -156,6 +166,154 @@ final class SpawnComfortTest {
     assertThat(speed.getDuration()).isEqualTo(200);
     assertThat(speed.hasParticles()).isTrue();
     assertThat(player.hasPotionEffect(PotionEffectType.JUMP_BOOST)).isFalse();
+  }
+
+  @Test
+  void spawnBeaconsDoNotMutateSpawnComfortEffects() {
+    move(wild, spawn);
+    var currentSpeed = requireNonNull(player.getPotionEffect(PotionEffectType.SPEED));
+    var speedBeacon = new PotionEffect(PotionEffectType.SPEED, 220, 0, true, true, true);
+    var speedEvent =
+        new EntityPotionEffectEvent(
+            player,
+            currentSpeed,
+            speedBeacon,
+            null,
+            EntityPotionEffectEvent.Cause.BEACON,
+            EntityPotionEffectEvent.Action.CHANGED,
+            true);
+    comfort.onPotionEffect(speedEvent);
+    assertThat(speedEvent.isCancelled()).isTrue();
+
+    var hasteBeacon = new PotionEffect(PotionEffectType.HASTE, 220, 0, true, true, true);
+    var hasteEvent =
+        new EntityPotionEffectEvent(
+            player,
+            null,
+            hasteBeacon,
+            null,
+            EntityPotionEffectEvent.Cause.BEACON,
+            EntityPotionEffectEvent.Action.ADDED,
+            true);
+    comfort.onPotionEffect(hasteEvent);
+    assertThat(hasteEvent.isCancelled()).isFalse();
+
+    var currentJump = requireNonNull(player.getPotionEffect(PotionEffectType.JUMP_BOOST));
+    var strongerJump = new PotionEffect(PotionEffectType.JUMP_BOOST, 220, 1, true, true, true);
+    var jumpEvent =
+        new EntityPotionEffectEvent(
+            player,
+            currentJump,
+            strongerJump,
+            null,
+            EntityPotionEffectEvent.Cause.BEACON,
+            EntityPotionEffectEvent.Action.CHANGED,
+            true);
+    comfort.onPotionEffect(jumpEvent);
+    assertThat(jumpEvent.isCancelled()).isFalse();
+
+    // A player's own finite speed potion is not owned by SpawnComfort, so beacons are not blocked.
+    move(spawn, wild);
+    var drunk = new PotionEffect(PotionEffectType.SPEED, 200, 1, false, true, true);
+    player.addPotionEffect(drunk);
+    move(wild, spawn);
+    var onDrunk =
+        new EntityPotionEffectEvent(
+            player,
+            drunk,
+            speedBeacon,
+            null,
+            EntityPotionEffectEvent.Cause.BEACON,
+            EntityPotionEffectEvent.Action.CHANGED,
+            true);
+    comfort.onPotionEffect(onDrunk);
+    assertThat(onDrunk.isCancelled()).isFalse();
+  }
+
+  @Test
+  void mutatedParticlesOnOwnedSpeedStillRemovesOnExit() {
+    move(wild, spawn);
+    assertThat(
+            player
+                .getPersistentDataContainer()
+                .has(SpawnComfort.SPEED_KEY, PersistentDataType.BOOLEAN))
+        .isTrue();
+
+    // Simulate MobEffectInstance.update flipping visible=true on SpawnComfort's infinite Speed II.
+    player.removePotionEffect(PotionEffectType.SPEED);
+    player.addPotionEffect(
+        new PotionEffect(
+            PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 1, false, true, true));
+
+    move(spawn, wild);
+    assertNoSpawnEffects();
+    assertThat(
+            player
+                .getPersistentDataContainer()
+                .has(SpawnComfort.SPEED_KEY, PersistentDataType.BOOLEAN))
+        .isFalse();
+    assertThat(
+            player
+                .getPersistentDataContainer()
+                .has(SpawnComfort.JUMP_KEY, PersistentDataType.BOOLEAN))
+        .isFalse();
+  }
+
+  @Test
+  void legacyStuckPlayersSelfHealOutsideAndInsideSpawn() {
+    var legacyStuck =
+        new PotionEffect(
+            PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 1, false, true, true);
+
+    // Affected player outside Spawn without PDC markers loses stuck Speed II on join.
+    player.teleport(wild);
+    player.addPotionEffect(legacyStuck);
+    comfort.onJoin(new PlayerJoinEvent(player, Component.empty()));
+    assertThat(player.hasPotionEffect(PotionEffectType.SPEED)).isFalse();
+
+    // Affected player inside Spawn without PDC markers is healed to particle-free and marked,
+    // then stripped cleanly when leaving Spawn.
+    player.teleport(spawn);
+    player.addPotionEffect(legacyStuck);
+    comfort.onJoin(new PlayerJoinEvent(player, Component.empty()));
+    assertComfort();
+    assertThat(
+            player
+                .getPersistentDataContainer()
+                .has(SpawnComfort.SPEED_KEY, PersistentDataType.BOOLEAN))
+        .isTrue();
+    move(spawn, colosseum);
+    assertNoSpawnEffects();
+
+    // Already-online affected player is reconciled on module enable.
+    player.teleport(wild);
+    player.addPotionEffect(legacyStuck);
+    comfort.refreshOnline(server);
+    assertThat(player.hasPotionEffect(PotionEffectType.SPEED)).isFalse();
+  }
+
+  @Test
+  void sealedWorldsAndArenaSpeedOneAreLeftAlone() {
+    // RWF Ninja carries infinite Speed II with particles in the sealed rwf world.
+    var ninjaSpeed =
+        new PotionEffect(
+            PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 1, false, true, true);
+    player.teleport(rwfArena);
+    player.addPotionEffect(ninjaSpeed);
+    comfort.onJoin(new PlayerJoinEvent(player, Component.empty()));
+    move(rwfArena, at(rwf, 9));
+    assertThat(player.hasPotionEffect(PotionEffectType.SPEED)).isTrue();
+
+    // Arena Tamer carries infinite Speed I (amplifier 0) outside Spawn (e.g. Colosseum).
+    clearEffects();
+    player.teleport(colosseum);
+    player.addPotionEffect(
+        new PotionEffect(
+            PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 0, false, true, true));
+    move(colosseum, at(world, 41));
+    var speed = requireNonNull(player.getPotionEffect(PotionEffectType.SPEED));
+    assertThat(speed.isInfinite()).isTrue();
+    assertThat(speed.getAmplifier()).isZero();
   }
 
   private void move(Location from, Location to) {
