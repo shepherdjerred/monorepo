@@ -88,21 +88,12 @@ final class WatchVoiceNoteSession {
 
     var pendingCount: Int { pendingNotes.count }
 
-    private let pendingStore: WatchVoiceNotePendingStore?
+    private var pendingStore: WatchVoiceNotePendingStore?
     private var delegateProxy: WatchSessionDelegateProxy?
     private var activated = false
 
     init() {
-        do {
-            let directory = try WatchVoiceNotePendingStore.defaultDirectoryURL()
-            self.pendingStore = try WatchVoiceNotePendingStore(directory: directory)
-        } catch {
-            Self.logger.error(
-                "Pending watch store init failed: \(error.localizedDescription, privacy: .public)"
-            )
-            self.pendingStore = nil
-            self.lastErrorMessage = error.localizedDescription
-        }
+        _ = ensurePendingStore()
         refreshPendingNotes()
     }
 
@@ -152,12 +143,13 @@ final class WatchVoiceNoteSession {
         }
     }
 
+    @discardableResult
     func enqueueAndTransfer(
         id: String,
         fileURL: URL,
         durationSeconds: Double,
         recordedAt: Date
-    ) {
+    ) -> Bool {
         let metadata = WatchVoiceNoteTransferMetadata(
             id: id,
             recordedAt: ISO8601DateFormatter().string(from: recordedAt),
@@ -166,9 +158,9 @@ final class WatchVoiceNoteSession {
             audioMimeType: "audio/mp4",
             fileName: fileURL.lastPathComponent
         )
-        guard let store = pendingStore else {
-            lastErrorMessage = "Unable to access local Watch storage."
-            return
+        guard let store = ensurePendingStore() else {
+            lastErrorMessage = lastErrorMessage ?? "Unable to access local Watch storage."
+            return false
         }
         do {
             try store.saveMetadata(metadata)
@@ -178,10 +170,11 @@ final class WatchVoiceNoteSession {
                 "Failed to persist watch voice note metadata: \(error.localizedDescription, privacy: .public)"
             )
             lastErrorMessage = error.localizedDescription
-            return
+            return false
         }
         refreshPendingNotes()
         dispatchPendingTransfers()
+        return true
     }
 
     func retryPendingTransfers() {
@@ -235,8 +228,26 @@ final class WatchVoiceNoteSession {
         recentNotes = Array(snapshot.items.prefix(Self.maxRecentNotes))
     }
 
+    private func ensurePendingStore() -> WatchVoiceNotePendingStore? {
+        if let pendingStore {
+            return pendingStore
+        }
+        do {
+            let directory = try WatchVoiceNotePendingStore.defaultDirectoryURL()
+            let store = try WatchVoiceNotePendingStore(directory: directory)
+            pendingStore = store
+            return store
+        } catch {
+            Self.logger.error(
+                "Pending watch store init failed: \(error.localizedDescription, privacy: .public)"
+            )
+            lastErrorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
     private func refreshPendingNotes() {
-        guard let store = pendingStore else {
+        guard let store = ensurePendingStore() else {
             pendingNotes = []
             return
         }

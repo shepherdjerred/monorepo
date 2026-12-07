@@ -14,6 +14,8 @@ internal final class FacetAudioPlayerModel {
 
     @ObservationIgnored private var loadedNoteID: String?
     @ObservationIgnored private var player: AVAudioPlayer?
+    @ObservationIgnored private var loadTask: _Concurrency.Task<Void, Never>?
+    @ObservationIgnored private var loadGeneration: UInt64 = 0
     @ObservationIgnored private var progressTask: _Concurrency.Task<Void, Never>?
 
     func configureFallbackDuration(_ seconds: Double) {
@@ -35,27 +37,47 @@ internal final class FacetAudioPlayerModel {
         }
 
         stop()
+        let generation = loadGeneration
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
 
-        do {
-            #if os(iOS)
-                let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.playback, mode: .spokenAudio)
-                try session.setActive(true)
-            #endif
-            let localURL = try await store.loadVoiceNoteAudio(id: noteID)
-            let created = try AVAudioPlayer(contentsOf: localURL)
-            created.prepareToPlay()
-            player = created
-            loadedNoteID = noteID
-            duration = created.duration
-            currentTime = 0
-            startPlaying(created)
-        } catch {
-            errorMessage = error.localizedDescription
+        let task = _Concurrency.Task {
+            defer {
+                if loadGeneration == generation {
+                    isLoading = false
+                    loadTask = nil
+                }
+            }
+
+            do {
+                #if os(iOS)
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(.playback, mode: .spokenAudio)
+                    try session.setActive(true)
+                #endif
+                let localURL = try await store.loadVoiceNoteAudio(id: noteID)
+                guard loadGeneration == generation, !_Concurrency.Task.isCancelled else {
+                    return
+                }
+                let created = try AVAudioPlayer(contentsOf: localURL)
+                created.prepareToPlay()
+                guard loadGeneration == generation, !_Concurrency.Task.isCancelled else {
+                    return
+                }
+                player = created
+                loadedNoteID = noteID
+                duration = created.duration
+                currentTime = 0
+                startPlaying(created)
+            } catch {
+                guard loadGeneration == generation, !_Concurrency.Task.isCancelled else {
+                    return
+                }
+                errorMessage = error.localizedDescription
+            }
         }
+        loadTask = task
+        await task.value
     }
 
     func seek(to seconds: TimeInterval) {
@@ -65,6 +87,10 @@ internal final class FacetAudioPlayerModel {
     }
 
     func stop() {
+        loadGeneration &+= 1
+        loadTask?.cancel()
+        loadTask = nil
+        isLoading = false
         progressTask?.cancel()
         progressTask = nil
         player?.stop()

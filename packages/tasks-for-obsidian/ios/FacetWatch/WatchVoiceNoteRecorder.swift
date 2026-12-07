@@ -42,6 +42,7 @@ final class WatchVoiceNoteRecorder {
     private static let baselineLevel = 0.14
 
     private(set) var isRecording = false
+    private(set) var isStarting = false
     private(set) var elapsedSeconds: Double = 0
     private(set) var audioLevel: Double = 0
     private(set) var levelHistory: [Double] = Array(
@@ -52,6 +53,7 @@ final class WatchVoiceNoteRecorder {
     private(set) var errorMessage: String?
     private(set) var lastCompletedRecording: WatchCompletedRecording?
 
+    private var startGeneration: UInt64 = 0
     private var recorder: AVAudioRecorder?
     private var activeRecordingID: String?
     private var activeRecordingURL: URL?
@@ -61,10 +63,18 @@ final class WatchVoiceNoteRecorder {
     @discardableResult
     func startRecording() async -> Bool {
         guard !isRecording else { return true }
+        guard !isStarting else { return false }
+        isStarting = true
+        let generation = startGeneration
+        defer { isStarting = false }
+
         errorMessage = nil
         permissionDenied = false
 
         let granted = await AVAudioApplication.requestRecordPermission()
+        guard startGeneration == generation, !Task.isCancelled else {
+            return false
+        }
         guard granted else {
             permissionDenied = true
             errorMessage = "Enable Microphone access in Settings to record voice notes."
@@ -154,6 +164,7 @@ final class WatchVoiceNoteRecorder {
     }
 
     func cancelRecording() {
+        startGeneration &+= 1
         stopMeterLoop()
         if let activeRecorder = recorder {
             activeRecorder.stop()

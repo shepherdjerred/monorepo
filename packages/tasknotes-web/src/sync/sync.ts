@@ -64,7 +64,7 @@ export function mergeSync(
       labels: response.labels,
       reminders: response.reminders,
       filters: response.filters,
-      voiceNotes: response.voice_notes ?? [],
+      voiceNotes: response.voice_notes ?? current.voiceNotes,
     };
   }
   return {

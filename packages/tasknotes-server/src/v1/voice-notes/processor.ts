@@ -167,16 +167,16 @@ export class VoiceNoteProcessor {
   }
 
   private async processOne(id: string, userId: string): Promise<void> {
-    const existing = await this.store.getVoiceNote(id, userId);
-    if (existing === null || existing.is_deleted) {
-      return;
-    }
-    const audio = await this.store.getVoiceNoteAudio(id, userId);
-    if (audio === null) {
-      return;
-    }
-
     try {
+      const existing = await this.store.getVoiceNote(id, userId);
+      if (existing === null || existing.is_deleted) {
+        return;
+      }
+      const audio = await this.store.getVoiceNoteAudio(id, userId);
+      if (audio === null) {
+        return;
+      }
+
       if (existing.status === VoiceNoteStatus.Pending) {
         await this.store.updateVoiceNote(id, userId, {
           status: VoiceNoteStatus.Processing,
@@ -214,8 +214,13 @@ export class VoiceNoteProcessor {
         ),
       ];
 
+      const resolvedTitle =
+        latest.title !== existing.title && latest.title.trim() !== ""
+          ? latest.title
+          : analysis.title;
+
       await this.store.updateVoiceNote(id, userId, {
-        title: analysis.title,
+        title: resolvedTitle,
         summary: analysis.summary,
         transcript: analysis.transcript,
         rawTranscript,
