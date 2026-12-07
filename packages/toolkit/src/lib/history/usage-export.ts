@@ -24,7 +24,7 @@ import type {
  * dumping its whole past into the counters at once.
  */
 
-const LEDGER_SCHEMA_VERSION = 1;
+const LEDGER_SCHEMA_VERSION = 2;
 const KEY_RETENTION_DAYS = 400;
 const DAY_MS = 86_400_000;
 
@@ -207,6 +207,17 @@ function createSchema(database: Database): void {
   `);
 }
 
+function resetSchema(database: Database): void {
+  database.run(`
+    DROP TABLE IF EXISTS meta;
+    DROP TABLE IF EXISTS event_keys;
+    DROP TABLE IF EXISTS document_fingerprints;
+    DROP TABLE IF EXISTS token_totals;
+    DROP TABLE IF EXISTS model_totals;
+    DROP TABLE IF EXISTS source_totals;
+  `);
+  createSchema(database);
+}
 function schemaVersion(database: Database): number {
   return z
     .object({ user_version: z.number() })
@@ -280,6 +291,14 @@ export class UsageExportLedger {
       const version = schemaVersion(database);
       if (version === 0) {
         createSchema(database);
+      } else if (version > 0 && version < LEDGER_SCHEMA_VERSION) {
+        // An older ledger was built before an upstream event-identity or
+        // deduplication fix (e.g. Antigravity v1→v2). Recreate and re-seed on
+        // the next refresh so newly-normalized historical events do not
+        // double-contribute to monotonic Prometheus counters.
+        database.transaction(() => {
+          resetSchema(database);
+        })();
       } else if (version !== LEDGER_SCHEMA_VERSION) {
         throw new Error(
           `Usage export ledger ${ledgerPath} is schema v${String(version)}, expected v${String(LEDGER_SCHEMA_VERSION)}.`,

@@ -51,7 +51,19 @@ function pricingCandidates(
 export type UsageEvent = {
   readonly modelCandidates: readonly string[];
   readonly usage: UsageCounts;
+  /** Provider response/generation id from `ModelUsage` field 7/11/12, used to deduplicate attempts across `gen_metadata` and `steps`. */
+  readonly responseId: string | undefined;
+  /** True when the resolved model name is an explicit model id rather than `"unknown"` or an unmapped numeric placeholder. */
+  readonly hasExplicitModelName: boolean;
 };
+
+function isExplicitModelName(modelName: string): boolean {
+  return (
+    modelName !== "unknown" &&
+    !modelName.startsWith("model_placeholder_") &&
+    !modelName.startsWith("antigravity-model-")
+  );
+}
 
 function reconciledUsageCounts(raw: {
   readonly inputTokens: number;
@@ -153,16 +165,54 @@ function usageEventFromModelUsage(
   if (usage === null) {
     return null;
   }
+  const responseId =
+    fieldText(fields, 7) ?? fieldText(fields, 11) ?? fieldText(fields, 12);
   return {
     modelCandidates: pricingCandidates(modelName, effectiveProvider),
     usage,
+    responseId,
+    hasExplicitModelName: isExplicitModelName(modelName),
   };
 }
 
 export type GenerationRowResult = {
   readonly events: readonly UsageEvent[];
   readonly timestampMs: number | null;
+  /** True when `timestampMs` came from the row itself rather than `trajectoryFallbackMs`. */
+  readonly hasExplicitTimestamp: boolean;
 };
+
+function retryFallbackFromPrimary(
+  fallback: ModelFallback,
+  primary: UsageEvent,
+): ModelFallback {
+  const modelName = primary.modelCandidates[0];
+  if (
+    fallback.modelName !== undefined ||
+    modelName === undefined ||
+    modelName === "unknown"
+  ) {
+    return fallback;
+  }
+  return { modelName, provider: fallback.provider };
+}
+
+function recordUniqueEvent(
+  event: UsageEvent | null,
+  events: UsageEvent[],
+  seenResponseIds: Set<string>,
+): void {
+  if (event === null) {
+    return;
+  }
+  if (event.responseId !== undefined) {
+    if (seenResponseIds.has(event.responseId)) {
+      return;
+    }
+    seenResponseIds.add(event.responseId);
+  }
+  events.push(event);
+}
 
 function eventsFromUsageAndRetries(
   usageBytes: Uint8Array | undefined,
@@ -170,21 +220,28 @@ function eventsFromUsageAndRetries(
   fallback: ModelFallback,
 ): UsageEvent[] {
   const events: UsageEvent[] = [];
-  if (usageBytes !== undefined) {
-    const event = usageEventFromModelUsage(usageBytes, fallback, false);
-    if (event !== null) {
-      events.push(event);
-    }
-  }
+  const seenResponseIds = new Set<string>();
+  const primary =
+    usageBytes === undefined
+      ? null
+      : usageEventFromModelUsage(usageBytes, fallback, false);
+  recordUniqueEvent(primary, events, seenResponseIds);
+  const retryFallback =
+    primary === null ? fallback : retryFallbackFromPrimary(fallback, primary);
   for (const retryBytes of retryBytesList) {
     const retryUsageBytes = fieldBytes(decodeFields(retryBytes), 2);
     if (retryUsageBytes === undefined) {
       continue;
     }
-    const event = usageEventFromModelUsage(retryUsageBytes, fallback, true);
-    if (event !== null) {
-      events.push(event);
-    }
+    // `gen_metadata.f17` and `steps.f28` record all attempts including the
+    // final successful attempt already present in `f4`/`f9`. Skip any entry
+    // whose `response_id` was already emitted for this row.
+    const event = usageEventFromModelUsage(
+      retryUsageBytes,
+      retryFallback,
+      true,
+    );
+    recordUniqueEvent(event, events, seenResponseIds);
   }
   return events;
 }
@@ -196,7 +253,11 @@ export function usageEventsFromGenMetadata(
   const topFields = decodeFields(blob);
   const chatModelBytes = fieldBytes(topFields, 1);
   if (chatModelBytes === undefined) {
-    return { events: [], timestampMs: trajectoryFallbackMs };
+    return {
+      events: [],
+      timestampMs: trajectoryFallbackMs,
+      hasExplicitTimestamp: false,
+    };
   }
   const chatModelFields = decodeFields(chatModelBytes);
 
@@ -205,22 +266,25 @@ export function usageEventsFromGenMetadata(
     provider: undefined,
   };
 
-  let timestampMs: number | null = null;
+  let ownTimestampMs: number | null = null;
   const generationInfoBytes = fieldBytes(chatModelFields, 9);
   if (generationInfoBytes !== undefined) {
     const timestampBytes = fieldBytes(decodeFields(generationInfoBytes), 4);
     if (timestampBytes !== undefined) {
-      timestampMs = decodeTimestamp(timestampBytes);
+      ownTimestampMs = decodeTimestamp(timestampBytes);
     }
   }
-  timestampMs ??= trajectoryFallbackMs;
 
   const events = eventsFromUsageAndRetries(
     fieldBytes(chatModelFields, 4),
     fieldBytesAll(chatModelFields, 17),
     fallback,
   );
-  return { events, timestampMs };
+  return {
+    events,
+    timestampMs: ownTimestampMs ?? trajectoryFallbackMs,
+    hasExplicitTimestamp: ownTimestampMs !== null,
+  };
 }
 
 function stepModelFallback(fields: readonly ProtoField[]): ModelFallback {
@@ -245,14 +309,17 @@ export function usageEventsFromStep(
   const fallback = stepModelFallback(fields);
 
   const timestampBytes = fieldBytes(fields, 8) ?? fieldBytes(fields, 1);
-  const timestampMs =
-    (timestampBytes === undefined ? null : decodeTimestamp(timestampBytes)) ??
-    trajectoryFallbackMs;
+  const ownTimestampMs =
+    timestampBytes === undefined ? null : decodeTimestamp(timestampBytes);
 
   const events = eventsFromUsageAndRetries(
     fieldBytes(fields, 9),
     fieldBytesAll(fields, 28),
     fallback,
   );
-  return { events, timestampMs };
+  return {
+    events,
+    timestampMs: ownTimestampMs ?? trajectoryFallbackMs,
+    hasExplicitTimestamp: ownTimestampMs !== null,
+  };
 }

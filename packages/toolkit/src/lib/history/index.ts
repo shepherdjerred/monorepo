@@ -48,7 +48,7 @@ import {
   type UsageQueryOptions,
 } from "./usage-query.ts";
 
-const INDEX_SCHEMA_VERSION = 7;
+const INDEX_SCHEMA_VERSION = 8;
 
 type HistoryQueryOptions = DocumentFilter & {
   readonly limit?: number;
