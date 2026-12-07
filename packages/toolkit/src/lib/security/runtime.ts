@@ -59,6 +59,7 @@ export async function buildSecurityRuntime(
               "actor-name": options.actorName,
             },
             config,
+            env,
           ),
           env,
         ),

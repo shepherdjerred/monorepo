@@ -16,7 +16,7 @@ import {
 } from "@shepherdjerred/console-client";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
@@ -25,7 +25,7 @@ import type {
   ProjectSummary,
   SubmoduleSummary,
 } from "#shared/contract.ts";
-import { findingsQuery, projectsQuery } from "#client/api.ts";
+import { findingsInfiniteQuery, projectsQuery } from "#client/api.ts";
 import { FindingFormDialog } from "#client/dialogs/finding-dialogs.tsx";
 import {
   findingsFigures,
@@ -38,6 +38,8 @@ import { findingDetailPath } from "#client/paths.ts";
 import { securityFindingsSearch } from "#client/search.ts";
 import {
   LiveStatus,
+  loadedFromInfiniteOutcome,
+  LoadMoreBar,
   SecurityLoadError,
   SecurityRefreshWarning,
   useActingActor,
@@ -78,6 +80,9 @@ function FindingsListSection({
   filter,
   onPatchFilter,
   onRetry,
+  hasNextPage,
+  fetchingNextPage,
+  onLoadMore,
   showProject,
   projects,
   submodules,
@@ -92,6 +97,9 @@ function FindingsListSection({
     patch: Readonly<Record<string, string | undefined>>,
   ) => void;
   readonly onRetry: () => void;
+  readonly hasNextPage: boolean;
+  readonly fetchingNextPage: boolean;
+  readonly onLoadMore: () => void;
   readonly showProject?: boolean;
   readonly projects?: readonly ProjectSummary[];
   readonly submodules?: readonly SubmoduleSummary[];
@@ -124,6 +132,12 @@ function FindingsListSection({
                 {...(projects === undefined ? {} : { projects })}
                 {...(submodules === undefined ? {} : { submodules })}
               />
+              <LoadMoreBar
+                hasNextPage={hasNextPage}
+                fetching={fetchingNextPage}
+                onLoadMore={onLoadMore}
+                label="Load more findings"
+              />
             </>
           )}
         </LoadingBlock>
@@ -142,8 +156,10 @@ export function ProjectFindingsPage({
   const { filter, patchFilter } = useFindingsFilter();
   const { submodules, points, actor } = useProjectAuditContext(projectSlug);
 
-  const query = useQuery(findingsQuery({ projectSlug, limit: 500 }));
-  const findings = Loaded.fromQueryOutcome(query);
+  const query = useInfiniteQuery(
+    findingsInfiniteQuery({ projectSlug, limit: 500 }),
+  );
+  const findings = loadedFromInfiniteOutcome(query);
   const loaded = Loaded.getOrElse(findings, null);
 
   return (
@@ -175,6 +191,11 @@ export function ProjectFindingsPage({
         onRetry={() => {
           void query.refetch();
         }}
+        hasNextPage={query.hasNextPage}
+        fetchingNextPage={query.isFetchingNextPage}
+        onLoadMore={() => {
+          void query.fetchNextPage();
+        }}
         submodules={submodules}
       />
       <FindingFormDialog
@@ -200,8 +221,8 @@ export function AllFindingsPage(): React.JSX.Element {
   const { filter, patchFilter } = useFindingsFilter();
   const actor = useActingActor();
 
-  const query = useQuery(findingsQuery({ limit: 500 }));
-  const findings = Loaded.fromQueryOutcome(query);
+  const query = useInfiniteQuery(findingsInfiniteQuery({ limit: 500 }));
+  const findings = loadedFromInfiniteOutcome(query);
   const projectsResult = useQuery(projectsQuery());
   const projects =
     Loaded.getOrElse(Loaded.fromQueryOutcome(projectsResult), null) ?? [];
@@ -241,6 +262,11 @@ export function AllFindingsPage(): React.JSX.Element {
         onPatchFilter={patchFilter}
         onRetry={() => {
           void query.refetch();
+        }}
+        hasNextPage={query.hasNextPage}
+        fetchingNextPage={query.isFetchingNextPage}
+        onLoadMore={() => {
+          void query.fetchNextPage();
         }}
         showProject
         projects={projects}

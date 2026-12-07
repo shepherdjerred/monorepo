@@ -97,13 +97,23 @@ function parseBatchFindingItems(
   actor: UpsertFindingInput["actor"],
 ): { readonly isBatch: boolean; readonly items: UpsertFindingInput[] } {
   const { isBatch, entries } = extractRawFindingEntries(raw);
-  const items = entries.map((entry) =>
-    UpsertFindingInputSchema.parse({
-      projectSlug,
+  const items = entries.map((entry) => {
+    const fileProject = entry["projectSlug"];
+    if (
+      typeof fileProject === "string" &&
+      fileProject.trim() !== "" &&
+      fileProject !== projectSlug
+    ) {
+      throw new SecurityUsageError(
+        `Finding file specifies projectSlug "${fileProject}", which conflicts with --project "${projectSlug}"`,
+      );
+    }
+    return UpsertFindingInputSchema.parse({
       ...entry,
+      projectSlug,
       actor,
-    }),
-  );
+    });
+  });
   return { isBatch, items };
 }
 

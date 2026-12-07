@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "#generated/prisma/client.ts";
+import { Prisma, type PrismaClient } from "#generated/prisma/client.ts";
 import {
   FINDING_INCLUDE,
   toFindingRecord,
@@ -104,6 +104,13 @@ function findingUpdatePatch(
   };
 }
 
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  );
+}
+
 async function upsertFindingIn(
   tx: Tx,
   data: UpsertFindingData,
@@ -181,9 +188,27 @@ export function createPrismaFindingsAndRecords(
       });
       const records = rows.map((row) => toFindingRecord(row));
       records.sort(compareFindings);
+      const start = filter.offset ?? 0;
       return filter.limit === undefined
-        ? records
-        : records.slice(0, filter.limit);
+        ? records.slice(start)
+        : records.slice(start, start + filter.limit);
+    },
+
+    countFindingsByScanIds: async (scanIds) => {
+      const uniqueIds = [...new Set(scanIds)];
+      const counts = new Map<string, number>();
+      if (uniqueIds.length === 0) return counts;
+      const groups = await prisma.finding.groupBy({
+        by: ["scanId"],
+        where: { scanId: { in: uniqueIds } },
+        _count: { _all: true },
+      });
+      for (const group of groups) {
+        if (group.scanId !== null) {
+          counts.set(group.scanId, group._count._all);
+        }
+      }
+      return counts;
     },
 
     findFindingById: async (id) => {
@@ -202,11 +227,26 @@ export function createPrismaFindingsAndRecords(
       return row === null ? null : toFindingRecord(row);
     },
 
-    upsertFinding: async (data) =>
-      prisma.$transaction(
-        (tx) => upsertFindingIn(tx, data),
-        TRANSACTION_OPTIONS,
-      ),
+    upsertFinding: async (data) => {
+      try {
+        return await prisma.$transaction(
+          (tx) => upsertFindingIn(tx, data),
+          TRANSACTION_OPTIONS,
+        );
+      } catch (error) {
+        if (
+          data.fingerprint !== undefined &&
+          data.fingerprint !== null &&
+          isUniqueConstraintError(error)
+        ) {
+          return prisma.$transaction(
+            (tx) => upsertFindingIn(tx, data),
+            TRANSACTION_OPTIONS,
+          );
+        }
+        throw error;
+      }
+    },
 
     updateFinding: async (id, data) =>
       prisma.$transaction(async (tx) => {
@@ -236,10 +276,11 @@ export function createPrismaFindingsAndRecords(
         throw new NotFoundError(`Finding ${id} not found`);
     },
 
-    listScans: async (projectId, limit): Promise<ScanRecord[]> => {
+    listScans: async (projectId, limit, offset): Promise<ScanRecord[]> => {
       const rows = await prisma.scan.findMany({
         where: { projectId },
         orderBy: [{ startedAt: "desc" }, { createdAt: "desc" }],
+        ...(offset === undefined || offset === 0 ? {} : { skip: offset }),
         ...(limit === undefined ? {} : { take: limit }),
       });
       return rows.map((row) => toScanRecord(row));
@@ -280,6 +321,9 @@ export function createPrismaFindingsAndRecords(
       const rows = await prisma.learning.findMany({
         where: learningsWhere(filter),
         orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+        ...(filter.offset === undefined || filter.offset === 0
+          ? {}
+          : { skip: filter.offset }),
         ...(filter.limit === undefined ? {} : { take: filter.limit }),
       });
       return rows.map((row) => toLearningRecord(row));

@@ -11,7 +11,11 @@ import {
   parseFindingNumber,
   SECURITY_MODULE_ID,
 } from "#shared/contract.ts";
-import { fetchFindingsForSearch, fetchProjectsForSearch } from "#client/api.ts";
+import {
+  fetchFindingForSearch,
+  fetchFindingsForSearch,
+  fetchProjectsForSearch,
+} from "#client/api.ts";
 import {
   FINDING_STATUS_LABEL,
   formatCoverage,
@@ -130,11 +134,19 @@ export async function securityPaletteSearch(
   const findingNum = parseFindingNumber(trimmed);
   const needle = trimmed.toLowerCase();
 
-  const [projects, rawFindings] = await Promise.all([
+  const [projects, rawFindings, directFinding] = await Promise.all([
     fetchProjectsForSearch(signal),
-    fetchFindingsForSearch(signal),
+    fetchFindingsForSearch(trimmed, signal),
+    findingNum === null
+      ? Promise.resolve(null)
+      : fetchFindingForSearch(findingIdentifier(findingNum), signal),
   ]);
-  const findings = sortFindings(rawFindings);
+  const mergedRaw =
+    directFinding !== null &&
+    !rawFindings.some((finding) => finding.id === directFinding.id)
+      ? [directFinding, ...rawFindings]
+      : rawFindings;
+  const findings = sortFindings(mergedRaw);
 
   const findingMatches: SecuritySearchResult[] = findings
     .filter(
@@ -175,28 +187,7 @@ export async function securityPaletteSearch(
       };
     });
 
-  const combined = [...findingMatches, ...projectMatches].slice(0, MAX_RESULTS);
-  if (
-    findingNum !== null &&
-    !findingMatches.some((match) =>
-      match.label.startsWith(`${findingIdentifier(findingNum)} `),
-    )
-  ) {
-    const fallbackProject = projects[0]?.slug;
-    if (fallbackProject !== undefined) {
-      return [
-        {
-          id: `jump-sec-${String(findingNum)}`,
-          group: GROUP,
-          label: `Open ${findingIdentifier(findingNum)}`,
-          detail: "Direct finding lookup",
-          to: findingDetailPath(fallbackProject, findingIdentifier(findingNum)),
-        },
-        ...combined,
-      ].slice(0, MAX_RESULTS);
-    }
-  }
-  return combined;
+  return [...findingMatches, ...projectMatches].slice(0, MAX_RESULTS);
 }
 
 export const securityHubClient = {

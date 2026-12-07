@@ -3,8 +3,62 @@
  * standard Cancel / Submit footer actions.
  */
 import { Button, Dialog, DialogClose } from "@shepherdjerred/console-ui";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useCallback,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { errorMessage } from "#client/ui.tsx";
+
+export function useDialogActionSession(onOpenChange: (open: boolean) => void) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sessionRef = useRef(0);
+
+  const mountRef = useCallback((node: Element | null) => {
+    if (node === null) return;
+    sessionRef.current += 1;
+    return () => {
+      sessionRef.current += 1;
+      setPending(false);
+      setError(null);
+    };
+  }, []);
+
+  const runAction = async <T,>(
+    task: () => Promise<T>,
+    onSuccess?: (result: T) => void,
+  ) => {
+    if (pending) return;
+    const session = sessionRef.current;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await task();
+      if (sessionRef.current !== session) return;
+      onOpenChange(false);
+      onSuccess?.(result);
+    } catch (error_: unknown) {
+      if (sessionRef.current !== session) return;
+      setError(errorMessage(error_));
+    } finally {
+      if (sessionRef.current === session) {
+        setPending(false);
+      }
+    }
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next && pending) return;
+    if (!next) setError(null);
+    onOpenChange(next);
+  };
+
+  return { pending, error, mountRef, runAction, handleOpenChange };
+}
 
 export function ModalFormDialog<T = void>({
   open,
@@ -30,36 +84,21 @@ export function ModalFormDialog<T = void>({
   readonly children: ReactNode;
 }): React.JSX.Element {
   const formId = useId();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async (formEl: HTMLFormElement) => {
-    setPending(true);
-    setError(null);
-    try {
-      const result = await onSubmitForm(new FormData(formEl));
-      onOpenChange(false);
-      onSuccess?.(result);
-    } catch (error_: unknown) {
-      setError(errorMessage(error_));
-    } finally {
-      setPending(false);
-    }
-  };
+  const { pending, error, mountRef, runAction, handleOpenChange } =
+    useDialogActionSession(onOpenChange);
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) setError(null);
-        onOpenChange(next);
-      }}
+      onOpenChange={handleOpenChange}
       {...(size === undefined ? {} : { size })}
       title={title}
       description={description}
       actions={
         <>
-          <DialogClose render={<Button type="button" />}>Cancel</DialogClose>
+          <DialogClose render={<Button type="button" disabled={pending} />}>
+            Cancel
+          </DialogClose>
           <Button
             type="submit"
             form={formId}
@@ -72,11 +111,13 @@ export function ModalFormDialog<T = void>({
       }
     >
       <form
+        ref={mountRef}
         id={formId}
         className="sec-stack"
         onSubmit={(event) => {
           event.preventDefault();
-          void handleSubmit(event.currentTarget);
+          const formEl = event.currentTarget;
+          void runAction(() => onSubmitForm(new FormData(formEl)), onSuccess);
         }}
       >
         {children}

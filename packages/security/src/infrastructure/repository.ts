@@ -213,6 +213,7 @@ export type ListFindingsFilter = {
   readonly category?: string;
   readonly search?: string;
   readonly limit?: number;
+  readonly offset?: number;
 };
 
 type FindingMutableFields = {
@@ -257,6 +258,7 @@ export type ListLearningsFilter = {
   readonly tag?: string;
   readonly search?: string;
   readonly limit?: number;
+  readonly offset?: number;
 };
 
 export type UpsertLearningData = {
@@ -328,6 +330,9 @@ export type SecurityRepository = {
   readonly listFindings: (
     filter: ListFindingsFilter,
   ) => Promise<FindingRecord[]>;
+  readonly countFindingsByScanIds: (
+    scanIds: readonly string[],
+  ) => Promise<Map<string, number>>;
   readonly findFindingById: (id: string) => Promise<FindingRecord | null>;
   readonly findFindingByNumber: (
     number: number,
@@ -342,6 +347,7 @@ export type SecurityRepository = {
   readonly listScans: (
     projectId: string,
     limit?: number,
+    offset?: number,
   ) => Promise<ScanRecord[]>;
   readonly findScanById: (id: string) => Promise<ScanRecord | null>;
   readonly createScan: (data: CreateScanData) => Promise<ScanRecord>;

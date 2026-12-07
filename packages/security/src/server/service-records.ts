@@ -53,23 +53,18 @@ export function createScansAndLearningsService(
   return {
     listScans: async (input) => {
       const project = await requireProject(repository, input.projectSlug);
-      const [scans, findings] = await Promise.all([
-        repository.listScans(project.id, input.limit),
-        repository.listFindings({ projectId: project.id }),
-      ]);
+      const scans = await repository.listScans(
+        project.id,
+        input.limit,
+        input.offset,
+      );
       const actorIds = scans.flatMap((scan) =>
         scan.actorId === null ? [] : [scan.actorId],
       );
-      const actors = await repository.actorsById(actorIds);
-      const countByScan = new Map<string, number>();
-      for (const finding of findings) {
-        if (finding.scanId !== null) {
-          countByScan.set(
-            finding.scanId,
-            (countByScan.get(finding.scanId) ?? 0) + 1,
-          );
-        }
-      }
+      const [actors, countByScan] = await Promise.all([
+        repository.actorsById(actorIds),
+        repository.countFindingsByScanIds(scans.map((scan) => scan.id)),
+      ]);
       return scans.map((scan) =>
         buildScanSummary({
           scan,
@@ -83,21 +78,18 @@ export function createScansAndLearningsService(
     getScan: async (id) => {
       const scan = await repository.findScanById(id);
       if (scan === null) throw new NotFoundError(`Scan ${id} not found`);
-      const [project, findings, actors] = await Promise.all([
+      const [project, countByScan, actors] = await Promise.all([
         requireProjectById(repository, scan.projectId),
-        repository.listFindings({ projectId: scan.projectId }),
+        repository.countFindingsByScanIds([scan.id]),
         scan.actorId === null
           ? Promise.resolve(new Map())
           : repository.actorsById([scan.actorId]),
       ]);
-      const findingCount = findings.filter(
-        (finding) => finding.scanId === scan.id,
-      ).length;
       return buildScanSummary({
         scan,
         projectSlug: project.slug,
         actors,
-        findingCount,
+        findingCount: countByScan.get(scan.id) ?? 0,
       });
     },
 
@@ -173,6 +165,7 @@ export function createScansAndLearningsService(
         ...(input.tag === undefined ? {} : { tag: input.tag }),
         ...(input.search === undefined ? {} : { search: input.search }),
         limit: input.limit,
+        ...(input.offset === undefined ? {} : { offset: input.offset }),
       });
       const actorIds = learnings.flatMap((learning) =>
         learning.actorId === null ? [] : [learning.actorId],

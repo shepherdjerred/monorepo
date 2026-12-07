@@ -15,6 +15,7 @@ import { formText, parseCsvList, parseOptionalInt } from "#client/ui.tsx";
 export type LearningInitialValues = {
   readonly id?: string;
   readonly submoduleSlug?: string | null;
+  readonly submoduleName?: string | null;
   readonly title?: string;
   readonly body?: string;
   readonly tags?: readonly string[];
@@ -42,6 +43,16 @@ export function LearningFormDialog({
 }): React.JSX.Element {
   const queryClient = useQueryClient();
   const editing = initial?.id !== undefined;
+  const preservedSubmodule =
+    initial?.submoduleSlug !== undefined &&
+    initial.submoduleSlug !== null &&
+    initial.submoduleSlug !== "" &&
+    !submodules.some((sub) => sub.slug === initial.submoduleSlug)
+      ? {
+          slug: initial.submoduleSlug,
+          name: initial.submoduleName ?? initial.submoduleSlug,
+        }
+      : null;
 
   return (
     <ModalFormDialog
@@ -84,6 +95,11 @@ export function LearningFormDialog({
               defaultValue={initial?.submoduleSlug ?? ""}
             >
               <option value="">Project-wide</option>
+              {preservedSubmodule === null ? null : (
+                <option value={preservedSubmodule.slug}>
+                  {preservedSubmodule.name}
+                </option>
+              )}
               {submodules.map((sub) => (
                 <option key={sub.slug} value={sub.slug}>
                   {sub.name}

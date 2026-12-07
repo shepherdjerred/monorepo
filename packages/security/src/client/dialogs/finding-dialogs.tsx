@@ -3,6 +3,7 @@
  */
 import { Field, Textarea } from "@shepherdjerred/console-ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import {
   FINDING_SEVERITIES,
   FINDING_STATUSES,
@@ -24,19 +25,30 @@ import {
 } from "#client/format.ts";
 import { formText } from "#client/ui.tsx";
 
+const MAX_LINKED_POINTS = 200;
+
 export type FindingFormDefaults = {
   readonly submoduleSlug?: string | null;
   readonly pointIds?: readonly string[];
 };
 
-function extractFindingFields(
-  form: FormData,
-  hasPointChoices: boolean,
-  fallbackPointIds: readonly string[],
-) {
-  const selectedPointIds = form
-    .getAll("pointIds")
-    .flatMap((entry) => (typeof entry === "string" ? [entry] : []));
+function extractFindingFields(params: {
+  readonly form: FormData;
+  readonly hasPointChoices: boolean;
+  readonly selectedVisiblePointIds: readonly string[];
+  readonly preservedHiddenPointIds: readonly string[];
+  readonly fallbackPointIds: readonly string[];
+}) {
+  const {
+    form,
+    hasPointChoices,
+    selectedVisiblePointIds,
+    preservedHiddenPointIds,
+    fallbackPointIds,
+  } = params;
+  const mergedPointIds = hasPointChoices
+    ? [...new Set([...preservedHiddenPointIds, ...selectedVisiblePointIds])]
+    : [...fallbackPointIds];
   return {
     submoduleSlug: formText(form, "submoduleSlug") ?? null,
     title: formText(form, "title") ?? "",
@@ -55,7 +67,7 @@ function extractFindingFields(
     commit: formText(form, "commit") ?? null,
     trackerIssueKey: formText(form, "trackerIssueKey") ?? null,
     notes: formText(form, "notes") ?? "",
-    pointIds: hasPointChoices ? selectedPointIds : [...fallbackPointIds],
+    pointIds: mergedPointIds,
   };
 }
 
@@ -87,23 +99,56 @@ export function FindingFormDialog({
 }): React.JSX.Element {
   const queryClient = useQueryClient();
   const editing = initial !== undefined;
-  const fallbackPointIds = initial?.pointIds ?? defaults?.pointIds ?? [];
-  const defaultPointIds = new Set(fallbackPointIds);
+  const fallbackPointIds = useMemo(
+    () => initial?.pointIds ?? defaults?.pointIds ?? [],
+    [initial?.pointIds, defaults?.pointIds],
+  );
+  const visiblePointIds = useMemo(
+    () => new Set(points.map((point) => point.id)),
+    [points],
+  );
+  const preservedHiddenPointIds = useMemo(
+    () => fallbackPointIds.filter((id) => !visiblePointIds.has(id)),
+    [fallbackPointIds, visiblePointIds],
+  );
+  const defaultVisibleIds = useMemo(
+    () => new Set(fallbackPointIds.filter((id) => visiblePointIds.has(id))),
+    [fallbackPointIds, visiblePointIds],
+  );
+  const [selectedVisibleDraft, setSelectedVisibleDraft] =
+    useState<Set<string> | null>(null);
+  const selectedVisibleIds = selectedVisibleDraft ?? defaultVisibleIds;
+
+  const totalSelectedCount =
+    preservedHiddenPointIds.length + selectedVisibleIds.size;
+  const atPointLimit = totalSelectedCount >= MAX_LINKED_POINTS;
 
   return (
     <ModalFormDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) setSelectedVisibleDraft(null);
+        onOpenChange(next);
+      }}
       size="lg"
       title={editing ? `Edit ${initial.identifier}` : "Log security finding"}
       description="Capture severity, impact, reproduction steps, and linked attack-surface points."
       submitLabel={editing ? "Save finding" : "Log finding"}
       onSubmitForm={(form) => {
-        const fields = extractFindingFields(
+        const fields = extractFindingFields({
           form,
-          points.length > 0,
+          hasPointChoices: points.length > 0,
+          selectedVisiblePointIds: [...selectedVisibleIds],
+          preservedHiddenPointIds,
           fallbackPointIds,
-        );
+        });
+        if (fields.pointIds.length > MAX_LINKED_POINTS) {
+          return Promise.reject(
+            new Error(
+              `At most ${String(MAX_LINKED_POINTS)} linked points are allowed per finding.`,
+            ),
+          );
+        }
         const targetProject =
           projectSlug ??
           initial?.projectSlug ??
@@ -309,21 +354,49 @@ export function FindingFormDialog({
         )}
       </Field>
       {points.length > 0 ? (
-        <Field label="Linked attack-surface points">
+        <Field
+          label="Linked attack-surface points"
+          hint={
+            preservedHiddenPointIds.length > 0
+              ? `${String(totalSelectedCount)} / ${String(MAX_LINKED_POINTS)} selected (${String(preservedHiddenPointIds.length)} additional linked point${preservedHiddenPointIds.length === 1 ? "" : "s"} outside this list will be preserved)`
+              : `${String(totalSelectedCount)} / ${String(MAX_LINKED_POINTS)} selected`
+          }
+        >
           {() => (
             <div className="sec-point-checklist">
-              {points.map((point) => (
-                <label key={point.id} className="sec-point-check">
-                  <input
-                    type="checkbox"
-                    name="pointIds"
-                    value={point.id}
-                    defaultChecked={defaultPointIds.has(point.id)}
-                  />
-                  <span>{point.title}</span>
-                  <span className="ui-mono ui-muted">{point.filePath}</span>
-                </label>
-              ))}
+              {points.map((point) => {
+                const checked = selectedVisibleIds.has(point.id);
+                return (
+                  <label key={point.id} className="sec-point-check">
+                    <input
+                      type="checkbox"
+                      name="pointIds"
+                      value={point.id}
+                      checked={checked}
+                      disabled={!checked && atPointLimit}
+                      onChange={(event) => {
+                        const isChecked = event.currentTarget.checked;
+                        setSelectedVisibleDraft((prev) => {
+                          const next = new Set(prev ?? defaultVisibleIds);
+                          if (isChecked) {
+                            if (
+                              preservedHiddenPointIds.length + next.size <
+                              MAX_LINKED_POINTS
+                            ) {
+                              next.add(point.id);
+                            }
+                          } else {
+                            next.delete(point.id);
+                          }
+                          return next;
+                        });
+                      }}
+                    />
+                    <span>{point.title}</span>
+                    <span className="ui-mono ui-muted">{point.filePath}</span>
+                  </label>
+                );
+              })}
             </div>
           )}
         </Field>

@@ -69,14 +69,18 @@ function PointInspectorBody({
   readonly onDeleted: () => void;
 }): React.JSX.Element {
   const queryClient = useQueryClient();
-  const [commit, setCommit] = useState(point.verifiedCommit ?? "");
-  const [notes, setNotes] = useState(point.notes);
+  const serverCommit = point.verifiedCommit ?? "";
+  const [commitDraft, setCommitDraft] = useState<string | null>(null);
+  const [notesDraft, setNotesDraft] = useState<string | null>(null);
+  const commit = commitDraft ?? serverCommit;
+  const notes = notesDraft ?? point.notes;
   const [savingStatus, setSavingStatus] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [logFindingOpen, setLogFindingOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const saving = savingStatus || savingNotes;
 
   const updatePoint = async (patch: {
     readonly status?: PointStatus;
@@ -110,6 +114,7 @@ function PointInspectorBody({
   };
 
   const handleStatusChange = async (status: PointStatus) => {
+    if (saving) return;
     setSavingStatus(true);
     try {
       const trimmedCommit = commit.trim();
@@ -117,6 +122,7 @@ function PointInspectorBody({
         status,
         verifiedCommit: trimmedCommit === "" ? null : trimmedCommit,
       });
+      setCommitDraft(null);
     } catch (error: unknown) {
       setActionError(errorMessage(error));
     } finally {
@@ -125,9 +131,11 @@ function PointInspectorBody({
   };
 
   const handleSaveNotes = async () => {
+    if (saving) return;
     setSavingNotes(true);
     try {
       await updatePoint({ notes });
+      setNotesDraft(null);
     } catch (error: unknown) {
       setActionError(errorMessage(error));
     } finally {
@@ -191,7 +199,7 @@ function PointInspectorBody({
               {...control}
               value={commit}
               onChange={(event) => {
-                setCommit(event.currentTarget.value);
+                setCommitDraft(event.currentTarget.value);
               }}
               placeholder="Current verified commit"
             />
@@ -203,7 +211,7 @@ function PointInspectorBody({
               key={status}
               type="button"
               aria-pressed={point.status === status}
-              disabled={savingStatus}
+              disabled={saving}
               onClick={() => {
                 void handleStatusChange(status);
               }}
@@ -223,7 +231,7 @@ function PointInspectorBody({
               rows={3}
               value={notes}
               onChange={(event) => {
-                setNotes(event.currentTarget.value);
+                setNotesDraft(event.currentTarget.value);
               }}
               placeholder="Evidence, assumptions, or follow-up checks"
             />
@@ -233,7 +241,7 @@ function PointInspectorBody({
           <Button
             type="button"
             variant="primary"
-            disabled={savingNotes || notes === point.notes}
+            disabled={saving || notes === point.notes}
             onClick={() => {
               void handleSaveNotes();
             }}

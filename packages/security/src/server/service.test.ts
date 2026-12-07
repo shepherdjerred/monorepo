@@ -8,6 +8,7 @@ import {
 } from "#shared/contract.ts";
 import { createInMemorySecurityRepository } from "#infrastructure/in-memory-repository.ts";
 import { NotFoundError, ValidationError } from "#infrastructure/repository.ts";
+import { slugify } from "#domain/keys.ts";
 import { createSecurityEventBus } from "#server/event-bus.ts";
 import {
   createSecurityFixtureHubServer,
@@ -399,6 +400,26 @@ describe("viewer attribution, SSE routes, and fixture server", () => {
       limit: 50,
     });
     expect(learnings).toHaveLength(6);
+
+    const pagedLearnings = await fixture.service.listLearnings({
+      projectSlug: "monorepo",
+      limit: 2,
+      offset: 2,
+    });
+    expect(pagedLearnings.map((l) => l.id)).toEqual(
+      learnings.slice(2, 4).map((l) => l.id),
+    );
+
+    await expect(
+      fixture.service.listFindings({
+        submoduleSlug: "hub",
+        limit: 50,
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    const boundarySlug = slugify(`${"a".repeat(99)} bbbb`);
+    expect(boundarySlug.endsWith("-")).toBe(false);
+    expect(ProjectSlugSchema.safeParse(boundarySlug).success).toBe(true);
 
     expect(await fixture.ready()).toBe(true);
     await fixture.close();

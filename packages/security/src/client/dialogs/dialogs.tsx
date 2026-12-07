@@ -9,7 +9,6 @@ import {
   Textarea,
 } from "@shepherdjerred/console-ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import {
   EXPOSURE_LEVELS,
   ExposureLevelSchema,
@@ -19,14 +18,12 @@ import {
   type SubmoduleSummary,
 } from "#shared/contract.ts";
 import { runSecurityMutation } from "#client/api.ts";
-import { ModalFormDialog } from "#client/dialogs/dialog-shell.tsx";
-import { EXPOSURE_LABEL } from "#client/format.ts";
 import {
-  errorMessage,
-  formText,
-  parseCsvList,
-  parseOptionalInt,
-} from "#client/ui.tsx";
+  ModalFormDialog,
+  useDialogActionSession,
+} from "#client/dialogs/dialog-shell.tsx";
+import { EXPOSURE_LABEL } from "#client/format.ts";
+import { formText, parseCsvList, parseOptionalInt } from "#client/ui.tsx";
 
 export function ProjectFormDialog({
   open,
@@ -270,41 +267,27 @@ export function ConfirmDeleteDialog({
   readonly confirmLabel?: string;
   readonly onConfirm: () => Promise<void>;
 }): React.JSX.Element {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const run = async () => {
-    setPending(true);
-    setError(null);
-    try {
-      await onConfirm();
-      onOpenChange(false);
-    } catch (error_: unknown) {
-      setError(errorMessage(error_));
-    } finally {
-      setPending(false);
-    }
-  };
+  const { pending, error, mountRef, runAction, handleOpenChange } =
+    useDialogActionSession(onOpenChange);
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) setError(null);
-        onOpenChange(next);
-      }}
+      onOpenChange={handleOpenChange}
       size="sm"
       title={title}
       description={description}
       actions={
         <>
-          <DialogClose render={<Button type="button" />}>Cancel</DialogClose>
+          <DialogClose render={<Button type="button" disabled={pending} />}>
+            Cancel
+          </DialogClose>
           <Button
             type="button"
             variant="danger"
             disabled={pending}
             onClick={() => {
-              void run();
+              void runAction(onConfirm);
             }}
           >
             {pending ? "Deleting…" : confirmLabel}
@@ -312,11 +295,13 @@ export function ConfirmDeleteDialog({
         </>
       }
     >
-      {error === null ? null : (
-        <p className="ui-field-error" role="alert">
-          {error}
-        </p>
-      )}
+      <div ref={mountRef}>
+        {error === null ? null : (
+          <p className="ui-field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
     </Dialog>
   );
 }

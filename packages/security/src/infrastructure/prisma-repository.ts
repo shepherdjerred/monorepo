@@ -297,6 +297,12 @@ export function createPrismaSecurityRepository(
       const uniqueIds = [...new Set(pointIds)];
       if (uniqueIds.length === 0) return [];
       return prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`
+          SELECT id FROM security_points
+          WHERE id = ANY(${uniqueIds}::uuid[])
+          ORDER BY id
+          FOR UPDATE
+        `;
         const rows = await tx.securityPoint.findMany({
           where: { id: { in: uniqueIds } },
           select: { id: true, notes: true },

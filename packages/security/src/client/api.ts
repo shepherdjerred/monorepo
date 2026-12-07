@@ -5,12 +5,13 @@
  */
 import type { QueryOutcome } from "@shepherdjerred/loaded/index.ts";
 import {
+  infiniteQueryOptions,
   queryOptions,
   type QueryClient,
   type QueryFunctionContext,
   type QueryKey,
 } from "@tanstack/react-query";
-import { z } from "zod";
+import type { z } from "zod";
 import {
   ActorInputSchema,
   AttackSurfaceMapInputSchema,
@@ -41,7 +42,6 @@ import {
   PointConnectionSummarySchema,
   ProjectSummarySchema,
   ScanSummarySchema,
-  SECURITY_API_PREFIX,
   SecurityPointDetailSchema,
   SecurityPointSummarySchema,
   SubmoduleSummarySchema,
@@ -57,70 +57,7 @@ import {
   type ListPointsInput,
   type ListScansInput,
 } from "#shared/contract.ts";
-
-const TRPC_PATH = `${SECURITY_API_PREFIX}/trpc`;
-
-const WireEnvelopeSchema = z.union([
-  z.object({ result: z.object({ data: z.unknown() }) }),
-  z.object({
-    error: z.object({
-      message: z.string(),
-      data: z.looseObject({ code: z.string() }),
-    }),
-  }),
-]);
-
-export class SecurityApiError extends Error {
-  override readonly name = "SecurityApiError";
-
-  constructor(
-    message: string,
-    readonly code: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
-
-async function requestTrpc<S extends z.ZodType>(params: {
-  readonly method: "GET" | "POST";
-  readonly procedure: string;
-  readonly payload?: unknown;
-  readonly output: S;
-  readonly signal?: AbortSignal;
-}): Promise<z.output<S>> {
-  const baseUrl = `${TRPC_PATH}/${params.procedure}`;
-  const isPost = params.method === "POST";
-  const url =
-    !isPost && params.payload !== undefined
-      ? `${baseUrl}?${new URLSearchParams({ input: JSON.stringify(params.payload) }).toString()}`
-      : baseUrl;
-  const headers: Record<string, string> = isPost
-    ? { accept: "application/json", "content-type": "application/json" }
-    : { accept: "application/json" };
-  const response = await fetch(url, {
-    method: params.method,
-    headers,
-    ...(isPost ? { body: JSON.stringify(params.payload) } : {}),
-    ...(params.signal === undefined ? {} : { signal: params.signal }),
-  });
-  const envelope = WireEnvelopeSchema.parse(await response.json());
-  if (response.ok && "result" in envelope) {
-    return params.output.parse(envelope.result.data);
-  }
-  if ("error" in envelope) {
-    throw new SecurityApiError(
-      envelope.error.message,
-      envelope.error.data.code,
-      response.status,
-    );
-  }
-  throw new SecurityApiError(
-    `Unexpected tRPC status ${String(response.status)}`,
-    "INTERNAL_SERVER_ERROR",
-    response.status,
-  );
-}
+import { requestTrpc, SecurityApiError } from "#client/api-wire.ts";
 
 function clearSecurityAccess(
   client: QueryClient,
@@ -437,6 +374,46 @@ export function findingsQuery(input: ListFindingsInput) {
   );
 }
 
+function securityInfiniteQueryOptions<K extends QueryKey, T>(params: {
+  readonly queryKey: K;
+  readonly procedure: string;
+  readonly pageSize: number;
+  readonly parseInput: (offset: number) => unknown;
+  readonly itemSchema: z.ZodType<T>;
+}) {
+  const output = params.itemSchema.array();
+  return infiniteQueryOptions({
+    queryKey: params.queryKey,
+    initialPageParam: 0,
+    queryFn: (context) =>
+      queryResource(
+        params.procedure,
+        params.parseInput(context.pageParam),
+        output,
+        context,
+      ),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.kind === "data" && lastPage.value.length === params.pageSize
+        ? allPages.length * params.pageSize
+        : undefined,
+  });
+}
+
+export function findingsInfiniteQuery(
+  input: Omit<ListFindingsInput, "offset">,
+  pageSize = 500,
+) {
+  const limit = input.limit ?? pageSize;
+  return securityInfiniteQueryOptions({
+    queryKey: [...securityKeys.findings(input), "infinite", limit] as const,
+    procedure: "listFindings",
+    pageSize: limit,
+    parseInput: (offset) =>
+      ListFindingsInputSchema.parse({ ...input, limit, offset }),
+    itemSchema: FindingSummarySchema,
+  });
+}
+
 export function findingDetailQuery(ref: string) {
   return securityQueryOptions(
     securityKeys.finding(ref),
@@ -446,22 +423,33 @@ export function findingDetailQuery(ref: string) {
   );
 }
 
-export function scansQuery(input: ListScansInput) {
-  return securityQueryOptions(
-    securityKeys.scans(input),
-    "listScans",
-    ListScansInputSchema.parse(input),
-    ScanSummarySchema.array(),
-  );
+export function scansInfiniteQuery(projectSlug: string, pageSize = 200) {
+  return securityInfiniteQueryOptions({
+    queryKey: [
+      ...securityKeys.scans({ projectSlug, limit: pageSize }),
+      "infinite",
+    ] as const,
+    procedure: "listScans",
+    pageSize,
+    parseInput: (offset) =>
+      ListScansInputSchema.parse({ projectSlug, limit: pageSize, offset }),
+    itemSchema: ScanSummarySchema,
+  });
 }
 
-export function learningsQuery(input: ListLearningsInput) {
-  return securityQueryOptions(
-    securityKeys.learnings(input),
-    "listLearnings",
-    ListLearningsInputSchema.parse(input),
-    LearningSummarySchema.array(),
-  );
+export function learningsInfiniteQuery(
+  input: Omit<ListLearningsInput, "offset">,
+  pageSize = 200,
+) {
+  const limit = input.limit ?? pageSize;
+  return securityInfiniteQueryOptions({
+    queryKey: [...securityKeys.learnings(input), "infinite", limit] as const,
+    procedure: "listLearnings",
+    pageSize: limit,
+    parseInput: (offset) =>
+      ListLearningsInputSchema.parse({ ...input, limit, offset }),
+    itemSchema: LearningSummarySchema,
+  });
 }
 
 export async function fetchProjectsForSearch(signal: AbortSignal) {
@@ -473,12 +461,32 @@ export async function fetchProjectsForSearch(signal: AbortSignal) {
   });
 }
 
-export async function fetchFindingsForSearch(signal: AbortSignal) {
+export async function fetchFindingsForSearch(
+  search: string,
+  signal: AbortSignal,
+) {
   return requestTrpc({
     method: "GET",
     procedure: "listFindings",
-    payload: ListFindingsInputSchema.parse({ limit: 200 }),
+    payload: ListFindingsInputSchema.parse({ search, limit: 50 }),
     output: FindingSummarySchema.array(),
     signal,
   });
+}
+
+export async function fetchFindingForSearch(ref: string, signal: AbortSignal) {
+  try {
+    return await requestTrpc({
+      method: "GET",
+      procedure: "getFinding",
+      payload: GetFindingInputSchema.parse({ ref }),
+      output: FindingDetailSchema,
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof SecurityApiError && error.code === "NOT_FOUND") {
+      return null;
+    }
+    throw error;
+  }
 }
