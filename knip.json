@@ -400,7 +400,6 @@
         "src/**/*.test.ts",
         "src/**/*.browser.test.{ts,tsx}",
         "index.html",
-        "vitest.browser.config.ts",
         "src/**/*.stories.tsx"
       ],
       "project": [
@@ -418,7 +417,6 @@
     },
     "packages/scout-for-lol/packages/design-system": {
       "entry": [
-        "vitest.browser.config.ts",
         "src/**/*.stories.tsx",
         "src/**/*.browser.test.{ts,tsx}"
       ]
