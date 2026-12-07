@@ -1,5 +1,5 @@
 import type { CiImages } from "#src/images.ts";
-import type { CiStep } from "#src/pipeline/model.ts";
+import type { CiStep, ResourceTier } from "#src/pipeline/model.ts";
 import {
   BUN_CACHE,
   BUN_CACHE_CONTROL,
@@ -139,6 +139,12 @@ export type PipelineInputs = {
   readonly imageReleaseBase?: string | undefined;
   /** Handoff coordinates belonging to exactly that image-release commit. */
   readonly imageReleasePipeline?: number | undefined;
+  /**
+   * Resource tier for the `verify` step. Defaults to worst-case
+   * `TURBO_VERIFY_TIER` so `main`, heavy/shared PRs, and `dump-steps.ts`
+   * always reserve the full graph tier unless narrowed explicitly.
+   */
+  readonly verifyResources?: ResourceTier;
 };
 
 export function buildPipelineSteps({
@@ -148,6 +154,7 @@ export function buildPipelineSteps({
   verifyBase = changedBase,
   imageReleaseBase = "",
   imageReleasePipeline,
+  verifyResources = TURBO_VERIFY_TIER,
 }: PipelineInputs): CiStep[] {
   const sharedEnvironment = {
     CI_CHANGED_BASE: changedBase,
@@ -175,7 +182,7 @@ export function buildPipelineSteps({
       // exhaustive gate viable when that cold rebuild takes longer than the
       // normal warm-cache path.
       timeoutMinutes: 60,
-      resources: TURBO_VERIFY_TIER,
+      resources: verifyResources,
       secrets: [
         {
           secret: "ci-github-credentials",

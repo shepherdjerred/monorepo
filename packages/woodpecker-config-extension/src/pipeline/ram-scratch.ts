@@ -1,3 +1,4 @@
+import type { ResourceTier } from "./model.ts";
 import { BROWSER_TIER, MEDIUM_TIER, TURBO_VERIFY_TIER } from "./tiers.ts";
 
 const LABEL = "ci.sjer.red/ram-scratch";
@@ -107,4 +108,20 @@ export function ramScratchProfile(
         (profile) => profile.stepKey === stepKey,
       )
     : undefined;
+}
+
+/**
+ * Add a scratch profile's tmpfs headroom to a step's own resource tier while
+ * preserving its Kueue admission requests (for example, keeping
+ * `TURBO_VERIFY_LEAF_TIER` at `4 CPU / 10Gi` while raising `memoryLimit` to
+ * `36Gi` so the admission guard's tmpfs limit check passes).
+ */
+export function withRamScratchResources(
+  tier: ResourceTier,
+  profile: RamScratchProfile,
+): ResourceTier {
+  return {
+    ...tier,
+    memoryLimit: profile.resources.memoryLimit,
+  };
 }

@@ -54,6 +54,172 @@ export const TURBO_VERIFY_TIER: ResourceTier = {
 };
 
 /**
+ * Leaf-scope PR verify tier: a pull request touching at most two small leaf
+ * packages with no root, toolchain, or high-fan-out edits. Turbo hits its
+ * remote cache for almost the entire graph, so the pod needs half the Kueue
+ * admission reservation (`4 CPU / 10Gi`) while retaining `VERIFY_TIER`'s full
+ * hard limits (`12 CPU / 24Gi`, or `36Gi` with RAM scratch) as the burst and
+ * OOM backstop.
+ *
+ * Inside `ClusterQueue/woodpecker` (`21 CPU / 64Gi`), this raises concurrent
+ * leaf PR `verify` capacity from 2 pods (`16 CPU / 40Gi`) to 5 pods
+ * (`20 CPU / 50Gi`), or 1 full `main`/heavy `verify` (`8 CPU / 20Gi`) beside
+ * 3 leaf PR `verify` pods (`12 CPU / 30Gi`, total `20 CPU / 50Gi`).
+ */
+export const TURBO_VERIFY_LEAF_TIER: ResourceTier = {
+  ...VERIFY_TIER,
+  cpuRequest: "4",
+  memoryRequest: "10Gi",
+};
+
+/** Maximum distinct `packages/<pkg>` directories allowed on the leaf verify tier. */
+export const MAX_LEAF_VERIFY_PACKAGES = 2;
+
+/**
+ * GitHub's PR files API caps responses at 300 entries (matching
+ * `github-compare.ts`). Treat lists at or above that threshold as potentially
+ * truncated and fail closed to `TURBO_VERIFY_TIER`.
+ */
+export const MAX_LEAF_VERIFY_FILES = 300;
+
+/**
+ * Packages that must stay on full `TURBO_VERIFY_TIER` even in a 1-2 package PR:
+ * - heavy toolchains or large multi-workspace builds (Gradle, Rust, .NET, Go,
+ *   Swift, Starlight docs, cdk8s/OpenTofu, multi-package apps);
+ * - shared workspace libraries, configs, and lint packages whose edits fan out
+ *   into many downstream packages or into `homelab`, `scout-for-lol`,
+ *   `the-storm`, `tasknotes-windows`, `media`, or `arcade`.
+ */
+export const NON_LEAF_VERIFY_PACKAGES: ReadonlySet<string> = new Set([
+  // Heavy-toolchain / multi-workspace / large builds
+  "arcade",
+  "charts",
+  "ci-cache",
+  "discord-plays-mario-kart",
+  "discord-plays-pokemon",
+  "discord-plays-web",
+  "docs",
+  "facet-protocol",
+  "glitter-boys-launcher",
+  "homelab",
+  "homelab-cdktn",
+  "macos-cross-compiler",
+  "media",
+  "scout-for-lol",
+  "tasknotes-apple",
+  "tasknotes-macos",
+  "tasknotes-server",
+  "tasknotes-windows",
+  "temporal",
+  "terraform-provider-asuswrt",
+  "the-storm",
+  "ts-mc-docs",
+  "windows-cross-compiler",
+  // Shared workspace libraries, configs, lint packages, and transitive fan-out
+  // into heavy packages (homelab, scout-for-lol, the-storm, toolkit, media)
+  "analytics",
+  "analytics-client",
+  "architecture",
+  "artifacts",
+  "astro-opengraph-images",
+  "bugsink-config",
+  "code-review",
+  "config",
+  "console-client",
+  "console-server",
+  "console-ui",
+  "delivery",
+  "design-system",
+  "discord-plays-core",
+  "discord-stream-lifecycle",
+  "discord-video-stream",
+  "errors",
+  "eslint-config",
+  "experiments",
+  "feature-flags",
+  "flags",
+  "incidents",
+  "llm-models",
+  "llm-observability",
+  "llm-runtime",
+  "loaded",
+  "mail",
+  "mc-build",
+  "mc-harness",
+  "native-release",
+  "ops-clients",
+  "ops-model",
+  "oxlint-config",
+  "s3-signed-request",
+  "script-kit",
+  "storm-theme",
+  "temporal-observability",
+  "test-postgres",
+  "text",
+  "toolkit",
+  "tracker",
+  "unix-socket-daemon",
+  "version-catalog",
+  "voice-assistant",
+  "woodpecker-config-extension",
+]);
+
+/**
+ * Conservative, fail-closed predicate deciding whether a pipeline may run
+ * `verify` on `TURBO_VERIFY_LEAF_TIER` instead of full `TURBO_VERIFY_TIER`.
+ *
+ * Requires an explicit normalized `"pull_request"` event (never `"push"` or
+ * `"manual"` on `main`), a non-empty non-truncated changed-file list, every
+ * changed path under `packages/<pkg>/...` with no traversal segments, at most
+ * two distinct packages touched, and none in `NON_LEAF_VERIFY_PACKAGES`.
+ */
+export function isLeafVerifyPr(
+  event: string,
+  changedFiles: readonly string[],
+): boolean {
+  if (event !== "pull_request") return false;
+  if (
+    changedFiles.length === 0 ||
+    changedFiles.length >= MAX_LEAF_VERIFY_FILES
+  ) {
+    return false;
+  }
+  const touchedPackages = new Set<string>();
+  for (const file of changedFiles) {
+    if (file.includes("\\")) return false;
+    const segments = file.split("/");
+    if (
+      segments.length < 3 ||
+      segments[0] !== "packages" ||
+      segments.some(
+        (segment) => segment === "" || segment === "." || segment === "..",
+      )
+    ) {
+      return false;
+    }
+    const pkg = segments[1];
+    if (pkg === undefined || NON_LEAF_VERIFY_PACKAGES.has(pkg)) {
+      return false;
+    }
+    touchedPackages.add(pkg);
+    if (touchedPackages.size > MAX_LEAF_VERIFY_PACKAGES) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Select the `verify` resource tier, failing closed to `TURBO_VERIFY_TIER`. */
+export function verifyResourceTier(
+  event: string,
+  changedFiles: readonly string[],
+): ResourceTier {
+  return isLeafVerifyPr(event, changedFiles)
+    ? TURBO_VERIFY_LEAF_TIER
+    : TURBO_VERIFY_TIER;
+}
+
+/**
  * PR release rehearsals run sequential commands, not the full Turbo graph.
  *
  * Measured 2026-11-26 (785 pods): memory p90 0.54 GiB, max 0.8 GiB; CPU p90

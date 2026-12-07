@@ -1,6 +1,6 @@
 import type { CiStep } from "./model.ts";
 import type { PerformanceOptions } from "#src/performance-config.ts";
-import { ramScratchProfile } from "./ram-scratch.ts";
+import { ramScratchProfile, withRamScratchResources } from "./ram-scratch.ts";
 import { withSharedMiseInstalls } from "./cache.ts";
 
 export const WORKSPACE_SEEDS = {
@@ -39,7 +39,10 @@ function scratchFields(step: CiStep, options: PerformanceOptions) {
   const scratch = options.scratch ? ramScratchProfile(step.key) : undefined;
   return scratch === undefined
     ? {}
-    : { ramScratch: true, resources: scratch.resources };
+    : {
+        ramScratch: true,
+        resources: withRamScratchResources(step.resources, scratch),
+      };
 }
 
 /** Ordered containers run their own installs from the same checkout. */
