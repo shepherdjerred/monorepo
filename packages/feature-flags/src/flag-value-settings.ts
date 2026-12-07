@@ -86,7 +86,7 @@ export const RedditOutreachSettingsSchema = z.strictObject({
   maxThreadReadsPerSweep: z.number().int().min(1).max(100).default(20),
   maxRedditNavigationsPerSweep: z.number().int().min(1).max(300).default(60),
   maxRepliesPerSweep: z.number().int().min(0).max(10),
-  maxRepliesPerDay: z.number().int().min(0).max(10),
+  maxRepliesPerDay: z.number().int().min(0).max(50),
 });
 
 const NonNegativeWeightSchema = z.number().int().min(0);
