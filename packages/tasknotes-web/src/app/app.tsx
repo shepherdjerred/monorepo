@@ -1,13 +1,19 @@
 import type { Task } from "@shepherdjerred/facet-protocol";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { TaskEditorLoader } from "./task-editor-loader.tsx";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
-import { today } from "#workspace/civil-day.ts";
+import { workspaceEngine } from "#sync/workspace-engine.ts";
 import { ConnectScreen } from "#ui/connect-screen.tsx";
-import { useDraftGuard, useWorkspaceKeys } from "./navigation-effects.ts";
+import { WorkspaceScreen } from "#ui/workspace-screen.tsx";
+import { today } from "#workspace/civil-day.ts";
 import { OrganizationTools } from "#workspace/organization.tsx";
+import { workspaceView } from "#workspace/workspace-view.ts";
+import {
+  defaultProjectPreferences,
+  inactiveProjectIds,
+} from "#workspace/workspace.ts";
+import { useDraftGuard, useWorkspaceKeys } from "./navigation-effects.ts";
 import { usePreferences, useProjectPreferences } from "./preferences.ts";
 import {
   changeQuery,
@@ -15,23 +21,18 @@ import {
   upcomingPath,
   upcomingWeekOffset,
 } from "./routes.ts";
-import { WorkspaceConnection } from "./workspace-connection.tsx";
-import { WorkspaceSettings } from "./settings.tsx";
+import { TaskEditorLoader } from "./task-editor-loader.tsx";
 import { reportAction } from "./ui-action.ts";
-import { BulkSchedule, WorkspaceBoard } from "#workspace/workspace-board.tsx";
 import { useCapture } from "./workspace-capture.tsx";
 import { DecisionDialog } from "./workspace-dialog.tsx";
-import { workspaceEngine } from "#sync/workspace-engine.ts";
-import { useWorkspaceLocation } from "./workspace-location.ts";
+import { stableTaskKey, useWorkspaceLocation } from "./workspace-location.ts";
 import { useWorkspaceMutations } from "./workspace-mutations.ts";
-import { WorkspaceScreen } from "#ui/workspace-screen.tsx";
-import { WorkspaceSearch } from "#workspace/workspace-search.tsx";
-import { workspaceView } from "#workspace/workspace-view.ts";
 import {
-  defaultProjectPreferences,
-  type ProjectPreferences,
-  type TaskGroup,
-} from "#workspace/workspace.ts";
+  BoardDeleteDialog,
+  TaskGroupActions,
+  UpdateBanner,
+  workspaceBody,
+} from "./workspace-parts.tsx";
 
 const headings = {
   browse: "Browse",
@@ -65,24 +66,30 @@ export function App() {
 
   if (snapshot.phase === "setup") {
     return (
-      <ConnectScreen
-        initialOrigin=""
-        initialToken=""
-        initialRemember={false}
-        error={snapshot.error ?? setupError}
-        busy={snapshot.syncStatus === "syncing"}
-        onSubmit={(session) => {
-          setSetupError(null);
-          void reportAction(
-            () => workspaceEngine.connect(session),
-            setSetupError,
-          );
-        }}
-        onContinueLocally={() => {
-          setSetupError(null);
-          void reportAction(() => workspaceEngine.startLocal(), setSetupError);
-        }}
-      />
+      <>
+        <UpdateBanner />
+        <ConnectScreen
+          initialOrigin=""
+          initialToken=""
+          initialRemember={false}
+          error={snapshot.error ?? setupError}
+          busy={snapshot.syncStatus === "syncing"}
+          onSubmit={(session) => {
+            setSetupError(null);
+            void reportAction(
+              () => workspaceEngine.connect(session),
+              setSetupError,
+            );
+          }}
+          onContinueLocally={() => {
+            setSetupError(null);
+            void reportAction(
+              () => workspaceEngine.startLocal(),
+              setSetupError,
+            );
+          }}
+        />
+      </>
     );
   }
   const workspace =
@@ -94,25 +101,28 @@ export function App() {
           ? Loaded.refreshing(snapshot)
           : Loaded.done(snapshot);
   return (
-    <LoadingBlock
-      values={{ workspace }}
-      delayMs={0}
-      minDurationMs={0}
-      fallback={
-        <main className="gate" aria-busy="true">
-          <p>Opening Facet…</p>
-        </main>
-      }
-    >
-      {({ workspace: opened }) => (
-        <Workspace
-          key={opened.profile?.key ?? "workspace"}
-          snapshot={opened}
-          preferences={preferences}
-          onPreferences={onPreferences}
-        />
-      )}
-    </LoadingBlock>
+    <>
+      <UpdateBanner />
+      <LoadingBlock
+        values={{ workspace }}
+        delayMs={0}
+        minDurationMs={0}
+        fallback={
+          <main className="gate" aria-busy="true">
+            <p>Opening Facet…</p>
+          </main>
+        }
+      >
+        {({ workspace: opened }) => (
+          <Workspace
+            key={opened.profile?.key ?? "workspace"}
+            snapshot={opened}
+            preferences={preferences}
+            onPreferences={onPreferences}
+          />
+        )}
+      </LoadingBlock>
+    </>
   );
 }
 
@@ -140,12 +150,19 @@ function Workspace(props: WorkspaceProps) {
     closeTask,
   } = navigation;
   const { destination } = route;
-  const { onCommand, toggle, undo, performUndo } = useWorkspaceMutations(
-    data.tasks,
-    props.preferences.sound,
+  const {
+    onCommand,
+    toggle,
+    undo,
+    performUndo,
+    mutationError,
+    dismissError,
+    reportError,
+  } = useWorkspaceMutations(data.tasks, props.preferences.sound);
+  const timeZone = useMemo(
+    () => new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    [],
   );
-  const timeZone =
-    new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const currentDay = today(timeZone);
   const upcomingOffset = upcomingWeekOffset(currentDay, route.upcomingDay);
   const projectId = destination.kind === "project" ? destination.id : null;
@@ -155,25 +172,53 @@ function Workspace(props: WorkspaceProps) {
   );
   const projectPreferences =
     projectDisplay.preferences ?? defaultProjectPreferences;
-  const activeView = workspaceView({
-    data,
-    destination,
-    search: "",
-    today: currentDay,
-    timeZone,
-    upcomingOffset,
-    projectPreferences,
-  });
-  const view =
-    route.screen === "tasks"
-      ? activeView
-      : {
-          title: headings[route.screen],
-          groups: [],
-          week: [],
-        };
-  const selected =
-    data.tasks.find((task) => task.id === taskId && !task.is_deleted) ?? null;
+  const inactiveProjects = useMemo(
+    () => inactiveProjectIds(data.projects),
+    [data.projects],
+  );
+  const activeView = useMemo(
+    () =>
+      workspaceView({
+        data,
+        destination,
+        search: "",
+        today: currentDay,
+        timeZone,
+        upcomingOffset,
+        projectPreferences,
+      }),
+    [
+      data,
+      destination,
+      currentDay,
+      timeZone,
+      upcomingOffset,
+      projectPreferences,
+    ],
+  );
+  const view = useMemo(
+    () =>
+      route.screen === "tasks"
+        ? activeView
+        : { title: headings[route.screen], groups: [], week: [] },
+    [activeView, route.screen],
+  );
+  const selected = useMemo(
+    () =>
+      data.tasks.find(
+        (task) =>
+          task.id === taskId &&
+          !task.is_deleted &&
+          !inactiveProjects.has(task.project_id),
+      ) ??
+      data.tasks.find((task) => task.id === taskId && !task.is_deleted) ??
+      null,
+    [data.tasks, inactiveProjects, taskId],
+  );
+  const editorKey =
+    selected === null
+      ? null
+      : stableTaskKey(selected.id, snapshot.tempIdMapping);
 
   const { openCapture, captureGroup, captureDialog } = useCapture({
     data,
@@ -219,13 +264,14 @@ function Workspace(props: WorkspaceProps) {
   const inspector =
     selected === null ? null : (
       <TaskEditorLoader
-        key={selected.id}
+        key={editorKey}
         task={selected}
         data={data}
         today={currentDay}
         timeZone={timeZone}
         onCommand={onCommand}
         canWrite={canWrite}
+        tempIdMapping={snapshot.tempIdMapping}
         onDirtyChange={setDirty}
         onClose={closeTask}
         onToggle={() => {
@@ -233,6 +279,15 @@ function Workspace(props: WorkspaceProps) {
         }}
         onOpenTask={openTask}
       />
+    );
+  const errorNotice =
+    mutationError === null ? null : (
+      <div className="alert workspace-alert workspace-alert-bar" role="alert">
+        <span>{mutationError}</span>
+        <button type="button" className="text-button" onClick={dismissError}>
+          Dismiss
+        </button>
+      </div>
     );
   return (
     <>
@@ -244,9 +299,11 @@ function Workspace(props: WorkspaceProps) {
         timeZone={timeZone}
         upcomingOffset={upcomingOffset}
         selected={selected}
+        selectedKey={editorKey}
         search={route.query}
         status={statusText(snapshot)}
         error={snapshot.error}
+        notice={errorNotice}
         canWrite={canWrite}
         {...(route.screen === "tasks" ? {} : { screenTitle: view.title })}
         showSync={snapshot.profile?.kind === "connected"}
@@ -347,8 +404,12 @@ function Workspace(props: WorkspaceProps) {
           action="Discard changes"
           onDismiss={blocker.reset}
           onDecision={() => {
-            if (selected !== null)
-              void reportAction(() => workspaceEngine.clearDraft(selected.id));
+            if (selected !== null) {
+              void reportAction(
+                () => workspaceEngine.clearDraft(selected.id),
+                reportError,
+              );
+            }
             setDirty(false);
             blocker.proceed();
           }}
@@ -363,135 +424,4 @@ function Workspace(props: WorkspaceProps) {
       />
     </>
   );
-}
-
-function BoardDeleteDialog(props: {
-  task: Task | null;
-  onDismiss: () => void;
-  onCommand: ReturnType<typeof useWorkspaceMutations>["onCommand"];
-}) {
-  const { task, onDismiss, onCommand } = props;
-  if (task === null) return null;
-  return (
-    <DecisionDialog
-      title="Delete task?"
-      detail={task.title}
-      action="Delete task"
-      onDismiss={onDismiss}
-      onDecision={() => {
-        onDismiss();
-        void onCommand({ type: "TaskDelete", args: { id: task.id } });
-      }}
-    />
-  );
-}
-
-function TaskGroupActions(props: {
-  group: TaskGroup;
-  today: string;
-  timeZone: string;
-  canWrite: boolean;
-  onCapture: (group: TaskGroup) => void;
-  onCommand: ReturnType<typeof useWorkspaceMutations>["onCommand"];
-}) {
-  if (!props.canWrite) return null;
-  const { group } = props;
-  return (
-    <>
-      {group.civilDate === undefined && group.sectionId === undefined ? null : (
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => {
-            props.onCapture(group);
-          }}
-        >
-          Add task
-        </button>
-      )}
-      {group.overdue && group.tasks.length > 0 ? (
-        <BulkSchedule
-          tasks={group.tasks}
-          today={props.today}
-          timeZone={props.timeZone}
-          onCommand={props.onCommand}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function workspaceBody(
-  props: WorkspaceProps & {
-    navigation: ReturnType<typeof useWorkspaceLocation>;
-    projectId: string | null;
-    projectPreferences: ProjectPreferences;
-    onAskDelete: (task: Task) => void;
-    mutations: Pick<
-      ReturnType<typeof useWorkspaceMutations>,
-      "onCommand" | "toggle"
-    >;
-  },
-) {
-  const { navigation, snapshot } = props;
-  const { route, go, changeSearch, openTask, search, taskHref } = navigation;
-  switch (route.screen) {
-    case "settings":
-      return (
-        <WorkspaceSettings
-          preferences={props.preferences}
-          onPreferences={props.onPreferences}
-          connection={<WorkspaceConnection snapshot={snapshot} />}
-        />
-      );
-    case "search":
-      return (
-        <WorkspaceSearch
-          data={snapshot.data}
-          query={route.query}
-          onQuery={changeSearch}
-          includeCompleted={route.includeCompleted}
-          taskHref={taskHref}
-          destinationHref={destinationPath}
-          onIncludeCompleted={(included) => {
-            go(
-              changeQuery("/search", search, {
-                completed: included ? "1" : null,
-              }),
-            );
-          }}
-          onOpenTask={openTask}
-          onDestination={(next) => {
-            go(destinationPath(next));
-          }}
-        />
-      );
-    case "missing":
-      return (
-        <p className="empty">
-          This page could not be opened. <Link to="/today">Go to Today</Link>
-        </p>
-      );
-    case "tasks":
-      if (
-        props.projectId === null ||
-        props.projectPreferences.layout !== "board"
-      )
-        return;
-      return (
-        <WorkspaceBoard
-          data={snapshot.data}
-          projectId={props.projectId}
-          preferences={props.projectPreferences}
-          taskHref={taskHref}
-          onOpenTask={openTask}
-          onCommand={props.mutations.onCommand}
-          onToggle={props.mutations.toggle}
-          onAskDelete={props.onAskDelete}
-          canWrite={snapshot.canWrite}
-        />
-      );
-    case "browse":
-      return;
-  }
 }

@@ -23,6 +23,14 @@ namespace TaskNotes.Windows.Host
             CancellationToken cancellationToken = default
         );
 
+        /// <summary>Replaces server configuration, optionally allowing unsynced local changes to be discarded when switching servers.</summary>
+        Task ReconfigureAsync(
+            string? serverUrl,
+            string? token,
+            bool allowDiscardPendingOutbox,
+            CancellationToken cancellationToken = default
+        );
+
         /// <summary>Runs an explicit synchronization pass.</summary>
         Task RefreshAsync(CancellationToken cancellationToken = default);
 

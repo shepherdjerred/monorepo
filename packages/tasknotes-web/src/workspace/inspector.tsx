@@ -39,7 +39,27 @@ type InspectorProps = {
     filename: string,
   ) => Promise<void>;
   onOpenTask?: (task: Task) => void;
+  tempIdMapping?: Readonly<Record<string, string>>;
 };
+
+function remapDraftIds(
+  draft: TaskDraft,
+  mapping: Readonly<Record<string, string>>,
+): TaskDraft {
+  const mapId = (id: string) =>
+    Object.hasOwn(mapping, id) ? (mapping[id] ?? id) : id;
+  const projectId = mapId(draft.projectId);
+  const sectionId = mapId(draft.sectionId);
+  const labelIds = draft.labelIds.map(mapId);
+  if (
+    projectId === draft.projectId &&
+    sectionId === draft.sectionId &&
+    labelIds.every((id, index) => id === draft.labelIds[index])
+  ) {
+    return draft;
+  }
+  return { ...draft, projectId, sectionId, labelIds };
+}
 
 const recurrenceFrequency =
   /(?:^|[;\n])(?:RRULE:)?FREQ=(?:DAILY|WEEKLY|MONTHLY|YEARLY)(?:$|[;\n])/i;
@@ -187,6 +207,13 @@ export function InspectorForm(props: InspectorProps) {
   const canWrite = props.canWrite !== false;
   const { onDraftChange, onDirtyChange } = props;
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
+
+  useEffect(() => {
+    const mapping = props.tempIdMapping;
+    if (mapping === undefined || Object.keys(mapping).length === 0) return;
+    setBaseline((current) => remapDraftIds(current, mapping));
+    setDraft((current) => remapDraftIds(current, mapping));
+  }, [props.tempIdMapping]);
 
   useEffect(() => {
     const next = taskDraft(props.task, props.timeZone);

@@ -15,6 +15,7 @@ namespace TaskNotes.Windows.Presentation
         private string _serverUrl = DefaultServerUrl;
         private string _token = string.Empty;
         private string? _validationError;
+        private bool _requiresDiscardConfirmation;
         private TaskNotesState _state;
         private bool _disposed;
 
@@ -60,6 +61,19 @@ namespace TaskNotes.Windows.Presentation
             }
         }
 
+        /// <summary>Gets whether switching servers requires explicit confirmation to discard unsynced local changes.</summary>
+        public bool RequiresDiscardConfirmation
+        {
+            get => _requiresDiscardConfirmation;
+            private set => SetProperty(ref _requiresDiscardConfirmation, value);
+        }
+
+        /// <summary>Gets the number of pending unsynced local mutations in the outbox.</summary>
+        public int PendingMutationCount => checked((int)State.PendingCount);
+
+        /// <summary>Gets whether unsynced local mutations exist in the outbox.</summary>
+        public bool HasUnsyncedMutations => State.PendingCount > 0;
+
         /// <summary>Gets the current store state.</summary>
         public TaskNotesState State
         {
@@ -68,6 +82,12 @@ namespace TaskNotes.Windows.Presentation
             {
                 if (SetProperty(ref _state, value))
                 {
+                    if (!HasUnsyncedMutations)
+                    {
+                        RequiresDiscardConfirmation = false;
+                    }
+                    OnPropertyChanged(nameof(PendingMutationCount));
+                    OnPropertyChanged(nameof(HasUnsyncedMutations));
                     OnPropertyChanged(nameof(ParkedChanges));
                     OnPropertyChanged(nameof(StatusMessage));
                 }
@@ -95,11 +115,19 @@ namespace TaskNotes.Windows.Presentation
                 ? DefaultServerUrl
                 : current.ServerUrl;
             Token = current.Token ?? string.Empty;
+            RequiresDiscardConfirmation = false;
             ValidationError = null;
         }
 
         /// <summary>Validates, connects, and persists configuration only after success.</summary>
-        public async Task<bool> SaveAndSyncAsync(CancellationToken cancellationToken = default)
+        public Task<bool> SaveAndSyncAsync(CancellationToken cancellationToken = default) =>
+            SaveAndSyncAsync(allowDiscardPendingOutbox: false, cancellationToken);
+
+        /// <summary>Validates, connects, and persists configuration, guarding unsynced local mutations when changing servers.</summary>
+        public async Task<bool> SaveAndSyncAsync(
+            bool allowDiscardPendingOutbox,
+            CancellationToken cancellationToken = default
+        )
         {
             string serverUrl = ServerUrl.Trim();
             if (
@@ -107,11 +135,41 @@ namespace TaskNotes.Windows.Presentation
                 || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
             )
             {
+                RequiresDiscardConfirmation = false;
                 ValidationError = "Enter an absolute HTTP or HTTPS TaskNotes server URL.";
                 return false;
             }
             ServerConfiguration previous = _configuration.Load();
-            await _store.ReconfigureAsync(serverUrl, Token, cancellationToken);
+            bool originChanged =
+                !string.IsNullOrWhiteSpace(previous.ServerUrl)
+                && !string.Equals(
+                    previous.ServerUrl.Trim().TrimEnd('/'),
+                    serverUrl.TrimEnd('/'),
+                    StringComparison.OrdinalIgnoreCase
+                );
+            if (originChanged && HasUnsyncedMutations && !allowDiscardPendingOutbox)
+            {
+                RequiresDiscardConfirmation = true;
+                ValidationError =
+                    $"You have {PendingMutationCount} unsynced local {(PendingMutationCount == 1 ? "change" : "changes")}. Confirm switching servers to discard pending changes.";
+                return false;
+            }
+            RequiresDiscardConfirmation = false;
+            try
+            {
+                await _store.ReconfigureAsync(
+                    serverUrl,
+                    Token,
+                    allowDiscardPendingOutbox,
+                    cancellationToken
+                );
+            }
+            catch (FacetValidationException error)
+            {
+                RequiresDiscardConfirmation = HasUnsyncedMutations;
+                ValidationError = error.Message;
+                return false;
+            }
             if (_store.State.SyncState != TaskNotesSyncState.Connected)
             {
                 ValidationError = _store.State.UserFacingError

@@ -1,47 +1,22 @@
 #!/usr/bin/env bun
 //
-// The macOS release lane: archive → Developer ID export → notarize → staple →
-// verify → zip → dSYMs.
-//
-// ## Why this lives here and not in the repository's root `scripts/`
-//
-// Three reasons, in order of weight.
-//
-//  1. **It can never run in CI.** Every step needs Xcode, a Developer ID
-//     certificate in a keychain, and App Store Connect credentials. This
-//     repository's CI graph runs on Linux; the plan's testing strategy puts
-//     everything Mac-shaped behind a local operator command, exactly as
-//     `packages/tasks-for-obsidian` does for iOS e2e. Root `scripts/` is the
-//     home of things the Linux graph runs.
-//  2. **Root `scripts/` is inside a 90%-coverage gate.** `scripts/` is a bun
-//     workspace and `scripts/checks/check-script-coverage.ts` fails the build if its
-//     aggregate function/line coverage drops below 90%. A file whose body is
-//     `xcodebuild`, `notarytool`, `codesign` and `spctl` invocations cannot be
-//     covered by TypeScript tests on a Linux agent, and manufacturing coverage for it
-//     would be ceremony rather than assurance.
-//  3. **Its inputs are here.** It reads `project.yml`'s generated `Info.plist`,
-//     the entitlements file, and the archive. Root `scripts/release/release.ts` already
-//     exists and means release-please for the npm packages; a second unrelated
-//     "release" there would be a name collision on top of everything else.
-//
-// ## What this script will not do
-//
-// It never writes a credential to disk. Notarization authenticates through
-// `xcrun notarytool --keychain-profile`, which the operator creates once with
-// `notarytool store-credentials`; that keychain profile is the only credential
-// the lane touches.
+// The macOS release lane: notices → version bump → archive → Developer ID export →
+// notarize → staple → verify → zip → dSYMs → atomic swap into `.build/release`.
 //
 // ## Usage
 //
-//     bun run mac:release              # the real thing
-//     bun run mac:release --dry-run    # everything that needs no credentials
+//     bun run mac:release                         # the real thing
+//     bun run mac:release --dry-run               # everything that needs no credentials
+//     bun run mac:release --version 0.2.0 --bump-build
+//     bun run mac:release --build 42 --dry-run
 //
-// `--dry-run` runs preflight, XcodeGen, the Release archive, every structural
+// `--dry-run` runs preflight, notices, XcodeGen, the Release archive, every structural
 // check against the archived app, and the dSYM collection — then prints the
-// exact commands the credentialed half would have run. It is the most that can
-// be executed on a machine with no certificate.
+// exact commands the credentialed half would have run without mutating `project.yml`.
 
-import { basename, join, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import { lstat, rename, rm } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   bunRunner,
   capture,
@@ -67,29 +42,189 @@ import {
 } from "@shepherdjerred/native-release/apple";
 
 const packageRoot = resolve(import.meta.dir, "..");
+const projectSpecPath = join(packageRoot, "project.yml");
+
+// ─── CLI argument parsing & version updates ─────────────────────────────────
+
+export interface ReleaseArgs {
+  readonly dryRun: boolean;
+  readonly version?: string;
+  readonly build?: string;
+  readonly bumpBuild: boolean;
+}
+
+export interface ProjectVersionUpdateResult {
+  readonly updatedText: string;
+  readonly previousVersion: string;
+  readonly previousBuild: string;
+  readonly nextVersion: string;
+  readonly nextBuild: string;
+  readonly changed: boolean;
+}
+
+const semverPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const positiveIntPattern = /^[1-9]\d*$/;
+
+export function parseReleaseArgs(argv: readonly string[]): ReleaseArgs {
+  let dryRun = false;
+  let version: string | undefined;
+  let build: string | undefined;
+  let bumpBuild = false;
+
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index];
+    if (arg === "--dry-run") {
+      dryRun = true;
+    } else if (arg === "--bump-build") {
+      bumpBuild = true;
+    } else if (arg === "--version") {
+      const next = argv[++index];
+      if (next === undefined || !semverPattern.test(next)) {
+        fail(
+          `--version requires a semantic version like 1.2.3 (received ${next ?? "<missing>"})`,
+        );
+      }
+      version = next;
+    } else if (arg === "--build") {
+      const next = argv[++index];
+      if (next === undefined || !positiveIntPattern.test(next)) {
+        fail(
+          `--build requires a positive integer build number (received ${next ?? "<missing>"})`,
+        );
+      }
+      build = next;
+    } else {
+      fail(`unknown release argument: ${arg ?? ""}`);
+    }
+  }
+
+  if (bumpBuild && build !== undefined) {
+    fail("--bump-build and --build cannot be used together");
+  }
+
+  return {
+    dryRun,
+    bumpBuild,
+    ...(version === undefined ? {} : { version }),
+    ...(build === undefined ? {} : { build }),
+  };
+}
+
+export function applyProjectVersionUpdates(
+  projectYml: string,
+  options: {
+    readonly version?: string;
+    readonly build?: string;
+    readonly bumpBuild?: boolean;
+  },
+): ProjectVersionUpdateResult {
+  const versionMatch = /^(\s*MARKETING_VERSION:\s*)"([^"]+)"/m.exec(projectYml);
+  const buildMatch = /^(\s*CURRENT_PROJECT_VERSION:\s*)"([^"]+)"/m.exec(
+    projectYml,
+  );
+  if (
+    versionMatch?.[1] === undefined ||
+    versionMatch[2] === undefined ||
+    buildMatch?.[1] === undefined ||
+    buildMatch[2] === undefined
+  ) {
+    fail(
+      "project.yml must define quoted MARKETING_VERSION and CURRENT_PROJECT_VERSION settings",
+    );
+  }
+  const previousVersion = versionMatch[2];
+  const previousBuild = buildMatch[2];
+  const nextVersion = options.version ?? previousVersion;
+
+  let nextBuild = previousBuild;
+  if (options.build !== undefined) {
+    nextBuild = options.build;
+  } else if (options.bumpBuild === true) {
+    if (!positiveIntPattern.test(previousBuild)) {
+      fail(
+        `CURRENT_PROJECT_VERSION in project.yml must be a positive integer to bump (found ${previousBuild})`,
+      );
+    }
+    nextBuild = String(Number(previousBuild) + 1);
+  }
+
+  let updatedText = projectYml;
+  if (nextVersion !== previousVersion) {
+    updatedText = updatedText.replace(
+      /^(\s*MARKETING_VERSION:\s*)"([^"]+)"/m,
+      `$1"${nextVersion}"`,
+    );
+  }
+  if (nextBuild !== previousBuild) {
+    updatedText = updatedText.replace(
+      /^(\s*CURRENT_PROJECT_VERSION:\s*)"([^"]+)"/m,
+      `$1"${nextBuild}"`,
+    );
+  }
+  return {
+    updatedText,
+    previousVersion,
+    previousBuild,
+    nextVersion,
+    nextBuild,
+    changed: updatedText !== projectYml,
+  };
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Atomically promotes a staged release directory into `targetDir`, restoring the
+ * previous `targetDir` if the promotion rename fails.
+ */
+export async function atomicSwapDirectory(
+  stagingDir: string,
+  targetDir: string,
+  options?: {
+    readonly renameImpl?: (from: string, to: string) => Promise<void>;
+  },
+): Promise<void> {
+  const move = options?.renameImpl ?? rename;
+  const hadExistingTarget = await pathExists(targetDir);
+  const backupDir = join(
+    dirname(targetDir),
+    `.${basename(targetDir)}.rollback-${randomUUID().slice(0, 8)}`,
+  );
+
+  if (hadExistingTarget) {
+    await move(targetDir, backupDir);
+  }
+  try {
+    await move(stagingDir, targetDir);
+  } catch (error) {
+    if (hadExistingTarget) {
+      await move(backupDir, targetDir);
+    }
+    throw error;
+  }
+  if (hadExistingTarget) {
+    await rm(backupDir, { recursive: true, force: true });
+  }
+}
 
 // ─── Small process helpers ──────────────────────────────────────────────────
 
 type RunOptions = {
   readonly cwd?: string;
-  /** Capture stdout and return it instead of streaming it to the terminal. */
   readonly capture?: boolean;
-  /**
-   * Return stderr appended to stdout.
-   *
-   * For the tools that report on the wrong stream. `codesign --display` writes
-   * its signature summary — including the `flags=...(runtime)` this lane
-   * checks — entirely to stderr and leaves stdout empty, so a caller parsing
-   * stdout alone silently sees nothing and concludes the flag is absent.
-   */
   readonly includeStderr?: boolean;
 };
 
-/**
- * Run a command, or die describing it. There is deliberately no "keep going"
- * mode: this script signs and ships executable code, and a step that
- * half-worked has to stop the lane.
- */
 async function run(
   command: readonly string[],
   options: RunOptions = {},
@@ -109,13 +244,12 @@ function fail(message: string): never {
   throw new Error(message);
 }
 
-// ─── Untyped-data narrowing, without a type assertion ───────────────────────
+// ─── Untyped-data narrowing ─────────────────────────────────────────────────
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A property list, as JSON. `plutil` is the only parser involved. */
 async function readPlist(path: string): Promise<Record<string, unknown>> {
   const text = await run(["plutil", "-convert", "json", "-o", "-", path], {
     capture: true,
@@ -141,12 +275,6 @@ function requireString(
 
 // ─── Configuration ──────────────────────────────────────────────────────────
 
-/**
- * Everything the lane needs that is not in the repository.
- *
- * Both are environment, and neither is a secret: the team identifier is public,
- * and the notary profile names a keychain entry rather than carrying one.
- */
 type ReleaseConfiguration = {
   readonly teamId: string;
   readonly notaryProfile: string;
@@ -164,36 +292,8 @@ const environmentHelp: ReadonlyMap<string, string> = new Map([
   ],
 ]);
 
-/**
- * What a placeholder looks like in a dry run's printed commands.
- *
- * Deliberately not a plausible value. It appears only inside `wouldRun` output
- * and inside an `ExportOptions.plist` that a dry run lints but never exports
- * with, so it has to be obviously unusable if it is ever seen anywhere else.
- *
- * ⚠️ **No angle brackets.** The conventional `<unset>` spelling is XML-invalid
- * inside a plist string, so it turns the dry run's `plutil -lint` into a parse
- * error about the placeholder rather than a real check of the document's shape.
- * Caught by running it.
- */
 const UNSET = "UNSET";
 
-/**
- * Read the lane's environment.
- *
- * ⚠️ **A dry run requires none of it, and that is the whole point of the mode.**
- * `--dry-run` is documented as "the most that can be executed on a machine with
- * no certificate" — so demanding a team identifier and a notary profile before
- * it will start contradicts its own contract and makes the credential-free path
- * unreachable for the person who most needs it. Every variable a dry run touches
- * is either printed inside a `wouldRun` line or interpolated into an
- * `ExportOptions.plist` that gets structurally linted and then not used.
- *
- * A real run still requires both, and validates the one that has a checkable
- * shape. The validation is deliberately skipped in a dry run rather than relaxed:
- * a placeholder that failed the team-identifier regex would be a confusing error
- * about a value the operator never set.
- */
 function readConfiguration(dryRun: boolean): ReleaseConfiguration {
   const missing = [...environmentHelp.keys()].filter((name) => {
     const value = Bun.env[name];
@@ -221,31 +321,8 @@ function readConfiguration(dryRun: boolean): ReleaseConfiguration {
   };
 }
 
-// ─── Paths ──────────────────────────────────────────────────────────────────
-
-const releaseDirectory = join(packageRoot, ".build", "release");
-const archivePath = join(releaseDirectory, "TaskNotes.xcarchive");
-const exportDirectory = join(releaseDirectory, "export");
-const exportOptionsPath = join(releaseDirectory, "ExportOptions.plist");
-const dsymDirectory = join(releaseDirectory, "dsyms");
-const exportedApp = join(exportDirectory, "TaskNotes.app");
-const archivedApp = join(
-  archivePath,
-  "Products",
-  "Applications",
-  "TaskNotes.app",
-);
-
 // ─── Preflight ──────────────────────────────────────────────────────────────
 
-/**
- * Everything that can be wrong before a single byte is built.
- *
- * Ordered cheapest-first, and deliberately including the two credential checks:
- * discovering a missing certificate after a four-minute archive, or a missing
- * notary profile after a completed export, is the difference between a typo and
- * a wasted afternoon.
- */
 async function preflight(
   configuration: ReleaseConfiguration,
   dryRun: boolean,
@@ -287,8 +364,6 @@ async function preflight(
     fail(`missing required tools:\n${missingLines.join("\n")}`);
   }
 
-  // A dry run has no certificate or profile by design, so a missing one is a
-  // warning there and a hard stop otherwise.
   const credentialChecks = [
     () =>
       readDeveloperIdIdentity(bunRunner, configuration.teamId, {
@@ -316,31 +391,12 @@ async function preflight(
 
 // ─── Structural checks on the built app ─────────────────────────────────────
 
-/**
- * Refuse to ship a build whose signing or sandboxing regressed.
- *
- * Every one of these is something that produces a *working-looking* app: it
- * launches locally and it syncs, and the failure surfaces only at notarization,
- * or later and on somebody else's machine. None of them is caught by the
- * compiler, by SwiftLint, or by any test — which is precisely why they are
- * checked here, against the built artifact rather than against the source that
- * was meant to produce it.
- *
- * Returns the marketing version, which names the distributable archive.
- */
 async function verifyExportedApp(
   app: string,
+  workDirectory: string,
 ): Promise<{ readonly version: string }> {
   const info = await readPlist(join(app, "Contents", "Info.plist"));
 
-  // ⚠️ Hardened runtime is asserted rather than assumed, because it is now
-  // supplied on the archive command line instead of by `project.yml` — see the
-  // comment there. A setting that lives in one invocation is a setting that can
-  // be dropped by an edit to that invocation, and the consequence would be an
-  // app that notarization rejects after a four-minute archive and an upload.
-  //
-  // `codesign --display --verbose` prints `flags=0x10000(runtime)` when it is
-  // on. Its absence here means the archive was built without it.
   await assertHardenedRuntime(
     bunRunner,
     app,
@@ -351,7 +407,7 @@ async function verifyExportedApp(
     { cwd: packageRoot },
   );
 
-  const entitlementsPath = join(releaseDirectory, "exported.entitlements");
+  const entitlementsPath = join(workDirectory, "exported.entitlements");
   await run([
     "codesign",
     "-d",
@@ -387,18 +443,13 @@ async function verifyExportedApp(
 }
 
 /**
- * Collect every dSYM the archive produced, and insist on the two that matter.
- *
- * ⚠️ **The app's own dSYM does not contain the Rust core's symbols.** Measured,
- * not assumed: because the bindings product is a dynamic library, the Rust
- * static archive links into `TaskNotesCore.framework` rather than into the app
- * executable, so `TaskNotes.app.dSYM` holds **zero** `tasknotes_core` symbols
- * while `TaskNotesCore.framework.dSYM` holds thousands. Shipping only the first
- * would leave every Rust frame in a user's crash report unsymbolicated, which
- * is the exact thing the `reldbg` profile and `DEBUG_INFORMATION_FORMAT =
- * dwarf-with-dsym` exist for.
+ * Collect every dSYM the archive produced and insist that `TaskNotes.app.dSYM`
+ * is present so crash reports can be symbolicated.
  */
-async function collectDsyms(): Promise<readonly string[]> {
+async function collectDsyms(
+  archivePath: string,
+  dsymDirectory: string,
+): Promise<readonly string[]> {
   const source = join(archivePath, "dSYMs");
   await run(["rm", "-rf", dsymDirectory]);
   await run(["mkdir", "-p", dsymDirectory]);
@@ -432,166 +483,208 @@ function wouldRun(command: readonly string[]): void {
 }
 
 async function main(): Promise<void> {
-  const dryRun = Bun.argv.includes("--dry-run");
-  const configuration = readConfiguration(dryRun);
+  const args = parseReleaseArgs(Bun.argv.slice(2));
+  const configuration = readConfiguration(args.dryRun);
 
   announce("preflight");
-  await preflight(configuration, dryRun);
+  await preflight(configuration, args.dryRun);
 
-  announce("regenerating the Xcode project");
-  await run(["xcodegen", "generate"]);
-
-  announce("archiving (Release)");
-  await run(["rm", "-rf", releaseDirectory]);
-  await run(["mkdir", "-p", releaseDirectory]);
-  await run([
-    "xcodebuild",
-    "archive",
-    "-project",
-    "TaskNotes.xcodeproj",
-    "-scheme",
-    "TaskNotes",
-    "-configuration",
-    "Release",
-    "-destination",
-    "generic/platform=macOS",
-    "-archivePath",
-    archivePath,
-    "-derivedDataPath",
-    join(packageRoot, ".build", "xcode"),
-    // ⚠️ Enabled here rather than in `project.yml`, and the two halves of that
-    // decision have to stay together. Hardened runtime enforces library
-    // validation, which requires every loaded library to share the main
-    // executable's Team ID — satisfiable once this archive is signed with a
-    // Developer ID, and *not* satisfiable for an ad-hoc local build, where it
-    // makes the app die at launch unable to load its own embedded
-    // `TaskNotesCore.framework`. Notarization requires it, so it belongs on the
-    // notarized path and nowhere else.
-    "ENABLE_HARDENED_RUNTIME=YES",
-  ]);
-
-  announce("collecting debug symbols");
-  const dsyms = await collectDsyms();
-  console.log(`  ${dsyms.join("\n  ")}`);
-
-  // ExportOptions is generated rather than committed: it carries the team
-  // identifier, which is per-operator, and a committed copy is how a repository
-  // ends up depending on one person's account.
-  const exportOptions =
-    '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ' +
-    '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
-    '<plist version="1.0">\n' +
-    "<dict>\n" +
-    "\t<key>method</key><string>developer-id</string>\n" +
-    `\t<key>teamID</key><string>${configuration.teamId}</string>\n` +
-    "\t<key>signingStyle</key><string>manual</string>\n" +
-    "\t<key>signingCertificate</key><string>Developer ID Application</string>\n" +
-    "\t<key>manageAppVersionAndBuildNumber</key><false/>\n" +
-    "\t<key>destination</key><string>export</string>\n" +
-    "</dict>\n" +
-    "</plist>\n";
-  await Bun.write(exportOptionsPath, exportOptions);
-  await run(["plutil", "-lint", exportOptionsPath]);
-
-  const exportCommand = [
-    "xcodebuild",
-    "-exportArchive",
-    "-archivePath",
-    archivePath,
-    "-exportOptionsPlist",
-    exportOptionsPath,
-    "-exportPath",
-    exportDirectory,
-  ];
-
-  if (dryRun) {
-    announce("structural checks against the *archived* app");
-    // The archived app is ad-hoc signed here rather than Developer ID signed,
-    // so the entitlements and Info.plist checks are meaningful while the
-    // notarization ones are not. Running them against what exists is the point
-    // of a dry run.
-    await verifyExportedApp(archivedApp);
-    console.log("  hardened runtime, entitlements and sandboxing: ok");
-
-    announce("what the credentialed half would do");
-    wouldRun(exportCommand);
-    const dryRunZip = join(
-      releaseDirectory,
-      "notarization-TaskNotes-<version>.zip",
-    );
-    wouldRun(codesignVerifyCommand(exportedApp));
-    wouldRun(notarizationArchiveCommand(exportedApp, dryRunZip));
-    wouldRun(notarizeCommand(dryRunZip, configuration.notaryProfile));
-    wouldRun(stapleCommand(exportedApp));
-    wouldRun(stapleValidateCommand(exportedApp));
-    wouldRun(assessCommand("app", exportedApp));
-    wouldRun(
-      notarizationArchiveCommand(
-        exportedApp,
-        join(releaseDirectory, "TaskNotes-<version>.zip"),
-      ),
-    );
-    console.log(
-      "\nUnproven without a Developer ID certificate and App Store Connect " +
-        "credentials: the export, the notarization round trip, stapling, and the " +
-        "Gatekeeper assessment.",
-    );
-    return;
-  }
-
-  announce("exporting with Developer ID");
-  await run(exportCommand);
-
-  announce("checking the exported app");
-  const { version } = await verifyExportedApp(exportedApp);
-  // `--deep` on *verification* is correct and is what Apple recommends; it is
-  // `--deep` on *signing* that is banned, because it flattens per-item
-  // entitlements across nested code. Different flag, same spelling. It is what
-  // walks into the embedded `TaskNotesCore.framework` rather than stopping at
-  // the app's own signature.
-  await verifyCodesign(bunRunner, exportedApp, { cwd: packageRoot });
-
-  const archiveName = `TaskNotes-${version}.zip`;
-  const notarizationZip = join(releaseDirectory, `notarization-${archiveName}`);
-
-  announce("notarizing");
-  // `ditto -c -k --sequesterRsrc --keepParent` is the documented way to make an
-  // archive that preserves the symlinks a framework's version layout depends
-  // on. The app embeds `TaskNotesCore.framework`, so a zip that follows
-  // symlinks flattens `Versions/` and breaks its code signature.
-  await notarizeBundle(bunRunner, {
-    app: exportedApp,
-    archive: notarizationZip,
-    profile: configuration.notaryProfile,
-    cwd: packageRoot,
+  const originalProjectYml = await Bun.file(projectSpecPath).text();
+  const versionPlan = applyProjectVersionUpdates(originalProjectYml, {
+    ...(args.version === undefined ? {} : { version: args.version }),
+    ...(args.build === undefined ? {} : { build: args.build }),
+    bumpBuild: args.bumpBuild,
   });
 
-  announce("stapling and assessing");
-  // Staple the *app*, not the zip: the ticket has to travel inside the bundle
-  // so a first launch works with no network. That is also why the distributable
-  // archive is built again below, after stapling.
-  const options = { cwd: packageRoot };
-  await stapleAndValidate(bunRunner, exportedApp, options);
-  await assess(bunRunner, "app", exportedApp, options);
-  await verifyCodesign(bunRunner, exportedApp, options);
-
-  announce("building the distributable archive");
-  // Beside the export rather than in a persistent directory somewhere else.
-  // There is no update feed to accumulate into: the app never self-updates, so
-  // a release is one zip that a human moves wherever it is being handed out.
-  const distributable = join(releaseDirectory, archiveName);
-  await run(notarizationArchiveCommand(exportedApp, distributable));
-
-  announce("done");
-  console.log(`  app        ${exportedApp}`);
-  console.log(`  archive    ${distributable}`);
-  console.log(`  dSYMs      ${dsymDirectory}`);
-  console.log(
-    `\n${archiveName} is the notarized, stapled build to hand out.\n` +
-      `Keep ${basename(dsymDirectory)} somewhere permanent: it is the only way to read ` +
-      "a Rust frame in a crash report from this build.",
+  let wroteProjectSpec = false;
+  const releaseDirectory = join(packageRoot, ".build", "release");
+  const stagingDirectory = join(
+    packageRoot,
+    ".build",
+    `release-staging-${randomUUID().slice(0, 8)}`,
   );
+  const archivePath = join(stagingDirectory, "TaskNotes.xcarchive");
+  const exportDirectory = join(stagingDirectory, "export");
+  const exportOptionsPath = join(stagingDirectory, "ExportOptions.plist");
+  const dsymDirectory = join(stagingDirectory, "dsyms");
+  const exportedApp = join(exportDirectory, "TaskNotes.app");
+  const archivedApp = join(
+    archivePath,
+    "Products",
+    "Applications",
+    "TaskNotes.app",
+  );
+
+  try {
+    if (versionPlan.changed) {
+      if (args.dryRun) {
+        console.log(
+          `[dry-run] would update project.yml: version ${versionPlan.previousVersion} -> ${versionPlan.nextVersion}, ` +
+            `build ${versionPlan.previousBuild} -> ${versionPlan.nextBuild}`,
+        );
+      } else {
+        announce("updating marketing version and build number");
+        await Bun.write(projectSpecPath, versionPlan.updatedText);
+        wroteProjectSpec = true;
+      }
+    }
+
+    announce("generating native third-party license notices");
+    await run(["bun", "run", "scripts/generate-native-notices.ts"]);
+
+    announce("regenerating the Xcode project");
+    await run(["xcodegen", "generate"]);
+
+    announce("archiving (Release)");
+    await run(["mkdir", "-p", stagingDirectory]);
+    await run([
+      "xcodebuild",
+      "archive",
+      "-project",
+      "TaskNotes.xcodeproj",
+      "-scheme",
+      "TaskNotes",
+      "-configuration",
+      "Release",
+      "-destination",
+      "generic/platform=macOS",
+      "-archivePath",
+      archivePath,
+      "-derivedDataPath",
+      join(packageRoot, ".build", "xcode"),
+      `MARKETING_VERSION=${versionPlan.nextVersion}`,
+      `CURRENT_PROJECT_VERSION=${versionPlan.nextBuild}`,
+      // Hardened runtime is enabled on the notarized archive path rather than in
+      // project.yml because ad-hoc local Release builds lack a Team ID and would
+      // fail dyld library validation at launch.
+      "ENABLE_HARDENED_RUNTIME=YES",
+    ]);
+
+    announce("collecting debug symbols");
+    const dsyms = await collectDsyms(archivePath, dsymDirectory);
+    console.log(`  ${dsyms.join("\n  ")}`);
+
+    const exportOptions =
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ' +
+      '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
+      '<plist version="1.0">\n' +
+      "<dict>\n" +
+      "\t<key>method</key><string>developer-id</string>\n" +
+      `\t<key>teamID</key><string>${configuration.teamId}</string>\n` +
+      "\t<key>signingStyle</key><string>manual</string>\n" +
+      "\t<key>signingCertificate</key><string>Developer ID Application</string>\n" +
+      "\t<key>manageAppVersionAndBuildNumber</key><false/>\n" +
+      "\t<key>destination</key><string>export</string>\n" +
+      "</dict>\n" +
+      "</plist>\n";
+    await Bun.write(exportOptionsPath, exportOptions);
+    await run(["plutil", "-lint", exportOptionsPath]);
+
+    const exportCommand = [
+      "xcodebuild",
+      "-exportArchive",
+      "-archivePath",
+      archivePath,
+      "-exportOptionsPlist",
+      exportOptionsPath,
+      "-exportPath",
+      exportDirectory,
+    ];
+
+    if (args.dryRun) {
+      announce("structural checks against the *archived* app");
+      await verifyExportedApp(archivedApp, stagingDirectory);
+      console.log("  hardened runtime, entitlements and sandboxing: ok");
+
+      announce("what the credentialed half would do");
+      wouldRun(exportCommand);
+      const dryRunZip = join(
+        releaseDirectory,
+        `notarization-TaskNotes-${versionPlan.nextVersion}.zip`,
+      );
+      wouldRun(codesignVerifyCommand(exportedApp));
+      wouldRun(notarizationArchiveCommand(exportedApp, dryRunZip));
+      wouldRun(notarizeCommand(dryRunZip, configuration.notaryProfile));
+      wouldRun(stapleCommand(exportedApp));
+      wouldRun(stapleValidateCommand(exportedApp));
+      wouldRun(assessCommand("app", exportedApp));
+      wouldRun(
+        notarizationArchiveCommand(
+          exportedApp,
+          join(releaseDirectory, `TaskNotes-${versionPlan.nextVersion}.zip`),
+        ),
+      );
+      await atomicSwapDirectory(stagingDirectory, releaseDirectory);
+      console.log(
+        "\nUnproven without a Developer ID certificate and App Store Connect " +
+          "credentials: the export, the notarization round trip, stapling, and the " +
+          "Gatekeeper assessment.",
+      );
+      return;
+    }
+
+    announce("exporting with Developer ID");
+    await run(exportCommand);
+
+    announce("checking the exported app");
+    const { version } = await verifyExportedApp(exportedApp, stagingDirectory);
+    // `--deep` on verification is Apple's documented check for nested code
+    // signatures inside the app bundle (it is `--deep` on signing that is banned).
+    await verifyCodesign(bunRunner, exportedApp, { cwd: packageRoot });
+
+    const archiveName = `TaskNotes-${version}.zip`;
+    const notarizationZip = join(
+      stagingDirectory,
+      `notarization-${archiveName}`,
+    );
+
+    announce("notarizing");
+    // `ditto -c -k --sequesterRsrc --keepParent` preserves bundle symlinks and
+    // extended attributes so nested code signatures stay intact across upload.
+    await notarizeBundle(bunRunner, {
+      app: exportedApp,
+      archive: notarizationZip,
+      profile: configuration.notaryProfile,
+      cwd: packageRoot,
+    });
+
+    announce("stapling and assessing");
+    const options = { cwd: packageRoot };
+    await stapleAndValidate(bunRunner, exportedApp, options);
+    await assess(bunRunner, "app", exportedApp, options);
+    await verifyCodesign(bunRunner, exportedApp, options);
+
+    announce("building the distributable archive");
+    const stagedDistributable = join(stagingDirectory, archiveName);
+    await run(notarizationArchiveCommand(exportedApp, stagedDistributable));
+
+    announce("promoting staged release atomically");
+    await atomicSwapDirectory(stagingDirectory, releaseDirectory);
+
+    const finalExportedApp = join(releaseDirectory, "export", "TaskNotes.app");
+    const finalDistributable = join(releaseDirectory, archiveName);
+    const finalDsymDirectory = join(releaseDirectory, "dsyms");
+
+    announce("done");
+    console.log(`  app        ${finalExportedApp}`);
+    console.log(`  archive    ${finalDistributable}`);
+    console.log(`  dSYMs      ${finalDsymDirectory}`);
+    console.log(
+      `\n${archiveName} is the notarized, stapled build to hand out.\n` +
+        `Keep ${basename(finalDsymDirectory)} somewhere permanent to symbolicate ` +
+        "crash reports from this build.",
+    );
+  } catch (error) {
+    await rm(stagingDirectory, { recursive: true, force: true });
+    if (wroteProjectSpec) {
+      await Bun.write(projectSpecPath, originalProjectYml);
+      console.error("Rolled back project.yml after release failure.");
+    }
+    throw error;
+  }
 }
 
-await main();
+if (import.meta.main) {
+  await main();
+}

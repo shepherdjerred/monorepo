@@ -13,12 +13,20 @@ export type OutboxEntry = {
   queued: QueuedCommand;
   createdAt: string;
   rejection?: string;
+  attachmentCommentId?: string;
+  attachmentEncodedBytes?: number;
 };
 
 export type RejectedChange = {
   uuid: string;
   command: SyncCommand;
   error: string;
+  actionLabel: string;
+  targetTitle?: string;
+  cleanError: string;
+  blockedByUuid?: string;
+  cascadeHint?: string;
+  dependentCount: number;
 };
 
 export type WorkspaceRecord = {
@@ -30,6 +38,36 @@ export type WorkspaceRecord = {
   lastSyncedAt: string | null;
   drafts: Record<string, unknown>;
 };
+
+export const StoredDraftRowSchema = z.object({
+  workspaceKey: z.string(),
+  draftKey: z.string(),
+  value: z.unknown(),
+});
+
+export type StoredDraftRow = z.infer<typeof StoredDraftRowSchema>;
+
+export const StoredAttachmentRowSchema = z.object({
+  workspaceKey: z.string(),
+  commentId: z.string(),
+  base64: z.string(),
+});
+
+export type StoredAttachmentRow = z.infer<typeof StoredAttachmentRowSchema>;
+
+export function draftStorageKey(
+  workspaceKey: string,
+  draftKey: string,
+): string {
+  return JSON.stringify([workspaceKey, draftKey]);
+}
+
+export function attachmentStorageKey(
+  workspaceKey: string,
+  commentId: string,
+): string {
+  return JSON.stringify([workspaceKey, commentId]);
+}
 
 export function createWorkspace(
   local = false,
@@ -75,12 +113,76 @@ export function projectWorkspace(record: WorkspaceRecord): WorkspaceRecord {
   };
 }
 
+export function stripEntryAttachment(entry: OutboxEntry): {
+  entry: OutboxEntry;
+  attachment?: { commentId: string; base64: string };
+} {
+  const { command } = entry.queued;
+  if (command.type !== "TaskUpdate") return { entry };
+  const upload = command.args.append_comment;
+  if (upload?.attachment_base64 === undefined) return { entry };
+  const { attachment_base64: base64, ...restUpload } = upload;
+  const commentId = upload.comment.id;
+  return {
+    entry: {
+      ...entry,
+      queued: {
+        ...entry.queued,
+        command: {
+          ...command,
+          args: {
+            ...command.args,
+            append_comment: restUpload,
+          },
+        },
+      },
+      attachmentCommentId: commentId,
+      attachmentEncodedBytes: base64.length,
+    },
+    attachment: { commentId, base64 },
+  };
+}
+
 export type WorkspaceStorage = {
   read: (key: string) => Promise<WorkspaceRecord | undefined>;
   update: (
     keys: string[],
     transform: (read: Map<string, WorkspaceRecord>) => void,
   ) => Promise<void>;
+  readDraft: (workspaceKey: string, draftKey: string) => Promise<unknown>;
+  writeDraft: (
+    workspaceKey: string,
+    draftKey: string,
+    value: unknown,
+  ) => Promise<void>;
+  deleteDraft: (workspaceKey: string, draftKey: string) => Promise<void>;
+  remapDrafts: (
+    workspaceKey: string,
+    mapping: Record<string, string>,
+  ) => Promise<void>;
+  moveDrafts: (
+    fromWorkspaceKey: string,
+    toWorkspaceKey: string,
+  ) => Promise<void>;
+  clearWorkspaceDrafts: (workspaceKey: string) => Promise<void>;
+  readAttachment: (
+    workspaceKey: string,
+    commentId: string,
+  ) => Promise<string | undefined>;
+  writeAttachment: (
+    workspaceKey: string,
+    commentId: string,
+    base64: string,
+  ) => Promise<void>;
+  deleteAttachments: (
+    workspaceKey: string,
+    commentIds: readonly string[],
+  ) => Promise<void>;
+  moveAttachments: (
+    fromWorkspaceKey: string,
+    toWorkspaceKey: string,
+  ) => Promise<void>;
+  clearWorkspaceAttachments: (workspaceKey: string) => Promise<void>;
 };
 
 const RETIRED_COMMANDS = new Set([
@@ -100,6 +202,8 @@ const RawOutboxEntrySchema = z.object({
   }),
   createdAt: z.string(),
   rejection: z.exactOptional(z.string()),
+  attachmentCommentId: z.exactOptional(z.string()),
+  attachmentEncodedBytes: z.exactOptional(z.number()),
 });
 
 const OutboxEntrySchema = z.custom<OutboxEntry>(
@@ -117,7 +221,7 @@ const WorkspaceRecordShape = z.object({
   outbox: z.array(RawOutboxEntrySchema),
   tempIdMapping: z.record(z.string(), z.string()),
   lastSyncedAt: z.string().nullable(),
-  drafts: z.record(z.string(), z.unknown()),
+  drafts: z.record(z.string(), z.unknown()).default({}),
 });
 
 export function parseStoredWorkspaceRecord(
@@ -146,104 +250,46 @@ export function parseStoredWorkspaceRecord(
   };
 }
 
-const STORE = "workspaces";
-
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("facet-workspace", 1);
-    request.addEventListener("upgradeneeded", () => {
-      request.result.createObjectStore(STORE);
-    });
-    request.addEventListener("success", () => {
-      request.result.addEventListener("versionchange", () => {
-        request.result.close();
-      });
-      resolve(request.result);
-    });
-    request.addEventListener("error", () => {
-      reject(request.error ?? new Error("Facet storage is unavailable."));
-    });
-  });
-}
-
-export class IndexedWorkspaceStorage implements WorkspaceStorage {
-  private database?: Promise<IDBDatabase>;
-
-  private open(): Promise<IDBDatabase> {
-    this.database ??= openDatabase();
-    return this.database;
+export function migrateWorkspaceRecordV1ToV2(
+  workspaceKey: string,
+  raw: unknown,
+): {
+  record: WorkspaceRecord;
+  drafts: StoredDraftRow[];
+  attachments: StoredAttachmentRow[];
+  changed: boolean;
+} | null {
+  let record: WorkspaceRecord | undefined;
+  try {
+    record = parseStoredWorkspaceRecord(raw);
+  } catch {
+    return null;
   }
-
-  async read(key: string): Promise<WorkspaceRecord | undefined> {
-    const database = await this.open();
-    return await new Promise((resolve, reject) => {
-      const request = database.transaction(STORE).objectStore(STORE).get(key);
-      request.addEventListener("error", () => {
-        reject(
-          request.error ?? new Error("Facet could not load its workspace."),
-        );
-      });
-      request.addEventListener("success", () => {
-        try {
-          resolve(parseStoredWorkspaceRecord(request.result));
-        } catch (error) {
-          reject(
-            error instanceof Error
-              ? error
-              : new Error("Facet could not load its workspace."),
-          );
-        }
-      });
-    });
+  if (record === undefined) return null;
+  const drafts: StoredDraftRow[] = [];
+  const attachments: StoredAttachmentRow[] = [];
+  let changed = false;
+  for (const [draftKey, value] of Object.entries(record.drafts)) {
+    drafts.push({ workspaceKey, draftKey, value });
+    changed = true;
   }
-
-  async update(
-    keys: string[],
-    transform: (records: Map<string, WorkspaceRecord>) => void,
-  ): Promise<void> {
-    const database = await this.open();
-    const distinctKeys = [...new Set(keys)];
-    if (distinctKeys.length === 0) return;
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(STORE, "readwrite");
-      const store = transaction.objectStore(STORE);
-      const records = new Map<string, WorkspaceRecord>();
-      let remaining = distinctKeys.length;
-      transaction.addEventListener("complete", () => {
-        resolve();
+  const nextOutbox: OutboxEntry[] = [];
+  for (const entry of record.outbox) {
+    const stripped = stripEntryAttachment(entry);
+    nextOutbox.push(stripped.entry);
+    if (stripped.attachment !== undefined) {
+      attachments.push({
+        workspaceKey,
+        commentId: stripped.attachment.commentId,
+        base64: stripped.attachment.base64,
       });
-      transaction.addEventListener("abort", () => {
-        reject(
-          transaction.error ??
-            new Error("Facet could not save this change to your browser."),
-        );
-      });
-      for (const key of distinctKeys) {
-        const request = store.get(key);
-        request.addEventListener("success", () => {
-          try {
-            const record = parseStoredWorkspaceRecord(request.result);
-            if (record !== undefined) records.set(key, record);
-            remaining -= 1;
-            if (remaining > 0) return;
-            transform(records);
-            for (const itemKey of distinctKeys) {
-              const next = records.get(itemKey);
-              if (next === undefined) store.delete(itemKey);
-              else store.put(next, itemKey);
-            }
-          } catch (error) {
-            reject(
-              error instanceof Error
-                ? error
-                : new Error(
-                    "Facet could not save this change to your browser.",
-                  ),
-            );
-            transaction.abort();
-          }
-        });
-      }
-    });
+      changed = true;
+    }
   }
+  return {
+    record: changed ? { ...record, drafts: {}, outbox: nextOutbox } : record,
+    drafts,
+    attachments,
+    changed,
+  };
 }

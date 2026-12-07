@@ -5,7 +5,8 @@
   "description": "Native macOS Facet app and shared Apple SwiftUI/SQLite3 sync libraries.",
   "scripts": {
     "lint": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet && ./ci/no-suppressions.sh",
-    "mac:generate": "xcodegen generate",
+    "mac:notices": "bun run scripts/generate-native-notices.ts",
+    "mac:generate": "bun run mac:notices && xcodegen generate",
     "mac:preflight": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" swift --version >/dev/null",
     "mac:build": "bun run mac:preflight && DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" swift build",
     "mac:test": "bun run mac:preflight && DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" swift test",

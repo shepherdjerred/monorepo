@@ -81,6 +81,7 @@ extension FacetLocalStore {
         labels = labels.map { $0.remapping(ids: mapping) }
         filters = filters.map { $0.remapping(ids: mapping) }
         outbox = outbox.map { $0.remapping(ids: mapping) }
+        parkedOutbox = parkedOutbox.map { $0.remapping(ids: mapping) }
         undoStack = undoStack.map { $0.remapping(ids: mapping) }
     }
 
@@ -250,12 +251,13 @@ extension FacetLocalStore {
             )
         case .sectionDelete(let args):
             sections.removeAll(where: { $0.id == args.id })
+        case .sectionUpdate(let args): applySectionUpdate(args, now: now)
         case .projectUpdate(let args): applyProjectUpdate(args, now: now)
         case .labelAdd, .filterAdd, .labelUpdate, .filterUpdate, .labelDelete, .filterDelete:
             replayMetadata(queued.command, id: newId)
         case .taskAdd, .taskUpdate, .taskDelete, .taskComplete, .taskUncomplete, .taskReorder,
             .taskReschedule, .taskMove,
-            .projectAdd, .sectionAdd, .sectionUpdate:
+            .projectAdd, .sectionAdd:
             break
         }
     }

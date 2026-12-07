@@ -1,4 +1,5 @@
 public import Foundation
+import Network
 import OSLog
 public import Observation
 public import SwiftUI
@@ -70,6 +71,12 @@ public enum FacetProjectLayout: String, CaseIterable, Codable, Sendable, Equatab
     }
 }
 
+private struct DatabaseOpenOutcome {
+    let database: FacetSQLiteDatabase?
+    let failureMessage: String?
+    let folderName: String
+}
+
 /// Shared `@MainActor` Observable store coordinating SQLite persistence, `/api/v1/sync`,
 /// Keychain credentials, notifications, sensory feedback, and Todoist workspace state.
 @Observable
@@ -133,6 +140,9 @@ public final class FacetStore {
     public internal(set) var hasConfiguredToken: Bool = false
     public internal(set) var errorBanner: String?
     public internal(set) var undoToastMessage: String?
+    public internal(set) var isPersistenceOpenFailed: Bool = false
+    public internal(set) var persistenceOpenFailureReason: String?
+    public internal(set) var isNetworkReachable: Bool = true
     internal var toastReceiptID: String?
     internal var completionRows: [String: FacetCompletionRow] = [:]
     @ObservationIgnored internal var completionCollapseTask: _Concurrency.Task<Void, Never>?
@@ -145,6 +155,12 @@ public final class FacetStore {
     internal let tokenStore: any ServerTokenStore
     internal let defaults: UserDefaults
     internal let urlSession: URLSession
+    internal let databaseFolderName: String
+    internal var isSceneActive: Bool = false
+    internal var consecutiveTransientFailures: Int = 0
+    @ObservationIgnored internal var pathMonitor: NWPathMonitor?
+    @ObservationIgnored internal var periodicSyncTask: _Concurrency.Task<Void, Never>?
+    @ObservationIgnored internal var backoffRetryTask: _Concurrency.Task<Void, Never>?
     @ObservationIgnored internal var startupTask: _Concurrency.Task<Void, Never>?
     @ObservationIgnored internal var undoDismissTask: _Concurrency.Task<Void, Never>?
 
@@ -156,16 +172,18 @@ public final class FacetStore {
         let isolated = uiTesting || releaseSmoke
 
         let tokenBackend = Self.resolveTokenBackend(isolated: isolated, defaults: standardDefaults)
-        let database = Self.openDefaultDatabase(
+        let openOutcome = Self.openDefaultDatabase(
             releaseSmoke: releaseSmoke, defaults: standardDefaults)
 
         self.init(
-            localStore: FacetLocalStore(database: database),
+            localStore: FacetLocalStore(database: openOutcome.database),
             tokenStore: tokenBackend,
             serverConfig: FacetServerConfiguration(),
             defaults: standardDefaults,
             calendar: ViewerCalendar(),
-            isIsolatedLaunch: isolated
+            isIsolatedLaunch: isolated,
+            databaseFolderName: openOutcome.folderName,
+            persistenceOpenFailure: openOutcome.failureMessage
         )
     }
 
@@ -176,7 +194,9 @@ public final class FacetStore {
         defaults: UserDefaults = .standard,
         urlSession: URLSession = .shared,
         calendar: ViewerCalendar = ViewerCalendar(),
-        isIsolatedLaunch: Bool = true
+        isIsolatedLaunch: Bool = true,
+        databaseFolderName: String = "Facet",
+        persistenceOpenFailure: String? = nil
     ) {
         self.localStore = localStore
         self.tokenStore = tokenStore
@@ -191,6 +211,9 @@ public final class FacetStore {
         self.urlSession = urlSession
         self.calendar = calendar
         self.isIsolatedLaunch = isIsolatedLaunch
+        self.databaseFolderName = databaseFolderName
+        self.isPersistenceOpenFailed = persistenceOpenFailure != nil
+        self.persistenceOpenFailureReason = persistenceOpenFailure
         self.serverURLString = serverConfig.baseURLString()
         self.feedback = FacetFeedbackController(
             defaults: defaults,
@@ -214,128 +237,33 @@ public final class FacetStore {
     private static func openDefaultDatabase(
         releaseSmoke: Bool,
         defaults: UserDefaults
-    ) -> FacetSQLiteDatabase? {
+    ) -> DatabaseOpenOutcome {
+        let folder =
+            defaults.string(forKey: UITesting.storageFolderDefaultsKey)
+            .flatMap { $0.isEmpty ? nil : $0 } ?? "Facet"
         do {
             if releaseSmoke {
-                return try FacetSQLiteDatabase(inMemoryNamed: ":memory:")
+                return DatabaseOpenOutcome(
+                    database: try FacetSQLiteDatabase(inMemoryNamed: ":memory:"),
+                    failureMessage: nil,
+                    folderName: folder
+                )
             }
-            let folder =
-                defaults.string(forKey: UITesting.storageFolderDefaultsKey)
-                .flatMap { $0.isEmpty ? nil : $0 } ?? "Facet"
             let dbURL = try FacetSQLiteDatabase.defaultDatabaseURL(folderName: folder)
-            return try FacetSQLiteDatabase(fileURL: dbURL)
+            return DatabaseOpenOutcome(
+                database: try FacetSQLiteDatabase(fileURL: dbURL),
+                failureMessage: nil,
+                folderName: folder
+            )
         } catch {
             logger.error(
-                "SQLite open failed; running in-memory: \(error.localizedDescription, privacy: .public)"
+                "SQLite open failed; non-persistent mode: \(error.localizedDescription, privacy: .public)"
             )
-            return nil
-        }
-    }
-
-    // MARK: - Server Connection & Sync
-
-    public var isSyncing: Bool { localStore.isSyncing }
-    public var pendingOutboxCount: Int { localStore.outbox.count }
-    public var syncToken: String? { localStore.syncToken }
-
-    public var effectiveError: String? {
-        errorBanner ?? localStore.lastError
-    }
-
-    public func clearError() {
-        errorBanner = nil
-        localStore.lastError = nil
-    }
-
-    public func saveConnection(urlString: String, apiToken: String) async -> Bool {
-        do {
-            let validatedURL = try serverConfig.setBaseURLString(urlString)
-            serverURLString = validatedURL.absoluteString
-        } catch {
-            errorBanner = error.localizedDescription
-            return false
-        }
-
-        let trimmedToken = apiToken.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedToken.isEmpty {
-            if let keychainError = tokenStore.setToken(trimmedToken) {
-                errorBanner = keychainError.localizedDescription
-                return false
-            }
-        }
-        refreshTokenPresence()
-        clearError()
-        if hasConfiguredToken {
-            await syncNow()
-        }
-        return localStore.lastError == nil && errorBanner == nil
-    }
-
-    public func disconnectServer() {
-        if let keychainError = tokenStore.setToken(nil) {
-            errorBanner = keychainError.localizedDescription
-            return
-        }
-        refreshTokenPresence()
-    }
-
-    public func syncNow() async {
-        guard let client = makeAPIClient() else { return }
-        do {
-            try await localStore.sync(client: client)
-            resolveProjectPreferences()
-        } catch {
-            // `localStore.lastError` records the sync failure message.
-        }
-        bumpRevision()
-    }
-
-    internal func scheduleAutoSync() {
-        bumpRevision()
-        guard let client = makeAPIClient() else { return }
-        if isIsolatedLaunch && serverURLString == "http://127.0.0.1:1" {
-            return
-        }
-        _Concurrency.Task { @MainActor in
-            do {
-                try await localStore.sync(client: client)
-                resolveProjectPreferences()
-            } catch {
-                // `localStore.lastError` surfaces the failure.
-            }
-            bumpRevision()
-        }
-    }
-
-    internal func makeAPIClient() -> FacetAPIClient? {
-        switch tokenStore.token() {
-        case .failure(let error):
-            errorBanner = error.localizedDescription
-            return nil
-        case .success(let maybeToken):
-            guard let token = maybeToken?.trimmingCharacters(in: .whitespacesAndNewlines),
-                !token.isEmpty
-            else {
-                return nil
-            }
-            do {
-                let baseURL = try serverConfig.validatedBaseURL()
-                return FacetAPIClient(baseURL: baseURL, authToken: token, session: urlSession)
-            } catch {
-                errorBanner = error.localizedDescription
-                return nil
-            }
-        }
-    }
-
-    internal func refreshTokenPresence() {
-        switch tokenStore.token() {
-        case .success(let token):
-            let trimmed = token?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            hasConfiguredToken = !trimmed.isEmpty
-        case .failure(let error):
-            hasConfiguredToken = false
-            errorBanner = error.localizedDescription
+            return DatabaseOpenOutcome(
+                database: nil,
+                failureMessage: error.localizedDescription,
+                folderName: folder
+            )
         }
     }
 

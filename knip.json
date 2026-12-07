@@ -602,8 +602,6 @@
     "packages/tasks-for-obsidian": {
       "entry": ["scripts/*.ts"],
       "project": ["scripts/**/*.ts"],
-      // CocoaPods is a macOS developer tool used by clean-ios.ts.
-      "ignoreBinaries": ["pod"],
       // The iOS archive script runs ../tasknotes-macos/scripts/store-release.ts
       // by path; the workspace dependency orders turbo's graph.
       "ignoreDependencies": ["tasknotes-macos"]
