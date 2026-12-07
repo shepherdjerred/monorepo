@@ -106,6 +106,111 @@
             </ResourceDictionary.ThemeDictionaries>
             <app:ConfiguredColorConverter x:Key="ConfiguredColorConverter" />
             <app:DueToneBrushConverter x:Key="DueToneBrushConverter" />
+            <app:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+            <Style x:Key="FacetCircularCheckBoxStyle" TargetType="CheckBox">
+                <Setter Property="MinWidth" Value="{StaticResource FacetHitTarget}" />
+                <Setter Property="MinHeight" Value="{StaticResource FacetHitTarget}" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="CheckBox">
+                            <Grid
+                                x:Name="RootGrid"
+                                MinWidth="{StaticResource FacetHitTarget}"
+                                MinHeight="{StaticResource FacetHitTarget}"
+                                Background="Transparent">
+                                <Border
+                                    x:Name="CircleRing"
+                                    Width="18"
+                                    Height="18"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="2"
+                                    CornerRadius="9" />
+                                <Border
+                                    x:Name="CheckedFill"
+                                    Width="18"
+                                    Height="18"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Background="{TemplateBinding BorderBrush}"
+                                    CornerRadius="9"
+                                    Opacity="0" />
+                                <FontIcon
+                                    x:Name="HoverCheckGlyph"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="11"
+                                    FontWeight="Bold"
+                                    Foreground="{TemplateBinding BorderBrush}"
+                                    Glyph="&#xE73E;"
+                                    Opacity="0" />
+                                <FontIcon
+                                    x:Name="CheckedGlyph"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="11"
+                                    FontWeight="Bold"
+                                    Foreground="{ThemeResource FacetCheckInkBrush}"
+                                    Glyph="&#xE73E;"
+                                    Opacity="0" />
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CombinedStates">
+                                        <VisualState x:Name="UncheckedNormal" />
+                                        <VisualState x:Name="UncheckedPointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="HoverCheckGlyph.Opacity" Value="0.65" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="UncheckedPressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="HoverCheckGlyph.Opacity" Value="0.85" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="UncheckedDisabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="RootGrid.Opacity" Value="0.45" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedNormal">
+                                            <VisualState.Setters>
+                                                <Setter Target="CheckedFill.Opacity" Value="1" />
+                                                <Setter Target="CheckedGlyph.Opacity" Value="1" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedPointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="CheckedFill.Opacity" Value="1" />
+                                                <Setter Target="CheckedGlyph.Opacity" Value="1" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedPressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="CheckedFill.Opacity" Value="1" />
+                                                <Setter Target="CheckedGlyph.Opacity" Value="1" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedDisabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="CheckedFill.Opacity" Value="1" />
+                                                <Setter Target="CheckedGlyph.Opacity" Value="1" />
+                                                <Setter Target="RootGrid.Opacity" Value="0.45" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

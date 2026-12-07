@@ -47,7 +47,7 @@ public sealed record ConfiguredColor(byte Red, byte Green, byte Blue, byte Alpha
     /// <summary>Per-choice diagnostic; absence of a configured color needs no warning.</summary>
     public static string Diagnostic(string? raw) =>
         raw is not null && Parse(raw) is null
-            ? $"Unsupported configured color '{raw}'. This choice uses the native neutral color; its vault value is preserved."
+            ? $"Unsupported configured color '{raw}'. This choice uses the native neutral color; its saved value is preserved."
             : "";
 
     private static Dictionary<string, string> ReadNames()

@@ -88,10 +88,15 @@ internal struct FacetTaskListView: View {
                         heading: nil,
                         subtitle: nil,
                         groups: store.displayedProjectGroups(
-                            projectId, tasks: store.openListPresentationTasks),
+                            projectId,
+                            tasks: store.tasksForListPresentation(
+                                destination: .project(id: projectId)
+                            )
+                        ),
                         showProjectBadge: false,
                         showWeekStrip: false,
                         projectIdForSections: projectId,
+                        emptyIcon: "number",
                         emptyTitle: "This project has no open tasks",
                         emptyMessage: "Add a task or create sections to organize this project."
                     )
@@ -102,8 +107,13 @@ internal struct FacetTaskListView: View {
                         heading: windowModel.destinationTitle,
                         subtitle: "Tagged tasks",
                         tasks: store.tasks(
-                            forLabel: labelId, from: store.openListPresentationTasks),
+                            forLabel: labelId,
+                            from: store.tasksForListPresentation(
+                                destination: .label(id: labelId)
+                            )
+                        ),
                         showProjectBadge: true,
+                        emptyIcon: "tag.fill",
                         emptyTitle: "No tasks with this label",
                         emptyMessage:
                             "Tag any task with \(windowModel.destinationTitle) to see it here."
@@ -117,6 +127,7 @@ internal struct FacetTaskListView: View {
                         subtitle: filterObj?.query ?? "",
                         tasks: store.tasks(forFilter: filterId, from: store.listPresentationTasks),
                         showProjectBadge: true,
+                        emptyIcon: "line.3.horizontal.decrease.circle",
                         emptyTitle: filterObj.flatMap {
                             FacetFilterQueryEvaluator.validationError(for: $0.query)
                         } == nil ? "No matching tasks" : "Invalid filter",
@@ -202,18 +213,27 @@ internal struct FacetTaskListView: View {
 
     private func flatList(_ spec: FacetFlatListSpec) -> some View {
         #if os(iOS)
-            List {
-                listHeadingRow(
-                    heading: spec.heading, subtitle: spec.subtitle, count: spec.tasks.count
+            let isTopLevelInbox = windowModel.destination == .section(.inbox)
+            return List {
+                mobileSubheaderRow(
+                    subtitle: spec.subtitle,
+                    count: spec.tasks.count
                 )
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 .listRowSeparator(.hidden)
                 if spec.tasks.isEmpty {
-                    emptyPlaceholder(title: spec.emptyTitle, message: spec.emptyMessage)
-                        .listRowSeparator(.hidden)
+                    emptyPlaceholder(
+                        icon: spec.emptyIcon,
+                        title: spec.emptyTitle,
+                        message: spec.emptyMessage
+                    )
+                    .listRowSeparator(.hidden)
                 }
                 mobileRows(spec.tasks, badges: spec.showProjectBadge)
             }
             .listStyle(.plain)
+            .navigationTitle(spec.heading)
+            .navigationBarTitleDisplayMode(isTopLevelInbox ? .large : .inline)
             .contentMargins(.bottom, FacetNativeStyle.mobileListBottomMargin, for: .scrollContent)
             .accessibilityIdentifier(AccessibilityIdentifier.TaskList.list)
         #else
@@ -249,37 +269,80 @@ internal struct FacetTaskListView: View {
                     onSelectTask(task)
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 12))
+                .alignmentGuide(.listRowSeparatorLeading) { dimensions in
+                    dimensions[.leading] + 52
+                }
+            }
+        }
+
+        internal func mobileSubheaderRow(subtitle: String, count: Int) -> some View {
+            let stacked = textSize.isAccessibilitySize
+            let layout =
+                stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout(spacing: 6))
+            return layout {
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !stacked {
+                        Text("·")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                Text(count == 1 ? "1 task" : "\(count) tasks")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(AccessibilityIdentifier.TaskList.count)
+            }
+        }
+
+        @ViewBuilder
+        private func mobileGroupedHeader(for spec: FacetGroupedListSpec, totalTasks: Int)
+            -> some View
+        {
+            if spec.heading == "Today" {
+                mobileSubheaderRow(subtitle: store.todayShortDateSubtitle, count: totalTasks)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowSeparator(.hidden)
+            } else if spec.heading != nil {
+                mobileSubheaderRow(subtitle: spec.subtitle ?? "", count: totalTasks)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowSeparator(.hidden)
             }
         }
 
         internal func mobileGroupedList(_ spec: FacetGroupedListSpec, totalTasks: Int) -> some View
         {
-            List {
-                if spec.heading == "Today" {
-                    Text(totalTasks == 1 ? "1 task" : "\(totalTasks) tasks")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier(AccessibilityIdentifier.TaskList.count)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                        .listRowSeparator(.hidden)
-                } else if let heading = spec.heading {
-                    listHeadingRow(
-                        heading: heading, subtitle: spec.subtitle ?? "", count: totalTasks
-                    )
-                    .listRowSeparator(.hidden)
-                }
+            let isToday = spec.heading == "Today"
+            let hasEmptyProject =
+                spec.projectIdForSections != nil && totalTasks == 0
+                && spec.groups.allSatisfy { $0.sectionId == nil && $0.tasks.isEmpty }
+            return List {
+                mobileGroupedHeader(for: spec, totalTasks: totalTasks)
                 if spec.showWeekStrip {
                     FacetUpcomingWeekStripView(store: store, windowModel: windowModel)
                         .listRowSeparator(.hidden)
                 }
-                if totalTasks == 0 && !spec.showWeekStrip && spec.projectIdForSections == nil {
-                    emptyPlaceholder(title: spec.emptyTitle, message: spec.emptyMessage)
-                        .listRowSeparator(.hidden)
+                if (totalTasks == 0 && !spec.showWeekStrip && spec.projectIdForSections == nil)
+                    || hasEmptyProject
+                {
+                    emptyPlaceholder(
+                        icon: spec.emptyIcon, title: spec.emptyTitle, message: spec.emptyMessage
+                    )
+                    .listRowSeparator(.hidden)
                 } else {
                     ForEach(spec.groups) { group in
                         FacetMobileTaskSection(
-                            group: group, store: store, onPresentModal: onPresentModal,
-                            showHeader: group.id != "today" || spec.groups.count > 1
+                            group: group,
+                            store: store,
+                            onPresentModal: onPresentModal,
+                            showHeader: group.id != "today" || spec.groups.count > 1,
+                            allowQuickAddButton: spec.allowInlineCompose
                         ) {
                             mobileRows(group.tasks, badges: spec.showProjectBadge)
                         }
@@ -287,10 +350,10 @@ internal struct FacetTaskListView: View {
                 }
             }
             .listStyle(.plain)
-            .navigationTitle(spec.heading == "Today" ? "Today" : "")
+            .navigationTitle(spec.heading ?? "")
             .listSectionSpacing(.compact)
             .environment(\.defaultMinListRowHeight, 24)
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(isToday ? .large : .inline)
             .contentMargins(.bottom, FacetNativeStyle.mobileListBottomMargin, for: .scrollContent)
             .accessibilityIdentifier(AccessibilityIdentifier.TaskList.list)
         }

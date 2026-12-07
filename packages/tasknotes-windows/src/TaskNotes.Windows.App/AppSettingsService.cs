@@ -146,6 +146,25 @@ internal sealed class AppSettingsService
         }
     }
 
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            Remove(ServerTokenIdentity);
+            _ = ActiveValues().Remove(ServerUrlKey);
+            FlushUnpackagedIfNeeded();
+        }
+    }
+
+    internal void SaveAppearance(FacetAppearancePreference appearance)
+    {
+        lock (_gate)
+        {
+            ActiveValues()["appearance"] = appearance.ToString();
+            FlushUnpackagedIfNeeded();
+        }
+    }
+
     ShellPreferences IShellPreferencesStore.Load() => LoadShell();
 
     public ShellPreferences LoadShell()

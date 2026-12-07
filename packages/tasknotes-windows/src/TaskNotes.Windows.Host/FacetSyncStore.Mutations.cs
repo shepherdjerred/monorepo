@@ -318,6 +318,43 @@ public sealed partial class FacetSyncStore
                         ? null
                         : (desiredRule ?? string.Empty);
 
+                    string? deadlinePatch = null;
+                    if (input.Deadline is not null)
+                    {
+                        string? desiredDeadline = NullIfBlank(input.Deadline);
+                        if (
+                            desiredDeadline is not null
+                            && !RecurrenceCodec.TryParseCivilDate(desiredDeadline, out _)
+                        )
+                        {
+                            throw new FacetValidationException("Deadline must be YYYY-MM-DD.");
+                        }
+                        if (
+                            !string.Equals(
+                                desiredDeadline,
+                                existing.Deadline,
+                                StringComparison.Ordinal
+                            )
+                        )
+                        {
+                            deadlinePatch = desiredDeadline ?? string.Empty;
+                        }
+                    }
+
+                    RecurrenceBasis? basisPatch = null;
+                    if (
+                        !string.IsNullOrWhiteSpace(input.RecurrenceBasis)
+                        && Enum.TryParse<RecurrenceBasis>(
+                            input.RecurrenceBasis,
+                            ignoreCase: true,
+                            out RecurrenceBasis parsedBasis
+                        )
+                        && parsedBasis != existing.RecurrenceBasis
+                    )
+                    {
+                        basisPatch = parsedBasis;
+                    }
+
                     string desiredDetails = input.Details ?? string.Empty;
                     string? descriptionPatch = string.Equals(
                         desiredDetails,
@@ -416,6 +453,8 @@ public sealed partial class FacetSyncStore
                         || dueTimezonePatch is not null
                         || dueStringPatch is not null
                         || recurrencePatch is not null
+                        || deadlinePatch is not null
+                        || basisPatch is not null
                         || targetLabelIds is not null;
 
                     if (hasTaskUpdateFields || !projectChanged)
@@ -439,7 +478,9 @@ public sealed partial class FacetSyncStore
                                         DueTimezone: dueTimezonePatch,
                                         DueString: dueStringPatch,
                                         RecurrenceRule: recurrencePatch,
-                                        LabelIds: targetLabelIds
+                                        LabelIds: targetLabelIds,
+                                        Deadline: deadlinePatch,
+                                        RecurrenceBasis: basisPatch
                                     )
                                 )
                             )
@@ -1196,48 +1237,12 @@ public sealed partial class FacetSyncStore
     }
 
     /// <summary>Creates a new project optimistically and queues <c>project_add</c>.</summary>
-    public async Task<string> CreateProjectAsync(
+    public Task<string> CreateProjectAsync(
         string name,
-        string? color = null,
-        bool isFavorite = false,
-        CancellationToken cancellationToken = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new FacetValidationException("Enter a project name.");
-        string trimmed = name.Trim();
-        string id = await RunLocalAsync(
-                () =>
-                {
-                    string tempId = NewTempId("proj");
-                    QueuedCommand command = new(
-                        NewUuid(),
-                        tempId,
-                        new SyncCommand.ProjectAdd(
-                            new ProjectAddArgs(
-                                Name: trimmed,
-                                Color: string.IsNullOrWhiteSpace(color)
-                                    ? FacetSqliteCache.DefaultSwatchColor
-                                    : color.Trim(),
-                                ChildOrder: _snapshot.Projects.Count,
-                                IsFavorite: isFavorite
-                            )
-                        )
-                    );
-                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                    CompleteLocalMutationUnlocked();
-                    return _snapshot
-                        .Projects.First(p =>
-                            !p.IsDeleted && string.Equals(p.Name, trimmed, StringComparison.Ordinal)
-                        )
-                        .Id;
-                },
-                cancellationToken
-            )
-            .ConfigureAwait(false);
-        SignalMutationSync();
-        return id;
-    }
+        string? color,
+        bool isFavorite,
+        CancellationToken cancellationToken
+    ) => CreateProjectAsync(name, color, isFavorite, parentId: null, cancellationToken);
 
     /// <summary>Creates a new section within a project optimistically and queues <c>section_add</c>.</summary>
     public async Task<string> CreateSectionAsync(
@@ -1288,46 +1293,11 @@ public sealed partial class FacetSyncStore
     }
 
     /// <summary>Creates a new label optimistically and queues <c>label_add</c>.</summary>
-    public async Task<string> CreateLabelAsync(
+    public Task<string> CreateLabelAsync(
         string name,
-        string? color = null,
-        CancellationToken cancellationToken = default
-    )
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new FacetValidationException("Enter a label name.");
-        string trimmed = name.Trim();
-        string id = await RunLocalAsync(
-                () =>
-                {
-                    string tempId = NewTempId("lbl");
-                    QueuedCommand command = new(
-                        NewUuid(),
-                        tempId,
-                        new SyncCommand.LabelAdd(
-                            new LabelAddArgs(
-                                Name: trimmed,
-                                Color: string.IsNullOrWhiteSpace(color)
-                                    ? FacetSqliteCache.DefaultSwatchColor
-                                    : color.Trim(),
-                                ItemOrder: _snapshot.Labels.Count
-                            )
-                        )
-                    );
-                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                    CompleteLocalMutationUnlocked();
-                    return _snapshot
-                        .Labels.First(l =>
-                            !l.IsDeleted && string.Equals(l.Name, trimmed, StringComparison.Ordinal)
-                        )
-                        .Id;
-                },
-                cancellationToken
-            )
-            .ConfigureAwait(false);
-        SignalMutationSync();
-        return id;
-    }
+        string? color,
+        CancellationToken cancellationToken
+    ) => CreateLabelAsync(name, color, isFavorite: false, cancellationToken);
 
     /// <inheritdoc />
     public async Task<SavedViewDefinition> CreateSavedViewAsync(

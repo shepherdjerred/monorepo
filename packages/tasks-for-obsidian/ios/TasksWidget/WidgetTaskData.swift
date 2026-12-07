@@ -1,37 +1,57 @@
 import Foundation
 import OSLog
+import TaskNotesKit
 
-struct WidgetTask: Codable, Identifiable {
-    let id: String
-    let title: String
-    let priority: String
-    let completed: Bool
-    let due: String?
-    let dateLabel: String?
-    let project: String?
-}
+internal enum FacetWidgetAppGroup {
+    static let identifier = "group.com.tasksforobsidian"
+    private static let logger = Logger(subsystem: "red.sjer.facet", category: "Widget")
 
-struct WidgetStats: Codable {
-    let total: Int
-    let overdue: Int
-    let today: Int
-}
-
-struct WidgetData: Codable {
-    let todayTasks: [WidgetTask]
-    let stats: WidgetStats
-
-    static var empty: WidgetData {
-        WidgetData(
-            todayTasks: [],
-            stats: WidgetStats(total: 0, overdue: 0, today: 0)
+    static var containerURL: URL? {
+        FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: identifier
         )
     }
 
-    static var placeholder: WidgetData {
-        WidgetData(
+    static func loadEnvelope() -> FacetWidgetEnvelope? {
+        guard let group = containerURL else {
+            return nil
+        }
+        do {
+            guard let data = try FacetWidgetSnapshotStore(directory: group).read() else {
+                return nil
+            }
+            let envelope = try JSONDecoder().decode(FacetWidgetEnvelope.self, from: data)
+            guard envelope.schemaVersion == 2 else { throw WidgetSnapshotError.invalidEnvelope }
+            return envelope
+        } catch {
+            logger.error("The widget snapshot could not be read. Open Facet to refresh it.")
+            return nil
+        }
+    }
+
+    static func saveEnvelope(_ envelope: FacetWidgetEnvelope) {
+        guard let group = containerURL else { return }
+        do {
+            let encoded = try JSONEncoder().encode(envelope)
+            try FacetWidgetSnapshotStore(directory: group).write(encoded)
+        } catch {
+            logger.error("The widget snapshot could not be updated.")
+        }
+    }
+}
+
+extension FacetWidgetDay {
+    static var empty: FacetWidgetDay {
+        FacetWidgetDay(
+            todayTasks: [],
+            stats: FacetWidgetStats(total: 0, overdue: 0, today: 0)
+        )
+    }
+
+    static var placeholder: FacetWidgetDay {
+        FacetWidgetDay(
             todayTasks: [
-                WidgetTask(
+                FacetWidgetTask(
                     id: "1",
                     title: "Review pull request",
                     priority: "P2",
@@ -40,7 +60,7 @@ struct WidgetData: Codable {
                     dateLabel: "Today",
                     project: "Work"
                 ),
-                WidgetTask(
+                FacetWidgetTask(
                     id: "2",
                     title: "Buy groceries",
                     priority: "P3",
@@ -49,7 +69,7 @@ struct WidgetData: Codable {
                     dateLabel: "Today",
                     project: "Personal"
                 ),
-                WidgetTask(
+                FacetWidgetTask(
                     id: "3",
                     title: "Schedule dentist appointment",
                     priority: "P1",
@@ -59,70 +79,8 @@ struct WidgetData: Codable {
                     project: nil
                 ),
             ],
-            stats: WidgetStats(total: 12, overdue: 1, today: 4)
+            stats: FacetWidgetStats(total: 12, overdue: 1, today: 3)
         )
-    }
-}
-
-struct WidgetDataEnvelope: Codable {
-    let schemaVersion: Int
-    let generatedAt: String
-    let projections: [String: WidgetData]
-
-    static func load() -> WidgetDataEnvelope? {
-        guard
-            let group = FileManager.default.containerURL(
-                forSecurityApplicationGroupIdentifier: "group.com.tasksforobsidian"
-            )
-        else {
-            return nil
-        }
-        do {
-            let data = try read(group.appendingPathComponent("FacetWidgetSnapshot.json"))
-            let envelope = try JSONDecoder().decode(WidgetDataEnvelope.self, from: data)
-            guard envelope.schemaVersion == 2 else { throw WidgetSnapshotError.invalidEnvelope }
-            return envelope
-        } catch let error as NSError
-            where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError
-        {
-            return nil
-        } catch {
-            Logger(subsystem: "red.sjer.facet", category: "Widget")
-                .error("The widget snapshot could not be read. Open Facet to refresh it.")
-            return nil
-        }
-    }
-
-    private static func read(_ url: URL) throws -> Data {
-        let handle = try FileHandle(forReadingFrom: url)
-        do {
-            let limit = 4 * 1024 * 1024
-            var bytes = Data()
-            while let chunk = try handle.read(upToCount: min(1024 * 1024, limit + 1 - bytes.count)),
-                !chunk.isEmpty
-            {
-                bytes.append(chunk)
-                guard bytes.count <= limit else { throw WidgetSnapshotError.invalidEnvelope }
-            }
-            try handle.close()
-            return bytes
-        } catch {
-            let failure = error
-            do {
-                try handle.close()
-            } catch {
-                Logger(subsystem: "red.sjer.facet", category: "Widget")
-                    .error("Widget snapshot cleanup failed.")
-            }
-            throw failure
-        }
-    }
-
-    func projection(for date: Date, calendar: Calendar = .gregorianLocal) -> WidgetData? {
-        let key = date.formatted(
-            Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day()
-        )
-        return projections[key]
     }
 }
 

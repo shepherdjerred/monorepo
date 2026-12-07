@@ -138,6 +138,12 @@ internal struct FacetWorkspaceSearch: View {
                 results
             } else {
                 Spacer()
+                FacetEmptyStateView(
+                    icon: "magnifyingglass",
+                    title: "Search your workspace",
+                    message: "Find tasks, projects, labels, filters, and comments."
+                )
+                Spacer()
             }
         }
         .padding()
@@ -253,7 +259,13 @@ internal struct FacetWorkspaceSearch: View {
             }
             .overlay {
                 if tasks.isEmpty && projects.isEmpty && labels.isEmpty && filters.isEmpty {
-                    ContentUnavailableView.search(text: query)
+                    FacetEmptyStateView(
+                        icon: "magnifyingglass",
+                        title: "No results for “\(query)”",
+                        message: session.includeCompleted
+                            ? "Try a different keyword or check your spelling."
+                            : "Try another term or include completed tasks above."
+                    )
                 }
             }
         }

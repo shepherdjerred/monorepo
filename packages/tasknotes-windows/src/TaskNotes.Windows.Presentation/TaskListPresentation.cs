@@ -80,6 +80,11 @@ public sealed class TaskRowPresentation : ObservableObject
     private string _metadata = string.Empty;
     private string _date = string.Empty;
     private string _dateDescription = string.Empty;
+    private string _descriptionPreview = string.Empty;
+    private string _projectBadge = string.Empty;
+    private string _deadlineLabel = string.Empty;
+    private string _subtaskProgressLabel = string.Empty;
+    private string _commentCountLabel = string.Empty;
     private TaskDueTone _dueTone;
 
     /// <summary>Initialize using the exact query scope and one shared civil day.</summary>
@@ -101,6 +106,48 @@ public sealed class TaskRowPresentation : ObservableObject
 
     /// <summary>Scope-specific trailing metadata.</summary>
     public string Metadata => _metadata;
+
+    /// <summary>Markdown-stripped single-line description preview for editorial rows.</summary>
+    public string DescriptionPreview => _descriptionPreview;
+
+    /// <summary>Gets whether a description preview should be rendered.</summary>
+    public bool HasDescriptionPreview => _descriptionPreview.Length > 0;
+
+    /// <summary>Right-aligned project badge (hidden when already scoped to that project).</summary>
+    public string ProjectBadge => _projectBadge;
+
+    /// <summary>Gets whether the project badge should be rendered.</summary>
+    public bool HasProjectBadge => _projectBadge.Length > 0;
+
+    /// <summary>Gets the owning project color swatch or hex string.</summary>
+    public string? ProjectColor => _task.ProjectColor;
+
+    /// <summary>Formatted civil deadline label (e.g. <c>Oct 15</c>), when present.</summary>
+    public string DeadlineLabel => _deadlineLabel;
+
+    /// <summary>Gets whether a deadline badge should be rendered.</summary>
+    public bool HasDeadline => _deadlineLabel.Length > 0;
+
+    /// <summary>Compact subtask completion progress (e.g. <c>2/5</c>).</summary>
+    public string SubtaskProgressLabel => _subtaskProgressLabel;
+
+    /// <summary>Gets whether subtask progress should be rendered.</summary>
+    public bool HasSubtasks => _subtaskProgressLabel.Length > 0;
+
+    /// <summary>Compact comment count indicator (e.g. <c>3</c>).</summary>
+    public string CommentCountLabel => _commentCountLabel;
+
+    /// <summary>Gets whether a comment count badge should be rendered.</summary>
+    public bool HasComments => _commentCountLabel.Length > 0;
+
+    /// <summary>Colored label chips associated with this task.</summary>
+    public IReadOnlyList<FacetLabelSummary> LabelChips => _task.LabelChips;
+
+    /// <summary>Gets whether colored label chips should be rendered.</summary>
+    public bool HasLabels => _task.LabelChips.Count > 0;
+
+    /// <summary>Gets whether a due date is displayed.</summary>
+    public bool HasDate => _date.Length > 0;
 
     /// <summary>Localized date column, retaining the core-selected date source.</summary>
     public string Date => _date;
@@ -294,6 +341,29 @@ public sealed class TaskRowPresentation : ObservableObject
                 : "Date";
         string dateDescription = raw.Length == 0 ? string.Empty : $"{source} {raw}";
         TaskDueTone dueTone = ClassifyDueTone(raw, today);
+        string descriptionPreview = MarkdownPreviewFormatter.ToSingleLinePreview(task.Details);
+        string projectBadge =
+            task.Projects.Count > 0
+            && !(
+                query.Kind == TaskListKind.Project
+                && (
+                    string.Equals(task.Projects[0], query.Scope, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(task.ProjectId, query.Scope, StringComparison.Ordinal)
+                )
+            )
+                ? $"{task.Projects[0]} #"
+                : string.Empty;
+        string deadlineLabel = CivilDay.TryParse(task.Deadline, out DateOnly parsedDeadline)
+            ? parsedDeadline.ToString("MMM d", CultureInfo.CurrentCulture)
+            : (task.Deadline ?? string.Empty);
+        string subtaskProgressLabel =
+            task.SubtaskCount > 0
+                ? $"{task.CompletedSubtaskCount}/{task.SubtaskCount}"
+                : string.Empty;
+        string commentCountLabel =
+            task.Comments.Count > 0
+                ? task.Comments.Count.ToString(CultureInfo.InvariantCulture)
+                : string.Empty;
 
         if (
             notify
@@ -301,6 +371,11 @@ public sealed class TaskRowPresentation : ObservableObject
             && string.Equals(_metadata, metadata, StringComparison.Ordinal)
             && string.Equals(_date, formattedDate, StringComparison.Ordinal)
             && string.Equals(_dateDescription, dateDescription, StringComparison.Ordinal)
+            && string.Equals(_descriptionPreview, descriptionPreview, StringComparison.Ordinal)
+            && string.Equals(_projectBadge, projectBadge, StringComparison.Ordinal)
+            && string.Equals(_deadlineLabel, deadlineLabel, StringComparison.Ordinal)
+            && string.Equals(_subtaskProgressLabel, subtaskProgressLabel, StringComparison.Ordinal)
+            && string.Equals(_commentCountLabel, commentCountLabel, StringComparison.Ordinal)
             && _dueTone == dueTone
         )
         {
@@ -311,6 +386,11 @@ public sealed class TaskRowPresentation : ObservableObject
         _metadata = metadata;
         _date = formattedDate;
         _dateDescription = dateDescription;
+        _descriptionPreview = descriptionPreview;
+        _projectBadge = projectBadge;
+        _deadlineLabel = deadlineLabel;
+        _subtaskProgressLabel = subtaskProgressLabel;
+        _commentCountLabel = commentCountLabel;
         _dueTone = dueTone;
 
         if (notify)
@@ -318,7 +398,21 @@ public sealed class TaskRowPresentation : ObservableObject
             OnPropertyChanged(nameof(Task));
             OnPropertyChanged(nameof(IsCompleted));
             OnPropertyChanged(nameof(Metadata));
+            OnPropertyChanged(nameof(DescriptionPreview));
+            OnPropertyChanged(nameof(HasDescriptionPreview));
+            OnPropertyChanged(nameof(ProjectBadge));
+            OnPropertyChanged(nameof(HasProjectBadge));
+            OnPropertyChanged(nameof(ProjectColor));
+            OnPropertyChanged(nameof(DeadlineLabel));
+            OnPropertyChanged(nameof(HasDeadline));
+            OnPropertyChanged(nameof(SubtaskProgressLabel));
+            OnPropertyChanged(nameof(HasSubtasks));
+            OnPropertyChanged(nameof(CommentCountLabel));
+            OnPropertyChanged(nameof(HasComments));
+            OnPropertyChanged(nameof(LabelChips));
+            OnPropertyChanged(nameof(HasLabels));
             OnPropertyChanged(nameof(Date));
+            OnPropertyChanged(nameof(HasDate));
             OnPropertyChanged(nameof(DateDescription));
             OnPropertyChanged(nameof(DueTone));
             OnPropertyChanged(nameof(DueColorHex));

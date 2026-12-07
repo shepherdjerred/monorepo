@@ -123,20 +123,31 @@ internal struct FacetTaskInspectorView: View {
                         sectionPickerRow
                         dueDateRow
                         if dynamicTypeSize.isAccessibilitySize {
-                            priorityPickerRow
-                            labelsButton
-                            recurrenceRow
-                            deadlineControl
+                            VStack(alignment: .leading, spacing: 8) {
+                                priorityPickerRow
+                                labelsButton
+                                recurrenceRow
+                                deadlineControl
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
                         } else {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
                                     priorityChip
+                                        .fixedSize(horizontal: true, vertical: false)
                                     labelsButton
+                                        .fixedSize(horizontal: true, vertical: false)
                                     recurrenceRow
+                                        .fixedSize(horizontal: true, vertical: false)
                                     deadlineControl
+                                        .fixedSize(horizontal: true, vertical: false)
                                 }
                                 .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
                                 .font(.subheadline)
+                                .padding(.vertical, 2)
+                                .padding(.horizontal, 1)
                             }
                         }
                     }

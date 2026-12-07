@@ -896,6 +896,8 @@ public sealed class FacetSyncWave2Tests
 
         public void Save(string serverUrl, string? token) =>
             Current = new ServerConfiguration(serverUrl, token);
+
+        public void Clear() => Current = new ServerConfiguration(null, null);
     }
 
     private sealed class FakeNetworkMonitor : INetworkConnectivityMonitor

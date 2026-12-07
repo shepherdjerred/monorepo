@@ -146,6 +146,10 @@ public final class FacetStore {
         get { defaultWindowModel.showsSettings }
         set { defaultWindowModel.showsSettings = newValue }
     }
+    public var showsDisplaySheet: Bool {
+        get { defaultWindowModel.showsDisplaySheet }
+        set { defaultWindowModel.showsDisplaySheet = newValue }
+    }
     public var sidebarCollapsed: Bool {
         get { defaultWindowModel.sidebarCollapsed }
         set { defaultWindowModel.sidebarCollapsed = newValue }
@@ -176,6 +180,11 @@ public final class FacetStore {
     }
     internal var projectGroups: [String: String] {
         didSet { defaults.set(projectGroups, forKey: "Facet.projectGroups") }
+    }
+    internal var showCompletedViews: Set<String> {
+        didSet {
+            defaults.set(Array(showCompletedViews).sorted(), forKey: "Facet.showCompletedViews")
+        }
     }
 
     public internal(set) var serverURLString: String
@@ -254,6 +263,7 @@ public final class FacetStore {
         projectSorts = defaults.dictionary(forKey: "Facet.projectSorts") as? [String: String] ?? [:]
         projectGroups =
             defaults.dictionary(forKey: "Facet.projectGroups") as? [String: String] ?? [:]
+        showCompletedViews = Set(defaults.stringArray(forKey: "Facet.showCompletedViews") ?? [])
         let layouts =
             defaults.dictionary(forKey: "Facet.projectLayouts") as? [String: String] ?? [:]
         projectLayouts = layouts.compactMapValues(FacetProjectLayout.init(rawValue:))

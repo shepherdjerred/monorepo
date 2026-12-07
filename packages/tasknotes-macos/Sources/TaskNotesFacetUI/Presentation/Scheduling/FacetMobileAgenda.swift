@@ -8,6 +8,7 @@
         let store: FacetStore
         let onPresentModal: (FacetPresentedEntityModal) -> Void
         let showHeader: Bool
+        var allowQuickAddButton: Bool = true
         @ViewBuilder var rows: () -> Rows
         @State private var expanded = true
 
@@ -24,6 +25,7 @@
                                 "Overdue", systemImage: expanded ? "chevron.down" : "chevron.right"
                             )
                             .font(.subheadline.bold())
+                            .foregroundStyle(FacetNativeStyle.dueDateColor(.overdue))
                         }
                         .accessibilityValue(expanded ? "Expanded" : "Collapsed")
                         Spacer()
@@ -36,7 +38,12 @@
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier(AccessibilityIdentifier.TaskList.group(group.title))
                 } else if showHeader {
-                    FacetTaskGroupHeader(group: group, store: store, onPresentModal: onPresentModal)
+                    FacetTaskGroupHeader(
+                        group: group,
+                        store: store,
+                        allowQuickAddButton: allowQuickAddButton,
+                        onPresentModal: onPresentModal
+                    )
                 }
             }
             .textCase(nil)
@@ -59,7 +66,9 @@
                     .padding(.horizontal, 14)
                 ScrollViewReader { scroll in
                     let groups = store.upcomingGroups(
-                        from: store.openListPresentationTasks, days: first..<(first + span))
+                        from: store.tasksForListPresentation(destination: .section(.upcoming)),
+                        days: first..<(first + span)
+                    )
                     List {
                         ForEach(groups) { group in
                             if let day = group.civilDate {
@@ -113,7 +122,7 @@
                 }
             }
             .navigationTitle("Upcoming")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
         }
 
         private var foremostDay: String? {
@@ -151,6 +160,9 @@
                     onSelectTask(task)
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 12))
+                .alignmentGuide(.listRowSeparatorLeading) { dimensions in
+                    dimensions[.leading] + 52
+                }
                 .draggable(task.id)
             }
         }

@@ -70,6 +70,9 @@ namespace TaskNotes.Windows.Host
 
         /// <summary>Group by the first project.</summary>
         Project,
+
+        /// <summary>Group by project section.</summary>
+        Section,
     }
 
     /// <summary>The complete query state for the reusable task-list workspace.</summary>
@@ -108,6 +111,9 @@ namespace TaskNotes.Windows.Host
 
         /// <summary>Gets whether only tasks without a due date are shown.</summary>
         public bool HasNoDueDate { get; init; }
+
+        /// <summary>Gets whether completed tasks are shown alongside active tasks.</summary>
+        public bool ShowCompleted { get; init; }
 
         /// <summary>Gets the selected sort.</summary>
         public TaskSortChoice Sort { get; init; } = TaskSortChoice.AsSynchronized;
@@ -160,6 +166,33 @@ namespace TaskNotes.Windows.Host
 
         /// <summary>Gets the ordering index within its parent or section.</summary>
         public double ChildOrder { get; init; }
+
+        /// <summary>Gets the civil-date deadline (<c>YYYY-MM-DD</c>), when present.</summary>
+        public string? Deadline { get; init; }
+
+        /// <summary>Gets the recurrence basis (<c>Scheduled</c> or <c>Completion</c>), when recurring.</summary>
+        public string? RecurrenceBasis { get; init; }
+
+        /// <summary>Gets the completion timestamp (<c>ISO 8601</c>), when completed.</summary>
+        public string? CompletedAt { get; init; }
+
+        /// <summary>Gets the chronological comments attached to this task.</summary>
+        public IReadOnlyList<FacetCommentItem> Comments { get; init; } = [];
+
+        /// <summary>Gets the total number of direct subtasks under this task.</summary>
+        public int SubtaskCount { get; init; }
+
+        /// <summary>Gets the number of completed direct subtasks under this task.</summary>
+        public int CompletedSubtaskCount { get; init; }
+
+        /// <summary>Gets the resolved section display name, when assigned to an active section.</summary>
+        public string? SectionName { get; init; }
+
+        /// <summary>Gets the resolved owning project swatch or color.</summary>
+        public string? ProjectColor { get; init; }
+
+        /// <summary>Gets rich label chips with colors for this task.</summary>
+        public IReadOnlyList<FacetLabelSummary> LabelChips { get; init; } = [];
 
         /// <summary>Initializes a projected task.</summary>
         public TaskItem(
@@ -270,7 +303,7 @@ namespace TaskNotes.Windows.Host
         public string? OccurrenceDate { get; init; }
 
         /// <summary>Gets the presentation group label.</summary>
-        public string GroupLabel { get; }
+        public string GroupLabel { get; init; }
 
         /// <summary>Gets the compact synchronization label.</summary>
         public string PendingLabel => IsPending ? "Pending" : string.Empty;
@@ -365,6 +398,12 @@ namespace TaskNotes.Windows.Host
 
         /// <summary>Optional child order update.</summary>
         public double? ChildOrder { get; init; }
+
+        /// <summary>Optional civil-date deadline update (<c>""</c> clears deadline).</summary>
+        public string? Deadline { get; init; }
+
+        /// <summary>Optional recurrence basis update (<c>Scheduled</c> or <c>Completion</c>).</summary>
+        public string? RecurrenceBasis { get; init; }
     }
 
     /// <summary>The core's natural-language preview plus contextual defaults.</summary>

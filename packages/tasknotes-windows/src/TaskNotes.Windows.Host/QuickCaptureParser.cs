@@ -70,6 +70,66 @@ public static partial class QuickCaptureParser
         WeekdayDateRegex(),
     ];
 
+    /// <summary>Finds non-overlapping natural-language token spans for inline Quick Add highlighting.</summary>
+    public static IReadOnlyList<FacetQuickAddHighlightToken> HighlightTokens(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return [];
+
+        List<FacetQuickAddHighlightToken> tokens = [];
+        bool[] claimed = new bool[input.Length];
+
+        void Claim(Regex regex, string kind, bool trimLeadingWhitespace = true)
+        {
+            foreach (Match match in regex.Matches(input))
+            {
+                if (!match.Success || match.Length == 0)
+                    continue;
+                int start = match.Index;
+                int length = match.Length;
+                if (trimLeadingWhitespace)
+                {
+                    while (length > 0 && char.IsWhiteSpace(input[start]))
+                    {
+                        start++;
+                        length--;
+                    }
+                }
+                if (length <= 0)
+                    continue;
+                bool overlaps = false;
+                for (int i = start; i < start + length; i++)
+                {
+                    if (claimed[i])
+                    {
+                        overlaps = true;
+                        break;
+                    }
+                }
+                if (overlaps)
+                    continue;
+                for (int i = start; i < start + length; i++)
+                    claimed[i] = true;
+                tokens.Add(new FacetQuickAddHighlightToken(start, length, kind));
+            }
+        }
+
+        Claim(DeadlineTokenRegex(), "deadline", trimLeadingWhitespace: false);
+        Claim(ProjectTokenRegex(), "project");
+        Claim(LabelTokenRegex(), "label");
+        Claim(PriorityTokenRegex(), "priority");
+        foreach ((Regex pattern, _) in FixedRecurrencePatterns)
+            Claim(pattern, "recurrence");
+        Claim(IntervalRecurrenceRegex(), "recurrence");
+        Claim(WeekdayListRecurrenceRegex(), "recurrence");
+        foreach (Regex pattern in DatePatterns)
+            Claim(pattern, "date");
+        Claim(ClockTimeRegex(), "date");
+
+        tokens.Sort((a, b) => a.Start.CompareTo(b.Start));
+        return tokens;
+    }
+
     /// <summary>Parses natural-language input with contextual query defaults and optional field overrides.</summary>
     public static ParsedQuickCapture Parse(
         string input,

@@ -234,6 +234,111 @@ namespace TaskNotes.Windows.Tests
             Assert.AreEqual(today, restored.Due);
         }
 
+        /// <summary>Verifies full Project/Section/Label CRUD, Subtasks, Comments + Attachment upload/download, and Disconnect against live tasknotes-server.</summary>
+        [TestMethod]
+        public async Task EntitiesSubtasksCommentsAndAttachmentDownloadSyncWithRealServer()
+        {
+            using TaskNotesServerProcess server = await TaskNotesServerProcess.StartAsync(Token);
+            using TemporaryDirectory dirA = new();
+            using TemporaryDirectory dirB = new();
+            await using FacetSyncStore clientA = new(dirA.Path);
+            await using FacetSyncStore clientB = new(dirB.Path);
+
+            await clientA.InitializeAsync(
+                server.BaseUrl.AbsoluteUri,
+                Token,
+                TestContext.CancellationToken
+            );
+            string projectId = await clientA.CreateProjectAsync(
+                "Windows Wave 5",
+                "#5c7c5a",
+                isFavorite: true,
+                parentId: null,
+                TestContext.CancellationToken
+            );
+            string sectionId = await clientA.CreateSectionAsync(
+                projectId,
+                "Ship",
+                1,
+                TestContext.CancellationToken
+            );
+            string labelId = await clientA.CreateLabelAsync(
+                "fluent",
+                "#c28b42",
+                isFavorite: true,
+                TestContext.CancellationToken
+            );
+            await clientA.RefreshAsync(TestContext.CancellationToken);
+            string syncedProjectId = clientA
+                .State.ProjectEntities.Single(p => p.Name == "Windows Wave 5")
+                .Id;
+            string syncedSectionId = clientA.State.SectionEntities.Single(s => s.Name == "Ship").Id;
+            string syncedLabelId = clientA.State.LabelEntities.Single(l => l.Name == "fluent").Id;
+
+            await clientA.AddAsync(
+                "Verify comments #Windows Wave 5 @fluent",
+                new TaskListQuery(TaskListKind.Project, syncedProjectId),
+                TestContext.CancellationToken
+            );
+            await clientA.RefreshAsync(TestContext.CancellationToken);
+            TaskItem parent = clientA.State.AllTasks.Single();
+
+            _ = await clientA.AddSubtaskAsync(
+                parent.Id,
+                "Verify attachment download",
+                TestContext.CancellationToken
+            );
+            byte[] payload = System.Text.Encoding.UTF8.GetBytes("facet-live-attachment-v5");
+            FacetCommentItem comment = await clientA.AddCommentAsync(
+                parent.Id,
+                "Attached proof",
+                "proof.txt",
+                payload,
+                TestContext.CancellationToken
+            );
+            await clientA.RefreshAsync(TestContext.CancellationToken);
+
+            await clientB.InitializeAsync(
+                server.BaseUrl.AbsoluteUri,
+                Token,
+                TestContext.CancellationToken
+            );
+            TaskItem syncedParent = clientB.State.AllTasks.Single(t => t.Id == parent.Id);
+            Assert.AreEqual(1, syncedParent.SubtaskCount);
+            Assert.HasCount(1, syncedParent.Comments);
+            Assert.AreEqual("proof.txt", syncedParent.Comments[0].FileName);
+
+            byte[] downloaded = await clientB.DownloadAttachmentAsync(
+                parent.Id,
+                comment.Id,
+                TestContext.CancellationToken
+            );
+            CollectionAssert.AreEqual(payload, downloaded);
+
+            await clientA.UpdateSectionAsync(
+                syncedSectionId,
+                "Done",
+                2,
+                false,
+                TestContext.CancellationToken
+            );
+            await clientA.UpdateLabelAsync(
+                syncedLabelId,
+                "fluent-ui",
+                "#3f7a8c",
+                false,
+                TestContext.CancellationToken
+            );
+            await clientA.DeleteCommentAsync(parent.Id, comment.Id, TestContext.CancellationToken);
+            await clientA.RefreshAsync(TestContext.CancellationToken);
+            Assert.IsEmpty(clientA.State.AllTasks.Single(t => t.Id == parent.Id).Comments);
+
+            await clientA.DisconnectAsync(false, TestContext.CancellationToken);
+            Assert.AreEqual(TaskNotesSyncState.Unconfigured, clientA.State.SyncState);
+            _ = sectionId;
+            _ = labelId;
+        }
+
         private static Uri ReserveUnreachableUrl()
         {
             TcpListener listener = new(IPAddress.Loopback, 0);

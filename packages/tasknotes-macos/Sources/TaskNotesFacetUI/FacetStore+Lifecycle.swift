@@ -277,51 +277,66 @@ extension FacetStore {
     public func processIntentCaptures(_ queue: FacetIntentQueue) async {
         do {
             let drained = try queue.pending()
-            guard !drained.isEmpty else { return }
+            let completions = try queue.pendingCompletions()
+            guard !drained.isEmpty || !completions.isEmpty else { return }
             let defaultProject = inboxProject?.id ?? ""
             for item in drained {
-                let captureZone = TimeZone(identifier: item.timezone) ?? calendar.timeZone
-                let captureInstant =
-                    ViewerCalendar.parseISO8601(item.at)
-                    ?? ViewerCalendar.date(fromCivil: item.today, timeZone: captureZone)
-                    ?? calendar.instant
-                let captureCalendar = ViewerCalendar(
-                    today: item.today,
-                    timeZone: captureZone,
-                    instant: captureInstant
-                )
-                let parsed = FacetQuickCaptureParser.parse(
-                    item.title,
-                    projects: activeProjects,
-                    sections: activeSections,
-                    labels: activeLabels,
-                    defaultProjectId: defaultProject,
-                    calendar: captureCalendar
-                )
-                if !parsed.isEmpty {
-                    _ = localStore.addTask(
-                        FacetTaskDraft(
-                            title: parsed.title,
-                            projectId: parsed.projectId,
-                            sectionId: parsed.sectionId,
-                            priority: parsed.priority,
-                            dueDate: parsed.dueDate,
-                            dueDatetime: parsed.dueDatetime,
-                            dueTimezone: parsed.dueTimezone,
-                            dueString: parsed.dueString,
-                            deadline: parsed.deadline,
-                            recurrenceBasis: parsed.recurrenceBasis,
-                            recurrenceRule: parsed.recurrenceRule,
-                            labelIds: parsed.labelIds
-                        )
-                    )
-                }
+                ingestIntentCapture(item, defaultProject: defaultProject)
                 try queue.acknowledge(id: item.id)
+            }
+            for completion in completions {
+                if let current = task(for: completion.taskId), !current.completed {
+                    let completedAt =
+                        ViewerCalendar.parseISO8601(completion.at) ?? calendar.instant
+                    localStore.completeTask(id: current.id, at: completedAt)
+                }
+                try queue.acknowledgeCompletion(id: completion.id)
             }
             scheduleAutoSync()
         } catch {
             errorBanner = error.localizedDescription
         }
+    }
+
+    private func ingestIntentCapture(_ item: FacetIntentCapture, defaultProject: String) {
+        let captureZone = TimeZone(identifier: item.timezone) ?? calendar.timeZone
+        let captureInstant =
+            ViewerCalendar.parseISO8601(item.at)
+            ?? ViewerCalendar.date(fromCivil: item.today, timeZone: captureZone)
+            ?? calendar.instant
+        let captureCalendar = ViewerCalendar(
+            today: item.today,
+            timeZone: captureZone,
+            instant: captureInstant
+        )
+        let parsed = FacetQuickCaptureParser.parse(
+            item.title,
+            projects: activeProjects,
+            sections: activeSections,
+            labels: activeLabels,
+            defaultProjectId: defaultProject,
+            calendar: captureCalendar
+        )
+        guard !parsed.isEmpty else { return }
+        let cleanDescription = (item.description ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        _ = localStore.addTask(
+            FacetTaskDraft(
+                title: parsed.title,
+                projectId: parsed.projectId,
+                sectionId: parsed.sectionId,
+                description: cleanDescription,
+                priority: parsed.priority,
+                dueDate: parsed.dueDate,
+                dueDatetime: parsed.dueDatetime,
+                dueTimezone: parsed.dueTimezone,
+                dueString: parsed.dueString,
+                deadline: parsed.deadline,
+                recurrenceBasis: parsed.recurrenceBasis,
+                recurrenceRule: parsed.recurrenceRule,
+                labelIds: parsed.labelIds
+            )
+        )
     }
 
     public func widgetEnvelope() -> Data? {

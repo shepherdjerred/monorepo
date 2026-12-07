@@ -16,6 +16,8 @@ namespace TaskNotes.Windows.Presentation
         private string _token = string.Empty;
         private string? _validationError;
         private bool _requiresDiscardConfirmation;
+        private bool _requiresDisconnectConfirmation;
+        private FacetAppearancePreference _appearance = FacetAppearancePreference.System;
         private TaskNotesState _state;
         private bool _disposed;
 
@@ -68,6 +70,25 @@ namespace TaskNotes.Windows.Presentation
             private set => SetProperty(ref _requiresDiscardConfirmation, value);
         }
 
+        /// <summary>Gets whether signing out requires explicit confirmation to discard unsynced local changes.</summary>
+        public bool RequiresDisconnectConfirmation
+        {
+            get => _requiresDisconnectConfirmation;
+            private set => SetProperty(ref _requiresDisconnectConfirmation, value);
+        }
+
+        /// <summary>Gets or sets the preferred desktop appearance theme (System, Light, Dark).</summary>
+        public FacetAppearancePreference Appearance
+        {
+            get => _appearance;
+            set => SetProperty(ref _appearance, value);
+        }
+
+        /// <summary>Gets whether a server connection is currently configured or active.</summary>
+        public bool IsConnected =>
+            State.SyncState != TaskNotesSyncState.Unconfigured
+            || !string.IsNullOrWhiteSpace(_configuration.Load().ServerUrl);
+
         /// <summary>Gets the number of pending unsynced local mutations in the outbox.</summary>
         public int PendingMutationCount => checked((int)State.PendingCount);
 
@@ -85,9 +106,11 @@ namespace TaskNotes.Windows.Presentation
                     if (!HasUnsyncedMutations)
                     {
                         RequiresDiscardConfirmation = false;
+                        RequiresDisconnectConfirmation = false;
                     }
                     OnPropertyChanged(nameof(PendingMutationCount));
                     OnPropertyChanged(nameof(HasUnsyncedMutations));
+                    OnPropertyChanged(nameof(IsConnected));
                     OnPropertyChanged(nameof(ParkedChanges));
                     OnPropertyChanged(nameof(StatusMessage));
                 }
@@ -104,7 +127,7 @@ namespace TaskNotes.Windows.Presentation
             ?? (
                 State.SyncState == TaskNotesSyncState.Connected
                     ? "Connected to Facet sync server."
-                    : State.SyncState.ToString()
+                    : SyncStatusDisplay.Label(State.SyncState)
             );
 
         /// <summary>Loads the URL and credential into editable memory.</summary>
@@ -116,7 +139,9 @@ namespace TaskNotes.Windows.Presentation
                 : current.ServerUrl;
             Token = current.Token ?? string.Empty;
             RequiresDiscardConfirmation = false;
+            RequiresDisconnectConfirmation = false;
             ValidationError = null;
+            OnPropertyChanged(nameof(IsConnected));
         }
 
         /// <summary>Validates, connects, and persists configuration only after success.</summary>
@@ -136,7 +161,7 @@ namespace TaskNotes.Windows.Presentation
             )
             {
                 RequiresDiscardConfirmation = false;
-                ValidationError = "Enter an absolute HTTP or HTTPS TaskNotes server URL.";
+                ValidationError = "Enter an absolute HTTP or HTTPS Facet server URL.";
                 return false;
             }
             ServerConfiguration previous = _configuration.Load();
@@ -173,7 +198,7 @@ namespace TaskNotes.Windows.Presentation
             if (_store.State.SyncState != TaskNotesSyncState.Connected)
             {
                 ValidationError = _store.State.UserFacingError
-                    ?? "TaskNotes could not connect to this server.";
+                    ?? "Facet could not connect to this server.";
                 if (previous.ServerUrl is string restoredUrl)
                 {
                     await _store.ReconfigureAsync(restoredUrl, previous.Token, cancellationToken);
@@ -182,6 +207,41 @@ namespace TaskNotes.Windows.Presentation
             }
             _configuration.Save(serverUrl, Token);
             ValidationError = null;
+            OnPropertyChanged(nameof(IsConnected));
+            return true;
+        }
+
+        /// <summary>Disconnects from the configured server and clears stored credentials, guarding unsynced outbox items.</summary>
+        public async Task<bool> DisconnectAsync(
+            bool allowDiscardPendingOutbox = false,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (HasUnsyncedMutations && !allowDiscardPendingOutbox)
+            {
+                RequiresDisconnectConfirmation = true;
+                ValidationError =
+                    $"You have {PendingMutationCount} unsynced local {(PendingMutationCount == 1 ? "change" : "changes")}. Confirm signing out to discard pending changes.";
+                return false;
+            }
+
+            RequiresDisconnectConfirmation = false;
+            try
+            {
+                await _store.DisconnectAsync(allowDiscardPendingOutbox, cancellationToken);
+            }
+            catch (FacetValidationException error)
+            {
+                RequiresDisconnectConfirmation = HasUnsyncedMutations;
+                ValidationError = error.Message;
+                return false;
+            }
+
+            _configuration.Clear();
+            ServerUrl = DefaultServerUrl;
+            Token = string.Empty;
+            ValidationError = null;
+            OnPropertyChanged(nameof(IsConnected));
             return true;
         }
 

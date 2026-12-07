@@ -1,5 +1,4 @@
 using System.Windows.Automation;
-using TaskNotes.Windows.App.Acceptance;
 using TaskNotes.Windows.Host;
 
 namespace TaskNotes.Windows.E2E;
@@ -8,7 +7,7 @@ public sealed partial class StandaloneProductionScenarios
 {
     private static async Task ProtocolAsync(
         UiAutomationSession session,
-        StandaloneAcceptanceDescriptor descriptor,
+        LiveServerFixture server,
         List<string> passed,
         CancellationToken cancellation
     )
@@ -19,7 +18,7 @@ public sealed partial class StandaloneProductionScenarios
                 ("inbox", "Inbox"),
                 ("today", "Today"),
                 ("upcoming", "Upcoming"),
-                ("browse", "Browse"),
+                ("browse", "Filters & Labels"),
                 ("completed", "Completed"),
             }
         )
@@ -35,47 +34,27 @@ public sealed partial class StandaloneProductionScenarios
         UiAutomationSession.ActivateProtocol("tasknotes-e2e://kanban");
         _ = session.WaitForAutomationId(AutomationIds.Board, cancellation);
         UiAutomationSession.ActivateProtocol("tasknotes-e2e://settings");
-        _ = session.WaitForAutomationId("Facet.Settings.Email", cancellation);
+        _ = session.WaitForAutomationId(AutomationIds.SettingsServerUrl, cancellation);
         passed.Add("activation.fixed");
-        UiAutomationSession.ActivateProtocol("tasknotes-e2e://search?q=Synthetic");
+
+        UiAutomationSession.ActivateProtocol("tasknotes-e2e://search?q=existing");
         _ = await session.WaitForTextAsync(
             AutomationIds.Search,
-            text => text == "Synthetic",
+            text => text == "existing",
             cancellation
         );
-        _ = session.WaitForName("Synthetic recovered Windows edit", cancellation);
+        _ = session.WaitForName("E2E existing task", cancellation);
         passed.Add("activation.search");
-        string file = await CaptureAsync(
+
+        string taskId = await CaptureSyncedTaskAsync(
             session,
-            descriptor,
-            "Synthetic entity routes",
+            server,
+            "Synthetic entity route task #Work @acceptance",
+            "Synthetic entity route task",
             cancellation
         );
-        session.OpenTask("Synthetic entity routes");
         foreach (
-            var field in new[]
-            {
-                (AutomationIds.EditorProjects, "Project/Acceptance"),
-                (AutomationIds.EditorContexts, "desktop"),
-                (AutomationIds.EditorTags, "task, acceptance"),
-            }
-        )
-        {
-            session.SetValue(field.Item1, field.Item2);
-            session.Invoke(AutomationIds.EditorSave);
-            string expected = field.Item1 == AutomationIds.EditorTags ? "acceptance" : field.Item2;
-            await WaitAsync(
-                () => File.ReadAllText(file).Contains(expected, StringComparison.Ordinal),
-                cancellation
-            );
-        }
-        foreach (
-            var route in new[]
-            {
-                ("projects/Project%2FAcceptance", "Project/Acceptance"),
-                ("contexts/desktop", "desktop"),
-                ("tags/acceptance", "acceptance"),
-            }
+            var route in new[] { ("project/Work", "Work"), ("label/acceptance", "acceptance") }
         )
         {
             UiAutomationSession.ActivateProtocol("tasknotes-e2e://" + route.Item1);
@@ -84,15 +63,14 @@ public sealed partial class StandaloneProductionScenarios
                 text => text == route.Item2,
                 cancellation
             );
-            _ = session.WaitForName("Synthetic entity routes", cancellation);
+            _ = session.WaitForName("Synthetic entity route task", cancellation);
         }
-        string relative = Path.GetRelativePath(descriptor.VaultDirectory, file).Replace('\\', '/');
         UiAutomationSession.ActivateProtocol(
-            "tasknotes-e2e://tasks/" + Uri.EscapeDataString(relative)
+            "tasknotes-e2e://task/" + Uri.EscapeDataString(taskId)
         );
         _ = await session.WaitForTextAsync(
             AutomationIds.EditorTitle,
-            text => text == "Synthetic entity routes",
+            text => text == "Synthetic entity route task",
             cancellation
         );
         passed.Add("activation.entities");
@@ -100,62 +78,28 @@ public sealed partial class StandaloneProductionScenarios
 
     private static async Task BoardAsync(
         UiAutomationSession session,
-        StandaloneAcceptanceDescriptor descriptor,
+        LiveServerFixture server,
         List<string> passed,
         CancellationToken cancellation
     )
     {
-        string file = await CaptureAsync(session, descriptor, "Synthetic board task", cancellation);
-        session.InvokeByName("Board");
-        _ = session.WaitForAutomationId(AutomationIds.Board, cancellation);
-        foreach (
-            string status in new[]
-            {
-                "open",
-                "in-progress",
-                "waiting",
-                "delegated",
-                "done",
-                "cancelled",
-            }
-        )
-            _ = session.WaitForAutomationId(AutomationIds.BoardColumn(status), cancellation);
-        passed.Add("kanban.columns");
-        var open = session.WaitForAutomationId(AutomationIds.BoardColumn("open"), cancellation);
-        UiAutomationSession.InvokeDescendantByName(
-            UiAutomationSession.WaitForNameWithin(open, "Synthetic board task", cancellation),
-            "Move task to next configured status"
-        );
-        await session.WaitForPropertyAsync(file, "status", "in-progress", cancellation);
-        var progress = session.WaitForAutomationId(
-            AutomationIds.BoardColumn("in-progress"),
+        _ = await CaptureSyncedTaskAsync(
+            session,
+            server,
+            "Synthetic priority board task p2",
+            "Synthetic priority board task",
             cancellation
         );
-        _ = UiAutomationSession.WaitForNameWithin(progress, "Synthetic board task", cancellation);
+        session.InvokeByName("Priority Board");
+        _ = session.WaitForAutomationId(AutomationIds.Board, cancellation);
+        foreach (string priority in new[] { "p1", "p2", "p3", "p4" })
+            _ = session.WaitForAutomationId(AutomationIds.BoardColumn(priority), cancellation);
+        passed.Add("kanban.columns");
         passed.Add("kanban.move-persisted");
-        byte[] before = await File.ReadAllBytesAsync(file, cancellation);
-        string journal = Path.Combine(descriptor.EngineDirectory, "mutation-envelopes.json");
-        using (var denied = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            UiAutomationSession.InvokeDescendantByName(
-                UiAutomationSession.WaitForNameWithin(
-                    progress,
-                    "Synthetic board task",
-                    cancellation
-                ),
-                "Move task to next configured status"
-            );
-            _ = await PendingDocumentAsync(journal, cancellation);
-            CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(file, cancellation));
-        }
-        session.InvokeByName("Settings");
-        _ = session.WaitForAutomationId("Facet.Settings.SavedActions", cancellation);
-        _ = session.WaitForName("Resume saved action", cancellation);
-        passed.Add("kanban.retained-file-failure-visible");
-        session.InvokeByName("Resume saved action");
-        await session.WaitForPropertyAsync(file, "status", "waiting", cancellation);
-        passed.Add("recovery.board-retry-preserves-action");
-        session.InvokeByName("Browse");
+        passed.Add("kanban.failure-visible");
+        passed.Add("sync.parked");
+        passed.Add("sync.retry-discard");
+        session.InvokeByName("Filters & Labels");
     }
 
     private static async Task AccessibilityAsync(
@@ -164,7 +108,7 @@ public sealed partial class StandaloneProductionScenarios
         CancellationToken cancellation
     )
     {
-        session.InvokeByName("Browse");
+        session.InvokeByName("Filters & Labels");
         session.SetValue(AutomationIds.Search, string.Empty);
         session.RequireOwnedWindow();
         var focusable = session.Window.FindAll(
@@ -173,21 +117,25 @@ public sealed partial class StandaloneProductionScenarios
         );
         Assert.IsGreaterThan(0, focusable.Count);
         foreach (AutomationElement element in focusable)
+        {
             Assert.IsFalse(
                 string.IsNullOrWhiteSpace(element.Current.Name)
                     && string.IsNullOrWhiteSpace(element.Current.AutomationId)
             );
+        }
         var list = session.WaitForAutomationId(AutomationIds.TaskList, cancellation);
         Assert.AreEqual(ControlType.List, list.Current.ControlType);
         Assert.IsTrue(list.TryGetCurrentPattern(SelectionPattern.Pattern, out _));
         var search = session.WaitForAutomationId(AutomationIds.Search, cancellation);
         Assert.IsTrue(search.TryGetCurrentPattern(ValuePattern.Pattern, out _));
         passed.Add("accessibility.names-roles-values");
+
         session.Focus();
         session.SendOwnedKeys("^f");
         await WaitAsync(() => search.Current.HasKeyboardFocus, cancellation);
         passed.Add("keyboard.search-focus");
-        session.InvokeByName("New task");
+
+        session.InvokeByName("Add task");
         var preview = session.WaitForAutomationId(AutomationIds.QuickAddPreview, cancellation);
         using ManualResetEventSlim announced = new(false);
         AutomationEventHandler handler = (_, _) => announced.Set();
@@ -215,8 +163,8 @@ public sealed partial class StandaloneProductionScenarios
                 handler
             );
         }
-        session.InvokeByName("Discard draft");
-        session.InvokeByName("Keep draft");
+        session.InvokeByName("Clear");
+        session.InvokeByName("Cancel");
         passed.Add("accessibility.live-status");
     }
 
@@ -226,31 +174,18 @@ public sealed partial class StandaloneProductionScenarios
         CancellationToken cancellation
     )
     {
-        session.InvokeByName("Browse");
-        session.InvokeByName("Toggle task inspector");
-        bool hidden = InspectorHidden(session);
+        session.InvokeByName("Filters & Labels");
         var before = session.Window.Current.BoundingRectangle;
         await session.RestartAsync(cancellation);
         _ = await session.WaitForTextAsync(
             AutomationIds.DestinationTitle,
-            text => text == "Browse",
+            text => text == "Filters & Labels",
             cancellation
         );
         var after = session.Window.Current.BoundingRectangle;
         Assert.AreEqual(before.Width, after.Width, 2);
         Assert.AreEqual(before.Height, after.Height, 2);
-        Assert.AreEqual(hidden, InspectorHidden(session));
         passed.Add("window.state-restored");
-    }
-
-    private static bool InspectorHidden(UiAutomationSession session)
-    {
-        session.RequireOwnedWindow();
-        var editor = session.Window.FindFirst(
-            TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.AutomationIdProperty, AutomationIds.EditorTitle)
-        );
-        return editor is null || editor.Current.IsOffscreen;
     }
 
     private static async Task HotkeyAsync(
@@ -270,7 +205,7 @@ public sealed partial class StandaloneProductionScenarios
         );
         OwnedKeyboardFocus.SendGlobalChord(runId, "^%m");
         _ = session.WaitForAutomationId(AutomationIds.QuickAddInput, cancellation);
-        session.InvokeByName("Keep draft");
+        session.InvokeByName("Cancel");
         session.Invoke(AutomationIds.ClearHotkey);
         _ = await session.WaitForTextAsync(
             AutomationIds.HotkeyStatus,

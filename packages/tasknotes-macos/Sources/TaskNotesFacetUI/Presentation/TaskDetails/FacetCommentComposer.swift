@@ -45,10 +45,13 @@ internal struct FacetCommentComposer: View {
                     Button("File", systemImage: "doc") { pickingFile = true }
                 } label: {
                     Image(systemName: "paperclip")
-                }.accessibilityLabel("Attach photo or file")
+                        .foregroundStyle(FacetNativeStyle.brand)
+                }
+                .accessibilityLabel("Attach photo or file")
                 TextField("Comment", text: $text, axis: .vertical).lineLimit(1...4)
                 Button("Post comment", systemImage: "arrow.up.circle.fill", action: post)
                     .labelStyle(.iconOnly)
+                    .foregroundStyle(FacetNativeStyle.brand)
                     .disabled(loading || (trimmed.isEmpty && file == nil))
             }
             if let error { Text(error).font(.caption).foregroundStyle(.red) }

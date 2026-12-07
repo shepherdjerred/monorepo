@@ -44,10 +44,13 @@ internal struct FacetDeadlineControl: View {
             } else {
                 Label(
                     formattedDeadline.map { "Deadline · \($0)" } ?? "Deadline",
-                    systemImage: "flag.checkered")
+                    systemImage: "flag.checkered"
+                )
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .buttonStyle(.plain)
+        .modifier(FacetDeadlineButtonStyleModifier(railStyle: railStyle))
         .popover(isPresented: $picking) {
             VStack(alignment: .leading, spacing: 14) {
                 DatePicker("Deadline", selection: $selected, displayedComponents: .date)
@@ -80,5 +83,17 @@ internal struct FacetDeadlineControl: View {
     private func save(_ value: FacetFieldPatch<String>) {
         store.patchTask(id: task.id, patch: FacetTaskPatch(deadline: value))
         picking = false
+    }
+}
+
+private struct FacetDeadlineButtonStyleModifier: ViewModifier {
+    let railStyle: Bool
+
+    func body(content: Content) -> some View {
+        if railStyle {
+            content.buttonStyle(.plain)
+        } else {
+            content
+        }
     }
 }

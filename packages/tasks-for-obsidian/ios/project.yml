@@ -38,6 +38,8 @@ targets:
         product: TaskNotesKit
       - target: TasksWidget
         embed: true
+      - target: FacetShareExtension
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.reactjs.native.example.TasksForObsidian
@@ -105,6 +107,42 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  FacetShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+        excludes:
+          - "*.entitlements"
+      - path: ../../tasknotes-macos/Resources/ios/ThirdPartyNotices.txt
+        buildPhase: resources
+      - path: ../../tasknotes-macos/Resources/ios/FirstPartyLicense.txt
+        buildPhase: resources
+      - path: ../../tasknotes-macos/Resources/ios/native-license-inventory.json
+        buildPhase: resources
+    dependencies:
+      - package: FacetApple
+        product: TaskNotesKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.reactjs.native.example.TasksForObsidian.ShareExtension
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Add to Facet
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
   TasksForObsidianUITests:
     type: bundle.ui-testing
     platform: iOS
