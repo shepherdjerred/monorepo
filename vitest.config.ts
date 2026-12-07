@@ -350,9 +350,8 @@ function createVitestConfig(
             "**/*.test.ts",
             "**/*.integration.test.ts",
             "**/node_modules/**",
-            "**/*.spec.ts",
             "**/__tests__/**",
-          ].filter((entry) => entry !== "**/*.spec.ts")
+          ]
         : ["**/node_modules/**"];
 
   return {
@@ -457,10 +456,11 @@ function createVitestConfig(
         ? { server: { deps: { inline: ["asciinema-player"] } } }
         : {}),
       deps: {
-        // Vitest 4.1.x applies Node-style CJS interop to genuine ESM modules.
+        // Vitest applies Node-style CJS interop to genuine ESM modules.
         // Bun exposes a present-but-undefined __esModule export, so the default
-        // wrapper drops named exports such as Zod's `z`. Bun can load both ESM
-        // and CJS directly; disable that Node-only wrapper until Vitest 5.
+        // wrapper drops named exports such as Zod's `z` and httpbis in
+        // http-message-signatures. Bun can load both ESM and CJS directly;
+        // keep that Node-only wrapper disabled (verified still needed in 5.1.2).
         interopDefault: false,
       },
       coverage: {

@@ -125,7 +125,7 @@ async function runSiteCommand(
     await rm(directory, { recursive: true, force: true });
   }
 }
-test.each(["ts-mc", "sjer.red", "glitter-boys"])(
+test.each(["ts-mc-docs", "sjer.red", "glitter-boys"])(
   "%s publication rehearsal never invokes activation or needs credentials",
   async (site) => {
     const result = await runSiteCommand("scripts/release/deploy-site.ts", [
@@ -159,7 +159,7 @@ test.each([
 });
 test("credential-free validation selects the same reviewed source and rejects unknown targets", async () => {
   const valid = await runSiteCommand("scripts/release/check-site-build.ts", [
-    "ts-mc",
+    "ts-mc-docs",
   ]);
   expect(valid.status, valid.stderr).toBe(0);
   expect(valid.stdout).toContain("ts-mc-docs");

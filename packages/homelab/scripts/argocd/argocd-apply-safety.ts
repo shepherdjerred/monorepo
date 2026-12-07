@@ -391,11 +391,10 @@ function collectReleaseImages(
  * (applyCurrentBuildImageOverrides). When a build pushes nothing — a re-run of
  * an already-published commit makes `ci-changed.ts images` skip the step, which
  * sets the handoff to `{}` — the overlay is empty and the chart falls back to
- * the catalog alone. The catalog only advances when the `version commit-back`
- * bump PR merges, so a bump PR left unmerged silently rolls production back to
- * whatever it last recorded. On 2026-08-30 that reverted all 13 temporal
- * workers roughly 300 builds, and one crash-looped because the chart set a
- * worker role its resurrected image predated.
+ * the catalog alone. On 2026-08-30 (under the former `version commit-back`
+ * workflow, when an unmerged bump PR left the catalog behind) that reverted all
+ * 13 temporal workers roughly 300 builds, and one crash-looped because the chart
+ * set a worker role its resurrected image predated.
  *
  * A rollback is legitimate sometimes, but it must be deliberate. Every path
  * that produces one accidentally routes through here, so this is the one place

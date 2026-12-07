@@ -75,9 +75,7 @@ export function parseBakeArguments(rawArguments: readonly string[]): {
 } {
   const flags = new Set(rawArguments);
   for (const argument of flags) {
-    // Accept retired `--catalog-v2` as a no-op until the post-#5686
-    // woodpecker-config-extension image rolls out and stops emitting it.
-    if (!["--affected", "--push", "--catalog-v2"].includes(argument)) {
+    if (!["--affected", "--push"].includes(argument)) {
       throw new Error(`Unknown argument: ${argument}`);
     }
   }

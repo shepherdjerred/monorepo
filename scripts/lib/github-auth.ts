@@ -1,6 +1,6 @@
 /**
- * Mint a GitHub App installation token and set up git HTTPS auth for the
- * commit-back / release scripts.
+ * Mint a GitHub App installation token and set up git HTTPS auth for
+ * release and PR automation scripts.
  *
  * The token is minted by the temporal script (`packages/temporal/src/lib/github-app-token.ts`,
  * run via `bun`), which reads GITHUB_APP_ID / GITHUB_APP_INSTALLATION_ID /

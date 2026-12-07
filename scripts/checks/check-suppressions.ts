@@ -41,8 +41,6 @@ const EXCLUDED_FILES = [
   "scripts/checks/check-suppressions.ts",
   // The detector's regression fixtures necessarily contain suppression text.
   "scripts/checks/check-suppressions.test.ts",
-  // Scout's suppression detector also defines suppression pattern regexes.
-  "packages/scout-for-lol/scripts/check-suppressions.ts",
   "CHANGELOG.md",
   "Cargo.toml",
   "clippy.toml",

@@ -36,8 +36,8 @@ export const OWNER_CONTROLLED_ACTORS: readonly string[] = [
   // The owner's agent account: coding-agent sessions push branches and open
   // pull requests as this user, so their changes build like his own.
   "derrej",
-  // The repository's own GitHub App: release commits, version pin commit-back,
-  // and the CI image refresh lanes all push under this identity.
+  // The repository's own GitHub App: release commits and the CI image refresh
+  // lanes all push under this identity.
   REPOSITORY_BOT,
   // The local Tracker queue publishes its owner-requested work under this App.
   "justin-principal-engineer[bot]",

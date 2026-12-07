@@ -15,7 +15,7 @@
  *
  * Reuse only ever delays what the gate sees; it never decides a terminal
  * outcome. A pass is re-read fresh before it is accepted, and the gate re-reads
- * the listing before failing on a reused one (see `review-gate-poll.ts`).
+ * the listing before failing on a reused one.
  */
 
 import { createHash } from "node:crypto";

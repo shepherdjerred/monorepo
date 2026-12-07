@@ -163,7 +163,7 @@ pre-commit:
                   run: bun scripts/tools/format-staged.ts {staged_files}
                   stage_fixed: true
 
-          # After safety (and prettier restage). Package-scoped, not
+          # After safety (and oxfmt restage). Package-scoped, not
           # file-scoped: tsc and type-aware ESLint are whole programs.
           # Owning workspaces only — not dependents, not tests.
           - name: package-quality

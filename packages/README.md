@@ -85,10 +85,14 @@ hold only scoped invariants that agents must keep in context.
 | [webring](webring/)                               | RSS-fed webring component (published to npm)                                   |
 | [code-review](code-review/)                       | Provider-neutral PR review-signal library (Codex, Greptile) behind the CI gate |
 | [eslint-config](eslint-config/)                   | Shared ESLint flat config used by every package                                |
+| [oxlint-config](oxlint-config/)                   | Shared Oxlint configuration, custom rules, and Astro ESLint bridge             |
+| [architecture](architecture/)                     | Shared dependency-cruiser harness enforcing module and layer boundaries        |
 | [glitter-context](glitter-context/)               | Typed friend-group context data (people, lore, style cards)                    |
 | [home-assistant](home-assistant/)                 | Type-safe Home Assistant client + schema codegen                               |
 | [llm-models](llm-models/)                         | Language-neutral LLM model catalog (JSON + schema) with upstream pricing sync  |
 | [llm-observability](llm-observability/)           | LLM tracing/metrics: OTel wrappers + S3 span-body archive                      |
+| [llm-runtime](llm-runtime/)                       | Shared AI SDK LLM runtime: validated structured outputs, moderation, and usage |
+| [s3-signed-request](s3-signed-request/)           | Minimal AWS Signature V4 S3 client for signed GET, HEAD, and PUT requests      |
 | [loaded](loaded/)                                 | `Loaded<T>` renderability algebra + `LoadingBlock` for async UI state          |
 | [console-client](console-client/)                 | Console kit, browser half: TanStack Query, tRPC bindings and router adapters   |
 | [console-server](console-server/)                 | Console kit, server half: Hono on Bun with health, metrics, identity and tRPC  |

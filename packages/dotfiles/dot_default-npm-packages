@@ -1,6 +1,5 @@
 tree-sitter-cli
 neovim
-prettier
 eslint
 typescript
 @posthog/cli

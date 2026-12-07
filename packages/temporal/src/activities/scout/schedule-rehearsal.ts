@@ -35,7 +35,7 @@ export const scheduleRehearsalActivities = {
    * `scout-data-dragon-weekly-refresh` will meet the next morning. CI only ever
    * approximated that.
    *
-   * The rehearsal is destructive (git init/add/commit, `bun install`, prettier
+   * The rehearsal is destructive (git init/add/commit, `bun install`, oxfmt
    * --write, a Data Dragon snapshot refresh), so it only ever runs against a
    * throwaway clone under /tmp, never a live checkout.
    */
@@ -46,7 +46,7 @@ export const scheduleRehearsalActivities = {
     const baselineFiles = `${tempDir}/tracked-files.txt`;
     const bunCacheDir = `${tempDir}/bun-cache`;
 
-    // Heartbeat while the long subprocesses (clone, root install, prettier,
+    // Heartbeat while the long subprocesses (clone, root install, oxfmt,
     // Data Dragon refresh) run. Pairs with heartbeatTimeout in
     // workflows/schedule-rehearsal.ts.
     const heartbeat = setInterval(() => {

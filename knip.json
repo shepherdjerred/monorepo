@@ -31,7 +31,6 @@
         "ci/*.ts",
         "release/*.ts",
         "tools/*.ts",
-        "review/*.ts",
         "misc/*.ts",
         "observability/**/*.ts"
       ],
@@ -606,9 +605,8 @@
       "project": ["bin/*.ts", "scripts/*.ts", "dot_agents/skills/**/*.cjs"]
     },
     "packages/cooklang-for-obsidian": {
-      // The root Vitest config preloads test/setup.ts; convert-to-cooklang.ts
-      // is a manual one-off run by path.
-      "entry": ["test/setup.ts", "scripts/convert-to-cooklang.ts"],
+      // The root Vitest config preloads test/setup.ts.
+      "entry": ["test/setup.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
     },
     "packages/resume": {

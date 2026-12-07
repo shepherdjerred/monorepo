@@ -24,9 +24,9 @@ function styleCardBinding(index: number): string {
 }
 
 /**
- * Render a person ID as an object key. Mirrors Prettier's `quoteProps: "as-needed"`:
+ * Render a person ID as an object key. Mirrors oxfmt's unquoted-property rule:
  * a valid JS identifier is emitted bare, anything else (e.g. the kebab-case
- * `test-person`) is quoted. Keeping this in sync with Prettier means the plain
+ * `test-person`) is quoted. Keeping this in sync with oxfmt means the plain
  * `generate` step — run by build/typecheck/test/lint — already emits
  * formatter-clean output, so the committed `generated-data.ts` never drifts.
  */
