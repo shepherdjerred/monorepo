@@ -182,6 +182,7 @@ describe("runCodexPrRemediation", () => {
       );
 
       expect(capturedTurn?.turnBudgetKind).toBe("tool-steps");
+      expect(capturedTurn?.linuxSandboxHelper).toBeUndefined();
       expect(capturedTurn?.sandboxPolicy).toEqual({
         sandboxMode: "workspace-write",
         networkAccessEnabled: true,
@@ -191,6 +192,7 @@ describe("runCodexPrRemediation", () => {
         denyReadPaths: expect.arrayContaining([
           "/run/secrets",
           "/var/run/secrets",
+          "/var/lib/git-backups",
           "/proc/1",
           `/proc/${String(process.pid)}`,
         ]),
