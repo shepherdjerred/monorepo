@@ -8,21 +8,29 @@ namespace TaskNotes.Windows.Host;
 
 public sealed partial class FacetSyncStore
 {
+    private enum UndoBatchKind
+    {
+        Mutation,
+        Move,
+        Reschedule,
+    }
+
     private sealed record UndoTaskState(
         string TaskId,
-        bool WasCompleted,
-        string? CompletedAt,
-        string? DueDate,
-        string? DueDatetime,
-        string? RecurrenceRule
+        ProtocolTask Snapshot,
+        bool WasDeleted = false
     );
 
-    private sealed record UndoBatchEntry(string ReceiptId, IReadOnlyList<UndoTaskState> Tasks);
+    private sealed record UndoBatchEntry(
+        string ReceiptId,
+        IReadOnlyList<UndoTaskState> Tasks,
+        UndoBatchKind Kind = UndoBatchKind.Mutation
+    );
 
     private sealed record SavedFilterPayload(
         TaskListQuery Query,
         string Symbol = "Filter",
-        string Tint = "Accent"
+        string Tint = FacetSqliteCache.DefaultSwatchColor
     );
 
     private sealed record SavedViewSortDocument(TaskSortChoice Sort, bool Descending);
@@ -56,7 +64,7 @@ public sealed partial class FacetSyncStore
         string input,
         CancellationToken cancellationToken = default
     ) =>
-        RunSerializedAsync(
+        RunLocalAsync(
             () =>
             {
                 ParsedQuickCapture parsed = QuickCaptureParser.ParseWorkspace(
@@ -68,7 +76,7 @@ public sealed partial class FacetSyncStore
                     _snapshot.Labels,
                     context: _query
                 );
-                return Task.FromResult(parsed.Preview);
+                return parsed.Preview;
             },
             cancellationToken
         );
@@ -101,7 +109,7 @@ public sealed partial class FacetSyncStore
         {
             FeedbackLease = options.FeedbackLease ?? CaptureFeedbackLease(),
         };
-        return RunSerializedAsync(
+        return RunLocalAsync(
             () =>
             {
                 if (profile is not null && profile != SelectedProfileId)
@@ -120,15 +128,13 @@ public sealed partial class FacetSyncStore
                     context: context,
                     options: frozen
                 );
-                return Task.FromResult(
-                    new FacetPreparedCapture(
-                        profile ?? SelectedProfileId,
-                        _feedbackSessionId,
-                        Interlocked.Read(ref _feedbackGeneration),
-                        parsed.Preview,
-                        parsed.Description,
-                        frozen
-                    )
+                return new FacetPreparedCapture(
+                    profile ?? SelectedProfileId,
+                    _feedbackSessionId,
+                    Interlocked.Read(ref _feedbackGeneration),
+                    parsed.Preview,
+                    parsed.Description,
+                    frozen
                 );
             },
             cancellationToken
@@ -136,7 +142,7 @@ public sealed partial class FacetSyncStore
     }
 
     /// <inheritdoc />
-    public Task SubmitPreparedCaptureAsync(
+    public async Task SubmitPreparedCaptureAsync(
         FacetPreparedCapture capture,
         Action<string> admitted,
         CancellationToken cancellationToken = default
@@ -144,38 +150,40 @@ public sealed partial class FacetSyncStore
     {
         ArgumentNullException.ThrowIfNull(capture);
         ArgumentNullException.ThrowIfNull(admitted);
-        return RunSerializedAsync(
-            async () =>
-            {
-                if (
-                    capture.Session != _feedbackSessionId
-                    || capture.Generation != Interlocked.Read(ref _feedbackGeneration)
-                )
+        await RunLocalAsync(
+                () =>
                 {
-                    throw new ArgumentException(
-                        "This prepared capture belongs to an older session. Preview it again."
-                    );
-                }
-                if (capture.AdmittedActionId is string existingId)
-                {
-                    throw new ArgumentException(
-                        $"This capture was already submitted as {existingId}."
-                    );
-                }
-                if (string.IsNullOrWhiteSpace(capture.Preview.Title))
-                    throw new ArgumentException("Add a task title.");
+                    if (
+                        capture.Session != _feedbackSessionId
+                        || capture.Generation != Interlocked.Read(ref _feedbackGeneration)
+                    )
+                    {
+                        throw new ArgumentException(
+                            "This prepared capture belongs to an older session. Preview it again."
+                        );
+                    }
+                    if (capture.AdmittedActionId is string existingId)
+                    {
+                        throw new ArgumentException(
+                            $"This capture was already submitted as {existingId}."
+                        );
+                    }
+                    if (string.IsNullOrWhiteSpace(capture.Preview.Title))
+                        throw new ArgumentException("Add a task title.");
 
-                string mutationId = EnqueueTaskFromPreviewUnlocked(
-                    capture.Preview,
-                    capture.Body,
-                    capture.Options.FeedbackLease
-                );
-                capture.RecordAdmission(mutationId);
-                admitted(mutationId);
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                    string mutationId = EnqueueTaskFromPreviewUnlocked(
+                        capture.Preview,
+                        capture.Body,
+                        capture.Options.FeedbackLease
+                    );
+                    capture.RecordAdmission(mutationId);
+                    admitted(mutationId);
+                    CompleteLocalMutationUnlocked();
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
     }
 
     /// <inheritdoc />
@@ -203,7 +211,7 @@ public sealed partial class FacetSyncStore
     ) => AddDetailedCaptureAsync(input, context, profile, new(), actionAdmitted, cancellationToken);
 
     /// <inheritdoc />
-    public Task AddDetailedCaptureAsync(
+    public async Task AddDetailedCaptureAsync(
         string input,
         TaskListQuery context,
         string? profile,
@@ -216,38 +224,40 @@ public sealed partial class FacetSyncStore
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(admitted);
         FacetFeedbackLease? lease = options.FeedbackLease ?? CaptureFeedbackLease();
-        return RunSerializedAsync(
-            async () =>
-            {
-                if (profile is not null && profile != SelectedProfileId)
+        await RunLocalAsync(
+                () =>
                 {
-                    throw new ArgumentException(
-                        "The capture's owning workspace changed before submission."
+                    if (profile is not null && profile != SelectedProfileId)
+                    {
+                        throw new ArgumentException(
+                            "The capture's owning workspace changed before submission."
+                        );
+                    }
+                    ParsedQuickCapture parsed = QuickCaptureParser.ParseWorkspace(
+                        input ?? string.Empty,
+                        CurrentLocalDate(),
+                        _time.LocalTimeZone.Id,
+                        _snapshot.Projects,
+                        _snapshot.Sections,
+                        _snapshot.Labels,
+                        context: context,
+                        options: options
                     );
-                }
-                ParsedQuickCapture parsed = QuickCaptureParser.ParseWorkspace(
-                    input ?? string.Empty,
-                    CurrentLocalDate(),
-                    _time.LocalTimeZone.Id,
-                    _snapshot.Projects,
-                    _snapshot.Sections,
-                    _snapshot.Labels,
-                    context: context,
-                    options: options
-                );
-                if (string.IsNullOrWhiteSpace(parsed.Preview.Title))
-                    throw new FacetValidationException("Add a task title.");
+                    if (string.IsNullOrWhiteSpace(parsed.Preview.Title))
+                        throw new FacetValidationException("Add a task title.");
 
-                string mutationId = EnqueueTaskFromPreviewUnlocked(
-                    parsed.Preview,
-                    parsed.Description,
-                    lease
-                );
-                admitted(mutationId);
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                    string mutationId = EnqueueTaskFromPreviewUnlocked(
+                        parsed.Preview,
+                        parsed.Description,
+                        lease
+                    );
+                    admitted(mutationId);
+                    CompleteLocalMutationUnlocked();
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
     }
 
     /// <inheritdoc />
@@ -266,7 +276,7 @@ public sealed partial class FacetSyncStore
     ) => SaveTaskEditAsync(input, null, cancellationToken);
 
     /// <summary>Applies an atomic task edit (including nullable <c>""</c> clears) and returns the updated projection.</summary>
-    public Task<TaskItem> SaveTaskEditAsync(
+    public async Task<TaskItem> SaveTaskEditAsync(
         TaskEditInput input,
         Action<string>? actionAdmitted,
         CancellationToken cancellationToken = default
@@ -274,149 +284,207 @@ public sealed partial class FacetSyncStore
     {
         ArgumentNullException.ThrowIfNull(input);
         FacetFeedbackLease? lease = CaptureFeedbackLease();
-        return RunSerializedAsync(
-            async () =>
-            {
-                string title = input.Title.Trim();
-                if (title.Length == 0)
-                    throw new FacetValidationException("A task title is required.");
+        TaskItem result = await RunLocalAsync(
+                () =>
+                {
+                    string title = input.Title.Trim();
+                    if (title.Length == 0)
+                        throw new FacetValidationException("A task title is required.");
 
-                ProtocolTask existing = RequireProtocolTask(input.Id);
-                DateTimeOffset now = _time.GetUtcNow();
-                List<QueuedCommand> commands = [];
+                    ProtocolTask existing = RequireProtocolTask(input.Id);
+                    DateTimeOffset now = _time.GetUtcNow();
+                    List<QueuedCommand> commands = [];
 
-                string? targetProjectId = ResolveProjectUpdate(input, existing, commands);
-                IReadOnlyList<string>? targetLabelIds = ResolveLabelsUpdate(
-                    input,
-                    existing,
-                    commands
-                );
-
-                string? desiredDue = NullIfBlank(input.Due) ?? NullIfBlank(input.Scheduled);
-                string? currentDue = CivilDay.EffectiveCivilDay(existing, _time.LocalTimeZone);
-                string? dueDatePatch = string.Equals(
-                    desiredDue,
-                    currentDue,
-                    StringComparison.Ordinal
-                )
-                    ? null
-                    : (desiredDue ?? string.Empty);
-                string? dueDatetimePatch =
-                    dueDatePatch is not null && existing.DueDatetime is not null
-                        ? string.Empty
-                        : null;
-
-                string? desiredRule = NullIfBlank(input.Recurrence);
-                string? recurrencePatch = string.Equals(
-                    desiredRule,
-                    existing.RecurrenceRule,
-                    StringComparison.Ordinal
-                )
-                    ? null
-                    : (desiredRule ?? string.Empty);
-
-                string? desiredDetails = input.Details ?? string.Empty;
-                string? descriptionPatch = string.Equals(
-                    desiredDetails,
-                    existing.Description,
-                    StringComparison.Ordinal
-                )
-                    ? null
-                    : desiredDetails;
-
-                Priority desiredPriority = QuickCaptureParser.ParseProtocolPriority(input.Priority);
-                Priority? priorityPatch =
-                    desiredPriority == existing.Priority ? null : desiredPriority;
-
-                string? sectionPatch = input.SectionId is null
-                    ? null
-                    : (
-                        string.Equals(
-                            NullIfBlank(input.SectionId),
-                            existing.SectionId,
-                            StringComparison.Ordinal
-                        )
-                            ? null
-                            : input.SectionId
+                    string? targetProjectId = ResolveProjectUpdate(input, existing, commands);
+                    IReadOnlyList<string>? targetLabelIds = ResolveLabelsUpdate(
+                        input,
+                        existing,
+                        commands
                     );
 
-                string? parentPatch = input.ParentId is null
-                    ? null
-                    : (
-                        string.Equals(
-                            NullIfBlank(input.ParentId),
-                            existing.ParentId,
-                            StringComparison.Ordinal
-                        )
-                            ? null
-                            : input.ParentId
-                    );
+                    (
+                        string? dueDatePatch,
+                        string? dueDatetimePatch,
+                        string? dueTimezonePatch,
+                        string? dueStringPatch
+                    ) = ComputeDuePatches(input, existing);
 
-                string updateUuid = NewUuid();
-                commands.Add(
-                    new QueuedCommand(
-                        Uuid: updateUuid,
-                        TempId: null,
-                        Command: new SyncCommand.TaskUpdate(
-                            new TaskUpdateArgs(
-                                Id: existing.Id,
-                                Title: string.Equals(
-                                    title,
-                                    existing.Title,
-                                    StringComparison.Ordinal
-                                )
-                                    ? null
-                                    : title,
-                                Description: descriptionPatch,
-                                Priority: priorityPatch,
-                                ProjectId: targetProjectId,
-                                SectionId: sectionPatch,
-                                ParentId: parentPatch,
-                                ChildOrder: input.ChildOrder,
-                                DueDate: dueDatePatch,
-                                DueDatetime: dueDatetimePatch,
-                                RecurrenceRule: recurrencePatch,
-                                LabelIds: targetLabelIds
+                    string? desiredRule = NullIfBlank(input.Recurrence);
+                    string? recurrencePatch = string.Equals(
+                        desiredRule,
+                        existing.RecurrenceRule,
+                        StringComparison.Ordinal
+                    )
+                        ? null
+                        : (desiredRule ?? string.Empty);
+
+                    string desiredDetails = input.Details ?? string.Empty;
+                    string? descriptionPatch = string.Equals(
+                        desiredDetails,
+                        existing.Description,
+                        StringComparison.Ordinal
+                    )
+                        ? null
+                        : desiredDetails;
+
+                    Priority desiredPriority = QuickCaptureParser.ParseProtocolPriority(
+                        input.Priority
+                    );
+                    Priority? priorityPatch =
+                        desiredPriority == existing.Priority ? null : desiredPriority;
+
+                    string? resolvedInputSection = ResolveOptionalInputIdUnlocked(input.SectionId);
+                    string? sectionPatch = resolvedInputSection is null
+                        ? null
+                        : (
+                            string.Equals(
+                                NullIfBlank(resolvedInputSection),
+                                existing.SectionId,
+                                StringComparison.Ordinal
+                            )
+                                ? null
+                                : resolvedInputSection
+                        );
+
+                    string? resolvedInputParent = ResolveOptionalInputIdUnlocked(input.ParentId);
+                    string? parentPatch = resolvedInputParent is null
+                        ? null
+                        : (
+                            string.Equals(
+                                NullIfBlank(resolvedInputParent),
+                                existing.ParentId,
+                                StringComparison.Ordinal
+                            )
+                                ? null
+                                : resolvedInputParent
+                        );
+
+                    string updateUuid = NewUuid();
+                    List<ProtocolTask> undoOriginals = [existing];
+
+                    bool projectChanged = targetProjectId is not null;
+                    if (projectChanged)
+                    {
+                        string? destinationSection = ResolveDestinationSectionUnlocked(
+                            targetProjectId!,
+                            resolvedInputSection
+                        );
+                        string? destinationParent = resolvedInputParent is null
+                            ? null
+                            : NullIfBlank(resolvedInputParent);
+                        double destinationOrder = input.ChildOrder ?? existing.ChildOrder;
+                        (List<ProtocolTask> movedTasks, List<TaskMoveEntry> moveEntries) =
+                            BuildTaskMoveBatchUnlocked(
+                                [existing],
+                                targetProjectId!,
+                                destinationSection,
+                                destinationParent,
+                                destinationOrder,
+                                overrideParent: true
+                            );
+                        undoOriginals = movedTasks;
+                        commands.Add(
+                            new QueuedCommand(
+                                Uuid: NewUuid(),
+                                TempId: null,
+                                Command: new SyncCommand.TaskMove(new TaskMoveArgs(moveEntries))
+                            )
+                        );
+                    }
+
+                    string? titlePatch = string.Equals(
+                        title,
+                        existing.Title,
+                        StringComparison.Ordinal
+                    )
+                        ? null
+                        : title;
+                    bool hasTaskUpdateFields =
+                        titlePatch is not null
+                        || descriptionPatch is not null
+                        || priorityPatch is not null
+                        || (
+                            !projectChanged
+                            && (
+                                sectionPatch is not null
+                                || parentPatch is not null
+                                || input.ChildOrder is not null
                             )
                         )
-                    )
-                );
+                        || dueDatePatch is not null
+                        || dueDatetimePatch is not null
+                        || dueTimezonePatch is not null
+                        || dueStringPatch is not null
+                        || recurrencePatch is not null
+                        || targetLabelIds is not null;
 
-                bool wantCompleted = string.Equals(
-                    input.Status,
-                    "done",
-                    StringComparison.OrdinalIgnoreCase
-                );
-                if (wantCompleted != existing.Completed)
-                {
-                    commands.Add(
-                        new QueuedCommand(
-                            Uuid: NewUuid(),
-                            TempId: null,
-                            Command: wantCompleted
-                                ? new SyncCommand.TaskComplete(
-                                    new TaskCompleteArgs(
-                                        existing.Id,
-                                        now.ToString("O", CultureInfo.InvariantCulture)
+                    if (hasTaskUpdateFields || !projectChanged)
+                    {
+                        commands.Add(
+                            new QueuedCommand(
+                                Uuid: updateUuid,
+                                TempId: null,
+                                Command: new SyncCommand.TaskUpdate(
+                                    new TaskUpdateArgs(
+                                        Id: existing.Id,
+                                        Title: titlePatch,
+                                        Description: descriptionPatch,
+                                        Priority: priorityPatch,
+                                        ProjectId: null,
+                                        SectionId: projectChanged ? null : sectionPatch,
+                                        ParentId: projectChanged ? null : parentPatch,
+                                        ChildOrder: projectChanged ? null : input.ChildOrder,
+                                        DueDate: dueDatePatch,
+                                        DueDatetime: dueDatetimePatch,
+                                        DueTimezone: dueTimezonePatch,
+                                        DueString: dueStringPatch,
+                                        RecurrenceRule: recurrencePatch,
+                                        LabelIds: targetLabelIds
                                     )
                                 )
-                                : new SyncCommand.TaskUncomplete(
-                                    new TaskUncompleteArgs(existing.Id)
-                                )
-                        )
+                            )
+                        );
+                    }
+
+                    bool wantCompleted = string.Equals(
+                        input.Status,
+                        "done",
+                        StringComparison.OrdinalIgnoreCase
                     );
-                }
+                    if (wantCompleted != existing.Completed)
+                    {
+                        commands.Add(
+                            new QueuedCommand(
+                                Uuid: NewUuid(),
+                                TempId: null,
+                                Command: wantCompleted
+                                    ? new SyncCommand.TaskComplete(
+                                        new TaskCompleteArgs(
+                                            existing.Id,
+                                            now.ToString("O", CultureInfo.InvariantCulture)
+                                        )
+                                    )
+                                    : new SyncCommand.TaskUncomplete(
+                                        new TaskUncompleteArgs(existing.Id)
+                                    )
+                            )
+                        );
+                    }
 
-                _snapshot = _cache.EnqueueAndApply(commands, now);
-                actionAdmitted?.Invoke(updateUuid);
-                EmitFeedback(updateUuid, "saved", lease, [existing.Id]);
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
+                    RecordUndoSnapshot(updateUuid, undoOriginals);
+                    _snapshot = _cache.EnqueueAndApply(commands, now);
+                    actionAdmitted?.Invoke(updateUuid);
+                    CompleteLocalMutationUnlocked();
+                    EmitFeedback(updateUuid, "saved", lease, [existing.Id]);
 
-                return State.AllTasks.FirstOrDefault(t => t.Id == existing.Id)
-                    ?? State.AllTasks.First(t => t.Title == title);
-            },
-            cancellationToken
-        );
+                    return State.AllTasks.FirstOrDefault(t => t.Id == existing.Id)
+                        ?? State.AllTasks.First(t => t.Title == title);
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
+        return result;
     }
 
     /// <inheritdoc />
@@ -424,36 +492,107 @@ public sealed partial class FacetSyncStore
         DeleteTasksAsync([taskId], cancellationToken);
 
     /// <inheritdoc />
-    public Task DeleteTasksAsync(
+    public async Task DeleteTasksAsync(
         IReadOnlyList<string> taskIds,
         CancellationToken cancellationToken = default
     )
     {
         ArgumentNullException.ThrowIfNull(taskIds);
         FacetFeedbackLease? lease = CaptureFeedbackLease();
-        return RunSerializedAsync(
-            async () =>
-            {
-                if (taskIds.Count == 0)
-                    return;
-                List<QueuedCommand> commands = [];
-                foreach (string id in taskIds.Distinct(StringComparer.Ordinal))
+        bool mutated = await RunLocalAsync(
+                () =>
                 {
-                    _ = RequireProtocolTask(id);
-                    commands.Add(
-                        new QueuedCommand(
+                    List<ProtocolTask> originals = ResolveDistinctTasksUnlocked(taskIds);
+                    if (originals.Count == 0)
+                        return false;
+                    QueuedCommand[] commands = originals
+                        .Select(task => new QueuedCommand(
                             NewUuid(),
                             null,
-                            new SyncCommand.TaskDelete(new TaskDeleteArgs(id))
-                        )
+                            new SyncCommand.TaskDelete(new TaskDeleteArgs(task.Id))
+                        ))
+                        .ToArray();
+                    string receiptId = commands[0].Uuid;
+                    RecordUndoSnapshot(receiptId, originals, wasDeleted: true);
+                    _snapshot = _cache.EnqueueAndApply(commands, _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                    EmitFeedback(
+                        receiptId,
+                        "deleted",
+                        lease,
+                        originals.Select(t => t.Id).ToArray()
                     );
-                }
-                _snapshot = _cache.EnqueueAndApply(commands, _time.GetUtcNow());
-                EmitFeedback(commands[0].Uuid, "deleted", lease, taskIds);
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                    return true;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (mutated)
+            SignalMutationSync();
+    }
+
+    /// <summary>Moves one or more tasks (and their subtasks) to a target project, optional section, parent, and child order via <c>task_move</c>.</summary>
+    public async Task MoveTasksAsync(
+        IReadOnlyList<string> taskIds,
+        string targetProjectId,
+        string? targetSectionId = null,
+        string? targetParentId = null,
+        double? childOrder = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(taskIds);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetProjectId);
+        FacetFeedbackLease? lease = CaptureFeedbackLease();
+        bool mutated = await RunLocalAsync(
+                () =>
+                {
+                    List<ProtocolTask> roots = ResolveDistinctTasksUnlocked(taskIds);
+                    if (roots.Count == 0)
+                        return false;
+
+                    string resolvedProjectId = ResolveIdUnlocked(targetProjectId.Trim());
+                    string? resolvedSectionId = ResolveDestinationSectionUnlocked(
+                        resolvedProjectId,
+                        ResolveOptionalInputIdUnlocked(targetSectionId)
+                    );
+                    string? resolvedParentId = NullIfBlank(
+                        ResolveOptionalInputIdUnlocked(targetParentId)
+                    );
+
+                    double baseOrder = childOrder
+                        ?? (
+                            _snapshot.Tasks.Count == 0
+                                ? 1
+                                : _snapshot.Tasks.Max(t => t.ChildOrder) + 1
+                        );
+                    (List<ProtocolTask> movedTasks, List<TaskMoveEntry> entries) =
+                        BuildTaskMoveBatchUnlocked(
+                            roots,
+                            resolvedProjectId,
+                            resolvedSectionId,
+                            resolvedParentId,
+                            baseOrder,
+                            overrideParent: targetParentId is not null
+                        );
+
+                    string uuid = NewUuid();
+                    RecordUndoSnapshot(uuid, movedTasks, kind: UndoBatchKind.Move);
+                    QueuedCommand command = new(
+                        uuid,
+                        null,
+                        new SyncCommand.TaskMove(new TaskMoveArgs(entries))
+                    );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                    EmitFeedback(uuid, "moved", lease, movedTasks.Select(t => t.Id).ToArray());
+                    return true;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (mutated)
+            SignalMutationSync();
     }
 
     /// <inheritdoc />
@@ -463,8 +602,8 @@ public sealed partial class FacetSyncStore
         CancellationToken cancellationToken = default
     ) => MoveTaskToBoardColumnAsync(taskId, status, null, cancellationToken);
 
-    /// <summary>Moves a task across Todoist-style Board columns (section columns in Project scope, priority columns in global scope).</summary>
-    public Task MoveTaskToBoardColumnAsync(
+    /// <summary>Moves a task across Todoist-style Board columns (section columns via <c>task_move</c>, priority columns via <c>task_update</c>).</summary>
+    public async Task MoveTaskToBoardColumnAsync(
         string taskId,
         string columnValue,
         double? childOrder = null,
@@ -479,72 +618,115 @@ public sealed partial class FacetSyncStore
             || columnValue.Equals("completed", StringComparison.OrdinalIgnoreCase)
         )
         {
-            return SetCompletionAsync(taskId, completed: true, cancellationToken);
+            await SetCompletionAsync(taskId, completed: true, cancellationToken)
+                .ConfigureAwait(false);
+            return;
         }
         if (columnValue.Equals("open", StringComparison.OrdinalIgnoreCase))
         {
-            return SetCompletionAsync(taskId, completed: false, cancellationToken);
+            await SetCompletionAsync(taskId, completed: false, cancellationToken)
+                .ConfigureAwait(false);
+            return;
         }
 
-        return RunSerializedAsync(
-            async () =>
-            {
-                ProtocolTask existing = RequireProtocolTask(taskId);
-                double order = childOrder
-                    ?? (
-                        _snapshot.Tasks.Count == 0 ? 1 : _snapshot.Tasks.Max(t => t.ChildOrder) + 1
-                    );
+        await RunLocalAsync(
+                () =>
+                {
+                    ProtocolTask existing = RequireProtocolTask(taskId);
+                    double order = childOrder
+                        ?? (
+                            _snapshot.Tasks.Count == 0
+                                ? 1
+                                : _snapshot.Tasks.Max(t => t.ChildOrder) + 1
+                        );
+                    string resolvedColumn = ResolveIdUnlocked(columnValue);
 
-                TaskUpdateArgs updateArgs;
-                if (
-                    columnValue.Length == 0
-                    || columnValue.Equals(NoSectionColumnValue, StringComparison.OrdinalIgnoreCase)
-                )
-                {
-                    updateArgs = new TaskUpdateArgs(
-                        Id: existing.Id,
-                        SectionId: string.Empty,
-                        ChildOrder: order
-                    );
-                }
-                else if (
-                    _snapshot.Sections.FirstOrDefault(s => !s.IsDeleted && s.Id == columnValue)
-                    is Section targetSection
-                )
-                {
-                    updateArgs = new TaskUpdateArgs(
-                        Id: existing.Id,
-                        ProjectId: targetSection.ProjectId == existing.ProjectId
-                            ? null
-                            : targetSection.ProjectId,
-                        SectionId: targetSection.Id,
-                        ChildOrder: order
-                    );
-                }
-                else
-                {
-                    Priority priority = QuickCaptureParser.ParseProtocolPriority(columnValue);
-                    updateArgs = new TaskUpdateArgs(
-                        Id: existing.Id,
-                        Priority: priority,
-                        ChildOrder: order
-                    );
-                }
+                    QueuedCommand command;
+                    if (
+                        resolvedColumn.Length == 0
+                        || resolvedColumn.Equals(
+                            NoSectionColumnValue,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    {
+                        (List<ProtocolTask> movedTasks, List<TaskMoveEntry> entries) =
+                            BuildTaskMoveBatchUnlocked(
+                                [existing],
+                                existing.ProjectId,
+                                destinationSectionId: null,
+                                destinationParentId: existing.ParentId,
+                                baseOrder: order,
+                                overrideParent: false
+                            );
+                        string uuid = NewUuid();
+                        RecordUndoSnapshot(uuid, movedTasks, kind: UndoBatchKind.Move);
+                        command = new QueuedCommand(
+                            uuid,
+                            null,
+                            new SyncCommand.TaskMove(new TaskMoveArgs(entries))
+                        );
+                    }
+                    else if (
+                        _snapshot.Sections.FirstOrDefault(s =>
+                            !s.IsDeleted && s.Id == resolvedColumn
+                        )
+                        is Section targetSection
+                    )
+                    {
+                        bool crossProject = !string.Equals(
+                            targetSection.ProjectId,
+                            existing.ProjectId,
+                            StringComparison.Ordinal
+                        );
+                        (List<ProtocolTask> movedTasks, List<TaskMoveEntry> entries) =
+                            BuildTaskMoveBatchUnlocked(
+                                [existing],
+                                targetSection.ProjectId,
+                                destinationSectionId: targetSection.Id,
+                                destinationParentId: crossProject ? null : existing.ParentId,
+                                baseOrder: order,
+                                overrideParent: crossProject
+                            );
+                        string uuid = NewUuid();
+                        RecordUndoSnapshot(uuid, movedTasks, kind: UndoBatchKind.Move);
+                        command = new QueuedCommand(
+                            uuid,
+                            null,
+                            new SyncCommand.TaskMove(new TaskMoveArgs(entries))
+                        );
+                    }
+                    else
+                    {
+                        Priority priority = QuickCaptureParser.ParseProtocolPriority(
+                            resolvedColumn
+                        );
+                        string uuid = NewUuid();
+                        RecordUndoSnapshot(uuid, [existing]);
+                        command = new QueuedCommand(
+                            uuid,
+                            null,
+                            new SyncCommand.TaskUpdate(
+                                new TaskUpdateArgs(
+                                    Id: existing.Id,
+                                    Priority: priority,
+                                    ChildOrder: order
+                                )
+                            )
+                        );
+                    }
 
-                QueuedCommand command = new(
-                    NewUuid(),
-                    null,
-                    new SyncCommand.TaskUpdate(updateArgs)
-                );
-                _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
     }
 
     /// <inheritdoc />
-    public Task SetCompletionAsync(
+    public async Task SetCompletionAsync(
         string taskId,
         bool completed,
         CancellationToken cancellationToken = default
@@ -552,178 +734,355 @@ public sealed partial class FacetSyncStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
         FacetFeedbackLease? lease = CaptureFeedbackLease();
-        return RunSerializedAsync(
-            async () =>
-            {
-                ProtocolTask existing = RequireProtocolTask(taskId);
-                DateTimeOffset now = _time.GetUtcNow();
-                string uuid = NewUuid();
+        await RunLocalAsync(
+                () =>
+                {
+                    ProtocolTask existing = RequireProtocolTask(taskId);
+                    DateTimeOffset now = _time.GetUtcNow();
+                    string uuid = NewUuid();
 
-                RecordUndoSnapshot(uuid, [existing]);
-                QueuedCommand command = new(
-                    Uuid: uuid,
-                    TempId: null,
-                    Command: completed
-                        ? new SyncCommand.TaskComplete(
-                            new TaskCompleteArgs(
-                                existing.Id,
-                                now.ToString("O", CultureInfo.InvariantCulture)
+                    RecordUndoSnapshot(uuid, [existing]);
+                    QueuedCommand command = new(
+                        Uuid: uuid,
+                        TempId: null,
+                        Command: completed
+                            ? new SyncCommand.TaskComplete(
+                                new TaskCompleteArgs(
+                                    existing.Id,
+                                    now.ToString("O", CultureInfo.InvariantCulture)
+                                )
                             )
-                        )
-                        : new SyncCommand.TaskUncomplete(new TaskUncompleteArgs(existing.Id))
-                );
+                            : new SyncCommand.TaskUncomplete(new TaskUncompleteArgs(existing.Id))
+                    );
 
-                _snapshot = _cache.EnqueueAndApply([command], now);
-                EmitFeedback(uuid, completed ? "completed" : "reopened", lease, [existing.Id]);
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                    _snapshot = _cache.EnqueueAndApply([command], now);
+                    CompleteLocalMutationUnlocked();
+                    EmitFeedback(uuid, completed ? "completed" : "reopened", lease, [existing.Id]);
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
     }
 
     /// <inheritdoc />
-    public Task CompleteTasksAsync(
+    public async Task CompleteTasksAsync(
         IReadOnlyList<string> taskIds,
         CancellationToken cancellationToken = default
     )
     {
         ArgumentNullException.ThrowIfNull(taskIds);
         FacetFeedbackLease? lease = CaptureFeedbackLease();
-        return RunSerializedAsync(
-            async () =>
-            {
-                string[] distinct = taskIds.Distinct(StringComparer.Ordinal).ToArray();
-                if (distinct.Length == 0)
-                    return;
-
-                DateTimeOffset now = _time.GetUtcNow();
-                string iso = now.ToString("O", CultureInfo.InvariantCulture);
-                List<ProtocolTask> originals = [];
-                List<QueuedCommand> commands = [];
-                foreach (string id in distinct)
+        bool mutated = await RunLocalAsync(
+                () =>
                 {
-                    ProtocolTask task = RequireProtocolTask(id);
-                    originals.Add(task);
-                    commands.Add(
-                        new QueuedCommand(
+                    List<ProtocolTask> originals = ResolveDistinctTasksUnlocked(taskIds);
+                    if (originals.Count == 0)
+                        return false;
+
+                    DateTimeOffset now = _time.GetUtcNow();
+                    string iso = now.ToString("O", CultureInfo.InvariantCulture);
+                    QueuedCommand[] commands = originals
+                        .Select(task => new QueuedCommand(
                             NewUuid(),
                             null,
-                            new SyncCommand.TaskComplete(new TaskCompleteArgs(id, iso))
-                        )
-                    );
-                }
+                            new SyncCommand.TaskComplete(new TaskCompleteArgs(task.Id, iso))
+                        ))
+                        .ToArray();
 
-                string receiptId = commands[0].Uuid;
-                RecordUndoSnapshot(receiptId, originals);
-                _snapshot = _cache.EnqueueAndApply(commands, now);
-                EmitFeedback(receiptId, "completed", lease, distinct);
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                    string receiptId = commands[0].Uuid;
+                    RecordUndoSnapshot(receiptId, originals);
+                    _snapshot = _cache.EnqueueAndApply(commands, now);
+                    CompleteLocalMutationUnlocked();
+                    EmitFeedback(
+                        receiptId,
+                        "completed",
+                        lease,
+                        originals.Select(t => t.Id).ToArray()
+                    );
+                    return true;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (mutated)
+            SignalMutationSync();
     }
 
     /// <inheritdoc />
-    public Task UndoCompletionAsync(CancellationToken cancellationToken = default)
+    public async Task UndoCompletionAsync(CancellationToken cancellationToken = default)
     {
         FacetFeedbackLease? lease = CaptureFeedbackLease();
-        return RunSerializedAsync(
-            async () =>
-            {
-                if (_undoStack.Count == 0)
-                    throw new InvalidOperationException("No completion is available to undo.");
-
-                UndoBatchEntry entry = _undoStack[^1];
-                _undoStack.RemoveAt(_undoStack.Count - 1);
-
-                DateTimeOffset now = _time.GetUtcNow();
-                List<QueuedCommand> commands = [];
-                List<string> affected = [];
-
-                foreach (UndoTaskState snapshot in entry.Tasks)
+        bool mutated = await RunLocalAsync(
+                () =>
                 {
-                    ProtocolTask? current = _snapshot.Tasks.FirstOrDefault(t =>
-                        t.Id == snapshot.TaskId && !t.IsDeleted
-                    );
-                    if (current is null)
-                        continue;
+                    if (_undoStack.Count == 0)
+                        throw new InvalidOperationException("No action is available to undo.");
 
-                    affected.Add(current.Id);
-                    if (snapshot.WasCompleted != current.Completed)
+                    UndoBatchEntry entry = _undoStack[^1];
+                    _undoStack.RemoveAt(_undoStack.Count - 1);
+
+                    DateTimeOffset now = _time.GetUtcNow();
+                    List<QueuedCommand> commands = [];
+                    List<string> affected = [];
+
+                    if (entry.Kind == UndoBatchKind.Move)
                     {
-                        commands.Add(
-                            new QueuedCommand(
-                                NewUuid(),
-                                null,
-                                snapshot.WasCompleted
-                                    ? new SyncCommand.TaskComplete(
-                                        new TaskCompleteArgs(current.Id, snapshot.CompletedAt)
-                                    )
-                                    : new SyncCommand.TaskUncomplete(
-                                        new TaskUncompleteArgs(current.Id)
-                                    )
-                            )
-                        );
+                        List<TaskMoveEntry> restoreMoves = [];
+                        foreach (UndoTaskState item in entry.Tasks)
+                        {
+                            string resolvedId = ResolveIdUnlocked(item.TaskId);
+                            ProtocolTask? current = _snapshot.Tasks.FirstOrDefault(t =>
+                                t.Id == resolvedId && !t.IsDeleted
+                            );
+                            if (current is null)
+                                continue;
+                            affected.Add(current.Id);
+                            restoreMoves.Add(
+                                new TaskMoveEntry(
+                                    Id: current.Id,
+                                    ProjectId: ResolveIdUnlocked(item.Snapshot.ProjectId),
+                                    SectionId: item.Snapshot.SectionId is null
+                                        ? null
+                                        : ResolveIdUnlocked(item.Snapshot.SectionId),
+                                    ParentId: item.Snapshot.ParentId is null
+                                        ? null
+                                        : ResolveIdUnlocked(item.Snapshot.ParentId),
+                                    ChildOrder: item.Snapshot.ChildOrder
+                                )
+                            );
+                        }
+                        if (restoreMoves.Count > 0)
+                        {
+                            commands.Add(
+                                new QueuedCommand(
+                                    NewUuid(),
+                                    null,
+                                    new SyncCommand.TaskMove(new TaskMoveArgs(restoreMoves))
+                                )
+                            );
+                        }
                     }
-
-                    bool dueChanged = !string.Equals(
-                        snapshot.DueDate,
-                        current.DueDate,
-                        StringComparison.Ordinal
-                    );
-                    bool dueDatetimeChanged = !string.Equals(
-                        snapshot.DueDatetime,
-                        current.DueDatetime,
-                        StringComparison.Ordinal
-                    );
-                    bool ruleChanged = !string.Equals(
-                        snapshot.RecurrenceRule,
-                        current.RecurrenceRule,
-                        StringComparison.Ordinal
-                    );
-                    if (dueChanged || dueDatetimeChanged || ruleChanged)
+                    else if (entry.Kind == UndoBatchKind.Reschedule)
                     {
-                        commands.Add(
-                            new QueuedCommand(
-                                NewUuid(),
-                                null,
-                                new SyncCommand.TaskUpdate(
-                                    new TaskUpdateArgs(
-                                        Id: current.Id,
-                                        DueDate: dueChanged
-                                            ? (snapshot.DueDate ?? string.Empty)
-                                            : null,
-                                        DueDatetime: dueDatetimeChanged
-                                            ? (snapshot.DueDatetime ?? string.Empty)
-                                            : null,
-                                        RecurrenceRule: ruleChanged
-                                            ? (snapshot.RecurrenceRule ?? string.Empty)
-                                            : null
+                        List<TaskScheduleEntry> restoreSchedules = [];
+                        foreach (UndoTaskState item in entry.Tasks)
+                        {
+                            string resolvedId = ResolveIdUnlocked(item.TaskId);
+                            ProtocolTask? current = _snapshot.Tasks.FirstOrDefault(t =>
+                                t.Id == resolvedId && !t.IsDeleted
+                            );
+                            if (current is null)
+                                continue;
+                            affected.Add(current.Id);
+                            ProtocolTask original = item.Snapshot;
+                            restoreSchedules.Add(
+                                new TaskScheduleEntry(
+                                    Id: current.Id,
+                                    DueDate: DiffNullableField(original.DueDate, current.DueDate),
+                                    DueDatetime: DiffNullableField(
+                                        original.DueDatetime,
+                                        current.DueDatetime
+                                    ),
+                                    DueTimezone: DiffNullableField(
+                                        original.DueTimezone,
+                                        current.DueTimezone
+                                    ),
+                                    DueString: DiffNullableField(
+                                        original.DueString,
+                                        current.DueString
                                     )
                                 )
-                            )
-                        );
+                            );
+                        }
+                        if (restoreSchedules.Count > 0)
+                        {
+                            commands.Add(
+                                new QueuedCommand(
+                                    NewUuid(),
+                                    null,
+                                    new SyncCommand.TaskReschedule(
+                                        new TaskRescheduleArgs(restoreSchedules)
+                                    )
+                                )
+                            );
+                        }
                     }
-                }
+                    else
+                    {
+                        List<TaskMoveEntry> hierarchyRestores = [];
+                        foreach (UndoTaskState item in entry.Tasks)
+                        {
+                            string resolvedId = ResolveIdUnlocked(item.TaskId);
+                            ProtocolTask original = item.Snapshot;
+                            if (item.WasDeleted)
+                            {
+                                affected.Add(resolvedId);
+                                commands.Add(
+                                    new QueuedCommand(
+                                        NewUuid(),
+                                        null,
+                                        new SyncCommand.TaskUpdate(
+                                            new TaskUpdateArgs(
+                                                Id: resolvedId,
+                                                Title: original.Title,
+                                                Description: original.Description,
+                                                Priority: original.Priority,
+                                                ProjectId: ResolveIdUnlocked(original.ProjectId),
+                                                SectionId: original.SectionId is null
+                                                    ? string.Empty
+                                                    : ResolveIdUnlocked(original.SectionId),
+                                                ParentId: original.ParentId is null
+                                                    ? string.Empty
+                                                    : ResolveIdUnlocked(original.ParentId),
+                                                ChildOrder: original.ChildOrder,
+                                                DueDate: original.DueDate,
+                                                DueDatetime: original.DueDatetime,
+                                                DueTimezone: original.DueTimezone,
+                                                DueString: original.DueString,
+                                                RecurrenceRule: original.RecurrenceRule,
+                                                LabelIds: original
+                                                    .LabelIds.Select(ResolveIdUnlocked)
+                                                    .ToArray(),
+                                                Deadline: original.Deadline,
+                                                RecurrenceBasis: original.RecurrenceBasis,
+                                                RestoreDeleted: true
+                                            )
+                                        )
+                                    )
+                                );
+                                if (original.Completed)
+                                {
+                                    commands.Add(
+                                        new QueuedCommand(
+                                            NewUuid(),
+                                            null,
+                                            new SyncCommand.TaskComplete(
+                                                new TaskCompleteArgs(
+                                                    resolvedId,
+                                                    original.CompletedAt
+                                                )
+                                            )
+                                        )
+                                    );
+                                }
+                                continue;
+                            }
 
-                if (commands.Count > 0)
-                {
-                    _snapshot = _cache.EnqueueAndApply(commands, now);
-                    EmitFeedback(commands[0].Uuid, "undone", lease, affected);
-                    await SyncAfterLocalMutationUnlockedAsync(cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
+                            ProtocolTask? current = _snapshot.Tasks.FirstOrDefault(t =>
+                                t.Id == resolvedId && !t.IsDeleted
+                            );
+                            if (current is null)
+                                continue;
+
+                            affected.Add(current.Id);
+                            string origProject = ResolveIdUnlocked(original.ProjectId);
+                            string? origSection = original.SectionId is null
+                                ? null
+                                : ResolveIdUnlocked(original.SectionId);
+                            string? origParent = original.ParentId is null
+                                ? null
+                                : ResolveIdUnlocked(original.ParentId);
+
+                            bool placementChanged =
+                                !string.Equals(
+                                    origProject,
+                                    current.ProjectId,
+                                    StringComparison.Ordinal
+                                )
+                                || !string.Equals(
+                                    origSection,
+                                    current.SectionId,
+                                    StringComparison.Ordinal
+                                )
+                                || !string.Equals(
+                                    origParent,
+                                    current.ParentId,
+                                    StringComparison.Ordinal
+                                );
+                            if (placementChanged)
+                            {
+                                hierarchyRestores.Add(
+                                    new TaskMoveEntry(
+                                        Id: current.Id,
+                                        ProjectId: origProject,
+                                        SectionId: origSection,
+                                        ParentId: origParent,
+                                        ChildOrder: original.ChildOrder
+                                    )
+                                );
+                            }
+
+                            if (original.Completed != current.Completed)
+                            {
+                                commands.Add(
+                                    new QueuedCommand(
+                                        NewUuid(),
+                                        null,
+                                        original.Completed
+                                            ? new SyncCommand.TaskComplete(
+                                                new TaskCompleteArgs(
+                                                    current.Id,
+                                                    original.CompletedAt
+                                                )
+                                            )
+                                            : new SyncCommand.TaskUncomplete(
+                                                new TaskUncompleteArgs(current.Id)
+                                            )
+                                    )
+                                );
+                            }
+
+                            TaskUpdateArgs? restoreArgs = BuildUndoUpdateArgs(
+                                current,
+                                original,
+                                placementHandledByMove: placementChanged
+                            );
+                            if (restoreArgs is not null)
+                            {
+                                commands.Add(
+                                    new QueuedCommand(
+                                        NewUuid(),
+                                        null,
+                                        new SyncCommand.TaskUpdate(restoreArgs)
+                                    )
+                                );
+                            }
+                        }
+
+                        if (hierarchyRestores.Count > 0)
+                        {
+                            commands.Insert(
+                                0,
+                                new QueuedCommand(
+                                    NewUuid(),
+                                    null,
+                                    new SyncCommand.TaskMove(new TaskMoveArgs(hierarchyRestores))
+                                )
+                            );
+                        }
+                    }
+
+                    if (commands.Count > 0)
+                    {
+                        _snapshot = _cache.EnqueueAndApply(commands, now);
+                        CompleteLocalMutationUnlocked();
+                        EmitFeedback(commands[0].Uuid, "undone", lease, affected);
+                        return true;
+                    }
+
                     PublishSnapshot(_syncState, _userFacingError);
-                }
-            },
-            cancellationToken
-        );
+                    return false;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (mutated)
+            SignalMutationSync();
     }
 
     /// <inheritdoc />
-    public Task ScheduleTasksAsync(
+    public async Task ScheduleTasksAsync(
         IReadOnlyList<string> taskIds,
         string? scheduled,
         CancellationToken cancellationToken = default
@@ -734,40 +1093,74 @@ public sealed partial class FacetSyncStore
         if (patch.Length > 0 && !RecurrenceCodec.TryParseCivilDate(patch, out _))
             throw new FacetValidationException("Schedule date must be YYYY-MM-DD.");
 
-        return RunSerializedAsync(
-            async () =>
-            {
-                List<QueuedCommand> commands = [];
-                foreach (string id in taskIds.Distinct(StringComparer.Ordinal))
+        FacetFeedbackLease? lease = CaptureFeedbackLease();
+        bool mutated = await RunLocalAsync(
+                () =>
                 {
-                    ProtocolTask existing = RequireProtocolTask(id);
-                    commands.Add(
-                        new QueuedCommand(
-                            NewUuid(),
-                            null,
-                            new SyncCommand.TaskUpdate(
-                                new TaskUpdateArgs(
-                                    Id: id,
-                                    DueDate: patch,
+                    List<ProtocolTask> originals = ResolveDistinctTasksUnlocked(taskIds);
+                    if (originals.Count == 0)
+                        return false;
+
+                    List<TaskScheduleEntry> entries = [];
+                    foreach (ProtocolTask existing in originals)
+                    {
+                        if (patch.Length == 0)
+                        {
+                            entries.Add(
+                                new TaskScheduleEntry(
+                                    Id: existing.Id,
+                                    DueDate: string.Empty,
                                     DueDatetime: existing.DueDatetime is not null
                                         ? string.Empty
-                                        : null
+                                        : null,
+                                    DueTimezone: existing.DueTimezone is not null
+                                        ? string.Empty
+                                        : null,
+                                    DueString: existing.DueString is not null ? string.Empty : null
                                 )
-                            )
-                        )
+                            );
+                        }
+                        else
+                        {
+                            string? rebasedDatetime = RebaseDueDatetime(
+                                existing.DueDatetime,
+                                existing.DueTimezone,
+                                patch
+                            );
+                            entries.Add(
+                                new TaskScheduleEntry(
+                                    Id: existing.Id,
+                                    DueDate: patch,
+                                    DueDatetime: rebasedDatetime
+                                )
+                            );
+                        }
+                    }
+
+                    if (entries.Count == 0)
+                        return false;
+
+                    string uuid = NewUuid();
+                    RecordUndoSnapshot(uuid, originals, kind: UndoBatchKind.Reschedule);
+                    QueuedCommand command = new(
+                        uuid,
+                        null,
+                        new SyncCommand.TaskReschedule(new TaskRescheduleArgs(entries))
                     );
-                }
-                if (commands.Count == 0)
-                    return;
-                _snapshot = _cache.EnqueueAndApply(commands, _time.GetUtcNow());
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                    EmitFeedback(uuid, "rescheduled", lease, originals.Select(t => t.Id).ToArray());
+                    return true;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (mutated)
+            SignalMutationSync();
     }
 
     /// <inheritdoc />
-    public Task PrioritizeTasksAsync(
+    public async Task PrioritizeTasksAsync(
         IReadOnlyList<string> taskIds,
         string priority,
         CancellationToken cancellationToken = default
@@ -775,32 +1168,35 @@ public sealed partial class FacetSyncStore
     {
         ArgumentNullException.ThrowIfNull(taskIds);
         Priority parsed = QuickCaptureParser.ParseProtocolPriority(priority);
-        return RunSerializedAsync(
-            async () =>
-            {
-                List<QueuedCommand> commands = [];
-                foreach (string id in taskIds.Distinct(StringComparer.Ordinal))
+        bool mutated = await RunLocalAsync(
+                () =>
                 {
-                    _ = RequireProtocolTask(id);
-                    commands.Add(
-                        new QueuedCommand(
+                    List<ProtocolTask> originals = ResolveDistinctTasksUnlocked(taskIds);
+                    if (originals.Count == 0)
+                        return false;
+                    QueuedCommand[] commands = originals
+                        .Select(existing => new QueuedCommand(
                             NewUuid(),
                             null,
-                            new SyncCommand.TaskUpdate(new TaskUpdateArgs(Id: id, Priority: parsed))
-                        )
-                    );
-                }
-                if (commands.Count == 0)
-                    return;
-                _snapshot = _cache.EnqueueAndApply(commands, _time.GetUtcNow());
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                            new SyncCommand.TaskUpdate(
+                                new TaskUpdateArgs(Id: existing.Id, Priority: parsed)
+                            )
+                        ))
+                        .ToArray();
+                    RecordUndoSnapshot(commands[0].Uuid, originals);
+                    _snapshot = _cache.EnqueueAndApply(commands, _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                    return true;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (mutated)
+            SignalMutationSync();
     }
 
     /// <summary>Creates a new project optimistically and queues <c>project_add</c>.</summary>
-    public Task<string> CreateProjectAsync(
+    public async Task<string> CreateProjectAsync(
         string name,
         string? color = null,
         bool isFavorite = false,
@@ -810,36 +1206,41 @@ public sealed partial class FacetSyncStore
         if (string.IsNullOrWhiteSpace(name))
             throw new FacetValidationException("Enter a project name.");
         string trimmed = name.Trim();
-        return RunSerializedAsync(
-            async () =>
-            {
-                string tempId = NewTempId("proj");
-                QueuedCommand command = new(
-                    NewUuid(),
-                    tempId,
-                    new SyncCommand.ProjectAdd(
-                        new ProjectAddArgs(
-                            Name: trimmed,
-                            Color: color ?? "#808080",
-                            ChildOrder: _snapshot.Projects.Count,
-                            IsFavorite: isFavorite
+        string id = await RunLocalAsync(
+                () =>
+                {
+                    string tempId = NewTempId("proj");
+                    QueuedCommand command = new(
+                        NewUuid(),
+                        tempId,
+                        new SyncCommand.ProjectAdd(
+                            new ProjectAddArgs(
+                                Name: trimmed,
+                                Color: string.IsNullOrWhiteSpace(color)
+                                    ? FacetSqliteCache.DefaultSwatchColor
+                                    : color.Trim(),
+                                ChildOrder: _snapshot.Projects.Count,
+                                IsFavorite: isFavorite
+                            )
                         )
-                    )
-                );
-                _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-                return _snapshot
-                    .Projects.First(p =>
-                        !p.IsDeleted && string.Equals(p.Name, trimmed, StringComparison.Ordinal)
-                    )
-                    .Id;
-            },
-            cancellationToken
-        );
+                    );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                    return _snapshot
+                        .Projects.First(p =>
+                            !p.IsDeleted && string.Equals(p.Name, trimmed, StringComparison.Ordinal)
+                        )
+                        .Id;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
+        return id;
     }
 
     /// <summary>Creates a new section within a project optimistically and queues <c>section_add</c>.</summary>
-    public Task<string> CreateSectionAsync(
+    public async Task<string> CreateSectionAsync(
         string projectId,
         string name,
         double? sectionOrder = null,
@@ -850,38 +1251,44 @@ public sealed partial class FacetSyncStore
         if (string.IsNullOrWhiteSpace(name))
             throw new FacetValidationException("Enter a section name.");
         string trimmed = name.Trim();
-        return RunSerializedAsync(
-            async () =>
-            {
-                string tempId = NewTempId("sec");
-                QueuedCommand command = new(
-                    NewUuid(),
-                    tempId,
-                    new SyncCommand.SectionAdd(
-                        new SectionAddArgs(
-                            ProjectId: projectId,
-                            Name: trimmed,
-                            SectionOrder: sectionOrder
-                                ?? _snapshot.Sections.Count(s => s.ProjectId == projectId)
+        string id = await RunLocalAsync(
+                () =>
+                {
+                    string resolvedProjectId = ResolveIdUnlocked(projectId.Trim());
+                    string tempId = NewTempId("sec");
+                    QueuedCommand command = new(
+                        NewUuid(),
+                        tempId,
+                        new SyncCommand.SectionAdd(
+                            new SectionAddArgs(
+                                ProjectId: resolvedProjectId,
+                                Name: trimmed,
+                                SectionOrder: sectionOrder
+                                    ?? _snapshot.Sections.Count(s =>
+                                        s.ProjectId == resolvedProjectId
+                                    )
+                            )
                         )
-                    )
-                );
-                _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-                return _snapshot
-                    .Sections.First(s =>
-                        !s.IsDeleted
-                        && s.ProjectId == projectId
-                        && string.Equals(s.Name, trimmed, StringComparison.Ordinal)
-                    )
-                    .Id;
-            },
-            cancellationToken
-        );
+                    );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                    return _snapshot
+                        .Sections.First(s =>
+                            !s.IsDeleted
+                            && s.ProjectId == resolvedProjectId
+                            && string.Equals(s.Name, trimmed, StringComparison.Ordinal)
+                        )
+                        .Id;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
+        return id;
     }
 
     /// <summary>Creates a new label optimistically and queues <c>label_add</c>.</summary>
-    public Task<string> CreateLabelAsync(
+    public async Task<string> CreateLabelAsync(
         string name,
         string? color = null,
         CancellationToken cancellationToken = default
@@ -890,35 +1297,40 @@ public sealed partial class FacetSyncStore
         if (string.IsNullOrWhiteSpace(name))
             throw new FacetValidationException("Enter a label name.");
         string trimmed = name.Trim();
-        return RunSerializedAsync(
-            async () =>
-            {
-                string tempId = NewTempId("lbl");
-                QueuedCommand command = new(
-                    NewUuid(),
-                    tempId,
-                    new SyncCommand.LabelAdd(
-                        new LabelAddArgs(
-                            Name: trimmed,
-                            Color: color ?? "#808080",
-                            ItemOrder: _snapshot.Labels.Count
+        string id = await RunLocalAsync(
+                () =>
+                {
+                    string tempId = NewTempId("lbl");
+                    QueuedCommand command = new(
+                        NewUuid(),
+                        tempId,
+                        new SyncCommand.LabelAdd(
+                            new LabelAddArgs(
+                                Name: trimmed,
+                                Color: string.IsNullOrWhiteSpace(color)
+                                    ? FacetSqliteCache.DefaultSwatchColor
+                                    : color.Trim(),
+                                ItemOrder: _snapshot.Labels.Count
+                            )
                         )
-                    )
-                );
-                _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-                return _snapshot
-                    .Labels.First(l =>
-                        !l.IsDeleted && string.Equals(l.Name, trimmed, StringComparison.Ordinal)
-                    )
-                    .Id;
-            },
-            cancellationToken
-        );
+                    );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                    return _snapshot
+                        .Labels.First(l =>
+                            !l.IsDeleted && string.Equals(l.Name, trimmed, StringComparison.Ordinal)
+                        )
+                        .Id;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
+        return id;
     }
 
     /// <inheritdoc />
-    public Task<SavedViewDefinition> CreateSavedViewAsync(
+    public async Task<SavedViewDefinition> CreateSavedViewAsync(
         string name,
         string symbol,
         string tint,
@@ -932,42 +1344,47 @@ public sealed partial class FacetSyncStore
         if (trimmed.Length == 0)
             throw new FacetValidationException("Enter a saved-view name.");
 
-        return RunSerializedAsync(
-            async () =>
-            {
-                string tempId = NewTempId("flt");
-                string serializedQuery = FormatQueryAsDsl(query);
-                SavedViewPreferences prefs = new(
-                    Sort: query.Sort,
-                    Descending: query.Descending,
-                    Group: query.Group,
-                    Symbol: string.IsNullOrWhiteSpace(symbol) ? "Filter" : symbol.Trim()
-                );
-                QueuedCommand command = new(
-                    NewUuid(),
-                    tempId,
-                    new SyncCommand.FilterAdd(
-                        new FilterAddArgs(
-                            Name: trimmed,
-                            Query: serializedQuery,
-                            Color: tint,
-                            ItemOrder: _snapshot.Filters.Count(f => !f.IsDeleted),
-                            IsFavorite: favorite
+        SavedViewDefinition created = await RunLocalAsync(
+                () =>
+                {
+                    string tempId = NewTempId("flt");
+                    string serializedQuery = FormatQueryAsDsl(query);
+                    SavedViewPreferences prefs = new(
+                        Sort: query.Sort,
+                        Descending: query.Descending,
+                        Group: query.Group,
+                        Symbol: string.IsNullOrWhiteSpace(symbol) ? "Filter" : symbol.Trim()
+                    );
+                    QueuedCommand command = new(
+                        NewUuid(),
+                        tempId,
+                        new SyncCommand.FilterAdd(
+                            new FilterAddArgs(
+                                Name: trimmed,
+                                Query: serializedQuery,
+                                Color: string.IsNullOrWhiteSpace(tint)
+                                    ? FacetSqliteCache.DefaultSwatchColor
+                                    : tint.Trim(),
+                                ItemOrder: _snapshot.Filters.Count(f => !f.IsDeleted),
+                                IsFavorite: favorite
+                            )
                         )
-                    )
-                );
-                _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                _snapshot = _cache.SetSavedViewPreferences(tempId, prefs);
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-                return State.SavedViews.FirstOrDefault(v => v.Id == tempId)
-                    ?? State.SavedViews.Last(v => v.Name == trimmed);
-            },
-            cancellationToken
-        );
+                    );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    _snapshot = _cache.SetSavedViewPreferences(tempId, prefs);
+                    CompleteLocalMutationUnlocked();
+                    return State.SavedViews.FirstOrDefault(v => v.Id == tempId)
+                        ?? State.SavedViews.Last(v => v.Name == trimmed);
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
+        return created;
     }
 
     /// <inheritdoc />
-    public Task UpdateSavedViewAsync(
+    public async Task UpdateSavedViewAsync(
         SavedViewDefinition view,
         CancellationToken cancellationToken = default
     )
@@ -975,244 +1392,280 @@ public sealed partial class FacetSyncStore
         ArgumentNullException.ThrowIfNull(view);
         if (string.IsNullOrWhiteSpace(view.Name))
             throw new FacetValidationException("Enter a saved-view name.");
-        return RunSerializedAsync(
-            async () =>
-            {
-                _ = RequireFilter(view.Id);
-                bool hasSort = TryParseSortDocument(
-                    view.SortJson,
-                    out SavedViewSortDocument? sortDoc
-                );
-                bool isLegacy = TryParseLegacyFilterQuery(
-                    view.FilterJson,
-                    out SavedFilterPayload? legacy
-                );
-                TaskSortChoice sort = hasSort
-                    ? sortDoc!.Sort
-                    : (isLegacy ? legacy!.Query.Sort : TaskSortChoice.AsSynchronized);
-                bool descending = hasSort
-                    ? sortDoc!.Descending
-                    : (isLegacy && legacy!.Query.Descending);
-                string normalizedSymbol = string.IsNullOrWhiteSpace(view.Symbol)
-                    ? "Filter"
-                    : view.Symbol.Trim();
-                SavedViewPreferences prefs = new(sort, descending, view.Group, normalizedSymbol);
-                string queryPayload = isLegacy
-                    ? SerializeSavedFilterPayload(
-                        legacy!.Query with
-                        {
-                            Sort = sort,
-                            Descending = descending,
-                            Group = view.Group,
-                        },
-                        normalizedSymbol,
-                        view.Tint
-                    )
-                    : view.FilterJson;
-                QueuedCommand command = new(
-                    NewUuid(),
-                    null,
-                    new SyncCommand.FilterUpdate(
-                        new FilterUpdateArgs(
-                            Id: view.Id,
-                            Name: view.Name.Trim(),
-                            Query: queryPayload,
-                            Color: view.Tint,
-                            ItemOrder: view.Order,
-                            IsFavorite: view.IsFavorite
+        await RunLocalAsync(
+                () =>
+                {
+                    Filter existing = RequireFilter(view.Id);
+                    bool hasSort = TryParseSortDocument(
+                        view.SortJson,
+                        out SavedViewSortDocument? sortDoc
+                    );
+                    bool isLegacy = TryParseLegacyFilterQuery(
+                        view.FilterJson,
+                        out SavedFilterPayload? legacy
+                    );
+                    TaskSortChoice sort = hasSort
+                        ? sortDoc!.Sort
+                        : (isLegacy ? legacy!.Query.Sort : TaskSortChoice.AsSynchronized);
+                    bool descending = hasSort
+                        ? sortDoc!.Descending
+                        : (isLegacy && legacy!.Query.Descending);
+                    string normalizedSymbol = string.IsNullOrWhiteSpace(view.Symbol)
+                        ? "Filter"
+                        : view.Symbol.Trim();
+                    SavedViewPreferences prefs = new(
+                        sort,
+                        descending,
+                        view.Group,
+                        normalizedSymbol
+                    );
+                    string queryPayload = isLegacy
+                        ? SerializeSavedFilterPayload(
+                            legacy!.Query with
+                            {
+                                Sort = sort,
+                                Descending = descending,
+                                Group = view.Group,
+                            },
+                            normalizedSymbol,
+                            view.Tint
                         )
-                    )
-                );
-                _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                _snapshot = _cache.SetSavedViewPreferences(view.Id, prefs);
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+                        : view.FilterJson;
+                    QueuedCommand command = new(
+                        NewUuid(),
+                        null,
+                        new SyncCommand.FilterUpdate(
+                            new FilterUpdateArgs(
+                                Id: existing.Id,
+                                Name: view.Name.Trim(),
+                                Query: queryPayload,
+                                Color: view.Tint,
+                                ItemOrder: view.Order,
+                                IsFavorite: view.IsFavorite
+                            )
+                        )
+                    );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    _snapshot = _cache.SetSavedViewPreferences(existing.Id, prefs);
+                    CompleteLocalMutationUnlocked();
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
     }
 
     /// <inheritdoc />
-    public Task<SavedViewDefinition> DuplicateSavedViewAsync(
+    public async Task<SavedViewDefinition> DuplicateSavedViewAsync(
         string viewId,
         CancellationToken cancellationToken = default
-    ) =>
-        RunSerializedAsync(
-            async () =>
-            {
-                Filter source = RequireFilter(viewId);
-                _ = _snapshot.SavedViewPreferences.TryGetValue(
-                    viewId,
-                    out SavedViewPreferences? sourcePrefs
-                );
-                string copyName = $"{source.Name} copy";
-                string tempId = NewTempId("flt");
-                QueuedCommand command = new(
-                    NewUuid(),
-                    tempId,
-                    new SyncCommand.FilterAdd(
-                        new FilterAddArgs(
-                            Name: copyName,
-                            Query: source.Query,
-                            Color: source.Color,
-                            ItemOrder: _snapshot.Filters.Count(f => !f.IsDeleted),
-                            IsFavorite: source.IsFavorite
+    )
+    {
+        SavedViewDefinition copy = await RunLocalAsync(
+                () =>
+                {
+                    Filter source = RequireFilter(viewId);
+                    _ = _snapshot.SavedViewPreferences.TryGetValue(
+                        source.Id,
+                        out SavedViewPreferences? sourcePrefs
+                    );
+                    string copyName = $"{source.Name} copy";
+                    string tempId = NewTempId("flt");
+                    QueuedCommand command = new(
+                        NewUuid(),
+                        tempId,
+                        new SyncCommand.FilterAdd(
+                            new FilterAddArgs(
+                                Name: copyName,
+                                Query: source.Query,
+                                Color: source.Color,
+                                ItemOrder: _snapshot.Filters.Count(f => !f.IsDeleted),
+                                IsFavorite: source.IsFavorite
+                            )
                         )
-                    )
-                );
-                _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                if (sourcePrefs is not null)
-                    _snapshot = _cache.SetSavedViewPreferences(tempId, sourcePrefs);
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-                return State.SavedViews.FirstOrDefault(v => v.Id == tempId)
-                    ?? State.SavedViews.Last(v => v.Name == copyName);
-            },
-            cancellationToken
-        );
+                    );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    if (sourcePrefs is not null)
+                        _snapshot = _cache.SetSavedViewPreferences(tempId, sourcePrefs);
+                    CompleteLocalMutationUnlocked();
+                    return State.SavedViews.FirstOrDefault(v => v.Id == tempId)
+                        ?? State.SavedViews.Last(v => v.Name == copyName);
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
+        return copy;
+    }
 
     /// <inheritdoc />
-    public Task DeleteSavedViewAsync(
+    public async Task DeleteSavedViewAsync(
         string viewId,
         CancellationToken cancellationToken = default
-    ) =>
-        RunSerializedAsync(
-            async () =>
-            {
-                _ = RequireFilter(viewId);
-                QueuedCommand command = new(
-                    NewUuid(),
-                    null,
-                    new SyncCommand.FilterDelete(new FilterDeleteArgs(viewId))
-                );
-                _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+    )
+    {
+        await RunLocalAsync(
+                () =>
+                {
+                    Filter existing = RequireFilter(viewId);
+                    QueuedCommand command = new(
+                        NewUuid(),
+                        null,
+                        new SyncCommand.FilterDelete(new FilterDeleteArgs(existing.Id))
+                    );
+                    _snapshot = _cache.EnqueueAndApply([command], _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
+    }
 
     /// <inheritdoc />
-    public Task MoveSavedViewAsync(
+    public async Task MoveSavedViewAsync(
         string viewId,
         int index,
         CancellationToken cancellationToken = default
-    ) =>
-        RunSerializedAsync(
-            async () =>
-            {
-                List<Filter> ordered = _snapshot
-                    .Filters.Where(f => !f.IsDeleted)
-                    .OrderBy(f => f.ItemOrder)
-                    .ToList();
-                int currentIdx = ordered.FindIndex(f => f.Id == viewId);
-                if (currentIdx < 0)
-                    throw new ArgumentException("Unknown saved view.", nameof(viewId));
-
-                Filter moving = ordered[currentIdx];
-                ordered.RemoveAt(currentIdx);
-                int clamped = Math.Clamp(index, 0, ordered.Count);
-                ordered.Insert(clamped, moving);
-
-                List<QueuedCommand> commands = [];
-                for (int i = 0; i < ordered.Count; i++)
+    )
+    {
+        bool mutated = await RunLocalAsync(
+                () =>
                 {
-                    if ((int)ordered[i].ItemOrder != i)
+                    string resolvedId = ResolveIdUnlocked(viewId);
+                    List<Filter> ordered = _snapshot
+                        .Filters.Where(f => !f.IsDeleted)
+                        .OrderBy(f => f.ItemOrder)
+                        .ToList();
+                    int currentIdx = ordered.FindIndex(f => f.Id == resolvedId);
+                    if (currentIdx < 0)
+                        throw new ArgumentException("Unknown saved view.", nameof(viewId));
+
+                    Filter moving = ordered[currentIdx];
+                    ordered.RemoveAt(currentIdx);
+                    int clamped = Math.Clamp(index, 0, ordered.Count);
+                    ordered.Insert(clamped, moving);
+
+                    List<QueuedCommand> commands = [];
+                    for (int i = 0; i < ordered.Count; i++)
                     {
+                        if ((int)ordered[i].ItemOrder != i)
+                        {
+                            commands.Add(
+                                new QueuedCommand(
+                                    NewUuid(),
+                                    null,
+                                    new SyncCommand.FilterUpdate(
+                                        new FilterUpdateArgs(Id: ordered[i].Id, ItemOrder: i)
+                                    )
+                                )
+                            );
+                        }
+                    }
+                    if (commands.Count == 0)
+                        return false;
+                    _snapshot = _cache.EnqueueAndApply(commands, _time.GetUtcNow());
+                    CompleteLocalMutationUnlocked();
+                    return true;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (mutated)
+            SignalMutationSync();
+    }
+
+    /// <inheritdoc />
+    public async Task RestoreDefaultSavedViewsAsync(CancellationToken cancellationToken = default)
+    {
+        bool mutated = await RunLocalAsync(
+                () =>
+                {
+                    (string Name, string Tint, string Query)[] defaults =
+                    [
+                        ("Priority 1", "blue", "p1"),
+                        ("No Due Date", FacetSqliteCache.DefaultSwatchColor, "no date"),
+                    ];
+
+                    List<QueuedCommand> commands = [];
+                    int nextOrder = _snapshot.Filters.Count(f => !f.IsDeleted);
+                    foreach (var item in defaults)
+                    {
+                        if (
+                            _snapshot.Filters.Any(f =>
+                                !f.IsDeleted
+                                && string.Equals(
+                                    f.Name,
+                                    item.Name,
+                                    StringComparison.OrdinalIgnoreCase
+                                )
+                            )
+                        )
+                        {
+                            continue;
+                        }
                         commands.Add(
                             new QueuedCommand(
                                 NewUuid(),
-                                null,
-                                new SyncCommand.FilterUpdate(
-                                    new FilterUpdateArgs(Id: ordered[i].Id, ItemOrder: i)
+                                NewTempId("flt"),
+                                new SyncCommand.FilterAdd(
+                                    new FilterAddArgs(
+                                        Name: item.Name,
+                                        Query: item.Query,
+                                        Color: item.Tint,
+                                        ItemOrder: nextOrder++,
+                                        IsFavorite: true
+                                    )
                                 )
                             )
                         );
                     }
-                }
-                if (commands.Count > 0)
-                {
+
+                    if (commands.Count == 0)
+                        return false;
                     _snapshot = _cache.EnqueueAndApply(commands, _time.GetUtcNow());
-                    await SyncAfterLocalMutationUnlockedAsync(cancellationToken)
-                        .ConfigureAwait(false);
-                }
-            },
-            cancellationToken
-        );
+                    CompleteLocalMutationUnlocked();
+                    return true;
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (mutated)
+            SignalMutationSync();
+    }
 
     /// <inheritdoc />
-    public Task RestoreDefaultSavedViewsAsync(CancellationToken cancellationToken = default) =>
-        RunSerializedAsync(
-            async () =>
-            {
-                (string Name, string Tint, string Query)[] defaults =
-                [
-                    ("Priority 1", "Accent", "p1"),
-                    ("No Due Date", "Neutral", "no date"),
-                ];
-
-                List<QueuedCommand> commands = [];
-                int nextOrder = _snapshot.Filters.Count(f => !f.IsDeleted);
-                foreach (var item in defaults)
-                {
-                    if (
-                        _snapshot.Filters.Any(f =>
-                            !f.IsDeleted
-                            && string.Equals(f.Name, item.Name, StringComparison.OrdinalIgnoreCase)
-                        )
-                    )
-                    {
-                        continue;
-                    }
-                    commands.Add(
-                        new QueuedCommand(
-                            NewUuid(),
-                            NewTempId("flt"),
-                            new SyncCommand.FilterAdd(
-                                new FilterAddArgs(
-                                    Name: item.Name,
-                                    Query: item.Query,
-                                    Color: item.Tint,
-                                    ItemOrder: nextOrder++,
-                                    IsFavorite: true
-                                )
-                            )
-                        )
-                    );
-                }
-
-                if (commands.Count > 0)
-                {
-                    _snapshot = _cache.EnqueueAndApply(commands, _time.GetUtcNow());
-                    await SyncAfterLocalMutationUnlockedAsync(cancellationToken)
-                        .ConfigureAwait(false);
-                }
-            },
-            cancellationToken
-        );
-
-    /// <inheritdoc />
-    public Task RetryParkedMutationAsync(
+    public async Task RetryParkedMutationAsync(
         string mutationId,
         CancellationToken cancellationToken = default
-    ) =>
-        RunSerializedAsync(
-            async () =>
-            {
-                _snapshot = _cache.RetryParkedMutation(mutationId, NewUuid(), _time.GetUtcNow());
-                await SyncAfterLocalMutationUnlockedAsync(cancellationToken).ConfigureAwait(false);
-            },
-            cancellationToken
-        );
+    )
+    {
+        await RunLocalAsync(
+                () =>
+                {
+                    _snapshot = _cache.RetryParkedMutation(
+                        mutationId,
+                        NewUuid(),
+                        _time.GetUtcNow()
+                    );
+                    CompleteLocalMutationUnlocked();
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        SignalMutationSync();
+    }
 
     /// <inheritdoc />
     public Task DiscardParkedMutationAsync(
         string mutationId,
         CancellationToken cancellationToken = default
     ) =>
-        RunSerializedAsync(
+        RunLocalAsync(
             () =>
             {
                 _snapshot = _cache.DiscardParkedMutation(mutationId);
                 PublishSnapshot(_syncState, _userFacingError);
-                return Task.CompletedTask;
             },
             cancellationToken
         );
@@ -1290,6 +1743,219 @@ public sealed partial class FacetSyncStore
         return taskUuid;
     }
 
+    private (
+        string? DueDatePatch,
+        string? DueDatetimePatch,
+        string? DueTimezonePatch,
+        string? DueStringPatch
+    ) ComputeDuePatches(TaskEditInput input, ProtocolTask existing)
+    {
+        bool explicitDueDatetime = input.DueDatetime is not null;
+        bool explicitDueTimezone = input.DueTimezone is not null;
+        bool explicitDueString = input.DueString is not null;
+
+        string? desiredDue = NullIfBlank(input.Due) ?? NullIfBlank(input.Scheduled);
+        string? currentDue = CivilDay.EffectiveCivilDay(existing, _time.LocalTimeZone);
+
+        string? dueDatePatch = null;
+        string? dueDatetimePatch = null;
+        string? dueTimezonePatch = null;
+        string? dueStringPatch = null;
+
+        bool clearingSchedule =
+            desiredDue is null
+            && !explicitDueDatetime
+            && (
+                currentDue is not null
+                || existing.DueDate is not null
+                || existing.DueDatetime is not null
+                || existing.DueTimezone is not null
+                || existing.DueString is not null
+            );
+
+        if (clearingSchedule)
+        {
+            dueDatePatch =
+                existing.DueDate is not null || currentDue is not null ? string.Empty : null;
+            dueDatetimePatch = existing.DueDatetime is not null ? string.Empty : null;
+            dueTimezonePatch = existing.DueTimezone is not null ? string.Empty : null;
+            dueStringPatch = existing.DueString is not null ? string.Empty : null;
+        }
+        else if (
+            desiredDue is not null
+            && !string.Equals(desiredDue, currentDue, StringComparison.Ordinal)
+        )
+        {
+            dueDatePatch = desiredDue;
+            if (explicitDueDatetime)
+            {
+                string? desiredDt = NullIfBlank(input.DueDatetime);
+                dueDatetimePatch = desiredDt
+                    ?? (existing.DueDatetime is not null ? string.Empty : null);
+                if (desiredDt is null && !explicitDueTimezone && existing.DueTimezone is not null)
+                {
+                    dueTimezonePatch = string.Empty;
+                }
+            }
+            else if (existing.DueDatetime is not null)
+            {
+                dueDatetimePatch = RebaseDueDatetime(
+                    existing.DueDatetime,
+                    existing.DueTimezone,
+                    desiredDue
+                );
+            }
+        }
+        else if (explicitDueDatetime)
+        {
+            string? desiredDt = NullIfBlank(input.DueDatetime);
+            if (!string.Equals(desiredDt, existing.DueDatetime, StringComparison.Ordinal))
+            {
+                dueDatetimePatch = desiredDt ?? string.Empty;
+                if (desiredDt is null)
+                {
+                    if (!explicitDueTimezone && existing.DueTimezone is not null)
+                        dueTimezonePatch = string.Empty;
+                    if (existing.DueDate is null && currentDue is not null)
+                        dueDatePatch = currentDue;
+                }
+            }
+        }
+
+        if (explicitDueTimezone)
+        {
+            string? desiredTz = NullIfBlank(input.DueTimezone);
+            if (!string.Equals(desiredTz, existing.DueTimezone, StringComparison.Ordinal))
+                dueTimezonePatch = desiredTz ?? string.Empty;
+        }
+
+        if (explicitDueString)
+        {
+            string? desiredStr = NullIfBlank(input.DueString);
+            if (!string.Equals(desiredStr, existing.DueString, StringComparison.Ordinal))
+                dueStringPatch = desiredStr ?? string.Empty;
+        }
+
+        return (dueDatePatch, dueDatetimePatch, dueTimezonePatch, dueStringPatch);
+    }
+
+    private string? RebaseDueDatetime(
+        string? existingDueDatetime,
+        string? existingDueTimezone,
+        string newCivilDate
+    )
+    {
+        if (
+            string.IsNullOrWhiteSpace(existingDueDatetime)
+            || !CivilDay.TryParse(newCivilDate, out DateOnly targetDate)
+            || !DateTimeOffset.TryParse(
+                existingDueDatetime,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out DateTimeOffset existingInstant
+            )
+        )
+        {
+            return null;
+        }
+
+        TimeZoneInfo zone = string.IsNullOrWhiteSpace(existingDueTimezone)
+            ? _time.LocalTimeZone
+            : CivilDay.ResolveTimeZone(existingDueTimezone);
+        DateTime localWall = CivilDay.ToLocalWallClock(existingInstant.UtcDateTime, zone);
+        DateTime rebasedWall = new(
+            targetDate.Year,
+            targetDate.Month,
+            targetDate.Day,
+            localWall.Hour,
+            localWall.Minute,
+            localWall.Second,
+            localWall.Millisecond,
+            DateTimeKind.Unspecified
+        );
+        return CivilDay.FormatUtcIso(CivilDay.ResolveWallClockToUtc(rebasedWall, zone));
+    }
+
+    private (List<ProtocolTask> Tasks, List<TaskMoveEntry> Entries) BuildTaskMoveBatchUnlocked(
+        IReadOnlyList<ProtocolTask> roots,
+        string destinationProjectId,
+        string? destinationSectionId,
+        string? destinationParentId,
+        double baseOrder,
+        bool overrideParent
+    )
+    {
+        List<ProtocolTask> allMoved = [];
+        List<TaskMoveEntry> entries = [];
+        HashSet<string> included = new(StringComparer.Ordinal);
+        double nextOrder = baseOrder;
+
+        foreach (ProtocolTask root in roots)
+        {
+            if (!included.Add(root.Id))
+                continue;
+            allMoved.Add(root);
+            entries.Add(
+                new TaskMoveEntry(
+                    Id: root.Id,
+                    ProjectId: destinationProjectId,
+                    SectionId: destinationSectionId,
+                    ParentId: overrideParent ? destinationParentId : root.ParentId,
+                    ChildOrder: nextOrder
+                )
+            );
+            nextOrder += 1;
+
+            Queue<string> frontier = new();
+            frontier.Enqueue(root.Id);
+            while (frontier.Count > 0)
+            {
+                string parentId = frontier.Dequeue();
+                foreach (
+                    ProtocolTask child in _snapshot.Tasks.Where(t =>
+                        !t.IsDeleted
+                        && string.Equals(t.ParentId, parentId, StringComparison.Ordinal)
+                    )
+                )
+                {
+                    if (!included.Add(child.Id))
+                        continue;
+                    allMoved.Add(child);
+                    entries.Add(
+                        new TaskMoveEntry(
+                            Id: child.Id,
+                            ProjectId: destinationProjectId,
+                            SectionId: destinationSectionId,
+                            ParentId: child.ParentId,
+                            ChildOrder: child.ChildOrder
+                        )
+                    );
+                    frontier.Enqueue(child.Id);
+                }
+            }
+        }
+
+        return (allMoved, entries);
+    }
+
+    private string? ResolveDestinationSectionUnlocked(
+        string destinationProjectId,
+        string? candidateSectionId
+    )
+    {
+        string? trimmed = NullIfBlank(candidateSectionId);
+        if (trimmed is null)
+            return null;
+        Section? section = _snapshot.Sections.FirstOrDefault(s =>
+            !s.IsDeleted && !s.IsArchived && s.Id == trimmed
+        );
+        return
+            section is not null
+            && string.Equals(section.ProjectId, destinationProjectId, StringComparison.Ordinal)
+            ? section.Id
+            : null;
+    }
+
     private string? ResolveProjectUpdate(
         TaskEditInput input,
         ProtocolTask existing,
@@ -1298,6 +1964,19 @@ public sealed partial class FacetSyncStore
     {
         if (input.Projects.Count == 0)
         {
+            if (
+                input.ChangedProperties is not null
+                && !input.ChangedProperties.ContainsKey("projects")
+            )
+            {
+                return null;
+            }
+            HashSet<string> inactiveProjects = FacetWorkspaceViews.InactiveProjectIds(
+                _snapshot.Projects
+            );
+            if (inactiveProjects.Contains(existing.ProjectId))
+                return null;
+
             string inboxId = _snapshot.Projects.FirstOrDefault(p => !p.IsDeleted && p.IsInbox)?.Id
                 ?? string.Empty;
             return inboxId.Length > 0 && inboxId != existing.ProjectId ? inboxId : null;
@@ -1350,7 +2029,7 @@ public sealed partial class FacetSyncStore
                 new SyncCommand.ProjectAdd(
                     new ProjectAddArgs(
                         Name: trimmed,
-                        Color: "#808080",
+                        Color: FacetSqliteCache.DefaultSwatchColor,
                         ChildOrder: _snapshot.Projects.Count
                     )
                 )
@@ -1383,7 +2062,7 @@ public sealed partial class FacetSyncStore
                 new SyncCommand.LabelAdd(
                     new LabelAddArgs(
                         Name: trimmed,
-                        Color: "#808080",
+                        Color: FacetSqliteCache.DefaultSwatchColor,
                         ItemOrder: _snapshot.Labels.Count
                     )
                 )
@@ -1392,41 +2071,124 @@ public sealed partial class FacetSyncStore
         return tempId;
     }
 
-    private void RecordUndoSnapshot(string receiptId, IReadOnlyList<ProtocolTask> originals)
+    private void RecordUndoSnapshot(
+        string receiptId,
+        IReadOnlyList<ProtocolTask> originals,
+        bool wasDeleted = false,
+        UndoBatchKind kind = UndoBatchKind.Mutation
+    )
     {
         UndoTaskState[] states = originals
-            .Select(t => new UndoTaskState(
-                t.Id,
-                t.Completed,
-                t.CompletedAt,
-                t.DueDate,
-                t.DueDatetime,
-                t.RecurrenceRule
-            ))
+            .Select(t => new UndoTaskState(t.Id, t, wasDeleted))
             .ToArray();
-        _undoStack.Add(new UndoBatchEntry(receiptId, states));
+        _undoStack.Add(new UndoBatchEntry(receiptId, states, kind));
         if (_undoStack.Count > 32)
             _undoStack.RemoveAt(0);
     }
 
     private void RemapUndoStack(IReadOnlyDictionary<string, string> mapping)
     {
+        string MapReq(string value) =>
+            mapping.TryGetValue(value, out string? mapped) ? mapped : value;
+        string? MapOpt(string? value) =>
+            value is not null && mapping.TryGetValue(value, out string? mapped) ? mapped : value;
+
         for (int i = 0; i < _undoStack.Count; i++)
         {
             UndoBatchEntry batch = _undoStack[i];
             UndoTaskState[] remapped = batch
                 .Tasks.Select(item =>
-                    mapping.TryGetValue(item.TaskId, out string? realId)
-                        ? item with
-                        {
-                            TaskId = realId,
-                        }
-                        : item
-                )
+                {
+                    string mappedId = MapReq(item.TaskId);
+                    ProtocolTask snap = item.Snapshot with
+                    {
+                        Id = MapReq(item.Snapshot.Id),
+                        ProjectId = MapReq(item.Snapshot.ProjectId),
+                        SectionId = MapOpt(item.Snapshot.SectionId),
+                        ParentId = MapOpt(item.Snapshot.ParentId),
+                        LabelIds = item.Snapshot.LabelIds.Select(MapReq).ToArray(),
+                    };
+                    return item with { TaskId = mappedId, Snapshot = snap };
+                })
                 .ToArray();
             _undoStack[i] = batch with { Tasks = remapped };
         }
     }
+
+    private TaskUpdateArgs? BuildUndoUpdateArgs(
+        ProtocolTask current,
+        ProtocolTask original,
+        bool placementHandledByMove
+    )
+    {
+        string? title = string.Equals(original.Title, current.Title, StringComparison.Ordinal)
+            ? null
+            : original.Title;
+        string? description = string.Equals(
+            original.Description,
+            current.Description,
+            StringComparison.Ordinal
+        )
+            ? null
+            : original.Description;
+        Priority? priority = original.Priority == current.Priority ? null : original.Priority;
+        double? childOrder =
+            !placementHandledByMove && Math.Abs(original.ChildOrder - current.ChildOrder) > 1e-9
+                ? original.ChildOrder
+                : null;
+        string? dueDate = DiffNullableField(original.DueDate, current.DueDate);
+        string? dueDatetime = DiffNullableField(original.DueDatetime, current.DueDatetime);
+        string? dueTimezone = DiffNullableField(original.DueTimezone, current.DueTimezone);
+        string? dueString = DiffNullableField(original.DueString, current.DueString);
+        string? recurrenceRule = DiffNullableField(original.RecurrenceRule, current.RecurrenceRule);
+        string? deadline = DiffNullableField(original.Deadline, current.Deadline);
+        RecurrenceBasis? recurrenceBasis =
+            original.RecurrenceBasis != current.RecurrenceBasis ? original.RecurrenceBasis : null;
+        string[] origLabels = original.LabelIds.Select(ResolveIdUnlocked).ToArray();
+        IReadOnlyList<string>? labelIds = origLabels.SequenceEqual(
+            current.LabelIds,
+            StringComparer.Ordinal
+        )
+            ? null
+            : origLabels;
+
+        if (
+            title is null
+            && description is null
+            && priority is null
+            && childOrder is null
+            && dueDate is null
+            && dueDatetime is null
+            && dueTimezone is null
+            && dueString is null
+            && recurrenceRule is null
+            && deadline is null
+            && recurrenceBasis is null
+            && labelIds is null
+        )
+        {
+            return null;
+        }
+
+        return new TaskUpdateArgs(
+            Id: current.Id,
+            Title: title,
+            Description: description,
+            Priority: priority,
+            ChildOrder: childOrder,
+            DueDate: dueDate,
+            DueDatetime: dueDatetime,
+            DueTimezone: dueTimezone,
+            DueString: dueString,
+            RecurrenceRule: recurrenceRule,
+            LabelIds: labelIds,
+            Deadline: deadline,
+            RecurrenceBasis: recurrenceBasis
+        );
+    }
+
+    private static string? DiffNullableField(string? target, string? current) =>
+        string.Equals(target, current, StringComparison.Ordinal) ? null : (target ?? string.Empty);
 
     private void EmitFeedback(
         string mutationId,
@@ -1451,13 +2213,44 @@ public sealed partial class FacetSyncStore
         );
     }
 
-    private ProtocolTask RequireProtocolTask(string taskId) =>
-        _snapshot.Tasks.FirstOrDefault(t => !t.IsDeleted && t.Id == taskId)
-        ?? throw new FacetValidationException($"Task '{taskId}' no longer exists.");
+    private string ResolveIdUnlocked(string id) =>
+        FacetSqliteCache.ResolveEntityId(id, _snapshot.TempIdMapping);
 
-    private Filter RequireFilter(string viewId) =>
-        _snapshot.Filters.FirstOrDefault(f => !f.IsDeleted && f.Id == viewId)
-        ?? throw new FacetValidationException($"Saved view '{viewId}' no longer exists.");
+    private string? ResolveOptionalInputIdUnlocked(string? value)
+    {
+        if (value is null)
+            return null;
+        if (value.Length == 0)
+            return string.Empty;
+        return ResolveIdUnlocked(value.Trim());
+    }
+
+    private List<ProtocolTask> ResolveDistinctTasksUnlocked(IReadOnlyList<string> taskIds)
+    {
+        List<ProtocolTask> resolved = [];
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        foreach (string rawId in taskIds)
+        {
+            ProtocolTask task = RequireProtocolTask(rawId);
+            if (seen.Add(task.Id))
+                resolved.Add(task);
+        }
+        return resolved;
+    }
+
+    private ProtocolTask RequireProtocolTask(string taskId)
+    {
+        string resolvedId = ResolveIdUnlocked(taskId);
+        return _snapshot.Tasks.FirstOrDefault(t => !t.IsDeleted && t.Id == resolvedId)
+            ?? throw new FacetValidationException($"Task '{taskId}' no longer exists.");
+    }
+
+    private Filter RequireFilter(string viewId)
+    {
+        string resolvedId = ResolveIdUnlocked(viewId);
+        return _snapshot.Filters.FirstOrDefault(f => !f.IsDeleted && f.Id == resolvedId)
+            ?? throw new FacetValidationException($"Saved view '{viewId}' no longer exists.");
+    }
 
     private static SavedViewDefinition MapSavedView(
         Filter filter,
@@ -1485,7 +2278,7 @@ public sealed partial class FacetSyncStore
             Name = filter.Name,
             Symbol = symbol,
             Tint = string.IsNullOrWhiteSpace(filter.Color)
-                ? (isLegacy ? legacy!.Tint : "Accent")
+                ? (isLegacy ? legacy!.Tint : FacetSqliteCache.DefaultSwatchColor)
                 : filter.Color,
             IsFavorite = filter.IsFavorite,
             Order = (int)filter.ItemOrder >= 0 ? (int)filter.ItemOrder : fallbackOrder,
@@ -1626,7 +2419,7 @@ public sealed partial class FacetSyncStore
             new SavedFilterPayload(
                 query,
                 string.IsNullOrWhiteSpace(symbol) ? "Filter" : symbol,
-                string.IsNullOrWhiteSpace(tint) ? "Accent" : tint
+                string.IsNullOrWhiteSpace(tint) ? FacetSqliteCache.DefaultSwatchColor : tint
             )
         );
 

@@ -46,9 +46,11 @@ public enum FacetIntentError: Error, LocalizedError, Sendable, Equatable {
 /// Durable file-backed queue for App Intents quick-capture actions.
 public struct FacetIntentQueue: Sendable {
     private let capturesDirectory: URL
+    private let quarantineDirectory: URL
 
     public init(directory: URL) throws {
         capturesDirectory = directory.appendingPathComponent("captures", isDirectory: true)
+        quarantineDirectory = directory.appendingPathComponent("quarantine", isDirectory: true)
         try FileManager.default.createDirectory(
             at: capturesDirectory,
             withIntermediateDirectories: true
@@ -79,6 +81,8 @@ public struct FacetIntentQueue: Sendable {
         return capture
     }
 
+    /// Reads valid pending captures and quarantines any corrupt capture file so one poison
+    /// payload never blocks subsequent valid captures.
     public func pending(limit: Int = 128) throws -> [FacetIntentCapture] {
         guard (1...128).contains(limit) else { throw FacetIntentError.invalidCaptureRecord }
         let entries = try FileManager.default.contentsOfDirectory(
@@ -92,12 +96,19 @@ public struct FacetIntentQueue: Sendable {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
 
         var results: [FacetIntentCapture] = []
+        let decoder = JSONDecoder()
         for fileURL in jsonFiles.prefix(limit) {
-            let bytes = try Data(contentsOf: fileURL)
-            guard bytes.count <= 65_536 else { throw FacetIntentError.invalidCaptureRecord }
-            let decoded = try JSONDecoder().decode(FacetIntentCapture.self, from: bytes)
-            try validate(decoded)
-            results.append(decoded)
+            do {
+                let bytes = try Data(contentsOf: fileURL)
+                guard bytes.count <= 65_536 else {
+                    throw FacetIntentError.invalidCaptureRecord
+                }
+                let decoded = try decoder.decode(FacetIntentCapture.self, from: bytes)
+                try validate(decoded)
+                results.append(decoded)
+            } catch {
+                quarantineCorruptFile(fileURL)
+            }
         }
         return results.sorted {
             if $0.at != $1.at { return $0.at < $1.at }
@@ -105,11 +116,46 @@ public struct FacetIntentQueue: Sendable {
         }
     }
 
+    public func quarantinedFiles() throws -> [URL] {
+        guard FileManager.default.fileExists(atPath: quarantineDirectory.path) else {
+            return []
+        }
+        return try FileManager.default.contentsOfDirectory(
+            at: quarantineDirectory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        )
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
     public func acknowledge(id: String) throws {
         guard UUID(uuidString: id) != nil else { throw FacetIntentError.invalidCaptureRecord }
         let fileURL = capturesDirectory.appendingPathComponent("\(id.lowercased()).json")
         if FileManager.default.fileExists(atPath: fileURL.path) {
             try FileManager.default.removeItem(at: fileURL)
+        }
+    }
+
+    private func quarantineCorruptFile(_ fileURL: URL) {
+        let fileManager = FileManager.default
+        do {
+            try fileManager.createDirectory(
+                at: quarantineDirectory,
+                withIntermediateDirectories: true
+            )
+            var destination = quarantineDirectory.appendingPathComponent(fileURL.lastPathComponent)
+            if fileManager.fileExists(atPath: destination.path) {
+                let unique =
+                    "\(UUID().uuidString.prefix(8).lowercased())-\(fileURL.lastPathComponent)"
+                destination = quarantineDirectory.appendingPathComponent(unique)
+            }
+            try fileManager.moveItem(at: fileURL, to: destination)
+        } catch {
+            do {
+                try fileManager.removeItem(at: fileURL)
+            } catch {
+                // Best-effort cleanup if filesystem is read-only.
+            }
         }
     }
 

@@ -43,10 +43,15 @@ public struct FacetRootView: View {
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: store.undoToastMessage)
         .task {
             await store.start()
+            if !store.isIsolatedLaunch {
+                store.setSceneActive(scenePhase == .active)
+            }
             await afterStart?()
         }
         .onChange(of: scenePhase) {
-            guard scenePhase == .active, !store.isIsolatedLaunch else { return }
+            guard !store.isIsolatedLaunch else { return }
+            store.setSceneActive(scenePhase == .active)
+            guard scenePhase == .active else { return }
             store.calendar = ViewerCalendar()
             if store.hasConfiguredToken {
                 _Concurrency.Task { await store.syncNow() }

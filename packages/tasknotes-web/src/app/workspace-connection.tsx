@@ -74,32 +74,45 @@ export function WorkspaceConnection(props: {
           <h3>Changes that need attention</h3>
           <ul className="sync-errors">
             {snapshot.rejected.map((entry) => (
-              <li key={entry.uuid}>
-                <p>{entry.error}</p>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    void reportAction(
-                      () => workspaceEngine.retryRejected(entry.uuid),
-                      setError,
-                    );
-                  }}
-                >
-                  Retry
-                </button>
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => {
-                    void reportAction(
-                      () => workspaceEngine.removeRejected(entry.uuid),
-                      setError,
-                    );
-                  }}
-                >
-                  Discard
-                </button>
+              <li key={entry.uuid} className="sync-error-item">
+                <div className="sync-error-meta">
+                  <p className="sync-error-title">
+                    <strong>{entry.actionLabel}</strong>
+                    {entry.targetTitle === undefined ? null : (
+                      <> · {entry.targetTitle}</>
+                    )}
+                  </p>
+                  <p className="alert">{entry.cleanError}</p>
+                  {entry.cascadeHint === undefined ? null : (
+                    <p className="hint">{entry.cascadeHint}</p>
+                  )}
+                </div>
+                <div className="sync-error-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      void reportAction(
+                        () => workspaceEngine.retryRejected(entry.uuid),
+                        setError,
+                      );
+                    }}
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => {
+                      void reportAction(
+                        () => workspaceEngine.removeRejected(entry.uuid),
+                        setError,
+                      );
+                    }}
+                  >
+                    Discard
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

@@ -41,7 +41,15 @@ public sealed record FacetCacheSnapshot(
     IReadOnlyList<QueuedCommand> Outbox,
     IReadOnlyList<ParkedCommandRecord> ParkedMutations,
     IReadOnlyDictionary<string, SavedViewPreferences> SavedViewPreferences
-);
+)
+{
+    /// <summary>Persisted temp-ID to server-ID remappings retained across restarts.</summary>
+    public IReadOnlyDictionary<string, string> TempIdMapping { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+}
+
+/// <summary>Result of reconciling a server <see cref="SyncResponse"/> against the local SQLite cache.</summary>
+public sealed record ApplySyncResponseOutcome(FacetCacheSnapshot Snapshot, int NewlyParkedCount);
 
 /// <summary>Mutable dictionary set of protocol entities used during transactional cache updates.</summary>
 public sealed class MutableEntitySet
@@ -69,6 +77,17 @@ public sealed class MutableEntitySet
 /// <summary>Transactional <c>Microsoft.Data.Sqlite</c> persistence for <c>/api/v1/sync</c> entities and outbox commands.</summary>
 public sealed class FacetSqliteCache : IDisposable
 {
+    /// <summary>Current SQLite <c>PRAGMA user_version</c> schema version.</summary>
+    public const int CurrentSchemaVersion = 2;
+
+    /// <summary>Maximum number of persisted <c>temp_id_mapping</c> rows retained in SQLite.</summary>
+    public const int MaxTempIdMappings = 2048;
+
+    /// <summary>Canonical default protocol swatch name for new Projects, Labels, and Filters.</summary>
+    public const string DefaultSwatchColor = "charcoal";
+
+    private const string DependentCommandErrorName = "DependentCommandParked";
+
     private const string SchemaSql = """
         CREATE TABLE IF NOT EXISTS tasks (
             id TEXT PRIMARY KEY NOT NULL,
@@ -102,7 +121,8 @@ public sealed class FacetSqliteCache : IDisposable
             seq INTEGER PRIMARY KEY AUTOINCREMENT,
             uuid TEXT NOT NULL UNIQUE,
             temp_id TEXT,
-            command_json TEXT NOT NULL
+            command_json TEXT NOT NULL,
+            queued_at TEXT
         );
         CREATE TABLE IF NOT EXISTS parked_mutations (
             id TEXT PRIMARY KEY NOT NULL,
@@ -111,6 +131,11 @@ public sealed class FacetSqliteCache : IDisposable
             status INTEGER,
             failed_at TEXT NOT NULL,
             command_json TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS temp_id_mapping (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            temp_id TEXT NOT NULL UNIQUE,
+            real_id TEXT NOT NULL
         );
         DROP TABLE IF EXISTS reminders;
         DELETE FROM outbox
@@ -124,6 +149,8 @@ public sealed class FacetSqliteCache : IDisposable
            OR command_json LIKE '%"type":"ReminderDelete"%'
            OR command_json LIKE '%"type":"reminder_%';
         """;
+
+    private sealed record OutboxEntry(QueuedCommand Command, DateTimeOffset QueuedAt);
 
     private readonly string _connectionString;
     private readonly SqliteConnection? _keepAlive;
@@ -179,7 +206,7 @@ public sealed class FacetSqliteCache : IDisposable
         return new FacetSqliteCache(connectionString, keepAlive);
     }
 
-    /// <summary>Reads the complete cached entity state, sync token, outbox, and parked mutations.</summary>
+    /// <summary>Reads the complete projected entity state (<c>base + outbox</c>), sync token, outbox, parked mutations, and temp-ID mappings.</summary>
     public FacetCacheSnapshot ReadSnapshot()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -202,26 +229,13 @@ public sealed class FacetSqliteCache : IDisposable
 
         using SqliteConnection connection = OpenConnection();
         using SqliteTransaction tx = connection.BeginTransaction();
-        using (SqliteCommand upsert = connection.CreateCommand())
-        {
-            upsert.Transaction = tx;
-            upsert.CommandText = """
-                INSERT INTO saved_view_preferences (id, json) VALUES ($id, $json)
-                ON CONFLICT(id) DO UPDATE SET json = excluded.json;
-                """;
-            upsert.Parameters.AddWithValue("$id", filterId);
-            upsert.Parameters.AddWithValue(
-                "$json",
-                JsonSerializer.Serialize(preferences, FacetProtocolJson.Options)
-            );
-            upsert.ExecuteNonQuery();
-        }
+        UpsertTableRow(connection, tx, "saved_view_preferences", filterId, preferences);
         FacetCacheSnapshot result = ReadSnapshotInternal(connection, tx);
         tx.Commit();
         return result;
     }
 
-    /// <summary>Atomically applies one or more optimistic commands to local entities and appends them to the outbox.</summary>
+    /// <summary>Atomically appends one or more optimistic commands to the outbox and returns the updated projection.</summary>
     public FacetCacheSnapshot EnqueueAndApply(
         IReadOnlyList<QueuedCommand> commands,
         DateTimeOffset now
@@ -232,20 +246,24 @@ public sealed class FacetSqliteCache : IDisposable
         using SqliteConnection connection = OpenConnection();
         using SqliteTransaction tx = connection.BeginTransaction();
 
-        MutableEntitySet entities = LoadMutableEntities(connection, tx);
         foreach (QueuedCommand command in commands)
-        {
-            ApplyCommandToEntities(entities, command, now);
-            InsertOutboxCommand(connection, tx, command);
-        }
-        ReplaceAllEntities(connection, tx, entities);
+            InsertOutboxCommand(connection, tx, command, now);
+
         FacetCacheSnapshot result = ReadSnapshotInternal(connection, tx);
         tx.Commit();
         return result;
     }
 
-    /// <summary>Atomically reconciles a <see cref="SyncResponse"/> against local entities, temp IDs, outbox, and parked errors.</summary>
+    /// <summary>Atomically reconciles a <see cref="SyncResponse"/> against authoritative base tables, temp IDs, outbox, and parked errors.</summary>
     public FacetCacheSnapshot ApplySyncResponse(
+        SyncResponse response,
+        IReadOnlySet<string> sentCommandUuids,
+        DateTimeOffset syncedAt,
+        string serverUrl
+    ) => ApplySyncResponseWithOutcome(response, sentCommandUuids, syncedAt, serverUrl).Snapshot;
+
+    /// <summary>Atomically reconciles a <see cref="SyncResponse"/> and reports how many commands were newly parked.</summary>
+    public ApplySyncResponseOutcome ApplySyncResponseWithOutcome(
         SyncResponse response,
         IReadOnlySet<string> sentCommandUuids,
         DateTimeOffset syncedAt,
@@ -259,14 +277,21 @@ public sealed class FacetSqliteCache : IDisposable
         using SqliteConnection connection = OpenConnection();
         using SqliteTransaction tx = connection.BeginTransaction();
 
-        MutableEntitySet entities = LoadMutableEntities(connection, tx);
-        List<QueuedCommand> outbox = ReadOutbox(connection, tx);
+        List<OutboxEntry> outbox = ReadOutboxEntries(connection, tx);
         List<ParkedCommandRecord> parked = ReadParked(connection, tx);
 
         if (response.TempIdMapping.Count > 0)
         {
-            RemapEntities(entities, response.TempIdMapping);
-            outbox = outbox.Select(cmd => RemapQueuedCommand(cmd, response.TempIdMapping)).ToList();
+            PersistTempIdMappings(connection, tx, response.TempIdMapping);
+            RemapSavedViewPreferences(connection, tx, response.TempIdMapping);
+            outbox = outbox
+                .Select(entry =>
+                    entry with
+                    {
+                        Command = RemapQueuedCommand(entry.Command, response.TempIdMapping),
+                    }
+                )
+                .ToList();
             parked = parked
                 .Select(item =>
                     item with
@@ -277,25 +302,50 @@ public sealed class FacetSqliteCache : IDisposable
                 .ToList();
         }
 
-        List<QueuedCommand> remainingOutbox = [];
-        foreach (QueuedCommand queued in outbox)
+        HashSet<string> rejectedTempIds = new(StringComparer.Ordinal);
+        List<OutboxEntry> remainingOutbox = [];
+        int newlyParkedCount = 0;
+
+        foreach (OutboxEntry entry in outbox)
         {
+            QueuedCommand queued = entry.Command;
+            if (
+                rejectedTempIds.Count > 0
+                && FindReferencedId(queued, rejectedTempIds) is string blockedTempId
+            )
+            {
+                if (queued.TempId is string dependentTempId)
+                    rejectedTempIds.Add(dependentTempId);
+
+                parked.RemoveAll(existing => existing.Id == queued.Uuid);
+                parked.Add(
+                    new ParkedCommandRecord(
+                        queued.Uuid,
+                        DependentCommandErrorName,
+                        $"Blocked because creating '{blockedTempId}' was rejected by the server.",
+                        null,
+                        syncedAt,
+                        queued
+                    )
+                );
+                newlyParkedCount++;
+                continue;
+            }
+
             if (
                 sentCommandUuids.Contains(queued.Uuid)
                 && response.SyncStatus.TryGetValue(queued.Uuid, out string? status)
             )
             {
                 if (string.Equals(status, "ok", StringComparison.OrdinalIgnoreCase))
-                {
                     continue;
-                }
 
                 if (
                     queued.TempId is string rejectedTempId
                     && !response.TempIdMapping.ContainsKey(rejectedTempId)
                 )
                 {
-                    RemoveTempEntity(entities, rejectedTempId);
+                    rejectedTempIds.Add(rejectedTempId);
                 }
 
                 string errorMessage = ExtractCommandError(status);
@@ -310,68 +360,106 @@ public sealed class FacetSqliteCache : IDisposable
                         queued
                     )
                 );
+                newlyParkedCount++;
                 continue;
             }
 
-            remainingOutbox.Add(queued);
+            remainingOutbox.Add(entry);
         }
 
         if (response.FullSync)
         {
-            entities.Tasks.Clear();
-            entities.Projects.Clear();
-            entities.Sections.Clear();
-            entities.Labels.Clear();
-            entities.Filters.Clear();
+            ReplaceTable(
+                connection,
+                tx,
+                "tasks",
+                ToLiveDictionary(response.Tasks, t => t.Id, t => t.IsDeleted)
+            );
+            ReplaceTable(
+                connection,
+                tx,
+                "projects",
+                ToLiveDictionary(response.Projects, p => p.Id, p => p.IsDeleted)
+            );
+            ReplaceTable(
+                connection,
+                tx,
+                "sections",
+                ToLiveDictionary(response.Sections, s => s.Id, s => s.IsDeleted)
+            );
+            ReplaceTable(
+                connection,
+                tx,
+                "labels",
+                ToLiveDictionary(response.Labels, l => l.Id, l => l.IsDeleted)
+            );
+            Dictionary<string, Filter> liveFilters = ToLiveDictionary(
+                response.Filters,
+                f => f.Id,
+                f => f.IsDeleted
+            );
+            ReplaceTable(connection, tx, "filters", liveFilters);
+            PruneSavedViewPreferences(connection, tx, liveFilters, remainingOutbox);
         }
-
-        MergeEntityList(entities.Tasks, response.Tasks, item => item.Id, item => item.IsDeleted);
-        MergeEntityList(
-            entities.Projects,
-            response.Projects,
-            item => item.Id,
-            item => item.IsDeleted
-        );
-        MergeEntityList(
-            entities.Sections,
-            response.Sections,
-            item => item.Id,
-            item => item.IsDeleted
-        );
-        MergeEntityList(entities.Labels, response.Labels, item => item.Id, item => item.IsDeleted);
-        MergeEntityList(
-            entities.Filters,
-            response.Filters,
-            item => item.Id,
-            item => item.IsDeleted
-        );
-        foreach (Filter filter in response.Filters)
+        else
         {
-            if (filter.IsDeleted)
-                entities.SavedViewPreferences.Remove(filter.Id);
-        }
-
-        if (response.FullSync && remainingOutbox.Count > 0)
-        {
-            foreach (QueuedCommand pending in remainingOutbox)
-                ApplyCommandToEntities(entities, pending, syncedAt);
-        }
-
-        if (response.FullSync)
-        {
-            foreach (
-                string staleId in entities
-                    .SavedViewPreferences.Keys.Where(id => !entities.Filters.ContainsKey(id))
-                    .ToArray()
-            )
+            ApplyIncrementalUpdates(
+                connection,
+                tx,
+                "tasks",
+                response.Tasks,
+                t => t.Id,
+                t => t.IsDeleted
+            );
+            ApplyIncrementalUpdates(
+                connection,
+                tx,
+                "projects",
+                response.Projects,
+                p => p.Id,
+                p => p.IsDeleted
+            );
+            ApplyIncrementalUpdates(
+                connection,
+                tx,
+                "sections",
+                response.Sections,
+                s => s.Id,
+                s => s.IsDeleted
+            );
+            ApplyIncrementalUpdates(
+                connection,
+                tx,
+                "labels",
+                response.Labels,
+                l => l.Id,
+                l => l.IsDeleted
+            );
+            ApplyIncrementalUpdates(
+                connection,
+                tx,
+                "filters",
+                response.Filters,
+                f => f.Id,
+                f => f.IsDeleted
+            );
+            foreach (Filter filter in response.Filters)
             {
-                entities.SavedViewPreferences.Remove(staleId);
+                if (filter.IsDeleted)
+                    DeleteTableRow(connection, tx, "saved_view_preferences", filter.Id);
             }
         }
 
-        ReplaceAllEntities(connection, tx, entities);
-        ReplaceOutbox(connection, tx, remainingOutbox);
-        ReplaceParked(connection, tx, parked);
+        foreach (string rejectedTempId in rejectedTempIds)
+            DeleteTableRow(connection, tx, "saved_view_preferences", rejectedTempId);
+
+        if (sentCommandUuids.Count > 0 || response.TempIdMapping.Count > 0 || newlyParkedCount > 0)
+        {
+            ReplaceOutbox(connection, tx, remainingOutbox);
+        }
+
+        if (newlyParkedCount > 0 || response.TempIdMapping.Count > 0)
+            ReplaceParked(connection, tx, parked);
         SetMeta(connection, tx, "sync_token", response.SyncToken);
         SetMeta(
             connection,
@@ -383,10 +471,10 @@ public sealed class FacetSqliteCache : IDisposable
 
         FacetCacheSnapshot result = ReadSnapshotInternal(connection, tx);
         tx.Commit();
-        return result;
+        return new ApplySyncResponseOutcome(result, newlyParkedCount);
     }
 
-    /// <summary>Moves a parked mutation back into the outbox with a fresh command UUID and applies it locally.</summary>
+    /// <summary>Moves a parked mutation (and any cascaded temp-ID dependents) back into the outbox with fresh command UUIDs.</summary>
     public FacetCacheSnapshot RetryParkedMutation(
         string parkedId,
         string newCommandUuid,
@@ -408,11 +496,41 @@ public sealed class FacetSqliteCache : IDisposable
 
         parked.RemoveAll(item => item.Id == parkedId);
         QueuedCommand reissued = target.Command with { Uuid = newCommandUuid };
+        InsertOutboxCommand(connection, tx, reissued, now);
 
-        MutableEntitySet entities = LoadMutableEntities(connection, tx);
-        ApplyCommandToEntities(entities, reissued, now);
-        InsertOutboxCommand(connection, tx, reissued);
-        ReplaceAllEntities(connection, tx, entities);
+        if (target.Command.TempId is string revivedTempId)
+        {
+            HashSet<string> revivedIds = new([revivedTempId], StringComparer.Ordinal);
+            bool foundMore;
+            do
+            {
+                foundMore = false;
+                for (int i = 0; i < parked.Count; i++)
+                {
+                    ParkedCommandRecord candidate = parked[i];
+                    if (
+                        string.Equals(
+                            candidate.ErrorName,
+                            DependentCommandErrorName,
+                            StringComparison.Ordinal
+                        ) && FindReferencedId(candidate.Command, revivedIds) is not null
+                    )
+                    {
+                        parked.RemoveAt(i);
+                        i--;
+                        if (candidate.Command.TempId is string childTempId)
+                            revivedIds.Add(childTempId);
+                        QueuedCommand childReissued = candidate.Command with
+                        {
+                            Uuid = Guid.NewGuid().ToString("D"),
+                        };
+                        InsertOutboxCommand(connection, tx, childReissued, now);
+                        foundMore = true;
+                    }
+                }
+            } while (foundMore);
+        }
+
         ReplaceParked(connection, tx, parked);
 
         FacetCacheSnapshot result = ReadSnapshotInternal(connection, tx);
@@ -420,7 +538,7 @@ public sealed class FacetSqliteCache : IDisposable
         return result;
     }
 
-    /// <summary>Removes a parked mutation without re-submitting it.</summary>
+    /// <summary>Removes a parked mutation and cascades removal to any dependent parked or queued commands referencing its temp ID.</summary>
     public FacetCacheSnapshot DiscardParkedMutation(string parkedId)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -429,31 +547,76 @@ public sealed class FacetSqliteCache : IDisposable
         using SqliteConnection connection = OpenConnection();
         using SqliteTransaction tx = connection.BeginTransaction();
 
-        using (SqliteCommand delete = connection.CreateCommand())
+        List<ParkedCommandRecord> parked = ReadParked(connection, tx);
+        ParkedCommandRecord target = parked.FirstOrDefault(item => item.Id == parkedId)
+            ?? throw new FacetValidationException(
+                $"Parked mutation '{parkedId}' no longer exists."
+            );
+
+        parked.RemoveAll(item => item.Id == parkedId);
+
+        if (target.Command.TempId is string discardedTempId)
         {
-            delete.Transaction = tx;
-            delete.CommandText = "DELETE FROM parked_mutations WHERE id = $id;";
-            delete.Parameters.AddWithValue("$id", parkedId);
-            int affected = delete.ExecuteNonQuery();
-            if (affected == 0)
+            HashSet<string> discardedIds = new([discardedTempId], StringComparer.Ordinal);
+            bool foundMore;
+            do
             {
-                throw new FacetValidationException(
-                    $"Parked mutation '{parkedId}' no longer exists."
-                );
+                foundMore = false;
+                for (int i = 0; i < parked.Count; i++)
+                {
+                    if (FindReferencedId(parked[i].Command, discardedIds) is not null)
+                    {
+                        if (parked[i].Command.TempId is string childTempId)
+                            discardedIds.Add(childTempId);
+                        parked.RemoveAt(i);
+                        i--;
+                        foundMore = true;
+                    }
+                }
+            } while (foundMore);
+
+            List<OutboxEntry> outbox = ReadOutboxEntries(connection, tx);
+            List<OutboxEntry> filteredOutbox = [];
+            bool outboxChanged = false;
+            foreach (OutboxEntry entry in outbox)
+            {
+                if (FindReferencedId(entry.Command, discardedIds) is not null)
+                {
+                    if (entry.Command.TempId is string childTempId)
+                        discardedIds.Add(childTempId);
+                    outboxChanged = true;
+                    continue;
+                }
+                filteredOutbox.Add(entry);
             }
+            if (outboxChanged)
+                ReplaceOutbox(connection, tx, filteredOutbox);
         }
+
+        ReplaceParked(connection, tx, parked);
 
         FacetCacheSnapshot result = ReadSnapshotInternal(connection, tx);
         tx.Commit();
         return result;
     }
 
-    /// <summary>Clears cached server state when switching to a different server origin.</summary>
-    public FacetCacheSnapshot ResetForServer(string? serverUrl)
+    /// <summary>Clears cached server state when switching to a different server origin, refusing to drop unsynced outbox items unless confirmed.</summary>
+    public FacetCacheSnapshot ResetForServer(
+        string? serverUrl,
+        bool allowDiscardPendingOutbox = false
+    )
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         using SqliteConnection connection = OpenConnection();
         using SqliteTransaction tx = connection.BeginTransaction();
+
+        long pendingCount = CountOutboxRows(connection, tx);
+        if (pendingCount > 0 && !allowDiscardPendingOutbox)
+        {
+            throw new FacetValidationException(
+                $"Cannot switch servers while {pendingCount} unsynced local {(pendingCount == 1 ? "change is" : "changes are")} pending. Sync first or confirm discarding pending changes."
+            );
+        }
 
         foreach (
             string table in new[]
@@ -466,6 +629,7 @@ public sealed class FacetSqliteCache : IDisposable
                 "saved_view_preferences",
                 "outbox",
                 "parked_mutations",
+                "temp_id_mapping",
                 "sync_meta",
             }
         )
@@ -482,6 +646,21 @@ public sealed class FacetSqliteCache : IDisposable
         FacetCacheSnapshot result = ReadSnapshotInternal(connection, tx);
         tx.Commit();
         return result;
+    }
+
+    /// <summary>Resolves an entity ID through a persisted <c>temp_id_mapping</c> dictionary.</summary>
+    public static string ResolveEntityId(string id, IReadOnlyDictionary<string, string> mapping)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(mapping);
+        string current = id;
+        for (int hop = 0; hop < 8 && mapping.TryGetValue(current, out string? mapped); hop++)
+        {
+            if (string.Equals(mapped, current, StringComparison.Ordinal))
+                break;
+            current = mapped;
+        }
+        return current;
     }
 
     /// <summary>Applies a single <see cref="QueuedCommand"/> optimistically to an in-memory entity set.</summary>
@@ -534,7 +713,37 @@ public sealed class FacetSqliteCache : IDisposable
             case SyncCommand.TaskUpdate { Args: var args }:
             {
                 if (!entities.Tasks.TryGetValue(args.Id, out ProtocolTask? current))
+                {
+                    if (args.RestoreDeleted != true)
+                        break;
+                    string? restoredRule = NullIfEmpty(args.RecurrenceRule);
+                    entities.Tasks[args.Id] = new ProtocolTask(
+                        Id: args.Id,
+                        UserId: "local",
+                        ProjectId: args.ProjectId ?? string.Empty,
+                        SectionId: NullIfEmpty(args.SectionId),
+                        ParentId: NullIfEmpty(args.ParentId),
+                        Title: args.Title ?? string.Empty,
+                        Description: args.Description ?? string.Empty,
+                        Priority: args.Priority ?? Priority.P4,
+                        ChildOrder: args.ChildOrder ?? NextTaskOrder(entities.Tasks.Values),
+                        DueDate: NullIfEmpty(args.DueDate),
+                        DueDatetime: NullIfEmpty(args.DueDatetime),
+                        DueTimezone: NullIfEmpty(args.DueTimezone),
+                        DueString: NullIfEmpty(args.DueString),
+                        IsRecurring: restoredRule is not null,
+                        RecurrenceRule: restoredRule,
+                        LabelIds: args.LabelIds?.ToArray() ?? [],
+                        Completed: false,
+                        CompletedAt: null,
+                        IsDeleted: false,
+                        CreatedAt: timestamp,
+                        UpdatedAt: timestamp,
+                        Deadline: NullIfEmpty(args.Deadline),
+                        RecurrenceBasis: args.RecurrenceBasis
+                    );
                     break;
+                }
                 string? nextRule = ResolveNullableUpdate(
                     args.RecurrenceRule,
                     current.RecurrenceRule
@@ -559,6 +768,7 @@ public sealed class FacetSqliteCache : IDisposable
                     LabelIds = args.LabelIds is null ? current.LabelIds : [.. args.LabelIds],
                     Deadline = ResolveNullableUpdate(args.Deadline, current.Deadline),
                     RecurrenceBasis = args.RecurrenceBasis ?? current.RecurrenceBasis,
+                    IsDeleted = args.RestoreDeleted == true ? false : current.IsDeleted,
                     UpdatedAt = timestamp,
                 };
                 break;
@@ -645,13 +855,49 @@ public sealed class FacetSqliteCache : IDisposable
                 break;
             }
 
+            case SyncCommand.TaskMove { Args: var args }:
+            {
+                foreach (TaskMoveEntry entry in args.Tasks)
+                {
+                    if (!entities.Tasks.TryGetValue(entry.Id, out ProtocolTask? current))
+                        continue;
+                    entities.Tasks[entry.Id] = current with
+                    {
+                        ProjectId = entry.ProjectId,
+                        SectionId = NullIfEmpty(entry.SectionId),
+                        ParentId = NullIfEmpty(entry.ParentId),
+                        ChildOrder = entry.ChildOrder,
+                        UpdatedAt = timestamp,
+                    };
+                }
+                break;
+            }
+
+            case SyncCommand.TaskReschedule { Args: var args }:
+            {
+                foreach (TaskScheduleEntry entry in args.Tasks)
+                {
+                    if (!entities.Tasks.TryGetValue(entry.Id, out ProtocolTask? current))
+                        continue;
+                    entities.Tasks[entry.Id] = current with
+                    {
+                        DueDate = ResolveNullableUpdate(entry.DueDate, current.DueDate),
+                        DueDatetime = ResolveNullableUpdate(entry.DueDatetime, current.DueDatetime),
+                        DueTimezone = ResolveNullableUpdate(entry.DueTimezone, current.DueTimezone),
+                        DueString = ResolveNullableUpdate(entry.DueString, current.DueString),
+                        UpdatedAt = timestamp,
+                    };
+                }
+                break;
+            }
+
             case SyncCommand.ProjectAdd { Args: var args }:
             {
                 entities.Projects[createdId] = new Project(
                     Id: createdId,
                     UserId: "local",
                     Name: args.Name,
-                    Color: args.Color ?? "#808080",
+                    Color: args.Color ?? DefaultSwatchColor,
                     ParentId: NullIfEmpty(args.ParentId),
                     ChildOrder: args.ChildOrder ?? entities.Projects.Count,
                     IsInbox: false,
@@ -735,7 +981,7 @@ public sealed class FacetSqliteCache : IDisposable
                     Id: createdId,
                     UserId: "local",
                     Name: args.Name,
-                    Color: args.Color ?? "#808080",
+                    Color: args.Color ?? DefaultSwatchColor,
                     ItemOrder: args.ItemOrder ?? entities.Labels.Count,
                     IsFavorite: args.IsFavorite ?? false,
                     IsDeleted: false
@@ -784,7 +1030,7 @@ public sealed class FacetSqliteCache : IDisposable
                     UserId: "local",
                     Name: args.Name,
                     Query: args.Query,
-                    Color: args.Color ?? "Accent",
+                    Color: args.Color ?? DefaultSwatchColor,
                     ItemOrder: args.ItemOrder ?? entities.Filters.Count,
                     IsFavorite: args.IsFavorite ?? false,
                     IsDeleted: false
@@ -877,6 +1123,25 @@ public sealed class FacetSqliteCache : IDisposable
                     Id = MapRequired(a.Id),
                 }
             ),
+            SyncCommand.TaskMove { Args: var a } => new SyncCommand.TaskMove(
+                new TaskMoveArgs(
+                    a.Tasks.Select(entry =>
+                            entry with
+                            {
+                                Id = MapRequired(entry.Id),
+                                ProjectId = MapRequired(entry.ProjectId),
+                                SectionId = MapNullable(entry.SectionId),
+                                ParentId = MapNullable(entry.ParentId),
+                            }
+                        )
+                        .ToArray()
+                )
+            ),
+            SyncCommand.TaskReschedule { Args: var a } => new SyncCommand.TaskReschedule(
+                new TaskRescheduleArgs(
+                    a.Tasks.Select(entry => entry with { Id = MapRequired(entry.Id) }).ToArray()
+                )
+            ),
             SyncCommand.ProjectAdd { Args: var a } => new SyncCommand.ProjectAdd(
                 a with
                 {
@@ -960,15 +1225,72 @@ public sealed class FacetSqliteCache : IDisposable
     private void InitializeSchema()
     {
         using SqliteConnection connection = OpenConnection();
-        using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = SchemaSql;
-        command.ExecuteNonQuery();
+        using (SqliteCommand wal = connection.CreateCommand())
+        {
+            wal.CommandText =
+                "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;";
+            wal.ExecuteNonQuery();
+        }
+
+        using SqliteTransaction tx = connection.BeginTransaction();
+        using (SqliteCommand command = connection.CreateCommand())
+        {
+            command.Transaction = tx;
+            command.CommandText = SchemaSql;
+            command.ExecuteNonQuery();
+        }
+        EnsureOutboxQueuedAtColumn(connection, tx);
+        using (SqliteCommand version = connection.CreateCommand())
+        {
+            version.Transaction = tx;
+            version.CommandText = $"PRAGMA user_version = {CurrentSchemaVersion};";
+            version.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    private static void EnsureOutboxQueuedAtColumn(
+        SqliteConnection connection,
+        SqliteTransaction tx
+    )
+    {
+        bool hasQueuedAt = false;
+        using (SqliteCommand info = connection.CreateCommand())
+        {
+            info.Transaction = tx;
+            info.CommandText = "PRAGMA table_info(outbox);";
+            using SqliteDataReader reader = info.ExecuteReader();
+            while (reader.Read())
+            {
+                if (
+                    string.Equals(
+                        reader.GetString(1),
+                        "queued_at",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    hasQueuedAt = true;
+                    break;
+                }
+            }
+        }
+        if (!hasQueuedAt)
+        {
+            using SqliteCommand alter = connection.CreateCommand();
+            alter.Transaction = tx;
+            alter.CommandText = "ALTER TABLE outbox ADD COLUMN queued_at TEXT;";
+            alter.ExecuteNonQuery();
+        }
     }
 
     private SqliteConnection OpenConnection()
     {
         SqliteConnection connection = new(_connectionString);
         connection.Open();
+        using SqliteCommand pragma = connection.CreateCommand();
+        pragma.CommandText = "PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;";
+        pragma.ExecuteNonQuery();
         return connection;
     }
 
@@ -991,19 +1313,27 @@ public sealed class FacetSqliteCache : IDisposable
                 ? parsed
                 : null;
 
+        MutableEntitySet projected = LoadMutableEntities(connection, tx);
+        List<OutboxEntry> outboxEntries = ReadOutboxEntries(connection, tx);
+        foreach (OutboxEntry entry in outboxEntries)
+            ApplyCommandToEntities(projected, entry.Command, entry.QueuedAt);
+
         return new FacetCacheSnapshot(
             SyncToken: syncToken,
             ServerUrl: serverUrl,
             LastSyncTime: lastSync,
-            Tasks: ReadTable<ProtocolTask>(connection, tx, "tasks"),
-            Projects: ReadTable<Project>(connection, tx, "projects"),
-            Sections: ReadTable<Section>(connection, tx, "sections"),
-            Labels: ReadTable<Label>(connection, tx, "labels"),
-            Filters: ReadTable<Filter>(connection, tx, "filters"),
-            Outbox: ReadOutbox(connection, tx),
+            Tasks: projected.Tasks.Values.ToArray(),
+            Projects: projected.Projects.Values.ToArray(),
+            Sections: projected.Sections.Values.ToArray(),
+            Labels: projected.Labels.Values.ToArray(),
+            Filters: projected.Filters.Values.ToArray(),
+            Outbox: outboxEntries.Select(e => e.Command).ToArray(),
             ParkedMutations: ReadParked(connection, tx),
-            SavedViewPreferences: ReadSavedViewPreferences(connection, tx)
-        );
+            SavedViewPreferences: projected.SavedViewPreferences
+        )
+        {
+            TempIdMapping = ReadTempIdMappings(connection, tx),
+        };
     }
 
     private static MutableEntitySet LoadMutableEntities(
@@ -1055,6 +1385,56 @@ public sealed class FacetSqliteCache : IDisposable
         return prefs;
     }
 
+    private static void RemapSavedViewPreferences(
+        SqliteConnection connection,
+        SqliteTransaction tx,
+        IReadOnlyDictionary<string, string> mapping
+    )
+    {
+        Dictionary<string, SavedViewPreferences> prefs = ReadSavedViewPreferences(connection, tx);
+        if (prefs.Count == 0)
+            return;
+        bool changed = false;
+        Dictionary<string, SavedViewPreferences> remapped = new(StringComparer.Ordinal);
+        foreach ((string key, SavedViewPreferences value) in prefs)
+        {
+            if (mapping.TryGetValue(key, out string? mapped))
+            {
+                remapped[mapped] = value;
+                changed = true;
+            }
+            else
+            {
+                remapped[key] = value;
+            }
+        }
+        if (changed)
+            ReplaceTable(connection, tx, "saved_view_preferences", remapped);
+    }
+
+    private static void PruneSavedViewPreferences(
+        SqliteConnection connection,
+        SqliteTransaction tx,
+        Dictionary<string, Filter> liveFilters,
+        IReadOnlyList<OutboxEntry> remainingOutbox
+    )
+    {
+        Dictionary<string, SavedViewPreferences> prefs = ReadSavedViewPreferences(connection, tx);
+        if (prefs.Count == 0)
+            return;
+        HashSet<string> pendingFilterIds = new(StringComparer.Ordinal);
+        foreach (OutboxEntry entry in remainingOutbox)
+        {
+            if (entry.Command.Command is SyncCommand.FilterAdd)
+                pendingFilterIds.Add(entry.Command.TempId ?? entry.Command.Uuid);
+        }
+        foreach (string id in prefs.Keys)
+        {
+            if (!liveFilters.ContainsKey(id) && !pendingFilterIds.Contains(id))
+                DeleteTableRow(connection, tx, "saved_view_preferences", id);
+        }
+    }
+
     private static List<T> ReadTable<T>(
         SqliteConnection connection,
         SqliteTransaction tx,
@@ -1076,18 +1456,22 @@ public sealed class FacetSqliteCache : IDisposable
         return items;
     }
 
-    private static void ReplaceAllEntities(
-        SqliteConnection connection,
-        SqliteTransaction tx,
-        MutableEntitySet entities
+    private static Dictionary<string, T> ToLiveDictionary<T>(
+        IReadOnlyList<T> incoming,
+        Func<T, string> getId,
+        Func<T, bool> isDeleted
     )
     {
-        ReplaceTable(connection, tx, "tasks", entities.Tasks);
-        ReplaceTable(connection, tx, "projects", entities.Projects);
-        ReplaceTable(connection, tx, "sections", entities.Sections);
-        ReplaceTable(connection, tx, "labels", entities.Labels);
-        ReplaceTable(connection, tx, "filters", entities.Filters);
-        ReplaceTable(connection, tx, "saved_view_preferences", entities.SavedViewPreferences);
+        Dictionary<string, T> live = new(StringComparer.Ordinal);
+        foreach (T item in incoming)
+        {
+            string id = getId(item);
+            if (isDeleted(item))
+                live.Remove(id);
+            else
+                live[id] = item;
+        }
+        return live;
     }
 
     private static void ReplaceTable<T>(
@@ -1104,25 +1488,78 @@ public sealed class FacetSqliteCache : IDisposable
             clear.ExecuteNonQuery();
         }
         foreach ((string id, T value) in items)
+            UpsertTableRow(connection, tx, table, id, value);
+    }
+
+    private static void ApplyIncrementalUpdates<T>(
+        SqliteConnection connection,
+        SqliteTransaction tx,
+        string table,
+        IReadOnlyList<T> incoming,
+        Func<T, string> getId,
+        Func<T, bool> isDeleted
+    )
+    {
+        foreach (T item in incoming)
         {
-            using SqliteCommand insert = connection.CreateCommand();
-            insert.Transaction = tx;
-            insert.CommandText = $"INSERT INTO {table} (id, json) VALUES ($id, $json);";
-            insert.Parameters.AddWithValue("$id", id);
-            insert.Parameters.AddWithValue(
-                "$json",
-                JsonSerializer.Serialize(value, FacetProtocolJson.Options)
-            );
-            insert.ExecuteNonQuery();
+            string id = getId(item);
+            if (isDeleted(item))
+                DeleteTableRow(connection, tx, table, id);
+            else
+                UpsertTableRow(connection, tx, table, id, item);
         }
     }
 
-    private static List<QueuedCommand> ReadOutbox(SqliteConnection connection, SqliteTransaction tx)
+    private static void UpsertTableRow<T>(
+        SqliteConnection connection,
+        SqliteTransaction tx,
+        string table,
+        string id,
+        T value
+    )
     {
-        List<QueuedCommand> items = [];
+        using SqliteCommand upsert = connection.CreateCommand();
+        upsert.Transaction = tx;
+        upsert.CommandText = $"INSERT OR REPLACE INTO {table} (id, json) VALUES ($id, $json);";
+        upsert.Parameters.AddWithValue("$id", id);
+        upsert.Parameters.AddWithValue(
+            "$json",
+            JsonSerializer.Serialize(value, FacetProtocolJson.Options)
+        );
+        upsert.ExecuteNonQuery();
+    }
+
+    private static void DeleteTableRow(
+        SqliteConnection connection,
+        SqliteTransaction tx,
+        string table,
+        string id
+    )
+    {
+        using SqliteCommand delete = connection.CreateCommand();
+        delete.Transaction = tx;
+        delete.CommandText = $"DELETE FROM {table} WHERE id = $id;";
+        delete.Parameters.AddWithValue("$id", id);
+        delete.ExecuteNonQuery();
+    }
+
+    private static long CountOutboxRows(SqliteConnection connection, SqliteTransaction tx)
+    {
+        using SqliteCommand count = connection.CreateCommand();
+        count.Transaction = tx;
+        count.CommandText = "SELECT COUNT(*) FROM outbox;";
+        return (long)(count.ExecuteScalar() ?? 0L);
+    }
+
+    private static List<OutboxEntry> ReadOutboxEntries(
+        SqliteConnection connection,
+        SqliteTransaction tx
+    )
+    {
+        List<OutboxEntry> items = [];
         using SqliteCommand cmd = connection.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "SELECT command_json FROM outbox ORDER BY seq ASC;";
+        cmd.CommandText = "SELECT command_json, queued_at FROM outbox ORDER BY seq ASC;";
         using SqliteDataReader reader = cmd.ExecuteReader();
         while (reader.Read())
         {
@@ -1131,7 +1568,17 @@ public sealed class FacetSqliteCache : IDisposable
                 json,
                 FacetProtocolJson.Options
             ) ?? throw new InvalidDataException("Corrupt QueuedCommand in outbox.");
-            items.Add(item);
+            DateTimeOffset queuedAt =
+                !reader.IsDBNull(1)
+                && DateTimeOffset.TryParse(
+                    reader.GetString(1),
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind,
+                    out DateTimeOffset parsed
+                )
+                    ? parsed
+                    : DateTimeOffset.UtcNow;
+            items.Add(new OutboxEntry(item, queuedAt));
         }
         return items;
     }
@@ -1139,13 +1586,14 @@ public sealed class FacetSqliteCache : IDisposable
     private static void InsertOutboxCommand(
         SqliteConnection connection,
         SqliteTransaction tx,
-        QueuedCommand command
+        QueuedCommand command,
+        DateTimeOffset queuedAt
     )
     {
         using SqliteCommand insert = connection.CreateCommand();
         insert.Transaction = tx;
         insert.CommandText =
-            "INSERT INTO outbox (uuid, temp_id, command_json) VALUES ($uuid, $tempId, $json);";
+            "INSERT INTO outbox (uuid, temp_id, command_json, queued_at) VALUES ($uuid, $tempId, $json, $queuedAt);";
         insert.Parameters.AddWithValue("$uuid", command.Uuid);
         insert.Parameters.AddWithValue(
             "$tempId",
@@ -1155,13 +1603,17 @@ public sealed class FacetSqliteCache : IDisposable
             "$json",
             JsonSerializer.Serialize(command, FacetProtocolJson.Options)
         );
+        insert.Parameters.AddWithValue(
+            "$queuedAt",
+            queuedAt.ToString("O", CultureInfo.InvariantCulture)
+        );
         insert.ExecuteNonQuery();
     }
 
     private static void ReplaceOutbox(
         SqliteConnection connection,
         SqliteTransaction tx,
-        IReadOnlyList<QueuedCommand> outbox
+        IReadOnlyList<OutboxEntry> outbox
     )
     {
         using (SqliteCommand clear = connection.CreateCommand())
@@ -1170,8 +1622,8 @@ public sealed class FacetSqliteCache : IDisposable
             clear.CommandText = "DELETE FROM outbox;";
             clear.ExecuteNonQuery();
         }
-        foreach (QueuedCommand item in outbox)
-            InsertOutboxCommand(connection, tx, item);
+        foreach (OutboxEntry item in outbox)
+            InsertOutboxCommand(connection, tx, item.Command, item.QueuedAt);
     }
 
     private static List<ParkedCommandRecord> ReadParked(
@@ -1244,6 +1696,50 @@ public sealed class FacetSqliteCache : IDisposable
         }
     }
 
+    private static Dictionary<string, string> ReadTempIdMappings(
+        SqliteConnection connection,
+        SqliteTransaction tx
+    )
+    {
+        Dictionary<string, string> mapping = new(StringComparer.Ordinal);
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT temp_id, real_id FROM temp_id_mapping ORDER BY seq ASC;";
+        using SqliteDataReader reader = cmd.ExecuteReader();
+        while (reader.Read())
+            mapping[reader.GetString(0)] = reader.GetString(1);
+        return mapping;
+    }
+
+    private static void PersistTempIdMappings(
+        SqliteConnection connection,
+        SqliteTransaction tx,
+        IReadOnlyDictionary<string, string> incoming
+    )
+    {
+        foreach ((string tempId, string realId) in incoming)
+        {
+            using SqliteCommand upsert = connection.CreateCommand();
+            upsert.Transaction = tx;
+            upsert.CommandText =
+                "INSERT OR REPLACE INTO temp_id_mapping (temp_id, real_id) VALUES ($tempId, $realId);";
+            upsert.Parameters.AddWithValue("$tempId", tempId);
+            upsert.Parameters.AddWithValue("$realId", realId);
+            upsert.ExecuteNonQuery();
+        }
+
+        using SqliteCommand prune = connection.CreateCommand();
+        prune.Transaction = tx;
+        prune.CommandText = """
+            DELETE FROM temp_id_mapping
+            WHERE seq NOT IN (
+                SELECT seq FROM temp_id_mapping ORDER BY seq DESC LIMIT $limit
+            );
+            """;
+        prune.Parameters.AddWithValue("$limit", MaxTempIdMappings);
+        prune.ExecuteNonQuery();
+    }
+
     private static Dictionary<string, string> ReadMeta(
         SqliteConnection connection,
         SqliteTransaction tx
@@ -1277,97 +1773,62 @@ public sealed class FacetSqliteCache : IDisposable
         cmd.ExecuteNonQuery();
     }
 
-    private static void RemapEntities(
-        MutableEntitySet entities,
-        IReadOnlyDictionary<string, string> mapping
-    )
+    private static string? FindReferencedId(QueuedCommand queued, HashSet<string> ids)
     {
-        string MapReq(string value) =>
-            mapping.TryGetValue(value, out string? mapped) ? mapped : value;
-        string? MapOpt(string? value) =>
-            value is not null && mapping.TryGetValue(value, out string? mapped) ? mapped : value;
-
-        ProtocolTask[] tasks = entities.Tasks.Values.ToArray();
-        entities.Tasks.Clear();
-        foreach (ProtocolTask task in tasks)
+        string? Match(params string?[] candidates)
         {
-            string id = MapReq(task.Id);
-            entities.Tasks[id] = task with
+            foreach (string? candidate in candidates)
             {
-                Id = id,
-                ProjectId = MapReq(task.ProjectId),
-                SectionId = MapOpt(task.SectionId),
-                ParentId = MapOpt(task.ParentId),
-                LabelIds = task.LabelIds.Select(MapReq).Distinct(StringComparer.Ordinal).ToArray(),
-            };
+                if (candidate is not null && ids.Contains(candidate))
+                    return candidate;
+            }
+            return null;
         }
 
-        Project[] projects = entities.Projects.Values.ToArray();
-        entities.Projects.Clear();
-        foreach (Project project in projects)
+        string? MatchList(IReadOnlyList<string>? list)
         {
-            string id = MapReq(project.Id);
-            entities.Projects[id] = project with { Id = id, ParentId = MapOpt(project.ParentId) };
+            if (list is null)
+                return null;
+            foreach (string candidate in list)
+            {
+                if (ids.Contains(candidate))
+                    return candidate;
+            }
+            return null;
         }
 
-        Section[] sections = entities.Sections.Values.ToArray();
-        entities.Sections.Clear();
-        foreach (Section section in sections)
+        return queued.Command switch
         {
-            string id = MapReq(section.Id);
-            entities.Sections[id] = section with { Id = id, ProjectId = MapReq(section.ProjectId) };
-        }
-
-        Label[] labels = entities.Labels.Values.ToArray();
-        entities.Labels.Clear();
-        foreach (Label label in labels)
-        {
-            string id = MapReq(label.Id);
-            entities.Labels[id] = label with { Id = id };
-        }
-
-        Filter[] filters = entities.Filters.Values.ToArray();
-        entities.Filters.Clear();
-        foreach (Filter filter in filters)
-        {
-            string id = MapReq(filter.Id);
-            entities.Filters[id] = filter with { Id = id };
-        }
-
-        KeyValuePair<string, SavedViewPreferences>[] savedPrefs =
-            entities.SavedViewPreferences.ToArray();
-        entities.SavedViewPreferences.Clear();
-        foreach ((string key, SavedViewPreferences pref) in savedPrefs)
-        {
-            entities.SavedViewPreferences[MapReq(key)] = pref;
-        }
-    }
-
-    private static void RemoveTempEntity(MutableEntitySet entities, string tempId)
-    {
-        entities.Tasks.Remove(tempId);
-        entities.Projects.Remove(tempId);
-        entities.Sections.Remove(tempId);
-        entities.Labels.Remove(tempId);
-        entities.Filters.Remove(tempId);
-        entities.SavedViewPreferences.Remove(tempId);
-    }
-
-    private static void MergeEntityList<T>(
-        Dictionary<string, T> target,
-        IReadOnlyList<T> incoming,
-        Func<T, string> getId,
-        Func<T, bool> isDeleted
-    )
-    {
-        foreach (T item in incoming)
-        {
-            string id = getId(item);
-            if (isDeleted(item))
-                target.Remove(id);
-            else
-                target[id] = item;
-        }
+            SyncCommand.TaskAdd { Args: var a } => Match(a.ProjectId, a.SectionId, a.ParentId)
+                ?? MatchList(a.LabelIds),
+            SyncCommand.TaskUpdate { Args: var a } => Match(
+                a.Id,
+                a.ProjectId,
+                a.SectionId,
+                a.ParentId
+            ) ?? MatchList(a.LabelIds),
+            SyncCommand.TaskDelete { Args: var a } => Match(a.Id),
+            SyncCommand.TaskComplete { Args: var a } => Match(a.Id),
+            SyncCommand.TaskUncomplete { Args: var a } => Match(a.Id),
+            SyncCommand.TaskReorder { Args: var a } => Match(a.Id),
+            SyncCommand.TaskMove { Args: var a } => a
+                .Tasks.Select(e => Match(e.Id, e.ProjectId, e.SectionId, e.ParentId))
+                .FirstOrDefault(m => m is not null),
+            SyncCommand.TaskReschedule { Args: var a } => a
+                .Tasks.Select(e => Match(e.Id))
+                .FirstOrDefault(m => m is not null),
+            SyncCommand.ProjectAdd { Args: var a } => Match(a.ParentId),
+            SyncCommand.ProjectUpdate { Args: var a } => Match(a.Id, a.ParentId),
+            SyncCommand.ProjectDelete { Args: var a } => Match(a.Id),
+            SyncCommand.SectionAdd { Args: var a } => Match(a.ProjectId),
+            SyncCommand.SectionUpdate { Args: var a } => Match(a.Id),
+            SyncCommand.SectionDelete { Args: var a } => Match(a.Id),
+            SyncCommand.LabelUpdate { Args: var a } => Match(a.Id),
+            SyncCommand.LabelDelete { Args: var a } => Match(a.Id),
+            SyncCommand.FilterUpdate { Args: var a } => Match(a.Id),
+            SyncCommand.FilterDelete { Args: var a } => Match(a.Id),
+            _ => null,
+        };
     }
 
     private static string ExtractCommandError(string status) =>

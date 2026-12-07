@@ -40,6 +40,7 @@ namespace TaskNotes.Windows.Tests
                 TaskListQuery.Today,
                 TestContext.CancellationToken
             );
+            await clientA.RefreshAsync(TestContext.CancellationToken);
             Assert.AreEqual((uint)0, clientA.State.PendingCount);
             TaskItem created = clientA.State.AllTasks.Single();
             Assert.IsFalse(created.Id.StartsWith("tmp-", StringComparison.Ordinal));
@@ -66,6 +67,7 @@ namespace TaskNotes.Windows.Tests
                 TestContext.CancellationToken
             );
             Assert.IsNull(cleared.Due);
+            await clientA.RefreshAsync(TestContext.CancellationToken);
 
             await clientB.SetQueryAsync(
                 new TaskListQuery(TaskListKind.Inbox),
@@ -78,22 +80,30 @@ namespace TaskNotes.Windows.Tests
             Assert.IsNull(syncedOnB.Due);
             Assert.AreEqual("p2", syncedOnB.Priority);
 
-            SavedViewDefinition savedView = await clientA.CreateSavedViewAsync(
+            _ = await clientA.CreateSavedViewAsync(
                 "Urgent Queue",
                 "Filter",
-                "#D1453B",
+                "red",
                 true,
                 new TaskListQuery(TaskListKind.Browse) { Priorities = ["p2"] },
                 TestContext.CancellationToken
             );
+            await clientA.RefreshAsync(TestContext.CancellationToken);
+            SavedViewDefinition savedView = clientA.State.SavedViews.Single();
             Assert.IsFalse(savedView.Id.StartsWith("tmp-", StringComparison.Ordinal));
 
             await clientB.RefreshAsync(TestContext.CancellationToken);
             Assert.AreEqual("Urgent Queue", clientB.State.SavedViews.Single().Name);
 
             await clientA.DeleteTaskAsync(created.Id, TestContext.CancellationToken);
+            await clientA.RefreshAsync(TestContext.CancellationToken);
             await clientB.RefreshAsync(TestContext.CancellationToken);
             Assert.IsEmpty(clientB.State.AllTasks);
+
+            await clientA.UndoCompletionAsync(TestContext.CancellationToken);
+            await clientA.RefreshAsync(TestContext.CancellationToken);
+            await clientB.RefreshAsync(TestContext.CancellationToken);
+            Assert.AreEqual("Ship Facet Windows Updated", clientB.State.AllTasks.Single().Title);
         }
 
         /// <summary>Persists offline temp-ID batches in SQLite, remaps IDs on reconnect, and enforces Bearer auth + parked error handling.</summary>

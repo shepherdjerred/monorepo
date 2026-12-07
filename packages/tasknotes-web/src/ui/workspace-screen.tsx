@@ -1,6 +1,7 @@
 import type { Task } from "@shepherdjerred/facet-protocol";
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -69,6 +70,8 @@ type WorkspaceScreenProps = {
   listBody?: ReactNode;
   listActions?: ReactNode;
   statusAction?: ReactNode;
+  notice?: ReactNode;
+  selectedKey?: string | null;
   showSync?: boolean;
   settingsAction?: ReactNode;
   extraNavigation?: ReactNode;
@@ -107,24 +110,27 @@ type NavState = Parameters<typeof SidebarNav>[0];
 type FooterState = Parameters<typeof WorkspaceFooter>[0];
 
 function useInspectorFocus(
+  focusKey: string | null,
   activeId: string | null,
   headingRef: RefObject<HTMLHeadingElement | null>,
 ) {
   const detailRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const previousFocusKey = useRef<string | null>(null);
   const previousTaskId = useRef<string | null>(null);
 
   useEffect(() => {
-    if (activeId !== null) {
+    if (focusKey !== null && focusKey !== previousFocusKey.current) {
       detailRef.current?.focus({ preventScroll: true });
-    } else if (previousTaskId.current !== null) {
+    } else if (focusKey === null && previousTaskId.current !== null) {
       const previousLink = listRef.current?.querySelector<HTMLElement>(
         `[data-task-link="${CSS.escape(previousTaskId.current)}"]`,
       );
       (previousLink ?? headingRef.current)?.focus({ preventScroll: true });
     }
+    previousFocusKey.current = focusKey;
     previousTaskId.current = activeId;
-  }, [activeId, headingRef]);
+  }, [activeId, focusKey, headingRef]);
 
   return { detailRef, listRef };
 }
@@ -312,6 +318,7 @@ function WorkspacePanel(props: {
             {screen.error}
           </p>
         )}
+        {screen.notice}
         {screen.statusAction}
         {browseActive ? (
           <div className="browse-page">
@@ -353,6 +360,9 @@ function WorkspaceInspector(props: {
           {screen.error}
         </p>
       )}
+      {screen.notice === undefined || screen.notice === null ? null : (
+        <div className="detail-alert">{screen.notice}</div>
+      )}
       {screen.inspector}
     </section>
   );
@@ -364,8 +374,22 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
   const browseActive = props.browseActive ?? localBrowse;
   const canWrite = props.canWrite ?? true;
   const activeId = props.selected?.id ?? null;
+  const focusKey =
+    props.selectedKey === undefined ? activeId : props.selectedKey;
   const onCapture = props.onCapture ?? focusCompose;
   const onOpenSearch = props.onOpenSearch ?? focusSearch;
+  const inboxCount = useMemo(
+    () => inboxTasks(props.data, "").length,
+    [props.data],
+  );
+  const todayCount = useMemo(
+    () =>
+      todayGroups(props.data, "", props.today, props.timeZone).reduce(
+        (sum, group) => sum + group.tasks.length,
+        0,
+      ),
+    [props.data, props.today, props.timeZone],
+  );
   const nav = {
     data: props.data,
     destination: props.destination,
@@ -381,11 +405,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
             setLocalBrowse(false);
             props.onVoiceNotes?.();
           },
-    inboxCount: inboxTasks(props.data, "").length,
-    todayCount: todayGroups(props.data, "", props.today, props.timeZone).reduce(
-      (sum, group) => sum + group.tasks.length,
-      0,
-    ),
+    inboxCount,
+    todayCount,
     onDestination: (destination: Destination) => {
       setLocalBrowse(false);
       props.onDestination(destination);
@@ -396,7 +417,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps) {
     error: props.error,
     onSignOut: props.onSignOut,
   };
-  const { detailRef, listRef } = useInspectorFocus(activeId, headingRef);
+  const { detailRef, listRef } = useInspectorFocus(
+    focusKey,
+    activeId,
+    headingRef,
+  );
   useWorkspaceShortcuts({ canWrite, onCapture, onOpenSearch });
   const openBrowse =
     props.onBrowse ??

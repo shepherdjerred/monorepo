@@ -79,6 +79,7 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - org.reactjs.native.example.TasksForObsidian.sync
+          - org.reactjs.native.example.TasksForObsidian.refresh
         NSMicrophoneUsageDescription: "Facet records voice notes so they can be transcribed and summarized in your workspace."
   TasksWidget:
     type: app-extension

@@ -106,13 +106,17 @@ namespace TaskNotes.Windows.App
                             ),
                         provider.GetRequiredService<ILogger<UiOperationQueue>>()
                     ));
-                    services.AddSingleton(_ => new FacetSyncStore(
+                    services.AddSingleton<INetworkConnectivityMonitor>(
+                        _ => new WinRtNetworkConnectivityMonitor()
+                    );
+                    services.AddSingleton(provider => new FacetSyncStore(
                         _storeDirectory,
 #if TASKNOTES_E2E
-                        autoSyncOnMutate: _acceptance is null
+                        autoSyncOnMutate: _acceptance is null,
 #else
-                        autoSyncOnMutate: true
+                        autoSyncOnMutate: true,
 #endif
+                        networkMonitor: provider.GetRequiredService<INetworkConnectivityMonitor>()
                     ));
                     services.AddSingleton<ITaskNotesStore>(provider =>
                         provider.GetRequiredService<FacetSyncStore>()

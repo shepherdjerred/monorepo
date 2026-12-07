@@ -243,11 +243,33 @@ namespace TaskNotes.Windows.Host
         /// <summary>Gets the synced saved views (`Filter` entities).</summary>
         public IReadOnlyList<SavedViewDefinition> SavedViews { get; init; } = [];
 
-        /// <summary>Gets whether another completion can be undone.</summary>
+        /// <summary>Gets whether another undoable task mutation can be undone.</summary>
         public bool CanUndoCompletion { get; init; }
 
-        /// <summary>Gets the number of completion undo entries.</summary>
+        /// <summary>Gets the number of undo entries available.</summary>
         public int CompletionUndoDepth { get; init; }
+
+        /// <summary>Gets persisted temp-ID to server-ID remappings observed across sync passes.</summary>
+        public IReadOnlyDictionary<string, string> TempIdMapping { get; init; } =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>Resolves an entity identifier through persisted <see cref="TempIdMapping"/>.</summary>
+        public string ResolveId(string id)
+        {
+            ArgumentNullException.ThrowIfNull(id);
+            string current = id;
+            for (
+                int hop = 0;
+                hop < 8 && TempIdMapping.TryGetValue(current, out string? mapped);
+                hop++
+            )
+            {
+                if (string.Equals(mapped, current, StringComparison.Ordinal))
+                    break;
+                current = mapped;
+            }
+            return current;
+        }
     }
 
     /// <summary>A configured wire value and its display label.</summary>

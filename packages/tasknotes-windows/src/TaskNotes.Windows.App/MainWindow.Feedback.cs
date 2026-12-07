@@ -22,6 +22,7 @@ public sealed partial class MainWindow
         {
             _foreground = args.WindowActivationState != WindowActivationState.Deactivated;
             _feedbackScene.SetForeground(_foreground);
+            Store.SetForegroundActive(_foreground);
             if (!_foreground)
                 _nativeFeedback?.Stop();
         };

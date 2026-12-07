@@ -222,13 +222,15 @@ public sealed class FacetSyncStoreTests
         FacetAppliedFeedback completedFeedback = feedbacks.Last();
         Assert.IsTrue(store.CanUndoOutcome(completedFeedback));
 
+        int depthBeforeUndo = store.State.CompletionUndoDepth;
         await store.UndoCurrentSavedAsync(
             completedFeedback.Owner.MutationId,
             TestContext.CancellationToken
         );
         TaskItem undone = store.State.AllTasks.Single();
         Assert.AreEqual("2026-10-08", undone.Due);
-        Assert.IsFalse(store.State.CanUndoCompletion);
+        Assert.AreEqual(depthBeforeUndo - 1, store.State.CompletionUndoDepth);
+        Assert.IsFalse(store.CanUndoOutcome(completedFeedback));
 
         DependencyEditorMetadata depMeta = await store.ReadDependencyEditorMetadataAsync(
             "default",
