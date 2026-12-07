@@ -6,8 +6,8 @@ import {
   ShowcaseAssetFileSchema,
   comparePngImages,
   discardShowcaseImageNoise,
-  parsePngPixels,
 } from "./scout-image-drift.ts";
+import { parsePngPixels } from "./scout-png-decode.ts";
 import { runCommand as shellRunCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 
 function chunk(type: string, data: Buffer): Buffer {
@@ -61,49 +61,78 @@ function createTestPng(
   ]);
 }
 
-function createBaselinePng(
-  width = 100,
-  height = 100,
-): { bytes: Uint8Array; buffer: Buffer } {
-  const buffer = Buffer.alloc(width * height * 4, 50);
-  for (let i = 3; i < buffer.length; i += 4) buffer[i] = 255;
-  for (let y = 10; y <= 70; y++) {
-    for (let x = 10; x <= 20; x++) {
-      buffer.fill(200, (y * width + x) * 4, (y * width + x) * 4 + 3);
+function paintRect(
+  buffer: Buffer,
+  width: number,
+  rect: { x: number; y: number; w: number; h: number },
+  color: { r: number; g: number; b: number; a?: number },
+): void {
+  const height = buffer.length / (width * 4);
+  const yEnd = Math.min(height, rect.y + rect.h);
+  const xEnd = Math.min(width, rect.x + rect.w);
+  for (let y = Math.max(0, rect.y); y < yEnd; y++) {
+    for (let x = Math.max(0, rect.x); x < xEnd; x++) {
+      const idx = (y * width + x) * 4;
+      buffer[idx] = color.r;
+      buffer[idx + 1] = color.g;
+      buffer[idx + 2] = color.b;
+      buffer[idx + 3] = color.a ?? 255;
     }
   }
-  return { bytes: createTestPng(width, height, buffer), buffer };
 }
 
-function createEdgeDriftPng(
-  baseBuffer: Buffer,
-  width = 100,
-  height = 100,
-  driftPixelCount = 10,
-): Uint8Array {
-  const copy = Buffer.from(baseBuffer);
-  for (let p = 0; p < driftPixelCount; p++) {
-    const y = 10 + Math.floor(p / 2);
-    const x = p % 2 === 0 ? 9 : 21;
-    const idx = (y * width + x) * 4;
-    copy[idx] = 80;
-    copy[idx + 1] = 80;
-    copy[idx + 2] = 80;
+/**
+ * Create a realistic 256x192 card/chart-like fixture with a dark background,
+ * bordered card frame, and horizontal bars so shifting the layout by a few
+ * pixels creates a large raw pixel diff (>5%) with near-zero perceptual drift.
+ */
+function createShowcaseCanvas(
+  width = 256,
+  height = 192,
+  shiftX = 0,
+  shiftY = 0,
+): { bytes: Uint8Array; buffer: Buffer } {
+  const buffer = Buffer.alloc(width * height * 4);
+  paintRect(
+    buffer,
+    width,
+    { x: 0, y: 0, w: width, h: height },
+    { r: 15, g: 20, b: 30 },
+  );
+  // Card frame border
+  paintRect(
+    buffer,
+    width,
+    { x: 24 + shiftX, y: 24 + shiftY, w: 200, h: 140 },
+    { r: 220, g: 180, b: 60 },
+  );
+  paintRect(
+    buffer,
+    width,
+    { x: 26 + shiftX, y: 26 + shiftY, w: 196, h: 136 },
+    { r: 22, g: 28, b: 42 },
+  );
+  // Three horizontal bars inside the card
+  for (const [index, barWidth] of [140, 100, 72].entries()) {
+    paintRect(
+      buffer,
+      width,
+      { x: 40 + shiftX, y: 48 + index * 32 + shiftY, w: barWidth, h: 14 },
+      { r: 80 + index * 35, g: 160, b: 210 - index * 30 },
+    );
   }
-  return createTestPng(width, height, copy);
+  return { bytes: createTestPng(width, height, buffer), buffer };
 }
 
 async function assertImageNotReverted(params: {
   repoDir: string;
   pngPath: string;
   assetIndexPath: string;
-  maxAllowedY?: number | undefined;
 }): Promise<void> {
   const reverted = await discardShowcaseImageNoise({
     repoDir: params.repoDir,
     changedFiles: [params.pngPath],
     assetIndexPath: params.assetIndexPath,
-    maxAllowedY: params.maxAllowedY,
     component: "test",
   });
   expect(reverted).toEqual([]);
@@ -145,14 +174,16 @@ describe("comparePngImages", () => {
     expect(res.identicalDimensions).toBe(true);
     expect(res.diffPixels).toBe(0);
     expect(res.diffRatio).toBe(0);
+    expect(res.hasSignificantVisualChange).toBe(false);
   });
 
-  test("returns diffRatio = 1 for different dimensions", () => {
+  test("flags different dimensions as a significant visual change", () => {
     const png1 = createTestPng(10, 10, { r: 100, g: 150, b: 200, a: 255 });
     const png2 = createTestPng(10, 12, { r: 100, g: 150, b: 200, a: 255 });
     const res = comparePngImages(png1, png2);
     expect(res.identicalDimensions).toBe(false);
     expect(res.diffRatio).toBe(1);
+    expect(res.hasSignificantVisualChange).toBe(true);
   });
 
   test("ignores RGB differences on fully transparent pixels (alpha === 0)", () => {
@@ -161,79 +192,73 @@ describe("comparePngImages", () => {
     const res = comparePngImages(png1, png2);
     expect(res.identicalDimensions).toBe(true);
     expect(res.diffPixels).toBe(0);
-    expect(res.diffRatio).toBe(0);
+    expect(res.hasSignificantVisualChange).toBe(false);
   });
 
-  test("counts pixel differences when visible", () => {
-    const buf1 = Buffer.alloc(100 * 4, 128);
-    const buf2 = Buffer.from(buf1);
-    // Alter 2 pixels out of 100
-    buf2[0] = 200;
-    buf2[4] = 200;
-
-    const png1 = createTestPng(10, 10, buf1);
-    const png2 = createTestPng(10, 10, buf2);
+  test("detects opaque black versus fully transparent pixels", () => {
+    const png1 = createTestPng(64, 64, { r: 0, g: 0, b: 0, a: 255 });
+    const png2 = createTestPng(64, 64, { r: 0, g: 0, b: 0, a: 0 });
     const res = comparePngImages(png1, png2);
+    expect(res.hasSignificantVisualChange).toBe(true);
+    expect(res.maxShiftedBlockDelta).toBe(255);
+  });
+
+  test("treats small full-canvas layout shifts (e.g. Satori/ECharts margin nudges) as noise", () => {
+    const base = createShowcaseCanvas(256, 192, 0, 0);
+    const shifted = createShowcaseCanvas(256, 192, 2, 3);
+    const res = comparePngImages(base.bytes, shifted.bytes);
     expect(res.identicalDimensions).toBe(true);
-    expect(res.diffPixels).toBe(2);
-    expect(res.diffRatio).toBe(0.02);
+    expect(res.diffRatio).toBeGreaterThan(0.05);
+    expect(res.hasSignificantVisualChange).toBe(false);
   });
 
-  test("tracks pixel differences outside maxAllowedY region", () => {
-    const buf1 = Buffer.alloc(10 * 10 * 4, 128);
-    const buf2 = Buffer.from(buf1);
-    // Alter pixel at (x=0, y=2) -> index = (2 * 10 + 0) * 4 = 80
-    buf2[80] = 200;
-    // Alter pixel at (x=0, y=6) -> index = (6 * 10 + 0) * 4 = 240
-    buf2[240] = 200;
-
-    const png1 = createTestPng(10, 10, buf1);
-    const png2 = createTestPng(10, 10, buf2);
-    const res = comparePngImages(png1, png2, { maxAllowedY: 5 });
-    expect(res.diffPixels).toBe(2);
-    expect(res.diffOutsideRegion).toBe(1);
-  });
-
-  test("flags arbitrary header changes for solid blocks", () => {
-    const { bytes: basePng, buffer: baseBuf } = createBaselinePng(100, 100);
-    const modBuf = Buffer.from(baseBuf);
-    for (let y = 10; y <= 16; y++) {
-      for (let x = 40; x <= 46; x++) {
-        const idx = (y * 100 + x) * 4;
-        modBuf[idx] = 255;
-        modBuf[idx + 1] = 0;
-        modBuf[idx + 2] = 0;
-      }
+  test("flags global theme/background tint changes", () => {
+    const base = createShowcaseCanvas(256, 192, 0, 0);
+    const tinted = Buffer.from(base.buffer);
+    for (let i = 0; i < tinted.length; i += 4) {
+      tinted[i] = Math.min(255, (tinted[i] ?? 0) + 20);
+      tinted[i + 1] = Math.min(255, (tinted[i + 1] ?? 0) + 15);
+      tinted[i + 2] = Math.min(255, (tinted[i + 2] ?? 0) + 25);
     }
-    const res = comparePngImages(basePng, createTestPng(100, 100, modBuf), {
-      maxAllowedY: 160,
-    });
-    expect(res.hasArbitraryChanges).toBe(true);
+    const res = comparePngImages(base.bytes, createTestPng(256, 192, tinted));
+    expect(res.hasSignificantVisualChange).toBe(true);
+    expect(res.shiftedMae).toBeGreaterThan(10);
   });
 
-  test("flags arbitrary header changes for flat pixel edits", () => {
-    const { bytes: basePng, buffer: baseBuf } = createBaselinePng(100, 100);
-    const modBuf = Buffer.from(baseBuf);
-    for (let y = 10; y <= 12; y++) {
-      for (let x = 40; x <= 42; x++) {
-        const idx = (y * 100 + x) * 4;
-        modBuf[idx] = 80;
-        modBuf[idx + 1] = 80;
-        modBuf[idx + 2] = 80;
-      }
-    }
-    const res = comparePngImages(basePng, createTestPng(100, 100, modBuf), {
-      maxAllowedY: 160,
-    });
-    expect(res.hasArbitraryChanges).toBe(true);
+  test("flags localized badge or banner recolors", () => {
+    const base = createShowcaseCanvas(256, 192, 0, 0);
+    const recolored = Buffer.from(base.buffer);
+    paintRect(
+      recolored,
+      256,
+      { x: 140, y: 110, w: 32, h: 24 },
+      { r: 220, g: 40, b: 40 },
+    );
+    const res = comparePngImages(
+      base.bytes,
+      createTestPng(256, 192, recolored),
+    );
+    expect(res.hasSignificantVisualChange).toBe(true);
+    expect(res.maxShiftedBlockDelta).toBeGreaterThan(50);
   });
 
-  test("accepts subpixel anti-aliasing edge drift along stroke boundaries", () => {
-    const { bytes: basePng, buffer: baseBuf } = createBaselinePng(100, 100);
-    const driftPng = createEdgeDriftPng(baseBuf, 100, 100, 10);
-    const res = comparePngImages(basePng, driftPng, { maxAllowedY: 160 });
-    expect(res.diffPixels).toBe(10);
-    expect(res.hasArbitraryChanges).toBe(false);
+  test("symmetrically flags removed chart bars in either argument order", () => {
+    const base = createShowcaseCanvas(256, 192, 0, 0);
+    const shorter = Buffer.from(base.buffer);
+    paintRect(
+      shorter,
+      256,
+      { x: 100, y: 48, w: 80, h: 14 },
+      { r: 22, g: 28, b: 42 },
+    );
+    const shorterBytes = createTestPng(256, 192, shorter);
+
+    expect(
+      comparePngImages(base.bytes, shorterBytes).hasSignificantVisualChange,
+    ).toBe(true);
+    expect(
+      comparePngImages(shorterBytes, base.bytes).hasSignificantVisualChange,
+    ).toBe(true);
   });
 });
 
@@ -247,7 +272,7 @@ afterEach(async () => {
   );
 });
 
-async function createRepository(): Promise<{
+async function createRepository(kind = "discord-screenshot"): Promise<{
   repoDir: string;
   pngPath: string;
   assetIndexPath: string;
@@ -268,7 +293,7 @@ async function createRepository(): Promise<{
   const relIndexPath = "packages/scout-for-lol/assets.json";
 
   const { bytes: baselinePngBytes, buffer: baselineBuffer } =
-    createBaselinePng();
+    createShowcaseCanvas(256, 192, 0, 0);
   await Bun.write(`${repoDir}/${relPngPath}`, baselinePngBytes, {
     createPath: true,
   });
@@ -281,7 +306,7 @@ async function createRepository(): Promise<{
         id: "showcase-1",
         title: "Showcase 1",
         group: "Group 1",
-        kind: "discord-screenshot",
+        kind,
         fileName: relPngFile,
         byteLength: baselinePngBytes.length,
       },
@@ -307,87 +332,76 @@ async function createRepository(): Promise<{
 }
 
 describe("discardShowcaseImageNoise", () => {
-  test("reverts PNG and restores asset index byteLength when drift is within threshold", async () => {
-    const {
-      repoDir,
-      pngPath,
-      assetIndexPath,
-      baselinePngBytes,
-      baselineBuffer,
-    } = await createRepository();
+  for (const kind of [
+    "discord-screenshot",
+    "competition-graph",
+    "report-graph",
+  ]) {
+    test(`reverts ${kind} PNG and restores asset index byteLength on small layout shift`, async () => {
+      const { repoDir, pngPath, assetIndexPath, baselinePngBytes } =
+        await createRepository(kind);
 
-    const modifiedPngBytes = createEdgeDriftPng(baselineBuffer, 100, 100, 10);
-    await Bun.write(`${repoDir}/${pngPath}`, modifiedPngBytes);
+      const shiftedPngBytes = createShowcaseCanvas(256, 192, 2, 2).bytes;
+      await Bun.write(`${repoDir}/${pngPath}`, shiftedPngBytes);
 
-    const root = ShowcaseAssetFileSchema.parse(
-      JSON.parse(await Bun.file(assetIndexPath).text()),
-    );
-    if (root.assets?.[0] !== undefined) {
-      root.assets[0]["byteLength"] = modifiedPngBytes.length;
-    }
-    await Bun.write(assetIndexPath, `${JSON.stringify(root, null, 2)}\n`);
+      const root = ShowcaseAssetFileSchema.parse(
+        JSON.parse(await Bun.file(assetIndexPath).text()),
+      );
+      if (root.assets?.[0] !== undefined) {
+        root.assets[0]["byteLength"] = shiftedPngBytes.length;
+      }
+      await Bun.write(assetIndexPath, `${JSON.stringify(root, null, 2)}\n`);
 
-    // Verify git sees changes before preflight
-    const statusBefore = await shellRunCommand(
-      ["git", "status", "--porcelain"],
-      {
-        cwd: repoDir,
-      },
-    );
-    expect(statusBefore).toContain(pngPath);
+      const reverted = await discardShowcaseImageNoise({
+        repoDir,
+        changedFiles: [pngPath, "packages/scout-for-lol/assets.json"],
+        assetIndexPath,
+        component: "test",
+      });
 
-    const reverted = await discardShowcaseImageNoise({
-      repoDir,
-      changedFiles: [pngPath, "packages/scout-for-lol/assets.json"],
-      assetIndexPath,
-      component: "test",
+      expect(reverted).toEqual([pngPath]);
+
+      const statusAfter = await shellRunCommand(
+        ["git", "status", "--porcelain"],
+        {
+          cwd: repoDir,
+        },
+      );
+      expect(statusAfter).not.toContain(pngPath);
+
+      const restoredRaw: unknown = JSON.parse(
+        await Bun.file(assetIndexPath).text(),
+      );
+      expect(
+        typeof restoredRaw === "object" &&
+          restoredRaw !== null &&
+          Object.keys(restoredRaw),
+      ).toEqual(["version", "generatedAt", "assets"]);
+      const restoredIndex = ShowcaseAssetFileSchema.parse(restoredRaw);
+      expect(restoredIndex.assets?.[0]?.["byteLength"]).toBe(
+        baselinePngBytes.length,
+      );
+      const firstRestoredAsset = restoredIndex.assets?.[0];
+      expect(firstRestoredAsset).toBeDefined();
+      if (firstRestoredAsset !== undefined) {
+        expect(Object.keys(firstRestoredAsset)).toEqual([
+          "id",
+          "title",
+          "group",
+          "kind",
+          "fileName",
+          "byteLength",
+        ]);
+      }
     });
-
-    expect(reverted).toEqual([pngPath]);
-
-    // Check git status after preflight: PNG should be clean!
-    const statusAfter = await shellRunCommand(
-      ["git", "status", "--porcelain"],
-      {
-        cwd: repoDir,
-      },
-    );
-    expect(statusAfter).not.toContain(pngPath);
-
-    // Asset index byteLength should be restored to baseline length!
-    const restoredRaw: unknown = JSON.parse(
-      await Bun.file(assetIndexPath).text(),
-    );
-    expect(
-      typeof restoredRaw === "object" &&
-        restoredRaw !== null &&
-        Object.keys(restoredRaw),
-    ).toEqual(["version", "generatedAt", "assets"]);
-    const restoredIndex = ShowcaseAssetFileSchema.parse(restoredRaw);
-    expect(restoredIndex.assets?.[0]?.["byteLength"]).toBe(
-      baselinePngBytes.length,
-    );
-    const firstRestoredAsset = restoredIndex.assets?.[0];
-    expect(firstRestoredAsset).toBeDefined();
-    if (firstRestoredAsset !== undefined) {
-      expect(Object.keys(firstRestoredAsset)).toEqual([
-        "id",
-        "title",
-        "group",
-        "kind",
-        "fileName",
-        "byteLength",
-      ]);
-    }
-  });
+  }
 
   test("fails loudly when asset index is invalid JSON during length repair", async () => {
-    const { repoDir, pngPath, assetIndexPath, baselineBuffer } =
-      await createRepository();
+    const { repoDir, pngPath, assetIndexPath } = await createRepository();
     await Bun.write(assetIndexPath, "invalid json");
     await Bun.write(
       `${repoDir}/${pngPath}`,
-      createEdgeDriftPng(baselineBuffer, 100, 100, 5),
+      createShowcaseCanvas(256, 192, 2, 2).bytes,
     );
     await expect(
       discardShowcaseImageNoise({
@@ -398,40 +412,26 @@ describe("discardShowcaseImageNoise", () => {
     ).rejects.toThrow();
   });
 
-  test("leaves PNG alone when drift exceeds threshold", async () => {
+  test("leaves PNG alone when a localized visual element changes (e.g. recolored badge or shortened bar)", async () => {
     const { repoDir, pngPath, assetIndexPath, baselineBuffer } =
-      await createRepository();
-
-    // Modify 60 edge pixels (> 50 pixels threshold = 0.5%)
-    const modifiedPngBytes = createEdgeDriftPng(baselineBuffer, 100, 100, 60);
-    await Bun.write(`${repoDir}/${pngPath}`, modifiedPngBytes);
-
+      await createRepository("competition-graph");
+    const copy = Buffer.from(baselineBuffer);
+    paintRect(
+      copy,
+      256,
+      { x: 100, y: 48, w: 80, h: 14 },
+      { r: 22, g: 28, b: 42 },
+    );
+    await Bun.write(`${repoDir}/${pngPath}`, createTestPng(256, 192, copy));
     await assertImageNotReverted({ repoDir, pngPath, assetIndexPath });
   });
 
-  test("leaves PNG alone when header changes contain solid blocks (e.g. avatar recolor)", async () => {
-    const { repoDir, pngPath, assetIndexPath, baselineBuffer } =
-      await createRepository();
-    const copy = Buffer.from(baselineBuffer);
-    for (let y = 10; y <= 16; y++) {
-      for (let x = 40; x <= 46; x++) {
-        copy[(y * 100 + x) * 4] = 255;
-      }
-    }
-    await Bun.write(`${repoDir}/${pngPath}`, createTestPng(100, 100, copy));
-    await assertImageNotReverted({ repoDir, pngPath, assetIndexPath });
-  });
-
-  test("leaves PNG alone when header changes alter flat regions (e.g. appNameColor)", async () => {
-    const { repoDir, pngPath, assetIndexPath, baselineBuffer } =
-      await createRepository();
-    const copy = Buffer.from(baselineBuffer);
-    for (let y = 10; y <= 12; y++) {
-      for (let x = 40; x <= 42; x++) {
-        copy[(y * 100 + x) * 4] = 80;
-      }
-    }
-    await Bun.write(`${repoDir}/${pngPath}`, createTestPng(100, 100, copy));
+  test("leaves PNG alone when dimensions change", async () => {
+    const { repoDir, pngPath, assetIndexPath } = await createRepository();
+    await Bun.write(
+      `${repoDir}/${pngPath}`,
+      createShowcaseCanvas(256, 200, 0, 0).bytes,
+    );
     await assertImageNotReverted({ repoDir, pngPath, assetIndexPath });
   });
 
@@ -454,32 +454,13 @@ describe("discardShowcaseImageNoise", () => {
     expect(reverted).toEqual([]);
   });
 
-  test("skips non-target asset kinds like s3-image even if drift is within threshold", async () => {
-    const { repoDir, pngPath, assetIndexPath, baselineBuffer } =
-      await createRepository();
-
-    const raw: unknown = JSON.parse(await Bun.file(assetIndexPath).text());
-    const index = ShowcaseAssetFileSchema.parse(raw);
-    if (index.assets?.[0]) index.assets[0]["kind"] = "s3-image";
-    await Bun.write(assetIndexPath, `${JSON.stringify(index, null, 2)}\n`);
+  test("skips s3-image assets even if drift is visually tiny", async () => {
+    const { repoDir, pngPath, assetIndexPath } =
+      await createRepository("s3-image");
     await Bun.write(
       `${repoDir}/${pngPath}`,
-      createEdgeDriftPng(baselineBuffer, 100, 100, 5),
+      createShowcaseCanvas(256, 192, 1, 1).bytes,
     );
     await assertImageNotReverted({ repoDir, pngPath, assetIndexPath });
-  });
-
-  test("leaves image alone when diffs occur outside maxAllowedY", async () => {
-    const { repoDir, pngPath, assetIndexPath } = await createRepository();
-    const buf = Buffer.alloc(100 * 100 * 4, 50);
-    for (let i = 3; i < buf.length; i += 4) buf[i] = 255;
-    for (let row = 80; row < 85; row++) buf[row * 100 * 4] = 90;
-    await Bun.write(`${repoDir}/${pngPath}`, createTestPng(100, 100, buf));
-    await assertImageNotReverted({
-      repoDir,
-      pngPath,
-      assetIndexPath,
-      maxAllowedY: 50,
-    });
   });
 });
