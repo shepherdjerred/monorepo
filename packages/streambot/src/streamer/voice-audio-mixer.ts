@@ -1,4 +1,4 @@
-import { type AudioFrameSink } from "@shepherdjerred/discord-video-stream";
+import type { AudioFrameSink } from "@shepherdjerred/discord-video-stream";
 // The Opus codecs live in the shared voice package, not the fork: #2742 extracted the voice
 // pipeline so two bots could share it, and took the codecs with it.
 import {
@@ -179,7 +179,9 @@ export class VoiceAudioMixer {
     this.sleep =
       deps.sleep ??
       ((milliseconds) =>
-        new Promise((resolve) => setTimeout(resolve, milliseconds)));
+        new Promise((resolve) => {
+          setTimeout(resolve, milliseconds);
+        }));
     this.sendStallAfterMs = deps.sendStallAfterMs ?? SEND_STALL_AFTER_MS;
   }
 

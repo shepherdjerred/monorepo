@@ -10,7 +10,7 @@ import { resourceFromAttributes } from "@opentelemetry/resources";
 import { trace, context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { LlmArchiveSpanProcessor } from "#src/archive-span-processor.ts";
-import { type ArchiveConfig } from "#src/archive-uploader.ts";
+import type { ArchiveConfig } from "#src/archive-uploader.ts";
 import {
   E2E_MINIO_HOST_VARIABLE,
   E2E_TEMPO_HOST_VARIABLE,

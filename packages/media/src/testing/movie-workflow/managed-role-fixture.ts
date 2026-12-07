@@ -20,7 +20,9 @@ export async function createManagedMovieWorkflowFixture(
     const fixture = await createManagedMovieFixture(
       { database: () => db },
       edition,
-      (directory) => directories.push(directory),
+      (directory) => {
+        directories.push(directory);
+      },
       { original, upgrade },
     );
     const completion = createOutboxActivities(db, () =>

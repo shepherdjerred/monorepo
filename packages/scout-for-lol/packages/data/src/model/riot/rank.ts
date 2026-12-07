@@ -42,7 +42,7 @@ export function rankToSimpleString(rank: Rank): string {
 }
 
 export function wasDemoted(previous: Rank | undefined, current: Rank): boolean {
-  if (previous == undefined) {
+  if (previous === undefined) {
     return false;
   }
 
@@ -55,7 +55,7 @@ export function wasDemoted(previous: Rank | undefined, current: Rank): boolean {
     return true;
   }
 
-  if (previousTier == currentTier && previousDivision < currentDivision) {
+  if (previousTier === currentTier && previousDivision < currentDivision) {
     return true;
   }
 
@@ -79,7 +79,7 @@ export function wasPromoted(
     return true;
   }
 
-  if (previousTier == currentTier && previousDivision > currentDivision) {
+  if (previousTier === currentTier && previousDivision > currentDivision) {
     return true;
   }
 

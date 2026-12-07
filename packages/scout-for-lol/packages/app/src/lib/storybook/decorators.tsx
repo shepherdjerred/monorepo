@@ -95,7 +95,9 @@ function createChildrenStore(initial: ReactNode) {
   };
   const subscribe = (listener: () => void): (() => void) => {
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   };
   return { get, set, subscribe };
 }

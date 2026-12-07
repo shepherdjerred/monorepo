@@ -184,7 +184,9 @@ export class NotificationDeliveryCommands extends MediaCommandBase {
             personalDiscordAvailable: this.personalDiscordAvailable,
             movieAccess,
             binding,
-            captureFreshness: (guard) => guards.push(guard),
+            captureFreshness: (guard) => {
+              guards.push(guard);
+            },
           },
           delivery,
         );

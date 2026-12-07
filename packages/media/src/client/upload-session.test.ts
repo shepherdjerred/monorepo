@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { UserSchema } from "#shared/contract.ts";
 import { CommandResultSchema } from "#shared/api.ts";
 import { MigrationSnapshotSchema } from "#shared/migration.ts";
-import { type ManualSubtitle, type SubtitleTarget } from "#shared/admin.ts";
+import type { ManualSubtitle, SubtitleTarget } from "#shared/admin.ts";
 import { submitSubtitleUpload } from "./subtitle-upload.ts";
 import { uploadMigrationCapture } from "./migration/upload.tsx";
 import {

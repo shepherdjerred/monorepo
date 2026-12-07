@@ -1,6 +1,6 @@
 import { SEASONS } from "@scout-for-lol/data";
 import * as Sentry from "@sentry/bun";
-import { type ExtendedPrismaClient } from "#src/database/index.ts";
+import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { createLogger } from "#src/logger.ts";
 
 const logger = createLogger("season-seeder");

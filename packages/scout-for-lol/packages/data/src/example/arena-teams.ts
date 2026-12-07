@@ -1,4 +1,4 @@
-import { type ArenaTeam } from "#src/model/index.ts";
+import type { ArenaTeam } from "#src/model/index.ts";
 import {
   createMasterOfDualityAugment,
   createCourageAugment,

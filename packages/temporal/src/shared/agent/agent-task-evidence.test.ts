@@ -1,8 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  type AgentTaskInput,
-  type AgentTaskResultPayloadV2,
-} from "./agent-task.ts";
+import type { AgentTaskInput, AgentTaskResultPayloadV2 } from "./agent-task.ts";
 import { agentTaskCollectorReceiptId } from "./agent-task-evidence-contract.ts";
 import {
   extractAgentTaskEvidenceReceipts,

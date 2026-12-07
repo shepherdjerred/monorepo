@@ -106,7 +106,9 @@ async function createBase(
     const f = await createManagedMovieFixture(
       { database: () => db },
       edition,
-      (directory) => directories.push(directory),
+      (directory) => {
+        directories.push(directory);
+      },
       bytes,
     );
     return {

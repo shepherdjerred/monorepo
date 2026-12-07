@@ -20,7 +20,9 @@ import { closeServer } from "./close-server.ts";
 
 export class BrowserHost {
   private readonly app = express();
-  private readonly server = createServer(this.app);
+  private readonly server = createServer((req, res) => {
+    this.app(req, res);
+  });
   private readonly sockets = new Map<string, WebSocket>();
   private readonly endpoints: WebSocketServer[] = [];
   private context: BrowserContext | undefined;

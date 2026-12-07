@@ -58,13 +58,15 @@ function extractConditionTargets(conditionValue: unknown): string[] {
     return conditionValue.flatMap((entry) => extractConditionTargets(entry));
   }
   if (typeof conditionValue === "object" && conditionValue !== null) {
-    const obj = conditionValue as Record<string, unknown>;
+    const entries = new Map(Object.entries(conditionValue));
     const preferredOrder = ["bun", "import", "default", "types"];
     const orderedKeys = [
-      ...preferredOrder.filter((key) => key in obj),
-      ...Object.keys(obj).filter((key) => !preferredOrder.includes(key)),
+      ...preferredOrder.filter((key) => entries.has(key)),
+      ...[...entries.keys()].filter((key) => !preferredOrder.includes(key)),
     ];
-    return orderedKeys.flatMap((key) => extractConditionTargets(obj[key]));
+    return orderedKeys.flatMap((key) =>
+      extractConditionTargets(entries.get(key)),
+    );
   }
   return [];
 }
@@ -172,11 +174,10 @@ function normalizeExportsEntries(exportsField: unknown): [string, unknown][] {
     return [[".", exportsField]];
   }
   if (typeof exportsField === "object" && exportsField !== null) {
-    const obj = exportsField as Record<string, unknown>;
-    const keys = Object.keys(obj);
-    return keys.some((key) => key.startsWith("."))
-      ? Object.entries(obj).filter(([key]) => key.startsWith("."))
-      : [[".", obj]];
+    const entries = Object.entries(exportsField);
+    return entries.some(([key]) => key.startsWith("."))
+      ? entries.filter(([key]) => key.startsWith("."))
+      : [[".", exportsField]];
   }
   return [];
 }
@@ -195,17 +196,20 @@ function parseManifestFile(manifestPath: string): PackageManifest | null {
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
       return null;
     }
-    const record = raw as Record<string, unknown>;
-    const importsValue = record["imports"];
+    const record = new Map<string, unknown>(Object.entries(raw));
+    const nameValue = record.get("name");
+    const importsValue = record.get("imports");
     return {
-      name: typeof record["name"] === "string" ? record["name"] : undefined,
+      name: typeof nameValue === "string" ? nameValue : undefined,
       imports:
         typeof importsValue === "object" &&
         importsValue !== null &&
         !Array.isArray(importsValue)
-          ? (importsValue as Record<string, unknown>)
+          ? Object.fromEntries(
+              new Map<string, unknown>(Object.entries(importsValue)),
+            )
           : undefined,
-      exports: record["exports"],
+      exports: record.get("exports"),
     };
   } catch {
     return null;

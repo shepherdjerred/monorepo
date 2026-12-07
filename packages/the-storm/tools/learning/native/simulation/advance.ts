@@ -57,12 +57,14 @@ export class SimulationAdvance {
       };
     }
     if (row.tick === wire.spreadTick)
-      this.spread(row.bodies).forEach((width, team) =>
-        this.widths.set(team, width),
-      );
+      this.spread(row.bodies).forEach((width, team) => {
+        this.widths.set(team, width);
+      });
     if (row.tick % wire.sampleTicks === 0) this.sample(row.bodies);
     if (row.tick === wire.forwardTick)
-      this.samples.forEach((sample, id) => this.by10.set(id, sample.furthest));
+      this.samples.forEach((sample, id) => {
+        this.by10.set(id, sample.furthest);
+      });
   }
 
   private roster(bodies: SimulationBody[]) {

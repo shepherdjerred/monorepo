@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { LeaguePuuidSchema } from "@scout-for-lol/data";
-import { RiotAccountsSettings } from "./riot-accounts.tsx";
+import {
+  RiotAccountsSettings,
+  type VerifiedRiotAccount,
+} from "./riot-accounts.tsx";
 
 const account = {
   puuid: LeaguePuuidSchema.parse("Q".repeat(78)),
@@ -31,8 +34,9 @@ const meta = {
     savingPuuid: null,
     notice: null,
     error: null,
-    onLink: fn(),
-    onSetEnabled: fn(),
+    onLink: fn<() => void>(),
+    onSetEnabled:
+      fn<(account: VerifiedRiotAccount, enabled: boolean) => void>(),
   },
 } satisfies Meta<typeof RiotAccountsSettings>;
 export default meta;

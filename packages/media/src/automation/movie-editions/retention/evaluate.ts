@@ -156,7 +156,9 @@ async function evaluateMovieRetention(
     context,
     scope.mediaId,
     { edition: scope.edition },
-    (guard) => watches.push(guard),
+    (guard) => {
+      watches.push(guard);
+    },
   );
   if (!watch.complete) return protectedResult(watch.reason ?? "watch_unknown");
   freshness = plexBindingFreshness({
@@ -258,7 +260,9 @@ async function evaluateMovieRetention(
       binding,
       scope,
       budget: context.movieManagement.budget,
-      captureFreshness: (guard) => choices.push(guard),
+      captureFreshness: (guard) => {
+        choices.push(guard);
+      },
     });
     for (const guard of choices) {
       guard.assertActive();

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { assertRuntime } from "#automation/files/guards.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import { type SubtitleReplacementInput } from "#shared/subtitle-replacement.ts";
+import type { SubtitleReplacementInput } from "#shared/subtitle-replacement.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import {
   assertReplacementOwner,

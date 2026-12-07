@@ -1,18 +1,18 @@
 import type { ExploreQuestionImage } from "#src/explore/analysis/agent-types.ts";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { z } from "zod";
-import {
-  type DiscordAccountId,
-  type DiscordChannelId,
-  type ExploreAnswer,
-  type ExploreMatchCard,
-  type ExploreLoadoutCard,
-  type ExploreMessage,
-  type ExploreStreamEvent,
-  type CoachGameContext,
-  type ExploreTraceEntry,
-  type ReportAiPreviewSummary,
-  type VisualizationSnapshot,
+import type {
+  DiscordAccountId,
+  DiscordChannelId,
+  ExploreAnswer,
+  ExploreMatchCard,
+  ExploreLoadoutCard,
+  ExploreMessage,
+  ExploreStreamEvent,
+  CoachGameContext,
+  ExploreTraceEntry,
+  ReportAiPreviewSummary,
+  VisualizationSnapshot,
 } from "@scout-for-lol/data";
 import {
   buildMessages,

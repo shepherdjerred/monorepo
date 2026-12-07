@@ -65,7 +65,9 @@ export function DurationField({
       required={!optional}
       defaultValue={start.amount}
       ref={amount}
-      onChange={check}
+      onChange={() => {
+        check();
+      }}
       width="full"
       after={
         <InlineSelect

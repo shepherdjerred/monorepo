@@ -6,7 +6,7 @@ import {
   TimeoutFailure,
   TimeoutType,
 } from "@temporalio/common";
-import { type AlertmanagerAlert } from "#lib/alertmanager.ts";
+import type { AlertmanagerAlert } from "#lib/alertmanager.ts";
 import {
   buildWorkflowFailureAlert,
   type FailedWorkflowExecution,

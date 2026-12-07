@@ -21,7 +21,7 @@ import { Badge } from "@scout-for-lol/design-system/components/badge";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { track } from "#src/lib/analytics.ts";
 import { streamReportAiEdit } from "#src/lib/reports/report-ai-stream.ts";
-import { type ReportFormState } from "#src/components/report/report-form-fields.tsx";
+import type { ReportFormState } from "#src/components/report/report-form-fields.tsx";
 import { ReportQueryViewer } from "#src/components/report/report-query-viewer.tsx";
 import { ReportResultTable } from "#src/components/report/report-result-table.tsx";
 import {

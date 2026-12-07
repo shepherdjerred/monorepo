@@ -1,7 +1,4 @@
-import {
-  type DiscordChannelId,
-  type DiscordGuildId,
-} from "@scout-for-lol/data";
+import type { DiscordChannelId, DiscordGuildId } from "@scout-for-lol/data";
 import { z } from "zod";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import type { DeliveryFailureKind } from "#src/database/delivery-failure.ts";

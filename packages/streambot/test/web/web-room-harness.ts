@@ -62,11 +62,11 @@ export class Events {
       }
       const read = await Promise.race([
         this.reader.read(),
-        new Promise<"timeout">((resolve) =>
+        new Promise<"timeout">((resolve) => {
           setTimeout(() => {
             resolve("timeout");
-          }, timeoutMs),
-        ),
+          }, timeoutMs);
+        }),
       ]);
       if (read === "timeout") throw new Error("Timed out waiting for a frame");
       if (read.done) return null;

@@ -143,7 +143,9 @@ function createEventStream(sources: TailSource[]): ReadableStream<Uint8Array> {
       }
       emit("event: ready\ndata: {}\n\n");
       pollTimer = setInterval(() => void pump(), POLL_INTERVAL_MS);
-      pingTimer = setInterval(() => emit(": ping\n\n"), PING_INTERVAL_MS);
+      pingTimer = setInterval(() => {
+        emit(": ping\n\n");
+      }, PING_INTERVAL_MS);
     },
     cancel() {
       closed = true;

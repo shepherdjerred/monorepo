@@ -28,7 +28,9 @@ export async function fetchSportsUpstream(
   let lastError: unknown;
   for (let attempt = 0; attempt < UPSTREAM_ATTEMPTS; attempt++) {
     if (attempt > 0)
-      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 200 * attempt);
+      });
     if (init?.signal?.aborted === true) throw init.signal.reason;
     try {
       const response = await fetcher(input, init);

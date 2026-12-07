@@ -212,9 +212,9 @@ async function ackWithRetry(
     } catch (error) {
       last = error;
       if (attempt < attempts)
-        await new Promise((resolve) =>
-          setTimeout(resolve, (options.ackRetryMs ?? 500) * attempt),
-        );
+        await new Promise((resolve) => {
+          setTimeout(resolve, (options.ackRetryMs ?? 500) * attempt);
+        });
     }
   }
   return last;

@@ -1,4 +1,4 @@
-import { type ArenaMatch } from "@scout-for-lol/data";
+import type { ArenaMatch } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font } from "@scout-for-lol/design-system/satori/fonts";
 import { formatDuration } from "#src/html/arena/utils.ts";

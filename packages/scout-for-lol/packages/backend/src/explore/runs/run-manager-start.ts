@@ -11,10 +11,10 @@ import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { coachRunSettings } from "#src/coach/execution-profile.ts";
 import { ExploreDurablePayloadSchema } from "#src/explore/runs/durable-payload.ts";
 import type { ExploreSurface } from "#src/explore/surface.ts";
-import {
-  type ExploreRateLimitIdentity,
-  type ExploreRateLimitRejection,
-  type ExploreRateLimitTicket,
+import type {
+  ExploreRateLimitIdentity,
+  ExploreRateLimitRejection,
+  ExploreRateLimitTicket,
 } from "#src/explore/rate-limit.ts";
 import {
   ExploreNotFoundError,

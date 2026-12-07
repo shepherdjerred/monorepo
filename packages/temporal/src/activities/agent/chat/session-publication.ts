@@ -1,6 +1,6 @@
-import {
-  type AgentChatProvider,
-  type AgentChatTurnResult,
+import type {
+  AgentChatProvider,
+  AgentChatTurnResult,
 } from "#shared/agent/agent-chat.ts";
 import {
   AmbiguousManifestPublicationError,

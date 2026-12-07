@@ -167,31 +167,19 @@ export class FakeRealtimeTransport implements RealtimeTransportLayer {
     if (this.behavior === "timeout") return;
     if (this.behavior === "error" || this.behavior === "response-error") {
       if (this.behavior === "response-error") {
-        queueMicrotask(() =>
+        queueMicrotask(() => {
           this.emit("error", {
             type: "error",
             error: new Error("fake response error"),
-          }),
-        );
+          });
+        });
         return;
       }
-      queueMicrotask(() =>
-        this.emit("error", {
-          type: "error",
-          error: new Error("fake transport error"),
-        }),
-      );
+      this.emitAsyncError("fake transport error");
       return;
     }
     if (this.behavior === "disconnect") {
-      queueMicrotask(() => {
-        this.status = "disconnected";
-        this.emit("connection_change", "disconnected");
-        this.emit("error", {
-          type: "error",
-          error: new Error("fake transport disconnected"),
-        });
-      });
+      this.emitAsyncDisconnect();
       return;
     }
     const responseId = "fake-response";
@@ -252,23 +240,11 @@ export class FakeRealtimeTransport implements RealtimeTransportLayer {
       return;
     }
     if (this.behavior === "error") {
-      queueMicrotask(() =>
-        this.emit("error", {
-          type: "error",
-          error: new Error("fake transport error"),
-        }),
-      );
+      this.emitAsyncError("fake transport error");
       return;
     }
     if (this.behavior === "disconnect") {
-      queueMicrotask(() => {
-        this.status = "disconnected";
-        this.emit("connection_change", "disconnected");
-        this.emit("error", {
-          type: "error",
-          error: new Error("fake transport disconnected"),
-        });
-      });
+      this.emitAsyncDisconnect();
       return;
     }
     if (this.inputTranscript !== null) {
@@ -343,6 +319,26 @@ export class FakeRealtimeTransport implements RealtimeTransportLayer {
     _approved: boolean,
   ): void {
     throw new Error("MCP is not available to Streambot");
+  }
+
+  private emitAsyncError(message: string): void {
+    queueMicrotask(() => {
+      this.emit("error", {
+        type: "error",
+        error: new Error(message),
+      });
+    });
+  }
+
+  private emitAsyncDisconnect(): void {
+    queueMicrotask(() => {
+      this.status = "disconnected";
+      this.emit("connection_change", "disconnected");
+      this.emit("error", {
+        type: "error",
+        error: new Error("fake transport disconnected"),
+      });
+    });
   }
 
   private complete(responseId: string): void {

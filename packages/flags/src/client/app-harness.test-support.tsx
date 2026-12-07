@@ -18,7 +18,9 @@ const noop = (): void => {
 export async function settle(): Promise<void> {
   for (let round = 0; round < 4; round += 1)
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
     });
 }
 
@@ -88,7 +90,9 @@ export async function mountApp(
 /** Waits until a search field has written what was typed to the URL. */
 export async function searchWritten(): Promise<void> {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, SEARCH_URL_DELAY_MS));
+    await new Promise((resolve) => {
+      setTimeout(resolve, SEARCH_URL_DELAY_MS);
+    });
   });
   await settle();
 }

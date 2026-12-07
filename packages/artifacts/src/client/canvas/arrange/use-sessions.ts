@@ -1,10 +1,10 @@
 import { useCallback, useRef } from "react";
 import type { WorldRect } from "#client/canvas/camera.ts";
 import type { CameraController } from "#client/canvas/controller.ts";
-import {
-  type PointerSession,
-  type SessionStart,
-  type Tool,
+import type {
+  PointerSession,
+  SessionStart,
+  Tool,
 } from "#client/canvas/gestures.ts";
 import { fixedAspect, type CanvasFrameModel } from "#client/canvas/model.ts";
 import type { Note, NoteModel } from "#client/canvas/notes/shapes.ts";

@@ -123,7 +123,9 @@ const hub = new DriverFeedHub({
 });
 const client: FeedClient = {
   bufferedBytes: 0,
-  send: (payload) => received.push(payload),
+  send: (payload) => {
+    received.push(payload);
+  },
   close: () => {
     // The harness never disconnects its client.
   },

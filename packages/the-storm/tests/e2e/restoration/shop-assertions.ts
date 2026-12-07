@@ -71,11 +71,11 @@ export async function closeRestorationChest(
   );
   const chest = bot.blockAt(position);
   if (chest === null) throw new Error("Missing fixture chest");
-  const opened = new Promise<void>((resolve) =>
+  const opened = new Promise<void>((resolve) => {
     bot.once("windowOpen", () => {
       resolve();
-    }),
-  );
+    });
+  });
   await bot.activateBlock(chest);
   await opened;
   await beforeClose?.();

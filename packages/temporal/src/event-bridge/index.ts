@@ -21,7 +21,7 @@ import {
   type XcodeCloudWebhookHandle,
 } from "./xcode-cloud-webhook.ts";
 import { startSleepWebhook, type SleepWebhookHandle } from "./sleep-webhook.ts";
-import { type AgentChatDiscordHandle } from "./agent-chat-discord-bot.ts";
+import type { AgentChatDiscordHandle } from "./agent-chat-discord-bot.ts";
 import { startAgentChatDiscordSupervisor } from "./agent-chat-discord-supervisor.ts";
 import { trackEventBridgeConnection } from "./connection-health.ts";
 import { haEventBridgeConnected } from "#observability/metrics.ts";

@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
-import {
-  type StyleCard,
-  type StyleCardV2,
+import type {
+  StyleCard,
+  StyleCardV2,
 } from "@shepherdjerred/glitter-context/schema";
 import type { CurrentMessage } from "#shared/glitter/glitter-corpus.ts";
 import {

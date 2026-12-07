@@ -6,7 +6,7 @@ import {
   inputFactor,
 } from "#src/tips/eval/filter.ts";
 import { project } from "#src/tips/eval/projection.ts";
-import { type RejudgeVariant } from "#src/tips/eval/rejudge.ts";
+import type { RejudgeVariant } from "#src/tips/eval/rejudge.ts";
 import {
   EVAL_MODELS,
   type EvalCaseResult,

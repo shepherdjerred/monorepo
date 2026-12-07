@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type IsoInstant } from "#src/identity/brands.ts";
+import type { IsoInstant } from "#src/identity/brands.ts";
 import {
   type AssignedPipelineOwner,
   type MatchProcessingReceipt,

@@ -1,9 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import {
-  type BlockGrid,
-  type Vec3,
-} from "@shepherdjerred/mc-build/core/grid.ts";
+import type { BlockGrid, Vec3 } from "@shepherdjerred/mc-build/core/grid.ts";
 import { isAir } from "@shepherdjerred/mc-build/core/block-state.ts";
 import { readLitematic } from "@shepherdjerred/mc-build/core/litematic.ts";
 import {

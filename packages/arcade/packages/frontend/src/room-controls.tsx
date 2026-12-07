@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { type GameId, type SessionView } from "@arcade/common/catalog.ts";
+import type { GameId, SessionView } from "@arcade/common/catalog.ts";
 import type { Access, RoomSnapshot } from "@arcade/common/protocol.ts";
 import { useDriverFeed } from "@shepherdjerred/discord-plays-web/feed/use-driver-feed.ts";
 import { useFeedSound } from "@shepherdjerred/discord-plays-web/feed/use-feed-sound.ts";

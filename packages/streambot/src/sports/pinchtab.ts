@@ -140,7 +140,9 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
         if (Date.now() >= deadline) {
           throw new Error("TvSportsLive browser verification did not complete");
         }
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 500);
+        });
       }
     } finally {
       await this.closeTab(tabId);
@@ -205,7 +207,9 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
             signal,
           );
         }
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 250);
+        });
       }
       return { resources: [], headers: {} };
     } finally {
@@ -444,7 +448,9 @@ export class PinchtabSportsBrowser implements SportsPageRenderer {
       if (state !== undefined && state !== "starting") {
         throw new Error("Sports browser instance stopped during startup");
       }
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 250);
+      });
     }
     throw new Error("Sports browser instance did not become ready");
   }

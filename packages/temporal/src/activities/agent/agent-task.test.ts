@@ -12,9 +12,9 @@ import { agentTaskCollectorReceiptId } from "#shared/agent/agent-task-evidence-c
 import type { ReportEvidenceReceiptV1 } from "#shared/reports/report.ts";
 import { redactSecrets } from "#shared/redact.ts";
 import { createAgentTaskActivities } from "./agent-task.ts";
-import {
-  type AgentTaskSdkResult,
-  type AgentTaskSdkRunInput,
+import type {
+  AgentTaskSdkResult,
+  AgentTaskSdkRunInput,
 } from "./agent-task-sdk.ts";
 import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
 import {

@@ -126,7 +126,7 @@ export async function harness(
     solverKey: "fixture-solver",
     solverAllowanceMicrousd: 1_000_000,
     signal: new AbortController().signal,
-    heartbeat: vi.fn(),
+    heartbeat: vi.fn<() => void>(),
     ...(readEmailCode === undefined ? {} : { readEmailCode }),
     ...(replyText === undefined ? {} : { replyText }),
     ...(news === undefined ? {} : { news: { ...news, target } }),

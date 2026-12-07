@@ -1,4 +1,4 @@
-import { type PatchChangeLine } from "#src/data-dragon/patch-changes-schema.ts";
+import type { PatchChangeLine } from "#src/data-dragon/patch-changes-schema.ts";
 import { patchChanges } from "#src/data-dragon/patch-changes.ts";
 import type { ChampionId } from "#src/model/core/identifiers.ts";
 

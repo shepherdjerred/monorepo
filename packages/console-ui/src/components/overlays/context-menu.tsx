@@ -166,7 +166,9 @@ export function ContextMenu({
       <ContextMenuPrimitive.Trigger
         className={className}
         onKeyDown={openFromKeyboard}
-        onPointerDownCapture={press}
+        onPointerDownCapture={(event) => {
+          press(event);
+        }}
         onContextMenuCapture={(event) => {
           const row = press(event);
           // Away from a row the browser keeps its own menu.

@@ -1,5 +1,5 @@
 import { SeriesPackNativeFileEvidenceV3Schema } from "#shared/native-recovery/series-pack/evidence.ts";
-import { type SeriesPackNativeCompensationScopeV3 } from "#shared/native-recovery/series-pack/scope.ts";
+import type { SeriesPackNativeCompensationScopeV3 } from "#shared/native-recovery/series-pack/scope.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import {
   inspectPublicationRecords,

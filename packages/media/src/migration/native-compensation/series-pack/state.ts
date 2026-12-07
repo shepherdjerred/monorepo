@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Database } from "#infrastructure/database.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
-import { type SeriesPackNativeActivityV1 } from "#shared/native-recovery/series-pack/runtime.ts";
+import type { SeriesPackNativeActivityV1 } from "#shared/native-recovery/series-pack/runtime.ts";
 import { NativeCompensationActivityInputSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import { plexBindingFreshness } from "#infrastructure/plex-binding/freshness.ts";
 import { loadSeriesPackNativePhaseV1 } from "#infrastructure/native-compensation/series-pack/phase.ts";

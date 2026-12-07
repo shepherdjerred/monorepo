@@ -49,6 +49,95 @@ export type OxlintJsonDiagnostic = {
   }[];
 };
 
+function parseOxlintJsonDiagnostic(raw: unknown): OxlintJsonDiagnostic | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+  const map = new Map<string, unknown>(Object.entries(raw));
+  const rawLabels = map.get("labels");
+  const labels = Array.isArray(rawLabels)
+    ? rawLabels.flatMap(
+        (item: unknown): NonNullable<OxlintJsonDiagnostic["labels"]> => {
+          if (
+            typeof item !== "object" ||
+            item === null ||
+            Array.isArray(item)
+          ) {
+            return [];
+          }
+          const rawSpan = new Map<string, unknown>(Object.entries(item)).get(
+            "span",
+          );
+          if (
+            typeof rawSpan !== "object" ||
+            rawSpan === null ||
+            Array.isArray(rawSpan)
+          ) {
+            return [{}];
+          }
+          const spanMap = new Map<string, unknown>(Object.entries(rawSpan));
+          const span: { offset?: number; length?: number } = {};
+          const offset = spanMap.get("offset");
+          if (typeof offset === "number") {
+            span.offset = offset;
+          }
+          const length = spanMap.get("length");
+          if (typeof length === "number") {
+            span.length = length;
+          }
+          return [{ span }];
+        },
+      )
+    : undefined;
+  const diag: OxlintJsonDiagnostic = {};
+  const message = map.get("message");
+  if (typeof message === "string") {
+    diag.message = message;
+  }
+  const code = map.get("code");
+  if (typeof code === "string" || code === null) {
+    diag.code = code;
+  }
+  const severity = map.get("severity");
+  if (typeof severity === "string") {
+    diag.severity = severity;
+  }
+  const filename = map.get("filename");
+  if (typeof filename === "string") {
+    diag.filename = filename;
+  }
+  const help = map.get("help");
+  if (typeof help === "string") {
+    diag.help = help;
+  }
+  if (labels !== undefined) {
+    diag.labels = labels;
+  }
+  return diag;
+}
+
+export function parseOxlintJsonDiagnostics(
+  raw: unknown,
+): OxlintJsonDiagnostic[] {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return [];
+  }
+  const rawDiagnostics = new Map<string, unknown>(Object.entries(raw)).get(
+    "diagnostics",
+  );
+  if (!Array.isArray(rawDiagnostics)) {
+    return [];
+  }
+  const diagnostics: OxlintJsonDiagnostic[] = [];
+  for (const item of rawDiagnostics) {
+    const parsed = parseOxlintJsonDiagnostic(item);
+    if (parsed !== null) {
+      diagnostics.push(parsed);
+    }
+  }
+  return diagnostics;
+}
+
 /**
  * Compute 0-based UTF-16 start offset of each line in `text`.
  */

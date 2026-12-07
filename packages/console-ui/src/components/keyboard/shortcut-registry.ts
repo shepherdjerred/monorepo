@@ -315,7 +315,9 @@ export function createShortcutRegistry(
   };
   const subscribe = (next: () => void): (() => void) => {
     listeners.add(next);
-    return () => listeners.delete(next);
+    return () => {
+      listeners.delete(next);
+    };
   };
   const find = (id: string): Shortcut | undefined =>
     activeEntries().find(({ shortcut }) => shortcut.id === id)?.shortcut;

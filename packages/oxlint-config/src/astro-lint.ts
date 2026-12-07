@@ -14,6 +14,7 @@ import ts from "typescript";
 import {
   buildLineStarts,
   collectCompileDiagnostics,
+  parseOxlintJsonDiagnostics,
   remapOxlintDiagnostics,
   remapZodDiagnostics,
   type EmittedEntry,
@@ -53,10 +54,6 @@ const LINTABLE_SCRIPT_TYPES = new Set<string>([
   ExtractedScriptType.Module,
   ExtractedScriptType.Inline,
 ]);
-
-type OxlintJsonOutput = {
-  diagnostics?: OxlintJsonDiagnostic[];
-};
 
 export type LintAstroOptions = {
   cwd: string;
@@ -412,10 +409,11 @@ export async function lintAstroFiles(
         : Promise.resolve<LintDiagnostic[]>([]),
     ]);
 
-    let parsedOxlint: OxlintJsonOutput = {};
+    let parsedDiagnostics: OxlintJsonDiagnostic[] = [];
     if (oxlintRes.stdout.trim().length > 0) {
       try {
-        parsedOxlint = JSON.parse(oxlintRes.stdout) as OxlintJsonOutput;
+        const rawJson: unknown = JSON.parse(oxlintRes.stdout);
+        parsedDiagnostics = parseOxlintJsonDiagnostics(rawJson);
       } catch {
         throw new Error(
           `Failed to parse Oxlint JSON output for .astro files (exit ${String(oxlintRes.exitCode)}): ${oxlintRes.stderr || oxlintRes.stdout.slice(0, 500)}`,
@@ -429,7 +427,7 @@ export async function lintAstroFiles(
 
     const allDiagnostics: LintDiagnostic[] = [
       ...compileDiagnostics,
-      ...remapOxlintDiagnostics(parsedOxlint.diagnostics ?? [], cwd, entryMap),
+      ...remapOxlintDiagnostics(parsedDiagnostics, cwd, entryMap),
       ...remapZodDiagnostics(rawZodDiags, cwd, entryMap),
       ...templateEslintDiags,
     ];

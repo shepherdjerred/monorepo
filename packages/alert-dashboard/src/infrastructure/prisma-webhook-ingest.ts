@@ -1,6 +1,6 @@
-import {
-  type AlertOccurrence,
-  type Prisma,
+import type {
+  AlertOccurrence,
+  Prisma,
 } from "#generated/prisma/client/index.js";
 import {
   eventId,

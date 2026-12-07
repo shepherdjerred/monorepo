@@ -1,6 +1,6 @@
 import { tool } from "@openai/agents/realtime";
 import type { VoiceMutationGate } from "@shepherdjerred/voice-assistant/mutation-gate.ts";
-import { type PlaybackCommandService } from "@shepherdjerred/streambot/commands/playback-command-service.ts";
+import type { PlaybackCommandService } from "@shepherdjerred/streambot/commands/playback-command-service.ts";
 import type { UserId } from "@shepherdjerred/streambot/types/ids.ts";
 import {
   NOOP_VOICE_ATTEMPT_OBSERVER,
