@@ -9,7 +9,103 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <Color x:Key="SystemAccentColor">#FF4F722D</Color>
+                    <Color x:Key="SystemAccentColorLight1">#FF598033</Color>
+                    <Color x:Key="SystemAccentColorDark1">#FF3F5D22</Color>
+                    <SolidColorBrush x:Key="FacetBrandBrush" Color="#FF4A6B2A" />
+                    <SolidColorBrush x:Key="FacetBrandActionBrush" Color="#FF4F722D" />
+                    <SolidColorBrush x:Key="FacetBrandActionHoverBrush" Color="#FF3F5D22" />
+                    <SolidColorBrush x:Key="FacetBrandPillBrush" Color="#FFEFF5E8" />
+                    <SolidColorBrush x:Key="FacetCheckInkBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="FacetSemanticSuccessBrush" Color="#FF15803D" />
+                    <SolidColorBrush x:Key="FacetSemanticWarningBrush" Color="#FFAD6200" />
+                    <SolidColorBrush x:Key="FacetSemanticErrorBrush" Color="#FFD1453B" />
+                    <SolidColorBrush x:Key="FacetPriorityOneBrush" Color="#FFD1453B" />
+                    <SolidColorBrush x:Key="FacetPriorityOneTintBrush" Color="#1AD1453B" />
+                    <SolidColorBrush x:Key="FacetPriorityTwoBrush" Color="#FFB85D00" />
+                    <SolidColorBrush x:Key="FacetPriorityTwoTintBrush" Color="#1AB85D00" />
+                    <SolidColorBrush x:Key="FacetPriorityThreeBrush" Color="#FF246FE0" />
+                    <SolidColorBrush x:Key="FacetPriorityThreeTintBrush" Color="#1A246FE0" />
+                    <SolidColorBrush x:Key="FacetPriorityFourBrush" Color="#FF66625D" />
+                    <SolidColorBrush x:Key="FacetPriorityFourTintBrush" Color="#1A66625D" />
+                    <SolidColorBrush x:Key="FacetDueOverdueBrush" Color="#FFD1453B" />
+                    <SolidColorBrush x:Key="FacetDueTodayBrush" Color="#FF15803D" />
+                    <SolidColorBrush x:Key="FacetDueTomorrowBrush" Color="#FFAD6200" />
+                    <SolidColorBrush x:Key="FacetDueThisWeekBrush" Color="#FF692EC2" />
+                    <SolidColorBrush x:Key="FacetDueLaterBrush" Color="#FF66625D" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF4A6B2A" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF4F722D" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF3F5D22" />
+                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#FF4F722D" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#FF3F5D22" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#FF3F5D22" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#FF4A6B2A" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#FFEFF5E8" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#FFEFF5E8" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <Color x:Key="SystemAccentColor">#FF4F722D</Color>
+                    <Color x:Key="SystemAccentColorLight1">#FF9ED666</Color>
+                    <Color x:Key="SystemAccentColorDark1">#FF598033</Color>
+                    <SolidColorBrush x:Key="FacetBrandBrush" Color="#FF9ED666" />
+                    <SolidColorBrush x:Key="FacetBrandActionBrush" Color="#FF4F722D" />
+                    <SolidColorBrush x:Key="FacetBrandActionHoverBrush" Color="#FF598033" />
+                    <SolidColorBrush x:Key="FacetBrandPillBrush" Color="#FF2A3520" />
+                    <SolidColorBrush x:Key="FacetCheckInkBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="FacetSemanticSuccessBrush" Color="#FF4ADE80" />
+                    <SolidColorBrush x:Key="FacetSemanticWarningBrush" Color="#FFFFB454" />
+                    <SolidColorBrush x:Key="FacetSemanticErrorBrush" Color="#FFFF7A70" />
+                    <SolidColorBrush x:Key="FacetPriorityOneBrush" Color="#FFFF7A70" />
+                    <SolidColorBrush x:Key="FacetPriorityOneTintBrush" Color="#1AFF7A70" />
+                    <SolidColorBrush x:Key="FacetPriorityTwoBrush" Color="#FFFFB454" />
+                    <SolidColorBrush x:Key="FacetPriorityTwoTintBrush" Color="#1AFFB454" />
+                    <SolidColorBrush x:Key="FacetPriorityThreeBrush" Color="#FF7EB3FF" />
+                    <SolidColorBrush x:Key="FacetPriorityThreeTintBrush" Color="#1A7EB3FF" />
+                    <SolidColorBrush x:Key="FacetPriorityFourBrush" Color="#FF9A9A9A" />
+                    <SolidColorBrush x:Key="FacetPriorityFourTintBrush" Color="#1A9A9A9A" />
+                    <SolidColorBrush x:Key="FacetDueOverdueBrush" Color="#FFFF7A70" />
+                    <SolidColorBrush x:Key="FacetDueTodayBrush" Color="#FF4ADE80" />
+                    <SolidColorBrush x:Key="FacetDueTomorrowBrush" Color="#FFFFB454" />
+                    <SolidColorBrush x:Key="FacetDueThisWeekBrush" Color="#FFC09CFF" />
+                    <SolidColorBrush x:Key="FacetDueLaterBrush" Color="#FF9A9A9A" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF9ED666" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF4F722D" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF598033" />
+                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#FF4F722D" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#FF598033" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#FF598033" />
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#FF9ED666" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="#FF2A3520" />
+                    <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="#FF2A3520" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="FacetBrandBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="FacetBrandActionBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="FacetBrandActionHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="FacetBrandPillBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="FacetCheckInkBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="FacetSemanticSuccessBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetSemanticWarningBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetSemanticErrorBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetPriorityOneBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetPriorityOneTintBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="FacetPriorityTwoBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetPriorityTwoTintBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="FacetPriorityThreeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetPriorityThreeTintBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="FacetPriorityFourBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetPriorityFourTintBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="FacetDueOverdueBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetDueTodayBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetDueTomorrowBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetDueThisWeekBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="FacetDueLaterBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
             <app:ConfiguredColorConverter x:Key="ConfiguredColorConverter" />
+            <app:DueToneBrushConverter x:Key="DueToneBrushConverter" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

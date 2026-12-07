@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "brandName": "Studio Moss",
+  "gem": {
+    "main": "#7DB844",
+    "light": "#B1DF80",
+    "tileTop": "#27301C",
+    "tileBottom": "#14190E"
+  },
+  "light": {
+    "brand": "#4A6B2A",
+    "brandAction": "#4F722D",
+    "brandActionHover": "#3F5D22",
+    "brandPill": "#EFF5E8",
+    "surfaces": {
+      "canvas": "#FFFFFF",
+      "sidebar": "#FCFAF8",
+      "elevated": "#FFFFFF",
+      "separator": "#EAE7E1",
+      "control": "#76716B",
+      "check": "#FFFFFF",
+      "text": "#202020",
+      "textSecondary": "#66625D",
+      "textTertiary": "#76716B"
+    },
+    "semantic": {
+      "success": "#15803D",
+      "warning": "#AD6200",
+      "error": "#D1453B"
+    },
+    "priority": {
+      "p1": "#D1453B",
+      "p2": "#B85D00",
+      "p3": "#246FE0",
+      "p4": "#66625D"
+    },
+    "dueDate": {
+      "overdue": "#D1453B",
+      "today": "#15803D",
+      "tomorrow": "#AD6200",
+      "thisWeek": "#692EC2",
+      "later": "#66625D"
+    }
+  },
+  "dark": {
+    "brand": "#9ED666",
+    "brandAction": "#4F722D",
+    "brandActionHover": "#598033",
+    "brandPill": "#2A3520",
+    "surfaces": {
+      "canvas": "#1E1E1E",
+      "sidebar": "#262626",
+      "elevated": "#2A2A2A",
+      "separator": "#343434",
+      "control": "#949089",
+      "check": "#FFFFFF",
+      "text": "#ECECEC",
+      "textSecondary": "#A8A59F",
+      "textTertiary": "#949089"
+    },
+    "semantic": {
+      "success": "#4ADE80",
+      "warning": "#FFB454",
+      "error": "#FF7A70"
+    },
+    "priority": {
+      "p1": "#FF7A70",
+      "p2": "#FFB454",
+      "p3": "#7EB3FF",
+      "p4": "#9A9A9A"
+    },
+    "dueDate": {
+      "overdue": "#FF7A70",
+      "today": "#4ADE80",
+      "tomorrow": "#FFB454",
+      "thisWeek": "#C09CFF",
+      "later": "#9A9A9A"
+    }
+  },
+  "priorityTintOpacity": 0.1,
+  "swatches": [
+    { "name": "charcoal", "label": "Charcoal", "hex": "#808085" },
+    { "name": "berry_red", "label": "Berry Red", "hex": "#b8245e" },
+    { "name": "red", "label": "Red", "hex": "#db4036" },
+    { "name": "orange", "label": "Orange", "hex": "#f28526" },
+    { "name": "yellow", "label": "Yellow", "hex": "#ebba14" },
+    { "name": "green", "label": "Green", "hex": "#29a654" },
+    { "name": "teal", "label": "Teal", "hex": "#149ea3" },
+    { "name": "blue", "label": "Blue", "hex": "#2973e0" },
+    { "name": "grape", "label": "Grape", "hex": "#874dd9" },
+    { "name": "magenta", "label": "Magenta", "hex": "#e05299" },
+    { "name": "salmon", "label": "Salmon", "hex": "#f5827a" },
+    { "name": "grey", "label": "Grey", "hex": "#9499a1" },
+    { "name": "moss", "label": "Moss", "hex": "#4a6b2a" }
+  ]
+}

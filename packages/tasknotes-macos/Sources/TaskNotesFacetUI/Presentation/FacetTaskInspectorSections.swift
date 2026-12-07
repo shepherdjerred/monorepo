@@ -71,6 +71,7 @@ internal struct FacetInspectorSubtasksSection: View {
     @State private var newSubtaskTitle = ""
     @State private var openedSubtask: Task?
     @FocusState private var editingTitle: Bool
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
 
     var body: some View {
         let children = store.subtasks(of: task.id)
@@ -78,14 +79,16 @@ internal struct FacetInspectorSubtasksSection: View {
             ForEach(children) { child in
                 HStack(spacing: 8) {
                     Button {
-                        store.toggleTaskCompletion(child)
+                        store.toggleTaskCompletion(child, animateListRemoval: !reducedMotion)
                     } label: {
-                        Image(systemName: child.completed ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(child.completed ? .green : .secondary)
-                            #if os(iOS)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                            #endif
+                        FacetPriorityCheckboxView(
+                            priority: child.priority,
+                            isChecked: child.completed
+                        )
+                        #if os(iOS)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                        #endif
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(

@@ -18,6 +18,14 @@ public struct FacetRootView: View {
         self.afterStart = afterStart
     }
 
+    private var toastAnimation: Animation {
+        let milliseconds =
+            store.undoToastMessage != nil
+            ? FacetNativeStyle.tokens.motion.milliseconds.toastEnter
+            : FacetNativeStyle.tokens.motion.milliseconds.toastExit
+        return .easeOut(duration: milliseconds / 1_000)
+    }
+
     public var body: some View {
         ZStack(alignment: .bottom) {
             #if os(macOS)
@@ -41,15 +49,17 @@ public struct FacetRootView: View {
                     #endif
             }
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: store.undoToastMessage)
+        .animation(toastAnimation, value: store.undoToastMessage)
         .task {
             await store.start()
+            store.feedback.setSceneActive(scenePhase == .active, sceneID: sceneID)
             if !store.isIsolatedLaunch {
                 store.setSceneActive(scenePhase == .active, sceneID: sceneID)
             }
             await afterStart?()
         }
         .onChange(of: scenePhase) {
+            store.feedback.setSceneActive(scenePhase == .active, sceneID: sceneID)
             guard !store.isIsolatedLaunch else { return }
             store.setSceneActive(scenePhase == .active, sceneID: sceneID)
             guard scenePhase == .active else { return }
@@ -59,6 +69,7 @@ public struct FacetRootView: View {
             }
         }
         .onDisappear {
+            store.feedback.setSceneActive(false, sceneID: sceneID)
             guard !store.isIsolatedLaunch else { return }
             store.setSceneActive(false, sceneID: sceneID)
         }
@@ -97,16 +108,27 @@ public struct FacetRootView: View {
 internal struct FacetUndoNotice: View {
     let store: FacetStore
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+
     var body: some View {
-        if let message = store.undoToastMessage {
-            let receipt = store.toastReceiptID
-            FacetUndoToastView(
-                message: message,
-                canUndo: receipt != nil && receipt == store.localStore.latestUndoEntry?.id,
-                onUndo: { store.undoAction(for: receipt) },
-                onDismiss: { store.dismissUndoToast() }
-            )
-            .transition(.opacity)
+        Group {
+            if let message = store.undoToastMessage {
+                let receipt = store.toastReceiptID
+                FacetUndoToastView(
+                    message: message,
+                    canUndo: receipt != nil && receipt == store.localStore.latestUndoEntry?.id,
+                    onUndo: { store.undoAction(for: receipt) },
+                    onDismiss: { store.dismissUndoToast() }
+                )
+                .onHover { store.setUndoToastHovered($0) }
+                .transition(
+                    FacetSlideFadeTransition(edge: .bottom, reducedMotion: reduceMotion)
+                )
+            }
+        }
+        .onChange(of: voiceOverEnabled, initial: true) {
+            store.setUndoToastVoiceOverRunning(voiceOverEnabled)
         }
     }
 }

@@ -1,32 +1,32 @@
 {
   "schemaVersion": 1,
   "license": "GPL-3.0-only",
-  "provenance": "first-party-procedural-integer-synthesis",
+  "provenance": "first-party-procedural-synthesis",
   "sampleRate": 48000,
   "channels": 1,
   "bitsPerSample": 16,
   "maximumMilliseconds": 220,
-  "maximumPeakDbFS": -9,
+  "maximumPeakDbFS": -5,
   "cues": {
     "create": {
       "file": "create.wav",
-      "milliseconds": 104,
-      "sha256": "fcb8b31eaff8b5b9e9142a866208600d4f9c7806f51fef0977dfcce0d272316b"
+      "milliseconds": 110,
+      "sha256": "b3a73bbe78321c1c3355f002e26ca809657e9e35dd351a10ac4c6cd7a9aa7645"
     },
     "complete": {
       "file": "complete.wav",
       "milliseconds": 176,
-      "sha256": "973a1d35446b3185393a203ae1892358f787e6eab54cf7aa31b930069dc04acb"
+      "sha256": "297da5e59bc23cb5ba43ff52126411bac2032480424f5361bd846f2e26f09bb6"
     },
     "delete": {
       "file": "delete.wav",
-      "milliseconds": 120,
-      "sha256": "2173d9e6896604a27b1f094b294e2759a66e259731029f8492c74d9367cc6f56"
+      "milliseconds": 110,
+      "sha256": "beeec7cb52aefb4cdc8ec3d4ddb251cb9f24f1e6655c37faec03196cd19e83a9"
     },
     "reverse": {
       "file": "reverse.wav",
-      "milliseconds": 88,
-      "sha256": "12d23e31a2a25c0a6bbe63e31a335c267623157b67ac04852c095657dd6e861e"
+      "milliseconds": 110,
+      "sha256": "7a297450b7806b57bb5ca16881c1cda3b760791fc019a7985c77c352043b9469"
     }
   }
 }

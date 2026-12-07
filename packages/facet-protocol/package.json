@@ -13,6 +13,13 @@
     "./conformance/recurrence.vectors.json": "./conformance/recurrence.vectors.json",
     "./conformance/views.vectors.json": "./conformance/views.vectors.json",
     "./presentation/audio/complete.wav": "./presentation/audio/complete.wav",
+    "./presentation/audio/create.wav": "./presentation/audio/create.wav",
+    "./presentation/audio/delete.wav": "./presentation/audio/delete.wav",
+    "./presentation/audio/reverse.wav": "./presentation/audio/reverse.wav",
+    "./presentation/audio/palette.json": "./presentation/audio/palette.json",
+    "./presentation/feedback.json": "./presentation/feedback.json",
+    "./presentation/palette.json": "./presentation/palette.json",
+    "./presentation/tokens.json": "./presentation/tokens.json",
     "./recurrence": "./recurrence/index.ts"
   },
   "scripts": {

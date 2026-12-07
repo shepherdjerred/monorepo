@@ -9,6 +9,10 @@ import {
   type ProtocolSpec,
   writeFileIfChanged,
 } from "./generate-csharp.ts";
+import {
+  generateDesignTokens,
+  runTool as runCommand,
+} from "./generate-tokens.ts";
 
 const IDENTIFIABLE_ENTITY_STRUCTS = new Set([
   "Task",
@@ -18,24 +22,6 @@ const IDENTIFIABLE_ENTITY_STRUCTS = new Set([
   "Filter",
   "VoiceNote",
 ]);
-
-async function runCommand(cmd: readonly string[], cwd?: string): Promise<void> {
-  const proc = Bun.spawn([...cmd], {
-    cwd,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (exitCode !== 0) {
-    throw new Error(
-      `Command failed (exit ${String(exitCode)}): ${cmd.join(" ")}\n${stderr || stdout}`,
-    );
-  }
-}
 
 function postProcessSwift(rawSwift: string, spec: ProtocolSpec): string {
   for (const entityName of IDENTIFIABLE_ENTITY_STRUCTS) {
@@ -351,6 +337,7 @@ await mkdir(generatedDir, { recursive: true });
 
 verifyParserFailLoudlyInvariants();
 const { outputPath: csharpPath, spec } = await generateCSharp(protocolDir);
+await generateDesignTokens(protocolDir, root);
 
 const typeshareBin = Bun.which("typeshare");
 if (typeshareBin === null) {

@@ -40,11 +40,15 @@ public sealed partial class TaskListWorkspaceView : UserControl
     private readonly PresentationTokens _tokens = PresentationTokens.Bundled();
     private TaskListQuery _query = TaskListQuery.Today;
     private bool _restoringSelection;
+    private string[] _previousVisibleTaskIds = [];
+    private string? _focusedTaskId;
+    private string? _pendingRemovedTaskId;
 
     /// <summary>Initialize the compiled native surface.</summary>
     public TaskListWorkspaceView()
     {
         InitializeComponent();
+        SyncListTransitions();
         Composer.SubmitRequested += InlineAdd_Click;
     }
 
@@ -112,6 +116,18 @@ public sealed partial class TaskListWorkspaceView : UserControl
         DestinationTitle.Text = title;
         ToolTipService.SetToolTip(DestinationTitle, subtitle);
         _selection.Clear();
+        _previousVisibleTaskIds = [];
+        _focusedTaskId = null;
+        _pendingRemovedTaskId = null;
+    }
+
+    internal void TrackPendingRemoval(string taskId)
+    {
+        if (string.IsNullOrEmpty(taskId))
+            return;
+        _pendingRemovedTaskId = taskId;
+        if (_previousVisibleTaskIds.Length == 0 && ViewModel is not null)
+            _previousVisibleTaskIds = ViewModel.VisibleTasks.Select(task => task.Id).ToArray();
     }
 
     internal void SetQueryControls(TaskListQuery query)
@@ -140,8 +156,57 @@ public sealed partial class TaskListWorkspaceView : UserControl
         };
         EmptyState.Visibility =
             ViewModel?.VisibleTasks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SyncListTransitions();
+        PreserveFocusOnRowRemoval();
         _ = DispatcherQueue.TryEnqueue(RestoreSelection);
         RaiseLiveRegionChanged(StatusText);
+    }
+
+    private void PreserveFocusOnRowRemoval()
+    {
+        string[] currentIds = ViewModel?.VisibleTasks.Select(task => task.Id).ToArray() ?? [];
+        string? candidate = _pendingRemovedTaskId ?? _focusedTaskId;
+        if (
+            candidate is not null
+            && _previousVisibleTaskIds.Length > 0
+            && _previousVisibleTaskIds.Contains(candidate, StringComparer.Ordinal)
+            && !currentIds.Contains(candidate, StringComparer.Ordinal)
+        )
+        {
+            string? focusTargetId = ShellViewModel.SelectFocusTargetAfterRemoval(
+                _previousVisibleTaskIds,
+                currentIds,
+                candidate
+            );
+            _pendingRemovedTaskId = null;
+            _focusedTaskId = focusTargetId;
+            _ = DispatcherQueue.TryEnqueue(() => FocusTaskRow(focusTargetId));
+        }
+        else if (
+            _pendingRemovedTaskId is not null
+            && !currentIds.Contains(_pendingRemovedTaskId, StringComparer.Ordinal)
+        )
+        {
+            _pendingRemovedTaskId = null;
+        }
+        _previousVisibleTaskIds = currentIds;
+    }
+
+    private void FocusTaskRow(string? taskId)
+    {
+        if (taskId is null)
+        {
+            InlineComposer.FocusInput();
+            return;
+        }
+        TaskRowPresentation? target = TaskList
+            .Items.OfType<TaskRowPresentation>()
+            .FirstOrDefault(row => string.Equals(row.Task.Id, taskId, StringComparison.Ordinal));
+        if (target is null)
+            return;
+        TaskList.ScrollIntoView(target);
+        if (TaskList.ContainerFromItem(target) is Control container)
+            _ = container.Focus(FocusState.Programmatic);
     }
 
     internal void ShowError(string message)
@@ -202,8 +267,7 @@ public sealed partial class TaskListWorkspaceView : UserControl
         }
     }
 
-    private static string RowKey(TaskItem task) =>
-        string.Join("\u001f", task.ProfileId, task.Id, task.OccurrenceDate);
+    private static string RowKey(TaskItem task) => TaskRowPresentation.ComputeRowKey(task);
 
     private void TaskList_ItemClick(object sender, ItemClickEventArgs args)
     {
@@ -338,7 +402,10 @@ public sealed partial class TaskListWorkspaceView : UserControl
     private void Row_GotFocus(object sender, RoutedEventArgs args)
     {
         _ = args;
-        SetRowActions((Grid)sender, true);
+        var row = (Grid)sender;
+        if (row.DataContext is TaskRowPresentation presentation)
+            _focusedTaskId = presentation.Task.Id;
+        SetRowActions(row, true);
     }
 
     private void Row_LostFocus(object sender, RoutedEventArgs args)
