@@ -76,7 +76,14 @@ export function createAgentsPaletteSearch(
   return async (query, signal) => {
     const trimmed = query.trim();
     if (trimmed === "") return [];
-    const response = await discover(trimmed, signal);
+    let response: { readonly hits: readonly DiscoverHit[] };
+    try {
+      response = await discover(trimmed, signal);
+    } catch (error: unknown) {
+      if (signal.aborted) throw error;
+      // Do not fail Hub's global palette search when Agents is unconfigured or offline.
+      return [];
+    }
     return response.hits.slice(0, 8).map<ModuleSearchResult>((hit) => {
       const detail = hit.subtitle ?? hit.excerpt;
       return {
