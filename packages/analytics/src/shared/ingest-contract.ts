@@ -82,7 +82,6 @@ const NativeCaptureEnvelopeBaseSchema = z.object({
   siteKey: z.string().min(1).max(64).optional(),
   site_key: z.string().min(1).max(64).optional(),
   token: z.string().min(1).max(256).optional(),
-  api_key: z.string().min(1).max(256).optional(),
   sentAt: z.union([z.string(), z.number()]).optional(),
   sent_at: z.union([z.string(), z.number()]).optional(),
 });
@@ -96,35 +95,9 @@ export const NativeCaptureRequestSchema = z.union([
   }),
   NativeCaptureEventSchema.extend({
     token: z.string().min(1).max(256).optional(),
-    api_key: z.string().min(1).max(256).optional(),
   }),
 ]);
 export type NativeCaptureRequest = z.infer<typeof NativeCaptureRequestSchema>;
-
-/** PostHog-compatible /batch/ and /capture/ event. */
-export const PostHogWireEventSchema = z.object({
-  event: z.string().min(1).max(128),
-  distinct_id: z.string().min(1).max(256).optional(),
-  timestamp: z.union([z.string(), z.number()]).optional(),
-  uuid: z.string().max(128).optional(),
-  properties: EventPropertiesSchema.optional(),
-  $set: EventPropertiesSchema.optional(),
-  $set_once: EventPropertiesSchema.optional(),
-});
-export type PostHogWireEvent = z.infer<typeof PostHogWireEventSchema>;
-
-export const PostHogBatchRequestSchema = z.object({
-  api_key: z.string().min(1).max(256).optional(),
-  token: z.string().min(1).max(256).optional(),
-  batch: z.array(PostHogWireEventSchema).min(1).max(MAX_EVENTS_PER_BATCH),
-});
-export type PostHogBatchRequest = z.infer<typeof PostHogBatchRequestSchema>;
-
-export const PostHogCaptureRequestSchema = PostHogWireEventSchema.extend({
-  api_key: z.string().min(1).max(256).optional(),
-  token: z.string().min(1).max(256).optional(),
-});
-export type PostHogCaptureRequest = z.infer<typeof PostHogCaptureRequestSchema>;
 
 /** Pinterest Ads sync payload posted by Temporal. */
 export const PinterestEntityInputSchema = z.object({

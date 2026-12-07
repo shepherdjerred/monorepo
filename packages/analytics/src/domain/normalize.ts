@@ -1,7 +1,4 @@
-import type {
-  NativeCaptureEvent,
-  PostHogWireEvent,
-} from "#shared/ingest-contract.ts";
+import type { NativeCaptureEvent } from "#shared/ingest-contract.ts";
 import { extractGeoIp, type GeoIpHeaders } from "./geoip.ts";
 import {
   checkHostAllowed,
@@ -431,73 +428,5 @@ export function normalizeNativeEvent(
       setOnceProperties,
     },
     { ...ctx, defaultSource: effectiveDefaultSource },
-  );
-}
-
-/** Normalizes a PostHog-compatible `/batch/` or `/capture/` event. */
-export function normalizePostHogEvent(
-  raw: PostHogWireEvent,
-  ctx: NormalizeContext = {},
-): NormalizationResult {
-  const now = ctx.now ?? new Date();
-  const props = readRecord(raw.properties);
-  const { setProperties, setOnceProperties } = mergeSetProps(
-    props,
-    raw.$set,
-    raw.$set_once,
-  );
-  const explicitSource =
-    readString(props["source"]) ??
-    (readString(props["$lib"]) === "posthog-node" ? "backend" : null);
-
-  return finalizeNormalized(
-    {
-      event: raw.event,
-      distinctId: firstString([raw.distinct_id, props["distinct_id"]]),
-      anonymousDistinctId: firstString([
-        props["$anon_distinct_id"],
-        props["alias"],
-      ]),
-      sessionId: firstString([props["$session_id"], props["session_id"]]),
-      insertId: firstString([props["$insert_id"], props["event_id"], raw.uuid]),
-      occurredAt: parseTimestamp(raw.timestamp, now),
-      explicitSiteKey: readString(props["site_key"]),
-      explicitStage: readString(props["stage"]),
-      explicitSource,
-      rawHost: firstString([
-        props["$host"],
-        props["host"],
-        props["$current_url"],
-      ]),
-      rawPathname: firstString([
-        props["$pathname"],
-        props["pathname"],
-        props["$current_url"],
-      ]),
-      rawReferrer: readString(props["$referrer"]),
-      rawReferrerDomain: firstString([
-        props["$referrer_domain"],
-        props["$referring_domain"],
-      ]),
-      utmSource: readString(props["utm_source"]),
-      utmMedium: readString(props["utm_medium"]),
-      utmCampaign: readString(props["utm_campaign"]),
-      utmContent: readString(props["utm_content"]),
-      guildId: readString(props["guild_id"]),
-      lcpMs: firstNumber([props["$web_vitals_LCP_value"], props["lcp_ms"]]),
-      inpMs: firstNumber([props["$web_vitals_INP_value"], props["inp_ms"]]),
-      cls: firstNumber([props["$web_vitals_CLS_value"], props["cls"]]),
-      fcpMs: firstNumber([props["$web_vitals_FCP_value"], props["fcp_ms"]]),
-      dwellMs: firstInt([props["dwell_ms"], props["$prev_pageview_duration"]]),
-      maxScrollPct: firstInt([
-        props["max_scroll_pct"],
-        props["$prev_pageview_max_scroll_percentage"],
-      ]),
-      disableGeoip: readBoolean(props["$geoip_disable"]),
-      rawProperties: props,
-      setProperties,
-      setOnceProperties,
-    },
-    { ...ctx, defaultSource: ctx.defaultSource ?? "backend" },
   );
 }

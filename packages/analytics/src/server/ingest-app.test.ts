@@ -101,8 +101,8 @@ describe("analytics ingest app — static, CORS, and sendBeacon", () => {
   });
 });
 
-describe("analytics ingest app — filtering, PostHog /batch/, and limits", () => {
-  it("drops bot user-agents and dev hosts in prod, and accepts PostHog /batch/", async () => {
+describe("analytics ingest app — filtering, bots, dev hosts, and limits", () => {
+  it("drops bot user-agents and dev hosts in prod on /v1/capture", async () => {
     const repo = createInMemoryAnalyticsRepository();
     const app = createIngestApp({ repo, catalog });
 
@@ -145,41 +145,6 @@ describe("analytics ingest app — filtering, PostHog /batch/, and limits", () =
       accepted: 0,
       duplicates: 0,
       dropped: 1,
-    });
-
-    const batchRes = await app.request("/batch/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        api_key: "phc_test",
-        batch: [
-          {
-            event: "guild_installed",
-            distinct_id: "discord_10",
-            properties: {
-              $insert_id: "ph_ins_1",
-              guild_id: "g_100",
-              source: "discord",
-            },
-          },
-          {
-            event: "guild_installed",
-            distinct_id: "discord_10",
-            properties: {
-              $insert_id: "ph_ins_1",
-              guild_id: "g_100",
-              source: "discord",
-            },
-          },
-        ],
-      }),
-    });
-    expect(batchRes.status).toBe(200);
-    expect(await batchRes.json()).toEqual({
-      status: 1,
-      accepted: 1,
-      duplicates: 1,
-      dropped: 0,
     });
   });
 
@@ -278,7 +243,7 @@ describe("analytics ingest app — @shepherdjerred/analytics-client wire contrac
 
     const client = createAnalyticsBrowserClient({
       siteKey: "sjer-red",
-      writeToken: "phc_test_write_token",
+      writeToken: "sjw_test_write_token",
       ingestHost: "https://t.sjer.red",
       allowedHosts: ["sjer.red"],
       capturePageleave: false,
@@ -387,7 +352,7 @@ describe("analytics ingest app — @shepherdjerred/analytics-client wire contrac
     const client = createAnalyticsNodeClient({
       ingestUrl: "https://t.sjer.red",
       siteKey: "scout-prod",
-      writeToken: "phc_test_write_token",
+      writeToken: "sjw_test_write_token",
       disableGeoip: true,
       flushAt: 20,
       flushIntervalMs: 60_000,
