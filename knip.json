@@ -398,15 +398,13 @@
     "packages/scout-for-lol/packages/app": {
       "entry": [
         "src/**/*.test.ts",
+        "src/**/*.browser.test.{ts,tsx}",
         "index.html",
-        "playwright.config.ts",
-        "src/**/*.stories.tsx",
-        "e2e/**/*.ts"
+        "src/**/*.stories.tsx"
       ],
       "project": [
         "src/**/*.{ts,tsx,css,mdx}",
         ".storybook/**/*.{ts,tsx}",
-        "e2e/**/*.ts",
         "*.ts"
       ]
     },
@@ -418,7 +416,7 @@
       "entry": ["playwright.config.ts"]
     },
     "packages/scout-for-lol/packages/design-system": {
-      "entry": ["playwright.config.ts", "src/**/*.stories.tsx", "e2e/**/*.ts"]
+      "entry": ["src/**/*.stories.tsx", "src/**/*.browser.test.{ts,tsx}"]
     },
     "packages/scout-for-lol": {
       "entry": ["scripts/**/*.ts"],

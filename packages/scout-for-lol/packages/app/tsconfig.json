@@ -10,11 +10,9 @@
   "include": [
     "architecture.config.ts",
     "src/**/*",
-    "scripts/**/*",
-    "e2e/**/*",
     ".storybook/**/*",
     "vite.config.ts",
-    "playwright.config.ts"
+    "vitest.browser.config.ts"
   ],
   "exclude": ["node_modules", "dist", "storybook-static"]
 }
