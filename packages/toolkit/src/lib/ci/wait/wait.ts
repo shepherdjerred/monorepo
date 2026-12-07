@@ -17,6 +17,17 @@ type Subscribe = (
   fatal: (error: unknown) => void,
 ) => Promise<void>;
 
+type RateLimitedCallback = (
+  error: GitHubRateLimitError,
+  resumeAt: number,
+) => void;
+type TransientErrorCallback = (error: unknown, attempt: number) => void;
+type QuotaCallbacks = {
+  rateLimited?: RateLimitedCallback | undefined;
+  transientError?: TransientErrorCallback | undefined;
+};
+export type ReadThroughQuotaCallbacks = RateLimitedCallback | QuotaCallbacks;
+
 /** Everything a foreground wait needs besides how to judge a snapshot. */
 export type WaitLoopDependencies<S> = {
   snapshot: (signal: AbortSignal, force: boolean) => Promise<S>;
@@ -28,9 +39,9 @@ export type WaitLoopDependencies<S> = {
   subscribe: Subscribe;
   heartbeat: (snapshot: S | null) => void;
   /** Reports that GitHub refused a read on quota and when polling resumes. */
-  rateLimited?: (error: GitHubRateLimitError, resumeAt: number) => void;
+  rateLimited?: RateLimitedCallback;
   /** Reports a retriable upstream HTTP/transport failure during polling. */
-  transientError?: (error: unknown, attempt: number) => void;
+  transientError?: TransientErrorCallback;
 };
 export type WaitLoopOptions = {
   timeoutMs?: number;
@@ -80,6 +91,7 @@ const TRANSIENT_NETWORK =
   /unable to connect|failed to fetch|socket connection was closed|connection reset by peer|TLS handshake timeout|unexpected EOF|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|network connection/iu;
 
 const MAX_CONSECUTIVE_SNAPSHOT_ERRORS = 20;
+const MAX_POST_SUCCESS_WOODPECKER_401_RETRIES = 3;
 const MAX_TRANSIENT_QUOTA_READ_RETRIES = 3;
 
 /**
@@ -113,7 +125,7 @@ export function isRetriableSnapshotError(error: unknown): boolean {
 export async function sleepUntilRateLimitReset(
   error: GitHubRateLimitError,
   signal: AbortSignal,
-  onWait?: (error: GitHubRateLimitError, resumeAt: number) => void,
+  onWait?: RateLimitedCallback,
 ): Promise<void> {
   const resumeAt =
     error.resumeAt + Math.floor(Math.random() * RESUME_SPREAD_MS);
@@ -121,24 +133,10 @@ export async function sleepUntilRateLimitReset(
   await sleep(Math.max(0, resumeAt - Date.now()), signal);
 }
 
-export type ReadThroughQuotaCallbacks =
-  | ((error: GitHubRateLimitError, resumeAt: number) => void)
-  | {
-      rateLimited?:
-        | ((error: GitHubRateLimitError, resumeAt: number) => void)
-        | undefined;
-      transientError?: ((error: unknown, attempt: number) => void) | undefined;
-    };
-
-function normalizeQuotaCallbacks(callbacks?: ReadThroughQuotaCallbacks): {
-  rateLimited?:
-    | ((error: GitHubRateLimitError, resumeAt: number) => void)
-    | undefined;
-  transientError?: ((error: unknown, attempt: number) => void) | undefined;
-} {
-  if (callbacks === undefined) {
-    return {};
-  }
+function normalizeQuotaCallbacks(
+  callbacks?: ReadThroughQuotaCallbacks,
+): QuotaCallbacks {
+  if (callbacks === undefined) return {};
   return typeof callbacks === "function"
     ? { rateLimited: callbacks }
     : callbacks;
@@ -149,12 +147,10 @@ async function waitTransientQuotaRetry(options: {
   attempt: number;
   signal: AbortSignal;
   deadline: number | null;
-  onTransient?: ((error: unknown, attempt: number) => void) | undefined;
+  onTransient?: TransientErrorCallback | undefined;
 }): Promise<"retry" | "timeout"> {
   const { error, attempt, signal, deadline, onTransient } = options;
-  if (deadline !== null && Date.now() >= deadline) {
-    return "timeout";
-  }
+  if (deadline !== null && Date.now() >= deadline) return "timeout";
   onTransient?.(error, attempt);
   const baseMs = Bun.env.NODE_ENV === "test" ? 5 : 1000 * 2 ** (attempt - 1);
   const waitMs =
@@ -169,25 +165,21 @@ async function waitRateLimitQuotaRetry(
   error: GitHubRateLimitError,
   signal: AbortSignal,
   deadline: number | null,
-  onWait?: (error: GitHubRateLimitError, resumeAt: number) => void,
+  onWait?: RateLimitedCallback,
 ): Promise<"retry" | "timeout"> {
-  if (deadline !== null && error.resumeAt > deadline) {
-    return "timeout";
-  }
+  if (deadline !== null && error.resumeAt > deadline) return "timeout";
   await sleepUntilRateLimitReset(error, signal, onWait);
   return deadline !== null && Date.now() >= deadline ? "timeout" : "retry";
 }
 
-async function handleQuotaReadError(options: {
-  error: unknown;
-  transientAttempts: number;
-  signal: AbortSignal;
-  deadline: number | null;
-  rateLimited?:
-    | ((error: GitHubRateLimitError, resumeAt: number) => void)
-    | undefined;
-  transientError?: ((error: unknown, attempt: number) => void) | undefined;
-}): Promise<{ step: "retry" | "timeout"; transientAttempts: number }> {
+async function handleQuotaReadError(
+  options: QuotaCallbacks & {
+    error: unknown;
+    transientAttempts: number;
+    signal: AbortSignal;
+    deadline: number | null;
+  },
+): Promise<{ step: "retry" | "timeout"; transientAttempts: number }> {
   const { error, transientAttempts, signal, deadline } = options;
   if (error instanceof GitHubRateLimitError) {
     const step = await waitRateLimitQuotaRetry(
@@ -202,9 +194,7 @@ async function handleQuotaReadError(options: {
     !signal.aborted &&
     transientAttempts < MAX_TRANSIENT_QUOTA_READ_RETRIES &&
     isRetriableSnapshotError(error);
-  if (!canRetry) {
-    throw error;
-  }
+  if (!canRetry) throw error;
   const attempt = transientAttempts + 1;
   const step = await waitTransientQuotaRetry({
     error,
@@ -241,9 +231,7 @@ export async function readThroughQuota<T>(
         rateLimited,
         transientError,
       });
-      if (outcome.step === "timeout") {
-        return null;
-      }
+      if (outcome.step === "timeout") return null;
       transientAttempts = outcome.transientAttempts;
     }
   }
@@ -311,33 +299,17 @@ async function candidate(
   snapshot: Snapshot,
   signal: AbortSignal,
 ): Promise<{ snapshot: Snapshot; verdict: Verdict }> {
-  const verdict = evaluateReadiness(
-    snapshot,
-    options.head,
-    options.until,
-    options.mainPolicy,
-  );
+  const judge = (value: Snapshot) =>
+    evaluateReadiness(value, options.head, options.until, options.mainPolicy);
+  const verdict = judge(snapshot);
   if (verdict.outcome === "waiting") return { snapshot, verdict };
   if (verdict.outcome !== "ready") {
     if (snapshot.githubFresh === true) return { snapshot, verdict };
     const fresh = await reread(signal, true);
-    return {
-      snapshot: fresh,
-      verdict: evaluateReadiness(
-        fresh,
-        options.head,
-        options.until,
-        options.mainPolicy,
-      ),
-    };
+    return { snapshot: fresh, verdict: judge(fresh) };
   }
   const final = await reread(signal, true);
-  const checked = evaluateReadiness(
-    final,
-    options.head,
-    options.until,
-    options.mainPolicy,
-  );
+  const checked = judge(final);
   const changed =
     final.pr.base.sha !== snapshot.pr.base.sha ||
     final.pipeline?.number !== snapshot.pipeline?.number ||
@@ -357,41 +329,74 @@ async function candidate(
   };
 }
 
+type SnapshotErrorState = {
+  hasSucceeded: boolean;
+  consecutiveErrors: number;
+  woodpecker401Retries: number;
+};
+
+function nextRetriableErrorState(
+  error: unknown,
+  state: SnapshotErrorState,
+  maxConsecutiveErrors: number,
+): SnapshotErrorState | null {
+  const isPostSuccess401 =
+    state.hasSucceeded &&
+    error instanceof WoodpeckerHttpError &&
+    error.status === 401;
+  if (!isPostSuccess401 && !isRetriableSnapshotError(error)) return null;
+  const consecutiveErrors = state.consecutiveErrors + 1;
+  const woodpecker401Retries = isPostSuccess401
+    ? state.woodpecker401Retries + 1
+    : state.woodpecker401Retries;
+  if (
+    consecutiveErrors >= maxConsecutiveErrors ||
+    woodpecker401Retries > MAX_POST_SUCCESS_WOODPECKER_401_RETRIES
+  )
+    return null;
+  return {
+    hasSucceeded: state.hasSucceeded,
+    consecutiveErrors,
+    woodpecker401Retries,
+  };
+}
+
 async function handleSnapshotError<S>(
   context: WaitContext<S>,
   error: unknown,
-  consecutiveErrors: number,
+  state: SnapshotErrorState,
   maxConsecutiveErrors: number,
-): Promise<number> {
+): Promise<SnapshotErrorState> {
   if (error instanceof GitHubRateLimitError) {
     await sleepUntilRateLimitReset(
       error,
       context.signal,
       context.dependencies.rateLimited,
     );
-    return consecutiveErrors;
+    return state;
   }
-  // A snapshot's own 30s timer, upstream 5xx/429, or dropped socket is retried
-  // up to maxConsecutiveErrors. Caller aborts, contract errors, and the
-  // initial event-stream connect timeout fail immediately.
-  if (!context.signal.aborted && isRetriableSnapshotError(error)) {
-    const next = consecutiveErrors + 1;
-    if (next >= maxConsecutiveErrors) {
-      throw error;
-    }
-    context.dependencies.transientError?.(error, next);
-    const backoffMs =
-      context.options.pollMs ?? Math.min(30_000, 1000 * 2 ** (next - 1));
-    await context.updates.wait(backoffMs, context.signal);
-    return next;
-  }
-  throw error;
+  // Retry snapshot timeouts, upstream 5xx/429, dropped sockets, and bounded
+  // post-success Woodpecker 401s (e.g. transient Postgres loss in JWT auth).
+  const next = context.signal.aborted
+    ? null
+    : nextRetriableErrorState(error, state, maxConsecutiveErrors);
+  if (next === null) throw error;
+  context.dependencies.transientError?.(error, next.consecutiveErrors);
+  const backoffMs =
+    context.options.pollMs ??
+    Math.min(30_000, 1000 * 2 ** (next.consecutiveErrors - 1));
+  await context.updates.wait(backoffMs, context.signal);
+  return next;
 }
 
 async function runLoop<S>(context: WaitContext<S>): Promise<LoopResult<S>> {
   let heartbeatAt = context.started;
-  let consecutiveErrors = 0;
-  const maxConsecutiveErrors =
+  let errors: SnapshotErrorState = {
+    hasSucceeded: false,
+    consecutiveErrors: 0,
+    woodpecker401Retries: 0,
+  };
+  const maxErrors =
     context.options.maxConsecutiveErrors ?? MAX_CONSECUTIVE_SNAPSHOT_ERRORS;
   for (;;) {
     context.signal.throwIfAborted();
@@ -404,15 +409,14 @@ async function runLoop<S>(context: WaitContext<S>): Promise<LoopResult<S>> {
       );
       result = await context.dependencies.evaluate(current, context.signal);
     } catch (error) {
-      consecutiveErrors = await handleSnapshotError(
-        context,
-        error,
-        consecutiveErrors,
-        maxConsecutiveErrors,
-      );
+      errors = await handleSnapshotError(context, error, errors, maxErrors);
       continue;
     }
-    consecutiveErrors = 0;
+    errors = {
+      hasSucceeded: true,
+      consecutiveErrors: 0,
+      woodpecker401Retries: 0,
+    };
     context.snapshot = result.snapshot;
     context.signal.throwIfAborted();
     assertStream(context);

@@ -510,6 +510,86 @@ describe("transient upstream errors during a wait", () => {
   });
 });
 
+function createScriptedWait(
+  step: (call: number) => ReturnType<typeof pendingCi>,
+) {
+  let calls = 0;
+  const transientError = vi.fn();
+  const deps = dependencies(async () => {
+    calls += 1;
+    return step(calls);
+  });
+  deps.transientError = transientError;
+  return {
+    run: () =>
+      waitForCi({ head: CI_HEAD, until: "first-failure", pollMs: 1 }, deps),
+    getCalls: () => calls,
+    attempts: () =>
+      transientError.mock.calls.map(([, attempt]: unknown[]) => attempt),
+    transientError,
+  };
+}
+
+describe("transient post-success Woodpecker 401 errors during a wait", () => {
+  test("fails immediately on initial Woodpecker 401 without retrying", async () => {
+    const wait = createScriptedWait(() => {
+      throw new WoodpeckerHttpError(401, "/api/repos/1/pipelines");
+    });
+    await expect(wait.run()).rejects.toThrow("Woodpecker request failed (401)");
+    expect(wait.getCalls()).toBe(1);
+    expect(wait.transientError).not.toHaveBeenCalled();
+  });
+
+  test("retries transient post-success Woodpecker 401 errors and succeeds on recovery", async () => {
+    const wait = createScriptedWait((call) => {
+      if (call === 1) return pendingCi();
+      if (call <= 4) {
+        throw new WoodpeckerHttpError(401, "/api/repos/1/pipelines");
+      }
+      return ciFixture();
+    });
+    const result = await wait.run();
+    expect(result.verdict.outcome).toBe("ready");
+    expect(wait.attempts()).toEqual([1, 2, 3]);
+    expect(wait.transientError.mock.calls[0]?.[0]).toBeInstanceOf(
+      WoodpeckerHttpError,
+    );
+  });
+
+  test("fails after 3 consecutive post-success Woodpecker 401 retries", async () => {
+    const wait = createScriptedWait((call) => {
+      if (call === 1) return pendingCi();
+      throw new WoodpeckerHttpError(401, "/api/repos/1/pipelines");
+    });
+    await expect(wait.run()).rejects.toThrow("Woodpecker request failed (401)");
+    expect(wait.getCalls()).toBe(5);
+    expect(wait.attempts()).toEqual([1, 2, 3]);
+  });
+
+  test("resets post-success Woodpecker 401 retry counter after recovery", async () => {
+    const wait = createScriptedWait((call) => {
+      if (call === 1 || call === 5) return pendingCi();
+      if ((call >= 2 && call <= 4) || (call >= 6 && call <= 8)) {
+        throw new WoodpeckerHttpError(401, "/api/repos/1/pipelines");
+      }
+      return ciFixture();
+    });
+    const result = await wait.run();
+    expect(result.verdict.outcome).toBe("ready");
+    expect(wait.attempts()).toEqual([1, 2, 3, 1, 2, 3]);
+  });
+
+  test("fails immediately on post-success Woodpecker 403 without retrying", async () => {
+    const wait = createScriptedWait((call) => {
+      if (call === 1) return pendingCi();
+      throw new WoodpeckerHttpError(403, "/api/repos/1/pipelines");
+    });
+    await expect(wait.run()).rejects.toThrow("Woodpecker request failed (403)");
+    expect(wait.getCalls()).toBe(2);
+    expect(wait.transientError).not.toHaveBeenCalled();
+  });
+});
+
 describe("one-shot reads before a wait", () => {
   afterEach(() => {
     vi.restoreAllMocks();
