@@ -366,3 +366,43 @@ export async function resolveNamingKey(
   if (fallback === "") throw new Error("1Password: empty naming key");
   return fallback;
 }
+
+export type WorktreeChoice = {
+  readonly mode: string | null;
+  readonly model: string | null;
+  readonly effort: string | null;
+};
+
+const RETRY_ID_PATTERN = /^[\w-]{1,80}$/;
+
+function optionalFieldText(value: unknown, field: string): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || value.length === 0)
+    throw new TypeError(`Request ${field} must be a non-empty string.`);
+  return value;
+}
+
+export function optionalWorktreeChoice(
+  value: unknown,
+): WorktreeChoice | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value))
+    throw new TypeError("Request choice must be a JSON object.");
+  const c = new Map<string, unknown>(Object.entries(value));
+  return {
+    mode: optionalFieldText(c.get("mode"), "choice.mode"),
+    model: optionalFieldText(c.get("model"), "choice.model"),
+    effort: optionalFieldText(c.get("effort"), "choice.effort"),
+  };
+}
+
+export function optionalWorktreeRetryId(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    !RETRY_ID_PATTERN.test(value)
+  )
+    throw new TypeError("Request retryId must be a safe identifier.");
+  return value;
+}

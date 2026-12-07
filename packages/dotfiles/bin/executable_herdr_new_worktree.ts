@@ -480,11 +480,7 @@ async function run(json: string): Promise<number> {
     }
   } finally {
     if (!preservedFailure) {
-      try {
-        await rm(activeFile, { force: true });
-      } catch {
-        // Missing already: the row is gone.
-      }
+      await rm(activeFile, { force: true }).catch(() => null);
     }
   }
   event.step = step;

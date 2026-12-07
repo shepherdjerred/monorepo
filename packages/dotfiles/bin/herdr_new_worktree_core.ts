@@ -4,6 +4,11 @@
 // with that message. The dialog only gathers choices; this owns the slow parts.
 
 import {
+  optionalWorktreeChoice,
+  optionalWorktreeRetryId,
+  type WorktreeChoice,
+} from "./herdr_worker_cli.ts";
+import {
   startMacBackground,
   type Launchd,
 } from "./herdr_worktree_pool_launchd.ts";
@@ -11,12 +16,6 @@ import {
   persistWorktreeRecord,
   type AgentWorktreeRecord,
 } from "./herdr_worktree_pool_record.ts";
-
-export type Choice = {
-  readonly mode: string | null;
-  readonly model: string | null;
-  readonly effort: string | null;
-};
 
 export type Request = {
   /** The agent's first message; also what the branch and tab are named from. */
@@ -39,7 +38,7 @@ export type Request = {
   /** Optional environment variables to export for the launched agent (e.g. AGENT_EFFORT). */
   readonly agentEnv?: Readonly<Record<string, string>>;
   /** Dialog mode/model/effort selection, preserved so retries can restore it. */
-  readonly choice?: Choice;
+  readonly choice?: WorktreeChoice;
   /** Skip the agent-bin bypass flags (plan-style modes). */
   readonly safe: boolean;
   /**
@@ -251,27 +250,16 @@ function optionalEnvMap(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-const RETRY_ID_PATTERN = /^[\w-]{1,80}$/;
-
-function optionalChoice(value: unknown): Choice | undefined {
-  if (value === undefined || value === null) return undefined;
-  const c = fields(value, "Request choice");
-  const mode = c.get("mode");
-  const model = c.get("model");
-  const effort = c.get("effort");
-  return {
-    mode: mode === undefined ? null : nullableText(mode, "choice.mode"),
-    model: model === undefined ? null : nullableText(model, "choice.model"),
-    effort: effort === undefined ? null : nullableText(effort, "choice.effort"),
-  };
-}
-
-function optionalRetryId(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  const id = text(value, "retryId");
-  if (!RETRY_ID_PATTERN.test(id))
-    throw new TypeError("Request retryId must be a safe identifier.");
-  return id;
+function parseMessage(
+  r: Map<string, unknown>,
+  branch: string | undefined,
+  sendMessage: boolean,
+): string {
+  if (branch !== undefined && !sendMessage) return "";
+  const message = text(r.get("message"), "message").trim();
+  if (message === "")
+    throw new TypeError("Request message must be a non-empty string.");
+  return message;
 }
 
 /** The dialog's request, checked: a malformed one is a broken contract. */
@@ -295,15 +283,10 @@ export function parseRequest(json: string): Request {
       ? undefined
       : text(rawTitle, "title");
   const agentEnv = optionalEnvMap(r.get("agentEnv"), "agentEnv");
-  const choice = optionalChoice(r.get("choice"));
-  const retryId = optionalRetryId(r.get("retryId"));
+  const choice = optionalWorktreeChoice(r.get("choice"));
+  const retryId = optionalWorktreeRetryId(r.get("retryId"));
   const sendMessage = rawSend ?? branch === undefined;
-  let message = "";
-  if (branch === undefined || sendMessage) {
-    message = text(r.get("message"), "message").trim();
-    if (message === "")
-      throw new TypeError("Request message must be a non-empty string.");
-  }
+  const message = parseMessage(r, branch, sendMessage);
   return {
     message,
     ...(branch === undefined ? {} : { branch }),
