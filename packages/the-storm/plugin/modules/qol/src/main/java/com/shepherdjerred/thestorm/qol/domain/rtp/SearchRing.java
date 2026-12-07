@@ -47,6 +47,23 @@ public record SearchRing(int inner, int outer) {
     return Optional.of(new SearchRing(inner, maxRadius));
   }
 
+  /** Selected search ring and whether it fell back from a border-saturated outer ring. */
+  public record Choice(SearchRing ring, boolean fallback) {}
+
+  private static final int FALLBACK_INNER_CAP = 256;
+
+  /**
+   * Prefers {@link #around(int, int, int, int)}, falling back to {@link #within(int, int)} when
+   * claims have reached close enough to the world border that no outer ring remains.
+   */
+  public static Optional<Choice> aroundOrWithin(int farthest, int gap, int band, int maxRadius) {
+    var preferred = around(farthest, gap, band, maxRadius);
+    if (preferred.isPresent()) {
+      return Optional.of(new Choice(preferred.orElseThrow(), false));
+    }
+    return within(Math.min(gap, FALLBACK_INNER_CAP), maxRadius).map(ring -> new Choice(ring, true));
+  }
+
   /** Distance from spawn to the farthest of {@code points}, or 0 when there are none. */
   public static int farthest(BlockPoint spawn, List<BlockPoint> points) {
     var max = 0;
