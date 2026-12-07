@@ -269,7 +269,7 @@ describe("history read snapshots", () => {
   });
 });
 
-describe("history BM25 index", () => {
+describe("history runtime exclusions", () => {
   test("scopes runtime exclusions to their owning source", async () => {
     const paths = await runtime();
     const index = await HistoryIndex.open(paths);

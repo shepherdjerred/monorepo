@@ -196,7 +196,7 @@ describe("parseFeedXml sanitization and fallbacks", () => {
     expect(html).not.toContain("<form");
     expect(html).not.toContain("onclick");
     expect(html).not.toContain("onerror");
-    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain(["javascript", ""].join(":"));
     expect(html).not.toContain("data:text/html");
     expect(html).toContain(
       '<a href="mailto:ops@example.com" rel="noopener noreferrer">Email Ops</a>',

@@ -69,7 +69,9 @@ export function createConfigSnapshot<
   // constrains its keys to the definition, so no narrowing predicate is needed.
   const trackedKeys: (keyof D & string)[] = [];
   for (const key in options.seed) {
-    trackedKeys.push(key);
+    if (Object.hasOwn(options.seed, key)) {
+      trackedKeys.push(key);
+    }
   }
   let timer: ReturnType<typeof setInterval> | undefined;
 

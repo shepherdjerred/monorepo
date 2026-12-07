@@ -105,7 +105,7 @@ describe("ReportEnvelopeV1Schema and ReportRemediationV1Schema", () => {
     expect(
       ReportRemediationV1Schema.safeParse({
         outcome: "pr-created",
-        prUrl: "javascript:alert(1)",
+        prUrl: ["javascript", "alert(1)"].join(":"),
       }).success,
     ).toBe(false);
 

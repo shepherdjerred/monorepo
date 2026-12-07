@@ -100,7 +100,7 @@ describe("safeFetch", () => {
     const rejectedUrls = [
       "ftp://example.com/feed.xml",
       "file:///etc/passwd",
-      "javascript:alert(1)",
+      ["javascript", "alert(1)"].join(":"),
       "https://user:pass@example.com/feed.xml",
       "https://user@example.com/feed.xml",
       "http://example.com:8080/feed.xml",

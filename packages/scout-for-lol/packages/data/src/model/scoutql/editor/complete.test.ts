@@ -175,16 +175,14 @@ describe("offered render options are real options", () => {
   // The option tables in complete-items.ts mirror the analyzer's. This walks
   // every name through the analyzer so a drifted entry fails here rather than
   // being suggested forever.
-  for (const format of ReportOutputFormatSchema.options) {
-    test(format, () => {
-      for (const option of renderOptionNames(format)) {
-        const query = `${BASE} RENDER ${format.toLowerCase()} WITH (${option} = 1)`;
-        expect(
-          lintScoutQl(query).map((diagnostic) => diagnostic.code),
-        ).not.toContain("unknown-render-option");
-      }
-    });
-  }
+  test.each(ReportOutputFormatSchema.options)("%s", (format) => {
+    for (const option of renderOptionNames(format)) {
+      const query = `${BASE} RENDER ${format.toLowerCase()} WITH (${option} = 1)`;
+      expect(
+        lintScoutQl(query).map((diagnostic) => diagnostic.code),
+      ).not.toContain("unknown-render-option");
+    }
+  });
 
   test("a name that is not an option is rejected", () => {
     expect(

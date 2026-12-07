@@ -47,16 +47,15 @@ test.each(methods)(
     let calls = 0;
     const activities = createNativePlexReviewActivities(() => {
       clock.mockReturnValue(at + 61_000);
-      return Promise.resolve(
-        runtime((value, execution) => {
-          expect(value).toEqual(input);
-          expect(execution.observed.wall).toBe(at);
-          expect(execution.expiresAtMs).toBe(at + 60_000);
-          execution.assertActive(); // SDK still valid; only the trusted consumer may return an immutable ACK.
-          calls++;
-          return Promise.resolve();
-        }),
-      );
+      const created = runtime((value, execution) => {
+        expect(value).toEqual(input);
+        expect(execution.observed.wall).toBe(at);
+        expect(execution.expiresAtMs).toBe(at + 60_000);
+        execution.assertActive(); // SDK still valid; only the trusted consumer may return an immutable ACK.
+        calls++;
+        return Promise.resolve();
+      });
+      return Promise.resolve(created);
     });
     await environment(at).run(activities[method], input);
     expect(calls).toBe(1);

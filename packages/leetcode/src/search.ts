@@ -38,7 +38,7 @@ function parseArgs(): { query: string; mode: SearchMode; limit: number } {
       }
       case "--limit": {
         if (args[i + 1] !== undefined) {
-          limit = Number.parseInt(args[++i] ?? "10");
+          limit = Number.parseInt(args[++i] ?? "10", 10);
         }
         break;
       }

@@ -38,8 +38,7 @@ for (const path of FIXTURE_PATHS) {
     throw new Error("fileName is undefined");
   }
   const fileName: string = fileNameOrUndefined;
-  const testName = `loading screen renders image for ${fileName}`;
-  test(testName, async () => {
+  test(`loading screen renders image for ${fileName}`, async () => {
     // Skip if loading screen assets haven't been downloaded yet
     const assetsExist = await hasLoadingScreenAssets();
     if (!assetsExist) {

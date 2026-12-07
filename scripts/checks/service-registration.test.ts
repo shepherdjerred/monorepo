@@ -6,13 +6,15 @@ import { createTempGitRepo, type TempGitRepo } from "../lib/test-git.ts";
 import {
   formatChecklist,
   immutableRevisionFindings,
+  registrationFindings,
+} from "./service-registration.ts";
+import {
   loadRegistrationInputs,
   parseBakeTargets,
   parseSmokeCommands,
   recipeChartComponents,
-  registrationFindings,
   type RegistrationInputs,
-} from "./service-registration.ts";
+} from "./service-registration-inputs.ts";
 import { privateImageProvisioningFindings } from "./service-registration-private-images.ts";
 
 /** One fully registered web service with an application image and a chart. */

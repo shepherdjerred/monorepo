@@ -93,6 +93,8 @@ export function enabledExploreSkills(
         return options.liveGame === true;
       case "proactive-coach":
         return options.liveGame === true && options.proactiveCoach === true;
+      default:
+        return skill.capability satisfies never;
     }
   });
 }

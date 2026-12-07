@@ -1,7 +1,7 @@
 import type React from "react";
 import { X } from "lucide-react";
-import type { SearchParams } from "#src/routes/search";
-import { SEARCH_DEFAULTS } from "#src/routes/search";
+import type { SearchParams } from "#src/search/search-params";
+import { SEARCH_DEFAULTS } from "#src/search/search-params";
 import { roleDisplayName } from "#src/model/role";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";

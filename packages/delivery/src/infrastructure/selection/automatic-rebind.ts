@@ -7,7 +7,7 @@ import {
   lastTerminalId,
   submitAutomatic,
   supersedeQueuedAutomatic,
-} from "#infrastructure/delivery-selection.ts";
+} from "./automatic-submission.ts";
 
 type EnvironmentRow = Awaited<
   ReturnType<Delivery["database"]["environment"]["findMany"]>

@@ -96,6 +96,10 @@ function buildResponse(
   };
 }
 
+function rejectInvalidJson(): Promise<unknown> {
+  return Promise.reject(new SyntaxError("Unexpected token"));
+}
+
 const DEFAULT_SERVER_BEHAVIOR: FakeFlagsBehavior = {
   kind: "snapshot",
   body: {
@@ -128,9 +132,7 @@ function createFakeFlagsServer(
         return Promise.reject(new Error(behavior.message));
       case "invalid-json":
         return Promise.resolve(
-          buildResponse(200, null, '"bad"', () =>
-            Promise.reject(new SyntaxError("Unexpected token")),
-          ),
+          buildResponse(200, null, '"bad"', rejectInvalidJson),
         );
     }
   };

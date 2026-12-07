@@ -384,7 +384,7 @@ describe("causal progress", () => {
   });
 });
 
-describe("fold", () => {
+describe("fold waiting and operator events", () => {
   test("folds waiting state and operator-question events into the affected PR", () => {
     const view = createRunView();
     applyEventLine(

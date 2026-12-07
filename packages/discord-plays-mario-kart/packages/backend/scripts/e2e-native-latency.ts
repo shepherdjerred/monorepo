@@ -357,7 +357,8 @@ for (;;) {
   paced.sendInput(pads);
   paced.step(1);
   stepped++;
-  while ((latestState?.gameFrame ?? 0) < stepped) {
+  for (;;) {
+    if ((latestState?.gameFrame ?? 0) >= stepped) break;
     if (paced.exited) throw paced.exited;
     await Bun.sleep(0);
   }

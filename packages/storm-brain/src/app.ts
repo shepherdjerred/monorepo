@@ -1,11 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { z, ZodError } from "zod";
-import {
-  BrainUpstreamError,
-  type BrainDecision,
-  type BrainDependencies,
-} from "./brain.ts";
+import type { BrainDependencies } from "./brain.ts";
+import { BrainUpstreamError, type BrainDecision } from "./decision.ts";
 import type { BrainConfig } from "./config.ts";
 import type { BrainMetrics } from "./metrics.ts";
 import {

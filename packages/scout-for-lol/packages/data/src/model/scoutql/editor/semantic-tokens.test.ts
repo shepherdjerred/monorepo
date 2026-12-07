@@ -29,15 +29,16 @@ function kindsOf(text: string, lexeme: string): ScoutQlTokenKind[] {
 }
 
 describe("token spans reproduce the source byte for byte", () => {
-  for (const query of CORPUS) {
-    test(query.slice(0, 48), () => {
+  test.each(CORPUS.map((query) => [query.slice(0, 48), query] as const))(
+    "%s",
+    (_label, query) => {
       expect(
         scoutQlTokenSpans(query)
           .map((span) => span.text)
           .join(""),
       ).toBe(query);
-    });
-  }
+    },
+  );
 
   test("the positioned variant tiles the input without gaps or overlap", () => {
     const [query] = CORPUS;

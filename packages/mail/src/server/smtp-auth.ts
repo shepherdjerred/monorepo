@@ -8,7 +8,7 @@ import {
   sendSmtpReply,
   type SmtpServerContext,
   type SmtpSession,
-} from "./smtp-session.ts";
+} from "./smtp-session-state.ts";
 
 export function completePlainAuth(
   ctx: SmtpServerContext,

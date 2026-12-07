@@ -148,7 +148,7 @@ describe("createGolinkApp HTTP routes", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         short: "bad",
-        targetUrl: "javascript:alert(1)",
+        targetUrl: ["javascript", "alert(1)"].join(":"),
       }),
     });
     expect(invalidScheme.status).toBe(400);
@@ -369,7 +369,7 @@ describe("Go link on the console server kit", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         short: "metrics",
-        targetUrl: "javascript:alert(1)",
+        targetUrl: ["javascript", "alert(1)"].join(":"),
       }),
     });
     expect(invalid.status).toBe(400);

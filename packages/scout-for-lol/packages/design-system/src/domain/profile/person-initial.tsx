@@ -6,8 +6,7 @@ export type PersonInitialSize = "s" | "m" | "l";
 const FIRST_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 function firstGrapheme(text: string): string | undefined {
-  for (const part of new Intl.Segmenter().segment(text)) return part.segment;
-  return undefined;
+  return new Intl.Segmenter().segment(text).containing(0)?.segment;
 }
 
 /**

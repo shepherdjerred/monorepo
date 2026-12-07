@@ -108,12 +108,18 @@ export async function workerReplayArguments(directory: string, target: Target) {
       route.taskQueues,
       async (query) => {
         // Temporal's default order is CloseTime DESC NULL FIRST, then StartTime DESC.
-        for await (const execution of client.workflow.list({
-          query,
-          pageSize: 1,
-        }))
-          return execution;
-        return null;
+        const iterator = client.workflow
+          .list({
+            query,
+            pageSize: 1,
+          })
+          [Symbol.asyncIterator]();
+        try {
+          const first = await iterator.next();
+          return first.done === true ? null : first.value;
+        } finally {
+          await iterator.return?.();
+        }
       },
     );
     console.warn(

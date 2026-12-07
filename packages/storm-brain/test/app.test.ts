@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { Registry } from "prom-client";
 import { createBrainApp, type BrainAppDependencies } from "#src/app.ts";
-import { BrainUpstreamError, createBrain } from "#src/brain.ts";
+import { createBrain } from "#src/brain.ts";
+import { BrainUpstreamError } from "#src/decision.ts";
 import type { BrainConfig } from "#src/config.ts";
 import { createBrainMetrics } from "#src/metrics.ts";
 import { ClassifyResponseSchema, OffenseSchema } from "#src/schemas.ts";

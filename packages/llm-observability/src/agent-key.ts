@@ -3,11 +3,9 @@ import {
   AgentKeySchema,
   type AgentKey,
 } from "@shepherdjerred/agent-identity/schema";
-import {
-  AGENT_KEY_ATTRIBUTE,
-  GEN_AI_CONVERSATION_ID_ATTRIBUTE,
-} from "./subject.ts";
 
+const AGENT_KEY_ATTRIBUTE = "agent.key";
+const GEN_AI_CONVERSATION_ID_ATTRIBUTE = "gen_ai.conversation.id";
 const AGENT_KEY_CONTEXT_KEY = createContextKey("shepherdjerred.agent.key");
 
 /**

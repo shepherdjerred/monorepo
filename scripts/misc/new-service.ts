@@ -23,10 +23,12 @@ import { $ } from "bun";
 import { format } from "oxfmt";
 import {
   formatChecklist,
-  loadImageTargets,
-  loadRegistrationInputs,
   registrationFindings,
 } from "../checks/service-registration.ts";
+import {
+  loadImageTargets,
+  loadRegistrationInputs,
+} from "../checks/service-registration-inputs.ts";
 import {
   packageFiles,
   validatePackageName,

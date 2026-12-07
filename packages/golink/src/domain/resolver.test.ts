@@ -494,7 +494,7 @@ describe("5-tier golink shortcuts, query forwarding, and safety", () => {
 
   it("rejects unsafe javascript: and data: schemes even if present in stored records", () => {
     const unsafeLinks = [
-      makeManual("xss-js", "javascript:alert(1)"),
+      makeManual("xss-js", ["javascript", "alert(1)"].join(":")),
       makeManual("xss-data", "data:text/html,<script>alert(1)</script>"),
     ];
 

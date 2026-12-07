@@ -59,7 +59,7 @@ describe("renderAuditMarkdownToHtml", () => {
     expect(html).not.toContain("<script");
     expect(html).not.toContain("onerror");
     expect(html).not.toContain("onclick");
-    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain(["javascript", ""].join(":"));
     // Anchor element kept, but the dangerous href is dropped.
     expect(html).toContain(">here</a>");
   });

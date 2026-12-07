@@ -121,6 +121,10 @@ function ActorDirectory({ actors }: { actors: readonly ActorRecord[] }) {
               a.key.localeCompare(b.key)
             );
           }
+          default: {
+            const exhaustive: never = directorySort;
+            return exhaustive;
+          }
         }
       });
   }, [actors, query, sort]);
