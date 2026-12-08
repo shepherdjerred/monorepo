@@ -178,7 +178,7 @@ final class Configuration extends \XF\Service\AbstractService
         $url = $manifest['stages'][$stage]['url'];
         $updates = [
             'boardTitle' => $manifest['title'], 'boardUrl' => $url,
-            'boardMetaDescription' => $manifest['description'] ?? '',
+            'boardDescription' => $manifest['description'] ?? '',
             'indexRoute' => 'storm-home/', 'useFriendlyUrls' => true,
             'defaultEmailAddress' => $manifest['sender'], 'contactEmailAddress' => $manifest['sender'],
             'registrationTimer' => $manifest['registration']['timerSeconds'],
