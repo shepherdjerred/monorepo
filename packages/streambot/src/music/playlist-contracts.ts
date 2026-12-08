@@ -17,6 +17,8 @@ export const PlaylistItemSchema = z.strictObject({
   music: MusicTrackSchema.optional(),
   selectionId: z.string().optional(),
   matched: z.boolean().optional(),
+  /** A local library file; audio plays as music, video as video. */
+  local: z.enum(["audio", "video"]).optional(),
 });
 export const PlaylistPageSchema = PlaylistSummarySchema.extend({
   items: z.array(PlaylistItemSchema),

@@ -6,6 +6,7 @@ import { FailureNotice } from "@shepherdjerred/streambot/web/client/failure-noti
 import { SkeletonRows } from "@shepherdjerred/streambot/web/client/media/media-row.tsx";
 import { musicArtworkUrl } from "@shepherdjerred/streambot/music/artwork.ts";
 import { useRemote } from "@shepherdjerred/streambot/web/client/remote.tsx";
+import { AddLocal } from "./add-local.tsx";
 import { AddPlaying } from "./add-playing.tsx";
 import { PlaylistEntryRow } from "./playlist-entry.tsx";
 import { PlaylistHeader } from "./playlist-header.tsx";
@@ -98,7 +99,7 @@ function Items(props: {
     return (
       <p className="empty-note">
         {page.owned
-          ? "This playlist is empty. Add a song from a search result, add what is playing, or import a link."
+          ? "This playlist is empty. Add local music, add what is playing, or import a link."
           : "This playlist is empty."}
       </p>
     );
@@ -159,6 +160,7 @@ function Loaded(props: {
           </h2>
           <AddPlaying players={playing} playlist={props.playlist} />
         </div>
+        {page.owned && <AddLocal playlist={props.playlist} />}
         <Items
           page={page}
           playlist={props.playlist}

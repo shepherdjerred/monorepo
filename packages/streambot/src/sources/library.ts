@@ -170,6 +170,22 @@ export function searchLibrary(
         .map((scored) => scored.entry);
 }
 
+/** Extensions of audio-only library files; every other entry plays as video. */
+export const AUDIO_EXTENSIONS = [
+  "flac",
+  "mp3",
+  "opus",
+  "m4a",
+  "wav",
+  "ogg",
+] as const;
+
+/** Whether a library path is an audio file, by extension. */
+export function isAudioPath(filePath: string): boolean {
+  const extension = path.extname(filePath).replace(/^\./u, "").toLowerCase();
+  return AUDIO_EXTENSIONS.some((audio) => audio === extension);
+}
+
 /** Find the single best library match for a query, or null. */
 export function findBestMatch(
   entries: readonly LibraryEntry[],

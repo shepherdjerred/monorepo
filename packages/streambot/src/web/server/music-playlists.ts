@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PlaylistMutationSchema } from "@shepherdjerred/streambot/music/playlist-contracts.ts";
+import { isAudioPath } from "@shepherdjerred/streambot/sources/library.ts";
 import {
   disambiguatePlaylistName,
   importExternalPlaylist,
@@ -57,6 +58,9 @@ export class WebPlaylists {
         id: item.id,
         title: item.title,
         matched: item.source.kind === "url" && item.source.music !== undefined,
+        ...(item.source.kind === "file"
+          ? { local: isAudioPath(item.source.path) ? "audio" : "video" }
+          : {}),
         selectionId: this.music.add(session, guildId, [item.source], {
           playlistId: playlist.id,
           revision: playlist.revision,

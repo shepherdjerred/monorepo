@@ -15,6 +15,7 @@ import { musicFeatureFlags } from "./room/capabilities.ts";
 import { WebPlaylists } from "./music-playlists.ts";
 import { ExternalMusicQueue } from "./music-links.ts";
 import { MusicError } from "@shepherdjerred/streambot/music/errors.ts";
+import { assertPlaylistFilesExist } from "@shepherdjerred/streambot/music/playlist-files.ts";
 
 import type {
   MusicFeature,
@@ -150,6 +151,7 @@ export class WebMusic {
               selection.id,
               selection.revision,
             );
+      await assertPlaylistFilesExist(sources);
       const result = await queueBatch({
         deps: context.commandDeps,
         sources: withTransport(sources, input.transport),

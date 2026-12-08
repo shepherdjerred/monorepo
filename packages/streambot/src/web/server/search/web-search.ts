@@ -150,7 +150,7 @@ export class WebSearch {
         "Playback history is not enabled here.",
       );
     const groups = {
-      library: () => Promise.resolve(libraryGroup(deps, context, query)),
+      library: () => libraryGroup(deps, context, query),
       videos: () => videosGroup(deps, context, query),
       live: () => liveGroup(deps, context, query),
       history: () => historyGroup(deps, context, query),

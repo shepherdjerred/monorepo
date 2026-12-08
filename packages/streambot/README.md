@@ -22,10 +22,25 @@ file. They have no video stream, so they classify as music and play audio-only.
 `/data/videos`, an emptyDir), populated by hand:
 
 ```bash
-kubectl -n media cp "Artist - Title.flac" deploy/streambot:/data/music/
+kubectl -n media cp "Artist - Title.flac" deploy/media-streambot:/data/music/
 ```
 
 The library rescans periodically; new files appear without a restart.
+
+### Local files in playlists
+
+Audio files can be saved in playlists beside streaming songs. A playlist item
+stores the file as a saved file source (no database migration), so a mixed
+playlist keeps its order across restarts.
+
+- **Web:** search results for an audio file offer Listen (channel 1). Open a
+  playlist you own and use _Add local music_ to search the library and add a
+  file. Local items show their title, no artwork, and no match picker.
+- **Discord:** `/music playlist add playlist:<name or ID> track:<file>`
+  autocompletes from the `music` library.
+- **Playing:** a playlist plays local audio on channel 1 like any music. If a
+  file has been removed from `/data/music`, playing the playlist fails with a
+  `file_missing` error naming the file instead of silently skipping it.
 
 ## Numbered playback channels
 
