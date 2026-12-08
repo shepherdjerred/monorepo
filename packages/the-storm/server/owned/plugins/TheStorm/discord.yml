@@ -97,8 +97,6 @@ hostPresence:
   welcomeDelayMaxSeconds: 8
   watchWindowMinutes: 120
   watchExtendMinutes: 30
-  unwelcomedRejoinWindowHours: 24
-  unwelcomedMaxPlaytimeMinutes: 15
   mentionKeywords: [xiguajerred, xigua, jerred]
   brainBaseUrl: "http://storm-brain-storm-brain-service.storm-brain.svc.cluster.local:3000"
   brainBearerTokenEnv: "STORM_BRAIN_BEARER_TOKEN"

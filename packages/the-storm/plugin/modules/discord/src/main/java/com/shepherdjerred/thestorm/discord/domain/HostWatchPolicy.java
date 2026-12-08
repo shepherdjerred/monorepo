@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.discord.domain;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -36,31 +35,12 @@ public final class HostWatchPolicy {
       long playtimeMinutes,
       Instant now) {}
 
-  /** Configured thresholds for welcoming unwelcomed quick-rejoin players. */
-  public record WelcomeRules(Duration unwelcomedRejoinWindow, int maxPlaytimeMinutes) {}
-
   /**
-   * Whether a joining player should receive a first-session LLM welcome.
-   *
-   * <p>Brand-new players always qualify. Players who joined and left before receiving a welcome (or
-   * who first joined during sleeping hours) still qualify if they rejoin within {@code
-   * unwelcomedRejoinWindow} and have accumulated less than {@code maxPlaytimeMinutes} of playtime.
+   * Whether a joining player should receive a Global welcome: only on their very first join ever
+   * (never played before and not already welcomed). Rejoins never qualify.
    */
-  public static boolean shouldWelcome(JoinEligibility join, WelcomeRules rules) {
-    if (join.welcomedAt().isPresent()) {
-      return false;
-    }
-    if (!join.hasPlayedBefore()) {
-      return true;
-    }
-    if (join.firstSeen().isEmpty()) {
-      return false;
-    }
-    if (join.playtimeMinutes() >= rules.maxPlaytimeMinutes()) {
-      return false;
-    }
-    var elapsed = Duration.between(join.firstSeen().orElseThrow(), join.now());
-    return !elapsed.isNegative() && elapsed.compareTo(rules.unwelcomedRejoinWindow()) <= 0;
+  public static boolean shouldWelcome(JoinEligibility join) {
+    return !join.hasPlayedBefore() && join.welcomedAt().isEmpty();
   }
 
   /** Whether {@code watchUntil} is still active at {@code now}. */

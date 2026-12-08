@@ -77,8 +77,6 @@ final class DiscordModuleTest {
               8,
               120,
               30,
-              24,
-              15,
               List.of("xiguajerred", "xigua", "jerred"),
               "http://localhost:3000",
               "STORM_BRAIN_BEARER_TOKEN",
