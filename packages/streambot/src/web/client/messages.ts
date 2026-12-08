@@ -104,6 +104,7 @@ export const API_WORDING: Readonly<
     text: "This playlist changed since you opened it. Refresh it, then try again.",
     retry: false,
   },
+  file_missing: SERVER,
   playlist_empty: SERVER,
   playlist_import_link: SERVER,
   playlist_missing: SERVER,
