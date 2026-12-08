@@ -13,6 +13,20 @@ silently playing a weak match. `/stream playback join` starts an idle listening 
 the same speaker may answer a clarification twice without repeating the wake
 phrase.
 
+## Local music library
+
+Audio files (`flac`, `mp3`, `opus`, `m4a`, `wav`, `ogg`) under `/data/music` are
+scanned as the `music` library root and matched by title like any other local
+file. They have no video stream, so they classify as music and play audio-only.
+`/data/music` is the `streambot-music-pvc` persistent volume (unlike
+`/data/videos`, an emptyDir), populated by hand:
+
+```bash
+kubectl -n media cp "Artist - Title.flac" deploy/streambot:/data/music/
+```
+
+The library rescans periodically; new files appear without a restart.
+
 ## Numbered playback channels
 
 When the guild's numbered-channel beta is enabled, `/stream select channel:1`

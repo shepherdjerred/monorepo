@@ -13,6 +13,7 @@ const ROOT = path.join(tmpdir(), "streambot-library-test");
 const MOVIES = path.join(ROOT, "movies");
 const TV = path.join(ROOT, "tv");
 const YEAR_TV = path.join(ROOT, "year-tv");
+const MUSIC = path.join(ROOT, "music");
 
 beforeAll(async () => {
   await rm(ROOT, { recursive: true, force: true });
@@ -39,6 +40,11 @@ beforeAll(async () => {
     ),
     "x",
   );
+  await Bun.write(
+    path.join(MUSIC, "Steve Lacy - Bad Habit (Plankton Cover).flac"),
+    "x",
+  );
+  await Bun.write(path.join(MUSIC, "cover.jpg"), "x");
 });
 
 afterAll(async () => {
@@ -46,6 +52,17 @@ afterAll(async () => {
 });
 
 describe("scanLibrary", () => {
+  test("finds local audio files and matches them by title", async () => {
+    const entries = await scanLibrary(
+      [{ dir: MUSIC, label: "music" }],
+      ["mkv", "flac"],
+    );
+    expect(entries.map((entry) => entry.library)).toEqual(["music"]);
+    expect(findBestMatch(entries, "bad habit plankton cover")?.path).toBe(
+      path.join(MUSIC, "Steve Lacy - Bad Habit (Plankton Cover).flac"),
+    );
+  });
+
   test("retains episode metadata when display title cleanup removes a year and release suffix", async () => {
     const entries = await scanLibrary([{ dir: YEAR_TV, label: "tv" }], ["mkv"]);
     expect(entries).toHaveLength(1);

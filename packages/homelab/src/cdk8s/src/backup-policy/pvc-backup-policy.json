@@ -361,6 +361,12 @@
   },
   {
     "namespace": "media",
+    "name": "streambot-music-pvc",
+    "backup": "enabled",
+    "reason": "Streambot local music library"
+  },
+  {
+    "namespace": "media",
     "name": "streambot-state-pvc",
     "backup": "enabled",
     "reason": "Streambot durable state"

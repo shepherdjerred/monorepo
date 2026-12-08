@@ -153,10 +153,23 @@ export const ConfigSchema = z.strictObject({
     videosDir: z.string().min(1),
     /** Read-only library roots (e.g. /media/movies, /media/tv). */
     mediaDirs: z.array(z.string().min(1)).default([]),
-    /** Allowed video file extensions (lowercase, no dot). */
+    /** Allowed video and audio file extensions (lowercase, no dot). */
     extensions: z
       .array(z.string().min(1))
-      .default(["mkv", "mp4", "webm", "avi", "mov", "m4v"]),
+      .default([
+        "mkv",
+        "mp4",
+        "webm",
+        "avi",
+        "mov",
+        "m4v",
+        "flac",
+        "mp3",
+        "opus",
+        "m4a",
+        "wav",
+        "ogg",
+      ]),
   }),
   stream: z.strictObject({
     width: z.number().int().positive().default(1280),

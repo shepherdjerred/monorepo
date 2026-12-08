@@ -31,6 +31,7 @@ export const ZFS_NVME_UNCOMPRESSED_CLAIMS: ReadonlySet<string> = new Set([
   "media/recyclarr-pvc",
   "media/seerr-pvc",
   "media/sonarr-pvc",
+  "media/streambot-music-pvc",
   "media/streambot-state-pvc",
   "media/streambot-subs-cache-pvc",
   "media/tautulli-pvc",

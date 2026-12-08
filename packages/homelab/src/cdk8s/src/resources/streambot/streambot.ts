@@ -133,6 +133,13 @@ export function createStreambotDeployment(
     storage: Size.gibibytes(2),
   });
 
+  // Persistent local music library (FLAC/MP3/etc. uploaded by hand). Scanned as a library root
+  // labelled `music`; audio-only files classify as music and play on the voice channel. RWO is safe
+  // under the Recreate strategy, same as /state.
+  const musicVolume = new ZfsNvmeVolume(chart, "streambot-music-pvc", {
+    storage: Size.gibibytes(5),
+  });
+
   // The items and claims above predate the Deployment in the rendered chart,
   // so they stay outside the worker; the web and scheduler Services render
   // between the Deployment and the metrics Service, so they are created while
@@ -227,7 +234,9 @@ export function createStreambotDeployment(
               "http://loki-gateway.loki/otlp/v1/logs",
             ),
             VIDEOS_DIR: EnvValue.fromValue("/data/videos"),
-            MEDIA_DIRS: EnvValue.fromValue("/media/movies,/media/tv"),
+            MEDIA_DIRS: EnvValue.fromValue(
+              "/media/movies,/media/tv,/data/music",
+            ),
             // In-cluster first-party analytics capture destination for pseudonymous usage events;
             // whether events are sent is the feature flag `streambot-usage-analytics-enabled`.
             POSTHOG_PROJECT_TOKEN: EnvValue.fromValue(
@@ -313,6 +322,15 @@ export function createStreambotDeployment(
                 chart,
                 "streambot-subs-cache-volume",
                 subsCacheVolume.claim,
+              ),
+            },
+            {
+              // Writable local music library; files are copied in by hand (see the streambot README).
+              path: "/data/music",
+              volume: Volume.fromPersistentVolumeClaim(
+                chart,
+                "streambot-music-volume",
+                musicVolume.claim,
               ),
             },
             {
