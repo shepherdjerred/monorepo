@@ -49,8 +49,6 @@ final class HostPresenceServiceTest {
         4,
         120,
         30,
-        24,
-        15,
         List.of("xiguajerred", "xigua", "jerred"),
         "http://localhost:3000",
         "STORM_BRAIN_BEARER_TOKEN",
@@ -293,7 +291,7 @@ final class HostPresenceServiceTest {
   }
 
   @Test
-  void retriesWelcomeWhenPlayerLeavesBeforeDelayAndRejoins() {
+  void doesNotWelcomeOnRejoinAfterMissingFirstJoinWelcome() {
     var h = new Harness();
     var service = h.service();
     service.start();
@@ -309,15 +307,14 @@ final class HostPresenceServiceTest {
     assertThat(h.broadcastAsHost).isEmpty();
     assertThat(requireNonNull(h.rows.get(bob)).welcomedAt()).isEmpty();
 
-    // Bob rejoins 10 minutes later with 1 minute played -> still welcomed!
+    // Bob rejoins later: outreach is first-join only, so no welcome
     h.now = h.now.plusSeconds(600);
     h.online.put(bob, "Bob");
     service.onPlayerJoin(bob, "Bob", true, 1);
     h.now = h.now.plusSeconds(5);
     h.flushDelayed();
 
-    assertThat(h.broadcastAsHost)
-        .containsExactly("XiguaJerred: hey Bob, welcome to the storm! lmk if you hit any bugs");
+    assertThat(h.broadcastAsHost).isEmpty();
   }
 
   @Test

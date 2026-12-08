@@ -28,8 +28,6 @@ public record HostPresenceConfig(
     int welcomeDelayMaxSeconds,
     int watchWindowMinutes,
     int watchExtendMinutes,
-    int unwelcomedRejoinWindowHours,
-    int unwelcomedMaxPlaytimeMinutes,
     List<String> mentionKeywords,
     String brainBaseUrl,
     String brainBearerTokenEnv,
@@ -66,13 +64,6 @@ public record HostPresenceConfig(
     }
     if (watchExtendMinutes < 1 || watchExtendMinutes > 480) {
       throw new IllegalArgumentException("hostPresence.watchExtendMinutes must be 1..480");
-    }
-    if (unwelcomedRejoinWindowHours < 1 || unwelcomedRejoinWindowHours > 168) {
-      throw new IllegalArgumentException("hostPresence.unwelcomedRejoinWindowHours must be 1..168");
-    }
-    if (unwelcomedMaxPlaytimeMinutes < 1 || unwelcomedMaxPlaytimeMinutes > 240) {
-      throw new IllegalArgumentException(
-          "hostPresence.unwelcomedMaxPlaytimeMinutes must be 1..240");
     }
     mentionKeywords =
         mentionKeywords.stream()
@@ -112,10 +103,6 @@ public record HostPresenceConfig(
 
   public Duration watchExtend() {
     return Duration.ofMinutes(watchExtendMinutes);
-  }
-
-  public Duration unwelcomedRejoinWindow() {
-    return Duration.ofHours(unwelcomedRejoinWindowHours);
   }
 
   public Duration brainTimeout() {

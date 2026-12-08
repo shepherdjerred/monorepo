@@ -226,9 +226,7 @@ public final class HostPresenceService {
     var shouldWelcome =
         HostWatchPolicy.shouldWelcome(
             new HostWatchPolicy.JoinEligibility(
-                join.hasPlayedBefore(), firstSeen, welcomedAt, join.playtimeMinutes(), join.at()),
-            new HostWatchPolicy.WelcomeRules(
-                config.unwelcomedRejoinWindow(), config.unwelcomedMaxPlaytimeMinutes()));
+                join.hasPlayedBefore(), firstSeen, welcomedAt, join.playtimeMinutes(), join.at()));
     if (shouldWelcome) {
       var watchUntil = join.at().plus(config.watchWindow());
       var baseFirstSeen = firstSeen.orElseGet(join::at);
