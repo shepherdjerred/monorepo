@@ -104,4 +104,18 @@ describe("forum configuration contracts", () => {
       attributes: { stage: "prod" },
     });
   });
+
+  it("writes the board description to the native XenForo option", async () => {
+    // XenForo has no boardMetaDescription option; the release fails at storm:configure.
+    const [configuration, templates] = await Promise.all(
+      ["Service/Configuration.php", "_data/templates.xml"].map((path) =>
+        Bun.file(
+          new URL(`../addon/Storm/Forum/${path}`, import.meta.url),
+        ).text(),
+      ),
+    );
+    expect(configuration).toContain("'boardDescription' =>");
+    expect(configuration).not.toContain("boardMetaDescription");
+    expect(templates).not.toContain("boardMetaDescription");
+  });
 });
