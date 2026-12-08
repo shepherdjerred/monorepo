@@ -1,5 +1,6 @@
 import type { CommandBotDeps } from "./command-bot-deps.ts";
 import {
+  type AutocompleteInteraction,
   type ChatInputCommandInteraction,
   Client,
   Events,
@@ -13,6 +14,7 @@ import {
 import type { CommandHandler } from "@shepherdjerred/streambot/discord/commands/command-handler.ts";
 import { createCommandHandler } from "./create-command-handler.ts";
 import { adaptCardInteraction } from "@shepherdjerred/streambot/discord/interaction-adapters.ts";
+import { handleMusicAutocomplete } from "@shepherdjerred/streambot/discord/commands/music-library-tracks.ts";
 import { registerGlobalCommands } from "@shepherdjerred/streambot/discord/commands/command-registration.ts";
 import { VoiceTopologyWatcher } from "@shepherdjerred/streambot/discord/voice-topology.ts";
 import { PlayerCardMessenger } from "@shepherdjerred/streambot/discord/player-card/player-card-message.ts";
@@ -136,6 +138,10 @@ export class CommandBot {
     this.client.on(Events.InteractionCreate, (interaction) => {
       if (interaction.isChatInputCommand()) {
         void this.safeHandle(interaction);
+        return;
+      }
+      if (interaction.isAutocomplete()) {
+        void this.safeAutocomplete(interaction);
         return;
       }
       // Player-card controls. Ids outside the `sb:` namespace (pagination, the subtitle picker) are
@@ -278,6 +284,16 @@ export class CommandBot {
       invoked.success ? invoked.data : null,
       interaction.guildId === null ? {} : { guildId: interaction.guildId },
     ).run(adaptCardInteraction(interaction, "subtitles"));
+  }
+
+  private async safeAutocomplete(
+    interaction: AutocompleteInteraction,
+  ): Promise<void> {
+    try {
+      await handleMusicAutocomplete(interaction, this.deps);
+    } catch (error) {
+      log.warn("music autocomplete failed", { error: getErrorMessage(error) });
+    }
   }
 
   private async safeHandle(

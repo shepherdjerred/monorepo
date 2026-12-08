@@ -46,7 +46,16 @@ function entryActions(
 ): readonly RowAction[] {
   if (entry.selectionId === undefined) return [];
   if (!listenAllowed) return ["watch"];
+  if (entry.local === "video") return ["watch"];
+  if (entry.local === "audio") return ["listen"];
   return entry.music === undefined ? ["listen", "watch"] : ["listen"];
+}
+
+/** Local files get the library icon and no artwork; music and other saved media keep theirs. */
+function entryKind(entry: PlaylistEntry): MediaItem["kind"] {
+  if (entry.local === undefined)
+    return entry.music === undefined ? "video" : "song";
+  return "library";
 }
 
 /** One saved item as a row. Items the server gave no selection stay quiet. */
@@ -59,8 +68,11 @@ export function entryItem(
   const cover = musicArtworkUrl(music, guildId);
   return {
     key: "playlist-item:" + entry.id,
-    kind: music === undefined ? "video" : "song",
+    kind: entryKind(entry),
     title: music?.title ?? entry.title,
+    ...(entry.local === undefined
+      ? {}
+      : { subtitle: entry.local === "audio" ? "Local music" : "Local video" }),
     ...(music === undefined ? {} : { subtitle: music.artists.join(", ") }),
     ...(music?.durationSeconds === undefined
       ? {}

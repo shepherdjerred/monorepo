@@ -15,6 +15,8 @@ import type {
   PlaylistViewer,
 } from "@shepherdjerred/streambot/music/playlists.ts";
 import { UserIdSchema } from "@shepherdjerred/streambot/types/ids.ts";
+import { assertPlaylistFilesExist } from "@shepherdjerred/streambot/music/playlist-files.ts";
+import { resolveLibraryTrack } from "./commands/music-library-tracks.ts";
 
 async function playlistResult(
   interaction: ChatInputCommandInteraction,
@@ -87,7 +89,31 @@ async function playlistResult(
   const id = [...ids][0];
   if (id === undefined) throw new Error("Playlist lookup invariant");
   const playlist = store.read(id, viewer);
+  if (action === "add") {
+    const source = resolveLibraryTrack(
+      deps.library(),
+      interaction.options.getString("track", true),
+    );
+    store.edit(id, viewer, playlist.revision, (p) => {
+      p.items.push({
+        id: crypto.randomUUID(),
+        title: source.title,
+        source,
+      });
+    });
+    return {
+      id,
+      lines: [
+        "Added **" +
+          escapeMarkdown(source.title) +
+          "** to **" +
+          escapeMarkdown(playlist.name) +
+          "**.",
+      ],
+    };
+  }
   if (action === "play") {
+    await assertPlaylistFilesExist(playlist.items.map((item) => item.source));
     const result = await queueBatch({
       deps: await musicCommandContext(interaction, deps),
       sources: playlist.items.map((item) => item.source),

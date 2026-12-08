@@ -17,12 +17,15 @@ const SPORTS_LABELS = {
   lolesports: "LoL Esports",
 } as const;
 
-/** Files in the media library; they only play as video. */
-export function libraryGroup(
+/**
+ * Files in the media library. Video plays as video; audio files can be listened to and, where
+ * playlists are enabled, carry a `playlistSelectionId` that a playlist's add redeems.
+ */
+export async function libraryGroup(
   deps: SearchDeps,
   context: SearchContext,
   query: string,
-): Group {
+): Promise<Group> {
   if (query === "" || pastedUrl(query) !== null) return { items: [] };
   const files = deps.playback.deps.catalog.searchFiles(
     query,
@@ -30,15 +33,35 @@ export function libraryGroup(
     context.guildId,
     GROUP_LIMIT,
   );
+  const features = files.some((file) => file.audio)
+    ? await deps.music.features(context.session, context.guildId)
+    : null;
+  const playlists = features?.playlists === true;
   return {
-    items: files.map((file): Row => ({
-      id: file.id,
-      kind: "library",
-      title: file.title,
-      subtitle: joined([file.library, file.year?.toString()]),
-      ...(file.artworkUrl === undefined ? {} : { artworkUrl: file.artworkUrl }),
-      actions: ["watch"],
-    })),
+    items: files.map((file): Row => {
+      const addable = file.audio && playlists;
+      return {
+        id: file.id,
+        kind: "library",
+        title: file.title,
+        subtitle: joined([file.library, file.year?.toString()]),
+        ...(file.artworkUrl === undefined
+          ? {}
+          : { artworkUrl: file.artworkUrl }),
+        // Audio-only files cannot be watched, so with Listen off they offer nothing to click.
+        actions: file.audio ? (context.listen ? ["listen"] : []) : ["watch"],
+        ...(addable
+          ? {
+              playlistSelectionId: deps.music.add(
+                context.session,
+                context.guildId,
+                [file.source],
+                "playlists",
+              ),
+            }
+          : {}),
+      };
+    }),
   };
 }
 

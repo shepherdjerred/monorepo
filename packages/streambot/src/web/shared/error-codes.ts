@@ -46,6 +46,7 @@ export const WEB_API_ERROR_CODES = [
   "playback_denied",
   "playlist_busy",
   "playlist_changed",
+  "file_missing",
   "playlist_empty",
   "playlist_import_link",
   "playlist_missing",

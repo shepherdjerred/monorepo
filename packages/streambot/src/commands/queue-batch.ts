@@ -8,6 +8,7 @@ import {
   type Source,
 } from "@shepherdjerred/streambot/sources/source.ts";
 import { isBlockedSource } from "@shepherdjerred/streambot/moderation/adult-block.ts";
+import { isAudioPath } from "@shepherdjerred/streambot/sources/library.ts";
 import type { UserId } from "@shepherdjerred/streambot/types/ids.ts";
 import type { QueuedSource } from "@shepherdjerred/streambot/machine/types.ts";
 import { toRecordMedia, markReplacedRequest } from "./playback-recording.ts";
@@ -78,10 +79,14 @@ class QueueBatch {
   }
   private async targetFor(source: Source) {
     const { deps, userId } = this.input;
-    // Generic video playlists retain video intent; catalog and Spotify sources carry music intent.
+    // Generic video playlists retain video intent; catalog, Spotify and local audio files carry
+    // music intent (a saved playlist item keeps no mode, so a file's extension decides).
+    const musical =
+      source.music !== undefined ||
+      (source.kind === "file" && isAudioPath(source.path));
     const routing =
       source.mode === undefined || source.mode === "auto"
-        ? withMode(source, source.music === undefined ? "video" : "music")
+        ? withMode(source, musical ? "music" : "video")
         : source;
     const number =
       deps.routePlayback === undefined

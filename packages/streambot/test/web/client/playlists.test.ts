@@ -148,6 +148,27 @@ describe("rows", () => {
     const quiet = entryItem({ id: ITEM, title: "A talk" }, "9", true);
     expect(quiet.actions).toEqual([]);
     expect(quiet.selection).toBeNull();
+
+    const local = entryItem(
+      { id: ITEM, title: "Cover - Anthem", selectionId: "s3", local: "audio" },
+      "9",
+      true,
+    );
+    expect(local).toMatchObject({
+      kind: "library",
+      title: "Cover - Anthem",
+      subtitle: "Local music",
+      actions: ["listen"],
+      selection: { kind: "music", id: "s3" },
+    });
+    expect(local.artworkUrl).toBeUndefined();
+    expect(
+      entryItem(
+        { id: ITEM, title: "Clip", selectionId: "s4", local: "video" },
+        "9",
+        true,
+      ).actions,
+    ).toEqual(["watch"]);
   });
 
   test("describes private, shared and others' playlists", () => {

@@ -320,6 +320,36 @@ test("saved catalog tracks route to the audio slot when their request mode was s
   expect(await playRequests("slash", "ok")).toBe(1);
 });
 
+test("saved local audio files route to the audio slot", async () => {
+  const f = await setup();
+  const context = await musicCommandContext(f.issuer, f.deps);
+  const routed: Source[] = [];
+  const target = {
+    ...context,
+    playbackChannel: number(1),
+    dispatch: vi.fn(),
+  };
+  const deps = {
+    ...context,
+    routePlayback: async (source: Source) => {
+      routed.push(source);
+      return target;
+    },
+  };
+
+  await queueBatch({
+    deps,
+    sources: [
+      { kind: "file", path: "/data/music/Anthem.flac", title: "Anthem" },
+    ],
+    userId,
+    placement: "queue",
+    signal: new AbortController().signal,
+    surface: "slash",
+  });
+  expect(routed[0]?.mode).toBe("music");
+});
+
 test("YouTube playlists reject subtitle requests on the audio slot", async () => {
   const f = await setup();
   await f.manager.numbered.select(

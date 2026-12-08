@@ -49,6 +49,8 @@ export const RowSchema = z.strictObject({
   actions: z.array(RowActionSchema),
   /** Further actions the row offers only from its overflow menu; absent when there are none. */
   menuActions: z.array(RowActionSchema).min(1).optional(),
+  /** Local audio files only: a selection a playlist's add redeems; absent when playlists are off. */
+  playlistSelectionId: z.string().min(1).optional(),
   /** Open this album or artist page instead of playing. */
   browse: z
     .strictObject({ kind: z.enum(["album", "artist"]), id: z.string().min(1) })

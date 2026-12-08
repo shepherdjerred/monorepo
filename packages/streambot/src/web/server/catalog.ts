@@ -1,6 +1,10 @@
 import { createHmac, randomBytes } from "node:crypto";
 import type { LibraryEntry } from "@shepherdjerred/streambot/sources/library.ts";
-import { searchLibrary } from "@shepherdjerred/streambot/sources/library.ts";
+import {
+  searchLibrary,
+  isAudioPath,
+} from "@shepherdjerred/streambot/sources/library.ts";
+import { librarySource } from "@shepherdjerred/streambot/music/playlist-files.ts";
 import type { DiscoveryService } from "@shepherdjerred/streambot/discovery/discovery-service.ts";
 import { inferMediaIntent } from "@shepherdjerred/streambot/discovery/media-intent.ts";
 import type { DiscoveryScope } from "@shepherdjerred/streambot/discovery/candidate.ts";
@@ -184,17 +188,18 @@ export class WebCatalog {
 
   /** Library files matching a query, each behind a viewer-bound `candidate` selection token. */
   searchFiles(query: string, owner: string, guildId: string, limit: number) {
-    return searchLibrary(this.library(), query, limit).map((entry) => ({
-      id: this.candidates.add(owner, {
-        kind: "file",
-        path: entry.path,
+    return searchLibrary(this.library(), query, limit).map((entry) => {
+      const source = librarySource(entry);
+      return {
+        id: this.candidates.add(owner, source),
+        source,
+        audio: isAudioPath(entry.path),
         title: entry.title,
-      }),
-      title: entry.title,
-      library: entry.library,
-      ...(entry.year === undefined ? {} : { year: entry.year }),
-      ...this.image(this.artwork.forEntry(entry, guildId)),
-    }));
+        library: entry.library,
+        ...(entry.year === undefined ? {} : { year: entry.year }),
+        ...this.image(this.artwork.forEntry(entry, guildId)),
+      };
+    });
   }
 
   select(

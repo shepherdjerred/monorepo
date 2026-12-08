@@ -82,6 +82,19 @@ export const musicCommand = new SlashCommandBuilder()
       )
       .addSubcommand((sub) => playlist(sub, "play", "Queue a saved playlist"))
       .addSubcommand((sub) =>
+        playlist(
+          sub,
+          "add",
+          "Add a local music file to your playlist",
+        ).addStringOption((option) =>
+          option
+            .setName("track")
+            .setDescription("Local music file")
+            .setAutocomplete(true)
+            .setRequired(true),
+        ),
+      )
+      .addSubcommand((sub) =>
         sub
           .setName("save")
           .setDescription(
