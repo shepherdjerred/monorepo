@@ -48,7 +48,8 @@ export async function libraryGroup(
         ...(file.artworkUrl === undefined
           ? {}
           : { artworkUrl: file.artworkUrl }),
-        actions: file.audio && context.listen ? ["listen"] : ["watch"],
+        // Audio-only files cannot be watched, so with Listen off they offer nothing to click.
+        actions: file.audio ? (context.listen ? ["listen"] : []) : ["watch"],
         ...(addable
           ? {
               playlistSelectionId: deps.music.add(

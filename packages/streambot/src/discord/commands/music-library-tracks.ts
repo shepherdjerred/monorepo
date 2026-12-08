@@ -18,13 +18,18 @@ function audioEntries(entries: readonly LibraryEntry[]): LibraryEntry[] {
   return entries.filter((entry) => isAudioPath(entry.path));
 }
 
-/** Autocomplete choices for local audio files; each value is the file's library-relative path. */
+/** A choice value unique across library roots: the root label, then the relative path. */
+function choiceValue(entry: LibraryEntry): string {
+  return entry.library + "/" + entry.relativePath;
+}
+
+/** Autocomplete choices for local audio files; each value names the file's root and path. */
 export function libraryTrackChoices(
   entries: readonly LibraryEntry[],
   typed: string,
 ): { name: string; value: string }[] {
   const audio = audioEntries(entries).filter(
-    (entry) => entry.relativePath.length <= VALUE_LIMIT,
+    (entry) => choiceValue(entry).length <= VALUE_LIMIT,
   );
   const matches =
     typed.trim() === ""
@@ -34,18 +39,18 @@ export function libraryTrackChoices(
       : searchLibrary(audio, typed, CHOICE_LIMIT);
   return matches.map((entry) => ({
     name: (entry.title + " - " + entry.library).slice(0, VALUE_LIMIT),
-    value: entry.relativePath,
+    value: choiceValue(entry),
   }));
 }
 
-/** The audio file a `track` option names: a picked relative path, or the best title match. */
+/** The audio file a `track` option names: a picked root/path, or the best title match. */
 export function resolveLibraryTrack(
   entries: readonly LibraryEntry[],
   value: string,
 ): FileSource {
   const audio = audioEntries(entries);
   const picked =
-    audio.find((entry) => entry.relativePath === value) ??
+    audio.find((entry) => choiceValue(entry) === value) ??
     searchLibrary(audio, value, 1)[0];
   if (picked === undefined)
     throw new MusicError(

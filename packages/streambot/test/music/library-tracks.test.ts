@@ -24,18 +24,23 @@ const LIBRARY = [
 test("autocomplete offers only audio files and ranks them by the typed text", () => {
   expect(
     libraryTrackChoices(LIBRARY, "").map((choice) => choice.value),
-  ).toEqual(["Cover - Local Anthem.flac", "Cover - Second Song.opus"]);
+  ).toEqual([
+    "music/Cover - Local Anthem.flac",
+    "music/Cover - Second Song.opus",
+  ]);
   expect(libraryTrackChoices(LIBRARY, "second")).toEqual([
     {
       name: "Cover - Second Song - music",
-      value: "Cover - Second Song.opus",
+      value: "music/Cover - Second Song.opus",
     },
   ]);
   expect(libraryTrackChoices(LIBRARY, "arrival")).toEqual([]);
 });
 
 test("a picked path or typed title resolves to a music file source", () => {
-  expect(resolveLibraryTrack(LIBRARY, "Cover - Local Anthem.flac")).toEqual({
+  expect(
+    resolveLibraryTrack(LIBRARY, "music/Cover - Local Anthem.flac"),
+  ).toEqual({
     kind: "file",
     path: "/data/music/Cover - Local Anthem.flac",
     title: "Cover - Local Anthem",
