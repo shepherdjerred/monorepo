@@ -12,7 +12,12 @@ import {
   NOTIFICATION_DELIVERY_HEARTBEAT_TIMEOUT_MS,
   NOTIFICATION_DELIVERY_START_TO_CLOSE_MS,
 } from "#src/activity-contracts.ts";
-import type { ScoutStage } from "#src/contracts.ts";
+import {
+  SCHEDULED_REPORT_ATTEMPT_WINDOW_MS,
+  SCHEDULED_REPORT_RUN_TIMEOUT_MS,
+  SCHEDULED_REPORT_START_TIMEOUT_MS,
+  type ScoutStage,
+} from "#src/contracts.ts";
 import { scoutTaskQueues } from "#src/identifiers.ts";
 import { renamedPipelineActivities } from "./generation-rename.ts";
 
@@ -132,6 +137,28 @@ export function backgroundActivities(stage: ScoutStage) {
   return proxyActivities<ScoutTemporalActivities>({
     taskQueue: scoutTaskQueues(stage).background,
     ...BACKGROUND_ACTIVITY_OPTIONS,
+  });
+}
+
+/**
+ * Scheduled reports only. The shared background budget gives up after two
+ * hours, and the Schedule used to cancel the Workflow at fifteen minutes, so
+ * a report whose Activity had not started was missed until the next cron.
+ * This occurrence stays queued until a background worker takes it or a day
+ * has passed since it was scheduled.
+ */
+export const SCHEDULED_REPORT_ACTIVITY_OPTIONS = {
+  startToCloseTimeout: SCHEDULED_REPORT_RUN_TIMEOUT_MS,
+  scheduleToStartTimeout: SCHEDULED_REPORT_START_TIMEOUT_MS,
+  scheduleToCloseTimeout: SCHEDULED_REPORT_ATTEMPT_WINDOW_MS,
+  heartbeatTimeout: "30 seconds",
+  retry: BACKGROUND_ACTIVITY_RETRY_POLICY,
+} satisfies QueueActivityOptions;
+
+export function scheduledReportActivities(stage: ScoutStage) {
+  return proxyActivities<Pick<ScoutTemporalActivities, "runReport">>({
+    taskQueue: scoutTaskQueues(stage).background,
+    ...SCHEDULED_REPORT_ACTIVITY_OPTIONS,
   });
 }
 

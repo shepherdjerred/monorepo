@@ -4,6 +4,7 @@ import {
   type Client,
 } from "@temporalio/client";
 import {
+  SCHEDULED_REPORT_WORKFLOW_TIMEOUT_MS,
   SCOUT_WORKFLOW_NAMES,
   ScoutScheduleOwnershipMemoSchema,
   scoutReportScheduleId,
@@ -89,7 +90,7 @@ function scheduleConfiguration(input: {
         },
       ],
       taskQueue: scoutTaskQueues(input.stage).workflow,
-      workflowExecutionTimeout: 15 * 60 * 1000,
+      workflowExecutionTimeout: SCHEDULED_REPORT_WORKFLOW_TIMEOUT_MS,
       ...executionMetadata,
     },
     policies: {
