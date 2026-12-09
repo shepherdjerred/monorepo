@@ -9,7 +9,11 @@ import {
   type ScoutWorkflowStatus,
 } from "#src/contracts.ts";
 import { reconcileReportSchedulesSignal } from "#src/signals.ts";
-import { backgroundActivities, lakeActivities } from "./activity-options.ts";
+import {
+  backgroundActivities,
+  lakeActivities,
+  scheduledReportActivities,
+} from "./activity-options.ts";
 import { setWorkflowPhase } from "#src/workflow-ui-interceptor.ts";
 
 export async function scoutReportLakeWorkflow(
@@ -27,7 +31,13 @@ export async function scoutReportRunWorkflow(
 ): Promise<ScoutWorkflowStatus> {
   const input = ScoutReportRunInputSchema.parse(rawInput);
   setWorkflowPhase("**Phase:** generating a Scout report");
-  await backgroundActivities(input.stage).runReport({
+  // A schedule occurrence stays queued for a day. A manual run keeps the
+  // shared two-hour background budget so its caller is not left waiting.
+  const reportActivities =
+    input.source === "schedule"
+      ? scheduledReportActivities(input.stage)
+      : backgroundActivities(input.stage);
+  await reportActivities.runReport({
     ...input,
     workflowRunId: workflowInfo().runId,
   });

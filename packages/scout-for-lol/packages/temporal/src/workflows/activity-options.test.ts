@@ -5,7 +5,13 @@ import {
   NOTIFICATION_DELIVERY_START_TO_CLOSE_MS,
   NOTIFICATION_PRE_SEND_BUDGET_MS,
 } from "#src/activity-contracts.ts";
-import type { ScoutStage } from "#src/contracts.ts";
+import {
+  SCHEDULED_REPORT_ATTEMPT_WINDOW_MS,
+  SCHEDULED_REPORT_RUN_TIMEOUT_MS,
+  SCHEDULED_REPORT_START_TIMEOUT_MS,
+  SCHEDULED_REPORT_WORKFLOW_TIMEOUT_MS,
+  type ScoutStage,
+} from "#src/contracts.ts";
 import { SCOUT_PIPELINE_ACTIVITY_QUEUE_CLASSES } from "#src/identifiers.ts";
 import {
   BACKGROUND_ACTIVITY_OPTIONS,
@@ -13,10 +19,12 @@ import {
   LAKE_ACTIVITY_OPTIONS,
   NOTIFICATION_DELIVERY_ACTIVITY_OPTIONS,
   REALTIME_ACTIVITY_OPTIONS,
+  SCHEDULED_REPORT_ACTIVITY_OPTIONS,
   backgroundPipelineActivities,
   lakePipelineActivities,
   notificationDeliveryActivities,
   realtimePipelineActivities,
+  scheduledReportActivities,
 } from "./activity-options.ts";
 
 describe("background activity retry ownership", () => {
@@ -25,6 +33,28 @@ describe("background activity retry ownership", () => {
     expect(BACKGROUND_ACTIVITY_RETRY_POLICY.nonRetryableErrorTypes).toContain(
       "ProviderQuotaExhausted",
     );
+  });
+});
+
+describe("scheduled report attempt window", () => {
+  test("keeps a scheduled report queued for a day", () => {
+    expect(SCHEDULED_REPORT_ACTIVITY_OPTIONS.scheduleToCloseTimeout).toBe(
+      SCHEDULED_REPORT_ATTEMPT_WINDOW_MS,
+    );
+    expect(SCHEDULED_REPORT_ACTIVITY_OPTIONS.scheduleToStartTimeout).toBe(
+      SCHEDULED_REPORT_START_TIMEOUT_MS,
+    );
+    expect(SCHEDULED_REPORT_ACTIVITY_OPTIONS.startToCloseTimeout).toBe(
+      SCHEDULED_REPORT_RUN_TIMEOUT_MS,
+    );
+    expect(SCHEDULED_REPORT_WORKFLOW_TIMEOUT_MS).toBeGreaterThan(
+      SCHEDULED_REPORT_ATTEMPT_WINDOW_MS,
+    );
+    expect(BACKGROUND_ACTIVITY_OPTIONS.scheduleToCloseTimeout).toBe("2 hours");
+    expect(SCHEDULED_REPORT_ACTIVITY_OPTIONS.retry).toBe(
+      BACKGROUND_ACTIVITY_RETRY_POLICY,
+    );
+    expect(() => scheduledReportActivities("prod")).not.toThrow();
   });
 });
 

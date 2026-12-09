@@ -247,6 +247,34 @@ export const ScoutReportLakeInputSchema = z.object({
 });
 export type ScoutReportLakeInput = z.infer<typeof ScoutReportLakeInputSchema>;
 
+/**
+ * How long after its fire time a scheduled report may still be delivered.
+ *
+ * The Temporal Schedule does not refire an occurrence that already started.
+ * When the background worker stops polling, the report has to stay queued
+ * until a worker takes it. A day is the limit; after that the occurrence is
+ * missed and the next cron tick is the next attempt.
+ */
+export const SCHEDULED_REPORT_ATTEMPT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** How long the report may run once a worker has started it. */
+export const SCHEDULED_REPORT_RUN_TIMEOUT_MS = 30 * 60 * 1000;
+
+/**
+ * Queue wait inside the attempt window, leaving the run budget so a start
+ * near the end can still finish before the window closes.
+ */
+export const SCHEDULED_REPORT_START_TIMEOUT_MS =
+  SCHEDULED_REPORT_ATTEMPT_WINDOW_MS - SCHEDULED_REPORT_RUN_TIMEOUT_MS;
+
+/**
+ * The Workflow has to outlive the Activity. The Schedule's execution timeout
+ * is what killed queued reports at 15 minutes while they were still waiting
+ * for the background slot.
+ */
+export const SCHEDULED_REPORT_WORKFLOW_TIMEOUT_MS =
+  SCHEDULED_REPORT_ATTEMPT_WINDOW_MS + SCHEDULED_REPORT_RUN_TIMEOUT_MS;
+
 export const ScoutReportRunInputSchema = z.object({
   stage: ScoutStageSchema,
   reportId: OpaqueIdentifierSchema,

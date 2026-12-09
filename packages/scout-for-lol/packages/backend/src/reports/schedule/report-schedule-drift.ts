@@ -5,6 +5,7 @@ import {
 import { CronExpressionParser } from "cron-parser";
 import { z } from "zod";
 import {
+  SCHEDULED_REPORT_WORKFLOW_TIMEOUT_MS,
   SCOUT_WORKFLOW_NAMES,
   ScoutScheduleOwnershipMemoSchema,
   scoutReportScheduleId,
@@ -246,7 +247,7 @@ function actionDefaultsMatch(
       executionMetadata.typedSearchAttributes,
     ) &&
     action.retry === undefined &&
-    action.workflowExecutionTimeout === 15 * 60 * 1000 &&
+    action.workflowExecutionTimeout === SCHEDULED_REPORT_WORKFLOW_TIMEOUT_MS &&
     action.workflowRunTimeout === undefined &&
     action.workflowTaskTimeout === undefined &&
     action.staticSummary === executionMetadata.staticSummary &&
