@@ -295,15 +295,20 @@ final class LockRulesTest {
     assertThat(access.open(lock, NOMAD, false, Optional.empty())).contains(LockAccess.Right.OWNER);
   }
 
-  /** Item moves by the lock owners of their ends; empty is an end nobody locked. */
+  /** Item moves by lock owner, and by who placed an unlocked block. */
   static Stream<Arguments> transfers() {
-    var mine = Optional.of(OWNER);
-    var theirs = Optional.of(NOMAD);
-    Optional<UUID> open = Optional.empty();
+    var mine = LockAccess.TransferEnd.locked(OWNER);
+    var theirs = LockAccess.TransferEnd.locked(NOMAD);
+    var open = LockAccess.TransferEnd.unplaced();
+    var minePlaced = LockAccess.TransferEnd.placedBy(OWNER);
+    var theirPlaced = LockAccess.TransferEnd.placedBy(NOMAD);
     return Stream.of(
         Arguments.of("unlocked to unlocked", List.of(open, open), true),
-        Arguments.of("locked to unlocked hopper", List.of(mine, open), false),
-        Arguments.of("unlocked hopper into locked", List.of(open, mine), false),
+        Arguments.of("locked to unplaced hopper", List.of(mine, open), false),
+        Arguments.of("unplaced hopper into locked", List.of(open, mine), false),
+        Arguments.of("locked to a hopper its owner placed", List.of(mine, minePlaced), true),
+        Arguments.of("a hopper its owner placed into locked", List.of(minePlaced, mine), true),
+        Arguments.of("locked to a hopper someone else placed", List.of(mine, theirPlaced), false),
         Arguments.of("locked to own locked hopper", List.of(mine, mine), true),
         Arguments.of("locked to someone else's lock", List.of(mine, theirs), false),
         Arguments.of("locked double chest to own hopper", List.of(mine, mine, mine), true),
@@ -313,7 +318,8 @@ final class LockRulesTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("transfers")
-  void itemsMoveOnlyWithinOneOwnersLocks(String name, List<Optional<UUID>> ends, boolean allowed) {
+  void itemsMoveOnlyWithinOneOwnersLocks(
+      String name, List<LockAccess.TransferEnd> ends, boolean allowed) {
     assertThat(LockAccess.mayTransfer(ends)).isEqualTo(allowed);
   }
 

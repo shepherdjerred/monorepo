@@ -215,6 +215,7 @@ public final class TownsPaper {
                           .ACTIVE);
         });
     var kinds = new BlockKinds();
+    var placers = new Placers(new NamespacedKey(plugin, "placed_by"));
     var locks =
         new LockGuard(
             new LockGuard.Parts(
@@ -224,8 +225,8 @@ public final class TownsPaper {
                 notices,
                 state,
                 sealed,
-                new Redstone(guard, kinds)));
-    var placers = new Placers(new NamespacedKey(plugin, "placed_by"));
+                new Redstone(guard, kinds),
+                placers));
     var runtime =
         new TownCommands.Services(context.scheduler(), context.logger(), context.analytics());
     var memberCommands = new MemberCommands(members, towns, names, runtime);
@@ -243,7 +244,8 @@ public final class TownsPaper {
                 placers,
                 context.random(),
                 context.scheduler(),
-                services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class)));
+                services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class),
+                context.logger()));
     List<Listener> listeners =
         List.of(
             new SpawnRegions(server, state, config),

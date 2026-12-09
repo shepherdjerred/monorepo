@@ -17,8 +17,10 @@ import java.util.UUID;
  *   <li>break: its owner, players trusted to manage it, those claim managers, and staff; sharing
  *       with the town never lets anyone break it;
  *   <li>unlock: its owner, those claim managers, and staff;
- *   <li>items move by hopper, dropper, crafter, cart or golem only when every end of the move is
- *       locked by the same owner: a hopper under a locked chest must be locked by its owner too.
+ *   <li>items move by hopper, dropper, crafter, cart or golem when every locked end has the same
+ *       owner and every unlocked block was placed by that owner. An unlocked block nobody placed,
+ *       one someone else placed, a second lock owner, or a minecart (it cannot record a placer)
+ *       stops the move.
  * </ul>
  */
 public final class LockAccess {
@@ -201,15 +203,66 @@ public final class LockAccess {
   }
 
   /**
-   * True when items may move between containers whose lock owners are {@code ends} (empty for an
-   * end nobody locked, such as a hopper minecart): when nobody locked any end, or one owner locked
-   * every end.
+   * One end of an item move. {@code lockOwner} is empty when nobody locked that block. {@code
+   * placedBy} is who placed an unlocked block, empty for a generated block or a minecart.
    */
-  public static boolean mayTransfer(Collection<Optional<UUID>> ends) {
-    var owners = ends.stream().flatMap(Optional::stream).distinct().count();
-    if (owners == 0) {
-      return true;
+  public record TransferEnd(Optional<UUID> lockOwner, Optional<UUID> placedBy) {
+
+    public static TransferEnd locked(UUID owner) {
+      return new TransferEnd(Optional.of(owner), Optional.empty());
     }
-    return owners == 1 && ends.stream().allMatch(Optional::isPresent);
+
+    /** An unlocked block {@code player} placed. */
+    public static TransferEnd placedBy(UUID player) {
+      return new TransferEnd(Optional.empty(), Optional.of(player));
+    }
+
+    /** An unlocked end with no recorded placer, including a hopper minecart. */
+    public static TransferEnd unplaced() {
+      return new TransferEnd(Optional.empty(), Optional.empty());
+    }
+  }
+
+  /** Why an item move between locked and unlocked ends is refused. */
+  public enum TransferRefusal {
+    OTHER_OWNER,
+    NO_PLACER,
+    OTHER_PLACER
+  }
+
+  /**
+   * Why items may not move between {@code ends}, or empty when they may. Nobody locking any end
+   * allows the move. Otherwise every lock must belong to one owner, and every unlocked block must
+   * have been placed by that owner.
+   */
+  public static Optional<TransferRefusal> blocked(Collection<TransferEnd> ends) {
+    var owners =
+        ends.stream().map(TransferEnd::lockOwner).flatMap(Optional::stream).distinct().toList();
+    if (owners.isEmpty()) {
+      return Optional.empty();
+    }
+    if (owners.size() != 1) {
+      return Optional.of(TransferRefusal.OTHER_OWNER);
+    }
+    var owner = owners.getFirst();
+    TransferRefusal otherPlacer = null;
+    for (var end : ends) {
+      if (end.lockOwner().isPresent()) {
+        continue;
+      }
+      var placed = end.placedBy().orElse(null);
+      if (placed == null) {
+        return Optional.of(TransferRefusal.NO_PLACER);
+      }
+      if (!owner.equals(placed)) {
+        otherPlacer = TransferRefusal.OTHER_PLACER;
+      }
+    }
+    return Optional.ofNullable(otherPlacer);
+  }
+
+  /** True when {@link #blocked} allows {@code ends}. */
+  public static boolean mayTransfer(Collection<TransferEnd> ends) {
+    return blocked(ends).isEmpty();
   }
 }

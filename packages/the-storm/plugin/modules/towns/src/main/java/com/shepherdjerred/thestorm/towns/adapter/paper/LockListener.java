@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import static java.util.stream.Collectors.joining;
+
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
+import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Openable;
@@ -53,10 +56,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Locked containers, on any land: only their owner, the players they trust and (by config) their
- * town mates open or break them; items move in or out only between ends one owner locked;
- * explosions, pistons, fire and mobs never destroy them; nobody else places a container, hopper or
- * redstone where it would reach into them. A lock follows its blocks: breaking one releases it, and
- * a double chest its owner completes is locked whole.
+ * town mates open or break them; items move between one owner's locks and the blocks that owner
+ * placed; explosions, pistons, fire and mobs never destroy them; nobody else places a container,
+ * hopper or redstone where it would reach into them. A lock follows its blocks: breaking one
+ * releases it, and a double chest its owner completes is locked whole.
  */
 final class LockListener implements Listener {
 
@@ -70,10 +73,16 @@ final class LockListener implements Listener {
   private final RandomGenerator random;
   private final Scheduler scheduler;
   private final Wallets wallets;
+  private final ComponentLogger logger;
+  private final LockTrace trace = new LockTrace();
   private final Map<BlockPos, UUID> pendingAutoLocks = new HashMap<>();
 
   record PlacementTools(
-      Placers placers, RandomGenerator random, Scheduler scheduler, Wallets wallets) {}
+      Placers placers,
+      RandomGenerator random,
+      Scheduler scheduler,
+      Wallets wallets,
+      ComponentLogger logger) {}
 
   LockListener(LockGuard locks, LockService service, BlockKinds kinds, PlacementTools tools) {
     this.locks = locks;
@@ -83,6 +92,7 @@ final class LockListener implements Listener {
     this.placers = tools.placers();
     this.random = tools.random();
     this.scheduler = tools.scheduler();
+    this.logger = tools.logger();
   }
 
   LockGuard locks() {
@@ -264,6 +274,7 @@ final class LockListener implements Listener {
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onBroken(BlockBreakEvent event) {
     pendingAutoLocks.remove(LockGuard.position(event.getBlock()));
+    placers.forget(event.getBlock());
     if (locks.lockOf(event.getBlock()) != null) {
       service.release(LockGuard.position(event.getBlock()));
     }
@@ -341,13 +352,7 @@ final class LockListener implements Listener {
       return;
     }
     if (!placers.record(block, event.getPlayer().getUniqueId())) {
-      block.breakNaturally();
-      event
-          .getPlayer()
-          .sendMessage(
-              Notices.error(
-                  Notices.LOCKS,
-                  "The container could not remember its owner and was returned; try again."));
+      returnContainer(event.getPlayer(), block, position, "tile-update-failed");
       return;
     }
     if (extendJoinedChest(event.getPlayer(), block, position)) {
@@ -373,7 +378,7 @@ final class LockListener implements Listener {
     }
     var extended = service.extendOnPlacement(lock, position);
     if (extended.isEmpty()) {
-      revokeUnstoredPlacement(player, block, position);
+      revokeUnstoredPlacement(player, block, position, "extend-failed");
       return true;
     }
     var _ =
@@ -382,7 +387,7 @@ final class LockListener implements Listener {
             .saved()
             .whenComplete((saved, failure) -> {
               if (failure != null) {
-                revokeUnstoredPlacement(player, block, position);
+                revokeUnstoredPlacement(player, block, position, "save-failed");
               }
             });
     return true;
@@ -402,7 +407,7 @@ final class LockListener implements Listener {
     }
     var extended = service.extendOnPlacement(lock, position);
     if (extended.isEmpty()) {
-      revokeUnstoredPlacement(player, block, position);
+      revokeUnstoredPlacement(player, block, position, "extend-failed");
       return true;
     }
     var _ =
@@ -411,7 +416,7 @@ final class LockListener implements Listener {
             .saved()
             .whenComplete((saved, failure) -> {
               if (failure != null) {
-                revokeUnstoredPlacement(player, block, position);
+                revokeUnstoredPlacement(player, block, position, "save-failed");
               }
             });
     return true;
@@ -434,7 +439,7 @@ final class LockListener implements Listener {
                     return;
                   }
                   if (failure != null) {
-                    revokeUnstoredPlacement(player, block, position);
+                    revokeUnstoredPlacement(player, block, position, "save-failed");
                     return;
                   }
                   LockFee.charge(
@@ -450,9 +455,15 @@ final class LockListener implements Listener {
               Notices.info(Notices.LOCKS, limitNotice(service.policy().maxPerPlayer())));
           return;
         }
-        revokeUnstoredPlacement(player, block, position);
+        revokeUnstoredPlacement(player, block, position, problemNames(problems));
       }
     }
+  }
+
+  private static String problemNames(List<LockProblem> problems) {
+    return problems.stream()
+        .map(problem -> problem.getClass().getSimpleName())
+        .collect(joining(","));
   }
 
   private static boolean onlyLimitReached(List<LockProblem> problems) {
@@ -468,14 +479,45 @@ final class LockListener implements Listener {
         + " this one to protect it.";
   }
 
-  private void revokeUnstoredPlacement(Player player, Block block, BlockPos position) {
+  private void revokeUnstoredPlacement(
+      Player player, Block block, BlockPos position, String reason) {
     if (kinds.isLockable(block.getType()) && player.getUniqueId().equals(placers.placedBy(block))) {
-      block.breakNaturally();
-      service.release(position);
+      returnContainer(player, block, position, reason);
+      return;
     }
     player.sendMessage(
         Notices.error(
             Notices.LOCKS, "The container could not be locked and was returned; try again."));
+  }
+
+  /** Breaks {@code block}, gives it back, and records why. */
+  private void returnContainer(Player player, Block block, BlockPos position, String reason) {
+    logger.info(LockTrace.returned(placed(player, block), reason));
+    placers.forget(block);
+    block.breakNaturally();
+    service.release(position);
+    player.sendMessage(Notices.error(Notices.LOCKS, returnMessage(reason)));
+  }
+
+  private static String placed(Player player, Block block) {
+    return player.getName()
+        + " "
+        + block.getWorld().getName()
+        + " "
+        + block.getX()
+        + " "
+        + block.getY()
+        + " "
+        + block.getZ()
+        + " "
+        + block.getType().name();
+  }
+
+  private static String returnMessage(String reason) {
+    if (reason.equals("tile-update-failed")) {
+      return "The container could not remember its owner and was returned; try again.";
+    }
+    return "The container could not be locked and was returned; try again.";
   }
 
   /** No container or hopper beside someone else's locked container, where it could reach in. */
@@ -512,9 +554,44 @@ final class LockListener implements Listener {
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onItemMove(InventoryMoveItemEvent event) {
-    if (!locks.mayTransfer(event.getSource(), event.getDestination())) {
-      event.setCancelled(true);
+    var source = event.getSource();
+    var destination = event.getDestination();
+    var site = spot(source) + " -> " + spot(destination);
+    var refusal = locks.transferRefusal(source, destination);
+    if (refusal.isEmpty()) {
+      trace.allowed(site);
+      return;
     }
+    event.setCancelled(true);
+    var reason = LockTrace.reason(refusal.orElseThrow());
+    var line =
+        LockTrace.move(
+            spot(source) + " " + material(source),
+            spot(destination) + " " + material(destination),
+            reason);
+    trace.moveOnce(site, line, reason).ifPresent(logger::info);
+  }
+
+  private static String spot(Inventory inventory) {
+    var at = inventory.getLocation();
+    if (at == null || at.getWorld() == null) {
+      return "unknown";
+    }
+    return at.getWorld().getName()
+        + " "
+        + at.getBlockX()
+        + " "
+        + at.getBlockY()
+        + " "
+        + at.getBlockZ();
+  }
+
+  private static String material(Inventory inventory) {
+    var at = inventory.getLocation();
+    if (at == null || at.getWorld() == null) {
+      return "unknown";
+    }
+    return at.getBlock().getType().name();
   }
 
   /** Pre-existing wiring and piston-moved power sources cannot bypass a machine's lock option. */
