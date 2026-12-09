@@ -30,6 +30,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.Event;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
@@ -361,6 +362,48 @@ final class LockListenersTest extends AegisServer {
   }
 
   @Test
+  void aDoorTrapdoorAndGateStayLockedForTheirPlacer() throws InterruptedException {
+    var placers = new Placers(new NamespacedKey(plugin, "placed_by"));
+    var x = 80;
+    for (var type : List.of(Material.OAK_DOOR, Material.OAK_TRAPDOOR, Material.OAK_FENCE_GATE)) {
+      var block = block(x, Y, Z);
+      x += 2;
+      block.setType(type);
+      assertThat(placedWhenIdle(carol, block, type)).isTrue();
+      assertThat(block.getType()).isEqualTo(type);
+      assertThat(placers.placedBy(block)).isEqualTo(CAROL);
+      assertThat(rightClick(bob, block)).isEqualTo(Event.Result.DENY);
+      assertThat(rightClick(carol, block)).isNotEqualTo(Event.Result.DENY);
+    }
+  }
+
+  @Test
+  void nolockLeavesAGateInPlaceWithoutLockingIt() throws InterruptedException {
+    assertThat(server.dispatchCommand(carol, "lock mode nolock")).isTrue();
+    awaitLine(carol, "nolock is on");
+    var gate = block(88, Y, Z);
+    gate.setType(Material.OAK_FENCE_GATE);
+
+    assertThat(placed(carol, gate, Material.OAK_FENCE_GATE)).isTrue();
+
+    assertThat(gate.getType()).isEqualTo(Material.OAK_FENCE_GATE);
+    assertThat(new Placers(new NamespacedKey(plugin, "placed_by")).placedBy(gate)).isEqualTo(CAROL);
+    assertThat(rightClick(bob, gate)).isNotEqualTo(Event.Result.DENY);
+  }
+
+  @Test
+  void breakingAGateForgetsWhoPlacedIt() throws InterruptedException {
+    var placers = new Placers(new NamespacedKey(plugin, "placed_by"));
+    var gate = block(90, Y, Z);
+    gate.setType(Material.OAK_FENCE_GATE);
+    assertThat(placedWhenIdle(carol, gate, Material.OAK_FENCE_GATE)).isTrue();
+
+    call(new BlockBreakEvent(gate, carol));
+
+    assertThat(placers.placedBy(gate)).isNull();
+  }
+
+  @Test
   void aNewContainerLocksForItsPlacer() {
     var barrel = block(CHEST_X + 8, Y, Z);
     barrel.setType(Material.BARREL);
@@ -476,17 +519,20 @@ final class LockListenersTest extends AegisServer {
   }
 
   @Test
-  void anUnlockedHopperItsOwnerPlacedStillCannotDrainTheirLock() {
+  void anUnlockedHopperItsOwnerPlacedFeedsTheirLock() {
     var placers = new Placers(new NamespacedKey(plugin, "placed_by"));
     var claimChest = container(CLAIM_X + 10, Y, null);
     var chest = container(CHEST_X, Y, null);
     block(CLAIM_X + 10, Y - 1, Z).setType(Material.HOPPER);
     block(CHEST_X - 2, Y - 1, Z).setType(Material.HOPPER);
+    block(CHEST_X - 4, Y - 1, Z).setType(Material.HOPPER);
     assertThat(placers.record(block(CLAIM_X + 10, Y - 1, Z), CAROL)).isTrue();
     assertThat(placers.record(block(CHEST_X - 2, Y - 1, Z), CAROL)).isTrue();
+    assertThat(placers.record(block(CHEST_X - 4, Y - 1, Z), DAVE)).isTrue();
 
-    assertThat(moved(claimChest, container(CLAIM_X + 10, Y - 1, null))).isFalse();
-    assertThat(moved(chest, container(CHEST_X - 2, Y - 1, null))).isFalse();
+    assertThat(moved(claimChest, container(CLAIM_X + 10, Y - 1, null))).isTrue();
+    assertThat(moved(chest, container(CHEST_X - 2, Y - 1, null))).isTrue();
+    assertThat(moved(chest, container(CHEST_X - 4, Y - 1, null))).isFalse();
   }
 
   @Test
@@ -527,6 +573,31 @@ final class LockListenersTest extends AegisServer {
             call(new BlockDispenseEvent(unlocked, new ItemStack(Material.DIAMOND), new Vector()))
                 .isCancelled())
         .isFalse();
+  }
+
+  /**
+   * Places {@code type}, waiting out a lock save already in flight. A refusal for any other reason
+   * fails immediately.
+   */
+  private boolean placedWhenIdle(PlayerMock player, Block block, Material type)
+      throws InterruptedException {
+    for (var attempt = 0; attempt < 400; attempt++) {
+      if (placed(player, block, type)) {
+        return true;
+      }
+      var saving = false;
+      for (var message = player.nextComponentMessage();
+          message != null;
+          message = player.nextComponentMessage()) {
+        saving |= plain(message).contains("Locks are saving");
+      }
+      if (!saving) {
+        return false;
+      }
+      server.getScheduler().performOneTick();
+      Thread.sleep(5);
+    }
+    return false;
   }
 
   private boolean placed(PlayerMock player, Block block, Material type) {

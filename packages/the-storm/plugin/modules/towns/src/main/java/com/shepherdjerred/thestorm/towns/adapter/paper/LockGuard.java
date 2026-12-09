@@ -43,6 +43,7 @@ final class LockGuard {
   private final TownsState towns;
   private final SealedWorlds sealed;
   private final Redstone redstone;
+  private final Placers placers;
 
   /** Password locks a player has opened since they logged in. */
   private final Map<UUID, Set<UUID>> passwords = new ConcurrentHashMap<>();
@@ -60,7 +61,8 @@ final class LockGuard {
       Notices notices,
       TownsState towns,
       SealedWorlds sealed,
-      Redstone redstone) {}
+      Redstone redstone,
+      Placers placers) {}
 
   LockGuard(Parts parts) {
     this.book = parts.book();
@@ -70,6 +72,7 @@ final class LockGuard {
     this.towns = parts.towns();
     this.sealed = parts.sealed();
     this.redstone = parts.redstone();
+    this.placers = parts.placers();
   }
 
   /** True in a world a minigame sealed, where no container is ever locked. */
@@ -335,39 +338,54 @@ final class LockGuard {
   }
 
   /**
-   * The lock owners of every end of an item move out of {@code source} into {@code destination}:
-   * each block of each container, empty for one nobody locked. An inventory held by an entity (a
-   * hopper or chest minecart) is an end nobody can lock; one with no place in the world (a plugin's
-   * menu) has no ends.
+   * Every end of an item move out of {@code source} into {@code destination}. An inventory held by
+   * an entity (a hopper or chest minecart) is an end nobody can lock or mark with a placer. One
+   * with no place in the world (a plugin's menu) has no ends.
    */
-  List<Optional<UUID>> owners(Inventory source, Inventory destination) {
-    var ends = new ArrayList<Optional<UUID>>(4);
-    addOwners(source, ends);
-    addOwners(destination, ends);
+  private List<LockAccess.TransferEnd> ends(Inventory source, Inventory destination) {
+    var ends = new ArrayList<LockAccess.TransferEnd>(4);
+    addEnds(source, ends);
+    addEnds(destination, ends);
     return ends;
   }
 
-  private void addOwners(Inventory inventory, List<Optional<UUID>> ends) {
+  private void addEnds(Inventory inventory, List<LockAccess.TransferEnd> ends) {
     if (inventory.getHolder(false) instanceof Entity) {
-      ends.add(Optional.empty());
+      ends.add(LockAccess.TransferEnd.unplaced());
       return;
     }
     for (var location : Chests.locations(inventory)) {
-      ends.add(ownerAt(location));
+      ends.add(endAt(location));
     }
   }
 
-  private Optional<UUID> ownerAt(Location location) {
-    var lock = lockOf(Guard.world(location).getBlockAt(location));
-    return lock == null ? Optional.empty() : Optional.of(lock.owner());
+  private LockAccess.TransferEnd endAt(Location location) {
+    var block = Guard.world(location).getBlockAt(location);
+    var lock = lockOf(block);
+    if (lock != null) {
+      return LockAccess.TransferEnd.locked(lock.owner());
+    }
+    var placer = placers.placedBy(block);
+    return placer == null
+        ? LockAccess.TransferEnd.unplaced()
+        : LockAccess.TransferEnd.placedBy(placer);
+  }
+
+  /**
+   * Why an item move between {@code source} and {@code destination} is refused, or empty when the
+   * locks allow it or both ends explicitly allow a hopper.
+   */
+  Optional<LockAccess.TransferRefusal> transferRefusal(Inventory source, Inventory destination) {
+    var blocked = LockAccess.blocked(ends(source, destination));
+    if (blocked.isEmpty() || (allowsOut(source) && allowsIn(destination))) {
+      return Optional.empty();
+    }
+    return blocked;
   }
 
   /** True when an item move between {@code source} and {@code destination} may happen. */
   boolean mayTransfer(Inventory source, Inventory destination) {
-    if (LockAccess.mayTransfer(owners(source, destination))) {
-      return true;
-    }
-    return allowsOut(source) && allowsIn(destination);
+    return transferRefusal(source, destination).isEmpty();
   }
 
   /** How {@code player} may move items in the lock on {@code block}. */
