@@ -2641,7 +2641,6 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
-    "the-storm-crier-enabled",
     "the-storm-game-announcements-enabled",
     "the-storm-grave-labels-enabled",
     "the-storm-legacy-titles-enabled",

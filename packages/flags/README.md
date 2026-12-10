@@ -230,7 +230,7 @@ their deployments. Its schema is `FlagsUsageResponseSchema` in
   "evaluations": [
     {
       "deployment": "minecraft/tsmc",
-      "key": "the-storm-crier-enabled",
+      "key": "the-storm-merchant-enabled",
       "lastEvaluatedAt": "2026-11-26T11:00:00.000Z",
       "count": 3
     }

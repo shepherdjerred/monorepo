@@ -229,4 +229,11 @@ export const retiredFlagDeclarations = [
     namespace: "woodpecker",
     key: "woodpecker-format-cache-enabled",
   },
+  // The Storm's /crier and daily digest were removed with their only reader,
+  // FlagsCrierGate. the-storm is a prod-only active deployment (minecraft/tsmc).
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-crier-enabled",
+  },
 ] as const;

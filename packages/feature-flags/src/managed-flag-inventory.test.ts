@@ -601,11 +601,7 @@ describe("The Storm gameplay and IP enforcement rollout", () => {
     for (const [namespace, keys] of [
       [
         "the-storm",
-        [
-          "the-storm-crier-enabled",
-          "the-storm-merchant-enabled",
-          "the-storm-beginners-luck-enabled",
-        ],
+        ["the-storm-merchant-enabled", "the-storm-beginners-luck-enabled"],
       ],
     ] as const) {
       const flags = materializeManagedNamespaceEnvironment(

@@ -3520,18 +3520,6 @@
       "thresholdRollouts": []
     },
     {
-      "key": "the-storm-crier-enabled",
-      "owner": "the-storm",
-      "namespace": "the-storm",
-      "source": "the-storm-world",
-      "purpose": "Enable the main-world crier for targeted players after live acceptance.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
       "key": "the-storm-grave-labels-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
@@ -4796,14 +4784,6 @@
         },
         {
           "key": "streambot-numbered-channels-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-crier-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
