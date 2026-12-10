@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { render } from "vitest-browser-react";
 import "@shepherdjerred/console-ui/styles/index.css";
 import { Button } from "@shepherdjerred/console-ui/components/button.tsx";
+import { DataTable } from "@shepherdjerred/console-ui/components/data/data-table.tsx";
 import { FigureStrip } from "@shepherdjerred/console-ui/components/figure-strip.tsx";
 import { HeaderBar } from "@shepherdjerred/console-ui/components/header-bar.tsx";
 import { Tabs } from "@shepherdjerred/console-ui/components/tabs.tsx";
@@ -97,6 +98,37 @@ describe("console-ui computed styles", () => {
     expect(find(".ui-header").getBoundingClientRect().height).toBe(48);
     expect(find(".ui-btn").getBoundingClientRect().height).toBe(28);
     expect(find(".ui-table thead th").getBoundingClientRect().height).toBe(30);
+    expect(find(".ui-table tbody td").getBoundingClientRect().height).toBe(36);
+  });
+
+  test("keeps a sortable head at 30px", async () => {
+    await render(
+      <DataTable
+        caption="Sites"
+        rows={[{ site: "scout", views: 3 }]}
+        rowKey={(row) => row.site}
+        columns={[
+          {
+            key: "site",
+            header: "Site",
+            render: (row) => row.site,
+            sortValue: (row) => row.site,
+          },
+          {
+            key: "views",
+            header: "Views",
+            align: "right",
+            render: (row) => String(row.views),
+            sortValue: (row) => row.views,
+          },
+        ]}
+      />,
+    );
+    expect(document.querySelector(".ui-sort")).not.toBeNull();
+    const heights = [...document.querySelectorAll(".ui-table thead th")].map(
+      (cell) => cell.getBoundingClientRect().height,
+    );
+    expect(heights).toEqual([30, 30]);
     expect(find(".ui-table tbody td").getBoundingClientRect().height).toBe(36);
   });
 

@@ -1,6 +1,5 @@
 import { useCallback, useMemo } from "react";
 import uPlot from "uplot";
-import "uplot/dist/uPlot.min.css";
 import { State, tokens, type ResolvedTheme } from "@shepherdjerred/console-ui";
 import { formatCompact, parseBucketEpochSeconds } from "#client/format.ts";
 import { useResolvedTheme } from "#client/theme-context.tsx";
@@ -174,6 +173,16 @@ export function UplotChart({
           legend: {
             show: true,
             live: true,
+          },
+          hooks: {
+            // uPlot's legend is a table: make it the console's one table.
+            init: [
+              (plot) => {
+                const legend = plot.root.querySelector(".u-legend");
+                legend?.classList.remove("u-inline");
+                legend?.classList.add("ui-table");
+              },
+            ],
           },
           scales: {
             x: { time: true },

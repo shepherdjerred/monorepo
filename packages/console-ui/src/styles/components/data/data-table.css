@@ -34,11 +34,15 @@
     outline-offset: -2px;
   }
 
+  /*
+   * The head cell's collapsed 1px borders take half a pixel each from its
+   * 30px, so the button is one pixel short of the row or the row grows to 31.
+   */
   .ui-sort {
     display: inline-flex;
     align-items: center;
     gap: var(--ui-space-1);
-    height: var(--ui-head-row);
+    height: calc(var(--ui-head-row) - 1px);
     margin: 0 calc(-1 * var(--ui-space-1));
     padding: 0 var(--ui-space-1);
     border-radius: var(--ui-radius-xs);

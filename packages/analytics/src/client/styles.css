@@ -3,6 +3,9 @@
  * Every colour, spacing, radius, and typography token comes from `--ui-*`.
  */
 
+/* uPlot's stylesheet sits in the app layer so console-ui's components win. */
+@import "uplot/dist/uPlot.min.css" layer(ui.app);
+
 @layer ui.app {
   .an-main {
     min-width: 0;
@@ -37,27 +40,10 @@
     margin: 0;
   }
 
+  /* uPlot's own legend table, restyled by `ui-table` (see uplot-chart.tsx). */
   .an-uplot-host .u-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ui-space-1) var(--ui-space-4);
-    padding-top: var(--ui-space-2);
-    font-family: var(--ui-font-sans);
-    font-size: var(--ui-text-sm);
-    color: var(--ui-muted);
-    text-align: left;
-  }
-
-  .an-uplot-host .u-legend .u-series {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ui-space-1);
-  }
-
-  .an-uplot-host .u-legend th,
-  .an-uplot-host .u-legend td {
-    padding: 0 2px;
-    font-weight: var(--ui-weight-regular);
+    margin: 0;
+    font-size: inherit;
   }
 
   .an-uplot-host .u-legend .u-value {
