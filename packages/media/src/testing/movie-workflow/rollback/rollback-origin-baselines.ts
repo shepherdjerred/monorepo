@@ -52,7 +52,9 @@ export async function movieLibraryRollbackBaseline(
     const source = await libraryBindingFixture(
       db,
       "directors_cut",
-      (directory) => directories.push(directory),
+      (directory) => {
+        directories.push(directory);
+      },
       {
         bytes,
         memberAccountId: "710002",

@@ -1,7 +1,7 @@
-import {
-  type DiscordGuildId,
-  type ReportId,
-  type VisualizationSnapshot,
+import type {
+  DiscordGuildId,
+  ReportId,
+  VisualizationSnapshot,
 } from "@scout-for-lol/data";
 import { formatDate } from "#src/lib/format/format.ts";
 import { ChartImage } from "#src/components/scoutql/chart-image.tsx";

@@ -4,9 +4,9 @@ import {
   sourceLabel,
   type Source,
 } from "@shepherdjerred/streambot/sources/source.ts";
-import {
-  type ConcreteResolvedSource,
-  type ResolvedSource,
+import type {
+  ConcreteResolvedSource,
+  ResolvedSource,
 } from "@shepherdjerred/streambot/machine/types.ts";
 import { probeFileChapters } from "@shepherdjerred/streambot/sources/chapters.ts";
 import { resolveWithYtdlp } from "@shepherdjerred/streambot/sources/ytdlp.ts";

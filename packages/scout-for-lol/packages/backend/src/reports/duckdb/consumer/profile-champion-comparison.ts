@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  type PlayerProfileGameWindow,
-  type QueueType,
-} from "@scout-for-lol/data";
+import type { PlayerProfileGameWindow, QueueType } from "@scout-for-lol/data";
 import {
   RiotMatchIdSchema,
   type RiotMatchId,

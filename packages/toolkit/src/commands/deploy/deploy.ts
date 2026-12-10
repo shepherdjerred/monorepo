@@ -343,7 +343,10 @@ export async function waitForDeployment(
   const now = options.now ?? Date.now;
   const sleep =
     options.sleep ??
-    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    ((ms: number) =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+      }));
   const deadline = now() + options.timeoutMs;
   let lastResult: DeploymentView | undefined;
   for (;;) {

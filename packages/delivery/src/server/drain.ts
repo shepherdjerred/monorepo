@@ -54,7 +54,9 @@ export function createDrain({
   maxMs = DRAIN_MAX_MS,
   now = Date.now,
   sleep = async (ms) => {
-    await new Promise((resolve) => setTimeout(resolve, ms));
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, ms);
+    });
   },
 }: DrainOptions = {}): Drain {
   let draining = false;

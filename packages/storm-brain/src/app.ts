@@ -305,7 +305,7 @@ function issueCodes(error: unknown): unknown {
 type Decide<Request, Body> = {
   request: Request;
   options: FlowRouteOptions<Request, Body>;
-  stopTimer: (labels?: Record<string, string>) => void;
+  stopTimer: (labels?: Record<string, string>) => number;
   outcome: (name: string) => void;
 };
 

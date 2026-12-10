@@ -1,10 +1,10 @@
-import {
-  type Filter,
-  type Label,
-  type Project,
-  type Reminder,
-  type Section,
-  type Task,
+import type {
+  Filter,
+  Label,
+  Project,
+  Reminder,
+  Section,
+  Task,
 } from "../../protocol/generated.ts";
 import { parsePriority } from "../mappers.ts";
 import {

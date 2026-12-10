@@ -1,4 +1,4 @@
-import { type AlertmanagerAlert, type AlertPoster } from "#lib/alertmanager.ts";
+import type { AlertmanagerAlert, AlertPoster } from "#lib/alertmanager.ts";
 import type { FailedWorkflowExecution } from "#shared/alerts/workflow-failure-alert.ts";
 import { temporalFailureWatcherAlertsTotal } from "#observability/metrics.ts";
 import {

@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,16 +6,27 @@ import { z } from "zod";
 import { resolveCiImages } from "#src/images.ts";
 import { renderPmsReproduction, PmsReproductionIdentity } from "./media-pms.ts";
 
-const execute = promisify(execFile);
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
-async function git(args: readonly string[]): Promise<string> {
-  const result = await execute("git", ["-C", root, ...args], {
-    encoding: "utf8",
-    timeout: 30_000,
-    maxBuffer: 2 * 1024 * 1024,
+function git(args: readonly string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      "git",
+      ["-C", root, ...args],
+      {
+        encoding: "utf8",
+        timeout: 30_000,
+        maxBuffer: 2 * 1024 * 1024,
+      },
+      (error, stdout) => {
+        if (error !== null) {
+          reject(error instanceof Error ? error : new Error(error.message));
+          return;
+        }
+        resolve(stdout.trim());
+      },
+    );
   });
-  return result.stdout.trim();
 }
 
 /** Positional arguments: full pushed SHA, branch, request UUID, new output directory. */

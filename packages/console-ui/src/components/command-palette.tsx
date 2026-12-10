@@ -118,7 +118,9 @@ export function createCommandPaletteStore(
   const isOpen = (): boolean => open;
   const subscribe = (listener: () => void): (() => void) => {
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   };
   function setOpen(next: boolean): void {
     if (open === next) return;

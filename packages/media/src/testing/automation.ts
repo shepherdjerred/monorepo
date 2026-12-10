@@ -5,7 +5,7 @@ import { CredentialCipher } from "#application/security.ts";
 import { PlexClient } from "#integrations/plex.ts";
 import { TmdbClient } from "#integrations/tmdb.ts";
 import { QbittorrentClient } from "#integrations/qbittorrent.ts";
-import { type FetchTransport } from "#integrations/http.ts";
+import type { FetchTransport } from "#integrations/http.ts";
 import { queueOperation, serializable } from "#automation/store.ts";
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { grantTestLease } from "#testing/authority.ts";

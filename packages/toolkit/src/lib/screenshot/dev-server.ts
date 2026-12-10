@@ -503,7 +503,9 @@ export async function ensureDevServer(
       void stderrDone;
       return { baseUrl, port: launch.port, stop };
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
   }
 
   await stop();

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { z } from "zod";
 import { QueryClient } from "@tanstack/react-query";
 import { CredentialCipher } from "#application/security.ts";
-import { type WorkflowStart } from "#automation/store.ts";
+import type { WorkflowStart } from "#automation/store.ts";
 import {
   CommandResultSchema,
   CatalogDetailSchema,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { games, type Player } from "@arcade/common/catalog.ts";
-import { type FightState, type RaceState } from "@arcade/common/telemetry.ts";
+import type { FightState, RaceState } from "@arcade/common/telemetry.ts";
 import { openTestDatabase } from "@discord-plays-mario-kart/backend/database/test-database.ts";
 import { createPlayerDirectory } from "@discord-plays-mario-kart/backend/auth/player-directory.ts";
 import { createPrismaLeaderboardStore } from "@discord-plays-mario-kart/backend/leaderboard/store.ts";

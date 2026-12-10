@@ -1,10 +1,10 @@
 import { Chip } from "@shepherdjerred/console-ui";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
-import {
-  type RenovateDeprecation,
-  type RenovateImpactLevel,
-  type RenovateItem,
-  type RenovateRecentMerged,
+import type {
+  RenovateDeprecation,
+  RenovateImpactLevel,
+  RenovateItem,
+  RenovateRecentMerged,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { TOOL_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { ExternalLinkIcon } from "lucide-react";

@@ -1,5 +1,5 @@
 import { themes, viewports, type AuditTheme } from "#src/constants.ts";
-import { type AuditRoute } from "#src/app-routes.ts";
+import type { AuditRoute } from "#src/app-routes.ts";
 import { auditRoutes } from "#src/routes.ts";
 
 export const auditProjects = [

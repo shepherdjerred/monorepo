@@ -1,8 +1,4 @@
-import {
-  type Label,
-  type Project,
-  type Task,
-} from "@shepherdjerred/facet-protocol";
+import type { Label, Project, Task } from "@shepherdjerred/facet-protocol";
 import { useEffect, useId, useState } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";

@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { applyBoardOps } from "#domain/board-ops.ts";
-import {
-  type BoardIndex,
-  type BoardOp,
-} from "@shepherdjerred/artifacts/contract";
+import type { BoardIndex, BoardOp } from "@shepherdjerred/artifacts/contract";
 import { applyDraft } from "#client/canvas/model.ts";
 import { A, B, C, board } from "./fixtures.ts";
 

@@ -1,7 +1,7 @@
-import {
-  type DiscordGuildId,
-  type DiscordChannelId,
-  type ReportId,
+import type {
+  DiscordGuildId,
+  DiscordChannelId,
+  ReportId,
 } from "@scout-for-lol/data";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";

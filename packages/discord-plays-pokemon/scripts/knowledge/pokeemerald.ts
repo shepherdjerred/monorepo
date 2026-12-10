@@ -1,9 +1,5 @@
 import { fetchText } from "./fetch.ts";
-import {
-  type KnowledgeRecord,
-  type KnowledgeSource,
-  type Sources,
-} from "./model.ts";
+import type { KnowledgeRecord, KnowledgeSource, Sources } from "./model.ts";
 
 const EVOLUTION_TABLE_PATH = "src/data/pokemon/evolution.h";
 const EVOLUTION_SCENE_PATH = "src/evolution_scene.c";

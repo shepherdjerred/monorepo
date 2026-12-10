@@ -20,7 +20,7 @@ import {
   VOICE_REALTIME_MODEL,
   VOICE_WAKE_PREFIXES,
 } from "@shepherdjerred/streambot/voice/constants.ts";
-import { type PlaybackCommandService } from "@shepherdjerred/streambot/commands/playback-command-service.ts";
+import type { PlaybackCommandService } from "@shepherdjerred/streambot/commands/playback-command-service.ts";
 import type { StreamerLike } from "@shepherdjerred/streambot/streamer/streamer-types.ts";
 import type { UserId } from "@shepherdjerred/streambot/types/ids.ts";
 import {

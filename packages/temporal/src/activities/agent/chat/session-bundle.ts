@@ -328,7 +328,9 @@ export async function pushAgentChatSessionBundle(input: {
           filePath: resolvedFilePath,
           blobsPrefix: `${sessionRoot(input.prefix, input.chatId)}/blobs/`,
           forbiddenTokens: input.forbiddenTokens,
-          onChunkCreated: (key) => createdChunkKeys.add(key),
+          onChunkCreated: (key) => {
+            createdChunkKeys.add(key);
+          },
         });
         files.push({
           path: relativePath,

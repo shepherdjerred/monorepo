@@ -2,10 +2,7 @@ import {
   RiotMatchIdSchema,
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
-import {
-  type PlayerProfileGameWindow,
-  type QueueType,
-} from "@scout-for-lol/data";
+import type { PlayerProfileGameWindow, QueueType } from "@scout-for-lol/data";
 import { z } from "zod";
 import {
   MATCH_LOADOUT_LAKE_COLUMNS_SQL,

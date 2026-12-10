@@ -5,6 +5,9 @@ import { startMediaTestPostgres } from "./postgres.ts";
 export async function createFixtureLifecycle() {
   const cluster = await startMediaTestPostgres();
   const directories: string[] = [];
+  const trackDirectory = (directory: string): void => {
+    directories.push(directory);
+  };
   const close = async () => {
     try {
       await cluster.close();
@@ -13,5 +16,5 @@ export async function createFixtureLifecycle() {
         await rm(directory, { recursive: true, force: true });
     }
   };
-  return { db: cluster.database, directories, close };
+  return { db: cluster.database, directories, trackDirectory, close };
 }

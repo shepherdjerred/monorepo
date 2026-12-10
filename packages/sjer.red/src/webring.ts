@@ -1,5 +1,5 @@
 import { run } from "webring";
-import { type Configuration, type Result } from "webring";
+import type { Configuration, Result } from "webring";
 
 export async function getPosts(_date: Date): Promise<Result> {
   const config: Configuration = {

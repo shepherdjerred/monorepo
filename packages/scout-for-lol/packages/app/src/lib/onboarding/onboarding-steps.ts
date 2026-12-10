@@ -1,7 +1,4 @@
-import {
-  type DiscordGuildId,
-  type OnboardingStepKind,
-} from "@scout-for-lol/data";
+import type { DiscordGuildId, OnboardingStepKind } from "@scout-for-lol/data";
 import { match } from "ts-pattern";
 
 /**

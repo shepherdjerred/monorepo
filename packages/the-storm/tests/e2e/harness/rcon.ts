@@ -121,7 +121,9 @@ export class RconClient {
       };
     }
     this.failureListeners.add(listener);
-    return () => this.failureListeners.delete(listener);
+    return () => {
+      this.failureListeners.delete(listener);
+    };
   }
 
   /** Runs one console command. Commands are serialized over the socket. */

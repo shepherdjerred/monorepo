@@ -6,13 +6,13 @@ import { FrameViewer } from "./frame-viewer.tsx";
 import { ImageViewer } from "./image-viewer.tsx";
 import { MarkdownViewer } from "./markdown-viewer.tsx";
 import { PinsOverlay } from "./pins-overlay.tsx";
-import {
-  type AnchorAdapter,
-  type HostInput,
-  type PresetId,
-  type ReviewState,
-  type ViewerArtifact,
-  type ViewerMode,
+import type {
+  AnchorAdapter,
+  HostInput,
+  PresetId,
+  ReviewState,
+  ViewerArtifact,
+  ViewerMode,
 } from "./types.ts";
 import { VideoViewer } from "./video-viewer.tsx";
 

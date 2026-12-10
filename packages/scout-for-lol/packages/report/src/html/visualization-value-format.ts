@@ -1,6 +1,6 @@
-import {
-  type TemporalSeries,
-  type VisualizationSnapshot,
+import type {
+  TemporalSeries,
+  VisualizationSnapshot,
 } from "@scout-for-lol/data";
 
 const VALUE_FORMATTER = new Intl.NumberFormat("en-US", {

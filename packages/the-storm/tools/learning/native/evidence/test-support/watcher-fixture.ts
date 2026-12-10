@@ -2,7 +2,7 @@ import {
   RegressionSample,
   type RegressionAction,
 } from "#learning/native/regression-client.ts";
-import { type RegressionCommand } from "#learning/native/regression-gate.ts";
+import type { RegressionCommand } from "#learning/native/regression-gate.ts";
 import {
   WatcherIdentity,
   watcherRequests,

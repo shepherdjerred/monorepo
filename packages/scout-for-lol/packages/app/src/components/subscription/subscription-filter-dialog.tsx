@@ -1,7 +1,7 @@
-import {
-  type DiscordGuildId,
-  type DiscordChannelId,
-  type SubscriptionFilterSpec,
+import type {
+  DiscordGuildId,
+  DiscordChannelId,
+  SubscriptionFilterSpec,
 } from "@scout-for-lol/data";
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";

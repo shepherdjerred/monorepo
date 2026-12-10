@@ -18,10 +18,10 @@ import {
   asDareIntentPayload,
   readConfirmationIntentPayload,
 } from "#src/lib/confirmation-intent/payload.ts";
-import {
-  type DareIntentPayload,
-  type DiscordAccountId,
-  type DiscordGuildId,
+import type {
+  DareIntentPayload,
+  DiscordAccountId,
+  DiscordGuildId,
 } from "@scout-for-lol/data";
 
 /** The dare an intent acts on, together with the revision it was minted for. */

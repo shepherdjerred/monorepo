@@ -1,8 +1,8 @@
 import type { Database } from "#infrastructure/database.ts";
 import { CanonicalMountEvidenceSchema } from "#shared/canonical-storage.ts";
-import {
-  type CapacityMountActivityResult,
-  type CapacityMountResult,
+import type {
+  CapacityMountActivityResult,
+  CapacityMountResult,
 } from "#shared/capacity/contract.ts";
 import { LegacyObservationError } from "#integrations/legacy-observer/wire.ts";
 import { beginCapacityCycle } from "./ordering.ts";

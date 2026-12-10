@@ -4,7 +4,7 @@ import type {
   Prisma,
   ReleaseCandidate,
 } from "#generated/prisma/client.ts";
-import { type ProviderReference } from "#shared/acquisition/catalog.ts";
+import type { ProviderReference } from "#shared/acquisition/catalog.ts";
 import type {
   AcquisitionIdentitySnapshot,
   CanonicalIdentity,

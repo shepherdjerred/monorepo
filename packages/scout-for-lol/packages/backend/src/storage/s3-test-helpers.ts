@@ -78,7 +78,9 @@ export function mockS3ObjectStore(
     puts += 1;
     const put = PutInputSchema.parse(input);
     if (options.putDelayMs !== undefined) {
-      await new Promise((done) => setTimeout(done, options.putDelayMs));
+      await new Promise<void>((done) => {
+        setTimeout(done, options.putDelayMs);
+      });
     }
     objects.set(put.Key, new TextDecoder().decode(put.Body));
     return { $metadata: { httpStatusCode: 200 } };

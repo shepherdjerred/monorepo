@@ -1,7 +1,7 @@
-import {
-  type DiscordGuildId,
-  type DarePollHealth,
-  type DareProgress,
+import type {
+  DiscordGuildId,
+  DarePollHealth,
+  DareProgress,
 } from "@scout-for-lol/data";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Button } from "@scout-for-lol/design-system/components/button";

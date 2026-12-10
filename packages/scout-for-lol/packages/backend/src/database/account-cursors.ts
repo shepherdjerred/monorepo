@@ -1,4 +1,4 @@
-import { type LeaguePuuid, type RiotMatchId } from "@scout-for-lol/data";
+import type { LeaguePuuid, RiotMatchId } from "@scout-for-lol/data";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
 import {

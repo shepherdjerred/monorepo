@@ -22,8 +22,9 @@ async function main(): Promise<void> {
     prompt: input.prompt,
     model: input.model,
     apiKey: requireCredential("OPENAI_API_KEY"),
-    onProgress: (progress) =>
-      process.stdout.write(PROGRESS_PREFIX + JSON.stringify(progress) + "\n"),
+    onProgress: (progress) => {
+      process.stdout.write(PROGRESS_PREFIX + JSON.stringify(progress) + "\n");
+    },
   });
   process.stdout.write(`JPE_RESULT:${JSON.stringify(output)}\n`);
 }

@@ -462,7 +462,9 @@ export function Shell() {
           prefill={prefill}
           views={views}
           teamKey={context.teamKey}
-          action={(key) => actions[key]?.()}
+          action={(key) => {
+            actions[key]?.();
+          }}
           navigate={(to) => {
             // Opening an issue or forum thread from the palette morphs into it.
             void navigate(to, {

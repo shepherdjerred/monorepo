@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { Section } from "@shepherdjerred/console-ui";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { PageHeading } from "#client/ops/ops-ui.tsx";

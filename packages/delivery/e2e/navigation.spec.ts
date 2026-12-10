@@ -291,7 +291,9 @@ test("focus reaches the heading of a page that was slow to load", async ({
   await page.goto("/");
   await expect(page.locator("#main-heading")).toBeVisible();
   await page.route("**/api/v1/**", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 600);
+    });
     await route.continue();
   });
   const nav = await mainNav(page);

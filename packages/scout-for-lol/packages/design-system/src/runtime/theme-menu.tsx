@@ -5,7 +5,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "#src/components/overlays/popover.tsx";
-import { type ScoutModePreference, type ScoutSkin } from "./theme.ts";
+import type { ScoutModePreference, ScoutSkin } from "./theme.ts";
 import { useScoutTheme } from "./context.tsx";
 
 const skins: { value: ScoutSkin; label: string }[] = [

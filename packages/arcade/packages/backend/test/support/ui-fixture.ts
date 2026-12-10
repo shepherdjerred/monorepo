@@ -188,7 +188,9 @@ app.get("/api/servers", (_request, response) => {
 app.get("/api/stats", (request, response) => {
   response.json(stats(GameIdSchema.parse(request.query["gameId"])));
 });
-const server = createServer(app);
+const server = createServer((req, res) => {
+  app(req, res);
+});
 const io = new Server(server);
 app.post("/api/sessions", (request, response) => {
   z.strictObject({ guildId: z.literal("123"), gameId: GameIdSchema }).parse(

@@ -1,7 +1,7 @@
-import {
-  type LeaguePuuid,
-  type DiscordGuildId,
-  type RiotMatchId,
+import type {
+  LeaguePuuid,
+  DiscordGuildId,
+  RiotMatchId,
 } from "@scout-for-lol/data";
 import {
   notificationActions,

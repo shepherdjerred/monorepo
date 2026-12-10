@@ -215,7 +215,9 @@ async function evaluateGroup(
           epoch: runtime.recoveryEpoch,
           timestamp: observedAt,
           movieAccess,
-          captureFreshness: (guard) => freshness.push(guard),
+          captureFreshness: (guard) => {
+            freshness.push(guard);
+          },
           binding,
         }),
       );
@@ -392,7 +394,9 @@ export function createRetentionActivities(
         context,
         cohort.mediaIds,
         target.availability === "quarantined",
-        (guard) => watchFreshness.push(guard),
+        (guard) => {
+          watchFreshness.push(guard);
+        },
       );
       if (watch !== null) return watch;
       freshness = plexBindingFreshness({
@@ -457,14 +461,10 @@ async function prepareRetentionCohort(
   | { status: "protected"; reason: string }
 > {
   try {
-    const initialFreshness = plexBindingFreshness({
-      ...execution,
-      guards: [execution],
-    });
     const cohort = await prepareBoundMediaCohort(
       context,
       ids,
-      initialFreshness,
+      plexBindingFreshness({ ...execution, guards: [execution] }),
     );
     const freshness = await retentionDeadline(
       context.db,

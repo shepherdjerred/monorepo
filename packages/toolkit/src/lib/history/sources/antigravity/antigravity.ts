@@ -37,11 +37,11 @@ import {
   type AntigravitySummary,
 } from "./antigravity-transcript.ts";
 import { makeHistoryDocument } from "@shepherdjerred/toolkit/lib/history/query/messages.ts";
-import {
-  type HistoryDocument,
-  type HistoryMessage,
-  type HistoryRecord,
-  type HistorySource,
+import type {
+  HistoryDocument,
+  HistoryMessage,
+  HistoryRecord,
+  HistorySource,
 } from "@shepherdjerred/toolkit/lib/history/types.ts";
 import {
   catalogCost,

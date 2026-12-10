@@ -7,9 +7,9 @@ import {
   enqueueCommand,
 } from "#src/emulator/command-sink.ts";
 import { logGoalTool } from "#src/goal/goal-tool-log.ts";
-import {
-  type GoalControlContext,
-  type GoalControlServerOptions,
+import type {
+  GoalControlContext,
+  GoalControlServerOptions,
 } from "./control-context.ts";
 import { jsonResponse, routeRequest } from "./control-routes.ts";
 import { withSpan } from "@shepherdjerred/discord-plays-core/observability/tracing.ts";

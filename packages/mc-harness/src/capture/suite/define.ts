@@ -218,7 +218,9 @@ function validateIsolation(scenario: SuiteScenario) {
 export function defineCaptureSuite(suite: CaptureSuite): CaptureSuite {
   SuiteSchema.parse(suite);
   MediaName.parse(suite.id);
-  suite.patches.forEach((p) => PatchSchema.parse(p));
+  for (const p of suite.patches) {
+    PatchSchema.parse(p);
+  }
   const [x, , zz] = suite.bootstrap;
   if (
     !suite.patches.some(

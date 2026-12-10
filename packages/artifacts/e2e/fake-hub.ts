@@ -133,7 +133,9 @@ export function sseResponse(
 
 export function subscribe(store: Store, subscriber: Subscriber): () => void {
   store.subscribers.add(subscriber);
-  return () => store.subscribers.delete(subscriber);
+  return () => {
+    store.subscribers.delete(subscriber);
+  };
 }
 
 /** The board a feedback scope belongs to, or null for an owner scope. */

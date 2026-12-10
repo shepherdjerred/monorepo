@@ -18,7 +18,7 @@ import { recordedContentIO } from "./publication-proof/recorder.ts";
 import type { FileOperationOptions } from "./operations/options.ts";
 import nodePath from "node:path";
 import { OperationLocks, type ContentPath } from "./operation-locks.ts";
-import { type VerifiedFile, type VerifiedFileProof } from "./verification.ts";
+import type { VerifiedFile, VerifiedFileProof } from "./verification.ts";
 import { updateStagedImportExposure } from "./operations/upgrade-overlap.ts";
 import {
   IdSchema,

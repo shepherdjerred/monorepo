@@ -1,4 +1,4 @@
-import { type DiscordGuildId, type PermissionSet } from "@scout-for-lol/data";
+import type { DiscordGuildId, PermissionSet } from "@scout-for-lol/data";
 import { Link } from "react-router";
 import { Button } from "@scout-for-lol/design-system/components/button";
 

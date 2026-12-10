@@ -1,8 +1,4 @@
-import {
-  type MessageCreateOptions,
-  type MessagePayload,
-  type Message,
-} from "discord.js";
+import type { MessageCreateOptions, MessagePayload, Message } from "discord.js";
 import { z } from "zod";
 import * as Sentry from "@sentry/bun";
 import configuration from "#src/configuration.ts";

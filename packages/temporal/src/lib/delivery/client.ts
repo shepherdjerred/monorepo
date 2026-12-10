@@ -154,7 +154,9 @@ export async function whileDeliveryApiUnavailable<T>(
       if (!(error instanceof DeliveryApiUnavailableError)) throw error;
       if (attempt >= wait.attempts) throw error;
       wait.onWait?.(attempt);
-      await new Promise((resolve) => setTimeout(resolve, wait.intervalMs));
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, wait.intervalMs);
+      });
     }
   }
 }
