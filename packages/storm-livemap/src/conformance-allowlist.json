@@ -1,0 +1,56 @@
+[
+  {
+    "rule": "theme-color",
+    "file": "index.html",
+    "count": 2,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/styles/bluemap-markers.css",
+    "count": 13,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  },
+  {
+    "rule": "colour-literal",
+    "file": "src/styles/bluemap-markers.css",
+    "count": 9,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  },
+  {
+    "rule": "font-family",
+    "file": "src/styles/bluemap-markers.css",
+    "count": 1,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/styles/concept-c.css",
+    "count": 21,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  },
+  {
+    "rule": "colour-literal",
+    "file": "src/styles/concept-c.css",
+    "count": 15,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  },
+  {
+    "rule": "font-family",
+    "file": "src/styles/concept-c.css",
+    "count": 4,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  },
+  {
+    "rule": "local-copy",
+    "file": "src/styles/concept-c.css",
+    "count": 2,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  },
+  {
+    "rule": "colour-literal",
+    "file": "src/styles/tokens.css",
+    "count": 34,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  }
+]
