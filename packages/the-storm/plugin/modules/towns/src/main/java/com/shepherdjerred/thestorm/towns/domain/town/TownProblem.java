@@ -86,4 +86,10 @@ public sealed interface TownProblem {
 
   /** At the named player's Governor level the town may hold only {@code limit} chunks. */
   record TooMuchLand(String player, int claims, int limit) implements TownProblem {}
+
+  /** The named player has a camp, so they cannot take a town until it is deleted. */
+  record TargetInCamp(String player) implements TownProblem {}
+
+  /** The town already has a mayor; only a town in historical staff custody can be assigned one. */
+  record NotHistorical(String townName) implements TownProblem {}
 }

@@ -123,6 +123,10 @@ public final class Explanations {
               + "'s Governor level it may hold only "
               + limit
               + ". Unclaim some first.";
+      case TownProblem.TargetInCamp(var player) ->
+          player + " has a camp. They must delete it with /camp delete delete first.";
+      case TownProblem.NotHistorical(var town) ->
+          town + " already has a mayor. Only a town in historical custody can be assigned one.";
     };
   }
 

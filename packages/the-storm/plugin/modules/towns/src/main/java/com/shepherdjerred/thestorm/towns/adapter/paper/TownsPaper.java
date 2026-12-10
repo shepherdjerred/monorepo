@@ -313,7 +313,8 @@ public final class TownsPaper {
                 levels,
                 runtime,
                 config.claims().autoClaim(),
-                borders));
+                borders,
+                new TownAdminCommands(members, loaded.settling(), names, runtime)));
     TownsPermissions.register(plugin.getServer().getPluginManager());
     var lockCommands =
         new LockCommands(

@@ -462,8 +462,9 @@ The catalog does not restore terrain or historical town membership. On startup,
 the towns module imports each site's declared stable town identity. PLAYER sites
 receive their evidenced owner. Other named town candidates are created in
 historical staff custody, with no player mayor or members. Their directory entry
-states that the mayor is unassigned. A later evidenced mayor can be assigned
-without changing the town's identity. Existing towns and
+states that the mayor is unassigned and invites returning players to open a
+`/ticket`. Staff assign an evidenced mayor with `/town admin assign`, which
+keeps the town's identity. Existing towns and
 memberships are never replaced. Conflicts are logged for staff review and retried
 at the next startup. Durable import receipts prevent a previously imported town
 from being recreated after it is disbanded. The import does not create claims or

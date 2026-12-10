@@ -1110,6 +1110,19 @@ The towns `TownRead` port exposes an alphabetical, bounded directory of town
 names with member and claim counts plus the total town count. Consumers call
 it on Paper's main thread because it snapshots the loaded towns state; it
 does not expose town membership identities or treasury data.
+The towns `HeritageRead` port answers, for one player, the towns they own now
+and the historical towns still in staff custody whose `heritage.yml` site
+lists them among its proven `editors`. It reads the same loaded state and the
+catalog, with no database work, so callers also use it on the main thread.
+
+A historical town in staff custody has no mayor. `/town info` tells players who
+built there before 2026 to open a `/ticket`; staff verify the claim and assign
+the town ([Reclaim a historical town](../docs/wiki/src/content/docs/how-to/reclaim-a-historical-town.md)):
+
+| Command                              | Permission             | Effect                                                                                                                                     |
+| ------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/town admin assign <town> <player>` | `thestorm.towns.admin` | Checks that the town is in historical custody and the player has no town or camp, then asks for confirmation. Console and RCON may run it. |
+| `/town admin confirm`                | `thestorm.towns.admin` | Within 30 seconds, rechecks and makes the player the mayor and only member. An online player is told.                                      |
 
 Shared server land stays in `towns` protection, with required `SAFE`, `ARENA`
 and `PRESERVE` region profiles. Every loaded world's spawn gets a full-height

@@ -60,6 +60,12 @@ public class TownsTestPlugin extends JavaPlugin {
    */
   static @Nullable Integer lockLimit;
 
+  /**
+   * A heritage catalog replacing {@code src/test/resources/heritage.yml}; null keeps that one.
+   * Reset after every test.
+   */
+  static @Nullable Path heritage;
+
   final Services services = new Services();
   final FakeWallets wallets = new FakeWallets();
 
@@ -110,7 +116,7 @@ public class TownsTestPlugin extends JavaPlugin {
           shipped.substring(0, regions + 1) + Files.readString(TEST_REGIONS));
       Files.writeString(directory.resolve("parcels.yml"), "parcels: []\n");
       Files.copy(
-          Path.of("src/test/resources/heritage.yml"),
+          Objects.requireNonNullElse(heritage, Path.of("src/test/resources/heritage.yml")),
           directory.resolve("heritage.yml"),
           java.nio.file.StandardCopyOption.REPLACE_EXISTING);
       Files.copy(

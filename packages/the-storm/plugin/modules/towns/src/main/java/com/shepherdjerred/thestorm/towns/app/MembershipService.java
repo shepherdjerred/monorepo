@@ -210,6 +210,40 @@ public final class MembershipService {
         done -> transfers.done(done.id()));
   }
 
+  /**
+   * Checks, without saving, that staff may make {@code target} the mayor of the historical town
+   * named {@code townName}; returns that town as it is now. {@link #assignHistoricalMayor} checks
+   * again when staff confirm.
+   */
+  public Result<Town, List<TownProblem>> checkHistoricalMayor(String townName, PlayerRef target) {
+    return named(townName)
+        .flatMap(town ->
+            Membership.assignHistorical(town, target, levelOf(target.id()), state())
+                .map(assigned -> town));
+  }
+
+  /**
+   * Staff make {@code target} the mayor and only member of the town named {@code townName}, which
+   * must be held in historical custody. The target joins at their live Governor level, or 0 while
+   * offline; their level is recorded again when they are next seen. The web map is redrawn once
+   * saved.
+   */
+  public Result<Change<Town>, List<TownProblem>> assignHistoricalMayor(
+      String townName, PlayerRef target) {
+    if (settling.isPlayerBusy(target.id())) {
+      return Result.err(List.of(new TownProblem.Busy()));
+    }
+    return named(townName)
+        .flatMap(town -> notBusy(town, target.id()))
+        .flatMap(town -> Membership.assignHistorical(town, target, levelOf(target.id()), state()))
+        .map(town -> save(town, target.id(), () -> settling.events().landChanged(town.id())));
+  }
+
+  private int levelOf(UUID player) {
+    var live = hooks.levels().liveLevel(player);
+    return live.isPresent() ? live.getAsInt() : 0;
+  }
+
   /** How long an owner has to confirm a handover. */
   public Duration transferWindow() {
     return transfers.window();
