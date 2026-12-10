@@ -285,6 +285,9 @@ public final class LetterCommands {
         found -> {
           if (found.isEmpty())
             actor.sendMessage(Component.text("That letter is not in your inbox."));
+          else if (found.orElseThrow().sender().equals(Letters.SERVER))
+            actor.sendMessage(
+                Component.text("Letters from The Storm cannot be answered; open a /ticket."));
           else send(actor, found.orElseThrow().sender(), text);
         });
   }

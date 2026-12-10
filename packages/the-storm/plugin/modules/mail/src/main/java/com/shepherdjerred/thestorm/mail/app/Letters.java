@@ -9,6 +9,10 @@ import java.util.concurrent.CompletableFuture;
 
 /** Text letters have their own lifecycle and never alter item-delivery receipts. */
 public interface Letters {
+
+  /** The sender of letters the server itself writes, such as a welcome back. */
+  UUID SERVER = new UUID(0, 0);
+
   record Letter(
       UUID id,
       UUID sender,
@@ -38,6 +42,14 @@ public interface Letters {
    * the others are still written. An error means nothing was written.
    */
   CompletableFuture<Result<Delivery, String>> sendMany(List<Letter> letters, Limits limits);
+
+  /**
+   * Posts a letter from {@link #SERVER} under the same length and mailbox limits as {@link #send},
+   * without the per-sender interval, since the server writes to many players at once. Retrying a
+   * post with the same letter id and recipient returns the existing receipt, even if the recipient
+   * has deleted the letter.
+   */
+  CompletableFuture<Result<UUID, String>> post(Letter letter, Limits limits);
 
   CompletableFuture<List<Letter>> inbox(UUID recipient);
 

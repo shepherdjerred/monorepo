@@ -20,6 +20,8 @@ public final class JooqLetters implements Letters {
   private final StormDatabase database;
   private final MailNotices notices;
 
+  private record WriteOutcome(Result<UUID, String> result, boolean inserted) {}
+
   public JooqLetters(StormDatabase database) {
     this(database, new MailNotices());
   }
@@ -31,22 +33,50 @@ public final class JooqLetters implements Letters {
 
   @Override
   public CompletableFuture<Result<UUID, String>> send(Letter letter, Limits limits) {
+    return deliver(letter, limits, true);
+  }
+
+  @Override
+  public CompletableFuture<Result<UUID, String>> post(Letter letter, Limits limits) {
+    if (!letter.sender().equals(SERVER))
+      throw new IllegalArgumentException("only the server posts letters: " + letter.sender());
+    return deliver(letter, limits, false);
+  }
+
+  private CompletableFuture<Result<UUID, String>> deliver(
+      Letter letter, Limits limits, boolean throttled) {
     if (letter.text().isBlank()
         || letter.text().codePointCount(0, letter.text().length()) > limits.maxLength())
       return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
     if (letter.sender().equals(letter.recipient()))
       return CompletableFuture.completedFuture(Result.err("You cannot mail yourself."));
     return database
-        .<Result<UUID, String>>write(dsl -> {
-          var tooSoon = intervalError(dsl, letter, limits);
-          if (tooSoon.isPresent()) return Result.err(tooSoon.orElseThrow());
-          if (full(dsl, letter.recipient(), limits)) return Result.err("That mailbox is full.");
+        .write(dsl -> {
+          if (!throttled
+              && dsl.fetchExists(
+                  MAIL_LETTERS,
+                  MAIL_LETTERS
+                      .ID
+                      .eq(letter.id().toString())
+                      .and(MAIL_LETTERS.SENDER.eq(SERVER.toString()))
+                      .and(MAIL_LETTERS.RECIPIENT.eq(letter.recipient().toString())))) {
+            return new WriteOutcome(Result.ok(letter.id()), false);
+          }
+          if (throttled) {
+            var tooSoon = intervalError(dsl, letter, limits);
+            if (tooSoon.isPresent()) {
+              return new WriteOutcome(Result.err(tooSoon.orElseThrow()), false);
+            }
+          }
+          if (full(dsl, letter.recipient(), limits)) {
+            return new WriteOutcome(Result.err("That mailbox is full."), false);
+          }
           insert(dsl, letter);
-          return Result.ok(letter.id());
+          return new WriteOutcome(Result.ok(letter.id()), true);
         })
-        .thenApply(result -> {
-          if (result.isOk()) notices.delivered(letter.recipient());
-          return result;
+        .thenApply(outcome -> {
+          if (outcome.inserted()) notices.delivered(letter.recipient());
+          return outcome.result();
         });
   }
 
