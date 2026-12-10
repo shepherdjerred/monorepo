@@ -26,7 +26,7 @@ export function ScoutQlCode(props: { queryText: string; className?: string }) {
       tabIndex={0}
       role="group"
       aria-label="ScoutQL query"
-      className={`overflow-x-auto rounded-md border border-scout-border bg-scout-hover/50 p-3 font-mono text-xs leading-5 ${props.className ?? ""}`}
+      className={`overflow-x-auto rounded-md border border-scout-border bg-scout-raised p-3 font-mono text-xs leading-5 ${props.className ?? ""}`}
     >
       <code>
         {tokens.map((token, index) => (

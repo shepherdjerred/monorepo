@@ -33,10 +33,12 @@ function DefinitionList(props: { items: DocsDefinition[] }) {
       {props.items.map((item) => (
         <div
           key={item.term}
-          className="grid grid-cols-[minmax(8rem,auto)_1fr] gap-3"
+          className="grid grid-cols-1 gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(8rem,auto)_minmax(0,1fr)]"
         >
           <dt className="font-mono text-xs text-scout-ink">{item.term}</dt>
-          <dd className="text-xs text-scout-subtle">{item.description}</dd>
+          <dd className="text-xs break-words text-scout-subtle">
+            {item.description}
+          </dd>
         </div>
       ))}
     </dl>
@@ -103,7 +105,7 @@ function ClauseOrderSection() {
           {scoutQlClauseSummary().map((clause) => (
             <div
               key={clause.clause}
-              className="grid grid-cols-[minmax(10rem,auto)_1fr] gap-3"
+              className="grid grid-cols-1 gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(10rem,auto)_minmax(0,1fr)]"
             >
               <dt className="font-mono text-xs text-scout-ink">
                 {clause.syntax}

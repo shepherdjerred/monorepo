@@ -54,6 +54,7 @@ export function DareNotificationPreferencesForm(props: {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
+                  className="size-6 shrink-0"
                   name={field.name}
                   checked={field.state.value}
                   onChange={(event) => {

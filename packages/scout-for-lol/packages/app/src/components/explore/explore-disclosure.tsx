@@ -18,7 +18,7 @@ export function Disclosure(props: {
       <CollapsibleTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1 rounded py-0.5 px-1.5 text-xs text-scout-subtle hover:text-scout-ink hover:bg-scout-surface transition-colors group"
+          className="inline-flex min-h-6 items-center gap-1 rounded py-0.5 px-1.5 text-xs text-scout-subtle hover:text-scout-ink hover:bg-scout-surface transition-colors group"
         >
           <span>{props.label}</span>
           <ChevronDown

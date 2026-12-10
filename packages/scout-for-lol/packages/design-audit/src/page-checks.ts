@@ -263,14 +263,14 @@ export async function assertLayoutHealth(page: Page): Promise<void> {
     for (const element of elements) {
       const rectangle = element.getBoundingClientRect();
       if (isClipped(element, rectangle)) {
-        clipped.push(element.tagName.toLowerCase());
+        clipped.push(element.outerHTML.slice(0, 160));
       }
       const style = getComputedStyle(element);
       if (isTruncated(element, style)) {
-        truncated.push(element.tagName.toLowerCase());
+        truncated.push(element.outerHTML.slice(0, 160));
       }
       if (isSmallControl(element, rectangle)) {
-        smallControls.push(element.tagName.toLowerCase());
+        smallControls.push(element.outerHTML.slice(0, 160));
       }
     }
 

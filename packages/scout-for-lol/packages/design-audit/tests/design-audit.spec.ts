@@ -39,6 +39,11 @@ for (const theme of themes) {
       async ({ browserName, page }, testInfo) => {
         const targetUrl = routeUrl(route);
         const browserErrors: string[] = [];
+        const pinnedNow = Bun.env["SCOUT_DESIGN_AUDIT_NOW"];
+        if (pinnedNow !== undefined && pinnedNow !== "") {
+          // The seed dated its recent games from this instant; see run-ci.ts.
+          await page.clock.setFixedTime(new Date(pinnedNow));
+        }
         await page.addInitScript((preference) => {
           localStorage.setItem(
             "scout-theme-v1",

@@ -23,6 +23,11 @@ export function sharedServerDatabaseName(
 }
 
 const DEFAULT_DESIGN_AUDIT_LAKE_DIR = "./.design-audit-report-lake";
+// The design-audit boot's server clock follows SCOUT_DESIGN_AUDIT_NOW.
+const CLOCK_PRELOAD = [
+  "--preload",
+  path.join(import.meta.dir, "design-audit-clock.ts"),
+];
 const BACKEND_START_TIMEOUT_MS = 300_000;
 const DEFAULT_CONSUMER_GUILD_ID = "1337623164146155593";
 
@@ -213,13 +218,16 @@ if (import.meta.main) {
       environment,
     });
     if (isDesignAuditBoot) {
-      const seed = Bun.spawn(["bun", "scripts/seed-design-audit.ts"], {
-        cwd: backendCwd,
-        env: environment,
-        stdin: "inherit",
-        stdout: "inherit",
-        stderr: "inherit",
-      });
+      const seed = Bun.spawn(
+        ["bun", ...CLOCK_PRELOAD, "scripts/seed-design-audit.ts"],
+        {
+          cwd: backendCwd,
+          env: environment,
+          stdin: "inherit",
+          stdout: "inherit",
+          stderr: "inherit",
+        },
+      );
       const seedExitCode = await seed.exited;
       if (seedExitCode !== 0) {
         temporal.kill();
@@ -234,7 +242,11 @@ if (import.meta.main) {
     const backendCommand =
       !isDesignAuditBoot && options.backendWatchEnabled
         ? ["bun", "--watch", backendEntrypoint]
-        : ["bun", backendEntrypoint];
+        : [
+            "bun",
+            ...(isDesignAuditBoot ? CLOCK_PRELOAD : []),
+            backendEntrypoint,
+          ];
     const backend = Bun.spawn(backendCommand, {
       cwd: backendCwd,
       env: {

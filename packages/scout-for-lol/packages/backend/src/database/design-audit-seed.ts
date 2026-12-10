@@ -22,6 +22,7 @@ import { seedDesignAuditClashHistory } from "#src/database/design-audit-clash-fi
 import { seedDesignAuditFriends } from "#src/database/design-audit-friends-fixture.ts";
 import { seedDesignAuditLiveGame } from "#src/testing/design-audit/live-roster.ts";
 import { seedDesignAuditPageWeeks } from "#src/database/design-audit-page-weeks.ts";
+import { designAuditSeedNow } from "#src/database/design-audit/seed-now.ts";
 import {
   concatTimelines,
   seedDesignAuditStory,
@@ -102,6 +103,7 @@ export async function seedDesignAuditDatabase(
       "Design-audit fixtures require SCOUT_DESIGN_AUDIT_LOCAL_BOOT=true",
     );
   }
+  const seedNow = designAuditSeedNow(environment);
   const configuredDatabaseUrl = databaseUrl(environment);
   if (new URL(configuredDatabaseUrl).pathname !== "/scout_design_audit") {
     throw new Error(
@@ -285,7 +287,7 @@ export async function seedDesignAuditDatabase(
       discordId,
       region,
       main: { playerId: player.id, playerAlias, puuid },
-      now: new Date(),
+      now: seedNow,
     });
     const { serverWeek, playerCompare, homeFacts } =
       await seedDesignAuditPageWeeks({
@@ -293,6 +295,7 @@ export async function seedDesignAuditDatabase(
         guildId,
         discordId,
         main: { playerId: player.id, playerAlias, puuid },
+        now: seedNow,
       });
 
     await seedDesignAuditCompetition({

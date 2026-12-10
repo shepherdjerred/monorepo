@@ -63,6 +63,14 @@ describe("ScoutQlCode", () => {
     );
   });
 
+  test("sits on the opaque raised surface the token roles are contrast-checked against", () => {
+    // The light skins' source and number roles fall under 4.5:1 on the
+    // translucent hover tint this block used to wear (design audit, AI-1239).
+    const markup = renderToStaticMarkup(<ScoutQlCode queryText={query} />);
+    expect(markup).toContain("bg-scout-raised");
+    expect(markup).not.toContain("bg-scout-hover");
+  });
+
   test("keeps a malformed query intact and marks its unmatched text", () => {
     const broken = "SELECT @@ FROM ???";
     const markup = renderToStaticMarkup(<ScoutQlCode queryText={broken} />);

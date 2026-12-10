@@ -265,7 +265,7 @@ function CompetitionBuilderReady(props: {
             </CardHeader>
             <CardContent className="space-y-3">
               {starter === null ? null : (
-                <p className="text-sm font-medium text-scout-accent">
+                <p className="text-sm font-medium text-scout-brand">
                   {customized
                     ? `Customized from ${starter.label}`
                     : starter.label}
@@ -393,7 +393,7 @@ function CompetitionBuilderReady(props: {
                         id="competition-updates"
                         name={field.name}
                         type="checkbox"
-                        className="size-5"
+                        className="size-6 shrink-0"
                         checked={field.state.value}
                         onBlur={field.handleBlur}
                         onChange={(event) => {

@@ -264,6 +264,7 @@ function AnalysisControls(props: {
           <label className="flex items-center gap-2 text-sm">
             <input
               type="radio"
+              className="size-6"
               name="analysis-mode"
               value="official"
               checked={props.mode === "official"}
@@ -276,6 +277,7 @@ function AnalysisControls(props: {
           <label className="flex items-center gap-2 text-sm">
             <input
               type="radio"
+              className="size-6"
               name="analysis-mode"
               value="selected_period"
               checked={props.mode === "selected_period"}

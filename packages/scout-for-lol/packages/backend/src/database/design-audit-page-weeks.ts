@@ -7,18 +7,18 @@ import { seedDesignAuditServerWeek } from "#src/database/design-audit-server-fix
  * the Home page's streak, pentakill, rank moves, live game and challenge.
  */
 export async function seedDesignAuditPageWeeks(
-  input: Omit<Parameters<typeof seedDesignAuditCompare>[0], "now"> & {
+  input: Parameters<typeof seedDesignAuditCompare>[0] & {
     discordId: Parameters<typeof seedDesignAuditHome>[0]["discordId"];
   },
 ) {
-  const now = new Date();
+  const { now } = input;
   const serverWeek = await seedDesignAuditServerWeek({
     prisma: input.prisma,
     guildId: input.guildId,
     now,
   });
   const { discordId, ...compare } = input;
-  const playerCompare = await seedDesignAuditCompare({ ...compare, now });
+  const playerCompare = await seedDesignAuditCompare(compare);
   const homeFacts = await seedDesignAuditHome({
     prisma: input.prisma,
     guildId: input.guildId,

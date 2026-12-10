@@ -149,10 +149,18 @@ function DareListPage(props: { guildId: DiscordGuildId }) {
             }
           }}
         >
+          {/* These tabs filter one list below; none owns a panel, so Radix's
+              aria-controls would point at an id that does not exist. */}
           <TabsList>
-            <TabsTrigger value="mine">My Dares</TabsTrigger>
-            <TabsTrigger value="needs_action">Needs action</TabsTrigger>
-            <TabsTrigger value="guild">Guild Dares</TabsTrigger>
+            <TabsTrigger value="mine" aria-controls={undefined}>
+              My Dares
+            </TabsTrigger>
+            <TabsTrigger value="needs_action" aria-controls={undefined}>
+              Needs action
+            </TabsTrigger>
+            <TabsTrigger value="guild" aria-controls={undefined}>
+              Guild Dares
+            </TabsTrigger>
           </TabsList>
         </Tabs>
         <div className="relative sm:w-80">

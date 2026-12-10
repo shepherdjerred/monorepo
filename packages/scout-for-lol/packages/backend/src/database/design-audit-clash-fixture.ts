@@ -3,7 +3,11 @@ import type { LeaguePuuid, Region } from "@scout-for-lol/data";
 
 const NOXUS_TEAM_RIOT_ID = "design-audit-clash-team-wlv";
 
-/** Past Clash cups the visual audit can render without a live snapshot. */
+/**
+ * Past Clash cups the visual audit can render without a live snapshot. A game
+ * id is Riot's numeric one: history reads it as `NA1_<gameId>` and rejects
+ * anything that is not a valid match id.
+ */
 export async function seedDesignAuditClashHistory(input: {
   prisma: PrismaClient;
   puuid: LeaguePuuid;
@@ -40,7 +44,7 @@ export async function seedDesignAuditClashHistory(input: {
     data: [
       {
         platform: "NA1",
-        gameId: "design-audit-clash-demacia-1",
+        gameId: "5200000001",
         puuid: input.puuid,
         source: "match",
         queue: "clash",
@@ -54,7 +58,7 @@ export async function seedDesignAuditClashHistory(input: {
       },
       {
         platform: "NA1",
-        gameId: "design-audit-clash-noxus-1",
+        gameId: "5200000002",
         puuid: input.puuid,
         source: "prematch",
         queue: "clash",
@@ -68,7 +72,7 @@ export async function seedDesignAuditClashHistory(input: {
       },
       {
         platform: "NA1",
-        gameId: "design-audit-clash-noxus-2",
+        gameId: "5200000003",
         puuid: input.puuid,
         source: "prematch",
         queue: "clash",

@@ -317,6 +317,7 @@ export function ReportTimeControls(props: {
         <label className="space-y-1 text-xs">
           <span className="font-medium">Period</span>
           <select
+            name="period"
             className={SELECT_CLASS}
             value={periodChoice(spec)}
             onChange={(event) => {
@@ -336,6 +337,7 @@ export function ReportTimeControls(props: {
         <label className="space-y-1 text-xs">
           <span className="font-medium">Group by</span>
           <select
+            name="bucket"
             className={SELECT_CLASS}
             value={spec.bucket ?? "none"}
             onChange={(event) => {
@@ -356,6 +358,7 @@ export function ReportTimeControls(props: {
               <Label htmlFor="report-period-start">Start date</Label>
               <Input
                 id="report-period-start"
+                name="periodStart"
                 type="date"
                 value={calendar.start}
                 onChange={(event) => {
@@ -372,6 +375,7 @@ export function ReportTimeControls(props: {
               <Label htmlFor="report-period-end">End date</Label>
               <Input
                 id="report-period-end"
+                name="periodEnd"
                 type="date"
                 value={calendar.end}
                 onChange={(event) => {
@@ -389,6 +393,7 @@ export function ReportTimeControls(props: {
           <span className="font-medium">Time zone</span>
           <select
             id="report-period-timezone"
+            name="timezone"
             className={`${SELECT_CLASS} text-sm`}
             value={spec.timezone}
             disabled={!zoneEnabled}
@@ -412,7 +417,8 @@ export function ReportTimeControls(props: {
         <label className="flex items-center gap-2 self-end text-xs">
           <input
             type="checkbox"
-            className="size-5"
+            name="compare"
+            className="size-6 shrink-0"
             checked={spec.compare}
             disabled={!compareAvailable(spec)}
             onChange={(event) => {

@@ -7,6 +7,7 @@ import {
 import {
   buildDevEnvironment,
   DEFAULT_STATIC_FLAG_OVERRIDES,
+  DESIGN_AUDIT_STATIC_FLAG_OVERRIDES,
 } from "./dev-web-environment.ts";
 
 test("parses isolated ports and database URL", () => {
@@ -195,6 +196,29 @@ test("defaults a local boot to the consumer preview and dev login", () => {
     SCOUT_RUNTIME_ROLE: "application",
     SCOUT_DEV_SKIP_REPORT_LAKE_FOLD: "true",
   });
+});
+
+test("turns Dares on for the design-audit boot only", () => {
+  const parsed = parseDevWebArgs([], {});
+  expect(parsed.kind).toBe("options");
+  if (parsed.kind !== "options") return;
+
+  const overrides = (isDesignAuditBoot: boolean): unknown =>
+    JSON.parse(
+      buildDevEnvironment(
+        {},
+        parsed.options,
+        "/tmp/scout-report-lake",
+        isDesignAuditBoot,
+      )["FEATURE_FLAGS_STATIC_OVERRIDES"] ?? "null",
+    );
+
+  expect(overrides(true)).toEqual({
+    ...DEFAULT_STATIC_FLAG_OVERRIDES,
+    ...DESIGN_AUDIT_STATIC_FLAG_OVERRIDES,
+  });
+  expect(overrides(false)).toEqual(DEFAULT_STATIC_FLAG_OVERRIDES);
+  expect(DEFAULT_STATIC_FLAG_OVERRIDES.dares_enabled).toBe(false);
 });
 
 test("uses valid Temporal release metadata for design-audit boot", () => {

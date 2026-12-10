@@ -1,7 +1,7 @@
 import path from "node:path";
+import { CI_SHARD_COUNT, parseCiShardRange } from "#src/ci-shards.ts";
 import { CHAMPION_META_FIXTURE_INDEX } from "#src/constants.ts";
 
-const SHARD_COUNT = 16;
 const POLL_INTERVAL_MS = 250;
 const REQUEST_TIMEOUT_MS = 2000;
 
@@ -20,6 +20,21 @@ type ManagedServer = {
   readonly readyUrl: string;
   readonly timeoutMs: number;
 };
+
+function auditInstant(
+  environment: Readonly<Record<string, string | undefined>>,
+): string {
+  const configured = environment["SCOUT_DESIGN_AUDIT_NOW"];
+  if (configured === undefined || configured === "") {
+    return new Date().toISOString();
+  }
+  if (Number.isNaN(new Date(configured).getTime())) {
+    throw new TypeError(
+      `SCOUT_DESIGN_AUDIT_NOW must be an ISO-8601 instant, received ${configured}`,
+    );
+  }
+  return configured;
+}
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -83,6 +98,10 @@ async function stopServers(servers: readonly ManagedServer[]): Promise<void> {
 }
 
 async function runAudit(): Promise<number> {
+  // One instant for the seed and every browser: the seed dates its "recent"
+  // games from it and each page pins its clock to it, so "2 hours ago" reads
+  // the same whether the case runs in the first minute or the ninetieth.
+  const auditNow = auditInstant(Bun.env);
   const designAuditRoot = path.join(import.meta.dir, "..");
   const scoutRoot = path.join(designAuditRoot, "..", "..");
   const packagesRoot = path.join(scoutRoot, "packages");
@@ -145,6 +164,7 @@ async function runAudit(): Promise<number> {
       environment: {
         ...Bun.env,
         SCOUT_DESIGN_AUDIT_LOCAL_BOOT: "true",
+        SCOUT_DESIGN_AUDIT_NOW: auditNow,
       },
     }),
   ] satisfies readonly ManagedServer[];
@@ -164,7 +184,8 @@ async function runAudit(): Promise<number> {
       }),
     );
     let status = 0;
-    for (let shard = 1; shard <= SHARD_COUNT; shard += 1) {
+    const shards = parseCiShardRange(Bun.env["SCOUT_DESIGN_AUDIT_SHARDS"]);
+    for (let shard = shards.first; shard <= shards.last; shard += 1) {
       assertServersRunning(servers);
       const test = Bun.spawn(
         [
@@ -173,7 +194,7 @@ async function runAudit(): Promise<number> {
           "--bun",
           "playwright",
           "test",
-          `--shard=${shard.toString()}/${SHARD_COUNT.toString()}`,
+          `--shard=${shard.toString()}/${CI_SHARD_COUNT.toString()}`,
         ],
         {
           cwd: designAuditRoot,
@@ -182,6 +203,7 @@ async function runAudit(): Promise<number> {
             SCOUT_DESIGN_AUDIT_APP_URL: "http://localhost:5180",
             SCOUT_DESIGN_AUDIT_DOCS_URL: "http://127.0.0.1:4322",
             SCOUT_DESIGN_AUDIT_MODE: "nightly",
+            SCOUT_DESIGN_AUDIT_NOW: auditNow,
             SCOUT_DESIGN_AUDIT_PUBLIC_URL: "http://127.0.0.1:4321",
             SCOUT_DESIGN_AUDIT_SHARD: shard.toString(),
           },
