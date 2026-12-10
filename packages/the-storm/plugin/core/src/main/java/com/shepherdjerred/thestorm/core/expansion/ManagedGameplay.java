@@ -47,6 +47,12 @@ public final class ManagedGameplay implements AutoCloseable {
    */
   public static final String LEGACY_TITLES = "the-storm-legacy-titles-enabled";
 
+  /**
+   * The one-time welcome back for legacy players. Not given an outage default: while the flag
+   * cannot be read nobody is welcomed or recorded, so the next join tries again.
+   */
+  public static final String RETURNING_WELCOME = "the-storm-returning-welcome-enabled";
+
   private final BiFunction<String, UUID, CompletableFuture<Boolean>> reader;
   private final Runnable stop;
   private final InstantSource time;

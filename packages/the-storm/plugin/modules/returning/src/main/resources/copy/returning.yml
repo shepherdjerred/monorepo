@@ -25,3 +25,29 @@ remove:
   removed: "Removed {name}'s legacy grant."
   on_roster: "{name} is on the archive roster; only a regenerated roster can change that."
   not_granted: "{name} has no legacy grant."
+
+# The one-time welcome back for legacy players (chat and a letter from The Storm).
+welcome:
+  label: "Welcome back"
+  sender: "The Storm"
+  hover:
+    og: "Click to write your OG title"
+    run: "Click to run {command}"
+    suggest: "Click to start typing {command}"
+    open: "Open {url}"
+
+# MiniMessage; <archived>, <current>, <town>, <towns> and <forum> are inserted as plain text.
+rich:
+  welcome:
+    greeting: "Welcome back, <brand><archived></brand>! You were here in <year>."
+    greeting_renamed: "Welcome back, <brand><archived></brand>, now <current>! You were here in <year>."
+    greeting_granted: "Welcome back, <brand><current></brand>!"
+    og_title: "You've earned the <gold><bold>OG</bold></gold> title — <command> to make it yours."
+    town_owned: "Your town <white><town></white> is waiting — <command>"
+    town_reclaimable_one: "<white><towns></white> is preserved and unclaimed — open a <command> to reclaim it."
+    town_reclaimable_many: "<white><towns></white> are preserved and unclaimed — open a <command> to reclaim them."
+    homes: "Your old homes were restored — <command>"
+    discord: "Join our Discord: <invite> — then run /link there and <command> here."
+    forum_named: "Your old forum profile <white><forum></white> is preserved: register at <register> and post in Private Support → Account Recovery."
+    forum_generic: "Had a forum account? Register at <register> and post in Private Support → Account Recovery to get it back."
+    mail: "A copy of this welcome is in your mail: <command>"

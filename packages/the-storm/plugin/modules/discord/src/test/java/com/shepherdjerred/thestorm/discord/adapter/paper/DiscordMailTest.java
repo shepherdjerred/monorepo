@@ -73,6 +73,11 @@ final class DiscordMailTest {
           }
 
           @Override
+          public CompletableFuture<Result<UUID, String>> post(Letter letter, Limits limits) {
+            throw new UnsupportedOperationException();
+          }
+
+          @Override
           public CompletableFuture<List<Letter>> inbox(UUID recipient) {
             throw new UnsupportedOperationException();
           }

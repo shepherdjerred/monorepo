@@ -50,6 +50,6 @@ If you played on The Storm before 2026, you hold the **OG** title from your firs
 
 Wording can be 1 to 16 characters of letters, numbers, single spaces, and `' & ! ? . -`. Colour codes and formatting are not allowed. `/title og reset` changes it back to **OG**, and staff can reset wording that breaks the server rules.
 
-If you played before 2026 but do not hold the title, open a `/ticket` so staff can check the old world archives.
+If you played before 2026 but do not hold the title, open a `/ticket` so staff can check the old world archives. See [returning players](/returning/) for what else carries over.
 
 See [progression commands](/commands/progression/) for related commands.
