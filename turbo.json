@@ -592,9 +592,8 @@
     },
     // Extended tier (about seven minutes, over the three-minute p50 bar): every
     // image install runs for real from the full lockfile and from its
-    // projection, and anything beyond an audited optional-peer change
-    // (install-projection/optional-peer-baseline.json) fails. Same inputs as
-    // the check above; the tier itself is uncached.
+    // projection, and any difference in installed packages or links fails.
+    // Same inputs as the check above; the tier itself is uncached.
     "//#test:extended": {
       "dependsOn": [],
       "inputs": [

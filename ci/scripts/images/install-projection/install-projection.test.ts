@@ -3,11 +3,17 @@ import {
   isRecord,
   parseJsonc,
 } from "../../selectors/select-image-targets-lockfile.ts";
-import { printLockfile, projectInstallInputs } from "./install-projection.ts";
+import {
+  OPTIONAL_PEER_ANCHOR_DIR,
+  printLockfile,
+  projectInstallInputs,
+} from "./install-projection.ts";
 
 // A bun.lock in Bun's exact layout: @demo/app depends on @demo/lib, which pins
 // an older `left` (nested key); @demo/other owns the hoisted `left`, a patched
 // and overridden `only-other`, and nothing else in the closure reaches it.
+// `optional-thing` is an optional peer of the app's `react-ish` that only
+// @demo/other installs, so the full lockfile links it for the app too.
 const LOCKFILE = `{
   "lockfileVersion": 2,
   "configVersion": 1,
@@ -38,6 +44,7 @@ const LOCKFILE = `{
       "dependencies": {
         "left": "^2.0.0",
         "only-other": "1.0.0",
+        "optional-thing": "1.0.0",
       },
     },
   },
@@ -130,18 +137,22 @@ describe("projectInstallInputs", () => {
       "",
       "packages/app",
       "packages/lib",
+      OPTIONAL_PEER_ANCHOR_DIR,
     ]);
     // Root tooling is never linked by a filtered install.
     expect(isRecord(lock["workspaces"]) && lock["workspaces"][""]).toEqual({
       name: "root",
     });
-    // The optional peer, the other workspace's hoisted `left` and its
-    // exclusive package drop out; the nested `left` the closure uses stays.
+    // The other workspace's hoisted `left` and its exclusive package drop
+    // out; the nested `left` the closure uses and the optional peer stay,
+    // with the anchor workspace that keeps Bun from pruning the peer.
     expect(keys(lock["packages"])).toEqual([
       "@demo/app",
       "@demo/lib",
       "deep",
+      "optional-thing",
       "patched",
+      "projection-optional-peers",
       "react-ish",
       "@demo/lib/left",
     ]);
@@ -155,7 +166,7 @@ describe("projectInstallInputs", () => {
       name: "root",
       private: true,
       scripts: { postinstall: "echo linked" },
-      workspaces: APP,
+      workspaces: [...APP, OPTIONAL_PEER_ANCHOR_DIR],
       overrides: { deep: "1.0.0" },
       trustedDependencies: ["patched"],
       patchedDependencies: {
@@ -175,8 +186,8 @@ describe("projectInstallInputs", () => {
   test("a dependency change outside the closure leaves the projection unchanged", () => {
     // @demo/other bumps its exclusive dependency and adds a new one.
     const changed = LOCKFILE.replace(
-      `"only-other": "1.0.0",\n      },`,
-      `"fresh": "3.0.0",\n        "only-other": "1.1.0",\n      },`,
+      `"only-other": "1.0.0",\n        "optional-thing"`,
+      `"fresh": "3.0.0",\n        "only-other": "1.1.0",\n        "optional-thing"`,
     ).replace(
       `"only-other": ["only-other@1.0.0", "", {}, "sha512-only1"],`,
       `"fresh": ["fresh@3.0.0", "", {}, "sha512-fresh"],\n\n    "only-other": ["only-other@1.1.0", "", {}, "sha512-only2"],`,
@@ -185,6 +196,66 @@ describe("projectInstallInputs", () => {
     expect(project(changed)).toEqual(project());
     expect(project(changed, ["packages/other"])).not.toEqual(
       project(LOCKFILE, ["packages/other"]),
+    );
+  });
+
+  test("anchors each package reached only through an optional peer", () => {
+    const projection = project();
+    expect(projection.anchorManifest).toBeDefined();
+    expect(JSON.parse(projection.anchorManifest ?? "")).toEqual({
+      name: OPTIONAL_PEER_ANCHOR_DIR,
+      private: true,
+      dependencies: { "optional-thing": "1.0.0" },
+    });
+    const lock = lockObject(projection.lockfile);
+    const workspaces = isRecord(lock["workspaces"]) ? lock["workspaces"] : {};
+    expect(workspaces[OPTIONAL_PEER_ANCHOR_DIR]).toEqual({
+      name: OPTIONAL_PEER_ANCHOR_DIR,
+      dependencies: { "optional-thing": "1.0.0" },
+    });
+    // A closure with no optional peer gets no anchor.
+    const lib = project(LOCKFILE, ["packages/lib"]);
+    expect(lib.anchorManifest).toBeUndefined();
+    expect(keys(lockObject(lib.lockfile)["workspaces"])).toEqual([
+      "",
+      "packages/lib",
+    ]);
+  });
+
+  test("follows a bun.lock version bump without any hand-kept list", () => {
+    const bumped = LOCKFILE.replace(
+      `"optional-thing": "1.0.0",\n      },`,
+      `"optional-thing": "1.1.0",\n      },`,
+    ).replace(`"optional-thing@1.0.0"`, `"optional-thing@1.1.0"`);
+    expect(bumped).not.toBe(LOCKFILE);
+    expect(JSON.parse(project(bumped).anchorManifest ?? "")).toMatchObject({
+      dependencies: { "optional-thing": "1.1.0" },
+    });
+  });
+
+  test("anchors an aliased optional peer by its registry id", () => {
+    const aliased = LOCKFILE.replace(
+      `"optional-thing": ["optional-thing@1.0.0"`,
+      `"optional-thing": ["real-thing@1.0.0"`,
+    );
+    expect(JSON.parse(project(aliased).anchorManifest ?? "")).toMatchObject({
+      dependencies: { "optional-thing": "npm:real-thing@1.0.0" },
+    });
+  });
+
+  test("fails loudly when an optional peer resolves only to a nested key", () => {
+    // Move the peer under another package's nested key: no top-level version
+    // exists for the anchor to pin.
+    const nested = LOCKFILE.replace(
+      `"optional-thing": ["optional-thing@1.0.0", "", { "os": [ "linux", "darwin", ], "cpu": "x64" }, "sha512-opt"],\n\n    `,
+      "",
+    ).replace(
+      `"@demo/lib/left": ["left@1.0.0", "", {}, "sha512-left1"],`,
+      `"@demo/lib/left": ["left@1.0.0", "", {}, "sha512-left1"],\n\n    "react-ish/optional-thing": ["optional-thing@1.0.0", "", {}, "sha512-opt"],`,
+    );
+    expect(nested).not.toBe(LOCKFILE);
+    expect(() => project(nested)).toThrow(
+      "optional peers resolve only to nested lockfile keys: react-ish/optional-thing",
     );
   });
 
