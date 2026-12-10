@@ -18,12 +18,12 @@ import java.util.List;
  * @param stop the server is going to sleep
  * @param list the {@code /list} reply: {@code {count}}, {@code {players}}
  * @param listEmpty the {@code /list} reply when nobody is online
- * @param ticketOpened a newly filed ticket
- * @param ticketClaimed a claimed ticket
- * @param ticketResolved a resolved ticket
- * @param ticketEscalated a ticket needing human review
- * @param ticketReopened a reopened ticket
- * @param ticketTriaged a ticket triage result
+ * @param ticketOpened the owner DM for a newly filed ticket: {@code {id}}, {@code {server}}, {@code
+ *     {category}}, {@code {priority}}, {@code {reporter}}, {@code {location}}, {@code {text}}
+ * @param ticketEscalated the owner DM for a ticket needing human review: the same placeholders
+ * @param ticketReopened the owner DM for a reopened ticket: the same placeholders
+ * @param ticketTriaged the owner DM for a ticket triage result: the same placeholders and {@code
+ *     {evidence}}
  * @param rwfLobbyOpened a Search and Destroy lobby opened: {@code {player}}
  * @param rwfStarted a Search and Destroy match began with humans: {@code {map}}, {@code {players}}
  * @param rwfDeath a human-involved Search and Destroy kill or death: {@code {message}}
@@ -64,8 +64,6 @@ public record DiscordMessages(
     String list,
     String listEmpty,
     String ticketOpened,
-    String ticketClaimed,
-    String ticketResolved,
     String ticketEscalated,
     String ticketReopened,
     String ticketTriaged,
@@ -90,6 +88,9 @@ public record DiscordMessages(
     String skillMilestone,
     String seasonalActive) {
 
+  private static final List<String> TICKET_PLACEHOLDERS =
+      List.of("id", "server", "category", "priority", "reporter", "location", "text");
+
   public DiscordMessages {
     chatTemplate(chat);
     channelChatTemplate(channelChat);
@@ -101,11 +102,9 @@ public record DiscordMessages(
     fixed(stop);
     listTemplate(list);
     fixed(listEmpty);
-    ticketOpenedTemplate(ticketOpened);
-    ticketStaffTemplate(ticketClaimed);
-    ticketStaffTemplate(ticketResolved);
-    ticketEscalatedTemplate(ticketEscalated);
-    ticketIdTemplate(ticketReopened);
+    ticketTemplate(ticketOpened);
+    ticketTemplate(ticketEscalated);
+    ticketTemplate(ticketReopened);
     ticketTriagedTemplate(ticketTriaged);
     playerTemplate(rwfLobbyOpened);
     rwfStartedTemplate(rwfStarted);
@@ -162,23 +161,15 @@ public record DiscordMessages(
   }
 
   MessageTemplate ticketOpenedTemplate() {
-    return ticketOpenedTemplate(ticketOpened);
-  }
-
-  MessageTemplate ticketClaimedTemplate() {
-    return ticketStaffTemplate(ticketClaimed);
-  }
-
-  MessageTemplate ticketResolvedTemplate() {
-    return ticketStaffTemplate(ticketResolved);
+    return ticketTemplate(ticketOpened);
   }
 
   MessageTemplate ticketEscalatedTemplate() {
-    return ticketEscalatedTemplate(ticketEscalated);
+    return ticketTemplate(ticketEscalated);
   }
 
   MessageTemplate ticketReopenedTemplate() {
-    return ticketIdTemplate(ticketReopened);
+    return ticketTemplate(ticketReopened);
   }
 
   MessageTemplate ticketTriagedTemplate() {
@@ -289,25 +280,14 @@ public record DiscordMessages(
     return new MessageTemplate(source, List.of("count", "players"));
   }
 
-  private static MessageTemplate ticketOpenedTemplate(String source) {
-    return new MessageTemplate(
-        source, List.of("id", "server", "priority", "category", "reporter", "summary"));
-  }
-
-  private static MessageTemplate ticketStaffTemplate(String source) {
-    return new MessageTemplate(source, List.of("id", "server", "staff"));
-  }
-
-  private static MessageTemplate ticketEscalatedTemplate(String source) {
-    return new MessageTemplate(source, List.of("id", "server", "priority", "summary"));
-  }
-
-  private static MessageTemplate ticketIdTemplate(String source) {
-    return new MessageTemplate(source, List.of("id", "server"));
+  private static MessageTemplate ticketTemplate(String source) {
+    return new MessageTemplate(source, TICKET_PLACEHOLDERS);
   }
 
   private static MessageTemplate ticketTriagedTemplate(String source) {
-    return new MessageTemplate(source, List.of("id", "server", "priority", "evidence"));
+    var placeholders = new java.util.ArrayList<>(TICKET_PLACEHOLDERS);
+    placeholders.add("evidence");
+    return new MessageTemplate(source, placeholders);
   }
 
   private static MessageTemplate rwfStartedTemplate(String source) {

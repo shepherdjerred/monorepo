@@ -192,6 +192,7 @@ public final class DiscordModule implements StormModule {
       hostService =
           new HostPresenceService(
               hostConfig,
+              config.owner(),
               new HostPresenceService.Ports(
                   hostPresence, welcomeStore, welcomeClient, bridge, chat, context.logger()),
               new HostPresenceService.Game() {

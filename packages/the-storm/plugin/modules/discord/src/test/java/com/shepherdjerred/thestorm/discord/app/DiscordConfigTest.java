@@ -43,7 +43,7 @@ final class DiscordConfigTest {
     assertThat(config.messages().stop()).isEqualTo("The Storm sleeps. Join ts-mc.net to wake it.");
     assertThat(config.hostPresence().enabled()).isTrue();
     assertThat(config.hostPresence().playerName()).isEqualTo("XiguaJerred");
-    assertThat(config.hostPresence().discordUserIdLong()).isEqualTo(160509172704739328L);
+    assertThat(config.owner().discordUserIdLong()).isEqualTo(160509172704739328L);
     assertThat(config.hostPresence().startTime()).isEqualTo("10:00");
     assertThat(config.hostPresence().endTime()).isEqualTo("23:00");
   }
@@ -68,6 +68,33 @@ final class DiscordConfigTest {
     var yaml = Files.readString(SHIPPED).replace("maxInboundLength: 200", "maxInboundLength: 1000");
 
     assertThat(problems(parse(yaml))).contains("maxInboundLength");
+  }
+
+  @Test
+  void rejectsAnOwnerThatIsNotADiscordUserId() throws Exception {
+    var yaml =
+        Files.readString(SHIPPED)
+            .replace("discordUserId: \"160509172704739328\"", "discordUserId: \"jerred\"");
+
+    assertThat(problems(parse(yaml))).contains("owner.discordUserId");
+  }
+
+  @Test
+  void rejectsTheOldHostPresenceOwnerKey() throws Exception {
+    var yaml =
+        Files.readString(SHIPPED)
+            .replace(
+                "  playerName: \"XiguaJerred\"\n",
+                "  playerName: \"XiguaJerred\"\n  ownerSnowflake: \"160509172704739328\"\n");
+
+    assertThat(problems(parse(yaml))).contains("ownerSnowflake");
+  }
+
+  @Test
+  void rejectsATicketDmMissingTheReportText() throws Exception {
+    var yaml = Files.readString(SHIPPED).replaceFirst("    > \\{text\\}\n", "");
+
+    assertThat(problems(parse(yaml))).contains("{text}");
   }
 
   @Test

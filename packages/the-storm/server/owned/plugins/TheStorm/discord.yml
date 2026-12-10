@@ -39,9 +39,9 @@ milestones:
   skillLevelEvery: 100
 
 # What the bot posts, in Discord markdown. {placeholders} are filled with
-# escaped text; mentions and push/desktop notifications are disabled except
-# for lobbyPing. Discord still shows unread activity; mute the linked channel
-# to hide that too.
+# escaped text; mentions are always disabled, and push/desktop notifications
+# are disabled except for lobbyPing and the owner's ticket DMs. Discord still
+# shows unread activity; mute the linked channel to hide that too.
 messages:
   chat: "**{player}**: {message}"
   channelChat: "[{channel}] **{player}**: {message}"
@@ -53,12 +53,30 @@ messages:
   stop: "The Storm sleeps. Join ts-mc.net to wake it."
   list: "Online ({count}): {players}"
   listEmpty: "Nobody is online. Join ts-mc.net!"
-  ticketOpened: "Ticket #{id} [{server}/{priority}] {category} from **{reporter}**: {summary}"
-  ticketClaimed: "Ticket #{id} [{server}] claimed by **{staff}**"
-  ticketResolved: "Ticket #{id} [{server}] resolved by **{staff}**"
-  ticketEscalated: "Ticket #{id} [{server}/{priority}] needs a human: {summary}"
-  ticketReopened: "Ticket #{id} [{server}] reopened"
-  ticketTriaged: "Ticket #{id} [{server}] triaged [{priority}]: {evidence}"
+  # Ticket messages never reach the channel. They go to the owner (below) as
+  # a direct message that notifies, whatever host presence is doing. Claims
+  # and resolutions are not sent.
+  ticketOpened: |-
+    **New ticket #{id}** on {server}: {category}, {priority}
+    From **{reporter}** at {location}
+    > {text}
+    Review it in game: `/ticket view {id}`
+  ticketEscalated: |-
+    **Ticket #{id} needs you** on {server}: {category}, {priority}
+    From **{reporter}** at {location}
+    > {text}
+    Review it in game: `/ticket view {id}`
+  ticketReopened: |-
+    **Ticket #{id} was reopened** on {server}: {category}, {priority}
+    From **{reporter}** at {location}
+    > {text}
+    Review it in game: `/ticket view {id}`
+  ticketTriaged: |-
+    **Ticket #{id} was triaged** on {server}: {category}, {priority}
+    From **{reporter}** at {location}
+    > {text}
+    Evidence: {evidence}
+    Review it in game: `/ticket view {id}`
   rwfLobbyOpened: "**{player}** opened a Search and Destroy lobby. Join with `/rwf join` on ts-mc.net"
   rwfStarted: "Search and Destroy began on **{map}**: {players}"
   rwfDeath: "S&D: {message}"
@@ -80,14 +98,18 @@ messages:
   skillMilestone: "**{player}** reached {skill} level {level}"
   seasonalActive: "**{event}** is on until {until}. Join ts-mc.net to take part"
 
+# The server owner's Discord account. Ticket messages above reach it by
+# direct message, and host presence below speaks for it.
+owner:
+  discordUserId: "160509172704739328"
+
 # Waking-hours host presence, casual LLM first-session Global welcomes, and
-# 2-way Discord DM relay for the server host. The storm-brain bearer token
+# 2-way Discord DM relay for the server owner. The storm-brain bearer token
 # comes from the environment variable named below.
 hostPresence:
   enabled: true
   playerUuid: "455dad50-64e1-45ce-a45e-550b90c1d7b0"
   playerName: "XiguaJerred"
-  ownerSnowflake: "160509172704739328"
   timezone: "America/Los_Angeles"
   startTime: "10:00"
   endTime: "23:00"

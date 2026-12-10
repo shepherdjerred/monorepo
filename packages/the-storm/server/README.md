@@ -349,7 +349,10 @@ grants: Storm Discord token/channel, brain bearer token, RCON credentials, and
 the CoreProtect donation key.
 The active agent uses the homelab brain service. Unlocked chest theft and
 permitted PvP are allowed; ban and temporary-ban recommendations escalate to
-human staff. Crier and merchant visits additionally require their production
+human staff. Filed, escalated, reopened and triaged tickets reach the owner
+named by `owner.discordUserId` in `plugins/TheStorm/discord.yml` as a
+notifying Discord DM carrying the full report. That DM does not depend on host
+presence or its hours. Ticket events never post to the relay channel. Crier and merchant visits additionally require their production
 managed flags.
 
 Essentials asynchronously loads the existing windmill spawn chunk and holds

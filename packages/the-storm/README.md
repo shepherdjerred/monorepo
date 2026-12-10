@@ -1440,6 +1440,14 @@ guidance lives in the repository wiki at `packages/docs/wiki/src/content/docs/`:
 `explanation/the-storm-ai-staff.md`, `how-to/review-ai-staff-decisions.md`, and
 `reference/the-storm-agent.md`.
 
+Ticket reports are private. When a ticket is filed (in game or with the
+Discord `/ticket` command), escalated, reopened or triaged, the tickets module
+asks the discord module's relay to DM the full ticket to the owner
+(`discord.yml` `owner.discordUserId`) with notifications on: id, server,
+category, priority, reporter, location, report text, triage evidence and a
+`/ticket view <id>` hint. Claims and resolutions send nothing, and no ticket
+event posts to the relay channel.
+
 The economy keeps one balance per account and currency. `CurrencyId` names
 them: `crystals`, the survival currency every shop, town, quest, track,
 arena and teleport uses, and `rwf_credits`, Red Warfare's own. Amounts are

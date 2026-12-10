@@ -12,13 +12,13 @@ import java.util.regex.Pattern;
 
 /**
  * {@code hostPresence} section of {@code discord.yml}. Configures waking-hours virtual presence,
- * LLM-generated first-session welcomes, and 2-way Discord DM relay for the server host.
+ * LLM-generated first-session welcomes, and 2-way Discord DM relay for the server host. The host's
+ * Discord account is the top-level {@link OwnerConfig owner}.
  */
 public record HostPresenceConfig(
     boolean enabled,
     String playerUuid,
     String playerName,
-    String ownerSnowflake,
     String timezone,
     String startTime,
     String endTime,
@@ -34,16 +34,11 @@ public record HostPresenceConfig(
     int brainTimeoutMs) {
 
   private static final Pattern VARIABLE = Pattern.compile("[A-Z][A-Z0-9_]*");
-  private static final Pattern SNOWFLAKE = Pattern.compile("[0-9]{17,20}");
 
   public HostPresenceConfig {
     UUID.fromString(playerUuid);
     if (playerName.isBlank() || playerName.length() > 16) {
       throw new IllegalArgumentException("hostPresence.playerName must be 1..16 characters");
-    }
-    if (!SNOWFLAKE.matcher(ownerSnowflake).matches()) {
-      throw new IllegalArgumentException(
-          "hostPresence.ownerSnowflake must be a Discord snowflake: " + ownerSnowflake);
     }
     var zone = ZoneId.of(timezone);
     var start = LocalTime.parse(startTime);
@@ -86,10 +81,6 @@ public record HostPresenceConfig(
 
   public UUID hostUuid() {
     return UUID.fromString(playerUuid);
-  }
-
-  public long discordUserIdLong() {
-    return Long.parseLong(ownerSnowflake);
   }
 
   public HostSchedule schedule() {

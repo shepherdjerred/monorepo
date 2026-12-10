@@ -11,7 +11,6 @@ import com.shepherdjerred.thestorm.discord.domain.DiscordText;
 import com.shepherdjerred.thestorm.discord.domain.InboundFilter;
 import com.shepherdjerred.thestorm.discord.domain.InboundMessage;
 import com.shepherdjerred.thestorm.discord.domain.MatchLength;
-import com.shepherdjerred.thestorm.discord.domain.MessageTemplate;
 import com.shepherdjerred.thestorm.discord.domain.PlayerList;
 import com.shepherdjerred.thestorm.discord.domain.PresenceLine;
 import java.time.Duration;
@@ -35,6 +34,9 @@ import org.jspecify.annotations.Nullable;
  * through the {@link Scheduler}.
  */
 public final class DiscordRelay {
+
+  /** Longest triage evidence a ticket DM carries, so the report text and hint still fit. */
+  static final int MAX_TICKET_EVIDENCE = 800;
 
   private final DiscordConfig config;
   private final DiscordGateway gateway;
@@ -321,67 +323,58 @@ public final class DiscordRelay {
     seasonalEvents.add(events);
   }
 
-  /** Posts a newly filed ticket. */
+  /**
+   * Sends {@code text} (Discord markdown, already escaped) to the server owner by direct message
+   * with push notifications on. Independent of host presence and its waking hours; mentions stay
+   * disabled. Cut to Discord's message limit.
+   */
+  public void notifyOwner(String text) {
+    gateway.dmNotify(
+        config.owner().discordUserIdLong(), DiscordText.truncate(text, DiscordText.DISCORD_LIMIT));
+  }
+
+  /** Tells the owner about a newly filed ticket. */
   public void onTicketOpened(TicketDetails ticket) {
-    post(
-        config
-            .messages()
-            .ticketOpenedTemplate()
-            .render(
-                Map.of(
-                    "id", Long.toString(ticket.id()),
-                    "server", ticket.server(),
-                    "priority", ticket.priority(),
-                    "category", ticket.category(),
-                    "reporter", DiscordText.forDiscord(ticket.reporter()),
-                    "summary", "Private report; authorized staff can view the ticket.")));
+    notifyOwner(config.messages().ticketOpenedTemplate().render(ticketValues(ticket)));
   }
 
-  /** Posts a claimed ticket. */
-  public void onTicketClaimed(TicketDetails ticket) {
-    postTicketStaff(config.messages().ticketClaimedTemplate(), ticket);
-  }
-
-  /** Posts a resolved ticket. */
-  public void onTicketResolved(TicketDetails ticket) {
-    postTicketStaff(config.messages().ticketResolvedTemplate(), ticket);
-  }
-
-  /** Posts a ticket requiring human review. */
+  /** Tells the owner a ticket needs human review. */
   public void onTicketEscalated(TicketDetails ticket) {
-    post(
-        config
-            .messages()
-            .ticketEscalatedTemplate()
-            .render(
-                Map.of(
-                    "id", Long.toString(ticket.id()),
-                    "server", ticket.server(),
-                    "priority", ticket.priority(),
-                    "summary", "Private report; authorized staff can view the ticket.")));
+    notifyOwner(config.messages().ticketEscalatedTemplate().render(ticketValues(ticket)));
   }
 
-  /** Posts a reopened ticket. */
+  /** Tells the owner a ticket was reopened. */
   public void onTicketReopened(TicketDetails ticket) {
-    post(
-        config
-            .messages()
-            .ticketReopenedTemplate()
-            .render(Map.of("id", Long.toString(ticket.id()), "server", ticket.server())));
+    notifyOwner(config.messages().ticketReopenedTemplate().render(ticketValues(ticket)));
   }
 
-  /** Posts ticket triage evidence. */
-  public void onTicketTriaged(TicketDetails ticket) {
-    post(
-        config
-            .messages()
-            .ticketTriagedTemplate()
-            .render(
-                Map.of(
-                    "id", Long.toString(ticket.id()),
-                    "server", ticket.server(),
-                    "priority", ticket.priority(),
-                    "evidence", "Review the private ticket and linked evidence.")));
+  /** Tells the owner how the agent triaged a ticket, with its {@code evidence} summary. */
+  public void onTicketTriaged(TicketDetails ticket, String evidence) {
+    var values = new java.util.HashMap<>(ticketValues(ticket));
+    values.put(
+        "evidence", DiscordText.forDiscord(DiscordText.truncate(evidence, MAX_TICKET_EVIDENCE)));
+    notifyOwner(config.messages().ticketTriagedTemplate().render(values));
+  }
+
+  private static Map<String, String> ticketValues(TicketDetails ticket) {
+    return Map.of(
+        "id", Long.toString(ticket.id()),
+        "server", DiscordText.forDiscord(ticket.server()),
+        "category", DiscordText.forDiscord(ticket.category()),
+        "priority", DiscordText.forDiscord(ticket.priority()),
+        "reporter", DiscordText.forDiscord(ticket.reporter()),
+        "location", ticket.location().map(DiscordRelay::place).orElse("no location"),
+        "text", DiscordText.forDiscord(ticket.text()));
+  }
+
+  private static String place(TicketDetails.Location location) {
+    return DiscordText.forDiscord(location.world())
+        + " "
+        + location.x()
+        + ", "
+        + location.y()
+        + ", "
+        + location.z();
   }
 
   /** Posts that {@code player} opened an empty Search and Destroy lobby. Main thread. */
@@ -699,15 +692,6 @@ public final class DiscordRelay {
             .sorted(String.CASE_INSENSITIVE_ORDER)
             .map(DiscordText::forDiscord)
             .toList());
-  }
-
-  private void postTicketStaff(MessageTemplate template, TicketDetails ticket) {
-    post(
-        template.render(
-            Map.of(
-                "id", Long.toString(ticket.id()),
-                "server", ticket.server(),
-                "staff", DiscordText.forDiscord(ticket.staff()))));
   }
 
   /** Built-in commands; a module may not add one with these names. */

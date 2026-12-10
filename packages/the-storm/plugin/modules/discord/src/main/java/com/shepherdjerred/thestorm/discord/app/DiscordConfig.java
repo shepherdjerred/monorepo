@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
  * @param messages what the bot posts
  * @param lobbyPing who a minigame lobby post may ping
  * @param milestones which town and skill milestones are posted
+ * @param owner the server owner, who receives ticket DMs
  * @param hostPresence waking-hours host presence, LLM welcome, and Discord DM bridge
  */
 public record DiscordConfig(
@@ -28,6 +29,7 @@ public record DiscordConfig(
     DiscordMessages messages,
     LobbyPing lobbyPing,
     Milestones milestones,
+    OwnerConfig owner,
     HostPresenceConfig hostPresence) {
 
   /** Discord's limit on a custom status. */

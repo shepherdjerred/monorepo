@@ -18,8 +18,8 @@ import java.util.function.Consumer;
 
 /**
  * Player report tickets and the staff queue. Publishes {@link TicketService} for the agent module
- * and staff tooling. Ticket changes reach Discord when that module is on, and stay in-game when it
- * is off.
+ * and staff tooling. Filed, escalated, reopened and triaged tickets reach the owner by Discord
+ * direct message when that module is on, and stay in-game when it is off.
  */
 public final class TicketsModule implements StormModule {
 

@@ -39,7 +39,6 @@ final class HostPresenceServiceTest {
         true,
         HOST_UUID.toString(),
         "XiguaJerred",
-        Long.toString(OWNER_DISCORD),
         "America/Los_Angeles",
         "10:00",
         "23:00",
@@ -198,6 +197,7 @@ final class HostPresenceServiceTest {
     HostPresenceService service() {
       return new HostPresenceService(
           config(),
+          new OwnerConfig(Long.toString(OWNER_DISCORD)),
           new HostPresenceService.Ports(
               hostPresence,
               store,

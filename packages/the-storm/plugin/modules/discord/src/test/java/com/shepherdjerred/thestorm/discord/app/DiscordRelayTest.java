@@ -6,9 +6,14 @@ import com.shepherdjerred.thestorm.chat.app.ChatAuthor;
 import com.shepherdjerred.thestorm.chat.app.ChatLine;
 import com.shepherdjerred.thestorm.chat.app.GlobalChat;
 import com.shepherdjerred.thestorm.chat.app.Subscription;
+import com.shepherdjerred.thestorm.core.config.Problem;
+import com.shepherdjerred.thestorm.core.config.StrictYaml;
+import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.discord.domain.DiscordText;
 import com.shepherdjerred.thestorm.discord.domain.InboundMessage;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -40,12 +45,11 @@ final class DiscordRelayTest {
               "The Storm sleeps. Join ts-mc.net to wake it.",
               "Online ({count}): {players}",
               "Nobody is online.",
-              "Ticket #{id} [{server}/{priority}] {category} from **{reporter}**: {summary}",
-              "Ticket #{id} [{server}] claimed by **{staff}**",
-              "Ticket #{id} [{server}] resolved by **{staff}**",
-              "Ticket #{id} [{server}/{priority}] needs a human: {summary}",
-              "Ticket #{id} [{server}] reopened",
-              "Ticket #{id} [{server}] triaged [{priority}]: {evidence}",
+              "New #{id} {server} {category} {priority} {reporter} at {location}: {text}",
+              "Escalated #{id} {server} {category} {priority} {reporter} at {location}: {text}",
+              "Reopened #{id} {server} {category} {priority} {reporter} at {location}: {text}",
+              "Triaged #{id} {server} {category} {priority} {reporter} at {location}: {text}"
+                  + " | {evidence}",
               "**{player}** opened a Search and Destroy lobby",
               "Search and Destroy began on **{map}**: {players}",
               "S&D: {message}",
@@ -68,11 +72,11 @@ final class DiscordRelayTest {
               "{event} until {until}"),
           new LobbyPing(List.of("123456789012345678"), 30),
           new Milestones(List.of(25, 50), 100),
+          new OwnerConfig("160509172704739328"),
           new HostPresenceConfig(
               false,
               "455dad50-64e1-45ce-a45e-550b90c1d7b0",
               "XiguaJerred",
-              "160509172704739328",
               "America/Los_Angeles",
               "10:00",
               "23:00",
@@ -90,6 +94,10 @@ final class DiscordRelayTest {
   private static final String ZWSP = String.valueOf((char) 0x200B);
 
   private final List<String> posts = new ArrayList<>();
+
+  /** Notifying DMs as {@code <discord user> <text>}. */
+  private final List<String> notified = new ArrayList<>();
+
   private final List<String> relayed = new ArrayList<>();
   private final List<Runnable> mainThread = new ArrayList<>();
   private final List<String> online = new ArrayList<>();
@@ -170,6 +178,11 @@ final class DiscordRelayTest {
         @Override
         public void dm(long discordUser, String text) {
           posts.add("DM" + discordUser + " " + text);
+        }
+
+        @Override
+        public void dmNotify(long discordUser, String text) {
+          notified.add(discordUser + " " + text);
         }
       };
 
@@ -314,28 +327,114 @@ final class DiscordRelayTest {
     assertThat(posts).isEmpty();
   }
 
-  @Test
-  void postsTicketReferencesWithoutPrivateReportText() {
-    var ticket =
-        new TicketDetails(
-            7,
-            "grief",
-            "urgent",
-            "cool_guy",
-            "@everyone **help**",
-            "staff",
-            "raw private evidence",
-            "survival");
-    relay.onTicketOpened(ticket);
-    relay.onTicketEscalated(ticket);
-    relay.onTicketTriaged(ticket);
+  private static final long OWNER = 160509172704739328L;
 
-    assertThat(posts)
+  private static final TicketDetails TICKET =
+      new TicketDetails(
+          7,
+          "survival",
+          "grief",
+          "urgent",
+          "cool_guy",
+          "@everyone **help** my chest",
+          Optional.of(new TicketDetails.Location("world_nether", 10, 64, -20)));
+
+  @Test
+  void sendsEachTicketEventToTheOwnerOnlyWithTheFullReport() {
+    var at = "at world\\_nether 10, 64, -20";
+    var text = "@" + ZWSP + "everyone \\*\\*help\\*\\* my chest";
+
+    relay.onTicketOpened(TICKET);
+    assertThat(posts).as("nothing reaches the channel").isEmpty();
+    assertThat(notified)
+        .as("CONFIG turns host presence off; ticket DMs do not depend on it")
+        .containsExactly(OWNER + " New #7 survival grief urgent cool\\_guy " + at + ": " + text);
+
+    notified.clear();
+    relay.onTicketEscalated(TICKET);
+    assertThat(posts).isEmpty();
+    assertThat(notified)
         .containsExactly(
-            "Ticket #7 [survival/urgent] grief from **cool\\_guy**: "
-                + "Private report; authorized staff can view the ticket.",
-            "Ticket #7 [survival/urgent] needs a human: Private report; authorized staff can view the ticket.",
-            "Ticket #7 [survival] triaged [urgent]: Review the private ticket and linked evidence.");
+            OWNER + " Escalated #7 survival grief urgent cool\\_guy " + at + ": " + text);
+
+    notified.clear();
+    relay.onTicketReopened(TICKET);
+    assertThat(posts).isEmpty();
+    assertThat(notified)
+        .containsExactly(
+            OWNER + " Reopened #7 survival grief urgent cool\\_guy " + at + ": " + text);
+
+    notified.clear();
+    relay.onTicketTriaged(TICKET, "Logs show **Bob** took it");
+    assertThat(posts).isEmpty();
+    assertThat(notified)
+        .containsExactly(
+            OWNER
+                + " Triaged #7 survival grief urgent cool\\_guy "
+                + at
+                + ": "
+                + text
+                + " | Logs show \\*\\*Bob\\*\\* took it");
+  }
+
+  @Test
+  void saysWhenATicketHasNoLocation() {
+    relay.onTicketOpened(
+        new TicketDetails(8, "survival", "bug", "normal", "bob", "stuck", Optional.empty()));
+
+    assertThat(posts).isEmpty();
+    assertThat(notified)
+        .containsExactly(OWNER + " New #8 survival bug normal bob at no location: stuck");
+  }
+
+  @Test
+  void keepsTicketDmsWithinDiscordsLimit() {
+    relay.onTicketTriaged(TICKET, "e".repeat(5000));
+
+    assertThat(notified).hasSize(1);
+    var dm = notified.getFirst().substring(Long.toString(OWNER).length() + 1);
+    assertThat(dm).endsWith("e".repeat(DiscordRelay.MAX_TICKET_EVIDENCE - 1) + "…");
+    assertThat(dm.length()).isLessThanOrEqualTo(DiscordText.DISCORD_LIMIT);
+  }
+
+  @Test
+  void rendersTheShippedTicketDm() throws Exception {
+    var shipped =
+        switch (StrictYaml.parse(
+            "discord.yml", Files.readString(DiscordConfigTest.SHIPPED), DiscordConfig.class)) {
+          case Result.Ok<DiscordConfig, List<Problem>>(var value) -> value;
+          case Result.Err<DiscordConfig, List<Problem>>(var problems) ->
+              throw new AssertionError(problems.toString());
+        };
+    var shippedRelay =
+        new DiscordRelay(
+            shipped,
+            gateway,
+            new DiscordRelay.Game(chat, scheduler, () -> List.copyOf(online), () -> now),
+            new LinkedAccounts() {
+              @Override
+              public Optional<Long> dmTarget(UUID player) {
+                return Optional.empty();
+              }
+
+              @Override
+              public Optional<UUID> playerOf(long discordUser) {
+                return Optional.empty();
+              }
+            });
+
+    shippedRelay.onTicketOpened(TICKET);
+
+    assertThat(posts).isEmpty();
+    assertThat(notified)
+        .containsExactly(
+            OWNER
+                + " **New ticket #7** on survival: grief, urgent\n"
+                + "From **cool\\_guy** at world\\_nether 10, 64, -20\n"
+                + "> @"
+                + ZWSP
+                + "everyone \\*\\*help\\*\\* my chest\n"
+                + "Review it in game: `/ticket view 7`");
   }
 
   @Test
