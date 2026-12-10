@@ -50,7 +50,7 @@ final class WorldConfigTest {
         .contains(
             org.assertj.core.groups.Tuple.tuple("world_nether", 10000.0),
             org.assertj.core.groups.Tuple.tuple("world_the_end", 3500.0),
-            org.assertj.core.groups.Tuple.tuple("frontier", 14000.0),
+            org.assertj.core.groups.Tuple.tuple("frontier", 16000.0),
             org.assertj.core.groups.Tuple.tuple("skylands", 6000.0),
             org.assertj.core.groups.Tuple.tuple("creative", 3000.0));
     assertThat(config.borders())
@@ -61,7 +61,7 @@ final class WorldConfigTest {
             org.assertj.core.groups.Tuple.tuple("map2", 24000.0),
             org.assertj.core.groups.Tuple.tuple("world_nether", 10000.0),
             org.assertj.core.groups.Tuple.tuple("world_the_end", 3500.0),
-            org.assertj.core.groups.Tuple.tuple("frontier", 14000.0),
+            org.assertj.core.groups.Tuple.tuple("frontier", 16000.0),
             org.assertj.core.groups.Tuple.tuple("skylands", 6000.0),
             org.assertj.core.groups.Tuple.tuple("creative", 3000.0));
     assertThat(config.borders())

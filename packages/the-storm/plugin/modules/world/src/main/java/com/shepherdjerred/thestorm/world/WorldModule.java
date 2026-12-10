@@ -47,7 +47,7 @@ public final class WorldModule implements StormModule {
         .getServer()
         .getPluginManager()
         .registerEvents(new EmptyServerArrival(context.plugin().getServer()), context.plugin());
-    WorldPaper.circles(config, context.scheduler().mainThread())
+    WorldPaper.circles(context.plugin().getServer(), config, context.scheduler().mainThread())
         .ifPresent(circles ->
             context
                 .plugin()

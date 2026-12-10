@@ -784,7 +784,11 @@ the Multiverse worlds `frontier` (normal), `map2` (the restored Main Map 2),
 not expose reliable preset metadata for an existing world, so preset acceptance
 remains an operator check. Multiverse remains a required startup dependency. Borders are declared in the same typed file: a
 `square` border is the native border, and a `circle` keeps the native square at
-the same diameter while the world module stops players at the disc. When BlueMap
+the same diameter while the world module stops players at the disc. Within 48
+blocks of a circle, each player is sent a vanilla border of their own whose
+corner sits on the circle, so they see the vanilla wall and their client stops
+them there; the server also refuses any move, ridden vehicle step or teleport
+past the disc. Reaching the edge never teleports anyone. When BlueMap
 is installed, the world module draws each border as a toggleable "World border"
 marker on every map of that world, redrawn whenever BlueMap starts. The first
 listed world, `frontier`, is the default random-teleport landing; `/worlds` and
