@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol;
 
+import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.protection.Protection;
@@ -14,10 +15,12 @@ import com.shepherdjerred.thestorm.qol.adapter.paper.QolPaper;
 import com.shepherdjerred.thestorm.qol.adapter.paper.RtpPaper;
 import com.shepherdjerred.thestorm.qol.app.CombatStatus;
 import com.shepherdjerred.thestorm.qol.app.CombatTracker;
+import com.shepherdjerred.thestorm.qol.app.GraveLabelRollout;
 import com.shepherdjerred.thestorm.qol.app.GraveRegistry;
 import com.shepherdjerred.thestorm.qol.app.QolStatsRead;
 import com.shepherdjerred.thestorm.qol.domain.config.QolConfig;
 import com.shepherdjerred.thestorm.qol.domain.sort.CategoryFiles;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -26,6 +29,9 @@ import org.jspecify.annotations.Nullable;
  * protection from the towns module, both enabled first. Publishes {@link CombatStatus}.
  */
 public final class QolModule implements StormModule {
+
+  /** Server-wide rollout decisions evaluate as no particular player. */
+  private static final UUID SYSTEM_ACTOR = new UUID(0L, 0L);
 
   private @Nullable QolPaper paper;
 
@@ -43,6 +49,8 @@ public final class QolModule implements StormModule {
     var combat = new CombatTracker(context.time(), config.combat().tagFor());
     var graves = new GraveRegistry();
     var reset = new com.shepherdjerred.thestorm.qol.adapter.db.JooqPlayerReset(context.database());
+    var gameplay = services.require(ManagedGameplay.class);
+    GraveLabelRollout labels = () -> gameplay.enabled(ManagedGameplay.GRAVE_LABELS, SYSTEM_ACTOR);
     var app =
         new QolPaper.App(
             new JooqGraveStore(context.database()),
@@ -53,7 +61,8 @@ public final class QolModule implements StormModule {
             services.require(AfkStatus.class),
             services.require(SealedWorlds.class),
             new JooqBankStore(context.database()),
-            new JooqSortStore(context.database()));
+            new JooqSortStore(context.database()),
+            labels);
     var installed = QolPaper.start(context, config, app, categories);
     paper = installed;
     services

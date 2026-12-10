@@ -37,6 +37,7 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String ANTICHEAT_CORRECTIONS = "the-storm-anticheat-corrections-enabled";
   public static final String STATS_EXPORT = "the-storm-stats-export-enabled";
   public static final String HOST_PRESENCE = "the-storm-host-presence-enabled";
+  public static final String GRAVE_LABELS = "the-storm-grave-labels-enabled";
   private final BiFunction<String, UUID, CompletableFuture<Boolean>> reader;
   private final Runnable stop;
   private final InstantSource time;
@@ -87,7 +88,13 @@ public final class ManagedGameplay implements AutoCloseable {
             !prod,
             prod
                 ? Set.of(
-                    STAFF, IDENTITY, LETTERS, ASYNC_CHAT_MODERATION, STATS_EXPORT, HOST_PRESENCE)
+                    STAFF,
+                    IDENTITY,
+                    LETTERS,
+                    ASYNC_CHAT_MODERATION,
+                    STATS_EXPORT,
+                    HOST_PRESENCE,
+                    GRAVE_LABELS)
                 : Set.of(ASYNC_CHAT_MODERATION)));
   }
 

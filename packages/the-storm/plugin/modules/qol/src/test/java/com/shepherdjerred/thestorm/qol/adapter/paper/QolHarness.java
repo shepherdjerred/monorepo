@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.qol.adapter.paper;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.expansion.FlagProviderUnavailableException;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.protection.Decision;
@@ -38,7 +39,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -164,6 +167,13 @@ final class QolHarness implements AutoCloseable {
   final CombatTracker combat;
   final List<UUID> saved = new CopyOnWriteArrayList<>();
   final List<AuditedBlockChanges.Change> recordedChanges = new ArrayList<>();
+
+  /** What the grave label rollout answers; on unless a test turns it off. */
+  final AtomicBoolean labelsOn = new AtomicBoolean(true);
+
+  /** Whether the Flags provider is down, so the rollout cannot be evaluated. */
+  final AtomicBoolean flagsDown = new AtomicBoolean(false);
+
   @Nullable QolPaper paper;
 
   private QolHarness(ServerMock server, WorldMock world, StormDatabase database, QolConfig config) {
@@ -254,7 +264,13 @@ final class QolHarness implements AutoCloseable {
                       harness.afk,
                       harness.sealed,
                       new JooqBankStore(database),
-                      new JooqSortStore(database)),
+                      new JooqSortStore(database),
+                      () ->
+                          harness.flagsDown.get()
+                              ? CompletableFuture.failedFuture(
+                                  new FlagProviderUnavailableException(
+                                      new IOException("Flags is down")))
+                              : CompletableFuture.completedFuture(harness.labelsOn.get())),
                   new QolPaper.Boot(
                       categories,
                       new ServerHooks(

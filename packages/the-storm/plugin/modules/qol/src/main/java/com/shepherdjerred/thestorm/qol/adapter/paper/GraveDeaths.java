@@ -161,6 +161,7 @@ final class GraveDeaths {
                   .findFirst();
           if (stored.isPresent()) {
             parts.registry().put(stored.orElseThrow());
+            parts.labels().show(stored.orElseThrow());
           } else {
             parts.registry().release(grave.pos());
           }

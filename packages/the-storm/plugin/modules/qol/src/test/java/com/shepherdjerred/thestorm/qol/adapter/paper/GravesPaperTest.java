@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.UUID;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -21,7 +22,9 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Creeper;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -90,6 +93,33 @@ final class GravesPaperTest {
         .set(new NamespacedKey("thestorm", "arena_item"), PersistentDataType.BOOLEAN, true);
     stack.setItemMeta(meta);
     return stack;
+  }
+
+  /** The grave labels standing in the world. */
+  List<TextDisplay> labels() {
+    return harness.world.getEntitiesByClass(TextDisplay.class).stream()
+        .filter(TextDisplay::isValid)
+        .filter(display -> GraveLabels.graveOf(display).isPresent())
+        .toList();
+  }
+
+  static String plain(TextDisplay display) {
+    return PlainTextComponentSerializer.plainText().serialize(display.text());
+  }
+
+  /** {@code player} steps to the next block east, as walking past a grave does. */
+  void step(PlayerMock player) {
+    var from = player.getLocation();
+    var to = from.clone().add(1, 0, 0);
+    player.teleport(to);
+    harness.server.getPluginManager().callEvent(new PlayerMoveEvent(player, from, to));
+  }
+
+  void loadGraveChunk() {
+    harness
+        .server
+        .getPluginManager()
+        .callEvent(new ChunkLoadEvent(harness.world.getChunkAt(0, 0), false));
   }
 
   /** The stacks in every saved grave, in storage. */
@@ -712,6 +742,116 @@ final class GravesPaperTest {
         .contains(
             "[Graves]: Alice's grave holds 3 stacks: only Alice can open it for 2h. Right-click"
                 + " to open it.");
+  }
+
+  @Test
+  void aDeathPutsAnOwnerOnlyLabelAboveTheGrave() {
+    aliceDies();
+    var id = harness.graves.all().getFirst().grave().id();
+
+    harness.until(() -> labels().size() == 1);
+    var label = labels().getFirst();
+    assertThat(GraveLabels.graveOf(label)).contains(id);
+    assertThat(plain(label)).isEqualTo("☠ Alice's grave\nOwner only · unlocks in 2h");
+    assertThat(label.getLocation().getY()).isEqualTo(5.9);
+    assertThat(label.getBillboard()).isEqualTo(Display.Billboard.CENTER);
+    assertThat(label.isPersistent()).isFalse();
+  }
+
+  @Test
+  void theLabelOpensToEveryoneOnceTheLockEnds() {
+    aliceDies();
+    harness.until(() -> labels().size() == 1);
+    var bob = harness.playerAt("Bob", 2, 0);
+
+    harness.clock.advance(Duration.ofMinutes(20));
+    step(bob);
+    assertThat(plain(labels().getFirst())).endsWith("Owner only · unlocks in 1h 40m");
+
+    harness.clock.advance(Duration.ofMinutes(100));
+    step(bob);
+    assertThat(labels())
+        .singleElement()
+        .satisfies(
+            label -> assertThat(plain(label)).endsWith("Open to everyone · expires in 6d 22h"));
+  }
+
+  @Test
+  void theLabelGoesWhenTheGraveIsEmptied() {
+    var alice = aliceDies();
+    harness.until(() -> labels().size() == 1);
+    alice.respawn();
+
+    rightClick(alice, graveBlock());
+    harness.until(() -> harness.graves.all().isEmpty());
+
+    assertThat(labels()).isEmpty();
+  }
+
+  @Test
+  void theLabelGoesWhenTheGraveBreaksOpen() {
+    aliceDies();
+    harness.until(() -> labels().size() == 1);
+    harness.clock.advance(Duration.ofDays(7));
+
+    loadGraveChunk();
+    harness.until(() -> graveBlock().getType() == Material.AIR);
+
+    assertThat(labels()).isEmpty();
+  }
+
+  @Test
+  void aLostLabelComesBackAndStrayLabelsGoWhenTheChunkLoads() {
+    aliceDies();
+    var id = harness.graves.all().getFirst().grave().id();
+    harness.until(() -> labels().size() == 1);
+    labels().getFirst().remove();
+    harness.world.spawn(
+        new Location(harness.world, 3.5, 5.9, 3.5),
+        TextDisplay.class,
+        stray ->
+            stray
+                .getPersistentDataContainer()
+                .set(GraveLabels.KEY, PersistentDataType.STRING, new UUID(0, 99).toString()));
+
+    loadGraveChunk();
+
+    assertThat(labels())
+        .singleElement()
+        .satisfies(label -> assertThat(GraveLabels.graveOf(label)).contains(id));
+  }
+
+  @Test
+  void turningTheRolloutOffRemovesEveryLabel() {
+    aliceDies();
+    harness.until(() -> labels().size() == 1);
+    var bob = harness.playerAt("Bob", 2, 0);
+
+    harness.labelsOn.set(false);
+    harness.clock.advance(Duration.ofMinutes(1));
+    step(bob);
+    harness.until(() -> labels().isEmpty());
+
+    loadGraveChunk();
+    step(bob);
+    harness.server.getScheduler().performTicks(5);
+    assertThat(labels()).isEmpty();
+    assertThat(GraveBlocks.idAt(graveBlock())).isPresent();
+  }
+
+  @Test
+  void aFlagsOutageKeepsTheLabelsAsTheyAre() {
+    aliceDies();
+    harness.until(() -> labels().size() == 1);
+    var bob = harness.playerAt("Bob", 2, 0);
+
+    harness.flagsDown.set(true);
+    harness.clock.advance(Duration.ofMinutes(1));
+    step(bob);
+    harness.server.getScheduler().performTicks(5);
+    loadGraveChunk();
+
+    assertThat(labels()).hasSize(1);
   }
 
   @Test

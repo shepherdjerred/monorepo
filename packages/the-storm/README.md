@@ -1624,6 +1624,18 @@ the grave block coordinates. Emptying, expiry and account reset remove the
 marker. BlueMap reloads rebuild the layer from the registry without loading
 terrain chunks.
 
+With `the-storm-grave-labels-enabled` on, each standing grave head carries a
+floating label: `☠ <owner>'s grave` over `Owner only · unlocks in 1h 40m`,
+`Open to everyone · expires in 6d 22h`, or `Breaking open`. Labels are
+unsaved `TextDisplay` entities tagged `thestorm:grave_label`, driven by the
+grave lifecycle rather than a timer: a saved death adds one, a chunk load
+restores missing labels and removes strays, nearby movement and clicks refresh
+the countdown, and emptying or expiry removes the label with the head. QoL
+reads the flag server-wide through `ManagedGameplay` at startup and again, at
+most once a minute, when a grave event happens; turning it off removes every
+label. During a Flags outage, production keeps the last value it read, or
+the declared default (on), and other deployments leave labels as they are.
+
 ## World signs and recovery
 
 Chest-shop definitions come from the current sign, its connected inventory and
