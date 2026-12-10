@@ -66,6 +66,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/charts/package.json",
     "packages/ci-cache/package.json",
     "packages/console-client/package.json",
+    "packages/errors/package.json",
     "packages/flags/package.json",
     "packages/golink/package.json",
     "packages/mail/package.json",
