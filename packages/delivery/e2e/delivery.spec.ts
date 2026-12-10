@@ -130,3 +130,18 @@ test("incoming identity headers cannot override the trusted proxy actor", async 
     kind: "human",
   });
 });
+
+test("Prometheus reads the seeded record and the browser's tRPC calls by procedure", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const response = await request.get("/metrics");
+  expect(response.status()).toBe(200);
+  const metrics = await response.text();
+  expect(metrics).toContain('delivery_monitor_state{environment="feeds/prod"');
+  expect(metrics).toMatch(
+    /delivery_http_requests_total\{method="GET",route="\/trpc\/hub\.grid",status="200"\} [1-9]/u,
+  );
+});
