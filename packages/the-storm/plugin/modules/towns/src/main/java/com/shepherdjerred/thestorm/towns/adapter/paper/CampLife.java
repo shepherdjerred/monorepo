@@ -44,6 +44,7 @@ final class CampLife implements Listener {
 
   private static final Duration SWEEP_EVERY = Duration.ofMinutes(10);
   private static final Duration REFRESH_EVERY = Duration.ofHours(1);
+  private static final Duration SHOW_AFTER_CLAIM = Duration.ofSeconds(10);
 
   private final ModuleContext context;
   private final TownService towns;
@@ -51,6 +52,7 @@ final class CampLife implements Listener {
   private final CampPolicy policy;
   private final SealedWorlds sealed;
   private final Set<String> worlds;
+  private final ClaimBorderView borders;
   private final Map<UUID, Site> sites = new HashMap<>();
   private final Map<UUID, ChunkPos> refused = new HashMap<>();
 
@@ -60,7 +62,8 @@ final class CampLife implements Listener {
       TownsState state,
       CampPolicy policy,
       SealedWorlds sealed,
-      Set<String> worlds) {}
+      Set<String> worlds,
+      ClaimBorderView borders) {}
 
   CampLife(Parts parts) {
     this.context = parts.context();
@@ -69,6 +72,7 @@ final class CampLife implements Listener {
     this.policy = parts.policy();
     this.sealed = parts.sealed();
     this.worlds = Set.copyOf(parts.worlds());
+    this.borders = parts.borders();
   }
 
   void start() {
@@ -288,6 +292,7 @@ final class CampLife implements Listener {
                     return;
                   }
                   tell(player, where);
+                  borders.show(player, SHOW_AFTER_CLAIM);
                 });
       }
     }

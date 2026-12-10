@@ -32,6 +32,7 @@ import com.shepherdjerred.thestorm.towns.domain.town.TownProblem;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -46,8 +47,8 @@ import org.bukkit.entity.Player;
 /**
  * {@code /town create|delete|rename|info|list} (with the membership and treasury subcommands of
  * {@link MemberCommands} and {@link TreasuryCommands}), {@code /claim}, {@code /claim
- * info|flag|trust|untrust|auto} and {@code /unclaim}. Changes apply at once; the player hears back
- * once they are saved, or that they were undone if saving failed.
+ * info|show|flag|trust|untrust|auto} and {@code /unclaim}. Changes apply at once; the player hears
+ * back once they are saved, or that they were undone if saving failed.
  */
 final class TownCommands {
 
@@ -55,6 +56,8 @@ final class TownCommands {
   static final String PLAYER = "player";
   private static final String FLAG = "flag";
   private static final String VALUE = "value";
+  private static final Duration SHOW_FOR = Duration.ofSeconds(60);
+  private static final Duration SHOW_AFTER_CHANGE = Duration.ofSeconds(10);
 
   private final TownService towns;
   private final TownsState state;
@@ -122,6 +125,7 @@ final class TownCommands {
    * @param levels players' Governor levels
    * @param runtime reports saves
    * @param autoClaim when building in a bordering chunk claims it
+   * @param borders draws claim borders for players who ask, and after a claim changes
    */
   record Parts(
       MemberCommands members,
@@ -129,7 +133,8 @@ final class TownCommands {
       Treasury treasury,
       GovernorLevels levels,
       Services runtime,
-      AutoClaim autoClaim) {}
+      AutoClaim autoClaim,
+      ClaimBorderView borders) {}
 
   TownCommands(TownService towns, TownsState state, Parts parts) {
     this.towns = towns;
@@ -256,6 +261,7 @@ final class TownCommands {
             Commands.literal("personal").executes(context -> asPlayer(context, this::personalHere)))
         .then(Commands.literal("shared").executes(context -> asPlayer(context, this::sharedHere)))
         .then(Commands.literal("info").executes(context -> asPlayer(context, this::describeHere)))
+        .then(Commands.literal("show").executes(context -> asPlayer(context, this::showBorders)))
         .then(
             Commands.literal("auto")
                 .executes(context -> asPlayer(context, this::showAutoClaim))
@@ -449,8 +455,10 @@ final class TownCommands {
         claim ->
             Notices.success(
                 "Claimed chunk " + chunk.x() + ", " + chunk.z() + " for " + nameOf(claim) + "."));
-    if (result instanceof Result.Ok<Change<Claim>, List<ClaimProblem>>(var change))
+    if (result instanceof Result.Ok<Change<Claim>, List<ClaimProblem>>(var change)) {
       parts.runtime().measured(player, change.saved(), ProductAnalytics.Action.LAND_CLAIMED);
+      showBordersOnceSaved(player, change.saved());
+    }
   }
 
   private void personalHere(Player player) {
@@ -480,10 +488,39 @@ final class TownCommands {
 
   private void unclaimHere(Player player) {
     var chunk = chunkOf(player);
+    var result = towns.unclaim(player.getUniqueId(), chunk);
     onClaim(
         player,
-        towns.unclaim(player.getUniqueId(), chunk),
+        result,
         claim -> Notices.success("Released chunk " + chunk.x() + ", " + chunk.z() + "."));
+    if (result instanceof Result.Ok<Change<Claim>, List<ClaimProblem>>(var change)) {
+      showBordersOnceSaved(player, change.saved());
+    }
+  }
+
+  /** Shows the new borders for a few seconds once a claim or release is saved. */
+  private void showBordersOnceSaved(Player player, CompletableFuture<Void> saved) {
+    var _ =
+        saved.whenCompleteAsync(
+            (ok, failure) -> {
+              if (failure == null && player.isOnline()) {
+                parts.borders().show(player, SHOW_AFTER_CHANGE);
+              }
+            },
+            parts.runtime().scheduler().mainThread());
+  }
+
+  private void showBorders(Player player) {
+    if (parts.borders().toggle(player, SHOW_FOR)) {
+      player.sendMessage(
+          Notices.info(
+              "Showing claim borders for "
+                  + SHOW_FOR.toSeconds()
+                  + " seconds: green is your shared land, gold your personal chunks, red other"
+                  + " camps and towns. /claim show again hides them."));
+    } else {
+      player.sendMessage(Notices.info("Claim borders hidden."));
+    }
   }
 
   private void setFlag(Player player, String flagName, boolean on) {

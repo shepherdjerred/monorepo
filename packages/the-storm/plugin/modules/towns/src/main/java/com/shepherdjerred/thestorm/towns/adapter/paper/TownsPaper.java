@@ -238,10 +238,11 @@ public final class TownsPaper {
     var runtime =
         new TownCommands.Services(context.scheduler(), context.logger(), context.analytics());
     var memberCommands = new MemberCommands(members, towns, names, runtime);
+    var borders = new ClaimBorderView(context, state);
     var campLife =
         new CampLife(
             new CampLife.Parts(
-                context, towns, state, config.camps(), sealed, config.claims().worlds()));
+                context, towns, state, config.camps(), sealed, config.claims().worlds(), borders));
     campLife.start();
     var lockListener =
         new LockListener(
@@ -286,6 +287,7 @@ public final class TownsPaper {
                 loaded.locks(), lockFriends, context.scheduler(), new LookedAtLock(locks)),
             new JoinListener(towns, levels, memberCommands, campLife),
             campLife,
+            borders,
             new AutoClaimListener(
                 new AutoClaimListener.Parts(
                     towns,
@@ -293,7 +295,8 @@ public final class TownsPaper {
                     config.claims().autoClaim(),
                     sealed,
                     config.claims().worlds(),
-                    runtime)));
+                    runtime,
+                    borders)));
     for (var listener : listeners) {
       server.getPluginManager().registerEvents(listener, plugin);
     }
@@ -309,7 +312,8 @@ public final class TownsPaper {
                 treasury,
                 levels,
                 runtime,
-                config.claims().autoClaim()));
+                config.claims().autoClaim(),
+                borders));
     TownsPermissions.register(plugin.getServer().getPluginManager());
     var lockCommands =
         new LockCommands(

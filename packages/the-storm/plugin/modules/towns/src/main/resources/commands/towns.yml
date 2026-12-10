@@ -42,7 +42,7 @@ commands:
     guide:
       - "A camp is a free first home named for you. Use a bed, a chest and a door, or /camp create followed by /claim."
       - "A new camp lasts seven days after its last visit. Active days extend protection."
-      - "Building next to your claims can extend them. Use /claim auto to check how it works."
+      - "Building can extend your claims. Check with /claim auto and see nearby borders with /claim show."
       - "At Governor I, /camp charter <name> turns it into a town."
 
   - name: town
@@ -90,6 +90,8 @@ commands:
         does: "Claim the current chunk."
       - syntax: "/claim info"
         does: "Inspect the current chunk's claim."
+      - syntax: "/claim show"
+        does: "Show nearby claim borders for 60 seconds. Run it again to hide them."
       - syntax: "/claim auto [on|off]"
         does: "Check or change whether building next to your claims takes new land."
       - syntax: "/claim personal|shared"
