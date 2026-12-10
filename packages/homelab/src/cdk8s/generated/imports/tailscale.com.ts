@@ -3158,95 +3158,75 @@ export function toJson_PeerRelayProps(
  */
 export interface PeerRelaySpec {
   /**
-   * AWS contains configuration for pinning each replica to a specific AWS Elastic IP and subnet. Only meaningful
-   * when running on EKS with the AWS Load Balancer Controller. When set, the per-replica values override any
-   * aws-load-balancer-eip-allocations or aws-load-balancer-subnets values supplied via spec.service.annotations.
-   *
-   * Leave this unset unless the peer relays must be reachable on addresses you control. Pinning a subnet
-   * confines a replica's load balancer to that subnet's availability zone, and an AWS Network Load Balancer
-   * only forwards to targets in a zone that is enabled on it, so a replica whose pod is scheduled into any
-   * other zone stops receiving traffic. Setting this field therefore also requires pinning the pods to the
-   * matching zone with a ProxyClass, as described on ElasticIPs. Without this field the AWS Load Balancer
-   * Controller instead provisions each load balancer across every zone it discovers, and the operator turns on
-   * cross-zone load balancing so the replica is reachable wherever it happens to be scheduled, with no
-   * scheduling constraints needed.
+   * AWS pins each replica to an AWS Elastic IP and subnet. It applies only on EKS with the AWS Load Balancer
+   * Controller. Leave it unset unless the peer relays must be reachable on addresses you control. When set,
+   * you must also pin the pods to one availability zone, as ElasticIPs describes. If unset, each load
+   * balancer spans every zone the controller finds, and the replica is reachable in any zone. See
+   * https://tailscale.com/docs/kubernetes-operator/peer-relay.
    *
    * @schema PeerRelaySpec#aws
    */
   readonly aws?: PeerRelaySpecAws;
 
   /**
-   * HostnamePrefix specifies the hostname prefix for each
-   * replica. Each device will have the integer number
-   * from its StatefulSet pod appended to this prefix to form the full hostname.
-   * HostnamePrefix can contain lower case letters, numbers and dashes, it
-   * must not start with a dash and must be between 1 and 62 characters long.
+   * HostnamePrefix is the hostname prefix for each replica. The operator appends the replica index to form
+   * the full hostname, for example my-relay-0. If unset, the operator uses the PeerRelay name. The prefix can
+   * contain lowercase letters, numbers, and dashes. It must not start with a dash and must be 1 to 62
+   * characters long.
    *
    * @schema PeerRelaySpec#hostnamePrefix
    */
   readonly hostnamePrefix?: string;
 
   /**
-   * ProxyClass is the name of the ProxyClass custom resource that
-   * contains configuration options that should be applied to the
-   * resources created for this PeerRelay. If unset, the operator will
-   * create resources with the default configuration.
+   * ProxyClass is the name of a ProxyClass to apply to the resources the operator creates for this PeerRelay.
+   * If unset, the operator uses the default configuration.
    *
    * @schema PeerRelaySpec#proxyClass
    */
   readonly proxyClass?: string;
 
   /**
-   * Replicas specifies how many devices to create. Set this to enable
-   * high availability for peer relays.
-   * https://tailscale.com/kb/1115/high-availability. Defaults to 1.
+   * Replicas is the number of peer relay devices to run. Run more than one for high availability. Defaults
+   * to 1. See https://tailscale.com/kb/1115/high-availability.
    *
-   * @default 1.
+   * @default 1. See https://tailscale.com/kb/1115/high-availability.
    * @schema PeerRelaySpec#replicas
    */
   readonly replicas?: number;
 
   /**
-   * Service contains configuration values to modify the LoadBalancer service used to expose the peer relay.
+   * Service configures the LoadBalancer Service that the operator creates for each replica.
    *
    * @schema PeerRelaySpec#service
    */
   readonly service?: PeerRelaySpecService;
 
   /**
-   * StaticEndpoints is an optional list of address:port pairs on which every replica of this PeerRelay is
-   * reachable from outside the cluster, for example the public side of a NAT or firewall in front of the
-   * cluster. These supplement the endpoints discovered from each replica's LoadBalancer Service: they are
-   * added to every replica's entries in status.endpoints and advertised to peers alongside them. If an entry
-   * names an address a replica's load balancer already provides, the entry's port takes precedence for that
-   * address. Each address may appear at most once across all entries.
-   * Entries take the form accepted by Go's net/netip.ParseAddrPort, e.g. 203.0.113.1:41641. IPv6
-   * addresses must be enclosed in brackets, e.g. [2001:db8::1]:41641.
+   * StaticEndpoints lists extra address:port pairs where every replica is reachable from outside the
+   * cluster, for example the public side of a NAT or firewall. The operator adds each entry to every replica
+   * in status.endpoints and advertises it to peers. If an entry has the same address as a load balancer, the
+   * port of the entry replaces the port of the load balancer. An address can appear in only one entry. Write
+   * each entry as an IP address and port, for example 203.0.113.1:41641. Put IPv6 addresses in brackets, for
+   * example [2001:db8::1]:41641.
    *
    * @schema PeerRelaySpec#staticEndpoints
    */
   readonly staticEndpoints?: string[];
 
   /**
-   * Tags that the Tailscale node will be tagged with.
-   * Defaults to [tag:k8s].
-   * To autoapprove the device defined by a PeerRelay,
-   * you can configure Tailscale ACLs to give these tags the necessary
-   * permissions.
-   * See https://tailscale.com/kb/1337/acl-syntax#autoapprovers.
-   * If you specify custom tags here, you must also make the operator an owner of these tags.
-   * See  https://tailscale.com/kb/1236/kubernetes-operator/#setting-up-the-kubernetes-operator.
-   * Tags cannot be changed once a PeerRelay node has been created.
-   * Tag values must be in form ^tag:[a-zA-Z][a-zA-Z0-9-]*$.
+   * Tags to apply to each peer relay device. Defaults to [tag:k8s]. If you set custom tags, the operator must
+   * be an owner of each tag. You cannot change the tags after the operator creates the device. Each tag must
+   * match ^tag:[a-zA-Z][a-zA-Z0-9-]*$. See https://tailscale.com/docs/kubernetes-operator/peer-relay.
    *
-   * @default tag:k8s].
+   * @default tag:k8s]. If you set custom tags, the operator must
    * @schema PeerRelaySpec#tags
    */
   readonly tags?: string[];
 
   /**
-   * Tailnet specifies the tailnet this PeerRelay should join. If blank, the default tailnet is used. When set, this
-   * name must match that of a valid Tailnet resource. This field is immutable and cannot be changed once set.
+   * Tailnet is the name of the Tailnet resource for the tailnet this PeerRelay joins. If unset, the operator
+   * uses the default tailnet. You cannot change this field after you set it.
    *
    * @schema PeerRelaySpec#tailnet
    */
@@ -3282,45 +3262,28 @@ export function toJson_PeerRelaySpec(
 /* eslint-enable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
 
 /**
- * AWS contains configuration for pinning each replica to a specific AWS Elastic IP and subnet. Only meaningful
- * when running on EKS with the AWS Load Balancer Controller. When set, the per-replica values override any
- * aws-load-balancer-eip-allocations or aws-load-balancer-subnets values supplied via spec.service.annotations.
- *
- * Leave this unset unless the peer relays must be reachable on addresses you control. Pinning a subnet
- * confines a replica's load balancer to that subnet's availability zone, and an AWS Network Load Balancer
- * only forwards to targets in a zone that is enabled on it, so a replica whose pod is scheduled into any
- * other zone stops receiving traffic. Setting this field therefore also requires pinning the pods to the
- * matching zone with a ProxyClass, as described on ElasticIPs. Without this field the AWS Load Balancer
- * Controller instead provisions each load balancer across every zone it discovers, and the operator turns on
- * cross-zone load balancing so the replica is reachable wherever it happens to be scheduled, with no
- * scheduling constraints needed.
+ * AWS pins each replica to an AWS Elastic IP and subnet. It applies only on EKS with the AWS Load Balancer
+ * Controller. Leave it unset unless the peer relays must be reachable on addresses you control. When set,
+ * you must also pin the pods to one availability zone, as ElasticIPs describes. If unset, each load
+ * balancer spans every zone the controller finds, and the replica is reachable in any zone. See
+ * https://tailscale.com/docs/kubernetes-operator/peer-relay.
  *
  * @schema PeerRelaySpecAws
  */
 export interface PeerRelaySpecAws {
   /**
-   * ElasticIPs pins each replica to a specific AWS EIP allocation and subnet. Only meaningful when Network Load
-   * Balancers are provisioned by the AWS Load Balancer Controller. ElasticIPs supplies one allocation-subnet pair
-   * per replica: replica N uses ElasticIPs[N]. The list must be at least as long as spec.replicas so every replica
-   * has a distinct EIP; extra entries are permitted so that scale-up doesn't immediately trip validation.
+   * ElasticIPs lists one Elastic IP allocation and subnet for each replica. Replica N uses entry N. The list
+   * must have at least spec.replicas entries. Extra entries are allowed so that a scale-up does not fail
+   * validation.
    *
-   * Pinning a subnet enables only that subnet's availability zone on the replica's load balancer, and a Network
-   * Load Balancer only forwards to targets in an enabled zone. Nothing constrains the scheduler to place the
-   * replica's pod in that zone, so a pod scheduled elsewhere, including after a reschedule, becomes unreachable
-   * on its Elastic IP while still appearing healthy.
+   * A load balancer only forwards to pods in the availability zone of its subnet. A pod scheduled into
+   * another zone, for example after a reschedule, is unreachable on its Elastic IP but still appears healthy.
+   * To prevent this, use subnets in one zone. Then pin the pods to that zone with a ProxyClass that sets
+   * spec.statefulSet.pod.nodeSelector to topology.kubernetes.io/zone. A ProxyClass applies to every replica,
+   * so this removes the zone redundancy of multiple replicas.
    *
-   * Every replica of a PeerRelay shares one pod template, so a ProxyClass referenced by spec.proxyClass can
-   * confine the pods to a zone but cannot place different replicas in different zones. To use this field
-   * safely, name subnets in a single availability zone and pin the pods to that same zone with a ProxyClass
-   * setting spec.statefulSet.pod.nodeSelector to topology.kubernetes.io/zone. Note that this trades the zone
-   * redundancy that running several replicas would otherwise buy. Spreading replicas across zones with their
-   * own Elastic IPs needs a per-replica scheduling constraint that neither PeerRelay nor ProxyClass can
-   * currently express.
-   *
-   * When set, the reconciler stamps
-   * service.beta.kubernetes.io/aws-load-balancer-eip-allocations and
-   * service.beta.kubernetes.io/aws-load-balancer-subnets on each per-replica Service, overriding any values in
-   * spec.service.annotations.
+   * These values override the service.beta.kubernetes.io/aws-load-balancer-eip-allocations and
+   * service.beta.kubernetes.io/aws-load-balancer-subnets annotations in spec.service.annotations.
    *
    * @schema PeerRelaySpecAws#elasticIPs
    */
@@ -3351,24 +3314,45 @@ export function toJson_PeerRelaySpecAws(
 /* eslint-enable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
 
 /**
- * Service contains configuration values to modify the LoadBalancer service used to expose the peer relay.
+ * Service configures the LoadBalancer Service that the operator creates for each replica.
  *
  * @schema PeerRelaySpecService
  */
 export interface PeerRelaySpecService {
   /**
-   * Annotations to apply to the LoadBalancer service. Any annotations that conflict with those used by known
-   * cloud providers to ensure IP addresses rather than DNS names are ignored.
+   * Annotations to apply to the LoadBalancer Service. The operator sets some cloud provider annotations so
+   * that the Service gets a public IP address. These annotations override any conflicting value set here.
+   *
+   * The operator sets service.beta.kubernetes.io/aws-load-balancer-ip-address-type to ipv4 unless it is set
+   * here. Set it to dualstack on an IPv6 EKS cluster. When it is dualstack, the operator also sets
+   * service.beta.kubernetes.io/aws-load-balancer-enable-prefix-for-ipv6-source-nat to on unless it is set here.
    *
    * @schema PeerRelaySpecService#annotations
    */
   readonly annotations?: { [key: string]: string };
 
   /**
-   * Port is the UDP port each peer relay replica listens on and that its LoadBalancer Service exposes
-   * externally. The two are always equal: the relay advertises address:port to peers, so the load balancer
-   * must forward without rewriting the port. Changing the port on an existing PeerRelay briefly interrupts
-   * relay traffic while the load balancer updates. Defaults to 41641.
+   * IPFamilies sets spec.ipFamilies on each LoadBalancer Service. If unset, the cluster default applies. The
+   * value must agree with IPFamilyPolicy.
+   *
+   * @schema PeerRelaySpecService#ipFamilies
+   */
+  readonly ipFamilies?: PeerRelaySpecServiceIpFamilies[];
+
+  /**
+   * IPFamilyPolicy sets spec.ipFamilyPolicy on each LoadBalancer Service. If unset, the cluster default
+   * applies. Set RequireDualStack on a dual-stack cluster to get a load balancer with both IPv4 and IPv6
+   * addresses. On EKS, use the service.beta.kubernetes.io/aws-load-balancer-ip-address-type annotation
+   * instead.
+   *
+   * @schema PeerRelaySpecService#ipFamilyPolicy
+   */
+  readonly ipFamilyPolicy?: PeerRelaySpecServiceIpFamilyPolicy;
+
+  /**
+   * Port is the UDP port that each replica listens on and that its LoadBalancer Service exposes. The two
+   * ports are always equal because the relay advertises address:port to peers. Changing the port briefly
+   * interrupts relay traffic while the load balancer updates. Defaults to 41641.
    *
    * @default 41641.
    * @schema PeerRelaySpecService#port
@@ -3394,6 +3378,8 @@ export function toJson_PeerRelaySpecService(
             (r, i) => (i[1] === undefined ? r : { ...r, [i[0]]: i[1] }),
             {},
           ),
+    ipFamilies: obj.ipFamilies?.map((y) => y),
+    ipFamilyPolicy: obj.ipFamilyPolicy,
     port: obj.port,
   };
   // filter undefined values
@@ -3411,19 +3397,18 @@ export function toJson_PeerRelaySpecService(
  */
 export interface PeerRelaySpecAwsElasticIPs {
   /**
-   * AllocationID is the AWS EIP allocation ID (e.g. eipalloc-0123abcd) whose public IP this replica is reachable
-   * on. Stamped as service.beta.kubernetes.io/aws-load-balancer-eip-allocations on the replica's Service.
+   * AllocationID is the AWS Elastic IP allocation ID for this replica, for example eipalloc-0123abcd. The
+   * operator sets it as the service.beta.kubernetes.io/aws-load-balancer-eip-allocations annotation on the
+   * Service of the replica.
    *
    * @schema PeerRelaySpecAwsElasticIPs#allocationID
    */
   readonly allocationId: string;
 
   /**
-   * SubnetID is the AWS subnet the replica's load balancer is provisioned in (e.g. subnet-0123abcd). It must be
-   * a public subnet, and no two replicas may name subnets in the same availability zone, since a load balancer
-   * accepts only one Elastic IP per zone. A standard VPC Elastic IP is regional rather than zonal, so it takes
-   * the zone of whichever subnet it is paired with here. Stamped as
-   * service.beta.kubernetes.io/aws-load-balancer-subnets on the replica's Service.
+   * SubnetID is the public AWS subnet for the load balancer of this replica, for example subnet-0123abcd. The
+   * Elastic IP takes the availability zone of this subnet. The operator sets it as the
+   * service.beta.kubernetes.io/aws-load-balancer-subnets annotation on the Service of the replica.
    *
    * @schema PeerRelaySpecAwsElasticIPs#subnetID
    */
@@ -3451,6 +3436,36 @@ export function toJson_PeerRelaySpecAwsElasticIPs(
   );
 }
 /* eslint-enable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
+
+/**
+ * IPFamily represents the IP Family (IPv4 or IPv6). This type is used
+ * to express the family of an IP expressed by a type (e.g. service.spec.ipFamilies).
+ *
+ * @schema PeerRelaySpecServiceIpFamilies
+ */
+export enum PeerRelaySpecServiceIpFamilies {
+  /** IPv4 */
+  I_PV4 = "IPv4",
+  /** IPv6 */
+  I_PV6 = "IPv6",
+}
+
+/**
+ * IPFamilyPolicy sets spec.ipFamilyPolicy on each LoadBalancer Service. If unset, the cluster default
+ * applies. Set RequireDualStack on a dual-stack cluster to get a load balancer with both IPv4 and IPv6
+ * addresses. On EKS, use the service.beta.kubernetes.io/aws-load-balancer-ip-address-type annotation
+ * instead.
+ *
+ * @schema PeerRelaySpecServiceIpFamilyPolicy
+ */
+export enum PeerRelaySpecServiceIpFamilyPolicy {
+  /** SingleStack */
+  SINGLE_STACK = "SingleStack",
+  /** PreferDualStack */
+  PREFER_DUAL_STACK = "PreferDualStack",
+  /** RequireDualStack */
+  REQUIRE_DUAL_STACK = "RequireDualStack",
+}
 
 /**
  * ProxyClass describes a set of configuration parameters that can be applied to
@@ -3686,8 +3701,8 @@ export interface ProxyClassSpecMetrics {
    * Enable to create a Prometheus ServiceMonitor for scraping the proxy's Tailscale metrics.
    * The ServiceMonitor will select the metrics Service that gets created when metrics are enabled.
    * The ingested metrics for each Service monitor will have labels to identify the proxy:
-   * ts_proxy_type: ingress_service|ingress_resource|connector|proxygroup
-   * ts_proxy_parent_name: name of the parent resource (i.e name of the Connector, Tailscale Ingress, Tailscale Service or ProxyGroup)
+   * ts_proxy_type: ingress_service|ingress_resource|connector|proxygroup|peerrelay
+   * ts_proxy_parent_name: name of the parent resource (i.e name of the Connector, Tailscale Ingress, Tailscale Service, ProxyGroup or PeerRelay)
    * ts_proxy_parent_namespace: namespace of the parent resource (if the parent resource is not cluster scoped)
    * job: ts_<proxy type>_[<parent namespace>]_<parent_name>
    *
@@ -3880,8 +3895,8 @@ export function toJson_ProxyClassSpecTailscale(
  * Enable to create a Prometheus ServiceMonitor for scraping the proxy's Tailscale metrics.
  * The ServiceMonitor will select the metrics Service that gets created when metrics are enabled.
  * The ingested metrics for each Service monitor will have labels to identify the proxy:
- * ts_proxy_type: ingress_service|ingress_resource|connector|proxygroup
- * ts_proxy_parent_name: name of the parent resource (i.e name of the Connector, Tailscale Ingress, Tailscale Service or ProxyGroup)
+ * ts_proxy_type: ingress_service|ingress_resource|connector|proxygroup|peerrelay
+ * ts_proxy_parent_name: name of the parent resource (i.e name of the Connector, Tailscale Ingress, Tailscale Service, ProxyGroup or PeerRelay)
  * ts_proxy_parent_namespace: namespace of the parent resource (if the parent resource is not cluster scoped)
  * job: ts_<proxy type>_[<parent namespace>]_<parent_name>
  *
@@ -4152,7 +4167,7 @@ export interface ProxyClassSpecStaticEndpointsNodePort {
 
   /**
    * A selector which will be used to select the node's that will have their `ExternalIP`'s advertised
-   * by the ProxyGroup as Static Endpoints.
+   * by the ProxyGroup or Connector as Static Endpoints.
    *
    * @schema ProxyClassSpecStaticEndpointsNodePort#selector
    */
@@ -4649,6 +4664,29 @@ export interface ProxyClassSpecStatefulSetPodTailscaleContainer {
   readonly imagePullPolicy?: ProxyClassSpecStatefulSetPodTailscaleContainerImagePullPolicy;
 
   /**
+   * Liveness probe against the proxy's /livez endpoint, which fails only when
+   * tailscaled stops responding, not when the tailnet is unreachable. Off
+   * unless set; {} runs it with the default timing. Older proxy images don't
+   * serve /livez and fail the probe. Only used by ProxyGroups.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainer#livenessProbe
+   */
+  readonly livenessProbe?: ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe;
+
+  /**
+   * Readiness probe against the proxy's /readyz endpoint, which passes once
+   * the proxy has a tailnet IP address and, for proxies that serve Tailscale
+   * Services, has applied its serve config and has a TLS cert for each
+   * HTTPS-only Tailscale Service. Off unless set; {} runs it with the default
+   * timing. Older proxy images don't serve /readyz and fail the probe.
+   * Only used by ProxyGroups. On kube-apiserver ProxyGroups it only waits
+   * for the tailnet IP address.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainer#readinessProbe
+   */
+  readonly readinessProbe?: ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe;
+
+  /**
    * Container resource requirements.
    * By default Tailscale Kubernetes operator does not apply any resource
    * requirements. The amount of resources required wil depend on the
@@ -4694,6 +4732,14 @@ export function toJson_ProxyClassSpecStatefulSetPodTailscaleContainer(
     ),
     image: obj.image,
     imagePullPolicy: obj.imagePullPolicy,
+    livenessProbe:
+      toJson_ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe(
+        obj.livenessProbe,
+      ),
+    readinessProbe:
+      toJson_ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe(
+        obj.readinessProbe,
+      ),
     resources: toJson_ProxyClassSpecStatefulSetPodTailscaleContainerResources(
       obj.resources,
     ),
@@ -4770,6 +4816,29 @@ export interface ProxyClassSpecStatefulSetPodTailscaleInitContainer {
   readonly imagePullPolicy?: ProxyClassSpecStatefulSetPodTailscaleInitContainerImagePullPolicy;
 
   /**
+   * Liveness probe against the proxy's /livez endpoint, which fails only when
+   * tailscaled stops responding, not when the tailnet is unreachable. Off
+   * unless set; {} runs it with the default timing. Older proxy images don't
+   * serve /livez and fail the probe. Only used by ProxyGroups.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainer#livenessProbe
+   */
+  readonly livenessProbe?: ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe;
+
+  /**
+   * Readiness probe against the proxy's /readyz endpoint, which passes once
+   * the proxy has a tailnet IP address and, for proxies that serve Tailscale
+   * Services, has applied its serve config and has a TLS cert for each
+   * HTTPS-only Tailscale Service. Off unless set; {} runs it with the default
+   * timing. Older proxy images don't serve /readyz and fail the probe.
+   * Only used by ProxyGroups. On kube-apiserver ProxyGroups it only waits
+   * for the tailnet IP address.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainer#readinessProbe
+   */
+  readonly readinessProbe?: ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe;
+
+  /**
    * Container resource requirements.
    * By default Tailscale Kubernetes operator does not apply any resource
    * requirements. The amount of resources required wil depend on the
@@ -4815,6 +4884,14 @@ export function toJson_ProxyClassSpecStatefulSetPodTailscaleInitContainer(
     ),
     image: obj.image,
     imagePullPolicy: obj.imagePullPolicy,
+    livenessProbe:
+      toJson_ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe(
+        obj.livenessProbe,
+      ),
+    readinessProbe:
+      toJson_ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe(
+        obj.readinessProbe,
+      ),
     resources:
       toJson_ProxyClassSpecStatefulSetPodTailscaleInitContainerResources(
         obj.resources,
@@ -5763,6 +5840,141 @@ export enum ProxyClassSpecStatefulSetPodTailscaleContainerImagePullPolicy {
 }
 
 /**
+ * Liveness probe against the proxy's /livez endpoint, which fails only when
+ * tailscaled stops responding, not when the tailnet is unreachable. Off
+ * unless set; {} runs it with the default timing. Older proxy images don't
+ * serve /livez and fail the probe. Only used by ProxyGroups.
+ *
+ * @schema ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe
+ */
+export interface ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe {
+  /**
+   * Minimum consecutive failures for the probe to be considered failed after
+   * having succeeded.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe#failureThreshold
+   */
+  readonly failureThreshold?: number;
+
+  /**
+   * Number of seconds after the container has started before the probe is
+   * initiated.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe#initialDelaySeconds
+   */
+  readonly initialDelaySeconds?: number;
+
+  /**
+   * How often, in seconds, to perform the probe.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe#periodSeconds
+   */
+  readonly periodSeconds?: number;
+
+  /**
+   * Number of seconds after which the probe times out. Defaults to 5 for
+   * livenessProbe and 1 for readinessProbe.
+   *
+   * @default 5 for
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe#timeoutSeconds
+   */
+  readonly timeoutSeconds?: number;
+}
+
+/**
+ * Converts an object of type 'ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe' to JSON representation.
+ */
+/* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
+export function toJson_ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe(
+  obj: ProxyClassSpecStatefulSetPodTailscaleContainerLivenessProbe | undefined,
+): Record<string, any> | undefined {
+  if (obj === undefined) {
+    return undefined;
+  }
+  const result = {
+    failureThreshold: obj.failureThreshold,
+    initialDelaySeconds: obj.initialDelaySeconds,
+    periodSeconds: obj.periodSeconds,
+    timeoutSeconds: obj.timeoutSeconds,
+  };
+  // filter undefined values
+  return Object.entries(result).reduce(
+    (r, i) => (i[1] === undefined ? r : { ...r, [i[0]]: i[1] }),
+    {},
+  );
+}
+/* eslint-enable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
+
+/**
+ * Readiness probe against the proxy's /readyz endpoint, which passes once
+ * the proxy has a tailnet IP address and, for proxies that serve Tailscale
+ * Services, has applied its serve config and has a TLS cert for each
+ * HTTPS-only Tailscale Service. Off unless set; {} runs it with the default
+ * timing. Older proxy images don't serve /readyz and fail the probe.
+ * Only used by ProxyGroups. On kube-apiserver ProxyGroups it only waits
+ * for the tailnet IP address.
+ *
+ * @schema ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe
+ */
+export interface ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe {
+  /**
+   * Minimum consecutive failures for the probe to be considered failed after
+   * having succeeded.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe#failureThreshold
+   */
+  readonly failureThreshold?: number;
+
+  /**
+   * Number of seconds after the container has started before the probe is
+   * initiated.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe#initialDelaySeconds
+   */
+  readonly initialDelaySeconds?: number;
+
+  /**
+   * How often, in seconds, to perform the probe.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe#periodSeconds
+   */
+  readonly periodSeconds?: number;
+
+  /**
+   * Number of seconds after which the probe times out. Defaults to 5 for
+   * livenessProbe and 1 for readinessProbe.
+   *
+   * @default 5 for
+   * @schema ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe#timeoutSeconds
+   */
+  readonly timeoutSeconds?: number;
+}
+
+/**
+ * Converts an object of type 'ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe' to JSON representation.
+ */
+/* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
+export function toJson_ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe(
+  obj: ProxyClassSpecStatefulSetPodTailscaleContainerReadinessProbe | undefined,
+): Record<string, any> | undefined {
+  if (obj === undefined) {
+    return undefined;
+  }
+  const result = {
+    failureThreshold: obj.failureThreshold,
+    initialDelaySeconds: obj.initialDelaySeconds,
+    periodSeconds: obj.periodSeconds,
+    timeoutSeconds: obj.timeoutSeconds,
+  };
+  // filter undefined values
+  return Object.entries(result).reduce(
+    (r, i) => (i[1] === undefined ? r : { ...r, [i[0]]: i[1] }),
+    {},
+  );
+}
+/* eslint-enable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
+
+/**
  * Container resource requirements.
  * By default Tailscale Kubernetes operator does not apply any resource
  * requirements. The amount of resources required wil depend on the
@@ -5999,7 +6211,8 @@ export interface ProxyClassSpecStatefulSetPodTailscaleContainerSecurityContext {
 /* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
 export function toJson_ProxyClassSpecStatefulSetPodTailscaleContainerSecurityContext(
   obj:
-    ProxyClassSpecStatefulSetPodTailscaleContainerSecurityContext | undefined,
+    | ProxyClassSpecStatefulSetPodTailscaleContainerSecurityContext
+    | undefined,
 ): Record<string, any> | undefined {
   if (obj === undefined) {
     return undefined;
@@ -6150,6 +6363,145 @@ export enum ProxyClassSpecStatefulSetPodTailscaleInitContainerImagePullPolicy {
   /** IfNotPresent */
   IF_NOT_PRESENT = "IfNotPresent",
 }
+
+/**
+ * Liveness probe against the proxy's /livez endpoint, which fails only when
+ * tailscaled stops responding, not when the tailnet is unreachable. Off
+ * unless set; {} runs it with the default timing. Older proxy images don't
+ * serve /livez and fail the probe. Only used by ProxyGroups.
+ *
+ * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe
+ */
+export interface ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe {
+  /**
+   * Minimum consecutive failures for the probe to be considered failed after
+   * having succeeded.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe#failureThreshold
+   */
+  readonly failureThreshold?: number;
+
+  /**
+   * Number of seconds after the container has started before the probe is
+   * initiated.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe#initialDelaySeconds
+   */
+  readonly initialDelaySeconds?: number;
+
+  /**
+   * How often, in seconds, to perform the probe.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe#periodSeconds
+   */
+  readonly periodSeconds?: number;
+
+  /**
+   * Number of seconds after which the probe times out. Defaults to 5 for
+   * livenessProbe and 1 for readinessProbe.
+   *
+   * @default 5 for
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe#timeoutSeconds
+   */
+  readonly timeoutSeconds?: number;
+}
+
+/**
+ * Converts an object of type 'ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe' to JSON representation.
+ */
+/* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
+export function toJson_ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe(
+  obj:
+    | ProxyClassSpecStatefulSetPodTailscaleInitContainerLivenessProbe
+    | undefined,
+): Record<string, any> | undefined {
+  if (obj === undefined) {
+    return undefined;
+  }
+  const result = {
+    failureThreshold: obj.failureThreshold,
+    initialDelaySeconds: obj.initialDelaySeconds,
+    periodSeconds: obj.periodSeconds,
+    timeoutSeconds: obj.timeoutSeconds,
+  };
+  // filter undefined values
+  return Object.entries(result).reduce(
+    (r, i) => (i[1] === undefined ? r : { ...r, [i[0]]: i[1] }),
+    {},
+  );
+}
+/* eslint-enable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
+
+/**
+ * Readiness probe against the proxy's /readyz endpoint, which passes once
+ * the proxy has a tailnet IP address and, for proxies that serve Tailscale
+ * Services, has applied its serve config and has a TLS cert for each
+ * HTTPS-only Tailscale Service. Off unless set; {} runs it with the default
+ * timing. Older proxy images don't serve /readyz and fail the probe.
+ * Only used by ProxyGroups. On kube-apiserver ProxyGroups it only waits
+ * for the tailnet IP address.
+ *
+ * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe
+ */
+export interface ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe {
+  /**
+   * Minimum consecutive failures for the probe to be considered failed after
+   * having succeeded.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe#failureThreshold
+   */
+  readonly failureThreshold?: number;
+
+  /**
+   * Number of seconds after the container has started before the probe is
+   * initiated.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe#initialDelaySeconds
+   */
+  readonly initialDelaySeconds?: number;
+
+  /**
+   * How often, in seconds, to perform the probe.
+   *
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe#periodSeconds
+   */
+  readonly periodSeconds?: number;
+
+  /**
+   * Number of seconds after which the probe times out. Defaults to 5 for
+   * livenessProbe and 1 for readinessProbe.
+   *
+   * @default 5 for
+   * @schema ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe#timeoutSeconds
+   */
+  readonly timeoutSeconds?: number;
+}
+
+/**
+ * Converts an object of type 'ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe' to JSON representation.
+ */
+/* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
+export function toJson_ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe(
+  obj:
+    | ProxyClassSpecStatefulSetPodTailscaleInitContainerReadinessProbe
+    | undefined,
+): Record<string, any> | undefined {
+  if (obj === undefined) {
+    return undefined;
+  }
+  const result = {
+    failureThreshold: obj.failureThreshold,
+    initialDelaySeconds: obj.initialDelaySeconds,
+    periodSeconds: obj.periodSeconds,
+    timeoutSeconds: obj.timeoutSeconds,
+  };
+  // filter undefined values
+  return Object.entries(result).reduce(
+    (r, i) => (i[1] === undefined ? r : { ...r, [i[0]]: i[1] }),
+    {},
+  );
+}
+/* eslint-enable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
 
 /**
  * Container resource requirements.
@@ -6943,7 +7295,8 @@ export interface ProxyClassSpecStatefulSetPodTailscaleContainerResourcesClaims {
 /* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
 export function toJson_ProxyClassSpecStatefulSetPodTailscaleContainerResourcesClaims(
   obj:
-    ProxyClassSpecStatefulSetPodTailscaleContainerResourcesClaims | undefined,
+    | ProxyClassSpecStatefulSetPodTailscaleContainerResourcesClaims
+    | undefined,
 ): Record<string, any> | undefined {
   if (obj === undefined) {
     return undefined;
@@ -12221,7 +12574,8 @@ export interface RecorderSpecStatefulSetPodContainerSecurityContextCapabilities 
 /* eslint-disable max-len, @stylistic/max-len, quote-props, @stylistic/quote-props */
 export function toJson_RecorderSpecStatefulSetPodContainerSecurityContextCapabilities(
   obj:
-    RecorderSpecStatefulSetPodContainerSecurityContextCapabilities | undefined,
+    | RecorderSpecStatefulSetPodContainerSecurityContextCapabilities
+    | undefined,
 ): Record<string, any> | undefined {
   if (obj === undefined) {
     return undefined;
