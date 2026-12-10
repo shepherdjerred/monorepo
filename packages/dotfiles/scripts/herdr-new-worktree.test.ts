@@ -16,10 +16,13 @@ import {
   type Runtime,
 } from "../bin/herdr_new_worktree_core.ts";
 import {
+  type CapturedProcess,
+  hcExecBusy,
   HEADLESS_SPACE_ERROR,
   headlessSpaceArgs,
   parseHcRunAddress,
   resolveNamingKey,
+  retryWhileHcExecBusy,
 } from "../bin/herdr_worker_cli.ts";
 import {
   agentWorktreeRecordPath,
@@ -824,4 +827,96 @@ test("failedRun preserves the full request intent and strips retryId", () => {
     },
   });
   expect(saved.request).not.toHaveProperty("retryId");
+});
+
+// What `hc exec --on <machine>` prints when the machine's core is full.
+const execBusy: CapturedProcess = {
+  code: 1,
+  stdout: "",
+  stderr:
+    '{"error":{"hint":"try again when one is done","kind":"unavailable","message":"16 execs are running already"}}\n',
+};
+const execOk: CapturedProcess = {
+  code: 0,
+  stdout: '{"code":0,"stdout":"","stderr":""}',
+  stderr: "",
+};
+
+function clock() {
+  let t = 0;
+  const slept: number[] = [];
+  return {
+    slept,
+    now: () => t,
+    sleep: async (ms: number) => {
+      slept.push(ms);
+      t += ms;
+    },
+  };
+}
+
+test("hcExecBusy recognises only the exec-slot refusal", () => {
+  expect(hcExecBusy(execBusy)).toBe(true);
+  expect(hcExecBusy(execOk)).toBe(false);
+  expect(
+    hcExecBusy({
+      code: 3,
+      stdout: "",
+      stderr:
+        '{"error":{"hint":"hc machine ls","kind":"not_found","message":"no machine karpathy"}}',
+    }),
+  ).toBe(false);
+  expect(
+    hcExecBusy({
+      code: 1,
+      stdout: "",
+      stderr:
+        '{"error":{"kind":"unavailable","message":"machine karpathy is not connected"}}',
+    }),
+  ).toBe(false);
+  expect(hcExecBusy({ code: 1, stdout: "", stderr: "hc: not found" })).toBe(
+    false,
+  );
+});
+
+test("retryWhileHcExecBusy waits for a free slot, backing off", async () => {
+  const c = clock();
+  const results = [execBusy, execBusy, execBusy, execBusy, execBusy, execOk];
+  let calls = 0;
+  const r = await retryWhileHcExecBusy(
+    async () => results[calls++] ?? execOk,
+    c,
+  );
+  expect(r).toBe(execOk);
+  expect(calls).toBe(6);
+  expect(c.slept).toEqual([250, 500, 1000, 2000, 2000]);
+});
+
+test("retryWhileHcExecBusy returns other failures at once", async () => {
+  const c = clock();
+  const failure = { code: 1, stdout: "", stderr: "boom" };
+  let calls = 0;
+  const r = await retryWhileHcExecBusy(async () => {
+    calls++;
+    return failure;
+  }, c);
+  expect(r).toBe(failure);
+  expect(calls).toBe(1);
+  expect(c.slept).toEqual([]);
+});
+
+test("retryWhileHcExecBusy gives up with the refusal at the deadline", async () => {
+  const c = clock();
+  let calls = 0;
+  const r = await retryWhileHcExecBusy(
+    async () => {
+      calls++;
+      return execBusy;
+    },
+    { ...c, deadlineMs: 5000 },
+  );
+  expect(r).toBe(execBusy);
+  // 250 + 500 + 1000 + 2000 = 3750; another 2000 would pass 5000.
+  expect(c.slept).toEqual([250, 500, 1000, 2000]);
+  expect(calls).toBe(5);
 });
