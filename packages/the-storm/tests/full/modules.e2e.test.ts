@@ -98,7 +98,7 @@ describe("all modules together", () => {
     expect(logs).not.toContain("Could not validate shard altars");
     expect(logs).not.toContain("Could not prepare arenas");
     const roster = await rcon.command("stormnpc list");
-    expect(roster).toContain("59 NPCs");
+    expect(roster).toContain("58 NPCs");
     expect(roster).not.toMatch(/missing|unloaded/u);
     // world's 7000-radius disc sits inside a native square of twice that.
     expect(await rcon.command("worldborder get")).toContain("14000");

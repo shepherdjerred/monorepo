@@ -265,13 +265,14 @@ describe("NPC spell targeting on Paper", () => {
     rcon,
   }) => {
     await nextDay(rcon);
-    await rcon.command(`minecraft:tp ${npc("stan")} -35.5 64 0.5`);
-    await rcon.command(`minecraft:tp ${bot.username} -35.5 64 -2.5`);
+    // Cast at Stan's own stall: away from home he walks back out of sight.
+    await rcon.command(`minecraft:tp ${npc("stan")} -12.5 63 -3.5`);
+    await rcon.command(`minecraft:tp ${bot.username} -12.5 63 -6.5`);
     await waitUntil(
       "spellcaster arrival",
-      () => bot.entity.position.distanceTo(new Vec3(-35.5, 64, -2.5)) < 0.3,
+      () => bot.entity.position.distanceTo(new Vec3(-12.5, 63, -6.5)) < 0.3,
     );
-    await bot.lookAt(new Vec3(-35.5, 65.2, 0.5), true);
+    await bot.lookAt(new Vec3(-12.5, 64.2, -3.5), true);
     const before = await health(rcon, npc("stan"));
     const frozenBefore = await rcon.command(
       `data get entity ${npc("stan")} TicksFrozen`,
