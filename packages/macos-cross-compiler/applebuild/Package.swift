@@ -13,7 +13,7 @@ let package = Package(
   name: "applebuild",
   platforms: [.macOS(.v15)],
   dependencies: [
-    .package(url: "https://github.com/jpsim/Yams.git", exact: "6.2.2")
+    .package(url: "https://github.com/jpsim/Yams.git", exact: "6.3.0")
   ],
   targets: [
     .executableTarget(
