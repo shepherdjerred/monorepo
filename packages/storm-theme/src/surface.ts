@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { syncAppearanceOptions } from "./appearance.ts";
 import { themeCatalog } from "./catalog.ts";
 import type { StormPreferences } from "./preferences.ts";
 
@@ -88,6 +89,7 @@ export function syncControls(
     "[data-storm-preferences-label]",
   ))
     label.textContent = preferencesLabel(preferences);
+  syncAppearanceOptions(root, preferences.appearance);
   for (const form of root.querySelectorAll<HTMLFormElement>(
     "[data-storm-preferences]",
   )) {

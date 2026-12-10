@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { startAppearanceMenus } from "./appearance.ts";
 import { resolveTheme, themeCatalog, ThemeIdSchema } from "./catalog.ts";
 import {
   defaultPreferences,
@@ -239,6 +240,12 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
           void run(() => submit(form));
         });
       });
+    if (standalone)
+      startAppearanceMenus(root.ownerDocument, (appearance) =>
+        run(() =>
+          save(PreferencesSchema.parse({ ...preferences, appearance })),
+        ),
+      );
     media.addEventListener("change", () => {
       if (preferences.appearance === "system") apply();
     });

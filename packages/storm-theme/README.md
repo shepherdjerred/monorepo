@@ -53,7 +53,11 @@ consumer.
 
 Footer appearance triggers show the saved choice in the forum's style-chooser
 format ("The Storm · System · Follow calendar") through a
-`[data-storm-preferences-label]` element that the adapter keeps current.
+`[data-storm-preferences-label]` element that the adapter keeps current. Beside
+it, the forum's quick appearance button (`.stormAppearanceToggle` controlling
+a `.stormAppearanceMenu` of `[data-storm-appearance-option]` buttons) saves
+only System, Light, or Dark through the same preference sync, and the adapter
+marks the saved one with `aria-pressed`.
 
 ### Breadcrumbs
 

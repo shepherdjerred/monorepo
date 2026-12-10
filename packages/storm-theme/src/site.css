@@ -620,6 +620,12 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
 }
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSiteFooter
+  .stormThemeControl
+  summary {
+  padding-right: 7px;
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSiteFooter
   :is(a, .stormThemeControl summary):hover {
   color: #fff;
   background: #ffffff1a;
@@ -651,8 +657,13 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
 .stormSiteFooter .stormThemeControl {
   z-index: 25;
 }
+/* A flex row ignores the markup's whitespace, so docs and stats lay out the
+   label identically; the extra end padding is the forum's trailing space. */
 .stormSiteFooter .stormThemeControl summary {
-  display: inline;
+  display: inline-flex;
+  align-items: center;
+  margin-top: -1px;
+  line-height: 14px;
   font-weight: normal;
   cursor: pointer;
   list-style: none;
@@ -661,8 +672,8 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   display: none;
 }
 .stormSiteFooter .stormThemeControl summary svg {
+  flex: none;
   margin-right: 4px;
-  vertical-align: -1px;
 }
 .stormSiteFooter .stormThemeControl form {
   top: auto;
@@ -670,6 +681,110 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   left: 0;
   right: auto;
   max-width: calc(100vw - 24px);
+}
+/* The forum's style chooser: the full picker's label, then the quick
+   light/dark button flush beside it on the same 16.8px row. */
+.stormSiteFooterStyle {
+  display: flex;
+  align-items: flex-start;
+  height: 1.4em;
+}
+.stormAppearanceQuick {
+  position: relative;
+  z-index: 25;
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormAppearanceToggle {
+  display: block;
+  width: 20px;
+  height: 18px;
+  margin-top: -1px;
+  padding: 3px 4px;
+  color: #d5d5d5;
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormAppearanceToggle:is(:hover, [aria-expanded="true"]) {
+  color: #fff;
+  background: #ffffff1a;
+}
+.stormAppearanceToggle svg {
+  display: block;
+}
+/* The footer ends the page, so the menu opens upwards like the forum's. */
+.stormAppearanceMenu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: 240px;
+  max-width: calc(100vw - 20px);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--storm-text-color);
+  background: var(--storm-content-bg);
+  border-top: 3px solid var(--storm-border-color);
+  border-radius: 6px;
+  box-shadow: 0 5px 10px #00000059;
+}
+.stormAppearanceMenu[hidden] {
+  display: none;
+}
+/* Narrow screens have no room to the right, so the forum aligns the menu's
+   right edge with the button instead. */
+@media (max-width: 650px) {
+  .stormAppearanceMenu {
+    left: auto;
+    right: 0;
+  }
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormAppearanceMenu
+  button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 6px 15px 6px 12px;
+  font: inherit;
+  text-align: start;
+  color: var(--storm-text-color);
+  background: transparent;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormAppearanceMenu
+  button:last-child {
+  border-radius: 0 0 0 6px;
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormAppearanceMenu
+  button[aria-pressed="true"] {
+  color: var(--storm-link-color);
+  background: var(--storm-content-highlight-bg);
+  border-left-color: var(--storm-accent);
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormAppearanceMenu
+  button:hover {
+  color: var(--storm-link-hover-color);
+  background: var(--storm-content-highlight-bg);
+  border-left-color: color-mix(in srgb, var(--storm-accent) 50%, transparent);
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormAppearanceMenu
+  button:focus-visible {
+  outline-color: var(--storm-focus-color);
+  outline-offset: -2px;
+}
+.stormAppearanceMenu svg {
+  flex: none;
+  margin-right: 11px;
+  color: var(--storm-link-color);
 }
 
 /* Compact navigation drawer */
@@ -870,8 +985,12 @@ html[data-storm-menu-open] {
       box-shadow 0.25s;
   }
   .stormNavMenu:not([hidden]),
-  .stormAccountMenu {
+  .stormAccountMenu,
+  .stormAppearanceMenu:not([hidden]) {
     animation: storm-menu-in 0.25s;
+  }
+  .stormAppearanceToggle {
+    transition: background-color 0.25s;
   }
   .stormSiteDrawer[open] {
     animation: storm-drawer-in 0.5s ease-in-out;
