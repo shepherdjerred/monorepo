@@ -6,6 +6,7 @@ import {
   bugsinkEnv,
   bunServerEnv,
   flagsEnv,
+  flagsEnvVars,
   FLAGS_EVALUATION_URL,
   FLAGS_MANAGEMENT_URL,
   seaweedfsS3,
@@ -84,6 +85,17 @@ describe("flagsEnv", () => {
     expect(FLAGS_MANAGEMENT_URL).toBe(
       "http://flags.flags.svc.cluster.local:7360",
     );
+  });
+});
+
+describe("flagsEnvVars", () => {
+  test("is flagsEnv as raw container env entries, in the same order", () => {
+    expect(flagsEnvVars({ deployment: "storm/prod" })).toEqual([
+      { name: "FEATURE_FLAGS_MODE", value: "flags" },
+      { name: "FLAGS_DEPLOYMENT", value: "storm/prod" },
+      { name: "FLAGS_URL", value: FLAGS_EVALUATION_URL },
+      { name: "FLAGS_TRANSPORT", value: "trpc" },
+    ]);
   });
 });
 
