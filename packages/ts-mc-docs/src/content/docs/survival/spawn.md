@@ -10,3 +10,7 @@ You arrive at the windmill in Spawn Town. Use `/spawn` to return, and `/guide` t
 Anna stands beside the windmill. Speak to her for a daily crystal reward, and talk to other townsfolk for quests. `/quests` opens your journal and `/bal` shows your crystals. At the windmill's emerald block, Storm Shards can upgrade equipment while it rains.
 
 When you are ready to explore, use the Travel Compass, `/rtp`, or `/worlds`. See [your first session](/getting-started/) for a walkthrough and [travel](/survival/travel/) for ways back.
+
+## Knowing where you are
+
+A chat line tells you when you cross Spawn's edge: `Entering Spawn · safe zone` on the way in and `Leaving Spawn · Wilderness` on the way out. The same lines appear for towns, camps, and other named places. Use `/areamessages title` to see them as a title instead, `/areamessages actionbar` for a line above your hotbar, or `/areamessages off` to hide them. `/areamessages chat` brings them back.
