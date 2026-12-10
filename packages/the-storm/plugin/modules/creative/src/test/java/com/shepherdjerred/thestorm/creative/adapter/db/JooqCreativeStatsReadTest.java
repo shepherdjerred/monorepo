@@ -23,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 final class JooqCreativeStatsReadTest {
 
+  private static final String GENERATED = PlotSurface.GENERATED_BIOME;
   private static final UUID ALICE = new UUID(0, 1);
   private static final UUID BOB = new UUID(0, 2);
   private static final UUID RATER_1 = new UUID(0, 3);
@@ -160,11 +161,12 @@ final class JooqCreativeStatsReadTest {
     await(reviewStore.rate(Optional.empty(), harbor, RATER_2, 4));
     await(reviewStore.rate(Optional.empty(), tower, RATER_1, 5));
 
-    var expectedTower = new PlotSummary(2, 1, BOB, "Sky Tower", null, null, 137, 45, 5.0, 1, 1);
+    var expectedTower =
+        new PlotSummary(2, 1, BOB, "Sky Tower", null, GENERATED, 137, 45, 5.0, 1, 1);
     var expectedHarbor =
         new PlotSummary(
             1, 1, ALICE, "Harbor", "Coastal dock", "minecraft:meadow", 45, 45, 4.5, 2, 2);
-    var expectedGarden = new PlotSummary(0, 0, ALICE, null, null, null, -47, -47, 0.0, 0, 0);
+    var expectedGarden = new PlotSummary(0, 0, ALICE, null, null, GENERATED, -47, -47, 0.0, 0, 0);
 
     assertThat(await(stats.allPlots(10)))
         .containsExactly(expectedTower, expectedHarbor, expectedGarden);

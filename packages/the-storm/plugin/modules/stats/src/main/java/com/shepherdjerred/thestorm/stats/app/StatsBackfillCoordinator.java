@@ -224,6 +224,11 @@ public final class StatsBackfillCoordinator {
           }
           int queued = 0;
           for (var summary : matches) {
+            // Matches recorded before rwf V3__match_stats have no end reason, which the
+            // rwf_match_completed contract requires; they are not completed-match records.
+            if (summary.endReason() == null) {
+              continue;
+            }
             var wire = RwfMatchMapper.toWireEvent(summary);
             var eventId = RwfMatchMapper.deterministicEventId(summary.matchId());
             service.recordEvent(eventId, summary.endedAt(), wire);

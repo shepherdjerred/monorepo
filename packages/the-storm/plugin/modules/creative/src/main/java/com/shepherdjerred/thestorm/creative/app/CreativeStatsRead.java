@@ -15,7 +15,7 @@ public interface CreativeStatsRead {
       UUID ownerUuid,
       @Nullable String name,
       @Nullable String description,
-      @Nullable String biome,
+      String biome,
       int worldX,
       int worldZ,
       double avgRating,

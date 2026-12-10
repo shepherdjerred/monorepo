@@ -10,6 +10,9 @@ import java.util.Optional;
  */
 public record PlotSurface(Optional<String> floor, Optional<String> wall, Optional<String> biome) {
 
+  /** The biome the creative generator paints, which a claim without a stored biome keeps. */
+  public static final String GENERATED_BIOME = "minecraft:plains";
+
   public static final PlotSurface DEFAULT =
       new PlotSurface(Optional.empty(), Optional.empty(), Optional.empty());
 

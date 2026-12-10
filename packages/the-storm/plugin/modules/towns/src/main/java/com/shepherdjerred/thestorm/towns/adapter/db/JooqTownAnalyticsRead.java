@@ -8,12 +8,14 @@ import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWN
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
+import com.shepherdjerred.thestorm.towns.domain.pvp.PvpRules;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -154,7 +156,7 @@ public final class JooqTownAnalyticsRead implements TownAnalyticsRead {
             .from(TOWNS_PVP)
             .where(TOWNS_PVP.PLAYER_ID.eq(playerId))
             .fetchOne(TOWNS_PVP.PVP_ON);
-    @Nullable Boolean pvpOptIn = pvpRow == null ? null : pvpRow == 1;
+    boolean pvpOptIn = pvpRow == null ? PvpRules.isOn(Optional.empty()) : pvpRow == 1;
     int marketParcelsOwned =
         dsl.fetchCount(
             TOWNS_LEASES,

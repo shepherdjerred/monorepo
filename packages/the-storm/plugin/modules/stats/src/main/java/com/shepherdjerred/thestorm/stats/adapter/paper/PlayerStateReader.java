@@ -16,8 +16,10 @@ import java.time.InstantSource;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.TreeMap;
 import net.luckperms.api.LuckPerms;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -262,7 +264,7 @@ public final class PlayerStateReader {
       long oresMined = sumMaterials(player, Statistic.MINE_BLOCK, ORE_MATERIALS);
       long blocksPlaced = sumMaterials(player, Statistic.USE_ITEM, PLACEABLE_BLOCKS);
       long itemsCrafted = sumMaterials(player, Statistic.CRAFT_ITEM, ITEM_MATERIALS);
-      long bossesSlain = sumEntities(player, Statistic.KILL_ENTITY, BOSS_ENTITIES);
+      Map<String, Long> bossesSlain = countEntities(player, Statistic.KILL_ENTITY, BOSS_ENTITIES);
 
       return new StatsWire.PlayerVanillaStatsSnapshot(
           blocksMined,
@@ -328,6 +330,16 @@ public final class PlayerStateReader {
       }
     }
     return total;
+  }
+
+  /** Per-entity positive counts keyed by the entity key without its namespace. */
+  private static Map<String, Long> countEntities(
+      Player player, Statistic statistic, List<EntityType> types) {
+    var counts = new TreeMap<String, Long>();
+    for (var type : types) {
+      counts.put(type.getKey().getKey(), sumEntities(player, statistic, List.of(type)));
+    }
+    return counts;
   }
 
   private static long sumEntities(Player player, Statistic statistic, List<EntityType> types) {

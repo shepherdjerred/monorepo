@@ -126,9 +126,22 @@ final class StatsBackfillCoordinatorTest {
                     1,
                     280_000L,
                     50L)));
+    // Recorded before rwf V3__match_stats: no end reason, so it cannot be a completed-match event.
+    var legacyMatch =
+        new RwfAnalyticsRead.MatchSummary(
+            UUID.fromString("bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"),
+            "training-yard",
+            Instant.parse("2026-10-09T11:50:00Z"),
+            Instant.parse("2026-10-09T11:51:00Z"),
+            60_000L,
+            "blue",
+            null,
+            1,
+            7,
+            List.of());
     var rwfAnalytics = mock(RwfAnalyticsRead.class);
     when(rwfAnalytics.recentMatches(anyInt()))
-        .thenReturn(CompletableFuture.completedFuture(List.of(matchSummary)));
+        .thenReturn(CompletableFuture.completedFuture(List.of(matchSummary, legacyMatch)));
     when(rwfAnalytics.knownPlayers()).thenReturn(CompletableFuture.completedFuture(Set.of()));
     when(rwfAnalytics.playerExtras(any()))
         .thenReturn(

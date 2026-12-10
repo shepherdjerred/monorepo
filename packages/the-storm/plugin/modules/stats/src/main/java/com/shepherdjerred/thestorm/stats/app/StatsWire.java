@@ -224,9 +224,9 @@ public final class StatsWire {
       @Nullable String primaryTrack,
       int highestStormTier,
       boolean discordLinked,
-      @Nullable Boolean pvpOptIn,
+      boolean pvpOptIn,
       long questPoints,
-      List<String> questCollections,
+      int questCollections,
       Map<String, Long> questReputations,
       int dailyBountiesCompleted,
       int weeklyBountiesCompleted,
@@ -240,7 +240,6 @@ public final class StatsWire {
       int highestMobLevelSlain) {
     public PlayerProgressionSnapshot {
       skillXp = Map.copyOf(skillXp);
-      questCollections = List.copyOf(questCollections);
       questReputations = Map.copyOf(questReputations);
       spellCastBreakdown = Map.copyOf(spellCastBreakdown);
       advancementsByTab = Map.copyOf(advancementsByTab);
@@ -292,7 +291,8 @@ public final class StatsWire {
     }
   }
 
-  public record SurvivalArenaProgress(String arenaId, int runs, long xp, int bestEvent) {}
+  public record SurvivalArenaProgress(
+      String arenaId, int runs, long xp, @Nullable String bestEvent) {}
 
   public record PlayerArenaDetailSnapshot(
       int runs,
@@ -320,13 +320,17 @@ public final class StatsWire {
       long damageBlocked,
       long timeSinceDeathTicks,
       long mobKillsVanilla,
-      long bossesSlain,
+      Map<String, Long> bossesSlain,
       long raidsWon,
       long fishCaught,
       long animalsBred,
       long villagerTrades,
       long chestsOpened,
-      long playTicks) {}
+      long playTicks) {
+    public PlayerVanillaStatsSnapshot {
+      bossesSlain = Map.copyOf(bossesSlain);
+    }
+  }
 
   public record PlayerWorldExtrasSnapshot(
       int homesCount,
@@ -487,7 +491,7 @@ public final class StatsWire {
       String ownerName,
       @Nullable String name,
       @Nullable String description,
-      @Nullable String biome,
+      String biome,
       int worldX,
       int worldZ,
       double avgRating,
