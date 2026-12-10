@@ -1,6 +1,17 @@
-import { heartbeat } from "@temporalio/activity";
+import { ApplicationFailure, heartbeat } from "@temporalio/activity";
+import { z } from "zod";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
-import { createForumConfig, forumFlagOptions, type Stage } from "./config.ts";
+import {
+  createForumConfig,
+  forumFlagOptions,
+  forumManifest,
+  type Stage,
+} from "./config.ts";
+import {
+  ForumAnnouncementResultSchema,
+  ForumAnnouncementSchema,
+  type ForumAnnouncementResult,
+} from "./contracts.ts";
 import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { updateMinecraftStatus } from "./minecraft.ts";
 import { runPhp } from "./process.ts";
@@ -53,4 +64,50 @@ export function createMaintainStormForum(stage: Stage) {
       await runPhp(["cmd.php", "xf:run-jobs", "--max-execution-time", "50"]);
     }
   }
+}
+
+const managedForums = new Set(
+  forumManifest.nodes
+    .filter((node) => node.type === "Forum")
+    .map((node) => node.key),
+);
+
+/**
+ * Builds the `storm:announce` invocation: the announcement travels as JSON on
+ * stdin so message bodies never appear in argv or process listings.
+ */
+export function announceCommand(announcement: unknown): {
+  args: string[];
+  stdin: string;
+} {
+  const parsed = ForumAnnouncementSchema.safeParse(announcement);
+  if (!parsed.success || !managedForums.has(parsed.data.node)) {
+    // A malformed request is a caller bug; retrying cannot fix it.
+    throw ApplicationFailure.nonRetryable(
+      parsed.success
+        ? `Unknown managed forum node: ${parsed.data.node}`
+        : `Invalid forum announcement: ${z.prettifyError(parsed.error)}`,
+      "InvalidForumAnnouncement",
+    );
+  }
+  return {
+    args: ["cmd.php", "storm:announce", "--publish", "--json"],
+    stdin: JSON.stringify(parsed.data),
+  };
+}
+
+/**
+ * Publishes a keyed announcement once. Repeating a key (including Temporal
+ * retries) returns the recorded thread with status `existing`.
+ */
+export async function publishForumAnnouncement(
+  announcement: unknown,
+): Promise<ForumAnnouncementResult> {
+  const { args, stdin } = announceCommand(announcement);
+  if (await Bun.file(MAINTENANCE_MARKER).exists()) {
+    throw new Error("Forum maintenance is in progress; retry after release");
+  }
+  const stdout = await runPhp(args, "/app/forum", 30_000, stdin);
+  const receipt = stdout.trim().split("\n").at(-1) ?? "";
+  return ForumAnnouncementResultSchema.parse(JSON.parse(receipt));
 }

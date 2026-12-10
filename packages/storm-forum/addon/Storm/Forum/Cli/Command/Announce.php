@@ -3,40 +3,54 @@ namespace Storm\Forum\Cli\Command;
 
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Input\StreamableInputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
-/** Explicit editorial publication, separate from retired generated seed threads. */
+/**
+ * Keyed editorial publication, separate from retired generated seed threads.
+ *
+ * Reads one announcement object from stdin:
+ * {"key": "...", "authorId": 1, "node": "news", "title": "...", "message": "..."}.
+ * The registry receipt stormForumAnnouncements[key] makes publication idempotent.
+ */
 final class Announce extends \XF\Cli\Command\AbstractCommand
 {
+    private const LOCK = 'storm-forum-announcement';
+    private const SLUG = '/^[a-z0-9-]{1,64}$/D';
+
     protected function configure(): void
     {
-        $this->setName('storm:announce')->setDescription('Preview the reviewed welcome announcement; --publish posts it once.')
-            ->addOption('publish', null, InputOption::VALUE_NONE, 'Publish the reviewed announcement through the native thread service.');
+        $this->setName('storm:announce')
+            ->setDescription('Preview a keyed announcement read as JSON from stdin; --publish posts it once.')
+            ->addOption('publish', null, InputOption::VALUE_NONE, 'Publish the announcement through the native thread service.')
+            ->addOption('json', null, InputOption::VALUE_NONE, 'Print one JSON result line instead of operator text.');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $announcement = json_decode(file_get_contents('/opt/storm-forum/config/welcome-announcement.json'), true, 512, JSON_THROW_ON_ERROR);
-        $keys = array_keys($announcement); sort($keys);
-        if ($keys !== ['authorId', 'key', 'message', 'node', 'title'] || !is_int($announcement['authorId'])
-            || !is_string($announcement['key']) || !preg_match('/^[a-z0-9-]{1,64}$/', $announcement['key'])
-            || $announcement['node'] !== 'news' || !is_string($announcement['title']) || trim($announcement['title']) === ''
-            || !is_string($announcement['message']) || trim($announcement['message']) === '') {
-            throw new \RuntimeException('The reviewed welcome announcement is invalid.');
-        }
+        $announcement = $this->readAnnouncement($input);
         $app = \XF::app();
         $author = $app->em()->find('XF:User', $announcement['authorId']);
         $map = $app->registry()->get('stormForumMap');
-        $forum = $app->em()->find('XF:Forum', $map['node:news'] ?? 0);
+        $forum = $app->em()->find('XF:Forum', $map['node:' . $announcement['node']] ?? 0);
         if (!$author || !$author->is_admin || $author->user_state !== 'valid' || !$forum) {
-            throw new \RuntimeException('The editorial author and managed news forum must exist.');
+            throw new \RuntimeException('The editorial author must be a valid administrator and the node a managed forum.');
         }
-        return \XF::asVisitor($author, function () use ($app, $forum, $announcement, $input, $output): int {
+        $json = (bool)$input->getOption('json');
+        $report = static function (string $status, ?\XF\Entity\Thread $thread, string $text) use ($app, $output, $json): int {
+            $url = $thread ? $app->router('public')->buildLink('canonical:threads', $thread) : null;
+            $output->writeln($json
+                ? json_encode(['status' => $status, 'threadId' => $thread?->thread_id, 'url' => $url], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)
+                : ($url === null ? $text : $text . ' ' . $url));
+            return 0;
+        };
+        return \XF::asVisitor($author, function () use ($app, $forum, $announcement, $input, $output, $json, $report): int {
             if (!$forum->canView() || !$forum->canCreateThread()) {
-                throw new \RuntimeException('The editorial author cannot publish in the news forum.');
+                throw new \RuntimeException('The editorial author cannot publish in the target forum.');
             }
             $db = $app->db();
-            if (!$db->fetchOne('SELECT GET_LOCK(?, 10)', ['storm-welcome-announcement'])) {
+            // One lock for every key: the receipt registry is a single read-modify-write value.
+            if (!$db->fetchOne('SELECT GET_LOCK(?, 10)', [self::LOCK])) {
                 throw new \RuntimeException('Another announcement publication owns the lock.');
             }
             try {
@@ -47,8 +61,7 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
                     if (!$thread || $thread->node_id !== $forum->node_id || $thread->user_id !== $announcement['authorId']) {
                         throw new \RuntimeException('The published announcement differs from its recorded target.');
                     }
-                    $output->writeln('Already published: ' . $app->router('public')->buildLink('canonical:threads', $thread));
-                    return 0;
+                    return $report('existing', $thread, 'Already published:');
                 }
                 $creator = $app->service('XF:Thread\Creator', $forum);
                 $creator->setContent($announcement['title'], $announcement['message']);
@@ -56,9 +69,10 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
                     throw new \RuntimeException('Native announcement validation failed: ' . implode('; ', $errors));
                 }
                 if (!$input->getOption('publish')) {
-                    $output->writeln($announcement['title'] . "\n\n" . $announcement['message']);
-                    $output->writeln('Preview only. Use --publish after live joining and the guide are verified.');
-                    return 0;
+                    if (!$json) {
+                        $output->writeln($announcement['title'] . "\n\n" . $announcement['message']);
+                    }
+                    return $report('preview', null, 'Preview only. Use --publish to post it once.');
                 }
                 $db->beginTransaction();
                 try {
@@ -70,11 +84,31 @@ final class Announce extends \XF\Cli\Command\AbstractCommand
                     $db->rollback();
                     throw $error;
                 }
-                $output->writeln('Published: ' . $app->router('public')->buildLink('canonical:threads', $thread));
-                return 0;
+                return $report('created', $thread, 'Published:');
             } finally {
-                $db->fetchOne('SELECT RELEASE_LOCK(?)', ['storm-welcome-announcement']);
+                $db->fetchOne('SELECT RELEASE_LOCK(?)', [self::LOCK]);
             }
         });
+    }
+
+    /** @return array{authorId:int,key:string,message:string,node:string,title:string} */
+    private function readAnnouncement(InputInterface $input): array
+    {
+        $stream = ($input instanceof StreamableInputInterface ? $input->getStream() : null) ?? STDIN;
+        if (stream_isatty($stream)) {
+            throw new \RuntimeException('Pipe the announcement JSON on stdin, for example < /opt/storm-forum/config/welcome-announcement.json.');
+        }
+        $announcement = json_decode(stream_get_contents($stream), true, 512, JSON_THROW_ON_ERROR);
+        $keys = is_array($announcement) ? array_keys($announcement) : [];
+        sort($keys);
+        if ($keys !== ['authorId', 'key', 'message', 'node', 'title']
+            || !is_int($announcement['authorId']) || $announcement['authorId'] < 1
+            || !is_string($announcement['key']) || !preg_match(self::SLUG, $announcement['key'])
+            || !is_string($announcement['node']) || !preg_match(self::SLUG, $announcement['node'])
+            || !is_string($announcement['title']) || trim($announcement['title']) === ''
+            || !is_string($announcement['message']) || trim($announcement['message']) === '') {
+            throw new \RuntimeException('The announcement must have exactly a positive authorId, slug key and node, and non-empty title and message.');
+        }
+        return $announcement;
     }
 }

@@ -1,13 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
+import type * as ActivityModule from "@temporalio/activity";
+import type * as ConfigModule from "#src/config.ts";
 
 const mocks = vi.hoisted(() => ({
   status: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-  php: vi.fn(async () => ""),
+  php: vi.fn(
+    async (
+      _args: readonly string[],
+      _cwd?: string,
+      _timeoutMs?: number,
+      _stdin?: string,
+    ) => "",
+  ),
 }));
 vi.mock("#src/minecraft.ts", () => ({ updateMinecraftStatus: mocks.status }));
 vi.mock("#src/process.ts", () => ({ runPhp: mocks.php }));
-vi.mock("@temporalio/activity", () => ({ heartbeat: vi.fn() }));
-vi.mock("#src/config.ts", () => ({
+vi.mock("@temporalio/activity", async (importOriginal) => ({
+  ...(await importOriginal<typeof ActivityModule>()),
+  heartbeat: vi.fn(),
+}));
+vi.mock("#src/config.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof ConfigModule>()),
   createForumConfig: () => ({
     value: async (key: string) => (key === "season" ? "auto" : true),
   }),
@@ -16,7 +29,12 @@ vi.mock("#src/config.ts", () => ({
 vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
   createFlagConfigSource: () => ({}),
 }));
-import { createMaintainStormForum } from "#src/activities.ts";
+import { ApplicationFailure } from "@temporalio/activity";
+import {
+  announceCommand,
+  createMaintainStormForum,
+  publishForumAnnouncement,
+} from "#src/activities.ts";
 
 describe("independent housekeeping outcomes", () => {
   it("refreshes status even when forum policy fails, while retaining the failure", async () => {
@@ -34,5 +52,71 @@ describe("independent housekeeping outcomes", () => {
       "Forum housekeeping failed",
     );
     expect(mocks.php).toHaveBeenCalledTimes(2);
+  });
+});
+
+const announcement = {
+  key: "vigil-2026",
+  title: "Winter Vigil begins",
+  message: "Light the [B]Vigil[/B] together.\nDoors open daily.",
+  node: "news",
+  authorId: 1,
+};
+
+describe("forum announcement command", () => {
+  it("publishes with a JSON receipt and keeps the body on stdin, out of argv", () => {
+    const { args, stdin } = announceCommand(announcement);
+    expect(args).toEqual(["cmd.php", "storm:announce", "--publish", "--json"]);
+    expect(args.join(" ")).not.toContain("Vigil");
+    expect(JSON.parse(stdin)).toEqual(announcement);
+  });
+  it.each([
+    ["an unmanaged node", { node: "missing" }],
+    ["a category node", { node: "official" }],
+    ["a non-slug key", { key: "Winter Vigil" }],
+    ["a blank title", { title: "  " }],
+    ["a blank message", { message: "\n" }],
+    ["a fractional author", { authorId: 1.5 }],
+    ["an unknown field", { pinned: true }],
+  ])("rejects %s without retrying", (_case, override) => {
+    let failure: unknown;
+    try {
+      announceCommand({ ...announcement, ...override });
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeInstanceOf(ApplicationFailure);
+    expect(failure).toMatchObject({
+      nonRetryable: true,
+      type: "InvalidForumAnnouncement",
+    });
+  });
+});
+
+describe("publishForumAnnouncement", () => {
+  it("returns the created or existing thread receipt", async () => {
+    const receipt = {
+      status: "existing",
+      threadId: 42,
+      url: "https://forum.ts-mc.net/threads/winter-vigil-begins.42/",
+    };
+    mocks.php.mockClear();
+    mocks.php.mockResolvedValueOnce(`${JSON.stringify(receipt)}\n`);
+    await expect(publishForumAnnouncement(announcement)).resolves.toEqual(
+      receipt,
+    );
+    const [args, cwd, timeoutMs, stdin] = mocks.php.mock.calls[0] ?? [];
+    expect([args, cwd, timeoutMs]).toEqual([
+      ["cmd.php", "storm:announce", "--publish", "--json"],
+      "/app/forum",
+      30_000,
+    ]);
+    expect(JSON.parse(stdin ?? "")).toEqual(announcement);
+  });
+  it("fails loudly when the command does not return a publication receipt", async () => {
+    mocks.php.mockResolvedValueOnce(
+      '{"status":"preview","threadId":null,"url":null}\n',
+    );
+    await expect(publishForumAnnouncement(announcement)).rejects.toThrow();
   });
 });

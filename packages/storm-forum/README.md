@@ -229,12 +229,41 @@ data contains only the lead type, edition, and a random event identifier. The na
 describes both trackers. This is browser measurement only; no conversion API
 or advertising-account automation is involved.
 
-The reviewed `config/welcome-announcement.json` is an editorial post, separate
-from generated seed threads. Run `php cmd.php storm:announce` inside the forum
-runtime to preview it. After live joining and `/guide` have been verified,
-`php cmd.php storm:announce --publish` creates it once through XenForo's native
-thread service. A registry receipt prevents duplicates and preserves later
-edits and replies. Ordinary releases never publish it automatically.
+`storm:announce` publishes keyed editorial threads, separate from generated
+seed threads. It reads exactly one JSON object on stdin:
+
+```json
+{
+  "key": "welcome-2026",
+  "authorId": 1,
+  "node": "news",
+  "title": "…",
+  "message": "BBCode…"
+}
+```
+
+`key` and `node` are lowercase slugs; `node` is a managed forum from
+`config/forum.json`. The author must be a valid administrator who can post in
+that forum. Without `--publish` the command validates through XenForo's native
+`Thread\Creator` and prints a preview. `--publish` creates the thread once and
+records `stormForumAnnouncements[key]` in the registry under a MySQL lock;
+repeating a key returns the recorded thread and preserves later edits and
+replies. A recorded key that points at another forum or author fails. `--json`
+prints one line: `{"status":"preview|created|existing","threadId":…,"url":…}`.
+
+The reviewed welcome post is `config/welcome-announcement.json`. Preview it
+inside the forum runtime with
+`php cmd.php storm:announce < /opt/storm-forum/config/welcome-announcement.json`;
+after live joining and `/guide` have been verified, add `--publish`. Ordinary
+releases never publish it automatically.
+
+Automation calls the `publishForumAnnouncement` activity on the stage's worker
+queue (`storm-forum-beta` or `storm-forum-prod`). Workflows import its types
+from `@shepherdjerred/storm-forum/contracts`, whose `ForumAnnouncementSchema`
+also validates the request at the activity boundary. Invalid requests fail as
+non-retryable `InvalidForumAnnouncement`; the activity retries while a release
+holds the maintenance fence. It returns `{ status: "created" | "existing",
+threadId, url }`, so Temporal retries never post twice.
 
 Product behavior uses typed configuration and the managed `storm` feature flag
 namespace. Registration defaults closed. The season flag accepts `auto` or a

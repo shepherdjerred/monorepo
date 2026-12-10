@@ -2,6 +2,7 @@ export async function runPhp(
   args: readonly string[],
   cwd = "/app/forum",
   timeoutMs = 90_000,
+  stdin?: string,
 ): Promise<string> {
   const command =
     args[0] === "cmd.php"
@@ -9,6 +10,7 @@ export async function runPhp(
       : args;
   const child = Bun.spawn(["php", ...command], {
     cwd,
+    stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
     stdout: "pipe",
     stderr: "pipe",
     timeout: timeoutMs,
