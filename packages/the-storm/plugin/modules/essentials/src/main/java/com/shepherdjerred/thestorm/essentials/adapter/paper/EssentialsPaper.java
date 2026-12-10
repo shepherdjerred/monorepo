@@ -169,7 +169,8 @@ public final class EssentialsPaper {
                 app.sealed(),
                 destinations,
                 beds,
-                homes),
+                homes,
+                new SharedHomes.Scope(app.stores().homes(), app.players(), context.services())),
             config);
     var tpaCommands =
         new TpaCommands(

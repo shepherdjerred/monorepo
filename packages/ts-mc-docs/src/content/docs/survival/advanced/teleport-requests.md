@@ -16,4 +16,6 @@ The requester pays for either direction after a successful trip. Requests have a
 
 Use `/tpacancel` to withdraw the requests you sent; each recipient is told. A player who [ignores](/community/chat-and-mail/) you never receives your requests.
 
+Friends can skip the question: if you turn on `/friend settings tpa on`, a friend's `/tpa` is accepted for you. Friend auto-accept applies only to `/tpa`. See [friends commands](/commands/friends/).
+
 Use `/tptoggle` to turn incoming requests off or back on. Turning them off clears incoming requests. Accept only requests from players you want to meet.

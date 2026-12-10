@@ -45,6 +45,7 @@ final class TeleportCommands {
   private final com.shepherdjerred.thestorm.essentials.app.RuntimeDestinations destinations;
   private final BedHomes beds;
   private final HomeSignals homesSaved;
+  private final SharedHomes shared;
 
   /**
    * Where players can go.
@@ -55,6 +56,7 @@ final class TeleportCommands {
    * @param protection land protection, asked before a home is set
    * @param beds saved bed homes, cleared when {@code /delhome bed} runs
    * @param homesSaved told when a home is saved
+   * @param sharing what the shared-home commands read, and who they ask
    */
   record Places(
       HomeStore homes,
@@ -64,7 +66,8 @@ final class TeleportCommands {
       SealedWorlds sealed,
       com.shepherdjerred.thestorm.essentials.app.RuntimeDestinations destinations,
       BedHomes beds,
-      HomeSignals homesSaved) {}
+      HomeSignals homesSaved,
+      SharedHomes.Scope sharing) {}
 
   TeleportCommands(
       PaperRuntime runtime, TeleportFlow flow, Places places, EssentialsConfig config) {
@@ -75,6 +78,7 @@ final class TeleportCommands {
     this.destinations = places.destinations();
     this.beds = places.beds();
     this.homesSaved = places.homesSaved();
+    this.shared = new SharedHomes(runtime, flow, places.sharing());
   }
 
   void register(CommandRegistrar commands) {
@@ -98,8 +102,14 @@ final class TeleportCommands {
             .requires(Cmd.permission(EssentialsPermissions.HOME))
             .executes(context -> Cmd.asPlayer(context, player -> home(player, Optional.empty())))
             .then(
+                shared
+                    .shareCommand()
+                    .executes(context ->
+                        Cmd.asPlayer(
+                            context, player -> home(player, Optional.of(new PlaceName("share"))))))
+            .then(
                 argument("name", word())
-                    .suggests(homeNames())
+                    .suggests(shared.ownHomesAndFriends())
                     .executes(context ->
                         Cmd.asPlayer(
                             context,
@@ -107,7 +117,8 @@ final class TeleportCommands {
                                 withName(
                                     player,
                                     Cmd.string(context, "name"),
-                                    name -> home(player, Optional.of(name))))))
+                                    name -> home(player, Optional.of(name)))))
+                    .then(shared.visitCommand()))
             .build());
     commands.register(
         literal("sethome")
@@ -144,6 +155,7 @@ final class TeleportCommands {
         literal("homes")
             .requires(Cmd.permission(EssentialsPermissions.HOME))
             .executes(context -> Cmd.asPlayer(context, this::listHomes))
+            .then(shared.listCommand())
             .build());
   }
 
@@ -277,23 +289,32 @@ final class TeleportCommands {
   }
 
   private void listHomes(Player player) {
+    var id = player.getUniqueId();
     runtime.onMainCommand(
-        places.homes().homes(player.getUniqueId()),
+        places.homes().homes(id).thenCombine(places.homes().sharedHomes(id), Listing::new),
         "listing homes",
         player,
-        homes -> {
-          if (homes.isEmpty()) {
+        listing -> {
+          if (listing.all().isEmpty()) {
             Say.info(player, Say.HOMES, "You have no homes. Set one with /sethome.");
             return;
           }
-          var names = homes.stream().map(home -> home.name().value()).toList();
-          var counted = homes.stream().filter(home -> !home.name().equals(HomeRules.BED)).count();
+          var names =
+              listing.all().stream()
+                  .map(home ->
+                      home.name().value() + (listing.shared().contains(home) ? " (shared)" : ""))
+                  .toList();
+          var counted =
+              listing.all().stream().filter(home -> !home.name().equals(HomeRules.BED)).count();
           Say.info(
               player,
               Say.HOMES,
               "Homes (" + counted + "/" + config.homeLimit() + "): " + String.join(", ", names));
         });
   }
+
+  /** A player's homes, and which of them they share with friends. */
+  private record Listing(List<Home> all, List<Home> shared) {}
 
   private void back(Player player) {
     var capacity = config.teleports().backHistorySize();

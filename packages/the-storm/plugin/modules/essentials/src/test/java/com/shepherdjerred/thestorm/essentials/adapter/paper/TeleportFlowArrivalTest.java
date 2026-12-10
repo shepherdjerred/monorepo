@@ -11,7 +11,6 @@ import com.shepherdjerred.thestorm.essentials.adapter.db.JooqTeleportAttemptStor
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqTeleportUsageStore;
 import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportPayments;
-import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPrice;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPricer;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportPrices;
@@ -22,7 +21,6 @@ import com.shepherdjerred.thestorm.essentials.testing.PaperHarness;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -89,8 +87,7 @@ final class TeleportFlowArrivalTest {
             Duration.ZERO,
             (player, destination) -> completedFuture(true));
 
-    flow.start(
-        new Ticket(alice, alice, TeleportKind.TPA, Destination.player(bob), Optional.of(bob)));
+    flow.start(Ticket.accepted(alice, alice, Destination.player(bob), bob));
 
     var observed = new ArrayList<String>();
     harness.until(() -> {

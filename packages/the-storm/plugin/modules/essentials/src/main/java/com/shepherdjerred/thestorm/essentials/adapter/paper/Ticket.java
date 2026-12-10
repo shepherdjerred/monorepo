@@ -12,16 +12,40 @@ import org.bukkit.entity.Player;
  * @param kind the kind, for pricing
  * @param destination where it leads
  * @param acceptor player who accepted a TPA request and should hear the final outcome
+ * @param visit set when the mover is visiting a friend's shared home, which may enter claimed land
+ *     like an accepted tpa and is re-checked while the teleport runs
  */
 record Ticket(
     Player mover,
     Player payer,
     TeleportKind kind,
     Destination destination,
-    Optional<Player> acceptor) {
+    Optional<Player> acceptor,
+    Optional<HomeVisit> visit) {
 
   Ticket(Player mover, Player payer, TeleportKind kind, Destination destination) {
-    this(mover, payer, kind, destination, Optional.empty());
+    this(mover, payer, kind, destination, Optional.empty(), Optional.empty());
+  }
+
+  /** A {@code /tpa} or {@code /tpahere} that {@code acceptor} accepted and should hear finish. */
+  static Ticket accepted(Player mover, Player payer, Destination destination, Player acceptor) {
+    return new Ticket(
+        mover, payer, TeleportKind.TPA, destination, Optional.of(acceptor), Optional.empty());
+  }
+
+  /** {@code visitor} teleporting, and paying home prices, to a friend's shared home. */
+  static Ticket visiting(Player visitor, Destination destination, HomeVisit visit) {
+    return new Ticket(
+        visitor, visitor, TeleportKind.HOME, destination, Optional.empty(), Optional.of(visit));
+  }
+
+  /**
+   * Whether the landing may be on claimed land: an accepted tpa, or a visit to a shared home. Both
+   * were allowed by the player being visited, so the land's {@code TELEPORT_INTO} rule is skipped
+   * and a one-shot {@code VisitPass} is armed for the move.
+   */
+  boolean entersClaims() {
+    return kind == TeleportKind.TPA || visit.isPresent();
   }
 
   /** A player teleporting and paying for themself. */

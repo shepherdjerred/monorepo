@@ -32,6 +32,15 @@ public interface HomeStore {
   /** Removes only the exact bed position, for cancelling a raced backfill. */
   CompletableFuture<Boolean> deleteBedIfMatches(UUID player, Position position);
 
+  /**
+   * Shares or unshares one of {@code player}'s homes with their friends. False when they have no
+   * such home. Renaming a home keeps the flag; deleting it drops the flag with the home.
+   */
+  CompletableFuture<Boolean> share(UUID player, PlaceName name, boolean shared);
+
+  /** The homes {@code player} has shared with friends, by name. */
+  CompletableFuture<List<Home>> sharedHomes(UUID player);
+
   /** Deletes a home; false if it did not exist. */
   CompletableFuture<Boolean> delete(UUID player, PlaceName name);
 

@@ -9,6 +9,7 @@ import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -172,26 +173,9 @@ final class TpaCommands {
                 + ". It expires in "
                 + DurationText.format(timeout)
                 + ".");
-        if (desk.automatic(target.getUniqueId())
-            && target.hasPermission("thestorm.essentials.tpauto")) {
-          runtime.onMain(
-              flags.enabled(
-                  com.shepherdjerred.thestorm.core.expansion.ManagedGameplay.STAFF,
-                  target.getUniqueId()),
-              "automatic request acceptance",
-              enabled -> {
-                if (enabled
-                    && target.isOnline()
-                    && target.hasPermission("thestorm.essentials.tpauto")
-                    && desk.automatic(target.getUniqueId()))
-                  answer(
-                      target,
-                      Optional.of(new TpaSelector.Exact(requester.getUniqueId(), request.id())),
-                      true);
-                else notifyTarget(target, requester, request);
-              },
-              _ -> notifyTarget(target, requester, request));
-        } else notifyTarget(target, requester, request);
+        if (!acceptedForFriend(requester, target, request)) {
+          offerToTarget(requester, target, request);
+        }
       }
       case Result.Err<TpaRequest, TpaError>(var error) ->
           Say.error(requester, Say.TELEPORT, describe(error));
@@ -227,6 +211,60 @@ final class TpaCommands {
         + " to "
         + String.join(", ", targets.stream().map(Player::getName).toList())
         + ".";
+  }
+
+  /**
+   * Accepts a {@code /tpa} for the target when they are friends and the target turned on friend
+   * auto-accept. Never for {@code /tpahere}, which would move the target without their say. A busy
+   * target is not auto-accepted, so the usual buttons let them answer once they are free. Both
+   * checks are in memory, so the request is answered on the spot.
+   */
+  private boolean acceptedForFriend(Player requester, Player target, TpaRequest request) {
+    if (request.direction() != TpaRequest.Direction.TO_TARGET
+        || flow.isBusy(request.requester())
+        || flow.isBusy(request.target())) {
+      return false;
+    }
+    var friends = services.find(Friends.class);
+    if (friends.isEmpty()
+        || !friends
+            .orElseThrow()
+            .autoAcceptsTeleportFrom(target.getUniqueId(), requester.getUniqueId())) {
+      return false;
+    }
+    Say.info(
+        target,
+        Say.TELEPORT,
+        "Your friend "
+            + requester.getName()
+            + " is teleporting to you. Turn this off with /friend settings tpa off.");
+    answer(target, Optional.of(new TpaSelector.Exact(requester.getUniqueId(), request.id())), true);
+    return true;
+  }
+
+  /** Tells the target, or lets a staff member's {@code tpauto} accept for them. */
+  private void offerToTarget(Player requester, Player target, TpaRequest request) {
+    if (!desk.automatic(target.getUniqueId())
+        || !target.hasPermission("thestorm.essentials.tpauto")) {
+      notifyTarget(target, requester, request);
+      return;
+    }
+    runtime.onMain(
+        flags.enabled(
+            com.shepherdjerred.thestorm.core.expansion.ManagedGameplay.STAFF, target.getUniqueId()),
+        "automatic request acceptance",
+        enabled -> {
+          if (enabled
+              && target.isOnline()
+              && target.hasPermission("thestorm.essentials.tpauto")
+              && desk.automatic(target.getUniqueId()))
+            answer(
+                target,
+                Optional.of(new TpaSelector.Exact(requester.getUniqueId(), request.id())),
+                true);
+          else notifyTarget(target, requester, request);
+        },
+        _ -> notifyTarget(target, requester, request));
   }
 
   private void notifyTarget(Player target, Player requester, TpaRequest request) {
@@ -298,12 +336,11 @@ final class TpaCommands {
     Say.success(
         requester.orElseThrow(), Say.TELEPORT, target.getName() + " accepted your request.");
     flow.start(
-        new Ticket(
+        Ticket.accepted(
             mover.orElseThrow(),
             requester.orElseThrow(),
-            TeleportKind.TPA,
             Destination.player(destination.orElseThrow()),
-            Optional.of(target)));
+            target));
   }
 
   private Optional<Player> online(UUID player) {

@@ -102,4 +102,32 @@ final class HomeRulesTest {
     assertThat(HomeRules.resolve(homes, Optional.empty()))
         .isEqualTo(Result.err(new HomeError.Ambiguous(List.of(name("farm"), name("mine")))));
   }
+
+  @Test
+  void theBedIsTheOnlyHomeThatCannotBeShared() {
+    assertThat(HomeRules.shareable(name("base"))).isTrue();
+    assertThat(HomeRules.shareable(HomeRules.BED)).isFalse();
+  }
+
+  @Test
+  void aFriendMustNameOneOfTheSharedHomes() {
+    var shared = List.of(home("farm"), home("base"));
+    assertThat(HomeRules.resolveShared(shared, name("farm"))).isEqualTo(Result.ok(home("farm")));
+    assertThat(HomeRules.resolveShared(shared, name("mine")))
+        .isEqualTo(
+            Result.err(new HomeError.NotFound(name("mine"), List.of(name("base"), name("farm")))));
+  }
+
+  @Test
+  void aFriendWithNothingSharedFindsNoHomes() {
+    assertThat(HomeRules.resolveShared(List.of(), name("base")))
+        .isEqualTo(Result.err(new HomeError.NoHomes()));
+  }
+
+  @Test
+  void aBedIsNeverVisitableEvenIfItsFlagIsSet() {
+    var shared = List.of(home("bed"), home("base"));
+    assertThat(HomeRules.resolveShared(shared, HomeRules.BED))
+        .isEqualTo(Result.err(new HomeError.NotFound(HomeRules.BED, List.of(name("base")))));
+  }
 }

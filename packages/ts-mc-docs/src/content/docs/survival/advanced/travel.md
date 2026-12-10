@@ -9,6 +9,7 @@ Save destinations and check your price before travelling by command.
 
 - `/sethome <name>` saves your location; `/homes` lists homes. Use `/home <name>` to return and `/delhome <name>` to remove one.
 - You can save three homes. Your latest bed saves a separate `bed` home without using a slot. `/home` without a name prefers it.
+- Share a home with your friends using `/home share <name> on`, and stop with `/home share <name> off`. A friend lists your shared homes with `/homes <your name>` and travels with `/home <your name> <name>`. They pay the usual home price and cooldown. Your `bed` home is never shared. See [friends commands](/commands/friends/).
 - `/warp` lists public warps; `/warp <name>` travels to one. `/spawn` returns to the windmill.
 - `/back` returns to a previous teleport or death location. It remembers up to five locations.
 

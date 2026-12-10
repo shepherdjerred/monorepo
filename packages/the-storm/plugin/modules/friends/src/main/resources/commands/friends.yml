@@ -23,4 +23,4 @@ commands:
       - syntax: "/friend settings notify <on|off>"
         does: "Toggle notices when friends come online or go offline. Notices start on."
       - syntax: "/friend settings tpa <on|off>"
-        does: "Save your preference for a future friend teleport feature. This starts off."
+        does: "Accept friends' /tpa requests without asking. This starts off."

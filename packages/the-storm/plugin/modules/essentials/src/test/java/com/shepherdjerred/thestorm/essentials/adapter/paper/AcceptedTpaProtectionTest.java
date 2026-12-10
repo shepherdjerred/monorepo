@@ -25,7 +25,6 @@ import com.shepherdjerred.thestorm.essentials.testing.FakeWallets;
 import com.shepherdjerred.thestorm.essentials.testing.PaperHarness;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -113,8 +112,7 @@ final class AcceptedTpaProtectionTest {
     assertThat(wallets.balanceOf(new AccountId.Player(alice.getUniqueId()))).isEqualTo(100);
     assertThat(visits.consumePluginTeleport(alice.getUniqueId())).isFalse();
 
-    flow.start(
-        new Ticket(alice, alice, TeleportKind.TPA, Destination.player(bob), Optional.of(bob)));
+    flow.start(Ticket.accepted(alice, alice, Destination.player(bob), bob));
     harness.until(() -> moved.get() == 1);
 
     assertThat(armed).isTrue();
