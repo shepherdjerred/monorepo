@@ -43,6 +43,12 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String CLIENT_SURFACES = "the-storm-client-surfaces-enabled";
   public static final String SEASONAL_PRESENCE = "the-storm-seasonal-presence-enabled";
 
+  /**
+   * The legacy OG title. Not given an outage default: while the flag cannot be read, the title
+   * keeps showing for players who already recorded it and nothing new unlocks.
+   */
+  public static final String LEGACY_TITLES = "the-storm-legacy-titles-enabled";
+
   private final BiFunction<String, UUID, CompletableFuture<Boolean>> reader;
   private final Runnable stop;
   private final InstantSource time;

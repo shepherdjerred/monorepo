@@ -2215,6 +2215,14 @@
         "count": 1
       }
     ],
+    "the-storm-legacy-titles-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/expansion/ManagedGameplay.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-letters-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -2706,7 +2714,6 @@
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
     "storm-account-enabled",
-    "the-storm-legacy-titles-enabled",
     "the-storm-returning-welcome-enabled",
     "the-storm-web-settings-enabled",
     "woodpecker-delivery-catalog-v2-enabled"
