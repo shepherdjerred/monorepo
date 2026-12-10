@@ -2,6 +2,7 @@ import {
   HeaderBar,
   SearchField,
   Section,
+  State,
   Tabs,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
@@ -158,11 +159,7 @@ export function ExperimentsListPage({ api }: { readonly api: string }) {
         </search>
         <LoadingBlock
           values={{ list }}
-          fallback={
-            <p className="experiments-empty" role="status">
-              Loading experiments…
-            </p>
-          }
+          fallback={<State kind="loading">Loading experiments…</State>}
           renderError={(errors) => (
             <ExperimentLoadError
               errors={errors}
@@ -179,9 +176,7 @@ export function ExperimentsListPage({ api }: { readonly api: string }) {
                 retry={retry}
               />
               {items.length === 0 ? (
-                <p className="experiments-empty">
-                  No experiments match this view.
-                </p>
+                <State kind="empty">No experiments match this view.</State>
               ) : (
                 <ExperimentTable items={items} />
               )}

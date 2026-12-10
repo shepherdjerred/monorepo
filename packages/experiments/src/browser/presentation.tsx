@@ -1,4 +1,4 @@
-import { Button, Chip } from "@shepherdjerred/console-ui";
+import { Banner, Button, Chip, State } from "@shepherdjerred/console-ui";
 import { Loaded, type LoadedErrors } from "@shepherdjerred/loaded/index.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useEffect, useRef } from "react";
@@ -96,20 +96,17 @@ export function LinkedReference({ link }: { readonly link: ExperimentLink }) {
 }
 
 export function FormError({ error }: { readonly error: Error | null }) {
-  const focusTarget = useRef<HTMLParagraphElement>(null);
+  const focusTarget = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (error !== null) focusTarget.current?.focus();
   }, [error]);
   if (error === null) return null;
   return (
-    <p
-      ref={focusTarget}
-      role="alert"
-      tabIndex={-1}
-      className="experiments-error"
-    >
-      {error.message}
-    </p>
+    <div ref={focusTarget} tabIndex={-1}>
+      <Banner severity="error" role="alert">
+        {error.message}
+      </Banner>
+    </div>
   );
 }
 
@@ -123,12 +120,16 @@ export function ExperimentLoadError({
   readonly fetching: boolean;
 }) {
   return (
-    <div className="experiments-empty">
-      <p role="alert">{Loaded.messageOf(errors[0].error)}</p>
-      <Button type="button" onClick={retry} disabled={fetching}>
-        Try again
-      </Button>
-    </div>
+    <State
+      kind="error"
+      action={
+        <Button type="button" onClick={retry} disabled={fetching}>
+          Try again
+        </Button>
+      }
+    >
+      {Loaded.messageOf(errors[0].error)}
+    </State>
   );
 }
 
@@ -144,13 +145,16 @@ export function ExperimentRefreshWarning({
   const first = errors[0];
   if (first === undefined) return null;
   return (
-    <div className="experiments-notice">
-      <p role="status">
-        Could not refresh Experiments. {Loaded.messageOf(first.error)}
-      </p>
-      <Button type="button" onClick={retry} disabled={fetching}>
-        Try again
-      </Button>
-    </div>
+    <Banner
+      severity="warning"
+      role="status"
+      actions={
+        <Button type="button" onClick={retry} disabled={fetching}>
+          Try again
+        </Button>
+      }
+    >
+      Could not refresh Experiments. {Loaded.messageOf(first.error)}
+    </Banner>
   );
 }

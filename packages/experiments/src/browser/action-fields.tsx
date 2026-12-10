@@ -1,9 +1,9 @@
+import { Checkbox, Fieldset, RadioGroup } from "@shepherdjerred/console-ui";
 import { useState } from "react";
 
 import type {
   Experiment,
   ExperimentLink,
-  ExperimentReviewOutcome,
   FlagChange,
 } from "@shepherdjerred/experiments/contract";
 import { TextArea, TextInput, fieldText } from "./fields.tsx";
@@ -16,26 +16,16 @@ const LINK_TYPES = [
 ] as const;
 
 export function LinkFields() {
-  const [kind, setKind] = useState<ExperimentLink["kind"]>("tracker");
+  const [kind, setKind] = useState("tracker");
   return (
-    <fieldset className="experiments-form-fields">
-      <legend>Reference</legend>
-      <div className="experiments-choices">
-        {LINK_TYPES.map(({ value, label }) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="linkKind"
-              value={value}
-              checked={kind === value}
-              onChange={() => {
-                setKind(value);
-              }}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
+    <Fieldset legend="Reference">
+      <RadioGroup
+        label="Reference type"
+        name="linkKind"
+        value={kind}
+        onValueChange={setKind}
+        options={LINK_TYPES}
+      />
       {kind === "tracker" && (
         <TextInput
           label="Tracker issue ID"
@@ -64,7 +54,7 @@ export function LinkFields() {
           />
         </>
       )}
-    </fieldset>
+    </Fieldset>
   );
 }
 
@@ -117,32 +107,21 @@ export function EvidenceFields() {
   return (
     <>
       <TextArea label="Observation" name="note" required />
-      <label className="experiments-choice">
-        <input
-          name="includeLink"
-          type="checkbox"
-          checked={withLink}
-          onChange={(event) => {
-            setWithLink(event.currentTarget.checked);
-          }}
-        />
-        Include a reference
-      </label>
+      <Checkbox
+        name="includeLink"
+        label="Include a reference"
+        checked={withLink}
+        onCheckedChange={setWithLink}
+      />
       {withLink && <LinkFields />}
-      <label className="experiments-choice">
-        <input
-          name="includeFlagChange"
-          type="checkbox"
-          checked={withFlagChange}
-          onChange={(event) => {
-            setWithFlagChange(event.currentTarget.checked);
-          }}
-        />
-        Record an observed flag change
-      </label>
+      <Checkbox
+        name="includeFlagChange"
+        label="Record an observed flag change"
+        checked={withFlagChange}
+        onCheckedChange={setWithFlagChange}
+      />
       {withFlagChange && (
-        <fieldset className="experiments-form-fields">
-          <legend>Flag change</legend>
+        <Fieldset legend="Flag change">
           <FlagFields prefix="change-" />
           <TextInput label="Before" name="before" maxLength={8000} />
           <TextInput label="After" name="after" maxLength={8000} />
@@ -160,7 +139,7 @@ export function EvidenceFields() {
             type="datetime-local"
             required
           />
-        </fieldset>
+        </Fieldset>
       )}
     </>
   );
@@ -178,36 +157,28 @@ export function readFlagChange(form: FormData): FlagChange | undefined {
   };
 }
 
-const OUTCOMES = ["keep", "revert", "inconclusive", "extend"] as const;
+const OUTCOME_OPTIONS = (
+  ["keep", "revert", "inconclusive", "extend"] as const
+).map((value) => ({ value, label: DECISIONS[value] }));
 
 export function ReviewFields({
   experiment,
 }: {
   readonly experiment: Experiment;
 }) {
-  const [outcome, setOutcome] = useState<ExperimentReviewOutcome>();
+  const [outcome, setOutcome] = useState<string>();
   return (
     <>
-      <fieldset className="experiments-form-fields">
-        <legend>Outcome</legend>
-        <div className="experiments-choices">
-          {OUTCOMES.map((value) => (
-            <label key={value}>
-              <input
-                type="radio"
-                name="outcome"
-                value={value}
-                checked={outcome === value}
-                onChange={() => {
-                  setOutcome(value);
-                }}
-                required
-              />
-              {DECISIONS[value]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <Fieldset legend="Outcome">
+        <RadioGroup
+          label="Outcome"
+          name="outcome"
+          required
+          value={outcome ?? ""}
+          onValueChange={setOutcome}
+          options={OUTCOME_OPTIONS}
+        />
+      </Fieldset>
       {outcome === "extend" && (
         <TextInput
           label="New review date"
