@@ -116,12 +116,9 @@ describe("all modules together", () => {
         Math.abs(bot.entity.position.z - 66.5) < 1,
     );
     expect(bot.entity.position.y).toBeCloseTo(69, 0);
-    const bulletin = waitForMessage(
-      bot,
-      /Town Crier|weather|skies|rain|clear/iu,
-    );
-    bot.chat("/crier");
-    await bulletin;
+    const guide = waitForMessage(bot, /The Storm Command Guide/u);
+    bot.chat("/help");
+    await guide;
   });
 
   test("protected spawn keeps builds intact and quest givers remain interactive", async ({

@@ -21,6 +21,6 @@ public final class AmbientRumor {
             ? "Thunder rolls above the windmill."
             : storming ? "Rain rattles the windmill sails." : "The sky is clear at the windmill.";
     var memory = MEMORIES.get(Math.floorMod(epochDay, MEMORIES.size()));
-    return "Crier: " + weather + " " + memory;
+    return "Rumor: " + weather + " " + memory;
   }
 }

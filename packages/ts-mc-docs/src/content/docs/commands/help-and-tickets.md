@@ -3,18 +3,17 @@ title: Help and tickets commands
 description: Find help and contact staff in game.
 ---
 
-| Command                                                       | Action                                                                                        |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `/help [category\|command]` (`/?`)                            | Browse categorized command help or look up a command or alias.                                |
-| `/guide` (`/tutorial`, `/gettingstarted`), `/rules` (`/rule`) | Open the welcome guide or read the rules.                                                     |
-| `/motd`, `/links`, `/about` (`/ver`, `/version`, `/pl`)       | View server links, join info, or custom plugin and server details.                            |
-| `/website` (`/site`, `/web`), `/wiki` (`/docs`)               | Get clickable links to the website or player documentation.                                   |
-| `/map` (`/livemap`, `/bluemap`, `/dynmap`)                    | Get a clickable link to the live 3D map.                                                      |
-| `/crier`, `/crier digest`                                     | Hear main-world weather and history, or today's activity digest. Use these in the main world. |
-| `/ticket <what happened>` (`/report`, `/modreq`, `/helpop`)   | Send a private report to staff.                                                               |
-| `/ticket`                                                     | Show ticket command help.                                                                     |
-| `/ticket view <id>`, `/ticket comment <id> <text>`            | View or add a comment to your ticket.                                                         |
-| `/tickets`                                                    | View your tickets and in-game options.                                                        |
+| Command                                                       | Action                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `/help [category\|command]` (`/?`)                            | Browse categorized command help or look up a command or alias.     |
+| `/guide` (`/tutorial`, `/gettingstarted`), `/rules` (`/rule`) | Open the welcome guide or read the rules.                          |
+| `/motd`, `/links`, `/about` (`/ver`, `/version`, `/pl`)       | View server links, join info, or custom plugin and server details. |
+| `/website` (`/site`, `/web`), `/wiki` (`/docs`)               | Get clickable links to the website or player documentation.        |
+| `/map` (`/livemap`, `/bluemap`, `/dynmap`)                    | Get a clickable link to the live 3D map.                           |
+| `/ticket <what happened>` (`/report`, `/modreq`, `/helpop`)   | Send a private report to staff.                                    |
+| `/ticket`                                                     | Show ticket command help.                                          |
+| `/ticket view <id>`, `/ticket comment <id> <text>`            | View or add a comment to your ticket.                              |
+| `/tickets`                                                    | View your tickets and in-game options.                             |
 
 <div><storm-media data-manifest="/media/help-mail/media.json"><figure><img alt="Use /help followed by a command to see its syntax." src="/media/help-mail/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Use /help followed by a command to see its syntax.</figcaption></figure></storm-media></div>
 <p><a href="/media/help-mail/annotated.webp" download>Download annotated image</a></p>

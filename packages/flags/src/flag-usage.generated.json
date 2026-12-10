@@ -2151,14 +2151,6 @@
         "count": 1
       }
     ],
-    "the-storm-crier-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/world/src/main/java/com/shepherdjerred/thestorm/world/adapter/remote/FlagsCrierGate.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
     "the-storm-host-presence-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -2649,6 +2641,7 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
+    "the-storm-crier-enabled",
     "woodpecker-delivery-catalog-v2-enabled"
   ]
 }

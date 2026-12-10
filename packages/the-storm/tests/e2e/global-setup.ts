@@ -218,8 +218,8 @@ export default async function setup(project: TestProject) {
       ...bootstrap,
       ...historicalShopEnvironment(),
       ...historicalTownEnvironment(),
-      // The managed-flag gates (rwf join here; crier and merchant in the full
-      // suite) evaluate against the fake brain's Flags double.
+      // The managed-flag gates (rwf join here; the merchant in the full suite)
+      // evaluate against the fake brain's Flags double.
       FLAGS_URL: brainBaseUrl,
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
       POSTHOG_API_HOST: brainBaseUrl,

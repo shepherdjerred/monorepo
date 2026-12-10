@@ -86,8 +86,6 @@ final class PlayerResetStoresTest {
           new com.shepherdjerred.thestorm.safety.adapter.db.JooqEvidenceStore(database)
               .reset(player));
       await(
-          new com.shepherdjerred.thestorm.world.adapter.db.JooqDailyLedger(database).reset(player));
-      await(
           new com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillLevels(database)
               .reset(player));
       await(
