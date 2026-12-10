@@ -188,7 +188,7 @@ describe("application image runtime and smoke contracts", () => {
       expect(dockerfile).toContain("sha256sum -c -");
       expect(dockerfile).toContain("RUSTC_WRAPPER=/usr/local/bin/sccache");
     }
-    expect(new Set(versions)).toEqual(new Set(["0.20.1"]));
+    expect(new Set(versions)).toEqual(new Set(["0.21.0"]));
   });
 
   test("keeps Storm Forum PHP-FPM in the foreground with stderr logging", async () => {

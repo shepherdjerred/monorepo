@@ -4,7 +4,7 @@ set -euo pipefail
 facet_script_directory="$(cd "$(dirname "$0")" && pwd)"
 facet_repo_root="$(cd "$facet_script_directory/../../../.." && pwd)"
 # renovate: datasource=github-releases depName=jdx/mise
-mise_version="2026.11.14"
+mise_version="2026.12.6"
 localized_dir="$facet_repo_root/.cache/facet-native-tools/mise"
 export MISE_DATA_DIR="$localized_dir"
 export MISE_CONFIG_DIR="$localized_dir"
@@ -15,9 +15,9 @@ export MISE_IGNORED_CONFIG_PATHS="$HOME/.config/mise"
 facet_mise_binary="$localized_dir/mise-$mise_version"
 if [ ! -x "$facet_mise_binary" ]; then
     [ "$(uname -s)" = Darwin ] || { echo "Native Apple bootstrap requires macOS." >&2; exit 1; }
-    # Immutable release checksums from jdx/mise v2026.11.14 SHASUMS256.txt.
-    checksum_macos_x86_64="4ad598c502813f63cb9a82518f60e66f25d2c715e5bd5b949ca66323e94bd154"
-    checksum_macos_arm64="76ff289e5ef2ffdeec54ad75275795d3e05699cb74b9f2f656652d3d1ddd7d11"
+    # Immutable release checksums from jdx/mise v2026.12.6 SHASUMS256.txt.
+    checksum_macos_x86_64="048b6f7858c66efc1d862911045a2df51dfaa2f2b13f8fbdb7ddf5af7506a9d9"
+    checksum_macos_arm64="6d227bb105a16b01d4a60b3c91c2a9e65787657dbefb30c5569b66548d064e51"
     case "$(uname -m)" in
         x86_64) facet_arch=x64; facet_checksum="$checksum_macos_x86_64" ;;
         arm64) facet_arch=arm64; facet_checksum="$checksum_macos_arm64" ;;

@@ -140,7 +140,7 @@ expect_patched() { # label: the patch step's values are in place
     fail "$1: spigot.yml does not use vanilla thunder"
   on_volume grep -qx '      regen-exhaustion: 6.0' /data/spigot.yml ||
     fail "$1: spigot.yml does not use vanilla hunger"
-  on_volume grep -A8 '^    entity-activation-range:' /data/spigot.yml | grep -qx '      monsters: 0' ||
+  on_volume grep -A8 '^    entity-activation-range:' /data/spigot.yml | grep -x '      monsters: 0' >/dev/null ||
     fail "$1: spigot.yml still throttles inactive entities"
   on_volume grep -qx '  cooldown-when-full: false' /data/config/paper-world-defaults.yml ||
     fail "$1: paper-world-defaults.yml keeps the full-hopper cooldown"
