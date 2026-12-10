@@ -99,7 +99,7 @@
     "ajv": "^8.20.0",
     "axe-core": "^4.14.1",
     "oxfmt": "catalog:",
-    "playwright": "1.64.0",
+    "playwright": "1.65.2",
     "storybook": "^10.6.0",
     "typescript": "^6.0.3",
     "vite": "^8.0.11",

@@ -45,7 +45,7 @@
     "axe-core": "^4.14.1",
     "hono": "^4.12.18",
     "lighthouse": "^13.7.0",
-    "playwright-core": "1.64.0",
+    "playwright-core": "1.65.2",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"
   },

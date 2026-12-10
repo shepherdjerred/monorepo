@@ -100,7 +100,7 @@
     "@axe-core/playwright": "4.14.1",
     "@fontsource-variable/dm-sans": "5.3.0",
     "@fontsource-variable/manrope": "5.3.0",
-    "@playwright/test": "1.64.0",
+    "@playwright/test": "1.65.2",
     "@shepherdjerred/version-catalog": "workspace:*",
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
