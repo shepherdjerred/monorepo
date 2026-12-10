@@ -265,10 +265,57 @@
   }
 }
 
+/* New player journey (Activity page) */
+.journey-window-switcher {
+  margin-block-end: 12px;
+}
+
+.journey-step-label {
+  display: block;
+}
+
+.journey-step-note {
+  display: block;
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--text-muted);
+}
+
+/* Wide tables give the bars room; narrow ones stack into labelled cards. */
+@container (width >= 580px) {
+  .journey-reach-cell {
+    inline-size: 55%;
+  }
+}
+
+.journey-reach {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 9rem;
+}
+
+.journey-reach .progress-bar-track {
+  flex: 1;
+}
+
+.journey-reach-value {
+  min-inline-size: 4ch;
+  font-variant-numeric: tabular-nums;
+  font-weight: bold;
+  text-align: end;
+}
+
 @media (forced-colors: active) {
   .window-switcher-btn[aria-pressed="true"],
   .domain-filter-pill[aria-pressed="true"] {
     border-width: 2px;
     text-decoration: underline;
+  }
+
+  .journey-reach .progress-bar-fill {
+    background: CanvasText;
+    forced-color-adjust: none;
   }
 }

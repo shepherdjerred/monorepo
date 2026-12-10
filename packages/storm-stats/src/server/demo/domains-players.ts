@@ -297,11 +297,17 @@ export function buildDemoPlayerVanillaStats(
   ref: DemoPlayerRef,
   rand: () => number,
 ): PlayerVanillaStats {
-  const blocksMined = Math.round((1400 + rand() * 18_500) * ref.mult);
+  // OneLookTourist (#28) barely touched the world in the demo journey.
+  const tourist = ref.index === 28;
+  const blocksMined = tourist
+    ? Math.round(rand() * 12)
+    : Math.round((1400 + rand() * 18_500) * ref.mult);
+  const oresMined = Math.round(blocksMined * (0.09 + rand() * 0.08));
+  const placedRatio = 0.65 + rand() * 0.4;
   return {
     blocksMined,
-    oresMined: Math.round(blocksMined * (0.09 + rand() * 0.08)),
-    blocksPlaced: Math.round(blocksMined * (0.65 + rand() * 0.4)),
+    oresMined,
+    blocksPlaced: tourist ? 0 : Math.round(blocksMined * placedRatio),
     itemsCrafted: Math.round((450 + rand() * 3800) * ref.mult),
     distanceWalkCm: Math.round((2_800_000 + rand() * 12_000_000) * ref.mult),
     distanceSprintCm: Math.round((1_900_000 + rand() * 9_500_000) * ref.mult),
@@ -338,7 +344,11 @@ export function buildDemoPlayerWorldExtras(
     Math.round(gravesCreated * (0.72 + rand() * 0.25)),
   );
   return {
-    homesCount: Math.min(12, Math.max(1, Math.round(1 + ref.mult * 1.6))),
+    // OneLookTourist (#28) never set a home in the demo journey.
+    homesCount:
+      ref.index === 28
+        ? 0
+        : Math.min(12, Math.max(1, Math.round(1 + ref.mult * 1.6))),
     gravesCreated,
     gravesRecovered,
     gravesExpired: Math.max(0, gravesCreated - gravesRecovered),

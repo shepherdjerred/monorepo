@@ -1,11 +1,11 @@
 import { Database } from "bun:sqlite";
 import type {
   IngestBatchAck,
-  OnlineActivityResponse,
   PlayersDirectoryResponse,
   ServerOverviewResponse,
   ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { OnlineActivityResponse } from "@shepherdjerred/storm-stats/shared/activity-contract.ts";
 import type { IngestBatch } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import type {
   EconomyOverviewResponse,

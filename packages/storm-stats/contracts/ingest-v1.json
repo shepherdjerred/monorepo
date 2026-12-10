@@ -252,7 +252,9 @@
     "rwfDetail",
     "arenaDetail",
     "vanillaStats",
-    "worldExtras"
+    "worldExtras",
+    "resources",
+    "journey"
   ],
   "playerProgressionFields": [
     "skillXp",
@@ -345,6 +347,21 @@
     "chestsOpened",
     "playTicks"
   ],
+  "playerResourceFields": [
+    "food",
+    "logs",
+    "craftingTables",
+    "cobblestone",
+    "stonePickaxes",
+    "coal",
+    "iron",
+    "ironSmelted",
+    "ironPickaxes",
+    "diamonds",
+    "bedSleeps",
+    "interactions"
+  ],
+  "playerJourneyFields": ["leftSpawnAt"],
   "playerWorldExtrasFields": [
     "homesCount",
     "gravesCreated",

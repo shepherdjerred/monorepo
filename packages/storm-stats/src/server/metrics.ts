@@ -24,7 +24,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/metrics",
   "/api/v1/viewer",
   "/api/v1/overview",
-  "/api/v1/activity",
+  "/api/v1/trends",
   "/api/v1/players",
   "/api/v1/pvp",
   "/api/v1/gameplay",

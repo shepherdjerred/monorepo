@@ -85,6 +85,8 @@ final class IngestContractTest {
         contract.required("playerVanillaStatsFields"), StatsWire.PlayerVanillaStatsSnapshot.class);
     assertRecordMatches(
         contract.required("playerWorldExtrasFields"), StatsWire.PlayerWorldExtrasSnapshot.class);
+    assertRecordMatches(contract.required("playerResourceFields"), StatsWire.PlayerResources.class);
+    assertRecordMatches(contract.required("playerJourneyFields"), StatsWire.PlayerJourney.class);
     assertRecordMatches(contract.required("serverSnapshotFields"), StatsWire.ServerSnapshot.class);
     assertRecordMatches(
         contract.required("onlinePlayerFields"), StatsWire.OnlinePlayerSummary.class);
@@ -348,6 +350,9 @@ final class IngestContractTest {
             40L,
             72_000L);
     var worldExtras = new StatsWire.PlayerWorldExtrasSnapshot(3, 4, 3, 1, 1, 2, 1, 2);
+    var resources =
+        new StatsWire.PlayerResources(40L, 64L, 1L, 128L, 2L, 30L, 24L, 12L, 1L, 3L, 5L, 90L);
+    var journey = new StatsWire.PlayerJourney(null);
     var playerSnapshot =
         new StatsWire.PlayerGameplaySnapshot(
             id,
@@ -377,7 +382,9 @@ final class IngestContractTest {
             rwfDetail,
             arenaDetail,
             vanillaStats,
-            worldExtras);
+            worldExtras,
+            resources,
+            journey);
     assertJsonKeysMatch(contract.required("playerSnapshotFields"), playerSnapshot);
     assertJsonKeysMatch(contract.required("playerProgressionFields"), progression);
     assertJsonKeysMatch(contract.required("playerRwfDetailFields"), rwfDetail);
@@ -387,6 +394,8 @@ final class IngestContractTest {
     assertJsonKeysMatch(contract.required("survivalArenaProgressFields"), survivalProgress);
     assertJsonKeysMatch(contract.required("playerVanillaStatsFields"), vanillaStats);
     assertJsonKeysMatch(contract.required("playerWorldExtrasFields"), worldExtras);
+    assertJsonKeysMatch(contract.required("playerResourceFields"), resources);
+    assertJsonKeysMatch(contract.required("playerJourneyFields"), journey);
 
     var onlinePlayer =
         new StatsWire.OnlinePlayerSummary(id, "Alice", "survival", "world", false, 32, ts);

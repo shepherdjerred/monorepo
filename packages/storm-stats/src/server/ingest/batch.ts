@@ -18,7 +18,10 @@ import {
   applyShardUpgrade,
   replaceTownsDirectory,
 } from "./domains.ts";
-import { applyPlayerDomainSubSnapshots } from "./player-domains.ts";
+import {
+  applyPlayerDomainSubSnapshots,
+  upsertPlayerJourney,
+} from "./player-domains.ts";
 import {
   applySessionEnded,
   applySessionInterval,
@@ -201,6 +204,9 @@ function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
     )
     .get(snap.playerUuid);
   if (existing !== null && existing.captured_at > snap.capturedAt) {
+    // Journey timestamps only move earlier, so an out-of-order snapshot can
+    // still lower them; the players row exists because player_gameplay does.
+    upsertPlayerJourney(db, snap.playerUuid, snap.capturedAt, snap.journey);
     return;
   }
 

@@ -8,6 +8,11 @@ import type {
   IngestEvent,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { DEMO_TOWNS_V3 } from "./server/demo/domains-catalog.ts";
+import {
+  DEMO_JOURNEY_TRACKING_DAYS_AGO,
+  buildDemoJourneyTrackingBatch,
+} from "./server/demo/journey.ts";
+import { createDeterministicPrng } from "./server/demo/prng.ts";
 import { buildDemoDomainEvents } from "./server/demo/domains-events.ts";
 import {
   buildDemoDomainSnapshots,
@@ -38,16 +43,6 @@ const MOBS = [
   "Enderman",
   "Piglin Brute",
 ] as const;
-
-function createDeterministicPrng(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 1_831_565_813) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  };
-}
 
 function shouldPlayOnDay(
   player: DemoPlayerSeed,
@@ -485,6 +480,15 @@ export function seedDemoData(
     },
     domainSnapshots: buildDemoDomainSnapshots(nowIso, playerRefs),
   });
+  batchesIngested += 1;
+
+  const trackedAtStart = playerSnapshots.filter(
+    (_, i) =>
+      (DEMO_PLAYERS[i]?.firstSeenDaysAgo ?? 0) > DEMO_JOURNEY_TRACKING_DAYS_AGO,
+  );
+  store.ingestBatch(
+    buildDemoJourneyTrackingBatch(trackedAtStart, nowMs, nextBatchId()),
+  );
   batchesIngested += 1;
 
   return { playersSeeded: DEMO_PLAYERS.length, batchesIngested };

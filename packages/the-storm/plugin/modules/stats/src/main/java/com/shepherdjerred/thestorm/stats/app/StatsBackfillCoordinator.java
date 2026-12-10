@@ -385,7 +385,9 @@ public final class StatsBackfillCoordinator {
             s.rwfDetail(),
             s.arenaDetail(),
             s.vanillaStats(),
-            s.worldExtras());
+            s.worldExtras(),
+            s.resources(),
+            s.journey());
     return sha256(JSON.writeValueAsString(normalized));
   }
 

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.stats.adapter.files;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
+import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -51,7 +52,30 @@ final class VanillaPlayerDataReaderTest {
             },
             "minecraft:crafted": {
               "minecraft:torch": 128,
-              "minecraft:iron_ingot": 64
+              "minecraft:iron_ingot": 64,
+              "minecraft:crafting_table": 1,
+              "minecraft:stone_pickaxe": 2,
+              "minecraft:iron_pickaxe": 1,
+              "minecraft:charcoal": 8,
+              "minecraft:bread": 5
+            },
+            "minecraft:picked_up": {
+              "minecraft:oak_log": 30,
+              "minecraft:stripped_birch_log": 4,
+              "minecraft:bamboo_block": 2,
+              "minecraft:cobblestone": 100,
+              "minecraft:cobbled_deepslate": 20,
+              "minecraft:blackstone": 5,
+              "minecraft:coal": 12,
+              "minecraft:charcoal": 3,
+              "minecraft:raw_iron": 9,
+              "minecraft:iron_ingot": 2,
+              "minecraft:diamond": 4,
+              "minecraft:deepslate_diamond_ore": 1,
+              "minecraft:cooked_beef": 6,
+              "minecraft:apple": 3,
+              "minecraft:sweet_berries": 7,
+              "minecraft:rotten_flesh": 50
             },
             "minecraft:killed": {
               "minecraft:zombie": 80,
@@ -75,7 +99,14 @@ final class VanillaPlayerDataReaderTest {
               "minecraft:animals_bred": 19,
               "minecraft:traded_with_villager": 47,
               "minecraft:open_chest": 88,
-              "minecraft:play_time": 144000
+              "minecraft:play_time": 144000,
+              "minecraft:sleep_in_bed": 4,
+              "minecraft:interact_with_crafting_table": 11,
+              "minecraft:interact_with_furnace": 6,
+              "minecraft:open_barrel": 2,
+              "minecraft:inspect_hopper": 1,
+              "minecraft:ring_bell": 1,
+              "minecraft:jump": 500
             }
           }
         }
@@ -115,7 +146,7 @@ final class VanillaPlayerDataReaderTest {
     assertThat(stats.blocksMined()).isEqualTo(505L);
     assertThat(stats.oresMined()).isEqualTo(45L);
     assertThat(stats.blocksPlaced()).isEqualTo(350L);
-    assertThat(stats.itemsCrafted()).isEqualTo(192L);
+    assertThat(stats.itemsCrafted()).isEqualTo(209L);
     assertThat(stats.distanceWalkCm()).isEqualTo(120_000L);
     assertThat(stats.distanceSprintCm()).isEqualTo(54_000L);
     assertThat(stats.distanceBoatCm()).isEqualTo(15_000L);
@@ -136,6 +167,11 @@ final class VanillaPlayerDataReaderTest {
     assertThat(stats.chestsOpened()).isEqualTo(88L);
     assertThat(stats.playTicks()).isEqualTo(144_000L);
 
+    // Food counts gathered and cooked food only: eaten starter food (used) and junk are excluded.
+    assertThat(aliceData.resources())
+        .isEqualTo(
+            new StatsWire.PlayerResources(21L, 36L, 1L, 125L, 2L, 23L, 11L, 64L, 1L, 5L, 4L, 109L));
+
     var adv = aliceData.advancements();
     assertThat(adv.stormCount()).isEqualTo(4);
     assertThat(adv.vanillaCount()).isEqualTo(2);
@@ -148,9 +184,11 @@ final class VanillaPlayerDataReaderTest {
 
     var corruptData = reader.readPlayer(CORRUPT).get();
     assertThat(corruptData.vanillaStats()).isNull();
+    assertThat(corruptData.resources()).isNull();
     assertThat(corruptData.advancements().stormCount()).isZero();
 
     var oversizedData = reader.readPlayer(OVERSIZED).get();
     assertThat(oversizedData.vanillaStats()).isNull();
+    assertThat(oversizedData.resources()).isNull();
   }
 }

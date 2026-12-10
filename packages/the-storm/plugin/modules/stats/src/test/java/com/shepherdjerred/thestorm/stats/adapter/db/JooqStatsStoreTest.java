@@ -3,10 +3,15 @@ package com.shepherdjerred.thestorm.stats.adapter.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
+import com.shepherdjerred.thestorm.stats.app.StatsAnalyticsPorts;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
+import com.shepherdjerred.thestorm.stats.app.StatsStore;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWrite;
+import com.shepherdjerred.thestorm.stats.app.VanillaPlayerData;
 import com.shepherdjerred.thestorm.stats.domain.BounceCategory;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier.CombatActor;
@@ -19,6 +24,8 @@ import com.shepherdjerred.thestorm.stats.domain.WorldBucket;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -212,6 +219,39 @@ final class JooqStatsStoreTest {
     assertThat(store.readPlayerCounters(ALICE).get())
         .isEqualTo(com.shepherdjerred.thestorm.stats.app.StatsStore.PlayerCounters.EMPTY);
     assertThat(store.knownPlayerNames().get()).doesNotContainKey(ALICE).containsEntry(BOB, "Bob");
+  }
+
+  @Test
+  void keepsTheFirstSpawnDepartureAndEmitsItOnSnapshots() throws Exception {
+    var store = new JooqStatsStore(database);
+    var tracked = Instant.parse("2026-12-01T10:00:00Z");
+    var departed = tracked.plusSeconds(90);
+
+    assertThat(store.beginJourney(ALICE, tracked).get()).isEqualTo(new StatsStore.Journey(null));
+    store.recordLeftSpawn(ALICE, departed).get();
+    store.recordLeftSpawn(ALICE, departed.plusSeconds(3600)).get();
+    assertThat(store.beginJourney(ALICE, departed.plusSeconds(7200)).get())
+        .isEqualTo(new StatsStore.Journey(departed));
+    assertThat(store.readJourney(ALICE).get()).contains(new StatsStore.Journey(departed));
+    assertThat(store.readJourney(BOB).get()).isEmpty();
+
+    var assembler =
+        new PlayerSnapshotAssembler(
+            StatsAnalyticsPorts.discover(new Services()),
+            store,
+            VanillaPlayerData.empty(),
+            LoggerFactory.getLogger(JooqStatsStoreTest.class));
+    var context =
+        new PlayerSnapshotAssembler.OfflineContext(departed.plusSeconds(60), Set.of(), Map.of());
+    var aliceSnapshot = assembler.assembleOffline(ALICE, "Alice", context).get();
+    assertThat(aliceSnapshot.journey())
+        .isEqualTo(new StatsWire.PlayerJourney("2026-12-01T10:01:30Z"));
+    assertThat(aliceSnapshot.resources()).isNull();
+    var untracked = assembler.assembleOffline(BOB, "Bob", context).get();
+    assertThat(untracked.journey()).isNull();
+
+    store.resetPlayer(ALICE).get();
+    assertThat(store.readJourney(ALICE).get()).isEmpty();
   }
 
   @Test

@@ -34,7 +34,9 @@ import {
   EconomySummarySnapshotSchema,
   PlayerArenaDetailSnapshotSchema,
   PlayerBotBondSchema,
+  PlayerJourneySchema,
   PlayerProgressionSnapshotSchema,
+  PlayerResourcesSchema,
   PlayerRwfDetailSnapshotSchema,
   PlayerRwfKitSchema,
   PlayerVanillaStatsSchema,
@@ -158,6 +160,12 @@ test("schemaVersion 3 Zod schemas match contracts/ingest-v1.json 1-to-1", () => 
   );
   expect(Object.keys(PlayerWorldExtrasSchema.shape)).toEqual(
     INGEST_CONTRACT.playerWorldExtrasFields,
+  );
+  expect(Object.keys(PlayerResourcesSchema.shape)).toEqual(
+    INGEST_CONTRACT.playerResourceFields,
+  );
+  expect(Object.keys(PlayerJourneySchema.shape)).toEqual(
+    INGEST_CONTRACT.playerJourneyFields,
   );
   expect(Object.keys(ServerSnapshotSchema.shape)).toEqual(
     INGEST_CONTRACT.serverSnapshotFields,

@@ -4215,6 +4215,19 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   therefore serializes sample snapshot batches to `../storm-stats/contracts/ingest-samples.json`,
   which storm-stats parses with its Zod schemas; after a deliberate wire change, rerun that test with
   `STORM_STATS_UPDATE_SAMPLES=1` to rewrite the fixture, then format it with `bunx oxfmt`.
+- Every player snapshot carries `resources`: lifetime early-game counts (food, logs, crafting
+  tables, cobblestone, stone pickaxes, coal, iron, smelted iron, iron pickaxes, diamonds, bed
+  sleeps, block interactions) tallied from vanilla `picked_up`, `crafted` and `custom` statistics.
+  `domain.ResourceGroups` owns the keys, and both the live reader and the saved
+  `stats/<uuid>.json` backfill reader tally through it. Food never counts `used`, so eating the
+  starter kit is not finding food. `resources` is null only when vanilla statistics are unreadable.
+- Snapshots also carry `journey.leftSpawnAt`: the first time a player is seen in survival play in a
+  survival world (`world`, `frontier`, `map2`, `skylands`, the Nether or the End) outside Spawn Town,
+  the `spawn` admin region in `towns.yml`, which towns publishes as `core.world.SpawnTown`. Arena,
+  RWF and creative play never count. Joining players are tracked in `stats_player_journey`; online
+  players without a departure are checked every 5 seconds and the first departure is stored once.
+  `journey` is null for players never observed while tracking ran, such as players last seen before
+  it shipped, and when the towns module is disabled.
 - When `GrimAC` is enabled, `ConnectionFunnelListener` observes pre-play handshake, login, and
   configuration packets through GrimAC's shaded PacketEvents (ignoring `STATUS` pings) and logs a
   structured `conn-drop` line for every pre-play disconnect (exact stage, client protocol/version,

@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 
 /** Asynchronous SQLite persistence port for player stats summaries, open sessions, and outbox. */
 public interface StatsStore {
@@ -26,6 +27,13 @@ public interface StatsStore {
       spellCasts = Map.copyOf(spellCasts);
     }
   }
+
+  /**
+   * A player's Spawn Town departure as observed since tracking began.
+   *
+   * @param leftSpawnAt when they were first seen in survival play outside Spawn Town, or null
+   */
+  record Journey(@Nullable Instant leftSpawnAt) {}
 
   CompletableFuture<Void> save(StatsWrite write);
 
@@ -50,6 +58,17 @@ public interface StatsStore {
   CompletableFuture<PlayerCounters> readPlayerCounters(UUID player);
 
   CompletableFuture<Map<UUID, String>> knownPlayerNames();
+
+  /**
+   * Starts tracking {@code player}'s departure if it is not tracked yet; returns what is stored.
+   */
+  CompletableFuture<Journey> beginJourney(UUID player, Instant trackedSince);
+
+  /** Records the first departure; a departure already stored is kept. */
+  CompletableFuture<Void> recordLeftSpawn(UUID player, Instant leftAt);
+
+  /** The stored journey, or empty when this server has never tracked {@code player}. */
+  CompletableFuture<Optional<Journey>> readJourney(UUID player);
 
   CompletableFuture<Void> resetPlayer(UUID playerUuid);
 }

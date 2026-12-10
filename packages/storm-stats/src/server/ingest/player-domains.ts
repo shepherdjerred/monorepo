@@ -1,7 +1,9 @@
 import type { Database } from "bun:sqlite";
 import type {
   PlayerArenaDetailSnapshot,
+  PlayerJourney,
   PlayerProgressionSnapshot,
+  PlayerResources,
   PlayerRwfDetailSnapshot,
   PlayerVanillaStats,
   PlayerWorldExtras,
@@ -252,6 +254,67 @@ function upsertPlayerWorldExtras(
   );
 }
 
+function upsertPlayerResources(
+  db: Database,
+  playerUuid: string,
+  capturedAt: string,
+  resources: PlayerResources,
+): void {
+  if (isSnapshotStale(db, "player_resources", playerUuid, capturedAt)) {
+    return;
+  }
+  db.query(
+    `INSERT OR REPLACE INTO player_resources (
+      player_uuid, captured_at, food, logs, crafting_tables, cobblestone,
+      stone_pickaxes, coal, iron, iron_smelted, iron_pickaxes, diamonds,
+      bed_sleeps, interactions
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    playerUuid,
+    capturedAt,
+    resources.food,
+    resources.logs,
+    resources.craftingTables,
+    resources.cobblestone,
+    resources.stonePickaxes,
+    resources.coal,
+    resources.iron,
+    resources.ironSmelted,
+    resources.ironPickaxes,
+    resources.diamonds,
+    resources.bedSleeps,
+    resources.interactions,
+  );
+}
+
+/**
+ * Records Spawn Town departure tracking. Order-independent: `tracked_since`
+ * and `left_spawn_at` only ever move earlier, so a late-arriving older
+ * snapshot can still lower them and a later null `leftSpawnAt` never clears a
+ * recorded departure. Callers must ensure the `players` row exists.
+ */
+export function upsertPlayerJourney(
+  db: Database,
+  playerUuid: string,
+  capturedAt: string,
+  journey: PlayerJourney | null | undefined,
+): void {
+  if (journey === null || journey === undefined) {
+    return;
+  }
+  db.query(
+    `INSERT INTO player_journey (player_uuid, tracked_since, left_spawn_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(player_uuid) DO UPDATE SET
+       tracked_since = MIN(tracked_since, excluded.tracked_since),
+       left_spawn_at = CASE
+         WHEN excluded.left_spawn_at IS NULL THEN left_spawn_at
+         WHEN left_spawn_at IS NULL THEN excluded.left_spawn_at
+         ELSE MIN(left_spawn_at, excluded.left_spawn_at)
+       END`,
+  ).run(playerUuid, capturedAt, journey.leftSpawnAt);
+}
+
 export function applyPlayerDomainSubSnapshots(
   db: Database,
   snap: PlayerGameplaySnapshot,
@@ -291,4 +354,8 @@ export function applyPlayerDomainSubSnapshots(
       snap.worldExtras,
     );
   }
+  if (snap.resources !== null && snap.resources !== undefined) {
+    upsertPlayerResources(db, snap.playerUuid, snap.capturedAt, snap.resources);
+  }
+  upsertPlayerJourney(db, snap.playerUuid, snap.capturedAt, snap.journey);
 }

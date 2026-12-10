@@ -36,7 +36,7 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 
 - `GET /api/v1/viewer` — `ViewerInfo`
 - `GET /api/v1/overview` — `ServerOverviewResponse` (`24h`/`7d`/`30d` rolling KPIs, 30-day Pacific daily series, Plan Activity Index groups, world/mode shares, recent sessions)
-- `GET /api/v1/activity` — `OnlineActivityResponse` (180-day series, 168-cell Pacific punchcard, 730-day calendar, Monday retention cohorts `week1`/`week2`/`week4`, first-session engagement)
+- `GET /api/v1/trends` — `OnlineActivityResponse` (180-day series, 168-cell Pacific punchcard, 730-day calendar, Monday retention cohorts `week1`/`week2`/`week4`, first-session engagement, new-player journey). Not named `/api/v1/activity`: EasyPrivacy blocks first-party requests matching `/api/v1/activity|`.
 - `GET /api/v1/players` — `PlayersDirectoryResponse` (`search`/`q`, `sort`, `order`, `activityGroup`/`group`, `platform`, `online`, `town`, `page`, `pageSize`)
 - `GET /api/v1/players/:id` — `PlayerProfileResponse` by UUID or case-insensitive player name
 - `GET /api/v1/pvp` — `PvpOverviewResponse` (PvP/PvE combat, levelled mob slayers, boss slayers, survival streaks)
@@ -54,6 +54,17 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 - `GET /api/staff/query` — `StaffQueryResponse` (`search`, `activityGroup`, `platform`, `primaryGroup`, `countryCode`, `joinAddress`, `town`, `minActiveHours`, `maxActiveHours`, `minSessions`, `minActivityIndex`, `seenWithinDays`, `registeredWithinDays`, `hasBounces`, `online`, `sort`, `order`, `limit`)
 - `GET /api/staff/players/:id` — `StaffPlayerOverlayResponse`
 - `GET /api/staff/players/:id/raw` — raw player audit JSON
+
+## New-Player Journey
+
+Player snapshots carry two journey fields defined in `contracts/ingest-v1.json`:
+
+- `resources` (`playerResourceFields`) — lifetime vanilla-statistic counts the plugin reads from world stat files, so past players are backfilled: items picked up or crafted (`food`, `logs`, `cobblestone`, `coal`, `iron`, `diamonds`), items crafted (`craftingTables`, `stonePickaxes`, `ironSmelted` furnace ingots, `ironPickaxes`), `bedSleeps`, and block `interactions`. `null` means the plugin had no vanilla stats for the player. Stored as the latest snapshot per player in `player_resources`.
+- `journey` (`playerJourneyFields`) — non-null when the server tracks Spawn Town departure for the player; `leftSpawnAt` is the first time they were seen in a survival world outside Spawn Town. Stored in `player_journey`: `tracked_since` is the earliest `capturedAt` that carried a journey and `left_spawn_at` the earliest reported departure. Both only move earlier, whatever order snapshots arrive in.
+
+Plugin builds that predate these fields omit both keys; ingest treats a missing key like `null`, so storm-stats can deploy before the game server.
+
+The Activity page's **New Player Journey** panel groups players by first session (`players.first_seen_at`, Pacific days) into last 30 days, last 90 days, and all time, excluding monitor bots. Each milestone shows how many players ever reached it, in any order. The denominator is explicit per step: **Left Spawn Town** counts only players first seen on or after the earliest `tracked_since`, block and resource steps count players with a vanilla-stats or resources row, **Set a home** counts players with world extras, and **Joined a town** counts players with a gameplay snapshot. Three tiles show the median and p75 of blocks mined, blocks placed, and interactions across the cohort.
 
 ## Interface
 

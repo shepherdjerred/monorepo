@@ -351,20 +351,6 @@ export type FirstSessionEngagement = z.infer<
   typeof FirstSessionEngagementSchema
 >;
 
-export const OnlineActivityResponseSchema = z.strictObject({
-  generatedAt: IsoTimestampSchema,
-  timeZone: z.literal("America/Los_Angeles"),
-  dailySeries180d: z.array(DailyActivityPointSchema),
-  punchcard: z.array(PunchcardCellSchema),
-  calendar730d: z.array(DailyActivityPointSchema),
-  playerbaseGroups: PlayerbaseBreakdownSchema,
-  retentionCohorts: z.array(RetentionCohortRowSchema),
-  firstSessionEngagement: FirstSessionEngagementSchema,
-});
-export type OnlineActivityResponse = z.infer<
-  typeof OnlineActivityResponseSchema
->;
-
 export const PLAYER_SORT_FIELDS = [
   "activePlaytime",
   "connectedPlaytime",

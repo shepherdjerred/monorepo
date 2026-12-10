@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.towns.TownDirectory;
+import com.shepherdjerred.thestorm.core.world.SpawnTown;
 import com.shepherdjerred.thestorm.essentials.app.ActivityFeed;
 import com.shepherdjerred.thestorm.essentials.app.AfkStatus;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
@@ -38,6 +39,7 @@ public record StatsPaperPorts(
     Optional<SpellCasts> spellCasts,
     Optional<MatchEvents> matchEvents,
     Optional<RwfCareers> rwfCareers,
+    Optional<SpawnTown> spawnTown,
     StatsAnalyticsPorts analytics) {
 
   public static StatsPaperPorts discover(Services services) {
@@ -58,6 +60,7 @@ public record StatsPaperPorts(
         services.find(SpellCasts.class),
         services.find(MatchEvents.class),
         services.find(RwfCareers.class),
+        services.find(SpawnTown.class),
         StatsAnalyticsPorts.discover(services));
   }
 }

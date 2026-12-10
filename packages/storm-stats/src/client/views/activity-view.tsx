@@ -1,9 +1,9 @@
 import { Sparkles, UserCheck, Users } from "lucide-react";
+import { type RetentionCohortRow } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   OnlineActivityResponseSchema,
   type OnlineActivityResponse,
-  type RetentionCohortRow,
-} from "@shepherdjerred/storm-stats/shared/contract.ts";
+} from "@shepherdjerred/storm-stats/shared/activity-contract.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatCount,
@@ -22,6 +22,7 @@ import {
   PacificPunchcard,
   PlayerbaseHealthCard,
 } from "@shepherdjerred/storm-stats/client/components/charts-matrix.tsx";
+import { NewPlayerJourneyPanel } from "@shepherdjerred/storm-stats/client/views/new-player-journey-panel.tsx";
 import {
   ResponsiveTable,
   SortableTh,
@@ -64,7 +65,7 @@ function retentionBadgeClass(pct: number): string {
 }
 
 export function ActivityView() {
-  const query = useApiQuery("/api/v1/activity", OnlineActivityResponseSchema);
+  const query = useApiQuery("/api/v1/trends", OnlineActivityResponseSchema);
 
   return (
     <div className="stack-lg">
@@ -75,7 +76,8 @@ export function ActivityView() {
           </h1>
           <p className="page-subtitle">
             180-day player trends, Pacific time punchcard, multi-month activity
-            calendar, and weekly new-player cohort retention.
+            calendar, the new-player journey, and weekly new-player cohort
+            retention.
           </p>
         </div>
         <div className="page-meta">Timezone: America/Los_Angeles</div>
@@ -148,6 +150,8 @@ function ActivityContent({ data }: { readonly data: OnlineActivityResponse }) {
 
         <PlayerbaseHealthCard groups={data.playerbaseGroups} />
       </div>
+
+      <NewPlayerJourneyPanel journey={data.newPlayerJourney} />
 
       <div className="grid-2">
         <div className="panel">

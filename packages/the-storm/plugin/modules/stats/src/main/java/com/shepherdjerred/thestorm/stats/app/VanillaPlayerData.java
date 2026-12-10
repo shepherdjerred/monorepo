@@ -19,9 +19,12 @@ public interface VanillaPlayerData {
   }
 
   record SavedPlayerData(
-      StatsWire.@Nullable PlayerVanillaStatsSnapshot vanillaStats, AdvancementCounts advancements) {
+      StatsWire.@Nullable PlayerVanillaStatsSnapshot vanillaStats,
+      StatsWire.@Nullable PlayerResources resources,
+      AdvancementCounts advancements) {
 
-    public static final SavedPlayerData EMPTY = new SavedPlayerData(null, AdvancementCounts.EMPTY);
+    public static final SavedPlayerData EMPTY =
+        new SavedPlayerData(null, null, AdvancementCounts.EMPTY);
   }
 
   /** Lists all player UUIDs that have saved vanilla statistics files. */
