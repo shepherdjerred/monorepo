@@ -7,7 +7,7 @@ Welcome to The Storm, a Minecraft server where you can build, explore, and play 
 
 **Java:** `ts-mc.net` · **Bedrock:** `mc.ts-mc.net` (leave the port at `19132`).
 
-Start with [how to join](/join/), then follow [your first session](/getting-started/) to find a place to build and save a home. In game, `/guide` opens your welcome book. You don't need to register on a forum or finish a tutorial to play.
+Start with [how to join](/join/), then follow [your first session](/getting-started/) to find a place to build and save a home. [How to play](/how-to-play/) suggests what to do after that. In game, `/guide` opens your welcome book. You don't need to register on a forum or finish a tutorial to play.
 
 Take on quests, trade with neighbors, and improve your equipment with Storm Shards. You can also try cooperative arenas or Search and Destroy when you want a different challenge.
 
