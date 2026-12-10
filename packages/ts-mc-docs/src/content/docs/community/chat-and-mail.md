@@ -8,7 +8,7 @@ Chat channels let you talk to the whole server or a smaller group. Use `/channel
 <div><storm-media data-manifest="/media/chat-channels/media.json"><figure><img alt="The channel list shows which conversations are visible and where you are speaking." src="/media/chat-channels/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The channel list shows which conversations are visible and where you are speaking.</figcaption></figure></storm-media></div>
 <p><a href="/media/chat-channels/annotated.webp" download>Download annotated image</a></p>
 
-Use `/msg <player> <message>` for a private message to an online player and `/r <message>` to reply. `/ignore <player>` hides a player's chat; `/unignore <player>` reverses it. Hiding a channel changes what you see, not which channel you send to.
+Use `/msg <player> <message>` for a private message to an online player and `/r <message>` to reply. `/ignore <player>` (or `/block <player>`) hides a player's chat and private messages, even if they are offline, and stops their teleport requests and payment notices from reaching you; their payments still arrive. `/ignorelist` shows who you ignore, and `/unignore <player>` (or `/unblock <player>`) reverses it. Hiding a channel changes what you see, not which channel you send to.
 
 Global, War, Team, and Dead chat are also relayed to [Discord](/discord/). Choose a private message or Town chat when you want a private conversation, and avoid sharing sensitive information in chat or mail. Staff cannot be ignored.
 

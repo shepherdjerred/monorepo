@@ -283,4 +283,35 @@ final class TpaRequestsTest {
         .extracting(TpaRequest::requester, TpaRequest::target)
         .containsExactly(tuple(CAROL, ALICE));
   }
+
+  @Test
+  void withdrawingRemovesOnlyTheRequesterLiveRequestsOldestFirst() {
+    var later = T0.plus(INTERVAL);
+    var latest = T0.plus(INTERVAL.multipliedBy(2));
+    var requests = sent(sent(sent(empty, ALICE, CAROL, later), ALICE, BOB, latest), BOB, ALICE, T0);
+
+    var withdrawal =
+        requests
+            .withdraw(ALICE, latest)
+            .fold(
+                taken -> taken,
+                error -> {
+                  throw new AssertionError(error);
+                });
+
+    assertThat(withdrawal.withdrawn()).extracting(TpaRequest::target).containsExactly(CAROL, BOB);
+    assertThat(withdrawal.remaining().all())
+        .extracting(TpaRequest::requester, TpaRequest::target)
+        .containsExactly(tuple(BOB, ALICE));
+  }
+
+  @Test
+  void withdrawingWithNothingLiveIsRefused() {
+    var lapsed = sent(empty, ALICE, BOB, T0);
+
+    assertThat(empty.withdraw(ALICE, T0)).isEqualTo(Result.err(new TpaError.NoOutgoingRequest()));
+    assertThat(lapsed.withdraw(BOB, T0)).isEqualTo(Result.err(new TpaError.NoOutgoingRequest()));
+    assertThat(lapsed.withdraw(ALICE, T0.plus(TIMEOUT)))
+        .isEqualTo(Result.err(new TpaError.NoOutgoingRequest()));
+  }
 }

@@ -5,6 +5,7 @@ import static io.papermc.paper.command.brigadier.Commands.argument;
 import static io.papermc.paper.command.brigadier.Commands.literal;
 import static java.util.Objects.requireNonNull;
 
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -18,10 +19,12 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
 import com.shepherdjerred.thestorm.essentials.app.StaffState;
 import com.shepherdjerred.thestorm.essentials.app.StaffStore;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -161,6 +164,7 @@ final class StaffCommands {
   private final Protection protection;
   private final SealedWorlds sealed;
   private final Map<String, Definition> definitions = new HashMap<>();
+  private final Set<String> guestRoots = new HashSet<>();
   private final Map<String, Shortcut> shortcuts = new HashMap<>();
   private final Map<CommandSender, Pending> pending = new HashMap<>();
   private final List<Permission> permissions = new ArrayList<>();
@@ -186,6 +190,37 @@ final class StaffCommands {
     permission(name + ".others");
   }
 
+  /**
+   * A staff form of a player command: the player command owns the root and attaches {@link
+   * #arguments} for staff, so each label has one owner. The staff form keeps the staff permission,
+   * flag, audit and sealed-world checks.
+   */
+  void addUnder(String usage, Consumer<Request> handler) {
+    add(usage, handler);
+    guestRoots.add(usage.split(" ", 2)[0]);
+  }
+
+  /** The staff argument branch of {@code name}, for a root registered elsewhere. */
+  RequiredArgumentBuilder<CommandSourceStack, String> arguments(String name) {
+    if (!guestRoots.contains(name))
+      throw new IllegalStateException("No staff form is registered under /" + name);
+    return staffArguments(name).requires(source -> allowed(source, name));
+  }
+
+  private boolean allowed(CommandSourceStack source, String name) {
+    return state.ready() && source.getSender().hasPermission("thestorm.essentials." + name);
+  }
+
+  private RequiredArgumentBuilder<CommandSourceStack, String> staffArguments(String name) {
+    return argument("arguments", greedyString())
+        .suggests(StaffSuggestions.forUsage(requireNonNull(definitions.get(name)).usage()))
+        .executes(command ->
+            invoke(
+                command.getSource().getSender(),
+                name,
+                command.getArgument("arguments", String.class)));
+  }
+
   void shortcut(String alias, String targetCommand, String fixedArgs, String usage) {
     if (shortcuts.putIfAbsent(alias, new Shortcut(targetCommand, fixedArgs, usage)) != null)
       throw new IllegalStateException("Duplicate shortcut: " + alias);
@@ -201,24 +236,17 @@ final class StaffCommands {
   }
 
   void register(Commands commands) {
-    definitions.forEach((name, definition) ->
-        commands.register(
-            literal(name)
-                .requires(source ->
-                    state.ready()
-                        && source.getSender().hasPermission("thestorm.essentials." + name))
-                .executes(command -> invoke(command.getSource().getSender(), name, ""))
-                .then(
-                    argument("arguments", greedyString())
-                        .suggests(StaffSuggestions.forUsage(definition.usage()))
-                        .executes(command ->
-                            invoke(
-                                command.getSource().getSender(),
-                                name,
-                                command.getArgument("arguments", String.class))))
-                .build(),
-            definition.usage(),
-            definition.aliases()));
+    definitions.forEach((name, definition) -> {
+      if (guestRoots.contains(name)) return;
+      commands.register(
+          literal(name)
+              .requires(source -> allowed(source, name))
+              .executes(command -> invoke(command.getSource().getSender(), name, ""))
+              .then(staffArguments(name))
+              .build(),
+          definition.usage(),
+          definition.aliases());
+    });
     shortcuts.forEach((alias, shortcut) ->
         commands.register(
             literal(alias)

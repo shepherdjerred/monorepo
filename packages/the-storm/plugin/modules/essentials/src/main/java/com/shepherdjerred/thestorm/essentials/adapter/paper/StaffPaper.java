@@ -74,6 +74,11 @@ final class StaffPaper {
                 context.scheduler().mainThread());
   }
 
+  /** The staff tools, for player commands that host a staff form under their own root. */
+  StaffCommands tools() {
+    return commands;
+  }
+
   void register(Commands registrar) {
     commands.register(registrar);
     new StaffGuide(commands).register(registrar);

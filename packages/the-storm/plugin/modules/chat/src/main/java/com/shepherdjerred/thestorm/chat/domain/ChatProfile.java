@@ -72,6 +72,14 @@ public record ChatProfile(ChannelKey focus, Set<ChannelKey> hidden, Map<UUID, St
     return ignored.containsKey(player);
   }
 
+  /**
+   * Whether the player refuses contact from {@code sender}: they ignore them and the sender is not
+   * staff, who can always reach a player.
+   */
+  public boolean blocks(UUID sender, boolean senderIsStaff) {
+    return !senderIsStaff && ignores(sender);
+  }
+
   /** Ignores {@code target}, owned by {@code self}. Staff cannot be ignored. */
   public Result<ChatProfile, ProfileError> ignore(UUID self, IgnoreTarget target) {
     if (target.id().equals(self)) {

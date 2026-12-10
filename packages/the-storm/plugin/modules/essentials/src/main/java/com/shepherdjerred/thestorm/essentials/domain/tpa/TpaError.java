@@ -6,6 +6,15 @@ import java.util.UUID;
 /** Why a teleport request could not be sent, accepted or denied. */
 public sealed interface TpaError {
 
+  /**
+   * The target ignores the requester. The requester is told only that the request was not
+   * delivered, as with a private message, so an ignore is never revealed.
+   */
+  record Undeliverable() implements TpaError {}
+
+  /** The requester has no live request of their own to withdraw. */
+  record NoOutgoingRequest() implements TpaError {}
+
   /** A player asked to teleport to themself. */
   record SelfRequest() implements TpaError {}
 

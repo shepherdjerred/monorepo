@@ -140,6 +140,30 @@ public final class TpaRequests {
                 request));
   }
 
+  /** The requests withdrawn by {@link #withdraw}, oldest first, and what remains. */
+  public record Withdrawal(TpaRequests remaining, List<TpaRequest> withdrawn) {
+    public Withdrawal {
+      withdrawn = List.copyOf(withdrawn);
+    }
+  }
+
+  /**
+   * {@code /tpacancel}: removes every live request {@code requester} sent. Lapsed requests are left
+   * for {@link #expire}, which tells both players. The sending interval is unchanged.
+   */
+  public Result<Withdrawal, TpaError> withdraw(UUID requester, Instant now) {
+    var withdrawn =
+        state.requests().stream()
+            .filter(r -> r.requester().equals(requester) && !r.isExpired(rules.timeout(), now))
+            .sorted(comparing(TpaRequest::sentAt).thenComparingLong(TpaRequest::id))
+            .toList();
+    if (withdrawn.isEmpty()) {
+      return Result.err(new TpaError.NoOutgoingRequest());
+    }
+    var kept = state.requests().stream().filter(r -> !withdrawn.contains(r)).toList();
+    return Result.ok(new Withdrawal(new TpaRequests(rules, state.withRequests(kept)), withdrawn));
+  }
+
   /** {@code target}'s live requests, most recent first. */
   public List<TpaRequest> pendingFor(UUID target, Instant now) {
     return state.requests().stream()

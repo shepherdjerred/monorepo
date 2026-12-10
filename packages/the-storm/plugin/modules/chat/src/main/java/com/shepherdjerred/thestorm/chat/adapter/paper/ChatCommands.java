@@ -3,7 +3,6 @@ package com.shepherdjerred.thestorm.chat.adapter.paper;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
@@ -16,18 +15,23 @@ import com.shepherdjerred.thestorm.chat.domain.ChannelKey;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.chat.domain.ChatProfile;
 import com.shepherdjerred.thestorm.chat.domain.ProfileError;
+import com.shepherdjerred.thestorm.core.players.KnownPlayer;
+import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerHandles;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.safety.ContentPublication;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
+import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
 /** The chat commands: channel switches and one-shots, ignores, channel visibility. */
@@ -40,11 +44,25 @@ public final class ChatCommands {
   private final ChatService service;
   private final GlobalChatHub hub;
   private final PaperChatOutput output;
+  private final Directory directory;
 
-  public ChatCommands(ChatService service, GlobalChatHub hub, PaperChatOutput output) {
+  /**
+   * Where {@code /ignore} finds a player who is not online.
+   *
+   * @param server the server, for online players and operator status
+   * @param players everyone who has joined, by name
+   * @param mainThread where directory lookups complete
+   * @param logger where a failed lookup is reported
+   */
+  public record Directory(
+      Server server, PlayerDirectory players, Executor mainThread, ComponentLogger logger) {}
+
+  public ChatCommands(
+      ChatService service, GlobalChatHub hub, PaperChatOutput output, Directory directory) {
     this.service = service;
     this.hub = hub;
     this.output = output;
+    this.directory = directory;
   }
 
   /**
@@ -62,8 +80,12 @@ public final class ChatCommands {
     }
     commands.register(
         emoteCommand(), "Act something out in your channel", List.of("action", "emote"));
-    commands.register(ignoreCommand(), "Ignore a player's chat, or list who you ignore");
-    commands.register(unignoreCommand(), "Stop ignoring a player");
+    commands.register(
+        ignoreCommand(),
+        "Ignore a player's chat, messages and requests, or list who you ignore",
+        List.of("block"));
+    commands.register(ignoreListCommand(), "List the players you ignore");
+    commands.register(unignoreCommand(), "Stop ignoring a player", List.of("unblock"));
     commands.register(
         channelsCommand(),
         "List chat channels, or hide and show them",
@@ -138,8 +160,17 @@ public final class ChatCommands {
         .requires(source -> service.ready() && isPlayer(source))
         .executes(context -> listIgnored(player(context)))
         .then(
-            Commands.argument(PLAYER, ArgumentTypes.player())
-                .executes(context -> ignore(player(context), target(context))))
+            Commands.argument(PLAYER, StringArgumentType.word())
+                .suggests(this::suggestOnline)
+                .executes(context ->
+                    ignore(player(context), StringArgumentType.getString(context, PLAYER))))
+        .build();
+  }
+
+  private LiteralCommandNode<CommandSourceStack> ignoreListCommand() {
+    return Commands.literal("ignorelist")
+        .requires(source -> service.ready() && isPlayer(source))
+        .executes(context -> listIgnored(player(context)))
         .build();
   }
 
@@ -221,15 +252,65 @@ public final class ChatCommands {
     return Command.SINGLE_SUCCESS;
   }
 
-  private int ignore(Player player, Player target) {
-    var request =
-        new ChatProfile.IgnoreTarget(
-            target.getUniqueId(), target.getName(), Speakers.isStaff(target));
+  /**
+   * Ignores the player called {@code name}: someone online by account name or nickname, otherwise
+   * anyone who has joined before, looked up off the main thread.
+   */
+  private int ignore(Player player, String name) {
+    var online = PlayerHandles.online(directory.server(), name);
+    if (online.isPresent()) {
+      var target = online.orElseThrow();
+      ignore(
+          player,
+          new ChatProfile.IgnoreTarget(
+              target.getUniqueId(), target.getName(), Speakers.isStaff(target)));
+      return Command.SINGLE_SUCCESS;
+    }
+    var _ =
+        directory
+            .players()
+            .byName(name)
+            .whenCompleteAsync(
+                (known, failure) -> {
+                  if (failure != null) {
+                    directory.logger().error("Looking up {} for /ignore failed", name, failure);
+                    player.sendMessage(
+                        Feedback.error("Could not look up " + name + "; try again."));
+                    return;
+                  }
+                  if (!player.isOnline()) {
+                    return;
+                  }
+                  known.ifPresentOrElse(
+                      found -> ignore(player, offlineTarget(found)),
+                      () ->
+                          player.sendMessage(
+                              Feedback.error(
+                                  "Nobody named " + name + " has played on The Storm.")));
+                },
+                directory.mainThread());
+    return Command.SINGLE_SUCCESS;
+  }
+
+  /**
+   * A player found in the directory. They may have come online since the lookup started; otherwise
+   * their permissions are not loaded, so operator status decides whether they are staff. Every
+   * delivery check skips staff senders as well, so an ignore on staff never takes effect.
+   */
+  private ChatProfile.IgnoreTarget offlineTarget(KnownPlayer known) {
+    var online = directory.server().getPlayer(known.uuid());
+    if (online != null) {
+      return new ChatProfile.IgnoreTarget(known.uuid(), online.getName(), Speakers.isStaff(online));
+    }
+    return new ChatProfile.IgnoreTarget(
+        known.uuid(), known.lastName(), directory.server().getOfflinePlayer(known.uuid()).isOp());
+  }
+
+  private void ignore(Player player, ChatProfile.IgnoreTarget target) {
     reply(
         player,
-        service.ignore(player.getUniqueId(), request),
-        "You no longer see messages from " + target.getName() + ".");
-    return Command.SINGLE_SUCCESS;
+        service.ignore(player.getUniqueId(), target),
+        "You no longer see messages or requests from " + target.name() + ".");
   }
 
   private int unignore(Player player, String name) {
@@ -325,6 +406,22 @@ public final class ChatCommands {
     return builder.buildFuture();
   }
 
+  private CompletableFuture<Suggestions> suggestOnline(
+      CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    var sender = context.getSource().getSender();
+    for (var online : directory.server().getOnlinePlayers()) {
+      if (!online.equals(sender)
+          && PlayerVisibility.visibleTo(sender, online)
+          && online
+              .getName()
+              .toLowerCase(Locale.ROOT)
+              .startsWith(builder.getRemainingLowerCase())) {
+        builder.suggest(online.getName());
+      }
+    }
+    return builder.buildFuture();
+  }
+
   private static CompletableFuture<Suggestions> suggestChannels(
       CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
     Arrays.stream(ChannelKey.values())
@@ -343,13 +440,5 @@ public final class ChatCommands {
       return player;
     }
     throw new IllegalStateException("chat commands are registered for players only");
-  }
-
-  private static Player target(CommandContext<CommandSourceStack> context)
-      throws CommandSyntaxException {
-    return context
-        .getArgument(PLAYER, PlayerSelectorArgumentResolver.class)
-        .resolve(context.getSource())
-        .getFirst();
   }
 }

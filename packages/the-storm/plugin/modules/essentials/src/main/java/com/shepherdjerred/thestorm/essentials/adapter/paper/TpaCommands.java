@@ -30,10 +30,10 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /tpa}, {@code /tpahere}, {@code /tpaccept}, {@code /tpdeny} and {@code /tptoggle}. The
- * player who asks pays when the request is accepted. The clickable buttons name the exact request
- * (requester and id), so a requester cannot swap a {@code /tpa} for a {@code /tpahere} under the
- * target's click.
+ * {@code /tpa}, {@code /tpahere}, {@code /tpaccept}, {@code /tpdeny}, {@code /tpacancel} and {@code
+ * /tptoggle}. A target who ignores the requester never receives the request. The player who asks
+ * pays when the request is accepted. The clickable buttons name the exact request (requester and
+ * id), so a requester cannot swap a {@code /tpa} for a {@code /tpahere} under the target's click.
  */
 final class TpaCommands {
 
@@ -46,12 +46,16 @@ final class TpaCommands {
   private final Duration timeout;
   private final com.shepherdjerred.thestorm.core.expansion.ManagedGameplay flags;
   private final Services services;
+  private final StaffCommands staff;
 
   record Rollout(
       Duration timeout, com.shepherdjerred.thestorm.core.expansion.ManagedGameplay flags) {}
 
-  /** Rollout plus the services a named player is resolved from. */
-  record Scope(Rollout rollout, Services services) {}
+  /**
+   * Rollout plus the services a named player is resolved from, and the staff tools whose {@code
+   * /tpacancel <player>} form hangs under the player command.
+   */
+  record Scope(Rollout rollout, Services services, StaffCommands staff) {}
 
   TpaCommands(PaperRuntime runtime, TeleportFlow flow, TpaDesk desk, Scope scope) {
     this.runtime = runtime;
@@ -60,6 +64,7 @@ final class TpaCommands {
     this.timeout = scope.rollout().timeout();
     this.flags = scope.rollout().flags();
     this.services = scope.services();
+    this.staff = scope.staff();
   }
 
   private Optional<Player> named(String token) {
@@ -77,6 +82,14 @@ final class TpaCommands {
     commands.register(
         answer("tpaccept", true).build(), "Accept a teleport request", List.of("tpyes"));
     commands.register(answer("tpdeny", false).build(), "Deny a teleport request", List.of("tpno"));
+    commands.register(
+        literal("tpacancel")
+            .requires(Cmd.permission(EssentialsPermissions.TPA))
+            .executes(context -> Cmd.asPlayer(context, this::withdraw))
+            .then(staff.arguments("tpacancel"))
+            .build(),
+        "Withdraw the teleport requests you sent",
+        List.of("tpcancel"));
     commands.register(
         literal("tptoggle")
             .requires(Cmd.permission(EssentialsPermissions.TPA))
@@ -195,6 +208,37 @@ final class TpaCommands {
     }
   }
 
+  /** {@code /tpacancel}: withdraws every request {@code requester} sent and tells each target. */
+  private void withdraw(Player requester) {
+    switch (desk.withdraw(requester.getUniqueId())) {
+      case Result.Err<List<TpaRequest>, TpaError>(var error) ->
+          Say.error(requester, Say.TELEPORT, describe(error));
+      case Result.Ok<List<TpaRequest>, TpaError>(var withdrawn) -> {
+        var targets =
+            withdrawn.stream()
+                .map(request -> online(request.target()))
+                .flatMap(Optional::stream)
+                .toList();
+        Say.success(requester, Say.TELEPORT, withdrawnText(withdrawn.size(), targets));
+        targets.forEach(target ->
+            Say.info(
+                target, Say.TELEPORT, requester.getName() + " withdrew their teleport request."));
+      }
+    }
+  }
+
+  private static String withdrawnText(int count, List<Player> targets) {
+    var requests = count == 1 ? "request" : "requests";
+    if (targets.isEmpty()) {
+      return "Withdrew your teleport " + requests + ".";
+    }
+    return "Withdrew your teleport "
+        + requests
+        + " to "
+        + String.join(", ", targets.stream().map(Player::getName).toList())
+        + ".";
+  }
+
   private void notifyTarget(Player target, Player requester, TpaRequest request) {
     var ask =
         switch (request.direction()) {
@@ -282,6 +326,8 @@ final class TpaCommands {
 
   private static String describe(TpaError error) {
     return switch (error) {
+      case TpaError.Undeliverable() -> "Teleport request not delivered.";
+      case TpaError.NoOutgoingRequest() -> "You have no teleport requests to withdraw.";
       case TpaError.SelfRequest() -> "You can't send a teleport request to yourself.";
       case TpaError.NotAccepting() -> "That player isn't accepting teleport requests.";
       case TpaError.TooSoon(var remaining) ->

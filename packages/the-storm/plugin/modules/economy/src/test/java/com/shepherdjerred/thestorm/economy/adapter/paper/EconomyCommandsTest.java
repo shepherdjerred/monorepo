@@ -193,6 +193,22 @@ final class EconomyCommandsTest {
   }
 
   @Test
+  void payToSomeoneWhoIgnoresThePayerLandsWithoutTellingThem() throws Exception {
+    var alice = join("Alice");
+    var bob = join("Bob");
+    plugin.services.provide(
+        com.shepherdjerred.thestorm.core.players.IgnoreLookup.class,
+        (recipient, sender) ->
+            recipient.equals(bob.getUniqueId()) && sender.equals(alice.getUniqueId()));
+
+    assertThat(server.dispatchCommand(alice, "pay bob 120")).isTrue();
+
+    assertThat(awaitLine(alice, "You paid")).contains("[Wallet]: You paid Bob 120 crystals.");
+    assertThat(settle(bob)).noneMatch(line -> line.contains("paid you"));
+    assertThat(balance(bob)).isEqualTo(Money.crystals(620));
+  }
+
+  @Test
   void payReachesAnOfflinePlayerWhoHasJoinedBefore() throws Exception {
     var alice = join("Alice");
     var bob = join("Bob");

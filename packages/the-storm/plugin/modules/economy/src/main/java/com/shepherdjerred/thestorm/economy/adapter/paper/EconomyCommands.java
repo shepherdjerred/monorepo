@@ -12,6 +12,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.players.IgnoreLookup;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
@@ -72,9 +73,14 @@ final class EconomyCommands {
    *
    * @param server the server, for online players
    * @param replies messages and main-thread completion
+   * @param ignores whose {@code /pay} notices a recipient does not want; the payment still lands
    */
   record Paper(
-      Server server, Replies replies, PlayerDirectory players, ProductAnalytics analytics) {}
+      Server server,
+      Replies replies,
+      PlayerDirectory players,
+      ProductAnalytics analytics,
+      IgnoreLookup ignores) {}
 
   EconomyCommands(LedgerWallets wallets, MoneyFormat format, int baltopSize, Paper paper) {
     this.wallets = wallets;
@@ -281,7 +287,9 @@ final class EconomyCommands {
                   var words = format.words(receipt.amount());
                   sender.sendMessage(
                       Replies.success("You paid " + target.name() + " " + words + "."));
-                  tell(target, Replies.success(payerName + " paid you " + words + "."));
+                  if (!paper.ignores().ignores(target.uuid(), payer.getUniqueId())) {
+                    tell(target, Replies.success(payerName + " paid you " + words + "."));
+                  }
                   paper
                       .analytics()
                       .interaction(payer.getUniqueId(), ProductAnalytics.Action.MONEY_TRANSFERRED);

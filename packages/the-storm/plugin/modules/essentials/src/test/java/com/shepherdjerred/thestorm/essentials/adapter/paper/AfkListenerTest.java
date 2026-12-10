@@ -45,7 +45,11 @@ final class AfkListenerTest {
     var book =
         Book.book(
             Component.text("Rules"), Component.text("Storm"), List.of(Component.text("Page")));
-    listener = new AfkListener(runtime, afk, new PlayerCommands(runtime, book, book, afk));
+    listener =
+        new AfkListener(
+            runtime,
+            afk,
+            new PlayerCommands(runtime, new PlayerCommands.Reference(book, book, List.of()), afk));
     server.getPluginManager().registerEvents(listener, plugin);
   }
 

@@ -137,7 +137,23 @@ public final class ChatModule implements StormModule {
                   if (identities.ready())
                     server.getOnlinePlayers().forEach(identityCommands::apply);
                 });
-    var chatCommands = new ChatCommands(service, hub, output);
+    context
+        .services()
+        .provide(
+            com.shepherdjerred.thestorm.core.players.IgnoreLookup.class,
+            new com.shepherdjerred.thestorm.chat.adapter.paper.ChatIgnores(service, server));
+    var chatCommands =
+        new ChatCommands(
+            service,
+            hub,
+            output,
+            new ChatCommands.Directory(
+                server,
+                context
+                    .services()
+                    .require(com.shepherdjerred.thestorm.core.players.PlayerDirectory.class),
+                context.scheduler().mainThread(),
+                logger));
     var hostPresence =
         context
             .services()

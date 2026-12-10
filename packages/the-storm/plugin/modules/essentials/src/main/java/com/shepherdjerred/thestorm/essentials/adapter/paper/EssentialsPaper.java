@@ -143,7 +143,11 @@ public final class EssentialsPaper {
     context
         .services()
         .provide(com.shepherdjerred.thestorm.essentials.app.TeleportTravel.class, flow);
-    var tpa = new TpaDesk(context.time(), teleports.tpaRules());
+    var tpa =
+        new TpaDesk(
+            context.time(),
+            teleports.tpaRules(),
+            com.shepherdjerred.thestorm.core.players.IgnoreLookup.from(context.services()));
     var staff =
         new StaffPaper(
             context,
@@ -177,13 +181,17 @@ public final class EssentialsPaper {
                     context
                         .services()
                         .require(com.shepherdjerred.thestorm.core.expansion.ManagedGameplay.class)),
-                context.services()));
+                context.services(),
+                staff.tools()));
     var teleportInfo = new TeleportInfoCommands(runtime, flow);
     var playerCommands =
         new PlayerCommands(
             runtime,
-            KitItems.readable(config.rules()),
-            KitItems.readable(config.kits().guide()),
+            new PlayerCommands.Reference(
+                KitItems.readable(config.rules()),
+                KitItems.readable(config.kits().guide()),
+                com.shepherdjerred.thestorm.essentials.domain.kit.KitGuide.lines(
+                    config.kits().starterKit())),
             app.afk());
     var utilityCommands = new PlayerUtilityCommands(server, app.sealed());
     var moderationCommands =

@@ -64,6 +64,12 @@ final class HelpCatalog {
                       .requires(EssentialsPermissions.GUIDE),
                   entry("rules", "rules", List.of("rule"), "Read the server rules book.")
                       .requires(EssentialsPermissions.RULES),
+                  entry(
+                          "kit",
+                          "kit",
+                          List.of("kits"),
+                          "See what the first-join starter kit holds and where minigame kits are.")
+                      .requires(EssentialsPermissions.KIT),
                   entry("motd", "motd", List.of(), "Show the join message and server links."),
                   entry("links", "links", List.of(), "Show all official Storm links."),
                   entry(
@@ -155,6 +161,12 @@ final class HelpCatalog {
                           "tpdeny [player]",
                           List.of("tpno"),
                           "Decline a pending teleport request.")
+                      .requires(EssentialsPermissions.TPA),
+                  entry(
+                          "tpacancel",
+                          "tpacancel",
+                          List.of("tpcancel"),
+                          "Withdraw the teleport requests you sent.")
                       .requires(EssentialsPermissions.TPA),
                   entry(
                           "tptoggle",
@@ -339,7 +351,17 @@ final class HelpCatalog {
                       "Send a private message."),
                   entry(
                       "r", "r <message>", List.of("reply"), "Reply to your last private message."),
-                  entry("ignore", "ignore <player>", List.of(), "Ignore or unignore a player."),
+                  entry(
+                      "ignore",
+                      "ignore [player]",
+                      List.of("block"),
+                      "Hide a player's chat, messages, teleport requests and payment notices."),
+                  entry(
+                      "unignore",
+                      "unignore <player>",
+                      List.of("unblock"),
+                      "Stop ignoring a player."),
+                  entry("ignorelist", "ignorelist", List.of(), "List the players you ignore."),
                   entry(
                       "mail",
                       "mail [send <player> <text>|read <id>|reply <id> <text>|delete <id>]",

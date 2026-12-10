@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.app;
 
+import com.shepherdjerred.thestorm.core.players.IgnoreLookup;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.essentials.domain.tpa.TpaError;
 import com.shepherdjerred.thestorm.essentials.domain.tpa.TpaRequest;
@@ -13,6 +14,7 @@ import java.util.UUID;
 public final class TpaDesk {
 
   private final InstantSource time;
+  private final IgnoreLookup ignores;
   private TpaRequests requests;
   private final java.util.Set<UUID> automatic = new java.util.HashSet<>();
 
@@ -35,14 +37,26 @@ public final class TpaDesk {
         });
   }
 
-  public TpaDesk(InstantSource time, TpaRequests.Rules rules) {
+  /**
+   * An empty desk.
+   *
+   * @param ignores whose requests a target refuses; an ignored requester's request is not delivered
+   */
+  public TpaDesk(InstantSource time, TpaRequests.Rules rules, IgnoreLookup ignores) {
     this.time = time;
+    this.ignores = ignores;
     this.requests = TpaRequests.empty(rules);
   }
 
-  /** Sends a request; see {@link TpaRequests#send} for when one is refused. */
+  /**
+   * Sends a request. A target who ignores the requester never receives it ({@link
+   * TpaError.Undeliverable}); otherwise see {@link TpaRequests#send} for when one is refused.
+   */
   public Result<TpaRequest, TpaError> send(
       UUID requester, UUID target, TpaRequest.Direction direction) {
+    if (ignores.ignores(target, requester)) {
+      return Result.err(new TpaError.Undeliverable());
+    }
     return requests
         .send(requester, target, direction, time.instant())
         .map(sent -> {
@@ -63,6 +77,16 @@ public final class TpaDesk {
         .map(taken -> {
           requests = taken.remaining();
           return taken.request();
+        });
+  }
+
+  /** Withdraws every live request {@code requester} sent and returns them, oldest first. */
+  public Result<List<TpaRequest>, TpaError> withdraw(UUID requester) {
+    return requests
+        .withdraw(requester, time.instant())
+        .map(withdrawal -> {
+          requests = withdrawal.remaining();
+          return withdrawal.withdrawn();
         });
   }
 

@@ -22,6 +22,7 @@ public final class EssentialsPermissions {
   static final String DEL_WARP = PREFIX + "delwarp";
   static final String RULES = PREFIX + "rules";
   static final String GUIDE = PREFIX + "guide";
+  static final String KIT = PREFIX + "kit";
   static final String AFK = PREFIX + "afk";
   static final String PING = PREFIX + "ping";
   static final String PING_OTHERS = PREFIX + "ping.others";
@@ -51,11 +52,15 @@ public final class EssentialsPermissions {
   public void register() {
     add(SPAWN, "Use /spawn", PermissionDefault.TRUE);
     add(HOME, "Use /home, /sethome, /delhome and /homes", PermissionDefault.TRUE);
-    add(TPA, "Use /tpa, /tpahere, /tpaccept, /tpdeny and /tptoggle", PermissionDefault.TRUE);
+    add(
+        TPA,
+        "Use /tpa, /tpahere, /tpaccept, /tpdeny, /tpacancel and /tptoggle",
+        PermissionDefault.TRUE);
     add(BACK, "Use /back", PermissionDefault.TRUE);
     add(WARP, "Use /warp", PermissionDefault.TRUE);
     add(RULES, "Use /rules", PermissionDefault.TRUE);
     add(GUIDE, "Use /guide", PermissionDefault.TRUE);
+    add(KIT, "Use /kit to read about the starter and minigame kits", PermissionDefault.TRUE);
     add(AFK, "Use /afk", PermissionDefault.TRUE);
     add(PING, "Check your own /ping", PermissionDefault.TRUE);
     add(PING_OTHERS, "Check another player's /ping", PermissionDefault.OP);
