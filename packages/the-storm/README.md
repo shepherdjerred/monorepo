@@ -305,7 +305,8 @@ trips when the allowance increased.
 The first five deaths outside sealed worlds and arenas each leave a Return to
 Death Point recovery compass. It takes the first empty hotbar slot, else an
 inventory slot, else drops at the player's feet; it never displaces an item, and
-sorting leaves it in place. Using it teleports to the death point for free.
+sorting leaves it in place. Using it teleports to the death point for free; only
+the player it was made for can use it, so a dropped one is no route to their grave.
 Arena sessions and sealed creative worlds own their player inventories. Onboarding keeps
 the entitlement pending there without reserving hotbar slots, changing items,
 blocking inventory actions, or opening its dialog. It reconciles the ordinary

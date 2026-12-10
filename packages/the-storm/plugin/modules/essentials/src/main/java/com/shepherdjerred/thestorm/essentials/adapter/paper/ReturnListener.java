@@ -116,6 +116,10 @@ final class ReturnListener implements Listener {
     var player = event.getPlayer();
     var item = event.getItem();
     if (item == null) return;
+    if (!ReturnToken.ownedBy(item, player.getUniqueId())) {
+      Say.error(player, Say.TELEPORT, "This Return to Death Point belongs to someone else.");
+      return;
+    }
     var destination = ReturnToken.destination(runtime.server(), item);
     if (destination.isEmpty()) {
       Say.error(player, Say.TELEPORT, "That return has no destination.");

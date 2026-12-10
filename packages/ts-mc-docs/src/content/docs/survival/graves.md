@@ -15,7 +15,7 @@ Run `/graves` to list your graves, then return and empty the grave. If no grave 
 
 For your first five deaths outside creative worlds and games, you get a **Return to Death Point** item (a recovery compass) when you respawn. Right-click it to teleport back to where you died, for free. It goes in an empty hotbar slot, or your inventory if the hotbar is full, and never moves your other items. If your inventory is full, it drops at your feet.
 
-Its description says how many more you will get after future deaths. A new death replaces the old one, so use it before you die again. Drop it if you do not need it.
+Its description says how many more you will get after future deaths. A new death replaces the old one, so use it before you die again. Only you can use your own; drop it if you do not need it.
 
 Without a Return to Death Point item, `/back` may help you return to the death location. It has a price and cooldown; check `/tpinfo back` before travelling. Ask another player for help if the route is dangerous.
 

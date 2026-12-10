@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import com.shepherdjerred.thestorm.essentials.app.ReturnItems;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -33,6 +34,14 @@ final class ReturnToken {
 
   static boolean marked(@Nullable ItemStack item) {
     return ReturnItems.isReturn(item);
+  }
+
+  /** Whether {@code item} is a Return item made for the player {@code owner}. */
+  static boolean ownedBy(@Nullable ItemStack item, UUID owner) {
+    if (item == null || !marked(item)) return false;
+    var stored =
+        item.getItemMeta().getPersistentDataContainer().get(OWNER, PersistentDataType.STRING);
+    return owner.toString().equals(stored);
   }
 
   /**

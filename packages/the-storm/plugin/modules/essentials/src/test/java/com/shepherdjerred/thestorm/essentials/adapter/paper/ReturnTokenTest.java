@@ -59,6 +59,17 @@ final class ReturnTokenTest {
   }
 
   @Test
+  void onlyTheOwnerOwnsTheirReturn() {
+    var other = server.addPlayer();
+    var item = ReturnToken.item(player, player.getLocation(), 4);
+    assertThat(ReturnToken.ownedBy(item, player.getUniqueId())).isTrue();
+    assertThat(ReturnToken.ownedBy(item, other.getUniqueId())).isFalse();
+    assertThat(ReturnToken.ownedBy(new ItemStack(Material.RECOVERY_COMPASS), player.getUniqueId()))
+        .isFalse();
+    assertThat(ReturnToken.ownedBy(null, player.getUniqueId())).isFalse();
+  }
+
+  @Test
   void itTakesTheFirstFreeHotbarSlotWithoutMovingAnything() {
     var sword = new ItemStack(Material.DIAMOND_SWORD);
     var torches = new ItemStack(Material.TORCH, 32);
