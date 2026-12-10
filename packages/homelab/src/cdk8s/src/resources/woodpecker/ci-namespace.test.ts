@@ -356,11 +356,11 @@ describe("Woodpecker CI namespace", () => {
       ).toEqual([
         { key: "ci", operator: "Equal", value: "only", effect: "NoSchedule" },
       ]);
-      expect(env.get("WOODPECKER_BACKEND_K8S_PRIORITY_CLASS")).toBe(
-        "batch-low",
-      );
+      expect(env.get("WOODPECKER_BACKEND_K8S_PRIORITY_CLASS")).toBe("ci-step");
+      // A RAM workspace pool's claims ask for the RAM pool; the workspace
+      // route policy keeps each there or moves it to NVMe.
       expect(env.get("WOODPECKER_BACKEND_K8S_STORAGE_CLASS")).toBe(
-        "ci-workspace",
+        name.endsWith("-ram") ? "ci-workspace-ram" : "ci-workspace",
       );
     },
   );

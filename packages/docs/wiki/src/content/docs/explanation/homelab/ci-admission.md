@@ -181,11 +181,11 @@ completion slot.
 
 Mandatory agent labels keep a pool from taking unrelated workflows.
 All generated workflows use their assigned pool. The admission proof covers
-every compute and gate slot in the budget. It also rejects a workflow routed
-to a pool with no agent, which Woodpecker would hold forever. Its pod backstop
-also includes compute services, so partially started workflows cannot fill
-every slot before a step can run. The legacy pool has zero slots and no agent
-Deployment.
+every compute and gate slot in the budget, the RAM workspace pools' included
+whenever they have any. It also rejects a workflow routed to a pool with no
+agent, which Woodpecker would hold forever. Its pod backstop also includes
+compute services, so partially started workflows cannot fill every slot before
+a step can run. The legacy pool has zero slots and no agent Deployment.
 
 The reserve slightly reduces compute capacity. It buys predictable access for
 short verdict checks without increasing the total CPU, memory, or ephemeral
@@ -530,6 +530,39 @@ stamping `publishedAt`, so `CIRamRouteStale` fires when the ConfigMap has not
 changed for 15 minutes: the routing policy would otherwise keep applying the
 last route it saw.
 
+## RAM workspaces come from their own agents
+
+Woodpecker creates each workflow's workspace claim from its agent's settings,
+and the claim carries no workflow labels. The only way to give a workflow a RAM
+workspace is therefore to run it on an agent whose claims ask for
+`ci-workspace-ram`. Two more agent pools, `pr-ram` and `main-ram`, do exactly
+that, with the 12Gi RAM workspace size; the routing policy above then keeps
+each claim on the pool or moves it to NVMe.
+
+A RAM agent runs only for a pool the admission budget gives slots, and those
+slots come out of the ordinary pool beside it, so the compute total, the pods
+backstop and the admission proof are unchanged. The budget gains the two pools
+in the same change that routes work to them, so no slot sits idle on an agent
+nothing routes to. Like every pool, each requires its own `ci-pool` label, so
+it takes only the workflows the generator routes to it.
+
+A RAM agent also checks, at every start, that the route it will run under
+belongs to the node's current boot. The route ConfigMap survives a reboot, but
+the pool, its golden snapshot and every claim on it do not. Until the publisher
+runs again, a `ready` route from the previous boot would send new claims to a
+snapshot that no longer exists, and they would sit Pending. The publisher
+records the node's boot ID with every decision. Each RAM agent's init
+container, `workspace-route-boot-gate`, starts the agent at once when the route
+is for this boot or does not exist (a missing route already degrades every
+claim). Otherwise it degrades the stale route in place, `absent` for this boot
+with the NVMe golden, and starts the agent; the publisher's next write takes
+the route back. The gate patches only the route version it read, so it never
+overwrites a newer publish. It never waits for the pool's own pod: a pool that
+cannot start after a reboot (Pending on memory, an image pull, a failed mount)
+leaves RAM work running on NVMe instead of stopping it, and
+`CIRamPoolUnavailable` and `CIRamRouteStale` report the pool. A failing API
+call fails the init container instead of waiting silently.
+
 ## Workspaces do not accumulate
 
 Each workflow gets a workspace claim on the `ci-workspace` storage class. The
@@ -646,8 +679,9 @@ kubelet eviction, whatever the queue says.
   runbook in `packages/homelab/src/talos/liskov/README.md`
 - Golden workspace clone policy:
   `resources/woodpecker/workspace-clone-policy.ts`
-- RAM workspace route publisher and routing policy:
+- RAM workspace route publisher, routing policy and agent boot gate:
   `resources/woodpecker/workspace-route.ts`
+- RAM workspace agent pools: `resources/woodpecker/agent.ts`
 - Golden refresh and snapshot:
   `packages/temporal/src/activities/maintenance/ci-workspace-golden.ts`
 - RAM golden claim, seed candidate, and snapshot:
