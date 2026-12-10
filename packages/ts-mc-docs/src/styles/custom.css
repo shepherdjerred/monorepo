@@ -38,7 +38,8 @@ html[data-storm-surface="docs"] {
   height: auto;
   line-height: 1.4;
   color: var(--storm-chrome-text-color);
-  background: #0000001f;
+  /* The shared .stormSiteDiscovery group draws the box. */
+  background: transparent;
   box-shadow: none;
 }
 .stormSiteHeader button[data-open-modal] kbd {
@@ -127,8 +128,8 @@ html[data-storm-surface="docs"] {
 .stormSiteDrawer .stormDocsToc h2 {
   padding: 10px;
   color: #fff;
-  background: #141414d9;
-  border-block: 1px solid #ffffff26;
+  background: var(--storm-overlay-bg);
+  border-block: 1px solid var(--storm-overlay-border-color);
   font-size: 15px;
 }
 .stormSiteDrawer .stormDocsToc starlight-toc > nav > ul {

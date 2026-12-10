@@ -63,10 +63,31 @@ function applySite(theme: Theme, mode: "light" | "dark", base: URL) {
     img.src = new URL(theme.logos[mode], base).href;
 }
 
+const appearanceNames = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+} as const;
+
+/** The forum's style chooser label: "The Storm · System · Follow calendar". */
+export function preferencesLabel(preferences: StormPreferences): string {
+  const theme =
+    preferences.theme === "auto"
+      ? "Follow calendar"
+      : themeCatalog.themes.find((entry) => entry.id === preferences.theme)
+          ?.name;
+  if (theme === undefined) throw new Error("Unknown Storm theme");
+  return `The Storm · ${appearanceNames[preferences.appearance]} · ${theme}`;
+}
+
 export function syncControls(
   root: ParentNode,
   preferences: StormPreferences,
 ): void {
+  for (const label of root.querySelectorAll<HTMLElement>(
+    "[data-storm-preferences-label]",
+  ))
+    label.textContent = preferencesLabel(preferences);
   for (const form of root.querySelectorAll<HTMLFormElement>(
     "[data-storm-preferences]",
   )) {

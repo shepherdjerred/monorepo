@@ -1,8 +1,39 @@
 /* Site chrome for standalone Storm surfaces (docs, stats). The native Flexile
    frame and these surfaces share storm-theme/layout.json; the forum keeps its
-   own XenForo chrome. Load after styles.css. */
+   own XenForo chrome. Load after styles.css. Values in this file are measured
+   from the forum's rendered chrome; breakpoints follow the forum's 900px and
+   650px steps. */
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) {
   background: var(--storm-chrome-bg);
+  /* XenForo's darkened chrome shades and off-canvas overlays. The forum
+     derives them with LESS darken(); relative colours reproduce that, and
+     browsers without them keep the light-mode color-mix() approximation. */
+  --storm-masthead-border-color: color-mix(
+    in srgb,
+    var(--storm-chrome-bg),
+    #000 35%
+  );
+  --storm-masthead-border-color: hsl(
+    from var(--storm-chrome-bg) h s calc(l - 10)
+  );
+  --storm-masthead-shadow-color: color-mix(
+    in srgb,
+    var(--storm-chrome-bg),
+    #000 53%
+  );
+  --storm-masthead-shadow-color: hsl(
+    from var(--storm-chrome-bg) h s calc(l - 15)
+  );
+  --storm-sub-nav-border-color: color-mix(
+    in srgb,
+    var(--storm-sub-nav-bg),
+    #000 42%
+  );
+  --storm-sub-nav-border-color: hsl(
+    from var(--storm-sub-nav-bg) h s calc(l - 14)
+  );
+  --storm-overlay-bg: light-dark(#14141426, #141414d9);
+  --storm-overlay-border-color: light-dark(#14141440, #141414f2);
 }
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) body {
   font-family: "Trebuchet MS", Helvetica, Arial, sans-serif;
@@ -42,19 +73,28 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
 /* The chrome's backgrounds differ from the content panel's, so its rings take
    the control's own text colour, which is legible on that control. */
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  :is(.stormSiteHeader, .stormSiteDrawer, .stormSiteFooter)
+  :is(.stormSiteHeader, .stormSiteSubNav, .stormSiteDrawer, .stormSiteFooter)
   :focus-visible,
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSkipLink:focus-visible {
   outline-color: currentColor;
 }
-/* Draw tab, action, sub-nav and drawer rings inside the control, over its own
-   background, so a neighbouring bar or the drawer's scroller never hides them. */
+/* Menu panels sit on the content background, so their rings use the focus
+   colour again. */
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSiteHeader
+  :is(.stormNavMenu, .stormAccountMenu)
+  :focus-visible {
+  outline-color: var(--storm-focus-color);
+}
+/* Draw tab, action, sub-nav, menu and drawer rings inside the control, over
+   its own background, so a neighbouring bar or the drawer's scroller never
+   hides them. */
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   :is(
-    .stormSiteNav > a,
-    .stormSiteNav > details > summary,
-    .stormSiteActions :is(a, summary, button),
+    .stormSiteNav a,
+    .stormSiteNav button,
+    .stormSiteActions :is(a, summary, button):not(dialog *),
     .stormSiteMenuToggle,
     .stormSiteSubNav a,
     .stormSiteDrawer :is(a, summary, button),
@@ -79,7 +119,9 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSkipLink:hover {
   color: var(--storm-button-primary-color);
 }
-.stormSkipLink:not(:focus) {
+.stormSkipLink:not(:focus),
+.stormSiteVisuallyHidden {
+  position: absolute;
   clip-path: inset(50%);
   width: 1px;
   height: 1px;
@@ -87,12 +129,16 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   overflow: hidden;
   white-space: nowrap;
 }
+.stormSkipLink:not(:focus) {
+  position: fixed;
+}
+/* Dialogs mounted in the header (the docs search) keep their own colours. */
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSiteHeader
-  a,
+  a:not(dialog *),
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSiteHeader
-  a:hover {
+  a:not(dialog *):hover {
   color: var(--storm-chrome-text-color);
 }
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
@@ -114,6 +160,8 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   padding-inline: var(--storm-frame-padding);
   margin-inline: auto;
 }
+/* Only the navigation row stays: the masthead scrolls away above it, and the
+   section bar (.stormSiteSubNav) follows the header outside it. */
 .stormSitePageHeader {
   position: sticky;
   top: calc(-1 * var(--storm-masthead-height));
@@ -129,7 +177,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   width: 100%;
   font-size: var(--storm-body-font-size);
   line-height: 1.4;
-  border-top: 3px solid color-mix(in srgb, var(--storm-chrome-bg), #000 10%);
+  border-top: 3px solid var(--storm-masthead-border-color);
 }
 .stormSiteTop {
   display: flex;
@@ -157,13 +205,19 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   border-top: 1px solid #ffffff33;
   border-radius: var(--storm-border-radius);
   font-style: italic;
-  text-shadow: 0 1px color-mix(in srgb, var(--storm-chrome-bg), #000 15%);
+  text-shadow: 0 1px var(--storm-masthead-shadow-color);
 }
 .stormSiteServer p {
   margin: 0;
 }
 
 /* Navigation bar */
+.stormSiteNavigation {
+  background: var(--storm-chrome-bg);
+}
+.stormSiteHeader[data-storm-stuck] .stormSiteNavigation {
+  box-shadow: 0 0 8px 3px #0000004d;
+}
 .stormSiteNavInner {
   display: flex;
   align-items: end;
@@ -177,17 +231,62 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   justify-content: start;
   gap: 3px;
 }
-.stormSiteNav a {
-  font-weight: bold;
+.stormSiteNav > a,
+.stormSiteNavEl {
+  border-radius: 4px 4px 0 0;
 }
 .stormSiteNav > a,
-.stormSiteNav summary {
-  padding: var(--storm-nav-padding-y) var(--storm-nav-padding-x);
+.stormSiteNavEl > a,
+.stormSiteNavMoreToggle {
   display: block;
+  padding: var(--storm-nav-padding-y) var(--storm-nav-padding-x);
   font-weight: bold;
-  cursor: pointer;
   text-decoration: none;
   text-shadow: 0 1px #00000059;
+}
+/* Split tabs, like the forum's: the label navigates and the caret opens the
+   menu. */
+.stormSiteNavEl {
+  position: relative;
+  display: flex;
+}
+.stormSiteNavEl > a {
+  padding-right: 1.875px;
+  border-radius: 4px 0 0;
+}
+.stormSiteNavToggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 25.6px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0 4px 0 0;
+  font: inherit;
+  cursor: pointer;
+  opacity: 0.5;
+}
+.stormSiteNavMoreToggle {
+  gap: 10.7px;
+  width: auto;
+  padding: var(--storm-nav-padding-y) 8.8px var(--storm-nav-padding-y)
+    var(--storm-nav-padding-x);
+  color: inherit;
+  border-radius: 4px 4px 0 0;
+  opacity: 1;
+}
+.stormSiteNavToggle svg {
+  flex: none;
+}
+/* "More" keeps its label opaque and dims only the caret, like the others. */
+.stormSiteNavMoreToggle svg {
+  opacity: 0.5;
+}
+.stormSiteNavMoreToggle:is(:hover, [aria-expanded="true"]) svg {
+  opacity: 1;
 }
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSiteHeader
@@ -198,96 +297,131 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   border-radius: 4px 4px 0 0;
   box-shadow: inset 0 1px #fff3;
 }
-.stormSiteHeader details {
-  position: relative;
+/* The forum lightens the whole tab and, again, the hovered part of it. */
+.stormSiteNav > a:hover,
+.stormSiteNavEl:hover,
+.stormSiteNavEl > :is(a, button):hover {
+  background: #ffffff0f;
 }
-.stormSiteNav summary {
-  position: relative;
-  padding-right: 35px;
-  list-style: none;
+.stormSiteNavToggle:hover,
+.stormSiteNavToggle[aria-expanded="true"] {
+  opacity: 1;
 }
-.stormSiteNav summary::marker {
-  content: "";
+.stormSiteNavEl[data-storm-open] {
+  background: #0000001a;
+  border-radius: 2px 2px 0 0;
+  box-shadow: 0 5px 10px #00000059;
 }
-.stormSiteNav summary::-webkit-details-marker {
-  display: none;
-}
-.stormSiteNav summary::after {
-  content: "▾";
-  position: absolute;
-  right: 11px;
-  color: #fff8;
-}
-.stormSiteNav a:hover,
-.stormSiteNav summary:hover {
+.stormSiteNavEl[data-storm-open] > .stormSiteNavToggle {
   background: #00000026;
+}
+/* The forum's menu arrow, over the caret it was opened from. */
+.stormSiteNavEl[data-storm-open] > .stormSiteNavToggle::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  margin-left: -8px;
+  border: 8px solid transparent;
+  border-top: 0;
+  border-bottom-color: var(--storm-accent);
+}
+.stormSiteNavEl[data-storm-open] > .stormSiteNavMoreToggle::after {
+  margin-left: 0;
+  left: auto;
+  right: 4.8px;
 }
 .stormSiteActions {
   display: flex;
-  gap: 12px;
+  gap: 6.5px;
   align-items: end;
 }
-.stormSiteActions [data-storm-account] {
+/* The account links and the discovery links each share one box. */
+.stormSiteActions [data-storm-account],
+.stormSiteDiscovery {
   display: flex;
+  background: #0000001f;
+  border-top: 1px solid #ffffff24;
+  border-radius: 4px 4px 0 0;
 }
-.stormSiteActions a,
-.stormSiteActions summary,
-.stormSiteActions button {
+.stormSiteActions :is(a, summary, button):not(dialog *) {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px;
+  padding: 8px 10px;
   color: var(--storm-chrome-text-color);
-  background: #0000001f;
+  background: transparent;
   border: 0;
-  border-top: 1px solid #ffffff24;
   border-radius: 4px 4px 0 0;
   font: inherit;
   cursor: pointer;
   white-space: nowrap;
   text-decoration: none;
 }
-.stormSiteActions [data-storm-account] > a {
+.stormSiteActions [data-storm-account] > :is(a, details > summary) {
   font-weight: bold;
+}
+.stormSiteActions [data-storm-account] > a:first-child:not(:last-child) {
+  border-top-right-radius: 0;
 }
 .stormSiteActions [data-storm-account] > a + a {
   border-left: 1px solid #0000001f;
+  border-top-left-radius: 0;
 }
-.stormSiteActions a:hover,
-.stormSiteActions summary:hover,
-.stormSiteActions button:hover {
-  background: #0003;
+.stormSiteActions :is(a, summary, button):not(dialog *):hover {
+  background: #00000026;
 }
 .stormSiteActions img {
   border-radius: 3px;
 }
+.stormSiteSearch svg {
+  flex: none;
+}
 .stormNavMenu,
 .stormAccountMenu {
   position: absolute;
-  top: 100%;
-  min-width: 185px;
+  top: calc(100% - 3px);
+  left: 0;
+  width: 240px;
   z-index: 100;
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.4;
   background: var(--storm-content-bg);
   color: var(--storm-text-color);
-  border: 1px solid var(--storm-border-color-heavy);
-  border-radius: 4px;
-  box-shadow: 0 4px 18px #0005;
-  padding: 5px;
+  border-top: 3px solid var(--storm-border-color);
+  border-radius: 0 6px 6px;
+  box-shadow: 0 5px 10px #00000059;
+}
+.stormNavMenu[hidden] {
+  display: none;
 }
 .stormAccountMenu {
+  top: 100%;
+  left: auto;
   right: 0;
+  border-radius: 6px 0 6px 6px;
 }
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSiteHeader
   :is(.stormNavMenu, .stormAccountMenu)
   a {
   display: block;
-  padding: 8px 10px;
+  padding: 6px 15px 6px 12px;
+  font-weight: normal;
+  color: var(--storm-text-color);
   background: transparent;
-  color: var(--storm-link-color);
   border: 0;
-  border-radius: 3px;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  text-decoration: none;
   text-shadow: none;
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSiteHeader
+  :is(.stormNavMenu, .stormAccountMenu)
+  a:last-child {
+  border-radius: 0 0 3px 3px;
 }
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSiteHeader
@@ -295,12 +429,20 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   a:hover {
   color: var(--storm-link-hover-color);
   background: var(--storm-content-highlight-bg);
+  border-left-color: color-mix(in srgb, var(--storm-accent) 50%, transparent);
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSiteHeader
+  .stormNavMenu
+  .stormNavMenuHeading {
+  font-weight: bold;
 }
 .stormSiteSubNav {
   height: 10px;
+  color: var(--storm-sub-nav-text-color);
   background: var(--storm-sub-nav-bg);
   box-shadow: inset 0 1px #fff3;
-  border-bottom: 1px solid #0002;
+  border-bottom: 1px solid var(--storm-sub-nav-border-color);
 }
 .stormSiteSubNav a {
   font-size: 12px;
@@ -313,6 +455,76 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
 }
 html[data-storm-theme="normal"] .stormSiteGarland {
   height: 0;
+}
+
+/* Breadcrumbs: the forum's .p-breadcrumbs panel. See the README for the
+   markup contract. */
+.stormSiteBreadcrumbs {
+  margin: 0 0 5px;
+  padding: 10px 15px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--storm-text-color);
+  background: linear-gradient(
+    var(--storm-content-alt-bg),
+    var(--storm-content-bg)
+  );
+  border: 1px solid var(--storm-border-color);
+  border-radius: var(--storm-border-radius);
+}
+.stormSiteBreadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stormSiteBreadcrumbs li {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--storm-text-color-muted);
+}
+.stormSiteBreadcrumbs li + li::before {
+  content: "";
+  width: 14px;
+  height: 11px;
+  margin: 0 8px 0 3px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 11'%3E%3Cpath d='m5 1.5 4 4-4 4' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSiteBreadcrumbs
+  a {
+  display: inline-block;
+  padding: 2.4px 4.8px;
+  margin: -2.4px -4.8px;
+  color: var(--storm-link-color);
+  border-radius: 5px;
+  text-decoration: none;
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSiteBreadcrumbs
+  a:hover {
+  color: var(--storm-link-hover-color);
+  background: #1414140d;
+}
+.stormSiteBreadcrumbs li:last-child a {
+  font-weight: bold;
+}
+@media (forced-colors: active) {
+  .stormSiteBreadcrumbs li + li::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .stormSiteBreadcrumbs [aria-current="page"] {
+    text-decoration: underline;
+  }
 }
 
 /* Body: main panel and sidebar blocks */
@@ -332,7 +544,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   background: var(--storm-content-bg);
   border: 1px solid var(--storm-border-color);
   border-radius: var(--storm-border-radius);
-  box-shadow: 0 2px 12px #0000001f;
+  box-shadow: 0 2px 10px #00000017;
   padding: var(--storm-panel-padding);
 }
 .stormSiteSidebar {
@@ -347,14 +559,18 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   margin-bottom: 12px;
   overflow: hidden;
 }
+/* The forum's sidebar .block-minorHeader. */
 .stormSiteBlockHeader {
   margin: 0;
-  padding: 9px 12px;
-  font-size: 14px;
+  padding: 10px 12px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  font-weight: normal;
   line-height: 1.4;
-  color: var(--storm-major-heading-text-color);
-  background: var(--storm-major-heading-bg);
+  color: var(--storm-minor-heading-text-color);
+  background: var(--storm-content-alt-bg);
   border-bottom: 1px solid var(--storm-border-color);
+  border-radius: 5px 5px 0 0;
 }
 .stormSiteSidebarContent {
   padding: 10px 12px;
@@ -391,37 +607,62 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   border-top: 5px solid var(--storm-chrome-bg);
   color: #b7b7b7;
   font-size: 12px;
-  padding-block: 15px;
+  line-height: 1.4;
+  padding-block: 15px 10px;
 }
-.stormSiteFooter a {
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSiteFooter
+  :is(a, .stormThemeControl summary) {
+  padding: 2px 4px;
   color: #d5d5d5;
+  border-radius: 2px;
   text-decoration: none;
 }
-.stormSiteFooter a:hover {
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSiteFooter
+  :is(a, .stormThemeControl summary):hover {
   color: #fff;
+  background: #ffffff1a;
 }
+.stormSiteFooterNotice {
+  margin: 12px 0;
+}
+/* Inline links, like the forum's lists, so their padding stays out of the
+   16.8px row. */
 .stormSiteFooterLinks {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 20px;
 }
-.stormSiteFooterLinks nav {
-  display: flex;
-  gap: 15px;
-  flex-wrap: wrap;
+.stormSiteFooterLinks nav a + a {
+  margin-left: 6px;
 }
-.stormSiteFooter p {
-  margin: 5px 0 0;
+.stormSiteFooterCopyright {
+  font-size: 11px;
+}
+.stormSiteFooterCopyright p {
+  margin: 0;
+}
+.stormSiteFooterCopyright p + p {
+  margin-top: 5px;
 }
 .stormSiteFooter .stormThemeControl {
   z-index: 25;
 }
 .stormSiteFooter .stormThemeControl summary {
-  padding: 0;
+  display: inline;
   font-weight: normal;
   cursor: pointer;
+  list-style: none;
+}
+.stormSiteFooter .stormThemeControl summary::-webkit-details-marker {
+  display: none;
+}
+.stormSiteFooter .stormThemeControl summary svg {
+  margin-right: 4px;
+  vertical-align: -1px;
 }
 .stormSiteFooter .stormThemeControl form {
   top: auto;
@@ -450,13 +691,13 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   border: 0;
   color: var(--storm-chrome-text-color);
   background: var(--storm-chrome-bg);
-  box-shadow: 2px 0 5px #0004;
+  box-shadow: 2px 0 5px #00000040;
   overflow-y: auto;
   overscroll-behavior: contain;
   font: inherit;
 }
 .stormSiteDrawer::backdrop {
-  background: #0004;
+  background: #00000040;
 }
 html[data-storm-menu-open] {
   overflow: hidden;
@@ -469,23 +710,36 @@ html[data-storm-menu-open] {
   font-size: 18px;
   line-height: 1.4;
   color: #fff;
-  background: #141414d9;
-  border-block: 1px solid #ffffff26;
+  background: var(--storm-overlay-bg);
+  border-bottom: 1px solid var(--storm-overlay-border-color);
 }
 .stormSiteDrawerHeader button {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 43px;
+  height: 45px;
+  margin: -10px;
   padding: 0;
   border: 0;
   color: inherit;
   background: transparent;
   cursor: pointer;
 }
+.stormSiteDrawerHeader svg {
+  width: 16px;
+  height: 16px;
+}
+.stormSiteDrawerNav {
+  border-bottom: 1px solid var(--storm-overlay-border-color);
+}
+.stormSiteDrawerNav > * + * {
+  border-top: 1px solid var(--storm-overlay-bg);
+}
+.stormSiteDrawerAccount > a {
+  border-bottom: 1px solid var(--storm-overlay-border-color);
+}
 .stormSiteDrawerNav > a,
-.stormSiteDrawerNav summary,
-.stormSiteDrawerNav details > a,
+.stormSiteDrawerRow > a,
 .stormSiteDrawerAccount a {
   display: block;
   padding: 10px;
@@ -493,37 +747,57 @@ html[data-storm-menu-open] {
   font-size: 15px;
   line-height: 21px;
   text-decoration: none;
-  border-bottom: 1px solid #0003;
-}
-.stormSiteDrawerNav summary {
-  cursor: pointer;
-  list-style: none;
 }
 .stormSiteDrawerNav > a,
-.stormSiteDrawerNav summary {
+.stormSiteDrawerRow > a {
   font-weight: bold;
+  text-shadow: 0 1px #00000059;
 }
-.stormSiteDrawerNav summary::-webkit-details-marker {
-  display: none;
+.stormSiteDrawerRow {
+  display: flex;
 }
-.stormSiteDrawerNav summary::after {
-  content: "⌄";
-  float: right;
+.stormSiteDrawerRow > a {
+  flex: 1;
 }
-.stormSiteDrawerNav details[open] summary::after {
-  content: "⌃";
+.stormSiteDrawerToggle {
+  position: relative;
+  flex: 0 0 33px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
 }
-.stormSiteDrawerNav details > a {
-  padding-left: 25px;
+.stormSiteDrawerToggle::before {
+  content: "";
+  position: absolute;
+  inset: 6px auto 6px 0;
+  border-left: 1px solid var(--storm-overlay-bg);
+}
+.stormSiteDrawerToggle[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+.stormSiteDrawerSub {
+  padding-bottom: 15px;
+  background: var(--storm-overlay-bg);
+}
+.stormSiteDrawerSub a {
+  display: block;
+  padding: 6px 10px;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: none;
 }
 .stormSiteDrawerNav [aria-current="page"] {
-  background: #141414d9;
+  background: var(--storm-sub-nav-bg);
 }
-.stormSiteDrawerNav a:hover,
-.stormSiteDrawerNav summary:hover,
-.stormSiteDrawerAccount a:hover {
+.stormSiteDrawer :is(.stormSiteDrawerNav, .stormSiteDrawerAccount) a:hover,
+.stormSiteDrawerToggle:hover {
   color: inherit;
-  background: #0003;
+  background: #0000001a;
 }
 .stormSiteDrawer .stormSiteSidebar {
   display: block;
@@ -537,21 +811,37 @@ html[data-storm-menu-open] {
 }
 .stormSiteDrawer .stormSiteBlockHeader {
   padding: 10px;
-  color: #fff;
-  background: #141414d9;
-  border-block: 1px solid #ffffff26;
+  font-family: inherit;
   font-size: 15px;
+  font-weight: bold;
+  color: #fff;
+  background: var(--storm-overlay-bg);
+  border-block: 1px solid var(--storm-overlay-border-color);
+  border-radius: 0;
 }
 .stormSiteDrawer .stormSiteSidebarContent {
   padding: 0;
 }
 .stormSiteDrawer .stormSiteSidebar :is(a, summary) {
   display: block;
-  padding: 10px;
+  padding: 6px 10px;
   color: var(--storm-chrome-text-color);
+  font-size: 12px;
+  line-height: 1.4;
+  border-radius: 0;
+}
+/* Group rows keep the drawer's 15px rows with the chevron at the far end. */
+.stormSiteDrawer .stormSiteSidebar summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px;
   font-size: 15px;
   line-height: 21px;
-  border-radius: 0;
+}
+.stormSiteDrawer .stormSiteSidebar summary :is(span, a) {
+  padding: 0;
+  font-size: inherit;
 }
 .stormSiteDrawer .stormSiteSidebar a[aria-current="page"] {
   color: var(--storm-sub-nav-text-color);
@@ -568,26 +858,70 @@ html[data-storm-menu-open] {
   padding-left: 15px;
 }
 
+/* The forum's transitions, only for visitors who have not asked for less
+   motion. Menus and the drawer animate opening only. */
+@media (prefers-reduced-motion: no-preference) {
+  .stormSiteNav > a,
+  .stormSiteNavEl,
+  .stormSiteNavEl > :is(a, button) {
+    transition:
+      background-color 0.25s,
+      opacity 0.25s,
+      box-shadow 0.25s;
+  }
+  .stormNavMenu:not([hidden]),
+  .stormAccountMenu {
+    animation: storm-menu-in 0.25s;
+  }
+  .stormSiteDrawer[open] {
+    animation: storm-drawer-in 0.5s ease-in-out;
+  }
+  .stormSiteDrawer[open]::backdrop {
+    animation: storm-backdrop-in 0.5s ease-in-out;
+  }
+}
+@keyframes storm-menu-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes storm-drawer-in {
+  from {
+    translate: -100% 0;
+  }
+}
+@keyframes storm-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (max-width: 1050px) {
   .stormSiteSecondary {
     display: none;
   }
   .stormSiteMore {
-    display: block !important;
+    display: flex !important;
   }
+}
+@media (max-width: 900px) {
   .stormSiteServer {
     max-width: 330px;
     font-size: 12px;
   }
+  .stormSiteSearch span {
+    display: none;
+  }
+  /* The forum drops its sidebar below the content. */
+  .stormSiteBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
-@media (max-width: 800px) {
+@media (max-width: 650px) {
   html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
     body::before {
     background-image:
       linear-gradient(#00000059, #00000059), var(--storm-scenery-mobile);
-  }
-  .stormSiteBody {
-    grid-template-columns: minmax(0, 1fr);
   }
   .stormSiteSidebar {
     display: none;
@@ -598,7 +932,7 @@ html[data-storm-menu-open] {
     align-items: center;
     justify-content: center;
     width: 47px;
-    height: calc(1.4em + 16px);
+    height: 40px;
     padding: 0;
     margin-right: 5px;
     border: 0;
@@ -611,8 +945,6 @@ html[data-storm-menu-open] {
     .stormSiteMain {
     padding: 12px;
   }
-}
-@media (max-width: 650px) {
   .stormSiteSubNav {
     display: none;
   }
@@ -626,9 +958,6 @@ html[data-storm-menu-open] {
     align-items: center;
     padding-inline: 4px;
     gap: 0;
-  }
-  .stormSiteMenuToggle {
-    height: 40px;
   }
   .stormSiteTop > a {
     max-width: 90%;
@@ -662,9 +991,13 @@ html[data-storm-menu-open] {
     margin-left: auto;
     padding-top: 1px;
   }
-  .stormSiteActions a,
-  .stormSiteActions summary,
-  .stormSiteActions button {
+  .stormSiteActions [data-storm-account],
+  .stormSiteDiscovery {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+  .stormSiteActions :is(a, summary, button):not(dialog *) {
     padding: 8px 10px;
     border: 0;
     border-radius: 0;
@@ -683,13 +1016,18 @@ html[data-storm-menu-open] {
     vertical-align: middle;
     margin-right: 5px;
   }
-  .stormSiteQuickNew {
+  .stormSiteQuickNew,
+  .stormSiteSearch {
     justify-content: center;
     width: 36.7px;
     height: 34.2px;
     background: transparent;
   }
-  .stormSiteQuickNew svg {
+  .stormSiteActions :is(.stormSiteQuickNew, .stormSiteSearch):not(dialog *) {
+    padding: 0;
+  }
+  .stormSiteQuickNew svg,
+  .stormSiteSearch svg {
     width: 13px;
     height: 13px;
   }
@@ -697,11 +1035,25 @@ html[data-storm-menu-open] {
     padding-top: 15px;
   }
 }
+/* The forum drops Register from the header on the narrowest phones. */
+@media (max-width: 374px) {
+  .stormSiteActions [data-storm-account] > a[href$="/register/"] {
+    display: none;
+  }
+}
 @media print {
   .stormSitePageHeader,
+  .stormSiteSubNav,
+  .stormSiteGarland,
   .stormSiteSidebar,
-  .stormSiteFooter {
+  .stormSiteFooter,
+  .stormEffects,
+  .stormEffectsLedges {
     display: none;
+  }
+  html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+    body::before {
+    content: none;
   }
   .stormSiteBody {
     display: block;

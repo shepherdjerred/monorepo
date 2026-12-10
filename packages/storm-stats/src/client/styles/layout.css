@@ -102,7 +102,7 @@ html[data-storm-surface="stats"] .stormSiteSubNav {
   list-style: none;
 }
 
-html[data-storm-surface="stats"] .stormSiteHeader .section-nav a {
+html[data-storm-surface="stats"] .stormSiteSubNav .section-nav a {
   display: flex;
   align-items: center;
   block-size: 100%;
@@ -116,14 +116,14 @@ html[data-storm-surface="stats"] .stormSiteHeader .section-nav a {
   white-space: nowrap;
 }
 
-html[data-storm-surface="stats"] .stormSiteHeader .section-nav a:hover {
+html[data-storm-surface="stats"] .stormSiteSubNav .section-nav a:hover {
   color: var(--storm-sub-nav-hover-color);
   background: #0000001f;
   text-decoration: underline;
 }
 
 /* The scroller clips overflow, so the focus ring sits inside the link. */
-html[data-storm-surface="stats"] .stormSiteHeader .section-nav a:focus-visible {
+html[data-storm-surface="stats"] .stormSiteSubNav .section-nav a:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -3px;
 }
@@ -131,7 +131,7 @@ html[data-storm-surface="stats"] .stormSiteHeader .section-nav a:focus-visible {
 /* The chrome bar colours: >= 4.8:1 in every theme and mode, where the old
    darkening overlay fell to 3.9:1 on Classic light's pale sub-nav. */
 html[data-storm-surface="stats"]
-  .stormSiteHeader
+  .stormSiteSubNav
   .section-nav
   a[aria-current="page"] {
   color: var(--storm-chrome-text-color);
@@ -510,7 +510,7 @@ td[data-label="Type"] > .pill-danger,
     margin-inline-start: -6px;
   }
 
-  html[data-storm-surface="stats"] .stormSiteHeader .section-nav a {
+  html[data-storm-surface="stats"] .stormSiteSubNav .section-nav a {
     padding-inline: 6px;
   }
 

@@ -118,68 +118,65 @@
                 />
               </a>
               <nav class="stormSiteNav" aria-label="The Storm">
-                <a href="https://ts-mc.net">Home</a>
-                <a href="https://livemap.ts-mc.net">LiveMap</a>
-                <a href="https://docs.ts-mc.net">Docs</a>
-                <a href="/" aria-current="page">Stats</a>
-                <details>
-                  <summary>Forums</summary>
-                  <div class="stormNavMenu">
-                    <a href="https://ts-mc.net/forums/">Forum list</a>
-                    <a href="https://ts-mc.net/whats-new/posts/">New posts</a>
-                  </div>
-                </details>
-                <details class="stormSiteSecondary">
-                  <summary>What's new</summary>
-                  <div class="stormNavMenu">
-                    <a href="https://ts-mc.net/whats-new/">What's new</a>
-                    <a href="https://ts-mc.net/whats-new/posts/">New posts</a>
-                  </div>
-                </details>
-                <details class="stormSiteSecondary">
-                  <summary>Members</summary>
-                  <div class="stormNavMenu">
-                    <a href="https://ts-mc.net/members/">Members</a>
-                    <a href="https://ts-mc.net/online/">Current visitors</a>
-                  </div>
-                </details>
-                <details class="stormSiteMore">
-                  <summary>More</summary>
-                  <div class="stormNavMenu">
-                    <a href="https://ts-mc.net/whats-new/">What's new</a>
-                    <a href="https://ts-mc.net/members/">Members</a>
-                    <a href="https://ts-mc.net/online/">Current visitors</a>
-                  </div>
-                </details>
+                <!-- storm:navigation -->
               </nav>
               <div class="stormSiteActions">
                 <div data-storm-account>
                   <a href="https://ts-mc.net/login/">Log in</a>
                   <a href="https://ts-mc.net/register/">Register</a>
                 </div>
-                <a
-                  class="stormSiteQuickNew"
-                  href="https://ts-mc.net/whats-new/"
-                  aria-label="What's new"
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 20 20"
-                    aria-hidden="true"
+                <div class="stormSiteDiscovery">
+                  <a
+                    class="stormSiteQuickNew"
+                    href="https://ts-mc.net/whats-new/"
+                    aria-label="What's new"
                   >
-                    <path
-                      d="M11 1 3 11h6l-1 8 9-11h-6z"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                    />
-                  </svg>
-                </a>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 20 20"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M11 1 3 11h6l-1 8 9-11h-6z"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                      />
+                    </svg>
+                  </a>
+                  <a
+                    class="stormSiteSearch"
+                    href="https://ts-mc.net/search/"
+                    aria-label="Search"
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        cx="6.5"
+                        cy="6.5"
+                        r="5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                      />
+                      <path
+                        d="m10.3 10.3 4.7 4.7"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <span>Search</span>
+                  </a>
+                </div>
               </div>
             </div>
           </div>
-          <div class="stormSiteSubNav"></div>
           <dialog
             class="stormSiteDrawer"
             id="storm-site-navigation"
@@ -209,30 +206,19 @@
             </div>
             <div class="stormSiteDrawerAccount" data-storm-drawer-account></div>
             <nav class="stormSiteDrawerNav" aria-label="The Storm community">
-              <a href="https://ts-mc.net">Home</a>
-              <a href="https://livemap.ts-mc.net">LiveMap</a>
-              <a href="https://docs.ts-mc.net">Docs</a>
-              <a href="/" aria-current="page">Stats</a>
-              <details>
-                <summary>Forums</summary>
-                <a href="https://ts-mc.net/forums/">Forum list</a>
-                <a href="https://ts-mc.net/whats-new/posts/">New posts</a>
-              </details>
-              <details>
-                <summary>What's new</summary>
-                <a href="https://ts-mc.net/whats-new/">What's new</a>
-                <a href="https://ts-mc.net/whats-new/posts/">New posts</a>
-              </details>
-              <details>
-                <summary>Members</summary>
-                <a href="https://ts-mc.net/members/">Members</a>
-                <a href="https://ts-mc.net/online/">Current visitors</a>
-              </details>
+              <!-- storm:drawer-navigation -->
             </nav>
             <div data-storm-drawer-sidebar></div>
           </dialog>
         </div>
       </header>
+      <!-- The section bar scrolls away under the sticky navigation, outside
+           the header landmark, so it names its own region. -->
+      <div
+        class="stormSiteSubNav"
+        role="region"
+        aria-label="Stats sections and status"
+      ></div>
       <div class="stormSiteGarland" aria-hidden="true"></div>
       <div class="stormSiteBody stormSiteInner">
         <main id="storm-content" class="stormSiteMain" tabindex="-1">
@@ -241,9 +227,34 @@
       </div>
       <footer class="stormSiteFooter">
         <div class="stormSiteInner">
+          <p class="stormSiteFooterNotice">
+            <strong>
+              NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED
+              WITH MOJANG OR MICROSOFT
+            </strong>
+          </p>
           <div class="stormSiteFooterLinks">
             <details class="stormThemeControl">
-              <summary>Appearance</summary>
+              <summary>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M14.5 1.5 7 9l-1.5-.5L14 .5zM5 9.5c-2 0-3 1.5-3 3 0 1-.5 1.5-1.5 2 3 1 6-.5 6-3.5z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.3"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <span class="stormSiteVisuallyHidden">Appearance:</span>
+                <span data-storm-preferences-label
+                  >The Storm · System · Follow calendar</span
+                >
+              </summary>
               <form data-storm-preferences>
                 <label>
                   Appearance
@@ -279,8 +290,10 @@
               <a href="https://ts-mc.net">Home</a>
             </nav>
           </div>
-          <p>The Storm player statistics</p>
-          <p>An Audentio Design design creation. · Adapted for The Storm</p>
+          <div class="stormSiteFooterCopyright">
+            <p>The Storm player statistics</p>
+            <p>An Audentio Design design creation. · Adapted for The Storm</p>
+          </div>
         </div>
       </footer>
     </div>

@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "tabs": [
+    {
+      "id": "stormHome",
+      "title": "Home",
+      "href": "/",
+      "forumRoute": "storm-home"
+    },
+    {
+      "id": "stormMap",
+      "title": "LiveMap",
+      "href": "https://livemap.ts-mc.net"
+    },
+    {
+      "id": "stormDocs",
+      "title": "Docs",
+      "href": "https://docs.ts-mc.net",
+      "surface": "docs"
+    },
+    {
+      "id": "stormStats",
+      "title": "Stats",
+      "href": "https://stats.ts-mc.net",
+      "surface": "stats"
+    },
+    {
+      "id": "forums",
+      "title": "Forums",
+      "href": "/forums/",
+      "native": true,
+      "items": [
+        { "id": "newPosts", "title": "New posts", "href": "/whats-new/posts/" },
+        {
+          "id": "searchForums",
+          "title": "Search forums",
+          "href": "/search/?type=post"
+        }
+      ]
+    },
+    {
+      "id": "whatsNew",
+      "title": "What's new",
+      "href": "/whats-new/",
+      "native": true,
+      "secondary": true,
+      "items": [
+        { "id": "featured", "title": "Featured content", "href": "/featured/" },
+        {
+          "id": "whatsNewPosts",
+          "title": "New posts",
+          "href": "/whats-new/posts/"
+        },
+        {
+          "id": "whatsNewProfilePosts",
+          "title": "New profile posts",
+          "href": "/whats-new/profile-posts/"
+        },
+        {
+          "id": "latestActivity",
+          "title": "Latest activity",
+          "href": "/whats-new/latest-activity"
+        }
+      ]
+    },
+    {
+      "id": "members",
+      "title": "Members",
+      "href": "/members/",
+      "native": true,
+      "secondary": true,
+      "items": [
+        {
+          "id": "currentVisitors",
+          "title": "Current visitors",
+          "href": "/online/"
+        },
+        {
+          "id": "newProfilePosts",
+          "title": "New profile posts",
+          "href": "/whats-new/profile-posts/"
+        },
+        {
+          "id": "searchProfilePosts",
+          "title": "Search profile posts",
+          "href": "/search/?type=profile_post"
+        }
+      ]
+    }
+  ]
+}

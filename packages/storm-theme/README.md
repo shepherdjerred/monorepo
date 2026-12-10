@@ -24,13 +24,55 @@ particles while still syncing palettes, logos, and preferences.
 `docs` and `stats` load `styles.css` then `site.css`, which owns the shared
 `.stormSite*` page frame, fixed scenery backdrop (`body::before`), masthead,
 navigation, sidebar blocks, footer, compact drawer, and the `.stormSkipLink`
-skip link. `livemap` is a full-bleed WebGL canvas and stays out of `site.css`'s
-scenery and page-frame rules. `startSiteHeader` from `./site-header` wires the
-shared header's sticky masthead, menus, and drawer. It publishes the sticky
-navigation height as `--storm-nav-height` on `<html>`, which `site.css` uses as
-scroll padding so focused and linked targets clear the header; `onResize` also
-reports that height for site-specific offsets. The forum allows theme API
-requests from `docs.ts-mc.net`, `stats.ts-mc.net`, and `livemap.ts-mc.net`.
+skip link. Its values and breakpoints are measured from the forum's rendered
+chrome: the tab row gives way to the menu button and drawer at 650px, and the
+sidebar drops below the content at 900px. `livemap` is a full-bleed WebGL canvas
+and stays out of `site.css`'s scenery and page-frame rules.
+
+`startSiteHeader` from `./site-header` wires the shared header: the split tab
+menus (the caret button toggles its panel; Escape, an outside click, or focus
+leaving closes it), account menus, and the drawer. Like the forum, only the
+navigation row sticks: the masthead scrolls away above it, the header gains
+`data-storm-stuck` and the forum's shadow once it has, and the section bar
+(`.stormSiteSubNav`) sits after the sticky `.stormSitePageHeader` so it
+scrolls away. It publishes the sticky navigation height as `--storm-nav-height`
+on `<html>`, which `site.css` uses as scroll padding so focused and linked
+targets clear the header; `onResize` also reports that height for
+site-specific offsets. The forum allows theme API requests from
+`docs.ts-mc.net`, `stats.ts-mc.net`, and `livemap.ts-mc.net`.
+
+`navigation.json` is the one tab list every Storm site shows: Home, LiveMap,
+Docs, Stats, then the forum's Forums, What's new, and Members with their guest
+menu entries. `renderSiteNavigation` from `./navigation` validates it and
+renders the static tab row and drawer list for `docs` (Starlight's header) and
+`stats` (a Vite `transformIndexHtml` step), so the chrome exists before any
+client framework mounts. The forum's configuration creates its Storm tabs from
+the same file, and its integration test checks every tab and menu entry,
+including XenForo's native ones, against it. Change the list there, not in a
+consumer.
+
+Footer appearance triggers show the saved choice in the forum's style-chooser
+format ("The Storm · System · Follow calendar") through a
+`[data-storm-preferences-label]` element that the adapter keeps current.
+
+### Breadcrumbs
+
+`site.css` styles the forum's `.p-breadcrumbs` panel. Surfaces render it as
+the first child of the main column, list ancestors in order, and end with the
+current page:
+
+```html
+<nav class="stormSiteBreadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="https://docs.ts-mc.net/">Docs</a></li>
+    <li><a href="/survival/">Survival and worlds</a></li>
+    <li><a href="/survival/spawn/" aria-current="page">Spawn</a></li>
+  </ol>
+</nav>
+```
+
+Separators are drawn by CSS between items; the last item is bold. Omit the
+trail on a site's home page.
 
 `renderCard` produces deterministic 1200×630 PNGs using Satori, Resvg, local fonts,
 and owned artwork. The public forum endpoint chooses the operator's calendar

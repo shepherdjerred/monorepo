@@ -237,17 +237,28 @@ final class Configuration extends \XF\Service\AbstractService
 
     private function navigation(): void
     {
-        // Every Storm site shares this order, ahead of the native forum entries.
-        foreach (['stormHome' => ['Home', '{{ link(\'storm-home\') }}', 1], 'stormMap' => ['LiveMap', 'https://livemap.ts-mc.net', 10], 'stormDocs' => ['Docs', 'https://docs.ts-mc.net', 20], 'stormStats' => ['Stats', 'https://stats.ts-mc.net', 30]] as $key => [$title, $link, $order]) {
-            $nav = $this->em()->find('XF:Navigation', $key) ?: $this->em()->create('XF:Navigation');
-            $nav->navigation_id = $key;
+        // storm-theme/navigation.json is the tab list every Storm site renders. The
+        // forum manages the Storm tabs from it; XenForo owns the native entries.
+        $navigation = json_decode(file_get_contents('/opt/storm-theme/navigation.json'), true, 512, JSON_THROW_ON_ERROR);
+        if (($navigation['schemaVersion'] ?? null) !== 1 || !is_array($navigation['tabs'] ?? null)) {
+            throw new \RuntimeException('Unsupported Storm navigation');
+        }
+        foreach (array_values($navigation['tabs']) as $index => $tab) {
+            if (!empty($tab['native'])) { continue; }
+            if (isset($tab['items'])) { throw new \RuntimeException('Managed Storm tabs cannot have menus: ' . $tab['id']); }
+            $link = isset($tab['forumRoute']) ? "{{ link('" . $tab['forumRoute'] . "') }}" : $tab['href'];
+            if (!isset($tab['forumRoute']) && !str_starts_with($link, 'https://')) {
+                throw new \RuntimeException('Managed Storm tabs link to a route or an https URL: ' . $tab['id']);
+            }
+            $nav = $this->em()->find('XF:Navigation', $tab['id']) ?: $this->em()->create('XF:Navigation');
+            $nav->navigation_id = $tab['id'];
             $nav->parent_navigation_id = '';
-            $nav->display_order = $order;
+            $nav->display_order = $index + 1;
             $nav->enabled = true;
             $nav->navigation_type_id = 'basic';
             $nav->type_config = ['link' => $link, 'display_condition' => '', 'extra_attributes' => []];
             $phrase = $nav->getMasterPhrase();
-            $phrase->phrase_text = $title;
+            $phrase->phrase_text = $tab['title'];
             $nav->save();
             $phrase->save();
         }

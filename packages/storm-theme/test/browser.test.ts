@@ -23,6 +23,10 @@ const dataAttrSelectors: Readonly<Record<string, readonly [string, string]>> = {
   "[data-storm-account]": ["stormAccount", "data-storm-account"],
   "[data-storm-preferences]": ["stormPreferences", "data-storm-preferences"],
   "[data-storm-status]": ["stormStatus", "data-storm-status"],
+  "[data-storm-preferences-label]": [
+    "stormPreferencesLabel",
+    "data-storm-preferences-label",
+  ],
   "[data-storm-copy]": ["stormCopy", "data-storm-copy"],
   "[data-storm-copy-status]": ["stormCopyStatus", "data-storm-copy-status"],
 };
@@ -312,6 +316,9 @@ describe("browser adapter on livemap", () => {
     effectsInput.name = "storm_effects";
     form.append(effectsInput);
     root.append(form);
+    const label = document.createElement("span");
+    label.dataset["stormPreferencesLabel"] = "";
+    root.append(label);
 
     const join = document.createElement("div");
     join.className = "stormJoin";
@@ -336,6 +343,7 @@ describe("browser adapter on livemap", () => {
     expect(layers[0]?.children).toHaveLength(0);
     expect(layers[0]?.dataset["stormEffectsActive"]).toBe("false");
     expect(effectsInput.checked).toBe(true);
+    expect(label.textContent).toBe("The Storm · Dark · Christmas");
     expect(doc.documentElement.dataset["stormSurface"]).toBe("livemap");
     expect(doc.documentElement.dataset["stormTheme"]).toBe("christmas");
 

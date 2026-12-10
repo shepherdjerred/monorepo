@@ -23,13 +23,27 @@ $check(array_map(fn($reaction) => (string)$reaction->title, array_values($reacti
 $check($map['reaction:like'] === 1, 'Native Like ID changed');
 $check($app->em()->find('XF:Reaction', $map['reaction:disagree'])->reaction_score === 0, 'Disagree should not punish reputation');
 $check($app->options()->registrationSetup['enabled'] === false, 'Registration must begin closed');
-foreach (['stormHome' => ['Home', '{{ link(\'storm-home\') }}'], 'stormDocs' => ['Docs', 'https://docs.ts-mc.net'], 'stormMap' => ['LiveMap', 'https://livemap.ts-mc.net'], 'stormStats' => ['Stats', 'https://stats.ts-mc.net']] as $navKey => [$navTitle, $navLink]) {
-    $nav = $app->em()->find('XF:Navigation', $navKey);
-    $check($nav !== null && $nav->enabled && ($nav->type_config['link'] ?? null) === $navLink && $nav->getMasterPhrase()->phrase_text === $navTitle, 'Managed navigation mismatch: ' . $navKey);
+// Every Storm site renders storm-theme/navigation.json; the forum's tabs and
+// guest menu entries must match it in title, nesting, and order.
+$sharedNavigation = json_decode(file_get_contents('/opt/storm-theme/navigation.json'), true, 512, JSON_THROW_ON_ERROR);
+$previousOrder = null;
+foreach ($sharedNavigation['tabs'] as $tab) {
+    $nav = $app->em()->find('XF:Navigation', $tab['id']);
+    $check($nav !== null && $nav->enabled && $nav->parent_navigation_id === '' && $nav->getMasterPhrase()->phrase_text === $tab['title'], 'Shared navigation tab differs: ' . $tab['id']);
+    if (empty($tab['native'])) {
+        $link = isset($tab['forumRoute']) ? "{{ link('" . $tab['forumRoute'] . "') }}" : $tab['href'];
+        $check(($nav->type_config['link'] ?? null) === $link, 'Managed navigation link differs: ' . $tab['id']);
+    }
+    $check($previousOrder === null || $nav->display_order > $previousOrder, 'Shared navigation order differs at ' . $tab['id']);
+    $previousOrder = $nav->display_order;
+    $previousItemOrder = null;
+    foreach ($tab['items'] ?? [] as $item) {
+        $child = $app->em()->find('XF:Navigation', $item['id']);
+        $check($child !== null && $child->enabled && $child->parent_navigation_id === $tab['id'] && $child->getMasterPhrase()->phrase_text === $item['title'], 'Shared navigation menu entry differs: ' . $item['id']);
+        $check($previousItemOrder === null || $child->display_order > $previousItemOrder, 'Shared navigation menu order differs at ' . $item['id']);
+        $previousItemOrder = $child->display_order;
+    }
 }
-$navigationOrder = array_map(fn($key) => $app->em()->find('XF:Navigation', $key)->display_order, ['stormHome', 'stormMap', 'stormDocs', 'stormStats', 'forums']);
-$sortedOrder = $navigationOrder; sort($sortedOrder);
-$check($navigationOrder === $sortedOrder && count(array_unique($navigationOrder)) === 5, 'Shared Storm navigation must be Home, LiveMap, Docs, Stats, then Forums');
 foreach (['MAIL_SMTP_PASSWORD', 'TURNSTILE_SECRET_KEY'] as $key) {
     $check(!str_contains($app->db()->fetchOne('SELECT GROUP_CONCAT(option_value) FROM xf_option'), getenv($key)), 'Credential leaked into options');
 }
