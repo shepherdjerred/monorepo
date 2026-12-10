@@ -277,6 +277,45 @@ describe("Short live Reddit copy", () => {
     expect(outcome.draft.reply).toBeNull();
   });
 
+  it.each([
+    "hey! our server has a store with cool ranks",
+    "hi! you can donate to support our server",
+    "hi! our server has vip perks for $5",
+    "hi! our server is free but donations help",
+  ])("declines copy that suggests paying %s", async (copy) => {
+    const outcome = await draftRedditInvite(input, async () => ({
+      selection: { ...selection, copy },
+      usage,
+    }));
+    expect(outcome.draft.reply).toBeNull();
+  });
+
+  it.each([
+    "hi! our server is totally free, no p2w or donations :)",
+    "hey! we're not pay-to-win, no store, no donations, just survival :)",
+    "hi! our server has no paid ranks or cosmetics :)",
+  ])("accepts the approved no-money detail %s", async (copy) => {
+    const free = {
+      ...input,
+      post: { ...input.post, title: "Looking for a non-P2W SMP" },
+      serverFacts: REDDIT_OUTREACH_FACTS,
+    };
+    const outcome = await draftRedditInvite(free, async () => ({
+      selection: {
+        ...selection,
+        copy,
+        detail: "no money",
+        evidence: {
+          requestQuote: "non-P2W SMP",
+          factQuote:
+            "The Storm accepts no money at all: no store, no donations, no paid ranks, perks, or cosmetics, and nothing pay-to-win.",
+        },
+      },
+      usage,
+    }));
+    expect(outcome.draft.reply).toBe(`${copy}\nhttps://join.ts-mc.net/`);
+  });
+
   it("uses a period in place of a model-generated em dash", async () => {
     const outcome = await draftRedditInvite(input, async () => ({
       selection: {

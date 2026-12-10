@@ -25,6 +25,7 @@
       "group": "tools",
       "args": [
         "tests/discord-invites.test.ts",
+        "tests/promotion-copy.test.ts",
         "tests/pins.test.ts",
         "tests/gameplay-fixtures.test.ts",
         "tests/rcon.test.ts",

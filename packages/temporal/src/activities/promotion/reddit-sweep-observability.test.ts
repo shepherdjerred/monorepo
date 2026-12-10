@@ -25,7 +25,10 @@ import {
   RedditDatasetObservationSchema,
 } from "./reddit-outreach/dataset.ts";
 import { executeRedditOutreachReply } from "./reddit-outreach/index.ts";
-import { claimRedditReply } from "./reddit-outreach/ledger.ts";
+import {
+  claimRedditAuthor,
+  claimRedditReply,
+} from "./reddit-outreach/ledger.ts";
 import {
   readRedditSweep,
   readRedditSweepDay,
@@ -57,11 +60,11 @@ const qualification: RedditQualification = {
   reason: "Supported server requirements",
 };
 
-function listing(id: string): RedditFeedPost {
+function listing(id: string, author = `seeker-${id}`): RedditFeedPost {
   return {
     id,
     subreddit,
-    author: "seeking-player",
+    author,
     title: "Looking for a Minecraft server",
     url: `https://www.reddit.com/r/${subreddit}/comments/${id}/`,
     createdAt: new Date(now.getTime() - 60_000).toISOString(),
@@ -302,6 +305,83 @@ describe("Reddit outreach sweep observability", () => {
     ]);
     expect(summary).not.toHaveProperty("posts");
     await expectRecordedPostDetails(store, summary.occurrenceId);
+  });
+
+  it("drafts at most once per Reddit user within a preview sweep", async () => {
+    const browser = browserFixture([
+      listing("first", "Repeat-Seeker"),
+      listing("second", "repeat-seeker"),
+    ]);
+    const summary = await runSweep(true);
+    expect(summary.drafts).toEqual([
+      expect.objectContaining({ postId: "first" }),
+    ]);
+    expect(summary.metrics).toMatchObject({
+      draftsPrepared: 1,
+      reasons: { "already-handled": 1 },
+    });
+    expect(browser.readThread).toHaveBeenCalledTimes(1);
+    expect(draftRedditInvite).toHaveBeenCalledTimes(1);
+  });
+
+  it("publishes at most once per Reddit user within a sweep", async () => {
+    const browser = browserFixture([
+      listing("first", "Repeat-Seeker"),
+      listing("second", "repeat-seeker"),
+    ]);
+    vi.mocked(executeRedditOutreachReply).mockResolvedValueOnce({
+      postId: "first",
+      status: "verified",
+      summary: "Verified reply fixture",
+    });
+    const summary = await runSweep();
+    expect(summary.metrics.reasons).toEqual({
+      "publish-verified": 1,
+      "already-handled": 1,
+    });
+    expect(executeRedditOutreachReply).toHaveBeenCalledTimes(1);
+    expect(browser.readThread).toHaveBeenCalledTimes(1);
+    const page = await readRedditSweepPostPage(
+      promotionStore(),
+      summary.occurrenceId,
+      0,
+    );
+    expect(page).toMatchObject({
+      status: "available",
+      posts: [
+        { id: "first", result: "publish-verified" },
+        {
+          id: "second",
+          result: "skipped",
+          reason: "Already drafted for this Reddit user in this sweep",
+        },
+      ],
+    });
+  });
+
+  it("skips a Reddit user contacted by an earlier sweep before reading the thread", async () => {
+    const store = promotionStore();
+    await claimRedditAuthor(store, "Repeat-Seeker", {
+      postId: "earlier",
+      occurrenceId: "earlier-sweep/reply/earlier",
+      claimedAt: now.toISOString(),
+    });
+    const browser = browserFixture([listing("later", "repeat-seeker")]);
+    const summary = await runSweep();
+    expect(summary.metrics.reasons).toEqual({ "already-handled": 1 });
+    expect(browser.readThread).not.toHaveBeenCalled();
+    expect(executeRedditOutreachReply).not.toHaveBeenCalled();
+    expect(
+      await readRedditSweepPostPage(store, summary.occurrenceId, 0),
+    ).toMatchObject({
+      posts: [
+        {
+          id: "later",
+          result: "skipped",
+          reason: "Already replied to this Reddit user",
+        },
+      ],
+    });
   });
 
   it("records when missing community rules prevent thread review", async () => {

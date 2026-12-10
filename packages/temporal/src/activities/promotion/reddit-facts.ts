@@ -16,7 +16,9 @@ The server only accepts official Minecraft accounts. Cracked or offline-mode acc
 The dedicated server is hosted in US West.
 The owner is a software engineer and runs dedicated hardware the owner owns outright.
 It is set up to run 24/7 with backups and high availability.
-There are no paid features or cosmetics, and the owner has no plans to add them.
+The Storm accepts no money at all: no store, no donations, no paid ranks, perks, or cosmetics,
+and nothing pay-to-win. Crystals and Storm Shards are earned in-game only, and the owner has no
+plans to change that.
 Do not promise an exact or guaranteed number of players, guaranteed uptime or latency,
 minimum or maximum ages, or whitelist policy.`;
 

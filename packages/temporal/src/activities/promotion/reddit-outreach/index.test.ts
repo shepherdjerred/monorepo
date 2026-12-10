@@ -9,9 +9,12 @@ import {
   redditReplyTarget,
 } from "./index.ts";
 import {
+  claimRedditAuthor,
   claimRedditReply,
   finishRedditReply,
+  readRedditAuthorContact,
   readRedditReplyRecord,
+  redditAuthorKey,
   readRedditReplyReservations,
   reserveRedditReplyAllowance,
   type RedditReplyRecord,
@@ -43,11 +46,14 @@ it("assigns the Old Reddit thread for signed-in reply work", () => {
   );
 });
 
-function harness(uncertain = false) {
-  const store = memoryPromotionStore();
+function harness(
+  uncertain = false,
+  subject: RedditRequestPost = post,
+  store = memoryPromotionStore(),
+) {
   let runs = 0;
   const input = {
-    post,
+    post: subject,
     replyText: reply,
     relevanceReason: "Explicitly seeks a small survival server",
     occurrenceId: "sweep/first/reply/abc123",
@@ -60,7 +66,7 @@ function harness(uncertain = false) {
     },
     now: () => now,
     enabled: () => Promise.resolve(true),
-    inspect: () => Promise.resolve(post),
+    inspect: () => Promise.resolve(subject),
     run: async (
       assignment: Parameters<
         NonNullable<Parameters<typeof executeRedditOutreachReply>[0]["run"]>
@@ -69,7 +75,7 @@ function harness(uncertain = false) {
       runs++;
       const guard = assignment.replyAssignment;
       if (guard === undefined) throw new Error("Missing reply assignment");
-      const url = `${post.url}request/comment123/`;
+      const url = `${subject.url}request/comment123/`;
       const page = {
         url,
         text: reply,
@@ -80,7 +86,7 @@ function harness(uncertain = false) {
           author: "the_storm_mc",
           body: reply,
           createdAt: now.toISOString(),
-          parentId: `t3_${post.id}`,
+          parentId: `t3_${subject.id}`,
         },
       };
       const journal = new PromotionTaskJournal({
@@ -90,7 +96,10 @@ function harness(uncertain = false) {
         beforeMutation: guard.beforeMutation,
         capture: () => Promise.resolve(page),
       });
-      journal.observe({ url: post.url, text: "Original request; no replies" });
+      journal.observe({
+        url: subject.url,
+        text: "Original request; no replies",
+      });
       await journal.beforeMutation({ key: "reply", text: reply });
       await journal.beforeMutation();
       if (uncertain) throw new Error("Submit response was lost");
@@ -258,6 +267,178 @@ describe("Reddit reply repetition", () => {
       status: "verified",
     });
   });
+});
+
+describe("Reddit author contact", () => {
+  const otherPost: RedditRequestPost = {
+    ...post,
+    id: "def456",
+    subreddit: "MinecraftSMPs",
+    url: "https://www.reddit.com/r/MinecraftSMPs/comments/def456/",
+    author: "SeekingPlayer",
+  };
+
+  async function seedPriorAuthorContact(
+    store: ReturnType<typeof memoryPromotionStore>,
+    status: RedditReplyRecord["status"],
+  ) {
+    const occurrenceId = "earlier/reply/prior";
+    expect(
+      await claimRedditAuthor(store, post.author, {
+        postId: "prior",
+        occurrenceId,
+        claimedAt: now.toISOString(),
+      }),
+    ).toBe(true);
+    expect(
+      await claimRedditReply(store, occurrenceId, now, {
+        post: { ...post, id: "prior" },
+        replyText: "an earlier, different reply",
+        relevanceReason: "Explicitly seeks a small survival server",
+      }),
+    ).toBe(true);
+    if (status !== "claimed")
+      await finishRedditReply(store, {
+        postId: "prior",
+        occurrenceId,
+        status,
+        completedAt: now.toISOString(),
+        receiptUrl: null,
+        summary: "Earlier reply attempt",
+      });
+  }
+
+  it.each(["verified", "claimed", "uncertain", "blocked"] as const)(
+    "never replies again to a user with a held %s contact",
+    async (status) => {
+      const test = harness();
+      await seedPriorAuthorContact(test.store, status);
+      const inspect = vi.fn(() => Promise.resolve(otherPost));
+      const result = await executeRedditOutreachReply({
+        ...test.input,
+        post: otherPost,
+        inspect,
+      });
+      expect(result).toMatchObject({
+        status: "duplicate",
+        summary: "Already replied to this Reddit user",
+      });
+      expect(inspect).not.toHaveBeenCalled();
+      expect(test.runs()).toBe(0);
+      expect(
+        await readRedditReplyRecord(test.store, otherPost.id),
+      ).toBeUndefined();
+      expect(
+        await readRedditReplyReservations(test.store, "2026-11-15"),
+      ).toEqual([]);
+    },
+  );
+
+  it("matches the user case-insensitively after a verified reply", async () => {
+    const test = harness();
+    expect(await executeRedditOutreachReply(test.input)).toMatchObject({
+      status: "verified",
+    });
+    expect(
+      await executeRedditOutreachReply({
+        ...test.input,
+        post: otherPost,
+        occurrenceId: "sweep/second/reply/def456",
+        inspect: () => Promise.resolve(otherPost),
+      }),
+    ).toMatchObject({
+      status: "duplicate",
+      summary: "Already replied to this Reddit user",
+    });
+    expect(test.runs()).toBe(1);
+  });
+
+  it("releases the user after a proven no-send so a later request can be answered", async () => {
+    const test = harness();
+    let reads = 0;
+    expect(
+      await executeRedditOutreachReply({
+        ...test.input,
+        inspect: () => {
+          reads++;
+          return Promise.resolve(
+            reads === 1 ? post : { ...post, ownReplyIds: ["manualcomment"] },
+          );
+        },
+      }),
+    ).toMatchObject({ status: "blocked" });
+    expect(
+      await readRedditAuthorContact(test.store, post.author),
+    ).toBeUndefined();
+    const later = harness(false, otherPost, test.store);
+    expect(
+      await executeRedditOutreachReply({
+        ...later.input,
+        occurrenceId: "sweep/second/reply/def456",
+      }),
+    ).toMatchObject({ status: "verified" });
+    expect(later.runs()).toBe(1);
+    expect(
+      await readRedditAuthorContact(test.store, otherPost.author),
+    ).toMatchObject({ postId: otherPost.id, releasedAt: null });
+  });
+
+  it("keeps the user after an uncertain send", async () => {
+    const test = harness(true);
+    expect(await executeRedditOutreachReply(test.input)).toMatchObject({
+      status: "blocked",
+    });
+    expect(
+      await readRedditAuthorContact(test.store, otherPost.author),
+    ).toMatchObject({ postId: post.id, releasedAt: null });
+  });
+
+  it("releases the daily allowance when another execution holds the user", async () => {
+    const test = harness();
+    const read = test.store.read;
+    let hidden = true;
+    // Simulate a racing claim that lands after the in-lock contact check.
+    test.store.read = async (key, schema) => {
+      if (hidden && key === redditAuthorKey(post.author)) {
+        hidden = false;
+        await claimRedditAuthor(test.store, post.author, {
+          postId: "racer",
+          occurrenceId: "other/reply/racer",
+          claimedAt: now.toISOString(),
+        });
+        return;
+      }
+      return await read(key, schema);
+    };
+    expect(await executeRedditOutreachReply(test.input)).toMatchObject({
+      status: "duplicate",
+      summary: "Already replied to this Reddit user",
+    });
+    expect(test.runs()).toBe(0);
+    expect(await readRedditReplyRecord(test.store, post.id)).toBeUndefined();
+    expect(await readRedditReplyReservations(test.store, "2026-11-15")).toEqual(
+      [],
+    );
+  });
+
+  it("stores a hashed key and no username", async () => {
+    const test = harness();
+    await executeRedditOutreachReply(test.input);
+    const key = redditAuthorKey(post.author);
+    expect(key).toMatch(/^reddit-outreach\/authors\/[0-9a-f]{64}\.json$/);
+    expect(redditAuthorKey(" SEEKINGPLAYER ")).toBe(key);
+    const record = await readRedditAuthorContact(test.store, post.author);
+    expect(JSON.stringify(record).toLowerCase()).not.toContain(
+      post.author.toLowerCase(),
+    );
+  });
+
+  it.each(["", " ", "[deleted]", "[Removed]"])(
+    "refuses an unidentifiable author %j",
+    (author) => {
+      expect(() => redditAuthorKey(author)).toThrow();
+    },
+  );
 });
 
 describe("Reddit reply execution", () => {
