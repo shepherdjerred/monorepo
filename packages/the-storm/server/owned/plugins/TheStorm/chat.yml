@@ -21,8 +21,9 @@ capsNotice: "Calm down, we can hear you."
 
 # Channel formats in MiniMessage, after the 2017 style
 # `&8[&2G&8][prefix player&8]: &7message`. Every format must use <prefix>,
-# <player> and <message>. <prefix> is the player's track title (empty until
-# the tracks module provides it); <player> and <message> are escaped, so
+# <player> and <message>. <prefix> is the player's equipped title, with a
+# hover showing how and when they earned it (empty until the titles module
+# provides it, or when they clear it); <player> and <message> are escaped, so
 # players cannot inject tags.
 channels:
   global: "<dark_gray>[<dark_green>G</dark_green>][<prefix><white><player></white>]: </dark_gray><gray><message>"

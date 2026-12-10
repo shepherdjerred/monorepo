@@ -1,6 +1,8 @@
 package com.shepherdjerred.thestorm.titles.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
+import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
+import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
 import com.shepherdjerred.thestorm.chat.app.PrefixRegistry;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -14,21 +16,27 @@ import com.shepherdjerred.thestorm.titles.app.TitleStore;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
+import com.shepherdjerred.thestorm.titles.domain.TitleSource;
+import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
 import com.shepherdjerred.thestorm.tracks.app.TrackSignals;
+import java.time.Duration;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.ToIntFunction;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Statistic;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -39,55 +47,100 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Runtime state for player chat titles: thread-safe prefix cache for {@link PrefixRegistry}, join
- * loading, progression snapshots, equip/clear actions, and live unlock notifications.
+ * Runtime state for player chat titles: the thread-safe prefix cache for {@link PrefixRegistry},
+ * equip and clear actions, and unlock checks.
+ *
+ * <p>An unlock check compares a player's live progress with their recorded unlocks, records what is
+ * new and announces it. Checks for one player run one at a time, so two triggers never announce the
+ * same title twice. Progress restored on join is recorded quietly as backfilled; progress earned
+ * while online is announced.
  */
 public final class TitleRuntime implements Listener {
 
-  private static final MiniMessage MINI = MiniMessage.miniMessage();
   private static final int TICKS_PER_HOUR = 20 * 3600;
+  private static final Duration PLAYTIME_CHECK = Duration.ofMinutes(1);
 
   private final ModuleContext context;
   private final TitleStore store;
+  private final TitleText text;
+  private final UnlockNotices notices;
   private final ToIntFunction<Player> advancementCounter;
   private final ConcurrentHashMap<UUID, String> activePrefixes = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, String> equippedIds = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, String> shownIds = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, Long> revisions = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, Map<String, TitleUnlock>> unlocks =
+      new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, TitleProgressSnapshot> checked = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, CompletableFuture<Void>> checks = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, Integer> playtimes = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<UUID, Integer> arenaWaves = new ConcurrentHashMap<>();
+  private final List<Runnable> closers = new ArrayList<>();
 
-  public TitleRuntime(ModuleContext context, TitleStore store) {
-    this(context, store, player -> countServerAdvancements(context, player));
+  public TitleRuntime(ModuleContext context, TitleStore store, ZoneId zone) {
+    this(context, store, zone, player -> countServerAdvancements(context, player));
   }
 
-  TitleRuntime(ModuleContext context, TitleStore store, ToIntFunction<Player> advancementCounter) {
+  TitleRuntime(
+      ModuleContext context,
+      TitleStore store,
+      ZoneId zone,
+      ToIntFunction<Player> advancementCounter) {
     this.context = context;
     this.store = store;
+    this.text = new TitleText(zone);
+    this.notices = new UnlockNotices(text);
     this.advancementCounter = advancementCounter;
   }
 
-  /** Wires chat prefix registration, listeners, signal subscriptions, and online players. */
+  /** Wires chat prefix registration, listeners, progress signals, and online players. */
   public void install() {
-    context
-        .services()
+    var services = context.services();
+    services
         .find(PrefixRegistry.class)
         .ifPresent(registry -> registry.registerPrefixProvider(this::prefix));
     context.plugin().getServer().getPluginManager().registerEvents(this, context.plugin());
-    context
-        .services()
-        .find(SkillSignals.class)
-        .ifPresent(signals -> signals.subscribe(this::onSkill));
-    context
-        .services()
+    services.find(SkillSignals.class).ifPresent(signals -> signals.subscribe(this::onSkill));
+    services
         .find(TrackSignals.class)
-        .ifPresent(signals -> signals.subscribePurchases(this::onTrack));
+        .ifPresent(signals -> {
+          signals.subscribePurchases(grant -> check(grant.player(), false));
+          signals.subscribeLoaded(player -> check(player, true));
+        });
+    services
+        .find(QuestCompletions.class)
+        .ifPresent(quests -> {
+          var subscription = quests.subscribe(this::onQuests);
+          closers.add(subscription::close);
+        });
+    services
+        .find(ArenaEvents.class)
+        .ifPresent(events -> {
+          var subscription = events.subscribe(this::onArena);
+          closers.add(subscription::close);
+        });
+    var playtime =
+        context.scheduler().repeatOnMainThread(PLAYTIME_CHECK, PLAYTIME_CHECK, this::checkPlaytime);
+    closers.add(playtime::cancel);
     for (var player : context.plugin().getServer().getOnlinePlayers()) {
       if (Humans.isHuman(player)) {
-        loadPlayer(player.getUniqueId());
+        start(player);
       }
     }
   }
 
+  /** Cancels the playtime check and progress subscriptions. */
+  public void stop() {
+    closers.forEach(Runnable::run);
+    closers.clear();
+  }
+
   public ModuleContext context() {
     return context;
+  }
+
+  TitleText text() {
+    return text;
   }
 
   /** O(1), thread-safe, non-blocking MiniMessage prefix for {@link PrefixRegistry}. */
@@ -95,15 +148,25 @@ public final class TitleRuntime implements Listener {
     return activePrefixes.getOrDefault(playerId, "");
   }
 
-  /** Currently cached title id, or empty string if explicitly cleared. */
+  /** The title id shown in chat, or an empty string if explicitly cleared. */
   public String equippedId(UUID playerId) {
-    return equippedIds.getOrDefault(playerId, TitleCatalog.DEFAULT_ID);
+    return shownIds.getOrDefault(playerId, TitleCatalog.DEFAULT_ID);
+  }
+
+  /** When {@code playerId} first held {@code titleId}, once recorded. */
+  public Optional<TitleUnlock> unlockOf(UUID playerId, String titleId) {
+    return Optional.ofNullable(unlocks.getOrDefault(playerId, Map.of()).get(titleId));
+  }
+
+  /** Title ids {@code playerId} can equip with {@code snapshot}. */
+  public Set<String> heldIds(UUID playerId, TitleProgressSnapshot snapshot) {
+    return TitleCatalog.heldIds(snapshot, unlocks.getOrDefault(playerId, Map.of()).keySet());
   }
 
   @EventHandler
   void onJoin(PlayerJoinEvent event) {
     if (Humans.isHuman(event.getPlayer())) {
-      loadPlayer(event.getPlayer().getUniqueId());
+      start(event.getPlayer());
     }
   }
 
@@ -114,20 +177,22 @@ public final class TitleRuntime implements Listener {
 
   @EventHandler
   void onAdvancement(PlayerAdvancementDoneEvent event) {
-    var player = event.getPlayer();
-    if (!Humans.isHuman(player)) {
-      return;
+    if (!event.getAdvancement().getKey().getKey().startsWith("recipes/")) {
+      reconcile(event.getPlayer(), false);
     }
-    if (event.getAdvancement().getKey().getKey().startsWith("recipes/")) {
-      return;
-    }
-    int count = completedAdvancements(player);
-    notifyUnlocked(player, TitleCatalog.newlyUnlockedForAdvancements(count));
+  }
+
+  private void start(Player player) {
+    var id = player.getUniqueId();
+    playtimes.put(id, playtimeHours(player));
+    loadPlayer(id);
+    reconcile(player, true);
   }
 
   public void loadPlayer(UUID playerId) {
-    activePrefixes.putIfAbsent(playerId, TitleCatalog.defaultTitle().miniMessage());
-    equippedIds.putIfAbsent(playerId, TitleCatalog.DEFAULT_ID);
+    if (!activePrefixes.containsKey(playerId)) {
+      refreshPrefix(playerId);
+    }
     long expectedRevision = revisions.computeIfAbsent(playerId, ignored -> 0L);
     var _ =
         store
@@ -139,7 +204,7 @@ public final class TitleRuntime implements Listener {
                     return;
                   }
                   if (Long.valueOf(expectedRevision).equals(revisions.get(playerId))) {
-                    applyCached(playerId, equipped.orElse(null));
+                    applyEquipped(playerId, equipped.orElse(null));
                   }
                 },
                 context.scheduler().mainThread());
@@ -148,12 +213,36 @@ public final class TitleRuntime implements Listener {
   public void evict(UUID playerId) {
     activePrefixes.remove(playerId);
     equippedIds.remove(playerId);
+    shownIds.remove(playerId);
     revisions.remove(playerId);
+    unlocks.remove(playerId);
+    checked.remove(playerId);
+    checks.remove(playerId);
+    playtimes.remove(playerId);
+    arenaWaves.remove(playerId);
   }
 
   public CompletableFuture<Void> resetPlayer(UUID playerId) {
     evict(playerId);
     return store.reset(playerId);
+  }
+
+  /**
+   * Checks {@code player}'s progress against their recorded unlocks after any check already running
+   * for them. {@code restoring} marks progress restored rather than just earned, which is recorded
+   * quietly.
+   */
+  public void reconcile(Player player, boolean restoring) {
+    if (!Humans.isHuman(player)) {
+      return;
+    }
+    var id = player.getUniqueId();
+    var main = context.scheduler().mainThread();
+    checks.compute(
+        id,
+        (key, running) ->
+            (running == null ? CompletableFuture.<Void>completedFuture(null) : running)
+                .thenComposeAsync(ignored -> runCheck(player, restoring), main));
   }
 
   /** Attempts to equip {@code titleId} for {@code player} after verifying unlock eligibility. */
@@ -175,7 +264,7 @@ public final class TitleRuntime implements Listener {
   public void clear(Player player) {
     var id = player.getUniqueId();
     revisions.merge(id, 1L, Long::sum);
-    applyCached(id, null);
+    applyEquipped(id, null);
     var _ =
         store
             .setEquipped(id, null)
@@ -189,23 +278,78 @@ public final class TitleRuntime implements Listener {
     player.sendMessage(HouseStyle.info("Titles", Component.text("Your title has been cleared.")));
   }
 
-  /** Builds a non-blocking {@link TitleProgressSnapshot} from every enabled progression source. */
+  /**
+   * Builds a non-blocking {@link TitleProgressSnapshot} from every enabled progression source. Call
+   * on the main thread. Fails if a progression source cannot be read.
+   */
   public CompletableFuture<TitleProgressSnapshot> snapshot(Player player) {
     var id = player.getUniqueId();
-    var tracks = trackLevels(player);
+    var pending = EnumSet.noneOf(TitleSource.class);
+    var tracks = trackLevels(player, pending);
+    int quests = completedQuests(id, pending);
     int playtime = playtimeHours(player);
-    int quests = completedQuests(id);
-    int advancements = completedAdvancements(player);
-    var skillsFuture = skillSnapshot(id);
-    var arenaFuture = bestArenaWave(id);
-    return skillsFuture.thenCombine(
-        arenaFuture,
-        (skills, bestWave) ->
-            new TitleProgressSnapshot(
-                skills,
-                tracks,
-                new TitleProgressSnapshot.ActivitySnapshot(
-                    playtime, quests, bestWave, advancements)));
+    int advancements = advancementCounter.applyAsInt(player);
+    int seenWave = arenaWaves.getOrDefault(id, 0);
+    var loading = Set.copyOf(pending);
+    return skillSnapshot(id)
+        .thenCombine(
+            bestArenaWave(id),
+            (skills, bestWave) ->
+                new TitleProgressSnapshot(
+                    skills,
+                    tracks,
+                    new TitleProgressSnapshot.ActivitySnapshot(
+                        playtime, quests, Math.max(bestWave, seenWave), advancements),
+                    loading));
+  }
+
+  private CompletableFuture<Void> runCheck(Player player, boolean restoring) {
+    if (!player.isOnline()) {
+      return CompletableFuture.completedFuture(null);
+    }
+    var id = player.getUniqueId();
+    return snapshot(player)
+        .thenCombine(store.unlocks(id), Check::new)
+        .thenComposeAsync(
+            found -> record(player, found, restoring), context.scheduler().mainThread())
+        .exceptionally(failure -> {
+          context.logger().warn("Could not check titles for {}", id, failure);
+          return null;
+        });
+  }
+
+  private CompletableFuture<Void> record(Player player, Check found, boolean restoring) {
+    if (!player.isOnline()) {
+      return CompletableFuture.completedFuture(null);
+    }
+    var id = player.getUniqueId();
+    checked.put(id, found.snapshot());
+    unlocks.put(id, found.recorded());
+    var plan = TitleCatalog.plan(found.snapshot(), found.recorded().keySet(), restoring);
+    if (plan.isEmpty()) {
+      refreshPrefix(id);
+      return CompletableFuture.completedFuture(null);
+    }
+    var at = context.time().instant();
+    var unlock = new TitleUnlock(at, !plan.announce());
+    var ids = new LinkedHashSet<String>();
+    plan.titles().forEach(definition -> ids.add(definition.id()));
+    return store
+        .recordUnlocks(id, ids, at, unlock.backfilled())
+        .thenRunAsync(
+            () -> {
+              if (!player.isOnline()) {
+                return;
+              }
+              var merged = new HashMap<>(unlocks.getOrDefault(id, Map.of()));
+              ids.forEach(titleId -> merged.putIfAbsent(titleId, unlock));
+              unlocks.put(id, Map.copyOf(merged));
+              refreshPrefix(id);
+              if (plan.announce()) {
+                notices.announce(player, plan.titles());
+              }
+            },
+            context.scheduler().mainThread());
   }
 
   private void finishEquip(
@@ -222,7 +366,8 @@ public final class TitleRuntime implements Listener {
           HouseStyle.error("Titles", Component.text("Could not verify title right now.")));
       return;
     }
-    if (!TitleCatalog.isUnlocked(definition, snap)) {
+    var id = player.getUniqueId();
+    if (!TitleCatalog.holds(definition, snap, unlocks.getOrDefault(id, Map.of()).keySet())) {
       player.sendMessage(
           HouseStyle.error(
               "Titles",
@@ -233,9 +378,9 @@ public final class TitleRuntime implements Listener {
                       + ").")));
       return;
     }
-    var id = player.getUniqueId();
     revisions.merge(id, 1L, Long::sum);
-    applyCached(id, definition.id());
+    checked.put(id, snap);
+    applyEquipped(id, definition.id());
     var _ =
         store
             .setEquipped(id, definition.id())
@@ -250,55 +395,76 @@ public final class TitleRuntime implements Listener {
         HouseStyle.success(
             "Titles",
             Component.text("Equipped title ")
-                .append(MINI.deserialize(definition.miniMessage()))
+                .append(text.styled(definition))
                 .append(Component.text("."))));
   }
 
   private void onSkill(SkillLevelUp levelUp) {
-    var player = context.plugin().getServer().getPlayer(levelUp.player());
-    if (player == null || !Humans.isHuman(player)) {
-      return;
-    }
-    notifyUnlocked(
-        player,
-        TitleCatalog.newlyUnlockedForSkill(levelUp.skillId(), levelUp.from(), levelUp.to()));
+    check(levelUp.player(), false);
   }
 
-  private void onTrack(TrackSignals.Grant grant) {
-    var player = context.plugin().getServer().getPlayer(grant.player());
-    if (player == null || !Humans.isHuman(player)) {
-      return;
-    }
-    notifyUnlocked(player, TitleCatalog.newlyUnlockedForTrack(grant.track().id(), grant.level()));
+  private void onQuests(QuestCompletions.Standing standing) {
+    check(standing.player(), standing.origin() == QuestCompletions.Standing.Origin.LOADED);
   }
 
-  private void notifyUnlocked(Player player, List<TitleDefinition> unlocked) {
-    for (var definition : unlocked) {
-      var equipButton =
-          Component.text("[Equip]", NamedTextColor.GOLD)
-              .clickEvent(ClickEvent.runCommand("/title set " + definition.id()))
-              .hoverEvent(
-                  HoverEvent.showText(
-                      Component.text("Click to equip " + definition.displayName())));
-      player.sendMessage(
-          HouseStyle.success(
-              "Titles",
-              Component.text("Unlocked title ")
-                  .append(MINI.deserialize(definition.miniMessage()))
-                  .append(Component.text(" "))
-                  .append(equipButton)));
+  /** A cleared wave proves its fighters reached it, before their best wave is saved. */
+  private void onArena(ArenaNotification notification) {
+    for (var milestone : notification.milestones()) {
+      for (var fighter : milestone.fighters()) {
+        arenaWaves.merge(fighter, milestone.wave(), Math::max);
+        check(fighter, false);
+      }
     }
   }
 
-  private void applyCached(UUID playerId, @Nullable String titleId) {
+  private void checkPlaytime() {
+    for (var player : context.plugin().getServer().getOnlinePlayers()) {
+      if (!Humans.isHuman(player)) {
+        continue;
+      }
+      int hours = playtimeHours(player);
+      var previous = playtimes.put(player.getUniqueId(), hours);
+      if (previous != null && previous != hours) {
+        reconcile(player, false);
+      }
+    }
+  }
+
+  private void check(UUID playerId, boolean restoring) {
+    var player = context.plugin().getServer().getPlayer(playerId);
+    if (player != null) {
+      reconcile(player, restoring);
+    }
+  }
+
+  private void applyEquipped(UUID playerId, @Nullable String titleId) {
     if (titleId == null || titleId.isBlank()) {
       equippedIds.put(playerId, "");
+    } else {
+      var resolved = TitleCatalog.byId(titleId).orElseGet(TitleCatalog::defaultTitle);
+      equippedIds.put(playerId, resolved.id());
+    }
+    refreshPrefix(playerId);
+  }
+
+  /**
+   * Renders the cached prefix. A title the latest check no longer finds held shows as the default
+   * title; the stored choice is kept, so it returns when the player holds it again.
+   */
+  private void refreshPrefix(UUID playerId) {
+    var equipped = equippedIds.getOrDefault(playerId, TitleCatalog.DEFAULT_ID);
+    if (equipped.isEmpty()) {
+      shownIds.put(playerId, "");
       activePrefixes.put(playerId, "");
       return;
     }
-    var resolved = TitleCatalog.byId(titleId).orElseGet(TitleCatalog::defaultTitle);
-    equippedIds.put(playerId, resolved.id());
-    activePrefixes.put(playerId, resolved.miniMessage());
+    var definition = TitleCatalog.byId(equipped).orElseGet(TitleCatalog::defaultTitle);
+    var snapshot = checked.get(playerId);
+    if (snapshot != null && !TitleCatalog.stillHeld(definition, snapshot)) {
+      definition = TitleCatalog.defaultTitle();
+    }
+    shownIds.put(playerId, definition.id());
+    activePrefixes.put(playerId, text.prefix(definition, unlockOf(playerId, definition.id())));
   }
 
   private CompletableFuture<TitleProgressSnapshot.SkillSnapshot> skillSnapshot(UUID playerId) {
@@ -308,13 +474,9 @@ public final class TitleRuntime implements Listener {
         .map(levels ->
             levels
                 .progress(playerId)
-                .handle((progress, err) -> {
-                  if (err != null || progress == null) {
-                    return new TitleProgressSnapshot.SkillSnapshot(Map.of(), 0);
-                  }
-                  return new TitleProgressSnapshot.SkillSnapshot(
-                      progress.levels(), progress.powerLevel());
-                }))
+                .thenApply(progress ->
+                    new TitleProgressSnapshot.SkillSnapshot(
+                        progress.levels(), progress.powerLevel())))
         .orElseGet(() ->
             CompletableFuture.completedFuture(
                 new TitleProgressSnapshot.SkillSnapshot(Map.of(), 0)));
@@ -329,21 +491,21 @@ public final class TitleRuntime implements Listener {
     var records = recordsOpt.orElseThrow();
     CompletableFuture<Integer> combined = CompletableFuture.completedFuture(0);
     for (var arenaId : catalogOpt.orElseThrow().ids()) {
-      var waveFuture =
-          records
-              .bestWave(playerId, arenaId)
-              .handle((opt, err) -> err == null && opt != null ? opt.orElse(0) : 0);
+      var waveFuture = records.bestWave(playerId, arenaId).thenApply(best -> best.orElse(0));
       combined = combined.thenCombine(waveFuture, Math::max);
     }
     return combined;
   }
 
-  private Map<String, Integer> trackLevels(Player player) {
+  private Map<String, Integer> trackLevels(Player player, Set<TitleSource> pending) {
     var levelsOpt = context.services().find(TrackLevels.class);
     if (levelsOpt.isEmpty()) {
       return Map.of();
     }
     var levels = levelsOpt.orElseThrow();
+    if (!levels.isLoaded(player.getUniqueId())) {
+      pending.add(TitleSource.TRACK);
+    }
     var map = new LinkedHashMap<String, Integer>();
     for (var track : Track.values()) {
       map.put(track.id(), levels.level(player, track));
@@ -351,21 +513,22 @@ public final class TitleRuntime implements Listener {
     return Map.copyOf(map);
   }
 
-  private int completedQuests(UUID playerId) {
-    return context
-        .services()
-        .find(QuestCompletions.class)
-        .map(completions -> completions.counted(playerId).orElse(0))
-        .orElse(0);
+  private int completedQuests(UUID playerId, Set<TitleSource> pending) {
+    var completions = context.services().find(QuestCompletions.class);
+    if (completions.isEmpty()) {
+      return 0;
+    }
+    var counted = completions.orElseThrow().counted(playerId);
+    if (counted.isEmpty()) {
+      pending.add(TitleSource.QUEST);
+      return 0;
+    }
+    return counted.getAsInt();
   }
 
   private int playtimeHours(Player player) {
     int ticks = player.getStatistic(Statistic.PLAY_ONE_MINUTE);
     return Math.max(0, ticks / TICKS_PER_HOUR);
-  }
-
-  private int completedAdvancements(Player player) {
-    return advancementCounter.applyAsInt(player);
   }
 
   private static int countServerAdvancements(ModuleContext context, Player player) {
@@ -380,4 +543,6 @@ public final class TitleRuntime implements Listener {
     }
     return count;
   }
+
+  private record Check(TitleProgressSnapshot snapshot, Map<String, TitleUnlock> recorded) {}
 }

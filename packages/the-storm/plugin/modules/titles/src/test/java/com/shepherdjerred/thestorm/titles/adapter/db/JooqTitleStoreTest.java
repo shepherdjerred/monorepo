@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
+import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -29,6 +32,42 @@ final class JooqTitleStoreTest {
 
       store.reset(player).get(5, TimeUnit.SECONDS);
       assertThat(store.equipped(player).get(5, TimeUnit.SECONDS)).contains(TitleCatalog.DEFAULT_ID);
+    }
+  }
+
+  @Test
+  void unlocksKeepTheirFirstRecordAndResetClearsThem(@TempDir Path dir) throws Exception {
+    try (var db = StormDatabase.open(dir.resolve("titles.db"))) {
+      db.migrate("titles", getClass().getClassLoader());
+      var store = new JooqTitleStore(db);
+      var player = UUID.randomUUID();
+      var other = UUID.randomUUID();
+      var first = Instant.parse("2026-01-01T00:00:00Z");
+      var later = Instant.parse("2026-02-01T00:00:00Z");
+
+      assertThat(store.unlocks(player).get(5, TimeUnit.SECONDS)).isEmpty();
+      store.recordUnlocks(player, Set.of(), first, false).get(5, TimeUnit.SECONDS);
+      assertThat(store.unlocks(player).get(5, TimeUnit.SECONDS)).isEmpty();
+
+      store
+          .recordUnlocks(player, Set.of("newcomer", "traveler"), first, true)
+          .get(5, TimeUnit.SECONDS);
+      store
+          .recordUnlocks(player, Set.of("traveler", "veteran"), later, false)
+          .get(5, TimeUnit.SECONDS);
+      store.recordUnlocks(other, Set.of("newcomer"), later, false).get(5, TimeUnit.SECONDS);
+
+      assertThat(store.unlocks(player).get(5, TimeUnit.SECONDS))
+          .containsOnly(
+              java.util.Map.entry("newcomer", new TitleUnlock(first, true)),
+              java.util.Map.entry("traveler", new TitleUnlock(first, true)),
+              java.util.Map.entry("veteran", new TitleUnlock(later, false)));
+
+      store.setEquipped(player, "veteran").get(5, TimeUnit.SECONDS);
+      store.reset(player).get(5, TimeUnit.SECONDS);
+      assertThat(store.unlocks(player).get(5, TimeUnit.SECONDS)).isEmpty();
+      assertThat(store.equipped(player).get(5, TimeUnit.SECONDS)).contains(TitleCatalog.DEFAULT_ID);
+      assertThat(store.unlocks(other).get(5, TimeUnit.SECONDS)).containsOnlyKeys("newcomer");
     }
   }
 }

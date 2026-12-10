@@ -4,14 +4,15 @@ import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.titles.domain.TitleCatalog;
 import com.shepherdjerred.thestorm.titles.domain.TitleDefinition;
 import com.shepherdjerred.thestorm.titles.domain.TitleProgressSnapshot;
+import com.shepherdjerred.thestorm.titles.domain.TitleUnlock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -25,8 +26,6 @@ public final class TitleMenu {
   public static final int PREV_PAGE_SLOT = 45;
   public static final int CLEAR_SLOT = 49;
   public static final int NEXT_PAGE_SLOT = 53;
-
-  private static final MiniMessage MINI = MiniMessage.miniMessage();
 
   private final TitleRuntime runtime;
 
@@ -74,7 +73,7 @@ public final class TitleMenu {
   }
 
   private void render(Player player, TitleProgressSnapshot snapshot, int requestedPage) {
-    var unlocked = TitleCatalog.unlockedIds(snapshot);
+    var unlocked = runtime.heldIds(player.getUniqueId(), snapshot);
     var ordered = orderTitles(unlocked);
     int totalPages = Math.max(1, (ordered.size() + PAGE_SIZE - 1) / PAGE_SIZE);
     int page = Math.clamp(requestedPage, 0, totalPages - 1);
@@ -96,7 +95,9 @@ public final class TitleMenu {
       var def = ordered.get(i);
       boolean isUnlocked = unlocked.contains(def.id());
       boolean isEquipped = def.id().equals(equippedId);
-      inventory.setItem(i - start, titleItem(def, isUnlocked, isEquipped));
+      inventory.setItem(
+          i - start,
+          titleItem(def, isUnlocked, isEquipped, runtime.unlockOf(player.getUniqueId(), def.id())));
     }
     populateControls(inventory, page, totalPages);
     player.openInventory(inventory);
@@ -117,22 +118,20 @@ public final class TitleMenu {
     return result;
   }
 
-  private ItemStack titleItem(TitleDefinition def, boolean unlocked, boolean equipped) {
+  private ItemStack titleItem(
+      TitleDefinition def, boolean unlocked, boolean equipped, Optional<TitleUnlock> unlock) {
+    var text = runtime.text();
     if (equipped) {
       return item(
           Material.NETHER_STAR,
-          MINI.deserialize(def.miniMessage()),
-          List.of(
-              Component.text("Equipped", NamedTextColor.GOLD),
-              Component.text(def.meta().requirementHint(), NamedTextColor.GRAY)));
+          text.styled(def),
+          heldLore(Component.text("Equipped", NamedTextColor.GOLD), def, unlock));
     }
     if (unlocked) {
       return item(
           Material.NAME_TAG,
-          MINI.deserialize(def.miniMessage()),
-          List.of(
-              Component.text("Unlocked — Click to equip", NamedTextColor.GREEN),
-              Component.text(def.meta().requirementHint(), NamedTextColor.GRAY)));
+          text.styled(def),
+          heldLore(Component.text("Unlocked — Click to equip", NamedTextColor.GREEN), def, unlock));
     }
     return item(
         Material.GRAY_DYE,
@@ -140,6 +139,15 @@ public final class TitleMenu {
         List.of(
             Component.text("Locked", NamedTextColor.RED),
             Component.text("Requirement: " + def.meta().requirementHint(), NamedTextColor.GRAY)));
+  }
+
+  private List<Component> heldLore(
+      Component status, TitleDefinition def, Optional<TitleUnlock> unlock) {
+    var lore = new ArrayList<Component>();
+    lore.add(status);
+    lore.add(Component.text(def.meta().requirementHint(), NamedTextColor.GRAY));
+    unlock.ifPresent(found -> lore.add(runtime.text().earned(found)));
+    return List.copyOf(lore);
   }
 
   private void populateControls(Inventory inventory, int page, int totalPages) {

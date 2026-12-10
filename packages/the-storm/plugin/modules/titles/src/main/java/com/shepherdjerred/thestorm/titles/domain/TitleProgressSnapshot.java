@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.titles.domain;
 
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Pure snapshot of a player's progression across every title source.
@@ -8,17 +9,28 @@ import java.util.Map;
  * @param skills skill levels (lowercase skill id -> level) and total power level
  * @param trackLevels track levels (lowercase track id -> level)
  * @param activity playtime, quests, arena wave, and advancement counts
+ * @param pending sources whose progress is still loading for this player; their titles are neither
+ *     unlocked nor locked yet
  */
 public record TitleProgressSnapshot(
-    SkillSnapshot skills, Map<String, Integer> trackLevels, ActivitySnapshot activity) {
+    SkillSnapshot skills,
+    Map<String, Integer> trackLevels,
+    ActivitySnapshot activity,
+    Set<TitleSource> pending) {
 
   public TitleProgressSnapshot {
     trackLevels = Map.copyOf(trackLevels);
+    pending = Set.copyOf(pending);
   }
 
   public static TitleProgressSnapshot empty() {
     return new TitleProgressSnapshot(
-        new SkillSnapshot(Map.of(), 0), Map.of(), new ActivitySnapshot(0, 0, 0, 0));
+        new SkillSnapshot(Map.of(), 0), Map.of(), new ActivitySnapshot(0, 0, 0, 0), Set.of());
+  }
+
+  /** Whether {@code source}'s progress is loaded, so its titles can be judged. */
+  public boolean knows(TitleSource source) {
+    return !pending.contains(source);
   }
 
   /** Skill levels and total power level. */
