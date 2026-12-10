@@ -1,0 +1,13 @@
+# Command catalog for staff management of legacy player status.
+commands:
+  - name: legacy
+    category: staff
+    audience: staff
+    summary: "Check, grant or remove legacy (OG) player status."
+    usage:
+      - syntax: "/legacy check <player>"
+        does: "Check a player's legacy status."
+      - syntax: "/legacy add <player> [reason]"
+        does: "Grant legacy status, optionally recording a reason."
+      - syntax: "/legacy remove <player>"
+        does: "Remove a staff grant of legacy status."

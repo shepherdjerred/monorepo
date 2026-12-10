@@ -51,7 +51,7 @@ export const STORM_NAV_ASSETS = {
  * Flags, so they stay off. Towns requires the mail service, and its claim
  * worlds include `skylands`, which the skylands module generates itself.
  * Mechanics runs inside TheStormMechanicsE2E, which also prepares its fixture
- * geometry.
+ * geometry. Returning only reads its bundled legacy roster.
  */
 export const STORM_DEV_MODULES = [
   "economy",
@@ -62,6 +62,7 @@ export const STORM_DEV_MODULES = [
   "towns",
   "tickets",
   "settings",
+  "returning",
 ] as const;
 
 /**
@@ -81,6 +82,7 @@ export const STORM_DEV_WITH_CREATIVE = [
 const STORM_IMAGE_OPTIONAL_MODULES: ReadonlySet<string> = new Set([
   "skylands",
   "settings",
+  "returning",
 ]);
 
 /**

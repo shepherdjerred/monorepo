@@ -1,0 +1,27 @@
+# Player-facing copy for the returning module (staff-only /legacy command).
+label: "Legacy"
+
+usage: "Usage: /legacy check <player>, /legacy add <player> [reason], /legacy remove <player>"
+
+error:
+  lookup_failed: "Could not look up {input}."
+  unknown_player: "{input} has not joined The Storm since its revival."
+  save_failed: "Could not save that change; nothing was changed."
+
+check:
+  archived: "{name} is a legacy player: archived as {archived}, first seen in {archive}."
+  forum: "Old forum name: {forum}."
+  granted: "{name} is a legacy player by staff grant from {by} on {date}."
+  reason: "Reason: {reason}"
+  not_legacy: "{name} is not a legacy player."
+  roster_only: "{archived} ({uuid}) is on the legacy roster, first seen in {archive}, but has not joined since the revival."
+
+add:
+  granted: "{name} is now a legacy player."
+  on_roster: "{name} is already on the archive roster."
+  already_granted: "{name} already has a legacy grant."
+
+remove:
+  removed: "Removed {name}'s legacy grant."
+  on_roster: "{name} is on the archive roster; only a regenerated roster can change that."
+  not_granted: "{name} has no legacy grant."

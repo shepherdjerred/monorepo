@@ -433,8 +433,9 @@ XiguaJerred with `lp user XiguaJerred permission set thestorm.reset true`.
 Repeat the identical command to confirm. The target is kicked while vanilla
 files, TheStorm state, mutable ownership and direct LuckPerms user data are
 erased. Login stays closed until the complete reset succeeds, and interrupted
-resets resume on startup. Product analytics and CoreProtect world history are
-retained; physical world edits are not rolled back. A self-reset also removes
+resets resume on startup. Product analytics, CoreProtect world history and
+legacy (OG) status, archived or staff-granted, are retained; physical world
+edits are not rolled back. A self-reset also removes
 the executor's user-specific permission grant.
 
 `/mail` lists reward deliveries and player letters separately. Existing reward
@@ -772,6 +773,45 @@ settings the player has permission for. Menus use the shared
 `core.ui.menu.Menus` for inventory handling, pagination and back navigation.
 `core.ui.dialog.Dialogs` asks for numbers, text and confirmations with at most
 two buttons, so Geyser can show them as Bedrock forms.
+
+## Legacy players (`returning`)
+
+The `returning` module knows which players are legacy (OG): they played The
+Storm before its 2026 revival. It publishes the `LegacyPlayers` port
+(`isLegacy`, `profile`, `grant`) for other modules; every call reads memory
+only, so it is safe on the main thread.
+
+| Command                         | Permission (default)            | Result                                                       |
+| ------------------------------- | ------------------------------- | ------------------------------------------------------------ |
+| `/legacy check <player>`        | `thestorm.returning.admin` (op) | Archived profile, staff grant, or not legacy                 |
+| `/legacy add <player> [reason]` | `thestorm.returning.admin` (op) | Grants legacy status to a player the archives missed         |
+| `/legacy remove <player>`       | `thestorm.returning.admin` (op) | Removes a staff grant; the archived roster cannot be changed |
+
+`<player>` is an account name or UUID of someone who has joined since the
+revival; `check` also finds an archived name or UUID that has not. Grants live in
+SQLite (`returning_legacy_grants`), load once at enable, and survive `/reset`
+because they record who the account is, not game progress.
+
+### Legacy roster
+
+`plugin/modules/returning/src/main/resources/legacy-players.csv` lists every
+account with a `playerdata/<uuid>.dat` in the published world archives
+(`packages/ts-mc-docs/archive/catalog.json`), with the oldest archive holding
+it, its newest archived name and its old forum name from
+`packages/storm-forum/config/avatar-recovery.json`. The plugin parses it once
+at enable and refuses to start if it is malformed. Regenerate it, never edit it:
+
+```bash
+bun run --cwd packages/the-storm legacy:roster --archives <cache-dir>
+```
+
+The generator downloads any archive missing from `<cache-dir>` (about 9 GB
+in all), checks each against its published SHA-256 and reads only the player
+files from each ZIP. It fails, listing the gaps, unless every player UUID in
+`historical-homes.csv`, `historical-shops.csv`, `creative.yml`,
+`heritage.yml` and `parcels.yml` is on the roster. Reviewed exceptions (name
+corrections and non-player exclusions) live with their evidence in
+`scripts/legacy-roster/manual-evidence.ts`.
 
 ## Skylands
 

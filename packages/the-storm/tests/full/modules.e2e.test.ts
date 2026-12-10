@@ -26,6 +26,7 @@ const modules = [
   "qol",
   "quests",
   "reset",
+  "returning",
   "rwf",
   "rwfbots",
   "safety",

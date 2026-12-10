@@ -24,6 +24,8 @@ modules:
   npcs: true
   quests: true
   reset: true
+  # Legacy (OG) players from the archived roster and staff grants; other modules read it.
+  returning: true
   arena: true
   mobs: true
   qol: true
