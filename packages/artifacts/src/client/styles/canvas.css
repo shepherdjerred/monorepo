@@ -128,8 +128,17 @@
   text-align: left;
   cursor: pointer;
 }
-/* Touch screens keep the 28px chip but give its button a 44px hit area. */
+/*
+ * Touch screens keep the 28px chip but give its button a 44px hit area. A
+ * zoomed-out board has frames closer together than a chip is wide, and chips
+ * that cover each other leave no 24px target: the chip of a tiny frame is
+ * invisible until keyboard focus reaches it (a tap on the frame selects it).
+ */
 @media (pointer: coarse) {
+  .ar-cv-chip[data-tiny="true"]:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+  }
   .ar-cv-chip-main {
     position: relative;
   }

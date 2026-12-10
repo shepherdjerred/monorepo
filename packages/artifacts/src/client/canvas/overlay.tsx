@@ -56,6 +56,9 @@ export function FrameChip({
       element.style.width = `${String(width)}px`;
       // A narrow chip keeps only its name; the tags and link return with room.
       element.dataset["compact"] = String(width < COMPACT_CHIP_WIDTH);
+      // A frame narrower than its chip would have the chip cover its
+      // neighbours; on a touch screen the chip then waits for keyboard focus.
+      element.dataset["tiny"] = String(rect.w * camera.s < MIN_CHIP_WIDTH);
       element.style.transform = `translate(${String(camera.x + rect.x * camera.s)}px, ${String(camera.y + rect.y * camera.s - CHIP_HEIGHT - CHIP_GAP)}px)`;
     },
     [rect.x, rect.y, rect.w],
