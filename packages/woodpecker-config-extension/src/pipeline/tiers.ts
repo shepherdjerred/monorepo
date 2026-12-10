@@ -73,10 +73,10 @@ export const TURBO_VERIFY_TIER: ResourceTier = {
  * hard limits (`12 CPU / 24Gi`, or `36Gi` with RAM scratch) as the burst and
  * OOM backstop.
  *
- * Inside `ClusterQueue/woodpecker` (`21 CPU / 64Gi`), this raises concurrent
- * leaf PR `verify` capacity from 2 pods (`16 CPU / 40Gi`) to 5 pods
- * (`20 CPU / 50Gi`), or 1 full `main`/heavy `verify` (`8 CPU / 20Gi`) beside
- * 3 leaf PR `verify` pods (`12 CPU / 30Gi`, total `20 CPU / 50Gi`).
+ * Inside `ClusterQueue/woodpecker` (`23 CPU / 64Gi`), this raises concurrent
+ * leaf PR `verify` capacity from 3 pods (`21 CPU / 60Gi`) to 5 pods
+ * (`20 CPU / 50Gi`), or 1 full `main`/heavy `verify` (`7 CPU / 20Gi`) beside
+ * 4 leaf PR `verify` pods (`16 CPU / 40Gi`, total `23 CPU / 60Gi`).
  */
 export const TURBO_VERIFY_LEAF_TIER: ResourceTier = {
   ...VERIFY_TIER,

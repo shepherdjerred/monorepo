@@ -347,7 +347,7 @@ describe("app verify tier wiring", () => {
 
   test("main push, main manual, empty diff, root file, and heavy package PRs always use TURBO_VERIFY_TIER", async () => {
     const fullRequests = {
-      cpu: "8",
+      cpu: "7",
       memory: "20Gi",
       "ephemeral-storage": "2Gi",
     };
@@ -431,7 +431,7 @@ describe("app verify tier wiring", () => {
     expect(
       emitted.steps[0]?.backend_options.kubernetes.resources.requests,
     ).toEqual({
-      cpu: "8",
+      cpu: "7",
       memory: "20Gi",
       "ephemeral-storage": "2Gi",
     });
