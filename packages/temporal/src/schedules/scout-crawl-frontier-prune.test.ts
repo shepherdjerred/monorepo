@@ -42,14 +42,25 @@ describe("Scout crawl frontier prune schedule", () => {
     expect(pruneSchedule(stage).initialPauseNote ?? "").not.toBe("");
   });
 
-  test("reconciliation clears the created pause on beta only", () => {
-    const beta = pruneSchedule("beta");
-    const created = buildScheduleState(beta, {});
-    expect(created.paused).toBe(true);
-    expect(buildScheduleState(beta, {}, created)).toEqual({ paused: false });
+  test.each(["beta", "prod"] as const)(
+    "reconciliation clears the created pause on %s",
+    (stage) => {
+      const schedule = pruneSchedule(stage);
+      const created = buildScheduleState(schedule, {});
+      expect(created.paused).toBe(true);
+      expect(buildScheduleState(schedule, {}, created)).toEqual({
+        paused: false,
+      });
+    },
+  );
 
-    const prod = pruneSchedule("prod");
-    const prodCreated = buildScheduleState(prod, {});
-    expect(buildScheduleState(prod, {}, prodCreated)).toEqual(prodCreated);
+  test("production keeps an operator pause and any other note", () => {
+    const schedule = pruneSchedule("prod");
+    for (const previous of [
+      { paused: true },
+      { paused: true, note: "operator pause" },
+    ]) {
+      expect(buildScheduleState(schedule, {}, previous)).toEqual(previous);
+    }
   });
 });
