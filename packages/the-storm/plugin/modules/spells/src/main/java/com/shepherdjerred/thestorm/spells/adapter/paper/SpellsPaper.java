@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.world.ArenaSessions;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Spells;
@@ -91,6 +92,20 @@ public final class SpellsPaper {
             state,
             context.services().require(SealedWorlds.class));
     var lasting = new Lasting(lastingParts);
+    // Spells batch 4
+    var allies = new Allies(context.services().find(TownMembership.class));
+    var summons = new Summons(lastingParts, allies);
+    var flight =
+        new SpellFlight(
+            new SpellFlight.Parts(
+                context.plugin(),
+                new ServerClock(server, context.time()),
+                guard,
+                context.services().require(SealedWorlds.class),
+                state,
+                summons,
+                () -> context.services().find(ArenaSessions.class),
+                say));
     var tools =
         new Toolbox(
             targets,
@@ -110,10 +125,13 @@ public final class SpellsPaper {
             // Spells batch 2
             new SpellProjectiles(harm, targets, fx, new ServerClock(server, context.time())),
             new MobControl(targets, guard, server, context.time()),
-            new Allies(context.services().find(TownMembership.class)),
+            allies,
             new WispLights(state.wisps(), blocks, guard, new ServerClock(server, context.time())),
             // Spells batch 3
-            lasting);
+            lasting,
+            // Spells batch 4
+            summons,
+            flight);
     var items = new SpellItems(context.plugin(), config);
     var flow =
         new CastFlow(
@@ -152,6 +170,12 @@ public final class SpellsPaper {
     plugins.registerEvents(new LastingListener(lasting), context.plugin());
     var lastingTicker =
         context.scheduler().repeatOnMainThread(SERVER_TICK, SERVER_TICK, lasting::tick);
+    // Spells batch 4
+    plugins.registerEvents(summons, context.plugin());
+    plugins.registerEvents(flight, context.plugin());
+    plugins.registerEvents(new DeflectListener(lastingParts), context.plugin());
+    plugins.registerEvents(
+        new SanctuaryListener(state, context.time(), targets, guard), context.plugin());
     load(store, tools, async);
     return new SpellsPaper(tools, items, List.of(repeating, lastingTicker));
   }
@@ -218,7 +242,8 @@ public final class SpellsPaper {
 
   /**
    * Stops the tickers, removes spell projectiles, restores controlled mobs, ends every lasting
-   * spell (removing its modifiers), reverts every temporary block and resets shifted skies.
+   * spell (removing its modifiers), lands everyone a spell holds aloft, removes every summon,
+   * reverts every temporary block and resets shifted skies.
    */
   public void stop() {
     tickers.forEach(Cancellable::cancel);
@@ -227,6 +252,9 @@ public final class SpellsPaper {
     tools.mobs().releaseAll();
     // Spells batch 3
     lasting.endAll();
+    // Spells batch 4
+    tools.flight().endAll();
+    tools.summons().removeAll();
     blocks.revertAll();
     for (var player : state.timeShifts().keys()) {
       var online = server.getPlayer(player);

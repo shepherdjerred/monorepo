@@ -35,6 +35,8 @@ public final class SpellState {
   private final Trails trails = new Trails(TRAIL_SAMPLES);
   // Spells batch 3
   private final Buffs buffs = new Buffs();
+  // Spells batch 4
+  private final Wards sanctuaries = new Wards();
 
   public Timers<CooldownKey> cooldowns() {
     return cooldowns;
@@ -96,5 +98,15 @@ public final class SpellState {
    */
   public Buffs buffs() {
     return buffs;
+  }
+
+  // Spells batch 4
+
+  /**
+   * Sanctuary zones: like wards, monsters are pushed out and cannot target anyone inside, and
+   * players inside cannot hurt one another ({@code SanctuaryListener}).
+   */
+  public Wards sanctuaries() {
+    return sanctuaries;
   }
 }

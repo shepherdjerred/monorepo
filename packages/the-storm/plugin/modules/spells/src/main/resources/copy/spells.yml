@@ -22,6 +22,10 @@ refusal:
   # ---- Spells batch 2
   too_weak: "You are too weak to give any health."
   no_echo: "You have no echo to return to yet."
+  # ---- Spells batch 4
+  in_arena: "Flight magic does not work in an arena."
+  aloft: "A spell already holds you aloft."
+  mark_elsewhere: "Your Mark lies in another world."
 
 compass:
   right_here: "right here"
@@ -91,6 +95,10 @@ cast:
   silenced_caster: "Silenced {victim} for {duration}."
   divine_sense: "You sense {ore} {direction}."
   marked: "Marked {x}, {y}, {z}. Recall returns you here."
+  # ---- Spells batch 4
+  spirit_returns: "Your spirit returns to your body."
+  spirit_tethered: "Your spirit cannot drift there."
+  flight_fades: "Your flight fades; you glide down."
 
 target:
   affliction: "affliction"
@@ -113,3 +121,5 @@ target:
   # ---- Spells batch 3
   water_nearby: "water nearby"
   water_or_rain: "water or rain"
+  # ---- Spells batch 4
+  banishable_in_sight: "wild monster in sight"

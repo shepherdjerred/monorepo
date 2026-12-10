@@ -50,6 +50,12 @@ final class SpellTicker {
     tools.mobs().tick();
     tools.lights().tick();
     sampleTrails(now);
+    // Spells batch 4
+    for (var sanctuary : state.sanctuaries().active(now)) {
+      hold(sanctuary, SpellKind.SANCTUARY);
+    }
+    tools.summons().tick();
+    tools.flight().tick();
   }
 
   /** Adds every online player's position to their trail, for Echo. */
@@ -76,6 +82,11 @@ final class SpellTicker {
    * monsters on land where the ward's caster may not build (mob farms in someone's claim).
    */
   private void hold(Wards.Ward ward) {
+    hold(ward, SpellKind.WARD);
+  }
+
+  /** {@link #hold(Wards.Ward)} for a zone raised by {@code kind}, whose particles it shows. */
+  private void hold(Wards.Ward ward, SpellKind kind) {
     var key = NamespacedKey.fromString(ward.world());
     var world = key == null ? null : tools.server().getWorld(key);
     if (world == null) {
@@ -96,7 +107,7 @@ final class SpellTicker {
       var push = Knockback.away(centre, point, ward.push(), WARD_LIFT);
       mob.setVelocity(new Vector(push.x(), push.y(), push.z()));
       mob.setTarget(null);
-      tools.fx().burst(SpellKind.WARD, at.add(0, 1, 0), 3, 0.2);
+      tools.fx().burst(kind, at.add(0, 1, 0), 3, 0.2);
     }
   }
 }

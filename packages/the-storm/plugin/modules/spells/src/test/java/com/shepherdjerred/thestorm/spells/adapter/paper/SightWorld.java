@@ -2,11 +2,13 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
@@ -16,6 +18,8 @@ import org.bukkit.WorldCreator;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LightningStrike;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.RayTraceResult;
@@ -26,6 +30,7 @@ import org.mockbukkit.mockbukkit.attribute.AttributeInstanceMock;
 import org.mockbukkit.mockbukkit.block.BlockMock;
 import org.mockbukkit.mockbukkit.entity.CowMock;
 import org.mockbukkit.mockbukkit.entity.LightningStrikeMock;
+import org.mockbukkit.mockbukkit.entity.MannequinMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.entity.SkeletonMock;
 import org.mockbukkit.mockbukkit.entity.ZombieMock;
@@ -165,6 +170,51 @@ final class SightWorld extends WorldMock {
     return bolt;
   }
 
+  // Spells batch 4
+
+  /**
+   * Spawns a {@link SkinnedMannequin} for a mannequin, since MockBukkit's cannot take a player's
+   * skin; every other entity spawns as MockBukkit spawns it.
+   */
+  @Override
+  public <T extends Entity> T spawn(
+      Location location,
+      Class<T> type,
+      @Nullable Consumer<? super T> setup,
+      CreatureSpawnEvent.SpawnReason reason) {
+    if (type != Mannequin.class) {
+      return super.spawn(location, type, setup, reason);
+    }
+    var mannequin = new SkinnedMannequin(server);
+    mannequin.setLocation(location);
+    mannequin.setSpawnReason(reason);
+    var spawned = type.cast(mannequin);
+    if (setup != null) {
+      setup.accept(spawned);
+    }
+    server.registerEntity(mannequin);
+    return spawned;
+  }
+
+  /** A mannequin that wears whatever skin it is given, as a server's does. */
+  static final class SkinnedMannequin extends MannequinMock {
+    private @Nullable ResolvableProfile profile;
+
+    SkinnedMannequin(ServerMock server) {
+      super(server, UUID.randomUUID());
+    }
+
+    @Override
+    public ResolvableProfile getProfile() {
+      return profile == null ? super.getProfile() : profile;
+    }
+
+    @Override
+    public void setProfile(ResolvableProfile profile) {
+      this.profile = profile;
+    }
+  }
+
   /** A block in a temperate biome that creatures pass through unless it is solid. */
   static final class SceneBlock extends BlockMock {
 
@@ -193,6 +243,10 @@ final class SightWorld extends WorldMock {
       super(server, name, UUID.nameUUIDFromBytes(name.getBytes(UTF_8)));
       // Spells batch 3: a server player always has a scale, which MockBukkit knows no default for.
       attributes.put(Attribute.SCALE, new AttributeInstanceMock(Attribute.SCALE, 1.0));
+      // Spells batch 4: and a knockback resistance (Barkskin), which MockBukkit leaves out.
+      attributes.put(
+          Attribute.KNOCKBACK_RESISTANCE,
+          new AttributeInstanceMock(Attribute.KNOCKBACK_RESISTANCE, 0.0));
     }
 
     @Override

@@ -71,4 +71,15 @@ public sealed interface Refusal {
 
   /** Echo has no position old enough to return to (the caster just arrived or logged in). */
   record NoEcho() implements Refusal {}
+
+  // Spells batch 4
+
+  /** A flight spell cast inside an arena session. */
+  record InArena() implements Refusal {}
+
+  /** A flight spell cast while a spell already holds the caster aloft. */
+  record Aloft() implements Refusal {}
+
+  /** Rift's Mark lies in another world than the caster. */
+  record MarkElsewhere() implements Refusal {}
 }

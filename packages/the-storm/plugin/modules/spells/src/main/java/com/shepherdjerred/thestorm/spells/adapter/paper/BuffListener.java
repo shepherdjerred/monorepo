@@ -1,9 +1,14 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.geometry.Chain;
+import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
 import com.shepherdjerred.thestorm.spells.domain.lasting.Buffs;
 import java.util.IdentityHashMap;
 import java.util.Optional;
 import java.util.UUID;
+import org.bukkit.Location;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -75,6 +80,10 @@ final class BuffListener implements Listener {
           land(caster, target, Harm.Blow.none().withDamage(damage).withFire(fireTicks));
       case Buffs.Reaction.Ignite(var caster, var target, var fireTicks) ->
           land(caster, target, Harm.Blow.none().withFire(fireTicks));
+      // Spells batch 4
+      case Buffs.Reaction.Arc arc -> arc(arc);
+      case Buffs.Reaction.Redirect(var caster, var target, var damage) ->
+          land(caster, target, Harm.Blow.none().withDamage(damage));
     }
   }
 
@@ -86,6 +95,51 @@ final class BuffListener implements Listener {
       return;
     }
     parts.harm().strike(caster, target, blow);
+  }
+
+  // Spells batch 4
+
+  /**
+   * Overcharge's arc: from the victim of the caster's melee hit to the nearest hostile monsters the
+   * caster may harm, each jump in sight and within reach.
+   */
+  private void arc(Buffs.Reaction.Arc arc) {
+    var caster = parts.server().getPlayer(arc.caster());
+    if (caster == null || !(parts.server().getEntity(arc.from()) instanceof LivingEntity from)) {
+      return;
+    }
+    var start = from.getLocation();
+    var nearby =
+        parts.targets().around(caster, start, arc.jumpRange() * arc.arcs()).stream()
+            .filter(Enemy.class::isInstance)
+            .toList();
+    var candidates =
+        parts.guard().creatures(caster, nearby).allowed().stream()
+            .map(creature -> new Chain.Link<>(creature, position(creature)))
+            .toList();
+    var path =
+        Chain.path(
+            new Chain.Link<>(from, position(from)),
+            candidates,
+            new Chain.Reach(arc.jumpRange(), arc.arcs() + 1),
+            LivingEntity::hasLineOfSight);
+    var previous = from;
+    for (var target : path.subList(1, path.size())) {
+      if (!parts.harm().strike(caster, target, Harm.Blow.none().withDamage(arc.damage()))) {
+        break;
+      }
+      parts.fx().line(SpellKind.OVERCHARGE, chest(previous), chest(target));
+      previous = target;
+    }
+  }
+
+  private static Vec3 position(LivingEntity creature) {
+    var at = creature.getLocation();
+    return new Vec3(at.getX(), at.getY(), at.getZ());
+  }
+
+  private static Location chest(LivingEntity creature) {
+    return creature.getLocation().add(0, creature.getHeight() / 2, 0);
   }
 
   private static Optional<UUID> attacker(EntityDamageEvent event) {

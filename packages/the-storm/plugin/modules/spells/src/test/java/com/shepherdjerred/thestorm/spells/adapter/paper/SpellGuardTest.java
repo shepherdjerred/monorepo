@@ -74,7 +74,10 @@ final class SpellGuardTest {
           SpellKind.HARVEST,
           "the scene's wheat is freshly planted; Harvest reaps only ripe crops",
           SpellKind.ECHO,
-          "the scene runs no ticker, so the caster has no position trail to return along");
+          "the scene runs no ticker, so the caster has no position trail to return along",
+          // Spells batch 4
+          SpellKind.BANISH,
+          "the other player, not a monster, stands in the caster's sight");
 
   private final Harness harness = new Harness();
   private final SightWorld world = world();
@@ -107,6 +110,10 @@ final class SpellGuardTest {
     var harm = new Harm(guard, state, harness.clock, Optional.of(SpellGuardTest::serverDamage));
     var fx = SpellsPaper.fx(harness.config);
     var sealed = new SealedWorlds();
+    // Spells batch 4
+    var parts =
+        new Lasting.Parts(harness.server, harness.clock, targets, guard, harm, fx, state, sealed);
+    var summons = new Summons(parts, new Allies(Optional.empty()));
     var blocks =
         new TemporaryBlocks(
                 store,
@@ -136,9 +143,19 @@ final class SpellGuardTest {
         new WispLights(
             state.wisps(), blocks, guard, new ServerClock(harness.server, harness.clock)),
         // Spells batch 3
-        new Lasting(
-            new Lasting.Parts(
-                harness.server, harness.clock, targets, guard, harm, fx, state, sealed)));
+        new Lasting(parts),
+        // Spells batch 4
+        summons,
+        new SpellFlight(
+            new SpellFlight.Parts(
+                harness.plugin,
+                new ServerClock(harness.server, harness.clock),
+                guard,
+                sealed,
+                state,
+                summons,
+                Optional::empty,
+                new Say(harness.config.label()))));
   }
 
   /** What the server does for magic damage, which MockBukkit cannot deal from a source itself. */
