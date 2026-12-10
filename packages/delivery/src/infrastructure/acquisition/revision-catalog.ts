@@ -59,9 +59,18 @@ async function readCatalog(
       `Version catalog at ${revision} unavailable (${String(response.status)})`,
     );
   }
-  const text = new TextDecoder().decode(
-    await boundedBody(response, MAX_CATALOG_BYTES, "Version catalog"),
-  );
+  let body: Uint8Array;
+  try {
+    body = await boundedBody(response, MAX_CATALOG_BYTES, "Version catalog");
+  } catch (error) {
+    // The size refusal is the server's own; a stream cut short is an outage.
+    if (error instanceof DeliveryError) throw error;
+    throw new DeliveryError(
+      "PAUSED",
+      `Version catalog at ${revision} unavailable (${error instanceof Error ? error.message : String(error)})`,
+    );
+  }
+  const text = new TextDecoder().decode(body);
   let raw: unknown;
   try {
     raw = JSON.parse(text);

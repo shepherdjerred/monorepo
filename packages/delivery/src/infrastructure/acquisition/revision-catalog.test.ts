@@ -166,6 +166,19 @@ describe("the version catalog at an acquisition's own main revision", () => {
     outage = false;
     const recovered = await read(acquiring);
     expect(recovered.length).toBeGreaterThan(0);
+    const cut = upstream({
+      catalog: () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new Error("connection reset"));
+            },
+          }),
+        ),
+    });
+    await expect(reader(cut.fetch)(acquiring)).rejects.toMatchObject({
+      code: "PAUSED",
+    });
     const unconfigured = createRevisionCatalogReader({
       ciOrigin: "https://woodpecker.sjer.red",
       repositoryId: 1,
