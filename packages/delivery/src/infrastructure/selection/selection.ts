@@ -14,7 +14,7 @@ import {
 } from "#infrastructure/delivery-data.ts";
 import { lock, required, wire } from "#infrastructure/delivery-records.ts";
 import { requireRollbackCandidate } from "./candidates.ts";
-import { declaredComponents } from "#infrastructure/composition/automatic.ts";
+import { requiredComponents } from "#infrastructure/composition/automatic.ts";
 
 /** The frozen inputs a request selects (model 4.9). */
 export type FrozenSelection = {
@@ -83,7 +83,7 @@ async function eligibility(
       `set revision ${String(selected.revision)} is from a previous lineage (R5)`,
     );
   const components = new Set(Object.keys(selected.components));
-  const declared = declaredComponents(service.components);
+  const declared = requiredComponents(service.components);
   const missing = declared.filter((name) => !components.has(name));
   if (missing.length > 0)
     reasons.push(`set revision lacks ${missing.join(", ")} (K1)`);

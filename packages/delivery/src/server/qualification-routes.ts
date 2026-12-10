@@ -5,6 +5,7 @@ import { requireScope } from "#infrastructure/auth.ts";
 import type { QualifyPendingBuild } from "#infrastructure/delivery-qualification.ts";
 import type { QualificationRequest } from "#infrastructure/qualification.ts";
 import { DeliveryError } from "#domain/error.ts";
+import { reconcileQualifiedReferences } from "#infrastructure/composition/qualified-references.ts";
 import type { RetainableQualificationOutcome } from "./metrics.ts";
 
 export function createRetainableQualifier(input: {
@@ -134,6 +135,21 @@ export function registerQualificationRoutes(
     input: QualificationRequest,
   ) => Promise<"pending" | "verified" | "failed">,
 ) {
+  app.post("/api/v1/qualification/reconcile-references", async (c) => {
+    const principal = c.get("principal");
+    requireScope(principal, "execute");
+    if (principal.kind !== "machine")
+      throw new DeliveryError(
+        "FORBIDDEN",
+        "Reference reconciliation requires a machine executor",
+      );
+    return c.json(
+      await reconcileQualifiedReferences(
+        delivery.database,
+        delivery.repositoryId,
+      ),
+    );
+  });
   app.get("/api/v1/qualification/pending", async (c) => {
     requireScope(c.get("principal"), "execute");
     return c.json(await delivery.pendingQualification());

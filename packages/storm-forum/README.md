@@ -79,6 +79,9 @@ migration. Keep the owning lock and maintenance marker until same-owner recovery
 independently verifies completion.
 Release code rejects an incomplete installation rather than overwriting tables.
 An upgrade to a different XenForo version requires an explicit migration change.
+Renovate tracks numbered XenForo releases as a reminder to prepare a licensed
+bundle and migration. Separately announced security updates for the same version
+do not change that version pin; monitor XenForo's security announcements too.
 
 For an interrupted `install`, `addons`, `seed`, `history` or `accounts` step,
 the operator recovery command reports the exact journal hash. It does not retry
