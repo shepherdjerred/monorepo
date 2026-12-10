@@ -425,6 +425,8 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-rwf-stats-enabled",
   "the-storm-stats-export-enabled",
   "the-storm-host-presence-enabled",
+  "the-storm-legacy-titles-enabled",
+  "the-storm-returning-welcome-enabled",
 ] as const;
 
 export type TheStormBooleanFlagKey =

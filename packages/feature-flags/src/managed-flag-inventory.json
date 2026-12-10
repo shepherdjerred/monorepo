@@ -4010,6 +4010,30 @@
       "thresholdRollouts": []
     },
     {
+      "key": "the-storm-legacy-titles-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-titles",
+      "purpose": "Let players who played The Storm before 2026 equip and customise the freeform OG chat title.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "the-storm-returning-welcome-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-returning",
+      "purpose": "Send pre-2026 OG players a one-time welcome-back message and letter with title, town, Discord and forum recovery steps.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "temporal-code-review-enabled",
       "owner": "temporal",
       "namespace": "temporal",
