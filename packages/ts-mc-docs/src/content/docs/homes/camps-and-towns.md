@@ -37,7 +37,7 @@ Members can leave with `/town leave`. Owners and assistants can remove someone b
 
 See [Town roles](/homes/town-roles/) for the permissions each role receives.
 
-Expand with `/claim`; owners and assistants can release land with `/unclaim`. Town land must stay connected, and new claims must keep a two-chunk buffer from other towns. The owner's Governor level determines the town's limit: Governor I through V allow 24, 32, 48, 64, and 80 chunks respectively.
+Expand with `/claim`; owners and assistants can release land with `/unclaim`. Town land must stay connected, and new claims must keep a two-chunk buffer from other towns. The owner's Governor level determines the town's limit: Governor I through V allow 50, 100, 200, 350, and 500 chunks respectively.
 
 Use `/claim info` to inspect the chunk you stand in. [Claim settings](/homes/claim-settings/) explains how to change access and protection for each chunk.
 

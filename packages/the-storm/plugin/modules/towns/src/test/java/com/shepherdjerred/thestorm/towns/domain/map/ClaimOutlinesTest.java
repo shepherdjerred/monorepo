@@ -150,6 +150,30 @@ final class ClaimOutlinesTest {
   }
 
   @Test
+  void aFiveHundredChunkTownIsOnePieceWithItsPockets() {
+    // A 25x21 block of land (525 chunks) with a comb cut into its north edge and three
+    // single-chunk pockets: the largest town the Governor V limit allows, and then some.
+    var land = new ArrayList<ChunkPos>();
+    var pockets = Set.of(List.of(5, 10), List.of(12, 10), List.of(19, 15));
+    for (var x = 0; x < 25; x++) {
+      for (var z = 0; z < 21; z++) {
+        var notch = z == 0 && x % 2 == 1;
+        if (!notch && !pockets.contains(List.of(x, z))) {
+          land.add(new ChunkPos("world", x, z));
+        }
+      }
+    }
+
+    var outlines = world(land);
+
+    assertThat(land).hasSizeGreaterThanOrEqualTo(500);
+    assertThat(outlines).hasSize(1);
+    assertThat(outlines.getFirst().holes()).hasSize(3);
+    // 12 notches each add four corners to the four of the bounding rectangle.
+    assertThat(outlines.getFirst().ring()).hasSize(4 + 12 * 4);
+  }
+
+  @Test
   void theSameLandAlwaysGivesTheSameOutline() {
     var land = chunks("world", 0, 0, 1, 0, 1, 1, 5, 5);
     var reversed = new ArrayList<>(land).reversed();
