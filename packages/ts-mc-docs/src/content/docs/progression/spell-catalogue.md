@@ -58,8 +58,6 @@ Buy the matching Spellcaster level to bind a tier's spells. Cleanse, Blink and C
 | II   | `stairway`       | Raise temporary stone steps ahead of you.                               |
 | II   | `echo`           | Return to where you stood a few seconds ago.                            |
 | II   | `levitate`       | Make a target float upward briefly.                                     |
-
-Allies are you, members of your town and creatures you have tamed.
 | II   | `thornskin`      | Hurt whatever hits you in melee for a while.                            |
 | II   | `frostwalk`      | Freeze still water under your feet into temporary ice as you walk.      |
 | II   | `hex`            | Make a target take more damage from every source.                       |
@@ -80,5 +78,7 @@ Allies are you, members of your town and creatures you have tamed.
 | III  | `gravitywell`    | Drag creatures and dropped items toward a point.                        |
 | III  | `displace`       | Send a target to a random safe spot some distance away.                 |
 | III  | `bulwark`        | Raise a curved temporary stone rampart where you look.                  |
+
+Allies are you, members of your town and creatures you have tamed.
 
 See [Spells](/progression/spells/) for focus and scroll use.
