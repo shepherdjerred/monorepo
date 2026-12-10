@@ -2988,8 +2988,9 @@ pages (which read ranks through `latestRanksByPuuid`) are not blank or stale.
   for the rest of the run, so one bad player cannot block the others, and fails
   the run at the end with one error naming the count and the first 8 characters
   of each PUUID.
-- **Kill switch.** `scout-rank-refresh-enabled`, read per batch: on in beta,
-  off in production until an operator turns it on (AI-1093).
+- **Kill switch.** `scout-rank-refresh-enabled`, read per batch: on in beta
+  and production. The code default is the managed inventory's for the
+  environment, so a Flags outage keeps it on.
 
 ## Configuration
 

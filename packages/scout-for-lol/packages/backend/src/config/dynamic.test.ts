@@ -216,7 +216,7 @@ describe("scout dynamic config", () => {
     expect(participantCrawlDailyMatchBudget()).toBe(0);
   });
 
-  test("the rank refresh is off before configuration boots, on in beta and off in production by default", async () => {
+  test("the rank refresh is off before configuration boots, on in beta and production by default", async () => {
     expect(scoutRankRefreshEnabled()).toBe(false);
     await initializeDynamicConfig({
       environment: { ...DISABLED, ENVIRONMENT: "beta" },
@@ -230,7 +230,7 @@ describe("scout dynamic config", () => {
       seed: SEED,
       startPolling: false,
     });
-    expect(scoutRankRefreshEnabled()).toBe(false);
+    expect(scoutRankRefreshEnabled()).toBe(true);
   });
 
   test("the rank refresh follows its flag, and an explicit false is an answer", async () => {
