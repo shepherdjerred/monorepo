@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.random.RandomGenerator;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -97,6 +98,26 @@ final class SkillsTestHarness implements AutoCloseable {
     existing.putAll(runtime.progress(player.getUniqueId()).experience());
     existing.put(skill, Experience.required(level));
     runtime.seedProgress(player.getUniqueId(), new SkillProgress(existing));
+  }
+
+  /** Drains and returns the plain text of every chat message {@code player} received. */
+  static List<String> chat(PlayerMock player) {
+    var lines = new ArrayList<String>();
+    for (var message = player.nextComponentMessage();
+        message != null;
+        message = player.nextComponentMessage()) {
+      lines.add(PlainTextComponentSerializer.plainText().serialize(message));
+    }
+    return lines;
+  }
+
+  /** Drains and returns the plain text of every action bar {@code player} received. */
+  static List<String> actionBar(PlayerMock player) {
+    var lines = new ArrayList<String>();
+    for (var message = player.nextActionBar(); message != null; message = player.nextActionBar()) {
+      lines.add(PlainTextComponentSerializer.plainText().serialize(message));
+    }
+    return lines;
   }
 
   @Override

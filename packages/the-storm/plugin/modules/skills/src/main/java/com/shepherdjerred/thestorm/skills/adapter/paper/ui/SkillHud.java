@@ -28,11 +28,13 @@ public final class SkillHud {
   }
 
   /**
-   * Shows an XP progress tick on the Action Bar unless suppressed by preference or priority cue.
+   * Shows an XP progress tick on the Action Bar unless suppressed by preference, switched-off
+   * skills, or a priority cue.
    */
   public void showXpTick(Player player, Skill skill, int awardedXp, SkillProgress progress) {
     var id = player.getUniqueId();
-    if (!preferencesLookup.apply(id).actionBarXp()) {
+    var prefs = preferencesLookup.apply(id);
+    if (!prefs.actionBarXp() || !prefs.skillsEnabled()) {
       return;
     }
     var until = priorityUntil.get(id);

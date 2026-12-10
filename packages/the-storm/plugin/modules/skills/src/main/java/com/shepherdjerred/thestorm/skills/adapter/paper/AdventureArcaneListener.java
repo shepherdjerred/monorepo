@@ -63,7 +63,7 @@ final class AdventureArcaneListener implements Listener {
       return;
     }
     var id = player.getUniqueId();
-    int level = runtime.level(id, Skill.ARCANA);
+    int level = runtime.perkLevel(id, Skill.ARCANA);
     int xp = runtime.config().xpValues().adventure().arcanaEnchant();
     if (runtime.isPerkActive(id, Skill.ARCANA, "arcana_xp_attunement")) {
       xp = (int) Math.round(xp * (1.0 + level / 4000.0));
@@ -185,7 +185,7 @@ final class AdventureArcaneListener implements Listener {
       return;
     }
     var id = attacker.getUniqueId();
-    int level = runtime.level(id, Skill.SEAFARING);
+    int level = runtime.perkLevel(id, Skill.SEAFARING);
     double multiplier = SkillPerks.combatDamageMultiplier(level);
     if (runtime.isPerkActive(id, Skill.SEAFARING, "seafaring_spec2_tidecaller")) {
       multiplier += 0.12 + level / 6000.0;
@@ -225,7 +225,7 @@ final class AdventureArcaneListener implements Listener {
     if (!runtime.isPerkActive(id, Skill.SEAFARING, "seafaring_lung_capacity")) {
       return;
     }
-    double mult = SkillPerks.seafaringBreathMultiplier(runtime.level(id, Skill.SEAFARING));
+    double mult = SkillPerks.seafaringBreathMultiplier(runtime.perkLevel(id, Skill.SEAFARING));
     double skipChance = 1.0 - (1.0 / mult);
     if (runtime.context().random().nextDouble() < skipChance) {
       event.setCancelled(true);
@@ -255,7 +255,7 @@ final class AdventureArcaneListener implements Listener {
         SkillRuntime.XpContext.at(Skill.TRADING, player.getLocation(), "trade"));
     if (runtime.isPerkActive(id, Skill.TRADING, "trading_haggler")
         && runtime.context().random().nextDouble()
-            < SkillPerks.tradingDiscountFraction(runtime.level(id, Skill.TRADING))) {
+            < SkillPerks.tradingDiscountFraction(runtime.perkLevel(id, Skill.TRADING))) {
       player.getInventory().addItem(new ItemStack(Material.EMERALD, 1));
     }
   }

@@ -55,6 +55,12 @@ final class SkillsCommands {
             .then(
                 Commands.literal("settings").executes(ctx -> settings(ctx.getSource().getSender())))
             .then(Commands.literal("town").executes(ctx -> town(ctx.getSource().getSender())))
+            .then(
+                Commands.literal("enable")
+                    .executes(ctx -> setSkillsEnabled(ctx.getSource().getSender(), true)))
+            .then(
+                Commands.literal("disable")
+                    .executes(ctx -> setSkillsEnabled(ctx.getSource().getSender(), false)))
             .then(buildTopBranch())
             .then(buildLoadoutBranch())
             .then(
@@ -369,6 +375,44 @@ final class SkillsCommands {
       return Command.SINGLE_SUCCESS;
     }
     menus.openPreferences(player);
+    return Command.SINGLE_SUCCESS;
+  }
+
+  /** Switches the sender's abilities, passives, and personal skill notifications on or off. */
+  int setSkillsEnabled(CommandSender sender, boolean enabled) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(
+          SkillSay.info("Use /skills " + (enabled ? "enable" : "disable") + " in game."));
+      return Command.SINGLE_SUCCESS;
+    }
+    var id = player.getUniqueId();
+    var current = runtime.preferences(id);
+    if (current.skillsEnabled() == enabled) {
+      player.sendMessage(SkillSay.info("Skills are already " + (enabled ? "on." : "off.")));
+      return Command.SINGLE_SUCCESS;
+    }
+    var _ =
+        runtime
+            .updatePreferences(id, current.withSkillsEnabled(enabled))
+            .whenCompleteAsync(
+                (_, failure) -> {
+                  if (!player.isOnline()) {
+                    return;
+                  }
+                  if (failure != null) {
+                    player.sendMessage(SkillSay.error("Could not save your skills setting."));
+                    return;
+                  }
+                  player.sendMessage(
+                      enabled
+                          ? SkillSay.success(
+                              "Skills are on: abilities, passives, and skill messages are back.")
+                          : SkillSay.info(
+                              "Skills are off: no abilities, passives, or skill messages. You"
+                                  + " still earn XP and levels. Turn them back on with /skills"
+                                  + " enable."));
+                },
+                runtime.context().scheduler().mainThread());
     return Command.SINGLE_SUCCESS;
   }
 

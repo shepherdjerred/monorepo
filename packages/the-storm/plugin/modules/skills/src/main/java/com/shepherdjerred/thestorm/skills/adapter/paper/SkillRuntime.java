@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillLoadoutStore;
 import com.shepherdjerred.thestorm.skills.app.SkillPreferencesStore;
 import com.shepherdjerred.thestorm.skills.app.SkillProgress;
+import com.shepherdjerred.thestorm.skills.domain.LevelUpAnnouncements;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
 import com.shepherdjerred.thestorm.skills.domain.SkillPerkCatalog;
@@ -26,6 +27,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -220,9 +222,17 @@ public final class SkillRuntime implements Listener {
     return map == null ? SkillLoadout.empty() : map.getOrDefault(skill, SkillLoadout.empty());
   }
 
+  /**
+   * The level passives scale with: the player's real level, or 0 while they have switched skills
+   * off. Every passive perk reads its level through here or {@link #isPerkActive}.
+   */
+  public int perkLevel(UUID playerId, Skill skill) {
+    return preferences(playerId).skillsEnabled() ? level(playerId, skill) : 0;
+  }
+
   public boolean isPerkActive(UUID playerId, Skill skill, String perkId) {
     return SkillPerkCatalog.isPerkActive(
-        skill, perkId, level(playerId, skill), loadout(playerId, skill));
+        skill, perkId, perkLevel(playerId, skill), loadout(playerId, skill));
   }
 
   public SkillPreferences preferences(UUID playerId) {
@@ -323,11 +333,40 @@ public final class SkillRuntime implements Listener {
     onlineProgress.put(id, prior == null ? progress : newerProgress(prior, progress));
     hud.showXpTick(player, skill, awardedXp, progress);
     if (prior != null && progress.level(skill) > prior.level(skill)) {
+      int priorLevel = prior.level(skill);
       int newLevel = progress.level(skill);
-      player.sendMessage(
-          SkillSay.success(skill.displayName() + " reached level " + newLevel + "!"));
-      fx.onLevelUp(player, newLevel);
-      hooks.levelUps().accept(new SkillLevelUp(id, skill, prior.level(skill), newLevel));
+      if (preferences(id).skillsEnabled()
+          && LevelUpAnnouncements.worthAnnouncing(skill, priorLevel, newLevel)) {
+        notifyChat(
+            player, SkillSay.success(skill.displayName() + " reached level " + newLevel + "!"));
+        fx.onLevelUp(player, newLevel);
+      }
+      hooks.levelUps().accept(new SkillLevelUp(id, skill, priorLevel, newLevel));
+    }
+  }
+
+  /**
+   * Sends a skill notification to chat unless the player muted skill chat or switched skills off.
+   * The first one a player sees also carries a one-time hint naming the settings menu.
+   */
+  public void notifyChat(Player player, Component message) {
+    var id = player.getUniqueId();
+    var prefs = preferences(id);
+    if (!prefs.skillsEnabled() || !prefs.chatNotifications()) {
+      return;
+    }
+    player.sendMessage(message);
+    // Only a loaded row may be rewritten, or the defaults would replace the player's choices.
+    if (!prefs.hintShown() && onlinePreferences.containsKey(id)) {
+      player.sendMessage(SkillSay.quietHint());
+      var shown = prefs.withHintShown(true);
+      onlinePreferences.put(id, shown);
+      var _ =
+          updatePreferences(id, shown)
+              .exceptionally(failure -> {
+                context.logger().error("Could not record the skills hint for {}", id, failure);
+                return shown;
+              });
     }
   }
 

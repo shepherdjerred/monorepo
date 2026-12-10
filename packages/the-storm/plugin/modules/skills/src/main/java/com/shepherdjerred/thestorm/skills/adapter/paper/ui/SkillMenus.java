@@ -36,7 +36,9 @@ public final class SkillMenus {
   public static final int PREFS_ACTION_BAR_SLOT = 12;
   public static final int PREFS_BOSS_BAR_SLOT = 13;
   public static final int PREFS_SOUNDS_SLOT = 14;
+  public static final int PREFS_CHAT_SLOT = 15;
   public static final int PREFS_TRIGGER_SLOT = 16;
+  public static final int PREFS_SKILLS_ENABLED_SLOT = 22;
 
   private final SkillRuntime runtime;
   private final SkillFx fx;
@@ -138,6 +140,13 @@ public final class SkillMenus {
             prefs.soundsEnabled(),
             "Play chimes on level-ups, abilities, and milestones"));
     inv.setItem(
+        PREFS_CHAT_SLOT,
+        toggleItem(
+            "Skill Chat",
+            prefs.chatNotifications(),
+            "Post milestone level-ups (every 10 levels and unlocks) in chat"));
+    inv.setItem(PREFS_SKILLS_ENABLED_SLOT, skillsSwitchItem(prefs.skillsEnabled()));
+    inv.setItem(
         PREFS_TRIGGER_SLOT,
         MenuItems.of(
             Material.BLAZE_ROD,
@@ -234,7 +243,7 @@ public final class SkillMenus {
             Component.text("Preferences", NamedTextColor.AQUA),
             List.of(
                 MenuItems.line(
-                    "Configure HUD, sounds, and ability triggers", NamedTextColor.GRAY))));
+                    "Configure HUD, sounds, chat, and ability triggers", NamedTextColor.GRAY))));
   }
 
   private void handleOverviewClick(Player player, SkillMenuHolder.Overview holder, int rawSlot) {
@@ -294,46 +303,20 @@ public final class SkillMenus {
                 runtime.context().scheduler().mainThread());
   }
 
-  private static @org.jspecify.annotations.Nullable SkillPreferences nextPreferences(
+  static @org.jspecify.annotations.Nullable SkillPreferences nextPreferences(
       SkillPreferences current, int rawSlot) {
     return switch (rawSlot) {
       case PREFS_DEFAULT_VIEW_SLOT ->
-          new SkillPreferences(
+          current.withDefaultView(
               current.defaultView() == SkillPreferences.DefaultView.GUI
                   ? SkillPreferences.DefaultView.CHAT
-                  : SkillPreferences.DefaultView.GUI,
-              current.actionBarXp(),
-              current.bossBarEnabled(),
-              current.soundsEnabled(),
-              current.abilityTrigger());
-      case PREFS_ACTION_BAR_SLOT ->
-          new SkillPreferences(
-              current.defaultView(),
-              !current.actionBarXp(),
-              current.bossBarEnabled(),
-              current.soundsEnabled(),
-              current.abilityTrigger());
-      case PREFS_BOSS_BAR_SLOT ->
-          new SkillPreferences(
-              current.defaultView(),
-              current.actionBarXp(),
-              !current.bossBarEnabled(),
-              current.soundsEnabled(),
-              current.abilityTrigger());
-      case PREFS_SOUNDS_SLOT ->
-          new SkillPreferences(
-              current.defaultView(),
-              current.actionBarXp(),
-              current.bossBarEnabled(),
-              !current.soundsEnabled(),
-              current.abilityTrigger());
-      case PREFS_TRIGGER_SLOT ->
-          new SkillPreferences(
-              current.defaultView(),
-              current.actionBarXp(),
-              current.bossBarEnabled(),
-              current.soundsEnabled(),
-              cycleTrigger(current.abilityTrigger()));
+                  : SkillPreferences.DefaultView.GUI);
+      case PREFS_ACTION_BAR_SLOT -> current.withActionBarXp(!current.actionBarXp());
+      case PREFS_BOSS_BAR_SLOT -> current.withBossBarEnabled(!current.bossBarEnabled());
+      case PREFS_SOUNDS_SLOT -> current.withSoundsEnabled(!current.soundsEnabled());
+      case PREFS_CHAT_SLOT -> current.withChatNotifications(!current.chatNotifications());
+      case PREFS_TRIGGER_SLOT -> current.withAbilityTrigger(cycleTrigger(current.abilityTrigger()));
+      case PREFS_SKILLS_ENABLED_SLOT -> current.withSkillsEnabled(!current.skillsEnabled());
       default -> null;
     };
   }
@@ -377,6 +360,23 @@ public final class SkillMenus {
         Component.text(skill.displayName(), color),
         lore,
         tier == SkillTier.GRANDMASTER);
+  }
+
+  private static ItemStack skillsSwitchItem(boolean enabled) {
+    return MenuItems.of(
+        enabled ? Material.NETHER_STAR : Material.BARRIER,
+        Component.text(
+            "Skills: " + (enabled ? "ON" : "OFF"),
+            enabled ? NamedTextColor.GREEN : NamedTextColor.RED),
+        List.of(
+            MenuItems.line(
+                enabled
+                    ? "Abilities, passives, and skill messages are on"
+                    : "Abilities, passives, and skill messages are off",
+                NamedTextColor.GRAY),
+            MenuItems.line("You keep earning XP and levels either way", NamedTextColor.GRAY),
+            MenuItems.line(
+                "Click to toggle, or use /skills enable|disable", NamedTextColor.YELLOW)));
   }
 
   private static ItemStack toggleItem(String label, boolean enabled, String description) {

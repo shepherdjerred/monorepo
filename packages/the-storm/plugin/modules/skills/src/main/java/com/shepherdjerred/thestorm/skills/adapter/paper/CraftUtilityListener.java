@@ -5,12 +5,14 @@ import com.shepherdjerred.thestorm.skills.domain.RepairRules;
 import com.shepherdjerred.thestorm.skills.domain.SalvageRules;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillPerks;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.BrewingStand;
@@ -72,7 +74,7 @@ final class CraftUtilityListener implements Listener {
       return;
     }
     var id = player.getUniqueId();
-    int level = runtime.level(id, Skill.ACROBATICS);
+    int level = runtime.perkLevel(id, Skill.ACROBATICS);
     if (level > 0) {
       event.setDamage(event.getDamage() * SkillPerks.fallDamageMultiplier(level));
     }
@@ -80,7 +82,13 @@ final class CraftUtilityListener implements Listener {
       double chance = SkillPerks.rollChance(level) * (player.isSneaking() ? 2.0 : 1.0);
       if (runtime.context().random().nextDouble() < Math.min(1.0, chance)) {
         event.setDamage(event.getDamage() * 0.5);
-        player.sendMessage(Component.text("Graceful Roll softened your fall!"));
+        runtime
+            .hud()
+            .showAbilityCue(
+                player,
+                Component.text("Graceful Roll softened your fall", NamedTextColor.AQUA),
+                Duration.ofSeconds(2));
+        runtime.fx().onGracefulRoll(player);
       }
     }
     var now = runtime.context().time().instant();
@@ -109,7 +117,7 @@ final class CraftUtilityListener implements Listener {
     if (!runtime.isPerkActive(id, Skill.ACROBATICS, "acrobatics_dodge")) {
       return;
     }
-    double chance = SkillPerks.dodgeChance(runtime.level(id, Skill.ACROBATICS));
+    double chance = SkillPerks.dodgeChance(runtime.perkLevel(id, Skill.ACROBATICS));
     if (abilities.activeAbility(id, Skill.ACROBATICS).isPresent()) {
       chance = Math.min(0.60, chance + 0.15);
     }
@@ -127,7 +135,7 @@ final class CraftUtilityListener implements Listener {
     }
     var id = player.getUniqueId();
     if (runtime.isPerkActive(id, Skill.ACROBATICS, "acrobatics_feather_step")) {
-      double reduction = runtime.level(id, Skill.ACROBATICS) / 4000.0;
+      double reduction = runtime.perkLevel(id, Skill.ACROBATICS) / 4000.0;
       event.setExhaustion((float) (event.getExhaustion() * Math.max(0.25, 1.0 - reduction)));
     }
   }
@@ -176,8 +184,8 @@ final class CraftUtilityListener implements Listener {
       return;
     }
     var id = player.getUniqueId();
-    int level = runtime.level(id, Skill.REPAIR);
-    if (runtime.isStormItem(tool) && !SalvageRules.canRepairStormItem(level)) {
+    if (runtime.isStormItem(tool)
+        && !SalvageRules.canRepairStormItem(runtime.level(id, Skill.REPAIR))) {
       player.sendMessage(
           Component.text(
               "Storm-tier repair requires Repair level "
@@ -186,6 +194,7 @@ final class CraftUtilityListener implements Listener {
       event.setCancelled(true);
       return;
     }
+    int level = runtime.perkLevel(id, Skill.REPAIR);
     int base = RepairRules.amount(tool.getType().getMaxDurability(), level);
     boolean fieldMend =
         abilities
@@ -215,8 +224,8 @@ final class CraftUtilityListener implements Listener {
       return;
     }
     var id = player.getUniqueId();
-    int level = runtime.level(id, Skill.SALVAGE);
-    if (runtime.isStormItem(tool) && !SalvageRules.canSalvageStormItem(level)) {
+    if (runtime.isStormItem(tool)
+        && !SalvageRules.canSalvageStormItem(runtime.level(id, Skill.SALVAGE))) {
       player.sendMessage(
           Component.text(
               "Storm-tier salvage requires Salvage level "
@@ -226,6 +235,7 @@ final class CraftUtilityListener implements Listener {
       return;
     }
     var spec = specOpt.orElseThrow();
+    int level = runtime.perkLevel(id, Skill.SALVAGE);
     int maxDurability = Math.max(1, tool.getType().getMaxDurability());
     int damage = tool.getItemMeta() instanceof Damageable dmg ? dmg.getDamage() : 0;
     int remaining = Math.max(0, maxDurability - damage);
@@ -337,7 +347,7 @@ final class CraftUtilityListener implements Listener {
     }
     var id = owner.getUniqueId();
     if (runtime.isPerkActive(id, Skill.SMELTING, "smelting_fuel_efficiency")) {
-      double bonus = 1.0 + runtime.level(id, Skill.SMELTING) / 2000.0;
+      double bonus = 1.0 + runtime.perkLevel(id, Skill.SMELTING) / 2000.0;
       event.setBurnTime((int) Math.round(event.getBurnTime() * bonus));
     }
   }
@@ -362,7 +372,7 @@ final class CraftUtilityListener implements Listener {
           SkillRuntime.XpContext.at(Skill.COOKING, event.getBlock().getLocation(), "furnace_cook"));
       if (runtime.isPerkActive(id, Skill.COOKING, "cooking_double_servings")
           && runtime.context().random().nextDouble()
-              < SkillPerks.extraDropChance(runtime.level(id, Skill.COOKING))) {
+              < SkillPerks.extraDropChance(runtime.perkLevel(id, Skill.COOKING))) {
         result.setAmount(Math.min(result.getMaxStackSize(), result.getAmount() + 1));
         event.setResult(result);
       }
@@ -380,7 +390,7 @@ final class CraftUtilityListener implements Listener {
             .map(a -> "molten_fortune".equals(a.id()))
             .orElse(false);
     double chance =
-        SkillPerks.doubleSmeltChance(runtime.level(id, Skill.SMELTING)) + (molten ? 0.25 : 0.0);
+        SkillPerks.doubleSmeltChance(runtime.perkLevel(id, Skill.SMELTING)) + (molten ? 0.25 : 0.0);
     if (runtime.isPerkActive(id, Skill.SMELTING, "smelting_second_smelt")
         && runtime.context().random().nextDouble() < chance) {
       result.setAmount(Math.min(result.getMaxStackSize(), result.getAmount() + 1));
@@ -430,7 +440,7 @@ final class CraftUtilityListener implements Listener {
     var id = owner.getUniqueId();
     int baseXp = runtime.config().xpValues().craft().alchemyBrew();
     if (runtime.isPerkActive(id, Skill.ALCHEMY, "alchemy_concoctions")) {
-      baseXp = (int) Math.round(baseXp * (1.0 + runtime.level(id, Skill.ALCHEMY) / 4000.0));
+      baseXp = (int) Math.round(baseXp * (1.0 + runtime.perkLevel(id, Skill.ALCHEMY) / 4000.0));
     }
     runtime.award(
         owner,
@@ -439,7 +449,7 @@ final class CraftUtilityListener implements Listener {
         SkillRuntime.XpContext.at(Skill.ALCHEMY, event.getBlock().getLocation(), "brew"));
     if (runtime.isPerkActive(id, Skill.ALCHEMY, "alchemy_spec1_distiller")
         && runtime.context().random().nextDouble()
-            < 0.08 + runtime.level(id, Skill.ALCHEMY) / 8000.0) {
+            < 0.08 + runtime.perkLevel(id, Skill.ALCHEMY) / 8000.0) {
       dropBonusPotion(event);
     }
   }
@@ -485,7 +495,7 @@ final class CraftUtilityListener implements Listener {
     }
     var id = player.getUniqueId();
     if (runtime.isPerkActive(id, Skill.COOKING, "cooking_hearty_meals")) {
-      float bonus = (float) SkillPerks.cookingSaturationBonus(runtime.level(id, Skill.COOKING));
+      float bonus = (float) SkillPerks.cookingSaturationBonus(runtime.perkLevel(id, Skill.COOKING));
       player.setSaturation(Math.min(player.getFoodLevel(), player.getSaturation() + bonus));
     }
   }

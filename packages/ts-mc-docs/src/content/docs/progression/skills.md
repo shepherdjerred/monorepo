@@ -43,7 +43,8 @@ See the [skill guide](/progression/skill-guide/) for all 20 skills, how to train
 - `/skills menu` always opens the Chest GUI.
 - `/skills text` prints a compact chat summary grouped by category.
 - `/skills <name>` inspects a single skill's progress, tier, and active ability.
-- `/skills settings` lets you switch your default view between **GUI** and **Chat**, toggle action bar XP, boss bars, and sounds, and set your active ability trigger (`Right-Click`, `Sneak + Right-Click`, or `Disabled`).
+- `/skills settings` lets you switch your default view between **GUI** and **Chat**, toggle action bar XP, boss bars, sounds, and skill chat, set your active ability trigger (`Right-Click`, `Sneak + Right-Click`, or `Disabled`), and switch skills off or on.
+- `/skills disable` and `/skills enable` switch your abilities, passives, and skill messages off or back on. XP and levels keep accruing while skills are off. See [Quieter notifications](/progression/skill-guide/#quieter-notifications-and-turning-skills-off).
 
 See [progression commands](/commands/progression/) for the full command list, including leaderboards (`/skills top`) and town rankings (`/skills town`).
 

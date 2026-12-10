@@ -21,6 +21,16 @@ Mining counts only natural ore and ancient debris, because lava and water can ge
 
 Right-click with the skill's tool to ready its active ability for 3 seconds, then use the tool (break a block, hit a mob, cast a line) to activate it. Readying shows on your action bar and simply clears if you don't follow through. A right-click that your off-hand uses never readies an ability: raising a shield, placing a block from your off-hand onto a block, and eating, drinking, or throwing an off-hand item all leave your ability alone. A cooldown shows on the action bar at most once every 5 seconds.
 
+## Quieter notifications and turning skills off
+
+Level-ups post to chat, with a chime, only at every tenth level and at a level that unlocks an active ability, perk, or specialization. Every other level-up shows on the XP action bar. Readying, activating, and wearing off an ability, and a Graceful Roll, show on the action bar with a sound instead of chat. Repair and salvage results still post to chat.
+
+Open `/skills settings` to tune the rest:
+
+- **Skill Chat** mutes the remaining milestone level-up lines.
+- **Action Bar XP**, **Skill Sounds**, and **Ability BossBar** turn those cues off.
+- **Skills** (or `/skills disable` and `/skills enable`) switches abilities, passives, and your personal skill notifications off entirely. You keep earning XP and levels while skills are off, and server-wide milestone announcements and titles still happen.
+
 ## Combat
 
 | Skill   | How to train                             | Key passives                                 | Active abilities                                              |
