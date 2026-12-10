@@ -172,15 +172,25 @@ final class StarterCompassTest {
   }
 
   @Test
-  void aNewCompassTakesTheFirstFreeHotbarSlotWithoutDisplacingAnything() {
+  void aNewCompassTakesTheRightMostFreeHotbarSlotWithoutDisplacingAnything() {
     var sword = new ItemStack(Material.DIAMOND_SWORD);
     var bread = new ItemStack(Material.BREAD, 16);
+    var torches = new ItemStack(Material.TORCH, 32);
     player.getInventory().setItem(0, sword);
     player.getInventory().setItem(1, bread);
+    player.getInventory().setItem(StarterCompass.PREFERRED_SLOT, torches);
     compass.loaded(player, 15, false);
-    assertThat(compassSlot()).isEqualTo(2);
+    assertThat(compassSlot()).isEqualTo(7);
     assertThat(player.getInventory().getItem(0)).isEqualTo(sword);
     assertThat(player.getInventory().getItem(1)).isEqualTo(bread);
+    assertThat(player.getInventory().getItem(StarterCompass.PREFERRED_SLOT)).isEqualTo(torches);
+  }
+
+  @Test
+  void aNewCompassStaysOutOfTheHandANewPlayerStartsWith() {
+    compass.loaded(player, 15, false);
+    assertThat(compassSlot()).isEqualTo(StarterCompass.PREFERRED_SLOT);
+    assertThat(player.getInventory().getItem(0)).isNull();
   }
 
   @Test
@@ -479,8 +489,9 @@ final class StarterCompassTest {
     assertThat(compassSlots()).isEmpty();
 
     compass.restore(player);
-    assertThat(compassSlot()).isEqualTo(1);
-    assertThat(lore(player.getInventory().getItem(1))).contains("15 trips left.");
+    assertThat(compassSlot()).isEqualTo(StarterCompass.PREFERRED_SLOT);
+    assertThat(lore(player.getInventory().getItem(StarterCompass.PREFERRED_SLOT)))
+        .contains("15 trips left.");
     assertThat(player.getInventory().getItem(0)).isEqualTo(new ItemStack(Material.DIAMOND_SWORD));
     assertThat(compass.remaining(player)).isEqualTo(15);
     verify(store).setStarterCompassStowed(player.getUniqueId(), false);
@@ -613,7 +624,7 @@ final class StarterCompassTest {
     scheduled.removeFirst().run();
     assertThat(compass.pending(player)).isTrue();
     assertThat(player.getInventory().getItem(0)).isEqualTo(new ItemStack(Material.IRON_SWORD));
-    assertThat(compassSlot()).isEqualTo(1);
+    assertThat(compassSlot()).isEqualTo(StarterCompass.PREFERRED_SLOT);
   }
 
   @Test

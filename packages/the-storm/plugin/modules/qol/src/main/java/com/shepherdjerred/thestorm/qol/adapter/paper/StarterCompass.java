@@ -31,6 +31,11 @@ final class StarterCompass {
       "Travel Compass put away. Use /" + TravelCompassCommand.NAME + " to get it back.";
   private static final NamespacedKey OWNER = new NamespacedKey("thestorm", "starter_rtp_owner");
   private static final int STORAGE = 36;
+  private static final int HOTBAR = 9;
+
+  /** The last hotbar slot, where the compass has always started. */
+  static final int PREFERRED_SLOT = 8;
+
   private final Map<UUID, Integer> charges = new HashMap<>();
   private final Map<UUID, Integer> holds = new HashMap<>();
 
@@ -121,7 +126,8 @@ final class StarterCompass {
   /**
    * Keeps exactly one up-to-date compass where the player put it. Extra copies, copies outside the
    * player's own storage and a compass that is put away or out of trips are removed. A missing
-   * compass goes into the first empty hotbar slot, else the first empty inventory slot.
+   * compass goes into the last hotbar slot when it is free, else the right-most empty hotbar slot,
+   * else the first empty inventory slot, so it never lands in the hand a new player starts with.
    */
   void reconcile(Player player) {
     if (!manages(player)) return;
@@ -162,13 +168,24 @@ final class StarterCompass {
     return kept;
   }
 
-  /** The first empty hotbar slot, else the first empty inventory slot, else -1. */
+  /**
+   * The right-most empty hotbar slot, starting from {@link #PREFERRED_SLOT}, else the first empty
+   * inventory slot, else -1. Holding the compass turns clicks into the biome picker, so it stays
+   * out of the first hotbar slot whenever there is room elsewhere.
+   */
   private static int emptySlot(PlayerInventory inventory) {
-    for (var slot = 0; slot < STORAGE; slot++) {
-      var existing = inventory.getItem(slot);
-      if (existing == null || existing.isEmpty()) return slot;
+    for (var slot = PREFERRED_SLOT; slot >= 0; slot--) {
+      if (empty(inventory, slot)) return slot;
+    }
+    for (var slot = HOTBAR; slot < STORAGE; slot++) {
+      if (empty(inventory, slot)) return slot;
     }
     return -1;
+  }
+
+  private static boolean empty(PlayerInventory inventory, int slot) {
+    var existing = inventory.getItem(slot);
+    return existing == null || existing.isEmpty();
   }
 
   /**

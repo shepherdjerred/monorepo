@@ -13,7 +13,7 @@ The public live map shows your name and the grave’s location as soon as the gr
 
 Run `/graves` to list your graves, then return and empty the grave. If no grave is listed, check the death site for ordinary drops. You can always retrieve your grave's contents, but items that do not fit in your inventory fall at your feet when you open it. Make room before opening it, and bring enough supplies to reach it safely.
 
-For your first five deaths outside creative worlds and games, you get a **Return to Death Point** item (a recovery compass) when you respawn. Right-click it to teleport back to where you died, for free. It goes in an empty hotbar slot, or your inventory if the hotbar is full, and never moves your other items. If your inventory is full, it drops at your feet.
+For your first five deaths outside creative worlds and games, you get a **Return to Death Point** item (a recovery compass) when you respawn. Right-click it to teleport back to where you died, for free. It goes near the right end of your hotbar, or your inventory if the hotbar is full, and never moves your other items. If your inventory is full, it drops at your feet.
 
 Its description says how many more you will get after future deaths. A new death replaces the old one, so use it before you die again. Only you can use your own; drop it if you do not need it.
 

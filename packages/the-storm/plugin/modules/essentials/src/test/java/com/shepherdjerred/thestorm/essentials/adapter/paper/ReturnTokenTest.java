@@ -70,15 +70,23 @@ final class ReturnTokenTest {
   }
 
   @Test
-  void itTakesTheFirstFreeHotbarSlotWithoutMovingAnything() {
+  void itTakesTheRightMostFreeHotbarSlotWithoutMovingAnything() {
     var sword = new ItemStack(Material.DIAMOND_SWORD);
     var torches = new ItemStack(Material.TORCH, 32);
     player.getInventory().setItem(0, sword);
-    player.getInventory().setItem(7, torches);
+    player.getInventory().setItem(ReturnToken.PREFERRED_SLOT, torches);
     ReturnToken.place(player, ReturnToken.item(player, player.getLocation(), 4));
-    assertThat(ReturnToken.marked(player.getInventory().getItem(1))).isTrue();
+    assertThat(ReturnToken.marked(player.getInventory().getItem(8))).isTrue();
     assertThat(player.getInventory().getItem(0)).isEqualTo(sword);
-    assertThat(player.getInventory().getItem(7)).isEqualTo(torches);
+    assertThat(player.getInventory().getItem(ReturnToken.PREFERRED_SLOT)).isEqualTo(torches);
+  }
+
+  @Test
+  void itStaysOutOfTheHandANewPlayerStartsWith() {
+    ReturnToken.place(player, ReturnToken.item(player, player.getLocation(), 4));
+    assertThat(ReturnToken.marked(player.getInventory().getItem(ReturnToken.PREFERRED_SLOT)))
+        .isTrue();
+    assertThat(player.getInventory().getItem(0)).isNull();
   }
 
   @Test

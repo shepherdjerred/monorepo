@@ -289,8 +289,10 @@ The windmill spawn faces outward toward town.
 
 The arrival dialog opens after that spawn teleport. It asks the player to choose
 a biome or explore spawn, lists twelve biomes, and has an **Explore Spawn**
-exit. A new Travel Compass starts with 15 free trips in the first empty hotbar
-slot, else the first empty inventory slot; it never displaces an item. Either
+exit. A new Travel Compass starts with 15 free trips in the last hotbar slot, else
+the right-most empty hotbar slot, else the first empty inventory slot; it never
+displaces an item and stays out of the first hotbar slot while there is room,
+because holding it turns clicks into the biome picker. Either
 mouse button reopens the picker. A successful compass trip spends one charge.
 A miss, disconnect, or cancel spends nothing, and `/rtp` does not spend it.
 The player may move the compass anywhere in their own hotbar and inventory, and
@@ -303,8 +305,9 @@ the compass stays finished. Existing active compasses received seven additional
 trips when the allowance increased.
 
 The first five deaths outside sealed worlds and arenas each leave a Return to
-Death Point recovery compass. It takes the first empty hotbar slot, else an
-inventory slot, else drops at the player's feet; it never displaces an item, and
+Death Point recovery compass. It takes the eighth hotbar slot, else
+the right-most empty hotbar slot, else an inventory slot, else drops at the
+player's feet; it never displaces an item, and
 sorting leaves it in place. Using it teleports to the death point for free; only
 the player it was made for can use it, so a dropped one is no route to their grave.
 Arena sessions and sealed creative worlds own their player inventories. Onboarding keeps

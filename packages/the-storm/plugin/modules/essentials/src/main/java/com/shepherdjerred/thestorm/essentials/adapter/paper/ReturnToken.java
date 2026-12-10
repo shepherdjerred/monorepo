@@ -22,6 +22,12 @@ import org.jspecify.annotations.Nullable;
 final class ReturnToken {
   static final String NAME = "Return to Death Point";
   static final int FIRST_DEATHS = 5;
+
+  /** The hotbar slot Return has always started in. */
+  static final int PREFERRED_SLOT = 7;
+
+  private static final int HOTBAR = 9;
+  private static final int STORAGE = 36;
   private static final NamespacedKey OWNER = ReturnItems.OWNER;
   private static final NamespacedKey WORLD = new NamespacedKey("thestorm", "return_world");
   private static final NamespacedKey X = new NamespacedKey("thestorm", "return_x");
@@ -112,13 +118,24 @@ final class ReturnToken {
     }
   }
 
-  /** The first empty hotbar slot, else the first empty inventory slot, else -1. */
+  /**
+   * {@link #PREFERRED_SLOT} when free, then the right-most other empty hotbar slot, else the first
+   * empty inventory slot, else -1. Holding it turns clicks into a teleport, so it stays out of the
+   * first hotbar slot whenever there is room elsewhere.
+   */
   private static int emptySlot(PlayerInventory inventory) {
-    var storage = java.util.Objects.requireNonNull(inventory.getStorageContents());
-    for (var slot = 0; slot < storage.length; slot++) {
-      var existing = inventory.getItem(slot);
-      if (existing == null || existing.isEmpty()) return slot;
+    if (empty(inventory, PREFERRED_SLOT)) return PREFERRED_SLOT;
+    for (var slot = HOTBAR - 1; slot >= 0; slot--) {
+      if (empty(inventory, slot)) return slot;
+    }
+    for (var slot = HOTBAR; slot < STORAGE; slot++) {
+      if (empty(inventory, slot)) return slot;
     }
     return -1;
+  }
+
+  private static boolean empty(PlayerInventory inventory, int slot) {
+    var existing = inventory.getItem(slot);
+    return existing == null || existing.isEmpty();
   }
 }
