@@ -6,6 +6,7 @@ import static java.util.concurrent.CompletableFuture.failedFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.EconomyError;
 import com.shepherdjerred.thestorm.economy.app.Money;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.junit.jupiter.api.AfterEach;
@@ -258,6 +260,63 @@ final class EssentialsPaperTest {
     assertThat(harness.awaitMessage(bob, "You can't teleport there"))
         .anyMatch(m -> m.contains("that world is closed to teleports."));
     assertThat(bob.getWorld().getName()).isEqualTo("world");
+  }
+
+  @Test
+  void spawnInASealedWorldWithAnExitTakesTheExitAndOtherTeleportsNameIt() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    harness.sealed.seal("creative");
+    var creative = harness.server.addSimpleWorld("creative");
+    creative.loadChunk(0, 0);
+    var left = new ArrayList<String>();
+    harness.exits.register(
+        "creative",
+        new WorldExits.Exit() {
+          @Override
+          public void leave(org.bukkit.entity.Player player) {
+            left.add(player.getName());
+          }
+
+          @Override
+          public Component hint() {
+            return Component.text("Type /creative leave to go back.");
+          }
+        });
+    var alice = harness.server.addPlayer("Alice");
+    alice.teleport(new Location(creative, 0.5, 5, 0.5));
+    messages(alice);
+
+    alice.performCommand("spawn");
+    alice.performCommand("hub");
+    alice.performCommand("lobby");
+    assertThat(left).containsExactly("Alice", "Alice", "Alice");
+    assertThat(messages(alice)).noneMatch(m -> m.contains("You can't teleport"));
+    assertThat(alice.getWorld()).isSameAs(creative);
+
+    var bob = harness.server.addPlayer("Bob");
+    messages(bob);
+    alice.performCommand("tpa Bob");
+    bob.performCommand("tpaccept Alice");
+    assertThat(harness.awaitMessage(alice, "You can't teleport there"))
+        .anyMatch(m ->
+            m.contains("you can't teleport out of this world. Type /creative leave to go back."));
+    assertThat(alice.getWorld()).isSameAs(creative);
+    assertThat(left).hasSize(3);
+  }
+
+  @Test
+  void spawnInASealedWorldWithoutAnExitIsStillRefusedWithoutAHint() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    harness.sealed.seal("arena");
+    var arena = harness.server.addSimpleWorld("arena");
+    arena.loadChunk(0, 0);
+    var alice = harness.server.addPlayer("Alice");
+    alice.teleport(new Location(arena, 0.5, 5, 0.5));
+    messages(alice);
+
+    alice.performCommand("spawn");
+    assertThat(harness.awaitMessage(alice, "You can't teleport there"))
+        .anyMatch(m -> m.endsWith("you can't teleport out of this world."));
   }
 
   @Test

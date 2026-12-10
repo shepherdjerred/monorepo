@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.creative.app.BodySwap;
 import com.shepherdjerred.thestorm.creative.app.VisitBody;
 import com.shepherdjerred.thestorm.creative.app.VisitBook;
 import com.shepherdjerred.thestorm.creative.domain.BodyRole;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +21,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
 import org.bukkit.GameMode;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -33,6 +36,9 @@ import org.jspecify.annotations.Nullable;
 public final class CreativeSessions {
 
   private static final String LABEL = "Creative";
+  static final String WELCOME =
+      "You are in Creative. Nothing you pick up here comes back. Type /creative leave (or /spawn)"
+          + " to go back.";
 
   private final ModuleContext context;
   private final BodyStore store;
@@ -218,11 +224,12 @@ public final class CreativeSessions {
       cross(
           player.getUniqueId(),
           () -> CreativeBodies.apply(player, creative.orElseThrow(), context.plugin().getServer()));
-      return;
+    } else {
+      player.setGameMode(GameMode.CREATIVE);
+      player.setAllowFlight(true);
+      player.setFlySpeed(0.1f);
     }
-    player.setGameMode(GameMode.CREATIVE);
-    player.setAllowFlight(true);
-    player.setFlySpeed(0.1f);
+    welcome(player);
   }
 
   private void restore(Player player, VisitBody survival) {
@@ -270,7 +277,19 @@ public final class CreativeSessions {
     if (!player.isOnline() || !book.inside(player.getUniqueId())) {
       return;
     }
-    success(player, "You are in creative. Nothing you pick up here comes back.");
+    welcome(player);
+  }
+
+  /** Says how to get back out, and hands out the exit item if the player has none. */
+  private static void welcome(Player player) {
+    success(player, WELCOME);
+    player.showTitle(
+        Title.title(
+            Component.text(LABEL, HouseStyle.BRAND),
+            Component.text("/creative leave to return", NamedTextColor.GRAY),
+            Title.Times.times(
+                Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500))));
+    CreativeExitItem.give(player);
   }
 
   private void onDiscarded(Player player, VisitBody returning) {

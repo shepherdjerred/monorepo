@@ -5,7 +5,21 @@ description: Enter the creative plot world, claim a cell, merge a neighbor, and 
 
 Creative is a separate plot world with its own inventory. Claim a plot to build, invite friends, or visit other players' creations.
 
-Run `/creative` to enter. You arrive at the glowstone crossing and switch to creative mode with an empty inventory. Your survival items, experience, and effects stay stored until you leave. Run `/creative leave` to restore that survival body. Creative items, experience, and effects are discarded when you leave. `/plot` remains the survival shop-rental command.
+## Enter creative
+
+Run `/creative`, or choose Creative on the welcome-plaza [World Gate](/progression/stargates/) and walk through the portal. You arrive at the glowstone crossing and switch to creative mode with an empty inventory. Your survival items, experience, and effects stay stored until you leave. `/plot` remains the survival shop-rental command.
+
+When you arrive, a Creative title and a chat line tell you how to get back, and a Leave Creative door appears in your last hotbar slot (or the first empty one).
+
+## Leave creative
+
+Any of these returns your survival items, experience, and effects, and puts you back where you entered:
+
+- Run `/creative leave`.
+- Run `/spawn` (or `/hub`, `/lobby`). Inside creative it leaves creative for free, with no warmup.
+- Right-click the Leave Creative door.
+
+Creative items, experience, and effects are discarded when you leave, including the door. Drop the door if you don't need it; it disappears and comes back on your next visit. It never places as a block. Other teleports, such as `/home` or `/tpa`, are refused inside creative and remind you how to leave.
 
 Leaves do not decay there, fire does not spread, and crops, vines, and snow do not grow on their own. Place the block you want.
 

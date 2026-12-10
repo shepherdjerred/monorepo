@@ -282,9 +282,10 @@ final class HelpCatalog {
                       "Play or spectate Search and Destroy."),
                   entry(
                       "creative",
-                      "creative <auto|claim|home|visit|trust|flag|clear|...>",
+                      "creative <leave|auto|claim|home|visit|trust|flag|clear|...>",
                       List.of("plots", "plotme", "p", "p2"),
-                      "Claim and build on Creative plots."))),
+                      "Claim and build on Creative plots. /creative leave or /spawn takes you"
+                          + " back."))),
           new Category(
               "progression",
               "Quests, Skills, Spells & Perks",

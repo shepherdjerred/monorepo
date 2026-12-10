@@ -208,6 +208,9 @@ final class TeleportCommands {
   }
 
   private void spawn(Player player) {
+    if (flow.leftThroughExit(player)) {
+      return;
+    }
     go(player, TeleportKind.SPAWN, destinations.spawn(), "spawn");
   }
 

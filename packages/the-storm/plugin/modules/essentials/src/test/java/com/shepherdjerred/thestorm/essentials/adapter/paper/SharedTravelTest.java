@@ -90,6 +90,7 @@ final class SharedTravelTest {
                 new AllowAllProtection(),
                 new BackRecorder(runtime, new JooqBackStore(harness.database), 5, harness.sealed),
                 harness.sealed,
+                harness.exits,
                 nowhere(),
                 new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                     "unused", 0, 64, 0, 0, 0),
@@ -111,6 +112,7 @@ final class SharedTravelTest {
             new AllowAllProtection(),
             new BackRecorder(runtime, new JooqBackStore(harness.database), 5, harness.sealed),
             harness.sealed,
+            harness.exits,
             nowhere(),
             new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                 "unused", 0, 64, 0, 0, 0),
@@ -287,6 +289,7 @@ final class SharedTravelTest {
                 new AllowAllProtection(),
                 new BackRecorder(runtime, new JooqBackStore(harness.database), 5, harness.sealed),
                 harness.sealed,
+                harness.exits,
                 nowhere(),
                 new com.shepherdjerred.thestorm.essentials.domain.place.Position(
                     "unused", 0, 64, 0, 0, 0),

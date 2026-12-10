@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.SpawnArrivals;
+import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportPayments;
 import com.shepherdjerred.thestorm.essentials.app.TeleportPayments.Charge;
@@ -89,6 +90,7 @@ final class TeleportFlow implements TeleportTravel {
    * @param protection land protection, asked for {@code TELEPORT_INTO} on player-chosen places
    * @param back {@code /back} recording
    * @param sealed worlds no teleport may leave or enter
+   * @param exits the way out of a sealed world, offered when a teleport out of it is refused
    * @param arrivals world-spawn squares where warmup is skipped
    * @param spawn the essentials spawn; nearby departures also skip warmup
    * @param newcomerSpawn the first-join arrival plaza; nearby departures also skip warmup
@@ -100,6 +102,7 @@ final class TeleportFlow implements TeleportTravel {
       Protection protection,
       BackRecorder back,
       SealedWorlds sealed,
+      WorldExits exits,
       SpawnArrivals arrivals,
       Position spawn,
       Position newcomerSpawn,
@@ -184,7 +187,7 @@ final class TeleportFlow implements TeleportTravel {
       return false;
     }
     if (services.sealed().isSealed(mover.getWorld())) {
-      Say.error(mover, Say.TELEPORT, "You can't teleport out of this world.");
+      refuseOutOfSealed(mover);
       return false;
     }
     var guard = services.guards().check(mover.getUniqueId(), Positions.current(mover));
@@ -279,7 +282,7 @@ final class TeleportFlow implements TeleportTravel {
       return;
     }
     if (services.sealed().isSealed(player.getWorld())) {
-      Say.error(player, Say.TELEPORT, "You can't teleport out of this world.");
+      refuseOutOfSealed(player);
       return;
     }
     var guard = services.guards().check(player.getUniqueId(), Positions.current(player));
@@ -722,11 +725,43 @@ final class TeleportFlow implements TeleportTravel {
       return false;
     }
     var message = Component.text("You can't teleport there: ").append(refusal.orElseThrow());
-    ticket.payer().sendMessage(HouseStyle.error(Say.TELEPORT, message));
+    var mover = ticket.mover();
+    var toMover =
+        services.sealed().isSealed(mover.getWorld()) ? message.append(exitHint(mover)) : message;
     if (ticket.paidByOther()) {
-      ticket.mover().sendMessage(HouseStyle.error(Say.TELEPORT, message));
+      ticket.payer().sendMessage(HouseStyle.error(Say.TELEPORT, message));
     }
+    mover.sendMessage(HouseStyle.error(Say.TELEPORT, toMover));
     return true;
+  }
+
+  /**
+   * Takes the registered way out of the sealed world {@code player} stands in, without a charge or
+   * a warmup. False when the world is not sealed or has no exit.
+   */
+  boolean leftThroughExit(Player player) {
+    if (!services.sealed().isSealed(player.getWorld())) {
+      return false;
+    }
+    var exit = services.exits().exitFor(player.getWorld());
+    exit.ifPresent(way -> way.leave(player));
+    return exit.isPresent();
+  }
+
+  private void refuseOutOfSealed(Player player) {
+    player.sendMessage(
+        HouseStyle.error(
+            Say.TELEPORT,
+            Component.text("You can't teleport out of this world.").append(exitHint(player))));
+  }
+
+  /** The sentence naming the way out of {@code player}'s world, or nothing. */
+  private Component exitHint(Player player) {
+    return services
+        .exits()
+        .exitFor(player.getWorld())
+        .map(exit -> Component.space().append(exit.hint()))
+        .orElseGet(Component::empty);
   }
 
   private Optional<Component> refusal(Ticket ticket, Location destination) {

@@ -243,6 +243,49 @@ test("world gate carries a boat and rider to the 2026 world", async ({
   }
 });
 
+/** Mineflayer's inventory window index of the last hotbar slot. */
+const EXIT_SLOT = 44;
+
+async function waitForSurvival(bot: Bot, how: string): Promise<void> {
+  await waitUntil(
+    `survival inventory restored by ${how}`,
+    () =>
+      bot.entity.position.x > 950 &&
+      bot.inventory
+        .items()
+        .some((item) => item.name === "diamond" && item.count === 1),
+    15_000,
+  );
+  expect(bot.inventory.items().some((item) => item.name === "oak_door")).toBe(
+    false,
+  );
+}
+
+/** Re-enters creative once the previous visit's restore has been proven. */
+async function enterCreativeByCommand(
+  bot: Bot,
+  rcon: RconClient,
+): Promise<void> {
+  await waitUntil(
+    "creative re-entry",
+    async () => {
+      const result = await rcon.command(
+        `execute in minecraft:creative positioned -0.5 65 -0.5 if entity @a[name=${bot.username},distance=..3]`,
+      );
+      if (result.includes("Test passed")) return true;
+      bot.chat("/creative");
+      await Bun.sleep(1000);
+      return false;
+    },
+    30_000,
+  );
+  await waitUntil(
+    "Leave Creative door handed out",
+    () => bot.inventory.slots[EXIT_SLOT]?.name === "oak_door",
+    15_000,
+  );
+}
+
 test("world gate requires riders to dismount before entering Creative", async ({
   bot,
   rcon,
@@ -316,16 +359,29 @@ test("server world gate reaches all four worlds and preserves survival inventory
   expect(bot.inventory.items().some((item) => item.name === "diamond")).toBe(
     false,
   );
-  bot.chat("/creative leave");
   await waitUntil(
-    "survival inventory restored",
+    "creative exit hint and Leave Creative door",
     () =>
-      bot.entity.position.x > 950 &&
-      bot.inventory
-        .items()
-        .some((item) => item.name === "diamond" && item.count === 1),
+      messages.some((line) =>
+        line.includes("Type /creative leave (or /spawn) to go back."),
+      ) && bot.inventory.slots[EXIT_SLOT]?.name === "oak_door",
     15_000,
   );
+  bot.chat("/creative leave");
+  await waitForSurvival(bot, "/creative leave");
+
+  await enterCreativeByCommand(bot, rcon);
+  bot.chat("/spawn");
+  await waitForSurvival(bot, "/spawn");
+
+  await enterCreativeByCommand(bot, rcon);
+  bot.setQuickBarSlot(EXIT_SLOT - 36);
+  await waitUntil(
+    "Leave Creative door held",
+    () => bot.heldItem?.name === "oak_door",
+  );
+  bot.activateItem();
+  await waitForSurvival(bot, "the Leave Creative door");
 });
 
 test("a server gate on preserved land does not rewrite its sign or open its portal", async ({
