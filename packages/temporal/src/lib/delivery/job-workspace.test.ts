@@ -247,6 +247,12 @@ async function expectExactTree(
   expect(hashed.split("\n")).toEqual(exact.map(({ oid }) => oid));
 }
 
+async function script(file: string, body: string) {
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, `#!/bin/sh\n${body}`);
+  await chmod(file, 0o755);
+}
+
 /**
  * Git configuration and attributes a candidate test could leave in the kept
  * job home: hooks and an fsmonitor that run code (each touches `ran`), a
@@ -255,11 +261,6 @@ async function expectExactTree(
  * default user attributes file asking for CRLF on checkout.
  */
 async function plantHome(home: string, ran: string) {
-  const script = async (file: string, body: string) => {
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, `#!/bin/sh\n${body}`);
-    await chmod(file, 0o755);
-  };
   for (const hook of [
     "post-checkout",
     "post-index-change",
