@@ -7,10 +7,15 @@ import com.shepherdjerred.thestorm.rwf.domain.bomb.Bomb;
 import com.shepherdjerred.thestorm.rwf.domain.bomb.BombState;
 import com.shepherdjerred.thestorm.rwf.domain.combat.AttackType;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
+import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.rwf.testing.Samples;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SplittableRandom;
+import java.util.UUID;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +42,86 @@ final class MatchPropertyTest {
       }
       drain(play);
       check(play.match, "seed " + seed + " drained");
+    }
+  }
+
+  /**
+   * However players, teams, kits, pins and friendships fall: every player gets a team, pins are
+   * honoured, an unpinned match stays balanced, and the deal repeats for a fixed seed.
+   */
+  @Test
+  void teamsStayBalancedAndPinnedWhateverTheFriendships() {
+    var teamSets =
+        List.of(
+            List.of(TeamColor.RED, TeamColor.BLUE),
+            List.of(TeamColor.RED, TeamColor.BLUE, TeamColor.GREEN));
+    for (var seed = 1; seed <= 300; seed++) {
+      var random = new SplittableRandom(seed);
+      var teams = teamSets.get(random.nextInt(teamSets.size()));
+      var pins = random.nextInt(3) == 0;
+      var seats = randomSeats(random, 2 + random.nextInt(15), pins ? teams : List.of());
+      var assignment =
+          TeamBalancer.assign(seats, teams, Set.of("medic"), new SplittableRandom(seed));
+      var where = "seed " + seed;
+      assertThat(assignment).as(where).hasSize(seats.size());
+      seats.forEach(seat ->
+          seat.pinned()
+              .ifPresent(pin -> assertThat(assignment.get(seat.id())).as(where).isEqualTo(pin)));
+      if (!pins) {
+        assertThat(TeamBalancer.balanced(assignment, teams)).as(where).isTrue();
+      }
+      assertThat(TeamBalancer.assign(seats, teams, Set.of("medic"), new SplittableRandom(seed)))
+          .as(where)
+          .isEqualTo(assignment);
+    }
+  }
+
+  /** {@code count} seats with random medics, friendships and, if {@code pinTo} is given, pins. */
+  private static List<TeamBalancer.Seat> randomSeats(
+      RandomGenerator random, int count, List<TeamColor> pinTo) {
+    var ids = new ArrayList<CombatantId>();
+    for (var i = 0; i < count; i++) {
+      ids.add(new CombatantId.Human(new UUID(3, i)));
+    }
+    var seats = new ArrayList<TeamBalancer.Seat>();
+    for (var i = 0; i < count; i++) {
+      var friends = new HashSet<CombatantId>();
+      if (random.nextInt(3) == 0) {
+        friends.add(ids.get(random.nextInt(count)));
+      }
+      friends.remove(ids.get(i));
+      var kit = random.nextInt(4) == 0 ? Optional.of("medic") : Optional.<String>empty();
+      var pin =
+          !pinTo.isEmpty() && random.nextInt(4) == 0
+              ? Optional.of(pinTo.get(random.nextInt(pinTo.size())))
+              : Optional.<TeamColor>empty();
+      seats.add(new TeamBalancer.Seat(ids.get(i), kit, pin, friends));
+    }
+    return seats;
+  }
+
+  @Test
+  void aLoneFriendGroupThatFitsATeamStaysWhole() {
+    for (var seed = 1; seed <= 200; seed++) {
+      var random = new SplittableRandom(seed);
+      var teams = List.of(TeamColor.RED, TeamColor.BLUE, TeamColor.GREEN);
+      var count = 6 + random.nextInt(10);
+      var size = 2 + random.nextInt(count / teams.size() - 1);
+      var ids = new ArrayList<CombatantId>();
+      for (var i = 0; i < count; i++) {
+        ids.add(new CombatantId.Human(new UUID(4, i)));
+      }
+      var group = Set.copyOf(ids.subList(0, size));
+      var seats = new ArrayList<TeamBalancer.Seat>();
+      for (var i = 0; i < count; i++) {
+        var mine = i < size ? group : Set.<CombatantId>of();
+        seats.add(new TeamBalancer.Seat(ids.get(i), Optional.empty(), Optional.empty(), mine));
+      }
+      var assignment = TeamBalancer.assign(seats, teams, Set.of(), new SplittableRandom(seed));
+      assertThat(group.stream().map(assignment::get).distinct())
+          .as("seed %s, %s of %s", seed, size, count)
+          .hasSize(1);
+      assertThat(TeamBalancer.balanced(assignment, teams)).isTrue();
     }
   }
 

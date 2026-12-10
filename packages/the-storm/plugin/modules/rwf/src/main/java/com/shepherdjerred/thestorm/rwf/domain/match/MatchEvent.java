@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
 
 /**
  * Something that happened to a match. Time arrives with the event, so the rules are deterministic.
@@ -27,8 +28,21 @@ public sealed interface MatchEvent {
    * @param id who
    * @param name their name
    * @param now when
+   * @param friends who they are friends with, read when they asked to play; the teams are dealt
+   *     with friends together where the balance allows
    */
-  record Join(CombatantId id, String name, Instant now) implements MatchEvent {}
+  record Join(CombatantId id, String name, Instant now, Set<CombatantId> friends)
+      implements MatchEvent {
+
+    public Join {
+      friends = Set.copyOf(friends);
+    }
+
+    /** A join with no friends recorded. */
+    public Join(CombatantId id, String name, Instant now) {
+      this(id, name, now, Set.of());
+    }
+  }
 
   /**
    * A combatant leaves on purpose.

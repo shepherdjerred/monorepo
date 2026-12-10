@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -191,8 +192,29 @@ final class ArenaCommands {
     return all.size() == 1 ? Optional.of(all.iterator().next()) : Optional.empty();
   }
 
+  /**
+   * A bare join goes to the arena a friend is in, preferring one still gathering, and otherwise to
+   * the default arena. With the friends module off there is no friend to follow.
+   */
   private void joinDefault(Player player) {
-    defaultArena().ifPresentOrElse(runner -> join(player, runner), () -> list(player));
+    var withFriend = friendsArena(player);
+    if (withFriend.isPresent()) {
+      Texts.info(
+          player, "Joining " + withFriend.orElseThrow().id() + ", where a friend is playing.");
+    }
+    withFriend
+        .or(this::defaultArena)
+        .ifPresentOrElse(runner -> join(player, runner), () -> list(player));
+  }
+
+  private Optional<ArenaRunner> friendsArena(Player player) {
+    return context
+        .friends()
+        .flatMap(friends ->
+            friends.friendsOf(player.getUniqueId()).stream()
+                .map(arenas::of)
+                .flatMap(Optional::stream)
+                .min(Comparator.comparing(ArenaRunner::running).thenComparing(ArenaRunner::id)));
   }
 
   private void spectateDefault(Player player) {

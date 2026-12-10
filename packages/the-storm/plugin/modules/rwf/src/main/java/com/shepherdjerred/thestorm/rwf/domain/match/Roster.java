@@ -38,6 +38,9 @@ final class Roster {
       return Optional.of(MatchError.FULL);
     }
     draft.put(Combatant.joining(join.id(), join.name(), join.now()));
+    if (!join.friends().isEmpty()) {
+      draft.friends.put(join.id(), join.friends());
+    }
     draft.effect(new MatchEffect.CaptureSnapshot(join.id()));
     draft.effect(new MatchEffect.EnterLobby(join.id()));
     if (draft.phase instanceof Phase.Preview) {
