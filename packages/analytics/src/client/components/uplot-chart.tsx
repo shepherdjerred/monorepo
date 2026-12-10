@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import uPlot from "uplot";
 import { State, tokens, type ResolvedTheme } from "@shepherdjerred/console-ui";
 import { formatCompact, parseBucketEpochSeconds } from "#client/format.ts";
@@ -39,6 +39,38 @@ const DARK_PALETTE = [
   "#52d1d1",
   "#a2a49a",
 ] as const;
+
+function subscribeToThemeAttribute(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  return () => {
+    observer.disconnect();
+  };
+}
+
+function themeAttribute(): ResolvedTheme | undefined {
+  if (!("document" in globalThis)) return;
+  const value = document.documentElement.dataset["theme"];
+  return value === "light" || value === "dark" ? value : undefined;
+}
+
+/**
+ * The theme the page is drawn in: the document's `data-theme` (what the
+ * console-ui styles follow) when set, else the store's resolved theme. The
+ * chart redraws when either changes, so its axes and grid never lag the page.
+ */
+function useChartTheme(): ResolvedTheme {
+  const stored = useResolvedTheme();
+  const attribute = useSyncExternalStore(
+    subscribeToThemeAttribute,
+    themeAttribute,
+    themeAttribute,
+  );
+  return attribute ?? stored;
+}
 
 function seriesColor(theme: ResolvedTheme, index: number): string {
   const palette = theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
@@ -138,7 +170,7 @@ export function UplotChart({
   label,
   formatValue = formatCompact,
 }: UplotChartProps): React.JSX.Element {
-  const theme = useResolvedTheme();
+  const theme = useChartTheme();
   const isStacked = display === "stacked_bar" && series.length > 1;
   const plotData = useMemo(
     () => buildAlignedData(buckets, series, isStacked),
