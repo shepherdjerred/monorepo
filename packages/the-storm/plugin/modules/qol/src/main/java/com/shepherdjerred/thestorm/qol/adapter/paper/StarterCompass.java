@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.qol.app.QolStore;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -19,16 +20,25 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
 import org.jspecify.annotations.Nullable;
 
-/** Durable entitlement, with one reserved hotbar slot and no replacement of ordinary items. */
+/**
+ * The Travel Compass: a durable entitlement to free biome trips. The player keeps exactly one copy
+ * anywhere in their own inventory, may put it away by dropping it, and gets it back with {@code
+ * /travelcompass}. Reconciling never moves or replaces an ordinary item.
+ */
 final class StarterCompass {
-  static final int SLOT = 8;
+  static final String NAME = "Travel Compass";
+  static final String STOWED =
+      "Travel Compass put away. Use /" + TravelCompassCommand.NAME + " to get it back.";
   private static final NamespacedKey OWNER = new NamespacedKey("thestorm", "starter_rtp_owner");
+  private static final int STORAGE = 36;
   private final Map<UUID, Integer> charges = new HashMap<>();
   private final Map<UUID, Integer> holds = new HashMap<>();
-  private final Set<UUID> discarding = new HashSet<>();
 
-  /** Players whose compass was durably discarded and must not be restored by an in-flight trip. */
-  private final Set<UUID> discarded = new HashSet<>();
+  /** Players whose profile has loaded this session; before that the balance is unknown. */
+  private final Set<UUID> known = new HashSet<>();
+
+  /** Players who put the compass away. It keeps its trips but stays out of their inventory. */
+  private final Set<UUID> stowed = new HashSet<>();
 
   private final ModuleContext context;
   private final QolStore store;
@@ -40,16 +50,28 @@ final class StarterCompass {
     this.sealed = sealed;
   }
 
-  void loaded(Player player, int remaining) {
+  void loaded(Player player, int remaining, boolean putAway) {
     var id = player.getUniqueId();
-    discarded.remove(id);
+    known.add(id);
     if (remaining > 0) charges.put(id, remaining);
     else charges.remove(id);
+    if (putAway) stowed.add(id);
+    else stowed.remove(id);
     reconcile(player);
   }
 
+  /** The player has trips left, whether or not the compass is put away. */
   boolean pending(Player player) {
     return manages(player) && remaining(player) > 0;
+  }
+
+  /** The compass belongs in the player's inventory: trips are left and it is not put away. */
+  boolean carried(Player player) {
+    return pending(player) && !stowed.contains(player.getUniqueId());
+  }
+
+  boolean stowed(Player player) {
+    return stowed.contains(player.getUniqueId());
   }
 
   int remaining(Player player) {
@@ -71,56 +93,78 @@ final class StarterCompass {
         && item.getItemMeta().getPersistentDataContainer().has(OWNER, PersistentDataType.STRING);
   }
 
+  private static boolean owned(Player player, @Nullable ItemStack item) {
+    if (item == null || !marked(item)) return false;
+    var owner =
+        item.getItemMeta().getPersistentDataContainer().get(OWNER, PersistentDataType.STRING);
+    return player.getUniqueId().toString().equals(owner);
+  }
+
   static ItemStack item(Player player, int remaining) {
     var item = new ItemStack(Material.COMPASS);
     item.editMeta(meta -> {
-      meta.displayName(Component.text("Choose a Biome"));
+      meta.displayName(Component.text(NAME));
       meta.lore(
           List.of(
+              Component.text("Right-click to pick a biome and travel there."),
+              Component.text(remaining + (remaining == 1 ? " trip left." : " trips left.")),
               Component.text(
-                  "Left- or right-click to choose a biome. " + remaining + " trips left.")));
+                  "Drop it to put it away; /" + TravelCompassCommand.NAME + " brings it back.")));
+      // Two copies must never merge into one stack that reconciling would keep as one item.
+      meta.setMaxStackSize(1);
       meta.getPersistentDataContainer()
           .set(OWNER, PersistentDataType.STRING, player.getUniqueId().toString());
     });
     return item;
   }
 
+  /**
+   * Keeps exactly one up-to-date compass where the player put it. Extra copies, copies outside the
+   * player's own storage and a compass that is put away or out of trips are removed. A missing
+   * compass goes into the first empty hotbar slot, else the first empty inventory slot.
+   */
   void reconcile(Player player) {
     if (!manages(player)) return;
     var inventory = player.getInventory();
-    var at = inventory.getItem(SLOT);
-    var left = charges.getOrDefault(player.getUniqueId(), 0);
-    var inPlace =
-        left > 0
-            && at != null
-            && marked(at)
-            && player
-                .getUniqueId()
-                .toString()
-                .equals(
-                    at.getItemMeta()
-                        .getPersistentDataContainer()
-                        .get(OWNER, PersistentDataType.STRING));
-    for (var slot = 0; slot < inventory.getSize(); slot++) {
-      if (inPlace && slot == SLOT) continue;
-      if (marked(inventory.getItem(slot))) inventory.setItem(slot, null);
+    var left = remaining(player);
+    var keep = left > 0 && !stowed.contains(player.getUniqueId());
+    var cursor = player.getItemOnCursor();
+    var held = keep && owned(player, cursor);
+    if (marked(cursor) && !held) player.setItemOnCursor(null);
+    var kept = sweep(player, keep && !held);
+    if (!keep || held) return;
+    if (kept != -1) {
+      var current = item(player, left);
+      if (!current.equals(inventory.getItem(kept))) inventory.setItem(kept, current);
+      return;
     }
-    if (inPlace || left == 0) return;
-    at = inventory.getItem(SLOT);
-    if (at != null && !at.isEmpty()) {
-      var empty = emptyStorageSlot(inventory);
-      if (empty == -1) {
-        player.sendActionBar(Component.text("Free an inventory slot for your travel compass."));
-        return;
-      }
-      inventory.setItem(empty, at);
+    var empty = emptySlot(inventory);
+    if (empty == -1) {
+      player.sendActionBar(Component.text("Free an inventory slot for your " + NAME + "."));
+      return;
     }
-    inventory.setItem(SLOT, item(player, left));
+    inventory.setItem(empty, item(player, left));
   }
 
-  private static int emptyStorageSlot(PlayerInventory inventory) {
-    var storage = java.util.Objects.requireNonNull(inventory.getStorageContents());
-    for (var slot = 0; slot < storage.length; slot++) {
+  /**
+   * Removes every compass copy except, when {@code keepOne}, the first one the player owns in their
+   * storage. Returns that kept slot, or -1.
+   */
+  private static int sweep(Player player, boolean keepOne) {
+    var inventory = player.getInventory();
+    var kept = -1;
+    for (var slot = 0; slot < inventory.getSize(); slot++) {
+      var at = inventory.getItem(slot);
+      if (!marked(at)) continue;
+      if (keepOne && kept == -1 && slot < STORAGE && owned(player, at)) kept = slot;
+      else inventory.setItem(slot, null);
+    }
+    return kept;
+  }
+
+  /** The first empty hotbar slot, else the first empty inventory slot, else -1. */
+  private static int emptySlot(PlayerInventory inventory) {
+    for (var slot = 0; slot < STORAGE; slot++) {
       var existing = inventory.getItem(slot);
       if (existing == null || existing.isEmpty()) return slot;
     }
@@ -150,7 +194,7 @@ final class StarterCompass {
     if (held <= 0) return;
     if (held == 1) holds.remove(id);
     else holds.put(id, held - 1);
-    if (discarded.contains(id) || !player.isOnline()) return;
+    if (!player.isOnline()) return;
     charges.merge(id, 1, Integer::sum);
     reconcile(player);
   }
@@ -178,7 +222,7 @@ final class StarterCompass {
     var player = arrival.player();
     if (failure != null) {
       context.logger().error("Could not spend a compass trip for {}", arrival.id(), failure);
-      if (arrival.consumed() && player.isOnline() && !discarded.contains(arrival.id())) {
+      if (arrival.consumed() && player.isOnline()) {
         charges.merge(arrival.id(), 1, Integer::sum);
         reconcile(player);
       }
@@ -192,34 +236,61 @@ final class StarterCompass {
     if (player.isOnline()) reconcile(player);
   }
 
-  void discard(Player player, ItemStack item) {
+  /**
+   * Puts the compass away: every copy leaves the inventory, the trips stay, and the choice is saved
+   * so reconnecting does not bring it back. A cancelled drop can hand the item back after this
+   * event, so a second pass runs on the next tick.
+   */
+  void stow(Player player) {
     var id = player.getUniqueId();
-    if (!discarding.add(id)) return;
-    var discarded = item.clone();
+    var first = stowed.add(id);
+    reconcile(player);
+    context
+        .scheduler()
+        .runOnMainThread(() -> {
+          if (player.isOnline()) reconcile(player);
+        });
+    if (!first) return;
+    Say.info(player, Say.STORM, STOWED);
+    save(id, true);
+  }
+
+  /** {@code /travelcompass}: takes the compass back out. */
+  void restore(Player player) {
+    var id = player.getUniqueId();
+    if (!manages(player)) {
+      Say.error(player, Say.STORM, "The " + NAME + " doesn't work here.");
+      return;
+    }
+    if (!known.contains(id)) {
+      Say.error(player, Say.STORM, "Your " + NAME + " is still loading. Try again in a moment.");
+      return;
+    }
+    if (remaining(player) <= 0) {
+      Say.info(player, Say.STORM, "Your " + NAME + " has no trips left. /rtp still works.");
+      return;
+    }
+    if (stowed.remove(id)) save(id, false);
+    reconcile(player);
+    if (Arrays.stream(player.getInventory().getStorageContents()).anyMatch(StarterCompass::marked)
+        || marked(player.getItemOnCursor())) {
+      Say.success(player, Say.STORM, "Your " + NAME + " is in your inventory.");
+    } else {
+      Say.error(player, Say.STORM, "Free an inventory slot and your " + NAME + " will come back.");
+    }
+  }
+
+  private void save(UUID id, boolean putAway) {
     var _ =
         store
-            .discardStarterCompass(id)
+            .setStarterCompassStowed(id, putAway)
             .whenCompleteAsync(
                 (ignored, failure) -> {
-                  discarding.remove(id);
                   if (failure != null) {
                     context
                         .logger()
-                        .error("Could not discard the travel compass for {}", id, failure);
-                    if (player.isOnline()) {
-                      player.sendActionBar(
-                          Component.text("Could not discard your compass. Try again."));
-                    }
-                    return;
+                        .error("Could not save whether {} put the compass away", id, failure);
                   }
-                  charges.remove(id);
-                  holds.remove(id);
-                  this.discarded.add(id);
-                  if (!player.isOnline()) return;
-                  reconcile(player);
-                  var at = Blocks.at(player);
-                  var drop = player.getWorld().dropItem(at, discarded);
-                  drop.setVelocity(at.getDirection().multiply(0.3));
                 },
                 context.scheduler().mainThread());
   }
@@ -228,8 +299,8 @@ final class StarterCompass {
     var id = player.getUniqueId();
     charges.remove(id);
     holds.remove(id);
-    discarding.remove(id);
-    discarded.remove(id);
+    known.remove(id);
+    stowed.remove(id);
   }
 
   void afterRespawn(Player player) {

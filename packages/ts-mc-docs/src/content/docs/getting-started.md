@@ -7,7 +7,7 @@ This walkthrough takes you from Spawn Town to a small protected shelter. Java an
 
 ## 1. Join and get ready
 
-Follow the [joining guide](/join/) for your edition. You arrive beside the windmill in Spawn Town with iron tools, food, a white bed, a welcome book, and a travel compass. You receive the starter kit once; `/kit` lists what it holds. You also start with 500 crystals, the server's currency.
+Follow the [joining guide](/join/) for your edition. You arrive beside the windmill in Spawn Town with iron tools, food, a white bed, a welcome book, and a Travel Compass. You receive the starter kit once; `/kit` lists what it holds. You also start with 500 crystals, the server's currency.
 
 To use a command in this guide, open the in-game chat, type it exactly as shown including the `/`, and send it. On a keyboard, press **T** to open chat; on a controller or touch screen, use your chat button. Replies appear in chat. You can reopen the welcome book with `/guide`.
 
@@ -25,7 +25,9 @@ Do not damage other players' builds or take their things. Unlocked containers ar
 
 ## 3. Find a place
 
-When you are ready to leave, select the compass in your hotbar and use it (right-click on a mouse, or use your device's interact button) to choose a biome. You can instead enter `/rtp` for a random wilderness location in Frontier, the main survival world. The compass works until your first successful random teleport. Your compass trip is free; `/rtp` is free for your first seven days but has a cooldown. See [travel](/survival/travel/) for costs and returning to spawn.
+When you are ready to leave, select the Travel Compass in your hotbar and use it (right-click on a mouse, or use your device's interact button) to choose a biome. You can instead enter `/rtp` for a random wilderness location in Frontier, the main survival world. The compass holds 15 free trips, and its description shows how many are left; a trip that fails or is cancelled does not use one. `/rtp` is free for your first seven days but has a cooldown.
+
+You can move the compass anywhere in your inventory to free the hotbar slot. If you do not need it, drop it to put it away; you keep your trips, and `/travelcompass` brings it back. See [travel](/survival/travel/) for costs and returning to spawn.
 
 Look for a place away from other people's builds. Gather wood and choose somewhere to make a small shelter. Before building, stand there and enter `/claim info`. It reports who controls the **chunk** you are standing in: a 16-by-16-block column of the world. Wilderness is unclaimed, but an unclaimed build can still belong to someone. Build on your own land or with permission.
 
@@ -47,7 +49,7 @@ Stand at your shelter and enter `/sethome` to save your default home. Use your b
 
 Craft and place a chest for your supplies. New containers lock automatically; look at the chest and enter `/lock info` to check it. See [locks](/homes/locks/) to learn how to share access.
 
-You now have a shelter, a checked claim, and a way back. If you die, `/graves` lists your graves; their protection expires, so [recover your belongings](/survival/graves/) promptly.
+You now have a shelter, a checked claim, and a way back. If you die, `/graves` lists your graves; their protection expires, so [recover your belongings](/survival/graves/) promptly. For your first five deaths you also get a **Return to Death Point** item that takes you back to where you died for free.
 
 ## Keep exploring
 

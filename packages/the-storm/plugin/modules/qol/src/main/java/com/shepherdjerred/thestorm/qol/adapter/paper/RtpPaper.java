@@ -57,6 +57,7 @@ public final class RtpPaper {
     var dialog = new ArrivalDialog(context, config, flow);
     var commands = new RtpCommands(flow, worlds, config);
     var hub = new TravelHub(context, travel, flow);
+    var travelCompass = new TravelCompassCommand(compass);
     var plugin = context.plugin();
     List<Listener> listeners =
         List.of(
@@ -73,6 +74,7 @@ public final class RtpPaper {
             event -> {
               commands.register(event.registrar());
               hub.register(event.registrar());
+              travelCompass.register(event.registrar());
             });
   }
 }

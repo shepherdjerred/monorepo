@@ -7,6 +7,7 @@ description: Homes, teleports, and world travel.
 | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `/worlds [world]` (`/travel`, `/worldlist`, `/mv`, `/mvtp`, `/mvl`)                           | Open the world travel menu or travel directly to a world (`/mv list`, `/mv tp <world>` also work). |
 | `/rtp [world or biome]`, `/rtp <world> <biome>` (`/wild`, `/wilderness`, `/randomtp`, `/tpr`) | Travel to a random location, optionally in a world or biome.                                       |
+| `/travelcompass`                                                                              | Get your Travel Compass back after dropping it to put it away.                                     |
 | `/spawn` (`/hub`, `/lobby`), `/back` (`/return`)                                              | Travel to spawn or your previous location.                                                         |
 | `/sethome [name]` (`/createhome`), `/home [name]`                                             | Save a home or travel to one.                                                                      |
 | `/homes`, `/delhome <name>` (`/remhome`, `/rmhome`, `/deletehome`)                            | List or delete saved homes.                                                                        |

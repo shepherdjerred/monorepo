@@ -11,7 +11,7 @@ Every border below is a circle centered at coordinates 0, 0. Measurements are ra
 
 ## Frontier
 
-Our main survival world is a good place to start a home. Most players build here. Use `/rtp`, the welcome menu, the starter compass, or its `/worlds` entry to arrive at a random spot in the wilderness.
+Our main survival world is a good place to start a home. Most players build here. Use `/rtp`, the welcome menu, the Travel Compass, or its `/worlds` entry to arrive at a random spot in the wilderness.
 
 Round border, radius 7,000 blocks. Terrain inside the border is generated ahead of time.
 

@@ -20,8 +20,11 @@ public interface QolStore {
    */
   CompletableFuture<Integer> spendStarterCharge(UUID player);
 
-  /** Permanently discards the starter compass and all of its remaining trips. */
-  CompletableFuture<Void> discardStarterCompass(UUID player);
+  /**
+   * Records whether the player put the starter compass away. A stowed compass keeps its trips and
+   * stays out of the player's inventory until they ask for it back.
+   */
+  CompletableFuture<Void> setStarterCompassStowed(UUID player, boolean stowed);
 
   /** Legacy RTP entitlement storage retained for recovery; new charges use Essentials. */
   CompletableFuture<Void> insertRtpAttempt(RtpAttempt attempt);

@@ -25,9 +25,9 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
 /**
- * The first five deaths outside sealed worlds and arenas leave a Return compass. Using it is free
- * and immediate. The next death brings a new one with one fewer charge, whether or not this one was
- * used.
+ * The first five deaths outside sealed worlds and arenas leave a Return to Death Point compass.
+ * Using it is free and immediate. The next death brings a new one with one fewer charge, whether or
+ * not this one was used.
  */
 final class ReturnListener implements Listener {
   private final ModuleContext context;
@@ -37,7 +37,7 @@ final class ReturnListener implements Listener {
   private final Map<UUID, OptionalInt> known = new HashMap<>();
   private final Map<UUID, Pending> pending = new HashMap<>();
 
-  private record Pending(Location death, int shown) {}
+  private record Pending(Location death, int later) {}
 
   ReturnListener(
       ModuleContext context,
@@ -93,7 +93,7 @@ final class ReturnListener implements Listener {
     var next = shown - 1;
     known.put(player.getUniqueId(), OptionalInt.of(next));
     runtime.logFailure(charges.write(player.getUniqueId(), next), "saving return charges");
-    pending.put(player.getUniqueId(), new Pending(death, shown));
+    pending.put(player.getUniqueId(), new Pending(death, next));
     if (player.isOnline() && !player.isDead()) place(player);
   }
 
@@ -105,7 +105,7 @@ final class ReturnListener implements Listener {
   private void place(Player player) {
     var waiting = pending.remove(player.getUniqueId());
     if (waiting == null || !player.isOnline()) return;
-    ReturnToken.place(player, ReturnToken.item(player, waiting.death(), waiting.shown()));
+    ReturnToken.place(player, ReturnToken.item(player, waiting.death(), waiting.later()));
   }
 
   @EventHandler
