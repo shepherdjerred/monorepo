@@ -125,6 +125,14 @@ fabricApi {
 
 tasks.processResources {
   from("../../mc-harness/src/protocol/client-ui.json") { rename { "storm-docs-ui.json" } }
+  // The mod's loader and game requirements come from the version catalog, so a catalog bump can
+  // never leave the client demanding a loader the harness does not install.
+  val fabricLoader = libs.versions.fabric.loader.get()
+  val minecraft = libs.versions.client.minecraft.get()
   inputs.property("version", project.version)
-  filesMatching("fabric.mod.json") { expand("version" to project.version) }
+  inputs.property("fabricLoader", fabricLoader)
+  inputs.property("minecraft", minecraft)
+  filesMatching("fabric.mod.json") {
+    expand("version" to project.version, "fabricLoader" to fabricLoader, "minecraft" to minecraft)
+  }
 }
