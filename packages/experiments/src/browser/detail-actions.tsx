@@ -1,4 +1,4 @@
-import { Button, Section } from "@shepherdjerred/console-ui";
+import { Button, FormActions, Section } from "@shepherdjerred/console-ui";
 import { useEffect, useRef, type SubmitEvent } from "react";
 
 import type { Experiment } from "@shepherdjerred/experiments/contract";
@@ -159,14 +159,19 @@ function ExperimentActionForm({
     >
       <FormError error={mutation.error} />
       <ActionFields action={action} experiment={experiment} />
-      <div className="experiments-actions">
-        <Button type="submit" variant="primary" disabled={mutation.isPending}>
-          {ACTIONS[action].submit}
-        </Button>
-        <Button type="button" onClick={onCancel} disabled={mutation.isPending}>
-          Cancel
-        </Button>
-      </div>
+      <FormActions
+        submit={ACTIONS[action].submit}
+        pending={mutation.isPending}
+        cancel={
+          <Button
+            type="button"
+            onClick={onCancel}
+            disabled={mutation.isPending}
+          >
+            Cancel
+          </Button>
+        }
+      />
     </form>
   );
 }

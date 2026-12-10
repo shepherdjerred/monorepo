@@ -1,8 +1,1 @@
-[
-  {
-    "rule": "bare-element-selector",
-    "file": "src/browser/experiments.css",
-    "count": 11,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  }
-]
+[]

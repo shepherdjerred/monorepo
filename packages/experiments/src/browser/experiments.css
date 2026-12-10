@@ -1,111 +1,28 @@
+/*
+ * What Experiments needs on top of @shepherdjerred/console-ui: the page's
+ * wrapping rule, the form's column and the plan text's line breaks. Every rule
+ * styles an app class (`experiments-*`) with `--ui-*` tokens.
+ */
+
 .experiments-page {
   overflow-wrap: anywhere;
 }
 
-.experiments-empty {
-  padding: var(--ui-gutter);
-}
-
-.experiments-form,
-.experiments-form-fields,
-.experiments-plan {
-  display: grid;
-  gap: 1rem;
-  min-inline-size: 0;
+/* A plan, rationale or observation keeps the author's line breaks. */
+.experiments-prose {
+  white-space: pre-wrap;
 }
 
 .experiments-form {
+  display: grid;
+  gap: var(--ui-space-3);
+  min-inline-size: 0;
   max-inline-size: 46rem;
 }
 
-.experiments-form-fields {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.experiments-form-fields legend {
-  margin-block-end: 0.75rem;
-  font-weight: 600;
-}
-
-.experiments-form textarea {
-  resize: vertical;
-}
-
-.experiments-actions,
-.experiments-summary,
-.experiments-choices {
+.experiments-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.625rem;
+  gap: var(--ui-space-2);
   align-items: center;
-}
-
-.experiments-choices label,
-.experiments-choice,
-.experiments-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.experiments-choices input,
-.experiments-choice input {
-  accent-color: var(--ui-accent);
-}
-
-.experiments-back svg {
-  inline-size: 1em;
-  block-size: 1em;
-}
-
-.experiments-plan {
-  margin-block: 0.75rem;
-}
-
-.experiments-plan dt {
-  margin-block-end: 0.25rem;
-  color: var(--ui-muted);
-  font-weight: 600;
-}
-
-.experiments-plan dd {
-  margin: 0;
-  white-space: pre-wrap;
-}
-
-.experiments-timeline {
-  display: grid;
-  gap: 1rem;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.experiments-timeline > li {
-  border-inline-start: 2px solid var(--ui-border);
-  padding-inline-start: 0.875rem;
-}
-
-.experiments-timeline p {
-  margin-block: 0.25rem;
-  white-space: pre-wrap;
-}
-
-.experiments-meta {
-  margin-block-end: 0.25rem;
-  color: var(--ui-muted);
-  font-size: 0.75rem;
-}
-
-.experiments-error {
-  color: var(--ui-sev-error-text);
-}
-
-@media (pointer: coarse) {
-  .experiments-form .experiments-choice,
-  .experiments-choices label {
-    min-block-size: 3rem;
-  }
 }

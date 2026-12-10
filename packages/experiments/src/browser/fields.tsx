@@ -1,4 +1,4 @@
-import { Field } from "@shepherdjerred/console-ui";
+import { Field, Fieldset, Textarea } from "@shepherdjerred/console-ui";
 import type { ComponentProps } from "react";
 
 import type { ExperimentPlan } from "@shepherdjerred/experiments/contract";
@@ -24,7 +24,7 @@ export function TextArea({
   return (
     <Field label={label}>
       {(control) => (
-        <textarea {...control} rows={3} maxLength={8000} {...props} />
+        <Textarea {...control} rows={3} maxLength={8000} {...props} />
       )}
     </Field>
   );
@@ -32,8 +32,7 @@ export function TextArea({
 
 export function PlanFields({ plan }: { readonly plan?: ExperimentPlan }) {
   return (
-    <fieldset className="experiments-form-fields">
-      <legend>Experiment plan</legend>
+    <Fieldset legend="Experiment plan">
       {PLAN_FIELDS.map(({ name, label }) => (
         <TextArea
           key={name}
@@ -42,7 +41,7 @@ export function PlanFields({ plan }: { readonly plan?: ExperimentPlan }) {
           defaultValue={plan?.[name]}
         />
       ))}
-    </fieldset>
+    </Fieldset>
   );
 }
 

@@ -1,10 +1,19 @@
-import { Button, HeaderBar, Section } from "@shepherdjerred/console-ui";
+import {
+  BackLink,
+  Banner,
+  Button,
+  DescriptionList,
+  HeaderBar,
+  Section,
+  State,
+  Timeline,
+  type TimelineItem,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { RouterLink } from "@shepherdjerred/console-client";
+import { RouterLink, routerHrefLink } from "@shepherdjerred/console-client";
 
 import type {
   Experiment,
@@ -29,116 +38,131 @@ function PlanDetails({ plan }: { readonly plan: ExperimentPlan }) {
   const populated = PLAN_FIELDS.filter(({ name }) => plan[name] !== "");
   if (populated.length === 0) return <p>No plan details yet.</p>;
   return (
-    <dl className="experiments-plan">
-      {populated.map(({ name, label }) => (
-        <div key={name}>
-          <dt>{label.replace(" (optional)", "")}</dt>
-          <dd>{plan[name]}</dd>
-        </div>
-      ))}
-    </dl>
+    <DescriptionList
+      layout="rail"
+      items={populated.map(({ name, label }) => ({
+        label: label.replace(" (optional)", ""),
+        value: <span className="experiments-prose">{plan[name]}</span>,
+      }))}
+    />
   );
 }
 
-function EventContent({ event }: { readonly event: ExperimentEvent }) {
+type EventSummary = Pick<TimelineItem, "title" | "detail">;
+
+function eventSummary(event: ExperimentEvent): EventSummary {
   switch (event.kind) {
     case "created":
-      return <strong>Draft created</strong>;
+      return { title: "Draft created" };
     case "edited":
-      return <strong>Draft edited</strong>;
+      return { title: "Draft edited" };
     case "started":
-      return <strong>Experiment started</strong>;
+      return { title: "Experiment started" };
     case "amendment":
-      return (
-        <>
-          <strong>Plan amended</strong>
-          <p>{event.rationale}</p>
-          <details>
-            <summary>Amended plan</summary>
-            <PlanDetails plan={event.plan} />
-          </details>
-        </>
-      );
+      return {
+        title: "Plan amended",
+        detail: (
+          <>
+            <p className="experiments-prose">{event.rationale}</p>
+            <details>
+              <summary>Amended plan</summary>
+              <PlanDetails plan={event.plan} />
+            </details>
+          </>
+        ),
+      };
     case "link":
-      return (
-        <>
-          <strong>Reference added</strong>
-          <p>
-            <LinkedReference link={event.link} />
-          </p>
-        </>
-      );
+      return {
+        title: "Reference added",
+        detail: <LinkedReference link={event.link} />,
+      };
     case "evidence": {
       const { flagChange } = event;
-      return (
-        <>
-          <strong>Evidence added</strong>
-          <p>{event.note}</p>
-          {event.link !== undefined && (
-            <p>
-              <LinkedReference link={event.link} />
-            </p>
-          )}
-          {flagChange !== undefined && (
-            <details>
-              <summary>Flag change · revision {flagChange.revision}</summary>
+      return {
+        title: "Evidence added",
+        detail: (
+          <>
+            <p className="experiments-prose">{event.note}</p>
+            {event.link !== undefined && (
               <p>
-                <LinkedReference
-                  link={{
-                    kind: "flag",
-                    deployment: flagChange.deployment,
-                    key: flagChange.key,
-                  }}
-                />
+                <LinkedReference link={event.link} />
               </p>
-              <dl className="experiments-plan">
-                <div>
-                  <dt>Before</dt>
-                  <dd>{flagChange.before || "—"}</dd>
-                </div>
-                <div>
-                  <dt>After</dt>
-                  <dd>{flagChange.after || "—"}</dd>
-                </div>
-                <div>
-                  <dt>Observed at</dt>
-                  <dd>
-                    <ExperimentTime date={flagChange.changedAt} />
-                  </dd>
-                </div>
-              </dl>
-            </details>
-          )}
-        </>
-      );
+            )}
+            {flagChange !== undefined && (
+              <details>
+                <summary>Flag change · revision {flagChange.revision}</summary>
+                <p>
+                  <LinkedReference
+                    link={{
+                      kind: "flag",
+                      deployment: flagChange.deployment,
+                      key: flagChange.key,
+                    }}
+                  />
+                </p>
+                <DescriptionList
+                  layout="rail"
+                  items={[
+                    {
+                      label: "Before",
+                      value: (
+                        <span className="experiments-prose">
+                          {flagChange.before || "—"}
+                        </span>
+                      ),
+                    },
+                    {
+                      label: "After",
+                      value: (
+                        <span className="experiments-prose">
+                          {flagChange.after || "—"}
+                        </span>
+                      ),
+                    },
+                    {
+                      label: "Observed at",
+                      value: <ExperimentTime date={flagChange.changedAt} />,
+                    },
+                  ]}
+                />
+              </details>
+            )}
+          </>
+        ),
+      };
     }
     case "review":
-      return (
-        <>
-          <strong>{DECISIONS[event.outcome]}</strong>
-          <p>{event.rationale}</p>
-          {event.reviewDate !== undefined && (
-            <p>
-              New review date · <ReviewDate date={event.reviewDate} />
-            </p>
-          )}
-        </>
-      );
+      return {
+        title: DECISIONS[event.outcome],
+        detail: (
+          <>
+            <p className="experiments-prose">{event.rationale}</p>
+            {event.reviewDate !== undefined && (
+              <p>
+                New review date · <ReviewDate date={event.reviewDate} />
+              </p>
+            )}
+          </>
+        ),
+      };
   }
 }
 
-function Timeline({ events }: { readonly events: readonly ExperimentEvent[] }) {
+function ActivityTimeline({
+  events,
+}: {
+  readonly events: readonly ExperimentEvent[];
+}) {
   return (
-    <ol className="experiments-timeline">
-      {events.toReversed().map((event) => (
-        <li key={event.revision}>
-          <div className="experiments-meta">
-            {event.actor} · <ExperimentTime date={event.at} />
-          </div>
-          <EventContent event={event} />
-        </li>
-      ))}
-    </ol>
+    <Timeline
+      label="Experiment activity"
+      items={events.toReversed().map((event) => ({
+        id: String(event.revision),
+        when: event.at,
+        actor: event.actor,
+        ...eventSummary(event),
+      }))}
+    />
   );
 }
 
@@ -171,9 +195,11 @@ function ExperimentDetail({
       <HeaderBar
         titleId="main-heading"
         lead={
-          <RouterLink href={EXPERIMENTS_PATH} className="experiments-back">
-            <ArrowLeftIcon aria-hidden="true" /> Experiments
-          </RouterLink>
+          <BackLink
+            href={EXPERIMENTS_PATH}
+            label="Experiments"
+            renderLink={routerHrefLink}
+          />
         }
         title={experiment.title}
         focusOnMount
@@ -208,9 +234,9 @@ function ExperimentDetail({
       />
       {refreshWarning}
       {notice !== "" && (
-        <p className="experiments-notice" role="status">
+        <Banner severity="ok" role="status">
           {notice}
-        </p>
+        </Banner>
       )}
       {open !== undefined && (
         <ActionCard
@@ -246,7 +272,7 @@ function ExperimentDetail({
         </Section>
         <Section title="Activity">
           <div className="ui-section-body">
-            <Timeline events={experiment.timeline} />
+            <ActivityTimeline events={experiment.timeline} />
           </div>
         </Section>
       </div>
@@ -294,9 +320,7 @@ export function ExperimentDetailPage({
         values={{ detail }}
         fallback={
           <ExperimentDetailPlaceholder>
-            <p className="experiments-empty" role="status">
-              Loading experiment…
-            </p>
+            <State kind="loading">Loading experiment…</State>
           </ExperimentDetailPlaceholder>
         }
         renderError={(errors) => (

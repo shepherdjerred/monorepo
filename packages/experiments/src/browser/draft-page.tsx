@@ -1,4 +1,10 @@
-import { Button, HeaderBar, Section } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  FormActions,
+  HeaderBar,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -107,24 +113,31 @@ export function DraftForm({
       <PlanFields
         {...(experiment === undefined ? {} : { plan: experiment.plan })}
       />
-      <div className="experiments-actions">
-        <Button type="submit" variant="primary" disabled={mutation.isPending}>
-          {experiment === undefined ? "Save draft" : "Save changes"}
-        </Button>
-        {experiment === undefined && (
-          <RouterLink href={EXPERIMENTS_PATH}>Cancel</RouterLink>
-        )}
-        {onCancel !== undefined && (
-          <Button
-            type="button"
-            onClick={onCancel}
-            disabled={mutation.isPending}
-          >
-            Cancel
-          </Button>
-        )}
-        {mutation.isSuccess && <span role="status">Draft saved.</span>}
-      </div>
+      <FormActions
+        submit={experiment === undefined ? "Save draft" : "Save changes"}
+        pending={mutation.isPending}
+        cancel={
+          <>
+            {experiment === undefined && (
+              <RouterLink href={EXPERIMENTS_PATH}>Cancel</RouterLink>
+            )}
+            {onCancel !== undefined && (
+              <Button
+                type="button"
+                onClick={onCancel}
+                disabled={mutation.isPending}
+              >
+                Cancel
+              </Button>
+            )}
+          </>
+        }
+        status={
+          mutation.isSuccess ? (
+            <span role="status">Draft saved.</span>
+          ) : undefined
+        }
+      />
     </form>
   );
 }
@@ -143,11 +156,7 @@ export function NewExperimentPage({ api }: { readonly api: string }) {
       <Section title="Draft experiment">
         <LoadingBlock
           values={{ access }}
-          fallback={
-            <p className="experiments-empty" role="status">
-              Verifying access…
-            </p>
-          }
+          fallback={<State kind="loading">Verifying access…</State>}
           renderError={(errors) => (
             <ExperimentLoadError
               errors={errors}
