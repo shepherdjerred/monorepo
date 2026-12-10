@@ -2,24 +2,21 @@ import path from "node:path";
 
 const packageRoot = path.join(import.meta.dirname, "..");
 
-async function run(
+function run(
   command: readonly string[],
   env: Record<string, string> = {},
-) {
-  const proc = Bun.spawn([...command], {
+): string {
+  const result = Bun.spawnSync([...command], {
     cwd: packageRoot,
     env: { ...Bun.env, ...env },
     stdout: "pipe",
     stderr: "pipe",
   });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (exitCode !== 0) {
+  const stdout = result.stdout.toString();
+  const stderr = result.stderr.toString();
+  if (!result.success) {
     throw new Error(
-      `${command.join(" ")} exited ${String(exitCode)}: ${stderr === "" ? stdout : stderr}`,
+      `${command.join(" ")} exited ${String(result.exitCode)}: ${stderr === "" ? stdout : stderr}`,
     );
   }
   return stdout;
@@ -29,14 +26,14 @@ async function run(
  * A throwaway PostgreSQL for the image smoke, listening only on a Unix
  * socket inside `root` so concurrent smoke stages cannot collide.
  */
-export async function startSmokePostgres(root: string): Promise<{
+export function startSmokePostgres(root: string): {
   readonly databaseUrl: string;
   readonly stop: () => Promise<void>;
-}> {
-  const pgConfig = await run(["pg_config", "--bindir"]);
+} {
+  const pgConfig = run(["pg_config", "--bindir"]);
   const binDir = pgConfig.trim();
   const dataDir = path.join(root, "pg");
-  await run([
+  run([
     path.join(binDir, "initdb"),
     "-D",
     dataDir,
@@ -46,7 +43,7 @@ export async function startSmokePostgres(root: string): Promise<{
     "--no-locale",
     "--encoding=UTF8",
   ]);
-  await run([
+  run([
     path.join(binDir, "pg_ctl"),
     "-D",
     dataDir,
@@ -61,22 +58,16 @@ export async function startSmokePostgres(root: string): Promise<{
   ]);
   return {
     databaseUrl: `postgres://postgres@localhost/postgres?host=${root}`,
-    stop: async () => {
-      await run([
-        path.join(binDir, "pg_ctl"),
-        "-D",
-        dataDir,
-        "-m",
-        "fast",
-        "stop",
-      ]);
+    stop: () => {
+      run([path.join(binDir, "pg_ctl"), "-D", dataDir, "-m", "fast", "stop"]);
+      return Promise.resolve();
     },
   };
 }
 
-export async function runPackageCommand(
+export function runPackageCommand(
   command: readonly string[],
   env: Record<string, string>,
 ): Promise<string> {
-  return await run(command, env);
+  return Promise.resolve(run(command, env));
 }
