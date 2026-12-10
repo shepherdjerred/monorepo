@@ -42,11 +42,21 @@ function findAncestors(
  * the sidebar groups that hold the page. The page title below names the
  * current page. Pages outside the sidebar, including the not-found page, sit
  * directly under "Docs"; the docs home has no ancestors and no trail.
+ *
+ * A group crumb opens the group's first page, so it is dropped when that is
+ * the current page or an earlier crumb's page ("Start here" opens "/", the
+ * same page as "Docs"). "Docs" itself is never dropped.
  */
 export function docsBreadcrumbs(
   route: Pick<StarlightRouteData, "sidebar">,
   pathname: string,
 ): Breadcrumb[] {
   if (pathname === ROOT.href) return [];
-  return findAncestors(route.sidebar, [ROOT]) ?? [ROOT];
+  const ancestors = findAncestors(route.sidebar, [ROOT]) ?? [ROOT];
+  const seen = new Set([pathname]);
+  return ancestors.filter((crumb) => {
+    if (seen.has(crumb.href)) return false;
+    seen.add(crumb.href);
+    return true;
+  });
 }
