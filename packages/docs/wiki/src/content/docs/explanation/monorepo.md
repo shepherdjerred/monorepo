@@ -41,6 +41,18 @@ no setup script.
 `bunx turbo run <task> --filter=<pkg>` is the normal loop. Turbo caches by task
 inputs, so an unchanged package is near-instant.
 
+A task's hash also covers every task it depends on, so `^build` carries each
+upstream package into its dependents' lint, typecheck and test hashes. Build
+and generate hashes therefore leave out what no dependent reads: tests,
+READMEs, agent guidance, CI test manifests and lint configuration, plus data
+that only a few packages read, such as the version catalog's `catalog.json`
+and the flag-usage index. A package that does read such a file lists it in its
+own task inputs. `bun run check-unhashed-reads` follows every task's imports,
+and the files it opens by path, and fails when a task can reach a file that
+neither it nor any task it depends on hashes, so a narrower hash cannot hide a
+real change. `bun run verify` runs it after the Turbo run against that run's
+summary, so it costs no second pass over the repository.
+
 Local and CI verification deliberately have different scopes:
 
 - The **pre-commit hook** in [`lefthook.yml`](https://github.com/shepherdjerred/monorepo/blob/main/lefthook.yml)

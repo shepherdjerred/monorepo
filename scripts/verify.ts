@@ -3,7 +3,7 @@ import nodePath from "node:path";
 import { z } from "zod";
 import { rootCheckEnvironment } from "./ci/root-check-inputs.ts";
 
-const turboTasks = [
+export const VERIFY_TASKS = [
   "build",
   "typecheck",
   "test:ci",
@@ -212,6 +212,44 @@ export async function affectedVerifyFilters(
   return filters;
 }
 
+/** The check's own logic decides which reads count. */
+const UNHASHED_READS_SOURCES = "scripts/checks/turbo/";
+
+/**
+ * How verify runs check-unhashed-reads after a successful Turbo run. The
+ * run's summary holds the tasks it ran, with their hashed files, so the check
+ * reuses it instead of hashing the repository again; with `--base` it checks
+ * the workspaces that change can affect (dry-running any the run left out),
+ * and without it every workspace. The base is withheld when the change
+ * touches the check itself, whose new rules can reach unaffected tasks, or
+ * when the changed files are unknown. With no summary the check dry-runs
+ * every task itself.
+ */
+export function unhashedReadsCommand(options: {
+  readonly summaryFile?: string | undefined;
+  readonly base?: string | undefined;
+  readonly changedFiles?: readonly string[] | undefined;
+}): string[] {
+  const command = [
+    "bun",
+    "--no-install",
+    "scripts/checks/turbo/check-unhashed-reads.ts",
+  ];
+  if (options.summaryFile === undefined) return command;
+  const scoped =
+    options.base !== undefined &&
+    options.changedFiles !== undefined &&
+    !options.changedFiles.some((file) =>
+      file.startsWith(UNHASHED_READS_SOURCES),
+    );
+  return [
+    ...command,
+    "--summary",
+    options.summaryFile,
+    ...(scoped ? ["--base", options.base] : []),
+  ];
+}
+
 const TurboSummarySchema = z.object({
   tasks: z.array(
     z.object({
@@ -329,7 +367,7 @@ export async function main(
     .filter((argument) => argument !== "--");
   // `toolkit ci analyze` reads the task list instead of copying it.
   if (forwardedArgs.length === 1 && forwardedArgs[0] === "--list-tasks") {
-    console.log(JSON.stringify(turboTasks));
+    console.log(JSON.stringify(VERIFY_TASKS));
     return 0;
   }
   const hasConcurrencyOverride = forwardedArgs.some(
@@ -348,7 +386,7 @@ export async function main(
       "--no-install",
       "turbo",
       "run",
-      ...turboTasks,
+      ...VERIFY_TASKS,
       "--continue",
       // The CI verify pod has a 12-CPU limit. Most tasks are short lint,
       // typecheck and root checks that queued behind long test suites at
@@ -360,6 +398,12 @@ export async function main(
         : [`--concurrency=${String(VERIFY_CONCURRENCY)}`]),
       ...affectedFilters,
       ...forwardedArgs,
+      // check-unhashed-reads reads this run's task inventory from the summary.
+      ...(forwardedArgs.some((argument) =>
+        /^--(?:summarize|dry)(?:=|$)/u.test(argument),
+      )
+        ? []
+        : ["--summarize"]),
     ],
     {
       stdin: "inherit",
@@ -398,6 +442,35 @@ export async function main(
     }
     return turboExitCode;
   }
+
+  const summaryName = [...(await listTurboSummaryFiles(rootDirectory))]
+    .filter((name) => !previousSummaries.has(name))
+    .toSorted()
+    .at(-1);
+  // The base verify narrowed the run to, if it did.
+  const base =
+    affectedFilters.length > 0
+      ? environment["CI_CHANGED_BASE"]?.trim()
+      : undefined;
+  const unhashedReads = Bun.spawn(
+    unhashedReadsCommand({
+      summaryFile:
+        summaryName === undefined
+          ? undefined
+          : nodePath.join(rootDirectory, ".turbo", "runs", summaryName),
+      base,
+      changedFiles:
+        base === undefined ? undefined : await readChangedFilesWithGit(base),
+    }),
+    {
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+      env: environment,
+    },
+  );
+  const unhashedReadsExitCode = await unhashedReads.exited;
+  if (unhashedReadsExitCode !== 0) return unhashedReadsExitCode;
 
   const designTokenCheck = Bun.spawn(
     [

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // A build's hash reaches every dependent's typecheck, lint and test tasks
+    // through ^build. The flag-usage index is read by this package's server
+    // (src/usage.ts), which `vite build` does not bundle (the client reaches
+    // the router only through `import type`), and by the root
+    // check-flag-usage task, which hashes it itself. Packages whose
+    // typecheck loads the router types through the tRPC contract (temporal,
+    // toolkit) declare it; this package's typecheck, lint and test keep the
+    // full default inputs.
+    "build": {
+      "inputs": ["$TURBO_EXTENDS$", "!src/flag-usage.generated.json"]
+    },
+    // `generate` has no script here, but dependents order after it (^generate),
+    // so its hash carries the same inputs as build.
+    "generate": {
+      "inputs": ["$TURBO_EXTENDS$", "!src/flag-usage.generated.json"]
+    }
+  }
+}
