@@ -7,9 +7,9 @@ import Container from "@components/Container.astro";
 import { getImagePath } from "astro-opengraph-images";
 import { z } from "astro/zod";
 
-const AstroPropsSchema = z
-  .object({ frontmatter: z.record(z.string(), z.unknown()).optional() })
-  .passthrough();
+const AstroPropsSchema = z.looseObject({
+  frontmatter: z.record(z.string(), z.unknown()).optional(),
+});
 const { frontmatter, ...directProps } = AstroPropsSchema.parse(Astro.props);
 const props = BlogSchema.parse({
   ...frontmatter,

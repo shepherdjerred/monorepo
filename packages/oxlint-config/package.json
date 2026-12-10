@@ -12,11 +12,6 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./astro": {
-      "types": "./dist/astro.d.ts",
-      "import": "./dist/astro.js",
-      "default": "./dist/astro.js"
-    },
     "./custom-rules": {
       "types": "./dist/rules/plugin.d.ts",
       "import": "./dist/rules/plugin.js",
@@ -39,12 +34,12 @@
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit"
   },
   "dependencies": {
+    "@astrojs/astro2tsx": "^0.1.4",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.7.1",
     "@typescript-eslint/parser": "^8.74.0",
     "@typescript-eslint/utils": "^8.74.0",
     "eslint": "^10.7.0",
     "eslint-plugin-astro": "^3.0.1",
-    "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-no-secrets": "^2.3.3",
     "eslint-plugin-regexp": "^3.0.0",
     "eslint-plugin-sonarjs": "^4.2.0",

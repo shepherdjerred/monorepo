@@ -2,11 +2,11 @@
 import { ChampionTips } from "#src/components/champions/tips/champion-tips.tsx";
 import type { ChampionTipsModel } from "#src/components/champions/tips/model.ts";
 
-interface Props {
+type Props = {
   model: ChampionTipsModel;
   /** The lane icon key that leads a tip that names no ability. */
   lane: string;
-}
+};
 
 const { model, lane } = Astro.props;
 ---

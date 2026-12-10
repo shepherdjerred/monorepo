@@ -1,13 +1,13 @@
 ---
-import "../../styles/champions.css";
-import Layout from "../../layouts/Layout.astro";
-import Navbar from "../layout/Navbar.astro";
-import Footer from "../layout/Footer.astro";
+import "#src/styles/champions.css";
+import Layout from "#src/layouts/Layout.astro";
+import Navbar from "#src/components/layout/Navbar.astro";
+import Footer from "#src/components/layout/Footer.astro";
 
-interface Props {
+type Props = {
   title: string;
   description: string;
-}
+};
 
 const { title, description } = Astro.props;
 ---

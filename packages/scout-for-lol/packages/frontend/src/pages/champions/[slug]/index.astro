@@ -19,9 +19,6 @@ export async function getStaticPaths() {
 
 const { slug } = Astro.params;
 const { role } = Astro.props;
-if (slug === undefined) {
-  throw new Error("Champion route has no slug");
-}
 ---
 
 <ChampionPage slug={slug} role={role} />

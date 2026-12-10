@@ -10,11 +10,10 @@ const { id, body } = Astro.props.entry;
 const { title } = Astro.props.entry.data;
 const difficulty = id.replace(/\/.*/, "");
 
-const preview = graphemePrefix(body ?? "", 300)
+const preview = `${graphemePrefix(body ?? "", 300)
   .replace(/## Problem/, "")
   .replace(/Example[\s\S]*/, "")
-  .trim()
-  .concat("...");
+  .trim()}...`;
 ---
 
 <div class="flex flex-col bg-black p-6 rounded-md">

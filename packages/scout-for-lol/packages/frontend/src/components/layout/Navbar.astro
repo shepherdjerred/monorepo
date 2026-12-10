@@ -3,7 +3,7 @@ import { SharedNavbar } from "#src/components/shared-navbar.tsx";
 import { championMetaSnapshot } from "#src/components/champions/snapshot.ts";
 import { hasChampions } from "#src/lib/champion-meta/snapshot-v2-load.ts";
 
-interface Props {
+type Props = {
   activePage?:
     | "home"
     | "getting-started"
@@ -11,7 +11,7 @@ interface Props {
     | "support"
     | "whatsnew"
     | "champions";
-}
+};
 
 const { activePage } = Astro.props;
 const paths = {

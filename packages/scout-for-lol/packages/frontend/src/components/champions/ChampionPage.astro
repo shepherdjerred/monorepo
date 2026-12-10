@@ -20,10 +20,10 @@ import { championMetaSnapshot } from "#src/components/champions/snapshot.ts";
 import type { MetaRole } from "@scout-for-lol/data/meta/meta-serving.ts";
 import { roleLabel } from "#src/lib/champion-meta/snapshot.ts";
 
-interface Props {
+type Props = {
   slug: string;
   role: MetaRole;
-}
+};
 
 const { slug, role } = Astro.props;
 const snapshot = await championMetaSnapshot;

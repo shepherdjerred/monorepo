@@ -5,9 +5,9 @@ import {
 } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
 import type { LaneModel } from "#src/components/champions/matchup/model.ts";
 
-interface Props {
+type Props = {
   lane: LaneModel;
-}
+};
 
 const { lane } = Astro.props;
 // The track spans 30 to 70 percent, wider when the likely range needs it.

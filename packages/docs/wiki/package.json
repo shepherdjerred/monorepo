@@ -14,8 +14,8 @@
     "test": "bun --no-install --bun vitest --config ../../../vitest.config.ts run src",
     "test:ci": "bun ../../../scripts/ci/run-ci-test.ts",
     "test:e2e": "bun --no-install --bun playwright test",
-    "lint": "oxlint-run .",
-    "lint:fix": "oxlint-run . --fix",
+    "lint": "astro sync && oxlint-run . --max-warnings=0",
+    "lint:fix": "astro sync && oxlint-run . --fix",
     "deploy": "bun ../../../scripts/release/deploy-site.ts wiki-sjer-red"
   },
   "dependencies": {

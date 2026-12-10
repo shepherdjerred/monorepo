@@ -16,7 +16,6 @@
     "playwright-report",
     "test-results",
     "oxlint.config.ts",
-    "eslint.config.astro.ts",
     "astro.config.ts"
   ]
 }
