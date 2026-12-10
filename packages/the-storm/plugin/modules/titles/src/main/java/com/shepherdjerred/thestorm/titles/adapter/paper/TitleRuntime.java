@@ -76,6 +76,7 @@ public final class TitleRuntime implements Listener {
   private final ConcurrentHashMap<UUID, Integer> playtimes = new ConcurrentHashMap<>();
   private final ConcurrentHashMap<UUID, Integer> arenaWaves = new ConcurrentHashMap<>();
   private final List<Runnable> closers = new ArrayList<>();
+  private final TitlePermissions titlePermissions;
 
   public TitleRuntime(ModuleContext context, TitleStore store, ZoneId zone) {
     this(context, store, zone, player -> countServerAdvancements(context, player));
@@ -91,10 +92,13 @@ public final class TitleRuntime implements Listener {
     this.text = new TitleText(zone);
     this.notices = new UnlockNotices(text);
     this.advancementCounter = advancementCounter;
+    this.titlePermissions = new TitlePermissions(context.plugin().getServer().getPluginManager());
   }
 
   /** Wires chat prefix registration, listeners, progress signals, and online players. */
   public void install() {
+    titlePermissions.register();
+    closers.add(titlePermissions::unregister);
     var services = context.services();
     services
         .find(PrefixRegistry.class)
@@ -292,6 +296,12 @@ public final class TitleRuntime implements Listener {
     int advancements = advancementCounter.applyAsInt(player);
     int seenWave = arenaWaves.getOrDefault(id, 0);
     var loading = Set.copyOf(pending);
+    var permissions = new LinkedHashSet<String>();
+    for (var node : TitleCatalog.permissionNodes()) {
+      if (player.hasPermission(node)) {
+        permissions.add(node);
+      }
+    }
     return skillSnapshot(id)
         .thenCombine(
             bestArenaWave(id),
@@ -301,6 +311,7 @@ public final class TitleRuntime implements Listener {
                     tracks,
                     new TitleProgressSnapshot.ActivitySnapshot(
                         playtime, quests, Math.max(bestWave, seenWave), advancements),
+                    permissions,
                     loading));
   }
 
@@ -430,6 +441,11 @@ public final class TitleRuntime implements Listener {
         reconcile(player, false);
       }
     }
+  }
+
+  /** Rechecks {@code playerId}'s titles after their permissions changed. Main thread only. */
+  public void recheck(UUID playerId) {
+    check(playerId, false);
   }
 
   private void check(UUID playerId, boolean restoring) {

@@ -18,6 +18,7 @@ public final class TitleCatalog {
 
   private static final List<TitleDefinition> ALL = buildCatalog();
   private static final Map<String, TitleDefinition> BY_ID = indexById(ALL);
+  private static final Set<String> PERMISSION_NODES = permissionNodes(ALL);
   private static final TitleDefinition DEFAULT_TITLE =
       requireNonNull(BY_ID.get(DEFAULT_ID), "missing default title");
 
@@ -54,6 +55,7 @@ public final class TitleCatalog {
       case ADVANCEMENT -> snapshot.activity().completedAdvancements() >= meta.threshold();
       case QUEST -> snapshot.activity().completedQuests() >= meta.threshold();
       case ARENA -> snapshot.activity().bestArenaWave() >= meta.threshold();
+      case PERMISSION -> snapshot.permissions().contains(meta.requirementKey());
     };
   }
 
@@ -120,6 +122,16 @@ public final class TitleCatalog {
     return new UnlockPlan(newlyUnlocked(snapshot, recorded), !restoring && !recorded.isEmpty());
   }
 
+  private static Set<String> permissionNodes(List<TitleDefinition> list) {
+    var nodes = new LinkedHashSet<String>();
+    for (var def : list) {
+      if (def.meta().source() == TitleSource.PERMISSION) {
+        nodes.add(def.meta().requirementKey());
+      }
+    }
+    return Set.copyOf(nodes);
+  }
+
   private static Map<String, TitleDefinition> indexById(List<TitleDefinition> list) {
     var map = new LinkedHashMap<String, TitleDefinition>();
     for (var def : list) {
@@ -144,6 +156,7 @@ public final class TitleCatalog {
     addAdvancementTitles(titles);
     addQuestAndArenaTitles(titles);
     addSkillTitles(titles);
+    addPermissionTitles(titles);
     return List.copyOf(titles);
   }
 
@@ -299,6 +312,20 @@ public final class TitleCatalog {
             "Arena Champion",
             "<gradient:#ff5555:#ffd700>Arena Champion</gradient>",
             new TitleMeta(TitleSource.ARENA, "Reach Arena Wave 50", "", 50)));
+  }
+
+  /** Permission nodes of every permission title, which a snapshot reads from the player. */
+  public static Set<String> permissionNodes() {
+    return PERMISSION_NODES;
+  }
+
+  private static void addPermissionTitles(List<TitleDefinition> titles) {
+    titles.add(
+        globalTitle(
+            "staff",
+            "Staff",
+            "<gradient:#4dccc4:#ffd700>Staff</gradient>",
+            new TitleMeta(TitleSource.PERMISSION, "Storm staff", "thestorm.titles.staff", 0)));
   }
 
   private static void addSkillTitles(List<TitleDefinition> titles) {

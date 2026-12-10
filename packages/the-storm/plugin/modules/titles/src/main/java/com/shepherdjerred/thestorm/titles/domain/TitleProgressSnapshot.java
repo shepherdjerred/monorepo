@@ -9,6 +9,7 @@ import java.util.Set;
  * @param skills skill levels (lowercase skill id -> level) and total power level
  * @param trackLevels track levels (lowercase track id -> level)
  * @param activity playtime, quests, arena wave, and advancement counts
+ * @param permissions the catalog's title permission nodes the player holds
  * @param pending sources whose progress is still loading for this player; their titles are neither
  *     unlocked nor locked yet
  */
@@ -16,16 +17,22 @@ public record TitleProgressSnapshot(
     SkillSnapshot skills,
     Map<String, Integer> trackLevels,
     ActivitySnapshot activity,
+    Set<String> permissions,
     Set<TitleSource> pending) {
 
   public TitleProgressSnapshot {
     trackLevels = Map.copyOf(trackLevels);
+    permissions = Set.copyOf(permissions);
     pending = Set.copyOf(pending);
   }
 
   public static TitleProgressSnapshot empty() {
     return new TitleProgressSnapshot(
-        new SkillSnapshot(Map.of(), 0), Map.of(), new ActivitySnapshot(0, 0, 0, 0), Set.of());
+        new SkillSnapshot(Map.of(), 0),
+        Map.of(),
+        new ActivitySnapshot(0, 0, 0, 0),
+        Set.of(),
+        Set.of());
   }
 
   /** Whether {@code source}'s progress is loaded, so its titles can be judged. */

@@ -5,7 +5,8 @@ package com.shepherdjerred.thestorm.titles.domain;
  *
  * @param source progression source that grants the title
  * @param requirementHint human-readable unlock requirement shown in menus and errors
- * @param requirementKey source-specific key (skill id or track id; empty if global)
+ * @param requirementKey source-specific key (skill id, track id, or permission node; empty if
+ *     global)
  * @param threshold numeric threshold required to unlock
  */
 public record TitleMeta(

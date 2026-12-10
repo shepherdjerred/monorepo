@@ -9,5 +9,6 @@ public enum TitleSource {
   PLAYTIME,
   ADVANCEMENT,
   QUEST,
-  ARENA
+  ARENA,
+  PERMISSION
 }
