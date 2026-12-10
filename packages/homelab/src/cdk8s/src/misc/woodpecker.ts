@@ -14,7 +14,19 @@ export const CI_ADMISSION_BUDGET =
 
 export type CiAgentPool = keyof typeof CI_ADMISSION_BUDGET.pools;
 
-/** Every pool whose pods queue for compute quota: PR, main and maintenance. */
+/**
+ * Pools whose agent creates RAM workspace claims instead of NVMe ones. An
+ * agent runs for each only while the budget gives it slots.
+ */
+export const CI_RAM_WORKSPACE_POOLS = [
+  "pr-ram",
+  "main-ram",
+] as const satisfies readonly CiAgentPool[];
+
+/**
+ * Every pool whose pods queue for compute quota: PR, main, their RAM
+ * workspace pools and maintenance.
+ */
 export const CI_COMPUTE_WORKFLOWS = queueWorkflows(
   CI_ADMISSION_BUDGET.pools,
   "default",
