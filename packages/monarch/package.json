@@ -21,7 +21,7 @@
     "@shepherdjerred/llm-runtime": "workspace:*",
     "ai": "7.0.183",
     "pdfjs-dist": "^6.5.438",
-    "playwright": "1.64.0",
+    "playwright": "1.65.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {
