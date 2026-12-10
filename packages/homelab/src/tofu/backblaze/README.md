@@ -25,7 +25,7 @@ objects to `seaweedfs-backups` with the `backblaze-seaweedfs-backups` item,
 through an rclone `crypt` sidecar keyed by `seaweedfs-backup-encryption`.
 Encrypted copies are `crypt/<bucket>/<key>.bin`; the zero-byte `crypt/`
 directory marker lets the sidecar serve that prefix as a bucket, so keep it.
-Keys outside `crypt/` are plaintext copies from before encryption.
+Nothing current is stored outside `crypt/`.
 `sjerred-postgres-wal` has no writer: WAL-G, which would have used it, was
 retired.
 

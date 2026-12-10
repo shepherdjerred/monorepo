@@ -99,10 +99,3 @@ their bytes:
 ```bash
 sh rclone-crypt.sh check --download crypt:crypt/BUCKET/PREFIX/ sw:BUCKET/PREFIX/
 ```
-
-:::note[Copies from before encryption]
-Keys outside `crypt/` are the plaintext copies made before the sidecar. They
-are deleted once the encrypted seed is verified, and Backblaze purges their
-hidden versions 30 days later. Read them with `b2:` instead of `crypt:` while
-they last.
-:::

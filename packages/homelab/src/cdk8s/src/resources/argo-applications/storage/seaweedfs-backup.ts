@@ -48,8 +48,8 @@ export const SEAWEEDFS_BACKUP_CRYPT_ADDRESS = `127.0.0.1:${String(CRYPT_PORT)}`;
 export const SEAWEEDFS_BACKUP_BUCKET = "seaweedfs-backups";
 
 /**
- * The key prefix of encrypted copies in `seaweedfs-backups`. Keys outside it
- * are the plaintext copies made before encryption.
+ * The key prefix of encrypted copies in `seaweedfs-backups`. Nothing current
+ * is stored outside it.
  */
 export const SEAWEEDFS_BACKUP_CRYPT_PREFIX = "crypt";
 
