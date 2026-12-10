@@ -65,7 +65,7 @@ existing="$(tofu -chdir=asuswrt state list)"
 
 while IFS=$'\t' read -r addr id; do
   [ -z "$addr" ] && continue
-  if printf '%s\n' "$existing" | grep -qxF "$addr"; then
+  if grep -qxF "$addr" <<<"$existing"; then
     echo "skip   $addr (already in state)"
     continue
   fi

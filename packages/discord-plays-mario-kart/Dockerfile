@@ -68,7 +68,7 @@ RUN mkdir -p /out/torch-inputs/include /out/torch-inputs/meta /out/fonts \
   && cp build/Spaghettify build/spaghetti.o2r /out/ \
   && cp build/TorchExternal/src/TorchExternal-build/torch /out/torch \
   && strip --strip-unneeded /out/Spaghettify /out/torch \
-  && cp -r config.yml yamls /out/torch-inputs/ \
+  && cp -R config.yml yamls /out/torch-inputs/ \
   && cp include/defines.h /out/torch-inputs/include/ \
   && cp meta/mods.toml /out/torch-inputs/meta/ \
   && cp assets/fonts/Montserrat-Regular.ttf /out/fonts/ \
