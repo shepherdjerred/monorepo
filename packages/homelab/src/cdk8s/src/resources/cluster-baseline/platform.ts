@@ -5,6 +5,7 @@ import { createPriorityClasses } from "@shepherdjerred/homelab/cdk8s/src/misc/pr
 import { createCpuPowerCap } from "@shepherdjerred/homelab/cdk8s/src/resources/cpu-power-cap.ts";
 import { createCertManagerNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
 import { createClusterCertificateAuthority } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
+import { createCiRamPool } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
 import { createTailscaleProxyClasses } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/tailscale.ts";
 import {
   createOpenEBSNamespace,
@@ -86,7 +87,8 @@ export function createCpuPowerCapGuard(chart: Chart): void {
 /**
  * Cluster-scoped platform baseline: storage and priority classes, the cluster
  * CA, Tailscale proxy classes, every namespace the root declares ahead of its
- * Application, the node power cap, and the CoreDNS Corefile. Kueue's queues deploy with Kueue
+ * Application, the node power cap, the CoreDNS Corefile, and liskov's RAM
+ * workspace pool. Kueue's queues deploy with Kueue
  * (`kueue-queues`). The namespace pull-secret mirrors are added by
  * `prepareDockerHubPullSecrets`.
  */
@@ -113,6 +115,7 @@ export function createClusterPlatform(chart: Chart): void {
   createKueueNamespace(chart);
   createKueueNetworkPolicy(chart);
   createCpuPowerCapGuard(chart);
+  createCiRamPool(chart);
   createVeleroNamespaces(chart);
   createPostgresOperatorNamespace(chart);
   createPostgresOperatorNetworkPolicy(chart);

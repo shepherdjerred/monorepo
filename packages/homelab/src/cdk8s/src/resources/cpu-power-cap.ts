@@ -37,7 +37,9 @@ const CpuPowerCapOptionsSchema = z
 
 export type CpuPowerCapOptions = z.input<typeof CpuPowerCapOptionsSchema>;
 
-const NAMESPACE = "node-tuning";
+/** Privileged host-tuning DaemonSets; this file creates the namespace. */
+export const NODE_TUNING_NAMESPACE = "node-tuning";
+const NAMESPACE = NODE_TUNING_NAMESPACE;
 // The 125 W / 253 W limits are Intel stock for the i9-14900K in this host. If
 // another node ever joins the cluster the limits would be wrong for it, and
 // the DaemonSet would CrashLoopBackOff there anyway because non-Intel hosts

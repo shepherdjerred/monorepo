@@ -7,6 +7,16 @@ const NAMESPACE = "prometheus";
 const ZFS_COLLECTOR_LABEL = "app=zfs-zpool-collector";
 const ZFS_COLLECTOR_CONTAINER = "zfs-zpool-collector";
 const MANAGED_POOL_PREFIX = "zfspv-pool-";
+/**
+ * Managed pools that keep autotrim but are never scrubbed. liskov's RAM
+ * workspace pool (packages/homelab/src/cdk8s/src/resources/ci-ram-pool.ts)
+ * holds disposable CI workspaces in memory and is re-created empty at every
+ * boot, so a scrub would only read RAM back; autotrim is what returns its
+ * freed blocks' memory.
+ */
+export const UNSCRUBBED_POOLS: ReadonlySet<string> = new Set([
+  "zfspv-pool-ram",
+]);
 
 export type ZfsCollectorPod = {
   node: string;
@@ -93,6 +103,13 @@ export async function runZfsMaintenanceWithDependencies(
         `zpool set autotrim=on ${pool}`,
         pool,
       );
+
+      if (UNSCRUBBED_POOLS.has(pool)) {
+        results.push(
+          `${nodePod.node}/${pool}: autotrim ${autotrimOutput.trim() || "ok"}; scrub not run (disposable RAM pool)`,
+        );
+        continue;
+      }
 
       dependencies.heartbeat({
         phase: "scrub",

@@ -202,15 +202,17 @@ export function createKueueConfig(
 
   // The maintenance worker is a long-running pod in the CI namespace. Its own
   // queue, sized to it alone, keeps it from ever holding CI quota -- and CI
-  // from ever starving it.
+  // from ever starving it. It holds exactly the worker's request (500m, 1Gi;
+  // measured peak 0.50 cores and 0.91 GiB), because liskov's memory budget
+  // states its overcommit and a larger reserve would grow it.
   createClusterQueue(
     chart,
     "kueue-maintenance-cluster-queue",
     CI_MAINTENANCE_CLUSTER_QUEUE,
     {
       quotas: {
-        cpu: "1",
-        memory: "2Gi",
+        cpu: "500m",
+        memory: "1Gi",
         pods: "1",
         "ephemeral-storage": "2Gi",
       },
