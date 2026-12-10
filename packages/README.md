@@ -95,6 +95,7 @@ hold only scoped invariants that agents must keep in context.
 | [llm-runtime](llm-runtime/)                       | Shared AI SDK LLM runtime: validated structured outputs, moderation, and usage              |
 | [s3-signed-request](s3-signed-request/)           | Minimal AWS Signature V4 S3 client for signed GET, HEAD, and PUT requests                   |
 | [loaded](loaded/)                                 | `Loaded<T>` renderability algebra + `LoadingBlock` for async UI state                       |
+| [console-audit](console-audit/)                   | Browser audit and contact sheet of every ops console's built client                         |
 | [console-client](console-client/)                 | Console kit, browser half: TanStack Query, tRPC bindings and router adapters                |
 | [console-server](console-server/)                 | Console kit, server half: Hono on Bun with health, metrics, identity and tRPC               |
 | [console-ui](console-ui/)                         | Shared console shell, components and colour tokens for the ops consoles                     |

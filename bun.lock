@@ -537,6 +537,25 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/console-audit": {
+      "name": "@shepherdjerred/console-audit",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@shepherdjerred/console-ui": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@tsconfig/node-lts": "^24.0.1",
+        "@tsconfig/recommended": "^1.0.13",
+        "@tsconfig/strictest": "^2.0.8",
+        "@types/bun": "1.4.5",
+        "@typescript/native": "npm:typescript@7.0.2",
+        "@vitest/browser-playwright": "5.1.2",
+        "axe-core": "^4.14.1",
+        "playwright": "1.64.0",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "packages/console-client": {
       "name": "@shepherdjerred/console-client",
       "version": "0.1.0",
@@ -4877,6 +4896,8 @@
     "@shepherdjerred/code-review": ["@shepherdjerred/code-review@workspace:packages/code-review"],
 
     "@shepherdjerred/config": ["@shepherdjerred/config@workspace:packages/config"],
+
+    "@shepherdjerred/console-audit": ["@shepherdjerred/console-audit@workspace:packages/console-audit"],
 
     "@shepherdjerred/console-client": ["@shepherdjerred/console-client@workspace:packages/console-client"],
 

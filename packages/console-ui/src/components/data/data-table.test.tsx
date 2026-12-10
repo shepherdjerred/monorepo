@@ -177,6 +177,36 @@ describe("severity groups", () => {
   });
 });
 
+describe("DataTable wrap columns", () => {
+  test("marks a wrap column's cells data-wrap and leaves the rest nowrap", () => {
+    const html = renderToStaticMarkup(
+      <DataTable
+        caption="Updates"
+        rows={makeRows(1)}
+        rowKey={(row) => row.id}
+        columns={[
+          {
+            key: "pkg",
+            header: "Package",
+            wrap: true,
+            render: (row) => row.pkg,
+          },
+          {
+            key: "summary",
+            header: "Summary",
+            wrap: true,
+            render: (row) => row.summary,
+          },
+          { key: "status", header: "State", render: (row) => row.status },
+        ]}
+      />,
+    );
+    expect(html).toContain('<th scope="row" data-wrap="">pkg-1</th>');
+    expect(html).toMatch(/<td data-label="Summary" data-wrap="">/u);
+    expect(html).toMatch(/<td data-label="State">/u);
+  });
+});
+
 describe("DataTable", () => {
   test("renders a named scroll region, sort buttons, live status, toolbar, detail row and row cap", () => {
     const rows = makeRows(30);

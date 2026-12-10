@@ -18,6 +18,7 @@
     "build": "bun run build:client",
     "build:client": "vite build",
     "dev": "bun src/dev.ts",
+    "dev:fixture": "bun src/fixture-server.ts",
     "generate": "prisma generate",
     "migrate:deploy": "prisma migrate deploy",
     "smoke": "bun src/smoke.ts",

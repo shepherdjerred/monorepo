@@ -75,6 +75,7 @@ packages/tasknotes-macos:typecheck
 packages/windows-cross-compiler:build
 packages/code-review:build
 packages/architecture:build
+packages/console-audit:build
 packages/cooklang-rich-preview:test
 packages/cross-compilers-site:test
 packages/stocks-sjer-red:test

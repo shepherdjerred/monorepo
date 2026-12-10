@@ -318,7 +318,12 @@ function AlertDetailContent({
             <div className="detail-columns">
               <AlertMetadataPanel value={value} />
               <SectionBlock title="Lifecycle">
-                <div className="ui-table-scroll">
+                <div
+                  className="ui-table-scroll"
+                  role="region"
+                  aria-label="Lifecycle"
+                  tabIndex={0}
+                >
                   <table className="ui-table" aria-label="Lifecycle">
                     <thead>
                       <tr>
@@ -351,7 +356,12 @@ function AlertDetailContent({
                   been discovered by reconciliation.
                 </p>
               ) : (
-                <div className="ui-table-scroll">
+                <div
+                  className="ui-table-scroll"
+                  role="region"
+                  aria-label="Webhook evidence"
+                  tabIndex={0}
+                >
                   <table className="ui-table" aria-label="Webhook evidence">
                     <thead>
                       <tr>
