@@ -126,7 +126,7 @@ final class GatheringListener implements Listener {
       BreakSnapshot snap, List<ItemStack> drops, @Nullable ActiveAbility active) {
     var player = snap.player();
     var id = player.getUniqueId();
-    int level = runtime.level(id, Skill.MINING);
+    int level = runtime.perkLevel(id, Skill.MINING);
     if (runtime.isPerkActive(id, Skill.MINING, "mining_spec2_autosmelt")
         && runtime.context().random().nextDouble() < SkillPerks.autoSmeltChance(level)) {
       dropAutoSmelted(snap.block().getLocation(), drops);
@@ -154,7 +154,7 @@ final class GatheringListener implements Listener {
   private void applyWoodcutting(BreakSnapshot snap, @Nullable ActiveAbility active) {
     var player = snap.player();
     var id = player.getUniqueId();
-    int level = runtime.level(id, Skill.WOODCUTTING);
+    int level = runtime.perkLevel(id, Skill.WOODCUTTING);
     if (runtime.isPerkActive(id, Skill.WOODCUTTING, "woodcutting_forest_steward")
         && runtime.context().random().nextDouble() < 0.25 + level / 2000.0) {
       SkillActivities.saplingForLog(snap.material())
@@ -171,7 +171,7 @@ final class GatheringListener implements Listener {
 
   private void applyExcavation(BreakSnapshot snap, @Nullable ActiveAbility active) {
     var player = snap.player();
-    int level = runtime.level(player.getUniqueId(), Skill.EXCAVATION);
+    int level = runtime.perkLevel(player.getUniqueId(), Skill.EXCAVATION);
     boolean boosted =
         active != null
             && ("giga_drill".equals(active.id())
@@ -193,7 +193,7 @@ final class GatheringListener implements Listener {
     if (!runtime.isPerkActive(id, Skill.HERBALISM, "herbalism_green_thumb")) {
       return;
     }
-    int level = runtime.level(id, Skill.HERBALISM);
+    int level = runtime.perkLevel(id, Skill.HERBALISM);
     double chance = Math.min(1.0, 0.20 + level / 1250.0);
     if (runtime.context().random().nextDouble() >= chance) {
       return;
@@ -312,7 +312,7 @@ final class GatheringListener implements Listener {
       return;
     }
     float bonus =
-        (float) (SkillPerks.cookingSaturationBonus(runtime.level(id, Skill.HERBALISM)) * 0.5);
+        (float) (SkillPerks.cookingSaturationBonus(runtime.perkLevel(id, Skill.HERBALISM)) * 0.5);
     player.setSaturation(Math.min(player.getFoodLevel(), player.getSaturation() + bonus));
   }
 
@@ -337,7 +337,7 @@ final class GatheringListener implements Listener {
         Skill.FISHING,
         xp,
         SkillRuntime.XpContext.at(Skill.FISHING, player.getLocation(), "fishing"));
-    int level = runtime.level(player.getUniqueId(), Skill.FISHING);
+    int level = runtime.perkLevel(player.getUniqueId(), Skill.FISHING);
     boolean boosted =
         active != null
             && ("masters_cast".equals(active.id())
@@ -366,7 +366,7 @@ final class GatheringListener implements Listener {
     if (!masterAngler && !mastersCast) {
       return;
     }
-    double reduction = mastersCast ? 0.35 : runtime.level(id, Skill.FISHING) / 4000.0;
+    double reduction = mastersCast ? 0.35 : runtime.perkLevel(id, Skill.FISHING) / 4000.0;
     var hook = event.getHook();
     int minWait = Math.max(20, (int) Math.round(hook.getMinWaitTime() * (1.0 - reduction)));
     int maxWait =
@@ -377,7 +377,7 @@ final class GatheringListener implements Listener {
 
   private void dropExtraIfTriggered(
       BreakSnapshot snap, List<ItemStack> drops, @Nullable ActiveAbility active) {
-    int level = runtime.level(snap.player().getUniqueId(), snap.skill());
+    int level = runtime.perkLevel(snap.player().getUniqueId(), snap.skill());
     double chance = SkillPerks.extraDropChance(level);
     if (active != null && isDropBoostActive(active.id())) {
       chance = Math.min(1.0, chance + 0.50);

@@ -36,6 +36,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 final class SkillMenusAndCelebrationsTest {
 
@@ -170,6 +171,62 @@ final class SkillMenusAndCelebrationsTest {
     assertEquals(
         SkillPreferences.AbilityTrigger.SNEAK_RIGHT_CLICK,
         harness.runtime.preferences(player.getUniqueId()).abilityTrigger());
+
+    clickPreference(player, SkillMenus.PREFS_CHAT_SLOT);
+    assertFalse(harness.runtime.preferences(player.getUniqueId()).chatNotifications());
+    assertEquals("Skill Chat: OFF", preferenceName(player, SkillMenus.PREFS_CHAT_SLOT));
+
+    assertEquals("Skills: ON", preferenceName(player, SkillMenus.PREFS_SKILLS_ENABLED_SLOT));
+    clickPreference(player, SkillMenus.PREFS_SKILLS_ENABLED_SLOT);
+    assertFalse(harness.runtime.preferences(player.getUniqueId()).skillsEnabled());
+    assertEquals("Skills: OFF", preferenceName(player, SkillMenus.PREFS_SKILLS_ENABLED_SLOT));
+  }
+
+  @Test
+  void disableAndEnableCommandsFlipTheMasterSwitch() {
+    var world = harness.server.getWorld("world");
+    var player = harness.playerIn(world, "Dana");
+
+    commands.setSkillsEnabled(player, false);
+    harness.server.getScheduler().performTicks(2);
+    assertFalse(harness.runtime.preferences(player.getUniqueId()).skillsEnabled());
+    var off = player.nextComponentMessage();
+    assertNotNull(off);
+    assertTrue(PLAIN.serialize(off).contains("Skills are off"));
+
+    commands.setSkillsEnabled(player, false);
+    var already = player.nextComponentMessage();
+    assertNotNull(already);
+    assertTrue(PLAIN.serialize(already).contains("already off"));
+
+    commands.setSkillsEnabled(player, true);
+    harness.server.getScheduler().performTicks(2);
+    assertTrue(harness.runtime.preferences(player.getUniqueId()).skillsEnabled());
+    var on = player.nextComponentMessage();
+    assertNotNull(on);
+    assertTrue(PLAIN.serialize(on).contains("Skills are on"));
+  }
+
+  private void clickPreference(PlayerMock player, int slot) {
+    harness
+        .server
+        .getPluginManager()
+        .callEvent(
+            new InventoryClickEvent(
+                player.getOpenInventory(),
+                InventoryType.SlotType.CONTAINER,
+                slot,
+                ClickType.LEFT,
+                InventoryAction.PICKUP_ALL));
+    harness.server.getScheduler().performTicks(2);
+  }
+
+  private static String preferenceName(PlayerMock player, int slot) {
+    var item = player.getOpenInventory().getTopInventory().getItem(slot);
+    assertNotNull(item);
+    var name = item.getItemMeta().displayName();
+    assertNotNull(name);
+    return PLAIN.serialize(name);
   }
 
   @Test

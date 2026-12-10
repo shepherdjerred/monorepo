@@ -126,7 +126,10 @@ final class JooqSkillLevelsTest {
             false,
             true,
             false,
-            SkillPreferences.AbilityTrigger.SNEAK_RIGHT_CLICK);
+            SkillPreferences.AbilityTrigger.SNEAK_RIGHT_CLICK,
+            false,
+            false,
+            true);
     await(preferences.save(player, customPrefs));
     assertThat(await(preferences.get(player))).isEqualTo(customPrefs);
 

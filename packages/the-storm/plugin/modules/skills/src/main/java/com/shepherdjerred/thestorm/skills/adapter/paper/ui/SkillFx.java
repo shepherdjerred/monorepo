@@ -30,6 +30,14 @@ public final class SkillFx {
     }
   }
 
+  public void onAbilityEnd(Player player) {
+    playIfEnabled(player, Sound.BLOCK_BEACON_DEACTIVATE, 0.5f, 1.4f);
+  }
+
+  public void onGracefulRoll(Player player) {
+    playIfEnabled(player, Sound.BLOCK_WOOL_FALL, 0.8f, 1.2f);
+  }
+
   public void onLevelUp(Player player, int newLevel) {
     float pitch = Math.min(2.0f, 1.0f + (newLevel % 10) * 0.08f);
     playIfEnabled(player, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, pitch);

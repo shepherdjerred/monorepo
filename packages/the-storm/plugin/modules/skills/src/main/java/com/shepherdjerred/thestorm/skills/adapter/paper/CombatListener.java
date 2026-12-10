@@ -97,7 +97,7 @@ final class CombatListener implements Listener {
     }
     var id = owner.getUniqueId();
     if (runtime.isPerkActive(id, Skill.TAMING, "taming_thick_fur")) {
-      double reduction = 0.15 + runtime.level(id, Skill.TAMING) / 4000.0;
+      double reduction = 0.15 + runtime.perkLevel(id, Skill.TAMING) / 4000.0;
       event.setDamage(event.getDamage() * Math.max(0.25, 1.0 - reduction));
     }
   }
@@ -159,7 +159,7 @@ final class CombatListener implements Listener {
   private void applyPlayerCombat(
       EntityDamageByEntityEvent event, Player attacker, LivingEntity victim, Skill skill) {
     var id = attacker.getUniqueId();
-    int level = runtime.level(id, skill);
+    int level = runtime.perkLevel(id, skill);
     abilities.triggerIfArmed(attacker, skill);
     var active = abilities.activeAbility(id, skill).orElse(null);
     event.setDamage(event.getDamage() * SkillPerks.combatDamageMultiplier(level));
@@ -178,7 +178,7 @@ final class CombatListener implements Listener {
       LivingEntity victim,
       @Nullable ActiveAbility active) {
     var id = attacker.getUniqueId();
-    int level = runtime.level(id, Skill.SWORDS);
+    int level = runtime.perkLevel(id, Skill.SWORDS);
     boolean serrated = active != null && "serrated_strikes".equals(active.id());
     if (runtime.isPerkActive(id, Skill.SWORDS, "swords_spec2_executioner")) {
       var maxHealthAttr = victim.getAttribute(Attribute.MAX_HEALTH);
@@ -202,7 +202,7 @@ final class CombatListener implements Listener {
       LivingEntity victim,
       @Nullable ActiveAbility active) {
     var id = attacker.getUniqueId();
-    int level = runtime.level(id, Skill.AXES);
+    int level = runtime.perkLevel(id, Skill.AXES);
     if (runtime.isPerkActive(id, Skill.AXES, "axes_critical")
         && runtime.context().random().nextDouble() < SkillPerks.critChance(level)) {
       event.setDamage(event.getDamage() * 1.5);
@@ -224,7 +224,7 @@ final class CombatListener implements Listener {
       LivingEntity victim,
       @Nullable ActiveAbility active) {
     var id = attacker.getUniqueId();
-    int level = runtime.level(id, Skill.ARCHERY);
+    int level = runtime.perkLevel(id, Skill.ARCHERY);
     if (runtime.isPerkActive(id, Skill.ARCHERY, "archery_skill_shot")
         && attacker.getWorld().equals(victim.getWorld())) {
       var attackerLoc = attacker.getLocation();
@@ -246,7 +246,7 @@ final class CombatListener implements Listener {
   private void applyUnarmed(
       EntityDamageByEntityEvent event, Player attacker, @Nullable ActiveAbility active) {
     var id = attacker.getUniqueId();
-    int level = runtime.level(id, Skill.UNARMED);
+    int level = runtime.perkLevel(id, Skill.UNARMED);
     if (runtime.isPerkActive(id, Skill.UNARMED, "unarmed_iron_arm")) {
       event.setDamage(event.getDamage() + 1.0 + level / 250.0);
     }
@@ -261,7 +261,7 @@ final class CombatListener implements Listener {
       return;
     }
     var id = owner.getUniqueId();
-    int level = runtime.level(id, Skill.TAMING);
+    int level = runtime.perkLevel(id, Skill.TAMING);
     double multiplier = SkillPerks.combatDamageMultiplier(level);
     if (runtime.isPerkActive(id, Skill.TAMING, "taming_spec1_pack_leader")) {
       multiplier += 0.08 + level / 8000.0;
@@ -290,7 +290,7 @@ final class CombatListener implements Listener {
     }
     var id = owner.getUniqueId();
     if (runtime.isPerkActive(id, Skill.TAMING, "taming_spec1_beast_warden")) {
-      double reduction = 0.10 + runtime.level(id, Skill.TAMING) / 8000.0;
+      double reduction = 0.10 + runtime.perkLevel(id, Skill.TAMING) / 8000.0;
       event.setDamage(event.getDamage() * Math.max(0.25, 1.0 - reduction));
     }
   }
@@ -305,14 +305,15 @@ final class CombatListener implements Listener {
         && !(arrow.getShooter() instanceof Player)
         && mainHand.isAir()
         && runtime.isPerkActive(id, Skill.UNARMED, "unarmed_arrow_deflect")
-        && runtime.context().random().nextDouble() < runtime.level(id, Skill.UNARMED) / 4000.0) {
+        && runtime.context().random().nextDouble()
+            < runtime.perkLevel(id, Skill.UNARMED) / 4000.0) {
       event.setCancelled(true);
       return;
     }
     if (event.getDamager() instanceof Mob attackerMob
         && mainHand.name().endsWith("_SWORD")
         && runtime.isPerkActive(id, Skill.SWORDS, "swords_counter")
-        && runtime.context().random().nextDouble() < runtime.level(id, Skill.SWORDS) / 5000.0) {
+        && runtime.context().random().nextDouble() < runtime.perkLevel(id, Skill.SWORDS) / 5000.0) {
       dealGuardedDamage(attackerMob, event.getDamage() * 0.30, defender);
     }
   }
@@ -368,7 +369,7 @@ final class CombatListener implements Listener {
       return;
     }
     if (runtime.context().random().nextDouble()
-        < SkillPerks.arrowRetrievalChance(runtime.level(id, Skill.ARCHERY))) {
+        < SkillPerks.arrowRetrievalChance(runtime.perkLevel(id, Skill.ARCHERY))) {
       killer.getInventory().addItem(new ItemStack(Material.ARROW, 1));
     }
   }

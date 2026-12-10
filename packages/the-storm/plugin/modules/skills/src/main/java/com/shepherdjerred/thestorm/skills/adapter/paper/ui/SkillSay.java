@@ -141,8 +141,21 @@ public final class SkillSay {
     return button(
         "Settings",
         "/skills settings",
-        "Configure HUD, sounds, and ability triggers",
+        "Configure HUD, sounds, chat, and ability triggers",
         NamedTextColor.AQUA);
+  }
+
+  /** One-time hint shown with a player's first skill chat notification. */
+  public static Component quietHint() {
+    return info(
+        Component.text("Too noisy? ", NamedTextColor.GRAY)
+            .append(
+                Component.text("/skills settings", NamedTextColor.AQUA)
+                    .clickEvent(ClickEvent.runCommand("/skills settings"))
+                    .hoverEvent(
+                        HoverEvent.showText(
+                            Component.text(
+                                "Mute skill chat or switch skills off", NamedTextColor.GRAY)))));
   }
 
   /**

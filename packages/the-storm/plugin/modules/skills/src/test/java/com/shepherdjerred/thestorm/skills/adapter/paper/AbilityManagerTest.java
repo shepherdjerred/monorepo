@@ -4,12 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
+import com.shepherdjerred.thestorm.skills.domain.SkillPerkCatalog;
 import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -89,12 +87,8 @@ final class AbilityManagerTest {
 
     harness.runtime.seedPreferences(
         alice.getUniqueId(),
-        new SkillPreferences(
-            SkillPreferences.DefaultView.GUI,
-            true,
-            true,
-            true,
-            SkillPreferences.AbilityTrigger.SNEAK_RIGHT_CLICK));
+        SkillPreferences.defaults()
+            .withAbilityTrigger(SkillPreferences.AbilityTrigger.SNEAK_RIGHT_CLICK));
 
     alice.setSneaking(false);
     harness.abilities.onInteract(
@@ -121,12 +115,7 @@ final class AbilityManagerTest {
     harness.abilities.teardown(alice);
     harness.runtime.seedPreferences(
         alice.getUniqueId(),
-        new SkillPreferences(
-            SkillPreferences.DefaultView.GUI,
-            true,
-            true,
-            true,
-            SkillPreferences.AbilityTrigger.DISABLED));
+        SkillPreferences.defaults().withAbilityTrigger(SkillPreferences.AbilityTrigger.DISABLED));
     harness.abilities.onInteract(
         new PlayerInteractEvent(
             alice,
@@ -205,14 +194,14 @@ final class AbilityManagerTest {
 
     rightClick(alice, null);
     assertThat(harness.abilities.isArmed(alice.getUniqueId(), Skill.MINING)).isTrue();
-    var beforeExpiry = drainChat(alice);
+    var beforeExpiry = SkillsTestHarness.chat(alice);
 
     harness.clock.advanceSeconds(AbilityManager.ARMED_WINDOW_SECONDS + 1L);
     harness.server.getScheduler().performTicks(AbilityManager.ARMED_WINDOW_SECONDS * 20L + 1L);
 
     assertThat(harness.abilities.isArmed(alice.getUniqueId(), Skill.MINING)).isFalse();
     assertThat(beforeExpiry).noneMatch(line -> line.contains("lowered"));
-    assertThat(drainChat(alice)).isEmpty();
+    assertThat(SkillsTestHarness.chat(alice)).isEmpty();
   }
 
   @Test
@@ -223,23 +212,23 @@ final class AbilityManagerTest {
 
     assertThat(harness.abilities.activate(alice, Skill.MINING)).isPresent();
     harness.clock.advanceSeconds(30);
-    drainChat(alice);
-    drainActionBar(alice);
+    SkillsTestHarness.chat(alice);
+    SkillsTestHarness.actionBar(alice);
 
     assertThat(harness.abilities.activate(alice, Skill.MINING)).isEmpty();
     assertThat(harness.abilities.arm(alice, Skill.MINING)).isFalse();
-    assertThat(drainActionBar(alice))
+    assertThat(SkillsTestHarness.actionBar(alice))
         .singleElement()
         .satisfies(line -> assertThat(line).startsWith("Mining ability on cooldown ("));
 
     harness.clock.advanceSeconds(4);
     assertThat(harness.abilities.activate(alice, Skill.MINING)).isEmpty();
-    assertThat(drainActionBar(alice)).isEmpty();
+    assertThat(SkillsTestHarness.actionBar(alice)).isEmpty();
 
     harness.clock.advanceSeconds(1);
     assertThat(harness.abilities.activate(alice, Skill.MINING)).isEmpty();
-    assertThat(drainActionBar(alice)).hasSize(1);
-    assertThat(drainChat(alice)).noneMatch(line -> line.contains("cooldown"));
+    assertThat(SkillsTestHarness.actionBar(alice)).hasSize(1);
+    assertThat(SkillsTestHarness.chat(alice)).noneMatch(line -> line.contains("cooldown"));
   }
 
   @Test
@@ -263,6 +252,49 @@ final class AbilityManagerTest {
     assertThat(alice.getPotionEffect(PotionEffectType.HASTE)).isNotNull();
   }
 
+  @Test
+  void readyAndActivateStayOutOfChat() {
+    var world = harness.server.getWorld("world");
+    var alice = harness.playerIn(world, "Alice");
+    harness.setLevel(alice, Skill.MINING, 100);
+    alice.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND_PICKAXE));
+
+    rightClick(alice, null);
+    assertThat(harness.abilities.isArmed(alice.getUniqueId(), Skill.MINING)).isTrue();
+    assertThat(SkillsTestHarness.actionBar(alice)).containsExactly("Readied Super Breaker (3s)");
+    assertThat(harness.abilities.triggerIfArmed(alice, Skill.MINING)).isPresent();
+    assertThat(SkillsTestHarness.actionBar(alice))
+        .singleElement()
+        .asString()
+        .startsWith("Activated Super Breaker");
+    assertThat(SkillsTestHarness.chat(alice)).isEmpty();
+  }
+
+  @Test
+  void switchedOffSkillsBlockAbilitiesAndPassivesButKeepTheLevel() {
+    var world = harness.server.getWorld("world");
+    var alice = harness.playerIn(world, "Alice");
+    var id = alice.getUniqueId();
+    harness.setLevel(alice, Skill.MINING, 300);
+    var perk = SkillPerkCatalog.constantFor(Skill.MINING).getFirst();
+    alice.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND_PICKAXE));
+    assertThat(harness.runtime.isPerkActive(id, Skill.MINING, perk.meta().id())).isTrue();
+
+    harness.runtime.seedPreferences(id, SkillPreferences.defaults().withSkillsEnabled(false));
+
+    rightClick(alice, null);
+    assertThat(harness.abilities.isArmed(id, Skill.MINING)).isFalse();
+    assertThat(harness.abilities.arm(alice, Skill.MINING)).isFalse();
+    assertThat(harness.abilities.activate(alice, Skill.MINING)).isEmpty();
+    assertThat(harness.runtime.level(id, Skill.MINING)).isEqualTo(300);
+    assertThat(harness.runtime.perkLevel(id, Skill.MINING)).isZero();
+    assertThat(harness.runtime.isPerkActive(id, Skill.MINING, perk.meta().id())).isFalse();
+
+    harness.runtime.seedPreferences(id, SkillPreferences.defaults());
+    assertThat(harness.runtime.perkLevel(id, Skill.MINING)).isEqualTo(300);
+    assertThat(harness.abilities.activate(alice, Skill.MINING)).isPresent();
+  }
+
   private void rightClick(PlayerMock player, @Nullable Block clicked) {
     harness.abilities.onInteract(
         new PlayerInteractEvent(
@@ -272,23 +304,5 @@ final class AbilityManagerTest {
             clicked,
             clicked == null ? BlockFace.SELF : BlockFace.UP,
             EquipmentSlot.HAND));
-  }
-
-  private static List<String> drainChat(PlayerMock player) {
-    var lines = new ArrayList<String>();
-    for (var message = player.nextComponentMessage();
-        message != null;
-        message = player.nextComponentMessage()) {
-      lines.add(PlainTextComponentSerializer.plainText().serialize(message));
-    }
-    return lines;
-  }
-
-  private static List<String> drainActionBar(PlayerMock player) {
-    var lines = new ArrayList<String>();
-    for (var message = player.nextActionBar(); message != null; message = player.nextActionBar()) {
-      lines.add(PlainTextComponentSerializer.plainText().serialize(message));
-    }
-    return lines;
   }
 }

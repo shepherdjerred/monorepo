@@ -1,7 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
-import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillSay;
 import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
 import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
 import com.shepherdjerred.thestorm.skills.domain.OffHandUse;
@@ -130,7 +129,7 @@ public final class AbilityManager implements Listener {
 
   /** Arms {@code skill}'s effective active ability for a 3-second window. */
   public boolean arm(Player player, Skill skill) {
-    if (!runtime.survival(player)) {
+    if (!runtime.survival(player) || !skillsEnabled(player)) {
       return false;
     }
     if (runtime.inArena(player)
@@ -165,8 +164,6 @@ public final class AbilityManager implements Listener {
             "Readied " + ability.name() + " (" + ARMED_WINDOW_SECONDS + "s)", NamedTextColor.GOLD);
     runtime.hud().showAbilityCue(player, readyText, Duration.ofSeconds(ARMED_WINDOW_SECONDS));
     runtime.fx().onAbilityReady(player);
-    player.sendMessage(
-        SkillSay.info("Readied " + ability.name() + " (" + ARMED_WINDOW_SECONDS + "s)."));
     return true;
   }
 
@@ -189,7 +186,7 @@ public final class AbilityManager implements Listener {
    * Directly activates {@code skill}'s effective active ability (used by triggers and commands).
    */
   public Optional<ActiveAbility> activate(Player player, Skill skill) {
-    if (!runtime.survival(player)) {
+    if (!runtime.survival(player) || !skillsEnabled(player)) {
       return Optional.empty();
     }
     var id = player.getUniqueId();
@@ -228,8 +225,6 @@ public final class AbilityManager implements Listener {
             "Activated " + ability.name() + " (" + durationSeconds + "s)", NamedTextColor.GREEN);
     runtime.hud().showAbilityCue(player, activeText, Duration.ofSeconds(3));
     runtime.fx().onAbilityActivate(player);
-    player.sendMessage(
-        SkillSay.success("Activated " + ability.name() + " for " + durationSeconds + "s!"));
     return Optional.of(ability);
   }
 
@@ -392,7 +387,13 @@ public final class AbilityManager implements Listener {
     var now = runtime.context().time().instant();
     if (!now.isBefore(running.span().end())) {
       stopRunning(player, skill, running);
-      player.sendMessage(Component.text(running.ability().name() + " wore off."));
+      runtime
+          .hud()
+          .showAbilityCue(
+              player,
+              Component.text(running.ability().name() + " wore off", NamedTextColor.GRAY),
+              Duration.ofSeconds(2));
+      runtime.fx().onAbilityEnd(player);
       return;
     }
     updateBossBar(running, now);
@@ -455,6 +456,10 @@ public final class AbilityManager implements Listener {
     if (prior != null) {
       prior.timeout().cancel();
     }
+  }
+
+  private boolean skillsEnabled(Player player) {
+    return runtime.preferences(player.getUniqueId()).skillsEnabled();
   }
 
   private boolean triggerMatches(Player player) {
