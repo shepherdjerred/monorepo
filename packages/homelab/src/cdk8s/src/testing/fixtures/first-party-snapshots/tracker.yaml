@@ -161,6 +161,8 @@ spec:
               value: tracker/prod
             - name: FLAGS_URL
               value: http://flags.flags.svc.cluster.local:7361
+            - name: FLAGS_TRANSPORT
+              value: trpc
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://alloy-gateway.alloy-gateway.svc.cluster.local:4318
             - name: AGENTS_API_URL
