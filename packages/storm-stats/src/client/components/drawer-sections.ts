@@ -16,7 +16,6 @@ const SECTIONS_BY_ID = new Map<string, SectionLink>(
     section,
   ]),
 );
-const STAFF_IDS = new Set(STAFF_SECTIONS.map((section) => section.id));
 
 function sectionOf(link: HTMLAnchorElement): SectionLink {
   const id = link.dataset["stormSection"] ?? "";
@@ -27,49 +26,74 @@ function sectionOf(link: HTMLAnchorElement): SectionLink {
   return section;
 }
 
+/** The theme's section link markup (renderSiteNavigation's `sections`). */
+function sectionAnchor(section: SectionLink): HTMLAnchorElement {
+  const link = document.createElement("a");
+  link.href = section.href;
+  link.dataset["stormSection"] = section.id;
+  link.textContent = section.label;
+  return link;
+}
+
 /**
- * Drives the section links the theme renders under the drawer's Stats row
- * (renderSiteNavigation's `sections`): marks the current section, shows the
- * staff sections only to staff, and follows a link in-app, then calls
- * `onNavigate` (which closes the drawer).
+ * Drives the section list the theme renders under the drawer's Stats row.
+ * The shared HTML names only the public sections, so the staff ones are
+ * added here for staff viewers. Marks the current section and follows a
+ * plain click in-app, then calls `onNavigate` (which closes the drawer).
  */
-export function useDrawerSectionLinks(
-  links: readonly HTMLAnchorElement[],
+export function useDrawerSections(
+  list: HTMLElement | null,
   route: AppRoute,
   isStaff: boolean,
   onNavigate: () => void,
 ): void {
   useEffect(() => {
-    for (const link of links) {
-      const section = sectionOf(link);
-      link.hidden = STAFF_IDS.has(section.id) && !isStaff;
-      if (section.current(route)) {
+    if (list === null || !isStaff) {
+      return;
+    }
+    const added = STAFF_SECTIONS.map((section) => sectionAnchor(section));
+    list.append(...added);
+    return () => {
+      for (const link of added) {
+        link.remove();
+      }
+    };
+  }, [list, isStaff]);
+
+  useEffect(() => {
+    if (list === null) {
+      return;
+    }
+    for (const link of list.querySelectorAll<HTMLAnchorElement>(
+      "a[data-storm-section]",
+    )) {
+      if (sectionOf(link).current(route)) {
         link.setAttribute("aria-current", "page");
       } else {
         link.removeAttribute("aria-current");
       }
     }
-  }, [links, route, isStaff]);
+  }, [list, route, isStaff]);
 
   useEffect(() => {
+    if (list === null) {
+      return;
+    }
     const follow = (event: MouseEvent): void => {
-      if (
-        !isPlainPrimaryClick(event) ||
-        !(event.currentTarget instanceof HTMLAnchorElement)
-      ) {
+      const link =
+        event.target instanceof Element
+          ? event.target.closest<HTMLAnchorElement>("a[data-storm-section]")
+          : null;
+      if (link === null || !isPlainPrimaryClick(event)) {
         return;
       }
       event.preventDefault();
-      navigate(sectionOf(event.currentTarget).href);
+      navigate(sectionOf(link).href);
       onNavigate();
     };
-    for (const link of links) {
-      link.addEventListener("click", follow);
-    }
+    list.addEventListener("click", follow);
     return () => {
-      for (const link of links) {
-        link.removeEventListener("click", follow);
-      }
+      list.removeEventListener("click", follow);
     };
-  }, [links, onNavigate]);
+  }, [list, onNavigate]);
 }

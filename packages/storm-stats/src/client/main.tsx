@@ -26,13 +26,10 @@ const pageHeaderSlot = requireElement("[data-stats-page-header]");
 const drawer = requireElement(".stormSiteDrawer");
 const drawerClose = requireElement("[data-storm-menu-close]");
 const content = requireElement("#storm-content");
-// The theme lists the stats sections under the drawer's Stats row.
-const drawerSectionLinks = [
-  ...drawer.querySelectorAll<HTMLAnchorElement>("a[data-storm-section]"),
-];
-if (drawerSectionLinks.length === 0) {
-  throw new Error("storm-stats drawer has no section links");
-}
+// The theme lists the public stats sections under the drawer's Stats row.
+const drawerSections = requireElement(
+  ".stormSiteDrawer .stormSiteDrawerSub:has(> a[data-storm-section])",
+);
 
 // The footer appearance picker closes on Escape and outside clicks, like docs.
 for (const picker of document.querySelectorAll<HTMLDetailsElement>(
@@ -55,7 +52,7 @@ createRoot(requireElement("#root")).render(
     <App
       placeSectionNav={(nav) => createPortal(nav, subNav)}
       placeBreadcrumbs={(trail) => createPortal(trail, breadcrumbSlot)}
-      drawerSectionLinks={drawerSectionLinks}
+      drawerSections={drawerSections}
       pageHeaderSlot={pageHeaderSlot}
       closeDrawer={() => {
         // The theme returns focus to the menu button when the dialog's close

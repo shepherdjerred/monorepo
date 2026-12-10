@@ -80,7 +80,7 @@ describe("accessible table sorting and shell landmarks", () => {
       <App
         placeSectionNav={(nav) => nav}
         placeBreadcrumbs={(trail) => trail}
-        drawerSectionLinks={[]}
+        drawerSections={null}
         pageHeaderSlot={null}
         closeDrawer={() => null}
       />,

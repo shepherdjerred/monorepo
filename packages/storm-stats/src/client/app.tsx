@@ -22,7 +22,7 @@ import {
 } from "./router.ts";
 import { renderQueryGate } from "./components/brand.tsx";
 import { Breadcrumbs } from "./components/breadcrumbs.tsx";
-import { useDrawerSectionLinks } from "./components/drawer-sections.ts";
+import { useDrawerSections } from "./components/drawer-sections.ts";
 import { SpaLink } from "./components/spa-link.tsx";
 import {
   buildBreadcrumbTrail,
@@ -52,8 +52,11 @@ export type AppProps = {
   readonly placeSectionNav: (nav: ReactNode) => ReactNode;
   /** Places the breadcrumb trail above the main panel. */
   readonly placeBreadcrumbs: (trail: ReactNode) => ReactNode;
-  /** The section links the theme lists under the drawer's Stats row. */
-  readonly drawerSectionLinks: readonly HTMLAnchorElement[];
+  /**
+   * The section list the theme renders under the drawer's Stats row; null
+   * in static rendering, which has no drawer.
+   */
+  readonly drawerSections: HTMLElement | null;
   /**
    * Hosts each page's title panel above the page panel; null (static
    * rendering) leaves the title in place at the top of the page.
@@ -77,7 +80,7 @@ export function App(props: AppProps) {
 function StormShell({
   placeSectionNav,
   placeBreadcrumbs,
-  drawerSectionLinks,
+  drawerSections,
   pageHeaderSlot,
   closeDrawer,
 }: AppProps) {
@@ -95,8 +98,8 @@ function StormShell({
     { viewerRole: viewer?.role },
   );
   const trail = buildBreadcrumbTrail(route);
-  useDrawerSectionLinks(
-    drawerSectionLinks,
+  useDrawerSections(
+    drawerSections,
     route,
     viewer?.role === "staff",
     closeDrawer,

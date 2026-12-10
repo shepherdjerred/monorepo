@@ -2,6 +2,8 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ConfigSource } from "@shepherdjerred/config/source.ts";
+import { renderStatsChrome } from "./build/stats-chrome.ts";
+import { STAFF_SECTIONS } from "./client/sections.ts";
 import { handle } from "./server.ts";
 import {
   createStormStatsBehaviorResolver,
@@ -351,6 +353,48 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       expect(metricsBody).toContain(
         'storm_stats_players_total{service="storm-stats"} 28',
       );
+    } finally {
+      await running.stop(true);
+    }
+  });
+
+  test("the shared page HTML names no staff section on either listener", async () => {
+    // The real index.html through the build's chrome step, as Vite emits it.
+    const source = await Bun.file(
+      new URL("../index.html", import.meta.url),
+    ).text();
+    const tempClientDir = `${os.tmpdir()}/storm-stats-chrome-${crypto.randomUUID()}`;
+    await Bun.write(
+      path.join(tempClientDir, "index.html"),
+      renderStatsChrome(source, new Date("2026-12-09T12:00:00Z")),
+    );
+    const running = await startStormStatsServer({
+      port: 0,
+      hostname: "127.0.0.1",
+      clientRoot: tempClientDir,
+      env: {
+        STORM_STATS_ADMIN_PORT: "0",
+        STORM_STATS_INGEST_PORT: "0",
+        STORM_STATS_INGEST_TOKEN: "test-storm-stats-token-with-24-plus-chars",
+        STORM_STATS_SEED_DEMO: "true",
+        FEATURE_FLAGS_MODE: "disabled",
+      },
+    });
+    try {
+      for (const base of [running.port, running.adminPort]) {
+        const res = await fetch(`http://127.0.0.1:${String(base)}/players`);
+        expect(res.status).toBe(200);
+        const html = await res.text();
+        // The drawer lists the public sections, from the theme's markup.
+        expect(html).toContain('data-storm-section="players"');
+        for (const section of STAFF_SECTIONS) {
+          expect(html).not.toContain(section.href);
+          expect(html).not.toContain(section.id);
+          expect(html).not.toContain(section.label.replaceAll("&", "&amp;"));
+          expect(html).not.toContain(section.label);
+        }
+        expect(html).not.toContain("/staff/");
+      }
     } finally {
       await running.stop(true);
     }
