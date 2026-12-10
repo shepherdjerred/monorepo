@@ -49,6 +49,21 @@ type KubernetesRecipe = Extract<
   { kind: "kubernetes-application" }
 >;
 
+function hasValueAtPath(value: unknown, path: string): boolean {
+  let current = value;
+  for (const part of path.split(".")) {
+    if (
+      typeof current !== "object" ||
+      current === null ||
+      Array.isArray(current)
+    )
+      return false;
+    if (!Object.hasOwn(current, part)) return false;
+    current = Object.entries(current).find(([key]) => key === part)?.[1];
+  }
+  return true;
+}
+
 function source(
   recipe: KubernetesRecipe,
   configuration: Readonly<Record<string, string>>,
@@ -101,10 +116,22 @@ export function helmValues(
   const document = configurationDocument(configuration);
   const parameters: Record<string, string> = { ...document.helm.parameters };
   for (const [path, parameter] of Object.entries(recipe.artifactParameters)) {
+    if (
+      parameter.optional === true &&
+      hasValueAtPath(document.helm.valuesObject, path)
+    )
+      throw new Error(
+        `Configuration sets ${path}, which the artifact parameter binds`,
+      );
     if (parameters[path] !== undefined)
       throw new Error(
         `Configuration sets ${path}, which the artifact parameter binds`,
       );
+    if (
+      parameter.optional === true &&
+      artifacts[parameter.component] === undefined
+    )
+      continue;
     parameters[path] = renderArtifactParameter(
       parameter.format,
       selected(artifacts, parameter.component),

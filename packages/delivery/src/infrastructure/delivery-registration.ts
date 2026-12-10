@@ -85,6 +85,8 @@ export async function publish(
           ...input.retainedArtifactIds,
         ],
       };
+    // Order CI registration with refresh baseline checks and sequence allocation.
+    await lock(tx, `qualification:${input.serviceId}`);
     const buildId = id();
     const selections = await publicationSelections(tx, input, ci);
     await tx.build.create({
@@ -161,7 +163,20 @@ export async function compose(
     const selectedComponents: Record<string, ArtifactVersion> = {};
     for (const [key, artifactId] of Object.entries(components)) {
       const selected = await artifact(tx, artifactId);
-      if (selected.serviceId !== input.serviceId || selected.component !== key)
+      const reference = await tx.componentReference.findUnique({
+        where: {
+          serviceId_component: { serviceId: input.serviceId, component: key },
+        },
+      });
+      const belongs =
+        reference === null &&
+        selected.serviceId === input.serviceId &&
+        selected.component === key;
+      const referenced =
+        reference !== null &&
+        selected.serviceId === reference.sourceServiceId &&
+        selected.component === reference.sourceComponent;
+      if (!belongs && !referenced)
         throw new DeliveryError(
           "INVALID",
           `Artifact does not belong to service/component ${input.serviceId}/${key}`,
@@ -286,6 +301,7 @@ export async function registerEnvironment(
   const input = RegisterEnvironmentSchema.parse(rawInput);
   return this.database.$transaction(async (tx) => {
     await ensureService(tx, input.serviceId);
+    await lock(tx, `environment-catalog:${input.serviceId}`);
     await lock(tx, `environment:${input.id}`);
     const pipeline = required(
       await tx.pipeline.findUnique({ where: { id: input.pipelineRevisionId } }),

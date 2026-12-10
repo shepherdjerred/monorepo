@@ -145,8 +145,30 @@ export type ArtifactParameterFormat = z.infer<
 export const ArtifactParameterSchema = z.strictObject({
   component: ImageComponentNameSchema,
   format: ArtifactParameterFormatSchema,
+  optional: z.literal(true).optional(),
 });
 export type ArtifactParameter = z.infer<typeof ArtifactParameterSchema>;
+
+function refineOptionalArtifactParameters(
+  parameters: Record<string, ArtifactParameter>,
+  helm: HelmSource | null,
+  context: z.RefinementCtx,
+): void {
+  for (const [path, parameter] of Object.entries(parameters)) {
+    if (parameter.optional !== true) continue;
+    if (
+      !/^[\w-]+(?:\.[\w-]+)*$/u.test(path) ||
+      (helm?.helm?.valueFiles?.length ?? 0) > 0
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["artifactParameters", path],
+        message:
+          "Optional artifact parameters require a plain dotted path and no Helm value files",
+      });
+    }
+  }
+}
 export function artifactParameterComponent(value: ArtifactParameter): string {
   return value.component;
 }
@@ -321,6 +343,7 @@ export const KubernetesApplicationRecipeSchema = z
         message: "Artifact parameters are Helm values; a Git source takes none",
       });
     }
+    refineOptionalArtifactParameters(recipe.artifactParameters, helm, context);
     const kinds = recipe.steps.map((step) => step.kind);
     const safety = kinds.indexOf("apply-safety");
     const sync = kinds.indexOf("sync");

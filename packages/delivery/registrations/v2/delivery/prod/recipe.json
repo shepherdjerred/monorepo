@@ -1,5 +1,5 @@
 {
-  "id": "delivery/4",
+  "id": "delivery/5",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -28,7 +28,15 @@
     },
     "chartComponent": "chart:delivery",
     "artifactParameters": {
-      "delivery.image": { "component": "image:delivery", "format": "reference" }
+      "delivery.image": {
+        "component": "image:delivery",
+        "format": "reference"
+      },
+      "delivery.imageRefreshRunner": {
+        "component": "image:ci-image-refresh-verifier",
+        "format": "reference",
+        "optional": true
+      }
     },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [

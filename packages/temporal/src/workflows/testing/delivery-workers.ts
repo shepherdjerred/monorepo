@@ -5,6 +5,7 @@ import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
 export function quietDispatchActivities() {
   return {
+    reconcileQualifiedReferences: () => ({ processed: 0, waiting: 0 }),
     dispatchDeliveryWorkerRecoveries: () => Promise.resolve(),
     dispatchDeliveryMinecraftRecoveries: () => Promise.resolve(),
     qualifyDeliveryForumBundles: () => Promise.resolve(),

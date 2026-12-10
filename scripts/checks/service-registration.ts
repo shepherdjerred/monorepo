@@ -39,6 +39,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
+import { imageRepository } from "../../packages/ops-model/src/delivery-catalog/ops-view.ts";
 import { catalogEnvironmentOf } from "@shepherdjerred/ops-model/delivery-catalog/migration.ts";
 import {
   ORDINARY_DELIVERY_ENVIRONMENTS,
@@ -179,7 +180,7 @@ function imageFindings(
   const findings: Finding[] = [];
   const missing = (item: string) => findings.push({ subject: s.id, item });
   for (const img of s.images) {
-    if (!inputs.registryImages.has(img))
+    if (!inputs.registryImages.has(imageRepository(img)))
       missing(`image:${img}: add it to ${IMAGE_REGISTRY}`);
     if (img in inputs.exemptions.imagesBuiltOutsideBake) continue;
     const app = inputs.applicationTargets.has(img);
