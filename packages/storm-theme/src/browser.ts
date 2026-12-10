@@ -219,7 +219,7 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
       form.setAttribute("aria-busy", "true");
       if (status) status.textContent = "Saving…";
       try {
-        await save(next);
+        await enqueue(() => save(next));
       } finally {
         if (button) button.disabled = false;
         form.removeAttribute("aria-busy");
@@ -230,6 +230,23 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
         await operation();
       } catch (error_) {
         error(error_);
+      }
+    }
+    // Saves run one at a time, in the order they were requested, and only
+    // after the initial refresh has loaded the saved preferences, so a quick
+    // second choice cannot be overwritten by an older response and a choice
+    // made before the first load cannot post defaults over the saved theme.
+    const initialLoad = Promise.withResolvers<boolean>();
+    let saves = initialLoad.promise;
+    async function enqueue(operation: () => Promise<void>): Promise<void> {
+      const previous = saves;
+      const turn = Promise.withResolvers<boolean>();
+      saves = turn.promise;
+      await previous;
+      try {
+        await operation();
+      } finally {
+        turn.resolve(true);
       }
     }
     controls
@@ -243,7 +260,9 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
     if (standalone)
       startAppearanceMenus(root.ownerDocument, (appearance) =>
         run(() =>
-          save(PreferencesSchema.parse({ ...preferences, appearance })),
+          enqueue(() =>
+            save(PreferencesSchema.parse({ ...preferences, appearance })),
+          ),
         ),
       );
     media.addEventListener("change", () => {
@@ -258,7 +277,11 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
       void run(refresh);
     });
     apply();
-    await refresh();
+    try {
+      await refresh();
+    } finally {
+      initialLoad.resolve(true);
+    }
   })();
   startedRoots.set(root, startup);
   await startup;
