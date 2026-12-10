@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.app.Treasury;
 import com.shepherdjerred.thestorm.towns.domain.Explanations;
+import com.shepherdjerred.thestorm.towns.domain.claiming.AutoClaim;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimProblem;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
@@ -45,8 +46,8 @@ import org.bukkit.entity.Player;
 /**
  * {@code /town create|delete|rename|info|list} (with the membership and treasury subcommands of
  * {@link MemberCommands} and {@link TreasuryCommands}), {@code /claim}, {@code /claim
- * info|flag|trust|untrust} and {@code /unclaim}. Changes apply at once; the player hears back once
- * they are saved, or that they were undone if saving failed.
+ * info|flag|trust|untrust|auto} and {@code /unclaim}. Changes apply at once; the player hears back
+ * once they are saved, or that they were undone if saving failed.
  */
 final class TownCommands {
 
@@ -120,13 +121,15 @@ final class TownCommands {
    * @param treasury pays out a deleted town's treasury
    * @param levels players' Governor levels
    * @param runtime reports saves
+   * @param autoClaim when building in a bordering chunk claims it
    */
   record Parts(
       MemberCommands members,
       TreasuryCommands treasuryCommands,
       Treasury treasury,
       GovernorLevels levels,
-      Services runtime) {}
+      Services runtime,
+      AutoClaim autoClaim) {}
 
   TownCommands(TownService towns, TownsState state, Parts parts) {
     this.towns = towns;
@@ -253,6 +256,17 @@ final class TownCommands {
             Commands.literal("personal").executes(context -> asPlayer(context, this::personalHere)))
         .then(Commands.literal("shared").executes(context -> asPlayer(context, this::sharedHere)))
         .then(Commands.literal("info").executes(context -> asPlayer(context, this::describeHere)))
+        .then(
+            Commands.literal("auto")
+                .executes(context -> asPlayer(context, this::showAutoClaim))
+                .then(
+                    Commands.literal("on")
+                        .executes(
+                            context -> asPlayer(context, player -> setAutoClaim(player, true))))
+                .then(
+                    Commands.literal("off")
+                        .executes(
+                            context -> asPlayer(context, player -> setAutoClaim(player, false)))))
         .then(
             Commands.literal("flag")
                 .then(
@@ -501,6 +515,48 @@ final class TownCommands {
                     + "."));
   }
 
+  private void showAutoClaim(Player player) {
+    var holding = state.townOf(player.getUniqueId());
+    if (holding.isEmpty()) {
+      player.sendMessage(
+          Notices.info(Explanations.explain(new ClaimProblem.NotInTown(), this::townName)));
+      return;
+    }
+    var town = holding.get();
+    player.sendMessage(
+        Notices.info(
+            town.autoClaim()
+                ? "Auto-claim is on for "
+                    + town.name()
+                    + ". Placing "
+                    + parts.autoClaim().blocks()
+                    + " solid blocks in an unclaimed chunk that shares an edge with its land claims"
+                    + " that chunk. /claim auto off turns it off."
+                : "Auto-claim is off for "
+                    + town.name()
+                    + ". Use /claim to take land. /claim auto on turns it back on."));
+  }
+
+  private void setAutoClaim(Player player, boolean on) {
+    switch (towns.setAutoClaim(player.getUniqueId(), on)) {
+      case Result.Ok<Change<Town>, List<ClaimProblem>>(var change) ->
+          parts
+              .runtime()
+              .whenSaved(
+                  player,
+                  change.saved(),
+                  Notices.success(
+                      "Auto-claim is now "
+                          + (on ? "on" : "off")
+                          + " for "
+                          + change.value().name()
+                          + "."));
+      case Result.Err<Change<Town>, List<ClaimProblem>>(var problems) ->
+          problems.forEach(problem ->
+              player.sendMessage(Notices.error(Explanations.explain(problem, this::townName))));
+    }
+  }
+
   /** Trusts (or stops trusting) the named player on the chunk {@code player} stands in. */
   void trustHere(Player player, String name, boolean on) {
     var chunk = chunkOf(player);
@@ -556,7 +612,8 @@ final class TownCommands {
                   ? " Friends of "
                       + (claim.resident().isPresent() ? "its resident" : "the owner")
                       + " may build and open containers here."
-                  : "");
+                  : "")
+              + autoClaimClause(claim.townId());
       case Land.RegionLand(var region) ->
           "This is " + region.name() + ", an admin region; it cannot be claimed.";
       case Land.ParcelLand(var parcel) ->
@@ -566,6 +623,15 @@ final class TownCommands {
               + parcel.phase()
               + ").";
     };
+  }
+
+  /** " Auto-claim is on." or off, for the holding with id {@code townId}. */
+  private String autoClaimClause(UUID townId) {
+    var town =
+        state
+            .town(townId)
+            .orElseThrow(() -> new IllegalStateException("no town " + townId + " holds a claim"));
+    return " Auto-claim is " + (town.autoClaim() ? "on" : "off") + ".";
   }
 
   private String nameOf(Claim claim) {

@@ -40,9 +40,9 @@ commands:
       - syntax: "/camp delete"
         does: "Delete your camp; confirm with /camp delete delete."
     guide:
-      - "A camp is a free first home named for you; anyone can have one."
-      - "A bed, or a chest and a door, starts one; or run /camp create, then /claim."
+      - "A camp is a free first home named for you. Use a bed, a chest and a door, or /camp create followed by /claim."
       - "A new camp lasts seven days after its last visit. Active days extend protection."
+      - "Building next to your claims can extend them. Use /claim auto to check how it works."
       - "At Governor I, /camp charter <name> turns it into a town."
 
   - name: town
@@ -90,6 +90,8 @@ commands:
         does: "Claim the current chunk."
       - syntax: "/claim info"
         does: "Inspect the current chunk's claim."
+      - syntax: "/claim auto [on|off]"
+        does: "Check or change whether building next to your claims takes new land."
       - syntax: "/claim personal|shared"
         does: "Keep a camp chunk for you or open it to the camp."
       - syntax: "/claim trust|untrust <player>"

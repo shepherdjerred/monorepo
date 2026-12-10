@@ -23,6 +23,7 @@ import java.util.UUID;
  *     founding day; 0 for a town
  * @param expiryWarned whether the camp's members have already been warned about this idle period
  * @param historicalCustody an archived town with an unidentified mayor, held without player members
+ * @param autoClaim whether members who may claim take a bordering chunk by building in it
  */
 public record Town(
     UUID id,
@@ -34,7 +35,8 @@ public record Town(
     Optional<Instant> lastActive,
     int activeDays,
     boolean expiryWarned,
-    boolean historicalCustody) {
+    boolean historicalCustody,
+    boolean autoClaim) {
 
   /** The highest Governor level, matching the tracks module's highest level. */
   public static final int MAX_GOVERNOR_LEVEL = 5;
@@ -83,13 +85,14 @@ public record Town(
         Optional.empty(),
         0,
         false,
-        false);
+        false,
+        true);
   }
 
   /** A recorded town whose mayor has not been identified. No player receives ownership. */
   public static Town historical(UUID id, String name, Instant createdAt) {
     return new Town(
-        id, name, createdAt, Map.of(), 0, TownKind.TOWN, Optional.empty(), 0, false, true);
+        id, name, createdAt, Map.of(), 0, TownKind.TOWN, Optional.empty(), 0, false, true, true);
   }
 
   /** A new camp named {@code name}, owned by {@code founder}, active as of {@code createdAt}. */
@@ -104,7 +107,8 @@ public record Town(
         Optional.of(createdAt),
         1,
         false,
-        false);
+        false,
+        true);
   }
 
   public boolean isCamp() {
@@ -158,7 +162,8 @@ public record Town(
           Optional.empty(),
           0,
           false,
-          false);
+          false,
+          autoClaim);
     }
     var next = new HashMap<>(members);
     next.put(owner(), TownRole.ASSISTANT);
@@ -202,13 +207,39 @@ public record Town(
     return clock(lastActive, activeDays, true);
   }
 
+  /** A copy whose members who may claim do, or do not, take bordering chunks they build in. */
+  public Town withAutoClaim(boolean on) {
+    return new Town(
+        id,
+        name,
+        createdAt,
+        members,
+        governorLevel,
+        kind,
+        lastActive,
+        activeDays,
+        expiryWarned,
+        historicalCustody,
+        on);
+  }
+
   /** This camp as a town named {@code newName}, owned at Governor {@code level}. */
   public Town chartered(String newName, int level) {
     if (!isCamp()) {
       throw new IllegalArgumentException("only a camp can be chartered");
     }
     return new Town(
-        id, newName, createdAt, members, level, TownKind.TOWN, Optional.empty(), 0, false, false);
+        id,
+        newName,
+        createdAt,
+        members,
+        level,
+        TownKind.TOWN,
+        Optional.empty(),
+        0,
+        false,
+        false,
+        autoClaim);
   }
 
   private Town copy(String nextName, Map<UUID, TownRole> nextMembers, int level) {
@@ -222,11 +253,13 @@ public record Town(
         lastActive,
         activeDays,
         expiryWarned,
-        historicalCustody);
+        historicalCustody,
+        autoClaim);
   }
 
   private Town clock(Optional<Instant> active, int days, boolean warned) {
-    return new Town(id, name, createdAt, members, governorLevel, kind, active, days, warned, false);
+    return new Town(
+        id, name, createdAt, members, governorLevel, kind, active, days, warned, false, autoClaim);
   }
 
   private static LocalDate utcDay(Instant at) {

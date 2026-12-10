@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.domain.Fixtures;
+import com.shepherdjerred.thestorm.towns.domain.claiming.AutoClaim;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAllowance;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimPolicy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimProblem;
@@ -71,7 +72,8 @@ final class TownServiceTest {
                   Set.of(Fixtures.WORLD),
                   2,
                   new ClaimAllowance(10, List.of(1, 2, 3, 4, 5)),
-                  Set.of())),
+                  Set.of(),
+                  new AutoClaim(8))),
           player ->
               online.containsKey(player)
                   ? OptionalInt.of(online.get(player))

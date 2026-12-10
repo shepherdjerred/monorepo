@@ -13,6 +13,8 @@ For example, stand in the chunk containing your house and claim it, then move ac
 
 A camp can hold up to 16 chunks in one connected shape. To add a chunk, stand in it and use `/claim`; it must share an edge with your existing land. Corners do not count. `/unclaim` releases the chunk you stand in, but cannot split the camp into separate pieces.
 
+Building also claims land: place eight solid blocks in an unclaimed chunk that shares an edge with your camp or town, and it is claimed for you if `/claim` would have worked there. `/claim auto off` turns this off for your camp or town (owners, and a town's assistants), and `/claim auto on` turns it back on.
+
 The owner can invite someone with `/camp invite <player>`. The invited player joins with `/camp join <owner>`. A camp holds up to eight people, including its owner. Any member can claim land. Use `/claim personal` to reserve a chunk for yourself, or `/claim shared` to share it with the camp. If you leave, your personal chunks return to the camp.
 
 For removing members and choosing who can use a chunk, see [Sharing a camp](/homes/sharing-a-camp/).

@@ -124,7 +124,8 @@ public final class JooqTownsStore implements TownsStore {
                   active == null ? Optional.empty() : Optional.of(Instant.ofEpochMilli(active)),
                   row.getActiveDays(),
                   row.getExpiryWarned() != 0,
-                  row.getHistoricalCustody() != 0);
+                  row.getHistoricalCustody() != 0,
+                  row.getAutoClaim() != 0);
             });
     var flags = new HashMap<ChunkPos, Set<ClaimFlag>>();
     for (var row : dsl.selectFrom(TOWNS_CLAIM_FLAG).fetch()) {
@@ -171,6 +172,7 @@ public final class JooqTownsStore implements TownsStore {
           .set(TOWNS_TOWN.LAST_ACTIVE_AT, town.lastActive().map(Instant::toEpochMilli).orElse(null))
           .set(TOWNS_TOWN.ACTIVE_DAYS, town.activeDays())
           .set(TOWNS_TOWN.EXPIRY_WARNED, town.expiryWarned() ? 1 : 0)
+          .set(TOWNS_TOWN.AUTO_CLAIM, town.autoClaim() ? 1 : 0)
           .execute();
       insertMembers(dsl, town);
     });
@@ -268,6 +270,7 @@ public final class JooqTownsStore implements TownsStore {
                 town.lastActive().map(Instant::toEpochMilli).orElse(null))
             .set(TOWNS_TOWN.ACTIVE_DAYS, town.activeDays())
             .set(TOWNS_TOWN.EXPIRY_WARNED, town.expiryWarned() ? 1 : 0)
+            .set(TOWNS_TOWN.AUTO_CLAIM, town.autoClaim() ? 1 : 0)
             .where(TOWNS_TOWN.ID.eq(id))
             .execute();
     if (updated != 1) {

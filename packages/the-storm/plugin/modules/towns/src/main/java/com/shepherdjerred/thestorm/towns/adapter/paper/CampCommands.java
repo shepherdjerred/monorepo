@@ -178,7 +178,9 @@ final class CampCommands {
                 + CampText.days(Math.max(0, days))
                 + " remain."
                 + CampText.next(town, policy)
-                + " /camp help explains it."));
+                + " Auto-claim is "
+                + (town.autoClaim() ? "on" : "off")
+                + ". /camp help explains it."));
   }
 
   private void create(Player player) {

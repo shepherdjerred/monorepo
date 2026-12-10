@@ -289,7 +289,9 @@ final class MemberCommands {
                           + limit
                           + " chunks (owner's Governor level "
                           + level
-                          + ")."));
+                          + "). Auto-claim is "
+                          + (town.autoClaim() ? "on" : "off")
+                          + "."));
             });
   }
 

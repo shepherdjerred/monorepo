@@ -25,6 +25,8 @@ final class TownsConfigTest {
           base: 16
           governorBonus: [8, 16, 32, 48, 64]
         defaultFlags: [PUBLIC_SWITCHES]
+        autoClaim:
+          blocks: 8
       camps:
         chunks: 16
         members: 8
@@ -86,6 +88,7 @@ final class TownsConfigTest {
     assertThat(config.claims().worlds())
         .containsExactlyInAnyOrder("world", "frontier", "map2", "skylands");
     assertThat(config.claims().defaultFlags()).containsExactly(ClaimFlag.PVP);
+    assertThat(config.claims().autoClaim().blocks()).isEqualTo(8);
     assertThat(config.camps().idleFor(1)).isEqualTo(java.time.Duration.ofDays(7));
     assertThat(config.camps().idleFor(30)).isEqualTo(java.time.Duration.ofDays(90));
     for (var id : Set.of("settlement", "rustworks")) {
@@ -131,6 +134,7 @@ final class TownsConfigTest {
         "    limited: false\n",
         "  governorBonus: [8, 16, 32, 48, 64]\n",
         "  buffer: 2\n",
+        "  autoClaim:\n    blocks: 8\n",
         "        subjects: [DOOR]\n",
         "      cuboids: []\n",
       })
@@ -179,6 +183,8 @@ final class TownsConfigTest {
         "{activeDays: 3, days: 14}|{activeDays: 3}",
         "warnDays: 2|warnDays: 7",
         "warnDays: 2|warnDays: -1",
+        "blocks: 8|blocks: 0",
+        "blocks: 8|blocks: many",
         "limited: false|limited: maybe",
         "allow: []|allow: [CUSTOM]",
         "limited: false\n      allow: []|limited: true\n      allow: [not a reason]",
