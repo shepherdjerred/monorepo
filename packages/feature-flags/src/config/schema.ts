@@ -16,6 +16,16 @@ export const FeatureFlagModeSchema = z.enum(["flags", "static", "disabled"]);
 
 export type FeatureFlagMode = z.infer<typeof FeatureFlagModeSchema>;
 
+/**
+ * How the Flags provider reads its snapshot (`FLAGS_TRANSPORT`). Unlike the
+ * mode it has a default, `rest`: both transports read the same snapshot, so
+ * an unset value cannot leave a service quietly ignoring flags. There is no
+ * fallback between them; a failure on one is never retried on the other.
+ */
+export const FlagsTransportSchema = z.enum(["rest", "trpc"]);
+
+export type FlagsTransport = z.infer<typeof FlagsTransportSchema>;
+
 export type ParsedFlagsDeployment = {
   readonly id: string;
   readonly catalog: string;
@@ -80,6 +90,7 @@ export const FlagsConfigurationSchema = z.object({
   url: FlagsUrlSchema,
   deployment: FlagsDeploymentSchema,
   pollIntervalSeconds: z.number().int().positive(),
+  transport: FlagsTransportSchema,
 });
 
 export type FlagsConfiguration = z.infer<typeof FlagsConfigurationSchema>;

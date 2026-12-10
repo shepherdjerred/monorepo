@@ -2,7 +2,9 @@ import { z } from "zod";
 import {
   FeatureFlagConfigurationSchema,
   FeatureFlagModeSchema,
+  FlagsTransportSchema,
   type FeatureFlagConfiguration,
+  type FlagsTransport,
 } from "@shepherdjerred/feature-flags/config/schema.ts";
 
 export type Environment = Readonly<Record<string, string | undefined>>;
@@ -34,6 +36,13 @@ function parsePollInterval(rawPoll: string | undefined): number {
   return rawPoll === undefined || rawPoll.length === 0
     ? DEFAULT_POLL_INTERVAL_SECONDS
     : PollIntervalSchema.parse(rawPoll);
+}
+
+/** `FLAGS_TRANSPORT`: absent or empty is `rest`; anything else must be valid. */
+function parseTransport(rawTransport: string | undefined): FlagsTransport {
+  return rawTransport === undefined || rawTransport.length === 0
+    ? "rest"
+    : FlagsTransportSchema.parse(rawTransport);
 }
 
 /**
@@ -72,5 +81,6 @@ export function loadFeatureFlagConfiguration(
     pollIntervalSeconds: parsePollInterval(
       environment["FLAGS_POLL_INTERVAL_SECONDS"],
     ),
+    transport: parseTransport(environment["FLAGS_TRANSPORT"]),
   });
 }

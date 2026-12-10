@@ -26,7 +26,10 @@ Hosted workloads set `FEATURE_FLAGS_MODE=flags`, `FLAGS_URL`, and
 `FLAGS_DEPLOYMENT` as validated by
 [`schema.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/feature-flags/src/config/schema.ts).
 Every client sets all three explicitly without defaults, so a missing bootstrap
-variable fails at startup rather than quietly serving call-site defaults.
+variable fails at startup rather than quietly serving call-site defaults. The
+optional `FLAGS_TRANSPORT` chooses how the snapshot is read, `rest` (the
+default) or `trpc`; both read the same document, so its default cannot leave a
+service ignoring flags.
 
 The unit of runtime state is a **deployment** (`<catalog>/<stage>`), declared in
 [`deployments.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/feature-flags/src/deployments.ts)
@@ -128,8 +131,9 @@ and
 [request authenticator](https://github.com/shepherdjerred/monorepo/blob/main/packages/flags/src/auth.ts):
 
 - **Evaluation is credentialless and port-isolated.** Port `7361` mounts only
-  `/healthz`, `GET /v1/deployments/:catalog/:stage/snapshot`, and
-  `POST /v1/evaluate`. It exposes no management routes or UI, ignores operator
+  `/healthz`, `GET /v1/deployments/:catalog/:stage/snapshot`,
+  `POST /v1/evaluate`, and the same two reads as tRPC procedures at `/trpc`.
+  It exposes no management routes or UI, ignores operator
   headers, and rejects any `Authorization` header with `401`. Consumer
   NetworkPolicies open only `7361`, and consumer pods hold no management
   credential.

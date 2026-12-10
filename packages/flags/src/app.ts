@@ -4,6 +4,12 @@ import {
   type ConsoleEnv,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
+import {
+  CREDENTIALLESS_MESSAGE,
+  flagsEvaluationRouter,
+  FlagsEvaluateInputSchema,
+} from "@shepherdjerred/feature-flags/flags-evaluation-router.ts";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono, type Env } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
@@ -18,9 +24,13 @@ import {
 import {
   ApplyBodySchema,
   CreateMissingBodySchema,
-  EvaluateBodySchema,
   RetireBodySchema,
 } from "./schema.ts";
+import {
+  evaluationContext,
+  readEvaluation,
+  readSnapshot,
+} from "./evaluation.ts";
 import {
   classifyFlagsRoute,
   createFlagsMetrics,
@@ -42,9 +52,9 @@ import {
 } from "./audit-routes.ts";
 
 const SNAPSHOT = /^\/v1\/deployments\/[^/]+\/[^/]+\/snapshot$/u;
-const CREDENTIALLESS_REJECTION = {
-  error: "evaluation does not accept credentials",
-} as const;
+const CREDENTIALLESS_REJECTION = { error: CREDENTIALLESS_MESSAGE } as const;
+/** REST's ETag, `"<revision>"`; anything else never matches. */
+const ETAG = /^"(0|[1-9]\d*)"$/u;
 
 export type FlagsEvaluationAppDependencies = {
   readonly store: FlagStore;
@@ -76,6 +86,12 @@ function etag(revision: number): string {
   return `"${String(revision)}"`;
 }
 
+/** The revision an `If-None-Match` names, when it is one of our ETags. */
+function knownRevisionOf(header: string | undefined): number | undefined {
+  const match = header === undefined ? null : ETAG.exec(header);
+  return match?.[1] === undefined ? undefined : Number(match[1]);
+}
+
 async function readBody(request: Request): Promise<unknown> {
   try {
     return await request.json();
@@ -105,10 +121,8 @@ function attachErrorHandler<E extends Env>(app: Hono<E>): void {
 }
 
 /**
- * Snapshot and evaluate routes. `usage` is passed only by the evaluation app:
- * its reads are consumers', while management-port reads come from tooling.
- * Only stored deployments and live keys are recorded, so unauthenticated
- * requests cannot grow the tracker.
+ * Snapshot and evaluate routes, on the handlers tRPC shares
+ * (`evaluation.ts`). `usage` is passed only by the evaluation app.
  */
 function registerEvaluationRoutes<E extends Env>(
   app: Hono<E>,
@@ -117,47 +131,54 @@ function registerEvaluationRoutes<E extends Env>(
 ): void {
   app.get("/v1/deployments/:catalog/:stage/snapshot", (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
-    const revision = store.revision(id);
-    if (revision === undefined)
-      return c.json({ error: "unknown deployment" }, 404);
-    const tag = etag(revision);
-    c.header("ETag", tag);
-    if (c.req.header("if-none-match") === tag) {
-      usage?.recordFetch(id, 304);
-      return c.body(null, 304);
+    const read = readSnapshot(
+      store,
+      id,
+      knownRevisionOf(c.req.header("if-none-match")),
+      usage,
+    );
+    switch (read.kind) {
+      case "unknown-deployment": {
+        return c.json({ error: "unknown deployment" }, 404);
+      }
+      case "not-modified": {
+        c.header("ETag", etag(read.revision));
+        return c.body(null, 304);
+      }
+      case "snapshot": {
+        c.header("ETag", etag(read.revision));
+        return c.json({
+          deployment: read.deployment,
+          revision: read.revision,
+          flags: read.flags,
+        });
+      }
     }
-    const document = store.document(id);
-    if (document === undefined)
-      return c.json({ error: "unknown deployment" }, 404);
-    c.header("ETag", etag(document.revision));
-    usage?.recordFetch(id, 200);
-    return c.json({
-      deployment: document.id,
-      revision: document.revision,
-      flags: document.flags,
-    });
   });
 
   app.post("/v1/evaluate", async (c) => {
-    const body = EvaluateBodySchema.parse(await readBody(c.req.raw));
-    const evaluated = store.evaluate(
-      body.deployment,
-      body.key,
-      body.context ?? {},
-    );
-    if (evaluated.kind === "unknown-deployment") {
-      return c.json({ error: "unknown deployment" }, 404);
+    // The same input schema as tRPC's `evaluation.evaluate`.
+    const body = FlagsEvaluateInputSchema.parse(await readBody(c.req.raw));
+    const evaluated = readEvaluation(store, body, usage);
+    switch (evaluated.kind) {
+      case "unknown-deployment": {
+        return c.json({ error: "unknown deployment" }, 404);
+      }
+      case "missing": {
+        return c.json({ error: "FLAG_NOT_FOUND" }, 404);
+      }
+      case "type-mismatch":
+      case "invalid": {
+        return c.json({ error: evaluated.message }, 400);
+      }
+      case "value": {
+        return c.json({ enabled: evaluated.value });
+      }
     }
-    if (evaluated.kind === "missing") {
-      return c.json({ error: "FLAG_NOT_FOUND" }, 404);
-    }
-    usage?.recordEvaluation(body.deployment, body.key);
-    return evaluated.kind === "type-mismatch" || evaluated.kind === "invalid"
-      ? c.json({ error: evaluated.message }, 400)
-      : c.json({ enabled: evaluated.value });
   });
 }
 
+/** Counts REST requests; tRPC procedures count themselves (`evaluation.ts`). */
 function attachRequestMetrics<E extends Env>(
   app: Hono<E>,
   path: string,
@@ -166,8 +187,10 @@ function attachRequestMetrics<E extends Env>(
 ): void {
   app.use(path, async (c, next) => {
     await next();
+    if (c.req.path === "/trpc" || c.req.path.startsWith("/trpc/")) return;
     metrics.recordRequest(
       surface,
+      "rest",
       classifyFlagsRoute(surface, c.req.path),
       c.res.status,
     );
@@ -176,8 +199,9 @@ function attachRequestMetrics<E extends Env>(
 
 /**
  * Credentialless evaluation surface for the dedicated in-cluster port. Serves
- * health, snapshots, and boolean evaluation only; management routes, static UI
- * assets, and operator headers are not mounted here.
+ * health, snapshots, and boolean evaluation only, over REST (`/v1`) and tRPC
+ * (`/trpc`: `evaluation.snapshot`, `evaluation.evaluate`); management routes,
+ * static UI assets, and operator headers are not mounted here.
  */
 export function createFlagsEvaluationApp({
   store,
@@ -194,6 +218,23 @@ export function createFlagsEvaluationApp({
       : c.json(CREDENTIALLESS_REJECTION, 401),
   );
   registerEvaluationRoutes(app, store, usage);
+  const handleTRPC = async (c: { req: { raw: Request } }) =>
+    fetchRequestHandler({
+      endpoint: "/trpc",
+      req: c.req.raw,
+      router: flagsEvaluationRouter,
+      createContext: () => ({
+        evaluation: evaluationContext({
+          store,
+          request: c.req.raw,
+          surface: "evaluation",
+          metrics,
+          usage,
+        }),
+      }),
+    });
+  app.all("/trpc", handleTRPC);
+  app.all("/trpc/*", handleTRPC);
   return app;
 }
 
@@ -315,9 +356,9 @@ function createRestApi(
 
 /**
  * The management listener on the console server kit: health, `/readyz`,
- * `/metrics`, request logs, identity, the tRPC management API at `/trpc`, the
- * operator client, and the `/v1` REST API (management plus credentialless
- * snapshot and evaluate for tooling).
+ * `/metrics`, request logs, identity, the tRPC management API at `/trpc` (with
+ * the credentialless `evaluation.snapshot`), the operator client, and the `/v1`
+ * REST API (management plus credentialless snapshot and evaluate for tooling).
  */
 export function createFlagsServer(
   dependencies: FlagsAppDependencies,
@@ -346,6 +387,12 @@ export function createFlagsServer(
         usage,
         actorLabel: input.request.headers.get(FLAGS_ACTOR_HEADER) ?? undefined,
         requestPath: new URL(input.request.url).pathname,
+        evaluation: evaluationContext({
+          store,
+          request: input.request,
+          surface: "management",
+          metrics,
+        }),
       }),
     },
     ...(dependencies.clientRoot === undefined

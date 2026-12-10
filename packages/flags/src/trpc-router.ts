@@ -5,6 +5,10 @@ import {
 import { flagDeployments } from "@shepherdjerred/feature-flags/deployments.ts";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { diffProjectedDeploymentFlags } from "@shepherdjerred/feature-flags/flags-drift.ts";
+import {
+  flagsSnapshotProcedure,
+  type FlagsEvaluationContext,
+} from "@shepherdjerred/feature-flags/flags-evaluation-router.ts";
 import type { FlagValueKeyIssue } from "@shepherdjerred/feature-flags/flag-write-validation.ts";
 import {
   FlagsArchiveResponseSchema,
@@ -26,14 +30,15 @@ import {
 import type { ApplyFailure, DeploymentDocument, FlagStore } from "./store.ts";
 import { usageView, type FlagsUsageTracker } from "./usage.ts";
 
-export type FlagsTRPCContext = ConsoleTRPCContext & {
-  readonly store: FlagStore;
-  readonly usage: FlagsUsageTracker;
-  /** `X-Flags-Actor`: a machine caller's advisory audit label. */
-  readonly actorLabel: string | undefined;
-  /** Names the request in the unlabelled-machine-write warning. */
-  readonly requestPath: string;
-};
+export type FlagsTRPCContext = ConsoleTRPCContext &
+  FlagsEvaluationContext & {
+    readonly store: FlagStore;
+    readonly usage: FlagsUsageTracker;
+    /** `X-Flags-Actor`: a machine caller's advisory audit label. */
+    readonly actorLabel: string | undefined;
+    /** Names the request in the unlabelled-machine-write warning. */
+    readonly requestPath: string;
+  };
 
 /** A write the store refused for a reason the caller can act on. */
 type FlagsWriteRefusal =
@@ -131,10 +136,12 @@ export function diffView(store: FlagStore) {
 
 /**
  * The management API, beside the `/v1` REST routes it mirrors (see
- * `README.md`). Snapshot and evaluate are not here: consumers read those
- * credentialless over REST.
+ * `README.md`), plus the credentialless `evaluation.snapshot` for the Temporal
+ * repo worker, whose `FLAGS_URL` is this listener. Evaluation itself is served
+ * on the evaluation listener (`flagsEvaluationRouter`).
  */
 export const flagsRouter = router({
+  evaluation: router({ snapshot: flagsSnapshotProcedure }),
   deployments: router({
     /** Every stored deployment's id, revision and flag count. */
     list: operatorProcedure.query(({ ctx }) => ctx.store.list()),

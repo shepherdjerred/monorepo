@@ -182,10 +182,10 @@ test("starts FLAGS_EVALUATION_PORT with credentialless evaluation only and stops
         );
         const metricsText = await primaryMetrics.text();
         expect(metricsText).toContain(
-          'flags_http_requests_total{surface="evaluation",route="evaluate",status="200",service="flags"} 1',
+          'flags_http_requests_total{surface="evaluation",api="rest",route="evaluate",status="200",service="flags"} 1',
         );
         expect(metricsText).toContain(
-          'flags_http_requests_total{surface="evaluation",route="evaluate",status="401",service="flags"} 1',
+          'flags_http_requests_total{surface="evaluation",api="rest",route="evaluate",status="401",service="flags"} 1',
         );
       } finally {
         await started.stop();

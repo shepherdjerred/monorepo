@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ErrorCode } from "@openfeature/server-sdk";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
-import {
-  FlagsProvider,
-  type FlagsFetcher,
-  type FlagsHttpResponse,
-} from "@shepherdjerred/feature-flags/providers/flags.ts";
+import { FlagsProvider } from "@shepherdjerred/feature-flags/providers/flags.ts";
+import type {
+  FlagsFetcher,
+  FlagsHttpResponse,
+} from "@shepherdjerred/feature-flags/providers/snapshot-transport.ts";
 
 const CONTEXT = { targetingKey: "entity-1" };
 

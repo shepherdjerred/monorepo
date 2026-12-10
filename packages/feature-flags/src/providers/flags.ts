@@ -8,6 +8,7 @@ import {
 import {
   parseFlagsDeployment,
   validateFlagsUrl,
+  type FlagsTransport,
 } from "@shepherdjerred/feature-flags/config/schema.ts";
 import {
   evaluateBoolean,
@@ -22,35 +23,32 @@ import {
   createFreshSnapshotGate,
   observeCompletion,
   settleRefresh,
+  SnapshotContractError,
   SnapshotUnavailableError,
 } from "@shepherdjerred/feature-flags/providers/snapshot-refresh.ts";
+import {
+  createRestSnapshotTransport,
+  createTrpcSnapshotTransport,
+  type FetchedSnapshot,
+  type FlagsFetcher,
+  type FlagsSnapshotTransport,
+  type FlagsTrpcFetch,
+  type SnapshotRequest,
+} from "@shepherdjerred/feature-flags/providers/snapshot-transport.ts";
 
 const DEFAULT_REQUEST_TIMEOUT_MILLISECONDS = 10_000;
-
-export type FlagsHttpResponse = {
-  readonly ok: boolean;
-  readonly status: number;
-  readonly statusText: string;
-  readonly headers: { get: (name: string) => string | null };
-  json: () => Promise<unknown>;
-};
-
-export type FlagsFetcher = (
-  url: string,
-  init: {
-    readonly method: "GET";
-    readonly headers: Readonly<Record<string, string>>;
-    readonly signal: AbortSignal;
-  },
-) => Promise<FlagsHttpResponse>;
 
 export type FlagsProviderOptions = {
   readonly url: string;
   readonly deployment: string;
   readonly pollIntervalSeconds: number;
+  /** `FLAGS_TRANSPORT`. @default "rest" */
+  readonly transport?: FlagsTransport;
   readonly requestTimeoutMilliseconds?: number;
-  /** Injected by tests to exercise polling, ETag, and validation without sockets. */
+  /** Injected by tests to exercise polling, ETag, and validation without sockets (REST). */
   readonly fetcher?: FlagsFetcher;
+  /** Injected by tests to route the tRPC transport to a Flags app. */
+  readonly trpcFetch?: FlagsTrpcFetch;
   /** Called when a refresh cannot obtain a valid snapshot. */
   readonly onRefreshFailure?: () => void;
   /** Receives the current successful-snapshot age for the process registry. */
@@ -104,24 +102,12 @@ function parseSnapshotBody(
   return { revision: parsed.revision, flags: parsed.flags };
 }
 
-type FetchedSnapshotResponse =
-  | {
-      readonly kind: "not-modified";
-      readonly etag: string | null;
-    }
-  | {
-      readonly kind: "snapshot";
-      readonly raw: unknown;
-      readonly etag: string | null;
-    };
-
 async function fetchSnapshotWithBoundary(input: {
-  readonly fetcher: FlagsFetcher;
-  readonly url: string;
-  readonly headers: Readonly<Record<string, string>>;
+  readonly transport: FlagsSnapshotTransport;
+  readonly held: SnapshotRequest["held"];
   readonly providerSignal: AbortSignal;
   readonly timeoutMilliseconds: number;
-}): Promise<FetchedSnapshotResponse> {
+}): Promise<FetchedSnapshot> {
   const signal = AbortSignal.any([
     input.providerSignal,
     AbortSignal.timeout(input.timeoutMilliseconds),
@@ -139,30 +125,7 @@ async function fetchSnapshotWithBoundary(input: {
   });
   try {
     return await Promise.race([
-      (async (): Promise<FetchedSnapshotResponse> => {
-        const response = await input.fetcher(input.url, {
-          method: "GET",
-          headers: input.headers,
-          signal,
-        });
-        if (response.status === 304) {
-          return {
-            kind: "not-modified",
-            etag: response.headers.get("etag"),
-          };
-        }
-        if (response.status !== 200) {
-          throw new SnapshotUnavailableError(
-            `flags snapshot request failed: ${String(response.status)} ${response.statusText}`,
-          );
-        }
-        const raw = await response.json();
-        return {
-          kind: "snapshot",
-          raw,
-          etag: response.headers.get("etag"),
-        };
-      })(),
+      input.transport.fetch({ held: input.held, signal }),
       aborted,
     ]);
   } catch (error) {
@@ -172,7 +135,8 @@ async function fetchSnapshotWithBoundary(input: {
         cause: error,
       });
     }
-    if (error instanceof SyntaxError) throw error;
+    if (error instanceof SyntaxError || error instanceof SnapshotContractError)
+      throw error;
     throw new SnapshotUnavailableError("Flags snapshot transport unavailable", {
       cause: error,
     });
@@ -183,19 +147,21 @@ async function fetchSnapshotWithBoundary(input: {
 
 /**
  * OpenFeature provider backed by the first-party `flags` service's deployment
- * snapshot endpoint (`GET /v1/deployments/:catalog/:stage/snapshot`).
+ * snapshot, read over REST (`GET /v1/deployments/:catalog/:stage/snapshot`)
+ * or tRPC (`evaluation.snapshot`) as `transport` says.
  *
  * Snapshot reads are credentialless (enforced by NetworkPolicy and rejected by
  * the server if `Authorization` is sent). Evaluation runs in-memory via
- * `evaluate.ts`; conditional `If-None-Match` polling keeps the snapshot current
- * while retaining the last good snapshot across backend outages.
+ * `evaluate.ts`; conditional polling (`If-None-Match`, or the held revision
+ * over tRPC) keeps the snapshot current while retaining the last good snapshot
+ * across backend outages.
  */
 export class FlagsProvider implements Provider {
   readonly runsOn = "server";
   readonly metadata = { name: "FlagsProvider" } as const;
 
   private readonly options: FlagsProviderOptions;
-  private readonly snapshotUrl: string;
+  private readonly transport: FlagsSnapshotTransport;
   private snapshot: FlagsSnapshot | undefined;
   private etag: string | undefined;
   private lastSuccessfulRefreshMs: number | undefined;
@@ -220,8 +186,22 @@ export class FlagsProvider implements Provider {
       );
     }
     this.options = options;
-    const base = options.url.replace(/\/+$/u, "");
-    this.snapshotUrl = `${base}/v1/deployments/${encodeURIComponent(parsedDeployment.catalog)}/${encodeURIComponent(parsedDeployment.stage)}/snapshot`;
+    this.transport =
+      (options.transport ?? "rest") === "rest"
+        ? createRestSnapshotTransport({
+            url: options.url,
+            deployment: parsedDeployment,
+            ...(options.fetcher === undefined
+              ? {}
+              : { fetcher: options.fetcher }),
+          })
+        : createTrpcSnapshotTransport({
+            url: options.url,
+            deployment: parsedDeployment,
+            ...(options.trpcFetch === undefined
+              ? {}
+              : { fetch: options.trpcFetch }),
+          });
   }
 
   async initialize(): Promise<void> {
@@ -299,48 +279,38 @@ export class FlagsProvider implements Provider {
     if (this.isClosed()) {
       throw new SnapshotUnavailableError("Flags provider is closed");
     }
-    const sentEtag = this.etag;
-    const headers: Record<string, string> = {
-      Accept: "application/json",
-      ...(sentEtag === undefined ? {} : { "If-None-Match": sentEtag }),
-    };
-    const fetcher: FlagsFetcher =
-      this.options.fetcher ?? ((url, init) => fetch(url, init));
+    const held: SnapshotRequest["held"] =
+      this.snapshot === undefined
+        ? undefined
+        : { revision: this.snapshot.revision, validator: this.etag };
     const timeoutMilliseconds =
       this.options.requestTimeoutMilliseconds ??
       DEFAULT_REQUEST_TIMEOUT_MILLISECONDS;
 
     try {
       const fetched = await fetchSnapshotWithBoundary({
-        fetcher,
-        url: this.snapshotUrl,
-        headers,
+        transport: this.transport,
+        held,
         providerSignal: this.controller.signal,
         timeoutMilliseconds,
       });
-      this.applyRefreshResponse(fetched, sentEtag);
+      this.applyRefreshResponse(fetched);
     } catch (error) {
       if (!this.isClosed()) this.options.onRefreshFailure?.();
       throw error;
     }
   }
 
-  private applyRefreshResponse(
-    fetched: FetchedSnapshotResponse,
-    sentEtag: string | undefined,
-  ): void {
+  private applyRefreshResponse(fetched: FetchedSnapshot): void {
     if (this.isClosed()) {
       throw new SnapshotUnavailableError(
         "Flags provider closed during refresh",
       );
     }
     if (fetched.kind === "not-modified") {
-      if (sentEtag === undefined || this.snapshot === undefined) {
-        throw new Error("Unconditional flags snapshot request returned 304");
-      }
-      if (fetched.etag !== null && fetched.etag !== sentEtag) {
-        throw new SnapshotUnavailableError(
-          "Flags snapshot returned a mismatched conditional validator",
+      if (this.snapshot === undefined) {
+        throw new SnapshotContractError(
+          "Unconditional flags snapshot request returned not-modified",
         );
       }
       this.recordSuccessfulRefresh();
@@ -356,10 +326,7 @@ export class FlagsProvider implements Provider {
       );
     }
     this.snapshot = validated;
-    this.etag =
-      fetched.etag !== null && fetched.etag.length > 0
-        ? fetched.etag
-        : undefined;
+    this.etag = fetched.validator;
     this.recordSuccessfulRefresh();
   }
 

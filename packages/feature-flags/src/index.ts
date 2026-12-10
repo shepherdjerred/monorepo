@@ -53,6 +53,7 @@ function providerFor(
         url: configuration.url,
         deployment: configuration.deployment,
         pollIntervalSeconds: configuration.pollIntervalSeconds,
+        transport: configuration.transport,
         onRefreshFailure: () => metrics?.countError("refresh"),
         onSnapshotAge: (seconds) => metrics?.observeSnapshotAge(seconds),
       });

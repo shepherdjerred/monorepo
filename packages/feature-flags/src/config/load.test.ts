@@ -118,6 +118,7 @@ describe("loadFeatureFlagConfiguration — flags mode", () => {
       url: "https://flags.example.test",
       deployment: "scout/beta",
       pollIntervalSeconds: 300,
+      transport: "rest",
     });
 
     expect(
@@ -132,6 +133,7 @@ describe("loadFeatureFlagConfiguration — flags mode", () => {
       url: "http://flags.flags.svc.cluster.local:8080",
       deployment: "minecraft/tsmc",
       pollIntervalSeconds: 300,
+      transport: "rest",
     });
   });
 
@@ -148,6 +150,7 @@ describe("loadFeatureFlagConfiguration — flags mode", () => {
       url: "http://flags.flags.svc.cluster.local:8080",
       deployment: "scout/prod",
       pollIntervalSeconds: 60,
+      transport: "rest",
     });
 
     for (const invalid of ["0", "-5", "1.5", "abc"]) {
@@ -160,6 +163,35 @@ describe("loadFeatureFlagConfiguration — flags mode", () => {
         }),
       ).toThrow();
     }
+  });
+});
+
+describe("loadFeatureFlagConfiguration — FLAGS_TRANSPORT", () => {
+  const base = {
+    FEATURE_FLAGS_MODE: "flags",
+    FLAGS_URL: "http://flags.flags.svc.cluster.local:7361",
+    FLAGS_DEPLOYMENT: "scout/prod",
+  };
+
+  test("absent or empty is rest", () => {
+    expect(loadFeatureFlagConfiguration(base)).toMatchObject({
+      transport: "rest",
+    });
+    expect(
+      loadFeatureFlagConfiguration({ ...base, FLAGS_TRANSPORT: "" }),
+    ).toMatchObject({ transport: "rest" });
+  });
+
+  test.each(["rest", "trpc"] as const)("accepts %s", (transport) => {
+    expect(
+      loadFeatureFlagConfiguration({ ...base, FLAGS_TRANSPORT: transport }),
+    ).toMatchObject({ transport });
+  });
+
+  test.each(["TRPC", "grpc", " rest"])("rejects %j at start-up", (value) => {
+    expect(() =>
+      loadFeatureFlagConfiguration({ ...base, FLAGS_TRANSPORT: value }),
+    ).toThrow();
   });
 });
 

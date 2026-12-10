@@ -4,6 +4,9 @@ import type { FlagStore } from "./store.ts";
 
 export type FlagsSurface = "management" | "evaluation";
 
+/** Which API answered: the `/v1` REST routes or a tRPC procedure. */
+export type FlagsApi = "rest" | "trpc";
+
 export type FlagsRouteLabel =
   | "healthz"
   | "snapshot"
@@ -23,14 +26,17 @@ export type FlagsRouteLabel =
 
 /**
  * The flags service's own metrics on the console registry that `/metrics`
- * renders. `flags_http_requests_total` counts the `/v1` API on both listeners
- * with bounded route labels; every management-port request (tRPC, the client
- * build, probes) is also in the kit's `flags_http_request_duration_seconds`.
+ * renders. `flags_http_requests_total` counts the `/v1` API (`api="rest"`) and
+ * the snapshot and evaluate procedures (`api="trpc"`) on both listeners with
+ * bounded route labels, so a REST route can be deleted once its count is zero;
+ * every management-port request (tRPC, the client build, probes) is also in
+ * the kit's `flags_http_request_duration_seconds`.
  */
 export type FlagsMetrics = {
   readonly registry: Registry;
   readonly recordRequest: (
     surface: FlagsSurface,
+    api: FlagsApi,
     route: FlagsRouteLabel,
     status: number,
   ) => void;
@@ -88,7 +94,7 @@ export function classifyFlagsRoute(
 
 /**
  * The registry `/metrics` serves: the console defaults (`service="flags"`,
- * process metrics prefixed `flags_`), the `/v1` request counter, and gauges
+ * process metrics prefixed `flags_`), the request counter, and gauges
  * read from `store` on every scrape.
  */
 export function createFlagsMetrics(
@@ -97,8 +103,8 @@ export function createFlagsMetrics(
 ): FlagsMetrics {
   const requests = new Counter({
     name: "flags_http_requests_total",
-    help: "HTTP requests to the flags /v1 API on either listener.",
-    labelNames: ["surface", "route", "status"] as const,
+    help: "Requests to the flags /v1 API and evaluation tRPC procedures on either listener.",
+    labelNames: ["surface", "api", "route", "status"] as const,
     registers: [registry],
   });
   new Gauge({
@@ -145,8 +151,8 @@ export function createFlagsMetrics(
   });
   return {
     registry,
-    recordRequest(surface, route, status) {
-      requests.inc({ surface, route, status: String(status) });
+    recordRequest(surface, api, route, status) {
+      requests.inc({ surface, api, route, status: String(status) });
     },
   };
 }

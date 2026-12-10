@@ -6,6 +6,16 @@ provider bootstrap (`FEATURE_FLAGS_MODE=flags`, `FLAGS_URL`, and
 `FLAGS_DEPLOYMENT` as `<catalog>/<stage>`) remain environment configuration.
 See [FLAG-INVENTORY.md](FLAG-INVENTORY.md) for the contract boundary.
 
+`FlagsProvider` reads its deployment's snapshot over the transport the optional
+bootstrap `FLAGS_TRANSPORT` names: `rest` (the default; `GET
+/v1/deployments/:catalog/:stage/snapshot` with `ETag`) or `trpc` (the
+`evaluation.snapshot` procedure at `FLAGS_URL/trpc`, conditional on the held
+revision). Any other value fails at start-up. Both keep the same request
+timeout, start-up retries (1, 2, 4, 8, 16, then every 30 seconds), last good
+snapshot and failure classes; a failure on one transport is never retried on
+the other. The tRPC router and its input schemas are
+`src/flags-evaluation-router.ts`, which the Flags server mounts.
+
 `initFeatureFlags` initializes one provider per process. `isEnabled`,
 `stringValue`, and `numberValue` evaluate flags with explicit targeting; a
 successful `false` remains authoritative. `createFlagConfigSource` injects
