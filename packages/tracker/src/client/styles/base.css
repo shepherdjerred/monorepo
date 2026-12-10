@@ -84,7 +84,7 @@
     width: 100%;
     padding: 6px 9px;
   }
-  label {
+  label:not([class*="ui-"]) {
     display: flex;
     flex-direction: column;
     gap: 6px;

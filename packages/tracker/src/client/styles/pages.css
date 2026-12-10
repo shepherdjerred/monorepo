@@ -1,232 +1,43 @@
-/* Collection pages (projects, actors, activity) open with a console toolbar
-   strip across the panel, then their cards, rows or timeline. */
-.collection-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 52px;
-  margin-bottom: 16px;
-}
-.collection-toolbar-padded {
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--ui-line);
-  margin-bottom: 0;
-}
-.reading-page > .collection-toolbar {
-  margin: -16px -20px 0;
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--ui-line);
-}
-.collection-toolbar > .muted {
-  font-size: 12.5px;
-}
-.reading-page > .collection-toolbar + .actor-grid {
-  margin-top: 20px;
-}
-/* The workspace timeline runs full-bleed like console table rows. */
-.reading-page > .activity-list {
-  margin-inline: -20px;
-}
-.reading-page > .activity-list > li {
-  padding-inline: 20px;
-}
-.actor-section {
-  margin-bottom: 28px;
-}
-/* Empty and not-found states: the way out reads as a link. */
-.empty a {
-  color: var(--ui-accent);
-  font-size: 12.5px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.project-grid,
-.actor-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-  padding: 20px;
-}
-.project-card,
-.actor-card {
-  display: block;
-  border: 1px solid var(--ui-line);
-  padding: 14px 16px 16px;
-  border-radius: 8px;
-  background: var(--ui-panel);
-}
-.project-card:hover,
-.actor-card:hover {
-  border-color: var(--ui-btn-edge);
-  background: var(--ui-hover);
-}
-.project-card > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: var(--ui-muted);
-  margin-bottom: 14px;
-}
-.project-symbol {
-  display: flex;
-  align-items: center;
-}
-.project-card h2 {
-  font-size: 14px;
-  margin-bottom: 4px;
-}
-.project-card p {
-  color: var(--ui-muted);
-  font-size: 12.5px;
-  min-height: 40px;
-}
-.project-card > span {
-  font-family: var(--ui-font-mono);
-  font-size: 12px;
-}
-.actor-grid {
-  padding: 0;
-}
-.actor-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-}
-.actor-card h2 {
-  font-size: 14px;
-}
-.actor-card code,
-.actor-profile code {
-  width: 100%;
-  overflow-wrap: anywhere;
-  font-family: var(--ui-font-mono);
-  font-size: 12px;
-  color: var(--ui-muted);
-}
-.actor-card code {
-  margin-top: 6px;
-}
-.actor-card p {
-  color: var(--ui-muted);
-  font-size: 12.5px;
-}
-.actor-profile {
-  display: flex;
-  gap: 4px 10px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-}
-.actor-profile h2 {
-  font-size: 16px;
-}
-.actor-profile code {
-  width: auto;
-}
-.actor-profile p {
-  width: 100%;
-  color: var(--ui-muted);
-  font-size: 12.5px;
-}
-.metadata-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-bottom: 28px;
-}
-.metadata-grid h3 {
-  margin-bottom: 4px;
-  color: var(--ui-muted);
-  font-size: 12.5px;
-  font-weight: 400;
-}
-.metadata-grid pre {
-  border: 1px solid var(--ui-line-soft);
-  font-size: 12px;
-}
-.actor-section > h3 {
-  margin-bottom: 8px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid var(--ui-line);
-  font-size: 14px;
-}
-/* Created issues and votes: one console row per issue. */
-.actor-section > p {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  border-bottom: 1px solid var(--ui-line-soft);
-  font-size: 13px;
-}
-.actor-section > p > a:hover {
-  color: var(--ui-accent);
-}
-.actor-section > p .identifier {
-  font-size: 12px;
-}
-.actor-section > button {
-  margin-top: 12px;
-}
+/* The forum still reads as a padded page. */
 .reading-page {
   padding: 16px 20px 24px;
 }
-.settings-page {
+/* A table cell that leads with a swatch or avatar. */
+.cell-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* Settings: padded blocks inside full-bleed sections. */
+.settings-body {
+  display: grid;
+  gap: 14px;
   max-width: 760px;
-  padding: 24px 20px 32px;
 }
-.settings-page section {
-  padding-bottom: 24px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid var(--ui-line);
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 260px));
+  gap: 12px;
 }
-.settings-page section:last-child {
-  border-bottom: 0;
+.settings-identity-current,
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
-.settings-page h2 {
-  margin-bottom: 4px;
-  font-size: 14px;
-}
-.settings-page section > p.muted {
-  font-size: 12.5px;
-}
-.settings-page h3 {
-  margin: 22px 0 6px;
-  font-size: 13px;
-}
-.settings-page form {
-  margin-top: 14px;
-}
-.settings-page label {
-  margin-bottom: 12px;
-  gap: 4px;
-  color: var(--ui-muted);
-  font-size: 12.5px;
-  font-weight: 400;
-}
-.settings-page label > :is(input, select) {
-  color: var(--ui-ink);
-}
-.settings-page > section > form:not(.inline-form) {
-  max-width: 400px;
-}
-.settings-identity-current {
-  max-width: 400px;
-  margin-top: 14px;
-  margin-bottom: 12px;
-}
-.settings-identity-presets {
-  max-width: 480px;
-  margin-bottom: 14px;
+.stack-form {
+  padding-top: 14px;
+  display: grid;
+  gap: 12px;
+  max-width: 440px;
 }
 .theme-options {
   display: flex;
   gap: 12px;
-  margin-top: 14px;
 }
-.theme-options button {
+.theme-option {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -236,7 +47,7 @@
   border-radius: 8px;
   font-size: 12.5px;
 }
-.theme-options button.selected {
+.theme-option.selected {
   border-color: var(--ui-accent);
   box-shadow: inset 0 0 0 1px var(--ui-accent);
   color: var(--ui-accent);
@@ -254,7 +65,7 @@
     inset 30px 0 var(--preview-bg),
     inset 0 0 0 100px var(--preview-panel);
 }
-.theme-preview span {
+.theme-bar {
   width: 100%;
   height: 5px;
   border-radius: 2px;
@@ -270,67 +81,9 @@
     var(--preview-dark-panel) 50%
   );
 }
-.inline-form {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.inline-form input {
-  flex: 1;
-  width: 100px;
-}
-.inline-form button {
-  white-space: nowrap;
-  font-size: 12.5px;
-}
-.catalog-list > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 34px;
-  border-bottom: 1px solid var(--ui-line-soft);
-  font-size: 13px;
-}
-.catalog-list > div:first-child {
-  border-top: 1px solid var(--ui-line);
-}
-.catalog-list > div > span:first-child {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.catalog-list + .inline-form {
-  margin-top: 12px;
-}
 @media (max-width: 767px) {
   .reading-page {
     padding: 12px 16px 24px;
-  }
-  .reading-page > .collection-toolbar {
-    margin: -12px -16px 0;
-    padding: 8px 16px;
-  }
-  .collection-toolbar-padded {
-    padding: 8px 16px;
-  }
-  .reading-page > .activity-list {
-    margin-inline: -16px;
-  }
-  .reading-page > .activity-list > li {
-    padding-inline: 16px;
-  }
-  .settings-page {
-    padding: 20px 16px 28px;
-  }
-  .project-grid {
-    padding: 16px;
-    grid-template-columns: 1fr;
-  }
-  .project-card p {
-    min-height: 0;
-  }
-  .metadata-grid {
-    grid-template-columns: 1fr;
   }
   .theme-options {
     gap: 8px;
@@ -339,100 +92,5 @@
     width: 85px;
     height: 60px;
     padding-left: 22px;
-  }
-  .inline-form {
-    flex-wrap: wrap;
-  }
-  .inline-form input {
-    min-width: 120px;
-  }
-}
-/* Settings → Feedback. */
-.feedback-options {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 14px;
-}
-.feedback-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.switch-field {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
-}
-.switch-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.switch-copy .muted {
-  font-size: 12.5px;
-}
-.settings-page .switch-copy label {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.switch {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  width: 32px;
-  height: 18px;
-  margin-top: 1px;
-  padding: 2px;
-  border: 1px solid var(--ui-muted);
-  border-radius: 9px;
-  background: var(--ui-head);
-  cursor: pointer;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    border-color var(--dur-1) var(--ease-out);
-}
-.switch[data-checked] {
-  border-color: var(--ui-accent);
-  background: var(--ui-accent);
-}
-.switch-thumb {
-  display: block;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--ui-muted);
-  transition:
-    translate var(--dur-1) var(--ease-out),
-    background-color var(--dur-1) var(--ease-out);
-}
-.switch[data-checked] .switch-thumb {
-  translate: 14px 0;
-  background: var(--ui-on-accent);
-}
-.switch:focus-visible {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 3px;
-}
-.feedback-note {
-  margin-top: 14px;
-}
-@media (max-width: 767px) {
-  .feedback-row {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .switch-field {
-    min-height: 44px;
-  }
-  .feedback-row .toolbar-button {
-    min-height: 44px;
   }
 }

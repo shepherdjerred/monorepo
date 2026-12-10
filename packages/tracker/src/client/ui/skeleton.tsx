@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { DescriptionList, Section } from "@shepherdjerred/console-ui";
+import { DescriptionList, Section, Skeleton } from "@shepherdjerred/console-ui";
 import type { RowProperty } from "#client/views/display-options.ts";
 
 /**
@@ -237,48 +237,24 @@ export function DetailSkeleton({
 export function ActivitySkeleton() {
   return (
     <Loading what="activity">
-      <ol className="activity-list">
-        {titleWidths.slice(0, 6).map((width) => (
-          <li key={width}>
-            <div className="activity-meta">
-              <Bone width={22} height={22} className="bone-avatar" />
-              <Bone width={80} />
-              <Bone width={width} />
-            </div>
-          </li>
-        ))}
-      </ol>
+      <Skeleton kind="rows" rows={6} columns={3} />
     </Loading>
   );
 }
 
 export function ActorsSkeleton() {
   return (
-    <Loading what="actors" className="actor-grid">
-      {titleWidths.slice(0, 6).map((width) => (
-        <div className="actor-card" key={width}>
-          <Bone width={22} height={22} className="bone-avatar" />
-          <Bone width={90} />
-          <Bone width={width} />
-          <Bone width="70%" />
-        </div>
-      ))}
+    <Loading what="actors">
+      <Skeleton kind="rows" rows={6} columns={4} />
     </Loading>
   );
 }
 
 export function SettingsSkeleton() {
   return (
-    <Loading what="settings" className="settings-page">
-      {[0, 1].map((section) => (
-        <section key={section}>
-          <Bone width={120} height={20} />
-          <div className="skeleton-paragraph">
-            <Bone width="60%" />
-            <Bone width="40%" height={36} />
-          </div>
-        </section>
-      ))}
+    <Loading what="settings">
+      <Skeleton kind="block" height="lg" />
+      <Skeleton kind="rows" rows={4} columns={2} />
     </Loading>
   );
 }

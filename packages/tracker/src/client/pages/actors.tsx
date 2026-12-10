@@ -4,36 +4,25 @@ import { Link, useParams, useSearchParams } from "react-router";
 import {
   Activity,
   ArrowDownAZ,
-  ArrowDownWideNarrow,
-  ArrowUpNarrowWide,
   CalendarPlus,
   Clock,
   Users,
 } from "lucide-react";
 import { z } from "zod";
+import {
+  Chip,
+  DataTable,
+  FigureStrip,
+  FilterBar,
+  RelativeTime,
+  Select,
+  type PickerOption,
+} from "@shepherdjerred/console-ui";
 import { api } from "#client/data/api.ts";
-import { Select, type PickerOption } from "@shepherdjerred/console-ui";
-import { CollectionToolbar, withSearchParam } from "./collection-toolbar.tsx";
-import {
-  sortDirectionSummary,
-  sortOptions,
-} from "#client/controls/property-options.tsx";
-import {
-  listPageSize,
-  useIssuePages,
-} from "#client/issues/issue-list-query.ts";
-import {
-  defaultSortDirection,
-  oppositeSortDirection,
-  readDisplay,
-  SortSchema,
-  writeDisplay,
-} from "#client/views/display-options.ts";
-import { IssueListSchema } from "#shared/schema.ts";
 import { Avatar, ErrorNotice } from "#client/ui/ui.tsx";
 import { ActorsSkeleton } from "#client/ui/skeleton.tsx";
-import { ActivityList } from "#client/issues/activity.tsx";
-import { AbsoluteTime, RelativeTime } from "#client/ui/time.tsx";
+import { ActorPage, type ActorRecord } from "./actor-page.tsx";
+import { withSearchParam } from "./search-params.ts";
 
 const ActorDirectorySortSchema = z.enum([
   "last-seen",
@@ -62,53 +51,38 @@ const actorSortOptions: (PickerOption & { value: ActorDirectorySort })[] = [
 
 export function Actors() {
   const key = useParams()["key"];
-  const [params, setParams] = useSearchParams();
-  const query = params.get("q") ?? "";
-  const parsedDirSort = ActorDirectorySortSchema.safeParse(
-    params.get("actorSort"),
-  );
-  const directorySort: ActorDirectorySort = parsedDirSort.success
-    ? parsedDirSort.data
-    : "last-seen";
-  const display = readDisplay(params);
-
   const actors = useQuery({
     queryKey: ["actors"],
     queryFn: () => api.actors.list.query(),
   });
-  const events = useQuery({
-    queryKey: ["actor-events", key],
-    queryFn: () => api.actors.activity.query({ actorKey: key, limit: 100 }),
-    enabled: key !== undefined,
-  });
   const actor = actors.data?.find((a) => a.key === key);
-  // Paged like every other issue list, so edits reach these rows too.
-  const created = useIssuePages(
-    key === undefined
-      ? undefined
-      : IssueListSchema.parse({
-          creatorKey: key,
-          includeArchived: true,
-          sort: display.sort,
-          dir:
-            display.sortDir === defaultSortDirection(display.sort)
-              ? undefined
-              : display.sortDir,
-          limit: listPageSize,
-        }),
+  return (
+    <>
+      {actors.error !== null && <ErrorNotice error={actors.error} />}
+      {actors.data === undefined && actors.error === null ? (
+        <ActorsSkeleton />
+      ) : actor === undefined ? (
+        <ActorDirectory actors={actors.data ?? []} />
+      ) : (
+        <ActorPage actor={actor} />
+      )}
+    </>
   );
-  const votes = useQuery({
-    queryKey: ["actor-votes", key],
-    queryFn: () => api.actors.votes.query({ key: key ?? "" }),
-    enabled: key !== undefined,
-  });
+}
 
-  const sortedActors = useMemo(() => {
-    if (actors.data === undefined) {
-      return [];
-    }
+function ActorDirectory({ actors }: { actors: readonly ActorRecord[] }) {
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
+  const parsedSort = ActorDirectorySortSchema.safeParse(
+    params.get("actorSort"),
+  );
+  const sort: ActorDirectorySort = parsedSort.success
+    ? parsedSort.data
+    : "last-seen";
+
+  const sorted = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return actors.data
+    return actors
       .filter(
         (item) =>
           needle === "" ||
@@ -117,7 +91,7 @@ export function Actors() {
           item.kind.toLowerCase().includes(needle),
       )
       .toSorted((a, b) => {
-        switch (directorySort) {
+        switch (sort) {
           case "last-seen": {
             return (
               b.lastSeenAt.localeCompare(a.lastSeenAt) ||
@@ -148,155 +122,106 @@ export function Actors() {
           }
         }
       });
-  }, [actors.data, query, directorySort]);
+  }, [actors, query, sort]);
 
+  const kinds = kindFigures(actors);
   return (
-    <div className="reading-page">
-      {actors.error !== null && <ErrorNotice error={actors.error} />}
-      {actors.data === undefined && actors.error === null ? (
-        <ActorsSkeleton />
-      ) : actor === undefined ? (
-        <>
-          <CollectionToolbar
-            ariaLabel="Filter and sort actors"
-            searchId="actors-search"
-            searchLabel="Search actors"
-            searchPlaceholder="Search actors…"
-            query={query}
-            onQueryChange={(value) => {
-              setParams(withSearchParam(params, "q", value), {
-                replace: true,
-                preventScrollReset: true,
-              });
-            }}
-            sortId="actors-sort"
-            sortLabel="Sort actors"
-            sortValue={directorySort}
-            sortOptions={actorSortOptions}
-            onSortChange={(value) => {
-              const nextSort = ActorDirectorySortSchema.parse(value);
+    <>
+      <FigureStrip label="Actor summary" figures={kinds} />
+      <FilterBar
+        search={{
+          id: "actors-search",
+          label: "Search actors",
+          placeholder: "Search actors…",
+          value: query,
+          onChange: (value) => {
+            setParams(withSearchParam(params, "q", value), {
+              replace: true,
+              preventScrollReset: true,
+            });
+          },
+        }}
+        count={{
+          shown: sorted.length,
+          total: actors.length,
+          noun: { one: "actor", other: "actors" },
+        }}
+        end={
+          <Select
+            id="actors-sort"
+            label="Sort actors"
+            value={sort}
+            options={actorSortOptions}
+            onValueChange={(value) => {
               setParams(
-                withSearchParam(params, "actorSort", nextSort, "last-seen"),
+                withSearchParam(
+                  params,
+                  "actorSort",
+                  ActorDirectorySortSchema.parse(value),
+                  "last-seen",
+                ),
                 { preventScrollReset: true },
               );
             }}
           />
-          <div className="actor-grid">
-            {sortedActors.map((a) => (
-              <Link
-                className="actor-card"
-                key={a.id}
-                to={`/actors/${encodeURIComponent(a.key)}`}
-              >
-                <Avatar actor={a} decorative />
-                <h2>{a.name}</h2>
-                <span className="kind">{a.kind}</span>
-                <code>{a.key}</code>
-                <p>
-                  {a.seenCount} mutations · last seen{" "}
-                  <RelativeTime value={a.lastSeenAt} />
-                </p>
-              </Link>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="actor-profile">
-            <Avatar actor={actor} decorative />
-            <h2>{actor.name}</h2>
-            <span className="kind">{actor.kind}</span>
-            <code>{actor.key}</code>
-            <p>
-              First seen <AbsoluteTime value={actor.firstSeenAt} withTime /> ·{" "}
-              {actor.seenCount} mutations
-            </p>
-          </div>
-          <div className="metadata-grid">
-            <section>
-              <h3>First metadata</h3>
-              <pre>{JSON.stringify(actor.firstMetadata, null, 2)}</pre>
-            </section>
-            <section>
-              <h3>Latest metadata</h3>
-              <pre>{JSON.stringify(actor.metadata, null, 2)}</pre>
-            </section>
-          </div>
-          <section className="actor-section">
-            <div className="section-heading">
-              <h3>Created issues</h3>
-              <div className="sort-control">
-                <Select
-                  id="actor-issues-sort"
-                  label="Sort created issues"
-                  value={display.sort}
-                  options={sortOptions}
-                  onValueChange={(value) => {
-                    setParams(
-                      writeDisplay(params, { sort: SortSchema.parse(value) }),
-                      { preventScrollReset: true },
-                    );
-                  }}
-                />
-                <button
-                  type="button"
-                  className="toolbar-button sort-dir-button"
-                  aria-label={`Created issues sort direction: ${sortDirectionSummary(display.sort, display.sortDir)}`}
-                  onClick={() => {
-                    setParams(
-                      writeDisplay(params, {
-                        sortDir: oppositeSortDirection(display.sortDir),
-                      }),
-                      { preventScrollReset: true },
-                    );
-                  }}
-                >
-                  {display.sortDir === "desc" ? (
-                    <ArrowDownWideNarrow size={14} aria-hidden="true" />
-                  ) : (
-                    <ArrowUpNarrowWide size={14} aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-            </div>
-            {created.error !== null && <ErrorNotice error={created.error} />}
-            {created.items.map((issue) => (
-              <p key={issue.id}>
-                <Link to={`/issues/${issue.identifier}`}>
-                  <span className="identifier">{issue.identifier}</span> ·{" "}
-                  {issue.title}
+        }
+      />
+      <DataTable
+        caption="Actors"
+        hideCaption
+        stack
+        rows={sorted}
+        rowKey={(actor) => actor.id}
+        rowLabel={(actor) => actor.name}
+        emptyMessage="No actors match."
+        columns={[
+          {
+            key: "name",
+            header: "Actor",
+            render: (actor) => (
+              <span className="cell-mark">
+                <Avatar actor={actor} decorative />
+                <Link to={`/actors/${encodeURIComponent(actor.key)}`}>
+                  {actor.name}
                 </Link>
-              </p>
-            ))}
-            {created.moreError !== null && (
-              <ErrorNotice error={created.moreError} />
-            )}
-            {created.hasMore && (
-              <button disabled={created.loadingMore} onClick={created.loadMore}>
-                {created.loadingMore ? "Loading…" : "Load more issues"}
-              </button>
-            )}
-          </section>
-          <section className="actor-section">
-            <h3>Votes</h3>
-            {votes.error !== null && <ErrorNotice error={votes.error} />}
-            {votes.data?.map((vote) => (
-              <p key={vote.identifier}>
-                <Link to={`/issues/${vote.identifier}`}>
-                  <span className="identifier">{vote.identifier}</span> ·{" "}
-                  {vote.title}
-                </Link>
-                {vote.note !== null && (
-                  <span className="muted"> · {vote.note}</span>
-                )}
-              </p>
-            ))}
-          </section>
-          {events.data !== undefined && (
-            <ActivityList events={events.data} detailed />
-          )}
-        </>
-      )}
-    </div>
+              </span>
+            ),
+          },
+          {
+            key: "kind",
+            header: "Kind",
+            render: (actor) => <Chip>{actor.kind}</Chip>,
+          },
+          {
+            key: "key",
+            header: "Key",
+            fill: true,
+            render: (actor) => <code>{actor.key}</code>,
+          },
+          {
+            key: "mutations",
+            header: "Mutations",
+            align: "right",
+            render: (actor) => actor.seenCount,
+          },
+          {
+            key: "last-seen",
+            header: "Last seen",
+            align: "right",
+            render: (actor) => <RelativeTime value={actor.lastSeenAt} />,
+          },
+        ]}
+      />
+    </>
   );
+}
+
+function kindFigures(actors: readonly ActorRecord[]) {
+  const count = (kind: string) => actors.filter((a) => a.kind === kind).length;
+  return [
+    { label: "Actors", value: actors.length },
+    { label: "Humans", value: count("human") },
+    { label: "Agents", value: count("agent") },
+    { label: "Runners", value: count("runner") },
+  ];
 }

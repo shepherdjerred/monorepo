@@ -23,7 +23,6 @@
     "test:e2e": "bun --no-install --bun playwright test"
   },
   "dependencies": {
-    "@base-ui/react": "catalog:",
     "@dnd-kit/core": "catalog:",
     "@dnd-kit/sortable": "catalog:",
     "@hono/bun": "catalog:",

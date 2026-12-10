@@ -3021,7 +3021,6 @@
       "name": "@shepherdjerred/tracker",
       "version": "0.1.0",
       "dependencies": {
-        "@base-ui/react": "catalog:",
         "@dnd-kit/core": "catalog:",
         "@dnd-kit/sortable": "catalog:",
         "@hono/bun": "catalog:",
