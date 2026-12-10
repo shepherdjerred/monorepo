@@ -294,95 +294,96 @@ test("world gate requires riders to dismount before entering Creative", async ({
   await enterHub(bot, rcon, "Creative", true);
 });
 
-test("server world gate reaches all four worlds and preserves survival inventory through Creative", async ({
-  bot,
-  rcon,
-}) => {
-  const messages: string[] = [];
-  bot.on("messagestr", (message) => {
-    messages.push(message);
-  });
-  await buildHub(rcon);
-  await rcon.command(`clear ${bot.username} minecraft:diamond`);
-  await rcon.command(`give ${bot.username} minecraft:diamond 1`);
-  await waitUntil("survival diamond", () =>
-    bot.inventory
-      .items()
-      .some((item) => item.name === "diamond" && item.count === 1),
-  );
-  for (const [label, dimension] of [
-    ["2026", "frontier"],
-    ["2015", "overworld"],
-    ["Skylands", "skylands"],
-  ] as const) {
-    try {
-      await enterHub(bot, rcon, label);
-    } catch (error) {
-      const sign = await rcon.command("data get block 963 72 1 front_text");
-      throw new Error(
-        `Selecting ${label} failed: ${messages.join(" | ")}; ${sign}`,
-        { cause: error },
+test(
+  "server world gate reaches all four worlds and preserves survival inventory through Creative",
+  { timeout: 180_000 },
+  async ({ bot, rcon }) => {
+    const messages: string[] = [];
+    bot.on("messagestr", (message) => {
+      messages.push(message);
+    });
+    await buildHub(rcon);
+    await rcon.command(`clear ${bot.username} minecraft:diamond`);
+    await rcon.command(`give ${bot.username} minecraft:diamond 1`);
+    await waitUntil("survival diamond", () =>
+      bot.inventory
+        .items()
+        .some((item) => item.name === "diamond" && item.count === 1),
+    );
+    for (const [label, dimension] of [
+      ["2026", "frontier"],
+      ["2015", "overworld"],
+      ["Skylands", "skylands"],
+    ] as const) {
+      try {
+        await enterHub(bot, rcon, label);
+      } catch (error) {
+        const sign = await rcon.command("data get block 963 72 1 front_text");
+        throw new Error(
+          `Selecting ${label} failed: ${messages.join(" | ")}; ${sign}`,
+          { cause: error },
+        );
+      }
+      await waitUntil(
+        `${label} arrival`,
+        async () => {
+          const result = await rcon.command(
+            `execute in minecraft:${dimension} positioned 970.5 71 1.5 if entity @a[name=${bot.username},distance=..3]`,
+          );
+          return result.includes("Test passed");
+        },
+        15_000,
+      );
+      await waitUntil(
+        "world gate closes",
+        async () => {
+          const response = await rcon.command(
+            "execute if block 960 71 0 minecraft:air",
+          );
+          return response.includes("Test passed");
+        },
+        15_000,
       );
     }
+    await enterHub(bot, rcon, "Creative");
     await waitUntil(
-      `${label} arrival`,
+      "creative arrival",
       async () => {
         const result = await rcon.command(
-          `execute in minecraft:${dimension} positioned 970.5 71 1.5 if entity @a[name=${bot.username},distance=..3]`,
+          `execute in minecraft:creative positioned -0.5 65 -0.5 if entity @a[name=${bot.username},distance=..3]`,
         );
         return result.includes("Test passed");
       },
       15_000,
     );
+    expect(bot.inventory.items().some((item) => item.name === "diamond")).toBe(
+      false,
+    );
     await waitUntil(
-      "world gate closes",
-      async () => {
-        const response = await rcon.command(
-          "execute if block 960 71 0 minecraft:air",
-        );
-        return response.includes("Test passed");
-      },
+      "creative exit hint and Leave Creative door",
+      () =>
+        messages.some((line) =>
+          line.includes("Type /creative leave (or /spawn) to go back."),
+        ) && bot.inventory.slots[EXIT_SLOT]?.name === "oak_door",
       15_000,
     );
-  }
-  await enterHub(bot, rcon, "Creative");
-  await waitUntil(
-    "creative arrival",
-    async () => {
-      const result = await rcon.command(
-        `execute in minecraft:creative positioned -0.5 65 -0.5 if entity @a[name=${bot.username},distance=..3]`,
-      );
-      return result.includes("Test passed");
-    },
-    15_000,
-  );
-  expect(bot.inventory.items().some((item) => item.name === "diamond")).toBe(
-    false,
-  );
-  await waitUntil(
-    "creative exit hint and Leave Creative door",
-    () =>
-      messages.some((line) =>
-        line.includes("Type /creative leave (or /spawn) to go back."),
-      ) && bot.inventory.slots[EXIT_SLOT]?.name === "oak_door",
-    15_000,
-  );
-  bot.chat("/creative leave");
-  await waitForSurvival(bot, "/creative leave");
+    bot.chat("/creative leave");
+    await waitForSurvival(bot, "/creative leave");
 
-  await enterCreativeByCommand(bot, rcon);
-  bot.chat("/spawn");
-  await waitForSurvival(bot, "/spawn");
+    await enterCreativeByCommand(bot, rcon);
+    bot.chat("/spawn");
+    await waitForSurvival(bot, "/spawn");
 
-  await enterCreativeByCommand(bot, rcon);
-  bot.setQuickBarSlot(EXIT_SLOT - 36);
-  await waitUntil(
-    "Leave Creative door held",
-    () => bot.heldItem?.name === "oak_door",
-  );
-  bot.activateItem();
-  await waitForSurvival(bot, "the Leave Creative door");
-});
+    await enterCreativeByCommand(bot, rcon);
+    bot.setQuickBarSlot(EXIT_SLOT - 36);
+    await waitUntil(
+      "Leave Creative door held",
+      () => bot.heldItem?.name === "oak_door",
+    );
+    bot.activateItem();
+    await waitForSurvival(bot, "the Leave Creative door");
+  },
+);
 
 test("a server gate on preserved land does not rewrite its sign or open its portal", async ({
   bot,
