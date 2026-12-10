@@ -111,6 +111,7 @@ export const TORVALDS_SOURCE_PATCHES = [
   "kubelet",
   "sysctls",
   "promotion-seccomp-codex-01720-containerd-237",
+  "promotion-seccomp-codex-01720-containerd-238",
   "watchdog",
   "zfs",
   "interface",
