@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.spells.domain.control.MobControls;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Steering;
 import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Comparator;
 import java.util.Optional;
@@ -20,6 +21,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
@@ -28,14 +30,16 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.Vector;
 
 /**
  * Takes over a mob for a while: {@link ControlKind#CALM} (it forgets its target and stands still),
  * {@link ControlKind#FLEE} (it runs from its caster) or {@link ControlKind#CHARM} (it fights other
- * hostile mobs and leaves its caster alone). A control always ends with the mob restored: when its
- * time runs out, when a calmed mob is hurt, when the mob dies or its chunk unloads, when its caster
- * leaves, and when the plugin stops. A calm turns the mob's AI off, which the server saves with the
- * mob, so the mob also carries a marker; a mob that loads with the marker after a crash is woken.
+ * hostile mobs and leaves its caster alone) or {@link ControlKind#FROZEN} (it is held in place,
+ * immune and harmless). A control always ends with the mob restored: when its time runs out, when a
+ * calmed mob is hurt, when the mob dies or its chunk unloads, when its caster leaves, and when the
+ * plugin stops. A calm turns the mob's AI off, which the server saves with the mob, so the mob also
+ * carries a marker; a mob that loads with the marker after a crash is woken.
  *
  * <p>Bosses, the configured immune mobs, scripted NPCs, Citizens bodies and mobs another plugin has
  * already switched off are never controlled. Callers land the control through {@link Harm#strike}
@@ -120,6 +124,10 @@ public final class MobControl implements Listener {
       mob.getPersistentDataContainer().set(PAUSED, PersistentDataType.BYTE, (byte) 1);
       mob.setAware(false);
     }
+    // Spells batch 5
+    if (kind.holdsStill()) {
+      hold(mob);
+    }
     return true;
   }
 
@@ -139,6 +147,8 @@ public final class MobControl implements Listener {
         case FLEE -> run(mob.get(), caster);
         case CHARM -> fight(mob.get(), caster);
         case CALM -> {}
+        // Spells batch 5
+        case FROZEN -> mob.get().setVelocity(new Vector());
       }
     }
   }
@@ -198,6 +208,10 @@ public final class MobControl implements Listener {
     mob.setTarget(null);
     if (kind.pausesAi()) {
       wake(mob);
+    }
+    // Spells batch 5
+    if (kind.holdsStill()) {
+      thaw(mob);
     }
   }
 
@@ -264,11 +278,75 @@ public final class MobControl implements Listener {
           && controls.of(mob.getUniqueId(), time.instant()).isEmpty()) {
         wake(mob);
       }
+      // Spells batch 5
+      if (entity instanceof Mob mob
+          && mob.getPersistentDataContainer().has(HELD_GRAVITY, PersistentDataType.BYTE)
+          && controls.of(mob.getUniqueId(), time.instant()).isEmpty()) {
+        thaw(mob);
+      }
     }
   }
 
   @EventHandler
   void onQuit(PlayerQuitEvent event) {
     controls.releaseCaster(event.getPlayer().getUniqueId()).forEach(this::restore);
+  }
+
+  // Spells batch 5
+
+  /**
+   * Marks a frozen mob's gravity: {@code 1} when it had gravity before the freeze, {@code 0} when
+   * it had none. A mob that loads with the marker and no running freeze (a crash saved it frozen)
+   * gets its gravity back, and its AI through {@link #PAUSED}.
+   */
+  private static final NamespacedKey HELD_GRAVITY =
+      new NamespacedKey("thestorm", "spell_held_gravity");
+
+  /**
+   * Freezes {@code mob} for {@code duration}: its AI and gravity are off, it stands still, it may
+   * not target anyone, and it neither takes nor deals damage (the world's void and {@code /kill}
+   * still reach it). It is restored like every control: on expiry, death, chunk unload, its caster
+   * leaving, plugin stop and, after a crash, when it loads.
+   */
+  public boolean freeze(Player caster, Mob mob, Duration duration) {
+    return start(caster, mob, ControlKind.FROZEN, duration);
+  }
+
+  private static void hold(Mob mob) {
+    var container = mob.getPersistentDataContainer();
+    if (!container.has(HELD_GRAVITY, PersistentDataType.BYTE)) {
+      container.set(HELD_GRAVITY, PersistentDataType.BYTE, mob.hasGravity() ? (byte) 1 : (byte) 0);
+    }
+    mob.setGravity(false);
+    mob.setVelocity(new Vector());
+  }
+
+  private static void thaw(Mob mob) {
+    var container = mob.getPersistentDataContainer();
+    var gravity = container.get(HELD_GRAVITY, PersistentDataType.BYTE);
+    container.remove(HELD_GRAVITY);
+    mob.setGravity(gravity == null || gravity != 0);
+  }
+
+  /** A frozen mob takes no damage and deals none, except from the void and {@code /kill}. */
+  @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+  void onFrozenDamage(EntityDamageEvent event) {
+    if (controls.isEmpty() || Unblockable.bypasses(event.getCause())) {
+      return;
+    }
+    var now = time.instant();
+    var victimFrozen = frozen(event.getEntity(), now);
+    var attackerFrozen =
+        event instanceof EntityDamageByEntityEvent byEntity && frozen(byEntity.getDamager(), now);
+    if (victimFrozen || attackerFrozen) {
+      event.setCancelled(true);
+    }
+  }
+
+  private boolean frozen(Entity entity, Instant now) {
+    return controls
+        .of(entity.getUniqueId(), now)
+        .filter(control -> control.kind().holdsStill())
+        .isPresent();
   }
 }

@@ -45,6 +45,8 @@ public final class Lasting {
   private final Strikes strikes;
   private final AttributeTimers modifiers;
   private final Strides strides;
+  // Spells batch 5
+  private final Bursts bursts;
 
   Lasting(Parts parts) {
     this.parts = parts;
@@ -52,6 +54,8 @@ public final class Lasting {
     this.strikes = new Strikes(parts);
     this.modifiers = new AttributeTimers(parts);
     this.strides = new Strides(parts);
+    // Spells batch 5
+    this.bursts = new Bursts(parts);
   }
 
   /** Zones that pulse. */
@@ -77,11 +81,13 @@ public final class Lasting {
   /** One server tick: expire buffs and modifiers, pulse zones, land strikes, step strides. */
   void tick() {
     var now = parts.time().instant();
-    parts.state().buffs().expire(now);
+    var expired = parts.state().buffs().expire(now);
     modifiers.tick(now);
     auras.tick(now);
     strikes.tick(now);
     strides.tick(now);
+    // Spells batch 5
+    bursts.land(expired);
   }
 
   /** Ends everything {@code player} cast or carries: they left or died. */

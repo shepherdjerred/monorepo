@@ -1524,3 +1524,408 @@ spells:
       model: minecraft:elytra
     fx: { particle: FIREWORK, sound: item.elytra.flying }
     settings: { flightSeconds: 10, glideSeconds: 20 }
+
+  # ---- Spells batch 5
+  tether:
+    enabled: true
+    tier: 2
+    learned: false
+    reagents: { REDSTONE: 10, IRON_CHAIN: 1 }
+    cooldownSeconds: 30
+    cooldownGroup: tether
+    look:
+      name: "<light_purple>Tether"
+      lore:
+        [
+          "<gray>Chain what you look at here;",
+          "<gray>stray too far and it's yanked back.",
+        ]
+      model: minecraft:iron_chain
+    fx: { particle: ENCHANTED_HIT, sound: block.chain.place }
+    settings: { range: 16, durationSeconds: 8, leash: 4, strength: 0.6 }
+
+  stasis:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, CLOCK: 1 }
+    cooldownSeconds: 120
+    cooldownGroup: stasis
+    look:
+      name: "<light_purple>Stasis"
+      lore:
+        [
+          "<gray>Freeze what you look at in time:",
+          "<gray>no moving, no striking, no harm.",
+        ]
+      model: minecraft:clock
+    fx: { particle: END_ROD, sound: block.amethyst_block.resonate }
+    settings: { range: 16, durationSeconds: 4 }
+
+  phoenix:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 40, AMETHYST_SHARD: 6, GHAST_TEAR: 1 }
+    cooldownSeconds: 1800
+    cooldownGroup: phoenix
+    look:
+      name: "<light_purple>Phoenix"
+      lore:
+        [
+          "<gray>Once in ten minutes, a killing",
+          "<gray>blow leaves you burning instead.",
+        ]
+      model: minecraft:ghast_tear
+    fx: { particle: FLAME, sound: item.totem.use }
+    settings:
+      {
+        durationSeconds: 600,
+        health: 8,
+        fireSeconds: 4,
+        fireResistanceSeconds: 10,
+      }
+
+  meteor:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 30, AMETHYST_SHARD: 4, FIRE_CHARGE: 2 }
+    cooldownSeconds: 90
+    cooldownGroup: meteor
+    look:
+      name: "<light_purple>Meteor"
+      lore:
+        [
+          "<gray>Mark a spot; a meteor slams",
+          "<gray>down there and sets it ablaze.",
+        ]
+      model: minecraft:magma_block
+    fx: { particle: LAVA, sound: entity.generic.explode }
+    settings:
+      { range: 40, radius: 5, damage: 10, fireSeconds: 4, telegraphSeconds: 2 }
+
+  seismic:
+    enabled: true
+    tier: 4
+    learned: false
+    reagents: { REDSTONE: 30, AMETHYST_SHARD: 4 }
+    cooldownSeconds: 90
+    cooldownGroup: seismic
+    look:
+      name: "<light_purple>Seismic Wave"
+      lore:
+        [
+          "<gray>Stamp, and three shockwaves",
+          "<gray>roll out and toss what they hit.",
+        ]
+      model: minecraft:cracked_stone_bricks
+    fx: { particle: DUST_PLUME, sound: entity.warden.attack_impact }
+    settings: { radius: 10, waves: 3, damage: 5, lift: 0.6, push: 0.8 }
+
+  tempest:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 40, AMETHYST_SHARD: 4, BREEZE_ROD: 3 }
+    cooldownSeconds: 300
+    cooldownGroup: tempest
+    look:
+      name: "<light_purple>Tempest"
+      lore:
+        [
+          "<gray>A storm cell follows you, rain",
+          "<gray>or not, and strikes down monsters.",
+        ]
+      model: minecraft:breeze_rod
+    fx: { particle: ELECTRIC_SPARK, sound: entity.lightning_bolt.impact }
+    settings: { radius: 12, durationSeconds: 20, everySeconds: 2, damage: 8 }
+
+  eyeofstorm:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 40, AMETHYST_SHARD: 4, BREEZE_ROD: 2 }
+    cooldownSeconds: 240
+    cooldownGroup: eyeofstorm
+    look:
+      name: "<light_purple>Eye of the Storm"
+      lore:
+        [
+          "<gray>Allies heal in the calm eye;",
+          "<gray>gales hurl everyone else out.",
+        ]
+      model: minecraft:heart_of_the_sea
+    fx: { particle: GUST, sound: entity.breeze.wind_burst }
+    settings:
+      { radius: 10, durationSeconds: 20, amplifier: 1, damage: 1, push: 1.2 }
+
+  singularity:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, ENDER_EYE: 2 }
+    cooldownSeconds: 300
+    cooldownGroup: singularity
+    look:
+      name: "<light_purple>Singularity"
+      lore:
+        [
+          "<gray>A black hole drags all in,",
+          "<gray>crushes it, then bursts apart.",
+        ]
+      model: minecraft:ender_eye
+    fx: { particle: REVERSE_PORTAL, sound: entity.warden.sonic_charge }
+    settings:
+      {
+        range: 12,
+        radius: 12,
+        durationSeconds: 5,
+        pull: 0.35,
+        crush: 2,
+        implosion: 10,
+        shockwave: 1.6,
+      }
+
+  starfall:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, GLOWSTONE_DUST: 16 }
+    cooldownSeconds: 300
+    cooldownGroup: starfall
+    look:
+      name: "<light_purple>Starfall"
+      lore:
+        [
+          "<gray>Stars rain on the monsters",
+          "<gray>where you look, seen for miles.",
+        ]
+      model: minecraft:nether_star
+    fx: { particle: FIREWORK, sound: entity.firework_rocket.twinkle }
+    settings: { range: 32, radius: 12, stars: 12, damage: 5 }
+
+  colossus:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 50, AMETHYST_SHARD: 6 }
+    cooldownSeconds: 600
+    cooldownGroup: colossus
+    look:
+      name: "<light_purple>Colossus"
+      lore:
+        [
+          "<gray>Grow to twice your size: more",
+          "<gray>reach and might, slower steps.",
+        ]
+      model: minecraft:anvil
+    fx: { particle: CRIT, sound: entity.ravager.roar }
+    settings:
+      { durationSeconds: 20, scale: 2, reach: 3, damage: 4, slowdown: 0.25 }
+
+  maelstrom:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, NAUTILUS_SHELL: 2 }
+    cooldownSeconds: 300
+    cooldownGroup: maelstrom
+    look:
+      name: "<light_purple>Maelstrom"
+      lore:
+        [
+          "<gray>A huge whirlpool drags all",
+          "<gray>swimmers under and batters them.",
+        ]
+      model: minecraft:conduit
+    fx: { particle: NAUTILUS, sound: block.bubble_column.whirlpool_inside }
+    settings:
+      {
+        range: 24,
+        radius: 12,
+        durationSeconds: 8,
+        strength: 0.4,
+        damage: 2,
+        airTicks: 60,
+      }
+
+  timestop:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 60, AMETHYST_SHARD: 8, CLOCK: 2 }
+    cooldownSeconds: 900
+    cooldownGroup: timestop
+    look:
+      name: "<light_purple>Time Stop"
+      lore:
+        [
+          "<gray>Monsters and arrows nearby",
+          "<gray>freeze; you and allies move on.",
+        ]
+      model: minecraft:recovery_compass
+    fx: { particle: GLOW, sound: block.bell.resonate }
+    settings: { radius: 10, durationSeconds: 5 }
+
+  aegis:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, GOLD_BLOCK: 1 }
+    cooldownSeconds: 600
+    cooldownGroup: aegis
+    look:
+      name: "<light_purple>Aegis"
+      lore:
+        [
+          "<gray>A golden bubble: you and allies",
+          "<gray>take no damage; you are slowed.",
+        ]
+      model: minecraft:shield
+    fx: { particle: WAX_ON, sound: block.beacon.activate }
+    settings: { radius: 10, durationSeconds: 10, slownessAmplifier: 1 }
+
+  inferno:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, BLAZE_ROD: 2 }
+    cooldownSeconds: 300
+    cooldownGroup: inferno
+    look:
+      name: "<light_purple>Inferno"
+      lore:
+        ["<gray>A ring of magma and flame", "<gray>burns whatever crosses it."]
+      model: minecraft:blaze_rod
+    fx: { particle: FLAME, sound: item.firecharge.use }
+    settings:
+      { radius: 8, durationSeconds: 15, fireSeconds: 6, material: MAGMA_BLOCK }
+
+  avalanche:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, SNOW_BLOCK: 16 }
+    cooldownSeconds: 300
+    cooldownGroup: avalanche
+    look:
+      name: "<light_purple>Avalanche"
+      lore:
+        [
+          "<gray>A wall of snow buries all",
+          "<gray>before you in freezing drifts.",
+        ]
+      model: minecraft:powder_snow_bucket
+    fx: { particle: SNOWFLAKE, sound: block.powder_snow.place }
+    settings:
+      {
+        range: 16,
+        damage: 6,
+        slownessSeconds: 6,
+        amplifier: 3,
+        freezeSeconds: 8,
+        trapSeconds: 10,
+        material: POWDER_SNOW,
+      }
+
+  yggdrasil:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, BONE_MEAL: 32 }
+    cooldownSeconds: 600
+    cooldownGroup: yggdrasil
+    look:
+      name: "<light_purple>Yggdrasil"
+      lore:
+        [
+          "<gray>A great tree bursts up: its shade",
+          "<gray>heals allies and roots foes.",
+        ]
+      model: minecraft:oak_sapling
+    fx: { particle: HAPPY_VILLAGER, sound: block.chorus_flower.grow }
+    settings:
+      {
+        range: 24,
+        durationSeconds: 30,
+        trunkHeight: 7,
+        canopyRadius: 3,
+        shadeRadius: 6,
+        amplifier: 1,
+        rootSeconds: 2,
+        log: OAK_LOG,
+        leaves: OAK_LEAVES,
+      }
+
+  wyrmfire:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 50, AMETHYST_SHARD: 6, DRAGON_BREATH: 1 }
+    cooldownSeconds: 300
+    cooldownGroup: wyrmfire
+    look:
+      name: "<light_purple>Wyrmfire"
+      lore:
+        [
+          "<gray>Breathe dragon's breath: a cloud",
+          "<gray>that harms all caught inside.",
+        ]
+      model: minecraft:dragon_breath
+    fx: { particle: REVERSE_PORTAL, sound: entity.ender_dragon.growl }
+    settings: { range: 10, radius: 5, durationSeconds: 8, damage: 3 }
+
+  exodus:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 60, AMETHYST_SHARD: 8, ENDER_PEARL: 8 }
+    cooldownSeconds: 1800
+    cooldownGroup: exodus
+    look:
+      name: "<light_purple>Exodus"
+      lore:
+        [
+          "<gray>Take yourself and nearby allies",
+          "<gray>home to your Mark together.",
+        ]
+      model: minecraft:end_portal_frame
+    fx: { particle: PORTAL, sound: item.chorus_fruit.teleport }
+    settings: { radius: 6, searchRadius: 4 }
+
+  deathmark:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 40, AMETHYST_SHARD: 6, BONE_BLOCK: 2 }
+    cooldownSeconds: 180
+    cooldownGroup: deathmark
+    look:
+      name: "<light_purple>Death Mark"
+      lore:
+        [
+          "<gray>Mark a foe: when it bursts, it",
+          "<gray>takes a share of its wounds again.",
+        ]
+      model: minecraft:wither_skeleton_skull
+    fx: { particle: SCULK_SOUL, sound: block.sculk_shrieker.shriek }
+    settings: { range: 16, durationSeconds: 8, share: 0.4, maxBurst: 40 }
+
+  stormlord:
+    enabled: true
+    tier: 5
+    learned: false
+    reagents: { REDSTONE: 60, AMETHYST_SHARD: 8, BREEZE_ROD: 4 }
+    cooldownSeconds: 1200
+    cooldownGroup: stormlord
+    look:
+      name: "<light_purple>Stormlord"
+      lore:
+        [
+          "<gray>Become the storm: swift, rain-",
+          "<gray>crowned, every blow a thunderbolt.",
+        ]
+      model: minecraft:mace
+    fx: { particle: ELECTRIC_SPARK, sound: item.trident.thunder }
+    settings: { durationSeconds: 30, speedAmplifier: 1, boltDamage: 6 }

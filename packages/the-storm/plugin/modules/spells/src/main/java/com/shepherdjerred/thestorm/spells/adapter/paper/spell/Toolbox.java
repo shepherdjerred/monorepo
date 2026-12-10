@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.spells.adapter.paper.Say;
 import com.shepherdjerred.thestorm.spells.adapter.paper.SpellFlight;
 import com.shepherdjerred.thestorm.spells.adapter.paper.SpellProjectiles;
 import com.shepherdjerred.thestorm.spells.adapter.paper.SpellState;
+import com.shepherdjerred.thestorm.spells.adapter.paper.Spellbinds;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Summons;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Targets;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Teleports;
@@ -26,7 +27,8 @@ import org.bukkit.Server;
  * What spells share: targeting, the protection guard, safe teleports, temporary blocks, runtime
  * state, Marks, effects, the clock and randomness; spell projectiles, mob control, allies and
  * following lights; and {@link Lasting}: zones that pulse, telegraphed strikes, timed attribute
- * modifiers and per-tick movement buffs; temporary {@link Summons} and {@link SpellFlight}.
+ * modifiers and per-tick movement buffs; temporary {@link Summons} and {@link SpellFlight}; and
+ * {@link Spellbinds}: personal storms, tethers and projectiles held in the air.
  */
 public record Toolbox(
     Targets targets,
@@ -52,4 +54,6 @@ public record Toolbox(
     Lasting lasting,
     // Spells batch 4
     Summons summons,
-    SpellFlight flight) {}
+    SpellFlight flight,
+    // Spells batch 5
+    Spellbinds binds) {}

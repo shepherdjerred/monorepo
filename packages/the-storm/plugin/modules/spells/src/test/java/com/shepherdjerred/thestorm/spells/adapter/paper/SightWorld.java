@@ -239,6 +239,16 @@ final class SightWorld extends WorldMock {
   /** A player who aims, sees and heals through {@link SightWorld}. */
   static final class SeeingPlayer extends PlayerMock {
 
+    // Spells batch 5
+    /** Player attributes the server always has and MockBukkit leaves out, at vanilla defaults. */
+    private static final Map<Attribute, Double> PLAYER_DEFAULTS =
+        Map.of(
+            Attribute.JUMP_STRENGTH, 0.42,
+            Attribute.ENTITY_INTERACTION_RANGE, 3.0,
+            Attribute.BLOCK_INTERACTION_RANGE, 4.5,
+            Attribute.BLOCK_BREAK_SPEED, 1.0,
+            Attribute.ATTACK_DAMAGE, 1.0);
+
     SeeingPlayer(ServerMock server, String name) {
       super(server, name, UUID.nameUUIDFromBytes(name.getBytes(UTF_8)));
       // Spells batch 3: a server player always has a scale, which MockBukkit knows no default for.
@@ -247,6 +257,9 @@ final class SightWorld extends WorldMock {
       attributes.put(
           Attribute.KNOCKBACK_RESISTANCE,
           new AttributeInstanceMock(Attribute.KNOCKBACK_RESISTANCE, 0.0));
+      // Spells batch 5: and its jump, reach, mining speed and fists, at their vanilla defaults.
+      PLAYER_DEFAULTS.forEach((attribute, value) ->
+          attributes.put(attribute, new AttributeInstanceMock(attribute, value)));
     }
 
     @Override

@@ -161,7 +161,9 @@ final class SpellGuardTest {
                 state,
                 summons,
                 Optional::empty,
-                new Say(harness.config.label()))));
+                new Say(harness.config.label()))),
+        // Spells batch 5
+        new Spellbinds(parts));
   }
 
   /** What the server does for magic damage, which MockBukkit cannot deal from a source itself. */

@@ -90,6 +90,9 @@ public final class PaperNames {
             names.stream()
                 .filter(name -> block(name).isEmpty())
                 .forEach(name -> problems.add(field + ": unknown block " + name)));
+    // Spells batch 5
+    new TreeMap<>(settings.foliageBlocks())
+        .forEach((field, name) -> problems.addAll(leafBlock(field, name)));
     return problems;
   }
 
@@ -195,5 +198,25 @@ public final class PaperNames {
         .filter(type -> PassableBlocks.allows(name))
         .filter(type -> !(type.createBlockData().createBlockState() instanceof TileState))
         .flatMap(type -> material(name));
+  }
+
+  // Spells batch 5
+
+  private static List<String> leafBlock(String field, String name) {
+    return leaves(name).isPresent()
+        ? List.of()
+        : List.of(field + ": " + name + " is not a leaf block without a block entity");
+  }
+
+  /**
+   * A leaf block for temporary foliage (Yggdrasil): leaves are refused as {@link #solid} blocks
+   * because they decay, so they are placed only through {@code TemporaryBlocks.placeFoliage}, which
+   * makes them persistent.
+   */
+  public static Optional<Material> leaves(String name) {
+    return blockType(name)
+        .filter(type -> !(type.createBlockData().createBlockState() instanceof TileState))
+        .flatMap(type -> material(name))
+        .filter(Tag.LEAVES::isTagged);
   }
 }

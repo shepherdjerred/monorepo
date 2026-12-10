@@ -122,6 +122,27 @@ public final class Spells {
     table.put(SpellKind.PLAGUE, with(SpellSettings.Plague.class, Plague::new));
     table.put(SpellKind.EARTHGUARD, with(SpellSettings.Guardian.class, Earthguard::new));
     table.put(SpellKind.SKYFALL, with(SpellSettings.Skyfall.class, Skyfall::new));
+    // Spells batch 5
+    table.put(SpellKind.TETHER, with(SpellSettings.Tether.class, Tether::new));
+    table.put(SpellKind.STASIS, with(SpellSettings.Targeted.class, Stasis::new));
+    table.put(SpellKind.PHOENIX, with(SpellSettings.Phoenix.class, Phoenix::new));
+    table.put(SpellKind.TEMPEST, with(SpellSettings.Tempest.class, Tempest::new));
+    table.put(SpellKind.EYEOFSTORM, with(SpellSettings.Eye.class, EyeOfStorm::new));
+    table.put(SpellKind.SINGULARITY, with(SpellSettings.Singularity.class, Singularity::new));
+    table.put(SpellKind.STARFALL, with(SpellSettings.Starfall.class, Starfall::new));
+    table.put(SpellKind.COLOSSUS, with(SpellSettings.Colossus.class, Colossus::new));
+    table.put(SpellKind.MAELSTROM, with(SpellSettings.Maelstrom.class, Maelstrom::new));
+    table.put(SpellKind.TIMESTOP, with(SpellSettings.Sway.class, TimeStop::new));
+    table.put(SpellKind.AEGIS, with(SpellSettings.Aegis.class, Aegis::new));
+    table.put(SpellKind.INFERNO, with(SpellSettings.Inferno.class, Inferno::new));
+    table.put(SpellKind.AVALANCHE, with(SpellSettings.Avalanche.class, Avalanche::new));
+    table.put(SpellKind.YGGDRASIL, with(SpellSettings.Yggdrasil.class, Yggdrasil::new));
+    table.put(SpellKind.WYRMFIRE, with(SpellSettings.Wyrmfire.class, Wyrmfire::new));
+    table.put(SpellKind.EXODUS, with(SpellSettings.Exodus.class, Exodus::new));
+    table.put(SpellKind.DEATHMARK, with(SpellSettings.DeathMark.class, DeathMark::new));
+    table.put(SpellKind.STORMLORD, stormlord());
+    table.put(SpellKind.METEOR, with(SpellSettings.Meteor.class, Meteor::new));
+    table.put(SpellKind.SEISMIC, with(SpellSettings.Seismic.class, Seismic::new));
     return table;
   }
 
@@ -147,6 +168,16 @@ public final class Spells {
   private static Factory treads() {
     return (kind, book, tools) ->
         new Treads(kind, book.settings(kind, SpellSettings.Stride.class), tools);
+  }
+
+  // Spells batch 5
+  /** Stormlord: told Storm Call's cooldown group, which it readies. */
+  private static Factory stormlord() {
+    return (kind, book, tools) ->
+        new Stormlord(
+            book.settings(kind, SpellSettings.Stormlord.class),
+            book.entry(SpellKind.STORMCALL).cooldownGroup(),
+            tools);
   }
 
   /**
