@@ -239,7 +239,7 @@ const DEFINITION = {
   /**
    * Kill switch for the daily rank refresh (`league/rank-refresh/`). A
    * process's code default is the managed inventory's for its environment
-   * (on in beta, off in production).
+   * (on in beta and production).
    */
   scoutRankRefreshEnabled: {
     schema: z.boolean(),
@@ -310,7 +310,7 @@ function buildSnapshot(
   seed: DynamicConfigSeed,
   flagSourceEnabled: boolean,
 ) {
-  // On in beta and off in production when no flag answers.
+  // On in beta and production when no flag answers.
   const rankRefreshDefault = managedBooleanDefault(
     "scout-rank-refresh-enabled",
     managedEnvironment(environment),
