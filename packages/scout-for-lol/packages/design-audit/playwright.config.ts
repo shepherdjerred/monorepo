@@ -6,6 +6,8 @@ import {
   auditProjects,
   auditViewport,
 } from "./src/matrix.ts";
+import { parseAuditSelection } from "./src/selection.ts";
+import { scoutSnapshotMode } from "./src/snapshot-mode.ts";
 
 const mode = env["SCOUT_DESIGN_AUDIT_MODE"];
 if (mode !== undefined && mode !== "pr" && mode !== "nightly") {
@@ -49,8 +51,15 @@ if (
 const devDesignAuditCommand =
   "SCOUT_DESIGN_AUDIT_LOCAL_BOOT=true bun --no-install run dev:design-audit -- --no-discord-gateway";
 
+const selection = parseAuditSelection(env);
 const projects: Project[] = [];
 for (const project of auditProjects) {
+  if (
+    selection.projects.length > 0 &&
+    !selection.projects.includes(project.name)
+  ) {
+    continue;
+  }
   const viewport = auditViewport(project);
   // WebKit uses the iPhone/Desktop Safari device profiles and Chromium uses
   // the Galaxy/Desktop Chrome ones, so each viewport gets a realistic UA and
@@ -86,10 +95,11 @@ export default defineConfig({
     toHaveScreenshot: { maxDiffPixelRatio: 0.02 },
   },
   forbidOnly: env["CI"] === "true",
+  updateSnapshots: await scoutSnapshotMode(env, process.argv.slice(2)),
   fullyParallel: true,
   // Parallel browser contexts plus the backend, SPA, and two Astro servers
   // exceeded the nightly pod's memory boundary even at two workers. One worker
-  // keeps the complete 880-case matrix inside the reviewed 16 GiB limit.
+  // keeps the complete 934-case matrix inside the reviewed 16 GiB limit.
   ...(env["CI"] === "true" ? { workers: 1 } : {}),
   reporter:
     env["CI"] === "true"

@@ -10,7 +10,7 @@
   "excludedSuites": [
     {
       "path": "tests",
-      "reason": "Playwright design audit; runs in the design-audit lane (test:e2e:ci), not in Vitest reporting."
+      "reason": "Playwright design audit; runs in the scout-design-audit Woodpecker workflows (test:e2e:ci), not in Vitest reporting."
     }
   ]
 }

@@ -64,6 +64,11 @@ bun run --filter='./packages/scout-for-lol' dev:login  # prints a signed session
   Without the filter the root package has no such script and the boot fails.
   The env var is what lets the backend skip the real secrets; `dev:design-audit`
   alone still demands them.
+- The design audit (`packages/design-audit`: axe, contrast, 24px targets,
+  goldens) gates CI. A PR touching a surface runs that surface's golden routes
+  (`scout-design-audit-<surface>`), and the nightly extended request runs all
+  934 cases. Reproduce or refresh goldens in the pinned `ci-playwright` image
+  (`linux/amd64`); a host browser's pixels differ. CI never updates goldens.
 
 Six Scout workspaces have a bare `dev` script, so pick deliberately: `app` is
 the SPA behind `dev:web`, `frontend` and `docs-site` are Astro, and

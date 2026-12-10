@@ -1,4 +1,5 @@
 import path from "node:path";
+import { designAuditLakeDirectory } from "@scout-for-lol/backend/lib/design-audit/storage.ts";
 import { adoptSeedIfUnseeded, resolveBackendLakeDir } from "./dev-lake-seed.ts";
 import { buildDevEnvironment, devWebOrigins } from "./dev-web-environment.ts";
 import {
@@ -22,7 +23,6 @@ export function sharedServerDatabaseName(
   return sharedServerDatabaseNameFromOptions(databaseUrl, environment);
 }
 
-const DEFAULT_DESIGN_AUDIT_LAKE_DIR = "./.design-audit-report-lake";
 // The design-audit boot's server clock follows SCOUT_DESIGN_AUDIT_NOW.
 const CLOCK_PRELOAD = [
   "--preload",
@@ -134,13 +134,15 @@ if (import.meta.main) {
     const lakeDir = resolveBackendLakeDir(
       backendCwd,
       isDesignAuditBoot
-        ? DEFAULT_DESIGN_AUDIT_LAKE_DIR
+        ? designAuditLakeDirectory(backendCwd, options.databaseUrl)
         : Bun.env["REPORT_LAKE_DIR"],
     );
     console.log(
-      shouldPrepareReportLake(options, isDesignAuditBoot)
-        ? await adoptSeedIfUnseeded(lakeDir)
-        : "Report lake: skipped (background jobs are disabled for this runtime)",
+      isDesignAuditBoot
+        ? "Report lake: using the scoped audit fixture"
+        : options.backgroundJobsEnabled
+          ? await adoptSeedIfUnseeded(lakeDir)
+          : "Report lake: skipped (background jobs are disabled for this runtime)",
     );
 
     const environment = buildDevEnvironment(

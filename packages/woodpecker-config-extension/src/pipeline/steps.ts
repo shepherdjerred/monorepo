@@ -25,6 +25,7 @@ import {
   deliveryPublicationSteps,
 } from "#src/pipeline/lanes/delivery.ts";
 import { scoutSteps } from "#src/pipeline/lanes/scout.ts";
+import { scoutDesignAuditPullRequestSteps } from "#src/pipeline/lanes/scout-design-audit.ts";
 import { siteSteps } from "#src/pipeline/lanes/sites.ts";
 import { observabilityE2eSteps } from "#src/pipeline/lanes/observability-e2e.ts";
 import { prGateSteps } from "#src/pipeline/lanes/pr-gates.ts";
@@ -215,6 +216,7 @@ export function buildPipelineSteps({
     ...deliveryPublicationSteps(images, deliveryPublication, true),
     ...ciImageSteps(images),
     ...scoutSteps(images),
+    ...scoutDesignAuditPullRequestSteps(images),
     ...siteSteps(images),
     // Native lanes are paused until the Mac agent runs in the GUI audit
     // session. The lane definitions stay in macos.ts for restoration.

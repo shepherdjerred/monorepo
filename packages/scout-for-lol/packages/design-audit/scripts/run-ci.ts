@@ -1,6 +1,8 @@
 import path from "node:path";
-import { CI_SHARD_COUNT, parseCiShardRange } from "#src/ci-shards.ts";
+import type { AuditSurface } from "#src/app-routes.ts";
+import { parseCiShardPlan } from "#src/ci-shards.ts";
 import { CHAMPION_META_FIXTURE_INDEX } from "#src/constants.ts";
+import { parseAuditSelection } from "#src/selection.ts";
 
 const POLL_INTERVAL_MS = 250;
 const REQUEST_TIMEOUT_MS = 2000;
@@ -103,11 +105,13 @@ async function runAudit(): Promise<number> {
   // games from it and each page pins its clock to it, so "2 hours ago" reads
   // the same whether the case runs in the first minute or the ninetieth.
   const auditNow = auditInstant(Bun.env);
+  const selection = parseAuditSelection(Bun.env);
+  const shards = parseCiShardPlan(Bun.env);
   const designAuditRoot = path.join(import.meta.dir, "..");
   const scoutRoot = path.join(designAuditRoot, "..", "..");
   const packagesRoot = path.join(scoutRoot, "packages");
-  const servers = [
-    spawnServer({
+  const specs: Record<AuditSurface, ServerSpec> = {
+    public: {
       name: "Scout marketing site",
       command: [
         "bun",
@@ -129,8 +133,8 @@ async function runAudit(): Promise<number> {
         ASTRO_DEV_BACKGROUND: "0",
         CHAMPION_META_SNAPSHOT_FILE: CHAMPION_META_FIXTURE_INDEX,
       },
-    }),
-    spawnServer({
+    },
+    docs: {
       name: "Scout docs site",
       command: [
         "bun",
@@ -148,8 +152,8 @@ async function runAudit(): Promise<number> {
       readyUrl: "http://127.0.0.1:4322/docs/",
       timeoutMs: 120_000,
       environment: { ...Bun.env, ASTRO_DEV_BACKGROUND: "0" },
-    }),
-    spawnServer({
+    },
+    app: {
       name: "Scout app and backend",
       command: [
         "bun",
@@ -167,8 +171,13 @@ async function runAudit(): Promise<number> {
         SCOUT_DESIGN_AUDIT_LOCAL_BOOT: "true",
         SCOUT_DESIGN_AUDIT_NOW: auditNow,
       },
-    }),
-  ] satisfies readonly ManagedServer[];
+    },
+  };
+  // Only the surfaces being audited are booted; a pull-request lane for the
+  // docs site has no use for the seeded app, which is the slow one.
+  const servers = selection.surfaces.map((surface) =>
+    spawnServer(specs[surface]),
+  );
 
   const stop = (): void => {
     for (const server of servers) {
@@ -185,7 +194,6 @@ async function runAudit(): Promise<number> {
       }),
     );
     let status = 0;
-    const shards = parseCiShardRange(Bun.env["SCOUT_DESIGN_AUDIT_SHARDS"]);
     for (let shard = shards.first; shard <= shards.last; shard += 1) {
       assertServersRunning(servers);
       const test = Bun.spawn(
@@ -195,7 +203,7 @@ async function runAudit(): Promise<number> {
           "--bun",
           "playwright",
           "test",
-          `--shard=${shard.toString()}/${CI_SHARD_COUNT.toString()}`,
+          `--shard=${shard.toString()}/${shards.count.toString()}`,
         ],
         {
           cwd: designAuditRoot,

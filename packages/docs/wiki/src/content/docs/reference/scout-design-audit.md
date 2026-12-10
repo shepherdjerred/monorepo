@@ -10,22 +10,28 @@ Use this page as the source of truth for the Scout design-audit interface. The
 
 ## Environment flags
 
-| Flag                                         | Values            | Purpose                                                                                                                                 |
-| -------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `SCOUT_DESIGN_AUDIT_MODE`                    | `pr`, `nightly`   | Select the ad hoc or scheduled validation boundary; both use the same browser matrix.                                                   |
-| `SCOUT_DESIGN_AUDIT_START_LOCAL_SERVERS`     | `true`            | Start the local marketing, docs, and app services from Playwright.                                                                      |
-| `SCOUT_DESIGN_AUDIT_BASE_URL`                | URL               | Use one existing origin for all public, docs, and app routes.                                                                           |
-| `SCOUT_DESIGN_AUDIT_PUBLIC_URL`              | URL               | Existing marketing-site origin when local servers are disabled.                                                                         |
-| `SCOUT_DESIGN_AUDIT_DOCS_URL`                | URL               | Existing docs-site origin when local servers are disabled.                                                                              |
-| `SCOUT_DESIGN_AUDIT_APP_URL`                 | URL               | Existing app origin when local servers are disabled.                                                                                    |
-| `SCOUT_DESIGN_AUDIT_NOW`                     | ISO-8601 instant  | The instant the seed's recent games are dated from and every page's clock is pinned to; `scripts/run-ci.ts` sets it to the run's start. |
-| `SCOUT_DESIGN_AUDIT_GUILD_ID`                | Discord server ID | Fixture guild identifier; defaults to the committed fixture value.                                                                      |
-| `SCOUT_DESIGN_AUDIT_DISCORD_ID`              | Discord user ID   | Authenticated fixture user; defaults to the committed fixture value.                                                                    |
-| `SCOUT_DESIGN_AUDIT_PLAYER_ALIAS`            | Alias             | Fixture player alias; defaults to `Scout Classic`.                                                                                      |
-| `SCOUT_DESIGN_AUDIT_COMPETITION_ID`          | Positive integer  | Fixture competition identifier; defaults to `1`.                                                                                        |
-| `SCOUT_DESIGN_AUDIT_REPORT_ID`               | Positive integer  | Fixture report identifier; defaults to `1`.                                                                                             |
-| `SCOUT_DESIGN_AUDIT_EXPLORE_CONVERSATION_ID` | Conversation ID   | Explore fixture conversation identifier.                                                                                                |
-| `SCOUT_DESIGN_AUDIT_EXPLORE_SHARE_TOKEN`     | Share token       | Explore shared-route token.                                                                                                             |
+| Flag                                         | Values            | Purpose                                                                                    |
+| -------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------ |
+| `SCOUT_DESIGN_AUDIT_MODE`                    | `pr`, `nightly`   | Select the ad hoc or scheduled validation boundary; both use the same browser matrix.      |
+| `SCOUT_DESIGN_AUDIT_START_LOCAL_SERVERS`     | `true`            | Start the local marketing, docs, and app services from Playwright.                         |
+| `SCOUT_DESIGN_AUDIT_BASE_URL`                | URL               | Use one existing origin for all public, docs, and app routes.                              |
+| `SCOUT_DESIGN_AUDIT_PUBLIC_URL`              | URL               | Existing marketing-site origin when local servers are disabled.                            |
+| `SCOUT_DESIGN_AUDIT_DOCS_URL`                | URL               | Existing docs-site origin when local servers are disabled.                                 |
+| `SCOUT_DESIGN_AUDIT_APP_URL`                 | URL               | Existing app origin when local servers are disabled.                                       |
+| `SCOUT_DESIGN_AUDIT_SURFACES`                | `public,docs,app` | Register only these surfaces' routes; `scripts/run-ci.ts` boots only their servers.        |
+| `SCOUT_DESIGN_AUDIT_GOLDEN_ONLY`             | `true`            | Keep only the `@golden` routes.                                                            |
+| `SCOUT_DESIGN_AUDIT_PROJECTS`                | Project names     | Run only these Playwright projects (for example `chromium-desktop`).                       |
+| `SCOUT_DESIGN_AUDIT_SHARD_COUNT`             | `1` to `16`       | Divide the cases into this many shards for `test:e2e:ci`; defaults to `16`.                |
+| `SCOUT_DESIGN_AUDIT_SHARDS`                  | `FIRST-LAST`      | Run only these shards of the count, to split or resume an audit; defaults to all.          |
+| `SCOUT_DESIGN_AUDIT_UPDATE_GOLDENS`          | `changed`         | Rewrite only the goldens whose pixels differ, through `test:e2e:ci`; unset in CI.          |
+| `SCOUT_DESIGN_AUDIT_NOW`                     | ISO-8601 instant  | Clock shared by the seed, app server, and browser. Defaults to the start of `test:e2e:ci`. |
+| `SCOUT_DESIGN_AUDIT_GUILD_ID`                | Discord server ID | Fixture guild identifier; defaults to the committed fixture value.                         |
+| `SCOUT_DESIGN_AUDIT_DISCORD_ID`              | Discord user ID   | Authenticated fixture user; defaults to the committed fixture value.                       |
+| `SCOUT_DESIGN_AUDIT_PLAYER_ALIAS`            | Alias             | Fixture player alias; defaults to `Scout Classic`.                                         |
+| `SCOUT_DESIGN_AUDIT_COMPETITION_ID`          | Positive integer  | Fixture competition identifier; defaults to `1`.                                           |
+| `SCOUT_DESIGN_AUDIT_REPORT_ID`               | Positive integer  | Fixture report identifier; defaults to `1`.                                                |
+| `SCOUT_DESIGN_AUDIT_EXPLORE_CONVERSATION_ID` | Conversation ID   | Explore fixture conversation identifier.                                                   |
+| `SCOUT_DESIGN_AUDIT_EXPLORE_SHARE_TOKEN`     | Share token       | Explore shared-route token.                                                                |
 
 When local boot is enabled, the backend also receives
 `SCOUT_DESIGN_AUDIT_LOCAL_BOOT=true` internally. It selects the dedicated
@@ -55,16 +61,25 @@ must be built the same way for those three routes to exist.
 
 | Coverage boundary                                 |   Cases |
 | ------------------------------------------------- | ------: |
-| All routes, four themes, Chromium desktop         |     264 |
-| All routes, classic-light, Chromium tablet/mobile |     132 |
-| Additional golden-route Chromium combinations     |     210 |
-| All routes, modern-light, WebKit desktop/mobile   |     132 |
-| **Total**                                         | **738** |
+| All routes, four themes, Chromium desktop         |     312 |
+| All routes, classic-light, Chromium tablet/mobile |     156 |
+| Additional golden-route Chromium combinations     |     310 |
+| All routes, modern-light, WebKit desktop/mobile   |     156 |
+| **Total**                                         | **934** |
 
-The 21 golden routes cover all four themes and all four Chromium viewports.
-Firefox is not part of the supported browser boundary. The scheduled CI
-step remains advisory through `soft_fail` while consecutive main runs establish
-stability.
+The 31 golden routes cover all four themes and all four Chromium viewports.
+Firefox is not part of the supported browser boundary.
+
+## CI lanes
+
+The workflows run `test:e2e:ci` in the pinned `ci-playwright` image. The command
+boots the selected surfaces and checks their committed goldens. A changed or
+missing golden fails the case.
+
+| Lane                                                                             | Runs                                                                                                                               | Cases                                                            | Failure                                         |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------- |
+| `scout-design-audit-nightly`                                                     | Nightly extended request on newest verified main                                                                                   | All 934, in 16 sequential shards, one worker                     | Fails the extended request and raises the alert |
+| `scout-design-audit-public`, `scout-design-audit-docs`, `scout-design-audit-app` | PRs that change the surface or its dependencies. Shared data, design system, audit, and Playwright image changes select all three. | Selected golden routes in Chromium desktop and mobile, one shard | Blocks PR completion                            |
 
 ## Related
 

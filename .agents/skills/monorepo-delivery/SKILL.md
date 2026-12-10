@@ -28,8 +28,10 @@ register submitted stacks with GitHub's native stack feature itself).
    `bun run e2e:affected` for the browser projects and Vitest browser-mode suites
    the committed diff touches (commit first; `-- --base <ref>` or `-- --all`;
    needs `bunx playwright install`), adding `-- --linux` for visual-snapshot
-   projects (sjer.red). The Paper smoke runs only nightly; for a The Storm diff
-   run `bun run --cwd packages/the-storm test:smoke`.
+   projects (sjer.red). A PR touching a Scout surface runs
+   `scout-design-audit-<surface>` on its golden routes in check mode. The full
+   Scout matrix and Paper smoke both run nightly. For a The Storm diff, run
+   `bun run --cwd packages/the-storm test:smoke`.
 4. Capture `Demo` material (`before` from `main` first when a prior state
    exists; see `references/demo-evidence.md`; mechanical chores write
    `None — <reason>`). Link the Hub Experiment URL in `## Why`/`## Demo` when

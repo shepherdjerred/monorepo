@@ -13,7 +13,7 @@ reference](/reference/scout-design-audit/).
 
 ## 1. Run the complete local audit
 
-From the repository root, run the same 738-case matrix as the scheduled check:
+From the repository root, run the full nightly matrix:
 
 ```bash
 ASTRO_DEV_BACKGROUND=0 CI=true TZ=UTC \
@@ -27,9 +27,21 @@ The exact route, theme, viewport, and browser counts are in the
 
 ## 2. Reproduce the scheduled CI boundary
 
-The `scout-design-audit` lane uses the pinned Playwright image and remains a
-soft failure while main establishes a stable passing history. It is defined in
-[`scout.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/woodpecker-config-extension/src/pipeline/lanes/scout.ts).
+Use the pinned Playwright image to check the same goldens as CI. Match the
+surface selection and shard count for the
+[workflow you are reproducing](/reference/scout-design-audit/#ci-lanes).
+For example, run the docs check from the repository root:
+
+```bash
+CI=true TZ=UTC SCOUT_DESIGN_AUDIT_SURFACES=docs SCOUT_DESIGN_AUDIT_GOLDEN_ONLY=true \
+SCOUT_DESIGN_AUDIT_PROJECTS=chromium-desktop,chromium-mobile \
+SCOUT_DESIGN_AUDIT_SHARD_COUNT=1 \
+bun --no-install run --cwd packages/scout-for-lol/packages/design-audit test:e2e:ci
+```
+
+Golden screenshots are per platform pixel output, so check and regenerate them
+in the pinned image (`linux/amd64`, emulated on Apple silicon) rather than on a
+host browser.
 
 Set `SCOUT_DESIGN_AUDIT_START_LOCAL_SERVERS=true` to use the deterministic local
 fixture. External audit URLs are only needed when that flag is omitted.
@@ -40,7 +52,7 @@ The Playwright configuration starts the services and uses the endpoints listed
 in the [Scout design-audit reference](/reference/scout-design-audit/).
 
 The local boot path runs Prisma migrations and generation, then seeds the
-stable design-audit fixture through
+worktree and backend port's dedicated fixture storage through
 `packages/scout-for-lol/packages/backend/scripts/seed-design-audit.ts`. It
 disables background jobs and the Discord gateway, so the audit needs no Discord
 or production API credentials. The boot implementation is
@@ -49,19 +61,18 @@ defined in `packages/scout-for-lol/packages/design-audit/playwright.config.ts`.
 
 ## 4. Update snapshots deliberately
 
-Snapshots are captured in UTC so local timezone differences do not change the
-goldens. After an intentional visual change, update only the required project:
+Run the pinned Linux image from a clean checkout with Docker running. Select
+the surface and Chromium project affected by your change:
 
 ```bash
-ASTRO_DEV_BACKGROUND=0 CI=true TZ=UTC \
-SCOUT_DESIGN_AUDIT_MODE=nightly \
-SCOUT_DESIGN_AUDIT_START_LOCAL_SERVERS=true \
-bun --no-install run --cwd packages/scout-for-lol/packages/design-audit \
-  test:e2e -- --project=chromium-mobile --update-snapshots
+SCOUT_DESIGN_AUDIT_SURFACES=app \
+SCOUT_DESIGN_AUDIT_PROJECTS=chromium-mobile \
+bun run e2e:affected -- --scout-goldens
 ```
 
-Review the changed files before committing them. A normal audit run must not
-use `--update-snapshots`.
+Omit the selections to cover all Scout goldens. The runner boots the same
+fixtures as CI and copies the changed screenshot PNGs back after success.
+Review the changed files before committing them.
 
 ## 5. Narrow a failing check
 

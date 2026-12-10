@@ -1,3 +1,5 @@
+import path from "node:path";
+import { designAuditDatabaseName } from "@scout-for-lol/backend/lib/design-audit/storage.ts";
 import {
   parseConsumerOptions,
   type DevWebOptions,
@@ -10,7 +12,10 @@ const DEFAULT_WEB_PORT = 5180;
 const TEMPORAL_PORT_OFFSET = 4233;
 const TEMPORAL_UI_PORT_OFFSET = 5233;
 const DEFAULT_PG_PORT = "5472";
-const DEFAULT_DESIGN_AUDIT_DATABASE_NAME = "scout_design_audit";
+const BACKEND_DIRECTORY = path.resolve(
+  import.meta.dir,
+  "../../packages/backend",
+);
 const DEFAULT_CONSUMER_GUILD_ID = "1337623164146155593";
 
 export type DevWebParseResult =
@@ -89,7 +94,7 @@ function defaultDatabaseUrl(
     return sharedServerUrl(
       backendPort,
       environment,
-      DEFAULT_DESIGN_AUDIT_DATABASE_NAME,
+      designAuditDatabaseName(BACKEND_DIRECTORY, backendPort),
     );
   }
   const configured = environment["SCOUT_DEV_DATABASE_URL"];

@@ -89,6 +89,23 @@ describe("namespace-playwright-reports", () => {
     );
   });
 
+  test("namespaces each shard report of the sharded Scout design audit", async () => {
+    const reports = await Promise.all(
+      ["playwright-shard-1.xml", "playwright-shard-16.xml"].map((file) =>
+        writeReport(root, "scout-for-lol__design-audit", file),
+      ),
+    );
+
+    const { exitCode } = await run(root);
+    expect(exitCode).toBe(0);
+
+    for (const report of reports) {
+      expect(await Bun.file(report).text()).toContain(
+        'classname="@scout-for-lol/design-audit::home.spec.ts',
+      );
+    }
+  });
+
   test("is a no-op (exit 0) when no playwright reports exist", async () => {
     const { exitCode } = await run(root);
     expect(exitCode).toBe(0);

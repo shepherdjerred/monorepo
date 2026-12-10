@@ -204,6 +204,9 @@ describe("pr-light agent pool routing", () => {
       "tofu-validate": "pr",
       "docker-e2e": "pr",
       "pr-dryrun": "pr",
+      "scout-design-audit-public": "pr",
+      "scout-design-audit-docs": "pr",
+      "scout-design-audit-app": "pr",
       "draft-preflight": "pr-light",
     });
   });
