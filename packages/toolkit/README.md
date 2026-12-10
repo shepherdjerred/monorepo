@@ -412,7 +412,8 @@ service and give its origin through `--url` or `EXPERIMENTS_URL`.
 ## Errors
 
 `toolkit errors` reads and triages issues, events, stacktraces, and releases in
-the first-party `@shepherdjerred/errors` service (`/api/v1/*`). Humans and
+the first-party `@shepherdjerred/errors` service through its typed tRPC client
+(`/trpc`, types from `@shepherdjerred/errors/trpc-contract`). Humans and
 workstations reach the console over the tailnet (`ERRORS_URL`, defaulting to
 `https://errors.tailnet-1a49.ts.net`) without a mandatory 1Password credential;
 when `ERRORS_TOKEN` is set in the environment, requests send it as a Bearer
@@ -443,12 +444,14 @@ Every subcommand accepts `--json` and `--url`. `issues` accepts `--project`,
 `--tab <unresolved|regressed|muted|resolved|all>`,
 `--state <OPEN|RESOLVED|RESOLVED_NEXT_RELEASE|MUTED>`, `--q <query>`,
 `--limit <n>`, and `--all` (following `nextCursor` across pages when `--all` or
-`--limit` is set). `stacktrace` prints raw Markdown by default and queries
-`?format=json` when `--json` is passed. `resolve`, `reopen`, `mute`, and
-`unmute` update a single issue via `PATCH /api/v1/issues/:id` or multiple
-issues via `POST /api/v1/issues/bulk-update`. `tracker-issue` creates or links
-an `AI` team Tracker issue for an error group, and `import-bugsink` triggers
-historical Bugsink migration via `POST /api/v1/admin/import-bugsink`.
+`--limit` is set). `stacktrace` prints raw Markdown by default and the whole
+`events.stacktrace` result when `--json` is passed. `resolve`, `reopen`,
+`mute`, and `unmute` update a single issue through `issues.updateState` or
+several through `issues.bulkUpdate`. `tracker-issue` creates or links an `AI`
+team Tracker issue for an error group (`issues.createTrackerIssue`), and
+`import-bugsink` triggers historical Bugsink migration
+(`admin.importBugsink`). A refused call reads
+`Errors API error (<status>): <message>`.
 
 ## Analytics
 

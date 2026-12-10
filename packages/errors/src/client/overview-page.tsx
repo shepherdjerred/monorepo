@@ -15,14 +15,14 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
 import { useMemo } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 import type {
   IssueListItem,
   OverviewResponse,
   ProjectSummary,
 } from "#shared/contract.ts";
-import { fetchOverview, queryKeys } from "./api.ts";
 import { issueColumns } from "./issue-cell.tsx";
+import { useTRPC } from "./trpc.ts";
 
 function AttentionIssuesSection({
   issues,
@@ -77,12 +77,12 @@ const PROJECT_COLUMNS: readonly DataTableColumn<ProjectSummary>[] = [
     header: "Name",
     render: (project) => (
       <>
-        <Link
+        <RouterLink
           className="er-link ui-strong"
-          to={`/projects/${encodeURIComponent(project.slug)}`}
+          href={`/projects/${encodeURIComponent(project.slug)}`}
         >
           {project.name}
-        </Link>{" "}
+        </RouterLink>{" "}
         <span className="ui-mono ui-muted">{project.slug}</span>
       </>
     ),
@@ -131,7 +131,7 @@ function ProjectsSummarySection({
       {projects.length === 0 ? (
         <State kind="empty">
           No projects registered yet. Create one in{" "}
-          <Link to="/projects">Projects &amp; DSNs</Link>.
+          <RouterLink href="/projects">Projects &amp; DSNs</RouterLink>.
         </State>
       ) : (
         <DataTable
@@ -189,6 +189,7 @@ export function OverviewView({
     <main id="main">
       <title>Errors</title>
       <HeaderBar
+        titleId="main-heading"
         title="Errors"
         meta={viewerMeta}
         actions={
@@ -206,10 +207,8 @@ export function OverviewView({
 }
 
 export function OverviewPage(): React.JSX.Element {
-  const overviewQuery = useQuery({
-    queryKey: queryKeys.overview,
-    queryFn: ({ signal }) => fetchOverview(signal),
-  });
+  const trpc = useTRPC();
+  const overviewQuery = useQuery(trpc.overview.get.queryOptions());
 
   return (
     <PageRead

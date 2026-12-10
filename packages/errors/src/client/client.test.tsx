@@ -1,5 +1,9 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import {
+  trpcErrorCode,
+  trpcErrorMessage,
+} from "@shepherdjerred/console-client";
+import { renderWithRouter } from "@shepherdjerred/console-client/testing";
+import { TRPCClientError } from "@trpc/client";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   createThemeStore,
@@ -16,14 +20,6 @@ import {
   type ProjectSummary,
   type ReleaseItem,
 } from "#shared/contract.ts";
-import {
-  ErrorsApiError,
-  bulkUpdateIssues,
-  createTrackerIssue,
-  fetchIssues,
-  fetchOverview,
-  updateIssueState,
-} from "./api.ts";
 import { groupStackFrames, issueSeverity, trackerIssueUrl } from "./format.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
 import { IssuesInboxView } from "./issues-table.tsx";
@@ -32,6 +28,7 @@ import { ProjectsView } from "./projects-page.tsx";
 import { ReleasesView } from "./releases-page.tsx";
 import { loadIssueSections } from "./palette-model.ts";
 import { ErrorsShell } from "./shell.tsx";
+import { createErrorsTRPCClient } from "./trpc.ts";
 
 const noop = (): void => {
   // Static render tests do not invoke interactive callbacks.
@@ -253,17 +250,16 @@ const SAMPLE_EVENTS_LIST: readonly EventListItem[] = [
 describe("Shell navigation & responsive top bar", () => {
   test("renders Triage and Projects groups with exact active route and counts", () => {
     const theme = createTestTheme();
-    const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/issues?tab=regressed"]}>
-        <ErrorsShell
-          projects={PROJECTS}
-          totalUnresolved={4}
-          totalRegressed={1}
-          theme={theme}
-        >
-          <main id="main" />
-        </ErrorsShell>
-      </MemoryRouter>,
+    const html = renderWithRouter(
+      <ErrorsShell
+        projects={PROJECTS}
+        totalUnresolved={4}
+        totalRegressed={1}
+        theme={theme}
+      >
+        <main id="main" />
+      </ErrorsShell>,
+      { url: "/issues?tab=regressed" },
     );
 
     expect(html).toContain("Errors");
@@ -292,12 +288,11 @@ describe("Shell navigation & responsive top bar", () => {
 
   test("the phone bar does not mount a duplicate Primary navigation landmark while closed", () => {
     const theme = createTestTheme();
-    const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/"]}>
-        <ErrorsShell projects={PROJECTS} totalUnresolved={4} theme={theme}>
-          <main id="main" />
-        </ErrorsShell>
-      </MemoryRouter>,
+    const html = renderWithRouter(
+      <ErrorsShell projects={PROJECTS} totalUnresolved={4} theme={theme}>
+        <main id="main" />
+      </ErrorsShell>,
+      { url: "/" },
     );
     expect(html).toContain('<header class="ui-topbar">');
     expect(html).toContain('aria-label="Open navigation"');
@@ -319,13 +314,13 @@ describe("OverviewView", () => {
       attentionIssues: [ATTENTION_ISSUE],
     };
 
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <OverviewView overview={overview} onRefresh={noop} nowMs={NOW_MS} />
-      </MemoryRouter>,
+    const html = renderWithRouter(
+      <OverviewView overview={overview} onRefresh={noop} nowMs={NOW_MS} />,
     );
 
-    expect(html).toContain('<h1 class="ui-header-title">Errors</h1>');
+    expect(html).toContain(
+      '<h1 class="ui-header-title" id="main-heading" tabindex="-1">Errors</h1>',
+    );
     expect(html).toContain("Jerred");
     expect(html).toContain('data-sev="warning"');
     expect(html).toContain('data-sev="error"');
@@ -348,34 +343,35 @@ describe("IssuesInboxView", () => {
     if (project === undefined) {
       throw new Error("Missing fixture project");
     }
-    const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/projects/scout-web"]}>
-        <IssuesInboxView
-          title={project.name}
-          tab="unresolved"
-          query="puuid"
-          sort="events"
-          projectFilter="scout-web"
-          lockedProjectSlug="scout-web"
-          projectSummary={project}
-          projects={PROJECTS}
-          items={[ATTENTION_ISSUE, SECOND_ISSUE]}
-          selectedIds={new Set([ATTENTION_ISSUE.id])}
-          hasNextPage
-          nowMs={NOW_MS}
-          onTabChange={noop}
-          onQueryChange={noop}
-          onProjectFilterChange={noop}
-          onSortChange={noop}
-          onSelectionChange={noop}
-          onBulkState={noop}
-          onLoadMore={noop}
-          onRefresh={noop}
-        />
-      </MemoryRouter>,
+    const html = renderWithRouter(
+      <IssuesInboxView
+        title={project.name}
+        tab="unresolved"
+        query="puuid"
+        sort="events"
+        projectFilter="scout-web"
+        lockedProjectSlug="scout-web"
+        projectSummary={project}
+        projects={PROJECTS}
+        items={[ATTENTION_ISSUE, SECOND_ISSUE]}
+        selectedIds={new Set([ATTENTION_ISSUE.id])}
+        hasNextPage
+        nowMs={NOW_MS}
+        onTabChange={noop}
+        onQueryChange={noop}
+        onProjectFilterChange={noop}
+        onSortChange={noop}
+        onSelectionChange={noop}
+        onBulkState={noop}
+        onLoadMore={noop}
+        onRefresh={noop}
+      />,
+      { url: "/projects/scout-web" },
     );
 
-    expect(html).toContain('<h1 class="ui-header-title">Scout Web</h1>');
+    expect(html).toContain(
+      '<h1 class="ui-header-title" id="main-heading" tabindex="-1">Scout Web</h1>',
+    );
     expect(html).toContain('role="radiogroup" aria-label="Filter issues"');
     expect(html).toContain("https://abc123def456@logging.sjer.red/1");
     expect(html).toContain("Copy DSN");
@@ -401,17 +397,16 @@ describe("IssueDetailView & stacktrace grouping", () => {
     }
     expect(groups[1]?.kind).toBe("app");
 
-    const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={[`/issues/${SAMPLE_ISSUE_DETAIL.id}`]}>
-        <IssueDetailView
-          issue={SAMPLE_ISSUE_DETAIL}
-          activeEvent={SAMPLE_EVENT}
-          events={SAMPLE_EVENTS_LIST}
-          nowMs={NOW_MS}
-          onUpdateState={noop}
-          onOpenCreateTrackerDialog={noop}
-        />
-      </MemoryRouter>,
+    const html = renderWithRouter(
+      <IssueDetailView
+        issue={SAMPLE_ISSUE_DETAIL}
+        activeEvent={SAMPLE_EVENT}
+        events={SAMPLE_EVENTS_LIST}
+        nowMs={NOW_MS}
+        onUpdateState={noop}
+        onOpenCreateTrackerDialog={noop}
+      />,
+      { url: `/issues/${SAMPLE_ISSUE_DETAIL.id}` },
     );
 
     expect(html).toContain("Scout Web</a>");
@@ -442,17 +437,15 @@ describe("IssueDetailView & stacktrace grouping", () => {
       ...SAMPLE_ISSUE_DETAIL,
       trackerIssueIdentifier: null,
     };
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <IssueDetailView
-          issue={unlinked}
-          activeEvent={SAMPLE_EVENT}
-          events={SAMPLE_EVENTS_LIST}
-          nowMs={NOW_MS}
-          onUpdateState={noop}
-          onOpenCreateTrackerDialog={noop}
-        />
-      </MemoryRouter>,
+    const html = renderWithRouter(
+      <IssueDetailView
+        issue={unlinked}
+        activeEvent={SAMPLE_EVENT}
+        events={SAMPLE_EVENTS_LIST}
+        nowMs={NOW_MS}
+        onUpdateState={noop}
+        onOpenCreateTrackerDialog={noop}
+      />,
     );
     expect(html).toContain("Create AI Issue");
     expect(html).not.toContain("Open AI-");
@@ -461,15 +454,13 @@ describe("IssueDetailView & stacktrace grouping", () => {
 
 describe("ProjectsView & ReleasesView", () => {
   test("renders Projects DSN table with copy button, alert policy checkboxes, and retention select", () => {
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <ProjectsView
-          projects={PROJECTS}
-          onUpdateProject={noop}
-          onOpenCreateDialog={noop}
-          onRefresh={noop}
-        />
-      </MemoryRouter>,
+    const html = renderWithRouter(
+      <ProjectsView
+        projects={PROJECTS}
+        onUpdateProject={noop}
+        onOpenCreateDialog={noop}
+        onRefresh={noop}
+      />,
     );
 
     expect(html).toContain("Projects &amp; DSNs");
@@ -493,24 +484,29 @@ describe("ProjectsView & ReleasesView", () => {
         releasedAt: "2026-11-24T20:00:00Z",
       },
     ];
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <ReleasesView
-          releases={releases}
-          projects={PROJECTS}
-          projectFilter="scout-web"
-          nowMs={NOW_MS}
-          onProjectFilterChange={noop}
-          onRefresh={noop}
-        />
-      </MemoryRouter>,
+    const html = renderWithRouter(
+      <ReleasesView
+        releases={releases}
+        projects={PROJECTS}
+        projectFilter="scout-web"
+        nowMs={NOW_MS}
+        onProjectFilterChange={noop}
+        onRefresh={noop}
+      />,
     );
 
-    expect(html).toContain('<h1 class="ui-header-title">Releases</h1>');
+    expect(html).toContain(
+      '<h1 class="ui-header-title" id="main-heading" tabindex="-1">Releases</h1>',
+    );
     expect(html).toContain("scout@2026.11.24");
     expect(html).toContain("6h ago");
   });
 });
+
+/** One tRPC procedure's successful answer, as `httpBatchLink` reads it. */
+function reply(data: unknown): Response {
+  return Response.json([{ result: { data } }]);
+}
 
 describe("Typed API client & format helpers", () => {
   afterEach(() => {
@@ -530,104 +526,130 @@ describe("Typed API client & format helpers", () => {
     expect(formatRelative("2026-11-23T02:30:00Z", NOW_MS)).toBe("2d ago");
   });
 
-  test("validates responses and builds query strings across API endpoints", async () => {
-    const urls: string[] = [];
+  test("calls the tRPC procedures with typed input and surfaces server errors", async () => {
+    const requests: { method: string; path: string; input: unknown }[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url =
+      const raw =
         typeof input === "string"
           ? input
           : input instanceof URL
             ? input.href
             : input.url;
-      urls.push(`${init?.method ?? "GET"} ${url}`);
-      if (url.startsWith("/api/v1/issues?")) {
-        return Response.json(
-          { items: [ATTENTION_ISSUE], nextCursor: "cur-2" },
-          { status: 200 },
-        );
-      }
-      if (url.endsWith("/tracker-issue")) {
-        return Response.json(
-          {
+      const url = new URL(raw, "http://errors.local");
+      const method = init?.method ?? "GET";
+      const batch: unknown = JSON.parse(
+        method === "GET"
+          ? (url.searchParams.get("input") ?? "{}")
+          : typeof init?.body === "string"
+            ? init.body
+            : "{}",
+      );
+      requests.push({ method, path: url.pathname, input: batch });
+      switch (url.pathname) {
+        case "/trpc/issues.list": {
+          return reply({ items: [ATTENTION_ISSUE], nextCursor: "cur-2" });
+        }
+        case "/trpc/issues.updateState": {
+          return reply(SAMPLE_ISSUE_DETAIL);
+        }
+        case "/trpc/issues.bulkUpdate": {
+          return reply({ updatedCount: 1, items: [ATTENTION_ISSUE] });
+        }
+        case "/trpc/issues.createTrackerIssue": {
+          return reply({
             trackerIssueIdentifier: "AI-500",
             trackerUrl: "https://tracker.tailnet-1a49.ts.net/AI/issues/AI-500",
             created: true,
             issue: { ...ATTENTION_ISSUE, trackerIssueIdentifier: "AI-500" },
-          },
-          { status: 201 },
-        );
+          });
+        }
+        default: {
+          return Response.json(
+            [
+              {
+                error: {
+                  message: "Upstream unavailable",
+                  code: -32_603,
+                  data: { code: "SERVICE_UNAVAILABLE", httpStatus: 503 },
+                },
+              },
+            ],
+            { status: 503 },
+          );
+        }
       }
-      if (url === "/api/v1/issues/bulk-update") {
-        return Response.json(
-          { updatedCount: 1, items: [ATTENTION_ISSUE] },
-          { status: 200 },
-        );
-      }
-      if (url.startsWith("/api/v1/issues/")) {
-        return Response.json(SAMPLE_ISSUE_DETAIL, {
-          status: 200,
-        });
-      }
-      return Response.json(
-        { error: "Upstream unavailable" },
-        {
-          status: 503,
-        },
-      );
     });
+    const client = createErrorsTRPCClient();
 
-    const list = await fetchIssues({
+    const list = await client.issues.list.query({
       project: "scout-web",
       tab: "regressed",
       q: "puuid",
       sort: "events",
     });
     expect(list.nextCursor).toBe("cur-2");
-    expect(urls[0]).toBe(
-      "GET /api/v1/issues?project=scout-web&tab=regressed&q=puuid&sort=events",
-    );
+    expect(requests[0]).toEqual({
+      method: "GET",
+      path: "/trpc/issues.list",
+      input: {
+        0: {
+          project: "scout-web",
+          tab: "regressed",
+          q: "puuid",
+          sort: "events",
+        },
+      },
+    });
 
-    const updated = await updateIssueState(ATTENTION_ISSUE.id, {
+    const updated = await client.issues.updateState.mutate({
+      id: ATTENTION_ISSUE.id,
       state: "RESOLVED",
       expectedRevision: 3,
     });
     expect(updated.id).toBe(ATTENTION_ISSUE.id);
+    expect(requests[1]).toEqual({
+      method: "POST",
+      path: "/trpc/issues.updateState",
+      input: {
+        0: { id: ATTENTION_ISSUE.id, state: "RESOLVED", expectedRevision: 3 },
+      },
+    });
 
-    const bulk = await bulkUpdateIssues({
+    const bulk = await client.issues.bulkUpdate.mutate({
       ids: [ATTENTION_ISSUE.id],
       state: "MUTED",
     });
     expect(bulk.updatedCount).toBe(1);
 
-    const tracker = await createTrackerIssue(ATTENTION_ISSUE.id, {
+    const tracker = await client.issues.createTrackerIssue.mutate({
+      id: ATTENTION_ISSUE.id,
       urgency: "high",
       impact: "medium",
       effort: "s",
     });
     expect(tracker.trackerIssueIdentifier).toBe("AI-500");
 
-    await expect(fetchOverview()).rejects.toThrow(ErrorsApiError);
+    const failure: unknown = await client.overview.get
+      .query()
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(TRPCClientError);
+    expect(trpcErrorCode(failure)).toBe("SERVICE_UNAVAILABLE");
+    expect(trpcErrorMessage(failure, "Unable to load")).toBe(
+      "Upstream unavailable",
+    );
   });
 
   test("the palette's issue search loads matching issues as a navigable section", async () => {
-    const urls: string[] = [];
-    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url;
-      urls.push(url);
-      return Promise.resolve(
-        Response.json({ items: [ATTENTION_ISSUE], nextCursor: null }),
-      );
-    });
+    const searches: unknown[] = [];
     const sections = await loadIssueSections(
+      (input) => {
+        searches.push(input);
+        return Promise.resolve({ items: [ATTENTION_ISSUE], nextCursor: null });
+      },
       " puuid ",
       new AbortController().signal,
     );
-    expect(urls[0]).toBe("/api/v1/issues?tab=all&q=puuid&limit=8");
+    expect(searches[0]).toEqual({ q: "puuid", tab: "all", limit: 8 });
     expect(sections.map((section) => section.heading)).toEqual([
       "Matching issues",
     ]);

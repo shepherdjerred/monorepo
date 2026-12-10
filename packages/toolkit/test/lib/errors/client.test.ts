@@ -15,11 +15,14 @@ import {
   importBugsink,
   updateIssuesState,
 } from "#lib/errors/client.ts";
-import { buildErrorsApiUrl, errorsBaseUrl } from "#lib/errors/http.ts";
+import { errorsBaseUrl } from "#lib/errors/http.ts";
+import { restoreErrorsTestEnvironment } from "./test-env.ts";
 import {
-  ORIGINAL_ERRORS_FETCH,
-  restoreErrorsTestEnvironment,
-} from "./test-env.ts";
+  installErrorsTrpcMock,
+  procedureTable,
+  TrpcFailure,
+  type RecordedCall,
+} from "./trpc-mock.ts";
 
 const ISSUE_ID_1 = "11111111-1111-4111-8111-111111111111";
 const ISSUE_ID_2 = "22222222-2222-4222-8222-222222222222";
@@ -27,36 +30,11 @@ const EVENT_UUID_1 = "33333333-3333-4333-8333-333333333333";
 const EVENT_UUID_2 = "44444444-4444-4444-8444-444444444444";
 const RELEASE_UUID_1 = "55555555-5555-4555-8555-555555555555";
 
-type RecordedRequest = {
-  readonly url: string;
-  readonly method: string;
-  readonly headers: Headers;
-  readonly bodyText: string | null;
-};
-
-function installFetchMock(
-  handler: (req: RecordedRequest) => Promise<Response> | Response,
-): RecordedRequest[] {
-  const recorded: RecordedRequest[] = [];
-  const fetchMock: typeof fetch = Object.assign(
-    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
-      const method = init?.method ?? "GET";
-      const headers = new Headers(init?.headers);
-      const bodyText = typeof init?.body === "string" ? init.body : null;
-      const entry: RecordedRequest = { url, method, headers, bodyText };
-      recorded.push(entry);
-      return handler(entry);
-    },
-    { preconnect: ORIGINAL_ERRORS_FETCH.preconnect },
-  );
-  globalThis.fetch = fetchMock;
-  return recorded;
+/** The page a list call asked for (`cursor`), from its decoded input. */
+function cursorOf(call: RecordedCall): unknown {
+  return typeof call.input === "object" && call.input !== null
+    ? Reflect.get(call.input, "cursor")
+    : undefined;
 }
 
 function makeProject(id = 1, slug = "scout-for-lol") {
@@ -170,17 +148,18 @@ describe("errors credential and URL configuration", () => {
     expect(requiredCredentialsFor("errors", "import-bugsink")).toEqual([]);
   });
 
-  test("defaults ERRORS_URL to tailnet and normalizes /api/v1 suffix", () => {
+  test("defaults ERRORS_URL to tailnet and normalizes /api/v1 suffix", async () => {
     Reflect.deleteProperty(Bun.env, "ERRORS_URL");
     expect(errorsBaseUrl()).toBe("https://errors.tailnet-1a49.ts.net");
     expect(errorsBaseUrl("https://errors.example.test/api/v1/")).toBe(
       "https://errors.example.test",
     );
-    expect(
-      buildErrorsApiUrl("https://errors.example.test/api/v1", "/projects", {
-        q: "test",
-      }).toString(),
-    ).toBe("https://errors.example.test/api/v1/projects?q=test");
+    Bun.env["ERRORS_URL"] = "https://errors.example.test/api/v1";
+    const calls = installErrorsTrpcMock(() => ({ items: [] }));
+    await getProjects();
+    expect(calls[0]?.url).toMatch(
+      /^https:\/\/errors\.example\.test\/trpc\/projects\.list\?/u,
+    );
   });
 
   test("rejects credentials and unsupported protocols in ERRORS_URL", () => {
@@ -197,9 +176,9 @@ describe("errors credential and URL configuration", () => {
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
     Bun.env["ERRORS_TOKEN"] = secret;
 
-    const requests = installFetchMock(() =>
-      Response.json({ error: "Forbidden" }, { status: 403 }),
-    );
+    const calls = installErrorsTrpcMock(() => {
+      throw new TrpcFailure("FORBIDDEN", 403, "Forbidden");
+    });
 
     await expect(getProjects()).rejects.toSatisfy((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
@@ -207,7 +186,7 @@ describe("errors credential and URL configuration", () => {
       expect(message).not.toContain(secret);
       return true;
     });
-    expect(requests[0]?.headers.get("authorization")).toBe(`Bearer ${secret}`);
+    expect(calls[0]?.headers.get("authorization")).toBe(`Bearer ${secret}`);
   });
 });
 
@@ -216,10 +195,15 @@ describe("errors read client", () => {
     Reflect.deleteProperty(Bun.env, "ERRORS_TOKEN");
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
 
-    const requests = installFetchMock((req) => {
-      const path = new URL(req.url).pathname + new URL(req.url).search;
-      if (path === "/api/v1/overview") {
-        return Response.json({
+    const stacktrace = {
+      id: EVENT_UUID_1,
+      eventId: "evt_abc123",
+      issueId: ISSUE_ID_1,
+      stacktraceMd: "# Stacktrace\n`app.ts:10`",
+    };
+    const calls = installErrorsTrpcMock(
+      procedureTable({
+        "overview.get": () => ({
           viewer: { login: "jerred@tailnet", displayName: "Jerred" },
           totalUnresolved: 2,
           totalRegressed: 1,
@@ -229,35 +213,17 @@ describe("errors read client", () => {
           totalStoredEvents: 5,
           projects: [makeProject()],
           attentionIssues: [makeIssue()],
-        });
-      }
-      if (path === "/api/v1/projects") {
-        return Response.json({ items: [makeProject()] });
-      }
-      if (path === "/api/v1/projects/scout-for-lol") {
-        return Response.json(makeProject());
-      }
-      if (path === `/api/v1/issues/${ISSUE_ID_1}`) {
-        return Response.json({
+        }),
+        "projects.list": () => ({ items: [makeProject()] }),
+        "projects.get": () => makeProject(),
+        "issues.get": () => ({
           ...makeIssue(),
           fingerprints: ["fp-1"],
           latestEvent: makeEventDetail(),
-        });
-      }
-      if (path === `/api/v1/events/${EVENT_UUID_1}`) {
-        return Response.json(makeEventDetail());
-      }
-      if (path === `/api/v1/events/${EVENT_UUID_1}/stacktrace`) {
-        return new Response("# Stacktrace\n`app.ts:10`", { status: 200 });
-      }
-      if (path === `/api/v1/events/${EVENT_UUID_1}/stacktrace?format=json`) {
-        return Response.json({
-          eventId: "evt_abc123",
-          stacktraceMd: "# Stacktrace",
-        });
-      }
-      if (path === "/api/v1/releases?project=scout-for-lol") {
-        return Response.json({
+        }),
+        "events.get": () => makeEventDetail(),
+        "events.stacktrace": () => stacktrace,
+        "releases.list": () => ({
           items: [
             {
               id: RELEASE_UUID_1,
@@ -267,10 +233,9 @@ describe("errors read client", () => {
               releasedAt: "2026-11-24T00:00:00.000Z",
             },
           ],
-        });
-      }
-      return new Response("not found", { status: 404 });
-    });
+        }),
+      }),
+    );
 
     const overview = await getOverview();
     expect(overview.totalUnresolved).toBe(2);
@@ -283,13 +248,22 @@ describe("errors read client", () => {
     const eventDetail = await getEvent(EVENT_UUID_1);
     expect(eventDetail.eventId).toBe("evt_abc123");
     expect(await getEventStacktrace(EVENT_UUID_1)).toContain("app.ts:10");
-    expect(await getEventStacktraceJson(EVENT_UUID_1)).toEqual({
-      eventId: "evt_abc123",
-      stacktraceMd: "# Stacktrace",
-    });
+    expect(await getEventStacktraceJson(EVENT_UUID_1)).toEqual(stacktrace);
     const releases = await getReleases("scout-for-lol");
     expect(releases[0]?.version).toBe("1.0.0");
-    expect(requests.every((r) => r.headers.get("authorization") === null)).toBe(
+    expect(
+      calls.map((call) => [call.method, call.procedure, call.input]),
+    ).toEqual([
+      ["GET", "overview.get", undefined],
+      ["GET", "projects.list", undefined],
+      ["GET", "projects.get", { idOrSlug: "scout-for-lol" }],
+      ["GET", "issues.get", { id: ISSUE_ID_1 }],
+      ["GET", "events.get", { id: EVENT_UUID_1 }],
+      ["GET", "events.stacktrace", { id: EVENT_UUID_1 }],
+      ["GET", "events.stacktrace", { id: EVENT_UUID_1 }],
+      ["GET", "releases.list", { project: "scout-for-lol" }],
+    ]);
+    expect(calls.every((r) => r.headers.get("authorization") === null)).toBe(
       true,
     );
   });
@@ -297,45 +271,43 @@ describe("errors read client", () => {
   test("paginates issues only when --all or --limit is set, and stops at limit", async () => {
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
 
-    const singlePageRequests = installFetchMock(() =>
-      Response.json({
-        items: [makeIssue(ISSUE_ID_1)],
-        nextCursor: "cursor-page-2",
-      }),
-    );
+    const singlePageRequests = installErrorsTrpcMock(() => ({
+      items: [makeIssue(ISSUE_ID_1)],
+      nextCursor: "cursor-page-2",
+    }));
     const firstPageOnly = await getIssues({
       project: "scout-for-lol",
       tab: "unresolved",
     });
     expect(firstPageOnly).toHaveLength(1);
     expect(singlePageRequests).toHaveLength(1);
-
-    const allRequests = installFetchMock((req) => {
-      const cursor = new URL(req.url).searchParams.get("cursor");
-      return cursor === "cursor-2"
-        ? Response.json({ items: [makeIssue(ISSUE_ID_2)], nextCursor: null })
-        : Response.json({
-            items: [makeIssue(ISSUE_ID_1)],
-            nextCursor: "cursor-2",
-          });
+    expect(singlePageRequests[0]?.input).toEqual({
+      project: "scout-for-lol",
+      tab: "unresolved",
     });
+
+    const allRequests = installErrorsTrpcMock((call) =>
+      cursorOf(call) === "cursor-2"
+        ? { items: [makeIssue(ISSUE_ID_2)], nextCursor: null }
+        : { items: [makeIssue(ISSUE_ID_1)], nextCursor: "cursor-2" },
+    );
     const allIssues = await getIssues({ all: true });
     expect(allIssues.map((i) => i.id)).toEqual([ISSUE_ID_1, ISSUE_ID_2]);
     expect(allRequests).toHaveLength(2);
 
-    const limitedRequests = installFetchMock(() =>
-      Response.json({
-        items: [makeIssue(ISSUE_ID_1), makeIssue(ISSUE_ID_2)],
-        nextCursor: "cursor-2",
-      }),
-    );
+    const limitedRequests = installErrorsTrpcMock(() => ({
+      items: [makeIssue(ISSUE_ID_1), makeIssue(ISSUE_ID_2)],
+      nextCursor: "cursor-2",
+    }));
     const limited = await getIssues({ limit: 1 });
     expect(limited.map((i) => i.id)).toEqual([ISSUE_ID_1]);
     expect(limitedRequests).toHaveLength(1);
+    expect(limitedRequests[0]?.input).toEqual({ limit: 1 });
 
-    const zeroRequests = installFetchMock(() =>
-      Response.json({ items: [], nextCursor: null }),
-    );
+    const zeroRequests = installErrorsTrpcMock(() => ({
+      items: [],
+      nextCursor: null,
+    }));
     expect(await getIssues({ limit: 0 })).toEqual([]);
     expect(zeroRequests).toHaveLength(0);
   });
@@ -343,41 +315,42 @@ describe("errors read client", () => {
   test("detects cursor cycles and paginates issue events up to limit", async () => {
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
 
-    installFetchMock(() =>
-      Response.json({ items: [makeIssue(ISSUE_ID_1)], nextCursor: "same" }),
-    );
+    installErrorsTrpcMock(() => ({
+      items: [makeIssue(ISSUE_ID_1)],
+      nextCursor: "same",
+    }));
     await expect(getIssues({ all: true })).rejects.toThrow(/pagination cycle/u);
 
-    installFetchMock((req) => {
-      const cursor = new URL(req.url).searchParams.get("cursor");
-      return cursor === "ev-2"
-        ? Response.json({
-            items: [makeEventItem(EVENT_UUID_2, "evt_2")],
-            nextCursor: null,
-          })
-        : Response.json({
-            items: [makeEventItem(EVENT_UUID_1, "evt_1")],
-            nextCursor: "ev-2",
-          });
-    });
+    installErrorsTrpcMock((call) =>
+      cursorOf(call) === "ev-2"
+        ? { items: [makeEventItem(EVENT_UUID_2, "evt_2")], nextCursor: null }
+        : { items: [makeEventItem(EVENT_UUID_1, "evt_1")], nextCursor: "ev-2" },
+    );
     const events = await getIssueEvents(ISSUE_ID_1, { limit: 2 });
     expect(events.map((e) => e.eventId)).toEqual(["evt_1", "evt_2"]);
   });
 });
 
 describe("errors write client", () => {
-  test("uses PATCH for single issue and POST bulk-update for multiple issues with Origin header", async () => {
+  test("uses issues.updateState for one issue and issues.bulkUpdate for several", async () => {
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
 
-    const requests = installFetchMock((req) => {
-      if (req.method === "PATCH") {
-        return Response.json(makeIssue(ISSUE_ID_1, "RESOLVED_NEXT_RELEASE"));
-      }
-      return Response.json({
-        updatedCount: 2,
-        items: [makeIssue(ISSUE_ID_1, "MUTED"), makeIssue(ISSUE_ID_2, "MUTED")],
-      });
-    });
+    const requests = installErrorsTrpcMock(
+      procedureTable({
+        "issues.updateState": () => ({
+          ...makeIssue(ISSUE_ID_1, "RESOLVED_NEXT_RELEASE"),
+          fingerprints: ["fp-1"],
+          latestEvent: null,
+        }),
+        "issues.bulkUpdate": () => ({
+          updatedCount: 2,
+          items: [
+            makeIssue(ISSUE_ID_1, "MUTED"),
+            makeIssue(ISSUE_ID_2, "MUTED"),
+          ],
+        }),
+      }),
+    );
 
     const single = await updateIssuesState({
       ids: [ISSUE_ID_1],
@@ -385,14 +358,13 @@ describe("errors write client", () => {
       resolvedInRelease: "2.0.0",
     });
     expect(single.updatedCount).toBe(1);
-    expect(requests[0]?.method).toBe("PATCH");
+    expect(single.items[0]).not.toHaveProperty("latestEvent");
+    expect(requests[0]?.method).toBe("POST");
     expect(requests[0]?.url).toBe(
-      `https://errors.example.test/api/v1/issues/${ISSUE_ID_1}`,
+      "https://errors.example.test/trpc/issues.updateState?batch=1",
     );
-    expect(requests[0]?.headers.get("origin")).toBe(
-      "https://errors.example.test",
-    );
-    expect(JSON.parse(requests[0]?.bodyText ?? "{}")).toEqual({
+    expect(requests[0]?.input).toEqual({
+      id: ISSUE_ID_1,
       state: "RESOLVED_NEXT_RELEASE",
       resolvedInRelease: "2.0.0",
     });
@@ -403,38 +375,36 @@ describe("errors write client", () => {
     });
     expect(bulk.updatedCount).toBe(2);
     expect(requests[1]?.method).toBe("POST");
-    expect(requests[1]?.url).toBe(
-      "https://errors.example.test/api/v1/issues/bulk-update",
-    );
-    expect(JSON.parse(requests[1]?.bodyText ?? "{}")).toEqual({
+    expect(requests[1]?.procedure).toBe("issues.bulkUpdate");
+    expect(requests[1]?.input).toEqual({
       ids: [ISSUE_ID_1, ISSUE_ID_2],
       state: "MUTED",
     });
   });
 
-  test("posts tracker-issue and import-bugsink payloads", async () => {
+  test("sends tracker-issue and import-bugsink payloads", async () => {
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
 
-    const requests = installFetchMock((req) => {
-      if (req.url.endsWith("/tracker-issue")) {
-        return Response.json({
+    const requests = installErrorsTrpcMock(
+      procedureTable({
+        "issues.createTrackerIssue": () => ({
           trackerIssueIdentifier: "AI-101",
           trackerUrl: "https://tracker.tailnet-1a49.ts.net/issues/AI-101",
           created: true,
           issue: { ...makeIssue(ISSUE_ID_1), trackerIssueIdentifier: "AI-101" },
-        });
-      }
-      return Response.json({
-        dryRun: true,
-        projectsImported: 3,
-        releasesImported: 10,
-        issuesImported: 25,
-        eventsImported: 100,
-        eventsSkippedExisting: 5,
-        fingerprintsRegistered: 28,
-        durationMs: 412,
-      });
-    });
+        }),
+        "admin.importBugsink": () => ({
+          dryRun: true,
+          projectsImported: 3,
+          releasesImported: 10,
+          issuesImported: 25,
+          eventsImported: 100,
+          eventsSkippedExisting: 5,
+          fingerprintsRegistered: 28,
+          durationMs: 412,
+        }),
+      }),
+    );
 
     const tracker = await createTrackerIssue(ISSUE_ID_1, {
       title: "Fix TypeError in matches",
@@ -443,7 +413,8 @@ describe("errors write client", () => {
       effort: "s",
     });
     expect(tracker.trackerIssueIdentifier).toBe("AI-101");
-    expect(JSON.parse(requests[0]?.bodyText ?? "{}")).toEqual({
+    expect(requests[0]?.input).toEqual({
+      id: ISSUE_ID_1,
       title: "Fix TypeError in matches",
       urgency: "high",
       impact: "medium",
@@ -457,7 +428,7 @@ describe("errors write client", () => {
       dryRun: true,
     });
     expect(imported.issuesImported).toBe(25);
-    expect(JSON.parse(requests[1]?.bodyText ?? "{}")).toEqual({
+    expect(requests[1]?.input).toEqual({
       baseUrl: "https://bugsink.sjer.red",
       projectId: 7,
       concurrency: 4,

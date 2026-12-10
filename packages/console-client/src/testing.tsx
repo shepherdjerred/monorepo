@@ -1,4 +1,4 @@
-import { act, type ReactNode } from "react";
+import { act, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -91,6 +91,29 @@ export async function mountRouter(
       container.remove();
     },
   };
+}
+
+/**
+ * A `mountRouter` wrapper with a console's data providers: TanStack Query and
+ * the app's tRPC context (`TRPCProvider` from `createConsoleTRPCReact`).
+ */
+export function withTRPCProviders<TClient>(options: {
+  readonly queryClient: QueryClient;
+  readonly trpcClient: TClient;
+  readonly TRPCProvider: ComponentType<{
+    readonly queryClient: QueryClient;
+    readonly trpcClient: TClient;
+    readonly children: ReactNode;
+  }>;
+}): (app: ReactNode) => ReactNode {
+  const { queryClient, trpcClient, TRPCProvider } = options;
+  return (app) => (
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider queryClient={queryClient} trpcClient={trpcClient}>
+        {app}
+      </TRPCProvider>
+    </QueryClientProvider>
+  );
 }
 
 /** A query client for tests: the console defaults, but no retries. */

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { createInMemoryErrorsRepository } from "#infrastructure/in-memory-db.ts";
 import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
 import { createErrorsMetrics } from "#infrastructure/telemetry.ts";
-import { createAdminApp } from "#server/admin-app.ts";
+import { createAdminServer } from "#server/admin-app.ts";
 import { createIngestApp } from "#server/ingest-app.ts";
 import {
   BulkUpdateIssuesResponseSchema,
@@ -41,7 +41,7 @@ async function setupHarness(options?: {
   let ticketSeq = 700;
   const metrics = createErrorsMetrics();
 
-  const adminApp = createAdminApp({
+  const { app: adminApp } = createAdminServer({
     repo,
     metrics,
     machineToken: options?.machineToken,

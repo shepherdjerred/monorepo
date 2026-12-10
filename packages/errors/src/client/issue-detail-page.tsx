@@ -7,29 +7,31 @@ import {
   Field,
   State,
 } from "@shepherdjerred/console-ui";
-import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
+import {
+  trpcErrorCode,
+  trpcErrorMessage,
+} from "@shepherdjerred/console-client";
+import { Loaded } from "@shepherdjerred/loaded";
 import { PageRead } from "./page-read.tsx";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState, type SyntheticEvent } from "react";
-import { Link, useParams } from "react-router";
 import {
   TrackerTriageEffortSchema,
   TrackerTriageImpactSchema,
   TrackerTriageUrgencySchema,
   type CreateTrackerIssueInput,
-  type IssueDetail,
-  type UpdateIssueStateInput,
 } from "#shared/contract.ts";
-import {
-  ErrorsApiError,
-  createTrackerIssue,
-  fetchEventDetail,
-  fetchIssueDetail,
-  fetchIssueEvents,
-  queryKeys,
-  updateIssueState,
-} from "./api.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { useInvalidateTriage, useTRPC } from "./trpc.ts";
+
+/** An issue the reader may not see or that is gone: retrying cannot help. */
+const UNAVAILABLE_CODES = new Set(["UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND"]);
 
 const FORM_ID = "create-tracker-issue-form";
 
@@ -174,89 +176,85 @@ function CreateTrackerIssueDialog({
   );
 }
 
-export function IssueDetailPage(): React.JSX.Element {
-  const params = useParams();
-  const issueId = params["id"] ?? "";
-  const selectedEventId = params["eventId"];
+/** `/issues/$id`, or one of its events at `/issues/$id/events/$eventId`. */
+export function IssueDetailPage({
+  issueId,
+  selectedEventId,
+}: {
+  readonly issueId: string;
+  readonly selectedEventId?: string | undefined;
+}): React.JSX.Element {
+  const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const invalidateTriage = useInvalidateTriage();
 
   const [trackerDialogOpen, setTrackerDialogOpen] = useState(false);
 
-  const issueQuery = useQuery({
-    queryKey: queryKeys.issue(issueId),
-    queryFn: async ({ signal }): Promise<QueryOutcome<IssueDetail>> => {
-      try {
-        return { kind: "data", value: await fetchIssueDetail(issueId, signal) };
-      } catch (error) {
-        if (
-          error instanceof ErrorsApiError &&
-          [401, 403, 404].includes(error.status)
-        ) {
-          return { kind: "unavailable", error };
-        }
-        throw error;
-      }
-    },
-    enabled: issueId.length > 0,
-  });
+  const issueQuery = useQuery(
+    trpc.issues.get.queryOptions(
+      { id: issueId },
+      {
+        retry: (failureCount, error) =>
+          !UNAVAILABLE_CODES.has(trpcErrorCode(error) ?? "") &&
+          failureCount < 1,
+      },
+    ),
+  );
 
-  const eventsQuery = useQuery({
-    queryKey: queryKeys.issueEvents(issueId),
-    queryFn: ({ signal }) => fetchIssueEvents(issueId, { limit: 50 }, signal),
-    enabled: issueId.length > 0,
-  });
+  const eventsQuery = useQuery(
+    trpc.issues.events.queryOptions({ id: issueId, limit: 50 }),
+  );
 
-  const specificEventQuery = useQuery({
-    queryKey: queryKeys.event(selectedEventId ?? ""),
-    queryFn: ({ signal }) => fetchEventDetail(selectedEventId ?? "", signal),
-    enabled: selectedEventId !== undefined && selectedEventId.length > 0,
-  });
+  const specificEventQuery = useQuery(
+    trpc.events.get.queryOptions(
+      selectedEventId === undefined ? skipToken : { id: selectedEventId },
+    ),
+  );
 
-  const stateMutation = useMutation({
-    mutationFn: (input: UpdateIssueStateInput) =>
-      updateIssueState(issueId, input),
-    onSuccess: async (updated) => {
-      queryClient.setQueryData<QueryOutcome<IssueDetail>>(
-        queryKeys.issue(issueId),
-        (current) =>
-          current?.kind === "unavailable"
-            ? current
-            : { kind: "data", value: updated },
-      );
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.issuesRoot }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.projects }),
-      ]);
-    },
-  });
+  const stateMutation = useMutation(
+    trpc.issues.updateState.mutationOptions({
+      onSuccess: async (updated) => {
+        queryClient.setQueryData(
+          trpc.issues.get.queryKey({ id: issueId }),
+          updated,
+        );
+        await invalidateTriage();
+      },
+    }),
+  );
 
-  const trackerMutation = useMutation({
-    mutationFn: (input: CreateTrackerIssueInput) =>
-      createTrackerIssue(issueId, input),
-    onSuccess: async () => {
-      setTrackerDialogOpen(false);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.issue(issueId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.issuesRoot }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
-      ]);
-    },
-  });
+  const trackerMutation = useMutation(
+    trpc.issues.createTrackerIssue.mutationOptions({
+      onSuccess: async () => {
+        setTrackerDialogOpen(false);
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: trpc.issues.get.queryKey({ id: issueId }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.issues.list.pathKey(),
+          }),
+          queryClient.invalidateQueries({ queryKey: trpc.overview.pathKey() }),
+        ]);
+      },
+    }),
+  );
 
   const selectedEvent = Loaded.fromQuery(specificEventQuery);
   const events = Loaded.fromQuery(eventsQuery);
   return (
     <PageRead
-      state={Loaded.fromQueryOutcome(issueQuery)}
+      state={Loaded.fromQuery(issueQuery)}
       title="Issue"
       loading="Loading issue…"
       retry={() => {
         void issueQuery.refetch();
       }}
       recover={(error) =>
-        error instanceof ErrorsApiError && error.status === 404 ? (
-          <ButtonLink render={<Link to="/issues" />}>Back to issues</ButtonLink>
+        trpcErrorCode(error) === "NOT_FOUND" ? (
+          <ButtonLink render={<RouterLink href="/issues" />}>
+            Back to issues
+          </ButtonLink>
         ) : undefined
       }
     >
@@ -286,10 +284,16 @@ export function IssueDetailPage(): React.JSX.Element {
               events={Loaded.getOrElse(events, null)?.items ?? []}
               isMutating={stateMutation.isPending || trackerMutation.isPending}
               actionError={
-                stateMutation.isError ? stateMutation.error.message : null
+                stateMutation.isError
+                  ? trpcErrorMessage(
+                      stateMutation.error,
+                      "Unable to update issue state",
+                    )
+                  : null
               }
               onUpdateState={(nextState) => {
                 stateMutation.mutate({
+                  id: issueId,
                   state: nextState,
                   expectedRevision: issue.revision,
                 });
@@ -304,11 +308,16 @@ export function IssueDetailPage(): React.JSX.Element {
               defaultTitle={defaultTrackerTitle}
               isSubmitting={trackerMutation.isPending}
               errorMessage={
-                trackerMutation.isError ? trackerMutation.error.message : null
+                trackerMutation.isError
+                  ? trpcErrorMessage(
+                      trackerMutation.error,
+                      "Unable to create Tracker AI issue",
+                    )
+                  : null
               }
               onOpenChange={setTrackerDialogOpen}
               onSubmit={(input) => {
-                trackerMutation.mutate(input);
+                trackerMutation.mutate({ id: issueId, ...input });
               }}
             />
           </>

@@ -25,14 +25,14 @@ export function PageRead<T>({
       fallback={
         <main id="main">
           <title>{documentTitle}</title>
-          <HeaderBar title={title} />
+          <HeaderBar titleId="main-heading" title={title} />
           <State kind="loading">{loading}</State>
         </main>
       }
       renderError={([failure]) => (
         <main id="main">
           <title>{documentTitle}</title>
-          <HeaderBar title={title} />
+          <HeaderBar titleId="main-heading" title={title} />
           <State
             kind="error"
             action={

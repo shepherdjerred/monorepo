@@ -4,7 +4,7 @@ import {
   createCommandPaletteStore,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
-import { useNavigate } from "react-router";
+import { useRouter } from "@tanstack/react-router";
 import type { ProjectSummary } from "#shared/contract.ts";
 import {
   buildStaticSections,
@@ -15,6 +15,7 @@ import {
   themeStore as defaultThemeStore,
   useThemePreference,
 } from "./theme.ts";
+import { useTRPCClient } from "./trpc.ts";
 
 export const PALETTE_LABEL = "Search and commands";
 
@@ -31,11 +32,12 @@ export function ErrorsPalette({
   readonly projects: readonly ProjectSummary[];
   readonly store?: ThemeStore | undefined;
 }): React.JSX.Element {
-  const navigate = useNavigate();
+  const router = useRouter();
+  const client = useTRPCClient();
   const preference = useThemePreference(store);
   const context: PaletteContext = {
     navigate: (to) => {
-      void navigate(to);
+      void router.navigate({ href: to });
     },
     theme: store,
   };
@@ -50,7 +52,14 @@ export function ErrorsPalette({
         minQueryLength={MIN_ISSUE_QUERY}
         searchingText="Searching issues…"
         errorText="Issue search unavailable."
-        loadSections={loadIssueSections}
+        loadSections={(query, signal) =>
+          loadIssueSections(
+            (input, abort) =>
+              client.issues.list.query(input, { signal: abort }),
+            query,
+            signal,
+          )
+        }
       />
     </CommandPalette>
   );

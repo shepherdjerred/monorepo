@@ -16,7 +16,6 @@ import {
   type Figure,
 } from "@shepherdjerred/console-ui";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { Link } from "react-router";
 import type {
   EventDetail,
   EventListItem,
@@ -24,7 +23,7 @@ import type {
   IssueState,
 } from "#shared/contract.ts";
 import { issueSeverity, issueStateLabel, trackerIssueUrl } from "./format.ts";
-import { routerLink } from "./shell.tsx";
+import { RouterLink, routerHrefLink } from "@shepherdjerred/console-client";
 import { EventInspectorPanels } from "./stacktrace-panel.tsx";
 
 function IssueDetails({
@@ -38,12 +37,12 @@ function IssueDetails({
     {
       label: "Project",
       value: (
-        <Link
+        <RouterLink
           className="er-link"
-          to={`/projects/${encodeURIComponent(issue.projectSlug)}`}
+          href={`/projects/${encodeURIComponent(issue.projectSlug)}`}
         >
           {issue.projectName}
-        </Link>
+        </RouterLink>
       ),
     },
     {
@@ -116,7 +115,9 @@ function EventOccurrenceToolbar({
           <Button disabled>Latest</Button>
         ) : (
           <ButtonLink
-            render={<Link to={`/issues/${encodeURIComponent(issueId)}`} />}
+            render={
+              <RouterLink href={`/issues/${encodeURIComponent(issueId)}`} />
+            }
           >
             Latest
           </ButtonLink>
@@ -129,8 +130,8 @@ function EventOccurrenceToolbar({
         ) : (
           <ButtonLink
             render={
-              <Link
-                to={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(newerEvent.id)}`}
+              <RouterLink
+                href={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(newerEvent.id)}`}
               />
             }
           >
@@ -146,8 +147,8 @@ function EventOccurrenceToolbar({
         ) : (
           <ButtonLink
             render={
-              <Link
-                to={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(olderEvent.id)}`}
+              <RouterLink
+                href={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(olderEvent.id)}`}
               />
             }
           >
@@ -283,11 +284,12 @@ export function IssueDetailView(
     <main id="main">
       <title>{`${issue.type} · Errors`}</title>
       <HeaderBar
+        titleId="main-heading"
         lead={
           <BackLink
             href={`/projects/${encodeURIComponent(issue.projectSlug)}`}
             label={issue.projectName}
-            renderLink={routerLink}
+            renderLink={routerHrefLink}
           />
         }
         title={issue.type}

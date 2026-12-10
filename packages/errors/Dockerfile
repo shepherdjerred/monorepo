@@ -27,8 +27,9 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/errors'
 
 FROM deps AS build
-# The client build bundles console-ui. The server renders email with ops-model.
-COPY --parents tsconfig.base.json packages/errors packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
+# The client build bundles console-ui and console-client. The server starts on
+# console-server and renders email with ops-model.
+COPY --parents tsconfig.base.json packages/errors packages/console-ui packages/console-client packages/console-server packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
 RUN cd packages/errors && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -43,7 +44,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/errors /app/packages/errors
-COPY --parents packages/config packages/feature-flags packages/ops-model ./
+COPY --parents packages/config packages/console-server packages/feature-flags packages/ops-model ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/errors && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"

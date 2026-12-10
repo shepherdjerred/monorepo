@@ -19,7 +19,7 @@ import {
   shutdownTelemetry,
 } from "#infrastructure/telemetry.ts";
 import { createTrackerIssueClient } from "#infrastructure/tracker-client.ts";
-import { createAdminApp } from "#server/admin-app.ts";
+import { createAdminServer } from "#server/admin-app.ts";
 import { createIngestApp } from "#server/ingest-app.ts";
 
 const effectiveEnv: Record<string, string | undefined> = {};
@@ -124,26 +124,6 @@ function triggerOutboxFlush(): void {
   })();
 }
 
-const adminApp = createAdminApp({
-  repo,
-  trackerClient,
-  trackerCreationEnabled: () => behavior.value("trackerCreationEnabled"),
-  ingestEnabled: () => behavior.value("ingestEnabled"),
-  rateLimiter: sharedRateLimiter,
-  metrics,
-  machineToken: config.ERRORS_MACHINE_TOKEN,
-  consolePublicOrigin: config.CONSOLE_PUBLIC_ORIGIN,
-  bugsinkImportUrl: config.BUGSINK_IMPORT_URL,
-  bugsinkImportToken: config.BUGSINK_IMPORT_TOKEN,
-  onOutboxQueued: triggerOutboxFlush,
-});
-
-const adminServer = Bun.serve({
-  hostname: config.HOST,
-  port: config.PORT,
-  fetch: adminApp.fetch,
-});
-
 const ingestServer =
   config.ERRORS_INGEST_PORT === undefined
     ? undefined
@@ -159,11 +139,39 @@ const ingestServer =
         }).fetch,
       });
 
+const adminServer = createAdminServer({
+  repo,
+  trackerClient,
+  trackerCreationEnabled: () => behavior.value("trackerCreationEnabled"),
+  ingestEnabled: () => behavior.value("ingestEnabled"),
+  rateLimiter: sharedRateLimiter,
+  metrics,
+  machineToken: config.ERRORS_MACHINE_TOKEN,
+  consolePublicOrigin: config.CONSOLE_PUBLIC_ORIGIN,
+  bugsinkImportUrl: config.BUGSINK_IMPORT_URL,
+  bugsinkImportToken: config.BUGSINK_IMPORT_TOKEN,
+  onOutboxQueued: triggerOutboxFlush,
+  hostname: config.HOST,
+  port: config.PORT,
+  // The kit stops the console listener first, then everything else.
+  onShutdown: async () => {
+    if (ingestServer !== undefined) {
+      await ingestServer.stop();
+    }
+    await repo.close();
+    await shutdownFeatureFlags();
+    await shutdownTelemetry();
+  },
+});
+
+// Listens, and drains then closes everything above on SIGTERM or SIGINT.
+const adminListener = adminServer.start();
+
 console.warn(
   JSON.stringify({
     message: "errors_started",
     host: config.HOST,
-    port: adminServer.port,
+    port: adminListener.port,
     ingestPort: ingestServer?.port ?? null,
   }),
 );
@@ -187,20 +195,3 @@ void (async () => {
     );
   }
 })();
-
-async function shutdown(): Promise<void> {
-  if (ingestServer !== undefined) {
-    await ingestServer.stop();
-  }
-  await adminServer.stop();
-  await repo.close();
-  await shutdownFeatureFlags();
-  await shutdownTelemetry();
-}
-
-process.once("SIGINT", () => {
-  void shutdown();
-});
-process.once("SIGTERM", () => {
-  void shutdown();
-});
