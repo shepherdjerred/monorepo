@@ -1,0 +1,25 @@
+---
+// The shared .stormSiteBreadcrumbs contract (storm-theme README): ancestors in
+// order, the current page last as a link with aria-current, no separators in
+// the markup.
+import { docsBreadcrumbs } from "../breadcrumbs.ts";
+
+const crumbs = docsBreadcrumbs(Astro.locals.starlightRoute, Astro.url.pathname);
+---
+
+{crumbs.length > 0 && (
+  <nav class="stormSiteBreadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      {crumbs.map((crumb) => (
+        <li>
+          <a
+            href={crumb.href}
+            aria-current={crumb.current ? "page" : undefined}
+          >
+            {crumb.label}
+          </a>
+        </li>
+      ))}
+    </ol>
+  </nav>
+)}

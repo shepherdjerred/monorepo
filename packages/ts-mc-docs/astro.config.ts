@@ -56,6 +56,33 @@ export default defineConfig({
         TwoColumnContent: "./src/components/TwoColumnContent.astro",
       },
       description: "Documentation for The Storm Minecraft server.",
+      // src/pages/404.astro renders the forum's error page instead.
+      disable404Route: true,
+      // The forum's "Code:" box (.bbCodeBlock--code). The frame, title strip
+      // and orange rail are in src/styles/custom.css.
+      expressiveCode: {
+        defaultProps: { frame: "code" },
+        styleOverrides: {
+          borderWidth: "0px",
+          codeFontFamily:
+            'Monaco, Menlo, Consolas, "Roboto Mono", "Andale Mono", "Ubuntu Mono", monospace',
+          codeFontSize: "12px",
+          codeLineHeight: "1.4",
+          codePaddingBlock: "6px",
+          codePaddingInline: "10px",
+          uiFontSize: "12px",
+        },
+        // Starlight's UI colours are theme-level overrides, so the code
+        // background has to be replaced at the same level.
+        customizeTheme(theme) {
+          theme.styleOverrides.frames = {
+            ...theme.styleOverrides.frames,
+            editorBackground: "var(--storm-content-alt-bg)",
+            terminalBackground: "var(--storm-content-alt-bg)",
+          };
+          return theme;
+        },
+      },
       favicon: "/storm/brand/favicon.svg",
       head: [
         {

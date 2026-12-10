@@ -31,7 +31,7 @@ The repository-wide link scan delegates those links to this owning-site check.
 
 Flexile chrome, calendar palettes, holiday logos, scenery, and effects come from
 `@shepherdjerred/storm-theme`, which owns the standalone site frame (`site.css`,
-`startSiteHeader`); `src/styles/custom.css` only maps
+`startSiteHeader`); `src/styles/custom.css` maps
 Starlight onto it. `public/storm` links to its owned assets. Starlight
 component overrides share System appearance and saved preferences with XenForo;
 page-specific social metadata uses the forum's public calendar card endpoint.
@@ -44,6 +44,18 @@ The scenery is a fixed viewport layer, independent of the scrolling document.
 World preview images load lazily and decode asynchronously so the long downloads
 gallery can retain its theme without synchronous image decoding during scrolling.
 Player pages omit source-edit links.
+
+Article pages follow the forum's page layout and BB-code look.
+`src/styles/custom.css` styles Starlight's markdown output:
+
+- tables, quotes and headings;
+- asides, as the forum's message boxes;
+- Expressive Code blocks, as the forum's "Code:" box (configured through
+  `expressiveCode` in `astro.config.ts`).
+
+Breadcrumbs come from Starlight's sidebar route data (`src/breadcrumbs.ts`)
+and use the shared `.stormSiteBreadcrumbs` markup. `src/pages/404.astro`
+replaces Starlight's 404 with the forum's error page.
 
 ## Analytics
 
