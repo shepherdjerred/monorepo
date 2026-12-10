@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   BoardIndexSchema,
   FeedbackClaimResponseSchema,
+  type LiveMessage,
 } from "#shared/contract.ts";
 import * as procedures from "#shared/procedures.ts";
 import { procedure, t } from "./fake-trpc.ts";
@@ -30,7 +31,7 @@ import {
   summarizeBoard,
   summarizeVersion,
 } from "./fake-boards.ts";
-import { emitChange } from "./fake-hub.ts";
+import { emitChange, subscribe } from "./fake-hub.ts";
 import {
   ackFeedback,
   claimFeedback,
@@ -369,6 +370,49 @@ export function createFakeRouter(store: Store) {
       .query(() => inboxList(store)),
   });
 
+  const events = t.router({
+    /** Mirrors the server: `resync` first, then every change in scope. */
+    live: procedure
+      .input(procedures.LiveEventsInputSchema)
+      .subscription(async function* live({ input, signal }) {
+        const slug = input.board ?? null;
+        if (slug !== null && boardBySlug(store, slug) === undefined)
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Board not found",
+          });
+        const queue: LiveMessage[] = [];
+        let wake: (() => void) | undefined;
+        const unsubscribe = subscribe(store, {
+          board: slug,
+          send: (message) => {
+            queue.push(message);
+            wake?.();
+          },
+        });
+        const stop = (): void => wake?.();
+        signal?.addEventListener("abort", stop, { once: true });
+        try {
+          const resync: LiveMessage = { type: "resync" };
+          yield resync;
+          while (signal?.aborted !== true) {
+            const next = queue.shift();
+            if (next !== undefined) {
+              yield next;
+              continue;
+            }
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+            });
+            wake = undefined;
+          }
+        } finally {
+          unsubscribe();
+          signal?.removeEventListener("abort", stop);
+        }
+      }),
+  });
+
   const maintenance = t.router({
     cleanup: procedure
       .output(procedures.MaintenanceCleanupOutputSchema)
@@ -397,6 +441,7 @@ export function createFakeRouter(store: Store) {
     threads,
     feedback,
     inbox,
+    events,
     maintenance,
   });
 }

@@ -147,9 +147,18 @@ deployment.
 (`@shepherdjerred/console-client`): code-based TanStack Router routes
 (`src/client/router.tsx`) whose search parameters are Zod-validated
 (`src/client/search.ts`; an invalid value is dropped), and tRPC over `/trpc`
-through `@trpc/tanstack-react-query`. Live updates stay on the
-`/api/events/stream` EventSource. `vite build` writes `dist/client`, which the
-app host serves.
+through `@trpc/tanstack-react-query`. Live updates follow the `events.live`
+tRPC subscription (SSE through the console client's `httpSubscriptionLink`):
+`resync` on every (re)connect, then the same change messages as
+`/api/events/stream`. `vite build` writes `dist/client`, which the app host
+serves.
+
+`/api/events/stream` stays for clients still on it (a browser tab loaded
+before the subscription shipped). Delete it once
+`artifacts_http_request_duration_seconds_count{route="/api/events/stream"}`
+has stayed at zero across a full release. `/api/feedback/stream` (agents) and
+`/api/uploads` (file uploads) are not part of this migration and stay plain
+HTTP.
 
 | Route               | Shows                                                                                   |
 | ------------------- | --------------------------------------------------------------------------------------- |

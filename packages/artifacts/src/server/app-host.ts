@@ -31,7 +31,11 @@ import { operatorLogin } from "./auth.ts";
 import { databaseReady, probeKind } from "./health.ts";
 import { appRouter, type AppRouter } from "./router.ts";
 import { trpcErrorOf, type HostClass } from "./rpc.ts";
-import { registerStreamRoutes, type StreamStats } from "./streams.ts";
+import {
+  registerStreamRoutes,
+  type StreamOptions,
+  type StreamStats,
+} from "./streams.ts";
 import { registerUploadRoutes, type AppHostEnv } from "./uploads-route.ts";
 
 export type AppHostOptions = {
@@ -98,6 +102,15 @@ export function appHostOptions(
 > {
   const { services } = options;
   const hostClass: HostClass = "app";
+  // The SSE routes and the `events.live` subscription share one stream kit.
+  const live: StreamOptions = {
+    services,
+    hub: options.hub,
+    stats: options.stats,
+    ...(options.heartbeatMs === undefined
+      ? {}
+      : { heartbeatMs: options.heartbeatMs }),
+  };
 
   function middleware(app: Hono<ConsoleEnv>): void {
     app.use(async (c, next) => {
@@ -212,14 +225,7 @@ export function appHostOptions(
       }),
     );
     registerUploadRoutes(host, { services, store: options.store });
-    registerStreamRoutes(host, {
-      services,
-      hub: options.hub,
-      stats: options.stats,
-      ...(options.heartbeatMs === undefined
-        ? {}
-        : { heartbeatMs: options.heartbeatMs }),
-    });
+    registerStreamRoutes(host, live);
     host.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 
     host.onError((error, c) => {
@@ -252,6 +258,7 @@ export function appHostOptions(
             hostClass,
             caller: await callerOf(services, request.headers),
             services,
+            live,
           };
         } catch (error) {
           throw error instanceof ArtifactsError ? trpcErrorOf(error) : error;

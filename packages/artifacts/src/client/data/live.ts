@@ -2,44 +2,33 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { LiveMessageSchema } from "@shepherdjerred/artifacts/contract";
 import { stalenessOf, widen, type Staleness } from "#client/lib/live-scope.ts";
-import { useTRPC } from "./api.ts";
+import { useTRPC, useTRPCClient } from "./api.ts";
 
 /** A tab hidden this long lets its stream go until it is shown again. */
 const HIDDEN_PAUSE_MS = 60_000;
 /** Bursts of changes (a publish touches several rows) refetch once. */
 const COALESCE_MS = 150;
 
-const EVENT_NAMES = [
-  "ready",
-  "feedback",
-  "board",
-  "change",
-  "resync",
-  "gone",
-] as const;
-
 /**
- * Keeps the open page current: one `EventSource` on `/api/events/stream`
- * (scoped to a board when there is one), invalidating every query when
- * something changed, or only the waiting header's when an agent connected or
- * left. The stream only wakes a client, so a message carries no
- * data worth reading; the contract schema still rejects a broken frame.
- * Own changes are refetched too, which is harmless: they are idempotent reads.
+ * Keeps the open page current: one `events.live` tRPC subscription (scoped to
+ * a board when there is one), invalidating every query when something
+ * changed, or only the waiting header's when an agent connected or left. The
+ * stream only wakes a client, so a message carries no data worth reading; the
+ * contract schema still rejects a broken frame. Own changes are refetched
+ * too, which is harmless: they are idempotent reads. The link reconnects a
+ * dropped stream itself, and every (re)connect starts with `resync`.
  */
 export function useLiveUpdates(board?: string): void {
   const queryClient = useQueryClient();
   const trpc = useTRPC();
+  const client = useTRPCClient();
   useEffect(() => {
     // The two reads behind the waiting header, every input.
     const waiterKeys = [
       trpc.feedback.waiters.pathKey(),
       trpc.feedback.pending.pathKey(),
     ];
-    const url =
-      board === undefined
-        ? "/api/events/stream"
-        : `/api/events/stream?board=${encodeURIComponent(board)}`;
-    let source: EventSource | undefined;
+    let subscription: { unsubscribe: () => void } | undefined;
     let pause: ReturnType<typeof setTimeout> | undefined;
     let flush: ReturnType<typeof setTimeout> | undefined;
     let stale: Staleness | null = null;
@@ -57,15 +46,8 @@ export function useLiveUpdates(board?: string): void {
       }, COALESCE_MS);
     }
 
-    function receive(event: MessageEvent<unknown>): void {
-      if (typeof event.data !== "string") return;
-      let payload: unknown;
-      try {
-        payload = JSON.parse(event.data);
-      } catch {
-        return;
-      }
-      const message = LiveMessageSchema.safeParse(payload);
+    function receive(data: unknown): void {
+      const message = LiveMessageSchema.safeParse(data);
       if (!message.success) {
         console.error("Live update broke the contract", message.error.message);
         return;
@@ -75,30 +57,32 @@ export function useLiveUpdates(board?: string): void {
     }
 
     function open(): void {
-      source?.close();
-      const stream = new EventSource(url);
-      source = stream;
-      for (const name of EVENT_NAMES) stream.addEventListener(name, receive);
-      stream.addEventListener("message", receive);
-      stream.addEventListener("open", () => {
-        // A reconnect may have missed changes.
-        refetch();
-      });
-      stream.addEventListener("error", () => {
-        if (stream.readyState === EventSource.CLOSED) {
-          source = undefined;
-        }
-      });
+      subscription?.unsubscribe();
+      subscription = client.events.live.subscribe(
+        board === undefined ? {} : { board },
+        {
+          // A reconnect may have missed changes.
+          onStarted: () => {
+            refetch();
+          },
+          onData: receive,
+          // The server refused the stream (an unknown board): stay closed
+          // until the tab is shown again, as a closed EventSource did.
+          onError: () => {
+            subscription = undefined;
+          },
+        },
+      );
     }
 
     function onVisibility(): void {
       clearTimeout(pause);
       if (document.visibilityState === "hidden") {
         pause = setTimeout(() => {
-          source?.close();
-          source = undefined;
+          subscription?.unsubscribe();
+          subscription = undefined;
         }, HIDDEN_PAUSE_MS);
-      } else if (source === undefined) {
+      } else if (subscription === undefined) {
         open();
       }
     }
@@ -109,7 +93,7 @@ export function useLiveUpdates(board?: string): void {
       document.removeEventListener("visibilitychange", onVisibility);
       clearTimeout(pause);
       clearTimeout(flush);
-      source?.close();
+      subscription?.unsubscribe();
     };
-  }, [board, queryClient, trpc]);
+  }, [board, client, queryClient, trpc]);
 }

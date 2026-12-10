@@ -279,6 +279,11 @@ export const FeedbackWaitersInputSchema = z.strictObject({
   artifactId: Id.optional(),
 });
 
+/** `events.live`: the UI's change stream, for one board or every board. */
+export const LiveEventsInputSchema = z.strictObject({
+  board: BoardSlugSchema.optional(),
+});
+
 export const FeedbackWaiterSchema = z.strictObject({
   actor: ActorRefSchema,
   scope: FeedbackScopeSchema,
