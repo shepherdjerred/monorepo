@@ -16,10 +16,11 @@ describe("Woodpecker I/O observability Helm values", () => {
     expect(CI_KUBE_STATE_METRICS_VALUES).not.toHaveProperty("prometheus");
   });
 
-  it("allowlists the pod attribution, PVC backup-policy and agent slot-count labels", () => {
+  it("allowlists the pod attribution, PVC backup-policy and route, RAM route state and agent slot-count labels", () => {
     expect(CI_KUBE_STATE_METRICS_VALUES.metricLabelsAllowlist).toEqual([
       "pods=[ci.sjer.red/step-key,ci.sjer.red/commit]",
-      "persistentvolumeclaims=[velero.io/backup]",
+      "persistentvolumeclaims=[velero.io/backup,ci.sjer.red/workspace-route,ci.sjer.red/workspace-route-state]",
+      "configmaps=[ci.sjer.red/ram-workspace-state]",
       "deployments=[ci.sjer.red/max-workflows]",
     ]);
   });

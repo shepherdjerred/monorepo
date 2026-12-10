@@ -267,19 +267,21 @@ describe("PVC backup policy", () => {
     expect(operatorManagedPvcCount).toBeGreaterThan(0);
     // Includes one CI RAM scratch mutation per lane profile (verify,
     // verify-extended, browser, tofu-validate), the golden workspace clone
-    // mutation and the torvalds request overcommit.
-    expect(admissionKinds.get("MutatingAdmissionPolicy")).toBe(10);
-    expect(admissionKinds.get("MutatingAdmissionPolicyBinding")).toBe(10);
+    // mutation, the RAM workspace route mutation and the torvalds request
+    // overcommit.
+    expect(admissionKinds.get("MutatingAdmissionPolicy")).toBe(11);
+    expect(admissionKinds.get("MutatingAdmissionPolicyBinding")).toBe(11);
     // The retired TSMC restoration controller no longer owns a copy guard.
     expect(admissionKinds.has("copy:ValidatingAdmissionPolicy")).toBe(false);
     expect(admissionKinds.has("copy:ValidatingAdmissionPolicyBinding")).toBe(
       false,
     );
-    // PVC backup, ArgoCD lifecycle, CI pod, RAM scratch and workspace clone
-    // guards, mc-harness sandbox pods, and the read-only Forum observer CONNECT
-    // guard remain. Renovate verification adds separate Job, Pod and request
-    // guards. Transition rendering adds the Application source-writer policy.
-    const validating = transitionRendering() ? 11 : 10;
+    // PVC backup, ArgoCD lifecycle, CI pod, RAM scratch, workspace clone and
+    // RAM workspace route guards, mc-harness sandbox pods, and the read-only
+    // Forum observer CONNECT guard remain. Renovate verification adds separate
+    // Job, Pod and request guards. Transition rendering adds the Application
+    // source-writer policy.
+    const validating = transitionRendering() ? 12 : 11;
     expect(admissionKinds.get("ValidatingAdmissionPolicy")).toBe(validating);
     expect(admissionKinds.get("ValidatingAdmissionPolicyBinding")).toBe(
       validating,
@@ -357,8 +359,9 @@ describe("PVC backup policy", () => {
       return found.expression;
     };
 
+    // The NVMe and RAM workspace classes, each deleting its volume with the claim.
     const workspace =
-      "object.metadata.namespace == 'woodpecker-ci' && has(object.spec.storageClassName) && object.spec.storageClassName == 'ci-workspace'";
+      'object.metadata.namespace == \'woodpecker-ci\' && has(object.spec.storageClassName) && object.spec.storageClassName in ["ci-workspace", "ci-workspace-ram"]';
     expect(expression("excluded")).toContain(`|| (${workspace})`);
     expect(expression("included")).not.toContain("ci-workspace");
   });

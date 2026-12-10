@@ -1,7 +1,7 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
-import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
+import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 
 // liskov's RAM workspace pool is never scrubbed: it holds disposable CI
 // workspaces in memory and is re-created empty at every boot.
