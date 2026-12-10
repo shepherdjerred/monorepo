@@ -342,6 +342,7 @@ function createServer(
     trpc: {
       router: experimentsRouter,
       endpoint: EXPERIMENTS_TRPC_PATH,
+      maxBodyBytes: EXPERIMENTS_MAX_BODY_BYTES,
       createContext: (input) => ({ ...input, store, now }),
     },
     ...(extras.browserRoot === undefined

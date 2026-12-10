@@ -485,3 +485,31 @@ it("serves the same operations through tRPC beside REST and counts each route", 
   );
   expect(metrics).toContain("experiments_up");
 });
+
+it("refuses an oversized tRPC body even when it is chunked without a content-length", async () => {
+  const { publicServer } = fixture();
+  const chunk = new TextEncoder().encode("x".repeat(64 * 1024));
+  let sent = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent * chunk.length > EXPERIMENTS_MAX_BODY_BYTES * 2) {
+        controller.close();
+        return;
+      }
+      sent += 1;
+      controller.enqueue(chunk);
+    },
+  });
+  // Streaming request bodies need `duplex`, which the DOM typings omit.
+  const init: RequestInit & { duplex: "half" } = {
+    method: "POST",
+    headers: { ...machineHeaders },
+    body: stream,
+    duplex: "half",
+  };
+  const response = await publicServer.app.request(
+    `${EXPERIMENTS_TRPC_PATH}/experiments.create`,
+    init,
+  );
+  expect(response.status).toBe(413);
+});

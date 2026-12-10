@@ -9,7 +9,6 @@ import {
   CreateExperimentSchema,
   EditExperimentSchema,
   EvidenceExperimentSchema,
-  EXPERIMENTS_MAX_BODY_BYTES,
   ExperimentIdSchema,
   ExperimentListQuerySchema,
   LinkExperimentSchema,
@@ -25,7 +24,6 @@ export const EXPERIMENTS_SCOPE = "experiments";
 export type ExperimentsTRPCContext = ConsoleTRPCContext & {
   readonly store: ExperimentStore;
   readonly now: () => Date;
-  readonly request: Request;
 };
 
 const FAILURE_CODES = {
@@ -43,13 +41,6 @@ const { router, t } = createConsoleTRPC<ExperimentsTRPCContext>();
  * (the statuses the REST routes answer with).
  */
 const operatorProcedure = t.procedure.use(async ({ ctx, next }) => {
-  const length = Number(ctx.request.headers.get("content-length") ?? 0);
-  if (length > EXPERIMENTS_MAX_BODY_BYTES) {
-    throw new TRPCError({
-      code: "PAYLOAD_TOO_LARGE",
-      message: "Request is too large",
-    });
-  }
   const { identity } = ctx;
   let actor: string;
   if (identity.kind === "viewer") {

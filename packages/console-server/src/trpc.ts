@@ -6,6 +6,7 @@ import {
 } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import type { Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { identityOf, requestIdOf, type ConsoleEnv } from "./context.ts";
 import {
@@ -108,6 +109,12 @@ export type ConsoleTRPCOptions<TRouter extends AnyTRPCRouter> = {
   ) => inferRouterContext<TRouter> | Promise<inferRouterContext<TRouter>>;
   /** @default "/trpc" */
   readonly endpoint?: string;
+  /**
+   * Refuses a request body larger than this many bytes with `413`, counting
+   * the streamed bytes, so a chunked body without a `content-length` is
+   * bounded too. Unbounded when omitted.
+   */
+  readonly maxBodyBytes?: number;
 };
 
 export type MountTRPCOptions<TRouter extends AnyTRPCRouter> =
@@ -178,6 +185,11 @@ export function mountTRPC<TRouter extends AnyTRPCRouter>(
       },
     });
   };
+  if (options.maxBodyBytes !== undefined) {
+    const limit = bodyLimit({ maxSize: options.maxBodyBytes });
+    app.use(endpoint, limit);
+    app.use(`${endpoint}/*`, limit);
+  }
   app.all(endpoint, handle);
   app.all(`${endpoint}/*`, handle);
 }

@@ -107,7 +107,8 @@ validates input with the procedure's Zod schema and reports its issues under
 `error.data.zodError` (`z.flattenError`), and serves subscriptions over SSE
 with a 15-second ping (Bun's idle timeout is 60 seconds) for
 `httpSubscriptionLink`. The fetch adapter is mounted at `trpc.endpoint`
-(default `/trpc`).
+(default `/trpc`). `trpc.maxBodyBytes` bounds the request body at the
+endpoint (`413`), counting streamed bytes, so a chunked body is limited too.
 
 ## Typed callers
 
