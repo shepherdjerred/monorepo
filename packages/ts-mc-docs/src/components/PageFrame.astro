@@ -9,6 +9,7 @@ const { hasSidebar, toc } = Astro.locals.starlightRoute;
   <header class="stormSitePageHeader">
     <slot name="header" />
   </header>
+  <div class="stormSiteSubNav" aria-hidden="true"></div>
   <div class="stormSiteGarland" aria-hidden="true"></div>
   <div class="stormSiteBody stormSiteInner">
     <main id="storm-content" class="stormSiteMain" tabindex="-1">
@@ -32,6 +33,12 @@ const { hasSidebar, toc } = Astro.locals.starlightRoute;
   </div>
   <footer class="stormSiteFooter">
     <div class="stormSiteInner">
+      <p class="stormSiteFooterNotice">
+        <strong>
+          NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH
+          MOJANG OR MICROSOFT
+        </strong>
+      </p>
       <div class="stormSiteFooterLinks">
         <ThemePicker />
         <nav aria-label="Community links">
@@ -42,8 +49,10 @@ const { hasSidebar, toc } = Astro.locals.starlightRoute;
           <a href={forumUrl}>Home</a>
         </nav>
       </div>
-      <p>The Storm player documentation</p>
-      <p>An Audentio Design design creation. · Adapted for The Storm</p>
+      <div class="stormSiteFooterCopyright">
+        <p>The Storm player documentation</p>
+        <p>An Audentio Design design creation. · Adapted for The Storm</p>
+      </div>
     </div>
   </footer>
 </div>

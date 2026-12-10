@@ -23,6 +23,14 @@ const dataAttrSelectors: Readonly<Record<string, readonly [string, string]>> = {
   "[data-storm-account]": ["stormAccount", "data-storm-account"],
   "[data-storm-preferences]": ["stormPreferences", "data-storm-preferences"],
   "[data-storm-status]": ["stormStatus", "data-storm-status"],
+  "[data-storm-preferences-label]": [
+    "stormPreferencesLabel",
+    "data-storm-preferences-label",
+  ],
+  "[data-storm-appearance-option]": [
+    "stormAppearanceOption",
+    "data-storm-appearance-option",
+  ],
   "[data-storm-copy]": ["stormCopy", "data-storm-copy"],
   "[data-storm-copy-status]": ["stormCopyStatus", "data-storm-copy-status"],
 };
@@ -77,6 +85,10 @@ class StubElement extends EventTarget {
 
   getContext(): null {
     return null;
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null;
   }
 
   removeAttribute(name: string): void {
@@ -312,6 +324,9 @@ describe("browser adapter on livemap", () => {
     effectsInput.name = "storm_effects";
     form.append(effectsInput);
     root.append(form);
+    const label = document.createElement("span");
+    label.dataset["stormPreferencesLabel"] = "";
+    root.append(label);
 
     const join = document.createElement("div");
     join.className = "stormJoin";
@@ -336,6 +351,7 @@ describe("browser adapter on livemap", () => {
     expect(layers[0]?.children).toHaveLength(0);
     expect(layers[0]?.dataset["stormEffectsActive"]).toBe("false");
     expect(effectsInput.checked).toBe(true);
+    expect(label.textContent).toBe("The Storm · Dark · Christmas");
     expect(doc.documentElement.dataset["stormSurface"]).toBe("livemap");
     expect(doc.documentElement.dataset["stormTheme"]).toBe("christmas");
 
@@ -506,6 +522,143 @@ describe("viewer events", () => {
     expect(Array.from(account.children, (child) => child.textContent)).toEqual([
       "Log in",
       "Register",
+    ]);
+  });
+});
+
+describe("footer quick appearance menu", () => {
+  it("saves only the appearance from the footer's quick menu and keeps the label in step", async () => {
+    const { doc } = installDom();
+    doc.cookie =
+      "storm_local_preferences=" +
+      encodeURIComponent(
+        JSON.stringify({
+          version: 1,
+          appearance: "dark",
+          theme: "christmas",
+          effects: false,
+        }),
+      );
+    const root = document.createElement("header");
+    root.dataset["stormSurface"] = "docs";
+    root.dataset["stormSync"] = "local";
+    root.dataset["stormBase"] = "https://ts-mc.net/styles/storm/";
+    const label = document.createElement("span");
+    label.dataset["stormPreferencesLabel"] = "";
+    const options = (["system", "light", "dark"] as const).map((value) => {
+      const option = document.createElement("button");
+      option.dataset["stormAppearanceOption"] = value;
+      return option;
+    });
+    document.body.append(root, label, ...options);
+
+    vi.resetModules();
+    const { startStormTheme } = await import("#src/browser.ts");
+    await startStormTheme(root);
+    expect(
+      options.map((option) => option.getAttribute("aria-pressed")),
+    ).toEqual(["false", "false", "true"]);
+
+    const click = new Event("click");
+    Object.defineProperty(click, "target", { value: options[1] });
+    document.dispatchEvent(click);
+    for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+
+    expect(decodeURIComponent(doc.cookie)).toContain(
+      '{"version":1,"appearance":"light","theme":"christmas","effects":false}',
+    );
+    expect(doc.documentElement.dataset["stormMode"]).toBe("light");
+    expect(label.textContent).toBe("The Storm · Light · Christmas");
+    expect(
+      options.map((option) => option.getAttribute("aria-pressed")),
+    ).toEqual(["false", "true", "false"]);
+  });
+});
+
+describe("footer quick appearance menu with forum sync", () => {
+  it("waits for the saved preferences and posts overlapping choices in order", async () => {
+    installDom();
+    const saved = {
+      preferences: {
+        version: 1,
+        appearance: "dark",
+        theme: "christmas",
+        effects: false,
+      },
+      csrf: "token-1",
+    };
+    const posts: URLSearchParams[] = [];
+    const preferencesLoaded = Promise.withResolvers<boolean>();
+    vi.stubGlobal("fetch", async (input: URL | string, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.href;
+      if (url.endsWith("/storm-theme/"))
+        return Response.json({ themeId: "halloween", revision: "r1" });
+      if (url.endsWith("/storm-theme/viewer"))
+        return Response.json({
+          viewer: null,
+          links: {
+            login: "https://ts-mc.net/login/",
+            register: "https://ts-mc.net/register/",
+            account: "https://ts-mc.net/account/",
+            "account/alerts": "https://ts-mc.net/account/alerts",
+            conversations: "https://ts-mc.net/conversations/",
+            logout: "https://ts-mc.net/logout/?t=abc",
+          },
+        });
+      if (url.endsWith("/storm-theme/preferences")) {
+        if (init?.method === "POST") {
+          if (!(init.body instanceof URLSearchParams))
+            throw new TypeError("Expected a form body");
+          posts.push(init.body);
+          return Response.json({
+            ...saved,
+            preferences: {
+              ...saved.preferences,
+              appearance: init.body.get("storm_mode"),
+            },
+          });
+        }
+        await preferencesLoaded.promise;
+        return Response.json(saved);
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const root = document.createElement("header");
+    root.dataset["stormSurface"] = "docs";
+    root.dataset["stormSync"] = "forum";
+    root.dataset["stormApi"] = "https://ts-mc.net/storm-theme/";
+    root.dataset["stormBase"] = "https://ts-mc.net/styles/storm/";
+    const account = document.createElement("div");
+    account.dataset["stormAccount"] = "";
+    root.append(account);
+    const options = (["system", "light", "dark"] as const).map((value) => {
+      const option = document.createElement("button");
+      option.dataset["stormAppearanceOption"] = value;
+      return option;
+    });
+    document.body.append(root, ...options);
+
+    vi.resetModules();
+    const { startStormTheme } = await import("#src/browser.ts");
+    const started = startStormTheme(root);
+    for (const option of [options[1], options[0]]) {
+      const click = new Event("click");
+      Object.defineProperty(click, "target", { value: option });
+      document.dispatchEvent(click);
+    }
+    expect(posts).toHaveLength(0);
+    preferencesLoaded.resolve(true);
+    await started;
+    for (let tick = 0; tick < 20; tick += 1) await Promise.resolve();
+
+    expect(posts.map((body) => body.get("storm_mode"))).toEqual([
+      "light",
+      "system",
+    ]);
+    expect(posts.map((body) => body.get("storm_theme"))).toEqual([
+      "christmas",
+      "christmas",
     ]);
   });
 });

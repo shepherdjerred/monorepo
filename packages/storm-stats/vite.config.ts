@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { resolveTheme, themeCatalog } from "@shepherdjerred/storm-theme";
+import { renderSiteNavigation } from "@shepherdjerred/storm-theme/navigation";
 
 type StormTheme = (typeof themeCatalog.themes)[number];
 
@@ -34,7 +35,7 @@ function replaceMarker(html: string, marker: string, value: string): string {
   return html.replaceAll(marker, value);
 }
 
-/** Fills the static Storm chrome in index.html from the shared theme catalog. */
+/** Fills the static Storm chrome in index.html from the shared theme catalog and navigation. */
 function stormChrome(): Plugin {
   return {
     name: "storm-stats-chrome",
@@ -50,7 +51,23 @@ function stormChrome(): Plugin {
               `<option value="${entry.id}">${entry.name.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</option>`,
           )
           .join("");
+        // The browser adapter reads this chrome at load, before React mounts.
+        const navigation = renderSiteNavigation({
+          surface: "stats",
+          forum: "https://ts-mc.net",
+          forumMenus: true,
+        });
         let output = replaceMarker(html, "__STORM_THEME__", theme.id);
+        output = replaceMarker(
+          output,
+          "<!-- storm:navigation -->",
+          navigation.tabs,
+        );
+        output = replaceMarker(
+          output,
+          "<!-- storm:drawer-navigation -->",
+          navigation.drawer,
+        );
         output = replaceMarker(output, "__STORM_LOGO__", theme.logos.light);
         output = replaceMarker(output, "<!-- storm:theme-options -->", options);
         return replaceMarker(

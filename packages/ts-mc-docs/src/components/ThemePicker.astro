@@ -2,35 +2,129 @@
 import { themeCatalog } from "@shepherdjerred/storm-theme";
 ---
 
-<details class="stormThemeControl">
-  <summary>Appearance</summary>
-  <form data-storm-preferences>
-    <label>
-      Appearance
-      <select name="storm_mode">
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
-    <label>
-      Theme
-      <select name="storm_theme">
-        <option value="auto">Follow calendar</option>
-        {themeCatalog.themes.map((theme) => (
-          <option value={theme.id}>{theme.name}</option>
-        ))}
-      </select>
-    </label>
-    <label>
-      <input type="checkbox" name="storm_effects" checked /> Show holiday
-      effects
-    </label>
-    <p>Effects respect reduced motion.</p>
-    <button type="submit">Save appearance</button>
-    <p role="status" data-storm-status></p>
-  </form>
-</details>
+<!-- The forum's style chooser: the full picker, then its quick
+     light/dark menu. -->
+<div class="stormSiteFooterStyle">
+  <details class="stormThemeControl">
+    <summary>
+      <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M14.5 1.5 7 9l-1.5-.5L14 .5zM5 9.5c-2 0-3 1.5-3 3 0 1-.5 1.5-1.5 2 3 1 6-.5 6-3.5z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <span class="stormSiteVisuallyHidden">Appearance:</span>
+      <span data-storm-preferences-label>
+        The Storm · System · Follow calendar
+      </span>
+    </summary>
+    <form data-storm-preferences>
+      <label>
+        Appearance
+        <select name="storm_mode">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label>
+        Theme
+        <select name="storm_theme">
+          <option value="auto">Follow calendar</option>
+          {themeCatalog.themes.map((theme) => (
+            <option value={theme.id}>{theme.name}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" name="storm_effects" checked /> Show holiday
+        effects
+      </label>
+      <p>Effects respect reduced motion.</p>
+      <button type="submit">Save appearance</button>
+      <p role="status" data-storm-status></p>
+    </form>
+  </details>
+  <div class="stormAppearanceQuick">
+    <button
+      type="button"
+      class="stormAppearanceToggle"
+      aria-expanded="false"
+      aria-controls="storm-appearance-menu"
+      aria-label="Appearance variation"
+      title="Style variation"
+    >
+      <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+        <circle
+          cx="8"
+          cy="8"
+          r="6.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        />
+        <path d="M8 1.5a6.5 6.5 0 0 0 0 13z" fill="currentColor" />
+      </svg>
+    </button>
+    <div class="stormAppearanceMenu" id="storm-appearance-menu" hidden>
+      <button
+        type="button"
+        data-storm-appearance-option="system"
+        aria-pressed="true"
+      >
+        <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+          <circle
+            cx="8"
+            cy="8"
+            r="6.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          />
+          <path d="M8 1.5a6.5 6.5 0 0 0 0 13z" fill="currentColor" />
+        </svg>
+        System
+      </button>
+      <button
+        type="button"
+        data-storm-appearance-option="light"
+        aria-pressed="false"
+      >
+        <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          >
+            <circle cx="8" cy="8" r="3" />
+            <path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3" />
+          </g>
+        </svg>
+        Light
+      </button>
+      <button
+        type="button"
+        data-storm-appearance-option="dark"
+        aria-pressed="false"
+      >
+        <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M13.5 10.2A6 6 0 0 1 5.8 2.5 6 6 0 1 0 13.5 10.2z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Dark
+      </button>
+    </div>
+  </div>
+</div>
 <script>
   for (const picker of document.querySelectorAll<HTMLDetailsElement>(
     ".stormThemeControl",

@@ -1,11 +1,17 @@
 ---
 import Search from "@astrojs/starlight/components/Search.astro";
 import { themeCatalog, resolveTheme } from "@shepherdjerred/storm-theme";
+import { renderSiteNavigation } from "@shepherdjerred/storm-theme/navigation";
 import { forumActive, forumUrl as forum } from "../forum-release.ts";
 const id = resolveTheme("auto", true, new Date());
 const theme = themeCatalog.themes.find((theme) => theme.id === id);
 if (!theme) throw new Error("Missing Storm theme");
 const api = forumActive ? `${forum}/storm-theme/` : undefined;
+const navigation = renderSiteNavigation({
+  surface: "docs",
+  forum,
+  forumMenus: forumActive,
+});
 ---
 
 <div
@@ -72,45 +78,7 @@ const api = forumActive ? `${forum}/storm-theme/` : undefined;
         />
       </a>
       <nav class="stormSiteNav" aria-label="The Storm">
-        <a href={forum}>Home</a>
-        <a href="https://livemap.ts-mc.net">LiveMap</a>
-        <a href="/" aria-current="page">
-          Docs
-        </a>
-        <a href="https://stats.ts-mc.net">Stats</a>
-        {forumActive && (
-          <>
-            <details>
-              <summary>Forums</summary>
-              <div class="stormNavMenu">
-                <a href={`${forum}/forums/`}>Forum list</a>
-                <a href={`${forum}/whats-new/posts/`}>New posts</a>
-              </div>
-            </details>
-            <details class="stormSiteSecondary">
-              <summary>What's new</summary>
-              <div class="stormNavMenu">
-                <a href={`${forum}/whats-new/`}>What's new</a>
-                <a href={`${forum}/whats-new/posts/`}>New posts</a>
-              </div>
-            </details>
-            <details class="stormSiteSecondary">
-              <summary>Members</summary>
-              <div class="stormNavMenu">
-                <a href={`${forum}/members/`}>Members</a>
-                <a href={`${forum}/online/`}>Current visitors</a>
-              </div>
-            </details>
-            <details class="stormSiteMore">
-              <summary>More</summary>
-              <div class="stormNavMenu">
-                <a href={`${forum}/whats-new/`}>What's new</a>
-                <a href={`${forum}/members/`}>Members</a>
-                <a href={`${forum}/online/`}>Current visitors</a>
-              </div>
-            </details>
-          </>
-        )}
+        <Fragment set:html={navigation.tabs} />
       </nav>
       <div class="stormSiteActions">
         {forumActive && (
@@ -119,27 +87,33 @@ const api = forumActive ? `${forum}/storm-theme/` : undefined;
             <a href={`${forum}/register/`}>Register</a>
           </div>
         )}
-        {forumActive && (
-          <a
-            class="stormSiteQuickNew"
-            href={`${forum}/whats-new/`}
-            aria-label="What's new"
-          >
-            <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true">
-              <path
-                d="M11 1 3 11h6l-1 8 9-11h-6z"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-              />
-            </svg>
-          </a>
-        )}
-        <Search />
+        <div class="stormSiteDiscovery">
+          {forumActive && (
+            <a
+              class="stormSiteQuickNew"
+              href={`${forum}/whats-new/`}
+              aria-label="What's new"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+              >
+                <path
+                  d="M11 1 3 11h6l-1 8 9-11h-6z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+              </svg>
+            </a>
+          )}
+          <Search />
+        </div>
       </div>
     </div>
   </div>
-  <div class="stormSiteSubNav" aria-hidden="true"></div>
   <dialog
     class="stormSiteDrawer"
     id="storm-site-navigation"
@@ -160,31 +134,7 @@ const api = forumActive ? `${forum}/storm-theme/` : undefined;
     </div>
     <div class="stormSiteDrawerAccount" data-storm-drawer-account></div>
     <nav class="stormSiteDrawerNav" aria-label="The Storm community">
-      <a href={forum}>Home</a>
-      <a href="https://livemap.ts-mc.net">LiveMap</a>
-      <a href="/" aria-current="page">
-        Docs
-      </a>
-      <a href="https://stats.ts-mc.net">Stats</a>
-      {forumActive && (
-        <>
-          <details>
-            <summary>Forums</summary>
-            <a href={`${forum}/forums/`}>Forum list</a>
-            <a href={`${forum}/whats-new/posts/`}>New posts</a>
-          </details>
-          <details>
-            <summary>What's new</summary>
-            <a href={`${forum}/whats-new/`}>What's new</a>
-            <a href={`${forum}/whats-new/posts/`}>New posts</a>
-          </details>
-          <details>
-            <summary>Members</summary>
-            <a href={`${forum}/members/`}>Members</a>
-            <a href={`${forum}/online/`}>Current visitors</a>
-          </details>
-        </>
-      )}
+      <Fragment set:html={navigation.drawer} />
     </nav>
     <div data-storm-drawer-sidebar></div>
   </dialog>

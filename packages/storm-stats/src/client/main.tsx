@@ -20,7 +20,7 @@ function requireElement(selector: string): HTMLElement {
 }
 
 startSiteHeader(requireElement("#storm-theme-root"), { sidebar: null });
-const subNav = requireElement("#storm-theme-root .stormSiteSubNav");
+const subNav = requireElement(".stormSiteSubNav");
 
 // The footer appearance picker closes on Escape and outside clicks, like docs.
 for (const picker of document.querySelectorAll<HTMLDetailsElement>(

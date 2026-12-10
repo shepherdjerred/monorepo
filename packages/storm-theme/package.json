@@ -10,6 +10,8 @@
   "exports": {
     ".": "./src/catalog.ts",
     "./catalog.json": "./catalog.json",
+    "./navigation": "./src/navigation.ts",
+    "./navigation.json": "./navigation.json",
     "./browser": "./src/browser.ts",
     "./render": "./src/render.ts",
     "./site-header": "./src/site-header.ts",

@@ -5,19 +5,23 @@ export type SiteHeaderOptions = {
   onResize?: (navigationHeight: number) => void;
 };
 
+/** The forum swaps its tab row for the menu button at this width. */
+export const compactNavigationQuery = "(max-width: 650px)";
+
 /**
- * Wires a standalone surface's `.stormSiteHeader`: the sticky masthead offset,
- * the `--storm-nav-height` scroll padding, closing its menus on Escape, outside
- * clicks, and focus leaving them, and the compact drawer.
+ * Wires a standalone surface's `.stormSiteHeader`: the sticky navigation
+ * offset and its stuck shadow, the `--storm-nav-height` scroll padding, the
+ * split tab menus (toggle, Escape, outside clicks, and focus leaving them),
+ * account menus, and the compact drawer.
  */
 export function startSiteHeader(
   header: HTMLElement,
   options: SiteHeaderOptions,
 ): void {
   const html = document.documentElement;
+  const masthead = header.querySelector<HTMLElement>(".stormSiteTop");
+  if (!masthead) throw new Error("Missing Storm masthead");
   new ResizeObserver(() => {
-    const masthead = header.querySelector<HTMLElement>(".stormSiteTop");
-    if (!masthead) throw new Error("Missing Storm masthead");
     // The header's 3px top border scrolls away with the masthead.
     const mastheadHeight = masthead.getBoundingClientRect().height + 3;
     const navigationHeight =
@@ -32,14 +36,70 @@ export function startSiteHeader(
     );
     options.onResize?.(navigationHeight);
   }).observe(header);
-  // Header menus, not the drawer's in-place disclosures.
-  const openMenus = () =>
+  // Only the navigation row sticks; it casts the forum's shadow once the
+  // masthead has scrolled away above it. A stuck masthead ends exactly at the
+  // viewport edge, which still counts as intersecting without the 1px inset.
+  new IntersectionObserver(
+    ([entry]) => {
+      if (entry === undefined) return;
+      header.toggleAttribute(
+        "data-storm-stuck",
+        !entry.isIntersecting && entry.boundingClientRect.top < 0,
+      );
+    },
+    { rootMargin: "-1px 0px 0px 0px" },
+  ).observe(masthead);
+  startMenus(header);
+  startDrawer(header, options.sidebar);
+}
+
+function controlled(toggle: HTMLButtonElement): HTMLElement {
+  const id = toggle.getAttribute("aria-controls");
+  const target =
+    id === null
+      ? null
+      : document.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+  if (!target) throw new Error("Missing Storm menu panel");
+  return target;
+}
+
+function setExpanded(toggle: HTMLButtonElement, open: boolean): void {
+  controlled(toggle).hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.parentElement?.toggleAttribute("data-storm-open", open);
+}
+
+function startMenus(header: HTMLElement): void {
+  const menuToggles = [
+    ...header.querySelectorAll<HTMLButtonElement>(
+      ".stormSiteNav .stormSiteNavToggle",
+    ),
+  ];
+  const openToggles = () =>
+    menuToggles.filter(
+      (toggle) => toggle.getAttribute("aria-expanded") === "true",
+    );
+  // Header account menus, not the drawer's or footer's disclosures.
+  const openDetails = () =>
     [...header.querySelectorAll<HTMLDetailsElement>("details[open]")].filter(
       (menu) => !menu.closest(".stormSiteDrawer"),
     );
+  for (const toggle of menuToggles) {
+    // Panels start hidden in the markup; without script each tab is a link.
+    setExpanded(toggle, false);
+    toggle.addEventListener("click", () => {
+      const open = toggle.getAttribute("aria-expanded") !== "true";
+      for (const other of openToggles()) setExpanded(other, false);
+      setExpanded(toggle, open);
+    });
+  }
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    for (const menu of openMenus()) {
+    for (const toggle of openToggles()) {
+      setExpanded(toggle, false);
+      toggle.focus();
+    }
+    for (const menu of openDetails()) {
       menu.open = false;
       menu.querySelector("summary")?.focus();
     }
@@ -48,21 +108,21 @@ export function startSiteHeader(
     const next = event.relatedTarget;
     // Pointer interaction without a focus target is left to the click handler.
     if (!(next instanceof Node)) return;
-    for (const menu of openMenus()) {
+    for (const toggle of openToggles())
+      if (toggle.parentElement?.contains(next) !== true)
+        setExpanded(toggle, false);
+    for (const menu of openDetails())
       if (!menu.contains(next)) menu.open = false;
-    }
   });
   document.addEventListener("click", (event) => {
-    for (const menu of header.querySelectorAll("details[open]")) {
-      if (
-        menu instanceof HTMLDetailsElement &&
-        event.target instanceof Node &&
-        !menu.contains(event.target)
-      )
-        menu.open = false;
-    }
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    for (const toggle of openToggles())
+      if (toggle.parentElement?.contains(target) !== true)
+        setExpanded(toggle, false);
+    for (const menu of openDetails())
+      if (!menu.contains(target)) menu.open = false;
   });
-  startDrawer(header, options.sidebar);
 }
 
 function startDrawer(header: HTMLElement, sidebar: HTMLElement | null): void {
@@ -79,9 +139,20 @@ function startDrawer(header: HTMLElement, sidebar: HTMLElement | null): void {
   );
   if (!toggle || !drawer || !drawerHost || !close)
     throw new Error("Missing Storm mobile navigation");
+  for (const disclosure of drawer.querySelectorAll<HTMLButtonElement>(
+    ".stormSiteDrawerToggle",
+  )) {
+    setExpanded(disclosure, false);
+    disclosure.addEventListener("click", () => {
+      setExpanded(
+        disclosure,
+        disclosure.getAttribute("aria-expanded") !== "true",
+      );
+    });
+  }
   const sidebarPosition = document.createComment("Site sidebar");
   if (sidebar) sidebar.before(sidebarPosition);
-  const compact = matchMedia("(max-width: 800px)");
+  const compact = matchMedia(compactNavigationQuery);
   const restoreSidebar = () => {
     if (drawer.open) return;
     if (sidebar) sidebarPosition.after(sidebar);
