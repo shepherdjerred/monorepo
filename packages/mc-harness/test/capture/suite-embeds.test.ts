@@ -27,6 +27,28 @@ it("retains an annotated download when replacing a legacy inline-caption link", 
   expect(replaceFigures(rendered, manifests)).toBe(rendered);
 });
 
+it("replaces a figure that a formatter spread over several MDX lines", () => {
+  const formatted = [
+    "<div>",
+    '  <storm-media data-manifest="/media/help-mail/media.json">',
+    "    <figure>",
+    '      <img alt="Old" src="/media/help-mail/original.webp" />',
+    "      <figcaption>Old caption.</figcaption>",
+    "    </figure>",
+    "  </storm-media>",
+    "</div>",
+    "<p>",
+    '  <a href="/media/help-mail/annotated.webp" download>',
+    "    Download annotated image",
+    "  </a>",
+    "</p>",
+  ].join("\n");
+  const rendered = replaceFigures(formatted, manifests);
+  expect(rendered.startsWith(mediaFigure(manifest))).toBe(true);
+  expect(rendered).toContain('<a href="/media/help-mail/annotated.webp"');
+  expect(mediaFigure(manifest)).toContain('decoding="async" />');
+});
+
 it("keeps an existing external download without adding a duplicate", () => {
   const download =
     '<p><a href="/media/help-mail/annotated.webp" download>Download annotated image</a></p>';

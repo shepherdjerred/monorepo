@@ -1,0 +1,22 @@
+---
+import { commandsOnPage, loadCommandCatalog } from "../command-catalog.ts";
+import CommandCard from "./CommandCard.astro";
+
+interface Props {
+  /** The commands/<page> slug whose player commands this lists. */
+  page: string;
+}
+
+const catalog = await loadCommandCatalog();
+const commands = commandsOnPage(catalog, Astro.props.page);
+---
+
+<ul class="cmdList not-content">
+  {commands.map((command) => (
+    <CommandCard command={command} />
+  ))}
+</ul>
+<p>
+  To find any command by name, alias, or purpose, search{" "}
+  <a href="/commands/all/">all commands</a>.
+</p>

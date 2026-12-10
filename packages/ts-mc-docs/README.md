@@ -21,6 +21,17 @@ community, and world downloads. Accuracy fixes applied during the port:
   overviews cover all saved terrain using disposable render copies.
 - The empty `legacy.md` stub was dropped.
 
+Command lists come from The Storm plugin's command catalog, the same YAML the
+server reads for `/help` (`packages/the-storm/plugin/modules/*/src/main/resources/commands/`
+and core `commands/categories.yml`). `src/command-schema.ts` mirrors the Java
+records strictly, and the build fails when a player command names a missing
+`commands/<page>` page or an unknown category. Each `commands/*.mdx` topic page
+renders its player commands with `<CommandList page="..." />`; the Markdown and
+`llms-full.txt` mirrors expand that tag into a table. `/commands/all/` lists
+every player command by `/help` category, with an in-page fuzzy search that
+reads and writes `?q=` (in-game `/help <command>` links there). Staff commands
+never appear on the site. Change command text in the catalog, not here.
+
 The `world_downloads.md` filename is intentionally underscore-delimited:
 it preserves the old MkDocs URL (`/world_downloads/`).
 

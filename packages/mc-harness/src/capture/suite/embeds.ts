@@ -9,7 +9,8 @@ export function replaceFigures(
   manifests: Map<string, PublicMedia>,
 ): string {
   return text.replaceAll(
-    /<div><storm-media data-manifest="\/media\/([a-z0-9-]+)\/media\.json">[\s\S]*?<\/storm-media><\/div>/gu,
+    // Formatted MDX pages spread the same markup over several lines.
+    /<div>\s*<storm-media data-manifest="\/media\/([a-z0-9-]+)\/media\.json">[\s\S]*?<\/storm-media>\s*<\/div>/gu,
     (original: string, name: string, offset: number) => {
       const manifest = manifests.get(name);
       if (manifest === undefined) return original;
@@ -47,7 +48,7 @@ export async function syncEmbeds(
   }
   const docs = path.join(repoRoot, "packages/ts-mc-docs/src/content/docs");
   const changed: string[] = [];
-  for await (const file of new Bun.Glob("**/*.md").scan(docs)) {
+  for await (const file of new Bun.Glob("**/*.{md,mdx}").scan(docs)) {
     const target = path.join(docs, file),
       before = await Bun.file(target).text();
     const after = replaceFigures(before, manifests);

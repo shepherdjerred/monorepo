@@ -341,6 +341,7 @@ export default defineConfig({
           label: "Command reference",
           collapsed: true,
           items: [
+            { label: "All commands", link: "/commands/all/" },
             { label: "Travel", link: "/commands/travel/" },
             { label: "Camps and towns", link: "/commands/camps-and-towns/" },
             {

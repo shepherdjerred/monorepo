@@ -1,0 +1,124 @@
+---
+import {
+  commandAnchor,
+  commandTopicHref,
+  type CatalogCommand,
+} from "../command-catalog.ts";
+
+interface Props {
+  command: CatalogCommand;
+  /** The command's topic page title; omitted on the topic page itself. */
+  topicTitle?: string | undefined;
+}
+
+const { command, topicTitle } = Astro.props;
+---
+
+<li class="cmdItem" id={commandAnchor(command.name)}>
+  <p class="cmdItem-head">
+    <code class="cmdItem-name">/{command.name}</code>
+    {command.aliases.length > 0 && (
+      <span class="cmdItem-aliases">
+        Aliases:{" "}
+        {command.aliases.map((alias, index) => (
+          <>
+            {index > 0 && ", "}
+            <code>/{alias}</code>
+          </>
+        ))}
+      </span>
+    )}
+    {topicTitle !== undefined && (
+      <a class="cmdItem-topic" href={commandTopicHref(command)}>
+        {topicTitle}
+      </a>
+    )}
+  </p>
+  <p class="cmdItem-summary">{command.summary}</p>
+  <dl class="cmdItem-usage">
+    {command.usage.map((line) => (
+      <div>
+        <dt>
+          <code>{line.syntax}</code>
+        </dt>
+        <dd>{line.does}</dd>
+      </div>
+    ))}
+  </dl>
+</li>
+
+<style is:global>
+  .cmdList:not([hidden]) {
+    display: grid;
+    gap: 10px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cmdItem {
+    min-width: 0;
+    padding: 10px 12px;
+    background: var(--storm-content-bg);
+    border: 1px solid var(--storm-border-color);
+    border-radius: var(--storm-border-radius);
+    scroll-margin-top: 24px;
+  }
+  .cmdItem:target {
+    border-color: var(--storm-focus-color);
+    background: var(--storm-content-highlight-bg);
+  }
+  .cmdItem > :is(p, dl) {
+    margin: 0;
+  }
+  .cmdItem code {
+    font-family: var(--__sl-font-mono, monospace);
+    font-size: 0.95em;
+    overflow-wrap: anywhere;
+  }
+  .cmdItem > .cmdItem-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+  }
+  .cmdItem > .cmdItem-head > .cmdItem-name {
+    font-size: 15px;
+    font-weight: bold;
+  }
+  .cmdItem-aliases {
+    font-size: 12px;
+    color: var(--storm-text-color-dimmed);
+  }
+  .cmdItem-topic {
+    margin-inline-start: auto;
+    font-size: 12px;
+    color: var(--storm-link-color);
+  }
+  .cmdItem > .cmdItem-summary {
+    margin-top: 2px;
+  }
+  .cmdItem > .cmdItem-usage {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    gap: 4px 14px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--storm-border-color-light);
+  }
+  .cmdItem-usage > div {
+    display: contents;
+  }
+  .cmdItem-usage dd {
+    margin: 0;
+  }
+  @media (max-width: 650px) {
+    .cmdItem > .cmdItem-usage {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .cmdItem-usage dd {
+      margin-bottom: 6px;
+      color: var(--storm-text-color-dimmed);
+    }
+  }
+</style>

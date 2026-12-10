@@ -10,7 +10,7 @@ commands:
       - syntax: "/title"
         does: "Open the Titles menu."
       - syntax: "/title list"
-        does: "List the titles you have unlocked."
+        does: "List your unlocked titles with the dates you earned them."
       - syntax: "/title set <id>"
         does: "Equip a title."
       - syntax: "/title clear"
