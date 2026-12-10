@@ -83,7 +83,10 @@ export async function writeClosureManifests(
   const root: unknown = JSON.parse(rootManifest);
   const rootName = isRecord(root) ? root["name"] : undefined;
   for (const filter of filters) {
-    if (typeof rootName === "string" && new Bun.Glob(filter).match(rootName)) {
+    // Bun.Glob#match returns a boolean; it is not String#match.
+    const selectsRoot =
+      typeof rootName === "string" && new Bun.Glob(filter).match(rootName);
+    if (selectsRoot) {
       throw new Error(`install filter selects the root workspace: ${filter}`);
     }
   }
