@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
+import java.util.Objects;
 import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -19,6 +20,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -34,7 +36,10 @@ import org.jspecify.annotations.Nullable;
  * {@code !hasParticles()}, because vanilla {@code MobEffectInstance.update} unconditionally
  * overwrites {@code visible} when a weaker or shorter effect (such as a Spawn Speed I beacon)
  * touches an existing infinite effect. Inferior beacon pulses inside spawn are also cancelled so
- * spawn stays particle-free, and sealed worlds (RWF, Creative) are left untouched.
+ * spawn stays particle-free, and sealed worlds (RWF, Creative) are left untouched. A stronger,
+ * shorter effect cast inside spawn (a Speed III potion, the Cloud Step ability's Jump Boost II)
+ * parks the infinite effect underneath it, where vanilla would resurface it once the stronger one
+ * expires, so leaving spawn drops that parked copy too. Riding out of spawn counts as leaving it.
  */
 final class SpawnComfort implements Listener {
 
@@ -77,6 +82,24 @@ final class SpawnComfort implements Listener {
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onRespawn(PlayerRespawnEvent event) {
     refresh(event.getPlayer(), event.getRespawnLocation());
+  }
+
+  /** A rider sends vehicle moves, not player moves, so riding out of spawn is caught here. */
+  @EventHandler(priority = EventPriority.MONITOR)
+  void onVehicleMove(VehicleMoveEvent event) {
+    var from = event.getFrom();
+    var to = event.getTo();
+    if (from.getBlockX() == to.getBlockX()
+        && from.getBlockY() == to.getBlockY()
+        && from.getBlockZ() == to.getBlockZ()
+        && Objects.equals(from.getWorld(), to.getWorld())) {
+      return;
+    }
+    for (var passenger : event.getVehicle().getPassengers()) {
+      if (passenger instanceof Player player) {
+        refresh(player, to);
+      }
+    }
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -208,6 +231,12 @@ final class SpawnComfort implements Listener {
     var current = player.getPotionEffect(type);
     if (current != null && owns(player, key, current, amplifier)) {
       player.removePotionEffect(type);
+    } else if (current != null
+        && current.getAmplifier() > amplifier
+        && player.getPersistentDataContainer().has(key, PersistentDataType.BOOLEAN)) {
+      // The owned infinite effect is parked underneath this stronger one; keep only the stronger.
+      player.removePotionEffect(type);
+      player.addPotionEffect(current);
     }
     unmark(player, key);
   }

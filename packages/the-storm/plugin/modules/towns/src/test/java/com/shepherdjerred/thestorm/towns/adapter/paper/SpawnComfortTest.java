@@ -16,7 +16,7 @@ import java.util.Set;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.entity.Player;
+import org.bukkit.entity.Horse;
 import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
@@ -24,6 +24,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 /** Hunger, Speed II and Jump Boost I on the 2015 and 2016 archive spawn sites. */
 final class SpawnComfortTest {
@@ -42,7 +44,7 @@ final class SpawnComfortTest {
   private World map2;
   private World rwf;
   private SealedWorlds sealed;
-  private Player player;
+  private PlayerMock player;
   private SpawnComfort comfort;
   private Location spawn;
   private Location colosseum;
@@ -314,6 +316,84 @@ final class SpawnComfortTest {
     var speed = requireNonNull(player.getPotionEffect(PotionEffectType.SPEED));
     assertThat(speed.isInfinite()).isTrue();
     assertThat(speed.getAmplifier()).isZero();
+  }
+
+  @Test
+  void speedCastInsideSpawnStillComesOffOnExit() {
+    // The Haste spell (Magic.potion, spells.yml amplifier 1) and the Wind Dash ability
+    // (AbilityEffects, where the icon follows particles) both cast Speed II for a while.
+    var haste = new PotionEffect(PotionEffectType.SPEED, 600, 1, false, true, true);
+    var windDash = new PotionEffect(PotionEffectType.SPEED, 100, 1, false, false);
+    for (var cast : List.of(haste, windDash)) {
+      move(wild, spawn);
+      castOnOwnedInfinite(cast);
+      var merged = requireNonNull(player.getPotionEffect(PotionEffectType.SPEED));
+      assertThat(merged.isInfinite()).isTrue();
+      assertThat(merged.hasParticles()).isEqualTo(cast.hasParticles());
+      assertThat(merged.hasIcon()).isEqualTo(cast.hasIcon());
+
+      // The next step inside spawn puts the particle-free shape back.
+      move(spawn, at(world, 9));
+      assertComfort();
+
+      castOnOwnedInfinite(cast);
+      move(at(world, 9), wild);
+      assertNoSpawnEffects();
+    }
+  }
+
+  @Test
+  void aStrongerEffectCastInsideSpawnDoesNotResurfaceTheInfiniteOneLater() {
+    move(wild, spawn);
+    // A Speed III potion, and Cloud Step's Jump Boost II. MockBukkit, like vanilla, parks the
+    // infinite Speed II and Jump Boost I underneath until these run out.
+    player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100, 2, false, true, true));
+    player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 100, 1, false, false));
+
+    move(spawn, wild);
+    var speed = requireNonNull(player.getPotionEffect(PotionEffectType.SPEED));
+    assertThat(speed.getAmplifier()).isEqualTo(2);
+    assertThat(speed.isInfinite()).isFalse();
+    var jump = requireNonNull(player.getPotionEffect(PotionEffectType.JUMP_BOOST));
+    assertThat(jump.getAmplifier()).isEqualTo(1);
+    assertThat(jump.isInfinite()).isFalse();
+
+    server.getScheduler().performTicks(101);
+    player.tick();
+    assertNoSpawnEffects();
+  }
+
+  @Test
+  void ridingIntoAndOutOfSpawnGrantsAndClearsComfort() {
+    var horse = world.spawn(wild, Horse.class);
+    horse.addPassenger(player);
+
+    hungry();
+    comfort.onVehicleMove(new VehicleMoveEvent(horse, wild, spawn));
+    assertComfort();
+
+    comfort.onVehicleMove(new VehicleMoveEvent(horse, spawn, wild));
+    assertNoSpawnEffects();
+  }
+
+  /**
+   * What vanilla {@code MobEffectInstance.update} leaves when an equal-amplifier, shorter effect
+   * lands on an infinite one: the infinite duration stays and the incoming flags win. MockBukkit
+   * drops such an effect instead, so the merge is applied here.
+   */
+  private void castOnOwnedInfinite(PotionEffect cast) {
+    var type = cast.getType();
+    var current = requireNonNull(player.getPotionEffect(type));
+    assertThat(cast.getAmplifier()).isEqualTo(current.getAmplifier());
+    player.removePotionEffect(type);
+    player.addPotionEffect(
+        new PotionEffect(
+            type,
+            current.getDuration(),
+            current.getAmplifier(),
+            current.isAmbient() && cast.isAmbient(),
+            cast.hasParticles(),
+            cast.hasIcon()));
   }
 
   private void move(Location from, Location to) {
