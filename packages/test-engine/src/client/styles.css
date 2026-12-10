@@ -23,21 +23,24 @@
 
 .te-case-cell {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  gap: var(--ui-space-2);
   min-width: 0;
 }
 
 .te-case-name {
-  font-weight: 500;
+  flex: 0 1 auto;
+  font-weight: var(--ui-weight-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .te-case-suite {
+  flex: 1 1 0;
+  min-width: 0;
   color: var(--ui-muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

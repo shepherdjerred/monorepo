@@ -12,8 +12,6 @@ const EXEMPT: Readonly<Record<string, string>> = {
     "Imports console-ui's browserTestConfig helper in vitest.browser.config.ts only; it is a shared router/query library with no console app.",
   "@shepherdjerred/ops-model":
     "Reads tokens.json only, so its email palette test can match the console colours; it has no browser client.",
-  "@shepherdjerred/storm-livemap":
-    "Imports console-ui's browserTestConfig helper in vitest.browser.config.ts only; it is a Minecraft live map app with its own Storm theme.",
   "@shepherdjerred/streambot":
     "Imports console-ui's browserTestConfig helper in vitest.browser.config.ts only; it is a Discord bot web client with no console app.",
 };
@@ -46,8 +44,8 @@ async function consumers(): Promise<{ name: string; directory: string }[]> {
   return found.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The client directories a console keeps its scan in. */
-const CLIENT_DIRECTORIES = ["client", "src/client"];
+/** The client directories a console keeps its scan in (`src` for a single-bundle client app). */
+const CLIENT_DIRECTORIES = ["client", "src/client", "src"];
 
 async function hasConformanceTest(directory: string): Promise<boolean> {
   for (const client of CLIENT_DIRECTORIES) {

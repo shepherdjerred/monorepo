@@ -51,6 +51,7 @@
 
   .agents-row {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ui-space-2);
     padding: var(--ui-space-3) var(--ui-gutter);
     border-block-end: 1px solid var(--ui-line-soft);
@@ -116,6 +117,8 @@
 
   .agents-actions-row {
     display: flex;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--ui-space-2);
@@ -125,6 +128,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--ui-space-1);
+    min-inline-size: 0;
     max-inline-size: 100%;
     padding: 2px var(--ui-space-2);
     border: 1px solid var(--ui-line);
@@ -136,6 +140,7 @@
   }
 
   .agents-command-pill code {
+    min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
