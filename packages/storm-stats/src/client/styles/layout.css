@@ -25,6 +25,9 @@ body {
 html[data-storm-surface="stats"] .stormSiteBody {
   grid-template-columns: minmax(0, 1fr);
   row-gap: 0;
+  /* The body has a minimum height, so on short pages the stretched rows
+     would push the panel away from the breadcrumb trail above it. */
+  align-content: start;
 }
 
 .stats-breadcrumb-slot {
