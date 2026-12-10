@@ -8,6 +8,7 @@ import {
   statfs,
   unlink,
   type FileHandle,
+  readFile,
 } from "node:fs/promises";
 import nodePath from "node:path";
 import { z } from "zod";
@@ -16,7 +17,6 @@ import {
   type MediaFileRoots,
   type FileOperationManifest,
 } from "./operations-types.ts";
-import { readFile } from "node:fs/promises";
 
 export function validateMediaRoots(
   roots: MediaFileRoots,

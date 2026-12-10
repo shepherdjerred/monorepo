@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import type { Response } from "@discord-plays-pokemon/common";
+import type { Response, PlayBlocker } from "@discord-plays-pokemon/common";
 import type { Config } from "#src/config/schema.ts";
 import { testConfig } from "#src/__tests__/fixtures/test-config.ts";
 import type { CommandTiming } from "#src/emulator/command-sink.ts";
@@ -11,7 +11,6 @@ import {
 } from "#src/emulator/emulator.ts";
 import { InputLog } from "#src/game/input-log.ts";
 import { handleRequest, type DispatchDriver } from "./dispatch.ts";
-import type { PlayBlocker } from "@discord-plays-pokemon/common";
 
 const USER = {
   discordId: "42",

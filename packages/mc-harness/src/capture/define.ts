@@ -1,6 +1,5 @@
 import type { Box } from "#protocol/bridge.ts";
-import type { ClientState } from "#protocol/client.ts";
-import type { ClientAction } from "#protocol/client.ts";
+import type { ClientState, ClientAction } from "#protocol/client.ts";
 import type { Presentation } from "#protocol/media.ts";
 import type { CaptureResource } from "#protocol/capture.ts";
 

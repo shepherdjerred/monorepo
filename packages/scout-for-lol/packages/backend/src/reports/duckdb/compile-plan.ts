@@ -36,6 +36,7 @@ import {
   timeFromLookup,
   resolveColumn,
   type ColumnMap,
+  PROVENANCE_COLUMN,
 } from "#src/reports/duckdb/column-map.ts";
 import {
   compilePlanGrouping,
@@ -64,7 +65,6 @@ import {
   flattenConjuncts,
   referencedColumnNames,
 } from "#src/reports/duckdb/plan-budget.ts";
-import { PROVENANCE_COLUMN } from "#src/reports/duckdb/column-map.ts";
 import { pruneCrawlFilesToRange } from "#src/reports/duckdb/lake/crawl-files.ts";
 import {
   includesCrawl,

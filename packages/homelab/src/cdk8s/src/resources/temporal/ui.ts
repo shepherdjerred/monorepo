@@ -1,6 +1,8 @@
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
-import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import versions, {
+  firstPartyImageRecipe,
+} from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { Chart } from "cdk8s";
 import { Duration } from "cdk8s";
 import {
@@ -11,15 +13,13 @@ import {
   Service,
   Volume,
 } from "cdk8s-plus-31";
-import type { Service as ServiceType } from "cdk8s-plus-31";
-import type { ISecret } from "cdk8s-plus-31";
+import type { ISecret, Service as ServiceType } from "cdk8s-plus-31";
 import {
   withCommonProps,
   setRevisionHistoryLimit,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { authenticatedGatewayContainerDefaults } from "@shepherdjerred/homelab/cdk8s/src/misc/authenticated-gateway-container.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { temporalUtilityContainerDefaults } from "./container-defaults.ts";
 import {
   TEMPORAL_UI_GATEWAY_CONFIG,

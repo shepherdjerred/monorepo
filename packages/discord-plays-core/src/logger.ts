@@ -1,4 +1,5 @@
 import winston from "winston";
+import { z } from "zod";
 
 // Minimal structured-logger interface the core modules log through. Each game
 // injects the logger built by `createGameLogger` below; this shape is the subset
@@ -21,19 +22,26 @@ export type Logger = {
  * (uid 1000), so winston's File transport crashed at startup with EACCES trying
  * to `mkdir logs/`.
  */
+const TransportSchema = z.custom<winston.transport>((value) => {
+  const transportCtor: unknown = Reflect.get(winston, "Transport");
+  return typeof transportCtor === "function" && value instanceof transportCtor;
+});
+
 export function createGameLogger(): winston.Logger {
   return winston.createLogger({
     level: "info",
     format: winston.format.combine(winston.format.json()),
     transports: [
-      new winston.transports.Console({
-        format: winston.format.combine(
-          winston.format.colorize(),
-          winston.format.simple(),
-        ),
-        handleExceptions: true,
-        handleRejections: true,
-      }),
+      TransportSchema.parse(
+        new winston.transports.Console({
+          format: winston.format.combine(
+            winston.format.colorize(),
+            winston.format.simple(),
+          ),
+          handleExceptions: true,
+          handleRejections: true,
+        }),
+      ),
     ],
   });
 }

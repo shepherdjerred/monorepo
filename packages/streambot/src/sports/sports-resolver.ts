@@ -1,9 +1,9 @@
 import {
   SportsEventSchema,
   type SportsEvent,
+  type SportsResolver,
 } from "@shepherdjerred/streambot/sports/types.ts";
 import type { SportsPageRenderer } from "@shepherdjerred/streambot/sports/pinchtab.ts";
-import type { SportsResolver } from "@shepherdjerred/streambot/sports/types.ts";
 import {
   createSportsPreparer,
   type ValidateSportsInput,

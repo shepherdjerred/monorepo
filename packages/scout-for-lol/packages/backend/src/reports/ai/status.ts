@@ -1,5 +1,6 @@
-import type { DiscordAccountId, DiscordGuildId } from "@scout-for-lol/data";
 import {
+  type DiscordAccountId,
+  type DiscordGuildId,
   ReportAiEditStatusSchema,
   type ReportAiEditStatus,
 } from "@scout-for-lol/data";

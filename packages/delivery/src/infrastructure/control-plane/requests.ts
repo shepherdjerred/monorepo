@@ -1,6 +1,11 @@
 import {
   replayDeployment,
   persistDeploymentRequest,
+  audit,
+  lock,
+  request,
+  required,
+  wire,
 } from "#infrastructure/delivery-records.ts";
 import {
   ControlPlaneUpgradeSnapshotSchema,
@@ -13,13 +18,6 @@ import {
 import { DeliveryError } from "#domain/error.ts";
 import { requireScope } from "#infrastructure/auth.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
-import {
-  audit,
-  lock,
-  request,
-  required,
-  wire,
-} from "#infrastructure/delivery-records.ts";
 import { id, serviceCatalogRevision } from "#infrastructure/delivery-data.ts";
 import { requireIdleWorkerEnvironment } from "#infrastructure/worker-pool/registration.ts";
 import {

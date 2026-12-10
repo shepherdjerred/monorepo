@@ -164,7 +164,7 @@ async function tryReserveOrdinaryCandidate(
     reserved.platform ||
     (reserved.platformHolderId !== null &&
       reserved.platformHolderId !== candidate.id);
-  if (targets.shared && platformBlocked) return false;
+  if (platformBlocked && targets.shared) return false;
   await inspectQueuedAdmission(tx, candidate, {
     promotionSourceEnvironmentId: env.promotionSourceEnvironmentId,
     definition,

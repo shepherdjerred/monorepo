@@ -149,7 +149,7 @@ function resolveEventBridgeClients(deps: StartEventBridgeDeps | undefined): {
     (deps?.onStateChanged === undefined ||
       deps.syncPetCare === undefined ||
       deps.syncRoborock === undefined);
-  if (deps?.events !== undefined && !needsRest) {
+  if (!needsRest && deps.events !== undefined) {
     return { events: deps.events, rest: deps.rest };
   }
   const defaults = createDefaultHaClients();

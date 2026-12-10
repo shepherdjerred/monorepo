@@ -6,9 +6,11 @@ import {
 } from "#testing/control-plane-fixture.ts";
 import { testExecutor, testOperator } from "#testing/seed.ts";
 import { Delivery } from "#infrastructure/delivery.ts";
-import { requestTestPlan } from "#testing/platform-execution.ts";
+import {
+  requestTestPlan,
+  testNativeReceipt,
+} from "#testing/platform-execution.ts";
 import { platformFixture } from "#testing/platform-fixture.ts";
-import { testNativeReceipt } from "#testing/platform-execution.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
 import { fingerprint } from "#infrastructure/delivery-records.ts";
 

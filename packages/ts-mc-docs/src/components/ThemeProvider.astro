@@ -27,9 +27,9 @@ const initialData = {
   let saved = cookie(stormLocalPreferences ? localName : "storm_preferences");
   if (
     stormLocalPreferences &&
-    (saved === undefined || saved === "") &&
     legacy !== undefined &&
-    legacy !== ""
+    legacy !== "" &&
+    (saved === undefined || saved === "")
   ) {
     targetDocument.cookie =
       localName +
@@ -39,7 +39,7 @@ const initialData = {
       (location.protocol === "https:" ? "; Secure" : "");
     saved = legacy;
   }
-  if (legacy !== undefined && legacy !== "" && stormLocalPreferences) {
+  if (stormLocalPreferences && legacy !== undefined && legacy !== "") {
     targetDocument.cookie =
       "storm_preferences=; Path=/; Max-Age=0; SameSite=Lax" +
       (location.protocol === "https:" ? "; Secure" : "");
@@ -86,11 +86,11 @@ const initialData = {
     stormInitial.catalog.themes.find(
       (candidate) => candidate.id === stormInitial.current,
     );
-  html.setAttribute("data-theme", mode);
-  html.setAttribute("data-storm-surface", "docs");
+  html.dataset.theme = mode;
+  html.dataset.stormSurface = "docs";
   html.style.colorScheme = mode;
   if (theme !== undefined) {
-    html.setAttribute("data-storm-theme", theme.id);
+    html.dataset.stormTheme = theme.id;
     for (const [name, value] of Object.entries(theme.palettes[mode]))
       html.style.setProperty(
         "--storm-" +

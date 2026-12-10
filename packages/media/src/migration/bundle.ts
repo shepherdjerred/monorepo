@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { AdoptionTargetSchema } from "#shared/migration.ts";
 import {
+  type AdoptionTargetSchema,
   MAX_MIGRATION_RECORDS,
   type MigrationSnapshot,
 } from "#shared/migration.ts";

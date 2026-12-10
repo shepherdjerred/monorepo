@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { createHash } from "node:crypto";
-import { KubeConfig } from "@kubernetes/client-node";
 import {
+  KubeConfig,
   V1Container,
   V1EnvVar,
   V1EnvVarSource,

@@ -1,5 +1,4 @@
-import type { Chart } from "cdk8s";
-import type { Size } from "cdk8s";
+import type { Chart, Size } from "cdk8s";
 import {
   type Cpu,
   Deployment,

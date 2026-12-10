@@ -4,6 +4,7 @@ import {
   Section as SectionBlock,
   StatusGlyph,
   Chip,
+  Field,
 } from "@shepherdjerred/console-ui";
 import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
 import {
@@ -14,7 +15,6 @@ import {
   type RenovateRankedQueue,
   type RenovateScanAttempt,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
-import { Field } from "@shepherdjerred/console-ui";
 import { useState } from "react";
 
 import { age, formatInstant } from "#client/time.ts";

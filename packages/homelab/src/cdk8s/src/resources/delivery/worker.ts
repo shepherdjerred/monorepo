@@ -1,4 +1,8 @@
-import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
+import {
+  temporalMetricsAddressEnv,
+  temporalTelemetryEnvironment,
+  temporalTelemetryEgressRules,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
 import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
@@ -20,10 +24,6 @@ import type { DeliveryExecutorActivation } from "./activation.ts";
 import { createDeliveryJobs } from "./jobs.ts";
 import { createDeliveryPlatformWorker } from "./platform-worker.ts";
 import { createPlayersOfflineGrant } from "./players-offline-grant.ts";
-import {
-  temporalTelemetryEnvironment,
-  temporalTelemetryEgressRules,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { DELIVERY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 export function createDeliveryWorker(

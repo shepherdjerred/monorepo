@@ -14,13 +14,15 @@ import {
 } from "#infrastructure/delivery-data.ts";
 import { materializeWorkerSnapshot } from "#infrastructure/worker-pool/pool.ts";
 import { validateWorkerRetirementClaim } from "#infrastructure/worker-pool/retirement.ts";
-import { admitPlatformDeployment } from "#infrastructure/platform/lifecycle.ts";
+import {
+  admitPlatformDeployment,
+  holdPlatformLock,
+} from "#infrastructure/platform/lifecycle.ts";
 import {
   requireControlPlaneQuiescence,
   admitControlPlaneUpgrade,
 } from "#infrastructure/control-plane/lifecycle.ts";
 import { readmitDeployment } from "#infrastructure/execution/readmission.ts";
-import { holdPlatformLock } from "#infrastructure/platform/lifecycle.ts";
 import {
   admissionDefinition,
   admissionTargets,

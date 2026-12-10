@@ -1,5 +1,10 @@
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
+import {
+  RiotMatchIdSchema,
+  IsoInstantSchema,
+  WorkflowRunIdSchema,
+  type WorkflowStartRequestId,
+} from "@scout-for-lol/domain/identity/brands.ts";
 import { DiscordAccountIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
 import {
   scoutLakeProjectionWorkflowId,
@@ -8,11 +13,6 @@ import {
 import * as databaseModule from "#src/database/index.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { fakeTemporal, type FakeTemporal } from "#src/testing/fake-temporal.ts";
-import {
-  IsoInstantSchema,
-  WorkflowRunIdSchema,
-  type WorkflowStartRequestId,
-} from "@scout-for-lol/domain/identity/brands.ts";
 import {
   recordWorkflowStartAccepted,
   requestWorkflowStart,

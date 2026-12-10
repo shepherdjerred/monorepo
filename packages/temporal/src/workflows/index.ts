@@ -59,7 +59,11 @@ import { runVacuumIfNotHome as _runVacuumIfNotHome } from "./ha/run-vacuum-if-no
 import { motionLight as _motionLight } from "./ha/motion-light.ts";
 import { sleepAc as _sleepAc, sleepMusic as _sleepMusic } from "./ha/sleep.ts";
 import type { MotionLightRoom } from "#shared/infra/motion-light.ts";
-import type { SleepAutomationInput } from "#shared/schemas.ts";
+import type {
+  SleepAutomationInput,
+  CancelCiPipelinesInput,
+  CheckPrMergeConflictsInput,
+} from "#shared/schemas.ts";
 import { runZfsMaintenanceWorkflow as _runZfsMaintenanceWorkflow } from "./homelab/zfs-maintenance.ts";
 import { runStormPlotReconciliationWorkflow as _runStormPlotReconciliationWorkflow } from "./homelab/storm-plots.ts";
 import { runRwfRecordingArchiveWorkflow as archiveRwfRecordings } from "./homelab/rwf-recording-archive.ts";
@@ -110,10 +114,6 @@ import { cancelCiPipelinesWorkflow as _cancelCiPipelinesWorkflow } from "./ci/ca
 import { checkPrMergeConflictsWorkflow as _checkPrMergeConflictsWorkflow } from "./ci/check-pr-merge-conflicts.ts";
 import { pollWorkflowFailuresWorkflow as _pollWorkflowFailuresWorkflow } from "./workflow-failure-watch.ts";
 import type { PollWorkflowFailuresResult } from "#activities/maintenance/workflow-failure/workflow-failure-watch.ts";
-import type {
-  CancelCiPipelinesInput,
-  CheckPrMergeConflictsInput,
-} from "#shared/schemas.ts";
 import type { AgentTaskInput } from "#shared/agent/agent-task.ts";
 import * as glitterCorpus from "./glitter/glitter-corpus.ts";
 import type {

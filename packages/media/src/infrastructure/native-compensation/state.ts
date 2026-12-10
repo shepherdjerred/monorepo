@@ -1,13 +1,15 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { NativeCompensationActivityInput } from "#shared/native-recovery/compensation-runtime.ts";
-import { NativeCompensationContinuationViewSchema } from "#shared/native-recovery/compensation-runtime.ts";
+import {
+  NativeCompensationContinuationViewSchema,
+  NativeCompensationActivityInputSchema,
+} from "#shared/native-recovery/compensation-runtime.ts";
 import { assertNativeCompensation } from "./guards.ts";
 import { assertCompensatedPublication } from "./publication.ts";
 import { compensationRecord } from "./records.ts";
 import { NativeCompensationProtection } from "./protection.ts";
 import { readVerifiedCompensationPublication } from "./publication-receipt.ts";
 import { z } from "zod";
-import { NativeCompensationActivityInputSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 

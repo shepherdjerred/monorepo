@@ -4,17 +4,15 @@ import { Streamer } from "@shepherdjerred/discord-video-stream";
 import {
   DiscordOpusDecoder,
   DiscordOpusEncoder,
+  CLOUD_VERIFICATION_MAX_ATTEMPTS,
+  CLOUD_VERIFICATION_WINDOW_MS,
+  decodeDiscordOpusContainer,
 } from "@shepherdjerred/voice-assistant";
 import { register } from "@shepherdjerred/streambot/observability/metrics-registry.ts";
 import type { SessionHandle } from "@shepherdjerred/streambot/session/session-types.ts";
 import type { ChannelId } from "@shepherdjerred/streambot/types/ids.ts";
 import { UserIdSchema } from "@shepherdjerred/streambot/types/ids.ts";
 import { loadVoiceCorpusManifest } from "@shepherdjerred/streambot/voice/corpus-io.ts";
-import {
-  CLOUD_VERIFICATION_MAX_ATTEMPTS,
-  CLOUD_VERIFICATION_WINDOW_MS,
-  decodeDiscordOpusContainer,
-} from "@shepherdjerred/voice-assistant";
 export const BASELINE_CLIP = "/tmp/streambot-voice-assistant-baseline.mp4";
 export const LOCAL_CLIP = "/tmp/streambot-voice-assistant-local.mp4";
 export const CORPUS_DIR = path.resolve(

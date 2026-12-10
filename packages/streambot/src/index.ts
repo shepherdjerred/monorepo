@@ -23,6 +23,7 @@ import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 import {
   startMetricsServer,
   stopMetricsServer,
+  featureFlagMetrics,
 } from "@shepherdjerred/streambot/observability/metrics.ts";
 import { startGpuCollector } from "@shepherdjerred/streambot/observability/gpu-collector.ts";
 import { initializeBugsink } from "@shepherdjerred/streambot/observability/bugsink.ts";
@@ -40,7 +41,6 @@ import {
   initializeDynamicConfig,
   shutdownDynamicConfig,
 } from "@shepherdjerred/streambot/config/dynamic.ts";
-import { featureFlagMetrics } from "@shepherdjerred/streambot/observability/metrics.ts";
 import { MediaHistoryStore } from "@shepherdjerred/streambot/history/media-history.ts";
 import { DiscoveryService } from "@shepherdjerred/streambot/discovery/discovery-service.ts";
 import { MusicService } from "@shepherdjerred/streambot/music/service.ts";

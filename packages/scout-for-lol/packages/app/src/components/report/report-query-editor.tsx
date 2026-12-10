@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type * as Monaco from "monaco-editor";
-import Editor, { type OnChange } from "@monaco-editor/react";
+import { Editor, type OnChange } from "@monaco-editor/react";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import { useScoutTheme } from "@scout-for-lol/design-system/runtime";
 import "#src/lib/scoutql/monaco-setup.ts";

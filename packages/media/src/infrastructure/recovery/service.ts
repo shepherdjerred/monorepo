@@ -39,7 +39,10 @@ import {
 } from "./permissions.ts";
 import { claimAccounting } from "./legacy-claims/accounting.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
-import { assertCompensationGroupUnchanged } from "#infrastructure/native-compensation/routing.ts";
+import {
+  assertCompensationGroupUnchanged,
+  queueHouseholdCompensations,
+} from "#infrastructure/native-compensation/routing.ts";
 import {
   assertLegacyRecoveryProtocol,
   legacyRecoveryReviewIds,
@@ -483,5 +486,3 @@ export class PrismaRecovery extends MediaCommandBase {
     );
   }
 }
-
-import { queueHouseholdCompensations } from "#infrastructure/native-compensation/routing.ts";

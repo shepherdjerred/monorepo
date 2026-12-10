@@ -1,6 +1,7 @@
 export type FrictionElementLike = {
   readonly tagName: string;
   readonly parentElement: FrictionElementLike | null;
+  readonly dataset?: Readonly<Record<string, string | undefined>> | undefined;
   getAttribute: (name: string) => string | null;
   closest: (selector: string) => FrictionElementLike | null;
 };
@@ -95,10 +96,9 @@ export function extractSafeElementInfo(
   const role =
     rawRole !== null && rawRole.trim().length > 0 ? rawRole.trim() : undefined;
   const trackOwner = element.closest("[data-track]");
-  const rawTrackId =
-    trackOwner === null ? null : trackOwner.getAttribute("data-track");
+  const rawTrackId = trackOwner?.dataset?.["track"];
   const trackId =
-    rawTrackId !== null && rawTrackId.trim().length > 0
+    rawTrackId !== undefined && rawTrackId.trim().length > 0
       ? rawTrackId.trim()
       : undefined;
 

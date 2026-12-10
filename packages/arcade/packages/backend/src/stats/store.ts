@@ -3,6 +3,8 @@ import {
   PokemonStateSchema,
   type GameEvent,
   type PokemonState,
+  type RaceState,
+  type FightState,
 } from "@arcade/common/telemetry.ts";
 import {
   StatsSchema,
@@ -12,7 +14,6 @@ import {
 } from "@arcade/common/stats.ts";
 import { type GameId, type Player } from "@arcade/common/catalog.ts";
 import type { createPrisma } from "@discord-plays-mario-kart/backend/database/index.ts";
-import type { RaceState, FightState } from "@arcade/common/telemetry.ts";
 
 type Db = ReturnType<typeof createPrisma>;
 type Participants = readonly (Player | null)[];

@@ -25,7 +25,10 @@ import { assertNoPublicationCompensationFence } from "#infrastructure/native-com
 import { assertAttemptIdentity } from "#infrastructure/acquisition-identity/authority.ts";
 import { assertLegacySubmissionSponsor } from "#infrastructure/acquisition-identity/sponsor.ts";
 import { effectiveCandidate } from "#domain/acquisition-identity/effective.ts";
-import { lockEffectiveRequests } from "#infrastructure/request-claims.ts";
+import {
+  lockEffectiveRequests,
+  effectiveRequestWhere,
+} from "#infrastructure/request-claims.ts";
 import { lockRuntimeAuthority } from "#infrastructure/handoff/authority.ts";
 import { mirrorDefaultAvailability } from "#infrastructure/editions/availability.ts";
 import { managedSeriesIdentity } from "#shared/acquisition/library-management.ts";
@@ -478,4 +481,3 @@ export async function submitNew(
     return error.kind;
   }
 }
-import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";

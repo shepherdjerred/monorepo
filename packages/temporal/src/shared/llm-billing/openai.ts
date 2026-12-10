@@ -30,8 +30,8 @@ import {
 
 // ---------------------------------------------------------------- OpenAI ----
 
-const openAiPageSchema = <RESULT extends z.ZodType>(result: RESULT) =>
-  z
+function createOpenAiPageSchema<RESULT extends z.ZodType>(result: RESULT) {
+  return z
     .object({
       data: z.array(
         z
@@ -45,6 +45,7 @@ const openAiPageSchema = <RESULT extends z.ZodType>(result: RESULT) =>
       next_page: z.string().min(1).nullable(),
     })
     .loose();
+}
 
 const OpenAiCostResultSchema = z
   .object({
@@ -102,7 +103,7 @@ async function openAiPages<RESULT extends z.ZodType>(input: {
   readonly cancellationSignal: AbortSignal | undefined;
 }): Promise<{ startTime: number; result: z.infer<RESULT> }[]> {
   const rows: { startTime: number; result: z.infer<RESULT> }[] = [];
-  const PageSchema = openAiPageSchema(input.schema);
+  const PageSchema = createOpenAiPageSchema(input.schema);
   let cursor: string | undefined;
   do {
     const page = PageSchema.parse(

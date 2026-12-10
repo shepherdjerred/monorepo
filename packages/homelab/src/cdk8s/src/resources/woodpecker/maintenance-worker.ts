@@ -1,8 +1,12 @@
-import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
+import {
+  temporalMetricsAddressEnv,
+  temporalTelemetryEgressRules,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { createHash } from "node:crypto";
 import { ApiObject, JsonPatch, Size, type Chart } from "cdk8s";
 import {
+  ConfigMap,
   Cpu,
   Deployment,
   DeploymentStrategy,
@@ -15,7 +19,6 @@ import {
   Service,
   Volume,
 } from "cdk8s-plus-31";
-import { ConfigMap } from "cdk8s-plus-31";
 import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
@@ -26,7 +29,6 @@ import {
   publicWebEgressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { temporalTelemetryEgressRules } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {

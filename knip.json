@@ -203,7 +203,10 @@
     },
     "packages/oxlint-config": {
       // Loaded dynamically by specifier path from src/index.ts (`resolvePlugin`).
-      "entry": ["src/plugins/sonarjs-cognitive.ts"],
+      "entry": [
+        "src/plugins/sonarjs-cognitive.ts",
+        "src/plugins/unicorn-extra.ts"
+      ],
       "project": ["src/**/*.ts"],
       // Single-rule S3776 shim resolves eslint-plugin-sonarjs/package.json via createRequire.
       "ignoreDependencies": ["eslint-plugin-sonarjs"]

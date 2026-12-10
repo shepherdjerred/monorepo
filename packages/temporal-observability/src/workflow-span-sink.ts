@@ -17,7 +17,7 @@ import type { WorkflowInfo } from "@temporalio/workflow";
 import { z } from "zod";
 import type { TemporalWorkflowExporterSink } from "./interceptors.ts";
 
-const hexSchema = (length: number) =>
+const HexSchema = (length: number) =>
   z.string().regex(new RegExp(`^[0-9a-f]{${String(length)}}$`, "u"));
 const HrTimeSchema = z.tuple([
   z.number().int().nonnegative(),
@@ -33,8 +33,8 @@ const AttributeValueSchema = z.union([
 ]);
 const AttributesSchema = z.record(z.string(), AttributeValueSchema);
 const SpanContextSchema = z.object({
-  traceId: hexSchema(32),
-  spanId: hexSchema(16),
+  traceId: HexSchema(32),
+  spanId: HexSchema(16),
   traceFlags: z.number().int().min(0).max(255),
   traceState: z.string().optional(),
   isRemote: z.boolean().optional(),

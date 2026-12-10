@@ -1,4 +1,4 @@
-import pg from "pg";
+import { Client } from "pg";
 import { createFanout, parseNotification } from "./feed.ts";
 import type { ChangeFeed } from "./feed.ts";
 
@@ -22,12 +22,12 @@ function warn(message: string, error: unknown) {
  */
 export function createChangeListener(connectionString: string) {
   const fanout = createFanout();
-  let client: pg.Client | null = null;
+  let client: Client | null = null;
   let stopped = false;
   const isStopped = () => stopped;
 
   function listen() {
-    const next = new pg.Client({ connectionString });
+    const next = new Client({ connectionString });
     next.on("notification", (message) => {
       if (message.channel !== CHANNEL || message.payload === undefined) return;
       fanout.publish({
@@ -46,7 +46,7 @@ export function createChangeListener(connectionString: string) {
   }
 
   /** Only a listening client owns reconnection; a failed attempt never does. */
-  async function connect(next: pg.Client) {
+  async function connect(next: Client) {
     await next.connect();
     await next.query(`LISTEN ${CHANNEL}`);
     client = next;
@@ -73,7 +73,7 @@ export function createChangeListener(connectionString: string) {
     }
   }
 
-  async function reconnect(previous: pg.Client) {
+  async function reconnect(previous: Client) {
     if (client !== previous || isStopped()) return;
     client = null;
     await establish(1);

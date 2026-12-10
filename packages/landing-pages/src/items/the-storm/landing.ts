@@ -142,23 +142,40 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>(
     ? link.href.slice("https://discord.gg/".length).split(/[/?#]/)[0]
     : undefined;
   link.addEventListener("click", () => {
-    if (track === "discord") {
-      captureAnalytics("storm_discord_clicked", {
-        placement,
-        ...(surface === undefined ? {} : { surface }),
-        ...(inviteCode === undefined || inviteCode === ""
-          ? {}
-          : { code: inviteCode }),
-      });
-      document.dispatchEvent(new CustomEvent("storm:discord-clicked"));
-    } else if (track === "docs") {
-      captureAnalytics("storm_docs_clicked", { placement });
-    } else if (track === "console") {
-      captureAnalytics("storm_console_steps_clicked", { placement });
-    } else if (track === "section") {
-      captureAnalytics("storm_join_steps_clicked", { placement });
-    } else {
-      throw new Error(`Unknown tracked link: ${String(track)}`);
+    if (track === undefined) {
+      throw new Error("Unknown tracked link: undefined");
+    }
+    switch (track) {
+      case "discord": {
+        captureAnalytics("storm_discord_clicked", {
+          placement,
+          ...(surface === undefined ? {} : { surface }),
+          ...(inviteCode === undefined || inviteCode === ""
+            ? {}
+            : { code: inviteCode }),
+        });
+        document.dispatchEvent(new CustomEvent("storm:discord-clicked"));
+
+        break;
+      }
+      case "docs": {
+        captureAnalytics("storm_docs_clicked", { placement });
+
+        break;
+      }
+      case "console": {
+        captureAnalytics("storm_console_steps_clicked", { placement });
+
+        break;
+      }
+      case "section": {
+        captureAnalytics("storm_join_steps_clicked", { placement });
+
+        break;
+      }
+      default: {
+        throw new Error(`Unknown tracked link: ${track}`);
+      }
     }
   });
 }

@@ -18,7 +18,10 @@ import {
 import { checkZodTypes } from "./zod-types.js";
 
 const localRequire = createRequire(import.meta.url);
-const ZOD_RULE_NAME = "custom-rules/no-redundant-zod-parse";
+const ZOD_RULE_NAMES = new Set([
+  "custom-rules/no-redundant-zod-parse",
+  "custom-rules/zod-schema-naming",
+]);
 
 type ParsedArgs = {
   oxlintArgs: string[];
@@ -154,9 +157,11 @@ function spawnOxlint(
 function filterZodSuppressions(all: SuppressionsMap): SuppressionsMap {
   const filtered: SuppressionsMap = {};
   for (const [file, rules] of Object.entries(all)) {
-    const entry = rules[ZOD_RULE_NAME];
-    if (entry !== undefined) {
-      filtered[file] = { [ZOD_RULE_NAME]: entry };
+    for (const [ruleName, entry] of Object.entries(rules)) {
+      if (ZOD_RULE_NAMES.has(ruleName)) {
+        filtered[file] ??= {};
+        filtered[file][ruleName] = entry;
+      }
     }
   }
   return filtered;
@@ -247,7 +252,7 @@ async function main(): Promise<void> {
   if (oxlintExitCode !== 0) {
     process.exit(oxlintExitCode);
   }
-  if (astroResult.errorCount > 0 || exceedsMaxWarnings) {
+  if (exceedsMaxWarnings || astroResult.errorCount > 0) {
     process.exit(1);
   }
   if (zodErrorCount > 0) {

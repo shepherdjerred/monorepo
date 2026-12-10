@@ -24,7 +24,10 @@ import {
 } from "#infrastructure/native-compensation/publication/phase.ts";
 import { type CompensationPublicationPhase } from "#infrastructure/native-compensation/series-pack/publication/adapter.ts";
 import { assertSeriesPackNativePlexParentV1 } from "#infrastructure/native-compensation/series-pack/publication/parents.ts";
-import { assertNoPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
+import {
+  assertNoPendingSeriesPackPublicationV1,
+  hasPendingSeriesPackPublicationV1,
+} from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 import { assertSeriesPackNativePublicationPhaseV1 } from "#infrastructure/native-compensation/series-pack/publication/phase.ts";
 import { NativeCompensationPublicationCommandSchema } from "#shared/native-recovery/compensation-runtime.ts";
 import { PlexBindingProtection } from "./errors.ts";
@@ -32,7 +35,6 @@ import { ordinaryPlexLineageReader } from "./lineage.ts";
 import { assertPlexRestorationParent } from "./restoration.ts";
 import { bindPlexTransactionDeadline } from "./freshness.ts";
 import { assertPlexRollbackParent } from "./rollback.ts";
-import { hasPendingSeriesPackPublicationV1 } from "#infrastructure/acquisition-identity/series-pack/publication/fence.ts";
 type LineageReader = () => ReturnType<typeof ordinaryPlexLineageReader>;
 type ParentContext = {
   expected: PlexBindingExpected;

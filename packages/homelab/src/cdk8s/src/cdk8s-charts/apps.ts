@@ -67,9 +67,11 @@ import {
 import { createCoreDnsCorefile } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/coredns.ts";
 import { createTrackerApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/tracker.ts";
 import { createDeliveryApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/delivery.ts";
-import { deliveryActivation } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/activation.ts";
+import {
+  deliveryActivation,
+  deliveryExecutorActivation,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/activation.ts";
 import { createDeliveryControlPlaneApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/delivery-control-plane.ts";
-import { deliveryExecutorActivation } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/activation.ts";
 
 import { createFlagsApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/flags.ts";
 

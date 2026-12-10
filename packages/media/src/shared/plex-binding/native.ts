@@ -2,24 +2,29 @@ import { z } from "zod";
 import { PublicationHashSchema as Hash } from "#shared/publication-proof/effects.ts";
 import { PlexDecimalIdSchema } from "#shared/plex-events/contract.ts";
 import { NativePublishedScopeSchema } from "#shared/native-recovery/lifecycle.ts";
-import { NativeQuarantineScopeSchema } from "#shared/native-recovery/quarantine.ts";
-import { NativeArchiveScopeSchema } from "#shared/native-recovery/archive.ts";
-import { NativeCompensationScopeSchema } from "#shared/native-recovery/compensation.ts";
-import { NativeRecoveryNetworkEvidenceSchema } from "#shared/native-recovery.ts";
-import { NativeQuarantineNetworkEvidenceSchema } from "#shared/native-recovery/quarantine.ts";
 import {
+  NativeQuarantineScopeSchema,
+  NativeQuarantineNetworkEvidenceSchema,
+} from "#shared/native-recovery/quarantine.ts";
+import {
+  NativeArchiveScopeSchema,
   NativeArchiveNetworkEvidenceSchema,
   NativeArchiveCleanupNetworkEvidenceSchema,
 } from "#shared/native-recovery/archive.ts";
 import {
+  NativeCompensationScopeSchema,
   NativeCompensationNetworkEvidenceSchema,
   NativeCompensationExecutionNetworkEvidenceSchema,
 } from "#shared/native-recovery/compensation.ts";
-import { PlexAssociationV1Schema } from "./contract.ts";
+import { NativeRecoveryNetworkEvidenceSchema } from "#shared/native-recovery.ts";
+import {
+  PlexAssociationV1Schema,
+  plexScopeKey,
+  plexSortedUnique,
+} from "./contract.ts";
 import { PlexVerificationFactsSchema } from "./observations.ts";
 import { NativeCompensationCatalogSchema } from "./native-catalog.ts";
 import { PlexCanonicalTargetSchema } from "./canonical.ts";
-import { plexScopeKey, plexSortedUnique } from "./contract.ts";
 
 export const NativePlexLifecycleSchema = z.enum([
   "published",

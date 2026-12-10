@@ -1,5 +1,8 @@
-import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
-import { ESLintUtils } from "@typescript-eslint/utils";
+import {
+  type TSESLint,
+  type TSESTree,
+  ESLintUtils,
+} from "@typescript-eslint/utils";
 
 const createRule = ESLintUtils.RuleCreator(
   (name) =>

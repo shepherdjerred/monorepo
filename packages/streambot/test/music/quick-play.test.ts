@@ -24,8 +24,7 @@ import {
   statusChannelId,
   number,
 } from "#numbered-fixture";
-import { fixtureMusic } from "#music-fixture";
-import { SONG } from "#music-fixture";
+import { fixtureMusic, SONG } from "#music-fixture";
 import { musicCommandContext } from "@shepherdjerred/streambot/discord/music-context.ts";
 import { queueBatch } from "@shepherdjerred/streambot/commands/queue-batch.ts";
 import type { Source } from "@shepherdjerred/streambot/sources/source.ts";

@@ -59,6 +59,7 @@ export const unicornRules: DummyRuleMap = {
   "unicorn/no-useless-collection-argument": "error",
   "unicorn/no-useless-error-capture-stack-trace": "error",
   "unicorn/no-useless-fallback-in-spread": "error",
+  "unicorn/no-useless-iterator-to-array": "error",
   "unicorn/no-useless-length-check": "error",
   "unicorn/no-useless-promise-resolve-reject": "error",
   "unicorn/no-useless-spread": "error",
@@ -81,6 +82,7 @@ export const unicornRules: DummyRuleMap = {
   "unicorn/prefer-date-now": "error",
   "unicorn/prefer-default-parameters": "error",
   "unicorn/prefer-dom-node-append": "error",
+  "unicorn/prefer-dom-node-dataset": "error",
   "unicorn/prefer-dom-node-remove": "error",
   "unicorn/prefer-dom-node-text-content": "error",
   "unicorn/prefer-event-target": "error",
@@ -124,4 +126,17 @@ export const unicornRules: DummyRuleMap = {
   "unicorn/switch-case-break-position": "error",
   "unicorn/text-encoding-identifier-case": "error",
   "unicorn/throw-new-error": "error",
+};
+
+/**
+ * The 6 reviewed Unicorn rules loaded via `src/plugins/unicorn-extra.ts` until
+ * Oxlint implements them natively in Rust.
+ */
+export const unicornExtraRules: DummyRuleMap = {
+  "unicorn-extra/expiring-todo-comments": "error",
+  "unicorn-extra/isolated-functions": "error",
+  "unicorn-extra/no-unnecessary-polyfills": "error",
+  "unicorn-extra/prefer-simple-condition-first": "error",
+  "unicorn-extra/prefer-switch": "error",
+  "unicorn-extra/prefer-unicode-code-point-escapes": "error",
 };

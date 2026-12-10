@@ -1,5 +1,8 @@
-import { DiscordGuildIdSchema, type DiscordGuildId } from "@scout-for-lol/data";
-import type { DiscordChannelId } from "@scout-for-lol/data";
+import {
+  DiscordGuildIdSchema,
+  type DiscordGuildId,
+  type DiscordChannelId,
+} from "@scout-for-lol/data";
 import type { VoiceAudioInput } from "@shepherdjerred/voice-assistant";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import { voiceManager } from "#src/voice/voice-manager.ts";

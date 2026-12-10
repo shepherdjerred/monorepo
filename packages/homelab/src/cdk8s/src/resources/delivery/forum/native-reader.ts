@@ -1,6 +1,5 @@
 import { ApiObject, Chart, JsonPatch } from "cdk8s";
-import { ConfigMap, type ServiceAccount } from "cdk8s-plus-31";
-import type { Deployment } from "cdk8s-plus-31";
+import { ConfigMap, type ServiceAccount, type Deployment } from "cdk8s-plus-31";
 import {
   KubeRole,
   KubeRoleBinding,

@@ -82,6 +82,21 @@ function parseJsonBatch(text: string): CaptureBatchRequest {
   };
 }
 
+export function buildDataset(
+  attrs: Record<string, string>,
+): Readonly<Record<string, string | undefined>> {
+  const dataset: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key.startsWith("data-")) {
+      const camelKey = key
+        .slice("data-".length)
+        .replaceAll(/-([a-z])/gu, (_match, char: string) => char.toUpperCase());
+      dataset[camelKey] = value;
+    }
+  }
+  return dataset;
+}
+
 export function createFakeBrowserEnv(options: FakeBrowserOptions = {}) {
   let currentUrl = new URL(options.href ?? "https://scout-for-lol.com/app/");
   let currentClock = options.startTimeMs ?? 1_700_000_000_000;

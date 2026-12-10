@@ -16,9 +16,12 @@ import {
   HaWebSocketError,
   HaWebSocketResultError,
 } from "./errors.js";
-import type { EventMessage, ResultMessage } from "./messages.js";
+import type {
+  EventMessage,
+  ResultMessage,
+  EntityRegistryEntry as EntityRegistryEntryType,
+} from "./messages.js";
 import { AuthMessage, EntityRegistryEntry, ServerMessage } from "./messages.js";
-import type { EntityRegistryEntry as EntityRegistryEntryType } from "./messages.js";
 import type { WebSocketLike, WebSocketLikeCtor } from "./socket-helpers.js";
 import {
   buildWsUrl,

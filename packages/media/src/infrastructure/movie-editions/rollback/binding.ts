@@ -1,17 +1,17 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import type { MovieRollbackIntentV1 } from "#shared/movie-editions/rollback/physical.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import type { PlexBindingFreshness } from "#shared/plex-binding/contract.ts";
+import type {
+  PlexBindingFreshness,
+  PlexMovieAssociationV2,
+  PlexBindingSnapshot,
+} from "#shared/plex-binding/contract.ts";
 import { PlexPointerExpectedSchema } from "#shared/plex-binding/contract.ts";
 import { readPlexPointer } from "#infrastructure/plex-binding/records.ts";
 import { replacePlexClaims } from "#infrastructure/plex-binding/claims.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { plexCanonicalPathHash } from "#infrastructure/plex-binding/path.ts";
 import { FileGuardError } from "#automation/files/types.ts";
-import type {
-  PlexMovieAssociationV2,
-  PlexBindingSnapshot,
-} from "#shared/plex-binding/contract.ts";
 
 type Claim = Prisma.PlexClaimGroupGetPayload<{
   include: { members: { include: { item: true } }; parts: true; paths: true };

@@ -69,7 +69,9 @@ export function useCanvasInput({
   useEffect(() => {
     function set(on: boolean): void {
       spaceHeld.current = on;
-      viewport?.setAttribute("data-pan", String(on));
+      if (viewport !== null) {
+        viewport.dataset["pan"] = String(on);
+      }
     }
     function down(event: KeyboardEvent): void {
       if (event.code !== "Space" || event.repeat) return;

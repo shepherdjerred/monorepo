@@ -1,5 +1,7 @@
-import type { MountBindingRequest } from "#shared/legacy-observer.ts";
-import type { QuiescenceEvidence } from "#shared/legacy-observer.ts";
+import type {
+  MountBindingRequest,
+  QuiescenceEvidence,
+} from "#shared/legacy-observer.ts";
 import type { LoadedHandoffPlan } from "./plan.ts";
 import { protectedEvidence, type HandoffNetworkContext } from "./context.ts";
 

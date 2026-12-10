@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { ButtonStyle, Client } from "discord.js";
-import { PlayerCardMessenger } from "@shepherdjerred/streambot/discord/player-card/player-card-message.ts";
-import { toMessagePayload } from "@shepherdjerred/streambot/discord/player-card/player-card-message.ts";
+import {
+  PlayerCardMessenger,
+  toMessagePayload,
+} from "@shepherdjerred/streambot/discord/player-card/player-card-message.ts";
 import type { PlayerCardPayload } from "@shepherdjerred/streambot/discord/player-card/player-card.ts";
 import type { CardOwner } from "@shepherdjerred/streambot/discord/player-card/player-card-manager.ts";
 import {

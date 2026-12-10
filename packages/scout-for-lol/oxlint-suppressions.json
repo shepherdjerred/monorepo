@@ -315,12 +315,12 @@
       "count": 1
     }
   },
-  "packages/report/src/html/visualization-calendar-tooltip.ts": {
+  "packages/report/src/html/snapshot/visualization-snapshot-option.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
-  "packages/report/src/html/snapshot/visualization-snapshot-option.ts": {
+  "packages/report/src/html/visualization-calendar-tooltip.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

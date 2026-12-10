@@ -6,18 +6,17 @@ import {
   type EnvironmentPageDetail,
 } from "#shared/hub/hub-contract.ts";
 import type { Database } from "#infrastructure/database.ts";
-import { wire } from "#infrastructure/delivery-records.ts";
+import { wire, required } from "#infrastructure/delivery-records.ts";
 import {
   artifactView,
   environment as readEnvironment,
+  version,
 } from "#infrastructure/delivery-data.ts";
 import { argocdApplicationLink } from "@shepherdjerred/ops-model/tool-links.ts";
 import { PipelineRevisionSchema } from "#shared/contract.ts";
 import { releaseKindOf } from "#shared/deployment-request-contract.ts";
-import { required } from "#infrastructure/delivery-records.ts";
 import { decodeCursor, olderThan, page, PAGE_SIZE } from "./cursor.ts";
 import { buildView, serviceSummary } from "./views.ts";
-import { version } from "#infrastructure/delivery-data.ts";
 
 /**
  * Deployment rows as list items: each with the revision number of its set

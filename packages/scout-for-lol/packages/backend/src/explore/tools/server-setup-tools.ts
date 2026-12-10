@@ -4,6 +4,7 @@ import {
   DiscordGuildIdSchema,
   type DiscordAccountId,
   type DiscordGuildId,
+  type PermissionSet,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { getGuildPageUrl } from "#src/discord/commands/links.ts";
@@ -11,7 +12,6 @@ import { previewReportLimit } from "#src/explore/creation/limits.ts";
 import { serverNames } from "#src/explore/tools/hall-tools.ts";
 import { DiscordUpstreamError } from "#src/lib/discord-rest.ts";
 import { TRPCError } from "@trpc/server";
-import type { PermissionSet } from "@scout-for-lol/data";
 import { activeOnlyWhere } from "#src/database/competition/queries.ts";
 import { resolveGuildPermissionsForMember } from "#src/trpc/guild-permission.ts";
 import {

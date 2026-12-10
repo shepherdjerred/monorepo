@@ -17,8 +17,8 @@ import {
   RequestListSchema,
   OperationListSchema,
   UserListSchema,
+  ReleaseListSchema,
 } from "#shared/api.ts";
-import { ReleaseListSchema } from "#shared/api.ts";
 import {
   captureVisibilityPlexAccess,
   visibilityAncestry,

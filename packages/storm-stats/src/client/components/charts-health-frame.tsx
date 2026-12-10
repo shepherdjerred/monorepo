@@ -180,18 +180,30 @@ export function HealthLineChartFrame({
   }
 
   function handleChartKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      setActiveIndex(Math.max(0, selectedIndex - 1));
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      setActiveIndex(Math.min(lastIndex, selectedIndex + 1));
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      setActiveIndex(0);
-    } else if (event.key === "End") {
-      event.preventDefault();
-      setActiveIndex(lastIndex);
+    switch (event.key) {
+      case "ArrowLeft": {
+        event.preventDefault();
+        setActiveIndex(Math.max(0, selectedIndex - 1));
+        break;
+      }
+      case "ArrowRight": {
+        event.preventDefault();
+        setActiveIndex(Math.min(lastIndex, selectedIndex + 1));
+        break;
+      }
+      case "Home": {
+        event.preventDefault();
+        setActiveIndex(0);
+        break;
+      }
+      case "End": {
+        event.preventDefault();
+        setActiveIndex(lastIndex);
+        break;
+      }
+      default: {
+        break;
+      }
     }
   }
 

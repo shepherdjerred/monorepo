@@ -1,5 +1,4 @@
-import type { IngressProps } from "cdk8s-plus-31";
-import type { Service } from "cdk8s-plus-31";
+import type { IngressProps, Service } from "cdk8s-plus-31";
 import { Ingress, IngressBackend } from "cdk8s-plus-31";
 import { ApiObject, Chart, JsonPatch } from "cdk8s";
 import { Construct } from "constructs";

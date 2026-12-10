@@ -7,8 +7,11 @@ import {
   ScoutThemeProvider,
   type ScoutThemeChangedPayload,
 } from "@scout-for-lol/design-system/runtime";
-import { GET_STARTED_CLICK_EVENT } from "#src/lib/marketing-constants.ts";
-import { APP_ORIGIN, DOCS_ORIGIN } from "#src/lib/marketing-constants.ts";
+import {
+  GET_STARTED_CLICK_EVENT,
+  APP_ORIGIN,
+  DOCS_ORIGIN,
+} from "#src/lib/marketing-constants.ts";
 
 function captureThemeChange(payload: ScoutThemeChangedPayload): void {
   const analytics: unknown = Reflect.get(globalThis, "sjAnalytics");

@@ -1,4 +1,11 @@
-import { persistDeploymentRequest } from "#infrastructure/delivery-records.ts";
+import {
+  persistDeploymentRequest,
+  audit,
+  lock,
+  request,
+  required,
+  wire,
+} from "#infrastructure/delivery-records.ts";
 import {
   DeploymentSchema,
   RetireWorkerVersionSchema,
@@ -19,13 +26,6 @@ import {
   requestApproval,
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
-import {
-  audit,
-  lock,
-  request,
-  required,
-  wire,
-} from "#infrastructure/delivery-records.ts";
 import { requireIdleWorkerEnvironment } from "./registration.ts";
 import { readWorkerVersions, requireSameWorkerIdentity } from "./pool.ts";
 import {

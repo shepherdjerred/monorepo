@@ -16,6 +16,7 @@ import {
   SidebarItem,
   type AppSwitcherEntry,
   type SidebarLinkProps,
+  Dialog,
 } from "@shepherdjerred/console-ui";
 import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { ActorSchema, type ActorEnvelope } from "#shared/actor.ts";
@@ -27,7 +28,6 @@ import {
   useCurrentActor,
 } from "#client/data/identity.ts";
 import { ActorChip, Avatar, ErrorNotice, Swatch } from "#client/ui/ui.tsx";
-import { Dialog } from "@shepherdjerred/console-ui";
 import { notify } from "#client/ui/toast.ts";
 import { rememberTeam } from "./team.ts";
 import { ViewsNav } from "#client/saved-views/views-nav.tsx";

@@ -1,6 +1,5 @@
 import { logger } from "#src/logger.ts";
-import type { Mk64Snapshot } from "#src/emulator/mk64-state.ts";
-import type { ScreenMode } from "#src/emulator/mk64-state.ts";
+import type { Mk64Snapshot, ScreenMode } from "#src/emulator/mk64-state.ts";
 import { RaceWatcher } from "./race-watcher.ts";
 import type { RaceCompleted, SeatPlayer } from "./race-watcher.ts";
 import type { LeaderboardStore } from "./store.ts";

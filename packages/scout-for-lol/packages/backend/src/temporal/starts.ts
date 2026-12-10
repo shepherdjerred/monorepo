@@ -4,11 +4,13 @@ import {
   WorkflowIdReusePolicy,
   type WorkflowHandle,
   type WorkflowStartOptions,
+  type Client,
 } from "@temporalio/client";
-import type { Client } from "@temporalio/client";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
-import type { scoutExploreHistoryWorkflow } from "@scout-for-lol/temporal/workflows";
-import type { scoutExploreTimelineWorkflow } from "@scout-for-lol/temporal/workflows";
+import type {
+  scoutExploreHistoryWorkflow,
+  scoutExploreTimelineWorkflow,
+} from "@scout-for-lol/temporal/workflows";
 import {
   SCOUT_WORKFLOW_NAMES,
   ScoutChampionMasteryRefreshInputSchema,
@@ -35,8 +37,10 @@ import {
   type ScoutDuelSeriesInput,
   type ScoutCoachReviewInput,
 } from "@scout-for-lol/temporal";
-import { duelSeriesChangedSignal } from "@scout-for-lol/temporal/signals";
-import { reconcileReportSchedulesSignal } from "@scout-for-lol/temporal/signals";
+import {
+  duelSeriesChangedSignal,
+  reconcileReportSchedulesSignal,
+} from "@scout-for-lol/temporal/signals";
 import {
   buildTemporalExecutionStartMetadata,
   ExecutionMetadataSchema,

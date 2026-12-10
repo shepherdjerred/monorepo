@@ -11,7 +11,10 @@ import { z } from "zod";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { getArgoApplication } from "#lib/delivery/argo-client.ts";
 import { modelWorkerChartSelection } from "#lib/delivery/model/worker-selection.ts";
-import { deliverySelection } from "#lib/delivery/selection.ts";
+import {
+  deliveryOperationId,
+  deliverySelection,
+} from "#lib/delivery/selection.ts";
 import {
   argoRequest,
   selectArgoRelease,
@@ -24,7 +27,6 @@ import {
   applyStaticSite,
   verifyStaticSite,
 } from "./static-site.ts";
-import { deliveryOperationId } from "#lib/delivery/selection.ts";
 import { workerRetirementClaim } from "./workers/worker-claim.ts";
 import { bootstrapDeliveryWorkerHosts } from "./workers/worker-bootstrap.ts";
 import { verifyWorkerHosts } from "./workers/worker-hosts.ts";
