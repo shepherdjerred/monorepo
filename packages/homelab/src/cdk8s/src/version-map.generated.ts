@@ -23,6 +23,7 @@ export const VersionMapSchema = z
     "tailscale-operator": z.string(),
     "adyanth/cloudflare-operator": z.string(),
     "cloudflare/cloudflared": z.string(),
+    "docker.io/adyanth/cloudflare-operator": z.string(),
     "itzg/minecraft-server": z.string(),
     "plexinc/pms-docker": z.string(),
     "linuxserver/tautulli": z.string(),
