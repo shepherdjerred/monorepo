@@ -93,6 +93,8 @@ const trpcClient = createConsoleTRPCClient<AppRouter>(); // "/trpc"
   a memory-history router (and a `QueryClientProvider`), so components with
   router links or queries render in Vitest without a browser.
 - `createTestQueryClient()` is the console defaults without retries.
+- `withTRPCProviders({ queryClient, trpcClient, TRPCProvider })` is a
+  `mountRouter` wrapper with TanStack Query and the app's tRPC context.
 - `mountRouter(router, wrap?)` renders a whole app's router into the DOM (a
   jsdom test) behind the providers `wrap` adds and waits for its first
   navigation, so route components, search validation and not-found pages run

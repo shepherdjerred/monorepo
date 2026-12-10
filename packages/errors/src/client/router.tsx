@@ -1,6 +1,8 @@
 import {
   focusOnNavigate,
   searchText,
+  useRouteSearch,
+  useSearchUpdate,
   zodSearch,
 } from "@shepherdjerred/console-client";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
@@ -11,9 +13,7 @@ import {
   Outlet,
   parseSearchWith,
   stringifySearchWith,
-  useNavigate,
   useParams,
-  useSearch,
   type RouterHistory,
 } from "@tanstack/react-router";
 import { z } from "zod";
@@ -41,7 +41,6 @@ export const issuesSearch = zodSearch({ ...INBOX_SEARCH, project: searchText });
 /** `/releases`: `?project=` narrows the list. */
 export const releasesSearch = zodSearch({ project: searchText });
 
-const SearchRecordSchema = z.record(z.string(), z.unknown());
 const IssueParamsSchema = z.object({ id: z.string() });
 const IssueEventParamsSchema = IssueParamsSchema.extend({
   eventId: z.string(),
@@ -49,15 +48,9 @@ const IssueEventParamsSchema = IssueParamsSchema.extend({
 const ProjectParamsSchema = z.object({ slug: z.string() });
 
 // The routes are not registered globally (declaration merging needs an
-// `interface`, which the lint forbids), so a page reads its route's search and
-// params loosely and validates them again here, typed.
-
-function useValidatedSearch<T>(
-  validate: (search: Record<string, unknown>) => T,
-): T {
-  const search: unknown = useSearch({ strict: false });
-  return validate(SearchRecordSchema.parse(search));
-}
+// `interface`, which the lint forbids), so a page reads its route's params
+// loosely and validates them again here, typed (`useRouteSearch` does the
+// same for the search).
 
 function useValidatedParams<T>(schema: z.ZodType<T>): T {
   const params: unknown = useParams({ strict: false });
@@ -65,7 +58,7 @@ function useValidatedParams<T>(schema: z.ZodType<T>): T {
 }
 
 function IssuesRoute(): React.JSX.Element {
-  const search = useValidatedSearch(issuesSearch);
+  const search = useRouteSearch(issuesSearch);
   const writeSearch = useIssuesSearchWriter();
   return <IssuesPage search={search} onSearchChange={writeSearch} />;
 }
@@ -82,7 +75,7 @@ function IssueEventRoute(): React.JSX.Element {
 
 function ProjectIssuesRoute(): React.JSX.Element {
   const { slug } = useValidatedParams(ProjectParamsSchema);
-  const search = useValidatedSearch(projectIssuesSearch);
+  const search = useRouteSearch(projectIssuesSearch);
   const writeSearch = useIssuesSearchWriter();
   return (
     <IssuesPage
@@ -94,16 +87,13 @@ function ProjectIssuesRoute(): React.JSX.Element {
 }
 
 function ReleasesRoute(): React.JSX.Element {
-  const { project = "" } = useValidatedSearch(releasesSearch);
-  const navigate = useNavigate();
+  const { project = "" } = useRouteSearch(releasesSearch);
+  const updateSearch = useSearchUpdate();
   return (
     <ReleasesPage
       projectFilter={project}
       onProjectFilterChange={(next) => {
-        void navigate({
-          to: ".",
-          search: { project: next.length > 0 ? next : undefined },
-        });
+        updateSearch({ project: next.length > 0 ? next : undefined });
       }}
     />
   );
@@ -114,16 +104,9 @@ function ReleasesRoute(): React.JSX.Element {
  * entry instead of adding one per keystroke.
  */
 function useIssuesSearchWriter(): (change: IssuesSearchChange) => void {
-  const navigate = useNavigate();
+  const updateSearch = useSearchUpdate();
   return ({ key, value }) => {
-    void navigate({
-      to: ".",
-      search: (previous: Record<string, unknown>) => ({
-        ...previous,
-        [key]: value,
-      }),
-      replace: key === "q",
-    });
+    updateSearch({ [key]: value }, { replace: key === "q" });
   };
 }
 

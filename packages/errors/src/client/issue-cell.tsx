@@ -5,7 +5,7 @@ import {
   StatusGlyph,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
-import { AppLink } from "./links.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import type { IssueListItem } from "#shared/contract.ts";
 import { issueGlyphLabel, issueSeverity, trackerIssueUrl } from "./format.ts";
 
@@ -15,12 +15,12 @@ export function ProjectLink({
   readonly slug: string;
 }): React.JSX.Element {
   return (
-    <AppLink
+    <RouterLink
       className="er-link ui-mono"
       href={`/projects/${encodeURIComponent(slug)}`}
     >
       {slug}
-    </AppLink>
+    </RouterLink>
   );
 }
 
@@ -40,7 +40,7 @@ function IssueCell({
         hideLabel
       />
       <span className="er-issue-main">
-        <AppLink
+        <RouterLink
           className="er-link"
           href={`/issues/${encodeURIComponent(issue.id)}`}
         >
@@ -48,7 +48,7 @@ function IssueCell({
           {issue.value.length > 0 ? (
             <span className="er-issue-value">{`: ${issue.value}`}</span>
           ) : null}
-        </AppLink>
+        </RouterLink>
         {issue.transaction.length > 0 ? (
           <span className="ui-mono ui-muted">{issue.transaction}</span>
         ) : null}

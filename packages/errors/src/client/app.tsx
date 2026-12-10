@@ -2,7 +2,7 @@ import { HeaderBar, State, type ThemeStore } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { AppLink } from "./links.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { ErrorsPalette } from "./palette.tsx";
 import { ErrorsShell } from "./shell.tsx";
 import { useTRPC } from "./trpc.ts";
@@ -13,8 +13,8 @@ export function NotFoundPage(): React.JSX.Element {
       <title>Not found · Errors</title>
       <HeaderBar titleId="main-heading" title="Page not found" />
       <State kind="empty">
-        This page does not exist. <AppLink href="/">Return to Overview</AppLink>
-        .
+        This page does not exist.{" "}
+        <RouterLink href="/">Return to Overview</RouterLink>.
       </State>
     </main>
   );

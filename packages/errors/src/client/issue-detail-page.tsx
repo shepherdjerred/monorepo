@@ -27,7 +27,7 @@ import {
   type CreateTrackerIssueInput,
 } from "#shared/contract.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
-import { AppLink } from "./links.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { useInvalidateTriage, useTRPC } from "./trpc.ts";
 
 /** An issue the reader may not see or that is gone: retrying cannot help. */
@@ -252,7 +252,7 @@ export function IssueDetailPage({
       }}
       recover={(error) =>
         trpcErrorCode(error) === "NOT_FOUND" ? (
-          <ButtonLink render={<AppLink href="/issues" />}>
+          <ButtonLink render={<RouterLink href="/issues" />}>
             Back to issues
           </ButtonLink>
         ) : undefined

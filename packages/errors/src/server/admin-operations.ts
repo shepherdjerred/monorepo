@@ -28,7 +28,11 @@ export type AdminApiDeps = {
 };
 
 export type AdminFailureKind =
-  "not_found" | "conflict" | "forbidden" | "unavailable" | "invalid";
+  | "not_found"
+  | "conflict"
+  | "forbidden"
+  | "unavailable"
+  | "invalid";
 
 /**
  * An expected refusal from an admin operation. REST answers it with the

@@ -15,7 +15,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
 import { useMemo } from "react";
-import { AppLink } from "./links.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import type {
   IssueListItem,
   OverviewResponse,
@@ -77,12 +77,12 @@ const PROJECT_COLUMNS: readonly DataTableColumn<ProjectSummary>[] = [
     header: "Name",
     render: (project) => (
       <>
-        <AppLink
+        <RouterLink
           className="er-link ui-strong"
           href={`/projects/${encodeURIComponent(project.slug)}`}
         >
           {project.name}
-        </AppLink>{" "}
+        </RouterLink>{" "}
         <span className="ui-mono ui-muted">{project.slug}</span>
       </>
     ),
@@ -131,7 +131,7 @@ function ProjectsSummarySection({
       {projects.length === 0 ? (
         <State kind="empty">
           No projects registered yet. Create one in{" "}
-          <AppLink href="/projects">Projects &amp; DSNs</AppLink>.
+          <RouterLink href="/projects">Projects &amp; DSNs</RouterLink>.
         </State>
       ) : (
         <DataTable

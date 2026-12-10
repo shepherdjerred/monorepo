@@ -23,7 +23,7 @@ import type {
   IssueState,
 } from "#shared/contract.ts";
 import { issueSeverity, issueStateLabel, trackerIssueUrl } from "./format.ts";
-import { AppLink, routerLink } from "./links.tsx";
+import { RouterLink, routerHrefLink } from "@shepherdjerred/console-client";
 import { EventInspectorPanels } from "./stacktrace-panel.tsx";
 
 function IssueDetails({
@@ -37,12 +37,12 @@ function IssueDetails({
     {
       label: "Project",
       value: (
-        <AppLink
+        <RouterLink
           className="er-link"
           href={`/projects/${encodeURIComponent(issue.projectSlug)}`}
         >
           {issue.projectName}
-        </AppLink>
+        </RouterLink>
       ),
     },
     {
@@ -115,7 +115,9 @@ function EventOccurrenceToolbar({
           <Button disabled>Latest</Button>
         ) : (
           <ButtonLink
-            render={<AppLink href={`/issues/${encodeURIComponent(issueId)}`} />}
+            render={
+              <RouterLink href={`/issues/${encodeURIComponent(issueId)}`} />
+            }
           >
             Latest
           </ButtonLink>
@@ -128,7 +130,7 @@ function EventOccurrenceToolbar({
         ) : (
           <ButtonLink
             render={
-              <AppLink
+              <RouterLink
                 href={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(newerEvent.id)}`}
               />
             }
@@ -145,7 +147,7 @@ function EventOccurrenceToolbar({
         ) : (
           <ButtonLink
             render={
-              <AppLink
+              <RouterLink
                 href={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(olderEvent.id)}`}
               />
             }
@@ -287,7 +289,7 @@ export function IssueDetailView(
           <BackLink
             href={`/projects/${encodeURIComponent(issue.projectSlug)}`}
             label={issue.projectName}
-            renderLink={routerLink}
+            renderLink={routerHrefLink}
           />
         }
         title={issue.type}

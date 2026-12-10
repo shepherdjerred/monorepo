@@ -6,7 +6,6 @@ import {
 } from "@shepherdjerred/console-ui";
 import { useRouter } from "@tanstack/react-router";
 import type { ProjectSummary } from "#shared/contract.ts";
-import { splitHref } from "./links.tsx";
 import {
   buildStaticSections,
   loadIssueSections,
@@ -38,7 +37,7 @@ export function ErrorsPalette({
   const preference = useThemePreference(store);
   const context: PaletteContext = {
     navigate: (to) => {
-      void router.navigate(splitHref(to));
+      void router.navigate({ href: to });
     },
     theme: store,
   };

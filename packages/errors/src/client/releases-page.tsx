@@ -16,7 +16,7 @@ import { RefreshCwIcon } from "lucide-react";
 import { useMemo } from "react";
 import type { ProjectSummary, ReleaseItem } from "#shared/contract.ts";
 import { ProjectLink } from "./issue-cell.tsx";
-import { AppLink } from "./links.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { useTRPC } from "./trpc.ts";
 
 function releaseColumns(
@@ -32,12 +32,12 @@ function releaseColumns(
       key: "version",
       header: "Version",
       render: (release) => (
-        <AppLink
+        <RouterLink
           className="er-link ui-mono"
           href={`/issues?project=${encodeURIComponent(release.projectSlug)}&release=${encodeURIComponent(release.version)}&tab=all`}
         >
           {release.version}
-        </AppLink>
+        </RouterLink>
       ),
     },
     {

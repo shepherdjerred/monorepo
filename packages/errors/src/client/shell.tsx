@@ -18,7 +18,7 @@ import {
 import { useLocation } from "@tanstack/react-router";
 import { z } from "zod";
 import type { ProjectSummary } from "#shared/contract.ts";
-import { AppLink } from "./links.tsx";
+import { routerHrefLink } from "@shepherdjerred/console-client";
 import { PALETTE_LABEL, paletteStore } from "./palette.tsx";
 
 const CURRENT_APP = { label: "Errors", mark: "E" } as const;
@@ -40,22 +40,13 @@ export type ShellNavProps = {
   readonly totalRegressed?: number | undefined;
 };
 
+/** console-ui's renderLink, closing the phone drawer when it navigates. */
 function navLink(onNavigate: (() => void) | undefined) {
-  return ({
-    href,
-    className,
-    "aria-current": ariaCurrent,
-    children,
-  }: RenderLinkProps): React.JSX.Element => (
-    <AppLink
-      href={href}
-      className={className}
-      {...(ariaCurrent === undefined ? {} : { "aria-current": ariaCurrent })}
-      {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
-    >
-      {children}
-    </AppLink>
-  );
+  return (props: RenderLinkProps): React.JSX.Element =>
+    routerHrefLink({
+      ...props,
+      ...(onNavigate === undefined ? {} : { onClick: onNavigate }),
+    });
 }
 
 function NavGroups({

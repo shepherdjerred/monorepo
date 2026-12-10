@@ -14,7 +14,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { RefreshCwIcon, SettingsIcon } from "lucide-react";
 import { useMemo } from "react";
-import { AppLink } from "./links.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import {
   IssueSortSchema,
   type IssueFilterTab,
@@ -123,7 +123,7 @@ function IssuesHeaderActions({
             label="Copy DSN"
             variant="text"
           />
-          <ButtonLink render={<AppLink href="/projects" />}>
+          <ButtonLink render={<RouterLink href="/projects" />}>
             <SettingsIcon aria-hidden="true" />
             Settings
           </ButtonLink>

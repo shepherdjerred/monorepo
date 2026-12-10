@@ -1,10 +1,9 @@
-// @vitest-environment jsdom
 import {
   createTestQueryClient,
   mountRouter,
+  withTRPCProviders,
 } from "@shepherdjerred/console-client/testing";
 import { createThemeStore } from "@shepherdjerred/console-ui";
-import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { act } from "react";
@@ -47,13 +46,6 @@ afterEach(() => {
   for (const unmount of unmounts.splice(0)) unmount();
 });
 
-// jsdom has no `matchMedia`; the shell asks it for the sidebar breakpoint.
-Reflect.set(globalThis, "matchMedia", () => ({
-  matches: true,
-  addEventListener: noop,
-  removeEventListener: noop,
-}));
-
 /** The app as the router renders it at `url`, with the shell's reads seeded. */
 async function renderAt(url: string) {
   const queryClient = createTestQueryClient();
@@ -79,13 +71,10 @@ async function renderAt(url: string) {
     theme,
     createMemoryHistory({ initialEntries: [url] }),
   );
-  const mounted = await mountRouter(router, (app) => (
-    <QueryClientProvider client={queryClient}>
-      <TRPCProvider queryClient={queryClient} trpcClient={trpcClient}>
-        {app}
-      </TRPCProvider>
-    </QueryClientProvider>
-  ));
+  const mounted = await mountRouter(
+    router,
+    withTRPCProviders({ queryClient, trpcClient, TRPCProvider }),
+  );
   unmounts.push(mounted.unmount);
   return { page: mounted.container, router };
 }
