@@ -176,14 +176,15 @@ final class IngestSampleBatches {
             1_440_000L),
         new StatsWire.PlayerWorldExtrasSnapshot(2, 3, 2, 1, 1, 2, 1, 1),
         new StatsWire.PlayerResources(40L, 120L, 3L, 800L, 2L, 90L, 60L, 45L, 1L, 5L, 12L, 2_400L),
-        new StatsWire.PlayerJourney(populated ? AT : null));
+        new StatsWire.PlayerJourney(populated ? AT : null),
+        populated ? "2025-10-01T08:00:00Z" : null);
   }
 
   /** A player with only the required fields: every nullable section and value is null. */
   private static StatsWire.PlayerGameplaySnapshot bare(String uuid, String name) {
     return new StatsWire.PlayerGameplaySnapshot(
         uuid, name, AT, null, "default", 0L, 0L, null, null, null, 0, 0, null, 0, Map.of(), null,
-        null, Map.of(), 0, 0, 0, 0, 0, null, null, null, null, null, null, null);
+        null, Map.of(), 0, 0, 0, 0, 0, null, null, null, null, null, null, null, null);
   }
 
   private static StatsWire.PlayerProgressionSnapshot progression(boolean populated) {

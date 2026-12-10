@@ -565,6 +565,64 @@ test("normalizes mixed-precision and offset timestamps and expires stale online 
   }
 });
 
+function snapshotBatch(
+  batchId: string,
+  snapshots: IngestBatch["playerSnapshots"],
+): IngestBatch {
+  return {
+    schemaVersion: 3,
+    batchId,
+    serverName: "The Storm",
+    sentAt: "2026-11-22T12:00:01Z",
+    events: [],
+    playerSnapshots: snapshots,
+    serverSnapshot: null,
+    domainSnapshots: null,
+  };
+}
+
+test("snapshot-only players take first-seen from the server's first-join time", () => {
+  const store = StormStatsStore.open(":memory:");
+  try {
+    const veteran = "55555555-5555-4000-8000-000000000011";
+    const unknown = "55555555-5555-4000-8000-000000000012";
+
+    store.ingestBatch(
+      snapshotBatch("77777777-7777-4000-8000-000000000011", [
+        makeChronoSnapshot(veteran, {
+          playerName: "Veteran",
+          firstPlayedAt: "2025-10-01T08:00:00Z",
+        }),
+        makeChronoSnapshot(unknown, {
+          playerName: "Unknown",
+          firstPlayedAt: null,
+        }),
+      ]),
+    );
+    // An out-of-order older snapshot can still lower first-seen.
+    store.ingestBatch(
+      snapshotBatch("77777777-7777-4000-8000-000000000012", [
+        makeChronoSnapshot(veteran, {
+          playerName: "Veteran",
+          capturedAt: "2026-11-22T11:00:00Z",
+          firstPlayedAt: "2025-09-15T08:00:00Z",
+        }),
+      ]),
+    );
+
+    const now = new Date("2026-11-22T12:01:00Z");
+    expect(store.getPlayerProfile(veteran, now)?.player.firstSeenAt).toBe(
+      "2025-09-15T08:00:00.000Z",
+    );
+    expect(store.getPlayerProfile(unknown, now)?.player.firstSeenAt).toBe(
+      "2026-11-22T12:00:00.000Z",
+    );
+    expect(store.getOverview(now).kpis.newPlayers24h).toBe(1);
+  } finally {
+    store.close();
+  }
+});
+
 test("accepts Floodgate Bedrock player UUIDs while keeping RFC checks for batch and event IDs", async () => {
   const store = StormStatsStore.open(":memory:");
   try {

@@ -64,6 +64,8 @@ Player snapshots carry two journey fields defined in `contracts/ingest-v1.json`:
 
 Plugin builds that predate these fields omit both keys; ingest treats a missing key like `null`, so storm-stats can deploy before the game server.
 
+Player snapshots also carry `firstPlayedAt`, the game server's first-join time for the player (`null` when the server has none; older plugin builds omit it). The plugin's startup backfill sends a snapshot for every player with saved stats, including players who never had a recorded session, so ingest lowers `players.first_seen_at` to `firstPlayedAt` instead of treating the capture time as a first visit. Without it, backfilled veterans would count as new players.
+
 The Activity page's **New Player Journey** panel groups players by first session (`players.first_seen_at`, Pacific days) into last 30 days, last 90 days, and all time, excluding monitor bots. Each milestone shows how many players ever reached it, in any order. The denominator is explicit per step: **Left Spawn Town** counts only players first seen on or after the earliest `tracked_since`, block and resource steps count players with a vanilla-stats or resources row, **Set a home** counts players with world extras, and **Joined a town** counts players with a gameplay snapshot. Three tiles show the median and p75 of blocks mined, blocks placed, and interactions across the cohort.
 
 ## Interface

@@ -384,7 +384,8 @@ final class IngestContractTest {
             vanillaStats,
             worldExtras,
             resources,
-            journey);
+            journey,
+            "2025-10-01T08:00:00Z");
     assertJsonKeysMatch(contract.required("playerSnapshotFields"), playerSnapshot);
     assertJsonKeysMatch(contract.required("playerProgressionFields"), progression);
     assertJsonKeysMatch(contract.required("playerRwfDetailFields"), rwfDetail);

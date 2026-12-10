@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -239,7 +240,13 @@ final class JooqStatsStoreTest {
         new PlayerSnapshotAssembler(
             StatsAnalyticsPorts.discover(new Services()),
             store,
-            VanillaPlayerData.empty(),
+            new PlayerSnapshotAssembler.SavedPlayerSources(
+                VanillaPlayerData.empty(),
+                uuid ->
+                    CompletableFuture.completedFuture(
+                        uuid.equals(ALICE)
+                            ? Optional.of(Instant.parse("2025-10-01T08:00:00Z"))
+                            : Optional.empty())),
             LoggerFactory.getLogger(JooqStatsStoreTest.class));
     var context =
         new PlayerSnapshotAssembler.OfflineContext(departed.plusSeconds(60), Set.of(), Map.of());
@@ -247,8 +254,10 @@ final class JooqStatsStoreTest {
     assertThat(aliceSnapshot.journey())
         .isEqualTo(new StatsWire.PlayerJourney("2026-12-01T10:01:30Z"));
     assertThat(aliceSnapshot.resources()).isNull();
+    assertThat(aliceSnapshot.firstPlayedAt()).isEqualTo("2025-10-01T08:00:00Z");
     var untracked = assembler.assembleOffline(BOB, "Bob", context).get();
     assertThat(untracked.journey()).isNull();
+    assertThat(untracked.firstPlayedAt()).isNull();
 
     store.resetPlayer(ALICE).get();
     assertThat(store.readJourney(ALICE).get()).isEmpty();

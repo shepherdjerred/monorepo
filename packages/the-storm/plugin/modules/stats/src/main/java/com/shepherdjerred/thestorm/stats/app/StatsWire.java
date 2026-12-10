@@ -396,7 +396,8 @@ public final class StatsWire {
       @Nullable PlayerVanillaStatsSnapshot vanillaStats,
       @Nullable PlayerWorldExtrasSnapshot worldExtras,
       @Nullable PlayerResources resources,
-      @Nullable PlayerJourney journey) {
+      @Nullable PlayerJourney journey,
+      @Nullable String firstPlayedAt) {
     public PlayerGameplaySnapshot {
       skills = Map.copyOf(skills);
       tracks = tracks == null ? null : Map.copyOf(tracks);
