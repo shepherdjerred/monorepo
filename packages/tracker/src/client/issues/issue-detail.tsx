@@ -91,13 +91,7 @@ export function IssueDetail({
  * the title underneath; text being typed stays, and the new title lands
  * under it.
  */
-function IssueTitle({
-  issue,
-  disabled,
-}: {
-  issue: IssueDetailData;
-  disabled: boolean;
-}) {
+function IssueTitle({ issue }: { issue: IssueDetailData }) {
   const [title, setTitle] = useState(issue.title);
   const [savedTitle, setSavedTitle] = useState(issue.title);
   const [typingTitle, setTypingTitle] = useState(false);
@@ -114,7 +108,6 @@ function IssueTitle({
         rows={1}
         aria-label="Issue title"
         value={title}
-        disabled={disabled}
         onChange={(e) => {
           setTitle(e.target.value);
         }}
@@ -205,7 +198,6 @@ function DetailToolbar({
       <IconButton
         icon={archived ? ArchiveRestore : Archive}
         label={archived ? "Unarchive issue" : "Archive issue"}
-        disabled={!bootstrap.writesEnabled}
         onClick={() => {
           void editIssue(issue.identifier, {
             kind: "archive",
@@ -218,13 +210,7 @@ function DetailToolbar({
 }
 
 /** Comments and changes, then the comment box. */
-function ActivitySection({
-  issue,
-  disabled,
-}: {
-  issue: IssueDetailData;
-  disabled: boolean;
-}) {
+function ActivitySection({ issue }: { issue: IssueDetailData }) {
   const { identifier } = issue;
   const events = useQuery({
     queryKey: eventsKey(identifier),
@@ -261,11 +247,7 @@ function ActivitySection({
       count={`${String(issue.comments.length)} ${issue.comments.length === 1 ? "comment" : "comments"}`}
     >
       {events.error !== null && <ErrorNotice error={events.error} />}
-      <IssueTimeline
-        issue={issue}
-        events={events.data ?? []}
-        disabled={disabled}
-      />
+      <IssueTimeline issue={issue} events={events.data ?? []} />
       <form
         className="ui-section-body comment-form"
         onSubmit={(e) => {
@@ -291,7 +273,7 @@ function ActivitySection({
           <Button
             type="submit"
             variant="primary"
-            disabled={disabled || comment.text.trim() === ""}
+            disabled={comment.text.trim() === ""}
           >
             Comment
           </Button>
@@ -359,7 +341,6 @@ function IssueContent({
       void navigate("/issues", { replace: true });
     }
   }
-  const disabled = !bootstrap.writesEnabled;
   // Opening an issue puts it first among the palette's recent issues.
   // Remembered once per opening, not on every title edit.
   const openedTitle = useRef(issue.title);
@@ -394,21 +375,18 @@ function IssueContent({
       <div className="detail-grid">
         <div className="issue-main">
           <div className="detail-head">
-            <IssueTitle issue={issue} disabled={disabled} />
-            <IssueDescription issue={issue} disabled={disabled} />
+            <IssueTitle issue={issue} />
+            <IssueDescription issue={issue} />
           </div>
           <IssueAttachments files={issue.attachments} />
-          <SubIssues issue={issue} bootstrap={bootstrap} disabled={disabled} />
-          <IssueRelations issue={issue} disabled={disabled} />
-          {bootstrap.forumEnabled && (
-            <IssueForumThreads issue={issue} disabled={disabled} />
-          )}
-          <ActivitySection issue={issue} disabled={disabled} />
+          <SubIssues issue={issue} bootstrap={bootstrap} />
+          <IssueRelations issue={issue} />
+          {bootstrap.forumEnabled && <IssueForumThreads issue={issue} />}
+          <ActivitySection issue={issue} />
         </div>
         <IssueProperties
           issue={issue}
           bootstrap={bootstrap}
-          disabled={disabled}
           onDelete={() => {
             setDeleting(true);
           }}

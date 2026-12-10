@@ -457,7 +457,6 @@ export function createStreambotVoiceCommandRouter(
     }
 
     const result = await invokeStreambotVoiceTool({
-      commands: options.commands,
       mutationGate: input.mutationGate,
       transactionSignal: input.signal,
       attempt: input.attempt,

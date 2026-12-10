@@ -33,5 +33,14 @@ describe("renderLaunchAgent", () => {
     expect(plist).toContain(
       "PINCHTAB_CONFIG=/Users/test/Library/Application Support/pinchtab/config.json",
     );
+    expect(plist).toContain(
+      "<key>FEATURE_FLAGS_MODE</key>\n    <string>flags</string>",
+    );
+    expect(plist).toContain(
+      "<key>FLAGS_URL</key>\n    <string>https://flags.tailnet-1a49.ts.net</string>",
+    );
+    expect(plist).toContain(
+      "<key>FLAGS_DEPLOYMENT</key>\n    <string>justin/prod</string>",
+    );
   });
 });

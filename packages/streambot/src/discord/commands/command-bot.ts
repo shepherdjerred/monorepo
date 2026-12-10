@@ -122,9 +122,6 @@ export class CommandBot {
       openSubtitlePicker: (interaction, handle) =>
         this.openSubtitlePicker(interaction, handle),
       ...(deps.history === undefined ? {} : { history: deps.history }),
-      ...(deps.featureGate === undefined
-        ? {}
-        : { assistantV2Enabled: deps.featureGate.assistantV2 }),
     });
     this.voiceTopology = new VoiceTopologyWatcher({
       getSessions: () => this.deps.getSessions(),

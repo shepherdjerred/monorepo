@@ -190,7 +190,6 @@ function ForumFeedResults({
   items,
   activeNotices,
   threadItems,
-  writable,
   focused,
   setFocused,
   hasNextPage,
@@ -201,7 +200,6 @@ function ForumFeedResults({
   items: readonly Post[];
   activeNotices: readonly Post[];
   threadItems: readonly Post[];
-  writable: boolean;
   focused: string | undefined;
   setFocused: (identifier: string) => void;
   hasNextPage: boolean;
@@ -223,7 +221,6 @@ function ForumFeedResults({
     <>
       <ActiveNoticesStrip
         notices={activeNotices}
-        writable={writable}
         focused={focused}
         onFocusRow={setFocused}
       />
@@ -280,7 +277,7 @@ export function Forum() {
 
   const legacyPost = params.get("post")?.trim() ?? "";
   const composeParam = params.get("compose") === "1";
-  const composerOpen = bootstrap.writesEnabled && (creating || composeParam);
+  const composerOpen = creating || composeParam;
   const prefill = readComposerPrefill(params);
   const filters = readForumFilters(params);
   const input = toForumListInput(filters, actor.key);
@@ -355,7 +352,6 @@ export function Forum() {
     focused,
     setFocused,
     navigate,
-    writable: bootstrap.writesEnabled,
     openComposer: () => {
       setCreating(true);
     },
@@ -423,7 +419,6 @@ export function Forum() {
             <Button
               variant="primary"
               aria-keyshortcuts="N"
-              disabled={!bootstrap.writesEnabled}
               onClick={() => {
                 setCreating(true);
               }}
@@ -460,7 +455,6 @@ export function Forum() {
           items={items}
           activeNotices={activeNotices}
           threadItems={threadItems}
-          writable={bootstrap.writesEnabled}
           focused={focused}
           setFocused={setFocused}
           hasNextPage={posts.hasNextPage}

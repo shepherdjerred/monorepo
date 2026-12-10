@@ -32,12 +32,6 @@ export class MediaCommandHandler {
     sub: string,
     interaction: CommandInteraction,
   ): Promise<void> {
-    if (!(await this.assistantEnabled(interaction))) {
-      await interaction.reply(
-        "The Streambot assistant beta is not enabled here.",
-      );
-      return;
-    }
     const result = await this.runBoundary(async () => {
       switch (sub) {
         case "pause":
@@ -336,17 +330,6 @@ export class MediaCommandHandler {
       );
     }
     return scope;
-  }
-
-  private async assistantEnabled(
-    interaction: CommandInteraction,
-  ): Promise<boolean> {
-    const scope = this.scope(interaction);
-    return (
-      scope === null ||
-      this.deps.featureGate === undefined ||
-      (await this.deps.featureGate.assistantV2(scope))
-    );
   }
 
   private async historyEnabled(scope: DiscoveryScope): Promise<boolean> {

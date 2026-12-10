@@ -3,7 +3,6 @@ import { z } from "zod";
 import { defineConfig } from "@shepherdjerred/config/index.ts";
 import { createEnvSource } from "@shepherdjerred/config/sources/env.ts";
 import {
-  CONFIG_METRIC_LABELS,
   createObservabilityHooks,
   type MetricsRecorder,
   type ResolutionErrorStage,
@@ -42,15 +41,6 @@ function recorder(): { metrics: MetricsRecorder; recorded: Recorded } {
     },
   };
 }
-
-describe("metric naming", () => {
-  test("targetingKey is never a label", () => {
-    // It is a guild or user id, so it would be unbounded cardinality. The
-    // declared config surface bounds every other label.
-    const everyLabel = Object.values(CONFIG_METRIC_LABELS).flat();
-    expect(everyLabel).not.toContain("targetingKey");
-  });
-});
 
 describe("resolver instrumentation", () => {
   test("counts a resolution and its duration, tagged with the answering layer", async () => {

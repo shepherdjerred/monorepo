@@ -42,7 +42,6 @@ import {
 type Props = {
   issue: IssueDetailData;
   bootstrap: BootstrapData;
-  disabled: boolean;
   onDelete: () => void;
 };
 
@@ -55,14 +54,12 @@ type Update = (change: Exclude<IssueChange, { kind: "move" }>) => void;
 function PickerField({
   id,
   name,
-  disabled,
   open,
   children,
   prefetch,
 }: {
   id: string;
   name: string;
-  disabled: boolean;
   open: (anchor: HTMLElement) => void;
   /** Fetch what opening needs as the pointer or focus arrives. */
   prefetch?: () => void;
@@ -74,7 +71,6 @@ function PickerField({
       id={id}
       className="property-value"
       aria-haspopup="dialog"
-      disabled={disabled}
       onPointerEnter={prefetch}
       onFocus={prefetch}
       onClick={(event) => {
@@ -93,11 +89,9 @@ function PickerField({
  */
 function VoteButton({
   issue,
-  disabled,
   toggle,
 }: {
   issue: IssueDetailData;
-  disabled: boolean;
   toggle: () => void;
 }) {
   const [seen, setSeen] = useState(issue.voteCount);
@@ -113,7 +107,6 @@ function VoteButton({
       aria-pressed={issue.viewerVoted}
       data-voted={issue.viewerVoted ? "" : undefined}
       data-tick={tick}
-      disabled={disabled}
       onClick={toggle}
     >
       <ThumbsUp key={issue.voteCount} aria-hidden="true" />
@@ -127,11 +120,9 @@ function VoteButton({
 
 function PriorityModeIndicator({
   issue,
-  disabled,
   update,
 }: {
   issue: IssueDetailData;
-  disabled: boolean;
   update: Update;
 }) {
   const input = {
@@ -144,7 +135,6 @@ function PriorityModeIndicator({
       <Button
         id="property-priority-auto"
         className="priority-mode-reset"
-        disabled={disabled}
         onClick={() => {
           update({ kind: "priorityAuto" });
         }}
@@ -175,7 +165,6 @@ function PriorityModeIndicator({
 function sizingItems(
   issue: IssueDetailData,
   bootstrap: BootstrapData,
-  disabled: boolean,
   update: Update,
 ): DescriptionItem[] {
   return [
@@ -186,7 +175,6 @@ function sizingItems(
           fill
           id="property-state"
           label="Status"
-          disabled={disabled}
           value={issue.state.name}
           options={stateOptions(teamStates(bootstrap, issue.teamId))}
           onValueChange={(stateName) => {
@@ -204,7 +192,6 @@ function sizingItems(
               fill
               id="property-priority"
               label="Priority"
-              disabled={disabled}
               value={String(issue.priority)}
               options={priorityOptions}
               onValueChange={(priority) => {
@@ -212,11 +199,7 @@ function sizingItems(
               }}
             />
           </span>
-          <PriorityModeIndicator
-            issue={issue}
-            disabled={disabled}
-            update={update}
-          />
+          <PriorityModeIndicator issue={issue} update={update} />
         </span>
       ),
     },
@@ -227,7 +210,6 @@ function sizingItems(
           fill
           id="property-urgency"
           label="Urgency"
-          disabled={disabled}
           value={issue.urgency ?? ""}
           options={urgencyOptions}
           onValueChange={(value) => {
@@ -243,7 +225,6 @@ function sizingItems(
           fill
           id="property-impact"
           label="Impact"
-          disabled={disabled}
           value={issue.impact ?? ""}
           options={impactOptions}
           onValueChange={(value) => {
@@ -259,7 +240,6 @@ function sizingItems(
           fill
           id="property-effort"
           label="Effort"
-          disabled={disabled}
           value={issue.effort ?? ""}
           options={effortOptions}
           onValueChange={(value) => {
@@ -272,7 +252,7 @@ function sizingItems(
 }
 
 /** Assignee, project, due date, parent and labels: anchored pickers. */
-function pickerItems(issue: IssueDetailData, disabled: boolean) {
+function pickerItems(issue: IssueDetailData) {
   const targets = [issue.identifier];
   return [
     {
@@ -281,7 +261,6 @@ function pickerItems(issue: IssueDetailData, disabled: boolean) {
         <PickerField
           id="property-assignee"
           name="Assignee"
-          disabled={disabled}
           open={(anchor) => {
             pickProperty("assignee", targets, anchor);
           }}
@@ -306,7 +285,6 @@ function pickerItems(issue: IssueDetailData, disabled: boolean) {
         <PickerField
           id="property-project"
           name="Project"
-          disabled={disabled}
           open={(anchor) => {
             pickProperty("project", targets, anchor);
           }}
@@ -331,7 +309,6 @@ function pickerItems(issue: IssueDetailData, disabled: boolean) {
         <PickerField
           id="property-due"
           name="Due date"
-          disabled={disabled}
           prefetch={duePanel.prefetch}
           open={(anchor) => {
             pickDue(targets, anchor);
@@ -350,7 +327,7 @@ function pickerItems(issue: IssueDetailData, disabled: boolean) {
     },
     {
       label: "Parent",
-      value: <ParentField issue={issue} disabled={disabled} />,
+      value: <ParentField issue={issue} />,
     },
     {
       label: "Labels",
@@ -358,7 +335,6 @@ function pickerItems(issue: IssueDetailData, disabled: boolean) {
         <PickerField
           id="property-labels"
           name="Labels"
-          disabled={disabled}
           open={(anchor) => {
             pickProperty("labels", targets, anchor);
           }}
@@ -388,24 +364,18 @@ function pickerItems(issue: IssueDetailData, disabled: boolean) {
  * The properties rail: console-ui's `DescriptionList` in its rail layout.
  * Each edit shows at once and is saved in order; failures arrive as toasts.
  */
-export function IssueProperties({
-  issue,
-  bootstrap,
-  disabled,
-  onDelete,
-}: Props) {
+export function IssueProperties({ issue, bootstrap, onDelete }: Props) {
   const update: Update = (change) => {
     void editIssue(issue.identifier, change);
   };
   const items: DescriptionItem[] = [
-    ...sizingItems(issue, bootstrap, disabled, update),
-    ...pickerItems(issue, disabled),
+    ...sizingItems(issue, bootstrap, update),
+    ...pickerItems(issue),
     {
       label: "Votes",
       value: (
         <VoteButton
           issue={issue}
-          disabled={disabled}
           toggle={() => {
             update({ kind: "vote", voted: !issue.viewerVoted });
           }}
@@ -438,7 +408,7 @@ export function IssueProperties({
           </div>
         )}
         <div className="ui-section-body">
-          <Button variant="danger" disabled={disabled} onClick={onDelete}>
+          <Button variant="danger" onClick={onDelete}>
             <Trash2 aria-hidden="true" />
             Delete issue
           </Button>

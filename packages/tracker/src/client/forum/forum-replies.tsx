@@ -152,7 +152,6 @@ function NestedReplyForm({
 
 type ReplyActions = {
   post: PostDetail;
-  writable: boolean;
   onStartEdit: () => void;
   onReplyTo: () => void;
   onPromote: (target: PromoteTarget) => void;
@@ -173,7 +172,7 @@ function ReplyBody({
   onStopEdit: () => void;
   actions: ReplyActions;
 }) {
-  const { post, writable, onStartEdit, onReplyTo, onPromote } = actions;
+  const { post, onStartEdit, onReplyTo, onPromote } = actions;
   const refresh = useRefreshForum();
   const vote = useMutation({
     mutationFn: () =>
@@ -236,68 +235,63 @@ function ReplyBody({
             <UpvoteButton
               voted={reply.viewerVoted}
               count={reply.voteCount}
-              disabled={!writable || vote.isPending}
+              disabled={vote.isPending}
               onToggle={() => {
                 vote.mutate();
               }}
             />
             <EmojiReactionBar
               reactions={reply.reactions}
-              writable={writable}
               disabled={react.isPending}
               onToggle={(emoji, shouldRemove) => {
                 react.mutate({ emoji, remove: shouldRemove });
               }}
             />
-            {writable && (
-              <>
-                <Button onClick={onReplyTo}>
-                  <CornerDownRight aria-hidden="true" />
-                  Reply
-                </Button>
-                {post.kind === "question" && (
-                  <Button
-                    disabled={accept.isPending}
-                    onClick={() => {
-                      accept.mutate();
-                    }}
-                  >
-                    <Check aria-hidden="true" />
-                    {reply.accepted ? "Unaccept answer" : "Accept answer"}
-                  </Button>
-                )}
-                <Menu
-                  label={`Actions for the reply by ${reply.author.name}`}
-                  align="end"
-                  trigger={
-                    <IconButton icon={Ellipsis} label="More reply actions" />
-                  }
-                >
-                  <MenuItem icon={Pencil} onSelect={onStartEdit}>
-                    Edit
-                  </MenuItem>
-                  <MenuItem
-                    icon={ArrowUpRight}
-                    onSelect={() => {
-                      onPromote({ replyId: reply.id, sourceBody: reply.body });
-                    }}
-                  >
-                    Promote to issue…
-                  </MenuItem>
-                  <MenuSeparator />
-                  <MenuItem
-                    icon={Trash2}
-                    danger
-                    disabled={remove.isPending}
-                    onSelect={() => {
-                      remove.mutate();
-                    }}
-                  >
-                    Delete
-                  </MenuItem>
-                </Menu>
-              </>
+            <Button onClick={onReplyTo}>
+              <CornerDownRight aria-hidden="true" />
+              Reply
+            </Button>
+            {post.kind === "question" && (
+              <Button
+                disabled={accept.isPending}
+                onClick={() => {
+                  accept.mutate();
+                }}
+              >
+                <Check aria-hidden="true" />
+                {reply.accepted ? "Unaccept answer" : "Accept answer"}
+              </Button>
             )}
+            <Menu
+              label={`Actions for the reply by ${reply.author.name}`}
+              align="end"
+              trigger={
+                <IconButton icon={Ellipsis} label="More reply actions" />
+              }
+            >
+              <MenuItem icon={Pencil} onSelect={onStartEdit}>
+                Edit
+              </MenuItem>
+              <MenuItem
+                icon={ArrowUpRight}
+                onSelect={() => {
+                  onPromote({ replyId: reply.id, sourceBody: reply.body });
+                }}
+              >
+                Promote to issue…
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem
+                icon={Trash2}
+                danger
+                disabled={remove.isPending}
+                onSelect={() => {
+                  remove.mutate();
+                }}
+              >
+                Delete
+              </MenuItem>
+            </Menu>
           </div>
         </>
       )}
@@ -383,7 +377,7 @@ function ReplyThread({
               />
             </li>
           ))}
-          {actions.writable && replying && (
+          {replying && (
             <li>
               <NestedReplyForm
                 postId={actions.post.id}
@@ -407,11 +401,9 @@ function ReplyThread({
  */
 export function ForumRepliesSection({
   post,
-  writable,
   onPromote,
 }: {
   post: PostDetail;
-  writable: boolean;
   onPromote: (target: PromoteTarget) => void;
 }) {
   const [editingId, setEditingId] = useState<string>();
@@ -456,7 +448,7 @@ export function ForumRepliesSection({
         setReplying={(replying) => {
           setReplyParentId(replying ? top.id : undefined);
         }}
-        actions={{ post, writable, onPromote }}
+        actions={{ post, onPromote }}
       />
     ),
   }));
@@ -475,32 +467,30 @@ export function ForumRepliesSection({
           groupByDay
         />
       )}
-      {writable && (
-        <form
-          className="ui-section-body forum-form"
-          aria-label="Reply to the thread"
-          onSubmit={(event) => {
-            event.preventDefault();
-            postReply.mutate();
-          }}
-        >
-          <Field label="Reply text" id="forum-main-reply">
-            {(control) => (
-              <MarkdownEditor
-                id={control.id}
-                label="Reply text"
-                required
-                placeholder="Write a reply…"
-                value={replyDraft.text}
-                onChange={replyDraft.setText}
-                onAttachments={replyDraft.addAttachments}
-              />
-            )}
-          </Field>
-          {postReply.error !== null && <ErrorNotice error={postReply.error} />}
-          <FormActions submit="Post reply" pending={postReply.isPending} />
-        </form>
-      )}
+      <form
+        className="ui-section-body forum-form"
+        aria-label="Reply to the thread"
+        onSubmit={(event) => {
+          event.preventDefault();
+          postReply.mutate();
+        }}
+      >
+        <Field label="Reply text" id="forum-main-reply">
+          {(control) => (
+            <MarkdownEditor
+              id={control.id}
+              label="Reply text"
+              required
+              placeholder="Write a reply…"
+              value={replyDraft.text}
+              onChange={replyDraft.setText}
+              onAttachments={replyDraft.addAttachments}
+            />
+          )}
+        </Field>
+        {postReply.error !== null && <ErrorNotice error={postReply.error} />}
+        <FormActions submit="Post reply" pending={postReply.isPending} />
+      </form>
     </Section>
   );
 }

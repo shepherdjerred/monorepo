@@ -75,7 +75,6 @@ function gatedQueueDeps(
     deps: {
       ...context,
       featureGate: {
-        assistantV2: () => Promise.resolve(false),
         history: () => Promise.resolve(false),
         musicOverVoice: () => Promise.resolve(true),
         sportsStreaming: () => Promise.resolve(options.sportsStreaming),
@@ -106,7 +105,6 @@ async function setup(
   const featureGate = {
     numberedChannels: () => Promise.resolve(true),
     automaticChannelRouting: () => Promise.resolve(true),
-    assistantV2: () => Promise.resolve(false),
     history: () => Promise.resolve(false),
     musicOverVoice: () => Promise.resolve(true),
     spotifyLinks: () => Promise.resolve(true),

@@ -187,11 +187,7 @@ export class CommandHandler {
   private async handleSearch(interaction: CommandInteraction): Promise<void> {
     const query = interaction.getStringRequired("query");
     const scope = this.scope(interaction);
-    if (
-      scope === null ||
-      this.deps.discovery === undefined ||
-      !(await this.assistantEnabled(interaction))
-    ) {
+    if (scope === null || this.deps.discovery === undefined) {
       await this.handleList(interaction, query);
       return;
     }
@@ -224,17 +220,6 @@ export class CommandHandler {
           channelId: this.deps.channelId,
           userId: interaction.userId,
         };
-  }
-
-  private async assistantEnabled(
-    interaction: CommandInteraction,
-  ): Promise<boolean> {
-    const scope = this.scope(interaction);
-    return (
-      scope === null ||
-      this.deps.featureGate === undefined ||
-      (await this.deps.featureGate.assistantV2(scope))
-    );
   }
 
   private async handleList(
