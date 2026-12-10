@@ -77,3 +77,45 @@ export function isValidSpaRoute(pathname: string, viewer: ViewerRole): boolean {
   }
   return true;
 }
+
+const STATIC_PAGE_TITLES: Readonly<
+  Record<Exclude<SpaPathMatch["kind"], "player">, string>
+> = {
+  overview: "Server Stats",
+  activity: "Online Activity & Retention",
+  players: "Player Directory",
+  pvp: "PvP & PvE Combat",
+  progression: "Progression & Skills",
+  economy: "Economy & Towns",
+  minigames: "Minigames",
+  gameplay: "Minigames",
+  server: "Server Health",
+  "staff-network": "Network & Geolocation (Staff)",
+  "staff-bounces": "Joins & Bounces (Staff)",
+  "staff-query": "Player Query Builder (Staff)",
+  "not-found": "Page Not Found",
+};
+
+/** The page part of a player profile's title, for a name or UUID. */
+export function playerPageTitle(idOrName: string): string {
+  return `${idOrName} · Player Stats`;
+}
+
+/** The page part of the document title for every page but a profile. */
+export function staticPageTitle(
+  kind: Exclude<SpaPathMatch["kind"], "player">,
+): string {
+  return STATIC_PAGE_TITLES[kind];
+}
+
+/** The page part of the document title for a matched SPA path. */
+export function spaPageTitle(match: SpaPathMatch): string {
+  return match.kind === "player"
+    ? playerPageTitle(match.id)
+    : staticPageTitle(match.kind);
+}
+
+/** `{Page} | The Storm`, the forum's and docs' title format. */
+export function formatDocumentTitle(pageTitle: string): string {
+  return `${pageTitle} | The Storm`;
+}

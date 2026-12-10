@@ -21,6 +21,7 @@ function requireElement(selector: string): HTMLElement {
 
 startSiteHeader(requireElement("#storm-theme-root"), { sidebar: null });
 const subNav = requireElement(".stormSiteSubNav");
+const breadcrumbSlot = requireElement("[data-stats-breadcrumbs]");
 
 // The footer appearance picker closes on Escape and outside clicks, like docs.
 for (const picker of document.querySelectorAll<HTMLDetailsElement>(
@@ -40,6 +41,9 @@ for (const picker of document.querySelectorAll<HTMLDetailsElement>(
 
 createRoot(requireElement("#root")).render(
   <StrictMode>
-    <App placeSectionNav={(nav) => createPortal(nav, subNav)} />
+    <App
+      placeSectionNav={(nav) => createPortal(nav, subNav)}
+      placeBreadcrumbs={(trail) => createPortal(trail, breadcrumbSlot)}
+    />
   </StrictMode>,
 );

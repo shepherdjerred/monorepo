@@ -28,7 +28,15 @@ export function SpaLink({
       return;
     }
     event.preventDefault();
+    const fromPath = globalThis.location.pathname;
     navigate(href);
+    // A new page starts reading and tabbing from the top of the content, as
+    // a full page load would; links within a page (pages, sorts) keep focus.
+    if (globalThis.location.pathname !== fromPath) {
+      document
+        .querySelector<HTMLElement>("#storm-content")
+        ?.focus({ preventScroll: true });
+    }
     if (onNavigate !== undefined) {
       onNavigate();
     }

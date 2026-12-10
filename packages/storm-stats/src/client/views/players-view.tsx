@@ -402,11 +402,13 @@ function PlayersEmptyState({ query }: { readonly query: PlayersRouteQuery }) {
   const filters = activeFilterLabels(query);
   if (filters.length === 0) {
     return (
-      <p className="players-empty">No players have joined The Storm yet.</p>
+      <p className="block-message players-empty">
+        No players have joined The Storm yet.
+      </p>
     );
   }
   return (
-    <div className="players-empty">
+    <div className="block-message players-empty">
       <p>No players match these filters:</p>
       <ul className="players-empty-filters">
         {filters.map((label) => (

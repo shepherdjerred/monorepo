@@ -32,6 +32,7 @@ import {
   DEFAULT_PLAYERS_QUERY,
   setPageDocumentTitle,
 } from "@shepherdjerred/storm-stats/client/router.ts";
+import { playerPageTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import {
   ActivityGroupBadge,
@@ -104,7 +105,7 @@ export function PlayerProfileView({
     PlayerProfileResponseSchema,
   );
   if (query.state.status === "done" || query.state.status === "degraded") {
-    setPageDocumentTitle(`${query.state.data.player.name} · Player Profile`);
+    setPageDocumentTitle(playerPageTitle(query.state.data.player.name));
   }
   if (
     query.state.status === "error" &&
@@ -146,27 +147,27 @@ export function PlayerProfileView({
 function PlayerNotFoundNotice({ playerId }: { readonly playerId: string }) {
   setPageDocumentTitle("Player Not Found");
   return (
-    <div className="page-header">
-      <div>
+    <div className="stack-lg">
+      <div className="page-header">
         <h1 id="page-heading" tabIndex={-1}>
           No player named {playerId}
         </h1>
-        <p className="page-subtitle">
-          Nobody with that exact name or UUID has joined The Storm. The player
-          directory also finds partial names.
-        </p>
-        <p className="form-actions notice-actions">
-          <SpaLink
-            href={buildRouteHref({
-              kind: "players",
-              query: { ...DEFAULT_PLAYERS_QUERY, q: playerId },
-            })}
-            className="btn btn-primary"
-          >
-            Search players for “{playerId}”
-          </SpaLink>
-        </p>
       </div>
+      <p className="block-message">
+        Nobody with that exact name or UUID has joined The Storm. The player
+        directory also finds partial names.
+      </p>
+      <p className="form-actions">
+        <SpaLink
+          href={buildRouteHref({
+            kind: "players",
+            query: { ...DEFAULT_PLAYERS_QUERY, q: playerId },
+          })}
+          className="btn btn-primary"
+        >
+          Search players for “{playerId}”
+        </SpaLink>
+      </p>
     </div>
   );
 }

@@ -10,11 +10,11 @@ import {
   buildRouteHref,
   DEFAULT_PLAYERS_QUERY,
   DEFAULT_STAFF_QUERY_FILTERS,
-  formatDocumentTitle,
   getRoutePageTitle,
   parseRoute,
   playerProfilePath,
 } from "./router.ts";
+import { formatDocumentTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 describe("client router and API URL builders", () => {
   test("parses public, player profile, staff, and fallback routes", () => {
@@ -233,6 +233,13 @@ describe("staff filters, domain hrefs, and titles", () => {
     expect(getRoutePageTitle({ kind: "server", window: "24h" })).toBe(
       "Server Health",
     );
+    expect(getRoutePageTitle({ kind: "overview" })).toBe("Server Stats");
+    expect(
+      getRoutePageTitle({ kind: "players", query: DEFAULT_PLAYERS_QUERY }),
+    ).toBe("Player Directory");
+    expect(getRoutePageTitle({ kind: "not-found", pathname: "/x" })).toBe(
+      "Page Not Found",
+    );
   });
 
   test("formats document titles and encodes player endpoint paths", () => {
@@ -240,7 +247,7 @@ describe("staff filters, domain hrefs, and titles", () => {
       formatDocumentTitle(
         getRoutePageTitle({ kind: "player", id: "Jerred", tab: "overview" }),
       ),
-    ).toBe("Jerred · Player Profile · The Storm Stats");
+    ).toBe("Jerred · Player Stats | The Storm");
     expect(playerProfilePath("Name With Spaces")).toBe(
       "/player/Name%20With%20Spaces",
     );

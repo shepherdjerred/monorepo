@@ -2,7 +2,12 @@ import path from "node:path";
 import type { Hono, MiddlewareHandler } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { isValidSpaRoute } from "@shepherdjerred/storm-stats/shared/routes.ts";
+import {
+  formatDocumentTitle,
+  isValidSpaRoute,
+  matchSpaPath,
+  spaPageTitle,
+} from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 export function createStormStatsSecurityHeaders(): MiddlewareHandler {
   return secureHeaders({
@@ -43,6 +48,28 @@ async function resolveSafeClientFile(
   }
   const file = Bun.file(candidate);
   return (await file.exists()) ? file : null;
+}
+
+const TITLE_ELEMENT = /<title>[^<]*<\/title>/u;
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+/**
+ * Gives the SPA shell the requested page's title, so the tab names the page
+ * before the client script runs (the client keeps it current afterwards).
+ */
+export function withPageTitle(html: string, pathname: string): string {
+  if (!TITLE_ELEMENT.test(html)) {
+    throw new Error("storm-stats index.html has no <title> element");
+  }
+  const title = formatDocumentTitle(spaPageTitle(matchSpaPath(pathname)));
+  return html.replace(TITLE_ELEMENT, `<title>${escapeHtml(title)}</title>`);
 }
 
 /**
@@ -93,7 +120,7 @@ export function attachSpaStaticRoutes(
       return c.text("not found", 404);
     }
     const status = isValidSpaRoute(reqPath, viewer) ? 200 : 404;
-    return new Response(await indexFile.text(), {
+    return new Response(withPageTitle(await indexFile.text(), reqPath), {
       status,
       headers: {
         "Content-Type": "text/html; charset=utf-8",

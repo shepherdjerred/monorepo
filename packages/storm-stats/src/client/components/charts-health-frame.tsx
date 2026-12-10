@@ -25,7 +25,7 @@ const PAD_RIGHT = 52;
 const PAD_TOP = 16;
 const PAD_BOTTOM = 28;
 const PLOT_HEIGHT = SVG_HEIGHT - PAD_TOP - PAD_BOTTOM;
-const AXIS_FONT_SIZE = 12;
+const AXIS_FONT_SIZE = 11;
 const SAMPLE_PAGE_SIZE = 24;
 
 export const SERIES_PRIMARY = "var(--accent)";

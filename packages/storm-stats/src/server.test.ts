@@ -180,7 +180,7 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
     const tempClientDir = `${os.tmpdir()}/storm-stats-spa-${crypto.randomUUID()}`;
     await Bun.write(
       path.join(tempClientDir, "index.html"),
-      '<!doctype html><html><body><div id="root"></div><script type="module" src="/assets/app-123.js"></script></body></html>',
+      '<!doctype html><html><head><title>Server Stats | The Storm</title></head><body><div id="root"></div><script type="module" src="/assets/app-123.js"></script></body></html>',
     );
     await Bun.write(
       path.join(tempClientDir, "assets", "app-123.js"),
@@ -225,11 +225,25 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       const csp = playersRes.headers.get("content-security-policy");
       expect(csp).toContain("default-src 'self'");
       expect(csp).toContain("frame-ancestors 'none'");
-      expect(await playersRes.text()).toContain('<div id="root"></div>');
+      const playersHtml = await playersRes.text();
+      expect(playersHtml).toContain('<div id="root"></div>');
+      // The shell names the page before the client script runs.
+      expect(playersHtml).toContain(
+        "<title>Player Directory | The Storm</title>",
+      );
 
       const playerProfileRes = await fetch(`${pubBase}/player/some-player`);
       expect(playerProfileRes.status).toBe(200);
-      expect(await playerProfileRes.text()).toContain('<div id="root"></div>');
+      const playerProfileHtml = await playerProfileRes.text();
+      expect(playerProfileHtml).toContain('<div id="root"></div>');
+      expect(playerProfileHtml).toContain(
+        "<title>some-player · Player Stats | The Storm</title>",
+      );
+
+      const markupNameRes = await fetch(`${pubBase}/player/%3Cb%3E%26co`);
+      expect(await markupNameRes.text()).toContain(
+        "<title>&lt;b&gt;&amp;co · Player Stats | The Storm</title>",
+      );
 
       for (const route of [
         "/progression",
@@ -246,7 +260,11 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       const unknownSpaRes = await fetch(`${pubBase}/does-not-exist`);
       expect(unknownSpaRes.status).toBe(404);
       expect(unknownSpaRes.headers.get("content-type")).toContain("text/html");
-      expect(await unknownSpaRes.text()).toContain('<div id="root"></div>');
+      const unknownSpaHtml = await unknownSpaRes.text();
+      expect(unknownSpaHtml).toContain('<div id="root"></div>');
+      expect(unknownSpaHtml).toContain(
+        "<title>Page Not Found | The Storm</title>",
+      );
 
       const invalidNestedRes = await fetch(`${pubBase}/players/some-player`);
       expect(invalidNestedRes.status).toBe(404);

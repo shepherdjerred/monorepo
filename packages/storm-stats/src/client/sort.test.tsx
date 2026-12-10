@@ -76,8 +76,15 @@ describe("accessible table sorting and shell landmarks", () => {
   });
 
   test("renders accessible global shell landmarks and omits staff navigation for public viewers", () => {
-    const html = renderToStaticMarkup(<App placeSectionNav={(nav) => nav} />);
+    const html = renderToStaticMarkup(
+      <App
+        placeSectionNav={(nav) => nav}
+        placeBreadcrumbs={(trail) => trail}
+      />,
+    );
     expect(html).toContain('aria-label="Stats sections"');
+    // The home page has no breadcrumb trail, as on the forum.
+    expect(html).not.toContain('aria-label="Breadcrumb"');
     expect(html).not.toContain('aria-label="Primary"');
     expect(html).toContain('href="/players"');
     expect(html).toContain('id="page-heading"');

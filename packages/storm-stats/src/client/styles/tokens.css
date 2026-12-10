@@ -4,8 +4,9 @@
    (storm-theme catalog.json), which storm-theme/browser sets as --storm-*
    properties on <html> together with html.style.colorScheme.
 
-   The Activity Index groups, danger, gold and purple are semantic light/dark
-   pairs keyed on the data-storm-mode attribute storm-theme sets on <html>.
+   The Activity Index groups, danger, gold, purple, the error message and
+   the current-page outline are semantic light/dark pairs keyed on the
+   data-storm-mode attribute storm-theme sets on <html>.
    They are declared per mode instead of with light-dark(): Chrome does not
    re-resolve light-dark() inside custom properties on :root when the
    color-scheme changes at runtime, so the pills kept the old mode's colors.
@@ -54,6 +55,15 @@ html[data-storm-mode="light"] {
   --gold-bg: #fef0c7;
   --purple-fg: #5925dc;
   --purple-bg: #ebe9fe;
+  /* The forum's .blockMessage--error. */
+  --message-error-fg: #91080c;
+  --message-error-bg: #fee7e8;
+  --message-error-rail: #f53d43;
+  /* The forum's .pageNav current-page outline. */
+  --page-nav-current-border: #f2930d;
+  /* The forum's .tabs--standalone ink: the darkest palette shade. */
+  --tab-ink: color-mix(in srgb, var(--storm-palette-color5), #000 50%);
+  --tab-ink-strong: #000;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -72,6 +82,12 @@ html[data-storm-mode="light"] {
     --gold-bg: #36280d;
     --purple-fg: #c4b5fd;
     --purple-bg: #271c47;
+    --message-error-fg: #f4bec0;
+    --message-error-bg: #570f12;
+    --message-error-rail: #d9262c;
+    --page-nav-current-border: #d48311;
+    --tab-ink: color-mix(in srgb, var(--storm-palette-color5), #fff 95%);
+    --tab-ink-strong: #fff;
   }
 }
 
@@ -90,4 +106,10 @@ html[data-storm-mode="dark"] {
   --gold-bg: #36280d;
   --purple-fg: #c4b5fd;
   --purple-bg: #271c47;
+  --message-error-fg: #f4bec0;
+  --message-error-bg: #570f12;
+  --message-error-rail: #d9262c;
+  --page-nav-current-border: #d48311;
+  --tab-ink: color-mix(in srgb, var(--storm-palette-color5), #fff 95%);
+  --tab-ink-strong: #fff;
 }

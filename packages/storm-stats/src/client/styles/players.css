@@ -204,17 +204,18 @@
 
 .players-page .players-range {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 12px;
   color: var(--storm-text-color-muted, var(--text-muted));
 }
 
-.players-page .players-empty {
+/* The empty result is a forum .blockMessage (components.css) inside the
+   results block. */
+.players-page .players-empty > p {
   margin: 0;
-  padding: 1.5rem 1rem;
-  text-align: center;
-  color: var(--storm-text-color-muted, var(--text-muted));
-  border: 1px dashed var(--storm-border-color, var(--border));
-  border-radius: var(--storm-border-radius, var(--radius-sm));
+}
+
+.players-page .players-empty > p + p {
+  margin-block-start: 6px;
 }
 
 /* Table cells */
@@ -237,62 +238,103 @@
   color: var(--storm-text-color-muted, var(--text-muted));
 }
 
-/* Forum-style numbered pagination */
-.players-page .players-pagination-list {
+/*
+ * The forum's .pageNav: the page numbers form one joined strip of 12px cells
+ * (light top edge, heavy bottom edge, 2px outer corners) with the current
+ * page outlined, and Prev / Next stand apart as separate cells.
+ */
+.players-page .players-pagination {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.3rem;
+  gap: 4px;
+}
+
+.players-page .players-pagination-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.players-page .players-page-link {
+.players-page .players-page-link,
+.players-page .players-page-gap {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
-  min-inline-size: 2.25rem;
-  min-block-size: 2.25rem;
-  padding: 0 0.6rem;
-  border: 1px solid var(--storm-border-color, var(--border));
-  border-radius: var(--storm-border-radius, var(--radius-sm));
-  background: var(--storm-content-bg, var(--bg-panel));
-  color: var(--storm-link-color, var(--accent));
-  font-size: 0.86rem;
-  font-weight: 650;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-block-start-color: var(--border-light);
+  border-block-end-color: var(--border-strong);
+  background: var(--storm-content-highlight-bg);
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
+}
+
+.players-page .players-page-link {
+  color: var(--link);
   text-decoration: none;
 }
 
+.players-page .players-page-gap {
+  color: var(--text-muted);
+}
+
+/* Joined cells share one vertical rule: each drops its left edge, the
+   first keeps it. */
+.players-page .players-pagination-list > li {
+  display: flex;
+}
+
+.players-page .players-pagination-list > li + li > * {
+  border-inline-start-width: 0;
+}
+
+.players-page .players-pagination-list > li:first-child > * {
+  border-start-start-radius: 2px;
+  border-end-start-radius: 2px;
+}
+
+.players-page .players-pagination-list > li:last-child > * {
+  border-start-end-radius: 2px;
+  border-end-end-radius: 2px;
+}
+
+/* Flex drops the space beside the arrow, so the gap restores it. */
+.players-page .players-page-step {
+  gap: 4px;
+  border-radius: 2px;
+}
+
 .players-page .players-page-link:hover {
-  background: var(--storm-content-highlight-bg, var(--bg-hover));
-  color: var(--storm-link-hover-color, var(--accent-strong));
+  color: var(--link);
+  background: var(--storm-selected-item-bg-color);
+}
+
+.players-page .players-page-step:hover {
+  color: var(--link-hover);
 }
 
 .players-page .players-page-link:focus-visible {
-  outline: 2px solid var(--storm-focus-color, var(--focus-ring));
-  outline-offset: 2px;
+  position: relative;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
-.players-page .players-page-link[aria-current="page"] {
-  border-color: var(--storm-accent, var(--accent));
-  background: var(--storm-selected-item-bg-color, var(--accent-soft));
-  color: var(--storm-selected-item-color, var(--accent-strong));
-  font-weight: 800;
-  box-shadow: inset 0 -3px 0 var(--storm-accent, var(--accent));
-}
-
-.players-page .players-page-gap {
-  padding-inline: 0.25rem;
-  color: var(--storm-text-color-muted, var(--text-muted));
+/* The current page is outlined on all four sides, as on the forum. */
+.players-page .players-pagination-list > li > [aria-current="page"] {
+  border: 1px solid var(--page-nav-current-border);
+  background: var(--storm-selected-item-bg-color);
 }
 
 @media (pointer: coarse) {
   .players-page .players-page-link {
-    min-inline-size: 2.75rem;
-    min-block-size: 2.75rem;
+    min-inline-size: 44px;
+    min-block-size: 44px;
   }
 }
 

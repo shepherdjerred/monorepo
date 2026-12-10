@@ -5,7 +5,16 @@ import {
   type ServerOverviewResponse,
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { useApiQuery, ViewerRoleContext } from "./api.ts";
+import {
+  PlayerProfileResponseSchema,
+  type PlayerProfileResponse,
+} from "@shepherdjerred/storm-stats/shared/player-contract.ts";
+import {
+  buildPlayerApiUrl,
+  isNotFoundError,
+  useApiQuery,
+  ViewerRoleContext,
+} from "./api.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -13,15 +22,21 @@ import { formatInt } from "./format.ts";
 import { LiveAnnouncerProvider } from "./live-announcer.tsx";
 import {
   buildRouteHref,
-  formatDocumentTitle,
-  getRoutePageTitle,
   navigate,
   playerProfilePath,
   useRoute,
   type AppRoute,
 } from "./router.ts";
 import { renderQueryGate } from "./components/brand.tsx";
+import { Breadcrumbs } from "./components/breadcrumbs.tsx";
 import { SpaLink } from "./components/spa-link.tsx";
+import {
+  buildBreadcrumbTrail,
+  PUBLIC_SECTIONS,
+  STAFF_SECTIONS,
+  type SectionLink,
+  type TrailPlayer,
+} from "./sections.ts";
 import { ActivityView } from "./views/activity-view.tsx";
 import { EconomyView } from "./views/domains/economy-view.tsx";
 import { MinigamesView } from "./views/domains/minigames-view.tsx";
@@ -38,20 +53,22 @@ import { StaffQueryView } from "./views/staff-query-view.tsx";
 export type AppProps = {
   /** Places the section navigation in the static header's sub-nav bar. */
   readonly placeSectionNav: (nav: ReactNode) => ReactNode;
+  /** Places the breadcrumb trail above the main panel. */
+  readonly placeBreadcrumbs: (trail: ReactNode) => ReactNode;
 };
 
-export function App({ placeSectionNav }: AppProps) {
+export function App(props: AppProps) {
   const [queryClient] = useState(() => new QueryClient());
   return (
     <QueryClientProvider client={queryClient}>
       <LiveAnnouncerProvider>
-        <StormShell placeSectionNav={placeSectionNav} />
+        <StormShell {...props} />
       </LiveAnnouncerProvider>
     </QueryClientProvider>
   );
 }
 
-function StormShell({ placeSectionNav }: AppProps) {
+function StormShell({ placeSectionNav, placeBreadcrumbs }: AppProps) {
   const route = useRoute();
   const viewerQuery = useApiQuery("/api/v1/viewer", ViewerInfoSchema, "viewer");
 
@@ -65,10 +82,24 @@ function StormShell({ placeSectionNav }: AppProps) {
     "public",
     { viewerRole: viewer?.role },
   );
+  // The profile view runs the same query (same key), so this adds no request.
+  const profileQuery = useApiQuery(
+    route.kind === "player" && viewer !== undefined && !publicBlocked
+      ? buildPlayerApiUrl(route.id)
+      : null,
+    PlayerProfileResponseSchema,
+    "public",
+    { viewerRole: viewer?.role },
+  );
+  const trail = buildBreadcrumbTrail(
+    route,
+    viewer?.role,
+    trailPlayerOf(profileQuery.state),
+  );
 
   return (
     <>
-      <title>{formatDocumentTitle(getRoutePageTitle(route))}</title>
+      {trail === null ? null : placeBreadcrumbs(<Breadcrumbs trail={trail} />)}
       {placeSectionNav(
         <SectionNav
           route={route}
@@ -94,65 +125,6 @@ function StormShell({ placeSectionNav }: AppProps) {
     </>
   );
 }
-
-type SectionLink = {
-  readonly href: string;
-  readonly label: string;
-  readonly current: (route: AppRoute) => boolean;
-};
-
-const PUBLIC_SECTIONS: readonly SectionLink[] = [
-  { href: "/", label: "Overview", current: (r) => r.kind === "overview" },
-  {
-    href: "/activity",
-    label: "Activity",
-    current: (r) => r.kind === "activity",
-  },
-  {
-    href: "/players",
-    label: "Players",
-    current: (r) => r.kind === "players" || r.kind === "player",
-  },
-  { href: "/pvp", label: "Combat", current: (r) => r.kind === "pvp" },
-  {
-    href: "/progression",
-    label: "Progression",
-    current: (r) => r.kind === "progression",
-  },
-  {
-    href: "/economy",
-    label: "Economy & Towns",
-    current: (r) => r.kind === "economy",
-  },
-  {
-    href: "/minigames",
-    label: "Minigames",
-    current: (r) => r.kind === "minigames",
-  },
-  {
-    href: "/server",
-    label: "Server",
-    current: (r) => r.kind === "server",
-  },
-];
-
-const STAFF_SECTIONS: readonly SectionLink[] = [
-  {
-    href: "/staff/network",
-    label: "Network & Geo",
-    current: (r) => r.kind === "staff-network",
-  },
-  {
-    href: "/staff/bounces",
-    label: "Joins & Bounces",
-    current: (r) => r.kind === "staff-bounces",
-  },
-  {
-    href: "/staff/query",
-    label: "Player Query",
-    current: (r) => r.kind === "staff-query",
-  },
-];
 
 function SectionLinks({
   links,
@@ -258,19 +230,31 @@ function SectionNav({
   );
 }
 
+function trailPlayerOf(state: Loaded<PlayerProfileResponse>): TrailPlayer {
+  if (state.status === "done" || state.status === "degraded") {
+    return { kind: "found", name: state.data.player.name };
+  }
+  if (
+    state.status === "error" &&
+    state.errors.some((entry) => isNotFoundError(entry.error))
+  ) {
+    return { kind: "missing" };
+  }
+  return { kind: "loading" };
+}
+
 function PublicPausedNotice() {
   return (
-    <div className="page-header">
-      <div>
+    <div className="stack-lg">
+      <div className="page-header">
         <h1 id="page-heading" tabIndex={-1}>
           Public Stats Paused
         </h1>
-        <p className="page-subtitle">
-          Public player statistics are currently disabled via feature flag.
-          Staff members can still access full analytics over the Tailnet
-          listener.
-        </p>
       </div>
+      <p className="block-message">
+        Public player statistics are currently disabled via feature flag. Staff
+        members can still access full analytics over the Tailnet listener.
+      </p>
     </div>
   );
 }
@@ -407,18 +391,18 @@ function NoticePage({
   readonly children: ReactNode;
 }) {
   return (
-    <div className="page-header">
-      <div>
+    <div className="stack-lg">
+      <div className="page-header">
         <h1 id="page-heading" tabIndex={-1}>
           {title}
         </h1>
-        <p className="page-subtitle">{children}</p>
-        <p className="form-actions notice-actions">
-          <SpaLink href="/" className={primary ? "btn btn-primary" : "btn"}>
-            {linkLabel}
-          </SpaLink>
-        </p>
       </div>
+      <p className="block-message">{children}</p>
+      <p className="form-actions">
+        <SpaLink href="/" className={primary ? "btn btn-primary" : "btn"}>
+          {linkLabel}
+        </SpaLink>
+      </p>
     </div>
   );
 }

@@ -18,7 +18,7 @@ const PAD_RIGHT = 14;
 const PAD_TOP = 14;
 const PAD_BOTTOM = 28;
 const PLOT_HEIGHT = SVG_HEIGHT - PAD_TOP - PAD_BOTTOM;
-const AXIS_FONT_SIZE = 12;
+const AXIS_FONT_SIZE = 11;
 
 /* Series colours come from the Storm palette: the theme accent, and the
    emphasized text ink, which stays distinct from every theme accent (OKLab
