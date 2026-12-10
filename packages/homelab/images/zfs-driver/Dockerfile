@@ -1,5 +1,5 @@
 # Preserve OpenEBS 2.11.2 and its runtime utilities; change only the netcat stream bounds.
-FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
+FROM golang:1.27.5@sha256:6db9523eb7ed8157357b9730693b4f860d7b087b22b3beda68c31f222a90f3c4 AS builder
 WORKDIR /src
 RUN git init . && git remote add origin https://github.com/openebs/zfs-localpv.git \
   && git fetch --depth 1 origin 24bbd8942d5fba8897e83a2c69b532c0215157da \
