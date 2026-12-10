@@ -71,7 +71,8 @@ export type RestoreResult =
   | { restored: false; reason: "changed"; detail: string };
 
 export type KeepResult =
-  { kept: true; files: number } | { kept: false; detail: string };
+  | { kept: true; files: number }
+  | { kept: false; detail: string };
 
 /** Whether a filesystem error says the path does not exist. */
 function missing(error: unknown) {
