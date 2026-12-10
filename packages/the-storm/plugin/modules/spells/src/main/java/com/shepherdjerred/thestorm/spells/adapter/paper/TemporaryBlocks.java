@@ -52,7 +52,8 @@ import org.jspecify.annotations.Nullable;
  * idempotent ({@link RevertRule}).
  *
  * <p>Blocks are set without physics, never drop items, replace only empty space, soft plants or
- * (Freeze) still water, and never go where a creature or hanging entity is. Main thread only.
+ * (Freeze) still water or (Emberwalk) still lava, and never go where a creature or hanging entity
+ * is. Main thread only.
  */
 public final class TemporaryBlocks {
 
@@ -167,6 +168,10 @@ public final class TemporaryBlocks {
     }
     if (Tag.REPLACEABLE.isTagged(type) && !block.isLiquid() && !Tag.FIRE.isTagged(type)) {
       return BlockFacts.Kind.SOFT;
+    }
+    // Spells batch 3
+    if (type == Material.LAVA && data instanceof Levelled levelled && levelled.getLevel() == 0) {
+      return BlockFacts.Kind.LAVA_SOURCE;
     }
     return BlockFacts.Kind.OTHER;
   }

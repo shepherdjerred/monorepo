@@ -65,7 +65,28 @@ public enum SpellKind {
   DOME(SpellSettings.Dome.class),
   STAIRWAY(SpellSettings.Stairway.class),
   ECHO(SpellSettings.Echo.class),
-  LEVITATE(SpellSettings.Afflict.class);
+  LEVITATE(SpellSettings.Afflict.class),
+  // Spells batch 3
+  THORNSKIN(SpellSettings.Thorns.class),
+  FROSTWALK(SpellSettings.Stride.class),
+  HEX(SpellSettings.Hex.class),
+  MIST(SpellSettings.Mist.class),
+  SPORES(SpellSettings.Cloud.class),
+  PIXIE(SpellSettings.Shrink.class),
+  SKYHOOK(SpellSettings.Grapple.class),
+  WALLCRAWL(SpellSettings.Timed.class),
+  SURGE(SpellSettings.Launch.class),
+  STATICFIELD(SpellSettings.StaticField.class),
+  HAILSTORM(SpellSettings.Hail.class),
+  WHIRLPOOL(SpellSettings.Vortex.class),
+  CYCLONE(SpellSettings.Vortex.class),
+  THUNDERSTEP(SpellSettings.Thunderstep.class),
+  FLAMEWREATH(SpellSettings.Wreath.class),
+  CAUTERIZE(SpellSettings.Cauterize.class),
+  EMBERWALK(SpellSettings.Stride.class),
+  GRAVITYWELL(SpellSettings.Vortex.class),
+  DISPLACE(SpellSettings.Displace.class),
+  BULWARK(SpellSettings.Rampart.class);
 
   private final Class<? extends SpellSettings> settingsType;
 

@@ -447,4 +447,199 @@ public sealed interface SpellSettings {
       Checks.between("searchRadius", searchRadius, 0, 4);
     }
   }
+
+  // Spells batch 3
+
+  /** Thornskin: whatever hits the caster in melee takes {@code damage}, for a while. */
+  public record Thorns(int durationSeconds, double damage) implements SpellSettings {
+    public Thorns {
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("damage", damage, 0.5, 20);
+    }
+  }
+
+  /**
+   * Frostwalk and Emberwalk: for {@code durationSeconds}, still liquid within {@code radius} under
+   * the caster's feet turns into {@code material} for {@code blockSeconds}.
+   */
+  public record Stride(int durationSeconds, int radius, int blockSeconds, String material)
+      implements SpellSettings {
+    public Stride {
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("radius", radius, 1, 4);
+      Checks.between("blockSeconds", blockSeconds, 1, 60);
+      Checks.upperName("material", material);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("material", material);
+    }
+  }
+
+  /** Hex: the creature in sight takes {@code multiplier} times the damage for a while. */
+  public record Hex(double range, int durationSeconds, double multiplier) implements SpellSettings {
+    public Hex {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("multiplier", multiplier, 1.05, 3);
+    }
+  }
+
+  /**
+   * Mist: a fog around the caster for {@code durationSeconds}; everyone else inside is blinded for
+   * {@code blindSeconds}.
+   */
+  public record Mist(double radius, int durationSeconds, int blindSeconds)
+      implements SpellSettings {
+    public Mist {
+      Checks.between("radius", radius, 1, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("blindSeconds", blindSeconds, 1, 30);
+    }
+  }
+
+  /** Spores: a cloud where the caster looks that poisons the creatures inside. */
+  public record Cloud(
+      double range, double radius, int durationSeconds, int poisonSeconds, int amplifier)
+      implements SpellSettings {
+    public Cloud {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("radius", radius, 1, 8);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+      Checks.between("poisonSeconds", poisonSeconds, 1, 30);
+      Checks.between("amplifier", amplifier, 0, 4);
+    }
+  }
+
+  /** Pixie: the caster shrinks to {@code scale} of their size for a while. */
+  public record Shrink(int durationSeconds, double scale) implements SpellSettings {
+    public Shrink {
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("scale", scale, 0.25, 0.9);
+    }
+  }
+
+  /** Skyhook: a yank toward the block in sight at {@code strength} blocks per tick. */
+  public record Grapple(double range, double strength) implements SpellSettings {
+    public Grapple {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("strength", strength, 0.2, 4);
+    }
+  }
+
+  /** Surge: a launch the way the caster looks at {@code strength} blocks per tick. */
+  public record Launch(double strength) implements SpellSettings {
+    public Launch {
+      Checks.between("strength", strength, 0.2, 4);
+    }
+  }
+
+  /**
+   * Static Field: every second, a spark from the caster hits one hostile within {@code radius} for
+   * {@code damage}, or {@code rainDamage} while rain falls on the caster.
+   */
+  public record StaticField(double radius, int durationSeconds, double damage, double rainDamage)
+      implements SpellSettings {
+    public StaticField {
+      Checks.between("radius", radius, 1, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("damage", damage, 0.5, 20);
+      Checks.between("rainDamage", rainDamage, 0.5, 20);
+    }
+  }
+
+  /**
+   * Hailstorm: after a telegraph, {@code waves} waves of hail, a second apart, hurt and slow every
+   * creature within {@code radius} of where the caster looked.
+   */
+  public record Hail(double range, double radius, int waves, double damage, int slownessSeconds)
+      implements SpellSettings {
+    public Hail {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("radius", radius, 1, 10);
+      Checks.between("waves", waves, 1, 10);
+      Checks.between("damage", damage, 0.5, 20);
+      Checks.between("slownessSeconds", slownessSeconds, 1, 30);
+    }
+  }
+
+  /**
+   * Whirlpool, Cyclone and Gravity Well: a zone where the caster looks that moves the creatures
+   * inside at {@code strength} blocks per tick for {@code durationSeconds}.
+   */
+  public record Vortex(double range, double radius, int durationSeconds, double strength)
+      implements SpellSettings {
+    public Vortex {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("radius", radius, 1, 12);
+      Checks.between("durationSeconds", durationSeconds, 1, 30);
+      Checks.between("strength", strength, 0.05, 2);
+    }
+  }
+
+  /**
+   * Thunderstep: a blink of up to {@code range} with a thunderclap at both ends hurting and
+   * throwing back every creature within {@code radius}.
+   */
+  public record Thunderstep(double range, double radius, double damage, double knockback)
+      implements SpellSettings {
+    public Thunderstep {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("radius", radius, 1, 8);
+      Checks.between("damage", damage, 0, 20);
+      Checks.between("knockback", knockback, 0, 3);
+    }
+  }
+
+  /**
+   * Flame Wreath: for {@code durationSeconds}, the caster's melee hits and whoever hits them in
+   * melee burn for {@code fireSeconds}.
+   */
+  public record Wreath(int durationSeconds, int fireSeconds) implements SpellSettings {
+    public Wreath {
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("fireSeconds", fireSeconds, 1, 15);
+    }
+  }
+
+  /** Cauterize: burns out poison, wither and hunger, heals {@code heal}, and burns the caster. */
+  public record Cauterize(double heal, int fireSeconds) implements SpellSettings {
+    public Cauterize {
+      Checks.between("heal", heal, 0.5, 20);
+      Checks.between("fireSeconds", fireSeconds, 1, 10);
+    }
+  }
+
+  /**
+   * Displace: sends the creature in sight to a safe spot {@code minDistance} to {@code maxDistance}
+   * blocks away.
+   */
+  public record Displace(double range, int minDistance, int maxDistance) implements SpellSettings {
+    public Displace {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("minDistance", minDistance, 2, 32);
+      Checks.between("maxDistance", maxDistance, minDistance, 32);
+    }
+  }
+
+  /** Bulwark: a curved temporary rampart where the caster looks. */
+  public record Rampart(double range, int width, int height, int durationSeconds, String material)
+      implements SpellSettings {
+    public Rampart {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("width", width, 3, 11);
+      if (width % 2 == 0) {
+        throw new IllegalArgumentException("width must be odd: " + width);
+      }
+      Checks.between("height", height, 1, 6);
+      Checks.between("durationSeconds", durationSeconds, 1, 120);
+      Checks.upperName("material", material);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("material", material);
+    }
+  }
 }

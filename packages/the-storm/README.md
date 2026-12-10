@@ -526,6 +526,17 @@ document strictly, then each `spells.<id>` entry as the settings record its
 `SpellKind` declares (`StrictYaml.convert`). An unknown, missing or empty
 spell, or any bad field, stops the module and names its path.
 
+Spells that outlast their cast use `Toolbox.lasting()`, ticked every server
+tick: `auras()` (zones fixed at a point or following the caster that pulse on
+the creatures inside, including guard-checked clouds), `strikes()`
+(telegraphed volleys landing in waves), `modifiers()` (transient attribute
+modifiers keyed `thestorm:spell_<id>`) and `strides()` (per-tick movement
+buffs). Damage buffs (reflect, ignite, extra damage taken) live in
+`SpellState.buffs()`, with their pure rules in `domain/lasting`. Every one of
+them acts as its caster through `Guard` and `Harm`, ends when its caster
+leaves, dies, is silenced or enters a sealed world, and ends at shutdown;
+joining strips any spell modifier a crash left.
+
 ### Adding a spell
 
 1. Add the constant to `domain/SpellKind.java` with its settings record, for

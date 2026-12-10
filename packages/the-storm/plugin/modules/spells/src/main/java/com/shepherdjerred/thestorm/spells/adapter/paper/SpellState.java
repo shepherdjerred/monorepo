@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.spells.domain.Foci;
 import com.shepherdjerred.thestorm.spells.domain.Wards;
 import com.shepherdjerred.thestorm.spells.domain.cast.CooldownKey;
 import com.shepherdjerred.thestorm.spells.domain.cast.Timers;
+import com.shepherdjerred.thestorm.spells.domain.lasting.Buffs;
 import com.shepherdjerred.thestorm.spells.domain.temporary.Wisps;
 import com.shepherdjerred.thestorm.spells.domain.trail.Trails;
 import java.util.UUID;
@@ -32,6 +33,8 @@ public final class SpellState {
   // Spells batch 2
   private final Wisps wisps = new Wisps();
   private final Trails trails = new Trails(TRAIL_SAMPLES);
+  // Spells batch 3
+  private final Buffs buffs = new Buffs();
 
   public Timers<CooldownKey> cooldowns() {
     return cooldowns;
@@ -84,5 +87,14 @@ public final class SpellState {
   /** Where each online player recently stood (Echo), sampled by the ticker. */
   public Trails trails() {
     return trails;
+  }
+
+  // Spells batch 3
+  /**
+   * Timed buffs hooked into damage (Thornskin, Flame Wreath, Hex), applied by {@code BuffListener};
+   * grant one with {@link Buffs#grant}.
+   */
+  public Buffs buffs() {
+    return buffs;
   }
 }

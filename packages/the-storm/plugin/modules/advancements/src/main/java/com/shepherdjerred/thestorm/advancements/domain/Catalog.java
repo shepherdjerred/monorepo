@@ -225,6 +225,28 @@ public final class Catalog {
     spell(out, "stairway", new Copy("Rock Climb", "Cast Stairway.", "minecraft:stone_stairs"));
     spell(out, "echo", new Copy("Echoed Voice", "Cast Echo.", "minecraft:calibrated_sculk_sensor"));
     spell(out, "levitate", new Copy("Telekinesis", "Cast Levitate.", "minecraft:feather"));
+    // Spells batch 3
+    spell(out, "thornskin", new Copy("Spiky Shield", "Cast Thornskin.", "minecraft:cactus"));
+    spell(out, "frostwalk", new Copy("Icy Wind", "Cast Frostwalk.", "minecraft:packed_ice"));
+    spell(out, "hex", new Copy("Hex", "Cast Hex.", "minecraft:wither_rose"));
+    spell(out, "mist", new Copy("Mist", "Cast Mist.", "minecraft:light_gray_dye"));
+    spell(out, "spores", new Copy("Spore", "Cast Spores.", "minecraft:brown_mushroom"));
+    spell(out, "pixie", new Copy("Minimize", "Cast Pixie.", "minecraft:glow_berries"));
+    spell(out, "skyhook", new Copy("Sky Drop", "Cast Skyhook.", "minecraft:fishing_rod"));
+    spell(out, "wallcrawl", new Copy("Spider Web", "Cast Wallcrawl.", "minecraft:cobweb"));
+    spell(out, "surge", new Copy("Surf", "Cast Surge.", "minecraft:trident"));
+    spell(
+        out, "staticfield", new Copy("Discharge", "Cast Static Field.", "minecraft:copper_ingot"));
+    spell(out, "hailstorm", new Copy("Hail", "Cast Hailstorm.", "minecraft:snowball"));
+    spell(out, "whirlpool", new Copy("Whirlpool", "Cast Whirlpool.", "minecraft:nautilus_shell"));
+    spell(out, "cyclone", new Copy("Hurricane", "Cast Cyclone.", "minecraft:wind_charge"));
+    spell(out, "thunderstep", new Copy("Volt Switch", "Cast Thunderstep.", "minecraft:echo_shard"));
+    spell(out, "flamewreath", new Copy("Fire Spin", "Cast Flame Wreath.", "minecraft:fire_charge"));
+    spell(out, "cauterize", new Copy("Burn Up", "Cast Cauterize.", "minecraft:flint_and_steel"));
+    spell(out, "emberwalk", new Copy("Magma Storm", "Cast Emberwalk.", "minecraft:magma_cream"));
+    spell(out, "gravitywell", new Copy("Gravity", "Cast Gravity Well.", "minecraft:heavy_core"));
+    spell(out, "displace", new Copy("Ally Switch", "Cast Displace.", "minecraft:ender_pearl"));
+    spell(out, "bulwark", new Copy("Wide Guard", "Cast Bulwark.", "minecraft:cobblestone_wall"));
 
     root(
         out,
