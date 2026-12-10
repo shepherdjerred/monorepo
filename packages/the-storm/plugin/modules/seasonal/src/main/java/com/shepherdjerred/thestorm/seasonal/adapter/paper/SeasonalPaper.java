@@ -1,0 +1,216 @@
+package com.shepherdjerred.thestorm.seasonal.adapter.paper;
+
+import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.mobs.app.MobLevels;
+import com.shepherdjerred.thestorm.seasonal.app.ConfiguredCalendar;
+import com.shepherdjerred.thestorm.seasonal.app.SeasonalCalendar;
+import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
+import com.shepherdjerred.thestorm.seasonal.domain.Activity;
+import com.shepherdjerred.thestorm.seasonal.domain.Metric;
+import com.shepherdjerred.thestorm.seasonal.domain.SeasonEvent;
+import com.shepherdjerred.thestorm.seasonal.domain.SeasonalConfig;
+import com.shepherdjerred.thestorm.shards.app.StormShards;
+import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import org.bukkit.Material;
+import org.bukkit.entity.EntityType;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Wires the seasonal activities into Paper. Nothing runs on a timer: displays, boss bars, contest
+ * results and pending rewards are brought up to date when the module enables, when the kill switch
+ * changes, when a player joins, and when the console sends an event broadcast.
+ */
+public final class SeasonalPaper implements Listener {
+
+  private final SeasonalRuntime runtime;
+  private final Deliveries deliveries;
+  private final GoalBars bars;
+  private final Contributions contributions;
+  private final HuntDisplays hunts;
+  private final MetricSignals metrics;
+  private final ContestResults contests;
+
+  private SeasonalPaper(
+      SeasonalRuntime runtime,
+      Deliveries deliveries,
+      GoalBars bars,
+      Contributions contributions,
+      HuntDisplays hunts,
+      MetricSignals metrics,
+      ContestResults contests) {
+    this.runtime = runtime;
+    this.deliveries = deliveries;
+    this.bars = bars;
+    this.contributions = contributions;
+    this.hunts = hunts;
+    this.metrics = metrics;
+    this.contests = contests;
+  }
+
+  /**
+   * Validates content against the server, registers listeners and {@code /seasonal}, and starts
+   * evaluating the kill switch; {@code evaluate} is null when no Flags provider is configured.
+   */
+  public static SeasonalPaper start(
+      ModuleContext context,
+      SeasonalConfig config,
+      SeasonalStore store,
+      @Nullable Supplier<CompletableFuture<Boolean>> evaluate) {
+    var services = context.services();
+    var giver =
+        new RewardGiver(
+            new RewardGiver.Ports(
+                services.find(Wallets.class),
+                services.find(SpellScrolls.class),
+                services.find(StormShards.class)),
+            context.logger());
+    var server = context.plugin().getServer();
+    validate(config, giver, world -> server.getWorld(world) != null);
+    var mainThread = context.scheduler().mainThread();
+    var live = new LiveSwitch(evaluate, context.time(), mainThread, context.logger());
+    var calendar = new ConfiguredCalendar(config, context.time(), live);
+    var runtime =
+        new SeasonalRuntime(
+            context.plugin(),
+            config,
+            calendar,
+            live,
+            store,
+            context.scheduler(),
+            context.time(),
+            context.random(),
+            context.logger());
+    var deliveries = new Deliveries(runtime, giver);
+    var bars = new GoalBars(runtime);
+    var contributions = new Contributions(runtime, bars, deliveries);
+    var hunts = new HuntDisplays(runtime, contributions, deliveries);
+    var kills = new OrdinaryKills(services.require(SealedWorlds.class));
+    var metrics = new MetricSignals(runtime, contributions, kills);
+    var contests = new ContestResults(runtime, deliveries);
+    var paper =
+        new SeasonalPaper(runtime, deliveries, bars, contributions, hunts, metrics, contests);
+    var events = server.getPluginManager();
+    events.registerEvents(paper, context.plugin());
+    events.registerEvents(new DoorVisits(runtime, deliveries), context.plugin());
+    events.registerEvents(hunts, context.plugin());
+    events.registerEvents(metrics, context.plugin());
+    events.registerEvents(
+        new MobDrops(runtime, kills, services.find(MobLevels.class)), context.plugin());
+    var commands = new SeasonalCommands(runtime, contributions, paper::catchUp);
+    context
+        .lifecycle()
+        .registerEventHandler(
+            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+    live.onChange(running -> {
+      if (running) {
+        paper.resume();
+      } else {
+        paper.pause();
+      }
+    });
+    if (evaluate == null) {
+      context.logger().info("Seasonal events are paused: no flags evaluation configuration");
+    }
+    live.refresh();
+    return paper;
+  }
+
+  /** The calendar other modules read through {@code context.services()}. */
+  public SeasonalCalendar calendar() {
+    return runtime.calendar();
+  }
+
+  /** Saves pending contributions and removes everything this module put in the world. */
+  public void stop() {
+    contributions.flush();
+    hunts.clear();
+    bars.clear();
+    metrics.clear();
+  }
+
+  @EventHandler
+  public void onJoin(PlayerJoinEvent event) {
+    runtime.live().refresh();
+    if (!runtime.live().live()) {
+      return;
+    }
+    var player = event.getPlayer();
+    catchUp();
+    deliveries.deliver(player);
+    hunts.load(player);
+  }
+
+  @EventHandler
+  public void onQuit(PlayerQuitEvent event) {
+    hunts.forget(event.getPlayer());
+  }
+
+  /** Brings displays, bars and contest results up to today (the date may have changed). */
+  void catchUp() {
+    hunts.reconcile();
+    bars.reconcile();
+    contests.settleDue();
+  }
+
+  private void resume() {
+    catchUp();
+    for (var player : runtime.plugin().getServer().getOnlinePlayers()) {
+      deliveries.deliver(player);
+      hunts.load(player);
+    }
+  }
+
+  private void pause() {
+    contributions.flush();
+    hunts.clear();
+    bars.clear();
+    metrics.clear();
+  }
+
+  /** Every content name the server must know, checked once at enable. */
+  static void validate(SeasonalConfig config, RewardGiver giver, Predicate<String> worldLoaded) {
+    giver.validate(config);
+    for (var event : config.events()) {
+      DoorVisits.validate(event.activities(Activity.Doors.class));
+      MobDrops.validate(event.activities(Activity.Drops.class));
+      HuntDisplays.validate(event.activities(Activity.Hunt.class), worldLoaded);
+      validateMetrics(event);
+    }
+  }
+
+  private static void validateMetrics(SeasonEvent event) {
+    for (var activity : event.activities()) {
+      var metric =
+          switch (activity) {
+            case Activity.Goal goal -> goal.metric();
+            case Activity.Contest contest -> contest.metric();
+            case Activity.Doors _, Activity.Hunt _, Activity.Drops _ -> null;
+          };
+      switch (metric) {
+        case Metric.BlocksPlaced(var materials) -> materials.forEach(SeasonalPaper::block);
+        case Metric.ItemsCrafted(var materials) -> materials.forEach(RewardGiver.PaperNames::item);
+        case Metric.Delivered(var materials) -> materials.forEach(RewardGiver.PaperNames::item);
+        case Metric.MobsKilled(var mobs) -> mobs.forEach(EntityType::valueOf);
+        case Metric.CropsHarvested _, Metric.FishCaught _, Metric.HuntFinds _ -> {}
+        case null -> {}
+      }
+    }
+  }
+
+  private static void block(String name) {
+    var material = Material.getMaterial(name);
+    if (material == null || !material.isBlock()) {
+      throw new IllegalArgumentException("invalid seasonal block: " + name);
+    }
+  }
+}

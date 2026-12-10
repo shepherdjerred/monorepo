@@ -8,6 +8,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Loads repository-owned config and content files at module enable. A missing or invalid file is a
@@ -19,13 +20,21 @@ public final class ConfigFiles {
 
   /** Reads and strictly parses {@code file} into {@code type}, or throws listing every problem. */
   public static <T> T load(Path file, Class<T> type) {
+    return load(file, type, Map.of());
+  }
+
+  /**
+   * Reads and strictly parses {@code file} into {@code type} with Jackson {@code mixIns} (see
+   * {@link StrictYaml#parse(String, String, Class, Map)}), or throws listing every problem.
+   */
+  public static <T> T load(Path file, Class<T> type, Map<Class<?>, Class<?>> mixIns) {
     String yaml;
     try {
       yaml = Files.readString(file);
     } catch (IOException e) {
       throw new UncheckedIOException("Required file " + file + " could not be read", e);
     }
-    return switch (StrictYaml.parse(file.toString(), yaml, type)) {
+    return switch (StrictYaml.parse(file.toString(), yaml, type, mixIns)) {
       case Result.Ok<T, List<Problem>>(var value) -> value;
       case Result.Err<T, List<Problem>>(var problems) ->
           throw new IllegalStateException(

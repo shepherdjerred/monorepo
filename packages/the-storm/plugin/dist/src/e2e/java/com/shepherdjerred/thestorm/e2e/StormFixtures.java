@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.bukkit.Material;
@@ -389,21 +390,28 @@ public final class StormFixtures extends JavaPlugin implements Listener {
 
   private void seasonalFixtures() {
     for (var event : yaml("seasonal.yml").getMapList("events")) {
-      // Bukkit exposes nested YAML lists as maps; reload each event as a section.
-      var config = new YamlConfiguration();
-      event.forEach((key, value) -> config.set(key.toString(), value));
-      for (var door : config.getMapList("doors")) {
-        var x = ((Number) door.get("east")).intValue();
-        var y = 65 + ((Number) door.get("up")).intValue();
-        var z = ((Number) door.get("south")).intValue();
-        var material = Material.valueOf((String) door.get("material"));
-        block(x, y - 1, z, Material.STONE);
-        for (var half : Bisected.Half.values()) {
-          var data = (org.bukkit.block.data.type.Door) material.createBlockData();
-          data.setHalf(half);
-          world.getBlockAt(x, y + (half == Bisected.Half.TOP ? 1 : 0), z).setBlockData(data, false);
+      for (var activity : (List<?>) event.get("activities")) {
+        // Bukkit exposes nested YAML lists as maps; reload each activity as a section.
+        var config = new YamlConfiguration();
+        ((Map<?, ?>) activity).forEach((key, value) -> config.set(key.toString(), value));
+        if ("doors".equals(config.getString("type"))) {
+          config.getMapList("doors").forEach(this::seasonalDoor);
         }
       }
+    }
+  }
+
+  /** Both halves of one authored door, standing on stone, at its offset from (0,65,0). */
+  private void seasonalDoor(Map<?, ?> door) {
+    var x = ((Number) door.get("east")).intValue();
+    var y = 65 + ((Number) door.get("up")).intValue();
+    var z = ((Number) door.get("south")).intValue();
+    var material = Material.valueOf((String) door.get("material"));
+    block(x, y - 1, z, Material.STONE);
+    for (var half : Bisected.Half.values()) {
+      var data = (org.bukkit.block.data.type.Door) material.createBlockData();
+      data.setHalf(half);
+      world.getBlockAt(x, y + (half == Bisected.Half.TOP ? 1 : 0), z).setBlockData(data, false);
     }
   }
 

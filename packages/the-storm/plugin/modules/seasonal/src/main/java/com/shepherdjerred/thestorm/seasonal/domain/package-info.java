@@ -1,4 +1,4 @@
-/** Date windows and per-player claims without Paper dependencies. */
+/** Seasonal content, date windows and activity rules without Paper dependencies. */
 @NullMarked
 package com.shepherdjerred.thestorm.seasonal.domain;
 

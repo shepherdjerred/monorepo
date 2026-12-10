@@ -1,4 +1,4 @@
-/** Paper interactions for seasonal doors and item outcomes. */
+/** Paper listeners, displays, boss bars and commands for seasonal activities. */
 @NullMarked
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 

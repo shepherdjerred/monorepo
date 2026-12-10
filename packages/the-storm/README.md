@@ -1650,19 +1650,61 @@ until the ledger or database can be reconciled.
 
 ## Seasonal events
 
-`seasonal.yml` defines annual date windows in `America/Los_Angeles`, weighted
-item outcomes, and exact lower-half door offsets from the `world` spawn block.
-Only configured doors in the main world qualify. Stormnight runs October 28–31
-with 11 daily doors, drawing on the 2015 trick-or-treat hunt. Winter Vigil runs
-December 24–January 1 with seven daily gift doors. Its date window and gifts
-are a new design inspired by the recorded 2015 Christmas giveaway; the original
-mechanics and door coordinates were not recovered.
+`seasonal.yml` defines annual events in `America/Los_Angeles`. Each event has a
+storm-theme catalog `theme`, an inclusive `firstDay`/`lastDay` window (a window
+may cross New Year; it then belongs to the year it starts in), its own copy
+(in-game MiniMessage lines plus Discord and forum text for the announcement
+workflow) and a list of typed `activities`:
 
-Only the main hand counts; opening either half records the lower half. Visits
-are stored on the player's persistent data, survive restarts, and reset on the
-next local day. The module is enabled with measured doors in the existing town
-and windmill. Offsets use the preserved Bukkit spawn `(0,65,0)`. The historical premium
-ranks, disguise packs, and horse prizes are not granted by these item events.
+| Activity  | What players do                                                                                                                                                            | Rewards                                                            |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `doors`   | Open authored doors near the main-world spawn. `daily` doors open once a day each (up to `visitsPerDay`); `advent` door _i_ opens on day _i_ of the event, once per event. | One weighted outcome per visit                                     |
+| `hunt`    | Click collectibles floating at authored world positions.                                                                                                                   | Tiers at _N_ finds; `/seasonal top <hunt>`                         |
+| `goal`    | Feed a server-wide counter shown in a boss bar.                                                                                                                            | Every player at or above `minContribution` earns each tier reached |
+| `contest` | Score a per-player metric.                                                                                                                                                 | Prizes by rank after the event ends; ties share a rank             |
+| `drops`   | Kill ordinary mobs.                                                                                                                                                        | A chance at a themed item, higher for levelled mobs                |
+
+Goals and contests count one metric: crops harvested, fish caught, hunt finds,
+blocks placed, items crafted or mobs killed (each optionally limited to named
+materials or mobs), or items handed in with `/seasonal deliver`. A counted
+block broken again in the same session takes its placement back. Rewards are
+items, crystals, spell scrolls or Storm Shards.
+
+Progress lives in SQLite (`db/migration/seasonal`): door visits, hunt finds,
+per-player tallies (a goal's total is their sum), contest settlements and
+reward claims. Every grant is a claim keyed by event, year, player and reward,
+recorded in the same write transaction that decided it, so a repeat is a no-op.
+Claims hold their encoded rewards and are delivered when the player is online;
+crystals are paid with a transfer keyed by the claim. Door visits moved from
+player persistent data (`thestorm:seasonal_<event>`); those per-day keys are no
+longer read.
+
+Nothing runs on a timer. Hunt collectibles are non-persistent item displays
+with interaction boxes, spawned on chunk load while their hunt runs and never
+saved with the world; a player's found ones are hidden from them. Contributions
+are saved in a batch a few seconds after the first unsaved one, which redraws
+the goal bars, broadcasts tier milestones and delivers rewards. Displays, bars,
+contest results and pending rewards catch up when the module enables, when a
+player joins, and when the console runs `/seasonal broadcast`.
+
+`/seasonal` lists running and upcoming events with your progress,
+`/seasonal top <activity>` shows a hunt, goal or contest leaderboard, and
+`/seasonal deliver` hands in the held stack. The console-only
+`/seasonal broadcast <event> <reminder|start|lastDay>` sends the event's
+in-game announcement. Other modules read the running events through the
+`SeasonalCalendar` port.
+
+The `the-storm-seasonal-events-enabled` flag is a kill switch, read server-wide
+through the shared `ManagedGameplay` rollout reader when the module enables and
+again at most once a minute on player joins. During a Flags outage in
+production it keeps its declared default (on); an evaluation error keeps the
+last answer, which starts as off.
+
+Doors are lower halves relative to the preserved Bukkit spawn `(0,65,0)`.
+Stormnight (October 25–31) has daily trick-or-treat doors at the 11 existing
+spawn-town doors, a jack-o'-lantern hunt and candy drops, drawing on the 2015
+trick-or-treat hunt. The Winter Vigil (December 24–January 1) has nine advent
+doors, a present hunt and the "Light the Vigil" lantern goal.
 
 - Code copied from GPL/LGPL plugins keeps its license header.
 

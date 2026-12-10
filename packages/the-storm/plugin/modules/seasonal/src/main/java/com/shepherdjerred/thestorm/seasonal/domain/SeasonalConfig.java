@@ -1,12 +1,14 @@
 package com.shepherdjerred.thestorm.seasonal.domain;
 
-import java.time.MonthDay;
+import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 
 /** Strict repository-owned seasonal event content. */
-public record SeasonalConfig(String mainWorld, String timeZone, List<Event> events) {
+public record SeasonalConfig(String mainWorld, String timeZone, List<SeasonEvent> events) {
 
   public SeasonalConfig {
     if (mainWorld.isBlank()) {
@@ -29,87 +31,44 @@ public record SeasonalConfig(String mainWorld, String timeZone, List<Event> even
     return ZoneId.of(timeZone);
   }
 
-  /** The events running on {@code day}, in authored order. */
-  public List<Event> activeOn(java.time.LocalDate day) {
-    return events.stream().filter(event -> event.window().contains(day)).toList();
+  public Optional<SeasonEvent> event(String id) {
+    return events.stream().filter(event -> event.id().equals(id)).findFirst();
   }
 
-  /** Inclusive annual window, daily visit cap, and weighted outcomes. */
-  public record Event(
-      String id,
-      String title,
-      String firstDay,
-      String lastDay,
-      int spawnRadius,
-      int dailyDoors,
-      List<Door> doors,
-      List<Reward> rewards) {
-
-    public Event {
-      if (!id.matches("[a-z][a-z0-9_]{0,31}")) {
-        throw new IllegalArgumentException("invalid seasonal event id: " + id);
-      }
-      if (title.isBlank()) {
-        throw new IllegalArgumentException("event title must not be blank");
-      }
-      MonthDay.parse("--" + firstDay);
-      MonthDay.parse("--" + lastDay);
-      if (spawnRadius < 1 || spawnRadius > 256) {
-        throw new IllegalArgumentException("spawnRadius must be 1..256");
-      }
-      if (dailyDoors < 1 || dailyDoors > 64) {
-        throw new IllegalArgumentException("dailyDoors must be 1..64");
-      }
-      doors = List.copyOf(doors);
-      if (doors.size() != dailyDoors) {
-        throw new IllegalArgumentException("dailyDoors must match the authored door count");
-      }
-      var positions = new HashSet<String>();
-      for (var door : doors) {
-        if (!positions.add(door.east() + "," + door.up() + "," + door.south())) {
-          throw new IllegalArgumentException("seasonal doors must have unique positions");
-        }
-        long east = door.east();
-        long south = door.south();
-        if (east * east + south * south > (long) spawnRadius * spawnRadius) {
-          throw new IllegalArgumentException("seasonal door is outside its spawn radius");
-        }
-      }
-      rewards = List.copyOf(rewards);
-      if (rewards.isEmpty()) {
-        throw new IllegalArgumentException("event rewards must not be empty");
-      }
-      var weight = 0;
-      for (var reward : rewards) {
-        weight = Math.addExact(weight, reward.weight());
-      }
-    }
-
-    public AnnualWindow window() {
-      return new AnnualWindow(MonthDay.parse("--" + firstDay), MonthDay.parse("--" + lastDay));
-    }
+  /** The events running on {@code day} with their occurrences, in authored order. */
+  public List<Running> runningOn(LocalDate day) {
+    return events.stream()
+        .flatMap(event ->
+            event
+                .window()
+                .containing(event.id(), day)
+                .map(found -> new Running(event, found))
+                .stream())
+        .toList();
   }
 
-  /** Lower-half door position relative to the main world's spawn block. */
-  public record Door(int east, int up, int south, String material) {
-    public Door {
-      if (up < -16 || up > 16 || !material.matches("[A-Z][A-Z_]*_DOOR")) {
-        throw new IllegalArgumentException("invalid seasonal door");
-      }
-    }
+  /** The next {@code limit} occurrences that start after {@code day}, soonest first. */
+  public List<Running> startingAfter(LocalDate day, int limit) {
+    return events.stream()
+        .map(event -> {
+          var window = event.window();
+          var next = window.currentOrNext(event.id(), day);
+          return new Running(
+              event, next.contains(day) ? window.startingIn(event.id(), next.year() + 1) : next);
+        })
+        .sorted(
+            Comparator.comparing((Running running) -> running.occurrence().first())
+                .thenComparing(running -> running.event().id()))
+        .limit(limit)
+        .toList();
   }
 
-  /** The item and amount granted for a random trick or treat. */
-  public record Reward(Kind kind, String material, int amount, int weight) {
-    public Reward {
-      if (material.isBlank() || amount < 1 || amount > 64 || weight < 1) {
-        throw new IllegalArgumentException("invalid seasonal reward");
+  /** An event paired with one of its occurrences. */
+  public record Running(SeasonEvent event, Occurrence occurrence) {
+    public Running {
+      if (!event.id().equals(occurrence.eventId())) {
+        throw new IllegalArgumentException("occurrence belongs to another event");
       }
     }
-  }
-
-  public enum Kind {
-    TRICK,
-    TREAT
   }
 }

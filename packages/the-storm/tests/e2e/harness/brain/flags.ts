@@ -45,6 +45,7 @@ export function expansionEvaluation(
         "the-storm-async-chat-moderation-enabled",
         "the-storm-anticheat-corrections-enabled",
         "the-storm-grave-labels-enabled",
+        "the-storm-seasonal-events-enabled",
       ]),
       context: z.strictObject({ user: z.uuid() }),
     })
