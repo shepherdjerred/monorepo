@@ -22,10 +22,8 @@ final class WorldConfigTest {
                   throw new AssertionError(err.toString());
                 });
     assertThat(config.sleepPercentage()).isEqualTo(50);
-    assertThat(config.crier()).isEqualTo(new CrierConfig(true, "world"));
     assertThat(config.ambient())
         .isEqualTo(new AmbientConfig(false, "world", 68, 69, 66, 24, 8, "America/Los_Angeles"));
-    assertThat(config.digest()).isEqualTo(new DigestConfig(true, "world", "America/Los_Angeles"));
     assertThat(config.merchant())
         .isEqualTo(
             new MerchantConfig(
@@ -88,13 +86,6 @@ final class WorldConfigTest {
   }
 
   @Test
-  void theCrierCannotBeMovedOutOfTheMainWorld() {
-    assertThatThrownBy(() -> new CrierConfig(true, "frontier"))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("main world");
-  }
-
-  @Test
   void ambientBarksRequireMainWorldAndBoundedSpawnArea() {
     assertThatThrownBy(
             () -> new AmbientConfig(true, "frontier", 0, 64, 0, 24, 8, "America/Los_Angeles"))
@@ -108,27 +99,6 @@ final class WorldConfigTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new AmbientConfig(true, "world", 0, 64, 0, 24, 8, "not-a-zone"))
         .isInstanceOf(java.time.DateTimeException.class);
-  }
-
-  @Test
-  void digestRequiresMainWorldAndCrier() {
-    assertThatThrownBy(() -> new DigestConfig(true, "frontier", "America/Los_Angeles"))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("main world");
-    assertThatThrownBy(() -> new DigestConfig(true, "world", "not-a-zone"))
-        .isInstanceOf(java.time.DateTimeException.class);
-    assertThatThrownBy(() ->
-            new WorldConfig(
-                50,
-                java.util.List.of(new WorldSpec("wilds", "normal", true)),
-                java.util.List.of(),
-                new CrierConfig(false, "world"),
-                new AmbientConfig(false, "world", -440, 71, -66, 24, 8, "America/Los_Angeles"),
-                new DigestConfig(true, "world", "America/Los_Angeles"),
-                new MerchantConfig(
-                    false, "world", java.util.List.of(), 12, 20, "America/Los_Angeles")))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("requires the crier");
   }
 
   @Test

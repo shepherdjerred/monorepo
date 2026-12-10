@@ -10,18 +10,14 @@ import java.util.List;
  * @param sleepPercentage players in bed required to skip the night, on every overworld
  * @param worlds the provisioned worlds, in order; the first with {@code rtp} is the default landing
  * @param borders native borders for the preserved worlds
- * @param crier main-world bulletin command
  * @param ambient main-world arrival barks
- * @param digest recorded main-world daily activity under {@code /crier digest}
  * @param merchant event-triggered windmill trader visit, disabled until anchor verification
  */
 public record WorldConfig(
     int sleepPercentage,
     List<WorldSpec> worlds,
     List<WorldBorderSpec> borders,
-    CrierConfig crier,
     AmbientConfig ambient,
-    DigestConfig digest,
     MerchantConfig merchant) {
 
   public WorldConfig {
@@ -33,20 +29,11 @@ public record WorldConfig(
         throw new IllegalArgumentException("border world " + border.world() + " is listed twice");
       }
     }
-    if (crier == null) {
-      throw new IllegalArgumentException("crier config is required");
-    }
     if (ambient == null) {
       throw new IllegalArgumentException("ambient config is required");
     }
-    if (digest == null) {
-      throw new IllegalArgumentException("digest config is required");
-    }
     if (merchant == null) {
       throw new IllegalArgumentException("merchant config is required");
-    }
-    if (digest.enabled() && !crier.enabled()) {
-      throw new IllegalArgumentException("the daily digest requires the crier command");
     }
     if (sleepPercentage < 1 || sleepPercentage > 100) {
       throw new IllegalArgumentException("sleepPercentage must be 1-100: " + sleepPercentage);

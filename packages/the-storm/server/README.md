@@ -352,8 +352,8 @@ permitted PvP are allowed; ban and temporary-ban recommendations escalate to
 human staff. Filed, escalated, reopened and triaged tickets reach the owner
 named by `owner.discordUserId` in `plugins/TheStorm/discord.yml` as a
 notifying Discord DM carrying the full report. That DM does not depend on host
-presence or its hours. Ticket events never post to the relay channel. Crier and merchant visits additionally require their production
-managed flags.
+presence or its hours. Ticket events never post to the relay channel. Merchant visits additionally require their production
+managed flag.
 
 Essentials asynchronously loads the existing windmill spawn chunk and holds
 logins closed until its floor and clearance are safe. Arena and shard startup

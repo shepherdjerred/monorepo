@@ -2,7 +2,7 @@ package com.shepherdjerred.thestorm.world.domain;
 
 import java.time.ZoneId;
 
-/** Main-world spawn arrival barks, independent of the on-demand crier command. */
+/** Main-world spawn arrival barks. */
 public record AmbientConfig(
     boolean enabled,
     String world,

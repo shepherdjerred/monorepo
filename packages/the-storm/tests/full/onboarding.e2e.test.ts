@@ -150,6 +150,15 @@ describe("newcomer compass on native Paper", () => {
     server,
     rcon,
   }) => {
+    // Vanilla rain fades in and out over ticks, so poll the server's view.
+    const overworldWeather = (raining: boolean) =>
+      waitUntil(`overworld raining=${String(raining)}`, async () =>
+        /Test passed/u.test(
+          await rcon.command(
+            `execute in minecraft:overworld if predicate {type:"minecraft:weather_check",raining:${String(raining)}}`,
+          ),
+        ),
+      );
     await rcon.command("execute in minecraft:overworld run time set 18000");
     await rcon.command("execute in minecraft:overworld run weather rain");
     const first = await connectBot({
@@ -162,9 +171,10 @@ describe("newcomer compass on native Paper", () => {
         "first join clears morning",
         () => first.time.timeOfDay < 2000 && !first.isRaining,
       );
-      const clear = waitForMessage(first, /the skies are clear/u);
-      first.chat("/crier");
-      await clear;
+      await overworldWeather(false);
+      const guide = waitForMessage(first, /The Storm Command Guide/u);
+      first.chat("/help");
+      await guide;
       await rcon.command("execute in minecraft:overworld run time set 18000");
       await rcon.command("execute in minecraft:overworld run weather rain");
       const second = await connectBot({
@@ -175,9 +185,7 @@ describe("newcomer compass on native Paper", () => {
       try {
         await second.waitForTicks(20);
         expect(second.time.timeOfDay).toBeGreaterThan(12_000);
-        const rain = waitForMessage(second, /rain falls/u);
-        second.chat("/crier");
-        await rain;
+        await overworldWeather(true);
       } finally {
         await disconnectBot(second);
       }

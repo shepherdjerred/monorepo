@@ -880,46 +880,19 @@ When the first human joins an empty server, every loaded overworld immediately
 becomes a clear morning (1000 ticks). Later joins do not reset time or weather,
 and Citizens bodies do not count as human presence.
 
-### Main-world crier
-
-The world module also owns an on-demand `/crier` bulletin. Its separate
-`world.yml` `crier.enabled` setting ships as `true`. The `/crier` command registers with the
-module and evaluates `the-storm-crier-enabled` in Flags for each player. Both
-the typed file safety gate and the managed flag must allow the command; a
-missing or failed flag evaluation leaves it unavailable. The managed flag is
-enabled in the beta inventory; production stays gated until live acceptance.
-Java flag IDs are checked
-against the shared inventory during Gradle compilation. Once enabled, the
-command works only for players in `world`. It reports observed weather and
-game time, then rotates one historical Storm fact by full game day. The archive
-notes come from
-the recovered Storm history (old spawn landmarks, the Bridge Hobo quest, the
-2015 Easter hunt, and Braxton's bank). It makes no claim that those landmarks
-or quests exist in the current world. There is no timer or automatic broadcast.
+### Main-world arrival barks
 
 `world.yml` ships `ambient.enabled` false, so arriving at the windmill does
-not produce a crier line. The configured center stays the block position of
+not produce a bark. The configured center stays the block position of
 the repo-owned Essentials gameplay spawn in `world` (`68, 69, 66`),
 independently of the Bukkit world spawn. When enabled, a player arriving
-within the configured radius and height of that center hears one crier
-bark, grounded in current weather and a rotating archival fact. Join, world
-entry, and movement into the spawn area can trigger it, at most once per
-Pacific date per player. The last-heard date persists on the player. This is
-new authored behavior inspired by the old windmill and Storm history, not a
-recovered NPC script. It has no recurring task or server-wide broadcast.
-
-The separate `world.yml` `digest.enabled` setting ships as `true` and
-requires `crier.enabled`. When enabled, `/crier digest` reads the current
-Pacific date's ledger for `world` and replies only to the requesting player in
-that world. It counts distinct players who joined or entered the main world
-and player deaths observed there after recording was enabled. The reply shows
-the first observed time so a partial first day is clear. Online player count
-and weather are current at reply time. The ledger uses the plugin's SQLite
-database and asynchronous reads and writes; there is no recurring task. It
-does not report town founding, trades, arena records, or earlier server history
-because those sources are not connected. Before a live rollout, enable the
-world module and crier, then enable the digest and verify an arrival, a death,
-and an on-demand read in `world` after GitOps deployment.
+within the configured radius and height of that center hears one rumor
+line, grounded in current weather and a rotating archival fact from the
+recovered Storm history. Join, world entry, and movement into the spawn area
+can trigger it, at most once per Pacific date per player. The last-heard date
+persists on the player. This is new authored behavior inspired by the old
+windmill and Storm history, not a recovered NPC script. It has no recurring
+task or server-wide broadcast.
 
 ### Windmill trader visit
 

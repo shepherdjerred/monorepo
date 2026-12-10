@@ -360,7 +360,7 @@ const BotLearningFlagSchema = z.strictObject({
 });
 
 /**
- * The Flags double: bot chat, the crier, merchant and rwf gates open, except
+ * The Flags double: bot chat, merchant and rwf gates open, except
  * rwf for the players the suite denied.
  */
 async function evaluateFlag(
@@ -399,12 +399,11 @@ async function evaluateFlag(
     .object({
       deployment: ProdDeploymentSchema,
       key: z.enum([
-        "the-storm-crier-enabled",
         "the-storm-merchant-enabled",
         "the-storm-rwf-enabled",
         "the-storm-survival-enabled",
       ]),
-      // The crier and merchant evaluate in the main world; rwf in its own.
+      // The merchant evaluates in the main world; rwf in its own.
       context: z
         .object({
           user: z.uuid(),

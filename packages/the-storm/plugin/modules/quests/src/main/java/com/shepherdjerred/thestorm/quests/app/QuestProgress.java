@@ -3,9 +3,8 @@ package com.shepherdjerred.thestorm.quests.app;
 import org.bukkit.entity.Player;
 
 /**
- * Read-only quest standing for other modules (barks, the town crier, gated shops). Answers from
- * memory for online players; an offline or still-loading player reads as having done nothing. Main
- * thread.
+ * Read-only quest standing for other modules (barks, gated shops). Answers from memory for online
+ * players; an offline or still-loading player reads as having done nothing. Main thread.
  */
 public interface QuestProgress {
 

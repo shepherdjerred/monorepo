@@ -52,7 +52,7 @@ final class AmbientBarksTest {
   void greetsAtSpawnOnlyOncePerPacificDateAcrossListeners() {
     player.teleport(world.getSpawnLocation());
     barks.onJoin(new PlayerJoinEvent(player, Component.empty()));
-    assertThat(nextLine()).contains("Crier:", "windmill");
+    assertThat(nextLine()).contains("Rumor:", "windmill");
     barks.onJoin(new PlayerJoinEvent(player, Component.empty()));
     assertThat(nextLine()).isNull();
 
@@ -62,7 +62,7 @@ final class AmbientBarksTest {
 
     var tomorrow = new AmbientBarks(plugin, configAtBukkitSpawn(), fixed("2026-09-27T07:30:00Z"));
     tomorrow.onJoin(new PlayerJoinEvent(player, Component.empty()));
-    assertThat(nextLine()).contains("Crier:");
+    assertThat(nextLine()).contains("Rumor:");
   }
 
   @Test
@@ -73,7 +73,7 @@ final class AmbientBarksTest {
 
     player.teleport(world.getSpawnLocation());
     barks.onWorldChange(new PlayerChangedWorldEvent(player, wilds));
-    assertThat(nextLine()).contains("Crier:");
+    assertThat(nextLine()).contains("Rumor:");
   }
 
   @Test
@@ -82,7 +82,7 @@ final class AmbientBarksTest {
     var outside = spawn.clone().add(25, 0, 0);
     var inside = spawn.clone().add(24, 0, 0);
     barks.onMove(new PlayerMoveEvent(player, outside, inside));
-    assertThat(nextLine()).contains("Crier:");
+    assertThat(nextLine()).contains("Rumor:");
 
     barks.onMove(new PlayerMoveEvent(player, inside, spawn));
     assertThat(nextLine()).isNull();
@@ -117,7 +117,7 @@ final class AmbientBarksTest {
 
     player.teleport(new Location(world, -439.48, 71, -65.59));
     gameplay.onJoin(new PlayerJoinEvent(player, Component.empty()));
-    assertThat(nextLine()).contains("Crier:");
+    assertThat(nextLine()).contains("Rumor:");
   }
 
   private AmbientConfig configAtBukkitSpawn() {

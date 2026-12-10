@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
-final class FlagsCrierGateTest {
+final class FlagsMerchantGateTest {
 
   @Test
   void evaluatesTheManagedFlagForThePlayer() throws Exception {
@@ -37,14 +37,15 @@ final class FlagsCrierGateTest {
         });
     server.start();
     try (var gate =
-        new FlagsCrierGate(
-            java.net.URI.create("http://127.0.0.1:" + server.getAddress().getPort()))) {
+        new FlagsMerchantGate(
+            java.net.URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+            "minecraft/tsmc")) {
       var player = randomUUID();
       assertThat(gate.enabled(player).join()).isTrue();
       assertThat(request.get())
           .contains(
               "\"deployment\":\"minecraft/tsmc\"",
-              "\"key\":\"the-storm-crier-enabled\"",
+              "\"key\":\"the-storm-merchant-enabled\"",
               "\"user\":\"" + player + "\"",
               "\"world\":\"world\"");
       assertThat(authorization.get()).isNull();

@@ -35,10 +35,6 @@ borders:
     }
   - { world: skylands, centerX: 0.0, centerZ: 0.0, size: 6000.0, shape: circle }
   - { world: creative, centerX: 0.0, centerZ: 0.0, size: 3000.0, shape: circle }
-# The crier reads current main-world weather and time only when asked.
-crier:
-  enabled: true
-  world: world
 # Arrival barks near the windmill are off. The center stays the measured
 # essentials spawn so turning this back on does not retune the spot.
 ambient:
@@ -50,12 +46,6 @@ ambient:
   spawnZ: 66
   spawnRadius: 24
   verticalRadius: 8
-  timeZone: America/Los_Angeles
-# Records only observed arrivals and deaths after activation. The command is
-# read-only, on demand, and requires crier.enabled above.
-digest:
-  enabled: true
-  world: world
   timeZone: America/Los_Angeles
 # Clear cobblestone outside the windmill, away from its door and altar.
 # A nearby arrival can begin one finite, item-barter visit per Pacific date.

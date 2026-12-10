@@ -53,7 +53,6 @@ export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
     keyFile: `${rwfbots}/FlagsBondingGate.java`,
     expectedDefault: true,
   },
-  { flagSource: "the-storm-world", keyFile: `${world}/FlagsCrierGate.java` },
   {
     flagSource: "the-storm-merchant",
     keyFile: `${world}/FlagsMerchantGate.java`,

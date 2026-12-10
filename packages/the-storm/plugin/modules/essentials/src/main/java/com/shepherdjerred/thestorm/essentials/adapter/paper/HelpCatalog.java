@@ -90,12 +90,7 @@ final class HelpCatalog {
                       "ticket",
                       "ticket <message>",
                       List.of("report", "modreq", "helpop", "tickets"),
-                      "Open a support ticket or view your tickets."),
-                  entry(
-                      "crier",
-                      "crier [digest]",
-                      List.of(),
-                      "Hear main-world news or today's activity digest."))),
+                      "Open a support ticket or view your tickets."))),
           new Category(
               "travel",
               "Travel & Worlds",
