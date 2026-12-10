@@ -31,4 +31,4 @@ Use `/tpinfo` or `/tpinfo <category>` for your current price, cooldown, and read
 
 Random teleport is free for your first seven days, but still has a cooldown. Teleports normally have a three-second warmup; moving a block or taking damage cancels it. Leaving spawn skips the warmup. Failed or cancelled trips do not charge you. Combat tags block travel; see [PvP and combat tags](/survival/advanced/combat/).
 
-Your starter compass offers a complimentary first random teleport without the command's price, warmup, or cooldown.
+Your Travel Compass offers 15 complimentary random teleports to a biome you choose, without the command's price, warmup, or cooldown. Dropping it puts it away without spending trips; `/travelcompass` brings it back.

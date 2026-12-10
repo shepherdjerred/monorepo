@@ -70,11 +70,10 @@ public final class JooqQolStore implements QolStore {
   }
 
   @Override
-  public CompletableFuture<Void> discardStarterCompass(UUID player) {
+  public CompletableFuture<Void> setStarterCompassStowed(UUID player, boolean stowed) {
     return write(dsl ->
         dsl.update(QOL_PLAYER)
-            .set(QOL_PLAYER.STARTER_RTP_CHARGES, 0)
-            .set(QOL_PLAYER.STARTER_RTP_PENDING, 0)
+            .set(QOL_PLAYER.STARTER_COMPASS_STOWED, stowed ? 1 : 0)
             .where(QOL_PLAYER.PLAYER.eq(player.toString()))
             .execute());
   }
@@ -117,7 +116,8 @@ public final class JooqQolStore implements QolStore {
         .set(QOL_PLAYER.STARTER_RTP_CHARGES, PlayerProfile.STARTER_CHARGES)
         .execute();
     return new Ensured(
-        new PlayerProfile(player, now, Optional.empty(), PlayerProfile.STARTER_CHARGES), true);
+        new PlayerProfile(player, now, Optional.empty(), PlayerProfile.STARTER_CHARGES, false),
+        true);
   }
 
   private static PlayerProfile profile(
@@ -126,7 +126,8 @@ public final class JooqQolStore implements QolStore {
         UUID.fromString(row.getPlayer()),
         Instant.ofEpochMilli(row.getFirstSeen()),
         instant(row.getLastRtp()),
-        row.getStarterRtpCharges());
+        row.getStarterRtpCharges(),
+        row.getStarterCompassStowed() == 1);
   }
 
   private static Optional<Instant> instant(@Nullable Long millis) {

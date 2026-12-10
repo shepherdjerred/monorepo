@@ -1,4 +1,5 @@
 import { describe, expect } from "vitest";
+import type { Bot } from "mineflayer";
 import { test } from "#e2e/fixtures.ts";
 import {
   connectBot,
@@ -7,25 +8,86 @@ import {
   waitUntil,
 } from "#e2e/harness/bot.ts";
 
+/** Mineflayer window slots: 9-35 are the main inventory, 36-44 the hotbar. */
+const HOTBAR_START = 36;
+const HOTBAR_END = 44;
+
+function slotsOf(bot: Bot, name: string): number[] {
+  return bot.inventory
+    .items()
+    .filter((item) => item.name === name)
+    .map((item) => item.slot);
+}
+
+/** The first hotbar slot holding {@code name}, or undefined when none does. */
+function hotbarSlotOf(bot: Bot, name: string): number | undefined {
+  return slotsOf(bot, name).find(
+    (slot) => slot >= HOTBAR_START && slot <= HOTBAR_END,
+  );
+}
+
+/** Drops the Travel Compass and waits for the server to confirm it was put away. */
+async function putCompassAway(bot: Bot): Promise<void> {
+  const compass = bot.inventory.items().find((item) => item.name === "compass");
+  if (compass === undefined) throw new Error("Travel Compass missing");
+  const putAway = waitForMessage(bot, /Travel Compass put away/u);
+  await bot.tossStack(compass);
+  await putAway;
+}
+
+/** A lava column at x=3000 beside a one-block stone ledge, in a force-loaded chunk. */
+async function buildUnsafeColumn(
+  run: (command: string) => Promise<string>,
+): Promise<void> {
+  await run("execute in minecraft:frontier run forceload add 3000 0");
+  await run(
+    "execute in minecraft:frontier run fill 3000 -64 0 3000 90 0 minecraft:lava",
+  );
+  await run(
+    "execute in minecraft:frontier run fill 3001 60 0 3001 63 0 minecraft:stone",
+  );
+  await run(
+    "execute in minecraft:frontier run fill 3001 64 0 3001 90 0 minecraft:air",
+  );
+  expect(
+    await run(
+      "execute in minecraft:frontier if block 3000 -61 0 minecraft:lava",
+    ),
+  ).toContain("Test passed");
+  expect(
+    await run(
+      "execute in minecraft:frontier if block 3001 63 0 minecraft:stone",
+    ),
+  ).toContain("Test passed");
+}
+
 describe("newcomer compass on native Paper", () => {
-  test("the compass opens the picker and survives reconnect and death", async ({
+  test("the Travel Compass opens the picker, moves freely, and survives reconnect and death", async ({
     bot,
     server,
     rcon,
   }) => {
     await waitUntil(
-      "compass in hotbar slot nine",
-      () => bot.inventory.slots[44]?.name === "compass",
+      "Travel Compass in the hotbar",
+      () => hotbarSlotOf(bot, "compass") !== undefined,
     );
+    const hotbarSlot = hotbarSlotOf(bot, "compass");
+    if (hotbarSlot === undefined) throw new Error("Travel Compass missing");
     let opened = false;
     bot._client.once("show_dialog", () => {
       opened = true;
     });
-    bot.setQuickBarSlot(8);
+    bot.setQuickBarSlot(hotbarSlot - HOTBAR_START);
     bot.activateItem();
     await waitUntil("compass reopens the biome picker", () => opened);
     bot.deactivateItem();
-    expect(bot.inventory.slots[44]?.name).toBe("compass");
+    const stored = bot.inventory.firstEmptyInventorySlot(false);
+    if (stored === null || stored >= HOTBAR_START)
+      throw new Error("no empty main inventory slot");
+    await bot.moveSlotItem(hotbarSlot, stored);
+    await bot.waitForTicks(10);
+    expect(slotsOf(bot, "compass")).toEqual([stored]);
+    expect(bot.inventory.slots[hotbarSlot]).toBeNull();
     await disconnectBot(bot);
     const returning = await connectBot({
       host: server.host,
@@ -34,9 +96,11 @@ describe("newcomer compass on native Paper", () => {
     });
     try {
       await waitUntil(
-        "compass survives reconnect",
-        () => returning.inventory.slots[44]?.name === "compass",
+        "moved compass stays where it was put after reconnect",
+        () => returning.inventory.slots[stored]?.name === "compass",
       );
+      await returning.waitForTicks(10);
+      expect(slotsOf(returning, "compass")).toEqual([stored]);
       await rcon.command(`minecraft:tp ${returning.username} 4000.5 65 0.5`);
       let died = false;
       returning.once("death", () => {
@@ -46,56 +110,47 @@ describe("newcomer compass on native Paper", () => {
       await waitUntil("player death observed", () => died);
       await waitUntil(
         "player respawns with compass",
-        () =>
-          returning.health > 0 &&
-          returning.inventory.slots[44]?.name === "compass",
+        () => returning.health > 0 && slotsOf(returning, "compass").length > 0,
       );
-      expect(
-        returning.inventory.items().filter((item) => item.name === "compass"),
-      ).toHaveLength(1);
+      await returning.waitForTicks(10);
+      expect(slotsOf(returning, "compass")).toHaveLength(1);
     } finally {
       await disconnectBot(returning);
     }
   });
 
-  test("compasses can be discarded and Return recovers beside an unsafe column", async ({
+  test("dropping puts the compass away until /travelcompass, and Return recovers beside an unsafe column", async ({
     bot,
     rcon,
   }) => {
     await waitUntil(
-      "starter compass arrives",
-      () => bot.inventory.slots[44]?.name === "compass",
+      "Travel Compass arrives",
+      () => hotbarSlotOf(bot, "compass") !== undefined,
     );
-    const compass = bot.inventory.slots[44];
-    if (compass == null) throw new Error("starter compass missing");
-    await bot.tossStack(compass);
-    await waitUntil(
-      "starter compass stays discarded",
-      () => bot.inventory.slots[44] == null,
-    );
+    await putCompassAway(bot);
+    await bot.waitForTicks(10);
+    expect(slotsOf(bot, "compass")).toEqual([]);
+    expect(
+      Object.values(bot.entities).filter(
+        (entity) =>
+          entity.name === "item" &&
+          entity.position.distanceTo(bot.entity.position) < 8,
+      ),
+    ).toHaveLength(0);
 
-    await rcon.command(
-      "execute in minecraft:frontier run forceload add 3000 0",
+    const restored = waitForMessage(
+      bot,
+      /Travel Compass is in your inventory/u,
     );
-    await rcon.command(
-      "execute in minecraft:frontier run fill 3000 -64 0 3000 90 0 minecraft:lava",
+    bot.chat("/travelcompass");
+    await restored;
+    await waitUntil(
+      "/travelcompass gives the compass back",
+      () => hotbarSlotOf(bot, "compass") !== undefined,
     );
-    await rcon.command(
-      "execute in minecraft:frontier run fill 3001 60 0 3001 63 0 minecraft:stone",
-    );
-    await rcon.command(
-      "execute in minecraft:frontier run fill 3001 64 0 3001 90 0 minecraft:air",
-    );
-    expect(
-      await rcon.command(
-        "execute in minecraft:frontier if block 3000 -61 0 minecraft:lava",
-      ),
-    ).toContain("Test passed");
-    expect(
-      await rcon.command(
-        "execute in minecraft:frontier if block 3001 63 0 minecraft:stone",
-      ),
-    ).toContain("Test passed");
+    await putCompassAway(bot);
+
+    await buildUnsafeColumn(async (command) => rcon.command(command));
     let firstDeath = false;
     bot.once("death", () => {
       firstDeath = true;
@@ -105,22 +160,26 @@ describe("newcomer compass on native Paper", () => {
     );
     await rcon.command(`kill ${bot.username}`);
     await waitUntil(
-      "Return arrives after unsafe death",
+      "Return to Death Point arrives in the hotbar after unsafe death",
       () =>
         firstDeath &&
         bot.health > 0 &&
-        bot.inventory.slots[43]?.name === "recovery_compass",
+        hotbarSlotOf(bot, "recovery_compass") !== undefined,
     );
+    // A put-away compass is not handed back by death or respawn.
+    expect(slotsOf(bot, "compass")).toEqual([]);
     await rcon.command(
       "execute in minecraft:frontier run fill 3001 64 0 3001 90 0 minecraft:air",
     );
-    bot.setQuickBarSlot(7);
+    const returnSlot = hotbarSlotOf(bot, "recovery_compass");
+    if (returnSlot === undefined) throw new Error("Return missing");
+    bot.setQuickBarSlot(returnSlot - HOTBAR_START);
     bot.activateItem();
     await bot.waitForTicks(40);
     expect(Math.abs(bot.entity.position.x - 3000.5)).toBeLessThanOrEqual(8);
     expect(Math.abs(bot.entity.position.z - 0.5)).toBeLessThanOrEqual(8);
     expect(bot.health).toBeGreaterThan(0);
-    expect(bot.inventory.slots[43]?.name).not.toBe("recovery_compass");
+    expect(slotsOf(bot, "recovery_compass")).toEqual([]);
 
     let secondDeath = false;
     bot.once("death", () => {
@@ -132,14 +191,16 @@ describe("newcomer compass on native Paper", () => {
       () =>
         secondDeath &&
         bot.health > 0 &&
-        bot.inventory.slots[43]?.name === "recovery_compass",
+        slotsOf(bot, "recovery_compass").length === 1,
     );
-    const token = bot.inventory.slots[43];
-    if (token == null) throw new Error("Return missing");
+    const token = bot.inventory
+      .items()
+      .find((item) => item.name === "recovery_compass");
+    if (token === undefined) throw new Error("Return missing");
     await bot.tossStack(token);
     await waitUntil(
       "Return can be thrown away",
-      () => bot.inventory.slots[43] == null,
+      () => slotsOf(bot, "recovery_compass").length === 0,
     );
     await rcon.command(
       "execute in minecraft:frontier run forceload remove 3000 0",

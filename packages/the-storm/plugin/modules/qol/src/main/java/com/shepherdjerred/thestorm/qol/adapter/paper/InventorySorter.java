@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
+import com.shepherdjerred.thestorm.essentials.app.ReturnItems;
 import com.shepherdjerred.thestorm.qol.domain.sort.CategoryCatalog;
 import com.shepherdjerred.thestorm.qol.domain.sort.ItemColors;
 import com.shepherdjerred.thestorm.qol.domain.sort.SortOrder;
@@ -33,23 +34,36 @@ final class InventorySorter {
 
   /**
    * Sorts slots {@code from} through {@code to} of a player's storage. Armor and offhand are not in
-   * that range. Slots outside it stay where they are.
+   * that range. Slots outside it stay where they are, and so do {@link #pinned} items inside it.
    */
   static void sortRange(PlayerInventory inventory, int from, int to) {
     if (from < 0 || to < from || to > 35) {
       throw new IllegalArgumentException(
           "player storage slots are 0 through 35: " + from + ".." + to);
     }
-    var count = to - from + 1;
-    @Nullable ItemStack[] slice = new ItemStack[count];
-    for (var i = 0; i < count; i++) {
-      var stack = inventory.getItem(from + i);
+    var free = new ArrayList<Integer>();
+    for (var slot = from; slot <= to; slot++) {
+      if (!pinned(inventory.getItem(slot))) {
+        free.add(slot);
+      }
+    }
+    @Nullable ItemStack[] slice = new ItemStack[free.size()];
+    for (var i = 0; i < free.size(); i++) {
+      var stack = inventory.getItem(free.get(i));
       slice[i] = stack == null || stack.isEmpty() ? null : stack.clone();
     }
     var sorted = arrange(slice);
-    for (var i = 0; i < count; i++) {
-      inventory.setItem(from + i, sorted[i]);
+    for (var i = 0; i < free.size(); i++) {
+      inventory.setItem(free.get(i), sorted[i]);
     }
+  }
+
+  /**
+   * The Travel Compass and the Return to Death Point item stay where their owner put them: sorting
+   * neither moves them within the inventory nor carries them into a container.
+   */
+  static boolean pinned(@Nullable ItemStack stack) {
+    return StarterCompass.marked(stack) || ReturnItems.isReturn(stack);
   }
 
   private static @Nullable ItemStack[] arrange(@Nullable ItemStack[] contents) {

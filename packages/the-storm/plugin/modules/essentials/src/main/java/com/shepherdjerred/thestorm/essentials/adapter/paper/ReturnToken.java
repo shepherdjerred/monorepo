@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.essentials.app.ReturnItems;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -13,11 +15,20 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
 import org.jspecify.annotations.Nullable;
 
-/** The recovery compass that returns a player to a recent death. */
+/**
+ * The Return to Death Point recovery compass. It takes a free hotbar slot, or a free inventory
+ * slot, and never moves an item the player put somewhere.
+ */
 final class ReturnToken {
-  static final int SLOT = 7;
+  static final String NAME = "Return to Death Point";
   static final int FIRST_DEATHS = 5;
-  private static final NamespacedKey OWNER = new NamespacedKey("thestorm", "return_owner");
+
+  /** The hotbar slot Return has always started in. */
+  static final int PREFERRED_SLOT = 7;
+
+  private static final int HOTBAR = 9;
+  private static final int STORAGE = 36;
+  private static final NamespacedKey OWNER = ReturnItems.OWNER;
   private static final NamespacedKey WORLD = new NamespacedKey("thestorm", "return_world");
   private static final NamespacedKey X = new NamespacedKey("thestorm", "return_x");
   private static final NamespacedKey Y = new NamespacedKey("thestorm", "return_y");
@@ -28,16 +39,34 @@ final class ReturnToken {
   private ReturnToken() {}
 
   static boolean marked(@Nullable ItemStack item) {
-    return item != null
-        && item.hasItemMeta()
-        && item.getItemMeta().getPersistentDataContainer().has(OWNER, PersistentDataType.STRING);
+    return ReturnItems.isReturn(item);
   }
 
-  static ItemStack item(Player player, Location death, int shown) {
+  /** Whether {@code item} is a Return item made for the player {@code owner}. */
+  static boolean ownedBy(@Nullable ItemStack item, UUID owner) {
+    if (item == null || !marked(item)) return false;
+    var stored =
+        item.getItemMeta().getPersistentDataContainer().get(OWNER, PersistentDataType.STRING);
+    return owner.toString().equals(stored);
+  }
+
+  /**
+   * A Return item that teleports {@code player} back to {@code death}.
+   *
+   * @param later how many more Return items future deaths will bring after this one
+   */
+  static ItemStack item(Player player, Location death, int later) {
     var stack = new ItemStack(Material.RECOVERY_COMPASS);
     stack.editMeta(meta -> {
-      meta.displayName(Component.text("Return"));
-      meta.lore(List.of(Component.text(shown + " left.")));
+      meta.displayName(Component.text(NAME));
+      meta.lore(
+          List.of(
+              Component.text("Right-click to teleport back to where you died. Free."),
+              Component.text(
+                  later > 0
+                      ? "You'll get " + later + " more after future deaths."
+                      : "This is your last one."),
+              Component.text("Drop it if you don't need it.")));
       var data = meta.getPersistentDataContainer();
       data.set(OWNER, PersistentDataType.STRING, player.getUniqueId().toString());
       data.set(WORLD, PersistentDataType.STRING, death.getWorld().getName());
@@ -72,18 +101,14 @@ final class ReturnToken {
     for (var slot = 0; slot < inventory.getSize(); slot++) {
       if (marked(inventory.getItem(slot))) inventory.setItem(slot, null);
     }
-    var at = inventory.getItem(SLOT);
-    if (at != null && !at.isEmpty()) {
-      var empty = emptyStorageSlot(inventory);
-      if (empty == -1) {
-        player.getWorld().dropItem(Positions.current(player), item);
-        player.sendActionBar(
-            Component.text("Your inventory is full, so Return was dropped at your feet."));
-        return;
-      }
-      inventory.setItem(empty, at);
+    var empty = emptySlot(inventory);
+    if (empty == -1) {
+      player.getWorld().dropItem(Positions.current(player), item);
+      player.sendActionBar(
+          Component.text("Your inventory is full, so " + NAME + " was dropped at your feet."));
+      return;
     }
-    inventory.setItem(SLOT, item);
+    inventory.setItem(empty, item);
   }
 
   static void remove(Player player) {
@@ -93,12 +118,24 @@ final class ReturnToken {
     }
   }
 
-  private static int emptyStorageSlot(PlayerInventory inventory) {
-    var storage = java.util.Objects.requireNonNull(inventory.getStorageContents());
-    for (var slot = 0; slot < storage.length; slot++) {
-      var existing = inventory.getItem(slot);
-      if (existing == null || existing.isEmpty()) return slot;
+  /**
+   * {@link #PREFERRED_SLOT} when free, then the right-most other empty hotbar slot, else the first
+   * empty inventory slot, else -1. Holding it turns clicks into a teleport, so it stays out of the
+   * first hotbar slot whenever there is room elsewhere.
+   */
+  private static int emptySlot(PlayerInventory inventory) {
+    if (empty(inventory, PREFERRED_SLOT)) return PREFERRED_SLOT;
+    for (var slot = HOTBAR - 1; slot >= 0; slot--) {
+      if (empty(inventory, slot)) return slot;
+    }
+    for (var slot = HOTBAR; slot < STORAGE; slot++) {
+      if (empty(inventory, slot)) return slot;
     }
     return -1;
+  }
+
+  private static boolean empty(PlayerInventory inventory, int slot) {
+    var existing = inventory.getItem(slot);
+    return existing == null || existing.isEmpty();
   }
 }

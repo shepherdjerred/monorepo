@@ -497,7 +497,7 @@ final class SortBehavior implements Listener {
 
   private static void moveSlot(Carry carry, Set<Material> wanted, int slot) {
     var stack = carry.from().getItem(slot);
-    if (stack == null || stack.isEmpty()) {
+    if (stack == null || stack.isEmpty() || InventorySorter.pinned(stack)) {
       return;
     }
     if (!carry.everything() && !wanted.contains(stack.getType())) {

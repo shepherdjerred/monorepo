@@ -112,6 +112,11 @@ final class HelpCatalog {
                       "rtp [world|biome]",
                       List.of("wild", "wilderness", "randomtp", "tpr"),
                       "Teleport to a random safe location in the wild."),
+                  entry(
+                      "travelcompass",
+                      "travelcompass",
+                      List.of(),
+                      "Get your Travel Compass back after dropping it to put it away."),
                   entry("spawn", "spawn", List.of("hub", "lobby"), "Return to spawn.")
                       .requires(EssentialsPermissions.SPAWN),
                   entry(

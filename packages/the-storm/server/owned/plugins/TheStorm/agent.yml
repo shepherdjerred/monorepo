@@ -71,7 +71,7 @@ faq:
   entries:
     - id: starter-kit
       keywords: [starter kit, starting kit, starting items, how do I start]
-      reply: "New players receive iron tools, 16 cooked porkchops, a welcome book and a travel compass. Left- or right-click the compass to choose a biome."
+      reply: "New players receive iron tools, 16 cooked porkchops, a welcome book and a Travel Compass. Right-click the compass to pick a biome; drop it to put it away and use /travelcompass to get it back."
       link: ""
     - id: server-rules
       keywords: [server rules, what are the rules, read the rules]

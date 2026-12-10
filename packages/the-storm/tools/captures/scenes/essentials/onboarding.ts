@@ -17,7 +17,7 @@ export default defineCaptureScene({
     if (!state.connected) throw new Error("Onboarding camera disconnected");
     const compass = state.inventory.find(
       (item) =>
-        item.type === "minecraft:compass" && item.name === "Choose a Biome",
+        item.type === "minecraft:compass" && item.name === "Travel Compass",
     );
     if (!compass || compass.slot > 8)
       throw new Error("Fresh account lacks its genuine starter compass");

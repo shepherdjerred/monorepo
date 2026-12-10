@@ -39,7 +39,9 @@ final class JoinListener implements Listener {
                     return;
                   }
                   if (!player.isOnline()) return;
-                  compass.loaded(player, ensured.profile().starterRtpCharges());
+                  var profile = ensured.profile();
+                  compass.loaded(
+                      player, profile.starterRtpCharges(), profile.starterCompassStowed());
                   if (ensured.created() && compass.pending(player)) {
                     if (player.hasPlayedBefore()) dialog.show(player);
                     else placements.whenReady(player, dialog::show);

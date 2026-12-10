@@ -54,6 +54,8 @@ final class StarterRtpPersistenceTest {
           .join();
       apply(database, "V6__starter_charges.sql");
       apply(database, "V7__fifteen_starter_charges.sql");
+      apply(database, "V8__banks_and_sort.sql");
+      apply(database, "V9__starter_compass_stowed.sql");
       assertThat(
               new JooqQolStore(database)
                   .ensure(player, Instant.EPOCH)
@@ -111,18 +113,65 @@ final class StarterRtpPersistenceTest {
   }
 
   @Test
-  void discardedCompassDoesNotReturnAfterReconnect() {
-    var path = directory.resolve("discarded.db");
+  void aStowedCompassStaysPutAwayAcrossReconnectWithItsTrips() {
+    var path = directory.resolve("stowed.db");
     var player = UUID.randomUUID();
     try (var database = StormDatabase.open(path)) {
       database.migrate("qol", getClass().getClassLoader());
       var store = new JooqQolStore(database);
-      store.ensure(player, Instant.EPOCH).join();
-      store.discardStarterCompass(player).join();
+      assertThat(store.ensure(player, Instant.EPOCH).join().profile().starterCompassStowed())
+          .isFalse();
+      store.spendStarterCharge(player).join();
+      store.setStarterCompassStowed(player, true).join();
     }
     try (var database = StormDatabase.open(path)) {
       var store = new JooqQolStore(database);
-      assertThat(store.ensure(player, Instant.EPOCH).join().profile().starterRtpCharges()).isZero();
+      var profile = store.ensure(player, Instant.EPOCH).join().profile();
+      assertThat(profile.starterCompassStowed()).isTrue();
+      assertThat(profile.starterRtpCharges()).isEqualTo(PlayerProfile.STARTER_CHARGES - 1);
+      store.setStarterCompassStowed(player, false).join();
+      profile = store.ensure(player, Instant.EPOCH).join().profile();
+      assertThat(profile.starterCompassStowed()).isFalse();
+      assertThat(profile.starterRtpCharges()).isEqualTo(PlayerProfile.STARTER_CHARGES - 1);
+    }
+  }
+
+  @Test
+  void aCompassDiscardedBeforeStowingExistedStaysEmptyAndUnstowed() throws Exception {
+    try (var database = StormDatabase.open(directory.resolve("legacy.db"))) {
+      for (var name :
+          java.util.List.of(
+              "V1__qol.sql",
+              "V2__rtp_attempts.sql",
+              "V3__grave_storage.sql",
+              "V4__grave_handoffs.sql",
+              "V5__starter_rtp.sql",
+              "V6__starter_charges.sql",
+              "V7__fifteen_starter_charges.sql",
+              "V8__banks_and_sort.sql")) {
+        apply(database, name);
+      }
+      var discarded = UUID.randomUUID();
+      var active = UUID.randomUUID();
+      database
+          .write(dsl -> {
+            dsl.execute(
+                "INSERT INTO qol_player (player, first_seen, starter_rtp_charges) VALUES (?, 0, 0)",
+                discarded.toString());
+            return dsl.execute(
+                "INSERT INTO qol_player (player, first_seen, starter_rtp_pending,"
+                    + " starter_rtp_charges) VALUES (?, 0, 1, 9)",
+                active.toString());
+          })
+          .join();
+      apply(database, "V9__starter_compass_stowed.sql");
+      var store = new JooqQolStore(database);
+      var old = store.ensure(discarded, Instant.EPOCH).join().profile();
+      assertThat(old.starterRtpCharges()).isZero();
+      assertThat(old.starterCompassStowed()).isFalse();
+      var current = store.ensure(active, Instant.EPOCH).join().profile();
+      assertThat(current.starterRtpCharges()).isEqualTo(9);
+      assertThat(current.starterCompassStowed()).isFalse();
     }
   }
 }
