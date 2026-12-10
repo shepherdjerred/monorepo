@@ -5,11 +5,40 @@
     // The workflow-worker suite resolves the mise-pinned Node executable.
     // Turbo's strict env mode otherwise drops the CI image's /opt/mise store
     // location and makes an installed Node version appear to be missing.
+    // Integration tests import Delivery's testing fixtures, which import the
+    // version catalog, and activities read it by path, so these tasks hash it
+    // (the version-catalog build hash leaves it out). The flag-inventory sync
+    // activity imports the Flags tRPC contract, whose router types load the
+    // flag-usage index, which the flags build hash also leaves out.
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
+      ]
+    },
     "test": {
-      "passThroughEnv": ["MISE_DATA_DIR"]
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
+      ]
     },
     "test:ci": {
-      "passThroughEnv": ["MISE_DATA_DIR"]
+      "passThroughEnv": ["MISE_DATA_DIR"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
+        "$TURBO_ROOT$/packages/flags/src/flag-usage.generated.json"
+      ]
     },
     // Rehearse the scheduled PR-creating workflows' environment prep against a
     // copy of the repo tree. Drives the SAME bot-clone.ts helpers the weekly

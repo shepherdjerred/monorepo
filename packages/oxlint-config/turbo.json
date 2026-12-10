@@ -2,22 +2,8 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    "build": {
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!ci-tests.json",
-        "!oxlint.config.ts",
-        "!oxlint-suppressions.json"
-      ]
-    },
-    "generate": {
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!ci-tests.json",
-        "!oxlint.config.ts",
-        "!oxlint-suppressions.json"
-      ]
-    },
+    // build and generate keep the root inputs, which already leave out the CI
+    // manifest and the lint configuration.
     "lint": {
       "dependsOn": ["build"]
     }

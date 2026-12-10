@@ -8,6 +8,7 @@ import {
   listTurboSummaryFiles,
   readNewTurboSummaries,
   ROOT_SCRIPTS_EXTERNAL_INPUTS,
+  unhashedReadsCommand,
 } from "../verify.ts";
 
 const REPO_ROOT = new URL("../../", import.meta.url);
@@ -276,5 +277,45 @@ describe("Turbo SIGTERM and non-zero failure summary diagnostics", () => {
     expect(formatTurboFailureSummary(summaries, 42_000)).toEqual([
       "[verify] Turbo in-flight task(s) (1): @shepherdjerred/scout-for-lol#test:ci (running 32s)",
     ]);
+  });
+});
+
+describe("check-unhashed-reads after the Turbo run", () => {
+  const check = [
+    "bun",
+    "--no-install",
+    "scripts/checks/turbo/check-unhashed-reads.ts",
+  ];
+  const summaryFile = "/repo/.turbo/runs/run.json";
+  const base = "0123abcd";
+  const everyWorkspace = [...check, "--summary", summaryFile];
+
+  test("checks the workspaces an ordinary change affects from the run's inventory", () => {
+    expect(
+      unhashedReadsCommand({
+        summaryFile,
+        base,
+        changedFiles: ["packages/flags/src/app.ts"],
+      }),
+    ).toEqual([...everyWorkspace, "--base", base]);
+  });
+
+  test("checks every workspace when the change touches the check itself", () => {
+    expect(
+      unhashedReadsCommand({
+        summaryFile,
+        base,
+        changedFiles: ["scripts/checks/turbo/source-graph.ts"],
+      }),
+    ).toEqual(everyWorkspace);
+  });
+
+  test("checks every workspace when the run was complete or the change is unknown", () => {
+    expect(unhashedReadsCommand({ summaryFile })).toEqual(everyWorkspace);
+    expect(unhashedReadsCommand({ summaryFile, base })).toEqual(everyWorkspace);
+  });
+
+  test("dry-runs every task itself when the run wrote no summary", () => {
+    expect(unhashedReadsCommand({ base, changedFiles: [] })).toEqual(check);
   });
 });

@@ -74,18 +74,27 @@
     "build": {
       "dependsOn": ["^build"],
       // A build's hash reaches every dependent's tasks through ^build, and no
-      // build reads its README or test files, so documentation and test-only
-      // edits stay local. No source file imports a *.test.* or *.spec.* file;
-      // typecheck, lint and test* keep the full default inputs. Fixture
-      // modules (*.test-fixture.ts, **/testing/**) stay in the hash because
-      // media exports its testing helpers to other packages' tests.
+      // build reads its README, test files, agent guidance, CI test manifest
+      // or lint configuration, so edits to them stay local. No source file
+      // imports a *.test.* or *.spec.* file; typecheck, lint and test* keep
+      // the full default inputs (test:ci reads ci-tests.json, lint reads the
+      // lint files). Fixture modules (*.test-fixture.ts, **/testing/**)
+      // stay in the hash because media exports its testing helpers to other
+      // packages' tests. `bun run check-unhashed-reads` fails when a task
+      // reads a file a build leaves out without hashing it itself.
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/README.md",
         "!**/*.test.ts",
         "!**/*.test.tsx",
         "!**/*.spec.ts",
-        "!**/*.spec.tsx"
+        "!**/*.spec.tsx",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
+        "!**/ci-tests.json",
+        "!**/oxlint.config.ts",
+        "!**/oxlint-suppressions.json",
+        "!**/eslint.config.ts"
       ],
       "outputs": ["dist/**"]
     },
@@ -108,14 +117,21 @@
     // default chain (temporal → live Home Assistant, helm-types → chart repos).
     "generate": {
       // Like build: generate feeds dependents' hashes and no generator reads
-      // a README or a test file.
+      // a README, a test file, agent guidance, the CI test manifest or the
+      // lint configuration (Oxlint, and ESLint where it remains).
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/README.md",
         "!**/*.test.ts",
         "!**/*.test.tsx",
         "!**/*.spec.ts",
-        "!**/*.spec.tsx"
+        "!**/*.spec.tsx",
+        "!**/AGENTS.md",
+        "!**/CLAUDE.md",
+        "!**/ci-tests.json",
+        "!**/oxlint.config.ts",
+        "!**/oxlint-suppressions.json",
+        "!**/eslint.config.ts"
       ],
       "outputs": ["generated/**"]
     },
@@ -149,6 +165,8 @@
         "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
         "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
         "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
         "$TURBO_ROOT$/vitest.config.ts"
       ]
     },

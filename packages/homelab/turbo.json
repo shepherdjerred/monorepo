@@ -17,11 +17,40 @@
         "src/*.ts",
         "src/*.json",
         "src/tofu/discord/desired-state.json",
+        // scripts/tofu/application-secrets.ts imports it; cdk8s reads it.
+        "src/tofu/application-secrets/desired-state.json",
         "src/tofu/provider-versions.json",
         "src/talos/seccomp/promotion-policy.json",
         // platform-model.ts derives scoped credentials from these.
         "src/tofu/anthropic-federation/desired-state.json",
         "src/tofu/google/desired-state.json"
+      ]
+    },
+    // Talos machine configuration and the CI bootstrap import the version
+    // catalog, so these tasks hash it (the version-catalog build hash leaves
+    // it out).
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ]
     },
     // The pinned Talos installer in patches/image.yaml must match what the
