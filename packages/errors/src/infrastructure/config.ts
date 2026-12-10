@@ -36,8 +36,6 @@ export const BootstrapSchema = z.object({
   MAIL_API_TOKEN: optionalNonEmptyString,
   MAIL_FROM: z.string().min(3).default("Errors <errors@sjer.red>"),
   MAIL_TO: z.email().default("alerts@sjer.red"),
-  BUGSINK_IMPORT_URL: optionalHttpUrl,
-  BUGSINK_IMPORT_TOKEN: optionalNonEmptyString,
   FEATURE_FLAGS_MODE: z.preprocess(
     emptyToUndefined,
     FeatureFlagModeSchema.optional(),

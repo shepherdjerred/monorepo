@@ -31,7 +31,6 @@
     "@shepherdjerred/discord-stream-lifecycle": "workspace:*",
     "@shepherdjerred/discord-video-stream": "workspace:*",
     "@shepherdjerred/bugsink-config": "workspace:*",
-    "cors": "^2.8.5",
     "discord.js": "^14.26.4",
     "discord.js-selfbot-v13": "^3.6.1",
     "express": "^5.0.0",
@@ -47,7 +46,6 @@
   "devDependencies": {
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.4.5",
-    "@types/cors": "^2.8.17",
     "@types/express": "^5.0.1",
     "@types/node": "^26.1.1",
     "socket.io-client": "^4.8.1",

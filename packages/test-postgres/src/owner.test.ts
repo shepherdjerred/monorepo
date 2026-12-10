@@ -5,7 +5,6 @@ import {
   decideSweep,
   decideTemplateRebuild,
   formatOwnerComment,
-  LEGACY_SCOUT_OWNER_MARKER,
   OWNER_MARKER,
   type OwnerRecord,
   parseOwnerComment,
@@ -36,7 +35,7 @@ function probe(processes: Record<number, string | undefined>): ProcessProbe {
 const deadProbe = probe({});
 const liveProbe = probe({ [baseOwner.pid]: STARTED });
 
-describe("owner comments (monorepo-test-owner/v1 + scout-test-owner/v1)", () => {
+describe("owner comments (monorepo-test-owner/v1)", () => {
   test("formats with monorepo-test-owner/v1 and round-trips", () => {
     const formatted = formatOwnerComment(baseOwner);
     expect(formatted.startsWith(OWNER_MARKER)).toBe(true);
@@ -46,24 +45,10 @@ describe("owner comments (monorepo-test-owner/v1 + scout-test-owner/v1)", () => 
     });
   });
 
-  test("parses legacy scout-test-owner/v1 comments for backward compatibility", () => {
-    const legacy = `${LEGACY_SCOUT_OWNER_MARKER}${JSON.stringify(baseOwner)}`;
-    expect(parseOwnerComment(legacy)).toEqual({
-      kind: "owned",
-      owner: baseOwner,
-    });
-  });
-
   test("flags malformed comments and treats unknown comments as unowned", () => {
     expect(parseOwnerComment(`${OWNER_MARKER}{broken`)).toEqual({
       kind: "malformed",
       comment: `${OWNER_MARKER}{broken`,
-    });
-    expect(
-      parseOwnerComment(`${LEGACY_SCOUT_OWNER_MARKER}{"pid":"bad"}`),
-    ).toEqual({
-      kind: "malformed",
-      comment: `${LEGACY_SCOUT_OWNER_MARKER}{"pid":"bad"}`,
     });
     expect(parseOwnerComment(null)).toEqual({ kind: "none" });
     expect(parseOwnerComment("manual dev database")).toEqual({ kind: "none" });

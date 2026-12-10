@@ -1,6 +1,5 @@
 import {
   BulkUpdateIssuesResponseSchema,
-  BugsinkImportResultSchema,
   CreateTrackerIssueResponseSchema,
   EventDetailSchema,
   EventListResponseSchema,
@@ -9,7 +8,6 @@ import {
   OverviewResponseSchema,
   ReleaseListResponseSchema,
   type BulkUpdateIssuesResponse,
-  type BugsinkImportResult,
   type CreateTrackerIssueResponse,
   type EventDetail,
   type EventListItem,
@@ -254,38 +252,6 @@ export async function createTrackerIssue(
     endpoint: `/issues/${encodeURIComponent(issueId)}/tracker-issue`,
     body: payload,
     schema: CreateTrackerIssueResponseSchema,
-    options,
-  });
-}
-
-export type ImportBugsinkArgs = {
-  readonly baseUrl?: string | undefined;
-  readonly projectId?: number | undefined;
-  readonly concurrency?: number | undefined;
-  readonly dryRun?: boolean | undefined;
-};
-
-export async function importBugsink(
-  args: ImportBugsinkArgs = {},
-  options?: ErrorsRequestOptions,
-): Promise<BugsinkImportResult> {
-  const payload: Record<string, unknown> = {
-    dryRun: args.dryRun === true,
-  };
-  if (args.baseUrl !== undefined && args.baseUrl.length > 0) {
-    payload["baseUrl"] = args.baseUrl;
-  }
-  if (args.projectId !== undefined) {
-    payload["projectId"] = args.projectId;
-  }
-  if (args.concurrency !== undefined) {
-    payload["concurrency"] = args.concurrency;
-  }
-  return errorsSendJson({
-    method: "POST",
-    endpoint: "/admin/import-bugsink",
-    body: payload,
-    schema: BugsinkImportResultSchema,
     options,
   });
 }

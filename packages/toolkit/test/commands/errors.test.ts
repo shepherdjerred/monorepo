@@ -100,7 +100,7 @@ describe("toolkit errors CLI read subcommands", () => {
 
     expect(fetchCalls).toBe(0);
     expect(out[0]).toContain("toolkit errors - First-party error tracking");
-    expect(out[1]).toContain("import-bugsink");
+    expect(out[1]).toContain("tracker-issue");
   });
 
   test("dispatches read subcommands in Markdown and JSON modes", async () => {
@@ -267,7 +267,7 @@ describe("toolkit errors CLI read subcommands", () => {
 });
 
 describe("toolkit errors CLI write and validation behavior", () => {
-  test("dispatches write subcommands (resolve, reopen, mute, unmute, tracker-issue, import-bugsink)", async () => {
+  test("dispatches write subcommands (resolve, reopen, mute, unmute, tracker-issue)", async () => {
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
     const calls: { method: string; url: string; body: unknown }[] = [];
 
@@ -289,18 +289,6 @@ describe("toolkit errors CLI write and validation behavior", () => {
           trackerUrl: "https://tracker.tailnet-1a49.ts.net/issues/AI-88",
           created: true,
           issue: makeIssueFixture(ISSUE_A),
-        });
-      }
-      if (url.endsWith("/admin/import-bugsink")) {
-        return Response.json({
-          dryRun: true,
-          projectsImported: 1,
-          releasesImported: 2,
-          issuesImported: 3,
-          eventsImported: 4,
-          eventsSkippedExisting: 0,
-          fingerprintsRegistered: 3,
-          durationMs: 99,
         });
       }
       if (method === "PATCH") {
@@ -358,23 +346,6 @@ describe("toolkit errors CLI write and validation behavior", () => {
       effort: "xs",
     });
     expect(out.at(-1)).toContain("AI-88");
-
-    await dispatchErrorsSubcommand("import-bugsink", [
-      "--base-url",
-      "https://bugsink.sjer.red",
-      "--project",
-      "2",
-      "--concurrency",
-      "8",
-      "--dry-run",
-    ]);
-    expect(calls[5]?.body).toEqual({
-      baseUrl: "https://bugsink.sjer.red",
-      projectId: 2,
-      concurrency: 8,
-      dryRun: true,
-    });
-    expect(out.at(-1)).toContain("Bugsink Import (Dry-run)");
   });
 
   test("exits 1 with actionable stderr on invalid flags or unknown subcommand without leaking token", async () => {
@@ -395,9 +366,6 @@ describe("toolkit errors CLI write and validation behavior", () => {
     await expect(
       dispatchErrorsSubcommand("issues", ["--tab", "bogus"]),
     ).rejects.toThrow("Invalid --tab: bogus");
-    await expect(
-      dispatchErrorsSubcommand("import-bugsink", ["--concurrency", "64"]),
-    ).rejects.toThrow("between 1 and 32");
     await expect(dispatchErrorsSubcommand("resolve", [])).rejects.toThrow(
       "At least one issue UUID is required",
     );

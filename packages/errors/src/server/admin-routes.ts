@@ -1,14 +1,9 @@
 import type { Context, Hono } from "hono";
 import { z } from "zod";
-import {
-  runBugsinkImport,
-  type FetchLike,
-} from "#infrastructure/bugsink-importer.ts";
 import { constantTimeStringEquals } from "#infrastructure/repository-helpers.ts";
 import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
 import type { TrackerIssueClient } from "#infrastructure/tracker-client.ts";
 import {
-  BugsinkImportRequestSchema,
   BulkUpdateIssuesInputSchema,
   CreateProjectInputSchema,
   CreateReleaseInputSchema,
@@ -31,9 +26,6 @@ export type AdminApiRouteDeps = {
   readonly trackerCreationEnabled: () => Promise<boolean>;
   readonly machineToken?: string | undefined;
   readonly consolePublicOrigin?: string | undefined;
-  readonly bugsinkImportUrl?: string | undefined;
-  readonly bugsinkImportToken?: string | undefined;
-  readonly bugsinkFetchFn?: FetchLike | undefined;
 };
 
 export function headerOrNull(value: string | undefined): string | null {
@@ -407,36 +399,5 @@ export function registerAdminApiRoutes(
     return created === null
       ? c.json({ error: "Project not found." }, 404)
       : c.json(created, 201);
-  });
-
-  app.post("/api/v1/admin/import-bugsink", async (c) => {
-    if (!isAuthorizedMutation(c, deps.machineToken)) {
-      return c.json({ error: "Unauthorized" }, 401);
-    }
-    const body = await parseJsonBody(c, BugsinkImportRequestSchema);
-    if (!body.ok) {
-      return body.response;
-    }
-    const baseUrl = body.data.baseUrl ?? deps.bugsinkImportUrl;
-    const token = deps.bugsinkImportToken;
-    if (baseUrl === undefined || token === undefined) {
-      return c.json(
-        {
-          error:
-            "BUGSINK_IMPORT_URL and BUGSINK_IMPORT_TOKEN must be configured for Bugsink import.",
-        },
-        400,
-      );
-    }
-    const result = await runBugsinkImport({
-      baseUrl,
-      token,
-      repo: deps.repo,
-      dryRun: body.data.dryRun,
-      concurrency: body.data.concurrency,
-      projectId: body.data.projectId,
-      fetchFn: deps.bugsinkFetchFn,
-    });
-    return c.json(result, 200);
   });
 }

@@ -7,7 +7,6 @@ import {
   stacktraceCommand,
 } from "#commands/errors/issues.ts";
 import {
-  importBugsinkCommand,
   trackerIssueCommand,
   updateIssueStateCommand,
 } from "#commands/errors/mutations.ts";
@@ -44,7 +43,6 @@ Subcommands:
   mute <issue-uuid...>                 Mute issue(s)
   unmute <issue-uuid...>               Unmute issue(s) back to OPEN
   tracker-issue <issue-uuid>           Create or link a Tracker AI issue
-  import-bugsink                       Import historical projects/issues/events from Bugsink
 
 Common options:
   --json                               Output structured JSON
@@ -65,9 +63,6 @@ Write options:
   --urgency <high|medium|low>          (tracker-issue) Triage urgency
   --impact <high|medium|low>           (tracker-issue) Triage impact
   --effort <xs|s|m|l|xl>               (tracker-issue) Triage effort
-  --base-url <url>                     (import-bugsink) Source Bugsink URL
-  --concurrency <n>                    (import-bugsink) Fetch concurrency (1..32)
-  --dry-run                            (import-bugsink) Preview import counts without writing
 
 Environment:
   ERRORS_URL                           Default: https://errors.tailnet-1a49.ts.net
@@ -129,19 +124,6 @@ function parseNonNegativeInt(
   if (!Number.isSafeInteger(parsed)) {
     throw new TypeError(
       `Invalid ${flagName}: ${raw}. Expected a safe integer.`,
-    );
-  }
-  return parsed;
-}
-
-function parsePositiveInt(
-  raw: string | undefined,
-  flagName: string,
-): number | undefined {
-  const parsed = parseNonNegativeInt(raw, flagName);
-  if (parsed !== undefined && parsed < 1) {
-    throw new Error(
-      `Invalid ${flagName}: ${String(raw)}. Expected a positive integer.`,
     );
   }
   return parsed;
@@ -277,41 +259,6 @@ async function runTrackerIssueSubcommand(args: string[]): Promise<void> {
         TrackerTriageEffortSchema,
         "--effort",
       ),
-    },
-    { json: values.json, baseUrl: values.url },
-  );
-}
-
-async function runImportBugsinkSubcommand(args: string[]): Promise<void> {
-  const { values, positionals } = parseArgs({
-    args,
-    options: {
-      ...COMMON_OPTIONS,
-      "base-url": { type: "string" },
-      project: { type: "string" },
-      concurrency: { type: "string" },
-      "dry-run": { type: "boolean", default: false },
-    },
-    allowPositionals: true,
-    strict: true,
-  });
-  if (positionals.length > 0) {
-    throw new Error(
-      `Unexpected positional argument: ${positionals.join(" ")}. Usage: toolkit errors import-bugsink [options]`,
-    );
-  }
-  const concurrency = parsePositiveInt(values.concurrency, "--concurrency");
-  if (concurrency !== undefined && concurrency > 32) {
-    throw new Error(
-      `Invalid --concurrency: ${String(concurrency)}. Expected an integer between 1 and 32.`,
-    );
-  }
-  await importBugsinkCommand(
-    {
-      baseUrl: values["base-url"],
-      projectId: parsePositiveInt(values.project, "--project"),
-      concurrency,
-      dryRun: values["dry-run"],
     },
     { json: values.json, baseUrl: values.url },
   );
@@ -470,9 +417,6 @@ export async function dispatchErrorsSubcommand(
       return;
     case "tracker-issue":
       await runTrackerIssueSubcommand(args);
-      return;
-    case "import-bugsink":
-      await runImportBugsinkSubcommand(args);
       return;
     default:
       throw new Error(`Unknown errors subcommand: ${subcommand}`);

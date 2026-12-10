@@ -10,13 +10,8 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
 import { PrismaClient } from "#generated/prisma/client.ts";
-import {
-  runBugsinkImport,
-  type FetchLike,
-} from "#infrastructure/bugsink-importer.ts";
 import { createPrismaErrorsRepository } from "#infrastructure/db.ts";
 import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
-import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
 import { createAdminApp } from "#server/admin-app.ts";
 import {
   OverviewResponseSchema,
@@ -227,117 +222,14 @@ async function verifyNextReleaseRegression(
   expect(regressedIssue?.regressedCount).toBe(1);
 }
 
-function okJsonResponse(body: unknown): Promise<Response> {
-  return Promise.resolve(Response.json(body, { status: 200 }));
-}
-
-function createPgBugsinkMockFetch(options: {
-  readonly scoutKey: string;
-  readonly importedIssueUuid: string;
-  readonly importedEventUuid: string;
-}): FetchLike {
-  const { scoutKey, importedIssueUuid, importedEventUuid } = options;
-  return (input) => {
-    const url = typeof input === "string" ? input : input.toString();
-    if (url.endsWith("/projects/")) {
-      return okJsonResponse({
-        next: null,
-        results: [
-          {
-            id: 1,
-            slug: "scout-for-lol",
-            name: "Scout for LoL",
-            dsn: `https://${scoutKey}@bugsink.sjer.red/1`,
-            digested_event_count: 8,
-            stored_event_count: 1,
-          },
-        ],
-      });
-    }
-    if (url.includes("/releases/?project=1")) {
-      return okJsonResponse({ next: null, results: [] });
-    }
-    if (url.includes("/issues/?project=1")) {
-      return okJsonResponse({
-        next: null,
-        results: [
-          {
-            id: importedIssueUuid,
-            project: 1,
-            first_seen: "2026-11-10T00:00:00Z",
-            last_seen: "2026-11-22T00:00:00Z",
-            digested_event_count: 8,
-            stored_event_count: 1,
-            calculated_type: "SyntaxError",
-            calculated_value: "Unexpected token",
-            transaction: "/parse",
-            is_resolved: false,
-            is_resolved_by_next_release: false,
-            is_muted: false,
-          },
-        ],
-      });
-    }
-    if (url.includes(`/events/?issue=${importedIssueUuid}`)) {
-      return okJsonResponse({
-        next: null,
-        results: [
-          {
-            id: importedEventUuid,
-            event_id: "imported_evt_pg_1",
-            issue: importedIssueUuid,
-            project: 1,
-            timestamp: "2026-11-22T00:00:00Z",
-          },
-        ],
-      });
-    }
-    if (url.endsWith(`/events/${importedEventUuid}/`)) {
-      return okJsonResponse({
-        id: importedEventUuid,
-        event_id: "imported_evt_pg_1",
-        issue: importedIssueUuid,
-        project: 1,
-        timestamp: "2026-11-22T00:00:00Z",
-        data: {
-          event_id: "imported_evt_pg_1",
-          exception: {
-            values: [{ type: "SyntaxError", value: "Unexpected token" }],
-          },
-        },
-        stacktrace_md: "# SyntaxError\nUnexpected token\n",
-      });
-    }
-    return Promise.resolve(new Response("not found", { status: 404 }));
-  };
-}
-
 describe("errors PostgreSQL 18 integration", () => {
-  it("seeds canonical projects idempotently, allocates new project IDs >= 100, prunes overflow events, locks outbox, and imports Bugsink history", async () => {
+  it("seeds canonical projects idempotently, allocates new project IDs >= 100, prunes overflow events, and locks outbox", async () => {
     if (prisma === undefined) {
       throw new Error("Prisma client was not initialized");
     }
     const repo = createPrismaErrorsRepository(prisma);
     const { customProject, issueId } = await verifySeedRetentionAndOutbox(repo);
     await verifyNextReleaseRegression(repo, customProject, issueId);
-
-    const importedIssueUuid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    const importedEventUuid = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-    const scoutKey = CANONICAL_PROJECTS[0]?.publicKey ?? "";
-
-    const importResult = await runBugsinkImport({
-      baseUrl: "https://bugsink.sjer.red",
-      token: "pg-import-token",
-      repo,
-      projectId: 1,
-      fetchFn: createPgBugsinkMockFetch({
-        scoutKey,
-        importedIssueUuid,
-        importedEventUuid,
-      }),
-    });
-    expect(importResult.issuesImported).toBe(1);
-    expect(importResult.eventsImported).toBe(1);
 
     const app = createAdminApp({
       repo,
@@ -349,6 +241,6 @@ describe("errors PostgreSQL 18 integration", () => {
     );
     expect(overviewRes.status).toBe(200);
     const overview = OverviewResponseSchema.parse(await overviewRes.json());
-    expect(overview.totalUnresolved).toBe(2);
+    expect(overview.totalUnresolved).toBe(1);
   });
 });

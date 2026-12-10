@@ -86,7 +86,7 @@ describe("ingest-app and admin-app HTTP surfaces", () => {
       "/metrics",
       "/api/v1/overview",
       "/api/v1/issues",
-      "/api/v1/admin/import-bugsink",
+      "/api/v1/projects",
     ]) {
       const res = await ingestApp.request(`http://ingest.local${blockedPath}`);
       expect(res.status).toBe(404);
