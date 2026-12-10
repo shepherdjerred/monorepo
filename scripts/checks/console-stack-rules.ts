@@ -308,7 +308,6 @@ export type AllowlistEntry = {
 const TRPC = ["@trpc/client", "@trpc/server", "@trpc/tanstack-react-query"];
 const PRISMA = ["prisma", "@prisma/client", "@prisma/adapter-pg"];
 
-const ROUTER = "TanStack Router lands with the app's router PR";
 const API = "browser and callers use REST until the app's tRPC API PR";
 const DATABASE = "raw SQLite until the app's PostgreSQL and Prisma PR";
 

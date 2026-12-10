@@ -315,6 +315,41 @@ test("filters are picked in one popover and removed as chips", async ({
   ).toHaveCount(0);
 });
 
+test("two statuses picked in quick succession both stay in the filter", async ({
+  page,
+}) => {
+  await page.goto("/issues?project=toolkit");
+  await expect(page.locator("a[data-issue-row]").first()).toBeVisible();
+  await page.getByRole("button", { name: /^Filter/u }).click();
+  await page.getByRole("combobox", { name: "Filter by" }).fill("status");
+  await page.keyboard.press("Enter");
+  const list = page.getByRole("listbox");
+  await expect(list.getByRole("option", { name: "Done" })).toBeVisible();
+  // Both picks land in one task, before the first one's navigation renders.
+  await list.evaluate((element) => {
+    for (const name of ["Todo", "Done"]) {
+      const option = [...element.querySelectorAll('[role="option"]')].find(
+        (candidate) => candidate.textContent.includes(name),
+      );
+      if (!(option instanceof HTMLElement)) {
+        throw new TypeError(`No ${name} option`);
+      }
+      option.click();
+    }
+  });
+  await expect(page).toHaveURL(
+    /\/issues\?project=toolkit&state=Todo&state=Done$/u,
+  );
+  await expect(list.getByRole("option", { name: "Todo" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(list.getByRole("option", { name: "Done" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
 test("the palette steps into Set status and back out again", async ({
   page,
 }) => {

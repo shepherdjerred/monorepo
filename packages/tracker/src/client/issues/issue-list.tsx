@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { listSearch } from "#client/routes/search.ts";
 import {
   useHistoryKey,
   useListSearch,
@@ -407,7 +408,9 @@ export function IssueList() {
   const sticky = offset > 0 ? stickyHeader(rows, firstVisible) : undefined;
   const setSize = list.hasMore ? -1 : issues.length;
   const toggleGroup = (key: string) => {
-    write(toggleCollapsed(search, key), { replace: true });
+    write((now) => toggleCollapsed(listSearch(now), key), {
+      replace: true,
+    });
   };
   const createIn = (header: GroupHeader) =>
     display.groupBy === "status" && bootstrap.writesEnabled

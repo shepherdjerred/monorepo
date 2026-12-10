@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { ListSearch } from "#client/routes/search.ts";
+import { listSearch, type ListSearch } from "#client/routes/search.ts";
 import { useListSearch, useSearchWrite } from "#client/routes/navigation.tsx";
 import {
   Archive,
@@ -273,8 +273,9 @@ export function IssueFilters({
     (info) => !(projectRoute && info.field === "project"),
   );
   const chips = activeFilterChips(search, bootstrap, projectRoute);
-  const write = (next: ListSearch) => {
-    writeSearch(next);
+  /** Each change applies to the latest search, so quick picks all land. */
+  const write = (change: (current: ListSearch) => ListSearch) => {
+    writeSearch((current) => change(listSearch(current)));
   };
   const close = () => {
     setOpen(false);
@@ -321,7 +322,7 @@ export function IssueFilters({
       })();
       return;
     }
-    write(toggleFilterValue(search, field, item.id));
+    write((current) => toggleFilterValue(current, field, item.id));
     if (info?.multiple !== true) {
       close();
     }
@@ -367,7 +368,7 @@ export function IssueFilters({
             inputRef={input}
             onPick={(day) => {
               if (day !== null) {
-                write(setFilter(search, "due", [day]));
+                write((current) => setFilter(current, "due", [day]));
               }
               close();
             }}
@@ -399,7 +400,7 @@ export function IssueFilters({
           setOpen(true);
         }}
         remove={(next) => {
-          write(setFilter(search, next, []));
+          write((current) => setFilter(current, next, []));
         }}
       />
     </>

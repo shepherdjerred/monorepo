@@ -26,12 +26,19 @@ export type SearchWriteOptions = {
  */
 export function useSearchWrite() {
   const navigate = useNavigate();
-  return (changes: SearchChanges, options: SearchWriteOptions = {}) => {
+  return (
+    changes:
+      | SearchChanges
+      | ((current: Record<string, unknown>) => SearchChanges),
+    options: SearchWriteOptions = {},
+  ) => {
     void navigate({
       to: ".",
+      // A function reads the router's latest search, which already holds a
+      // write still on its way to the screen, so two quick changes both land.
       search: (previous: Record<string, unknown>) => ({
         ...previous,
-        ...changes,
+        ...(typeof changes === "function" ? changes(previous) : changes),
       }),
       replace: options.replace ?? false,
       resetScroll: false,
