@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #
 # The Storm's Minecraft server image: itzg/minecraft-server with Paper
 # pre-patched, every plugin jar baked in and verified, and the repository's
@@ -35,7 +35,7 @@ RUN --mount=type=cache,id=the-storm-gradle,target=/home/gradle/.gradle/caches \
 ########################
 # Keep this digest equal to the version catalog's itzg/minecraft-server pin
 # (minecraft-tsmc.test.ts enforces it; renovate.json groups both into one PR).
-FROM itzg/minecraft-server:2026.11.1-java25@sha256:0634ff76eee896c7e9760a35117d24fad394857d10bc8c1d9bc7f7ff7deef3c2 AS fetch
+FROM itzg/minecraft-server:2026.12.0-java25@sha256:a24eddcd8030a3d1debf24ab0a569203838481abf77bcf8225c9ee4254b066b1 AS fetch
 COPY server/plugins.json server/fetch.sh /build/
 RUN bash /build/fetch.sh plugins /build/plugins.json /out
 COPY server/build-livemap.sh /build/
@@ -64,7 +64,7 @@ RUN bash /build/fetch.sh nav /build/nav-manifest.json /out/nav \
 ########################
 ## release image
 ########################
-FROM itzg/minecraft-server:2026.11.1-java25@sha256:0634ff76eee896c7e9760a35117d24fad394857d10bc8c1d9bc7f7ff7deef3c2 AS release
+FROM itzg/minecraft-server:2026.12.0-java25@sha256:a24eddcd8030a3d1debf24ab0a569203838481abf77bcf8225c9ee4254b066b1 AS release
 COPY --from=fetch /out/paper/ /opt/paper/
 COPY --from=fetch /out/paper-defaults/ /opt/paper-defaults/
 COPY --from=fetch /out/plugins/ /plugins/
