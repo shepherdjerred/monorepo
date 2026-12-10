@@ -1,8 +1,8 @@
 package com.shepherdjerred.thestorm.tracks.domain.purchase.rules;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.GOVERNOR;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.DEFAULT_PRICING;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.NOW;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
@@ -35,14 +35,14 @@ final class AffordableRuleTest {
   void theSecondTrackIsPricedAtItsPosition() {
     var progress = owning(MECHANIC, 1);
 
-    assertThat(rule.check(PurchaseAttempt.next(progress, ENGINEER, NOW, 1_499)))
+    assertThat(rule.check(PurchaseAttempt.next(progress, SPELLCASTER, NOW, 1_499)))
         .contains(new PurchaseProblem.CannotAfford(1_500, 1_499));
-    assertThat(rule.check(PurchaseAttempt.next(progress, ENGINEER, NOW, 1_500))).isEmpty();
+    assertThat(rule.check(PurchaseAttempt.next(progress, SPELLCASTER, NOW, 1_500))).isEmpty();
   }
 
   @Test
   void theThirdTrackCostsDouble() {
-    var progress = owning(MECHANIC, 2, ENGINEER, 1);
+    var progress = owning(MECHANIC, 2, SPELLCASTER, 1);
 
     assertThat(rule.check(PurchaseAttempt.next(progress, GOVERNOR, NOW, 0)))
         .contains(new PurchaseProblem.CannotAfford(2_000, 0));

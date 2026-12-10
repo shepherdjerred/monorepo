@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.tracks.app;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.DEFAULT_PRICING;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.NOW;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
@@ -83,28 +83,28 @@ final class PurchaseServiceTest {
   void aSecondTrackIsNotPrimaryAndCostsHalfAgain() {
     online(owning(MECHANIC, 1));
     wallets.give(ALICE_ACCOUNT, 5_000);
-    var quote = quote(ENGINEER);
+    var quote = quote(SPELLCASTER);
 
     var result = service.buy(ALICE, quote).join();
 
-    assertThat(quote).isEqualTo(new Quote(ENGINEER, 1, 1_500));
+    assertThat(quote).isEqualTo(new Quote(SPELLCASTER, 1, 1_500));
     assertThat(result).isEqualTo(Result.ok(new Purchase(quote, false, 1)));
     assertThat(wallets.balanceOf(ALICE_ACCOUNT)).isEqualTo(3_500);
     assertThat(test.permissions.groupsOf(ALICE))
-        .containsExactlyInAnyOrder("storm-mechanic-1", "storm-engineer-1");
+        .containsExactlyInAnyOrder("storm-mechanic-1", "storm-spellcaster-1");
   }
 
   @Test
   void aQuoteListsEveryProblemAndChargesNothing() {
-    online(owning(MECHANIC, 1, ENGINEER, 1));
+    online(owning(MECHANIC, 1, SPELLCASTER, 1));
 
-    var result = service.quote(ALICE, ENGINEER).join();
+    var result = service.quote(ALICE, SPELLCASTER).join();
 
     assertThat(result)
         .isEqualTo(
             Result.err(
                 List.of(
-                    new PurchaseProblem.AbovePrimary(ENGINEER, 2, MECHANIC, 1),
+                    new PurchaseProblem.AbovePrimary(SPELLCASTER, 2, MECHANIC, 1),
                     new PurchaseProblem.CannotAfford(3_750, 0))));
     assertThat(wallets.receipts()).isEmpty();
   }
@@ -162,7 +162,7 @@ final class PurchaseServiceTest {
   void aChangeDuringThePurchaseIsRefundedAndKept() {
     wallets.give(ALICE_ACCOUNT, 5_000);
     var quote = quote(MECHANIC);
-    var adminChange = owning(ENGINEER, 3);
+    var adminChange = owning(SPELLCASTER, 3);
     test.store.beforeUpdate(() -> test.store.put(ALICE, adminChange));
 
     var result = service.buy(ALICE, quote).join();
@@ -191,7 +191,7 @@ final class PurchaseServiceTest {
   void aQuoteThatNoLongerMatchesIsRefusedBeforeCharging() {
     wallets.give(ALICE_ACCOUNT, 5_000);
     var stale = quote(MECHANIC);
-    test.store.put(ALICE, owning(ENGINEER, 1));
+    test.store.put(ALICE, owning(SPELLCASTER, 1));
 
     var result = service.buy(ALICE, stale).join();
 
@@ -274,7 +274,7 @@ final class PurchaseServiceTest {
 
     var stopping = CompletableFuture.supplyAsync(() -> service.shutdown(Duration.ofSeconds(10)));
     Thread.sleep(50);
-    var refused = service.quote(ALICE, ENGINEER).join();
+    var refused = service.quote(ALICE, SPELLCASTER).join();
     assertThat(stopping).isNotDone();
     gate.complete(null);
 

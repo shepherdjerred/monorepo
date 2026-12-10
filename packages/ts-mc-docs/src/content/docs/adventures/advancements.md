@@ -14,7 +14,7 @@ Storm milestones recognize achievements across the server. Your [quest journal](
 | Tab                | What it tracks                                                  |
 | ------------------ | --------------------------------------------------------------- |
 | The Storm          | Homes, quests, towns, and Storm gear                            |
-| Tracks             | Progress in the five [progression tracks](/progression/tracks/) |
+| Tracks             | Progress in the four [progression tracks](/progression/tracks/) |
 | Skills             | [Skill](/progression/skills/) milestones                        |
 | Spells             | [Spells](/progression/spells/) you have cast                    |
 | Mob Arena          | Waves survived in [Mob Arena](/games/mob-arena/)                |

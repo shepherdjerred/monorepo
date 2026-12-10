@@ -179,15 +179,6 @@ public final class TitleCatalog {
             new TrackTier(5, "Machinist", "<gradient:#ffd700:#ffaa00>Machinist</gradient>")));
     addTrackSet(
         titles,
-        "engineer",
-        "Engineer",
-        List.of(
-            new TrackTier(1, "Draftsman", "<yellow>Draftsman</yellow>"),
-            new TrackTier(3, "Architect", "<gold>Architect</gold>"),
-            new TrackTier(
-                5, "Master Engineer", "<gradient:#ffd700:#ffaa00>Master Engineer</gradient>")));
-    addTrackSet(
-        titles,
         "spellcaster",
         "Spellcaster",
         List.of(

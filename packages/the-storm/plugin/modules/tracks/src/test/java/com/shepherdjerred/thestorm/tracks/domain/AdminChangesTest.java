@@ -1,8 +1,8 @@
 package com.shepherdjerred.thestorm.tracks.domain;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.GOVERNOR;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.NOW;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.boughtAt;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
@@ -21,14 +21,14 @@ final class AdminChangesTest {
   @ParameterizedTest
   @ValueSource(ints = {1, 2, 3, 4, 5})
   void settingAnyLevelOnANewPlayerMakesThatTrackPrimary(int level) {
-    var result = AdminChanges.set(TrackProgress.empty(), ENGINEER, level);
+    var result = AdminChanges.set(TrackProgress.empty(), SPELLCASTER, level);
 
-    assertThat(result).isEqualTo(Result.ok(owning(ENGINEER, level)));
+    assertThat(result).isEqualTo(Result.ok(owning(SPELLCASTER, level)));
   }
 
   @Test
   void settingZeroOnANewPlayerChangesNothing() {
-    assertThat(AdminChanges.set(TrackProgress.empty(), ENGINEER, 0))
+    assertThat(AdminChanges.set(TrackProgress.empty(), SPELLCASTER, 0))
         .isEqualTo(Result.ok(TrackProgress.empty()));
   }
 
@@ -42,35 +42,35 @@ final class AdminChangesTest {
 
   @Test
   void aSecondaryMayBeSetUpToThePrimary() {
-    assertThat(AdminChanges.set(owning(MECHANIC, 3), ENGINEER, 3))
-        .isEqualTo(Result.ok(owning(MECHANIC, 3, ENGINEER, 3)));
+    assertThat(AdminChanges.set(owning(MECHANIC, 3), SPELLCASTER, 3))
+        .isEqualTo(Result.ok(owning(MECHANIC, 3, SPELLCASTER, 3)));
   }
 
   @Test
   void aSecondaryMayNotPassThePrimary() {
-    assertThat(AdminChanges.set(owning(MECHANIC, 3, ENGINEER, 1), ENGINEER, 4))
-        .isEqualTo(Result.err(new AdminProblem.AbovePrimary(ENGINEER, 4, MECHANIC, 3)));
+    assertThat(AdminChanges.set(owning(MECHANIC, 3, SPELLCASTER, 1), SPELLCASTER, 4))
+        .isEqualTo(Result.err(new AdminProblem.AbovePrimary(SPELLCASTER, 4, MECHANIC, 3)));
     assertThat(AdminChanges.set(owning(MECHANIC, 3), GOVERNOR, 4))
         .isEqualTo(Result.err(new AdminProblem.AbovePrimary(GOVERNOR, 4, MECHANIC, 3)));
   }
 
   @Test
   void thePrimaryMayNotDropBelowASecondary() {
-    assertThat(AdminChanges.set(owning(MECHANIC, 3, ENGINEER, 1, GOVERNOR, 2), MECHANIC, 1))
+    assertThat(AdminChanges.set(owning(MECHANIC, 3, SPELLCASTER, 1, GOVERNOR, 2), MECHANIC, 1))
         .isEqualTo(Result.err(new AdminProblem.BelowSecondary(MECHANIC, 1, GOVERNOR, 2)));
-    assertThat(AdminChanges.set(owning(MECHANIC, 3, ENGINEER, 2), MECHANIC, 2))
-        .isEqualTo(Result.ok(owning(MECHANIC, 2, ENGINEER, 2)));
+    assertThat(AdminChanges.set(owning(MECHANIC, 3, SPELLCASTER, 2), MECHANIC, 2))
+        .isEqualTo(Result.ok(owning(MECHANIC, 2, SPELLCASTER, 2)));
   }
 
   @Test
   void thePrimaryMayBeRaised() {
-    assertThat(AdminChanges.set(owning(MECHANIC, 3, ENGINEER, 3), MECHANIC, 5))
-        .isEqualTo(Result.ok(owning(MECHANIC, 5, ENGINEER, 3)));
+    assertThat(AdminChanges.set(owning(MECHANIC, 3, SPELLCASTER, 3), MECHANIC, 5))
+        .isEqualTo(Result.ok(owning(MECHANIC, 5, SPELLCASTER, 3)));
   }
 
   @Test
   void removingThePrimaryWithSecondariesWouldChangeIt() {
-    assertThat(AdminChanges.set(owning(MECHANIC, 3, ENGINEER, 1), MECHANIC, 0))
+    assertThat(AdminChanges.set(owning(MECHANIC, 3, SPELLCASTER, 1), MECHANIC, 0))
         .isEqualTo(Result.err(new AdminProblem.WouldChangePrimary(MECHANIC)));
   }
 
@@ -82,16 +82,16 @@ final class AdminChangesTest {
 
   @Test
   void removingASecondaryMovesLaterTracksUp() {
-    var result = AdminChanges.set(owning(MECHANIC, 3, ENGINEER, 1, GOVERNOR, 2), ENGINEER, 0);
+    var result = AdminChanges.set(owning(MECHANIC, 3, SPELLCASTER, 1, GOVERNOR, 2), SPELLCASTER, 0);
 
     assertThat(result).isEqualTo(Result.ok(owning(MECHANIC, 3, GOVERNOR, 2)));
   }
 
   @Test
   void settingTheSameLevelIsAllowedEvenWhenItWouldNotBe() {
-    var progress = owning(MECHANIC, 3, ENGINEER, 3);
+    var progress = owning(MECHANIC, 3, SPELLCASTER, 3);
 
-    assertThat(AdminChanges.set(progress, ENGINEER, 3)).isEqualTo(Result.ok(progress));
+    assertThat(AdminChanges.set(progress, SPELLCASTER, 3)).isEqualTo(Result.ok(progress));
   }
 
   @Test

@@ -52,6 +52,11 @@ final class LuckPermsPlan {
         .toList();
   }
 
+  /** Retired tracks' groups, to delete if they exist, children before parents. */
+  static List<String> retiredGroups() {
+    return TrackGroups.retiredGroups();
+  }
+
   /**
    * Whether a user's membership of {@code group} is managed here, and so is cleared before the
    * memberships for their current levels are added.

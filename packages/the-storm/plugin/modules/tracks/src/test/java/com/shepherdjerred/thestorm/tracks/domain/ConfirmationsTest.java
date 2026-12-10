@@ -48,18 +48,18 @@ final class ConfirmationsTest {
   void aDifferentRequestDoesNotConfirmButKeepsTheOffer() {
     confirmations.offer("alice", "mechanic", NOW);
 
-    assertThat(confirmations.confirm("alice", "engineer"::equals, NOW)).isEmpty();
+    assertThat(confirmations.confirm("alice", "spellcaster"::equals, NOW)).isEmpty();
     assertThat(confirmations.confirm("alice", "mechanic"::equals, NOW)).contains("mechanic");
   }
 
   @Test
   void aNewOfferReplacesTheOldOneAndRestartsTheWindow() {
     confirmations.offer("alice", "mechanic", NOW);
-    confirmations.offer("alice", "engineer", NOW.plusSeconds(20));
+    confirmations.offer("alice", "spellcaster", NOW.plusSeconds(20));
 
     assertThat(confirmations.confirm("alice", "mechanic"::equals, NOW.plusSeconds(40))).isEmpty();
-    assertThat(confirmations.confirm("alice", "engineer"::equals, NOW.plusSeconds(40)))
-        .contains("engineer");
+    assertThat(confirmations.confirm("alice", "spellcaster"::equals, NOW.plusSeconds(40)))
+        .contains("spellcaster");
   }
 
   @Test

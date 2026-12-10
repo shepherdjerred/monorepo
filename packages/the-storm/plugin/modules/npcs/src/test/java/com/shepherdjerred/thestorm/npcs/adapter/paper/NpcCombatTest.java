@@ -75,7 +75,7 @@ final class NpcCombatTest {
                 requireNonNull(NpcsTestPlugin.SHIPPED_CONFIG.getParent()),
                 new ContentRules(
                     Set.of("minecraft:overworld"),
-                    Set.of("shopkeeper", "mechanic", "engineer", "spellcaster", "governor")))
+                    Set.of("shopkeeper", "mechanic", "spellcaster", "governor")))
             .fold(
                 value -> value,
                 problems -> {

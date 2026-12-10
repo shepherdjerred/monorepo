@@ -4,7 +4,7 @@
       "id": "minecraft:experience_bottle"
     },
     "title": "Tracks",
-    "description": "The five progression tracks.",
+    "description": "The four progression tracks.",
     "background": "minecraft:block/bookshelf",
     "show_toast": false,
     "announce_to_chat": false

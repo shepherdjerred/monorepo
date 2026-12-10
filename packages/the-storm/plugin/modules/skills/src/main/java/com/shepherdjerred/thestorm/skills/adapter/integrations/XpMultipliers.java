@@ -174,7 +174,7 @@ public final class XpMultipliers implements SkillRuntime.XpMultiplier {
 
   static List<Track> synergisticTracks(Skill skill) {
     return switch (skill) {
-      case MINING, REPAIR, SMELTING -> List.of(Track.MECHANIC, Track.ENGINEER);
+      case MINING, REPAIR, SMELTING -> List.of(Track.MECHANIC);
       case ARCANA, ALCHEMY -> List.of(Track.SPELLCASTER);
       case TRADING, SALVAGE, FISHING -> List.of(Track.SHOPKEEPER);
       case WOODCUTTING, HERBALISM, COOKING -> List.of(Track.GOVERNOR);

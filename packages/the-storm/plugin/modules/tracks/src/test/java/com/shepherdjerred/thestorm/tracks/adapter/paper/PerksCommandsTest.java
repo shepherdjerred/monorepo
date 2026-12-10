@@ -153,10 +153,10 @@ final class PerksCommandsTest {
 
     server.dispatchCommand(alice, "perks buy mechanic");
     awaitLine(alice, "to confirm");
-    server.dispatchCommand(alice, "perks buy engineer");
+    server.dispatchCommand(alice, "perks buy spellcaster");
     var lines = awaitLine(alice, "to confirm");
 
-    assertThat(lines).anyMatch(line -> line.contains("Train Engineer I"));
+    assertThat(lines).anyMatch(line -> line.contains("Train Spellcaster I"));
     assertThat(plugin.wallets.receipts()).isEmpty();
   }
 
@@ -178,7 +178,7 @@ final class PerksCommandsTest {
 
     assertThat(awaitLine(alice, "no track"))
         .contains(
-            "[Tracks]: There is no track called wizard. Tracks: shopkeeper, mechanic, engineer,"
+            "[Tracks]: There is no track called wizard. Tracks: shopkeeper, mechanic,"
                 + " spellcaster, governor");
   }
 
@@ -271,10 +271,10 @@ final class PerksCommandsTest {
     var admin = join("Admin");
     admin.setOp(true);
 
-    server.dispatchCommand(admin, "perks admin set bob engineer 2");
+    server.dispatchCommand(admin, "perks admin set bob spellcaster 2");
 
-    assertThat(awaitLine(admin, "Set Bob")).contains("[Tracks]: Set Bob's Engineer to II.");
-    awaitGroups(bob, Set.of("storm-engineer-2"));
+    assertThat(awaitLine(admin, "Set Bob")).contains("[Tracks]: Set Bob's Spellcaster to II.");
+    awaitGroups(bob, Set.of("storm-spellcaster-2"));
   }
 
   @Test
@@ -296,10 +296,10 @@ final class PerksCommandsTest {
     server.dispatchCommand(admin, "perks admin set Alice mechanic 1");
     awaitLine(admin, "Set Alice");
 
-    server.dispatchCommand(admin, "perks admin set Alice engineer 2");
+    server.dispatchCommand(admin, "perks admin set Alice spellcaster 2");
 
     assertThat(awaitLine(admin, "would pass"))
-        .contains("[Tracks]: Engineer II would pass the primary track, Mechanic I.");
+        .contains("[Tracks]: Spellcaster II would pass the primary track, Mechanic I.");
   }
 
   @Test

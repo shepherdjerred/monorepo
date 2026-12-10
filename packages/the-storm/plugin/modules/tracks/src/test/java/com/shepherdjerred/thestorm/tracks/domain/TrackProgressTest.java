@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.tracks.domain;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.GOVERNOR;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
 import static com.shepherdjerred.thestorm.tracks.app.Track.SHOPKEEPER;
@@ -33,10 +32,10 @@ final class TrackProgressTest {
 
   @Test
   void theFirstTrackBoughtIsThePrimary() {
-    var progress = TrackProgress.empty().purchased(ENGINEER, 1, NOW);
+    var progress = TrackProgress.empty().purchased(SPELLCASTER, 1, NOW);
 
-    assertThat(progress.primary()).contains(new TrackLevel(ENGINEER, 1));
-    assertThat(progress.isPrimary(ENGINEER)).isTrue();
+    assertThat(progress.primary()).contains(new TrackLevel(SPELLCASTER, 1));
+    assertThat(progress.isPrimary(SPELLCASTER)).isTrue();
     assertThat(progress.isPrimary(MECHANIC)).isFalse();
   }
 
@@ -44,14 +43,14 @@ final class TrackProgressTest {
   void laterTracksDoNotReplaceThePrimary() {
     var progress =
         TrackProgress.empty()
-            .purchased(ENGINEER, 1, NOW)
+            .purchased(SPELLCASTER, 1, NOW)
             .purchased(MECHANIC, 1, NOW)
-            .purchased(ENGINEER, 2, NOW)
+            .purchased(SPELLCASTER, 2, NOW)
             .purchased(MECHANIC, 2, NOW);
 
-    assertThat(progress.primary()).contains(new TrackLevel(ENGINEER, 2));
+    assertThat(progress.primary()).contains(new TrackLevel(SPELLCASTER, 2));
     assertThat(progress.owned())
-        .containsExactly(new TrackLevel(ENGINEER, 2), new TrackLevel(MECHANIC, 2));
+        .containsExactly(new TrackLevel(SPELLCASTER, 2), new TrackLevel(MECHANIC, 2));
   }
 
   @Test
@@ -61,7 +60,6 @@ final class TrackProgressTest {
     assertThat(progress.position(GOVERNOR)).isZero();
     assertThat(progress.position(SHOPKEEPER)).isEqualTo(1);
     assertThat(progress.position(MECHANIC)).isEqualTo(2);
-    assertThat(progress.position(ENGINEER)).isEqualTo(3);
     assertThat(progress.position(SPELLCASTER)).isEqualTo(3);
   }
 
@@ -100,12 +98,12 @@ final class TrackProgressTest {
 
   @Test
   void aSecondaryAboveThePrimaryIsImpossible() {
-    assertThatThrownBy(() -> owning(MECHANIC, 2, ENGINEER, 3))
+    assertThatThrownBy(() -> owning(MECHANIC, 2, SPELLCASTER, 3))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("above primary");
-    assertThatThrownBy(() -> owning(MECHANIC, 2).withLevel(ENGINEER, 3))
+    assertThatThrownBy(() -> owning(MECHANIC, 2).withLevel(SPELLCASTER, 3))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> owning(MECHANIC, 2, ENGINEER, 2).withLevel(MECHANIC, 1))
+    assertThatThrownBy(() -> owning(MECHANIC, 2, SPELLCASTER, 2).withLevel(MECHANIC, 1))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -136,7 +134,7 @@ final class TrackProgressTest {
     var owned = new java.util.ArrayList<TrackLevel>(List.of(new TrackLevel(MECHANIC, 1)));
     var progress = new TrackProgress(owned, Optional.empty());
 
-    owned.add(new TrackLevel(ENGINEER, 1));
+    owned.add(new TrackLevel(SPELLCASTER, 1));
 
     assertThat(progress.owned()).hasSize(1);
   }

@@ -154,7 +154,7 @@ dialogues:
         next: greet
         options: []
       trainers:
-        text: Darren teaches mechanics in the smithy southwest of here. Lynn teaches spells in the wizard's tower to the northeast. Zavier teaches engineering by the mine entrance to the south. Aldric teaches governors west, near the bank.
+        text: Darren teaches mechanics in the smithy southwest of here. Lynn teaches spells in the wizard's tower to the northeast. Aldric teaches governors west, near the bank.
         next: greet
         options: []
   darren:
@@ -166,18 +166,6 @@ dialogues:
         next: none
         options:
           - label: Train as a Mechanic
-            then: trainer
-          - label: Goodbye
-            then: close
-  zavier:
-    title: Zavier
-    start: greet
-    nodes:
-      greet:
-        text: Engineers build what others think can't stand. Bridges over the storm, platforms above it.
-        next: none
-        options:
-          - label: Train as an Engineer
             then: trainer
           - label: Goodbye
             then: close
@@ -298,22 +286,6 @@ npcs:
     schedule: none
     dialogue: darren
     trainer: mechanic
-  zavier:
-    name: Zavier · Engineer Trainer
-    description: Teaches the Engineer track
-    skin: vanilla:wide/efe
-    home:
-      world: minecraft:overworld
-      x: -46.5
-      y: 66
-      z: 167.5
-      yaw: -135.0
-      pitch: 0.0
-    pose: standing
-    roles: [trainer]
-    schedule: none
-    dialogue: zavier
-    trainer: engineer
   lynn:
     name: Lynn · Spellcaster Trainer
     description: Teaches the Spellcaster track

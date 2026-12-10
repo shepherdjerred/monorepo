@@ -159,7 +159,7 @@ public class NpcsTestPlugin extends JavaPlugin {
         getServer().getWorlds().stream()
             .map(world -> world.getKey().asString())
             .collect(Collectors.toUnmodifiableSet()),
-        Set.of("shopkeeper", "mechanic", "engineer", "spellcaster", "governor"));
+        Set.of("shopkeeper", "mechanic", "spellcaster", "governor"));
   }
 
   private ContentSource source(Path data) {

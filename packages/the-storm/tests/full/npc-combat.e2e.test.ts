@@ -147,7 +147,7 @@ describe("NPC combat on Paper with all modules", () => {
       () => bot.entity.position.distanceTo(new Vec3(6.5, 73, 118.5)) < 2,
     );
     const identities = new Map<string, string>();
-    for (const id of ["zavier", "market-guard"]) {
+    for (const id of ["darren", "market-guard"]) {
       identities.set(id, await rcon.command(`data get entity ${npc(id)} UUID`));
     }
     await rcon.command(`minecraft:tp ${npc("market-guard")} -34.5 64 4.5`);
@@ -173,12 +173,12 @@ describe("NPC combat on Paper with all modules", () => {
     expect(bot.health).toBe(20);
     const defended = waitForMessage(bot, /The Watch will defend us/u);
     await rcon.command(
-      `damage ${npc("zavier")} 100 minecraft:player_attack by ${bot.username}`,
+      `damage ${npc("darren")} 100 minecraft:player_attack by ${bot.username}`,
     );
     await defended;
     await waitUntil("lethal attack is defended", () => bot.health < 20, 15_000);
     expect(await rcon.command("stormnpc list")).toMatch(
-      /zavier:.*dead; returns at dawn/u,
+      /darren:.*dead; returns at dawn/u,
     );
     await rcon.command(`minecraft:tp ${bot.username} 500 64 500`);
     await rcon.command(`damage ${npc("market-guard")} 100 minecraft:generic`);

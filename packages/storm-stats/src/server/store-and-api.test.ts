@@ -393,7 +393,7 @@ function makeChronoSnapshot(
     topSkill: null,
     topSkillLevel: 0,
     skills: {},
-    tracks: { engineer: 4 },
+    tracks: { mechanic: 4 },
     questsCompleted: 9,
     arenaBestWaves: {},
     rwfMatches: 0,
@@ -536,7 +536,7 @@ test("normalizes mixed-precision and offset timestamps and expires stale online 
     expect(freshProfile?.gameplay?.crystals).toBe(950);
     expect(freshProfile?.gameplay?.rwfCredits).toBe(240);
     expect(freshProfile?.gameplay?.townKind).toBe("camp");
-    expect(freshProfile?.gameplay?.tracks).toEqual({ engineer: 4 });
+    expect(freshProfile?.gameplay?.tracks).toEqual({ mechanic: 4 });
     expect(freshProfile?.gameplay?.questsCompleted).toBe(9);
     expect(freshProfile?.player.online).toBe(true);
     expect(store.getGameplayOverview(freshNow).towns).toEqual([]);

@@ -73,7 +73,6 @@ export type StormSkill = (typeof STORM_SKILLS)[number];
 export const STORM_TRACKS = [
   "shopkeeper",
   "mechanic",
-  "engineer",
   "spellcaster",
   "governor",
 ] as const;

@@ -15,12 +15,7 @@ public final class Progressions {
   public static final Pricing DEFAULT_PRICING =
       new Pricing(
           List.of(1_000L, 2_500L, 5_000L, 10_000L, 20_000L),
-          List.of(
-              BigDecimal.ONE,
-              new BigDecimal("1.5"),
-              BigDecimal.TWO,
-              BigDecimal.valueOf(3),
-              BigDecimal.valueOf(4)));
+          List.of(BigDecimal.ONE, new BigDecimal("1.5"), BigDecimal.TWO, BigDecimal.valueOf(3)));
 
   private Progressions() {}
 
@@ -32,7 +27,7 @@ public final class Progressions {
 
   /**
    * Progress owning tracks in the order given, alternating track and level, for example {@code
-   * owning(MECHANIC, 3, ENGINEER, 1)}. No purchase cooldown.
+   * owning(MECHANIC, 3, SPELLCASTER, 1)}. No purchase cooldown.
    */
   public static TrackProgress owning(Object... trackThenLevel) {
     var owned = new ArrayList<TrackLevel>();

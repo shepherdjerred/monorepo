@@ -1,8 +1,8 @@
 package com.shepherdjerred.thestorm.tracks.domain.purchase.rules;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.GOVERNOR;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.NOW;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,8 +38,8 @@ final class WithinPrimaryRuleTest {
     var progress =
         requested == 1
             ? owning(MECHANIC, primaryLevel)
-            : owning(MECHANIC, primaryLevel, ENGINEER, Math.min(requested - 1, primaryLevel));
-    var attempt = new PurchaseAttempt(progress, ENGINEER, requested, NOW, 0);
+            : owning(MECHANIC, primaryLevel, SPELLCASTER, Math.min(requested - 1, primaryLevel));
+    var attempt = new PurchaseAttempt(progress, SPELLCASTER, requested, NOW, 0);
 
     var problem = rule.check(attempt);
 
@@ -47,7 +47,8 @@ final class WithinPrimaryRuleTest {
       assertThat(problem).isEmpty();
     } else {
       assertThat(problem)
-          .contains(new PurchaseProblem.AbovePrimary(ENGINEER, requested, MECHANIC, primaryLevel));
+          .contains(
+              new PurchaseProblem.AbovePrimary(SPELLCASTER, requested, MECHANIC, primaryLevel));
     }
   }
 
@@ -60,7 +61,7 @@ final class WithinPrimaryRuleTest {
   @ParameterizedTest
   @ValueSource(ints = {1, 2, 3, 4})
   void thePrimaryItselfIsNeverCapped(int level) {
-    var progress = owning(MECHANIC, level, ENGINEER, level);
+    var progress = owning(MECHANIC, level, SPELLCASTER, level);
 
     assertThat(rule.check(PurchaseAttempt.next(progress, MECHANIC, NOW, 0))).isEmpty();
   }
@@ -68,7 +69,7 @@ final class WithinPrimaryRuleTest {
   @ParameterizedTest
   @ValueSource(ints = {1, 2, 3})
   void aThirdTrackIsCappedByThePrimaryNotBySecondaries(int primaryLevel) {
-    var progress = owning(MECHANIC, primaryLevel, ENGINEER, 1);
+    var progress = owning(MECHANIC, primaryLevel, SPELLCASTER, 1);
 
     assertThat(rule.check(new PurchaseAttempt(progress, GOVERNOR, primaryLevel, NOW, 0))).isEmpty();
     assertThat(rule.check(new PurchaseAttempt(progress, GOVERNOR, primaryLevel + 1, NOW, 0)))
@@ -79,8 +80,8 @@ final class WithinPrimaryRuleTest {
   @ParameterizedTest
   @ValueSource(ints = {0, 6})
   void levelsThatDoNotExistAreLeftToTheLevelRules(int requested) {
-    var progress = owning(MECHANIC, 5, ENGINEER, 5);
+    var progress = owning(MECHANIC, 5, SPELLCASTER, 5);
 
-    assertThat(rule.check(new PurchaseAttempt(progress, ENGINEER, requested, NOW, 0))).isEmpty();
+    assertThat(rule.check(new PurchaseAttempt(progress, SPELLCASTER, requested, NOW, 0))).isEmpty();
   }
 }

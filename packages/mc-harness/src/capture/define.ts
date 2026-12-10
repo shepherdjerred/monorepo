@@ -52,7 +52,7 @@ export type CaptureContext = {
   block: (position: [number, number, number]) => Promise<string>;
   inspect: () => Promise<Record<string, string>>;
   track: (
-    track: "mechanic" | "shopkeeper" | "governor" | "spellcaster" | "engineer",
+    track: "mechanic" | "shopkeeper" | "governor" | "spellcaster",
     level: number,
   ) => Promise<void>;
   action: (
