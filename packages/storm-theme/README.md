@@ -61,22 +61,24 @@ marks the saved one with `aria-pressed`.
 
 ### Breadcrumbs
 
-`site.css` styles the forum's `.p-breadcrumbs` panel. Surfaces render it as
-the first child of the main column, list ancestors in order, and end with the
-current page:
+`site.css` styles the forum's `.p-breadcrumbs` panel. Like the forum, the
+trail lists only the page's ancestors, in order; the current page is the
+heading below it, not a crumb. Surfaces render it as the first child of the
+main column, and the last item is the immediate parent:
 
 ```html
 <nav class="stormSiteBreadcrumbs" aria-label="Breadcrumb">
   <ol>
     <li><a href="https://docs.ts-mc.net/">Docs</a></li>
     <li><a href="/survival/">Survival and worlds</a></li>
-    <li><a href="/survival/spawn/" aria-current="page">Spawn</a></li>
   </ol>
 </nav>
 ```
 
-Separators are drawn by CSS between items; the last item is bold. Omit the
-trail on a site's home page.
+Do not add the current page or `aria-current`. CSS draws a chevron after
+every item, including the last, which points at the page heading; items are
+italic and the last one is bold. Leave the trail out when a page has no
+ancestors, such as a site's home page.
 
 `renderCard` produces deterministic 1200×630 PNGs using Satori, Resvg, local fonts,
 and owned artwork. The public forum endpoint chooses the operator's calendar
