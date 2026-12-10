@@ -68,6 +68,13 @@ body {
   color: #fff;
   background: fade(#000, 15%);
 }
+// Flexile's 4px `.p-navEl` tab corner loses to XenForo's 2px selected and
+// open-menu tab rules; restate it at their specificity. The stuck sticky bar
+// keeps XenForo's square corners.
+.p-nav-list .p-navEl.is-selected,
+.p-nav-list .p-navEl.is-menuOpen {
+  border-radius: 4px 4px 0 0;
+}
 .p-sectionLinks a {
   color: @xf-subNavTextColor;
 }

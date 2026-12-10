@@ -119,7 +119,7 @@
 <p>Our website analytics do not record session replays or page text. Our address-copy conversion code sends the edition, event type, and a random event identifier, without an email address or player name. Both our website analytics and Pinterest's tag are skipped when your browser sends Do Not Track or Global Privacy Control. You can also use browser privacy settings and content blockers to limit this tracking.</p>
 </section>
   ]]></template>
-  <template type="public" title="storm_forum.less" version_id="4010570" version_string="4.1.5"><![CDATA[
+  <template type="public" title="storm_forum.less" version_id="4011370" version_string="4.1.13"><![CDATA[
 .stormWelcome {display:flex;gap:2rem;align-items:center;padding:2rem;margin-bottom:2rem;border-radius:12px;background:fade(@xf-paletteColor2, 14%);}
 .stormWelcome h1 {margin:0 0 .5rem;font-size:2rem;}
 .stormWelcome .button {margin:.5rem .5rem 0 0;}
@@ -171,5 +171,12 @@
 @media(max-width:650px) {.reactionSelect {flex-wrap:wrap;} .reactionSelect .reactionSelect-reaction {padding:6px;}}
 @media(max-width:450px) {.stormArticleBody .avatar {display:none;} .stormArticleByline {flex-wrap:wrap;}}
 @media(max-width:650px) {.stormWelcome {flex-direction:column;text-align:center;padding:1.5rem;} .stormWelcome h1 {font-size:1.6rem;}}
+.p-nav-list > li[data-storm-folded] {display:none;}
+.stormNavMore {flex-shrink:0;margin-right:auto;}
+.stormNavMore[hidden] {display:none;}
+.stormNavMore::before {display:none;}
+.p-nav-inner[data-storm-nav-more] .p-nav-scroller {margin-right:0;}
+.p-nav-inner[data-storm-nav-more] .p-nav-scroller .p-nav-list::after {display:none;}
+.stormNavMore-tab {font-weight:bold;}
   ]]></template>
 </templates>

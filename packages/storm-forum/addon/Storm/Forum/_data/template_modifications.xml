@@ -17,7 +17,7 @@
     <replace><![CDATA[<p><strong>NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT</strong></p>
 			$0]]></replace>
   </modification>
-  <modification type="public" template="PAGE_CONTAINER" modification_key="storm_keyboard_navigation" description="Keep keyboard focus with native menus and off-canvas navigation" execution_order="20" enabled="1" action="str_replace">
+  <modification type="public" template="PAGE_CONTAINER" modification_key="storm_keyboard_navigation" description="Keyboard-operable native menus and off-canvas navigation; fold overflowing tabs into More" execution_order="20" enabled="1" action="str_replace">
     <find><![CDATA[</head>]]></find>
     <replace><![CDATA[<script type="module" src="{{ base_url('styles/storm/keyboard.js') }}"></script>$0]]></replace>
   </modification>
