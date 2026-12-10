@@ -82,11 +82,11 @@
       },
       "Microsoft.Testing.Extensions.JUnitReport": {
         "type": "Direct",
-        "requested": "[1.0.0-alpha.26527.6, )",
-        "resolved": "1.0.0-alpha.26527.6",
-        "contentHash": "LLoojl+YjgQBuItOiB3+IAT7VBnwqecqlbDY41OLRZlLXjgA1vMV0GZvQTgoGkBNknzRuXzwTSlK2kxgj9hxtg==",
+        "requested": "[1.0.0-alpha.26561.10, )",
+        "resolved": "1.0.0-alpha.26561.10",
+        "contentHash": "MgX3yoE2QDTPr8G61kt3v6uIhJOJLv82EfYYo7AKLFE+ZtXbYt60H4khJLVYG7oaQQp9SXwn1QvfbQI7Z2b65A==",
         "dependencies": {
-          "Microsoft.Testing.Platform": "[2.5.2, 3.0.0)"
+          "Microsoft.Testing.Platform": "[2.5.3, 3.0.0)"
         }
       },
       "Microsoft.Testing.Extensions.Retry": {
@@ -110,9 +110,9 @@
       },
       "Microsoft.VisualStudio.Threading.Analyzers": {
         "type": "Direct",
-        "requested": "[18.12.1, )",
-        "resolved": "18.12.1",
-        "contentHash": "sQt7NpnselT1gP1a7bTfhmfHYV0jbavst/8mOoWTMSjXhXzWPssqgBoIwrxNsgJUa7XQzD2raSRMAFfmlepxNw=="
+        "requested": "[18.13.4, )",
+        "resolved": "18.13.4",
+        "contentHash": "R/EkzNp9FRxDC5m81PVtytvlXgy04CKEv6YL4gvcooK1/UcfFfMyN6dec27O4kcmRc7dhooZZ2jkRsE2Ajv9uw=="
       },
       "MSTest.TestAdapter": {
         "type": "Direct",
@@ -201,8 +201,8 @@
       },
       "Microsoft.Testing.Platform": {
         "type": "Transitive",
-        "resolved": "2.5.2",
-        "contentHash": "ocX0rgGY78dKfmZlZe4hB0/dvlh7wJgUAWS+KfwrqxB9DpNsjshnne9dppCKnFNEOkX4QYsrdUU++NInFPiCBw=="
+        "resolved": "2.5.3",
+        "contentHash": "JG78yapjF3r3GUj5UWv3m6r4L5hhdusumlhSoO+bkUakMW4kAInn4q3ulnNy1tqNLiwfumFoukdd+NVGbC3A7g=="
       },
       "Microsoft.Testing.Platform.MSBuild": {
         "type": "Transitive",
