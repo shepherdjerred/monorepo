@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { useMutation } from "@tanstack/react-query";
-import { Navigate, useParams } from "react-router";
+import { Redirect } from "#client/routes/navigation.tsx";
+import { useRoute } from "#client/shell/route.ts";
 import {
   Banner,
   Button,
@@ -387,7 +388,7 @@ function ForumThreadContent({
 export function ForumThreadPage() {
   const { bootstrap } = useShell();
   const actor = useCurrentActor();
-  const rawIdentifier = useParams()["identifier"] ?? "";
+  const rawIdentifier = useRoute().forumIdentifier ?? "";
   const detail = useForumThread(rawIdentifier, bootstrap.forumEnabled);
 
   if (!bootstrap.forumEnabled) {
@@ -429,7 +430,7 @@ export function ForumThreadPage() {
       (current): QueryOutcome<PostDetail> =>
         current ?? { kind: "data", value: post },
     );
-    return <Navigate replace to={`/forum/${post.identifier}`} />;
+    return <Redirect to={`/forum/${post.identifier}`} />;
   }
 
   return (

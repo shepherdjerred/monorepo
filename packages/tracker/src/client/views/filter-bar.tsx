@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import type { ListSearch } from "#client/routes/search.ts";
+import { useListSearch, useSearchWrite } from "#client/routes/navigation.tsx";
 import {
   Archive,
   CalendarClock,
@@ -160,21 +161,21 @@ function fieldOptions(
 
 /** The filters in force, as chips; on a project page the project is the page. */
 export function activeFilterChips(
-  params: URLSearchParams,
+  search: ListSearch,
   bootstrap: BootstrapData,
   projectRoute: boolean,
 ): FilterChip[] {
-  return filterChips(params, bootstrap).filter(
+  return filterChips(search, bootstrap).filter(
     (chip) => !(projectRoute && chip.field === "project"),
   );
 }
 
-/** The address with every chip's filter removed. */
+/** The search with every chip's filter removed. */
 export function withoutFilters(
-  params: URLSearchParams,
+  search: ListSearch,
   chips: readonly FilterChip[],
-): URLSearchParams {
-  let next = new URLSearchParams(params);
+): ListSearch {
+  let next = search;
   for (const chip of chips) {
     next = setFilter(next, chip.field, []);
   }
@@ -259,7 +260,8 @@ export function IssueFilters({
   /** On a project page the project is the page, not a filter. */
   projectRoute: boolean;
 }) {
-  const [params, setParams] = useSearchParams();
+  const search = useListSearch();
+  const writeSearch = useSearchWrite();
   const me = useCurrentActor();
   const [open, setOpen] = useState(false);
   const [field, setField] = useState<FilterField>();
@@ -270,9 +272,9 @@ export function IssueFilters({
   const fields = filterFields.filter(
     (info) => !(projectRoute && info.field === "project"),
   );
-  const chips = activeFilterChips(params, bootstrap, projectRoute);
-  const write = (next: URLSearchParams) => {
-    setParams(next, { preventScrollReset: true });
+  const chips = activeFilterChips(search, bootstrap, projectRoute);
+  const write = (next: ListSearch) => {
+    writeSearch(next);
   };
   const close = () => {
     setOpen(false);
@@ -280,11 +282,11 @@ export function IssueFilters({
     setPickingDay(false);
   };
   const info = fields.find((item) => item.field === field);
-  const values = field === undefined ? [] : filterValues(params, field);
+  const values = field === undefined ? [] : filterValues(search, field);
   const items: CommandItem[] =
     field === undefined
       ? fields.map((item) => {
-          const count = filterValues(params, item.field).length;
+          const count = filterValues(search, item.field).length;
           return {
             id: item.field,
             label: item.name,
@@ -319,7 +321,7 @@ export function IssueFilters({
       })();
       return;
     }
-    write(toggleFilterValue(params, field, item.id));
+    write(toggleFilterValue(search, field, item.id));
     if (info?.multiple !== true) {
       close();
     }
@@ -365,7 +367,7 @@ export function IssueFilters({
             inputRef={input}
             onPick={(day) => {
               if (day !== null) {
-                write(setFilter(params, "due", [day]));
+                write(setFilter(search, "due", [day]));
               }
               close();
             }}
@@ -397,7 +399,7 @@ export function IssueFilters({
           setOpen(true);
         }}
         remove={(next) => {
-          write(setFilter(params, next, []));
+          write(setFilter(search, next, []));
         }}
       />
     </>

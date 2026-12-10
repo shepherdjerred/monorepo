@@ -346,20 +346,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     TRPC,
     "125 REST routes until Delivery's tRPC API PR",
   ),
-  // Tracker: React Router 8, and a plain tRPC client without TanStack Query's integration.
-  ...entries(
-    "tracker",
-    "banned",
-    ["react-router"],
-    "react-router until Tracker-R",
-  ),
-  ...entries("tracker", "missing", ["@tanstack/react-router"], ROUTER),
-  ...entries(
-    "tracker",
-    "missing",
-    ["@trpc/tanstack-react-query"],
-    "plain tRPC client until Tracker moves to the TanStack Query integration",
-  ),
   // Mail: raw SQLite.
   ...entries("mail", "missing", PRISMA, DATABASE),
   // Flags: raw SQLite.

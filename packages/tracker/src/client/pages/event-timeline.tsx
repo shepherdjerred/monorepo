@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { CodeBlock, Disclosure, Timeline } from "@shepherdjerred/console-ui";
 import type { EventData } from "#client/data/api.ts";
 import { ActorChip } from "#client/ui/ui.tsx";
@@ -28,9 +28,9 @@ export function EventTimeline({
             <strong>{event.action.replaceAll("-", " ")}</strong>{" "}
             {event.entityType}{" "}
             {event.issueIdentifier !== null && (
-              <Link to={`/issues/${event.issueIdentifier}`}>
+              <RouterLink href={`/issues/${event.issueIdentifier}`}>
                 {event.issueIdentifier}
-              </Link>
+              </RouterLink>
             )}
           </>
         ),

@@ -1,12 +1,12 @@
 import { useId, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { MorphLink } from "#client/routes/navigation.tsx";
 import { Trash2 } from "lucide-react";
 import { ForumPostIdOrIdentifierSchema } from "#shared/forum.ts";
 import { api, queryClient, type IssueDetailData } from "#client/data/api.ts";
 import { eventsKey, issueKey } from "#client/data/cache.ts";
 import { currentActor } from "#client/data/identity.ts";
-import { useViewTransitions } from "#client/feedback/motion.ts";
 import { ErrorNotice } from "#client/ui/ui.tsx";
 import {
   Button,
@@ -163,7 +163,6 @@ export function IssueForumThreads({
   disabled: boolean;
 }) {
   const [linking, setLinking] = useState(false);
-  const viewTransition = useViewTransitions();
   const unlink = useMutation({
     mutationFn: (threadIdentifier: string) =>
       api.forum.unlinkIssue.mutate({
@@ -192,8 +191,8 @@ export function IssueForumThreads({
           {!disabled && (
             <ButtonLink
               render={
-                <Link
-                  to={`/forum?compose=1&issue=${encodeURIComponent(issue.identifier)}`}
+                <RouterLink
+                  href={`/forum?compose=1&issue=${encodeURIComponent(issue.identifier)}`}
                 />
               }
             >
@@ -223,14 +222,13 @@ export function IssueForumThreads({
                   {threadBadgeText(thread)}
                 </Chip>
               </span>
-              <Link
+              <MorphLink
                 className="detail-row-title"
                 to={`/forum/${thread.identifier}`}
-                viewTransition={viewTransition}
               >
                 <span className="identifier">{thread.identifier}</span>{" "}
                 {thread.title}
-              </Link>
+              </MorphLink>
               <span className="ui-muted">
                 {thread.replyCount}{" "}
                 {thread.replyCount === 1 ? "reply" : "replies"}

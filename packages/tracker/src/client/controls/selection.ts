@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { stringifySearch, type ListSearch } from "#client/routes/search.ts";
 
 /**
  * The issues picked for a bulk action. `anchor` is where a Shift range
@@ -101,8 +102,6 @@ export function useSelection(scope: string) {
 }
 
 /** The list a selection belongs to: its address without the peek. */
-export function selectionScope(pathname: string, search: string) {
-  const params = new URLSearchParams(search);
-  params.delete("peek");
-  return `${pathname}?${params.toString()}`;
+export function selectionScope(pathname: string, search: ListSearch) {
+  return `${pathname}?${stringifySearch({ ...search, peek: undefined }).slice(1)}`;
 }

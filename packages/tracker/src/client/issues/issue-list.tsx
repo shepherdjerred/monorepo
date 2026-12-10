@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useLocation, useSearchParams } from "react-router";
+import {
+  useHistoryKey,
+  useListSearch,
+  usePageLocation,
+  useSearchWrite,
+} from "#client/routes/navigation.tsx";
 import {
   defaultRangeExtractor,
   useWindowVirtualizer,
@@ -206,18 +211,19 @@ function stickyHeader(
 export function IssueList() {
   const shell = useShell();
   const { list, current, setCurrent, openPeek, bootstrap } = shell;
-  const location = useLocation();
-  const [params, setParams] = useSearchParams();
-  const historyKey = location.key;
-  const url = location.pathname + location.search;
-  const display = readDisplay(params);
+  const historyKey = useHistoryKey();
+  const page = usePageLocation();
+  const url = page.pathname + page.searchStr;
+  const search = useListSearch();
+  const write = useSearchWrite();
+  const display = readDisplay(search);
   const team = bootstrap.teams.find(({ key }) => key === shell.teamKey);
   const allStates = useMemo(
     () => (team === undefined ? [] : teamStates(bootstrap, team.id)),
     [bootstrap, team],
   );
   // A status filter limits the status groups to the statuses it keeps.
-  const stateFilter = params.getAll("state").join("\n");
+  const stateFilter = (search.state ?? []).join("\n");
   const states = useMemo(() => {
     const kept = stateFilter === "" ? [] : stateFilter.split("\n");
     return kept.length === 0
@@ -401,10 +407,7 @@ export function IssueList() {
   const sticky = offset > 0 ? stickyHeader(rows, firstVisible) : undefined;
   const setSize = list.hasMore ? -1 : issues.length;
   const toggleGroup = (key: string) => {
-    setParams(toggleCollapsed(params, key), {
-      replace: true,
-      preventScrollReset: true,
-    });
+    write(toggleCollapsed(search, key), { replace: true });
   };
   const createIn = (header: GroupHeader) =>
     display.groupBy === "status" && bootstrap.writesEnabled

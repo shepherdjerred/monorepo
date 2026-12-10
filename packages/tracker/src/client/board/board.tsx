@@ -16,7 +16,8 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useId, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useListSearch } from "#client/routes/navigation.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { GripVertical, ThumbsUp } from "lucide-react";
 import type { BootstrapData, Issue } from "#client/data/api.ts";
 import { effortLabels } from "#client/data/issue-changes.ts";
@@ -133,10 +134,10 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
           {...listeners}
         />
       </div>
-      <Link
+      <RouterLink
         id={titleId}
         className="card-title"
-        to={`/issues/${issue.identifier}`}
+        href={`/issues/${issue.identifier}`}
         data-issue-row={issue.identifier}
         aria-current={current === issue.identifier ? "true" : undefined}
         onFocus={() => {
@@ -150,7 +151,7 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
         }}
       >
         {issue.title}
-      </Link>
+      </RouterLink>
       {!hidden.has("labels") && (
         <div className="card-labels">
           <RowLabels
@@ -328,8 +329,7 @@ export function Board({
   states: BootstrapData["states"];
 }) {
   const { bootstrap } = useShell();
-  const [params] = useSearchParams();
-  const display = readDisplay(params);
+  const display = readDisplay(useListSearch());
   const { hidden } = display;
   const statusChoices = useMemo(
     () =>

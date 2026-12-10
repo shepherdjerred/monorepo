@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useGo } from "#client/routes/navigation.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
@@ -154,9 +155,12 @@ function ChildRow({
       {saving ? (
         <span className="sub-issue-title">{child.title}</span>
       ) : (
-        <Link className="sub-issue-title" to={`/issues/${child.identifier}`}>
+        <RouterLink
+          className="sub-issue-title"
+          href={`/issues/${child.identifier}`}
+        >
           {child.title}
-        </Link>
+        </RouterLink>
       )}
       {child.assignee !== null && <Avatar actor={child.assignee} />}
       <IconButton
@@ -181,7 +185,7 @@ function ChildRow({
 
 /** Enter adds one and stays for the next; Cmd/Ctrl+Enter adds and opens it. */
 function AddSubIssue({ parent }: { parent: IssueDetailData }) {
-  const navigate = useNavigate();
+  const navigate = useGo();
   const [title, setTitle] = useState("");
   async function add(open: boolean) {
     const text = title.trim();
@@ -193,7 +197,7 @@ function AddSubIssue({ parent }: { parent: IssueDetailData }) {
     if (created === undefined) {
       setTitle((current) => (current === "" ? text : current));
     } else if (open) {
-      void navigate(`/issues/${created}`);
+      navigate(`/issues/${created}`);
     }
   }
   return (

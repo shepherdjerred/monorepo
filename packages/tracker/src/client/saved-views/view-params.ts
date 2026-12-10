@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { BootstrapData } from "#client/data/api.ts";
 import { parseDay } from "#client/due/dates.ts";
-import { isDueFilter } from "#client/due/due-filter.ts";
+import { hrefWith, type ListSearch } from "#client/routes/search.ts";
 
 export type SavedView = BootstrapData["views"][number];
 /** What a view stores: `issues.list` input names plus `group` and `view`. */
@@ -79,7 +79,7 @@ function dueFromParams(params: ViewParams): string | undefined {
  * viewer's own key, so the stored view is a plain `issues.list` filter.
  */
 export function viewParamsFrom(
-  search: URLSearchParams,
+  search: ListSearch,
   scope: { board: boolean; teamKey: string | undefined; me: string },
 ): ViewParams {
   const params: ViewParams = {};
@@ -87,31 +87,29 @@ export function viewParamsFrom(
     params["teamKey"] = scope.teamKey;
   }
   for (const [url, stored] of singles) {
-    const value = search.get(url);
-    if (value !== null && value !== "") {
+    const value = search[url];
+    if (value !== undefined && value !== "") {
       params[stored] = value;
     }
   }
   for (const [url, stored] of lists) {
-    const values = search.getAll(url);
+    const values = search[url] ?? [];
     if (values.length > 0) {
       params[stored] = [...values].sort();
     }
   }
-  const assignee =
-    search.get("mine") === "true" ? scope.me : search.get("assignee");
-  if (assignee !== null) {
+  const assignee = search.mine === "true" ? scope.me : search.assignee;
+  if (assignee !== undefined) {
     params["assigneeKey"] = assignee;
   }
-  if (search.get("archived") === "true") {
+  if (search.archived === "true") {
     params["includeArchived"] = "true";
   }
-  if (search.get("subissues") === "hide") {
+  if (search.subissues === "hide") {
     params["hasParent"] = "false";
   }
-  const due = search.get("due");
-  if (due !== null && isDueFilter(due)) {
-    Object.assign(params, dueParams(due));
+  if (search.due !== undefined) {
+    Object.assign(params, dueParams(search.due));
   }
   if (scope.board) {
     params["view"] = "board";
@@ -125,42 +123,35 @@ export function viewUrl(
   scope: { teamKey: string; me: string },
 ) {
   const { params } = view;
-  const search = new URLSearchParams();
   const text = (key: string) => {
     const value = params[key];
     return typeof value === "string" ? value : undefined;
   };
-  search.set("team", text("teamKey") ?? scope.teamKey);
+  const search: Record<string, string | string[] | undefined> = {
+    team: text("teamKey") ?? scope.teamKey,
+  };
   for (const [url, stored] of singles) {
-    const value = text(stored);
-    if (value !== undefined) {
-      search.set(url, value);
-    }
+    search[url] = text(stored);
   }
   for (const [url, stored] of lists) {
     const value = params[stored];
-    for (const item of typeof value === "string" ? [value] : (value ?? [])) {
-      search.append(url, item);
-    }
+    search[url] = typeof value === "string" ? [value] : value;
   }
   const assignee = text("assigneeKey");
   if (assignee === scope.me) {
-    search.set("mine", "true");
+    search["mine"] = "true";
   } else if (assignee !== undefined) {
-    search.set("assignee", assignee);
+    search["assignee"] = assignee;
   }
   if (text("includeArchived") === "true") {
-    search.set("archived", "true");
+    search["archived"] = "true";
   }
   if (text("hasParent") === "false") {
-    search.set("subissues", "hide");
+    search["subissues"] = "hide";
   }
-  const due = dueFromParams(params);
-  if (due !== undefined) {
-    search.set("due", due);
-  }
-  search.set(savedViewParam, view.id);
-  return `/${text("view") === "board" ? "board" : "issues"}?${search.toString()}`;
+  search["due"] = dueFromParams(params);
+  search[savedViewParam] = view.id;
+  return hrefWith(`/${text("view") === "board" ? "board" : "issues"}`, search);
 }
 
 function canonical(params: ViewParams) {

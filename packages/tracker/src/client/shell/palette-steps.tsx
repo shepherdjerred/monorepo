@@ -8,6 +8,12 @@ import {
   Zap,
 } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
+import {
+  hrefWith,
+  listSearch,
+  parseSearch,
+  type ListSearch,
+} from "#client/routes/search.ts";
 import { bulkLabelChange } from "#client/data/bulk-changes.ts";
 import { loadedIssue } from "#client/data/mutations.ts";
 import { actorNamespace, groupActors } from "#client/controls/actor-order.ts";
@@ -366,9 +372,8 @@ export function sortStep(
       const onBoard = pathname === "/board";
       const onListSurface =
         pathname === "/issues" || onBoard || pathname.startsWith("/projects/");
-      const params = onListSurface
-        ? new URLSearchParams(search)
-        : new URLSearchParams({ team: teamKey });
+      const raw = onListSurface ? parseSearch(search) : { team: teamKey };
+      const params = listSearch(raw);
       const display = readDisplay(params);
       const searching = onListSurface && !onBoard && hasSearchQuery(params);
       const activeSort = onBoard ? display.boardSort : display.sort;
@@ -380,10 +385,10 @@ export function sortStep(
         : searching
           ? searchSortOptions
           : sortOptions;
-      const applyParams = (next: URLSearchParams) => {
-        const targetPath = onListSurface ? pathname : "/issues";
-        const query = next.toString();
-        navigate(query === "" ? targetPath : `${targetPath}?${query}`);
+      const applyParams = (next: ListSearch) => {
+        navigate(
+          hrefWith(onListSurface ? pathname : "/issues", { ...raw, ...next }),
+        );
       };
       return [
         ...options.map((option) => ({

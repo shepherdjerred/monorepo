@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { Trash2 } from "lucide-react";
 import { z } from "zod";
 import type { IssueDetailData } from "#client/data/api.ts";
@@ -180,13 +180,13 @@ export function IssueRelations({
                 <span className="detail-row-kind">
                   {relationWord(r, issue.id)}
                 </span>
-                <Link
+                <RouterLink
                   className="detail-row-title"
-                  to={`/issues/${other.identifier}`}
+                  href={`/issues/${other.identifier}`}
                 >
                   <span className="identifier">{other.identifier}</span>{" "}
                   {other.title}
-                </Link>
+                </RouterLink>
                 <IconButton
                   icon={Trash2}
                   label={`Remove relation to ${other.identifier}`}

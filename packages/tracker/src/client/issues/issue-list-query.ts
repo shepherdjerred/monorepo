@@ -4,7 +4,6 @@ import {
   skipToken,
   useInfiniteQuery,
 } from "@tanstack/react-query";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { api } from "#client/data/api.ts";
 import type { IssuePage } from "#client/data/cache.ts";
@@ -13,17 +12,20 @@ import { IssueListSchema, type IssueListInput } from "#shared/schema.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import type { RouteInfo } from "#client/shell/route.ts";
 import { localToday } from "#client/due/dates.ts";
-import { dueFilterInput, isDueFilter } from "#client/due/due-filter.ts";
+import { dueFilterInput } from "#client/due/due-filter.ts";
 import {
   defaultSortDirection,
   hasSearchQuery,
   readDisplay,
 } from "#client/views/display-options.ts";
+import type { ListSearch } from "#client/routes/search.ts";
 import {
-  filterEffortParams,
-  filterImpactParams,
-  filterUrgencyParams,
-} from "#client/views/filters.ts";
+  useGo,
+  useHistoryKey,
+  useListSearch,
+  usePageLocation,
+  useSearchWrite,
+} from "#client/routes/navigation.tsx";
 
 export const listPageSize = 100;
 const boardPageSize = 250;
@@ -118,49 +120,44 @@ export function useIssuePages(
 export type IssuePages = ReturnType<typeof useIssuePages>;
 
 /** The due date and sub-issue filters of a list address. */
-function planningFilters(params: URLSearchParams) {
-  const due = params.get("due");
+function planningFilters(search: ListSearch) {
   return {
-    ...(due !== null && isDueFilter(due)
-      ? dueFilterInput(due, localToday(), params.has("state"))
-      : {}),
-    ...(params.get("subissues") === "hide" ? { hasParent: false } : {}),
+    ...(search.due === undefined
+      ? {}
+      : dueFilterInput(search.due, localToday(), search.state !== undefined)),
+    ...(search.subissues === "hide" ? { hasParent: false } : {}),
   };
 }
 
 function buildUrlListInput(
   route: RouteInfo,
   teamKey: string,
-  params: URLSearchParams,
+  search: ListSearch,
   actorKey: string,
 ): IssueListInput {
-  const display = readDisplay(params);
+  const display = readDisplay(search);
   const onBoard = route.view === "board";
   const activeSort = onBoard ? display.boardSort : display.sort;
   const activeDir = onBoard ? display.boardSortDir : display.sortDir;
   const explicitUpdatedInSearch =
-    hasSearchQuery(params) &&
+    hasSearchQuery(search) &&
     activeSort === "updated" &&
     display.hasExplicitSort;
   return IssueListSchema.parse({
     teamKey,
-    projectSlug: route.projectSlug ?? params.get("project") ?? undefined,
-    search: params.get("q") ?? undefined,
-    states: params.getAll("state"),
-    ...planningFilters(params),
-    labels: params.getAll("label"),
-    urgencies: filterUrgencyParams(params),
-    impacts: filterImpactParams(params),
-    efforts: filterEffortParams(params),
-    assigneeKey:
-      params.get("mine") === "true"
-        ? actorKey
-        : (params.get("assignee") ?? undefined),
-    creatorKey: params.get("creator") ?? undefined,
-    priority: params.has("priority")
-      ? Number(params.get("priority"))
-      : undefined,
-    includeArchived: params.get("archived") === "true",
+    projectSlug: route.projectSlug ?? search.project,
+    search: search.q,
+    states: search.state ?? [],
+    ...planningFilters(search),
+    labels: search.label ?? [],
+    urgencies: search.urgency ?? [],
+    impacts: search.impact ?? [],
+    efforts: search.effort ?? [],
+    assigneeKey: search.mine === "true" ? actorKey : search.assignee,
+    creatorKey: search.creator,
+    priority:
+      search.priority === undefined ? undefined : Number(search.priority),
+    includeArchived: search.archived === "true",
     sort: activeSort,
     dir:
       activeSort === "board"
@@ -178,7 +175,7 @@ function buildUrlListInput(
  * the list it was reached from, so previous/next follow that list.
  */
 export function useIssueList(route: RouteInfo, teamKey: string | undefined) {
-  const [params] = useSearchParams();
+  const search = useListSearch();
   const actor = useCurrentActor();
   const [remembered, setRemembered] = useState<{
     input: IssueListInput;
@@ -186,7 +183,7 @@ export function useIssueList(route: RouteInfo, teamKey: string | undefined) {
   }>();
   const fromUrl =
     teamKey !== undefined && route.isList
-      ? buildUrlListInput(route, teamKey, params, actor.key)
+      ? buildUrlListInput(route, teamKey, search, actor.key)
       : undefined;
   const fromUrlWhole = route.view === "board" || fromUrl?.sort === "board";
   if (
@@ -218,39 +215,38 @@ const PeekStateSchema = z.object({ peek: z.literal("pushed") });
  * shared. Closing returns through history when this tab pushed the peek.
  */
 export function usePeek(enabled: boolean) {
-  const [params, setParams] = useSearchParams();
-  const location = useLocation();
-  const navigate = useNavigate();
+  const write = useSearchWrite();
+  const go = useGo();
+  const historyKey = useHistoryKey();
+  const state: unknown = usePageLocation().state;
   const closing = useRef<string>(undefined);
-  const identifier = enabled ? (params.get("peek") ?? undefined) : undefined;
-  const state: unknown = location.state;
+  const peeked = useListSearch().peek;
+  const identifier = enabled ? peeked : undefined;
   const pushed = PeekStateSchema.safeParse(state).success;
   if (identifier === undefined) {
     // Leaving the peek re-arms the guard, so Forward to the same entry can close again.
     closing.current = undefined;
   }
   function open(next: string) {
-    const search = new URLSearchParams(params);
-    search.set("peek", next);
-    setParams(search, {
-      // Stepping between issues keeps one history entry for the peek.
-      replace: identifier !== undefined,
-      state: identifier === undefined ? { peek: "pushed" } : state,
-      preventScrollReset: true,
-    });
+    write(
+      { peek: next },
+      {
+        // Stepping between issues keeps one history entry for the peek.
+        replace: identifier !== undefined,
+        state: identifier === undefined ? { peek: "pushed" } : true,
+      },
+    );
   }
   function close() {
-    if (identifier === undefined || closing.current === location.key) {
+    if (identifier === undefined || closing.current === historyKey) {
       return;
     }
-    closing.current = location.key;
+    closing.current = historyKey;
     if (pushed) {
-      void navigate(-1);
+      go(-1);
       return;
     }
-    const search = new URLSearchParams(params);
-    search.delete("peek");
-    setParams(search, { replace: true, preventScrollReset: true });
+    write({ peek: undefined }, { replace: true });
   }
   return { identifier, open, close };
 }

@@ -1,4 +1,4 @@
-import type { NavigateFunction } from "react-router";
+import type { Go } from "#client/routes/navigation.tsx";
 import { toast } from "@shepherdjerred/console-ui";
 import type { IssuePages } from "#client/issues/issue-list-query.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
@@ -36,7 +36,7 @@ export type Shell = {
     close: () => void;
   };
   current: string | undefined;
-  navigate: NavigateFunction;
+  navigate: Go;
   overlay: Overlay | undefined;
   setOverlay: (overlay: Overlay | undefined) => void;
   selectionScope: string;
@@ -199,7 +199,7 @@ function viewActions(shell: Shell) {
         if (teamKey === undefined || view === undefined) {
           return false;
         }
-        void shell.navigate(viewUrl(view, { teamKey, me: currentActor().key }));
+        shell.navigate(viewUrl(view, { teamKey, me: currentActor().key }));
         return true;
       },
     ]),
@@ -271,7 +271,7 @@ export function shellActions(shell: Shell): Record<string, () => boolean> {
   const listFocused = route.isList && peek.identifier === undefined;
   const selection = selectionActions(shell);
   const go = (to: string) => () => {
-    void navigate(to);
+    navigate(to);
     return true;
   };
   const show = (overlay: Overlay) => () => {
@@ -306,7 +306,7 @@ export function shellActions(shell: Shell): Record<string, () => boolean> {
         return;
       }
       if (peek.identifier === undefined) {
-        void navigate(`/issues/${next.identifier}`);
+        navigate(`/issues/${next.identifier}`);
       } else {
         peek.open(next.identifier);
       }
@@ -359,13 +359,15 @@ export function shellActions(shell: Shell): Record<string, () => boolean> {
         return true;
       }
       if (route.view === "forum-thread") {
-        void (hasAppHistory() ? navigate(-1) : navigate("/forum"));
+        if (hasAppHistory()) navigate(-1);
+        else navigate("/forum");
         return true;
       }
       if (route.identifier === undefined) {
         return false;
       }
-      void (hasAppHistory() ? navigate(-1) : navigate("/issues"));
+      if (hasAppHistory()) navigate(-1);
+      else navigate("/issues");
       return true;
     },
     gi: go("/issues"),

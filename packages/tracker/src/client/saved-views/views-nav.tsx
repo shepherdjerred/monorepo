@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { useListSearch, usePageLocation } from "#client/routes/navigation.tsx";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { ArrowDown, ArrowUp, Ellipsis, Pencil, Trash2 } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
@@ -18,7 +19,6 @@ import { ViewIcon } from "./view-icons.tsx";
 import {
   moveView,
   reorderTo,
-  savedViewParam,
   scopedParams,
   viewMatches,
   viewParamsFrom,
@@ -31,19 +31,17 @@ const dragType = "application/x-tracker-view";
 
 /** Whether the list shown is this view, or was opened from it. */
 function useActiveView(teamKey: string | undefined) {
-  const location = useLocation();
+  const { pathname } = usePageLocation();
   const me = useCurrentActor().key;
-  const search = new URLSearchParams(location.search);
-  const onList =
-    location.pathname === "/issues" || location.pathname === "/board";
+  const search = useListSearch();
+  const onList = pathname === "/issues" || pathname === "/board";
   const current = viewParamsFrom(search, {
-    board: location.pathname === "/board",
+    board: pathname === "/board",
     teamKey,
     me,
   });
   return (view: SavedView) =>
-    onList &&
-    (search.get(savedViewParam) === view.id || viewMatches(view, current));
+    onList && (search.saved === view.id || viewMatches(view, current));
 }
 
 function ViewActions({
@@ -199,8 +197,8 @@ export function ViewsNav({
               reorder(reorderTo(bootstrap.views, id, view.id));
             }}
           >
-            <Link
-              to={viewUrl(view, { teamKey, me })}
+            <RouterLink
+              href={viewUrl(view, { teamKey, me })}
               className="ui-nav-item"
               aria-current={active(view) ? "page" : undefined}
               data-view={view.id}
@@ -248,7 +246,7 @@ export function ViewsNav({
                   <span className="sr-only">, all teams</span>
                 </span>
               )}
-            </Link>
+            </RouterLink>
             <ViewActions
               view={view}
               index={index}

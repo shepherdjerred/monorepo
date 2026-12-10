@@ -1,4 +1,9 @@
 import { describe, expect, test } from "vitest";
+import {
+  listSearch,
+  parseSearch,
+  stringifySearch,
+} from "#client/routes/search.ts";
 import { issueFixture, workspaceFixture } from "#client/data/testing.ts";
 import {
   compareIssuesBySort,
@@ -16,6 +21,12 @@ import {
   viewPrefill,
 } from "./filters.ts";
 import { buildRows, type ListRow } from "./grouping.ts";
+
+/** A list address's search, validated as its route does. */
+const list = (search: string) => listSearch(parseSearch(search));
+/** The query string a search writes, without its `?`. */
+const query = (search: Record<string, unknown>) =>
+  stringifySearch(search).slice(1);
 
 const [todo, started, done] = workspaceFixture.states;
 if (todo === undefined || started === undefined || done === undefined) {
@@ -144,7 +155,7 @@ describe("grouping", () => {
 
 describe("display options", () => {
   test("defaults stay out of the address", () => {
-    const params = new URLSearchParams("team=AI");
+    const params = list("team=AI");
     expect(readDisplay(params)).toMatchObject({
       groupBy: "status",
       sort: "updated",
@@ -153,19 +164,19 @@ describe("display options", () => {
       groupBy: "status",
       sort: "updated",
     });
-    expect(written.toString()).toBe("team=AI");
+    expect(query(written)).toBe("team=AI");
   });
 
   test("grouping, collapsed groups and hidden properties round-trip", () => {
-    let params = writeDisplay(new URLSearchParams("team=AI"), {
+    let params = writeDisplay(list("team=AI"), {
       groupBy: "priority",
       hidden: new Set(["date", "labels"]),
       sort: "created",
     });
     params = toggleCollapsed(params, "2");
     params = toggleCollapsed(params, "0");
-    expect(params.toString()).toBe(
-      "team=AI&group=priority&hide=labels&hide=date&sort=created&collapsed=0&collapsed=2",
+    expect(query(params)).toBe(
+      "team=AI&group=priority&collapsed=0&collapsed=2&hide=labels&hide=date&sort=created",
     );
     const display = readDisplay(params);
     expect(display.groupBy).toBe("priority");
@@ -175,11 +186,9 @@ describe("display options", () => {
     expect(
       readDisplay(writeDisplay(params, { groupBy: "project" })).collapsed.size,
     ).toBe(0);
-    expect(readDisplay(new URLSearchParams("group=bogus")).groupBy).toBe(
-      "status",
-    );
+    expect(readDisplay(list("group=bogus")).groupBy).toBe("status");
     const effortDisplay = readDisplay(
-      writeDisplay(new URLSearchParams(), {
+      writeDisplay(list(""), {
         groupBy: "effort",
         hidden: new Set(["effort"]),
         sort: "effort",
@@ -197,10 +206,10 @@ describe("display options", () => {
     expect(defaultSortDirection("number")).toBe("desc");
     expect(oppositeSortDirection("asc")).toBe("desc");
 
-    const reversedUpdated = writeDisplay(new URLSearchParams("team=AI"), {
+    const reversedUpdated = writeDisplay(list("team=AI"), {
       sortDir: "asc",
     });
-    expect(reversedUpdated.toString()).toBe("team=AI&dir=asc");
+    expect(query(reversedUpdated)).toBe("team=AI&dir=asc");
     expect(readDisplay(reversedUpdated)).toMatchObject({
       sort: "updated",
       sortDir: "asc",
@@ -208,9 +217,9 @@ describe("display options", () => {
 
     // Switching sort resets dir unless explicitly supplied.
     const toEffort = writeDisplay(reversedUpdated, { sort: "effort" });
-    expect(toEffort.toString()).toBe("team=AI&sort=effort");
+    expect(query(toEffort)).toBe("team=AI&sort=effort");
     const reversedEffort = writeDisplay(toEffort, { sortDir: "desc" });
-    expect(reversedEffort.toString()).toBe("team=AI&sort=effort&dir=desc");
+    expect(query(reversedEffort)).toBe("team=AI&sort=effort&dir=desc");
     expect(readDisplay(reversedEffort)).toMatchObject({
       sort: "effort",
       sortDir: "desc",
@@ -219,24 +228,24 @@ describe("display options", () => {
     });
 
     // Board manual sort omits both sort and dir.
-    expect(
-      writeDisplay(reversedEffort, { boardSort: "board" }).toString(),
-    ).toBe("team=AI");
+    expect(query(writeDisplay(reversedEffort, { boardSort: "board" }))).toBe(
+      "team=AI",
+    );
 
     // Direction-only changes on a list URL with a raw board sort fall back to updated.
     expect(
-      writeDisplay(new URLSearchParams("sort=board"), {
-        sortDir: "asc",
-      }).toString(),
+      query(
+        writeDisplay(list("sort=board"), {
+          sortDir: "asc",
+        }),
+      ),
     ).toBe("dir=asc");
 
     // Active text searches preserve explicit Updated ordering instead of falling back to relevance.
-    const searched = new URLSearchParams("team=AI&q=login");
+    const searched = list("team=AI&q=login");
     expect(readDisplay(searched).hasExplicitSort).toBe(false);
     const searchExplicitUpdated = writeDisplay(searched, { sort: "updated" });
-    expect(searchExplicitUpdated.toString()).toBe(
-      "team=AI&q=login&sort=updated",
-    );
+    expect(query(searchExplicitUpdated)).toBe("team=AI&q=login&sort=updated");
     expect(readDisplay(searchExplicitUpdated)).toMatchObject({
       sort: "updated",
       sortDir: "desc",
@@ -245,18 +254,16 @@ describe("display options", () => {
     const searchUpdatedAsc = writeDisplay(searchExplicitUpdated, {
       sortDir: "asc",
     });
-    expect(searchUpdatedAsc.toString()).toBe(
+    expect(query(searchUpdatedAsc)).toBe(
       "team=AI&q=login&sort=updated&dir=asc",
     );
     const searchUpdatedBackToDesc = writeDisplay(searchUpdatedAsc, {
       sortDir: "desc",
     });
-    expect(searchUpdatedBackToDesc.toString()).toBe(
-      "team=AI&q=login&sort=updated",
-    );
+    expect(query(searchUpdatedBackToDesc)).toBe("team=AI&q=login&sort=updated");
     expect(readDisplay(searchUpdatedBackToDesc).hasExplicitSort).toBe(true);
     expect(
-      writeDisplay(searchUpdatedBackToDesc, { clearSort: true }).toString(),
+      query(writeDisplay(searchUpdatedBackToDesc, { clearSort: true })),
     ).toBe("team=AI&q=login");
 
     const sample = [
@@ -308,7 +315,7 @@ describe("display options", () => {
 
 describe("filters", () => {
   test("chips read the filter parameters links have always used", () => {
-    const params = new URLSearchParams(
+    const params = list(
       "team=AI&state=In+progress&state=Todo&label=bug&mine=true&priority=1&project=toolkit&archived=true&creator=agent%3Ahelper",
     );
     expect(
@@ -322,26 +329,24 @@ describe("filters", () => {
       "Project is Toolkit",
       "Archived issues included",
     ]);
-    const labels = new URLSearchParams("label=bug&label=feature");
+    const labels = list("label=bug&label=feature");
     expect(filterChips(labels, workspaceFixture)[0]?.text).toBe(
       "Labels have bug and feature",
     );
   });
 
   test("removing a chip removes exactly its parameters", () => {
-    const params = new URLSearchParams(
-      "team=AI&state=Todo&mine=true&sort=created&peek=AI-1",
-    );
-    expect(setFilter(params, "assignee", []).toString()).toBe(
+    const params = list("team=AI&state=Todo&mine=true&sort=created&peek=AI-1");
+    expect(query(setFilter(params, "assignee", []))).toBe(
       "team=AI&state=Todo&sort=created",
     );
-    expect(setFilter(params, "state", []).toString()).toBe(
+    expect(query(setFilter(params, "state", []))).toBe(
       "team=AI&mine=true&sort=created",
     );
   });
 
   test("multi-value filters toggle; single ones swap", () => {
-    let params = new URLSearchParams("team=AI");
+    let params = list("team=AI");
     params = toggleFilterValue(params, "state", "Todo");
     params = toggleFilterValue(params, "state", "Done");
     expect(filterValues(params, "state")).toEqual(["Todo", "Done"]);
@@ -349,18 +354,16 @@ describe("filters", () => {
     expect(filterValues(params, "state")).toEqual(["Done"]);
     params = toggleFilterValue(params, "priority", "1");
     params = toggleFilterValue(params, "priority", "3");
-    expect(params.getAll("priority")).toEqual(["3"]);
+    expect(params.priority).toBe("3");
     params = toggleFilterValue(params, "assignee", "me");
-    expect(params.get("mine")).toBe("true");
+    expect(params.mine).toBe("true");
     params = toggleFilterValue(params, "assignee", "agent:helper");
-    expect(params.has("mine")).toBe(false);
-    expect(params.get("assignee")).toBe("agent:helper");
+    expect(params.mine).toBeUndefined();
+    expect(params.assignee).toBe("agent:helper");
   });
 
   test("a new issue starts with what the view filters on", () => {
-    const params = new URLSearchParams(
-      "state=Todo&label=bug&mine=true&priority=2",
-    );
+    const params = list("state=Todo&label=bug&mine=true&priority=2");
     expect(
       viewPrefill(params, {
         teamKey: "AI",
@@ -377,20 +380,18 @@ describe("filters", () => {
     });
     // Two statuses leave the status to the team's default.
     expect(
-      viewPrefill(new URLSearchParams("state=Todo&state=Done"), {
+      viewPrefill(list("state=Todo&state=Done"), {
         teamKey: "AI",
         projectSlug: undefined,
         me: "human:jerred",
       }),
     ).toEqual({ teamKey: "AI" });
-    const sizingParams = new URLSearchParams(
-      "urgency=high&impact=none&effort=xs&effort=s",
-    );
+    const sizingParams = list("urgency=high&impact=none&effort=xs&effort=s");
     expect(
       filterChips(sizingParams, workspaceFixture).map(({ text }) => text),
     ).toEqual(["Urgency is High", "Impact is No impact", "Effort is XS, S"]);
     expect(
-      viewPrefill(new URLSearchParams("urgency=high&impact=none&effort=xs"), {
+      viewPrefill(list("urgency=high&impact=none&effort=xs"), {
         teamKey: "AI",
         projectSlug: undefined,
         me: "human:jerred",

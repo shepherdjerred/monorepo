@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { listSearch, parseSearch } from "#client/routes/search.ts";
 import { groupActors } from "./actor-order.ts";
 import { branchName, issueUrl, joinLines } from "./copy-formats.ts";
 import {
@@ -59,12 +60,12 @@ describe("selection", () => {
   });
 
   test("a selection belongs to its list, not to a peek on it", () => {
-    expect(selectionScope("/issues", "?team=AI&peek=AI-1")).toBe(
-      selectionScope("/issues", "?team=AI"),
-    );
-    expect(selectionScope("/issues", "?team=SJ")).not.toBe(
-      selectionScope("/issues", "?team=AI"),
-    );
+    expect(
+      selectionScope("/issues", listSearch(parseSearch("?team=AI&peek=AI-1"))),
+    ).toBe(selectionScope("/issues", listSearch(parseSearch("?team=AI"))));
+    expect(
+      selectionScope("/issues", listSearch(parseSearch("?team=SJ"))),
+    ).not.toBe(selectionScope("/issues", listSearch(parseSearch("?team=AI"))));
     selectionStore.update("a", (value) => toggleSelected(value, "AI-1"));
     expect(ids(selectionStore.read("a"))).toEqual(["AI-1"]);
     expect(selectionStore.read("b")).toBe(emptySelection);

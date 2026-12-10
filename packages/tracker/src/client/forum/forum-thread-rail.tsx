@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { MorphLink } from "#client/routes/navigation.tsx";
 import { Bell, BellOff, Pencil, Pin, Trash2 } from "lucide-react";
 import {
   Button,
@@ -12,7 +12,6 @@ import type { ForumEmoji } from "#shared/forum.ts";
 import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
 import { eventsKey, issueKey } from "#client/data/cache.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
-import { useViewTransitions } from "#client/feedback/motion.ts";
 import { StateIcon } from "#client/ui/icons.tsx";
 import { notify, notifyError } from "#client/ui/toast.ts";
 import { ActorChip, Swatch } from "#client/ui/ui.tsx";
@@ -179,7 +178,6 @@ export function ThreadPropertiesRail({
 }) {
   const actor = useCurrentActor();
   const refresh = useRefreshForum();
-  const viewTransition = useViewTransitions();
 
   const claim = useMutation({
     mutationFn: () =>
@@ -290,9 +288,8 @@ export function ThreadPropertiesRail({
           <ul className="forum-linked-issues" aria-label="Linked issues">
             {post.linkedIssues.map((issue) => (
               <li key={issue.id}>
-                <Link
+                <MorphLink
                   to={`/issues/${issue.identifier}`}
-                  viewTransition={viewTransition}
                   className="forum-linked-issue"
                 >
                   <StateIcon
@@ -301,7 +298,7 @@ export function ThreadPropertiesRail({
                   />
                   <span className="identifier">{issue.identifier}</span>
                   <span className="ui-truncate">{issue.title}</span>
-                </Link>
+                </MorphLink>
                 {writable && (
                   <IconButton
                     icon={Trash2}

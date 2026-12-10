@@ -1,4 +1,4 @@
-import { useOutletContext } from "react-router";
+import { createContext, useContext } from "react";
 import type { BootstrapData } from "#client/data/api.ts";
 import type { IssuePages } from "#client/issues/issue-list-query.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
@@ -21,6 +21,13 @@ export type ShellContext = {
   selectionScope: string;
 };
 
+/** Provided by the shell around the routed page, once the workspace loaded. */
+export const ShellProvider = createContext<ShellContext | undefined>(undefined);
+
 export function useShell() {
-  return useOutletContext<ShellContext>();
+  const context = useContext(ShellProvider);
+  if (context === undefined) {
+    throw new Error("A routed page renders inside the shell");
+  }
+  return context;
 }
