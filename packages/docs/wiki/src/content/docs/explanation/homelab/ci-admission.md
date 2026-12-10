@@ -499,16 +499,20 @@ wear optimization, and the NVMe workspace path it degrades to is the same
 fully supported path every other workflow uses. Nothing about the degradation
 is silent. Every routed claim carries its route and the state it was decided
 in (`ci.sjer.red/workspace-route-state`), and kube-state-metrics exports both.
-The flag `woodpecker-ram-workspace-enabled` is the off switch.
+The flag `woodpecker-ram-workspace-enabled` switches the routing off: the four
+workflows go back to `pr` and `main` and their NVMe workspaces. It is not a
+capacity rollback. The `ramPool` carve, the RAM agents' slots and the pool's
+memory stay until those changes are reverted and the pool is destroyed by hand
+(the liskov README's "Roll back and tear down").
 
-There is no separate switch-on step. The flag's production override is on, so
-the change that adds the flag and routes the lanes is itself the rollout: the
-moment it merges and syncs, verify, sites, scout-site-archives and
-tofu-validate claims reach the routing policy. The checks that guard the
-rollout therefore come before merges, not after them. The routing CEL is
-compiled against the live API server with a server-side dry run before the
-routing policy merges, and the canary in the liskov README reads back what the
-policy does to ready and absent routes before the flag's change merges.
+The switch-on is a separate step. The flag ships off in production, so the
+change that adds it deploys the pool, the RAM golden seed and the RAM agents
+without routing any workspace to them. The routing CEL is compiled against
+the live API server with a server-side dry run before the routing policy
+merges. After the change syncs, the pool must be ONLINE, the RAM golden
+seeded and the RAM agents connected, and the canary in the liskov README must
+read back what the policy does to ready and absent routes. Only then is the
+flag turned on in production.
 
 Routing to NVMe because the pool is `full` is expected, not an incident: at
 the measured mix about 15% of claims find the pool full (12% to 36% across the
@@ -545,6 +549,45 @@ backstop and the admission proof are unchanged. The budget gains the two pools
 in the same change that routes work to them, so no slot sits idle on an agent
 nothing routes to. Like every pool, each requires its own `ci-pool` label, so
 it takes only the workflows the generator routes to it.
+
+While `woodpecker-ram-workspace-enabled` is on, the generator routes four
+workflows there: `verify`, `sites`, `scout-site-archives` and `tofu-validate`.
+Those are the workflows whose workspace writes (build outputs, static-site
+builds and regenerated provider bindings) would otherwise land on the CI pool
+drive. A pull request's go to `pr-ram` and a main run's to `main-ram`, at their
+usual admission priority. Maintenance, benchmark and extended-tier runs, the
+gates, and every other workflow keep their NVMe workspaces and their pools.
+Turning the flag off sends the four back to `pr` and `main`.
+
+The split follows which of the four each event runs. A pull request runs at
+most two, `verify` and `tofu-validate`; `sites` and `scout-site-archives` run
+only on main. CPU admits two verify pods at once, so `pr-ram` has 4 of the
+pull requests' 12 slots: enough for two pull requests' RAM workflows together.
+A main push runs `verify`, `scout-site-archives` and `sites`, but `sites` waits
+for the other two, so no more than two run at once; `main-ram` has 2 of main's
+10, and `main` keeps 8 for the push's other fourteen workflows.
+
+The RAM golden workspace is seeded only while RAM workspaces are routed.
+Temporal reads its own Flags deployment, not Woodpecker's, so the seed has its
+own production switch, `ci-workspace-golden-ram-enabled`. It goes on first,
+so the RAM golden is seeded before any workspace is routed, and the flag
+inventory test keeps it on in production wherever
+`woodpecker-ram-workspace-enabled` is.
+
+A RAM workspace is bounded by its 12Gi quota and by the pool's free space, so a
+workflow can fail with ENOSPC where an NVMe workspace would have had room.
+Such a failure must not read as a broken test. Each container of a RAM-routed
+workflow therefore starts with an EXIT trap. When the container fails and its
+workspace is a `zfspv-pool-ram` dataset with under 1 GiB available, the log
+ends with one line such as:
+
+```text
+RAM workspace out of space: 512 MiB left on zfspv-pool-ram (workspace quota 12Gi). The step most likely failed with ENOSPC, not a test failure; CIRamPoolSpaceLow tracks the pool.
+```
+
+The trap never changes the container's exit status and cannot hold it open. A
+claim the routing policy moved to NVMe is not on the RAM pool, so it prints
+nothing there.
 
 A RAM agent also checks, at every start, that the route it will run under
 belongs to the node's current boot. The route ConfigMap survives a reboot, but
@@ -682,6 +725,9 @@ kubelet eviction, whatever the queue says.
 - RAM workspace route publisher, routing policy and agent boot gate:
   `resources/woodpecker/workspace-route.ts`
 - RAM workspace agent pools: `resources/woodpecker/agent.ts`
+- Which workflows take a RAM workspace, and the ENOSPC trap:
+  `packages/woodpecker-config-extension/src/pipeline/routing.ts` and
+  `emit.ts`, with the explanation in `ci/scripts/ram-workspace-enospc.sh`
 - Golden refresh and snapshot:
   `packages/temporal/src/activities/maintenance/ci-workspace-golden.ts`
 - RAM golden claim, seed candidate, and snapshot:

@@ -158,6 +158,24 @@ describe("dedicated CI agent pools", () => {
     );
   });
 
+  it("runs the RAM workspace agents from the real budget, now that work is routed to them", () => {
+    expect(CI_ADMISSION_BUDGET.pools).toMatchObject({
+      pr: { maxWorkflows: 8 },
+      "pr-ram": { maxWorkflows: 4 },
+      main: { maxWorkflows: 8 },
+      "main-ram": { maxWorkflows: 2 },
+    });
+    expect(
+      agents(CI_ADMISSION_BUDGET)
+        .map((deployment) => deployment.metadata.name)
+        .filter((name) => name.endsWith("-ram"))
+        .toSorted(),
+    ).toEqual([
+      "woodpecker-woodpecker-agent-main-ram",
+      "woodpecker-woodpecker-agent-pr-ram",
+    ]);
+  });
+
   it("uses only the mandatory-label pools after the legacy drain", () => {
     const deployments = agents();
     expect(deployments.map((entry) => entry.metadata.name).toSorted()).toEqual(

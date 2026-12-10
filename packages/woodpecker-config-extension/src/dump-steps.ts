@@ -64,6 +64,17 @@ const extendedContext = {
   extended: true,
 };
 
+// `--ram-workspace` routes the ordinary pull-request graph as the
+// `woodpecker-ram-workspace-enabled` flag does: its workspace-heavy steps take
+// the RAM workspace pool.
+const prContext = {
+  event: "pull_request",
+  branch: "main",
+  defaultBranch: "main",
+  draft: false,
+  ramWorkspace: Bun.argv.includes("--ram-workspace"),
+};
+
 // Include the dynamically appended verdict in admission and grant checks.
 const routed = routeSteps(
   [
@@ -71,12 +82,7 @@ const routed = routeSteps(
     completionStep(steps, gateImage, "/app"),
     draftPreflightStep(PLACEHOLDER_IMAGES),
   ],
-  {
-    event: "pull_request",
-    branch: "main",
-    defaultBranch: "main",
-    draft: false,
-  },
+  prContext,
   gateImage,
 );
 routed.push(
@@ -138,12 +144,7 @@ if (Bun.argv.includes("--include-canaries")) {
         { ...DISABLED_PERFORMANCE, scratch: true },
         false,
       ),
-      {
-        event: "pull_request",
-        branch: "main",
-        defaultBranch: "main",
-        draft: false,
-      },
+      prContext,
       gateImage,
     ),
     // The extended tier reserves verify's scratch allowance under its own key.

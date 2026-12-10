@@ -2,6 +2,7 @@ import * as k8s from "@kubernetes/client-node";
 import { Context } from "@temporalio/activity";
 import { model } from "#lib/k8s-model.ts";
 import { log } from "#observability/log.ts";
+import { ciWorkspaceGoldenRamEnabled } from "#config/ci-maintenance.ts";
 import type {
   MaintenanceCandidate,
   MaintenanceRequest,
@@ -60,6 +61,25 @@ export function planGoldenRamCandidate(
     fingerprint: `${nvmeSnapshot}@${poolGuid}`,
     frozen: false,
   };
+}
+
+/**
+ * The RAM seed candidate, offered only while RAM workspaces are enabled: with
+ * routing off nothing clones the RAM golden, so it is not seeded and the
+ * cluster is not read.
+ */
+export async function inspectGoldenRam(
+  source: string,
+  enabled: () => Promise<boolean>,
+  client: () => Pick<CiRamGoldenClaimClient, "nvmeSnapshot" | "route">,
+): Promise<MaintenanceCandidate | null> {
+  if (!(await enabled())) return null;
+  const cluster = client();
+  const [nvmeSnapshot, route] = await Promise.all([
+    cluster.nvmeSnapshot(),
+    cluster.route(),
+  ]);
+  return planGoldenRamCandidate(source, nvmeSnapshot, route);
 }
 
 export type GoldenRamClaim = {
@@ -236,12 +256,7 @@ export const ciWorkspaceGoldenRamActivities = {
   async inspectCiWorkspaceGoldenRam(
     source: string,
   ): Promise<MaintenanceCandidate | null> {
-    const client = clusterClient();
-    const [nvmeSnapshot, route] = await Promise.all([
-      client.nvmeSnapshot(),
-      client.route(),
-    ]);
-    return planGoldenRamCandidate(source, nvmeSnapshot, route);
+    return inspectGoldenRam(source, ciWorkspaceGoldenRamEnabled, clusterClient);
   },
   async ensureCiWorkspaceGoldenRamClaim(): Promise<{
     poolGuid: string;

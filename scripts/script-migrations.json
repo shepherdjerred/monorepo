@@ -228,6 +228,11 @@
       "reason": "Isolated shell contract test for the HTTPS apt switch over fixture source trees, plus ordering checks for every CI apt path, without network access."
     },
     {
+      "source": "ci/scripts/ram-workspace-enospc.sh",
+      "disposition": "retain",
+      "reason": "Step-exit boundary: runs from the EXIT trap of Woodpecker's own sh step script after the step's toolchain shell has gone, so it needs only POSIX sh, df and timeout; it explains a RAM workspace out of space without ever changing the step's status."
+    },
+    {
       "source": "ci/scripts/android-sdk.sh",
       "disposition": "retain",
       "reason": "Native SDK bootstrap boundary: provisions the pinned Android command-line tools, accepted SDK licenses and Linux x86_64 NDK inventory before Gradle and Rust native builds."

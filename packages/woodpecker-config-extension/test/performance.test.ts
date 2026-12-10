@@ -34,6 +34,7 @@ const enabled = {
   copyfile: true,
   scratch: true,
   miseInstalls: true,
+  ramWorkspace: true,
 };
 const helper = `docker.io/shepherdjerred/woodpecker-config-extension@sha256:${"a".repeat(64)}`;
 const backend = (environment?: Readonly<Record<string, string>>) =>

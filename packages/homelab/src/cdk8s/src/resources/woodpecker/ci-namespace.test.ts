@@ -73,9 +73,11 @@ const EnvSchema = z.array(
 const AGENT_DEPLOYMENTS = [
   "completion",
   "main",
+  "main-ram",
   "maintenance",
   "pr",
   "pr-light",
+  "pr-ram",
   "review",
 ].map((pool) => `woodpecker-woodpecker-agent-${pool}`);
 
