@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.towns.domain.town.TownNames;
 import com.shepherdjerred.thestorm.towns.domain.town.TownProblem;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRules;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -279,6 +280,36 @@ public final class TownService {
     return attempt(player, chunk)
         .flatMap(attempt -> claiming.setFlag(attempt, flag, on))
         .map(claim -> replace(claim, !on));
+  }
+
+  /**
+   * Switches {@code flag} to {@code on} on every claim of {@code player}'s town. All claims are
+   * checked first, so either every changed claim is saved or none is; the value is how many
+   * changed.
+   */
+  public Result<Change<Integer>, List<ClaimProblem>> setFlagEverywhere(
+      UUID player, ClaimFlag flag, boolean on) {
+    var town = state().townOf(player);
+    if (town.isEmpty()) {
+      return Result.err(List.of(new ClaimProblem.NotInTown()));
+    }
+    var changes = new ArrayList<Claim>();
+    for (var held : state().claimsOf(town.get().id())) {
+      switch (attempt(player, held.chunk()).flatMap(a -> claiming.setFlag(a, flag, on))) {
+        case Result.Err<Claim, List<ClaimProblem>>(var problems) -> {
+          return Result.err(problems);
+        }
+        case Result.Ok<Claim, List<ClaimProblem>>(var updated) -> {
+          if (!updated.equals(held)) {
+            changes.add(updated);
+          }
+        }
+      }
+    }
+    var saves = changes.stream().map(updated -> replace(updated, !on).saved()).toList();
+    return Result.ok(
+        new Change<>(
+            changes.size(), CompletableFuture.allOf(saves.toArray(new CompletableFuture<?>[0]))));
   }
 
   /** Trusts {@code target} (when {@code on}) on the claim at {@code chunk}, or stops trusting. */

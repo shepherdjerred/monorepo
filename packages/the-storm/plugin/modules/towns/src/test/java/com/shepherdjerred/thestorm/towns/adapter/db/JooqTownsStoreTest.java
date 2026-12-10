@@ -248,6 +248,19 @@ final class JooqTownsStoreTest {
   }
 
   @Test
+  void theFriendsFlagRoundTrips() throws Exception {
+    await(store.createTown(Fixtures.townA()));
+    await(store.addClaim(claim(TOWN_A, 0, 0, ClaimFlag.FRIENDS, ClaimFlag.PVP), CLAIMED));
+    await(store.addClaim(claim(TOWN_A, 1, 0), CLAIMED));
+    await(store.saveClaim(claim(TOWN_A, 1, 0, ClaimFlag.FRIENDS)));
+
+    assertThat(load().claims())
+        .containsExactlyInAnyOrder(
+            claim(TOWN_A, 0, 0, ClaimFlag.FRIENDS, ClaimFlag.PVP),
+            claim(TOWN_A, 1, 0, ClaimFlag.FRIENDS));
+  }
+
+  @Test
   void savingFlagsReplacesThem() throws Exception {
     await(store.createTown(Fixtures.townA()));
     await(store.addClaim(claim(TOWN_A, 0, 0, ClaimFlag.PVP), CLAIMED));

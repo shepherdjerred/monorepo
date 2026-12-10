@@ -96,6 +96,8 @@ commands:
         does: "Change who may use this claim."
       - syntax: "/claim flag <flag> <true|false>"
         does: "Change a claim setting."
+      - syntax: "/claim friends on|off"
+        does: "Let friends build on every claim of your camp or town, or stop."
 
   - name: unclaim
     aliases: [abandonclaim, unclaimchunk]

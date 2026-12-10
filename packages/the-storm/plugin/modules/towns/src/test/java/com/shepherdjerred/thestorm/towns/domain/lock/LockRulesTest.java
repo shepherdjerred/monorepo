@@ -384,12 +384,14 @@ final class LockRulesTest {
     var trusted = new Claim(chunk, town, ClaimFlags.none(), Set.of(NOMAD));
     var publicSwitches = new Claim(chunk, town, ClaimFlags.of(ClaimFlag.PUBLIC_SWITCHES));
     var publicBuild = new Claim(chunk, town, ClaimFlags.of(ClaimFlag.PUBLIC_BUILD));
+    var friendsOn = new Claim(chunk, town, ClaimFlags.of(ClaimFlag.FRIENDS));
 
     assertThat(LockAccess.privateTo(OWNER, solo, Set.of(OWNER))).isTrue();
     assertThat(LockAccess.privateTo(OWNER, solo, Set.of(OWNER, MEMBER))).isFalse();
     assertThat(LockAccess.privateTo(OWNER, trusted, Set.of(OWNER))).isFalse();
     assertThat(LockAccess.privateTo(OWNER, publicSwitches, Set.of(OWNER))).isFalse();
     assertThat(LockAccess.privateTo(OWNER, publicBuild, Set.of(OWNER))).isFalse();
+    assertThat(LockAccess.privateTo(OWNER, friendsOn, Set.of(OWNER))).isFalse();
     assertThat(LockAccess.privateTo(NOMAD, solo, Set.of(OWNER))).isFalse();
   }
 

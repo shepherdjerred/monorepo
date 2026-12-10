@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.towns.domain.Fixtures;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
+import com.shepherdjerred.thestorm.towns.domain.town.ClaimTrust;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -20,6 +21,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -239,6 +241,24 @@ final class ProtectionMatrixTest {
       case ATTACK_PLAYER -> Subject.PLAYER;
       case TELEPORT_INTO, SET_HOME -> Subject.LOCATION;
     };
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = Action.class, mode = EnumSource.Mode.EXCLUDE, names = "ATTACK_PLAYER")
+  void aFriendOfTheOwnerIsLetInOnlyWhereTheFlagIsOnAndOnlyForClaimTrustActions(Action action) {
+    var friendsEngine =
+        new ProtectionEngine(
+            Fixtures.trust((host, guest) -> host.equals(OWNER) && guest.equals(NOMAD)),
+            PvpPreferences.EVERYONE);
+    var act = new Act(action, subjectFor(action));
+    var open = Fixtures.landWithFlags(TOWN_A, Set.of(ClaimFlag.FRIENDS));
+    var closed = Fixtures.landWithFlags(TOWN_A, Set.of());
+
+    assertThat(friendsEngine.decide(Actor.player(NOMAD), act, open).isAllowed())
+        .isEqualTo(ClaimTrust.coveredByClaimTrust(action));
+    assertThat(friendsEngine.decide(Actor.player(NOMAD), act, closed).isAllowed()).isFalse();
+    assertThat(friendsEngine.decide(Actor.player(OTHER_TOWN_OWNER), act, open).isAllowed())
+        .isFalse();
   }
 
   @Test

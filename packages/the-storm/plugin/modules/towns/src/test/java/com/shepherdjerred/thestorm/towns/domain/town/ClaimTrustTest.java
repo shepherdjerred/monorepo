@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.towns.domain.town;
 
+import static com.shepherdjerred.thestorm.towns.domain.Fixtures.ASSISTANT;
 import static com.shepherdjerred.thestorm.towns.domain.Fixtures.MEMBER;
 import static com.shepherdjerred.thestorm.towns.domain.Fixtures.NOMAD;
+import static com.shepherdjerred.thestorm.towns.domain.Fixtures.OTHER_TOWN_OWNER;
 import static com.shepherdjerred.thestorm.towns.domain.Fixtures.OWNER;
 import static com.shepherdjerred.thestorm.towns.domain.Fixtures.TOWN_A;
 import static com.shepherdjerred.thestorm.towns.domain.Fixtures.TOWN_B;
@@ -75,6 +77,70 @@ final class ClaimTrustTest {
 
     assertThat(ClaimTrust.of(aegis, personal, MEMBER, build)).isEqualTo(TrustLevel.TRUSTED);
     assertThat(ClaimTrust.of(aegis, personal, OWNER, build)).isEqualTo(TrustLevel.OUTSIDER);
+  }
+
+  private static final ClaimTrust.Friends NOMAD_IS_FRIENDS_WITH_OWNER_AND_MEMBER =
+      (host, guest) -> guest.equals(NOMAD) && (host.equals(OWNER) || host.equals(MEMBER));
+
+  private final ClaimTrust withFriends =
+      ClaimTrust.withFriends(NOMAD_IS_FRIENDS_WITH_OWNER_AND_MEMBER);
+
+  @ParameterizedTest
+  @EnumSource(Action.class)
+  void aFriendOfTheOwnerGetsOnlyClaimTrustOnAFriendsChunk(Action action) {
+    var open = claim(TOWN_A, 0, 0).withFlag(ClaimFlag.FRIENDS, true);
+    var act = new Act(action, Subject.BLOCK);
+
+    assertThat(withFriends.trust(aegis, open, NOMAD, act))
+        .isEqualTo(GRANTED.contains(action) ? TrustLevel.TRUSTED : TrustLevel.OUTSIDER);
+  }
+
+  @Test
+  void aFriendOfTheResidentGetsAccessOnAPersonalChunk() {
+    var personal =
+        claim(TOWN_A, 0, 0)
+            .withFlag(ClaimFlag.FRIENDS, true)
+            .withResident(java.util.Optional.of(MEMBER));
+    var build = new Act(Action.BUILD, Subject.BLOCK);
+    var teleport = new Act(Action.TELEPORT_INTO, Subject.LOCATION);
+
+    assertThat(withFriends.trust(aegis, personal, NOMAD, build)).isEqualTo(TrustLevel.TRUSTED);
+    assertThat(withFriends.trust(aegis, personal, NOMAD, teleport)).isEqualTo(TrustLevel.OUTSIDER);
+    assertThat(withFriends.trust(aegis, personal, MEMBER, build)).isEqualTo(TrustLevel.TRUSTED);
+  }
+
+  @Test
+  void theOwnersFriendsGetNothingOnSomeoneElsesPersonalChunk() {
+    var personal =
+        claim(TOWN_A, 0, 0)
+            .withFlag(ClaimFlag.FRIENDS, true)
+            .withResident(java.util.Optional.of(ASSISTANT));
+    var friendsOfOwnerOnly = ClaimTrust.withFriends((host, guest) -> host.equals(OWNER));
+
+    assertThat(
+            friendsOfOwnerOnly.trust(aegis, personal, NOMAD, new Act(Action.BUILD, Subject.BLOCK)))
+        .isEqualTo(TrustLevel.OUTSIDER);
+  }
+
+  @Test
+  void aSharedChunkFollowsTheOwnersFriendsNotAMembers() {
+    var open = claim(TOWN_A, 0, 0).withFlag(ClaimFlag.FRIENDS, true);
+    var build = new Act(Action.BUILD, Subject.BLOCK);
+    var friendOfMemberOnly = ClaimTrust.withFriends((host, guest) -> host.equals(MEMBER));
+
+    assertThat(friendOfMemberOnly.trust(aegis, open, NOMAD, build)).isEqualTo(TrustLevel.OUTSIDER);
+  }
+
+  @Test
+  void theFlagIsOffByDefaultAndStrangersStayOutsiders() {
+    var closed = claim(TOWN_A, 0, 0);
+    var open = closed.withFlag(ClaimFlag.FRIENDS, true);
+    var build = new Act(Action.BUILD, Subject.BLOCK);
+
+    assertThat(withFriends.trust(aegis, closed, NOMAD, build)).isEqualTo(TrustLevel.OUTSIDER);
+    assertThat(withFriends.trust(aegis, open, OTHER_TOWN_OWNER, build))
+        .isEqualTo(TrustLevel.OUTSIDER);
+    assertThat(ClaimTrust.of(aegis, open, NOMAD, build)).isEqualTo(TrustLevel.OUTSIDER);
   }
 
   @Test

@@ -20,4 +20,9 @@ public enum ClaimFlag {
   PUBLIC_SWITCHES,
   /** Outsiders may use and hurt animals, villagers, item frames and armor stands here. */
   PUBLIC_ENTITIES,
+  /**
+   * Friends of the chunk's resident, or of the town owner elsewhere, may build, break, open
+   * containers and use switches here. Teleports, homes and animals stay the town's own.
+   */
+  FRIENDS,
 }
