@@ -120,7 +120,7 @@ it("excludes Media's artwork cache from Velero; the API refetches it from TMDB",
   });
 });
 
-it("classifies every PVC uniquely as enabled or disabled, including Storm Account, Hub Security, and the isolated Media recovery copies", () => {
+it("classifies every PVC uniquely as enabled or disabled, including Storm Account, Hub Security, the RAM golden workspace, and the isolated Media recovery copies", () => {
   const keys = PVC_BACKUP_POLICY.map((entry) =>
     pvcBackupPolicyKey(entry.namespace, entry.name),
   );
@@ -140,6 +140,11 @@ it("classifies every PVC uniquely as enabled or disabled, including Storm Accoun
   );
   expect(
     getPvcBackupPolicy("temporal", "temporal-git-mirror-cache").backup,
+  ).toBe("disabled");
+  // Temporal creates it, so no rendered claim carries its labels.
+  expect(
+    getPvcBackupPolicy("woodpecker-ci", "woodpecker-workspace-golden-ram")
+      .backup,
   ).toBe("disabled");
   expect(
     getPvcBackupPolicy("minecraft-tsmc", "minecraft-tsmc-bluemap").backup,
@@ -267,10 +272,10 @@ describe("PVC backup policy", () => {
     expect(operatorManagedPvcCount).toBeGreaterThan(0);
     // Includes one CI RAM scratch mutation per lane profile (verify,
     // verify-extended, browser, tofu-validate), the golden workspace clone
-    // mutation, the RAM workspace route mutation and the torvalds request
-    // overcommit.
-    expect(admissionKinds.get("MutatingAdmissionPolicy")).toBe(11);
-    expect(admissionKinds.get("MutatingAdmissionPolicyBinding")).toBe(11);
+    // mutation, the RAM workspace route mutation, the RAM golden seed's
+    // read-only NVMe golden mounts and the torvalds request overcommit.
+    expect(admissionKinds.get("MutatingAdmissionPolicy")).toBe(12);
+    expect(admissionKinds.get("MutatingAdmissionPolicyBinding")).toBe(12);
     // The retired TSMC restoration controller no longer owns a copy guard.
     expect(admissionKinds.has("copy:ValidatingAdmissionPolicy")).toBe(false);
     expect(admissionKinds.has("copy:ValidatingAdmissionPolicyBinding")).toBe(

@@ -1,0 +1,227 @@
+import { describe, expect, test } from "vitest";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type {
+  ZfsCollectorPod,
+  ZfsCollectorPodCandidate,
+} from "#activities/homelab/zfs-maintenance.ts";
+import {
+  observeRamPoolTrim,
+  parseTrimStatus,
+  requestRamPoolTrim,
+  type CiRamPoolTrimDependencies,
+} from "./ci-ram-pool-trim.ts";
+
+const NOW = new Date("2026-12-09T12:00:00.000Z");
+const ROUTE = {
+  state: "ready",
+  reason: "the RAM pool has room",
+  poolGuid: "1234567890123456789",
+  freeBytes: "15032385536",
+  residentBytes: "9663676416",
+  allocBytes: "6442450944",
+  publishedAt: "1765281590",
+};
+
+function readyPod(node: string, pod: string): ZfsCollectorPodCandidate {
+  return {
+    metadata: { name: pod },
+    spec: { nodeName: node },
+    status: {
+      phase: "Running",
+      conditions: [{ type: "Ready", status: "True" }],
+    },
+  };
+}
+
+/** `zpool status -t` with the vdev's trim annotation. */
+function status(annotation: string): string {
+  return `  pool: zfspv-pool-ram
+ state: ONLINE
+config:
+
+	NAME                         STATE     READ WRITE CKSUM
+	zfspv-pool-ram               ONLINE       0     0     0
+	  /var/mnt/ci-ram-pool/vdev  ONLINE       0     0     0  ${annotation}
+
+errors: No known data errors
+`;
+}
+
+const COMPLETED = status(
+  "(100% trimmed, completed at Wed Dec  9 11:58:01 2026)",
+);
+const RUNNING = status("(37% trimmed, started at Wed Dec  9 11:59:30 2026)");
+const SUSPENDED = status(
+  "(37% trimmed, suspended, started at Wed Dec  9 11:59:30 2026)",
+);
+
+/** liskov's collector beside other nodes' collectors, one of them not Ready. */
+function cluster(trimStatus: string) {
+  const calls: { pod: ZfsCollectorPod; command: readonly string[] }[] = [];
+  const dependencies: CiRamPoolTrimDependencies = {
+    readRoute: async () => ({ ...ROUTE }),
+    listCollectorPods: async () => [
+      readyPod("torvalds", "zfs-zpool-collector-torvalds"),
+      readyPod("liskov", "zfs-zpool-collector-liskov"),
+      {
+        metadata: { name: "zfs-zpool-collector-pending" },
+        spec: { nodeName: "hopper" },
+        status: { phase: "Pending" },
+      },
+    ],
+    execInPod: async (pod, command) => {
+      calls.push({ pod, command });
+      return command[1] === "status" ? trimStatus : "";
+    },
+    now: () => NOW,
+  };
+  return { dependencies, calls };
+}
+
+describe("parseTrimStatus", () => {
+  test.each([
+    [RUNNING, "running"],
+    [SUSPENDED, "suspended"],
+    [COMPLETED, "idle"],
+    [status("(untrimmed)"), "idle"],
+  ] as const)("reads the vdev's trim state (%#)", (output, expected) => {
+    expect(parseTrimStatus(output)).toBe(expected);
+  });
+
+  test("fails loudly on output it cannot read as idle", () => {
+    expect(() => parseTrimStatus(status("(trim unsupported)"))).toThrow(
+      "does not support trim",
+    );
+    expect(() => parseTrimStatus(status(""))).toThrow("printed no trim state");
+    expect(() =>
+      parseTrimStatus(COMPLETED.replace("pool: zfspv-pool-ram", "pool: tank")),
+    ).toThrow("did not describe zfspv-pool-ram");
+  });
+});
+
+describe("observeRamPoolTrim", () => {
+  test("reads the trim state on liskov's collector only, then the route", async () => {
+    const { dependencies, calls } = cluster(RUNNING);
+    expect(await observeRamPoolTrim(dependencies)).toEqual({
+      observedAt: NOW.toISOString(),
+      route: {
+        state: "ready",
+        poolGuid: ROUTE.poolGuid,
+        residentBytes: ROUTE.residentBytes,
+        allocBytes: ROUTE.allocBytes,
+        publishedAt: ROUTE.publishedAt,
+      },
+      trim: "running",
+    });
+    expect(calls).toEqual([
+      {
+        pod: { node: "liskov", pod: "zfs-zpool-collector-liskov" },
+        command: ["zpool", "status", "-t", "zfspv-pool-ram"],
+      },
+    ]);
+  });
+
+  test("a missing route reads as empty fields", async () => {
+    const { dependencies } = cluster(COMPLETED);
+    dependencies.readRoute = async () => ({});
+    const { route } = await observeRamPoolTrim(dependencies);
+    expect(route).toEqual({
+      state: undefined,
+      poolGuid: undefined,
+      residentBytes: undefined,
+      allocBytes: undefined,
+      publishedAt: undefined,
+    });
+  });
+
+  test("fails without a Ready collector on liskov", async () => {
+    const { dependencies, calls } = cluster(COMPLETED);
+    dependencies.listCollectorPods = async () => [
+      readyPod("torvalds", "zfs-zpool-collector-torvalds"),
+    ];
+    await expect(observeRamPoolTrim(dependencies)).rejects.toThrow(
+      "No Running and Ready zfs-zpool-collector pods",
+    );
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("requestRamPoolTrim", () => {
+  const LISKOV = { node: "liskov", pod: "zfs-zpool-collector-liskov" };
+
+  test("starts a trim without waiting or forcing when none is running", async () => {
+    const { dependencies, calls } = cluster(COMPLETED);
+    expect(await requestRamPoolTrim(dependencies, ROUTE.poolGuid)).toBe(
+      "started",
+    );
+    expect(calls[0]).toEqual({
+      pod: LISKOV,
+      command: ["zpool", "status", "-t", "zfspv-pool-ram"],
+    });
+    expect(calls[1]?.pod).toEqual(LISKOV);
+    expect(calls[1]?.command.slice(-3)).toEqual([
+      "ci-ram-pool-trim",
+      "zfspv-pool-ram",
+      ROUTE.poolGuid,
+    ]);
+    expect(calls[1]?.command[2]).toContain('exec zpool trim "$1"');
+  });
+
+  test("the collector refuses to trim a replacement pool with the same name", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "ram-pool-guid-"));
+    const logPath = path.join(directory, "calls");
+    try {
+      await writeFile(
+        path.join(directory, "zpool"),
+        String.raw`#!/bin/sh
+printf '%s\n' "$*" >> "$RAM_POOL_TEST_CALLS"
+printf '%s\n' 9876543210987654321
+`,
+        { mode: 0o755 },
+      );
+      const { dependencies } = cluster(COMPLETED);
+      const execInPod = dependencies.execInPod;
+      dependencies.execInPod = async (pod, command) => {
+        if (command[0] !== "sh") return await execInPod(pod, command);
+        const result = Bun.spawnSync([...command], {
+          env: {
+            ...Bun.env,
+            PATH: `${directory}:${Bun.env["PATH"] ?? ""}`,
+            RAM_POOL_TEST_CALLS: logPath,
+          },
+          windowsHide: true,
+        });
+        if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+        return result.stdout.toString();
+      };
+      await expect(
+        requestRamPoolTrim(dependencies, ROUTE.poolGuid),
+      ).rejects.toThrow(
+        "RAM pool GUID changed from 1234567890123456789 to 9876543210987654321 before trim",
+      );
+      expect(await Bun.file(logPath).text()).toBe(
+        "get -Hp -o value guid zfspv-pool-ram\n",
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test.each([
+    [RUNNING, "running"],
+    [SUSPENDED, "suspended"],
+  ] as const)(
+    "leaves a running or suspended trim alone (%#)",
+    async (output, outcome) => {
+      const { dependencies, calls } = cluster(output);
+      expect(await requestRamPoolTrim(dependencies, ROUTE.poolGuid)).toBe(
+        outcome,
+      );
+      expect(calls.map((call) => call.command)).toEqual([
+        ["zpool", "status", "-t", "zfspv-pool-ram"],
+      ]);
+    },
+  );
+});

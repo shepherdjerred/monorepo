@@ -195,10 +195,24 @@ test("the 6h route share counts each claim once by the state it was decided in",
   ]);
 });
 
+const BOOTED = 1000;
+const bootTime = {
+  series: `node_boot_time_seconds{node="liskov",instance="liskov:9100"}`,
+  values: `${String(BOOTED)}x40`,
+};
+/** The RAM golden claim, created `createdAt` seconds into the test clock. */
+const goldenRamClaim = (createdAt: number) => ({
+  series: `kube_persistentvolumeclaim_created{namespace="woodpecker-ci",persistentvolumeclaim="woodpecker-workspace-golden-ram"}`,
+  values: `${String(createdAt)}x40`,
+});
+
 test("CIRamWorkspaceUnavailable fires on unseeded or absent routing, never on a full pool", async () => {
   await runPromtool([
     {
+      // No seed has started since boot: the golden claim predates it.
       input_series: [
+        bootTime,
+        goldenRamClaim(BOOTED - 600),
         // Back-to-back seeding-routed workflows keep a degraded claim present.
         routedClaim("wp-a-0-default", "nvme-degraded", "seeding", "1x9 _x11"),
         routedClaim("wp-b-0-default", "nvme-degraded", "seeding", "_x8 1x12"),
@@ -210,6 +224,51 @@ test("CIRamWorkspaceUnavailable fires on unseeded or absent routing, never on a 
           alertname: "CIRamWorkspaceUnavailable",
           exp_alerts: [],
         },
+        {
+          eval_time: "17m",
+          alertname: "CIRamWorkspaceUnavailable",
+          exp_alerts: [{ exp_labels: { severity: "warning", category: "ci" } }],
+        },
+      ],
+    },
+    {
+      // After a reboot the seed for the new pool is in flight: seeding is the
+      // normal path, so it stays quiet however long it takes.
+      input_series: [
+        bootTime,
+        goldenRamClaim(BOOTED + 300),
+        routedClaim("wp-f-0-default", "nvme-degraded", "seeding", "1x30"),
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "25m",
+          alertname: "CIRamWorkspaceUnavailable",
+          exp_alerts: [],
+        },
+      ],
+    },
+    {
+      // No golden claim at all yet, and nothing seeding: it fires.
+      input_series: [
+        bootTime,
+        routedClaim("wp-g-0-default", "nvme-degraded", "seeding", "1x30"),
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "17m",
+          alertname: "CIRamWorkspaceUnavailable",
+          exp_alerts: [{ exp_labels: { severity: "warning", category: "ci" } }],
+        },
+      ],
+    },
+    {
+      // An absent pool pages even while a seed is in flight.
+      input_series: [
+        bootTime,
+        goldenRamClaim(BOOTED + 300),
+        routedClaim("wp-h-0-default", "nvme-degraded", "absent", "1x30"),
+      ],
+      alert_rule_test: [
         {
           eval_time: "17m",
           alertname: "CIRamWorkspaceUnavailable",

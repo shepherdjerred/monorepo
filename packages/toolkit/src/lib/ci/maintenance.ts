@@ -15,6 +15,8 @@ export function maintenanceKind(pipeline: WoodpeckerPipeline) {
   if (name === "maintenance-ci-images") return "ci-images";
   if (name === "maintenance-workspace-seeds") return "workspace-seeds";
   if (name === "maintenance-workspace-golden") return "workspace-golden";
+  if (name === "maintenance-workspace-golden-ram")
+    return "workspace-golden-ram";
   return name === "maintenance-superseded" ? "superseded" : null;
 }
 
