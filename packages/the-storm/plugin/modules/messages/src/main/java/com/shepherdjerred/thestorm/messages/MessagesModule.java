@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.ListCommand;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MiniText;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdCommand;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdListener;
+import com.shepherdjerred.thestorm.messages.adapter.paper.PaperGameAnnouncements;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PlayerPresentation;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PreferenceStore;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PublicQueryListener;
@@ -23,10 +24,14 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.RegistryChecks;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerInfoCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerLinkCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
+import com.shepherdjerred.thestorm.messages.adapter.remote.FlagsGameAnnouncementRollout;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -40,6 +45,9 @@ import org.jspecify.annotations.Nullable;
  * join MOTD and {@code /motd}, Pause-menu server links, tips and ads, the tab list, {@code
  * /plugins} and {@code /version}, and a blocklist for commands that reveal server internals.
  * Successor to stServerMessages.
+ *
+ * <p>Publishes {@link GameAnnouncements}, the server-wide minigame announcements rwf and arena
+ * make, so it is enabled before them.
  */
 public final class MessagesModule implements StormModule {
 
@@ -47,6 +55,7 @@ public final class MessagesModule implements StormModule {
   private final List<Runnable> subscriptions = new ArrayList<>();
   private final List<ServerLinks.ServerLink> registeredLinks = new ArrayList<>();
   private @Nullable ServerLinks serverLinks;
+  private @Nullable FlagsGameAnnouncementRollout rollout;
 
   @Override
   public String id() {
@@ -133,7 +142,18 @@ public final class MessagesModule implements StormModule {
               audience));
     }
 
-    var announced = ads.messages().isEmpty() ? Set.of(Channel.TIPS) : Set.of(Channel.values());
+    context
+        .services()
+        .provide(
+            GameAnnouncements.class,
+            new PaperGameAnnouncements(
+                new PaperGameAnnouncements.Audience(
+                    context.plugin().getServer(), preferences, context.scheduler(), context.time()),
+                rollout(context),
+                context.logger()));
+
+    var announced =
+        ads.messages().isEmpty() ? Set.of(Channel.TIPS, Channel.GAMES) : Set.of(Channel.values());
     var toggles = new ToggleCommands(preferences, announced);
     var motdCommand = new MotdCommand(joinMotd);
     var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
@@ -156,8 +176,27 @@ public final class MessagesModule implements StormModule {
             });
   }
 
+  /**
+   * The game announcement flag from {@code FLAGS_URL} and {@code FLAGS_DEPLOYMENT}; off when unset.
+   */
+  private GameAnnouncementRollout rollout(ModuleContext context) {
+    var base = System.getenv("FLAGS_URL");
+    var deployment = System.getenv("FLAGS_DEPLOYMENT");
+    if (base == null || base.isBlank() || deployment == null || deployment.isBlank()) {
+      context.logger().warn("FLAGS_URL or FLAGS_DEPLOYMENT is unset; game announcements stay off");
+      return GameAnnouncementRollout.fixed(false);
+    }
+    var remote = new FlagsGameAnnouncementRollout(URI.create(base), deployment);
+    rollout = remote;
+    return remote;
+  }
+
   @Override
   public void disable() {
+    if (rollout != null) {
+      rollout.close();
+      rollout = null;
+    }
     clearServerLinks();
     subscriptions.forEach(Runnable::run);
     subscriptions.clear();

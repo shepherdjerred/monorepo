@@ -6,6 +6,8 @@ dependencies {
   implementation(project(":towns"))
   // Lobbies, boss waves and runs are announced through the discord module's relay port.
   implementation(project(":discord"))
+  // Lobbies, starts and finished runs are announced in game through the messages module's port.
+  implementation(project(":messages"))
   testImplementation(libs.mockito)
 }
 

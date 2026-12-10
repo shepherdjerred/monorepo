@@ -6,6 +6,8 @@ dependencies {
   implementation(project(":economy"))
   // Lobbies and results are announced through the discord module's relay port.
   implementation(project(":discord"))
+  // Lobbies, starts and results are announced in game through the messages module's port.
+  implementation(project(":messages"))
   // Team and dead chat go through the chat module's membership, routing and taps.
   implementation(project(":chat"))
   // The typed jOOQ listener fixture exposes Settings' optional JAXB annotations to javac.

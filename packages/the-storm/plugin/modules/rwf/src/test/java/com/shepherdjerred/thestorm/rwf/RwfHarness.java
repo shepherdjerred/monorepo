@@ -11,6 +11,10 @@ import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.messages.adapter.paper.PaperGameAnnouncements;
+import com.shepherdjerred.thestorm.messages.adapter.paper.PreferenceStore;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import com.shepherdjerred.thestorm.rwf.adapter.paper.ChunkHolder;
 import com.shepherdjerred.thestorm.rwf.adapter.paper.ServerHooks;
 import com.shepherdjerred.thestorm.rwf.app.BotRoster;
@@ -148,6 +152,12 @@ public final class RwfHarness implements AutoCloseable {
   /** The goals mobs were given, as MockBukkit keeps none. */
   public final FakeMobGoals mobGoals = new FakeMobGoals();
 
+  /** The {@code /rwf join} rollout the module is enabled with; open unless replaced. */
+  public JoinGate joinGate = JoinGate.open();
+
+  /** Whether the messages module's real game announcements are provided, with the flag on. */
+  public boolean announceGames;
+
   /** The kit and killstreak gates the module is enabled with; every feature on unless replaced. */
   public FeatureGates kitGates = FeatureGates.open();
 
@@ -266,13 +276,25 @@ public final class RwfHarness implements AutoCloseable {
                     name.equals("RWF_RECORDING_SALT")
                         ? Optional.of(SALT)
                         : Optional.ofNullable(environment.get(name)),
-                Optional.of(JoinGate.open()),
+                Optional.of(joinGate),
                 Optional.of(
                     new ServerHooks(chunks, display -> {}, (a, b) -> true, player -> {}, mobGoals)),
                 Optional.of(() -> CompletableFuture.completedFuture(features)),
                 Optional.of(kitGates)));
     enabling =
         plugin -> {
+          if (announceGames) {
+            services.provide(
+                GameAnnouncements.class,
+                new PaperGameAnnouncements(
+                    new PaperGameAnnouncements.Audience(
+                        plugin.getServer(),
+                        new PreferenceStore(plugin),
+                        new PaperScheduler(plugin),
+                        clock),
+                    GameAnnouncementRollout.fixed(true),
+                    plugin.getComponentLogger()));
+          }
           services.provide(
               com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl.class,
               new com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl(plugin));

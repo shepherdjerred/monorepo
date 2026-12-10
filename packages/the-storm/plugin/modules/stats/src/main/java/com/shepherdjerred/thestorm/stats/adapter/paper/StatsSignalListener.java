@@ -220,6 +220,8 @@ public final class StatsSignalListener implements Listener, AutoCloseable {
     switch (headline) {
       case ArenaHeadlines.Headline.LobbyOpened opened ->
           arenaRunStarts.putIfAbsent(opened.arena(), service.currentTime());
+      case ArenaHeadlines.Headline.Started started ->
+          arenaRunStarts.putIfAbsent(started.arena(), service.currentTime());
       case ArenaHeadlines.Headline.BossWave boss ->
           arenaRunStarts.putIfAbsent(boss.arena(), service.currentTime());
       case ArenaHeadlines.Headline.RunEnded ended -> emitArenaRun(ended, victoryInTransition);

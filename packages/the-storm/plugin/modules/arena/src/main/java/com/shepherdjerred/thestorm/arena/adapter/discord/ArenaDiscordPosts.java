@@ -69,6 +69,9 @@ public final class ArenaDiscordPosts {
     switch (headline) {
       case ArenaHeadlines.Headline.LobbyOpened(var arena, var player) ->
           relay.onArenaLobbyOpened(arena, player);
+      case ArenaHeadlines.Headline.Started _ -> {
+        // Discord hears the lobby and the result; the start is only announced in game.
+      }
       case ArenaHeadlines.Headline.BossWave(var arena, var wave, var boss) ->
           relay.onArenaBossWave(arena, wave, boss);
       case ArenaHeadlines.Headline.RunEnded run -> {

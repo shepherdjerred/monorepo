@@ -1,28 +1,28 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
-import java.time.Instant;
-import java.util.EnumMap;
-import java.util.Map;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements.Eligibility;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements.Kind;
+import java.util.Optional;
 import org.bukkit.entity.Player;
 
-/** Team changes are local; public invitations and milestones have a bounded cadence. */
+/**
+ * Team changes are local. Public invitations, starts, milestones and results go out through the
+ * shared {@link GameAnnouncements}, so they follow its once-a-minute cadence and {@code
+ * /toggle-games}, and reach only players the survival rollout admits.
+ */
 final class SurvivalAnnouncements {
-  private enum Kind {
-    LOBBY,
-    START,
-    MILESTONE,
-    END
-  }
 
   private final SurvivalRunner runner;
-  private final Map<Kind, Instant> next = new EnumMap<>(Kind.class);
+  private final Optional<GameAnnouncements> announcements;
+  private final Eligibility eligible;
   private boolean lobbyShown;
 
-  SurvivalAnnouncements(SurvivalRunner runner) {
+  SurvivalAnnouncements(
+      SurvivalRunner runner, Optional<GameAnnouncements> announcements, Eligibility eligible) {
     this.runner = runner;
+    this.announcements = announcements;
+    this.eligible = eligible;
   }
 
   void joined(Player player) {
@@ -36,8 +36,8 @@ final class SurvivalAnnouncements {
     if (!lobbyShown) {
       lobbyShown = true;
       publicNotice(
-          Kind.LOBBY,
-          "A " + runner.world().definition().name() + " lobby is forming. ",
+          Kind.LOBBY_OPENED,
+          "A " + runner.world().definition().name() + " lobby is forming",
           "Join",
           "join");
     }
@@ -54,22 +54,22 @@ final class SurvivalAnnouncements {
 
   void started() {
     publicNotice(
-        Kind.START, runner.world().definition().name() + " has started. ", "Watch", "spec");
+        Kind.STARTED, runner.world().definition().name() + " has started", "Watch", "spec");
   }
 
   void cleared() {
     if (runner.game().round() % 5 == 0)
       publicNotice(
           Kind.MILESTONE,
-          runner.world().definition().name() + " survived round " + runner.game().round() + ". ",
+          runner.world().definition().name() + " survived round " + runner.game().round(),
           "Watch",
           "spec");
   }
 
   void ended() {
     publicNotice(
-        Kind.END,
-        runner.world().definition().name() + " ended at round " + runner.game().round() + ". ",
+        Kind.FINISHED,
+        runner.world().definition().name() + " ended at round " + runner.game().round(),
         "Join the next run",
         "join");
     runner
@@ -85,14 +85,13 @@ final class SurvivalAnnouncements {
   }
 
   private void publicNotice(Kind kind, String message, String action, String command) {
-    var now = runner.context().time().instant();
-    if (runner.game().debug() || now.isBefore(next.getOrDefault(kind, Instant.MIN))) return;
-    next.put(kind, now.plusSeconds(60));
-    var link =
-        Component.text(action, NamedTextColor.GREEN)
-            .clickEvent(ClickEvent.runCommand("/arena " + command + " " + runner.id()));
-    var text = Component.text(message).append(link);
-    runner.context().server().getOnlinePlayers().forEach(p -> Texts.info(p, text));
+    if (runner.game().debug()) return;
+    announcements.ifPresent(games ->
+        games.announce(
+            ArenaAnnouncements.game(runner.id()),
+            kind,
+            GameAnnouncements.line(message, action, "/arena " + command + " " + runner.id()),
+            eligible));
   }
 
   void reset() {

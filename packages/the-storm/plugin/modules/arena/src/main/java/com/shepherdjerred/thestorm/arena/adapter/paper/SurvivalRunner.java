@@ -39,7 +39,9 @@ final class SurvivalRunner implements ArenaRunner {
       WaveTable waves,
       SurvivalProgress progress,
       LeaderboardStore leaderboard,
-      com.shepherdjerred.thestorm.arena.app.SurvivalGate gate) {}
+      com.shepherdjerred.thestorm.arena.app.SurvivalGate gate,
+      java.util.Optional<com.shepherdjerred.thestorm.messages.app.GameAnnouncements>
+          announcements) {}
 
   private final ArenaWorld world;
   private final Services services;
@@ -93,7 +95,8 @@ final class SurvivalRunner implements ArenaRunner {
     presentation = new SurvivalPresentation(this);
     legendary = new LegendaryCombat(this);
     guide = new SurvivalGuide(this);
-    announcements = new SurvivalAnnouncements(this);
+    announcements =
+        new SurvivalAnnouncements(this, services.announcements(), services.gate()::enabled);
     boons = new SurvivalBoons(this);
     wards = new SurvivalWards(this);
     tridents = new SurvivalTridents(this);

@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.messages.domain;
 
-/** A periodic announcement stream players can mute. */
+/** An announcement stream players can mute. */
 public enum Channel {
   TIPS,
-  ADS
+  ADS,
+  /** Server-wide calls to join, watch or queue for minigames. */
+  GAMES
 }

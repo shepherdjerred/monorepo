@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import com.shepherdjerred.thestorm.rwf.adapter.content.ContentFiles;
 import com.shepherdjerred.thestorm.rwf.adapter.content.MapSource;
 import com.shepherdjerred.thestorm.rwf.adapter.content.RwfConfig;
@@ -17,6 +18,7 @@ import com.shepherdjerred.thestorm.rwf.adapter.db.JooqSnapshotStore;
 import com.shepherdjerred.thestorm.rwf.adapter.db.JooqStatsStore;
 import com.shepherdjerred.thestorm.rwf.adapter.discord.RwfDiscordPosts;
 import com.shepherdjerred.thestorm.rwf.adapter.discord.RwfStatsCommand;
+import com.shepherdjerred.thestorm.rwf.adapter.paper.RwfAnnouncements;
 import com.shepherdjerred.thestorm.rwf.adapter.paper.RwfPaper;
 import com.shepherdjerred.thestorm.rwf.adapter.paper.RwfWorlds;
 import com.shepherdjerred.thestorm.rwf.adapter.paper.ServerHooks;
@@ -68,9 +70,10 @@ import org.jspecify.annotations.Nullable;
  * tables, replays payouts a crash left in the outbox, prunes old recordings, then wires the Paper
  * side over the sealed world and publishes {@link MatchView}, {@link MatchEvents}, {@link
  * CombatantActions}, {@link StatsStore} and {@link RwfCareers}. When the discord module is on,
- * lobbies and results are announced there. The economy module must be enabled first; the configured
- * map world must be loaded already. RWF creates or loads its explicitly owned void lobby before
- * starting gameplay.
+ * lobbies and results are announced there; when the messages module is on, lobbies, starts and
+ * results are announced in game with a {@code /rwf join} button. The economy module must be enabled
+ * first; the configured map world must be loaded already. RWF creates or loads its explicitly owned
+ * void lobby before starting gameplay.
  */
 public final class RwfModule implements StormModule {
 
@@ -112,6 +115,7 @@ public final class RwfModule implements StormModule {
   private @Nullable FlagsRwfGate flagsGate;
   private final List<FlagsPlayerFlag> featureFlags = new ArrayList<>();
   private MatchEvents.@Nullable Subscription discordPosts;
+  private MatchEvents.@Nullable Subscription gameAnnouncements;
   private RwfFeatures.@Nullable Source features;
 
   public RwfModule() {
@@ -169,6 +173,7 @@ public final class RwfModule implements StormModule {
         .services()
         .provide(RwfAnalyticsRead.class, new JooqRwfAnalyticsRead(context.database()));
     context.services().provide(RwfCareers.class, careers);
+    var joinGate = gate(context, config);
     var started =
         RwfPaper.start(
             context,
@@ -180,7 +185,7 @@ public final class RwfModule implements StormModule {
                 payouts,
                 recording,
                 pseudonyms,
-                gate(context, config),
+                joinGate,
                 kitGates(context, config),
                 shop,
                 hooks
@@ -224,19 +229,23 @@ public final class RwfModule implements StormModule {
                                 + started.view().noFallUntil(player))
                         .orElse("none")));
     context.services().provide(MatchEvents.class, started.events());
+    var mapNames =
+        content.maps().stream()
+            .map(MapSource::definition)
+            .collect(Collectors.toUnmodifiableMap(MapDefinition::id, MapDefinition::name));
     discordPosts =
         context
             .services()
             .find(DiscordRelay.class)
-            .map(relay ->
-                new RwfDiscordPosts(
-                    relay,
-                    content.maps().stream()
-                        .map(MapSource::definition)
-                        .collect(
-                            Collectors.toUnmodifiableMap(MapDefinition::id, MapDefinition::name)),
-                    context.logger()))
+            .map(relay -> new RwfDiscordPosts(relay, mapNames, context.logger()))
             .map(posts -> started.events().subscribe(posts::accept))
+            .orElse(null);
+    gameAnnouncements =
+        context
+            .services()
+            .find(GameAnnouncements.class)
+            .map(games -> new RwfAnnouncements(games, joinGate, mapNames, context.logger()))
+            .map(announcer -> started.events().subscribe(announcer::accept))
             .orElse(null);
     context
         .services()
@@ -422,6 +431,10 @@ public final class RwfModule implements StormModule {
     if (discordPosts != null) {
       discordPosts.close();
       discordPosts = null;
+    }
+    if (gameAnnouncements != null) {
+      gameAnnouncements.close();
+      gameAnnouncements = null;
     }
     if (paper != null) {
       paper.stop();

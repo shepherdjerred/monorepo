@@ -85,6 +85,23 @@ final class ToggleCommandsTest {
   }
 
   @Test
+  void toggleGamesMutesGameAnnouncements() throws CommandSyntaxException {
+    var dispatcher = dispatcher(Set.of(Channel.TIPS, Channel.GAMES));
+    var player = server.addPlayer();
+
+    dispatcher.execute("toggle-games", new TestCommandSource(player));
+    assertThat(plain(player.nextComponentMessage()))
+        .isEqualTo("[Games]: Game announcements are now off");
+    assertThat(preferences.read(player).hears(Channel.GAMES)).isFalse();
+    assertThat(preferences.read(player).hears(Channel.TIPS)).isTrue();
+
+    dispatcher.execute("toggle-games", new TestCommandSource(player));
+    assertThat(plain(player.nextComponentMessage()))
+        .isEqualTo("[Games]: Game announcements are now on");
+    assertThat(preferences.read(player).hears(Channel.GAMES)).isTrue();
+  }
+
+  @Test
   void registersOnlyAnnouncedChannels() {
     var commands = new ToggleCommands(preferences, Set.of(Channel.TIPS));
 
@@ -92,6 +109,9 @@ final class ToggleCommandsTest {
     assertThat(new ToggleCommands(preferences, Set.of(Channel.TIPS, Channel.ADS)).nodes())
         .extracting(CommandNode::getName)
         .containsExactly("toggle-tips", "toggle-ads");
+    assertThat(new ToggleCommands(preferences, Set.of(Channel.values())).nodes())
+        .extracting(CommandNode::getName)
+        .containsExactly("toggle-tips", "toggle-ads", "toggle-games");
   }
 
   @Test

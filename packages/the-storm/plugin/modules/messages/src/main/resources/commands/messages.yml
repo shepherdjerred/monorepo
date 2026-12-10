@@ -77,3 +77,11 @@ commands:
     usage:
       - syntax: "/toggle-ads"
         does: "Toggle chat ads."
+  - name: toggle-games
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Turn Search and Destroy and Mob Arena announcements on or off."
+    usage:
+      - syntax: "/toggle-games"
+        does: "Toggle game announcements in chat."
