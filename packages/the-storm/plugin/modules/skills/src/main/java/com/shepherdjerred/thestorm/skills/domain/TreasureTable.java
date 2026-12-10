@@ -9,7 +9,6 @@ public final class TreasureTable {
 
   private static final List<WeightedEntry> EXCAVATION_ENTRIES =
       List.of(
-          new WeightedEntry(0, 35, new TreasureDrop("glowstone_dust", 2, DropKind.MATERIAL)),
           new WeightedEntry(0, 30, new TreasureDrop("iron_nugget", 3, DropKind.MATERIAL)),
           new WeightedEntry(25, 25, new TreasureDrop("gold_nugget", 3, DropKind.MATERIAL)),
           new WeightedEntry(50, 18, new TreasureDrop("amethyst_shard", 1, DropKind.MATERIAL)),

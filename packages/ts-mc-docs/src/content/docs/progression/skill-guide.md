@@ -7,13 +7,19 @@ Each of the 20 skills progresses independently from level 0 to 1000. Check `/ski
 
 ## Gathering
 
-| Skill       | How to train                                  | Key passives                                  | Active abilities                                                    |
-| ----------- | --------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------- |
-| Mining      | Mine natural stone, deepslate, and ores       | Double Drops, Blast Mining, Deep Vein Mastery | Super Breaker (50), Vein Pulse (250), Blast Quarry (600)            |
-| Woodcutting | Chop natural tree trunks                      | Double Timber, Leaf Blower, Forest Steward    | Tree Feller (50), Timber Rush (250), Forest Bounty (600)            |
-| Excavation  | Dig natural dirt, sand, gravel, clay, and mud | Treasure Hunter, Rich Soil, Relic Sense       | Giga Drill Breaker (50), Earth Sieve (250), Archaeology Surge (600) |
-| Herbalism   | Harvest natural crops, flora, and mushrooms   | Green Thumb, Bountiful Harvest, Shroom Thumb  | Green Terra (50), Verdant Bloom (250), Harvest Scythe (600)         |
-| Fishing     | Catch fish and treasure in open water         | Treasure Hunter, Magic Hunter, Master Angler  | Master's Cast (50), Deep Trawl (250), Storm Lure (600)              |
+| Skill       | How to train                                       | Key passives                                  | Active abilities                                                    |
+| ----------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------- |
+| Mining      | Mine natural ores (stone and deepslate give no XP) | Double Drops, Blast Mining, Deep Vein Mastery | Super Breaker (50), Vein Pulse (250), Blast Quarry (600)            |
+| Woodcutting | Chop natural tree trunks                           | Double Timber, Leaf Blower, Forest Steward    | Tree Feller (50), Timber Rush (250), Forest Bounty (600)            |
+| Excavation  | Dig natural dirt, sand, gravel, clay, and mud      | Treasure Hunter, Rich Soil, Relic Sense       | Giga Drill Breaker (50), Earth Sieve (250), Archaeology Surge (600) |
+| Herbalism   | Harvest natural crops, flora, and mushrooms        | Green Thumb, Bountiful Harvest, Shroom Thumb  | Green Terra (50), Verdant Bloom (250), Harvest Scythe (600)         |
+| Fishing     | Catch fish and treasure in open water              | Treasure Hunter, Magic Hunter, Master Angler  | Master's Cast (50), Deep Trawl (250), Storm Lure (600)              |
+
+Mining counts only natural ore and ancient debris, because lava and water can generate stone and deepslate without end. Super Breaker follows the same rule: ready it with your pickaxe, then break a natural ore to activate it.
+
+## Using active abilities
+
+Right-click with the skill's tool to ready its active ability for 3 seconds, then use the tool (break a block, hit a mob, cast a line) to activate it. Readying shows on your action bar and simply clears if you don't follow through. A right-click that your off-hand uses never readies an ability: raising a shield, placing a block from your off-hand onto a block, and eating, drinking, or throwing an off-hand item all leave your ability alone. A cooldown shows on the action bar at most once every 5 seconds.
 
 ## Combat
 

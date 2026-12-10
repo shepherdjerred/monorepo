@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 
@@ -65,6 +66,19 @@ final class TreasureTableTest {
     assertThat(fishBoosted).isGreaterThan(fishBase);
     assertThat(excKinds).containsExactlyInAnyOrder(TreasureTable.DropKind.values());
     assertThat(fishKinds).containsExactlyInAnyOrder(TreasureTable.DropKind.values());
+  }
+
+  @Test
+  void excavationNeverDropsGlowstoneDust() {
+    var rng = new SplittableRandom(99L);
+    var itemKeys = new HashSet<String>();
+    for (int level : new int[] {0, 100, 1000}) {
+      for (int i = 0; i < 5000; i++) {
+        TreasureTable.rollExcavation(level, true, rng)
+            .ifPresent(drop -> itemKeys.add(drop.itemKey()));
+      }
+    }
+    assertThat(itemKeys).contains("iron_nugget", "diamond").doesNotContain("glowstone_dust");
   }
 
   @Test

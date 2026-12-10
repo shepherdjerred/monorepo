@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillSay;
 import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
 import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
+import com.shepherdjerred.thestorm.skills.domain.OffHandUse;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillCategory;
 import java.time.Duration;
@@ -39,6 +40,7 @@ import org.jspecify.annotations.Nullable;
 public final class AbilityManager implements Listener {
 
   static final int ARMED_WINDOW_SECONDS = 3;
+  static final Duration COOLDOWN_NOTICE_INTERVAL = Duration.ofSeconds(5);
 
   private static final Set<Material> INTERACTIVE_BLOCKS =
       Set.of(
@@ -74,6 +76,7 @@ public final class AbilityManager implements Listener {
   private final Map<UUID, ArmedState> armed = new HashMap<>();
   private final Map<UUID, Map<Skill, RunningAbility>> active = new HashMap<>();
   private final Map<UUID, Map<Skill, Instant>> cooldowns = new HashMap<>();
+  private final Map<UUID, Instant> lastCooldownNotice = new HashMap<>();
 
   public AbilityManager(SkillRuntime runtime) {
     this.runtime = runtime;
@@ -95,8 +98,14 @@ public final class AbilityManager implements Listener {
     if (!triggerMatches(player)) {
       return;
     }
-    skillForTool(player, player.getInventory().getItemInMainHand(), clicked)
-        .ifPresent(skill -> arm(player, skill));
+    var mainHand = player.getInventory().getItemInMainHand();
+    if (OffHandUse.claimsRightClick(
+        OffHandItems.classify(player, player.getInventory().getItemInOffHand().getType()),
+        OffHandItems.mainHandHasUse(mainHand.getType()),
+        clicked != null)) {
+      return;
+    }
+    skillForTool(player, mainHand, clicked).ifPresent(skill -> arm(player, skill));
   }
 
   @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -136,8 +145,7 @@ public final class AbilityManager implements Listener {
     }
     long remainingCd = remainingCooldownSeconds(id, skill);
     if (remainingCd > 0) {
-      player.sendMessage(
-          Component.text(skill.displayName() + " ability on cooldown (" + remainingCd + "s)."));
+      showCooldown(player, skill, remainingCd);
       return false;
     }
     disarm(id);
@@ -191,8 +199,7 @@ public final class AbilityManager implements Listener {
     }
     long remainingCd = remainingCooldownSeconds(id, skill);
     if (remainingCd > 0) {
-      player.sendMessage(
-          Component.text(skill.displayName() + " ability on cooldown (" + remainingCd + "s)."));
+      showCooldown(player, skill, remainingCd);
       return Optional.empty();
     }
     disarm(id);
@@ -265,18 +272,29 @@ public final class AbilityManager implements Listener {
     return Math.max(1L, Duration.between(now, endsAt).toSeconds());
   }
 
-  /** Cancels any armed window, running abilities, and BossBars for {@code player}. */
+  /**
+   * Cancels any armed window, running abilities, their self-applied potion effects, and BossBars
+   * for {@code player}.
+   */
   public void teardown(Player player) {
     var id = player.getUniqueId();
     disarm(id);
+    lastCooldownNotice.remove(id);
     var runningMap = active.remove(id);
     if (runningMap == null) {
       return;
     }
+    var now = runtime.context().time().instant();
     for (var running : runningMap.values()) {
       running.ticker().cancel();
       if (running.bossBar() != null) {
         player.hideBossBar(running.bossBar());
+      }
+      if (now.isBefore(running.span().end())) {
+        AbilityEffects.clear(
+            player,
+            running.ability(),
+            Duration.between(running.span().start(), running.span().end()));
       }
     }
   }
@@ -410,10 +428,26 @@ public final class AbilityManager implements Listener {
     var state = armed.get(id);
     if (state != null && state.skill() == skill && state.expiresAt().equals(expectedExpiry)) {
       armed.remove(id);
-      if (player.isOnline()) {
-        player.sendMessage(Component.text(state.ability().name() + " lowered."));
-      }
     }
+  }
+
+  /** Shows the cooldown on the action bar, at most once per {@link #COOLDOWN_NOTICE_INTERVAL}. */
+  private void showCooldown(Player player, Skill skill, long remainingSeconds) {
+    var id = player.getUniqueId();
+    var now = runtime.context().time().instant();
+    var last = lastCooldownNotice.get(id);
+    if (last != null && now.isBefore(last.plus(COOLDOWN_NOTICE_INTERVAL))) {
+      return;
+    }
+    lastCooldownNotice.put(id, now);
+    runtime
+        .hud()
+        .showAbilityCue(
+            player,
+            Component.text(
+                skill.displayName() + " ability on cooldown (" + remainingSeconds + "s)",
+                NamedTextColor.GRAY),
+            Duration.ofSeconds(2));
   }
 
   private void disarm(UUID playerId) {
