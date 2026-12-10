@@ -73,6 +73,12 @@ export const CONSOLES: readonly ConsoleDefinition[] = [
     kind: "typescript",
   },
   {
+    id: "experiments",
+    label: "Experiments",
+    directory: "packages/experiments",
+    kind: "typescript",
+  },
+  {
     id: "test-engine",
     label: "Test engine",
     directory: "packages/test-engine",

@@ -6,23 +6,47 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import type { QueryOutcome } from "@shepherdjerred/loaded/index.ts";
+import { TRPCClientError } from "@trpc/client";
 import { useRef } from "react";
-import type { z } from "zod";
+import { z } from "zod";
 
 import {
-  ExperimentErrorSchema,
-  ExperimentListSchema,
-  ExperimentSchema,
+  AmendExperimentSchema,
+  CreateExperimentSchema,
+  EditExperimentSchema,
+  EvidenceExperimentSchema,
+  LinkExperimentSchema,
+  ReviewExperimentSchema,
+  StartExperimentSchema,
   type Experiment,
 } from "@shepherdjerred/experiments/contract";
+import { experimentsApi, type ExperimentsApi } from "./client.ts";
 
 export type ExperimentView = "all" | "due" | "running" | "drafts" | "decided";
 
-type Mutation = {
-  readonly path?: string;
-  readonly method: "POST" | "PATCH";
-  readonly body: object;
-};
+export type ExperimentAction =
+  | "start"
+  | "amend"
+  | "link"
+  | "evidence"
+  | "review";
+
+/**
+ * One write: the form's fields without the request ID, which the mutation
+ * keeps stable across retries of the same attempt.
+ */
+type Mutation =
+  | { readonly kind: "create"; readonly body: object }
+  | {
+      readonly kind: "edit" | ExperimentAction;
+      readonly id: string;
+      readonly body: object;
+    };
+
+/** The experiments API of a page, on the query client the page runs in. */
+export function useExperimentsApi(api: string): ExperimentsApi {
+  return experimentsApi(useQueryClient(), api);
+}
 
 export class ExperimentRequestError extends Error {
   constructor(
@@ -82,46 +106,89 @@ function revokeAccess(
   return outcome;
 }
 
-async function request<Schema extends z.ZodType>(
-  url: string,
-  schema: Schema,
-  options: RequestInit,
-): Promise<z.output<Schema>> {
-  const response = await fetch(url, options).catch((error: unknown) => {
-    if (options.signal?.aborted === true) throw error;
-    throw new ExperimentRequestError(
-      "Could not reach Experiments. Try again.",
-      503,
-    );
-  });
-  if (!response.ok) {
-    const parsed = ExperimentErrorSchema.safeParse(
-      await response.json().catch(() => null),
-    );
-    const message = parsed.success
-      ? parsed.data.error
-      : "Experiments is unavailable.";
-    throw new ExperimentRequestError(message, response.status);
+const IssuesSchema = z
+  .array(
+    z.object({
+      path: z.array(z.union([z.string(), z.number(), z.symbol()])),
+      message: z.string(),
+    }),
+  )
+  .min(1);
+
+/** `field: message` for the first rejected field, as the form shows it. */
+function issueMessage(issues: z.infer<typeof IssuesSchema>): string {
+  const [issue] = issues;
+  const field = issue?.path
+    .filter((part) => part !== "input")
+    .map(String)
+    .join(".");
+  const message = issue?.message ?? "Invalid value";
+  return field === undefined || field === "" ? message : `${field}: ${message}`;
+}
+
+function parseIssues(text: string): z.infer<typeof IssuesSchema> | undefined {
+  try {
+    const issues = IssuesSchema.safeParse(JSON.parse(text));
+    return issues.success ? issues.data : undefined;
+  } catch {
+    return undefined;
   }
-  return schema.parse(await response.json());
+}
+
+const HttpStatusSchema = z.object({ httpStatus: z.number() });
+const ResponseStatusSchema = z.object({
+  response: z.object({ status: z.number() }),
+});
+
+/** What a failed call means to the page, in the status vocabulary it knows. */
+function requestError(error: unknown): ExperimentRequestError {
+  if (!(error instanceof TRPCClientError)) throw error;
+  const data: unknown = error.data;
+  const httpStatus = HttpStatusSchema.safeParse(data).data?.httpStatus;
+  if (httpStatus !== undefined) {
+    const issues = parseIssues(error.message);
+    return new ExperimentRequestError(
+      issues === undefined ? error.message : issueMessage(issues),
+      httpStatus,
+    );
+  }
+  // Not a tRPC answer: a proxy's error body, or no answer at all.
+  const answered = ResponseStatusSchema.safeParse(error.meta).data;
+  return answered === undefined
+    ? new ExperimentRequestError("Could not reach Experiments. Try again.", 503)
+    : new ExperimentRequestError(
+        "Experiments is unavailable.",
+        answered.response.status,
+      );
+}
+
+async function call<Value>(
+  operation: () => Promise<Value>,
+  signal?: AbortSignal,
+): Promise<Value> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (signal?.aborted === true) throw error;
+    throw requestError(error);
+  }
 }
 
 type ExperimentReadContext = {
   readonly client: QueryClient;
-  readonly queryKey: readonly ["experiments", string, ...string[]];
+  readonly api: string;
+  readonly queryKey: QueryKey;
   readonly signal: AbortSignal;
 };
 
-async function readExperimentData<Schema extends z.ZodType>(
-  { client, queryKey, signal }: ExperimentReadContext,
-  url: string,
-  schema: Schema,
+async function readExperimentData<Value>(
+  { client, api, queryKey, signal }: ExperimentReadContext,
+  read: () => Promise<Value>,
   missingMeansUnavailable = false,
-): Promise<QueryOutcome<z.output<Schema>>> {
-  const [, api] = queryKey;
+): Promise<QueryOutcome<Value>> {
   const access = accessFor(client, api);
   try {
-    const value = await request(url, schema, { signal });
+    const value = await call(read, signal);
     signal.throwIfAborted();
     access.denial = undefined;
     return { kind: "data", value };
@@ -142,44 +209,116 @@ async function readExperimentData<Schema extends z.ZodType>(
   }
 }
 
+/**
+ * Query keys start with the endpoint, so a refused operator clears every read
+ * of that endpoint and no other, and continue with tRPC's own key for the
+ * procedure and input.
+ */
 export function experimentListQuery(
-  api: string,
+  { api, client, trpc }: ExperimentsApi,
   view: ExperimentView,
   search: string,
 ) {
-  const query = new URLSearchParams({ view });
-  if (search !== "") query.set("q", search);
+  const input = { view, ...(search === "" ? {} : { q: search }) };
   return queryOptions({
-    queryKey: ["experiments", api, "list", view, search] as const,
+    queryKey: [
+      "experiments",
+      api,
+      ...trpc.experiments.list.queryKey(input),
+    ] as const,
     queryFn: (context) =>
-      readExperimentData(
-        context,
-        `${api}?${query.toString()}`,
-        ExperimentListSchema,
+      readExperimentData({ ...context, api }, () =>
+        client.experiments.list.query(input, { signal: context.signal }),
       ),
     retry: false,
   });
 }
 
-function detailKey(api: string, id: string) {
-  return ["experiments", api, "detail", id] as const;
+function detailKey({ api, trpc }: ExperimentsApi, id: string) {
+  return [
+    "experiments",
+    api,
+    ...trpc.experiments.find.queryKey({ id }),
+  ] as const;
 }
 
-export function experimentDetailQuery(api: string, id: string) {
+export function experimentDetailQuery(experiments: ExperimentsApi, id: string) {
+  const { api, client } = experiments;
   return queryOptions({
-    queryKey: detailKey(api, id),
+    queryKey: detailKey(experiments, id),
     queryFn: (context) =>
       readExperimentData(
-        context,
-        `${api}/${encodeURIComponent(id)}`,
-        ExperimentSchema,
+        { ...context, api },
+        () => client.experiments.find.query({ id }, { signal: context.signal }),
         true,
       ),
     retry: false,
   });
 }
 
+function parseInput<Schema extends z.ZodType>(
+  schema: Schema,
+  input: unknown,
+): z.output<Schema> {
+  const parsed = schema.safeParse(input);
+  if (parsed.success) return parsed.data;
+  throw new ExperimentRequestError(issueMessage(parsed.error.issues), 400);
+}
+
+function send(
+  { client }: ExperimentsApi,
+  mutation: Mutation,
+  requestId: string,
+): Promise<Experiment> {
+  const input = { ...mutation.body, requestId };
+  if (mutation.kind === "create") {
+    return client.experiments.create.mutate(
+      parseInput(CreateExperimentSchema, input),
+    );
+  }
+  const { id } = mutation;
+  switch (mutation.kind) {
+    case "edit": {
+      return client.experiments.edit.mutate({
+        id,
+        input: parseInput(EditExperimentSchema, input),
+      });
+    }
+    case "start": {
+      return client.experiments.start.mutate({
+        id,
+        input: parseInput(StartExperimentSchema, input),
+      });
+    }
+    case "amend": {
+      return client.experiments.amend.mutate({
+        id,
+        input: parseInput(AmendExperimentSchema, input),
+      });
+    }
+    case "link": {
+      return client.experiments.link.mutate({
+        id,
+        input: parseInput(LinkExperimentSchema, input),
+      });
+    }
+    case "evidence": {
+      return client.experiments.evidence.mutate({
+        id,
+        input: parseInput(EvidenceExperimentSchema, input),
+      });
+    }
+    case "review": {
+      return client.experiments.review.mutate({
+        id,
+        input: parseInput(ReviewExperimentSchema, input),
+      });
+    }
+  }
+}
+
 export function useExperimentMutation(api: string) {
+  const experiments = useExperimentsApi(api);
   const queryClient = useQueryClient();
   const access = accessFor(queryClient, api);
   const attempt = useRef<{ key: string; requestId: string } | undefined>(
@@ -187,22 +326,16 @@ export function useExperimentMutation(api: string) {
   );
   return useMutation({
     onMutate: () => access.generation,
-    mutationFn: async ({ path = "", method, body }: Mutation) => {
+    mutationFn: async (mutation: Mutation) => {
       if (access.denial !== undefined) throw access.denial;
       const generation = access.generation;
-      const key = JSON.stringify([path, method, body]);
+      const key = JSON.stringify(mutation);
       if (attempt.current?.key !== key) {
         attempt.current = { key, requestId: crypto.randomUUID() };
       }
+      const { requestId } = attempt.current;
       try {
-        const record = await request(api + path, ExperimentSchema, {
-          method,
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            ...body,
-            requestId: attempt.current.requestId,
-          }),
-        });
+        const record = await call(() => send(experiments, mutation, requestId));
         if (generation !== access.generation) {
           throw new Error("Experiment access changed. Try again.");
         }
@@ -219,14 +352,18 @@ export function useExperimentMutation(api: string) {
       attempt.current = undefined;
       if (generation !== access.generation) return;
       queryClient.setQueryData<QueryOutcome<Experiment>>(
-        detailKey(api, record.id),
+        detailKey(experiments, record.id),
         (latest) =>
           latest?.kind === "data" && latest.value.revision > record.revision
             ? latest
             : { kind: "data", value: record },
       );
       void queryClient.invalidateQueries({
-        queryKey: ["experiments", api, "list"],
+        queryKey: [
+          "experiments",
+          api,
+          ...experiments.trpc.experiments.list.pathKey(),
+        ],
       });
     },
     onError: (error, _variables, generation) => {

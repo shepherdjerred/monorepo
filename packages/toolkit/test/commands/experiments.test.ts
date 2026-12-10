@@ -7,6 +7,20 @@ const TOKEN = "fixture-experiments-token";
 const ENTRYPOINT = fileURLToPath(
   new URL("../../src/index.ts", import.meta.url),
 );
+const TRPC = "/api/v1/experiments/trpc";
+
+/** A tRPC answer for one unbatched call. */
+function answer(data: unknown): Response {
+  return Response.json({ result: { data } });
+}
+
+function refusal(httpStatus: number, code: string, message: string): Response {
+  return Response.json(
+    { error: { message, code: -32_603, data: { code, httpStatus } } },
+    { status: httpStatus },
+  );
+}
+
 const HUB_URL = `https://hub.tailnet-1a49.ts.net/experiments/${ID}`;
 
 const SUMMARY = {
@@ -68,7 +82,7 @@ describe("toolkit experiments", () => {
       port: 0,
       fetch(request) {
         requests.push(request.url);
-        return Response.json({ items: [SUMMARY] });
+        return answer({ items: [SUMMARY] });
       },
     });
     try {
@@ -81,7 +95,9 @@ describe("toolkit experiments", () => {
         JSON.stringify({ items: [{ ...SUMMARY, url: HUB_URL }] }),
       );
       expect(requests).toEqual([
-        `${server.url.origin}/api/v1/experiments?view=due&q=cancellation`,
+        `${server.url.origin}${TRPC}/experiments.list?input=${encodeURIComponent(
+          JSON.stringify({ view: "due", q: "cancellation" }),
+        )}`,
       ]);
     } finally {
       await server.stop(true);
@@ -106,7 +122,7 @@ describe("toolkit experiments", () => {
             request.headers.get("authorization") === `Bearer ${TOKEN}`,
           body: await request.json(),
         });
-        return Response.json(RECORD);
+        return answer(RECORD);
       },
     });
     try {
@@ -130,10 +146,13 @@ describe("toolkit experiments", () => {
       expect(result.stdout.trim()).toContain(`"url":"${HUB_URL}"`);
       expect(requests).toEqual([
         {
-          path: `/api/v1/experiments/${ID}/evidence`,
+          path: `${TRPC}/experiments.evidence`,
           method: "POST",
           authenticated: true,
-          body: { ...evidence, expectedRevision: 1, requestId: REQUEST_ID },
+          body: {
+            id: ID,
+            input: { ...evidence, expectedRevision: 1, requestId: REQUEST_ID },
+          },
         },
       ]);
     } finally {
@@ -146,10 +165,7 @@ describe("toolkit experiments", () => {
       hostname: "127.0.0.1",
       port: 0,
       fetch() {
-        return Response.json(
-          { code: "conflict", error: `Revision changed (${TOKEN}).` },
-          { status: 409 },
-        );
+        return refusal(409, "CONFLICT", `Revision changed (${TOKEN}).`);
       },
     });
     try {

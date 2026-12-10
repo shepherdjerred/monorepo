@@ -17,7 +17,11 @@ import {
 } from "@shepherdjerred/console-client";
 
 import type { ExperimentSummary } from "@shepherdjerred/experiments/contract";
-import { experimentListQuery, type ExperimentView } from "./api.ts";
+import {
+  experimentListQuery,
+  useExperimentsApi,
+  type ExperimentView,
+} from "./api.ts";
 import { experimentsListSearch } from "./search.ts";
 import {
   EXPERIMENTS_PATH,
@@ -87,7 +91,9 @@ export function ExperimentsListPage({ api }: { readonly api: string }) {
   const view: ExperimentView = params.view ?? "all";
   const query = params.q ?? "";
   const search = useDeferredValue(query.trim());
-  const listQuery = useQuery(experimentListQuery(api, view, search));
+  const listQuery = useQuery(
+    experimentListQuery(useExperimentsApi(api), view, search),
+  );
   const list = Loaded.fromQueryOutcome(listQuery);
   const canCreate = list.status === "done" || list.status === "degraded";
 

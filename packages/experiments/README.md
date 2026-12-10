@@ -24,9 +24,30 @@ for action examples and JSON payloads.
 - `@shepherdjerred/experiments/contract` exports the schemas and paths for the
   JSON API rooted at `/api/v1/experiments`. Responses include the revision
   clients need before making a subsequent write.
-- The standalone API accepts verified tailnet operators and the brokered
-  Toolkit credential. The private listener accepts Hub calls with a dedicated
-  service credential and provides a read-only due count for Ops Snapshot.
+- Both listeners run on the [console server kit](../console-server/): health,
+  `/readyz`, `/metrics` (`experiments_*` on the public listener,
+  `experiments_internal_*` on the private one), request logs and identity. The
+  standalone API accepts verified tailnet operators and the brokered Toolkit
+  credential. The private listener accepts Hub calls with a dedicated service
+  credential and provides a read-only due count for Ops Snapshot.
+- The API is tRPC first: `@shepherdjerred/experiments/trpc-contract` exports the
+  router type, served at `/api/v1/experiments/trpc` on both listeners (Hub
+  forwards `/api/experiments/trpc` to the private one). The browser pages use
+  it through TanStack Query (`browser/client.ts`) and Toolkit through a typed
+  client. The REST routes beside it are unchanged.
+
+## REST callers
+
+Serve both, move callers, then delete: a REST route goes only when
+`experiments_http_request_duration_seconds_count{route="/api/v1/experiments…"}`
+(and the `experiments_internal_` series) has stayed at zero across a full
+release of every caller below.
+
+| Caller                                         | REST routes                                                                                   |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Temporal Ops Snapshot collector, Hub readiness | `GET /internal/v1/review-summary` (a fixed endpoint, stays REST)                              |
+| Hub's REST proxy (`/api/experiments`)          | the collection and item routes, kept until Hub's deployed browser bundle no longer calls them |
+| Anything outside this repository               | the same routes; none known                                                                   |
 
 ## Development
 

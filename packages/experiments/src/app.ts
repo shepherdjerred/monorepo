@@ -1,8 +1,16 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { serveStatic } from "@hono/bun";
-import { Hono, type Context, type MiddlewareHandler } from "hono";
+import {
+  createConsoleRegistry,
+  createConsoleServer,
+  IdentityRejectedError,
+  machineToken,
+  type ConsoleEnv,
+  type ConsoleServer,
+  type IdentityScheme,
+} from "@shepherdjerred/console-server";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { secureHeaders } from "hono/secure-headers";
+import { Gauge } from "prom-client";
 import type { z } from "zod";
 import {
   AmendExperimentSchema,
@@ -22,11 +30,24 @@ import {
 import { ExperimentFailure, pacificDate } from "./domain.ts";
 import type { OperatorVerifier } from "./operator-identity.ts";
 import type { ExperimentStore, ExperimentWrite } from "./store.ts";
+import { EXPERIMENTS_SCOPE, experimentsRouter } from "./trpc-router.ts";
 
-type Environment = { Variables: { actor: string } };
-type ApiContext = Context<Environment>;
-type Authenticate = MiddlewareHandler<Environment>;
-type AppOptions = { store: ExperimentStore; now?: () => Date };
+/** The tRPC API sits beside the REST routes, under the same API path. */
+export const EXPERIMENTS_TRPC_PATH = `${EXPERIMENTS_API_PATH}/trpc`;
+
+type RestEnv = {
+  Bindings: ConsoleEnv["Bindings"];
+  Variables: ConsoleEnv["Variables"] & { actor: string };
+};
+type ApiContext = Context<RestEnv>;
+type AppOptions = {
+  store: ExperimentStore;
+  now?: () => Date;
+  /** @default 7407 for the public listener, 7408 for the internal one */
+  port?: number;
+  hostname?: string;
+  onShutdown?: () => Promise<void>;
+};
 
 function errorResponse(
   c: ApiContext,
@@ -87,29 +108,62 @@ function digest(value: string) {
   return createHash("sha256").update(value).digest();
 }
 
-function actorTokenMatches(header: string | undefined, token: string): boolean {
+function bearerMatches(header: string | null, token: string): boolean {
   return (
     header?.startsWith("Bearer ") === true &&
     timingSafeEqual(digest(header.slice(7)), digest(token))
   );
 }
 
-function baseApp(store: ExperimentStore) {
-  const app = new Hono<Environment>();
-  app.use(secureHeaders());
-  app.get("/healthz", (c) => c.text("ok"));
-  app.get("/readyz", async (c) =>
-    (await store.ping())
-      ? c.text("ok")
-      : errorResponse(
-          c,
-          503,
-          "unavailable",
-          "Experiments database unavailable",
-        ),
-  );
-  app.notFound((c) => errorResponse(c, 404, "not_found", "Route not found"));
-  app.onError((error, c) => {
+/** A tailnet operator, verified through the private ingress proxy. */
+function operatorIdentity(verifyOperator: OperatorVerifier): IdentityScheme {
+  return async ({ request, peerAddress }) => {
+    const operator = await verifyOperator(request, peerAddress);
+    if ("status" in operator) {
+      throw new IdentityRejectedError(operator.status, operator.error);
+    }
+    return { kind: "viewer", login: operator.login, displayName: null };
+  };
+}
+
+/**
+ * Hub's service credential plus the operator Hub verified, named in the
+ * operator header. The request is refused unless both hold.
+ */
+function hubIdentity(options: {
+  hubToken: string;
+  operatorLogins: readonly string[];
+}): IdentityScheme {
+  return ({ request }) => {
+    if (
+      !bearerMatches(request.headers.get("authorization"), options.hubToken)
+    ) {
+      return Promise.reject(
+        new IdentityRejectedError(401, "Invalid Hub service credential"),
+      );
+    }
+    const login = request.headers.get(EXPERIMENTS_OPERATOR_HEADER);
+    if (login === null || !options.operatorLogins.includes(login)) {
+      return Promise.reject(
+        new IdentityRejectedError(403, "Verified operator required"),
+      );
+    }
+    return Promise.resolve({
+      kind: "viewer",
+      login,
+      displayName: null,
+    });
+  };
+}
+
+/**
+ * The REST API under `/api/v1/experiments`, unchanged by the move to tRPC: it
+ * stays until its callers have moved (README, REST callers). Identity is the
+ * one the kit resolves for tRPC.
+ */
+function createRestApi({ store, now = () => new Date() }: AppOptions) {
+  const api = new Hono<RestEnv>();
+  api.onError((error, c) => {
     if (error instanceof BadInput)
       return errorResponse(c, error.status, "invalid_input", error.message);
     if (error instanceof ExperimentFailure)
@@ -122,20 +176,45 @@ function baseApp(store: ExperimentStore) {
     );
     return errorResponse(c, 500, "internal_error", "Experiment request failed");
   });
-  return app;
-}
-
-function withExperimentApi(
-  app: Hono<Environment>,
-  { store, now = () => new Date() }: AppOptions,
-  authenticate: Authenticate,
-) {
-  const api = new Hono<Environment>();
   api.use("*", async (c, next) => {
     c.header("Cache-Control", "no-store");
     await next();
   });
-  api.use("*", authenticate);
+  api.use("*", async (c, next) => {
+    let actor: string;
+    try {
+      const identity = await c.var.identity();
+      if (identity.kind === "viewer") {
+        actor = identity.login;
+      } else if (
+        identity.kind === "machine" &&
+        identity.scopes.includes(EXPERIMENTS_SCOPE)
+      ) {
+        actor = identity.id;
+      } else {
+        return errorResponse(
+          c,
+          401,
+          "operator_authorization",
+          "Authenticated operator required",
+        );
+      }
+    } catch (error) {
+      if (error instanceof IdentityRejectedError) {
+        return errorResponse(
+          c,
+          error.status,
+          error.status === 401 && c.req.header("authorization") !== undefined
+            ? "invalid_credential"
+            : "operator_authorization",
+          error.message,
+        );
+      }
+      throw error;
+    }
+    c.set("actor", actor);
+    return next();
+  });
   api.use(
     "*",
     bodyLimit({
@@ -231,107 +310,101 @@ function withExperimentApi(
       }),
     ),
   );
-  app.route(EXPERIMENTS_API_PATH, api);
+  api.all("*", (c) => errorResponse(c, 404, "not_found", "Route not found"));
+  return api;
 }
 
-export function createPublicExperimentApp(
+function createServer(
+  name: string,
+  defaultPort: number,
+  options: AppOptions,
+  extras: {
+    identity: readonly IdentityScheme[];
+    browserRoot?: string;
+    routes?: (app: Hono<ConsoleEnv>) => void;
+  },
+): ConsoleServer {
+  const { store, now = () => new Date() } = options;
+  const registry = createConsoleRegistry(name);
+  new Gauge({
+    name: `${name}_up`,
+    help: "Experiments process availability.",
+    registers: [registry],
+  }).set(1);
+  const rest = createRestApi(options);
+  return createConsoleServer({
+    name,
+    port: options.port ?? defaultPort,
+    ...(options.hostname === undefined ? {} : { hostname: options.hostname }),
+    identity: extras.identity,
+    metrics: { registry },
+    health: { ready: { database: () => store.ping() } },
+    trpc: {
+      router: experimentsRouter,
+      endpoint: EXPERIMENTS_TRPC_PATH,
+      createContext: (input) => ({ ...input, store, now }),
+    },
+    ...(extras.browserRoot === undefined
+      ? {}
+      : { staticDir: extras.browserRoot }),
+    routes: (app) => {
+      extras.routes?.(app);
+      app.route(EXPERIMENTS_API_PATH, rest);
+    },
+    ...(options.onShutdown === undefined
+      ? {}
+      : { onShutdown: options.onShutdown }),
+  });
+}
+
+/**
+ * The tailnet listener: operators through the private ingress, toolkit through
+ * its machine token, the browser build, `/readyz`, `/metrics`, the tRPC API at
+ * `/api/v1/experiments/trpc` and the REST API beside it.
+ */
+export function createPublicExperimentServer(
   options: AppOptions & {
     machineToken: string;
     verifyOperator: OperatorVerifier;
-    peerAddress: (request: Request) => string | null;
     browserRoot?: string;
   },
-) {
-  const app = baseApp(options.store);
-  app.get("/metrics", (c) =>
-    c.text(
-      "# HELP experiments_up Experiments process availability.\n# TYPE experiments_up gauge\nexperiments_up 1\n",
-      200,
-      { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" },
-    ),
-  );
-
-  const human: Authenticate = async (c, next) => {
-    const request = c.req.raw;
-    const operator = await options.verifyOperator(
-      request,
-      options.peerAddress(request),
-    );
-    if ("status" in operator)
-      return errorResponse(
-        c,
-        operator.status,
-        "operator_authorization",
-        operator.error,
-      );
-    c.set("actor", operator.login);
-    return next();
-  };
-  withExperimentApi(app, options, async (c, next) => {
-    const authorization = c.req.header("authorization");
-    if (authorization === undefined) return human(c, next);
-    if (!actorTokenMatches(authorization, options.machineToken))
-      return errorResponse(
-        c,
-        401,
-        "invalid_credential",
-        "Invalid machine credential",
-      );
-    c.set("actor", "toolkit");
-    return next();
-  });
-
-  if (options.browserRoot !== undefined) {
-    const index = serveStatic<Environment>({
-      root: options.browserRoot,
-      path: "index.html",
-    });
-    app.get(
-      "/assets/*",
-      serveStatic({
-        root: options.browserRoot,
-        onFound: (_path, c) => {
-          c.header("Cache-Control", "public, max-age=31536000, immutable");
-        },
+): ConsoleServer {
+  return createServer("experiments", 7407, options, {
+    identity: [
+      machineToken({
+        credentials: [
+          {
+            id: "toolkit",
+            token: options.machineToken,
+            scopes: [EXPERIMENTS_SCOPE],
+          },
+        ],
       }),
-    );
-    app.get("/", human, index);
-    app.get("/experiments", human, index);
-    app.get("/experiments/:page", human, index);
-  }
-  return app;
+      operatorIdentity(options.verifyOperator),
+    ],
+    ...(options.browserRoot === undefined
+      ? {}
+      : { browserRoot: options.browserRoot }),
+  });
 }
 
-export function createInternalExperimentApp(
+/**
+ * The private listener Hub calls with its service credential and the operator
+ * it verified, plus the read-only due count for Ops Snapshot.
+ */
+export function createInternalExperimentServer(
   options: AppOptions & { hubToken: string; operatorLogins: readonly string[] },
-) {
-  const app = baseApp(options.store);
-  withExperimentApi(app, options, async (c, next) => {
-    if (!actorTokenMatches(c.req.header("authorization"), options.hubToken))
-      return errorResponse(
-        c,
-        401,
-        "invalid_credential",
-        "Invalid Hub service credential",
-      );
-    const login = c.req.header(EXPERIMENTS_OPERATOR_HEADER);
-    if (login === undefined || !options.operatorLogins.includes(login))
-      return errorResponse(
-        c,
-        403,
-        "operator_authorization",
-        "Verified operator required",
-      );
-    c.set("actor", login);
-    return next();
+): ConsoleServer {
+  const { store, now = () => new Date() } = options;
+  return createServer("experiments_internal", 7408, options, {
+    identity: [hubIdentity(options)],
+    routes: (app) => {
+      app.get(EXPERIMENTS_REVIEW_SUMMARY_PATH, async (c) => {
+        c.header("Cache-Control", "no-store");
+        return c.json({
+          dueCount: await store.countDue(pacificDate(now())),
+        });
+      });
+    },
   });
-  app.get(EXPERIMENTS_REVIEW_SUMMARY_PATH, async (c) => {
-    c.header("Cache-Control", "no-store");
-    return c.json({
-      dueCount: await options.store.countDue(
-        pacificDate((options.now ?? (() => new Date()))()),
-      ),
-    });
-  });
-  return app;
 }

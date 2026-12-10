@@ -131,15 +131,14 @@ function ExperimentActionForm({
   action,
 }: ActionFormProps & { readonly action: Exclude<DetailAction, "edit"> }) {
   const mutation = useExperimentMutation(api);
-  const path = "/" + encodeURIComponent(experiment.id) + "/" + action;
 
   function save(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     mutation.mutate(
       {
-        method: "POST",
-        path,
+        kind: action,
+        id: experiment.id,
         body: {
           expectedRevision: experiment.revision,
           ...actionPayload(action, form),
@@ -151,8 +150,6 @@ function ExperimentActionForm({
 
   return (
     <form
-      action={api + path}
-      method="post"
       onSubmit={save}
       className="experiments-form"
       aria-labelledby="experiment-action"

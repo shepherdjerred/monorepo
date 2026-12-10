@@ -6,15 +6,14 @@ import {
   EvidenceExperimentSchema,
   ExperimentIdSchema,
   ExperimentListQuerySchema,
-  ExperimentListSchema,
-  ExperimentSchema,
   LinkExperimentSchema,
   ReviewExperimentSchema,
   StartExperimentSchema,
+  type Experiment,
 } from "@shepherdjerred/experiments/contract";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { requestExperiments } from "#lib/experiments.ts";
+import { callExperiments, type ExperimentsClient } from "#lib/experiments.ts";
 
 const HELP = `toolkit experiments - Plan, run, and review experiments in Hub
 
@@ -45,15 +44,59 @@ const MUTATION_OPTIONS = {
   file: { type: "string" },
 } as const;
 
-const MUTATIONS = new Map<string, z.ZodType>([
-  ["create", CreateExperimentSchema],
-  ["edit", EditExperimentSchema],
-  ["start", StartExperimentSchema],
-  ["amend", AmendExperimentSchema],
-  ["link", LinkExperimentSchema],
-  ["evidence", EvidenceExperimentSchema],
-  ["review", ReviewExperimentSchema],
+const MUTATION_SUBCOMMANDS = new Set([
+  "create",
+  "edit",
+  "start",
+  "amend",
+  "link",
+  "evidence",
+  "review",
 ]);
+
+/**
+ * The write a subcommand sends, its input checked against the API's schema
+ * first so a malformed file fails before any request.
+ */
+function mutation(
+  subcommand: string,
+  id: string,
+  raw: unknown,
+): ((client: ExperimentsClient) => Promise<Experiment>) | undefined {
+  switch (subcommand) {
+    case "create": {
+      const input = CreateExperimentSchema.parse(raw);
+      return (client) => client.experiments.create.mutate(input);
+    }
+    case "edit": {
+      const input = EditExperimentSchema.parse(raw);
+      return (client) => client.experiments.edit.mutate({ id, input });
+    }
+    case "start": {
+      const input = StartExperimentSchema.parse(raw);
+      return (client) => client.experiments.start.mutate({ id, input });
+    }
+    case "amend": {
+      const input = AmendExperimentSchema.parse(raw);
+      return (client) => client.experiments.amend.mutate({ id, input });
+    }
+    case "link": {
+      const input = LinkExperimentSchema.parse(raw);
+      return (client) => client.experiments.link.mutate({ id, input });
+    }
+    case "evidence": {
+      const input = EvidenceExperimentSchema.parse(raw);
+      return (client) => client.experiments.evidence.mutate({ id, input });
+    }
+    case "review": {
+      const input = ReviewExperimentSchema.parse(raw);
+      return (client) => client.experiments.review.mutate({ id, input });
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
 
 function withHubUrl<T extends { id: string }>(
   experiment: T,
@@ -124,13 +167,8 @@ async function listExperiments(args: string[]): Promise<void> {
     view: values.view,
     q: values.q,
   });
-  const query = new URLSearchParams();
-  if (filter.view !== undefined) query.set("view", filter.view);
-  if (filter.q !== undefined) query.set("q", filter.q);
-  const result = await requestExperiments(
-    values.url,
-    { method: "GET", query },
-    ExperimentListSchema,
+  const result = await callExperiments(values.url, {}, (client) =>
+    client.experiments.list.query(filter),
   );
   printResult(
     { ...result, items: result.items.map((item) => withHubUrl(item)) },
@@ -145,10 +183,8 @@ async function showExperiment(args: string[]): Promise<void> {
     allowPositionals: true,
   });
   const id = experimentId(positionals);
-  const record = await requestExperiments(
-    values.url,
-    { method: "GET", path: `/${id}` },
-    ExperimentSchema,
+  const record = await callExperiments(values.url, {}, (client) =>
+    client.experiments.find.query({ id }),
   );
   printResult(withHubUrl(record), values.json);
 }
@@ -157,8 +193,7 @@ async function mutateExperiment(
   subcommand: string,
   args: string[],
 ): Promise<void> {
-  const schema = MUTATIONS.get(subcommand);
-  if (schema === undefined)
+  if (!MUTATION_SUBCOMMANDS.has(subcommand))
     throw new Error(`Unknown experiments subcommand: ${subcommand}`);
   const { values, positionals } = parseArgs({
     args,
@@ -186,18 +221,10 @@ async function mutateExperiment(
         expectedRevision: expectedRevision(values["expected-revision"]),
       };
   const input = subcommand === "start" ? {} : await readPayload(values.file);
-  const body = schema.parse({ ...input, ...metadata });
-  const path = create
-    ? ""
-    : subcommand === "edit"
-      ? `/${id}`
-      : `/${id}/${subcommand}`;
-  const method = subcommand === "edit" ? "PATCH" : "POST";
-  const record = await requestExperiments(
-    values.url,
-    { method, path, body, requestId },
-    ExperimentSchema,
-  );
+  const write = mutation(subcommand, id, { ...input, ...metadata });
+  if (write === undefined)
+    throw new Error(`Unknown experiments subcommand: ${subcommand}`);
+  const record = await callExperiments(values.url, { requestId }, write);
   printResult(withHubUrl(record), values.json);
 }
 

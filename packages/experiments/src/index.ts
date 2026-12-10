@@ -1,8 +1,8 @@
 import path from "node:path";
 import { z } from "zod";
 import {
-  createInternalExperimentApp,
-  createPublicExperimentApp,
+  createInternalExperimentServer,
+  createPublicExperimentServer,
 } from "./app.ts";
 import { createOperatorVerifier } from "./operator-identity.ts";
 import { createPostgresExperimentStore } from "./postgres.ts";
@@ -39,7 +39,6 @@ const config = z
   .parse(Bun.env);
 
 const store = createPostgresExperimentStore(config.DATABASE_URL);
-const peerAddresses = new WeakMap<Request, string>();
 const human = createOperatorVerifier({
   ingressNamespace: "experiments",
   ingressName: "experiments-experiments-ingress-ingress",
@@ -50,44 +49,26 @@ const human = createOperatorVerifier({
   operatorLogins: config.EXPERIMENTS_OPERATOR_LOGINS,
   publicOrigin: config.EXPERIMENTS_PUBLIC_ORIGIN,
 });
-const publicApp = createPublicExperimentApp({
+const internalServer = createInternalExperimentServer({
   store,
-  machineToken: config.EXPERIMENTS_MACHINE_TOKEN,
-  verifyOperator: human,
-  peerAddress: (request) => peerAddresses.get(request) ?? null,
-  browserRoot: path.resolve(import.meta.dir, "../dist/client"),
-});
-const internalApp = createInternalExperimentApp({
-  store,
+  hostname: config.HOST,
+  port: config.INTERNAL_PORT,
   hubToken: config.EXPERIMENTS_HUB_TOKEN,
   operatorLogins: config.EXPERIMENTS_OPERATOR_LOGINS,
 });
-const publicServer = Bun.serve({
+const publicServer = createPublicExperimentServer({
+  store,
   hostname: config.HOST,
   port: config.PORT,
-  fetch(request, server) {
-    const peer = server.requestIP(request);
-    if (peer !== null) peerAddresses.set(request, peer.address);
-    return publicApp.fetch(request);
+  machineToken: config.EXPERIMENTS_MACHINE_TOKEN,
+  verifyOperator: human,
+  browserRoot: path.resolve(import.meta.dir, "../dist/client"),
+  // The public listener owns the signals: it drains, then stops the internal
+  // one and closes the database.
+  onShutdown: async () => {
+    await internalServer.stop();
+    await store.close();
   },
 });
-const internalServer = Bun.serve({
-  hostname: config.HOST,
-  port: config.INTERNAL_PORT,
-  fetch: internalApp.fetch,
-});
-console.warn(
-  `Experiments listening on ${String(config.PORT)} and ${String(config.INTERNAL_PORT)}`,
-);
-
-async function shutdown() {
-  await Promise.all([publicServer.stop(), internalServer.stop()]);
-  await store.close();
-}
-
-process.once("SIGINT", () => {
-  void shutdown();
-});
-process.once("SIGTERM", () => {
-  void shutdown();
-});
+internalServer.start({ handleSignals: false });
+publicServer.start();
