@@ -45,6 +45,7 @@ final class MessagesConfigTest {
     assertThat(config.announcements().ads().interval()).isEqualTo(Duration.ofMinutes(20));
     assertThat(config.announcements().tips().messages()).hasSizeGreaterThanOrEqualTo(15);
     assertThat(config.motd()).isNotEmpty();
+    assertThat(config.firstJoinMessage()).contains("<player>");
     assertThat(config.joinMotd()).isNotEmpty();
     assertThat(config.serverLinks())
         .extracting(MessagesConfig.ServerLink::label, MessagesConfig.ServerLink::url)
@@ -111,6 +112,13 @@ final class MessagesConfigTest {
     config.commands().customReplies().forEach(reply -> texts.addAll(reply.lines()));
 
     assertThat(texts).allSatisfy(text -> assertThat(MiniText.parse(text, "test")).isNotNull());
+    assertThat(
+            MiniText.parse(
+                config.firstJoinMessage(),
+                "firstJoinMessage",
+                net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.unparsed(
+                    "player", "Player")))
+        .isNotNull();
   }
 
   @Test
@@ -230,6 +238,19 @@ final class MessagesConfigTest {
     assertThat(problems(shippedYaml().replace("blocked: []", "blocked: [/pl]")))
         .singleElement()
         .satisfies(p -> assertThat(p.message()).contains("bare lowercase label"));
+  }
+
+  @Test
+  void rejectsFirstJoinMessageWithoutPlayerPlaceholder() throws IOException {
+    var yaml =
+        shippedYaml()
+            .replace(
+                "firstJoinMessage: \"<#4DCCC4><player></#4DCCC4> joined for the first time!\"",
+                "firstJoinMessage: \"Someone joined for the first time!\"");
+
+    assertThat(problems(yaml))
+        .singleElement()
+        .satisfies(p -> assertThat(p.message()).contains("<player>"));
   }
 
   @Test

@@ -259,6 +259,16 @@ public final class DiscordRelay {
     refreshPresence();
   }
 
+  /** Posts that {@code player} joined for the first time. Main thread. */
+  public void onFirstJoin(String player) {
+    post(
+        config
+            .messages()
+            .firstJoinTemplate()
+            .render(Map.of("player", DiscordText.forDiscord(player))));
+    refreshPresence();
+  }
+
   /** Posts that {@code player} left. Main thread. */
   public void onLeave(String player) {
     post(

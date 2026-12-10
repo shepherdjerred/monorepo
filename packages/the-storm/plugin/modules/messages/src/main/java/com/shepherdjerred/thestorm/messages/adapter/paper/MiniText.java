@@ -5,6 +5,7 @@ import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.ParsingException;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
@@ -22,10 +23,10 @@ public final class MiniText {
   private MiniText() {}
 
   /** Parses {@code text}; {@code where} names it in the error. */
-  public static Component parse(String text, String where) {
+  public static Component parse(String text, String where, TagResolver... resolvers) {
     Component component;
     try {
-      component = STRICT.deserialize(text);
+      component = STRICT.deserialize(text, resolvers);
     } catch (ParsingException e) {
       throw new IllegalStateException("messages.yml " + where + " is not valid MiniMessage", e);
     }
@@ -40,6 +41,11 @@ public final class MiniText {
               + text);
     }
     return component;
+  }
+
+  /** Renders a previously validated MiniMessage template with runtime placeholders. */
+  public static Component render(String template, TagResolver... resolvers) {
+    return STRICT.deserialize(template, resolvers);
   }
 
   /** Parses every entry of {@code texts}. */

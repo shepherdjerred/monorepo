@@ -11,6 +11,7 @@ import java.util.List;
  * @param channelChat a non-Global relayed chat line: {@code {channel}}, {@code {player}}, {@code
  *     {message}}
  * @param join a player joined: {@code {player}}
+ * @param firstJoin a player joined for the first time: {@code {player}}
  * @param leave a player left: {@code {player}}
  * @param death a death: {@code {message}}, the game's death message
  * @param advancement an advancement: {@code {player}}, {@code {advancement}}
@@ -56,6 +57,7 @@ public record DiscordMessages(
     String chat,
     String channelChat,
     String join,
+    String firstJoin,
     String leave,
     String death,
     String advancement,
@@ -95,6 +97,7 @@ public record DiscordMessages(
     chatTemplate(chat);
     channelChatTemplate(channelChat);
     playerTemplate(join);
+    playerTemplate(firstJoin);
     playerTemplate(leave);
     deathTemplate(death);
     advancementTemplate(advancement);
@@ -138,6 +141,10 @@ public record DiscordMessages(
 
   MessageTemplate joinTemplate() {
     return playerTemplate(join);
+  }
+
+  MessageTemplate firstJoinTemplate() {
+    return playerTemplate(firstJoin);
   }
 
   MessageTemplate leaveTemplate() {

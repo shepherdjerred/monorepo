@@ -139,18 +139,40 @@ describe("disposable Paper 26.3 server", () => {
     server,
   }) => {
     const username = `style_${randomBytes(3).toString("hex")}`;
-    const joined = waitForMessage(bot, /^\[Server\]: (\w+) joined the game$/u);
+    const firstJoined = waitForMessage(
+      bot,
+      /^\[Server\]: (\w+) joined for the first time!$/u,
+    );
     const visitor = await connectBot({
       host: server.host,
       port: server.gamePort,
       username,
     });
     try {
-      const [, joinedName] = await joined;
-      expect(joinedName).toBe(username);
+      const [, firstName] = await firstJoined;
+      expect(firstName).toBe(username);
     } finally {
       const quit = waitForMessage(bot, /^\[Server\]: (\w+) left the game$/u);
       await disconnectBot(visitor);
+      const [, quitName] = await quit;
+      expect(quitName).toBe(username);
+    }
+
+    const rejoined = waitForMessage(
+      bot,
+      /^\[Server\]: (\w+) joined the game$/u,
+    );
+    const returning = await connectBot({
+      host: server.host,
+      port: server.gamePort,
+      username,
+    });
+    try {
+      const [, rejoinedName] = await rejoined;
+      expect(rejoinedName).toBe(username);
+    } finally {
+      const quit = waitForMessage(bot, /^\[Server\]: (\w+) left the game$/u);
+      await disconnectBot(returning);
       const [, quitName] = await quit;
       expect(quitName).toBe(username);
     }

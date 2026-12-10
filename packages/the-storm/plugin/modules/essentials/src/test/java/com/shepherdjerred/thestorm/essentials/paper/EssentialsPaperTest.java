@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.CompletableFuture.failedFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.players.PlayerJoinAnnouncementEvent;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
@@ -34,6 +35,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -433,5 +437,55 @@ final class EssentialsPaperTest {
         .contains(
             "[Kits]: Starter kit: every new player receives it once, on their first join.",
             "[Kits]: Reopen the welcome book any time with /guide.");
+  }
+
+  @Test
+  void staffVisibilityFramesAndDefersCustomFirstJoinMessages() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var observer = harness.server.addPlayer("Observer");
+    harness.server.getScheduler().performOneTick();
+    messages(observer);
+
+    var probe = new FirstJoinProbe();
+    harness
+        .server
+        .getPluginManager()
+        .registerEvents(probe, harness.server.getPluginManager().getPlugins()[0]);
+
+    var newcomer = harness.server.addPlayer("Newcomer");
+    harness.until(() -> probe.announcements.size() == 1);
+    assertThat(probe.announcements.getFirst().player().getUniqueId())
+        .isEqualTo(newcomer.getUniqueId());
+    assertThat(probe.announcements.getFirst().visible()).isTrue();
+    assertThat(probe.announcements.getFirst().firstJoin()).isTrue();
+    assertThat(harness.awaitMessage(observer, "joined for the first time!"))
+        .anyMatch(line -> line.equals("[Server]: Newcomer joined for the first time!"));
+
+    newcomer.disconnect();
+    messages(observer);
+    newcomer.reconnect();
+    harness.until(() -> probe.announcements.size() == 2);
+    assertThat(probe.announcements.get(1).visible()).isTrue();
+    assertThat(probe.announcements.get(1).firstJoin()).isFalse();
+    assertThat(harness.awaitMessage(observer, "has joined the Server!"))
+        .anyMatch(line -> line.equals("[Server]: Newcomer has joined the Server!"))
+        .noneMatch(line -> line.contains("joined for the first time!"));
+  }
+
+  static final class FirstJoinProbe implements Listener {
+    final List<PlayerJoinAnnouncementEvent> announcements = new ArrayList<>();
+
+    @EventHandler
+    void onJoin(PlayerJoinEvent event) {
+      if (!event.getPlayer().hasPlayedBefore() && event.joinMessage() != null) {
+        event.joinMessage(
+            Component.text(event.getPlayer().getName() + " joined for the first time!"));
+      }
+    }
+
+    @EventHandler
+    void onAnnouncement(PlayerJoinAnnouncementEvent event) {
+      announcements.add(event);
+    }
   }
 }

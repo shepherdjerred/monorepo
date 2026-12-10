@@ -152,19 +152,23 @@ final class StaffVisibility implements Listener {
   void join(PlayerJoinEvent event) {
     var player = event.getPlayer();
     if (!Humans.isHuman(player)) return;
-    event.joinMessage(announcement(event.joinMessage()));
     joined.put(player.getUniqueId(), tools.context.time().instant());
     if (tools.state.ready()) {
-      var hidden =
-          tools
-              .state
-              .find("session", player.getUniqueId().toString(), StaffState.Session.class)
-              .map(StaffState.Session::vanished)
-              .orElseGet(() -> PlayerVisibility.hidden(player));
+      set(player, persistedHidden(player));
+    }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  void announceJoin(PlayerJoinEvent event) {
+    var player = event.getPlayer();
+    if (!Humans.isHuman(player)) return;
+    event.joinMessage(announcement(event.joinMessage()));
+    if (tools.state.ready()) {
+      var hidden = persistedHidden(player);
+      var firstJoin = !player.hasPlayedBefore();
       var joinMessage = event.joinMessage();
       event.joinMessage(null);
       var announcementToken = PlayerVisibility.deferJoinAnnouncement(player.getUniqueId());
-      set(player, hidden);
       var _ =
           tools
               .context
@@ -200,11 +204,19 @@ final class StaffVisibility implements Listener {
                         .plugin()
                         .getServer()
                         .getPluginManager()
-                        .callEvent(new PlayerJoinAnnouncementEvent(player, !shouldHide));
+                        .callEvent(new PlayerJoinAnnouncementEvent(player, !shouldHide, firstJoin));
                   },
                   tools.context.scheduler().mainThread());
     } else if (PlayerVisibility.hidden(player)) event.joinMessage(null);
     sweep();
+  }
+
+  private boolean persistedHidden(Player player) {
+    return tools
+        .state
+        .find("session", player.getUniqueId().toString(), StaffState.Session.class)
+        .map(StaffState.Session::vanished)
+        .orElseGet(() -> PlayerVisibility.hidden(player));
   }
 
   @EventHandler(priority = EventPriority.HIGHEST)

@@ -37,7 +37,11 @@ public final class ServerEventsListener implements Listener {
         || com.shepherdjerred.thestorm.core.players.PlayerVisibility.hidden(event.getPlayer())) {
       return;
     }
-    relay.onJoin(event.getPlayer().getName());
+    if (event.getPlayer().hasPlayedBefore()) {
+      relay.onJoin(event.getPlayer().getName());
+    } else {
+      relay.onFirstJoin(event.getPlayer().getName());
+    }
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -45,7 +49,11 @@ public final class ServerEventsListener implements Listener {
     if (!event.visible()
         || sealed.isSealed(event.player().getWorld())
         || com.shepherdjerred.thestorm.core.players.PlayerVisibility.hidden(event.player())) return;
-    relay.onJoin(event.player().getName());
+    if (event.firstJoin()) {
+      relay.onFirstJoin(event.player().getName());
+    } else {
+      relay.onJoin(event.player().getName());
+    }
   }
 
   @EventHandler(priority = EventPriority.MONITOR)

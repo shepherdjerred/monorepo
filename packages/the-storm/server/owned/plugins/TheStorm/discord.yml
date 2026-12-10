@@ -46,6 +46,7 @@ messages:
   chat: "**{player}**: {message}"
   channelChat: "[{channel}] **{player}**: {message}"
   join: "**{player}** joined the server"
+  firstJoin: "**{player}** joined the server for the first time!"
   leave: "**{player}** left the server"
   death: "{message}"
   advancement: "**{player}** has made the advancement **{advancement}**"

@@ -39,6 +39,8 @@ final class DiscordConfigTest {
     assertThat(config.tokenEnv()).isEqualTo("DISCORD_BOT_TOKEN");
     assertThat(config.channelEnv()).isEqualTo("DISCORD_CHANNEL_ID");
     assertThat(config.inviteUrl()).isEqualTo("https://discord.gg/JWwcwpfHhq");
+    assertThat(config.messages().firstJoin())
+        .isEqualTo("**{player}** joined the server for the first time!");
     assertThat(config.messages().start()).isEqualTo("The Storm has woken up");
     assertThat(config.messages().stop()).isEqualTo("The Storm sleeps. Join ts-mc.net to wake it.");
     assertThat(config.hostPresence().enabled()).isTrue();
