@@ -1,3 +1,4 @@
+import { Button, State } from "@shepherdjerred/console-ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -177,19 +178,11 @@ export function PdfViewer({
   useAdapterRegistration(adapterRef, adapter, onViewChange);
 
   if (url === null)
-    return <p className="ar-note">This version’s files were deleted.</p>;
+    return <State kind="empty">This version’s files were deleted.</State>;
   if (state.status === "error")
-    return (
-      <p className="ar-note" role="alert">
-        {state.message}
-      </p>
-    );
+    return <State kind="error">{state.message}</State>;
   if (state.status === "loading")
-    return (
-      <p className="ar-note" role="status">
-        Opening PDF…
-      </p>
-    );
+    return <State kind="loading">Opening PDF…</State>;
 
   const items = virtualizer.getVirtualItems();
   // The page across the middle of the pane, not the first one overscanned.
@@ -207,9 +200,7 @@ export function PdfViewer({
             Page {firstVisible + 1} of {count}
           </span>
           <span className="ar-grow" />
-          <button
-            type="button"
-            className="ui-btn"
+          <Button
             aria-label="Zoom out"
             disabled={zoomIndex === 0}
             onClick={() => {
@@ -217,19 +208,15 @@ export function PdfViewer({
             }}
           >
             <MinusIcon aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="ui-btn"
+          </Button>
+          <Button
             onClick={() => {
               setZoomIndex(2);
             }}
           >
             {Math.round(zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            className="ui-btn"
+          </Button>
+          <Button
             aria-label="Zoom in"
             disabled={zoomIndex === ZOOM_STEPS.length - 1}
             onClick={() => {
@@ -239,7 +226,7 @@ export function PdfViewer({
             }}
           >
             <PlusIcon aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       ) : null}
       <div

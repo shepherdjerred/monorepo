@@ -182,11 +182,11 @@ the typed placeholder card. Stacking is CSS `z-index` from the index `order`;
 an iframe is never moved or remounted, because that reloads it. The outline
 route stays the keyboard and screen-reader path.
 
-**Shell.** The canvas and the focused view are full-bleed: the console-ui shell bar
+**Shell.** The canvas and the focused view are full-bleed: the console-ui shell
 and the page header are one floating pill at the top left (`shell/floating-nav.tsx`:
 the workspace switcher and Inbox the bar had, then the page's title and actions;
 a phone keeps the mark, the title and an overflow menu). The inbox and the outline
-keep the normal bar. The comments are a floating card on the right
+sit in `ConsoleShell` under a `HeaderBar`, and the inbox is a `ui-table`. The comments are a floating card on the right
 (`shell/comments-panel.tsx`; a bottom sheet on a phone) that collapses to a pill
 with the `MessageCircle` icon, the open count and a dot while an agent waits.
 Shift+C toggles it, the choice is remembered per viewer in `localStorage`, and a

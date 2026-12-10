@@ -7,7 +7,29 @@ import react from "@vitejs/plugin-react";
  */
 export default defineConfig({
   plugins: [react()],
-  build: { outDir: "dist/client", emptyOutDir: true, sourcemap: true },
+  build: {
+    outDir: "dist/client",
+    emptyOutDir: true,
+    sourcemap: true,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              // zod and the module that configures it are one chunk, which
+              // every chunk that builds a schema imports. A chunk runs after
+              // the chunks it imports, so without this group the entry
+              // chunk's configuration would run after console-ui's shared
+              // chunk had built its schemas, and zod's `new Function` probe
+              // would trip the app's Content-Security-Policy.
+              name: "zod",
+              test: /\/node_modules\/zod\/|\/src\/client\/zod-config\.ts$/u,
+            },
+          ],
+        },
+      },
+    },
+  },
   worker: { format: "es" },
   server: {
     host: "127.0.0.1",

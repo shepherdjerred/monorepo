@@ -1,3 +1,4 @@
+import { Button, Field, Textarea } from "@shepherdjerred/console-ui";
 import { useEffect, useId, useRef, useState } from "react";
 
 /**
@@ -47,40 +48,36 @@ export function Composer({
         send();
       }}
     >
-      <label htmlFor={id}>{label}</label>
-      <textarea
-        id={id}
-        ref={ref}
-        rows={3}
-        value={body}
-        onChange={(event) => {
-          setBody(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault();
-            send();
-          } else if (onCancel !== undefined && event.key === "Escape") {
-            event.preventDefault();
-            onCancel();
-          }
-        }}
-      />
+      <Field label={label} id={id}>
+        {(control) => (
+          <Textarea
+            {...control}
+            ref={ref}
+            rows={3}
+            value={body}
+            onChange={(event) => {
+              setBody(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                send();
+              } else if (onCancel !== undefined && event.key === "Escape") {
+                event.preventDefault();
+                onCancel();
+              }
+            }}
+          />
+        )}
+      </Field>
       <div className="ar-composer-actions">
         {onCancel === undefined ? null : (
-          <button type="button" className="ui-btn" onClick={onCancel}>
-            Cancel
-          </button>
+          <Button onClick={onCancel}>Cancel</Button>
         )}
-        <button
-          type="submit"
-          className="ui-btn"
-          data-variant="primary"
-          disabled={empty || pending}
-        >
+        <Button type="submit" variant="primary" disabled={empty || pending}>
           {submitLabel}
-        </button>
+        </Button>
       </div>
     </form>
   );

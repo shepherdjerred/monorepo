@@ -1,3 +1,4 @@
+import { Banner, State } from "@shepherdjerred/console-ui";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { XIcon } from "lucide-react";
@@ -442,19 +443,13 @@ export function MarkdownViewer({
   );
 
   if (documentUrl === null || prefix === null)
-    return <p className="ar-note">This version’s files were deleted.</p>;
+    return <State kind="empty">This version’s files were deleted.</State>;
   if (markdown.status === "error")
     return (
-      <p className="ar-note" role="alert">
-        {Loaded.messageOf(markdown.errors[0].error)}
-      </p>
+      <State kind="error">{Loaded.messageOf(markdown.errors[0].error)}</State>
     );
   if (markdown.status === "loading")
-    return (
-      <p className="ar-note" role="status">
-        Loading document…
-      </p>
-    );
+    return <State kind="loading">Loading document…</State>;
 
   return (
     <>
@@ -465,9 +460,9 @@ export function MarkdownViewer({
         data-testid="markdown-scroll"
       >
         {markdown.status === "degraded" && (
-          <p className="ar-note" role="status">
+          <Banner severity="warning" role="status">
             Showing the last available document. The refresh failed.
-          </p>
+          </Banner>
         )}
         <article
           className="ar-md"

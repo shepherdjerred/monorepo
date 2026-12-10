@@ -1,3 +1,4 @@
+import { Chip } from "@shepherdjerred/console-ui";
 /**
  * The unscaled layer above the world: frame chips, the selection ring, the
  * Exit chip. Each item follows the camera through `useFollowCamera`, so
@@ -96,20 +97,21 @@ export function FrameChip({
       >
         <span className="ar-cv-chip-title">{summary.title}</span>
       </button>
-      {summary.currentVersion === null ? null : (
-        <span className="ar-tag">{`v${String(summary.currentVersion.number)}`}</span>
-      )}
-      {summary.openThreadCount > 0 ? (
-        <span
-          className="ar-tag"
-          data-tone="amber"
-          title={`${String(summary.openThreadCount)} open`}
-        >
-          {summary.openThreadCount}
-        </span>
-      ) : null}
+      <span className="ar-cv-chip-tags">
+        {summary.currentVersion === null ? null : (
+          <Chip>{`v${String(summary.currentVersion.number)}`}</Chip>
+        )}
+        {summary.openThreadCount > 0 ? (
+          <Chip
+            severity="warning"
+            title={`${String(summary.openThreadCount)} open`}
+          >
+            {summary.openThreadCount}
+          </Chip>
+        ) : null}
+      </span>
       <Link
-        className="ar-icon-button"
+        className="ui-icon-btn ar-cv-chip-open"
         to={`/a/${summary.id}`}
         aria-label={`Open ${summary.title} full size`}
       >

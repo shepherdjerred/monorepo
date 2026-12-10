@@ -1,4 +1,12 @@
-import { Tabs } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  Chip,
+  Dialog,
+  DialogClose,
+  HeaderBar,
+  State,
+  Tabs,
+} from "@shepherdjerred/console-ui";
 import { ArchiveIcon, ArchiveRestoreIcon, PinIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -8,7 +16,6 @@ import { useInbox } from "#client/data/queries.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { expiryNote } from "#client/lib/expiry.ts";
 import { formatAge, formatBytes } from "#client/lib/format.ts";
-import { Dialog } from "#client/shell/dialog.tsx";
 
 export type InboxTab = "review" | "active" | "kept" | "archived";
 const TABS: readonly InboxTab[] = ["review", "active", "kept", "archived"];
@@ -48,83 +55,79 @@ function Row({
   const expiry = expiryNote(board);
   const archived = board.archivedAt !== null;
   return (
-    <li className="ar-row" data-testid="inbox-row">
-      <Link className="ar-row-main" to={`/b/${board.slug}`}>
-        <span className="ar-row-title">{board.title}</span>
-        <span className="ar-row-meta">
-          <span>
-            {board.artifactCount}{" "}
-            {board.artifactCount === 1 ? "artifact" : "artifacts"}
-          </span>
-          <span>Active {formatAge(board.lastActivityAt)}</span>
-          {board.totalBytes > 0 ? (
-            <span>{formatBytes(board.totalBytes)}</span>
-          ) : null}
-          {board.openThreadCount > 0 ? (
-            <span>
-              {board.openThreadCount} open{" "}
-              {board.openThreadCount === 1 ? "thread" : "threads"}
-              {board.unhandledCount > 0
+    <tr data-testid="inbox-row">
+      <th scope="row" className="ui-fill" data-label="Board">
+        <Link className="ui-row-link ui-truncate" to={`/b/${board.slug}`}>
+          {board.title}
+        </Link>
+      </th>
+      <td data-label="Artifacts">
+        {board.artifactCount}{" "}
+        {board.artifactCount === 1 ? "artifact" : "artifacts"}
+      </td>
+      <td data-label="Last active">{formatAge(board.lastActivityAt)}</td>
+      <td className="ui-num" data-label="Size">
+        {board.totalBytes > 0 ? formatBytes(board.totalBytes) : "–"}
+      </td>
+      <td data-label="Threads">
+        {board.openThreadCount > 0
+          ? `${String(board.openThreadCount)} open${
+              board.unhandledCount > 0
                 ? `, ${String(board.unhandledCount)} unanswered`
-                : ""}
-            </span>
-          ) : null}
-          {expiry === null ? (
-            <span className="ar-tag" data-tone="kept">
-              Kept
-            </span>
-          ) : (
-            <span
-              className="ar-tag"
-              data-tone={expiry.amber ? "amber" : "quiet"}
-              data-testid="expiry"
-            >
-              {expiry.text}
-            </span>
-          )}
-        </span>
-      </Link>
-      <div className="ar-row-actions">
-        {archived ? null : (
-          <button
-            type="button"
-            className="ui-btn"
-            aria-pressed={board.keep}
-            disabled={keep.isPending}
-            onClick={() => {
-              keep.mutate({ slug: board.slug, keep: !board.keep });
-            }}
-          >
-            <PinIcon aria-hidden="true" />
-            {board.keep ? "Kept" : "Keep"}
-          </button>
-        )}
-        {archived ? (
-          <button
-            type="button"
-            className="ui-btn"
-            disabled={archive.isPending}
-            onClick={() => {
-              archive.mutate({ slug: board.slug, archived: false });
-            }}
-          >
-            <ArchiveRestoreIcon aria-hidden="true" />
-            Restore
-          </button>
+                : ""
+            }`
+          : "–"}
+      </td>
+      <td data-label="Expires">
+        {expiry === null ? (
+          <Chip severity="ok">Kept</Chip>
         ) : (
-          <button
-            type="button"
-            className="ui-btn"
-            onClick={() => {
-              onArchive(board);
-            }}
-          >
-            <ArchiveIcon aria-hidden="true" />
-            Archive
-          </button>
+          <span data-testid="expiry">
+            {expiry.amber ? (
+              <Chip severity="warning">{expiry.text}</Chip>
+            ) : (
+              <Chip>{expiry.text}</Chip>
+            )}
+          </span>
         )}
-      </div>
-    </li>
+      </td>
+      <td data-label="Actions">
+        <div className="ui-chips">
+          {archived ? null : (
+            <Button
+              aria-pressed={board.keep}
+              disabled={keep.isPending}
+              onClick={() => {
+                keep.mutate({ slug: board.slug, keep: !board.keep });
+              }}
+            >
+              <PinIcon aria-hidden="true" />
+              {board.keep ? "Kept" : "Keep"}
+            </Button>
+          )}
+          {archived ? (
+            <Button
+              disabled={archive.isPending}
+              onClick={() => {
+                archive.mutate({ slug: board.slug, archived: false });
+              }}
+            >
+              <ArchiveRestoreIcon aria-hidden="true" />
+              Restore
+            </Button>
+          ) : (
+            <Button
+              onClick={() => {
+                onArchive(board);
+              }}
+            >
+              <ArchiveIcon aria-hidden="true" />
+              Archive
+            </Button>
+          )}
+        </div>
+      </td>
+    </tr>
   );
 }
 
@@ -146,77 +149,96 @@ export function InboxPage(): React.JSX.Element {
     sorted.filter((board) => inTab(board, candidate)).length;
 
   return (
-    <main className="ar-page" id="content" tabIndex={-1}>
+    <main id="content" tabIndex={-1}>
       <title>Inbox · Artifacts</title>
-      <div className="ar-page-head">
-        <h1>Inbox</h1>
-        <Tabs
-          label="Show"
-          value={tab}
-          onChange={(next) => {
-            setParams(next === "review" ? {} : { tab: next }, {
-              replace: true,
-            });
-          }}
-          options={[
-            { value: "review", label: "Needs review", count: count("review") },
-            { value: "active", label: "Active", count: count("active") },
-            { value: "kept", label: "Kept", count: count("kept") },
-            { value: "archived", label: "Archived", count: count("archived") },
-          ]}
-        />
-      </div>
+      <HeaderBar
+        title="Inbox"
+        tabs={
+          <Tabs
+            label="Show"
+            value={tab}
+            onChange={(next) => {
+              setParams(next === "review" ? {} : { tab: next }, {
+                replace: true,
+              });
+            }}
+            options={[
+              {
+                value: "review",
+                label: "Needs review",
+                count: count("review"),
+              },
+              { value: "active", label: "Active", count: count("active") },
+              { value: "kept", label: "Kept", count: count("kept") },
+              {
+                value: "archived",
+                label: "Archived",
+                count: count("archived"),
+              },
+            ]}
+          />
+        }
+      />
       {inbox.isPending ? (
-        <p className="ar-empty" role="status">
-          Loading…
-        </p>
+        <State kind="loading">Loading…</State>
       ) : inbox.isError ? (
-        <p className="ar-empty" role="alert">
+        <State kind="error">
           Could not load the inbox: {inbox.error.message}
-        </p>
+        </State>
       ) : shown.length === 0 ? (
-        <p className="ar-empty">{EMPTY[tab]}</p>
+        <State kind="empty">{EMPTY[tab]}</State>
       ) : (
-        <ul className="ar-rows" aria-label="Boards">
-          {shown.map((board) => (
-            <Row key={board.id} board={board} onArchive={setConfirm} />
-          ))}
-        </ul>
+        <div className="ui-table-scroll">
+          <table className="ui-table" data-stack aria-label="Boards">
+            <thead>
+              <tr>
+                <th scope="col">Board</th>
+                <th scope="col">Artifacts</th>
+                <th scope="col">Last active</th>
+                <th scope="col" className="ui-num">
+                  Size
+                </th>
+                <th scope="col">Threads</th>
+                <th scope="col">Expires</th>
+                <th scope="col">
+                  <span className="ui-sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((board) => (
+                <Row key={board.id} board={board} onArchive={setConfirm} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <Dialog
         open={confirm !== null}
-        title={`Archive “${confirm?.title ?? ""}”?`}
-        onClose={() => {
-          setConfirm(null);
+        onOpenChange={(next) => {
+          if (!next) setConfirm(null);
         }}
+        title={`Archive “${confirm?.title ?? ""}”?`}
+        actions={
+          <>
+            <DialogClose render={<Button>Cancel</Button>} />
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (confirm !== null)
+                  archive.mutate({ slug: confirm.slug, archived: true });
+                setConfirm(null);
+              }}
+            >
+              Archive board
+            </Button>
+          </>
+        }
       >
         <p>
           Its files are deleted 7 days after you archive it. Threads stay. You
           can restore it until then.
         </p>
-        <div className="ar-dialog-actions">
-          <button
-            type="button"
-            className="ui-btn"
-            onClick={() => {
-              setConfirm(null);
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="ui-btn"
-            data-variant="primary"
-            onClick={() => {
-              if (confirm !== null)
-                archive.mutate({ slug: confirm.slug, archived: true });
-              setConfirm(null);
-            }}
-          >
-            Archive board
-          </button>
-        </div>
       </Dialog>
     </main>
   );

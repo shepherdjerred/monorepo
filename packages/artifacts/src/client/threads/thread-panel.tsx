@@ -1,4 +1,4 @@
-import { Tabs } from "@shepherdjerred/console-ui";
+import { State, Tabs } from "@shepherdjerred/console-ui";
 import { useState } from "react";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
 import { useWaiters, usePending } from "#client/data/queries.ts";
@@ -132,7 +132,7 @@ export function ThreadList({
         ) : null}
       </div>
       {shown.length === 0 ? (
-        <p className="ar-empty">{empty}</p>
+        <State kind="empty">{empty}</State>
       ) : (
         <ul className="ar-threads" aria-label="Threads">
           {shown.map((thread) => (

@@ -1,3 +1,5 @@
+import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
+import { HeaderBar, State } from "@shepherdjerred/console-ui";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -35,7 +37,7 @@ const FRAME_KINDS = new Set(["html", "site", "mermaid"]);
 
 function Message({ children }: { readonly children: React.ReactNode }) {
   return (
-    <main className="ar-page" id="content" tabIndex={-1}>
+    <main id="content" tabIndex={-1}>
       {children}
     </main>
   );
@@ -256,16 +258,15 @@ export function FocusedPage(): React.JSX.Element {
   if (artifact.isError)
     return (
       <Message>
-        <h1>Artifact not found</h1>
-        <p role="alert">{artifact.error.message}</p>
+        <HeaderBar title="Artifact not found" />
+        <State kind="error">{artifact.error.message}</State>
       </Message>
     );
   if (shown === undefined || artifact.data === undefined)
     return (
       <Message>
-        <p className="ar-empty" role="status">
-          Loading…
-        </p>
+        <HeaderBar title="Artifact" />
+        <State kind="loading">Loading…</State>
       </Message>
     );
 
@@ -303,7 +304,12 @@ export function FocusedPage(): React.JSX.Element {
     : undefined;
 
   return (
-    <main className="ar-focus" id="content" tabIndex={-1}>
+    <main
+      className="ar-focus"
+      id="content"
+      tabIndex={-1}
+      {...pageType("workspace")}
+    >
       <title>{`${detail.title} · Artifacts`}</title>
       <FocusedStage
         pane={pane}

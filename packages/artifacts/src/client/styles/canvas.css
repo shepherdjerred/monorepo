@@ -25,11 +25,13 @@
 .ar-cv-viewport[data-pan="true"] {
   cursor: grab;
 }
-/* Comment mode: the speech-bubble cursor wherever a click would place a pin. */
-.ar-cv[data-commenting="true"] .ar-cv-viewport,
-.ar-cv[data-commenting="true"] .ar-cf,
-.ar-cv[data-commenting="true"] .ar-cf * {
-  cursor: var(--ar-comment-cursor);
+@layer ui.app {
+  /* Comment mode: the speech-bubble cursor wherever a click would place a pin. */
+  .ar-cv[data-commenting="true"] .ar-cv-viewport,
+  .ar-cv[data-commenting="true"] .ar-cf,
+  .ar-cv[data-commenting="true"] .ar-cf * {
+    cursor: var(--ar-comment-cursor) !important;
+  }
 }
 .ar-cv [data-cv-ignore] {
   cursor: default;
@@ -43,7 +45,6 @@
   z-index: 30;
   cursor: grabbing;
 }
-
 /* World: scaled by `translate() scale()`; `will-change` is set only while moving. */
 .ar-cv-world {
   position: absolute;
@@ -70,7 +71,6 @@
   inset: 0;
   overflow: hidden;
 }
-
 /* Overlay: constant size whatever the zoom. */
 .ar-cv-overlay {
   position: absolute;
@@ -118,7 +118,8 @@
 }
 .ar-cv-chip-main {
   flex: 1;
-  min-width: 0;
+  align-self: stretch;
+  min-width: 24px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -127,23 +128,39 @@
   text-align: left;
   cursor: pointer;
 }
+/* Touch screens keep the 28px chip but give its button a 44px hit area. */
+@media (pointer: coarse) {
+  .ar-cv-chip-main {
+    position: relative;
+  }
+  .ar-cv-chip-main::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--ui-hit));
+    height: max(100%, var(--ui-hit));
+    transform: translate(-50%, -50%);
+    content: "";
+  }
+}
 .ar-cv-chip-title {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ar-cv-chip[data-compact="true"] .ar-tag,
-.ar-cv-chip[data-compact="true"] .ar-icon-button {
+.ar-cv-chip-tags {
+  display: contents;
+}
+.ar-cv-chip[data-compact="true"] .ar-cv-chip-tags,
+.ar-cv-chip[data-compact="true"] .ar-cv-chip-open {
   display: none;
 }
-.ar-cv-chip[data-compact="true"][data-selected="true"] .ar-icon-button {
+.ar-cv-chip[data-compact="true"][data-selected="true"] .ar-cv-chip-open {
   display: inline-grid;
 }
-.ar-cv-chip .ar-icon-button {
+.ar-cv-chip-open {
   flex: none;
-  min-width: 24px;
-  min-height: 24px;
 }
 .ar-cv-ring {
   position: absolute;
@@ -183,7 +200,6 @@
   color: var(--ui-muted);
   pointer-events: none;
 }
-
 /* Tool pill: a white rounded pill at the bottom centre; zoom has its own at the right. */
 .ar-cv-toolbar,
 .ar-cv-zoompill {
@@ -272,7 +288,6 @@
 .ar-cv .ar-mode-hint {
   bottom: 74px;
 }
-
 /* Arranging */
 .ar-cv-handles {
   position: absolute;
@@ -326,11 +341,13 @@
   box-shadow: var(--ui-shadow-menu);
   font-size: 12.5px;
 }
-.ar-cv-toast span {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@layer ui.app {
+  .ar-cv-toast span {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 .ar-cv-save {
   position: absolute;
@@ -348,7 +365,6 @@
   background: var(--ui-sev-warning-soft);
   color: var(--ui-sev-warning-text);
 }
-
 /* Annotations: drawn in the world layer (so they stay sharp), never take a pointer. */
 .ar-annot {
   position: absolute;
@@ -409,7 +425,6 @@
   font-weight: 700;
   line-height: 1.25;
 }
-
 .ar-cv-palette {
   position: absolute;
   bottom: 74px;
@@ -464,7 +479,6 @@
     height: 44px;
   }
 }
-
 /* A phone: the tool pill scrolls instead of overflowing, and zoom sits above it. */
 @media (max-width: 640px) {
   .ar-cv-toolbar {
@@ -480,7 +494,6 @@
     max-width: calc(100% - 20px);
   }
 }
-
 /* A canvas too narrow for both pills side by side: zoom sits above the tools. */
 @container (max-width: 940px) {
   .ar-cv-zoompill {

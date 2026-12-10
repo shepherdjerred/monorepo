@@ -202,7 +202,7 @@ export function FocusedNav({
           ) : null}
           {raw === null ? null : (
             <a
-              className="ar-icon-button"
+              className="ui-icon-btn"
               href={raw}
               target="_blank"
               rel="noreferrer noopener"

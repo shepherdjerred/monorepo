@@ -154,8 +154,10 @@
   min-width: 0;
   font-size: 12.5px;
 }
-.ar-comment-head time {
-  color: var(--ui-muted);
+@layer ui.app {
+  .ar-comment-head time {
+    color: var(--ui-muted);
+  }
 }
 .ar-comment-body {
   min-width: 0;
@@ -256,21 +258,6 @@
 .ar-composer {
   display: grid;
   gap: 6px;
-}
-.ar-composer label {
-  color: var(--ui-muted);
-  font-size: 12.5px;
-}
-.ar-composer textarea {
-  width: 100%;
-  min-height: 64px;
-  padding: 6px 8px;
-  border: 1px solid var(--ui-btn-edge);
-  border-radius: 6px;
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  font: inherit;
-  resize: vertical;
 }
 .ar-composer-actions {
   display: flex;

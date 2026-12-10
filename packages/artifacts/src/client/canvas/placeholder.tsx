@@ -1,3 +1,4 @@
+import { Button } from "@shepherdjerred/console-ui";
 import {
   FileIcon,
   FileTextIcon,
@@ -61,9 +62,9 @@ export function Placeholder({
         {summary.openThreadCount === 1 ? "thread" : "threads"}
       </p>
       {onLoad === null ? null : (
-        <button type="button" className="ui-btn" onClick={onLoad}>
+        <Button className="ar-placeholder-load" onClick={onLoad}>
           Click to load
-        </button>
+        </Button>
       )}
     </div>
   );

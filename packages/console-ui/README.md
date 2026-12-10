@@ -18,6 +18,20 @@ app needs stays in that app — Tracker's board, Delivery's pipeline graph,
 Hub's signal list — but it is built only from shared tokens and shared
 pieces. The per-app scan below enforces the second half.
 
+The one exception to the layout rule is the **workspace** page type, for a
+page that is a canvas or an editor and needs the whole viewport (Artifacts'
+board and focused artifact). Its root carries `data-page-type="workspace"`
+(`pageType("workspace")` from `@shepherdjerred/console-ui/page-type.ts` spreads it). It has no sidebar and no header bar,
+but exactly one 15px `h1` (a floating title) names the page, and it is built
+from shared tokens and pieces like any other. Every other page uses
+`ConsoleShell` and a `HeaderBar`.
+
+A region that renders content the console does not own (an artifact's
+Markdown, an email body, a customer's page in a frame) carries
+`data-user-content` (`USER_CONTENT` from `@shepherdjerred/console-ui/user-content.ts` spreads it onto the element). The
+console's own rules, and the browser audit that checks them, do not judge
+what is inside it.
+
 The panel (`.ui-panel`) is a flex column, so a page's `main` can take `flex: 1` and fill its height.
 
 The layout rule: the shell's inset panel is the only card. A page is a

@@ -1,3 +1,5 @@
+import { USER_CONTENT } from "@shepherdjerred/console-ui/user-content.ts";
+import { Chip } from "@shepherdjerred/console-ui";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -81,7 +83,7 @@ function CommentRow({
       <div className="ar-comment-head">
         <strong>{comment.author.name}</strong>
         <time dateTime={comment.createdAt}>{formatAge(comment.createdAt)}</time>
-        {human ? null : <span className="ar-tag">agent</span>}
+        {human ? null : <Chip>agent</Chip>}
       </div>
       {editing ? (
         <Composer
@@ -105,7 +107,7 @@ function CommentRow({
           }}
         />
       ) : (
-        <div className="ar-comment-body">
+        <div className="ar-comment-body" {...USER_CONTENT}>
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
@@ -249,8 +251,8 @@ function ThreadVersionTag({
   if (!stale || versionNumber === null) return null;
   return (
     <>
-      <span className="ar-tag" data-testid="on-version">
-        on v{versionNumber}
+      <span data-testid="on-version">
+        <Chip>on v{versionNumber}</Chip>
       </span>
       {onViewVersion === undefined ? null : (
         <button
@@ -385,7 +387,7 @@ export function ThreadCard({
           stale={stale}
           onViewVersion={onViewVersion}
         />
-        {open ? null : <span className="ar-tag">resolved</span>}
+        {open ? null : <Chip>resolved</Chip>}
         <span className="ar-grow" />
         <button
           type="button"
