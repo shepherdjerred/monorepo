@@ -26,6 +26,7 @@ import {
   printRecentWorkerEvents,
   recordWorkerEvent,
   reportWorkerOutcome,
+  retryWhileHcExecBusy,
 } from "./herdr_worker_cli.ts";
 
 const home = homedir();
@@ -128,9 +129,11 @@ async function hcExec(
     "--",
     ...command,
   ];
-  const r = await capture(
-    argv,
-    options?.stdin === undefined ? undefined : { stdin: options.stdin },
+  const r = await retryWhileHcExecBusy(() =>
+    capture(
+      argv,
+      options?.stdin === undefined ? undefined : { stdin: options.stdin },
+    ),
   );
   if (r.code !== 0)
     throw new Error(`hc exec failed: ${resultLine(r, "no output")}`);

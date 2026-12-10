@@ -192,6 +192,11 @@ Enter closes the dialog immediately and starts `~/bin/herdr-takeover` detached:
    and agent, and closes the source pane, tab, or single-tab space once live.
    For Kimi, it waits for `idle` and sends the prompt via `hc send`.
 
+A machine's core runs at most 16 `hc exec` calls at once, and Herdr windows'
+git polling fills those slots in bursts. When a remote exec is refused with
+`16 execs are running already`, the worker (and `herdr-new-worktree`'s remote
+claim) retries with backoff until a slot frees, for up to 90 seconds.
+
 Every run appends a summary line (without prompt or note text) to
 `~/.local/state/herdr-takeover/events.jsonl` and to the macOS unified log, and
 posts a macOS or Windows notification on failure. `~/bin/herdr-takeover --status`

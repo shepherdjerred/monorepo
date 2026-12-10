@@ -222,6 +222,61 @@ export async function captureWorkerCommand(
   }
 }
 
+// A machine's core runs at most 16 `hc exec` at once and refuses more with
+// `{"error":{"kind":"unavailable","message":"16 execs are running already",
+// "hint":"try again when one is done"}}`. Herdr windows' git polling fills
+// those slots in bursts (a remote repo re-check runs a dozen at once), so a
+// worker's single exec must wait for a slot instead of failing the run.
+export function hcExecBusy(result: CapturedProcess): boolean {
+  if (result.code === 0) return false;
+  const line = result.stderr.trim().split("\n")[0] ?? "";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line);
+  } catch {
+    return false;
+  }
+  if (typeof parsed !== "object" || parsed === null || !("error" in parsed))
+    return false;
+  const { error } = parsed;
+  if (typeof error !== "object" || error === null) return false;
+  if (!("kind" in error) || error.kind !== "unavailable") return false;
+  return (
+    "message" in error &&
+    typeof error.message === "string" &&
+    /\bexecs? (?:are|is) running\b/.test(error.message)
+  );
+}
+
+export type HcExecRetryOptions = {
+  /** Give up and return the last refusal after this long. */
+  readonly deadlineMs?: number;
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly now?: () => number;
+};
+
+/** Re-run `attempt` while the target core reports every exec slot taken. */
+export async function retryWhileHcExecBusy(
+  attempt: () => Promise<CapturedProcess>,
+  options: HcExecRetryOptions = {},
+): Promise<CapturedProcess> {
+  const now = options.now ?? Date.now;
+  const sleep = options.sleep ?? ((ms: number) => Bun.sleep(ms));
+  const deadline = now() + (options.deadlineMs ?? 90_000);
+  let delay = 250;
+  for (;;) {
+    const result = await attempt();
+    if (!hcExecBusy(result) || now() + delay > deadline) return result;
+    await sleep(delay);
+    delay = Math.min(delay * 2, 2000);
+  }
+}
+
+/** `hc exec` that waits for a free exec slot on the target core. */
+export function captureHcExec(argv: string[]): Promise<CapturedProcess> {
+  return retryWhileHcExecBusy(() => captureWorkerCommand(argv));
+}
+
 // A Windows toast, sent as Windows PowerShell (pwsh has no WinRT projection).
 // Title and body travel as variables, so no text is parsed as script.
 const windowsToast = [

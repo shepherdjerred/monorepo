@@ -30,6 +30,7 @@ import {
 } from "./herdr_new_worktree_core.ts";
 import { writeAgentWorktreeRecord } from "./herdr_worktree_pool_record.ts";
 import {
+  captureHcExec,
   captureWorkerCommand as capture,
   describeWorkerError,
   dispatchWorkerCli,
@@ -301,7 +302,7 @@ function runtime(): Runtime {
         const worker = `${target}/bin/herdr-worktree-pool`;
         const remote =
           request.launcher === "profile" ? ["bun", `${worker}.ts`] : [worker];
-        const r = await capture([
+        const r = await captureHcExec([
           hcPath,
           "exec",
           "--json",
