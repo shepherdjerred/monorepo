@@ -9,6 +9,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.tracks.adapter.paper.ui.PerkMenus;
 import com.shepherdjerred.thestorm.tracks.app.Purchase;
 import com.shepherdjerred.thestorm.tracks.app.PurchaseProblem;
 import com.shepherdjerred.thestorm.tracks.app.Quote;
@@ -28,9 +29,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /perks}: every track's level and next price, {@code /perks buy <track>} (run twice to
- * confirm) and {@code /perks info <track>}. The administrators' {@code /perks admin} lives in
- * {@link PerksAdminCommands}.
+ * {@code /perks}: the tracks menu; {@code /perks text}: every track's level and next price in chat;
+ * {@code /perks buy <track>} (run twice to confirm) and {@code /perks info <track>}. The
+ * administrators' {@code /perks admin} lives in {@link PerksAdminCommands}.
  */
 final class PerksCommands {
 
@@ -39,13 +40,15 @@ final class PerksCommands {
   private final UseCases useCases;
   private final Presenter presenter;
   private final Paper paper;
+  private final PerkMenus menus;
   private final PerksAdminCommands admin;
   private final Confirmations<UUID, Quote> pendingBuys;
 
-  PerksCommands(UseCases useCases, Presenter presenter, Paper paper) {
+  PerksCommands(UseCases useCases, Presenter presenter, Paper paper, PerkMenus menus) {
     this.useCases = useCases;
     this.presenter = presenter;
     this.paper = paper;
+    this.menus = menus;
     this.admin = new PerksAdminCommands(useCases, presenter, paper);
     this.pendingBuys = new Confirmations<>(paper.confirmWindow());
   }
@@ -61,7 +64,9 @@ final class PerksCommands {
 
   private LiteralCommandNode<CommandSourceStack> perks() {
     return Commands.literal("perks")
-        .executes(context -> overview(context.getSource().getSender()))
+        .executes(context -> menu(context.getSource().getSender()))
+        .then(
+            Commands.literal("text").executes(context -> overview(context.getSource().getSender())))
         .then(
             Commands.literal("buy")
                 .then(
@@ -97,6 +102,14 @@ final class PerksCommands {
               "There is no track called " + id + ". Tracks: " + String.join(", ", TrackIds.all())));
     }
     return track;
+  }
+
+  private int menu(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      return overview(sender);
+    }
+    menus.openOverview(player);
+    return Command.SINGLE_SUCCESS;
   }
 
   private int overview(CommandSender sender) {

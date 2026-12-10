@@ -12,7 +12,7 @@ import org.slf4j.Logger;
  * Track messages in the house style, and the one way this adapter waits for work: a future
  * completed back onto the main thread, never joined.
  */
-final class Replies {
+public final class Replies {
 
   static final String LABEL = "Tracks";
 
@@ -24,7 +24,7 @@ final class Replies {
     this.logger = logger;
   }
 
-  static Component info(String message) {
+  public static Component info(String message) {
     return HouseStyle.info(LABEL, Component.text(message));
   }
 
@@ -32,11 +32,11 @@ final class Replies {
     return HouseStyle.info(LABEL, message);
   }
 
-  static Component success(String message) {
+  public static Component success(String message) {
     return HouseStyle.success(LABEL, Component.text(message));
   }
 
-  static Component error(String message) {
+  public static Component error(String message) {
     return HouseStyle.error(LABEL, Component.text(message));
   }
 
@@ -45,7 +45,7 @@ final class Replies {
    * exception thrown by {@code onValue}, is logged and {@code audience} is told something went
    * wrong; no failure is dropped.
    */
-  <T> void whenDone(CompletableFuture<T> future, Audience audience, Consumer<T> onValue) {
+  public <T> void whenDone(CompletableFuture<T> future, Audience audience, Consumer<T> onValue) {
     var _ =
         future.whenCompleteAsync(
             (value, failure) -> {

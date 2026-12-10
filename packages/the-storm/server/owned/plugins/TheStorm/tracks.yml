@@ -22,13 +22,14 @@ pricing:
 purchaseCooldownMinutes: 1440
 
 # /perks buy and /perks admin reset must be run again within this many seconds
-# to confirm.
+# to confirm. The /perks menu confirms with a button instead.
 confirmSeconds: 30
 
 tracks:
   shopkeeper:
     displayName: Shopkeeper
     color: "#E0B040"
+    icon: EMERALD
     summary: Run a business. Sell from chest shops, trade at the spawn market and bring customers to your door.
     levels:
       - title: Stallholder
@@ -53,6 +54,7 @@ tracks:
   mechanic:
     displayName: Mechanic
     color: "#D9822B"
+    icon: PISTON
     summary: Build The Storm's mechanisms, from switches and cooking pots to elevators, bridges and special pistons.
     levels:
       - title: Apprentice
@@ -80,6 +82,7 @@ tracks:
   spellcaster:
     displayName: Spellcaster
     color: "#A070E0"
+    icon: ENCHANTED_BOOK
     summary: Cast spells bound to items, with cooldowns you can see. Storm and weather magic, wards and a ghast-themed Carpet.
     levels:
       - title: Initiate
@@ -100,6 +103,7 @@ tracks:
   governor:
     displayName: Governor
     color: "#4A7FD9"
+    icon: BELL
     summary: Found and grow a town. Higher levels add more chunks to your town's claim limit.
     levels:
       - title: Founder

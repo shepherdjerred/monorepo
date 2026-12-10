@@ -107,11 +107,11 @@ final class PerksCommandsTest {
   }
 
   @Test
-  void perksListsEveryTrack() throws Exception {
+  void perksTextListsEveryTrackInChat() throws Exception {
     var alice = join("Alice");
     give(alice, 1_000);
 
-    assertThat(server.dispatchCommand(alice, "perks")).isTrue();
+    assertThat(server.dispatchCommand(alice, "perks text")).isTrue();
 
     var lines = awaitLine(alice, "Buy the next level");
     assertThat(lines).contains("[Tracks]: Your tracks:");
@@ -331,6 +331,18 @@ final class PerksCommandsTest {
     alice.disconnect();
 
     assertThat(plugin.cache.progress(alice.getUniqueId())).isEmpty();
+  }
+
+  @Test
+  void theConsoleGetsTheChatOverviewHint() {
+    ConsoleCommandSenderMock console = server.getConsoleSender();
+
+    server.dispatchCommand(console, "perks");
+
+    var reply = console.nextComponentMessage();
+    assertThat(reply).isNotNull();
+    assertThat(plain(Objects.requireNonNull(reply)))
+        .isEqualTo("[Tracks]: Only players have tracks; try /perks info <track>.");
   }
 
   @Test
