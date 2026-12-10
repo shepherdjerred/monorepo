@@ -12,6 +12,7 @@ import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resou
 import { WOODPECKER_TASK_LABEL } from "./pod-labels.ts";
 import { createRamScratchPolicy } from "./ram-scratch-policy.ts";
 import { createWorkspaceClonePolicy } from "./workspace-clone-policy.ts";
+import { createWorkspaceRoutePolicy } from "./workspace-route.ts";
 
 /** Resources every CI container must declare, as a request and a limit. */
 export const CI_BOUNDED_RESOURCES = [
@@ -129,6 +130,7 @@ export function createWoodpeckerCiPodGuard(chart: Chart): void {
   });
   createRamScratchPolicy(chart);
   createWorkspaceClonePolicy(chart);
+  createWorkspaceRoutePolicy(chart);
 }
 
 /** Keep the CSI mount RW for ZFS; only container bind mounts become RO. */

@@ -451,6 +451,13 @@ export async function createPrometheusApp(chart: Chart) {
               matchers: ['category = "household"', 'severity = "warning"'],
             },
             {
+              // CI capacity trends (the RAM workspace pool's full share, and
+              // its occupancy above its memory reservation) are reviewed from
+              // the ledger; they need no email.
+              receiver: "alerts-ledger-only",
+              matchers: ['category = "ci-capacity"', 'severity = "warning"'],
+            },
+            {
               // Route critical and warning alerts to the Alerts ledger and email.
               receiver: "alerts",
               matchers: ['severity =~ "critical|warning"'],
