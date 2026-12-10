@@ -13,9 +13,18 @@ public record OwnerConfig(String discordUserId) {
   private static final Pattern SNOWFLAKE = Pattern.compile("[0-9]{17,20}");
 
   public OwnerConfig {
-    if (!SNOWFLAKE.matcher(discordUserId).matches()) {
+    if (!SNOWFLAKE.matcher(discordUserId).matches() || !fitsInLong(discordUserId)) {
       throw new IllegalArgumentException(
           "owner.discordUserId must be a Discord snowflake: " + discordUserId);
+    }
+  }
+
+  private static boolean fitsInLong(String digits) {
+    try {
+      Long.parseLong(digits);
+      return true;
+    } catch (NumberFormatException tooLarge) {
+      return false;
     }
   }
 
