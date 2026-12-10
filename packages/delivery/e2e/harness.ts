@@ -57,9 +57,12 @@ export async function serveHarness(options: {
       trustedProxyAddresses: () => Promise.resolve(["127.0.0.1"]),
     },
   });
+  // As production's server (src/server/index.ts): the change feed's tRPC
+  // subscription pings every 15 s, past Bun's default 10 s idle timeout.
   const backend = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+    idleTimeout: 60,
     fetch: app.fetch,
   });
   let proxy: typeof backend;
@@ -67,6 +70,7 @@ export async function serveHarness(options: {
     proxy = Bun.serve({
       hostname: "127.0.0.1",
       port: options.port,
+      idleTimeout: 60,
       fetch: async (request) => {
         const incoming = new URL(request.url);
         const target = new URL(

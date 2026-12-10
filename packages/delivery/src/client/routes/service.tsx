@@ -10,7 +10,11 @@ import { RouterPager } from "#client/components/pager.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import { RouteData } from "#client/routes/route-data.tsx";
-import type { hub } from "#client/api.ts";
+import type { z } from "zod";
+import type {
+  ExecutionPageSchema,
+  ServicePipeline,
+} from "#shared/hub/hub-contract.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
@@ -22,7 +26,6 @@ import { CursorSearchSchema } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
 
-type ServicePipeline = Awaited<ReturnType<typeof hub.pipeline>>;
 const ServicePipelineContext = createContext<ServicePipeline | null>(null);
 
 function ServiceTabs({ serviceId }: { readonly serviceId: string }) {
@@ -170,7 +173,7 @@ function ExecutionsPage() {
 function ExecutionsContent({
   data,
 }: {
-  data: Awaited<ReturnType<typeof hub.executions>>;
+  data: z.infer<typeof ExecutionPageSchema>;
 }) {
   const { serviceId } = serviceRoute.useParams();
   const { cursor } = executionsRoute.useSearch();

@@ -93,6 +93,9 @@ export function createRequestLoad(
   };
 }
 
+/** The change feed, over REST and as the tRPC subscription. */
+const CHANGE_FEED_PATHS = new Set(["/api/v1/events", "/trpc/events.changes"]);
+
 /**
  * Run one request under the load tracker. The change feed streams until the
  * browser leaves, so it is never counted and never slow.
@@ -103,7 +106,7 @@ export async function trackRequest(
   path: string,
   next: () => Promise<void>,
 ) {
-  await (load === undefined || path === "/api/v1/events"
+  await (load === undefined || CHANGE_FEED_PATHS.has(path)
     ? next()
     : load.track(method, path, next));
 }

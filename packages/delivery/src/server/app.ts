@@ -5,31 +5,28 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { DeliveryError } from "#domain/error.ts";
 import { authenticate, requireScope } from "#infrastructure/auth.ts";
-import { RetrySchema } from "#infrastructure/delivery.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import type { RuntimeConfig } from "#infrastructure/config.ts";
-import { ApprovalV2InputSchema } from "#shared/model/approval-contract.ts";
 import {
   ComposeVersionSetSchema,
-  CreateDeploymentSchema,
   FinishDeploymentSchema,
   PublishBuildSchema,
   StageRequestSchema,
 } from "#shared/contract.ts";
 import type { Principal } from "#shared/contract.ts";
-import { CreateDeploymentV2Schema } from "#shared/deployment-request-contract.ts";
 import { ciIdentity } from "#infrastructure/qualification.ts";
 import type { QualificationRequest } from "#infrastructure/qualification.ts";
 import type { createRecoveryInspector } from "#infrastructure/recovery.ts";
 import { registerWorkerRoutes } from "./worker-routes.ts";
-import { failedRequest, isUniqueViolation } from "./request-failure.ts";
-import { registerSelectionRoutes } from "./selection-routes.ts";
-import { retryRequest } from "#infrastructure/selection/request.ts";
+import { releaseActions } from "./browser/release-actions.ts";
 import {
-  approvalById,
-  deploymentDetailV2,
-  deploymentViewById,
-} from "#infrastructure/selection/views.ts";
+  failedRequest,
+  invalidRequestMessage,
+  isUniqueViolation,
+} from "./request-failure.ts";
+import { writableWhilePaused } from "./browser/write-pause.ts";
+import { registerSelectionRoutes } from "./selection-routes.ts";
+import { deploymentDetailV2 } from "#infrastructure/selection/views.ts";
 import {
   activeEnvironmentIds,
   requireAdmitting,
@@ -57,7 +54,14 @@ import { registerQualificationRoutes } from "./qualification-routes.ts";
 import type { UpstreamFetch } from "#infrastructure/upstream-artifact.ts";
 import { registerOwnershipRoute } from "./ownership-route.ts";
 import { registerRecoveryRoute } from "./recovery-route.ts";
-import { registerHubRoutes, registerIntegrationRoutes } from "./hub-routes.ts";
+import {
+  createHubReaders,
+  registerHubRoutes,
+  registerIntegrationRoutes,
+} from "./hub-routes.ts";
+import { createBrowserRouter } from "./browser/router.ts";
+import { mountDeliveryTRPC } from "./browser/trpc.ts";
+import { createRequestCounts, requestRoutes } from "./request-counts.ts";
 import { registerEventsRoute } from "./events-route.ts";
 import type { ChangeFeed } from "#infrastructure/change-feed/feed.ts";
 import type { Enrichment } from "#infrastructure/enrichment/enrichment.ts";
@@ -89,18 +93,6 @@ type Options = {
     input: QualificationRequest,
   ) => Promise<"pending" | "verified" | "failed">;
 };
-/**
- * A request that failed validation names each failing field path and rule,
- * never the submitted values, so a producer's 400 explains itself.
- */
-export function invalidRequestMessage(error: z.ZodError | SyntaxError): string {
-  if (error instanceof SyntaxError) return "Invalid request: malformed JSON";
-  const issues = error.issues
-    .slice(0, 5)
-    .map((issue) => `${issue.path.join(".") || "(body)"}: ${issue.code}`);
-  return `Invalid request: ${issues.join("; ")}`;
-}
-
 export function createApp(options: Options) {
   const app = new Hono<{
     Variables: { principal: Principal; requestId: string };
@@ -128,12 +120,17 @@ export function createApp(options: Options) {
           : 1024 * 1024,
     })(c, next),
   );
+  const requestCounts = createRequestCounts();
+  // Filled once the router is built below; read only after a request ends.
+  const procedures = new Set<string>();
   app.use(async (c, next) => {
     options.drain?.observe(c.req.raw);
     const requestId = crypto.randomUUID();
     c.set("requestId", requestId);
     c.header("x-request-id", requestId);
     await trackRequest(options.load, c.req.method, c.req.path, next);
+    for (const route of requestRoutes(c, procedures))
+      requestCounts.record(c.req.method, route, c.res.status);
   });
   let databaseReady = false;
   let readinessProbe: Promise<boolean> | null = null;
@@ -160,6 +157,7 @@ export function createApp(options: Options) {
     return c.body(
       await deliveryMetrics(options.delivery.database, {
         retainablePendingQualifications: retainableQualifications.snapshot(),
+        requests: requestCounts.snapshot(),
       }),
     );
   });
@@ -181,31 +179,7 @@ export function createApp(options: Options) {
       if (c.req.path !== "/api/v1/forum/bundles/qualified")
         requireScope(principal, "read");
     } else if (!(await options.config.writesEnabled())) {
-      const resultOnly =
-        /\/deployments\/[^/]+\/(?:cancel|finish|orphan|lease|handoff|successor|monitor\/observations|drift|attestations)$/.test(
-          c.req.path,
-        ) ||
-        /^\/api\/v1\/dispatch\/[^/]+\/submitted$/.test(c.req.path) ||
-        // Recovery opens, settles and closes while writes are paused (I4);
-        // the ownership handover needs both paused writes and no pending one.
-        /^\/api\/v1\/deployments\/[^/]+\/recovery-intents$/.test(c.req.path) ||
-        /^\/api\/v1\/recovery-intents\/[^/]+\/(?:settle|abandon)$/.test(
-          c.req.path,
-        ) ||
-        /\/worker-recovery(?:\/|$)/.test(c.req.path) ||
-        /\/minecraft-recovery(?:\/|$)/.test(c.req.path) ||
-        (/\/content-recovery(?:\/|$)/.test(c.req.path) &&
-          !c.req.path.endsWith("/admit-repair")) ||
-        (/\/platform-recovery(?:\/|$)/.test(c.req.path) &&
-          !c.req.path.endsWith("/admit-apply")) ||
-        /^\/api\/v1\/forum\/baselines\/[^/]+\/(?:submitted|complete|fail)$/.test(
-          c.req.path,
-        ) ||
-        /^\/api\/v1\/platform\/plans$/.test(c.req.path) ||
-        // Registering definitions has no effect on a running system (C3);
-        // the cutover reconciles the catalog before writes resume.
-        c.req.path === "/api/v1/catalog/reconcile" ||
-        /^\/api\/v1\/environments\/[^/]+\/removed$/.test(c.req.path);
+      const resultOnly = writableWhilePaused(c.req.path);
       const settlesStage = await settlesExistingStage(
         options.delivery,
         c.req.raw,
@@ -220,12 +194,40 @@ export function createApp(options: Options) {
     await requireAdmitting(options.delivery.database, environmentId);
   }
   const delivery = options.delivery;
+  const actions = releaseActions({ delivery, enabled });
+  const readers = createHubReaders(delivery.database);
   registerEventsRoute(app, options.changeFeed);
-  registerHubRoutes(app, delivery.database);
+  registerHubRoutes(app, delivery.database, readers);
+  const browserRouter = createBrowserRouter({
+    delivery,
+    actions,
+    readers,
+    ...(options.enrichment === undefined
+      ? {}
+      : { enrichment: options.enrichment }),
+    ...(options.changeFeed === undefined
+      ? {}
+      : { changeFeed: options.changeFeed }),
+  });
+  for (const name of Object.keys(browserRouter._def.procedures))
+    procedures.add(name);
+  mountDeliveryTRPC(app, {
+    router: browserRouter,
+    config: options.config,
+    peerAddress: options.peerAddress,
+    writable: async (restPath) => {
+      if (
+        (await options.config.writesEnabled()) ||
+        writableWhilePaused(restPath)
+      )
+        return;
+      throw new DeliveryError("PAUSED", "Delivery mutations are paused");
+    },
+  });
   if (options.enrichment !== undefined)
     registerIntegrationRoutes(app, options.enrichment);
   registerOwnershipRoute(app, options);
-  registerPlatformRecoveryRoutes(app, delivery, enabled);
+  registerPlatformRecoveryRoutes(app, delivery, enabled, actions);
   registerContentRecoveryRoutes(app, delivery, enabled);
   registerWorkerRecoveryRoutes(app, delivery, options.workerRecoveryReaders);
   registerMinecraftRecoveryRoutes(
@@ -278,15 +280,17 @@ export function createApp(options: Options) {
     );
   });
   registerDefinitionRoutes(app, delivery);
-  registerWorkerRoutes(app, { delivery, enabled });
-  registerPlatformRoutes(app, { delivery, enabled });
+  registerWorkerRoutes(app, { delivery, enabled, actions });
+  registerPlatformRoutes(app, { delivery, actions });
   registerClaimRoute(app, delivery, enabled);
-  registerSelectionRoutes(
-    app,
+  registerSelectionRoutes(app, {
     delivery,
-    options.config.writesEnabled,
-    options.inspectRecovery,
-  );
+    actions,
+    writesEnabled: options.config.writesEnabled,
+    ...(options.inspectRecovery === undefined
+      ? {}
+      : { inspectRecovery: options.inspectRecovery }),
+  });
   registerControlPlaneRoutes(app, delivery, enabled);
   registerForumRoutes(app, delivery, {
     ...(options.verifyForumBundle === undefined
@@ -296,44 +300,30 @@ export function createApp(options: Options) {
       ? {}
       : { inspectBaseline: options.inspectForumBaseline }),
   });
-  app.post("/api/v1/deployments", async (c) => {
-    const input = await authorizedDeploymentInput(c.get("principal"), () =>
-      c.req.json(),
-    );
-    await enabled(input.environmentId);
-    const created = await delivery.createDeployment(input, c.get("principal"));
-    return c.json(await deploymentViewById(delivery.database, created.id), 201);
-  });
-  app.post("/api/v1/deployments/:id/approval", async (c) => {
-    requireScope(c.get("principal"), "approve");
-    const input = ApprovalV2InputSchema.parse(await c.req.json());
-    const detail = await delivery.detail(c.req.param("id"));
-    await enabled(detail.environment.id);
-    await delivery.approve(detail.deployment.id, input, c.get("principal"));
-    return c.json(await approvalById(delivery.database, detail.deployment.id));
-  });
-  app.post("/api/v1/deployments/:id/cancel", async (c) => {
-    requireScope(c.get("principal"), "deploy");
-    return c.json(await delivery.cancel(c.req.param("id"), c.get("principal")));
-  });
-  app.post("/api/v1/deployments/:id/retry", async (c) => {
-    requireScope(c.get("principal"), "deploy");
-    const input = RetrySchema.parse(await c.req.json());
-    const detail = await delivery.detail(c.req.param("id"));
-    await enabled(detail.environment.id);
-    if (!["failed", "canceled"].includes(detail.deployment.status))
-      throw new DeliveryError(
-        "CONFLICT",
-        "Only failed or canceled deployments can be retried",
-      );
-    return c.json(
-      await delivery.createDeployment(
-        { ...input, ...retryRequest(detail) },
-        c.get("principal"),
+  app.post("/api/v1/deployments", async (c) =>
+    c.json(
+      await actions.requestDeployment(c.get("principal"), () => c.req.json()),
+      201,
+    ),
+  );
+  app.post("/api/v1/deployments/:id/approval", async (c) =>
+    c.json(
+      await actions.approve(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
+      ),
+    ),
+  );
+  app.post("/api/v1/deployments/:id/cancel", async (c) =>
+    c.json(await actions.cancel(c.get("principal"), c.req.param("id"))),
+  );
+  app.post("/api/v1/deployments/:id/retry", async (c) =>
+    c.json(
+      await actions.retry(c.get("principal"), c.req.param("id"), () =>
+        c.req.json(),
       ),
       201,
-    );
-  });
+    ),
+  );
   app.get("/api/v1/dispatch/pending", async (c) => {
     requireScope(c.get("principal"), "execute");
     if (!(await options.config.writesEnabled()))
@@ -481,22 +471,4 @@ export function createApp(options: Options) {
     return failedRequest(c, error);
   });
   return app;
-}
-
-async function authorizedDeploymentInput(
-  principal: Principal,
-  read: () => Promise<unknown>,
-) {
-  if (!principal.scopes.includes("admin")) requireScope(principal, "deploy");
-  const raw = await read();
-  // Host-only worker adoption keeps its v1 request; every other kind is a
-  // model request (4.12).
-  if (
-    z.object({ kind: z.string() }).loose().parse(raw).kind === "adopt-worker"
-  ) {
-    requireScope(principal, "admin");
-    return CreateDeploymentSchema.parse(raw);
-  }
-  requireScope(principal, "deploy");
-  return CreateDeploymentV2Schema.parse(raw);
 }

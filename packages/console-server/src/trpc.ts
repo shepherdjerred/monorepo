@@ -33,17 +33,29 @@ const REJECTION_CODES = {
   503: "SERVICE_UNAVAILABLE",
 } as const;
 
+export type ConsoleTRPCRootOptions<TErrorData extends object> = {
+  /**
+   * Fields an app adds to every error's `data`, such as its own error code
+   * where tRPC's codes are coarser than the app's.
+   */
+  readonly errorData?: (error: TRPCError) => TErrorData;
+};
+
 /**
  * Builds a console's tRPC root: no transformer (plain JSON, as Hub and Tracker
  * use), Zod issues surfaced under `data.zodError`, SSE subscriptions with a
  * keep-alive ping, and the three procedure kinds every console needs.
  */
-export function createConsoleTRPC<TContext extends ConsoleTRPCContext>() {
+export function createConsoleTRPC<
+  TContext extends ConsoleTRPCContext,
+  TErrorData extends object = Record<never, never>,
+>(options: ConsoleTRPCRootOptions<TErrorData> = {}) {
   const t = initTRPC.context<TContext>().create({
     errorFormatter: ({ shape, error }) => ({
       ...shape,
       data: {
         ...shape.data,
+        ...options.errorData?.(error),
         zodError:
           error.cause instanceof z.ZodError
             ? z.flattenError(error.cause)

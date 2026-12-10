@@ -7,6 +7,7 @@ import {
   CommitListQuerySchema,
   DeploymentListQuerySchema,
   ExecutionQuerySchema,
+  type CommitListQuery,
 } from "#shared/hub/hub-contract.ts";
 import type { Principal } from "#shared/contract.ts";
 import type { Database } from "#infrastructure/database.ts";
@@ -44,21 +45,34 @@ function coalesceInFlight<T>(load: () => Promise<T>): () => Promise<T> {
   };
 }
 
-/** Browser hub reads. Registered before the parameterized legacy routes. */
-export function registerHubRoutes(app: App, database: Database) {
-  const readOverview = coalesceInFlight(() => hubOverview(database));
-  const readGrid = coalesceInFlight(() => hubGrid(database));
+/**
+ * The hub's busiest reads, each coalesced while in flight. REST and tRPC
+ * share one set, so a burst across both still reads the database once.
+ */
+export function createHubReaders(database: Database) {
   const readNewestCommits = coalesceInFlight(() => commitPage(database, {}));
-  app.get("/api/v1/hub", async (c) => c.json(await readOverview()));
-  app.get("/api/v1/hub/grid", async (c) => c.json(await readGrid()));
-  app.get("/api/v1/commits", async (c) => {
-    const query = CommitListQuerySchema.parse(c.req.query());
-    return c.json(
+  return {
+    overview: coalesceInFlight(() => hubOverview(database)),
+    grid: coalesceInFlight(() => hubGrid(database)),
+    commits: (query: CommitListQuery) =>
       query.cursor === undefined
-        ? await readNewestCommits()
-        : await commitPage(database, query),
-    );
-  });
+        ? readNewestCommits()
+        : commitPage(database, query),
+  };
+}
+export type HubReaders = ReturnType<typeof createHubReaders>;
+
+/** Browser hub reads. Registered before the parameterized legacy routes. */
+export function registerHubRoutes(
+  app: App,
+  database: Database,
+  readers: HubReaders,
+) {
+  app.get("/api/v1/hub", async (c) => c.json(await readers.overview()));
+  app.get("/api/v1/hub/grid", async (c) => c.json(await readers.grid()));
+  app.get("/api/v1/commits", async (c) =>
+    c.json(await readers.commits(CommitListQuerySchema.parse(c.req.query()))),
+  );
   app.get("/api/v1/commits/:sha", async (c) =>
     c.json(await commitStatus(database, c.req.param("sha"))),
   );

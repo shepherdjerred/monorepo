@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { delivery } from "./api.ts";
+import { queries } from "./queries.ts";
+import { release } from "./release-api.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
 import { Fact, Facts } from "#client/components/facts.tsx";
 import { Identifier } from "#client/components/identifier.tsx";
@@ -362,17 +363,17 @@ export function WorkerPoolPanel({
   onDeployment: (id: string) => Promise<void>;
 }) {
   const queryClient = useQueryClient();
-  const pool = useQuery({
-    queryKey: ["workers", environment.id],
-    queryFn: () => delivery.workers(environment.id),
-  });
+  const pool = useQuery(queries.workers(environment.id));
   const retirement = useMutation({
     mutationFn: (worker: WorkerVersion) => {
       if (pool.data === undefined) throw new Error("Worker pool unavailable");
-      return delivery.retireWorker(worker.id, {
-        requestId: crypto.randomUUID(),
-        expectedEnvironmentGeneration: pool.data.generation,
-        expectedWorkerGeneration: worker.generation,
+      return release.retireWorker({
+        id: worker.id,
+        body: {
+          requestId: crypto.randomUUID(),
+          expectedEnvironmentGeneration: pool.data.generation,
+          expectedWorkerGeneration: worker.generation,
+        },
       });
     },
     onSuccess: async (deployment) => {

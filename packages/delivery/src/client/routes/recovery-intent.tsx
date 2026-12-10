@@ -1,7 +1,7 @@
 import { createRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { RouteData } from "#client/routes/route-data.tsx";
-import type { delivery } from "#client/api.ts";
+import type { RecoveryIntentV2 } from "#shared/recovery-intent.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
@@ -27,11 +27,7 @@ function RecoveryIntentPage() {
   );
 }
 
-function RecoveryIntentContent({
-  intent,
-}: {
-  intent: Awaited<ReturnType<typeof delivery.recoveryIntent>>;
-}) {
+function RecoveryIntentContent({ intent }: { intent: RecoveryIntentV2 }) {
   return (
     <>
       <PageHeader

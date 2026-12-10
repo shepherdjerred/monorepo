@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { confirm } from "./helpers.ts";
 import { expectReasonRequired } from "./approval.ts";
+import { nextCall, routeProcedure } from "./trpc.ts";
 
-const refused = (url: URL) => url.pathname.endsWith("/approval");
+/** The browser's approval, the tRPC twin of `POST /deployments/:id/approval`. */
+const APPROVE = "deployment.approve";
 
 /** Request Scout production's newest release and land on its approval. */
 async function requestScoutRelease(page: Page) {
@@ -60,18 +62,13 @@ test("a rejection asks first, keeps its reason after a refusal and states its ou
     "Record why this release is rejected",
   );
   await reason.fill("The release notes name the wrong migration");
-  await page.route(refused, (route) =>
-    route.fulfill({
+  const unroute = await routeProcedure(page, APPROVE, () => ({
+    error: {
       status: 409,
-      json: {
-        error: {
-          code: "CONFLICT",
-          message: "Approval is bound to a different frozen selection",
-          requestId: "e2e-refusal",
-        },
-      },
-    }),
-  );
+      code: "CONFLICT",
+      message: "Approval is bound to a different frozen selection",
+    },
+  }));
   await main.getByRole("button", { name: "Reject", exact: true }).click();
   await confirm(page, "Reject release");
   const alert = main.getByRole("alert");
@@ -81,7 +78,7 @@ test("a rejection asks first, keeps its reason after a refusal and states its ou
   await expect(reason).toHaveValue(
     "The release notes name the wrong migration",
   );
-  await page.unroute(refused);
+  await unroute();
   await main.getByRole("button", { name: "Reject", exact: true }).click();
   await confirm(page, "Reject release");
   await expect(main.getByText("canceled", { exact: true })).toBeVisible();
@@ -96,10 +93,9 @@ test("approve, reject and cancel each send the same request for this exact deplo
   const main = await requestScoutRelease(page);
   const deploymentId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
   const decisions: unknown[] = [];
-  await page.route(refused, async (route) => {
-    const body: unknown = route.request().postDataJSON();
-    decisions.push({ path: new URL(route.request().url()).pathname, body });
-    await route.abort("failed");
+  await routeProcedure(page, APPROVE, (input) => {
+    decisions.push({ procedure: APPROVE, input });
+    return "abort";
   });
   await main
     .getByRole("textbox", { name: "Reason (required)" })
@@ -109,22 +105,25 @@ test("approve, reject and cancel each send the same request for this exact deplo
   await main.getByRole("button", { name: "Reject", exact: true }).click();
   await confirm(page, "Reject release");
   await expect.poll(() => decisions.length).toBe(2);
+  // The REST route's path and body, as the procedure's `id` and `body`.
   expect(decisions).toEqual(
     (["approve", "reject"] as const).map((decision) => ({
-      path: `/api/v1/deployments/${deploymentId}/approval`,
-      body: { decision, reason: "Checked the exact release", override: false },
+      procedure: APPROVE,
+      input: {
+        id: deploymentId,
+        body: {
+          decision,
+          reason: "Checked the exact release",
+          override: false,
+        },
+      },
     })),
   );
   // Cancellation goes through, so the environment is left as it was found.
-  const cancel = page.waitForRequest(
-    (request) =>
-      request.method() === "POST" &&
-      new URL(request.url()).pathname ===
-        `/api/v1/deployments/${deploymentId}/cancel`,
-  );
+  const cancel = nextCall(page, "deployment.cancel");
   await main.getByRole("button", { name: "Request cancellation" }).click();
   await confirm(page, "Request cancellation");
-  const cancelled = await cancel;
-  expect(cancelled.postDataJSON()).toEqual({});
+  // REST's cancellation carried no fields (`{}`); only the id remains.
+  expect(await cancel).toEqual({ id: deploymentId });
   await expect(main.getByText("canceled", { exact: true })).toBeVisible();
 });

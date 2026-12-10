@@ -4,7 +4,7 @@ import type {
   ApproveTofuPlan,
   DeploymentDetailV2,
 } from "#shared/model/contract.ts";
-import { delivery } from "#client/api.ts";
+import { release } from "#client/release-api.ts";
 import { canApprove } from "#client/presentation.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
 import { ErrorNotice, Notice } from "#client/components/notices.tsx";
@@ -69,7 +69,10 @@ export function PlanApproval({
   const reason = useReason();
   const decide = useMutation({
     mutationFn: (input: ApproveTofuPlan) =>
-      delivery.approvePlan(detail.deployment.id, input),
+      release.approvePlan({
+        id: detail.deployment.id,
+        body: input,
+      }),
     onSuccess: async (_result, input) => {
       onDecided?.(PLAN_OUTCOMES[input.decision]);
       await queryClient.invalidateQueries();

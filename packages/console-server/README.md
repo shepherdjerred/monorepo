@@ -104,7 +104,9 @@ Procedure helpers from `createConsoleTRPC<Context>()`:
 
 `createConsoleTRPC` uses no transformer (plain JSON, as Hub and Tracker do),
 validates input with the procedure's Zod schema and reports its issues under
-`error.data.zodError` (`z.flattenError`), and serves subscriptions over SSE
+`error.data.zodError` (`z.flattenError`), adds whatever its optional
+`errorData(error)` returns to every error's `data` (Delivery's own refusal
+code, where tRPC's codes are coarser), and serves subscriptions over SSE
 with a 15-second ping (Bun's idle timeout is 60 seconds) for
 `httpSubscriptionLink`. The fetch adapter is mounted at `trpc.endpoint`
 (default `/trpc`).

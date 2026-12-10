@@ -12,7 +12,7 @@ import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
 import type { ChangeFeed } from "#client/change-feed.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { DeliveryShell } from "#client/shell/shell-nav.tsx";
-import { DeliveryClientError } from "#shared/client.ts";
+import { deliveryFailure } from "#client/trpc.ts";
 
 export type RouterContext = { queryClient: QueryClient; feed: ChangeFeed };
 
@@ -51,12 +51,13 @@ function errorText(error: unknown) {
 
 /** A request the server refused as asked; asking again cannot change that. */
 function refused(error: unknown) {
+  const status = deliveryFailure(error)?.status;
   return (
-    error instanceof DeliveryClientError &&
-    error.status >= 400 &&
-    error.status < 500 &&
-    error.status !== 408 &&
-    error.status !== 429
+    status !== undefined &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408 &&
+    status !== 429
   );
 }
 
@@ -75,8 +76,7 @@ export function RouteError({
   onRetry?: () => void;
 }) {
   const router = useRouter();
-  if (error instanceof DeliveryClientError && error.status === 404)
-    return <NotFound />;
+  if (deliveryFailure(error)?.status === 404) return <NotFound />;
   const final = refused(error);
   return (
     <>

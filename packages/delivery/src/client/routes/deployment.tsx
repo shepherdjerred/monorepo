@@ -9,7 +9,7 @@ import {
 import { deliveryWorkflowId } from "#shared/contract.ts";
 import type { Deployment, DeploymentDetail } from "#shared/contract.ts";
 import type { DeploymentDetailV2 } from "#shared/model/contract.ts";
-import { delivery } from "#client/api.ts";
+import { release } from "#client/release-api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
@@ -48,19 +48,25 @@ async function perform(detail: DeploymentDetail, action: Action) {
   const id = detail.deployment.id;
   switch (action.kind) {
     case "cancel": {
-      return await delivery.cancel(id);
+      return await release.cancel({ id });
     }
     case "retry": {
-      return await delivery.retry(id, {
-        requestId: crypto.randomUUID(),
-        expectedGeneration: detail.environment.generation,
+      return await release.retry({
+        id,
+        body: {
+          requestId: crypto.randomUUID(),
+          expectedGeneration: detail.environment.generation,
+        },
       });
     }
     case "recovery-decision": {
-      await delivery.approvePlatformRecoveryPlan(action.intentId, {
-        planFingerprint: action.planFingerprint,
-        decision: action.decision,
-        reason: action.reason,
+      await release.decidePlatformRecovery({
+        id: action.intentId,
+        body: {
+          planFingerprint: action.planFingerprint,
+          decision: action.decision,
+          reason: action.reason,
+        },
       });
       return detail.deployment;
     }
@@ -167,9 +173,12 @@ function DeploymentContent({ detail }: { detail: DeploymentDetailV2 }) {
             key={deployment.id}
             override={detail.approval?.override === true}
             onDecision={async (decision) => {
-              await delivery.approve(deployment.id, {
-                ...decision,
-                override: detail.approval?.override === true,
+              await release.approve({
+                id: deployment.id,
+                body: {
+                  ...decision,
+                  override: detail.approval?.override === true,
+                },
               });
               decided(DECISION_OUTCOMES[decision.decision]);
               await queryClient.invalidateQueries();
