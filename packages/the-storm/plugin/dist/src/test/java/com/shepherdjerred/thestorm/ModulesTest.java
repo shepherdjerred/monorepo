@@ -41,6 +41,7 @@ final class ModulesTest {
           "qol",
           "quests",
           "reset",
+          "returning",
           "rwf",
           "rwfbots",
           "safety",
