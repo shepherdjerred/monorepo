@@ -199,7 +199,7 @@ ARG GH_CLI_VERSION=2.106.1
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBECTL_VERSION=v1.37.3
 # renovate: datasource=github-releases depName=siderolabs/talos
-ARG TALOSCTL_VERSION=v1.14.7
+ARG TALOSCTL_VERSION=v1.14.8
 # renovate: datasource=github-releases depName=opentofu/opentofu
 ARG TOFU_VERSION=1.13.11
 # renovate: datasource=github-releases depName=argoproj/argo-cd
