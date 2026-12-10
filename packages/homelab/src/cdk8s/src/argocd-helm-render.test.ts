@@ -58,6 +58,17 @@ const MIRRORED_EXTERNAL_CHARTS: Readonly<Record<string, string>> = {
   minecraft: "https://itzg.github.io/minecraft-server-charts/",
 };
 
+// Helm 4.3.3 (GHSA security release) refuses to follow a values.schema.json
+// `$ref` to a remote URL ("external schema $ref resolution is not supported").
+// These upstream charts still ship such a ref, so the render skips only the
+// values-schema step for them; templates are still rendered and every other
+// chart keeps full schema validation. Drop an entry when its chart inlines the
+// schema.
+const CHARTS_WITH_EXTERNAL_SCHEMA_REFS: ReadonlySet<string> = new Set([
+  // mc-router 1.5.1 refs raw.githubusercontent.com/itzg/mc-router docs schema.
+  "mc-router",
+]);
+
 const SYNTHETIC_DIGEST = `sha256:${"f".repeat(64)}`;
 const SELECTED_DIGEST_DEPENDENCY_PATTERN =
   /\{\{ printf "selected@%s" \(last \(splitList "@" \(required `Delivery requires image:([a-z0-9-]+)` \(get \(get \(\.Values\.delivery \| default dict\) "dependencies" \| default dict\) "\1"\)\)\)\) \}\}/gu;
@@ -389,6 +400,10 @@ async function helmTemplate(chart: ExternalChart): Promise<HelmTemplateResult> {
 
     // Skip CRD validation and Kubernetes version checks
     args.push("--skip-crds");
+
+    if (CHARTS_WITH_EXTERNAL_SCHEMA_REFS.has(chart.chart)) {
+      args.push("--skip-schema-validation");
+    }
 
     const totalAttempts = HELM_RETRY_DELAYS_MS.length + 1;
     let lastResult: HelmTemplateResult = {
