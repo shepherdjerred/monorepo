@@ -4,7 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import {
+  chooseOwnSession,
   encodeResumeFrame,
+  explicitSessionId,
   isInteractiveLaunch,
   resolveAgy,
   resolveFromIdentityRecord,
@@ -107,6 +109,7 @@ describe("resumeArgv", () => {
     expect(resumeArgv("kimi", "abc", "/h")).toBeNull();
     expect(resumeArgv("claude", "a b", "/h")).toBeNull();
     expect(resumeArgv("claude", "--x;rm", "/h")).toBeNull();
+    expect(resumeArgv("codex", "--last", "/h")).toBeNull();
   });
 });
 
@@ -123,6 +126,66 @@ describe("isInteractiveLaunch", () => {
   });
 });
 
+const START_MS = 1_796_800_000_000;
+
+function historyLine(
+  workspace: string,
+  conversationId: string,
+  timestamp: number,
+): string {
+  return JSON.stringify({ display: "x", workspace, conversationId, timestamp });
+}
+
+function ctxFor(
+  home: string,
+  cwd: string,
+  extra: Partial<ResolveContext> = {},
+): ResolveContext {
+  return {
+    home,
+    cwd,
+    env: {},
+    startedAtMs: START_MS,
+    explicitId: null,
+    ...extra,
+  };
+}
+
+describe("explicitSessionId", () => {
+  test("reads the conversation a launch line names", () => {
+    expect(explicitSessionId("claude", ["--resume", "abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("agy", ["-r", "abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("grok", ["--resume=abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("codex", ["resume", "abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("muse", ["resume", "abc-1"])).toBe("abc-1");
+  });
+
+  test("ignores flags, prompts, and other harness shapes", () => {
+    expect(explicitSessionId("codex", ["resume", "--last"])).toBeNull();
+    expect(explicitSessionId("claude", ["--resume"])).toBeNull();
+    expect(explicitSessionId("claude", ["--resume", "-x"])).toBeNull();
+    expect(explicitSessionId("claude", ["fix the bug"])).toBeNull();
+    expect(explicitSessionId("codex", ["--resume", "abc-1"])).toBeNull();
+  });
+});
+
+describe("chooseOwnSession", () => {
+  const ctx = ctxFor("/h", "/w");
+  test("claims a single new conversation, never a guess among several", () => {
+    expect(chooseOwnSession(["a"], ctx)).toBe("a");
+    expect(chooseOwnSession(["a", "a"], ctx)).toBe("a");
+    expect(chooseOwnSession([], ctx)).toBeNull();
+    expect(chooseOwnSession(["a", "b"], ctx)).toBeNull();
+  });
+
+  test("falls back to the conversation the launch line named", () => {
+    const named = ctxFor("/h", "/w", { explicitId: "named" });
+    expect(chooseOwnSession([], named)).toBe("named");
+    expect(chooseOwnSession(["a", "b"], named)).toBe("named");
+    expect(chooseOwnSession(["a"], named)).toBe("a");
+  });
+});
+
 describe("session resolvers", () => {
   test("identity record needs the matching launch id", async () => {
     const home = await tempHome();
@@ -136,64 +199,93 @@ describe("session resolvers", () => {
       path.join(home, ".local/state/agent-reporter/sessions/t5y.json"),
       record,
     );
-    const ctx = (launch: string): ResolveContext => ({
-      home,
-      cwd: "/w",
-      env: { HC_TERMINAL_ID: "t5y", AGENT_LAUNCH_ID: launch },
-    });
+    const ctx = (launch: string): ResolveContext =>
+      ctxFor(home, "/w", {
+        env: { HC_TERMINAL_ID: "t5y", AGENT_LAUNCH_ID: launch },
+      });
     expect(await resolveFromIdentityRecord(ctx("launch-a"))).toBe("s1");
     expect(await resolveFromIdentityRecord(ctx("launch-b"))).toBeNull();
-    expect(
-      await resolveFromIdentityRecord({ home, cwd: "/w", env: {} }),
-    ).toBeNull();
+    expect(await resolveFromIdentityRecord(ctxFor(home, "/w"))).toBeNull();
   });
 
-  test("agy reads the last conversation for the cwd", async () => {
+  test("agy claims the one conversation created since it started", async () => {
     const home = await tempHome();
-    await writeJson(
-      path.join(home, ".gemini/antigravity-cli/cache/last_conversations.json"),
-      { "/w/a": "conv-a", "/w/b": "conv-b" },
+    await mkdir(path.join(home, ".gemini/antigravity-cli"), {
+      recursive: true,
+    });
+    await Bun.write(
+      path.join(home, ".gemini/antigravity-cli/history.jsonl"),
+      [
+        historyLine("/w/a", "before-start", START_MS - 5000),
+        historyLine("/w/a", "mine", START_MS + 1000),
+        historyLine("/w/a", "mine", START_MS + 9000),
+        historyLine("/w/b", "elsewhere", START_MS + 2000),
+        "{not json",
+      ].join("\n"),
     );
-    expect(await resolveAgy({ home, cwd: "/w/b", env: {} })).toBe("conv-b");
-    expect(await resolveAgy({ home, cwd: "/w/none", env: {} })).toBeNull();
+    expect(await resolveAgy(ctxFor(home, "/w/a"))).toBe("mine");
+    expect(await resolveAgy(ctxFor(home, "/w/none"))).toBeNull();
   });
 
-  test("grok picks the newest root session and skips subagents", async () => {
+  test("agy never guesses when two conversations share the cwd", async () => {
+    const home = await tempHome();
+    await mkdir(path.join(home, ".gemini/antigravity-cli"), {
+      recursive: true,
+    });
+    await Bun.write(
+      path.join(home, ".gemini/antigravity-cli/history.jsonl"),
+      [
+        historyLine("/w", "first", START_MS + 1000),
+        historyLine("/w", "second", START_MS + 2000),
+      ].join("\n"),
+    );
+    expect(await resolveAgy(ctxFor(home, "/w"))).toBeNull();
+    expect(await resolveAgy(ctxFor(home, "/w", { explicitId: "first" }))).toBe(
+      "first",
+    );
+  });
+
+  test("grok claims its own root session and skips subagents and older ones", async () => {
     const home = await tempHome();
     const cwd = "/w/proj.x";
     const dir = path.join(home, ".grok/sessions", encodeURIComponent(cwd));
-    const summary = (id: string, agentId: string, updatedAt: string) =>
+    const summary = (id: string, agentId: string, createdAt: number) =>
       writeJson(path.join(dir, id, "summary.json"), {
         info: { id, cwd },
         agent_id: agentId,
-        updated_at: updatedAt,
+        created_at: new Date(createdAt).toISOString(),
       });
-    await summary("root-old", "ag1.aaa", "2026-12-01T00:00:00Z");
-    await summary("root-new", "ag1.bbb", "2026-12-05T00:00:00Z");
-    await summary("sub-newest", "sub-newest", "2026-12-09T00:00:00Z");
-    expect(await resolveGrok({ home, cwd, env: {} })).toBe("root-new");
-    expect(await resolveGrok({ home, cwd: "/w/other", env: {} })).toBeNull();
+    await summary("older-root", "ag1.aaa", START_MS - 60_000);
+    await summary("mine", "ag1.bbb", START_MS + 1000);
+    await summary("subagent", "subagent", START_MS + 2000);
+    expect(await resolveGrok(ctxFor(home, cwd))).toBe("mine");
+    expect(await resolveGrok(ctxFor(home, "/w/other"))).toBeNull();
+    await summary("second-root", "ag1.ccc", START_MS + 3000);
+    expect(await resolveGrok(ctxFor(home, cwd))).toBeNull();
   });
 
-  test("muse picks the newest root session for the workspace", async () => {
+  test("muse claims its own root session and never guesses between two", async () => {
     const home = await tempHome();
     const file = path.join(home, ".local/share/muse/session-index.db");
     await mkdir(path.dirname(file), { recursive: true });
     const db = new Database(file);
     db.run(
-      "CREATE TABLE sessions (session_id TEXT, workspace_root TEXT, msp_kind TEXT, updated_at_us INTEGER)",
+      "CREATE TABLE sessions (session_id TEXT, workspace_root TEXT, msp_kind TEXT, created_at_us INTEGER)",
     );
     const insert = db.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?)");
-    insert.run("old", "/w", "root", 1);
-    insert.run("new", "/w", "root", 5);
-    insert.run("child", "/w", "child", 9);
-    insert.run("elsewhere", "/x", "root", 9);
+    insert.run("older", "/w", "root", (START_MS - 60_000) * 1000);
+    insert.run("mine", "/w", "root", (START_MS + 1000) * 1000);
+    insert.run("child", "/w", "child", (START_MS + 2000) * 1000);
+    insert.run("elsewhere", "/x", "root", (START_MS + 2000) * 1000);
+    expect(await resolveMuse(ctxFor(home, "/w"))).toBe("mine");
+    expect(await resolveMuse(ctxFor(home, "/none"))).toBeNull();
+    expect(await resolveMuse(ctxFor("/nonexistent", "/w"))).toBeNull();
+    insert.run("another", "/w", "root", (START_MS + 3000) * 1000);
     db.close();
-    expect(await resolveMuse({ home, cwd: "/w", env: {} })).toBe("new");
-    expect(await resolveMuse({ home, cwd: "/none", env: {} })).toBeNull();
-    expect(
-      await resolveMuse({ home: "/nonexistent", cwd: "/w", env: {} }),
-    ).toBeNull();
+    expect(await resolveMuse(ctxFor(home, "/w"))).toBeNull();
+    expect(await resolveMuse(ctxFor(home, "/w", { explicitId: "mine" }))).toBe(
+      "mine",
+    );
   });
 });
 

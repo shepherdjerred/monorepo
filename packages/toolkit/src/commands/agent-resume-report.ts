@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import {
+  explicitSessionId,
   isInteractiveLaunch,
   resolveSession,
   runResumeReportLoop,
@@ -72,6 +73,8 @@ export async function handleResumeReportSubcommand(
   }
   const home = os.homedir();
   const cwd = process.cwd();
+  const startedAtMs = Date.now();
+  const explicitId = explicitSessionId(wrapperName, positionals);
   const logFile = path.join(
     home,
     ".local",
@@ -93,7 +96,14 @@ export async function handleResumeReportSubcommand(
       nowMs: () => Date.now(),
       sleep: (ms) => Bun.sleep(ms),
       isAlive: processIsAlive,
-      resolve: () => resolveSession(wrapperName, { home, cwd, env: Bun.env }),
+      resolve: () =>
+        resolveSession(wrapperName, {
+          home,
+          cwd,
+          env: Bun.env,
+          startedAtMs,
+          explicitId,
+        }),
       emit: writeToTerminal,
       log: (message) => appendLog(logFile, `pid=${String(pid)} ${message}`),
     },

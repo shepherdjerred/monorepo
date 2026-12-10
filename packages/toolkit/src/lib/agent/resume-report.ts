@@ -105,7 +105,7 @@ const RESUME_ARGS: Readonly<
   "cursor-agent": (id) => ["--resume", id],
 };
 
-const SESSION_ID = /^[\w-]+$/u;
+const SESSION_ID = /^\w[\w-]*$/u;
 
 export function supportsResume(wrapperName: string): boolean {
   return Object.hasOwn(RESUME_ARGS, wrapperName);
@@ -163,7 +163,47 @@ export type ResolveContext = {
   readonly home: string;
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** When this reporter, and so the agent, started. */
+  readonly startedAtMs: number;
+  /** A conversation named on the launch line (`--resume <id>`), if any. */
+  readonly explicitId: string | null;
 };
+
+function validSessionId(value: string | undefined): string | null {
+  return value !== undefined && SESSION_ID.test(value) ? value : null;
+}
+
+/** The conversation id a launch line names, e.g. `--resume <id>` or `resume <id>`. */
+export function explicitSessionId(
+  wrapperName: string,
+  args: readonly string[],
+): string | null {
+  if (wrapperName === "codex" || wrapperName === "muse") {
+    return args[0] === "resume" ? validSessionId(args[1]) : null;
+  }
+  for (const [index, arg] of args.entries()) {
+    if (arg === "--resume" || arg === "-r")
+      return validSessionId(args[index + 1]);
+    if (arg.startsWith("--resume="))
+      return validSessionId(arg.slice("--resume=".length));
+  }
+  return null;
+}
+
+/**
+ * Two agents can share a cwd, so "the newest conversation here" may belong to
+ * the other one, and resuming it would open someone else's chat. A store-based
+ * harness therefore claims a conversation only when it is the single one
+ * created since this agent started, or when the launch line named it. With
+ * several candidates it reports nothing and the last report stands.
+ */
+export function chooseOwnSession(
+  createdSinceStart: readonly string[],
+  ctx: ResolveContext,
+): string | null {
+  const unique = [...new Set(createdSinceStart)];
+  return unique.length === 1 ? (unique[0] ?? null) : ctx.explicitId;
+}
 
 /** Claude Code, Codex, and Cursor identity hooks write one record per terminal. */
 export async function resolveFromIdentityRecord(
@@ -197,31 +237,54 @@ export async function resolveFromIdentityRecord(
   return null;
 }
 
-const StringMapSchema = z.record(z.string(), z.string());
+const AgyHistoryLineSchema = z.object({
+  workspace: z.string(),
+  conversationId: z.string(),
+  timestamp: z.number(),
+});
 
-/** Antigravity keeps the last conversation per workspace directory. */
+/**
+ * Antigravity appends one history line per prompt, with the workspace and
+ * conversation. A conversation's first line dates its creation.
+ */
 export async function resolveAgy(ctx: ResolveContext): Promise<string | null> {
   const file = path.join(
     ctx.home,
     ".gemini",
     "antigravity-cli",
-    "cache",
-    "last_conversations.json",
+    "history.jsonl",
   );
+  let text = "";
   try {
-    const parsed = StringMapSchema.safeParse(
-      JSON.parse(await Bun.file(file).text()),
-    );
-    return parsed.success ? (parsed.data[ctx.cwd] ?? null) : null;
+    text = await Bun.file(file).text();
   } catch {
-    return null;
+    // No history yet.
   }
+  const firstSeen = new Map<string, number>();
+  for (const line of text.split("\n")) {
+    if (!line.includes(ctx.cwd)) continue;
+    try {
+      const parsed = AgyHistoryLineSchema.safeParse(JSON.parse(line));
+      if (!parsed.success || parsed.data.workspace !== ctx.cwd) continue;
+      const { conversationId, timestamp } = parsed.data;
+      firstSeen.set(
+        conversationId,
+        Math.min(firstSeen.get(conversationId) ?? timestamp, timestamp),
+      );
+    } catch {
+      // A partial trailing line is skipped.
+    }
+  }
+  const created = [...firstSeen]
+    .filter(([, timestamp]) => timestamp >= ctx.startedAtMs)
+    .map(([conversationId]) => conversationId);
+  return chooseOwnSession(created, ctx);
 }
 
 const GrokSummarySchema = z.looseObject({
   info: z.looseObject({ id: z.string() }),
   agent_id: z.string().optional(),
-  updated_at: z.string().optional(),
+  created_at: z.string().optional(),
 });
 
 /**
@@ -236,29 +299,27 @@ export async function resolveGrok(ctx: ResolveContext): Promise<string | null> {
     "sessions",
     encodeURIComponent(ctx.cwd),
   );
-  let names: string[];
+  let names: string[] = [];
   try {
     names = await readdir(dir);
   } catch {
-    return null;
+    // No sessions in this workspace yet.
   }
-  let best: { id: string; updatedAt: string } | null = null;
+  const created: string[] = [];
   for (const name of names) {
     try {
       const parsed = GrokSummarySchema.safeParse(
         JSON.parse(await Bun.file(path.join(dir, name, "summary.json")).text()),
       );
       if (!parsed.success) continue;
-      const { info, agent_id: agentId, updated_at: updatedAt } = parsed.data;
-      if (agentId === info.id || updatedAt === undefined) continue;
-      if (best === null || updatedAt > best.updatedAt) {
-        best = { id: info.id, updatedAt };
-      }
+      const { info, agent_id: agentId, created_at: createdAt } = parsed.data;
+      if (agentId === info.id || createdAt === undefined) continue;
+      if (Date.parse(createdAt) >= ctx.startedAtMs) created.push(info.id);
     } catch {
       // A session directory without a readable summary is skipped.
     }
   }
-  return best?.id ?? null;
+  return chooseOwnSession(created, ctx);
 }
 
 /** Muse indexes sessions in SQLite; only root conversations are resumable. */
@@ -270,21 +331,23 @@ export function resolveMuse(ctx: ResolveContext): Promise<string | null> {
     "muse",
     "session-index.db",
   );
+  let created: string[] = [];
   try {
     const db = new Database(file, { readonly: true });
     try {
-      const row = db
-        .query<{ session_id: string }, [string]>(
-          "SELECT session_id FROM sessions WHERE workspace_root = ? AND msp_kind = 'root' ORDER BY updated_at_us DESC LIMIT 1",
+      created = db
+        .query<{ session_id: string }, [string, number]>(
+          "SELECT session_id FROM sessions WHERE workspace_root = ? AND msp_kind = 'root' AND created_at_us >= ?",
         )
-        .get(ctx.cwd);
-      return Promise.resolve(row?.session_id ?? null);
+        .all(ctx.cwd, ctx.startedAtMs * 1000)
+        .map((row) => row.session_id);
     } finally {
       db.close();
     }
   } catch {
-    return Promise.resolve(null);
+    // No index yet.
   }
+  return Promise.resolve(chooseOwnSession(created, ctx));
 }
 
 export function resolveSession(

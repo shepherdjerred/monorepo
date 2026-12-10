@@ -353,9 +353,15 @@ for one-shot launches (`-p`, `codex exec`), kimi, or Windows, where hc cannot
 resume.
 
 The conversation comes from the identity hooks for Claude Code, Codex, and
-Cursor (matched on `AGENT_LAUNCH_ID`), and from each CLI's own session store
-for Antigravity (`last_conversations.json`), Grok (newest root session in
-`~/.grok/sessions`), and Muse (`session-index.db`).
+Cursor (matched on `AGENT_LAUNCH_ID`). Antigravity (`history.jsonl`), Grok
+(`~/.grok/sessions`, root sessions only), and Muse (`session-index.db`) have no
+hook, and two agents can share a working directory, so "the newest conversation
+here" could be the other agent's. They claim a conversation only when it is the
+single one created since this agent started, or when the launch line named it
+(`--resume <id>`, `resume <id>`). With two candidates the reporter sends nothing
+and the last record stands, so a terminal never reopens another agent's chat; a
+second agent started in the same directory within seconds of the first, or a
+`/new` inside one, is the case that goes unreported.
 
 Check a terminal with `hc get <t>`, or read `resume.words` for its address in
 `~/.local/state/herdr-core/default/terminals.json`: it holds the registered argv
