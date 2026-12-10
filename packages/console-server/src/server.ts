@@ -72,14 +72,43 @@ export type ConsoleServerOptions<TRouter extends AnyTRPCRouter> = {
     /** `/readyz` is 200 only when every check passes. */
     readonly ready?: Readonly<Record<string, () => Promise<boolean>>>;
   };
+  /**
+   * The app's own middleware. It runs after secure headers, the request log
+   * and identity, and before health, metrics, tRPC, client files and routes:
+   * a login gate, response headers, a body limit.
+   */
+  readonly middleware?: (app: Hono<ConsoleEnv>) => void;
+  /**
+   * Other origins served on the same listener (Artifacts' sandboxed content
+   * host and its in-cluster service name). Given a request, it returns the
+   * handler that alone answers it, or `undefined` for the console app. A
+   * claimed request skips every built-in, secure headers included.
+   */
+  readonly otherHosts?: (request: Request) => FetchHandler | undefined;
+  /**
+   * The largest request body `Bun.serve` reads (Bun's default is 128 MiB). A
+   * larger body is refused before it is read.
+   */
+  readonly maxRequestBodySize?: number;
   /** Reports an unhandled error (Sentry, the errors console). */
   readonly onError?: (error: unknown) => void;
   /** Runs after the listener has drained, e.g. closing the database. */
   readonly onShutdown?: () => Promise<void>;
 };
 
+/** A whole request handler, for a host `otherHosts` claims. */
+export type FetchHandler = (request: Request) => Response | Promise<Response>;
+
 export type ConsoleServer = {
   readonly app: Hono<ConsoleEnv>;
+  /**
+   * Answers a request as the listener does: `otherHosts` first, then the
+   * console app. A test calls it to reach every host.
+   */
+  readonly fetch: (
+    request: Request,
+    peerAddress?: string | null,
+  ) => Promise<Response>;
   readonly registry: Registry;
   /** Listens, and stops gracefully on SIGTERM and SIGINT. */
   readonly start: (options?: {
@@ -219,6 +248,8 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     await next();
   });
 
+  options.middleware?.(app);
+
   app.get("/healthz", (c) => c.text("ok", 200));
   app.get("/readyz", async (c) => {
     const checks = Object.values(options.health?.ready ?? {});
@@ -286,6 +317,17 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     await options.onShutdown?.();
   };
 
+  const fetch: ConsoleServer["fetch"] = async (request, peerAddress = null) => {
+    const other = options.otherHosts?.(request);
+    if (other === undefined) return app.fetch(request, { peerAddress });
+    try {
+      return await other(request);
+    } catch (error) {
+      reportError(error);
+      return Response.json({ error: "Internal server error" }, { status: 500 });
+    }
+  };
+
   const start: ConsoleServer["start"] = (startOptions) => {
     if (server !== undefined)
       throw new Error(`${options.name} already started`);
@@ -294,10 +336,11 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
       port: options.port,
       // Above the tRPC SSE ping, so a quiet live feed is not cut.
       idleTimeout: 60,
+      ...(options.maxRequestBodySize === undefined
+        ? {}
+        : { maxRequestBodySize: options.maxRequestBodySize }),
       fetch: async (request, bunServer) =>
-        app.fetch(request, {
-          peerAddress: bunServer.requestIP(request)?.address ?? null,
-        }),
+        fetch(request, bunServer.requestIP(request)?.address ?? null),
     });
     server = listening;
     console.warn(
@@ -318,5 +361,5 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     return listening;
   };
 
-  return { app, registry, start, stop };
+  return { app, fetch, registry, start, stop };
 }

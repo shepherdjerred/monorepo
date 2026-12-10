@@ -40,17 +40,21 @@ const TRPC_CODE: Record<ErrorCode, TRPCError["code"]> = {
   GONE: "NOT_FOUND",
 };
 
+/** An expected failure as the typed tRPC error it answers with. */
+export function trpcErrorOf(cause: ArtifactsError): TRPCError {
+  return new TRPCError({
+    code: TRPC_CODE[cause.code],
+    message: cause.message,
+    cause,
+  });
+}
+
 /** Maps expected failures to typed tRPC errors; unexpected ones stay 500. */
 const mapErrors = t.middleware(async ({ next }) => {
   const result = await next();
   if (!result.ok) {
     const cause = result.error.cause;
-    if (cause instanceof ArtifactsError)
-      throw new TRPCError({
-        code: TRPC_CODE[cause.code],
-        message: cause.message,
-        cause,
-      });
+    if (cause instanceof ArtifactsError) throw trpcErrorOf(cause);
     if (
       cause instanceof Prisma.PrismaClientKnownRequestError &&
       cause.code === "P2025"

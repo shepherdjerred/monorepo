@@ -22,7 +22,7 @@ const operators = await settings.value("operatorLogins");
 if (operators.length === 0) logEvent("artifacts_no_operator_logins");
 const db = createDatabase(config.DATABASE_URL);
 const hub = createChangeHub(config.DATABASE_URL);
-const { server } = await startServer({
+const { server, listening } = await startServer({
   config,
   db,
   store: createObjectStore(config),
@@ -31,7 +31,7 @@ const { server } = await startServer({
 });
 // A database outage is retried in the background and never delays startup.
 void hub.start();
-logEvent("artifacts_listening", { port: server.port ?? 0 });
+logEvent("artifacts_listening", { port: listening.port ?? 0 });
 
 async function shutdown() {
   // Ends open streams, which would otherwise hold the graceful stop.

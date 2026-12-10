@@ -24,6 +24,12 @@ export const CONSOLES: readonly ConsoleDefinition[] = [
     kind: "typescript",
   },
   {
+    id: "artifacts",
+    label: "Artifacts",
+    directory: "packages/artifacts",
+    kind: "typescript",
+  },
+  {
     id: "hub",
     label: "Hub",
     directory: "packages/alert-dashboard",

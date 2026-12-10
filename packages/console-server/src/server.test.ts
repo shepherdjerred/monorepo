@@ -344,6 +344,67 @@ describe("tRPC", () => {
   });
 });
 
+describe("app middleware, other hosts and the body ceiling", () => {
+  const server = createConsoleServer({
+    name: "hosts-app",
+    port: 0,
+    staticDir: clientRoot,
+    trpc: {
+      router: appRouter,
+      createContext: (input) => ({ ...input, greeting: "hi" }),
+    },
+    middleware: (app) => {
+      app.use(async (c, next) => {
+        await next();
+        c.header("x-app-header", "set");
+      });
+      app.use(async (c, next) =>
+        c.req.header("x-gate") === "closed" ? c.text("gated", 403) : next(),
+      );
+    },
+    otherHosts: (request) =>
+      new URL(request.url).host === "content.test"
+        ? () => new Response("content", { headers: { "x-only": "content" } })
+        : undefined,
+    maxRequestBodySize: 16,
+  });
+
+  it("runs the app's middleware before health, tRPC and files", async () => {
+    for (const route of ["/healthz", "/trpc/hello?input={}", "/"]) {
+      const response = await server.app.request(route, {
+        headers: { "x-gate": "closed" },
+      });
+      expect([route, response.status]).toEqual([route, 403]);
+    }
+    const open = await server.app.request("/");
+    expect(open.headers.get("x-app-header")).toBe("set");
+  });
+
+  it("hands a claimed host's request to its handler alone", async () => {
+    const content = await server.fetch(new Request("http://content.test/"));
+    expect(await content.text()).toBe("content");
+    // No secure headers, no request id: the console app never saw it.
+    expect(content.headers.get("x-frame-options")).toBeNull();
+    expect(content.headers.get("x-request-id")).toBeNull();
+    const app = await server.fetch(new Request("http://app.test/healthz"));
+    expect(await app.text()).toBe("ok");
+    expect(app.headers.get("x-request-id")).not.toBeNull();
+  });
+
+  it("refuses a body over the ceiling on a real socket", async () => {
+    const listening = server.start({ handleSignals: false });
+    try {
+      const response = await fetch(
+        `http://127.0.0.1:${String(listening.port)}/trpc/hello`,
+        { method: "POST", body: "x".repeat(1024) },
+      );
+      expect(response.status).toBe(413);
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
 describe("start, the typed caller and stop", () => {
   const server = harness();
   let url = "";

@@ -2,7 +2,8 @@ import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { ButtonLink, HeaderBar, State } from "@shepherdjerred/console-ui";
 import { ListIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router";
+import { RouterLink, useRouteSearch } from "@shepherdjerred/console-client";
+import { Navigate, useParams } from "@tanstack/react-router";
 import { useCreateThread } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { useBoard, useBoardThreads } from "#client/data/queries.ts";
@@ -22,14 +23,15 @@ import {
   WaitingHeader,
   useThreadFilter,
 } from "#client/threads/thread-panel.tsx";
+import { boardSearch, slugOf } from "#client/search.ts";
 
 /**
  * The board as a free canvas of frames, with the board's threads beside it.
  * The outline route is the keyboard and screen-reader path to the same data.
  */
 export function BoardPage(): React.JSX.Element {
-  const { slug = "" } = useParams();
-  const [params] = useSearchParams();
+  const slug = slugOf(useParams({ strict: false }));
+  const { view } = useRouteSearch(boardSearch);
   useLiveUpdates(slug);
   const board = useBoard(slug);
   const threads = useBoardThreads(slug);
@@ -83,7 +85,9 @@ export function BoardPage(): React.JSX.Element {
         <State
           kind="error"
           action={
-            <ButtonLink render={<Link to="/" />}>Back to the inbox</ButtonLink>
+            <ButtonLink render={<RouterLink href="/" />}>
+              Back to the inbox
+            </ButtonLink>
           }
         >
           {board.error.message}
@@ -103,7 +107,7 @@ export function BoardPage(): React.JSX.Element {
   if (
     launch.view === "focused" &&
     launch.artifactId !== undefined &&
-    params.get("view") !== "canvas"
+    view !== "canvas"
   )
     return <Navigate replace to={`/a/${launch.artifactId}`} />;
 
@@ -127,14 +131,14 @@ export function BoardPage(): React.JSX.Element {
       <FloatingNav
         lead={<h1 className="ar-fnav-title">{board.data.board.title}</h1>}
         actions={
-          <Link
+          <RouterLink
             className="ui-icon-btn"
-            to={`/b/${slug}/outline`}
+            href={`/b/${slug}/outline`}
             aria-label="List view"
             title="List view"
           >
             <ListIcon aria-hidden="true" />
-          </Link>
+          </RouterLink>
         }
         menu={[{ key: "list", label: "List view", to: `/b/${slug}/outline` }]}
       />

@@ -7,7 +7,8 @@ import {
 } from "@shepherdjerred/console-ui";
 import { KeyboardIcon, MoreHorizontalIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { useNavigate } from "@tanstack/react-router";
 import { CURRENT_APP, SWITCHER_APPS } from "./app-nav.ts";
 import { useShell } from "./shell-context.tsx";
 import { themeStore } from "./theme.ts";
@@ -94,7 +95,7 @@ export function FloatingNav({
     <div className="ar-fnav" data-testid="floating-nav" ref={pill}>
       <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />
       <nav aria-label="Primary" className="ar-fnav-links">
-        <Link to="/">Inbox</Link>
+        <RouterLink href="/">Inbox</RouterLink>
       </nav>
       <span className="ar-fnav-sep" aria-hidden="true" />
       <div className="ar-fnav-lead">{lead}</div>
@@ -121,7 +122,7 @@ export function FloatingNav({
               <Menu.Item
                 className="ui-menu-item"
                 onClick={() => {
-                  void navigate("/");
+                  void navigate({ href: "/" });
                 }}
               >
                 Inbox
@@ -131,7 +132,7 @@ export function FloatingNav({
                   key={item.key}
                   className="ui-menu-item"
                   onClick={() => {
-                    if (item.to !== undefined) void navigate(item.to);
+                    if (item.to !== undefined) void navigate({ href: item.to });
                     item.onSelect?.();
                   }}
                 >

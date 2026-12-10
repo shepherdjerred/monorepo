@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import nodePath from "node:path";
 import type {
   CatalogFile,
   CatalogVersion,
@@ -80,6 +82,20 @@ export type TestRuntimeOptions = {
   logins?: string;
 };
 
+/** A client build of one `index.html`, so a test never needs the Vite build. */
+async function stubClient(): Promise<string> {
+  const root = nodePath.join(
+    tmpdir(),
+    `artifacts-client-${crypto.randomUUID()}`,
+  );
+  await Bun.write(
+    nodePath.join(root, "index.html"),
+    '<!doctype html><title>Artifacts</title><div id="root"></div>',
+    { createPath: true },
+  );
+  return root;
+}
+
 /** The whole service over in-memory ports; a real database is optional. */
 export async function createTestRuntime(
   options: TestRuntimeOptions = {},
@@ -100,9 +116,7 @@ export async function createTestRuntime(
     appOrigin: APP_ORIGIN,
     contentOrigin: CONTENT_ORIGIN,
     ...(options.databaseUrl === undefined ? { catalog: memory } : {}),
-    ...(options.clientRoot === undefined
-      ? {}
-      : { clientRoot: options.clientRoot }),
+    clientRoot: options.clientRoot ?? (await stubClient()),
     ...(options.heartbeatMs === undefined
       ? {}
       : { heartbeatMs: options.heartbeatMs }),

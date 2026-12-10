@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardIndex, BoardOp } from "@shepherdjerred/artifacts/contract";
 import { applyBoardOps } from "#domain/board-ops.ts";
-import { api, keys, queryClient } from "#client/data/api.ts";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTRPC, useTRPCClient } from "#client/data/api.ts";
 import { coalesceOps } from "./ops.ts";
 
 /** A drag or resize that ends is saved this long after the last edit. */
@@ -34,6 +35,9 @@ export type BoardLayout = {
  * when the page is hidden.
  */
 export function useBoardLayout(slug: string, base: BoardIndex): BoardLayout {
+  const queryClient = useQueryClient();
+  const trpc = useTRPC();
+  const client = useTRPCClient();
   const queued = useRef<BoardOp[]>([]);
   const inflight = useRef<BoardOp[]>([]);
   const [revision, setRevision] = useState(0);
@@ -59,14 +63,12 @@ export function useBoardLayout(slug: string, base: BoardIndex): BoardLayout {
     queued.current = [];
     setStatus("saving");
     try {
-      const document = await api.boards.applyOps.mutate({
+      const document = await client.boards.applyOps.mutate({
         slug,
         ops: inflight.current,
       });
-      queryClient.setQueryData(keys.board(slug), (old: unknown) =>
-        typeof old === "object" && old !== null
-          ? { ...old, index: document.index }
-          : old,
+      queryClient.setQueryData(trpc.boards.get.queryKey({ slug }), (old) =>
+        old === undefined ? old : { ...old, index: document.index },
       );
       inflight.current = [];
       setRevision((value) => value + 1);
@@ -84,7 +86,7 @@ export function useBoardLayout(slug: string, base: BoardIndex): BoardLayout {
         void send();
       }, RETRY_MS);
     }
-  }, [slug]);
+  }, [slug, client, queryClient, trpc]);
 
   const flush = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);

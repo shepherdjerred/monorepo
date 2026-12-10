@@ -1,5 +1,5 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
-import { api, keys } from "./api.ts";
+import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
+import { useTRPC } from "./api.ts";
 
 /**
  * The waiting header follows the live stream (a `waiter` change); this slow
@@ -8,73 +8,62 @@ import { api, keys } from "./api.ts";
 const WAITER_FALLBACK_POLL_MS = 60_000;
 
 export function useInbox() {
-  return useQuery({
-    queryKey: keys.inbox,
-    queryFn: () => api.inbox.list.query(),
-  });
+  const trpc = useTRPC();
+  return useQuery(trpc.inbox.list.queryOptions());
 }
 
 export function useBoard(slug: string | undefined) {
-  return useQuery({
-    queryKey: keys.board(slug ?? ""),
-    queryFn: () => api.boards.get.query({ slug: slug ?? "" }),
-    enabled: slug !== undefined && slug !== "",
-  });
+  const trpc = useTRPC();
+  return useQuery(
+    trpc.boards.get.queryOptions(
+      slug === undefined || slug === "" ? skipToken : { slug },
+    ),
+  );
 }
 
 export function useArtifact(id: string) {
-  return useQuery({
-    queryKey: keys.artifact(id),
-    queryFn: () => api.artifacts.get.query({ id }),
-  });
+  const trpc = useTRPC();
+  return useQuery(trpc.artifacts.get.queryOptions({ id }));
 }
 
 export function useVersions(artifactId: string) {
-  return useQuery({
-    queryKey: keys.versions(artifactId),
-    queryFn: () => api.artifacts.versions.query({ id: artifactId }),
-  });
+  const trpc = useTRPC();
+  return useQuery(trpc.artifacts.versions.queryOptions({ id: artifactId }));
 }
 
 export function useVersion(id: string | undefined) {
-  return useQuery({
-    queryKey: keys.version(id ?? ""),
-    queryFn: () => api.versions.get.query({ id: id ?? "" }),
-    enabled: id !== undefined,
-  });
+  const trpc = useTRPC();
+  return useQuery(
+    trpc.versions.get.queryOptions(id === undefined ? skipToken : { id }),
+  );
 }
 
 export function useBoardThreads(slug: string) {
-  return useQuery({
-    queryKey: keys.boardThreads(slug),
-    queryFn: () => api.threads.list.query({ board: slug }),
-  });
+  const trpc = useTRPC();
+  return useQuery(trpc.threads.list.queryOptions({ board: slug }));
 }
 
 export function useArtifactThreads(artifactId: string) {
-  return useQuery({
-    queryKey: keys.artifactThreads(artifactId),
-    queryFn: () => api.threads.list.query({ artifactId }),
-  });
+  const trpc = useTRPC();
+  return useQuery(trpc.threads.list.queryOptions({ artifactId }));
 }
 
 /** Details (with the content URL) for the frames that render live. */
 export function useArtifactDetails(ids: readonly string[]) {
+  const trpc = useTRPC();
   return useQueries({
-    queries: ids.map((id) => ({
-      queryKey: keys.artifact(id),
-      queryFn: () => api.artifacts.get.query({ id }),
-    })),
+    queries: ids.map((id) => trpc.artifacts.get.queryOptions({ id })),
   });
 }
 
 export function useWaiters(scope: { board?: string; artifactId?: string }) {
-  return useQuery({
-    queryKey: keys.waiters(JSON.stringify(scope)),
-    queryFn: () => api.feedback.waiters.query(scope),
-    refetchInterval: WAITER_FALLBACK_POLL_MS,
-    refetchIntervalInBackground: true,
-  });
+  const trpc = useTRPC();
+  return useQuery(
+    trpc.feedback.waiters.queryOptions(scope, {
+      refetchInterval: WAITER_FALLBACK_POLL_MS,
+      refetchIntervalInBackground: true,
+    }),
+  );
 }
 
 export function usePending(
@@ -82,10 +71,14 @@ export function usePending(
     | { type: "artifact"; artifactId: string }
     | { type: "board"; board: string },
 ) {
-  return useQuery({
-    queryKey: keys.pending(JSON.stringify(scope)),
-    queryFn: () => api.feedback.pending.query({ scope }),
-    refetchInterval: WAITER_FALLBACK_POLL_MS,
-    refetchIntervalInBackground: true,
-  });
+  const trpc = useTRPC();
+  return useQuery(
+    trpc.feedback.pending.queryOptions(
+      { scope },
+      {
+        refetchInterval: WAITER_FALLBACK_POLL_MS,
+        refetchIntervalInBackground: true,
+      },
+    ),
+  );
 }

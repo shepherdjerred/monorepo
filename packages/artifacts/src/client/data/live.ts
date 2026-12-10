@@ -1,12 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { LiveMessageSchema } from "@shepherdjerred/artifacts/contract";
-import {
-  WAITER_QUERY_PREFIXES,
-  stalenessOf,
-  widen,
-  type Staleness,
-} from "#client/lib/live-scope.ts";
-import { queryClient } from "./api.ts";
+import { stalenessOf, widen, type Staleness } from "#client/lib/live-scope.ts";
+import { useTRPC } from "./api.ts";
 
 /** A tab hidden this long lets its stream go until it is shown again. */
 const HIDDEN_PAUSE_MS = 60_000;
@@ -31,7 +27,14 @@ const EVENT_NAMES = [
  * Own changes are refetched too, which is harmless: they are idempotent reads.
  */
 export function useLiveUpdates(board?: string): void {
+  const queryClient = useQueryClient();
+  const trpc = useTRPC();
   useEffect(() => {
+    // The two reads behind the waiting header, every input.
+    const waiterKeys = [
+      trpc.feedback.waiters.pathKey(),
+      trpc.feedback.pending.pathKey(),
+    ];
     const url =
       board === undefined
         ? "/api/events/stream"
@@ -48,8 +51,8 @@ export function useLiveUpdates(board?: string): void {
         const scope = stale;
         stale = null;
         if (scope === "waiters")
-          for (const prefix of WAITER_QUERY_PREFIXES)
-            void queryClient.invalidateQueries({ queryKey: [prefix] });
+          for (const queryKey of waiterKeys)
+            void queryClient.invalidateQueries({ queryKey });
         else void queryClient.invalidateQueries();
       }, COALESCE_MS);
     }
@@ -108,5 +111,5 @@ export function useLiveUpdates(board?: string): void {
       clearTimeout(flush);
       source?.close();
     };
-  }, [board]);
+  }, [board, queryClient, trpc]);
 }

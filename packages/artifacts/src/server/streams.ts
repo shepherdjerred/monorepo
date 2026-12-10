@@ -12,7 +12,7 @@ import type { Caller } from "#application/types.ts";
 import type { ChangeHub, HubMessage } from "#infrastructure/change-hub.ts";
 import { reportError } from "#infrastructure/log.ts";
 import { CLEANUP_EVENT } from "#application/maintenance.ts";
-import type { AppVariables } from "./uploads-route.ts";
+import type { AppHostEnv } from "./uploads-route.ts";
 
 /** Below Bun's idle timeout, so an idle stream stays open. */
 export const HEARTBEAT_MS = 8000;
@@ -225,10 +225,7 @@ function createMembership(
   };
 }
 
-function registerFeedbackStream(
-  app: Hono<{ Variables: AppVariables }>,
-  options: StreamOptions,
-) {
+function registerFeedbackStream(app: Hono<AppHostEnv>, options: StreamOptions) {
   const { services } = options;
   const touchMs = options.touchMs ?? TOUCH_MS;
   app.get("/api/feedback/stream", async (c) => {
@@ -342,10 +339,7 @@ function waiterChange(
   ];
 }
 
-function registerEventsStream(
-  app: Hono<{ Variables: AppVariables }>,
-  options: StreamOptions,
-) {
+function registerEventsStream(app: Hono<AppHostEnv>, options: StreamOptions) {
   const { services } = options;
   app.get("/api/events/stream", async (c) => {
     const slug = c.req.query("board");
@@ -397,7 +391,7 @@ function registerEventsStream(
 }
 
 export function registerStreamRoutes(
-  app: Hono<{ Variables: AppVariables }>,
+  app: Hono<AppHostEnv>,
   options: StreamOptions,
 ) {
   registerFeedbackStream(app, options);

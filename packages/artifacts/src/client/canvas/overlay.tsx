@@ -6,7 +6,7 @@ import { Chip } from "@shepherdjerred/console-ui";
  */
 import { LogOutIcon, MaximizeIcon } from "lucide-react";
 import { useCallback, useRef } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 import type { Camera, WorldRect } from "./camera.ts";
 import type { CameraController } from "./controller.ts";
 import { useFollowCamera, useFollowRect } from "./follow.ts";
@@ -113,13 +113,13 @@ export function FrameChip({
           </Chip>
         ) : null}
       </span>
-      <Link
+      <RouterLink
         className="ui-icon-btn ar-cv-chip-open"
-        to={`/a/${summary.id}`}
+        href={`/a/${summary.id}`}
         aria-label={`Open ${summary.title} full size`}
       >
         <MaximizeIcon aria-hidden="true" />
-      </Link>
+      </RouterLink>
     </div>
   );
 }
