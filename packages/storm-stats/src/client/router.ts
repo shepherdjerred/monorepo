@@ -393,7 +393,8 @@ function ensureRouterInitialized(): void {
   const snapshot = readLocationSnapshot();
   currentHref = snapshot.href;
   cachedRoute = snapshot.route;
-  setPageDocumentTitle(getRoutePageTitle(cachedRoute));
+  // The server already titled the first page, as a 404 where this viewer
+  // has no such page; keep that until a client-side navigation.
   if ("addEventListener" in globalThis) {
     globalThis.addEventListener("popstate", syncFromLocation);
   }

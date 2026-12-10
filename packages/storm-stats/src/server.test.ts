@@ -278,12 +278,22 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       expect(staffSpaOnPublic.headers.get("content-type")).toContain(
         "text/html",
       );
-      expect(await staffSpaOnPublic.text()).toContain('<div id="root"></div>');
+      const staffSpaOnPublicHtml = await staffSpaOnPublic.text();
+      expect(staffSpaOnPublicHtml).toContain('<div id="root"></div>');
+      // A 404 carries the not-found title, never the staff page's name.
+      expect(staffSpaOnPublicHtml).toContain(
+        "<title>Page Not Found | The Storm</title>",
+      );
+      expect(staffSpaOnPublicHtml).not.toContain("Network & Geolocation");
 
       const staffSpaOnStaff = await fetch(`${staffBase}/staff/network`);
       expect(staffSpaOnStaff.status).toBe(200);
       expect(staffSpaOnStaff.headers.get("content-type")).toContain(
         "text/html",
+      );
+      // The same path keeps its own title where it is a valid route.
+      expect(await staffSpaOnStaff.text()).toContain(
+        "<title>Network &amp; Geolocation (Staff) | The Storm</title>",
       );
 
       const robotsRes = await fetch(`${pubBase}/robots.txt`);

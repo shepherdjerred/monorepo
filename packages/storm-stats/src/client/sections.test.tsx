@@ -4,85 +4,88 @@ import { Breadcrumbs } from "./components/breadcrumbs.tsx";
 import { DEFAULT_PLAYERS_QUERY, parseRoute } from "./router.ts";
 import { buildBreadcrumbTrail } from "./sections.ts";
 
-const LOADING = { kind: "loading" } as const;
-
-function labels(
-  path: string,
-  search = "",
-  role: "public" | "staff" = "public",
-) {
-  const trail = buildBreadcrumbTrail(parseRoute(path, search), role, LOADING);
+function labels(path: string, search = "") {
+  const trail = buildBreadcrumbTrail(parseRoute(path, search));
   return trail === null
     ? null
-    : [
-        ...trail.ancestors.map((crumb) => `${crumb.label} ${crumb.href}`),
-        ...(trail.current === null
-          ? []
-          : [`[${trail.current.label} ${trail.current.href}]`]),
-      ];
+    : trail.map((crumb) => `${crumb.label} ${crumb.href}`);
 }
 
+const ROUTED_PATHS = [
+  "/activity",
+  "/players",
+  "/pvp",
+  "/progression",
+  "/economy",
+  "/minigames",
+  "/gameplay",
+  "/server",
+  "/player/jerred",
+  "/staff/network",
+  "/staff/bounces",
+  "/staff/query",
+  "/nope",
+];
+
 describe("breadcrumb trails", () => {
-  test("the home page has none; sections sit under Stats", () => {
+  test("the home page has no ancestors and so no trail", () => {
     expect(labels("/")).toBeNull();
-    expect(labels("/activity")).toEqual(["Stats /", "[Activity /activity]"]);
-    expect(labels("/players", "?page=3&q=storm")).toEqual([
-      "Stats /",
-      "[Players /players]",
-    ]);
-    expect(labels("/progression", "?tab=skills")).toEqual([
-      "Stats /",
-      "[Progression /progression]",
-    ]);
-    expect(labels("/gameplay")).toEqual(["Stats /", "[Minigames /minigames]"]);
-    expect(labels("/pvp")).toEqual(["Stats /", "[Combat /pvp]"]);
   });
 
-  test("a profile sits under Players and takes the player's own name", () => {
-    const route = parseRoute("/player/jerred", "?tab=combat");
+  test("sections list only Stats; the page title names the section", () => {
+    expect(labels("/activity")).toEqual(["Stats /"]);
+    expect(labels("/players", "?page=3&q=storm")).toEqual(["Stats /"]);
+    expect(labels("/progression", "?tab=skills")).toEqual(["Stats /"]);
+    expect(labels("/gameplay")).toEqual(["Stats /"]);
+    expect(labels("/staff/query", "?town=Altaria")).toEqual(["Stats /"]);
+  });
+
+  test("a profile, found or not, sits under Stats and Players", () => {
     expect(labels("/player/jerred", "?tab=combat")).toEqual([
       "Stats /",
       "Players /players",
-      "[jerred /player/jerred]",
     ]);
-    expect(
-      buildBreadcrumbTrail(route, "public", { kind: "found", name: "Jerred" })
-        ?.current,
-    ).toEqual({ href: "/player/jerred", label: "Jerred" });
-    expect(buildBreadcrumbTrail(route, "public", { kind: "missing" })).toEqual({
-      ancestors: [
-        { href: "/", label: "Stats" },
-        { href: "/players", label: "Players" },
-      ],
-      current: null,
-    });
   });
 
-  test("pages that do not exist for the viewer keep only real ancestors", () => {
+  test("an unknown path keeps its would-be parent", () => {
     expect(labels("/nope")).toEqual(["Stats /"]);
-    expect(labels("/staff/network")).toEqual(["Stats /"]);
-    expect(labels("/staff/network", "", "staff")).toEqual([
-      "Stats /",
-      "[Network & Geo /staff/network]",
-    ]);
-    expect(labels("/staff/query", "?town=Altaria", "staff")).toEqual([
-      "Stats /",
-      "[Player Query /staff/query]",
-    ]);
   });
 
-  test("renders the shared theme's markup contract", () => {
-    const trail = buildBreadcrumbTrail(
-      { kind: "players", query: DEFAULT_PLAYERS_QUERY },
-      "public",
-      LOADING,
-    );
+  test("no crumb repeats another or links to the page itself", () => {
+    for (const path of ROUTED_PATHS) {
+      const hrefs = (buildBreadcrumbTrail(parseRoute(path, "")) ?? []).map(
+        (crumb) => crumb.href,
+      );
+      expect(hrefs.length, path).toBeGreaterThan(0);
+      expect(new Set(hrefs).size, path).toBe(hrefs.length);
+      expect(hrefs, path).not.toContain(path);
+    }
+  });
+
+  test("renders the shared theme's ancestors-only markup", () => {
+    const trail = buildBreadcrumbTrail({
+      kind: "player",
+      id: "jerred",
+      tab: "overview",
+    });
     if (trail === null) throw new Error("expected a trail");
     expect(renderToStaticMarkup(<Breadcrumbs trail={trail} />)).toBe(
       '<nav class="stormSiteBreadcrumbs" aria-label="Breadcrumb"><ol>' +
         '<li><a href="/">Stats</a></li>' +
-        '<li><a href="/players" aria-current="page">Players</a></li>' +
+        '<li><a href="/players">Players</a></li>' +
         "</ol></nav>",
     );
+    expect(
+      renderToStaticMarkup(
+        <Breadcrumbs
+          trail={
+            buildBreadcrumbTrail({
+              kind: "players",
+              query: DEFAULT_PLAYERS_QUERY,
+            }) ?? []
+          }
+        />,
+      ),
+    ).not.toContain("aria-current");
   });
 });

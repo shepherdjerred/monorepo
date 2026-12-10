@@ -5,16 +5,8 @@ import {
   type ServerOverviewResponse,
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import {
-  PlayerProfileResponseSchema,
-  type PlayerProfileResponse,
-} from "@shepherdjerred/storm-stats/shared/player-contract.ts";
-import {
-  buildPlayerApiUrl,
-  isNotFoundError,
-  useApiQuery,
-  ViewerRoleContext,
-} from "./api.ts";
+import { staticPageTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
+import { useApiQuery, ViewerRoleContext } from "./api.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -24,6 +16,7 @@ import {
   buildRouteHref,
   navigate,
   playerProfilePath,
+  setPageDocumentTitle,
   useRoute,
   type AppRoute,
 } from "./router.ts";
@@ -35,7 +28,6 @@ import {
   PUBLIC_SECTIONS,
   STAFF_SECTIONS,
   type SectionLink,
-  type TrailPlayer,
 } from "./sections.ts";
 import { ActivityView } from "./views/activity-view.tsx";
 import { EconomyView } from "./views/domains/economy-view.tsx";
@@ -82,20 +74,7 @@ function StormShell({ placeSectionNav, placeBreadcrumbs }: AppProps) {
     "public",
     { viewerRole: viewer?.role },
   );
-  // The profile view runs the same query (same key), so this adds no request.
-  const profileQuery = useApiQuery(
-    route.kind === "player" && viewer !== undefined && !publicBlocked
-      ? buildPlayerApiUrl(route.id)
-      : null,
-    PlayerProfileResponseSchema,
-    "public",
-    { viewerRole: viewer?.role },
-  );
-  const trail = buildBreadcrumbTrail(
-    route,
-    viewer?.role,
-    trailPlayerOf(profileQuery.state),
-  );
+  const trail = buildBreadcrumbTrail(route);
 
   return (
     <>
@@ -230,19 +209,6 @@ function SectionNav({
   );
 }
 
-function trailPlayerOf(state: Loaded<PlayerProfileResponse>): TrailPlayer {
-  if (state.status === "done" || state.status === "degraded") {
-    return { kind: "found", name: state.data.player.name };
-  }
-  if (
-    state.status === "error" &&
-    state.errors.some((entry) => isNotFoundError(entry.error))
-  ) {
-    return { kind: "missing" };
-  }
-  return { kind: "loading" };
-}
-
 function PublicPausedNotice() {
   return (
     <div className="stack-lg">
@@ -369,6 +335,11 @@ function ActiveRouteView({
 }
 
 function StaffRestrictedNotice() {
+  // The public listener answers staff paths as 404s; keep the staff page's
+  // name out of the tab after a client-side navigation here too.
+  useEffect(() => {
+    setPageDocumentTitle(staticPageTitle("not-found"));
+  }, []);
   return (
     <NoticePage
       title="Staff Tailnet View Restricted"
