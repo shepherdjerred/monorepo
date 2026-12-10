@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.spells.app.SpellStore;
 import com.shepherdjerred.thestorm.spells.domain.FocusKey;
 import com.shepherdjerred.thestorm.spells.domain.Refusal;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastAttempt;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastMode;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastRules;
@@ -62,6 +63,30 @@ final class Binder {
             Map.of());
     var attempt = new CastAttempt(CastMode.FOCUS, book.entry(spell).terms(), caster);
     return CastRules.binding().first(attempt);
+  }
+
+  /**
+   * Binds {@code spell} for {@code player} as {@code /spells bind} and the menu do, telling them
+   * why it was refused, that it started, and how it ended; true when it started.
+   */
+  boolean request(Player player, SpellKind spell, Say say) {
+    var refused =
+        bind(
+            player,
+            spell,
+            success -> {
+              if (success) {
+                say.success(player, SpellsCopy.commandBindReady(spell.id()));
+              } else if (player.isOnline()) {
+                say.error(player, SpellsCopy.commandBindDeliveryFailed());
+              }
+            });
+    if (refused.isPresent()) {
+      say.refusal(player, refused.get());
+      return false;
+    }
+    say.info(player, SpellsCopy.commandBindProgress());
+    return true;
   }
 
   /** Gives {@code player} a fresh focus for {@code spell}, replacing any earlier one. */

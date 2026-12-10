@@ -1,0 +1,254 @@
+package com.shepherdjerred.thestorm.spells.adapter.paper;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.WorldCreator;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LightningStrike;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+import org.jspecify.annotations.Nullable;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.block.BlockMock;
+import org.mockbukkit.mockbukkit.entity.CowMock;
+import org.mockbukkit.mockbukkit.entity.LightningStrikeMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.entity.SkeletonMock;
+import org.mockbukkit.mockbukkit.entity.ZombieMock;
+import org.mockbukkit.mockbukkit.world.Coordinate;
+import org.mockbukkit.mockbukkit.world.WorldMock;
+
+/**
+ * A MockBukkit world, player and monsters that answer the server's ray traces, line of sight and
+ * loaded chunks, passable blocks, block temperature, lightning and healing, which MockBukkit leaves
+ * unimplemented. Blocks collide as full cubes and creatures as 0.6 by 1.8 boxes; that is enough to
+ * aim at a creature, a wall or open ground. The spells under test call the same Paper methods they
+ * call on a real server.
+ */
+final class SightWorld extends WorldMock {
+
+  private static final double STEP = 0.05;
+  private static final double HALF_WIDTH = 0.3;
+  private static final double HEIGHT = 1.8;
+  private static final double EYES = 1.62;
+
+  private final Map<Coordinate, BlockMock> scene = new HashMap<>();
+  private final ServerMock server;
+
+  /** A world named {@code name}, which also keys it. */
+  SightWorld(ServerMock server, String name) {
+    super(new WorldCreator(name));
+    this.server = server;
+  }
+
+  /** The first solid block along the ray, as a full cube. */
+  static @Nullable RayTraceResult blocks(
+      World world, Location start, Vector direction, double maxDistance) {
+    var from = start.toVector();
+    var heading = direction.clone().normalize();
+    for (var distance = 0.0; distance <= maxDistance; distance += STEP) {
+      var point = from.clone().add(heading.clone().multiply(distance));
+      var block = world.getBlockAt(point.getBlockX(), point.getBlockY(), point.getBlockZ());
+      if (block.getType().isSolid()) {
+        var hit = BoundingBox.of(block).rayTrace(from, heading, maxDistance);
+        if (hit != null) {
+          return new RayTraceResult(hit.getHitPosition(), block, hit.getHitBlockFace());
+        }
+      }
+    }
+    return null;
+  }
+
+  private static BoundingBox body(Entity entity, double raySize) {
+    var at = entity.getLocation();
+    return new BoundingBox(
+            at.getX() - HALF_WIDTH,
+            at.getY(),
+            at.getZ() - HALF_WIDTH,
+            at.getX() + HALF_WIDTH,
+            at.getY() + HEIGHT,
+            at.getZ() + HALF_WIDTH)
+        .expand(raySize);
+  }
+
+  /** True when no solid block stands between {@code from}'s eyes and {@code to}'s. */
+  static boolean sees(Entity from, Entity to) {
+    if (!from.getWorld().equals(to.getWorld())) {
+      return false;
+    }
+    var eyes = from.getLocation().add(0, EYES, 0);
+    var target = to.getLocation().add(0, EYES, 0);
+    var between = target.toVector().subtract(eyes.toVector());
+    return between.lengthSquared() == 0
+        || blocks(from.getWorld(), eyes, between, between.length()) == null;
+  }
+
+  @Override
+  public @Nullable RayTraceResult rayTraceBlocks(
+      Location start,
+      Vector direction,
+      double maxDistance,
+      FluidCollisionMode fluidCollisionMode,
+      boolean ignorePassableBlocks) {
+    return blocks(this, start, direction, maxDistance);
+  }
+
+  @Override
+  public @Nullable RayTraceResult rayTrace(
+      Location start,
+      Vector direction,
+      double maxDistance,
+      FluidCollisionMode fluidCollisionMode,
+      boolean ignorePassableBlocks,
+      double raySize,
+      @Nullable Predicate<? super Entity> filter) {
+    var block = Optional.ofNullable(blocks(this, start, direction, maxDistance));
+    var from = start.toVector();
+    var heading = direction.clone().normalize();
+    var creature =
+        getNearbyEntities(start, maxDistance, maxDistance, maxDistance).stream()
+            .filter(entity -> filter == null || filter.test(entity))
+            .map(entity -> {
+              var hit = body(entity, raySize).rayTrace(from, heading, maxDistance);
+              return hit == null
+                  ? null
+                  : new RayTraceResult(hit.getHitPosition(), entity, hit.getHitBlockFace());
+            })
+            .filter(hit -> hit != null)
+            .min(Comparator.comparingDouble(hit -> hit.getHitPosition().distanceSquared(from)));
+    if (creature.isEmpty()) {
+      return block.orElse(null);
+    }
+    if (block.isEmpty()
+        || creature.get().getHitPosition().distanceSquared(from)
+            < block.get().getHitPosition().distanceSquared(from)) {
+      return creature.get();
+    }
+    return block.get();
+  }
+
+  /** Every chunk of this small test world counts as loaded. */
+  @Override
+  public boolean isChunkLoaded(int x, int z) {
+    return true;
+  }
+
+  /** Every block is a {@link SceneBlock}, kept here instead of in WorldMock's own cache. */
+  @Override
+  public BlockMock getBlockAt(Coordinate coordinate) {
+    return scene.computeIfAbsent(
+        coordinate,
+        at -> {
+          var plain = super.createBlock(at);
+          return new SceneBlock(plain.getType(), plain.getLocation());
+        });
+  }
+
+  @Override
+  public LightningStrike strikeLightningEffect(Location location) {
+    var bolt = new LightningStrikeMock(server, UUID.randomUUID());
+    bolt.setLocation(location);
+    return bolt;
+  }
+
+  /** A block in a temperate biome that creatures pass through unless it is solid. */
+  static final class SceneBlock extends BlockMock {
+
+    /** Plains, where rain falls as rain. */
+    private static final double TEMPERATURE = 0.8;
+
+    SceneBlock(Material type, Location location) {
+      super(type, location);
+    }
+
+    @Override
+    public double getTemperature() {
+      return TEMPERATURE;
+    }
+
+    @Override
+    public boolean isPassable() {
+      return !getType().isSolid();
+    }
+  }
+
+  /** A player who aims, sees and heals through {@link SightWorld}. */
+  static final class SeeingPlayer extends PlayerMock {
+
+    SeeingPlayer(ServerMock server, String name) {
+      super(server, name, UUID.nameUUIDFromBytes(name.getBytes(UTF_8)));
+    }
+
+    @Override
+    public @Nullable RayTraceResult rayTraceBlocks(
+        double maxDistance, FluidCollisionMode fluidCollisionMode) {
+      var eyes = getEyeLocation();
+      return blocks(getWorld(), eyes, eyes.getDirection(), maxDistance);
+    }
+
+    @Override
+    public boolean hasLineOfSight(Entity other) {
+      return sees(this, other);
+    }
+
+    @Override
+    public void heal(double amount, EntityRegainHealthEvent.RegainReason reason) {
+      setHealth(Math.min(getMaxHealth(), getHealth() + amount));
+    }
+
+    @Override
+    public boolean hasLineOfSight(Location location) {
+      var eyes = getEyeLocation();
+      var between = location.toVector().subtract(eyes.toVector());
+      return blocks(getWorld(), eyes, between, between.length()) == null;
+    }
+  }
+
+  /** A zombie that sees through {@link SightWorld}, for spells that jump between monsters. */
+  static final class SeeingZombie extends ZombieMock {
+    SeeingZombie(ServerMock server) {
+      super(server, UUID.randomUUID());
+    }
+
+    @Override
+    public boolean hasLineOfSight(Entity other) {
+      return sees(this, other);
+    }
+  }
+
+  /** A skeleton that sees through {@link SightWorld}. */
+  static final class SeeingSkeleton extends SkeletonMock {
+    SeeingSkeleton(ServerMock server) {
+      super(server, UUID.randomUUID());
+    }
+
+    @Override
+    public boolean hasLineOfSight(Entity other) {
+      return sees(this, other);
+    }
+  }
+
+  /** A cow that sees through {@link SightWorld}. */
+  static final class SeeingCow extends CowMock {
+    SeeingCow(ServerMock server) {
+      super(server, UUID.randomUUID());
+    }
+
+    @Override
+    public boolean hasLineOfSight(Entity other) {
+      return sees(this, other);
+    }
+  }
+}

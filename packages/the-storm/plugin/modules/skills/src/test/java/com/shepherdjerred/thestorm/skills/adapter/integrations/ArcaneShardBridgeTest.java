@@ -100,6 +100,11 @@ final class ArcaneShardBridgeTest {
           }
 
           @Override
+          public OptionalInt tier(String spellId) {
+            return spellId.equals("fireball") ? OptionalInt.of(1) : OptionalInt.empty();
+          }
+
+          @Override
           public Optional<ItemStack> scroll(String spellId, int amount) {
             var scroll = new ItemStack(Material.BOOK, amount);
             var meta = scroll.getItemMeta();

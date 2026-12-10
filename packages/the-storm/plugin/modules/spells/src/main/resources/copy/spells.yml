@@ -49,6 +49,9 @@ command:
   list_header_all: "Spells (all):"
   list_status: "Spellcaster {tier}"
   list_status_quest: "Spellcaster {tier}, quest"
+  list_page: "Page {page} of {pages}."
+  list_next: "Page {page} of {pages}. Next: /spells list {next}"
+  list_no_page: "There is no page {page}; the list has {pages}."
   bind_players_only: "Only players can bind a focus."
   unknown_spell: "There is no spell called {id}."
   bind_ready: "Your {id} focus is ready. Right-click to cast."
@@ -58,6 +61,22 @@ command:
   info_learned_suffix: " (learned in a quest)"
   info_disabled_suffix: " · disabled"
   info_summary: "Spellcaster {tier}{learned} · costs {cost} · cooldown {cooldown}{disabled}"
+
+menu:
+  title: "Spells · Tier {tier}"
+  tab: "Tier {tier}"
+  tab_count: "{count} spells"
+  tab_showing: "Showing this tier"
+  tab_hint: "Click to show tier {tier}"
+  empty: "No spells at this tier"
+  previous: "Previous page"
+  next: "Next page"
+  page: "Page {page} of {pages}"
+  usable: "You know this spell"
+  locked: "Locked: {reason}"
+  ready: "Ready to cast"
+  cooling: "Ready again in {remaining}"
+  bind_hint: "Click to bind a focus"
 
 admin:
   gave_scroll: "Gave {target} {amount} {id} scroll(s)."

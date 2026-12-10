@@ -12,6 +12,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.spells.domain.Paging;
 import com.shepherdjerred.thestorm.spells.domain.RefusalText;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
@@ -30,25 +31,42 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /spells}: lists the spells and whether the sender can use each; {@code /spells bind
- * <spell>} gives a focus for a spell the sender knows; {@code /spells info <spell>} describes one;
- * administrators' {@code /spells scroll <spell> <player> [amount]} gives single-use scrolls.
+ * {@code /spells}: opens the spell menu for a player (a console gets the first page of the list);
+ * {@code /spells list [page]} lists the spells a page at a time and whether the sender can use
+ * each; {@code /spells bind <spell>} gives a focus for a spell the sender knows; {@code /spells
+ * info <spell>} describes one; administrators' {@code /spells scroll <spell> <player> [amount]}
+ * gives single-use scrolls.
  */
 final class SpellsCommand {
+
+  /** Spells per page of {@code /spells list}: one chat screen with its header and footer. */
+  static final int LIST_PAGE = 10;
 
   private static final String SPELL = "spell";
   private static final String PLAYER = "player";
   private static final String AMOUNT = "amount";
+  private static final String PAGE = "page";
 
   private final SpellsConfig config;
   private final SpellItems items;
   private final Binder binder;
+  private final SpellMenu menu;
   private final Say say;
 
-  SpellsCommand(SpellsConfig config, SpellItems items, Binder binder, Say say) {
+  /**
+   * What the command acts through.
+   *
+   * @param items scrolls
+   * @param binder foci
+   * @param menu the chest menu
+   */
+  record Parts(SpellItems items, Binder binder, SpellMenu menu) {}
+
+  SpellsCommand(SpellsConfig config, Parts parts, Say say) {
     this.config = config;
-    this.items = items;
-    this.binder = binder;
+    this.items = parts.items();
+    this.binder = parts.binder();
+    this.menu = parts.menu();
     this.say = say;
   }
 
@@ -58,7 +76,14 @@ final class SpellsCommand {
 
   private LiteralCommandNode<CommandSourceStack> node() {
     return Commands.literal("spells")
-        .executes(context -> list(context.getSource().getSender()))
+        .executes(context -> open(context.getSource().getSender()))
+        .then(
+            Commands.literal("list")
+                .executes(context -> list(context.getSource().getSender(), 1))
+                .then(
+                    Commands.argument(PAGE, integer(1))
+                        .executes(context ->
+                            list(context.getSource().getSender(), getInteger(context, PAGE)))))
         .then(
             Commands.literal("bind")
                 .then(
@@ -94,8 +119,7 @@ final class SpellsCommand {
   private CompletableFuture<Suggestions> suggest(
       SuggestionsBuilder builder, Predicate<SpellKind> include) {
     var prefix = builder.getRemainingLowerCase();
-    Arrays.stream(SpellKind.values())
-        .filter(kind -> config.spells().entry(kind).enabled())
+    enabled().stream()
         .filter(include)
         .map(SpellKind::id)
         .filter(id -> id.startsWith(prefix))
@@ -103,32 +127,58 @@ final class SpellsCommand {
     return builder.buildFuture();
   }
 
+  /** The enabled spells, in {@link SpellKind} order. */
+  private List<SpellKind> enabled() {
+    return Arrays.stream(SpellKind.values())
+        .filter(kind -> config.spells().entry(kind).enabled())
+        .toList();
+  }
+
   /** True when {@code sender} is a player who may bind {@code kind}. */
   private boolean knows(CommandSender sender, SpellKind kind) {
     return sender instanceof Player player && binder.access(player, kind).isEmpty();
   }
 
-  private int list(CommandSender sender) {
+  private int open(CommandSender sender) {
+    if (sender instanceof Player player) {
+      menu.open(player);
+      return Command.SINGLE_SUCCESS;
+    }
+    return list(sender, 1);
+  }
+
+  private int list(CommandSender sender, int page) {
+    var spells = enabled();
+    var paging = Paging.of(spells.size(), page, LIST_PAGE);
+    if (paging.isEmpty()) {
+      var pages = Paging.of(spells.size(), 1, LIST_PAGE).orElseThrow().pages();
+      say.error(sender, SpellsCopy.commandListNoPage(page, pages));
+      return 0;
+    }
+    var shown = paging.get();
     say.info(
         sender,
         sender instanceof Player
             ? SpellsCopy.commandListHeaderPlayer()
             : SpellsCopy.commandListHeaderAll());
-    for (var kind : SpellKind.values()) {
+    for (var kind : shown.slice(spells)) {
       var entry = config.spells().entry(kind);
-      if (!entry.enabled()) {
-        continue;
-      }
-      var usable = knows(sender, kind);
       var status =
           entry.learned()
               ? SpellsCopy.commandListStatusQuest(RefusalText.roman(entry.tier()))
               : SpellsCopy.commandListStatus(RefusalText.roman(entry.tier()));
       sender.sendMessage(
-          Component.text(" " + kind.id() + " ", usable ? NamedTextColor.GREEN : NamedTextColor.GRAY)
+          Component.text(
+                  " " + kind.id() + " ",
+                  knows(sender, kind) ? NamedTextColor.GREEN : NamedTextColor.GRAY)
               .append(SpellItems.text(entry.look().name()))
               .append(Component.text(" · " + status, NamedTextColor.DARK_GRAY)));
     }
+    say.info(
+        sender,
+        shown.hasNext()
+            ? SpellsCopy.commandListNext(shown.page(), shown.pages(), shown.page() + 1)
+            : SpellsCopy.commandListPage(shown.page(), shown.pages()));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -142,23 +192,7 @@ final class SpellsCommand {
       say.error(sender, SpellsCopy.commandUnknownSpell(id));
       return 0;
     }
-    var refused =
-        binder.bind(
-            player,
-            kind.get(),
-            success -> {
-              if (success) {
-                say.success(player, SpellsCopy.commandBindReady(kind.get().id()));
-              } else if (player.isOnline()) {
-                say.error(player, SpellsCopy.commandBindDeliveryFailed());
-              }
-            });
-    if (refused.isPresent()) {
-      say.refusal(player, refused.get());
-      return 0;
-    }
-    say.info(player, SpellsCopy.commandBindProgress());
-    return Command.SINGLE_SUCCESS;
+    return binder.request(player, kind.get(), say) ? Command.SINGLE_SUCCESS : 0;
   }
 
   private int info(CommandSender sender, String id) {

@@ -5,10 +5,12 @@ commands:
     category: progression
     page: progression
     audience: player
-    summary: "Browse your spells, inspect one, or bind its focus."
+    summary: "Open your spellbook, inspect a spell, or bind its focus."
     usage:
       - syntax: "/spells"
-        does: "List your spells."
+        does: "Open the spell menu on your Spellcaster tier."
+      - syntax: "/spells list [page]"
+        does: "List spells in chat, ten per page."
       - syntax: "/spells info <spell>"
         does: "Show a spell's tier, reagents and cooldown."
       - syntax: "/spells bind <spell>"

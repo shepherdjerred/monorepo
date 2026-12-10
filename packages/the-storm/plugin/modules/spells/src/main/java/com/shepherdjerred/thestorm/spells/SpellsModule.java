@@ -3,13 +3,13 @@ package com.shepherdjerred.thestorm.spells;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.spells.adapter.config.SpellsConfigFile;
 import com.shepherdjerred.thestorm.spells.adapter.db.JooqSpellStatsRead;
 import com.shepherdjerred.thestorm.spells.adapter.db.JooqSpellStore;
 import com.shepherdjerred.thestorm.spells.adapter.paper.SpellsPaper;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.spells.app.SpellStatsRead;
-import com.shepherdjerred.thestorm.spells.domain.config.SpellsConfig;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -28,7 +28,10 @@ public final class SpellsModule implements StormModule {
 
   @Override
   public void enable(ModuleContext context) {
-    var config = context.loadConfig("spells.yml", SpellsConfig.class);
+    var config =
+        context
+            .loadConfig(SpellsConfigFile.NAME, SpellsConfigFile.class)
+            .require(SpellsConfigFile.NAME);
     context.database().migrate(id(), SpellsModule.class.getClassLoader());
     var protection = context.services().require(Protection.class);
     var store = new JooqSpellStore(context.database());

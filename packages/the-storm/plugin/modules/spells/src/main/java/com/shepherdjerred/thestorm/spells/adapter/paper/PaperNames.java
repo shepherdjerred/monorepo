@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
@@ -77,19 +78,16 @@ public final class PaperNames {
     return problems;
   }
 
-  private static List<String> settingsProblems(Object settings) {
-    return switch (settings) {
-      case SpellSettings.Wall wall -> solidBlock("material", wall.material());
-      case SpellSettings.Carpet carpet -> solidBlock("material", carpet.material());
-      case SpellSettings.Entomb entomb -> solidBlock("material", entomb.material());
-      case SpellSettings.Freeze freeze -> solidBlock("iceMaterial", freeze.iceMaterial());
-      case SpellSettings.Divine divine ->
-          divine.blocks().stream()
-              .filter(name -> block(name).isEmpty())
-              .map(name -> "blocks: unknown block " + name)
-              .toList();
-      default -> List.of();
-    };
+  private static List<String> settingsProblems(SpellSettings settings) {
+    var problems = new ArrayList<String>();
+    new TreeMap<>(settings.placedBlocks())
+        .forEach((field, name) -> problems.addAll(solidBlock(field, name)));
+    new TreeMap<>(settings.soughtBlocks())
+        .forEach((field, names) ->
+            names.stream()
+                .filter(name -> block(name).isEmpty())
+                .forEach(name -> problems.add(field + ": unknown block " + name)));
+    return problems;
   }
 
   private static List<String> solidBlock(String field, String name) {

@@ -484,10 +484,9 @@ public final class Catalog {
             path, parent, copy.title(), copy.description(), copy.icon(), null, false));
   }
 
+  // No fixed count: CatalogTest matches this list to the datapack files and to every spell, skill
+  // and track, so adding a spell is one spell(...) line plus its generated file.
   private static List<AdvancementDef> validate(List<AdvancementDef> defs) {
-    if (defs.size() != 179) {
-      throw new IllegalStateException("expected 179 advancements, found " + defs.size());
-    }
     var paths = uniquePaths(defs);
     sameTabParents(defs, paths);
     return defs;
