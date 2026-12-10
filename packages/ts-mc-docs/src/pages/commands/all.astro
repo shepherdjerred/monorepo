@@ -1,0 +1,281 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import CommandCard from "../../components/CommandCard.astro";
+import { commandAnchor, loadCommandCatalog } from "../../command-catalog.ts";
+
+const catalog = await loadCommandCatalog();
+const pageTitle = (slug: string): string => {
+  const page = catalog.pages.get(slug);
+  if (page === undefined) throw new Error(`No docs page commands/${slug}`);
+  return page.title;
+};
+
+// The search script reads this index instead of scraping the rendered rows.
+const searchIndex = JSON.stringify(
+  catalog.commands.map((command) => ({
+    id: commandAnchor(command.name),
+    name: command.name,
+    aliases: command.aliases,
+    summary: command.summary,
+    usage: command.usage,
+  })),
+).replaceAll("<", "\\u003c");
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "All commands",
+    description:
+      "Every player command on The Storm in one searchable list, grouped like /help.",
+  }}
+  headings={catalog.categories.map((category) => ({
+    depth: 2,
+    slug: category.id,
+    text: category.title,
+  }))}
+>
+  <p>
+    Every player command on the server, grouped like <code>/help</code> in game.
+    Type <code>/help &lt;command&gt;</code> in game for the same usage, or
+    <code>/&lt;command&gt; help</code> on any command.
+  </p>
+
+  <search class="cmdSearch not-content" hidden data-command-search>
+    <form action="/commands/all/" method="get">
+      <label for="cmd-q">Search commands</label>
+      <input
+        id="cmd-q"
+        name="q"
+        type="search"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck="false"
+        enterkeyhint="search"
+        aria-describedby="cmd-q-hint"
+        aria-keyshortcuts="/"
+        aria-controls="cmd-results"
+      />
+      <p id="cmd-q-hint" class="cmdSearch-hint">
+        Matches names, aliases, usage and descriptions. Press <kbd>/</kbd> to
+        search.
+      </p>
+    </form>
+    <p class="cmdSearch-status" role="status" data-command-status></p>
+  </search>
+
+  <script
+    type="application/json"
+    id="cmd-index"
+    is:inline
+    set:html={searchIndex}
+  />
+  <ol
+    id="cmd-results"
+    class="cmdList not-content"
+    aria-label="Matching commands"
+    hidden
+    data-command-results
+  ></ol>
+  <p class="cmdEmpty not-content" hidden data-command-empty>
+    No command matches. Try a shorter word, or browse categories in game with{" "}
+    <code>/help</code>.
+  </p>
+
+  <div data-command-groups>
+    {catalog.categories.map((category) => (
+      <section aria-labelledby={category.id}>
+        <h2 id={category.id}>{category.title}</h2>
+        <p>
+          {category.summary}. See{" "}
+          <a href={`/commands/${category.page}/`}>{pageTitle(category.page)}</a>
+          .
+        </p>
+        <ul class="cmdList not-content">
+          {category.commands.map((command) => (
+            <CommandCard
+              command={command}
+              topicTitle={pageTitle(command.page)}
+            />
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</StarlightPage>
+
+<script>
+  import {
+    rankCommands,
+    type SearchableCommand,
+  } from "../../command-search.ts";
+
+  interface IndexedCommand extends SearchableCommand {
+    id: string;
+  }
+
+  const ANNOUNCE_DELAY_MS = 400;
+
+  const search = document.querySelector<HTMLElement>("[data-command-search]");
+  const input = document.querySelector<HTMLInputElement>("#cmd-q");
+  const status = document.querySelector<HTMLElement>("[data-command-status]");
+  const results = document.querySelector<HTMLOListElement>(
+    "[data-command-results]",
+  );
+  const empty = document.querySelector<HTMLElement>("[data-command-empty]");
+  const groups = document.querySelector<HTMLElement>("[data-command-groups]");
+  const indexJson = document.querySelector("#cmd-index")?.textContent;
+  if (
+    search === null ||
+    input === null ||
+    status === null ||
+    results === null ||
+    empty === null ||
+    groups === null ||
+    indexJson === null ||
+    indexJson === undefined
+  )
+    throw new Error("The command search markup is incomplete");
+
+  const commands = JSON.parse(indexJson) as IndexedCommand[];
+  // Each row's home list, in page order, so clearing the search restores the
+  // grouped view exactly.
+  const rows = Array.from(
+    groups.querySelectorAll<HTMLLIElement>("li.cmdItem"),
+    (row) => {
+      if (row.parentElement === null)
+        throw new Error(`Command row ${row.id} has no list`);
+      return { row, home: row.parentElement };
+    },
+  );
+  const rowById = new Map(rows.map(({ row }) => [row.id, row]));
+  for (const command of commands) {
+    if (!rowById.has(command.id))
+      throw new Error(`Missing command row ${command.id}`);
+  }
+
+  let announceTimer: ReturnType<typeof setTimeout> | undefined;
+  const announce = (message: string): void => {
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => {
+      status.textContent = message;
+    }, ANNOUNCE_DELAY_MS);
+  };
+
+  const restoreGroups = (): void => {
+    for (const { row, home } of rows) home.append(row);
+  };
+
+  const apply = (query: string): void => {
+    if (query.trim() === "") {
+      restoreGroups();
+      results.hidden = true;
+      empty.hidden = true;
+      groups.hidden = false;
+      announce(`${rows.length.toString()} commands.`);
+      return;
+    }
+    const ranked = rankCommands(query, commands);
+    restoreGroups();
+    results.replaceChildren(
+      ...ranked.map(({ command }) => {
+        const row = rowById.get(command.id);
+        if (row === undefined) throw new Error(`Missing row ${command.id}`);
+        return row;
+      }),
+    );
+    groups.hidden = true;
+    results.hidden = ranked.length === 0;
+    empty.hidden = ranked.length !== 0;
+    announce(
+      ranked.length === 1
+        ? "1 command matches."
+        : `${ranked.length.toString()} commands match.`,
+    );
+  };
+
+  const writeQuery = (query: string): void => {
+    const url = new URL(window.location.href);
+    if (query.trim() === "") url.searchParams.delete("q");
+    else url.searchParams.set("q", query);
+    history.replaceState(history.state, "", url);
+  };
+
+  const isEditable = (target: EventTarget | null): boolean =>
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest("input, textarea, select, [contenteditable]") !== null);
+
+  search.hidden = false;
+  input.value = new URLSearchParams(window.location.search).get("q") ?? "";
+  apply(input.value);
+
+  input.addEventListener("input", () => {
+    apply(input.value);
+    writeQuery(input.value);
+  });
+  // Filtering is live, so Enter has nothing left to submit.
+  input.form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (
+      event.key !== "/" ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.defaultPrevented ||
+      isEditable(event.target) ||
+      document.querySelector("dialog[open]") !== null
+    )
+      return;
+    event.preventDefault();
+    input.focus();
+    input.select();
+  });
+</script>
+
+<style>
+  .cmdSearch {
+    margin-block: 16px;
+    padding: 12px;
+    background: var(--storm-content-alt-bg);
+    border: 1px solid var(--storm-border-color);
+    border-radius: var(--storm-border-radius);
+  }
+  .cmdSearch label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: bold;
+  }
+  .cmdSearch input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--storm-input-text-color);
+    background: var(--storm-input-bg-color);
+    border: 1px solid var(--storm-input-border-color);
+    border-radius: 4px;
+  }
+  .cmdSearch input:focus-visible {
+    outline: 2px solid var(--storm-focus-color);
+    outline-offset: 1px;
+  }
+  .cmdSearch-hint,
+  .cmdSearch-status {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--storm-text-color-dimmed);
+  }
+  .cmdSearch kbd {
+    padding: 0 4px;
+    font-family: inherit;
+    border: 1px solid var(--storm-border-color);
+    border-radius: 3px;
+  }
+  .cmdEmpty {
+    margin-top: 12px;
+  }
+</style>
