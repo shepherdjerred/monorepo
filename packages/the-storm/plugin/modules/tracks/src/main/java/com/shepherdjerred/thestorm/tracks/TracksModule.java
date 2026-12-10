@@ -26,7 +26,7 @@ import net.luckperms.api.LuckPermsProvider;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Progression tracks: players buy levels in five tracks with crystals, levels are stored in SQLite
+ * Progression tracks: players buy levels in four tracks with crystals, levels are stored in SQLite
  * and granted as LuckPerms groups. Publishes {@link TrackLevels} and {@link TrackPurchases}.
  */
 public final class TracksModule implements StormModule {

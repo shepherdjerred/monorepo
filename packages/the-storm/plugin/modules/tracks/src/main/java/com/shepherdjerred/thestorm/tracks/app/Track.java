@@ -2,11 +2,10 @@ package com.shepherdjerred.thestorm.tracks.app;
 
 import java.util.Locale;
 
-/** The five progression tracks. */
+/** The four progression tracks. */
 public enum Track {
   SHOPKEEPER,
   MECHANIC,
-  ENGINEER,
   SPELLCASTER,
   GOVERNOR;
 

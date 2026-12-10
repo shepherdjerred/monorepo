@@ -13,9 +13,9 @@
 pricing:
   # The price of levels I to V before the multiplier.
   baseCosts: [1000, 2500, 5000, 10000, 20000]
-  # The multiplier for the 1st (primary) to 5th track a player starts, in the
+  # The multiplier for the 1st (primary) to 4th track a player starts, in the
   # order they first bought them. Prices round half up to whole crystals.
-  orderMultipliers: [1, 1.5, 2, 3, 4]
+  orderMultipliers: [1, 1.5, 2, 3]
 
 # The wait after buying a level before buying another, in any track.
 # 1440 minutes is 24 hours; 0 disables it.
@@ -77,28 +77,6 @@ tracks:
       - title: Master Mechanic
         unlocks:
           - Build SuperSticky and SuperPush pistons.
-  engineer:
-    displayName: Engineer
-    color: "#3FB27F"
-    summary: Automate what vanilla can't. Permit farms, turn their output into crystals and link machines across chunks.
-    levels:
-      - title: Surveyor
-        unlocks:
-          - Hold a farm permit for a crop farm.
-      - title: Builder
-        unlocks:
-          - Hold a breeding permit for an animal farm.
-          - Feed farm output into crystals.
-      - title: Engineer
-        unlocks:
-          - Build logistics networks that move items between chunks.
-      - title: Chief Engineer
-        unlocks:
-          - Larger logistics networks with more linked containers.
-          - More farm and breeding permits.
-      - title: Architect
-        unlocks:
-          - Lead machine-built community projects.
   spellcaster:
     displayName: Spellcaster
     color: "#A070E0"

@@ -13,6 +13,7 @@ import {
   PLATFORMS,
   PlayersDirectoryResponseSchema,
   ServerOverviewResponseSchema,
+  STORM_TRACKS,
   WORLD_BUCKETS,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
@@ -233,7 +234,7 @@ test("all v3 domain endpoints, enriched overview/pvp/player endpoints, and publi
     expect(prog.advancementLeaders.length).toBeGreaterThan(10);
     expect(prog.recentAdvancements).toHaveLength(10);
     expect(Object.keys(prog.skillsByCategory)).toHaveLength(20);
-    expect(prog.trackDistribution).toHaveLength(5);
+    expect(prog.trackDistribution).toHaveLength(STORM_TRACKS.length);
     expect(prog.trackMasters.length).toBeGreaterThan(0);
     expect(prog.shardHallOfFame).toHaveLength(12);
     expect(prog.shardTierCounts.length).toBeGreaterThan(0);

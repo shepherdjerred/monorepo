@@ -108,7 +108,7 @@ const PROGRESSION_FIXTURE: ProgressionOverviewResponse = {
       name: "StormKnight",
       primaryTrack: "spellcaster",
       totalTrackLevels: 18,
-      tracks: { spellcaster: 5, engineer: 4 },
+      tracks: { spellcaster: 5, mechanic: 4 },
     },
   ],
   shardHallOfFame: [

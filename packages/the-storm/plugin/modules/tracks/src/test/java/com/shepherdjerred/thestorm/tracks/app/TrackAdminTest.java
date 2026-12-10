@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.tracks.app;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.NOW;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.boughtAt;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
@@ -40,28 +40,28 @@ final class TrackAdminTest {
 
   @Test
   void anOfflinePlayerIsStoredAndGrantedButNotCached() {
-    var result = admin.set(ALICE, ENGINEER, 2).join();
+    var result = admin.set(ALICE, SPELLCASTER, 2).join();
 
-    assertThat(result).isEqualTo(Result.ok(owning(ENGINEER, 2)));
+    assertThat(result).isEqualTo(Result.ok(owning(SPELLCASTER, 2)));
     assertThat(test.cache.progress(ALICE)).isEmpty();
-    assertThat(test.permissions.groupsOf(ALICE)).containsExactly("storm-engineer-2");
+    assertThat(test.permissions.groupsOf(ALICE)).containsExactly("storm-spellcaster-2");
   }
 
   @Test
   void aRefusedChangeWritesAndGrantsNothing() {
     online(owning(MECHANIC, 1));
 
-    var result = admin.set(ALICE, ENGINEER, 2).join();
+    var result = admin.set(ALICE, SPELLCASTER, 2).join();
 
     assertThat(result)
-        .isEqualTo(Result.err(new AdminProblem.AbovePrimary(ENGINEER, 2, MECHANIC, 1)));
+        .isEqualTo(Result.err(new AdminProblem.AbovePrimary(SPELLCASTER, 2, MECHANIC, 1)));
     assertThat(test.store.get(ALICE)).isEqualTo(owning(MECHANIC, 1));
     assertThat(test.permissions.applied()).isZero();
   }
 
   @Test
   void resetClearsEverythingIncludingTheCooldown() {
-    online(boughtAt(owning(MECHANIC, 3, ENGINEER, 2), NOW));
+    online(boughtAt(owning(MECHANIC, 3, SPELLCASTER, 2), NOW));
 
     var result = admin.reset(ALICE).join();
 

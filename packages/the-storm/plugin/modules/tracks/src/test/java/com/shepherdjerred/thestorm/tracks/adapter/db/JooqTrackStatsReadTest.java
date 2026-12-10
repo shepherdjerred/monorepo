@@ -1,8 +1,8 @@
 package com.shepherdjerred.thestorm.tracks.adapter.db;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.GOVERNOR;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -55,7 +55,7 @@ final class JooqTrackStatsReadTest {
                     ALICE,
                     ignored ->
                         Result.<TrackProgress, Void>ok(
-                            owning(GOVERNOR, 4, MECHANIC, 1, ENGINEER, 3)))
+                            owning(GOVERNOR, 4, MECHANIC, 1, SPELLCASTER, 3)))
                 .join()
                 .isOk())
         .isTrue();
@@ -69,7 +69,7 @@ final class JooqTrackStatsReadTest {
     var alice = stats.playerSummary(ALICE).join();
     assertThat(alice.primaryTrack()).isEqualTo("governor");
     assertThat(alice.levels())
-        .containsExactlyInAnyOrderEntriesOf(Map.of("governor", 4, "mechanic", 1, "engineer", 3));
+        .containsExactlyInAnyOrderEntriesOf(Map.of("governor", 4, "mechanic", 1, "spellcaster", 3));
 
     var bob = stats.playerSummary(BOB).join();
     assertThat(bob.primaryTrack()).isEqualTo("mechanic");

@@ -19,12 +19,12 @@ final class TrackIdsTest {
   @Test
   void unknownIdsDoNotParse() {
     assertThat(TrackIds.parse("wizard")).isEmpty();
+    assertThat(TrackIds.parse("engineer")).isEmpty();
     assertThat(TrackIds.parse("")).isEmpty();
   }
 
   @Test
   void allListsTheIdsInOrder() {
-    assertThat(TrackIds.all())
-        .containsExactly("shopkeeper", "mechanic", "engineer", "spellcaster", "governor");
+    assertThat(TrackIds.all()).containsExactly("shopkeeper", "mechanic", "spellcaster", "governor");
   }
 }

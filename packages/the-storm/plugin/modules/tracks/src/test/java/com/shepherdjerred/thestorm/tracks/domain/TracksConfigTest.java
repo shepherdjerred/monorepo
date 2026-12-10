@@ -42,14 +42,13 @@ final class TracksConfigTest {
       """
       pricing:
         baseCosts: [1000, 2500, 5000, 10000, 20000]
-        orderMultipliers: [1, 1.5, 2, 3, 4]
+        orderMultipliers: [1, 1.5, 2, 3]
       purchaseCooldownMinutes: 1440
       confirmSeconds: 30
       tracks:
       """
           + track("shopkeeper")
           + track("mechanic")
-          + track("engineer")
           + track("spellcaster")
           + track("governor");
 
@@ -102,7 +101,7 @@ final class TracksConfigTest {
   @Test
   void missingKeysAreRejected() {
     assertThat(parses(VALID.replace("confirmSeconds: 30\n", ""))).isFalse();
-    assertThat(parses(VALID.replace("  orderMultipliers: [1, 1.5, 2, 3, 4]\n", ""))).isFalse();
+    assertThat(parses(VALID.replace("  orderMultipliers: [1, 1.5, 2, 3]\n", ""))).isFalse();
   }
 
   @Test
@@ -126,6 +125,7 @@ final class TracksConfigTest {
   @Test
   void unknownTracksAreRejected() {
     assertThat(parses(VALID + track("wizard"))).isFalse();
+    assertThat(parses(VALID + track("engineer"))).isFalse();
   }
 
   @Test
@@ -148,7 +148,7 @@ final class TracksConfigTest {
   @Test
   void pricesAreValidated() {
     assertThat(parses(VALID.replace("[1000, 2500, 5000, 10000, 20000]", "[1000, 2500]"))).isFalse();
-    assertThat(parses(VALID.replace("[1, 1.5, 2, 3, 4]", "[0.5, 1.5, 2, 3, 4]"))).isFalse();
+    assertThat(parses(VALID.replace("[1, 1.5, 2, 3]", "[0.5, 1.5, 2, 3]"))).isFalse();
   }
 
   @Test

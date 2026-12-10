@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.tracks.app;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -97,13 +97,13 @@ final class TrackSessionsTest {
     test.store.holdLoads(gate);
     sessions.joined(ALICE);
 
-    test.store.put(ALICE, owning(MECHANIC, 3, ENGINEER, 1));
-    test.runtime.changed(ALICE, owning(MECHANIC, 3, ENGINEER, 1));
+    test.store.put(ALICE, owning(MECHANIC, 3, SPELLCASTER, 1));
+    test.runtime.changed(ALICE, owning(MECHANIC, 3, SPELLCASTER, 1));
     gate.complete(null);
 
-    assertThat(test.cache.level(ALICE, ENGINEER)).isEqualTo(1);
+    assertThat(test.cache.level(ALICE, SPELLCASTER)).isEqualTo(1);
     assertThat(test.permissions.groupsOf(ALICE))
-        .containsExactlyInAnyOrder("storm-mechanic-3", "storm-engineer-1");
+        .containsExactlyInAnyOrder("storm-mechanic-3", "storm-spellcaster-1");
   }
 
   @Test

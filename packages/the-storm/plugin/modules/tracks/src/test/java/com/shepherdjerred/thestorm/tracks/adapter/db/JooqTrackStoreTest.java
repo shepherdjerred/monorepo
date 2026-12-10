@@ -2,9 +2,9 @@ package com.shepherdjerred.thestorm.tracks.adapter.db;
 
 import static com.shepherdjerred.thestorm.tracks.adapter.db.generated.Tables.TRACKS_LEVEL;
 import static com.shepherdjerred.thestorm.tracks.adapter.db.generated.Tables.TRACKS_PLAYER;
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.GOVERNOR;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.NOW;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.boughtAt;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
@@ -66,7 +66,7 @@ final class JooqTrackStoreTest {
 
   @Test
   void progressRoundTripsWithOrderLevelsAndCooldown() throws Exception {
-    var progress = boughtAt(owning(GOVERNOR, 4, MECHANIC, 1, ENGINEER, 3), NOW);
+    var progress = boughtAt(owning(GOVERNOR, 4, MECHANIC, 1, SPELLCASTER, 3), NOW);
 
     replace(ALICE, progress);
 
@@ -101,20 +101,20 @@ final class JooqTrackStoreTest {
   void updatesSeeTheStoredProgressAndReturnWhatTheyStored() throws Exception {
     replace(ALICE, owning(MECHANIC, 3));
 
-    var result = await(store.update(ALICE, current -> AdminChanges.set(current, ENGINEER, 2)));
+    var result = await(store.update(ALICE, current -> AdminChanges.set(current, SPELLCASTER, 2)));
 
-    assertThat(result).isEqualTo(Result.ok(owning(MECHANIC, 3, ENGINEER, 2)));
-    assertThat(await(store.load(ALICE))).isEqualTo(owning(MECHANIC, 3, ENGINEER, 2));
+    assertThat(result).isEqualTo(Result.ok(owning(MECHANIC, 3, SPELLCASTER, 2)));
+    assertThat(await(store.load(ALICE))).isEqualTo(owning(MECHANIC, 3, SPELLCASTER, 2));
   }
 
   @Test
   void aRefusedUpdateWritesNothing() throws Exception {
     replace(ALICE, owning(MECHANIC, 1));
 
-    var result = await(store.update(ALICE, current -> AdminChanges.set(current, ENGINEER, 2)));
+    var result = await(store.update(ALICE, current -> AdminChanges.set(current, SPELLCASTER, 2)));
 
     assertThat(result)
-        .isEqualTo(Result.err(new AdminProblem.AbovePrimary(ENGINEER, 2, MECHANIC, 1)));
+        .isEqualTo(Result.err(new AdminProblem.AbovePrimary(SPELLCASTER, 2, MECHANIC, 1)));
     assertThat(await(store.load(ALICE))).isEqualTo(owning(MECHANIC, 1));
   }
 
@@ -135,9 +135,9 @@ final class JooqTrackStoreTest {
 
   @Test
   void removingATrackRenumbersTheOrder() throws Exception {
-    replace(ALICE, owning(MECHANIC, 3, ENGINEER, 1, GOVERNOR, 2));
+    replace(ALICE, owning(MECHANIC, 3, SPELLCASTER, 1, GOVERNOR, 2));
 
-    await(store.update(ALICE, current -> AdminChanges.set(current, ENGINEER, 0)));
+    await(store.update(ALICE, current -> AdminChanges.set(current, SPELLCASTER, 0)));
 
     assertThat(await(store.load(ALICE))).isEqualTo(owning(MECHANIC, 3, GOVERNOR, 2));
     var positions =
@@ -153,7 +153,7 @@ final class JooqTrackStoreTest {
 
   @Test
   void aResetDeletesThePlayersRows() throws Exception {
-    replace(ALICE, boughtAt(owning(MECHANIC, 3, ENGINEER, 1), NOW));
+    replace(ALICE, boughtAt(owning(MECHANIC, 3, SPELLCASTER, 1), NOW));
 
     replace(ALICE, AdminChanges.reset());
 
@@ -166,11 +166,11 @@ final class JooqTrackStoreTest {
   @Test
   void playersAreKeptApart() throws Exception {
     replace(ALICE, owning(MECHANIC, 3));
-    replace(BOB, owning(ENGINEER, 1));
+    replace(BOB, owning(SPELLCASTER, 1));
 
     replace(ALICE, AdminChanges.reset());
 
-    assertThat(await(store.load(BOB))).isEqualTo(owning(ENGINEER, 1));
+    assertThat(await(store.load(BOB))).isEqualTo(owning(SPELLCASTER, 1));
   }
 
   @Test
@@ -190,7 +190,7 @@ final class JooqTrackStoreTest {
   }
 
   @Test
-  void theSchemaRejectsUnknownTracksAndLevels() throws Exception {
+  void theSchemaRejectsUnknownTracksLevelsAndPositions() throws Exception {
     replace(ALICE, owning(MECHANIC, 1));
     var id = ALICE.toString();
 
@@ -206,12 +206,31 @@ final class JooqTrackStoreTest {
         database.write(dsl ->
             dsl.insertInto(TRACKS_LEVEL)
                 .set(TRACKS_LEVEL.PLAYER_ID, id)
-                .set(TRACKS_LEVEL.TRACK, "engineer")
+                .set(TRACKS_LEVEL.TRACK, "spellcaster")
                 .set(TRACKS_LEVEL.LEVEL, 6)
                 .set(TRACKS_LEVEL.POSITION, 1)
                 .execute());
 
+    var retiredTrack =
+        database.write(dsl ->
+            dsl.insertInto(TRACKS_LEVEL)
+                .set(TRACKS_LEVEL.PLAYER_ID, id)
+                .set(TRACKS_LEVEL.TRACK, "engineer")
+                .set(TRACKS_LEVEL.LEVEL, 1)
+                .set(TRACKS_LEVEL.POSITION, 1)
+                .execute());
+    var badPosition =
+        database.write(dsl ->
+            dsl.insertInto(TRACKS_LEVEL)
+                .set(TRACKS_LEVEL.PLAYER_ID, id)
+                .set(TRACKS_LEVEL.TRACK, "governor")
+                .set(TRACKS_LEVEL.LEVEL, 1)
+                .set(TRACKS_LEVEL.POSITION, 4)
+                .execute());
+
     assertThatThrownBy(() -> await(badTrack)).isInstanceOf(ExecutionException.class);
     assertThatThrownBy(() -> await(badLevel)).isInstanceOf(ExecutionException.class);
+    assertThatThrownBy(() -> await(retiredTrack)).isInstanceOf(ExecutionException.class);
+    assertThatThrownBy(() -> await(badPosition)).isInstanceOf(ExecutionException.class);
   }
 }

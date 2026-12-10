@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.tracks.domain.purchase.rules;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.NOW;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.boughtAt;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
@@ -52,7 +52,7 @@ final class CooldownRuleTest {
   void theCooldownCoversEveryTrack() {
     var progress = boughtAt(owning(MECHANIC, 1), NOW);
 
-    assertThat(rule.check(PurchaseAttempt.next(progress, ENGINEER, NOW.plusSeconds(60), 0)))
+    assertThat(rule.check(PurchaseAttempt.next(progress, SPELLCASTER, NOW.plusSeconds(60), 0)))
         .contains(new PurchaseProblem.CoolingDown(NOW.plus(DAY)));
   }
 

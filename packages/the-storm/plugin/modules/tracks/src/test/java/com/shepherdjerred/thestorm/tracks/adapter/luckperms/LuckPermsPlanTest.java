@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.tracks.adapter.luckperms;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
+import static com.shepherdjerred.thestorm.tracks.app.Track.SPELLCASTER;
 import static com.shepherdjerred.thestorm.tracks.domain.Progressions.owning;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,10 +35,10 @@ final class LuckPermsPlanTest {
     assertThat(LuckPermsPlan.declarations())
         .contains(
             new GroupDeclaration(
-                "storm-engineer-4",
+                "storm-spellcaster-4",
                 List.of(
-                    new NodeSpec.Permission("thestorm.track.engineer.4"),
-                    new NodeSpec.Inherit("storm-engineer-3"))));
+                    new NodeSpec.Permission("thestorm.track.spellcaster.4"),
+                    new NodeSpec.Inherit("storm-spellcaster-3"))));
   }
 
   @Test
@@ -55,10 +55,20 @@ final class LuckPermsPlanTest {
   }
 
   @Test
+  void retiredTracksGroupsAreDeletedAndNeverDeclared() {
+    var declared = LuckPermsPlan.declarations().stream().map(GroupDeclaration::name).toList();
+
+    assertThat(LuckPermsPlan.retiredGroups())
+        .hasSize(Track.MAX_LEVEL)
+        .doesNotContainAnyElementsOf(declared);
+    assertThat(LuckPermsPlan.retiredGroups()).contains("storm-engineer-1", "storm-engineer-5");
+  }
+
+  @Test
   void aPlayerInheritsOneGroupPerOwnedTrack() {
-    assertThat(LuckPermsPlan.memberships(owning(MECHANIC, 3, ENGINEER, 1)))
+    assertThat(LuckPermsPlan.memberships(owning(MECHANIC, 3, SPELLCASTER, 1)))
         .containsExactlyInAnyOrder(
-            new NodeSpec.Inherit("storm-mechanic-3"), new NodeSpec.Inherit("storm-engineer-1"));
+            new NodeSpec.Inherit("storm-mechanic-3"), new NodeSpec.Inherit("storm-spellcaster-1"));
   }
 
   @Test
@@ -73,6 +83,7 @@ final class LuckPermsPlanTest {
     assertThat(LuckPermsPlan.managed("default")).isFalse();
     assertThat(LuckPermsPlan.managed("admin")).isFalse();
     assertThat(LuckPermsPlan.managed("storm-staff")).isFalse();
+    assertThat(LuckPermsPlan.managed("storm-engineer-1")).isTrue();
     assertThat(LuckPermsPlan.managed("storm-mechanic-6")).isFalse();
   }
 }

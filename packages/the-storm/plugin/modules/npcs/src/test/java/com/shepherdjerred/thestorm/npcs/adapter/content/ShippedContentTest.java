@@ -60,7 +60,6 @@ final class ShippedContentTest {
         .contains(
             "stan",
             "darren",
-            "zavier",
             "lynn",
             "aldric",
             "braxton",
@@ -105,7 +104,6 @@ final class ShippedContentTest {
             Map.of(
                 "shopkeeper", "stan",
                 "mechanic", "darren",
-                "engineer", "zavier",
                 "spellcaster", "lynn",
                 "governor", "aldric"));
     for (var id : trainers.values()) {

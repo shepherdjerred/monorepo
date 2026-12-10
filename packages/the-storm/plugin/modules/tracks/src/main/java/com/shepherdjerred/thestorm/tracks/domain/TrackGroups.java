@@ -18,6 +18,12 @@ public final class TrackGroups {
   /** Every group this module owns starts with this. */
   public static final String PREFIX = "storm-";
 
+  /**
+   * Ids of retired tracks whose levels moved to another track. Their groups are deleted and their
+   * memberships cleared, so nobody keeps a retired level's permission.
+   */
+  public static final Set<String> RETIRED_TRACK_IDS = Set.of("engineer");
+
   private static final Pattern NAME = Pattern.compile("storm-([a-z]+)-([1-9])");
 
   private TrackGroups() {}
@@ -58,13 +64,26 @@ public final class TrackGroups {
         .collect(Collectors.toUnmodifiableSet());
   }
 
-  /** Whether {@code group} is one of this module's track groups. */
+  /** Whether {@code group} is one of this module's track groups, live or retired. */
   public static boolean isTrackGroup(String group) {
     var matcher = NAME.matcher(group);
     if (!matcher.matches()) {
       return false;
     }
     var level = Integer.parseInt(matcher.group(2));
-    return level <= Track.MAX_LEVEL && TrackIds.parse(matcher.group(1)).isPresent();
+    var id = matcher.group(1);
+    return level <= Track.MAX_LEVEL
+        && (TrackIds.parse(id).isPresent() || RETIRED_TRACK_IDS.contains(id));
+  }
+
+  /** Every retired track's groups, children before parents, so each can be deleted in turn. */
+  public static List<String> retiredGroups() {
+    var groups = new ArrayList<String>();
+    for (var id : RETIRED_TRACK_IDS.stream().sorted().toList()) {
+      for (var level = Track.MAX_LEVEL; level >= 1; level--) {
+        groups.add(PREFIX + id + "-" + level);
+      }
+    }
+    return List.copyOf(groups);
   }
 }

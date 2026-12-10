@@ -123,11 +123,10 @@ public final class Catalog {
     root(
         out,
         "b_tracks",
-        new Copy("Tracks", "The five progression tracks.", "minecraft:experience_bottle"),
+        new Copy("Tracks", "The four progression tracks.", "minecraft:experience_bottle"),
         "minecraft:block/bookshelf");
     track(out, "shopkeeper", "Shopkeeper", "minecraft:emerald");
     track(out, "mechanic", "Mechanic", "minecraft:redstone");
-    track(out, "engineer", "Engineer", "minecraft:piston");
     track(out, "spellcaster", "Spellcaster", "minecraft:blaze_powder");
     track(out, "governor", "Governor", "minecraft:golden_helmet");
 
@@ -349,8 +348,6 @@ public final class Catalog {
           new String[] {
             "A line of dust", "The repeater", "Sticky piston", "A BUD switch", "Observer block"
           };
-      case "engineer" ->
-          new String[] {"A dirt hut", "//paste", "A command block", "Etho's clock", "SethBling"};
       case "spellcaster" ->
           new String[] {
             "Trust no one",
@@ -488,8 +485,8 @@ public final class Catalog {
   }
 
   private static List<AdvancementDef> validate(List<AdvancementDef> defs) {
-    if (defs.size() != 184) {
-      throw new IllegalStateException("expected 184 advancements, found " + defs.size());
+    if (defs.size() != 179) {
+      throw new IllegalStateException("expected 179 advancements, found " + defs.size());
     }
     var paths = uniquePaths(defs);
     sameTabParents(defs, paths);

@@ -11,7 +11,7 @@ Titles unlock automatically when you reach milestones across server progression 
 
 - **Skill tiers**: Advance individual [skills](/progression/skills/) through mastery tiers from Initiate up to Grandmaster.
 - **Power level**: Reach total power-level milestones across all 20 skills.
-- **Tracks**: Purchase levels in [Tracks](/progression/tracks/) such as Shopkeeper, Mechanic, Engineer, Spellcaster, and Governor.
+- **Tracks**: Purchase levels in [Tracks](/progression/tracks/) such as Shopkeeper, Mechanic, Spellcaster, and Governor.
 - **Playtime**: Accumulate survival playtime on the server.
 - **Quests**: Complete [quests](/adventures/quests-and-npcs/) and story milestones.
 - **Mob Arena**: Reach wave and clear milestones in [Mob Arena](/games/mob-arena/).

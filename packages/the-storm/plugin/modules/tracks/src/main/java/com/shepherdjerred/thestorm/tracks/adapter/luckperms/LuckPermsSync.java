@@ -15,9 +15,10 @@ import net.luckperms.api.node.types.PermissionNode;
  * Track levels as LuckPerms groups, through LuckPerms' asynchronous API only: nothing here blocks
  * or touches the world, and futures complete on LuckPerms' or the database's threads.
  *
- * <p>Groups are declared, never deleted, and only gain the nodes this module owns, so an
- * administrator's additions survive. A player's memberships in track groups are replaced as a
- * whole; their other groups are untouched. What is written is planned by {@link LuckPermsPlan}.
+ * <p>Live tracks' groups are declared, never deleted, and only gain the nodes this module owns, so
+ * an administrator's additions survive. Retired tracks' groups are deleted. A player's memberships
+ * in track groups are replaced as a whole; their other groups are untouched. What is written is
+ * planned by {@link LuckPermsPlan}.
  *
  * <p>Applies for one player run one at a time, and each reads the player's latest stored progress
  * when it runs rather than a snapshot taken when it was requested, so two changes in quick
@@ -53,6 +54,15 @@ public final class LuckPermsSync implements PermissionSync {
                 }
                 return groups.saveGroup(group);
               });
+    }
+    for (var retired : LuckPermsPlan.retiredGroups()) {
+      chain =
+          chain
+              .thenCompose(ignored -> groups.loadGroup(retired))
+              .thenCompose(existing ->
+                  existing
+                      .map(groups::deleteGroup)
+                      .orElseGet(() -> CompletableFuture.completedFuture(null)));
     }
     return chain;
   }

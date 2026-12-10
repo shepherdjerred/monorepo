@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.tracks.domain.purchase;
 
-import static com.shepherdjerred.thestorm.tracks.app.Track.ENGINEER;
 import static com.shepherdjerred.thestorm.tracks.app.Track.GOVERNOR;
 import static com.shepherdjerred.thestorm.tracks.app.Track.MECHANIC;
 import static com.shepherdjerred.thestorm.tracks.app.Track.SHOPKEEPER;
@@ -53,21 +52,22 @@ final class PurchaseRulesTest {
   void eachNewTrackCostsMoreInTheOrderItWasStarted() {
     var progress = TrackProgress.empty();
     var prices = new java.util.ArrayList<Long>();
-    for (var track : List.of(GOVERNOR, SPELLCASTER, MECHANIC, SHOPKEEPER, ENGINEER)) {
+    for (var track : List.of(GOVERNOR, SPELLCASTER, MECHANIC, SHOPKEEPER)) {
       prices.add(noCooldown.nextLevel(progress, track).orElseThrow().cost());
       progress = buy(noCooldown, progress, track, NOW);
     }
 
-    assertThat(prices).containsExactly(1_000L, 1_500L, 2_000L, 3_000L, 4_000L);
+    assertThat(prices).containsExactly(1_000L, 1_500L, 2_000L, 3_000L);
     assertThat(progress.primary().orElseThrow().track()).isEqualTo(GOVERNOR);
   }
 
   @Test
   void aTracksMultiplierStaysWithItAtEveryLevel() {
-    var progress = owning(MECHANIC, 3, ENGINEER, 2);
+    var progress = owning(MECHANIC, 3, SPELLCASTER, 2);
 
     assertThat(noCooldown.nextLevel(progress, MECHANIC)).contains(new Quote(MECHANIC, 4, 10_000));
-    assertThat(noCooldown.nextLevel(progress, ENGINEER)).contains(new Quote(ENGINEER, 3, 7_500));
+    assertThat(noCooldown.nextLevel(progress, SPELLCASTER))
+        .contains(new Quote(SPELLCASTER, 3, 7_500));
     assertThat(noCooldown.nextLevel(progress, GOVERNOR)).contains(new Quote(GOVERNOR, 1, 2_000));
   }
 
@@ -93,14 +93,15 @@ final class PurchaseRulesTest {
   @Test
   void aSecondaryWaitsForThePrimary() {
     var progress = buy(noCooldown, TrackProgress.empty(), MECHANIC, NOW);
-    progress = buy(noCooldown, progress, ENGINEER, NOW);
+    progress = buy(noCooldown, progress, SPELLCASTER, NOW);
 
-    var refused = noCooldown.validate(PurchaseAttempt.next(progress, ENGINEER, NOW, RICH));
+    var refused = noCooldown.validate(PurchaseAttempt.next(progress, SPELLCASTER, NOW, RICH));
 
     assertThat(refused)
-        .isEqualTo(Result.err(List.of(new PurchaseProblem.AbovePrimary(ENGINEER, 2, MECHANIC, 1))));
+        .isEqualTo(
+            Result.err(List.of(new PurchaseProblem.AbovePrimary(SPELLCASTER, 2, MECHANIC, 1))));
     progress = buy(noCooldown, progress, MECHANIC, NOW);
-    buy(noCooldown, progress, ENGINEER, NOW);
+    buy(noCooldown, progress, SPELLCASTER, NOW);
   }
 
   @Test
@@ -126,15 +127,15 @@ final class PurchaseRulesTest {
 
   @Test
   void everyProblemIsReportedInRuleOrder() {
-    var progress = boughtAt(owning(MECHANIC, 1, ENGINEER, 1), NOW);
+    var progress = boughtAt(owning(MECHANIC, 1, SPELLCASTER, 1), NOW);
 
-    var result = rules.validate(PurchaseAttempt.next(progress, ENGINEER, NOW, 10));
+    var result = rules.validate(PurchaseAttempt.next(progress, SPELLCASTER, NOW, 10));
 
     assertThat(result)
         .isEqualTo(
             Result.err(
                 List.of(
-                    new PurchaseProblem.AbovePrimary(ENGINEER, 2, MECHANIC, 1),
+                    new PurchaseProblem.AbovePrimary(SPELLCASTER, 2, MECHANIC, 1),
                     new PurchaseProblem.CoolingDown(NOW.plus(DAY)),
                     new PurchaseProblem.CannotAfford(3_750, 10))));
   }
@@ -148,7 +149,7 @@ final class PurchaseRulesTest {
 
   @Test
   void theOverviewListsEveryTrackWithWhatBlocksIt() {
-    var progress = owning(MECHANIC, 2, ENGINEER, 2, GOVERNOR, 2);
+    var progress = owning(MECHANIC, 2, SPELLCASTER, 2, GOVERNOR, 2);
 
     var overview = noCooldown.overview(progress, NOW, 3_000);
 
@@ -167,19 +168,13 @@ final class PurchaseRulesTest {
                 java.util.Optional.of(new Quote(MECHANIC, 3, 5_000)),
                 List.of(new PurchaseProblem.CannotAfford(5_000, 3_000))),
             new TrackStanding(
-                ENGINEER,
+                SPELLCASTER,
                 2,
                 false,
-                java.util.Optional.of(new Quote(ENGINEER, 3, 7_500)),
+                java.util.Optional.of(new Quote(SPELLCASTER, 3, 7_500)),
                 List.of(
-                    new PurchaseProblem.AbovePrimary(ENGINEER, 3, MECHANIC, 2),
+                    new PurchaseProblem.AbovePrimary(SPELLCASTER, 3, MECHANIC, 2),
                     new PurchaseProblem.CannotAfford(7_500, 3_000))),
-            new TrackStanding(
-                SPELLCASTER,
-                0,
-                false,
-                java.util.Optional.of(new Quote(SPELLCASTER, 1, 3_000)),
-                List.of()),
             new TrackStanding(
                 GOVERNOR,
                 2,
