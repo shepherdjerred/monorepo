@@ -34,7 +34,7 @@ const SMOKE_ENTRY_ID = 1_795_569_203_477_068;
 
 // The deployment path: migrate an empty PostgreSQL, import a SQLite file in
 // --cutover mode, then serve from PostgreSQL.
-const postgres = await startSmokePostgres(root);
+const postgres = startSmokePostgres(root);
 const dbEnv = { DATABASE_URL: postgres.databaseUrl };
 await runPackageCommand(
   ["bun", "x", "--no-install", "prisma", "migrate", "deploy"],
