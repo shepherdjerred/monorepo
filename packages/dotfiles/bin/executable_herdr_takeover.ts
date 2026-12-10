@@ -110,7 +110,11 @@ async function hcExec(
   machine: string,
   cwd: string | null,
   command: string[],
-  options?: { stdin?: string; env?: Record<string, string> },
+  options?: {
+    stdin?: string;
+    env?: Record<string, string>;
+    timeoutSeconds?: number;
+  },
 ): Promise<ExecResult> {
   const envFlags = options?.env
     ? Object.entries(options.env).flatMap(([k, v]) => ["--env", `${k}=${v}`])
@@ -124,7 +128,7 @@ async function hcExec(
     ...(cwd === null ? [] : ["--cwd", cwd]),
     ...envFlags,
     "--timeout",
-    "120",
+    String(options?.timeoutSeconds ?? 120),
     ...(options?.stdin === undefined ? [] : ["-i"]),
     "--",
     ...command,
@@ -303,7 +307,9 @@ function runtime(): Runtime {
     brim: async (m, cwd, args) =>
       m === null
         ? capture([brimPath, ...args], { cwd })
-        : hcExec(m, cwd, ["brim", ...args]),
+        : // Without a current history index, `brim takeover --prepare`
+          // scans every session (minutes on a busy machine): hc's maximum.
+          hcExec(m, cwd, ["brim", ...args], { timeoutSeconds: 600 }),
     git: async (m, cwd, args) =>
       m === null
         ? capture(["git", ...args], { cwd })
