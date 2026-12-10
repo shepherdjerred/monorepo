@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
+import { usePageSearch, useSearchWrite } from "#client/routes/navigation.tsx";
+import { activitySearch, ActivitySortSchema } from "#client/routes/search.ts";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
-import { z } from "zod";
+import type { z } from "zod";
 import { api } from "#client/data/api.ts";
 import {
   FigureStrip,
@@ -13,9 +14,7 @@ import {
 import { ErrorNotice } from "#client/ui/ui.tsx";
 import { ActivitySkeleton } from "#client/ui/skeleton.tsx";
 import { EventTimeline } from "./event-timeline.tsx";
-import { withSearchParam } from "./search-params.ts";
 
-const ActivitySortSchema = z.enum(["newest", "oldest"]);
 type ActivitySort = z.infer<typeof ActivitySortSchema>;
 
 const activitySortOptions: (PickerOption & { value: ActivitySort })[] = [
@@ -32,9 +31,8 @@ const activitySortOptions: (PickerOption & { value: ActivitySort })[] = [
 ];
 
 export function GlobalActivity() {
-  const [params, setParams] = useSearchParams();
-  const parsedSort = ActivitySortSchema.safeParse(params.get("sort"));
-  const sort: ActivitySort = parsedSort.success ? parsedSort.data : "newest";
+  const write = useSearchWrite();
+  const sort: ActivitySort = usePageSearch(activitySearch).sort ?? "newest";
   const query = useQuery({
     queryKey: ["global-events"],
     queryFn: () => api.events.list.query({ limit: 100 }),
@@ -74,15 +72,8 @@ export function GlobalActivity() {
             value={sort}
             options={activitySortOptions}
             onValueChange={(value) => {
-              setParams(
-                withSearchParam(
-                  params,
-                  "sort",
-                  ActivitySortSchema.parse(value),
-                  "newest",
-                ),
-                { preventScrollReset: true },
-              );
+              const next = ActivitySortSchema.parse(value);
+              write({ sort: next === "newest" ? undefined : next });
             }}
           />
         }

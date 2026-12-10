@@ -89,6 +89,38 @@ A windowed list is restored by its first visible row, not by a pixel offset:
 row heights are measured as rows render, so the saved row is scrolled back to
 where its top edge sat in the viewport.
 
+## Addresses and routing
+
+The browser client routes with TanStack Router: one static, code-based route
+tree in `src/client/router.tsx`, every page inside the shell. Each route
+declares the search parameters its page reads as a console-client
+`zodSearch` (`src/client/routes/search.ts`); pages read them with
+`usePageSearch` and write them through `useSearchWrite`, which keeps the
+other keys, the path and the scroll position. The router publishes a
+navigation's address before it renders the next page, so pages read the
+address they were rendered for (`usePageLocation`), never the next page's.
+Addresses keep the shape they
+always had: a repeated key carries several values (`?state=Todo&state=Done`),
+values stay text, and `assignee=me` is still written `mine=true`. A value a
+route does not accept is dropped from the address when the page loads, and a
+key no route reads is left alone.
+
+`?peek=` opens an issue over the list. Opening it adds a history entry, so
+Back closes it; stepping between issues replaces that entry, and closing
+returns through history when this tab opened the peek. Search boxes keep
+their text locally and write `q` after a 200 ms pause, replacing the history
+entry. The router restores the window's scroll per history entry; a long
+list restores itself as described above. After a navigation that changes the
+page (not Back or Forward), focus moves to the page's `<h1>`
+(`#main-heading`).
+
+Opening an issue page from a peek or the palette, or a forum thread from a
+link to it, is a same-document view transition, run by `src/client/routes/view-transitions.ts`
+through `document.startViewTransition`: Back or Forward across such a
+navigation morphs back, and the morphing element is marked for both
+snapshots. Without the API (Baseline Newly Available), or with motion off,
+the page changes at once.
+
 ## Look and shell
 
 The browser client uses `@shepherdjerred/console-ui`, the shared look of Hub,

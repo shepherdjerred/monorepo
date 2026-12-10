@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { useListSearch, useSearchWrite } from "#client/routes/navigation.tsx";
 import { BookmarkPlus, RefreshCw } from "lucide-react";
 import { Button } from "@shepherdjerred/console-ui";
 import type { BootstrapData } from "#client/data/api.ts";
@@ -23,7 +23,6 @@ export async function withViewDialog(show: () => void) {
 }
 import {
   hasViewParams,
-  savedViewParam,
   scopedParams,
   viewMatches,
   viewParamsFrom,
@@ -34,20 +33,18 @@ function useCurrentView(
   bootstrap: BootstrapData,
   scope: { teamKey: string; board: boolean; projectSlug: string | undefined },
 ) {
-  const [params] = useSearchParams();
+  const params = useListSearch();
   const me = useCurrentActor().key;
-  const search = new URLSearchParams(params);
-  if (scope.projectSlug !== undefined) {
-    search.set("project", scope.projectSlug);
-  }
+  const search =
+    scope.projectSlug === undefined
+      ? params
+      : { ...params, project: scope.projectSlug };
   const current = viewParamsFrom(search, {
     board: scope.board,
     teamKey: scope.teamKey,
     me,
   });
-  const source = bootstrap.views.find(
-    (view) => view.id === params.get(savedViewParam),
-  );
+  const source = bootstrap.views.find((view) => view.id === params.saved);
   return { current, source };
 }
 
@@ -66,7 +63,7 @@ export function SaveView({
   board: boolean;
   projectSlug: string | undefined;
 }) {
-  const [params, setParams] = useSearchParams();
+  const write = useSearchWrite();
   const [dialog, setDialog] = useState(0);
   const [open, setOpen] = useState(false);
   const ViewDialog = viewDialog.current?.ViewDialog;
@@ -134,9 +131,7 @@ export function SaveView({
                 params: scopedParams(current, draft.teamKey),
               });
               if (outcome.ok) {
-                const next = new URLSearchParams(params);
-                next.set(savedViewParam, outcome.value.id);
-                setParams(next, { replace: true, preventScrollReset: true });
+                write({ saved: outcome.value.id }, { replace: true });
               }
             })();
           }}

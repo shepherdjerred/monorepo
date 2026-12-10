@@ -1,4 +1,5 @@
-import { useSearchParams } from "react-router";
+import { usePageSearch } from "#client/routes/navigation.tsx";
+import { rootSearch } from "#client/routes/search.ts";
 import type { BootstrapData } from "#client/data/api.ts";
 
 const lastTeamKey = "tracker.team";
@@ -13,9 +14,8 @@ export function rememberTeam(key: string) {
  * else the first team. Undefined only while the workspace is still loading.
  */
 export function useTeamKey(bootstrap: BootstrapData | undefined) {
-  const [params] = useSearchParams();
-  const fromUrl = params.get("team");
-  if (fromUrl !== null) {
+  const fromUrl = usePageSearch(rootSearch).team;
+  if (fromUrl !== undefined) {
     return fromUrl;
   }
   if (bootstrap === undefined) {

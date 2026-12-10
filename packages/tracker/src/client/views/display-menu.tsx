@@ -1,4 +1,3 @@
-import { useSearchParams } from "react-router";
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
@@ -24,6 +23,7 @@ import {
   type DisplayChanges,
   type RowProperty,
 } from "./display-options.ts";
+import { useListSearch, useSearchWrite } from "#client/routes/navigation.tsx";
 
 const propertyNames: Record<RowProperty, string> = {
   labels: "Labels",
@@ -39,15 +39,16 @@ const propertyNames: Record<RowProperty, string> = {
  * in the address, so the view can be shared.
  */
 export function DisplayMenu({ board }: { board: boolean }) {
-  const [params, setParams] = useSearchParams();
-  const display = readDisplay(params);
-  const searching = !board && hasSearchQuery(params);
+  const search = useListSearch();
+  const writeSearch = useSearchWrite();
+  const display = readDisplay(search);
+  const searching = !board && hasSearchQuery(search);
   const activeSort = board ? display.boardSort : display.sort;
   const activeDir = board ? display.boardSortDir : display.sortDir;
   const selectedSort =
     searching && !display.hasExplicitSort ? "relevance" : activeSort;
   const write = (change: DisplayChanges) => {
-    setParams(writeDisplay(params, change), { preventScrollReset: true });
+    writeSearch(writeDisplay(search, change));
   };
   return (
     <Popover

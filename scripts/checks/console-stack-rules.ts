@@ -308,7 +308,6 @@ export type AllowlistEntry = {
 const TRPC = ["@trpc/client", "@trpc/server", "@trpc/tanstack-react-query"];
 const PRISMA = ["prisma", "@prisma/client", "@prisma/adapter-pg"];
 
-const ROUTER = "TanStack Router lands with the app's router PR";
 const API = "browser and callers use REST until the app's tRPC API PR";
 const DATABASE = "raw SQLite until the app's PostgreSQL and Prisma PR";
 
@@ -345,20 +344,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     "missing",
     TRPC,
     "125 REST routes until Delivery's tRPC API PR",
-  ),
-  // Tracker: React Router 8, and a plain tRPC client without TanStack Query's integration.
-  ...entries(
-    "tracker",
-    "banned",
-    ["react-router"],
-    "react-router until Tracker-R",
-  ),
-  ...entries("tracker", "missing", ["@tanstack/react-router"], ROUTER),
-  ...entries(
-    "tracker",
-    "missing",
-    ["@trpc/tanstack-react-query"],
-    "plain tRPC client until Tracker moves to the TanStack Query integration",
   ),
   // Mail: raw SQLite.
   ...entries("mail", "missing", PRISMA, DATABASE),

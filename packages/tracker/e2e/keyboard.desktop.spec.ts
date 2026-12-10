@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { z } from "zod";
 
 // Keyboard navigation is desktop-only; the mobile project ignores *.desktop.spec.ts.
 test("the keyboard moves a real focus through the list and steps back out of an issue", async ({
@@ -55,6 +56,37 @@ test("Escape on an issue opened directly returns to the issue list", async ({
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/issues$/u);
+});
+
+test("] on an issue page steps to the next issue and keeps the address's team", async ({
+  page,
+}) => {
+  // The first issue of the team's list in the order the issue page steps by.
+  const input = encodeURIComponent(
+    JSON.stringify({ teamKey: "AI", limit: 100 }),
+  );
+  const response = await page.request.get(`/trpc/issues.list?input=${input}`);
+  const listed = z
+    .object({
+      result: z.object({
+        data: z.object({
+          items: z.array(z.object({ identifier: z.string() })).min(2),
+        }),
+      }),
+    })
+    .parse(await response.json()).result.data.items;
+  const [first, second] = listed;
+  if (first === undefined || second === undefined) {
+    throw new Error("The AI team needs two issues");
+  }
+  await page.goto(`/issues/${first.identifier}?team=AI`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    first.identifier,
+  );
+  await page.keyboard.press("]");
+  await expect(page).toHaveURL(
+    new RegExp(`/issues/${second.identifier}\\?team=AI$`, "u"),
+  );
 });
 
 // An IME's confirming Enter (Japanese, Chinese, Korean) must not act. Safari

@@ -6,12 +6,13 @@ import { IssueRelations } from "./issue-relations.tsx";
 import { IssueForumThreads } from "./issue-forum-threads.tsx";
 import { useCallback, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { RouterLink } from "@shepherdjerred/console-client";
 import {
-  Link,
-  useLocation,
-  useNavigate,
-  useViewTransitionState,
-} from "react-router";
+  MorphLink,
+  useGo,
+  usePageLocation,
+} from "#client/routes/navigation.tsx";
+import { useViewTransitionState } from "#client/routes/view-transitions.ts";
 import { Archive, ArchiveRestore, ArrowUpRight, History } from "lucide-react";
 import {
   api,
@@ -42,7 +43,6 @@ import { RemoteEditNotice } from "#client/live/presence.tsx";
 import { recentIssues } from "#client/shell/recent-issues.ts";
 import { SubIssues } from "#client/hierarchy/sub-issues.tsx";
 import { DetailSkeleton } from "#client/ui/skeleton.tsx";
-import { useViewTransitions } from "#client/feedback/motion.ts";
 
 /**
  * A peek is what morphs into the issue page when it is opened in full, and
@@ -51,7 +51,7 @@ import { useViewTransitions } from "#client/feedback/motion.ts";
 function usePeekMorph(identifier: string, peek: boolean) {
   const path = `/issues/${identifier}`;
   const moving = useViewTransitionState(path);
-  const { pathname } = useLocation();
+  const { pathname } = usePageLocation();
   return peek && moving && pathname !== path;
 }
 
@@ -159,7 +159,6 @@ function DetailToolbar({
   peek: boolean;
   showHistory: () => void;
 }) {
-  const viewTransition = useViewTransitions();
   const archived = issue.archivedAt !== null;
   return (
     <header className="detail-toolbar">
@@ -170,13 +169,13 @@ function DetailToolbar({
         </span>
         {issue.parent !== null && (
           <>
-            <Link
+            <RouterLink
               className="identifier parent-crumb"
-              to={`/issues/${issue.parent.identifier}`}
+              href={`/issues/${issue.parent.identifier}`}
               title={issue.parent.title}
             >
               {issue.parent.identifier}
-            </Link>
+            </RouterLink>
             <span className="muted" aria-hidden="true">
               /
             </span>
@@ -192,14 +191,13 @@ function DetailToolbar({
       />
       <span className="spacer" />
       {peek && (
-        <Link
+        <MorphLink
           className="ui-icon-btn"
           aria-label="Open full issue"
           to={`/issues/${issue.identifier}`}
-          viewTransition={viewTransition}
         >
           <ArrowUpRight aria-hidden="true" />
-        </Link>
+        </MorphLink>
       )}
       <IconButton icon={History} label="Edit history" onClick={showHistory} />
       <IconButton
@@ -345,7 +343,7 @@ function IssueContent({
   peek: boolean;
   close?: () => void;
 }) {
-  const navigate = useNavigate();
+  const navigate = useGo();
   const { identifier } = issue;
   const morph = usePeekMorph(identifier, peek);
   const [showHistory, setHistory] = useState(false);
@@ -356,7 +354,7 @@ function IssueContent({
     if (peek) {
       close?.();
     } else {
-      void navigate("/issues", { replace: true });
+      navigate("/issues", { replace: true });
     }
   }
   const disabled = !bootstrap.writesEnabled;

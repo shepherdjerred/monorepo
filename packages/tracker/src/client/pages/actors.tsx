@@ -1,6 +1,16 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams } from "react-router";
+import {
+  usePageSearch,
+  useSearchText,
+  useSearchWrite,
+} from "#client/routes/navigation.tsx";
+import {
+  actorsSearch,
+  ActorDirectorySortSchema,
+} from "#client/routes/search.ts";
+import { useRoute } from "#client/shell/route.ts";
+import { RouterLink } from "@shepherdjerred/console-client";
 import {
   Activity,
   ArrowDownAZ,
@@ -8,7 +18,7 @@ import {
   Clock,
   Users,
 } from "lucide-react";
-import { z } from "zod";
+import type { z } from "zod";
 import {
   Chip,
   DataTable,
@@ -22,15 +32,7 @@ import { api } from "#client/data/api.ts";
 import { Avatar, ErrorNotice } from "#client/ui/ui.tsx";
 import { ActorsSkeleton } from "#client/ui/skeleton.tsx";
 import { ActorPage, type ActorRecord } from "./actor-page.tsx";
-import { withSearchParam } from "./search-params.ts";
 
-const ActorDirectorySortSchema = z.enum([
-  "last-seen",
-  "mutations",
-  "first-seen",
-  "name",
-  "kind",
-]);
 type ActorDirectorySort = z.infer<typeof ActorDirectorySortSchema>;
 
 const actorSortOptions: (PickerOption & { value: ActorDirectorySort })[] = [
@@ -50,7 +52,7 @@ const actorSortOptions: (PickerOption & { value: ActorDirectorySort })[] = [
 ];
 
 export function Actors() {
-  const key = useParams()["key"];
+  const key = useRoute().actorKey;
   const actors = useQuery({
     queryKey: ["actors"],
     queryFn: () => api.actors.list.query(),
@@ -71,14 +73,13 @@ export function Actors() {
 }
 
 function ActorDirectory({ actors }: { actors: readonly ActorRecord[] }) {
-  const [params, setParams] = useSearchParams();
-  const query = params.get("q") ?? "";
-  const parsedSort = ActorDirectorySortSchema.safeParse(
-    params.get("actorSort"),
-  );
-  const sort: ActorDirectorySort = parsedSort.success
-    ? parsedSort.data
-    : "last-seen";
+  const current = usePageSearch(actorsSearch);
+  const write = useSearchWrite();
+  const search = useSearchText(current.q ?? "", (value) => {
+    write({ q: value === "" ? undefined : value }, { replace: true });
+  });
+  const query = search.text;
+  const sort: ActorDirectorySort = current.actorSort ?? "last-seen";
 
   const sorted = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -134,12 +135,7 @@ function ActorDirectory({ actors }: { actors: readonly ActorRecord[] }) {
           label: "Search actors",
           placeholder: "Search actors…",
           value: query,
-          onChange: (value) => {
-            setParams(withSearchParam(params, "q", value), {
-              replace: true,
-              preventScrollReset: true,
-            });
-          },
+          onChange: search.change,
         }}
         count={{
           shown: sorted.length,
@@ -153,15 +149,8 @@ function ActorDirectory({ actors }: { actors: readonly ActorRecord[] }) {
             value={sort}
             options={actorSortOptions}
             onValueChange={(value) => {
-              setParams(
-                withSearchParam(
-                  params,
-                  "actorSort",
-                  ActorDirectorySortSchema.parse(value),
-                  "last-seen",
-                ),
-                { preventScrollReset: true },
-              );
+              const next = ActorDirectorySortSchema.parse(value);
+              write({ actorSort: next === "last-seen" ? undefined : next });
             }}
           />
         }
@@ -181,9 +170,9 @@ function ActorDirectory({ actors }: { actors: readonly ActorRecord[] }) {
             render: (actor) => (
               <span className="cell-mark">
                 <Avatar actor={actor} decorative />
-                <Link to={`/actors/${encodeURIComponent(actor.key)}`}>
+                <RouterLink href={`/actors/${encodeURIComponent(actor.key)}`}>
                   {actor.name}
-                </Link>
+                </RouterLink>
               </span>
             ),
           },

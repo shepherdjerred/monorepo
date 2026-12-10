@@ -1,12 +1,6 @@
 import type { z } from "zod";
-import {
-  EffortSchema,
-  FilterEffortSchema,
-  FilterImpactSchema,
-  FilterUrgencySchema,
-  ImpactSchema,
-  UrgencySchema,
-} from "#shared/schema.ts";
+import { EffortSchema, ImpactSchema, UrgencySchema } from "#shared/schema.ts";
+import { listSearch, type ListSearch } from "#client/routes/search.ts";
 import type { BootstrapData } from "#client/data/api.ts";
 import {
   effortLabels,
@@ -16,11 +10,12 @@ import {
 import { priorities } from "#client/data/priority-display.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
 import { localToday } from "#client/due/dates.ts";
-import { dueFilterName, isDueFilter } from "#client/due/due-filter.ts";
+import { dueFilterName } from "#client/due/due-filter.ts";
 
 /**
  * The list filters and the URL parameters they have always used, so links
- * written before the filter popover keep working.
+ * written before the filter popover keep working; routes/search.ts validates
+ * them.
  */
 export type FilterField =
   | "state"
@@ -62,106 +57,73 @@ export const filterFields: readonly FilterFieldInfo[] = [
 /** `assignee=me` is written as the older `mine=true`. */
 export const meValue = "me";
 
-function parsedValues<T>(values: readonly string[], schema: z.ZodType<T>): T[] {
-  return values.flatMap((value) => {
-    const parsed = schema.safeParse(value);
-    return parsed.success ? [parsed.data] : [];
-  });
-}
-
-export const filterUrgencyParams = (params: URLSearchParams) =>
-  parsedValues(params.getAll("urgency"), FilterUrgencySchema);
-export const filterImpactParams = (params: URLSearchParams) =>
-  parsedValues(params.getAll("impact"), FilterImpactSchema);
-export const filterEffortParams = (params: URLSearchParams) =>
-  parsedValues(params.getAll("effort"), FilterEffortSchema);
-
-export function filterValues(
-  params: URLSearchParams,
-  field: FilterField,
-): string[] {
+/** The values a filter holds in the search, as the chips and pickers list them. */
+export function filterValues(search: ListSearch, field: FilterField): string[] {
   switch (field) {
     case "state":
-    case "label": {
-      return params.getAll(field);
-    }
-    case "urgency": {
-      return filterUrgencyParams(params);
-    }
-    case "impact": {
-      return filterImpactParams(params);
-    }
+    case "label":
+    case "urgency":
+    case "impact":
     case "effort": {
-      return filterEffortParams(params);
+      return [...(search[field] ?? [])];
     }
     case "assignee": {
-      return params.get("mine") === "true"
-        ? [meValue]
-        : params.getAll("assignee").slice(0, 1);
+      if (search.mine === "true") {
+        return [meValue];
+      }
+      return search.assignee === undefined ? [] : [search.assignee];
     }
     case "archived": {
-      return params.get("archived") === "true" ? ["true"] : [];
+      return search.archived === "true" ? ["true"] : [];
     }
-    case "due": {
-      return params
-        .getAll(field)
-        .filter((value) => isDueFilter(value))
-        .slice(0, 1);
-    }
+    case "due":
     case "priority":
     case "creator":
     case "project": {
-      return params.getAll(field).slice(0, 1);
+      const value = search[field];
+      return value === undefined ? [] : [value];
     }
   }
 }
 
-/** The address with one filter set to `values`; an empty list removes it. */
+/** The search with one filter set to `values`; an empty list removes it. */
 export function setFilter(
-  params: URLSearchParams,
+  search: ListSearch,
   field: FilterField,
   values: readonly string[],
-): URLSearchParams {
-  const next = new URLSearchParams(params);
-  next.delete("peek");
+): ListSearch {
+  const next: Record<string, unknown> = { ...search, peek: undefined };
   if (field === "assignee") {
-    next.delete("mine");
-    next.delete("assignee");
     const [value] = values;
-    if (value === meValue) {
-      next.set("mine", "true");
-    } else if (value !== undefined) {
-      next.set("assignee", value);
-    }
-    return next;
+    next["mine"] = value === meValue ? "true" : undefined;
+    next["assignee"] = value === meValue ? undefined : value;
+  } else {
+    const multiple =
+      filterFields.find((info) => info.field === field)?.multiple === true;
+    const kept = multiple ? values : values.slice(0, 1);
+    next[field] = kept.length === 0 ? undefined : [...kept];
   }
-  next.delete(field);
-  for (const value of filterFields.find((info) => info.field === field)
-    ?.multiple === true
-    ? values
-    : values.slice(0, 1)) {
-    next.append(field, value);
-  }
-  return next;
+  // Validated again, so a value the field does not take is left out.
+  return listSearch(next);
 }
 
 /** Add or remove one value; a single-valued filter swaps to the new value. */
 export function toggleFilterValue(
-  params: URLSearchParams,
+  search: ListSearch,
   field: FilterField,
   value: string,
-): URLSearchParams {
-  const current = filterValues(params, field);
+): ListSearch {
+  const current = filterValues(search, field);
   if (current.includes(value)) {
     return setFilter(
-      params,
+      search,
       field,
       current.filter((item) => item !== value),
     );
   }
   const multiple =
     filterFields.find((info) => info.field === field)?.multiple === true;
-  return setFilter(params, field, multiple ? [...current, value] : [value]);
+  return setFilter(search, field, multiple ? [...current, value] : [value]);
 }
 
 const sizingFilterNames: Record<
@@ -232,11 +194,11 @@ const verbs: Record<FilterField, (count: number) => string> = {
 
 /** The filters in effect, as the chips under the view header show them. */
 export function filterChips(
-  params: URLSearchParams,
+  search: ListSearch,
   catalog: Catalog,
 ): FilterChip[] {
   return filterFields.flatMap(({ field, name }) => {
-    const values = filterValues(params, field);
+    const values = filterValues(search, field);
     if (values.length === 0) {
       return [];
     }
@@ -289,17 +251,17 @@ function singleEnum<T>(
  * and the filtered labels and assignee.
  */
 export function viewPrefill(
-  params: URLSearchParams,
+  search: ListSearch,
   scope: { teamKey: string; projectSlug: string | undefined; me: string },
 ): IssuePrefill {
-  const states = filterValues(params, "state");
-  const [priority] = filterValues(params, "priority");
-  const urgency = singleEnum(filterValues(params, "urgency"), UrgencySchema);
-  const impact = singleEnum(filterValues(params, "impact"), ImpactSchema);
-  const effort = singleEnum(filterValues(params, "effort"), EffortSchema);
-  const [assignee] = filterValues(params, "assignee");
-  const project = scope.projectSlug ?? filterValues(params, "project")[0];
-  const labels = filterValues(params, "label");
+  const states = filterValues(search, "state");
+  const [priority] = filterValues(search, "priority");
+  const urgency = singleEnum(filterValues(search, "urgency"), UrgencySchema);
+  const impact = singleEnum(filterValues(search, "impact"), ImpactSchema);
+  const effort = singleEnum(filterValues(search, "effort"), EffortSchema);
+  const [assignee] = filterValues(search, "assignee");
+  const project = scope.projectSlug ?? filterValues(search, "project")[0];
+  const labels = filterValues(search, "label");
   return {
     teamKey: scope.teamKey,
     ...(states.length === 1 && states[0] !== undefined
@@ -314,5 +276,35 @@ export function viewPrefill(
     ...(assignee === undefined
       ? {}
       : { assigneeKey: assignee === meValue ? scope.me : assignee }),
+  };
+}
+
+/** The search with every chip's filter removed. */
+export function withoutFilters(
+  search: ListSearch,
+  chips: readonly FilterChip[],
+): ListSearch {
+  let next = search;
+  for (const chip of chips) {
+    next = setFilter(next, chip.field, []);
+  }
+  return next;
+}
+
+/**
+ * The search after "Clear filters": every chip's filter and the text search
+ * go. On a project page the project is the page itself (its path), so a
+ * `project` key, which no chip shows there, goes too rather than staying
+ * hidden and reappearing as a filter on the list.
+ */
+export function clearedFilters(
+  search: ListSearch,
+  chips: readonly FilterChip[],
+  projectRoute: boolean,
+): ListSearch {
+  return {
+    ...withoutFilters(search, chips),
+    q: undefined,
+    ...(projectRoute ? { project: undefined } : {}),
   };
 }

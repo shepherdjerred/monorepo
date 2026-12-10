@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
 import { Button, Select } from "@shepherdjerred/console-ui";
 import {
@@ -18,16 +17,18 @@ import {
   writeDisplay,
   type BoardSort,
 } from "./display-options.ts";
+import { useListSearch, useSearchWrite } from "#client/routes/navigation.tsx";
 
 /**
  * First-class toolbar sort selector and direction toggle for Issues, Project
  * issues and Board views, backed by URL `sort` and `dir` parameters.
  */
 export function SortControl({ board }: { board: boolean }) {
-  const [params, setParams] = useSearchParams();
+  const search = useListSearch();
+  const writeSearch = useSearchWrite();
   const [announcement, setAnnouncement] = useState("");
-  const display = readDisplay(params);
-  const searching = !board && hasSearchQuery(params);
+  const display = readDisplay(search);
+  const searching = !board && hasSearchQuery(search);
   const activeSort: BoardSort = board ? display.boardSort : display.sort;
   const activeDir = board ? display.boardSortDir : display.sortDir;
   const selectedValue =
@@ -54,16 +55,12 @@ export function SortControl({ board }: { board: boolean }) {
             const label =
               boardSortOptions.find((option) => option.value === nextSort)
                 ?.label ?? nextSort;
-            setParams(writeDisplay(params, { boardSort: nextSort }), {
-              preventScrollReset: true,
-            });
+            writeSearch(writeDisplay(search, { boardSort: nextSort }));
             setAnnouncement(
               `Sorted by ${label}, ${sortDirectionSummary(nextSort, nextDir)}`,
             );
           } else if (value === "relevance") {
-            setParams(writeDisplay(params, { clearSort: true }), {
-              preventScrollReset: true,
-            });
+            writeSearch(writeDisplay(search, { clearSort: true }));
             setAnnouncement("Sorted by Relevance");
           } else {
             const nextSort = SortSchema.parse(value);
@@ -71,9 +68,7 @@ export function SortControl({ board }: { board: boolean }) {
             const label =
               sortOptions.find((option) => option.value === nextSort)?.label ??
               nextSort;
-            setParams(writeDisplay(params, { sort: nextSort }), {
-              preventScrollReset: true,
-            });
+            writeSearch(writeDisplay(search, { sort: nextSort }));
             setAnnouncement(
               `Sorted by ${label}, ${sortDirectionSummary(nextSort, nextDir)}`,
             );
@@ -86,14 +81,13 @@ export function SortControl({ board }: { board: boolean }) {
           aria-label={`Sort direction: ${dirSummary}`}
           onClick={() => {
             const nextDir = oppositeSortDirection(activeDir);
-            setParams(
+            writeSearch(
               writeDisplay(
-                params,
+                search,
                 board
                   ? { boardSort: activeSort, sortDir: nextDir }
                   : { sort: display.sort, sortDir: nextDir },
               ),
-              { preventScrollReset: true },
             );
             setAnnouncement(
               `Sorted by ${currentOption?.label ?? activeSort}, ${sortDirectionSummary(activeSort, nextDir)}`,

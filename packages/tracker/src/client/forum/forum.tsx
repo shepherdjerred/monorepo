@@ -1,7 +1,14 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Navigate, useNavigate, useSearchParams } from "react-router";
+import {
+  Redirect,
+  useGo,
+  usePageSearch,
+  useSearchText,
+  useSearchWrite,
+} from "#client/routes/navigation.tsx";
+import { forumSearch, type ForumSearch } from "#client/routes/search.ts";
 import { Inbox, Plus } from "lucide-react";
 import { z } from "zod";
 import {
@@ -12,7 +19,6 @@ import {
   Section,
   State,
 } from "@shepherdjerred/console-ui";
-import { ForumKindSchema } from "#shared/forum.ts";
 import { api, type BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import { useShell } from "#client/shell/shell-context.ts";
@@ -26,9 +32,10 @@ import { ActiveNoticesStrip } from "./forum-notices-strip.tsx";
 import {
   hasActiveForumFilters,
   noProjectFilterValue,
+  clearedForumSearch,
+  forumChanges,
   readForumFilters,
   toForumListInput,
-  updateForumParams,
   type ForumFilters,
 } from "./forum-params.ts";
 import { ForumThreadRow, useForumListKeyboard } from "./forum-row.tsx";
@@ -257,12 +264,11 @@ function ForumFeedResults({
   );
 }
 
-function readComposerPrefill(params: URLSearchParams): PostFormPrefill {
-  const parsedKind = ForumKindSchema.safeParse(params.get("kind"));
-  const issueIdentifier = params.get("issue")?.trim();
-  const projectSlug = params.get("project")?.trim();
+function readComposerPrefill(search: ForumSearch): PostFormPrefill {
+  const issueIdentifier = search.issue?.trim();
+  const projectSlug = search.project?.trim();
   return {
-    ...(parsedKind.success ? { kind: parsedKind.data } : {}),
+    ...(search.kind === undefined ? {} : { kind: search.kind }),
     ...(issueIdentifier === undefined || issueIdentifier === ""
       ? {}
       : { issueIdentifier }),
@@ -273,16 +279,20 @@ function readComposerPrefill(params: URLSearchParams): PostFormPrefill {
 export function Forum() {
   const { bootstrap } = useShell();
   const actor = useCurrentActor();
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const navigate = useGo();
+  const search = usePageSearch(forumSearch);
+  const write = useSearchWrite();
   const [creating, setCreating] = useState(false);
   const [focused, setFocused] = useState<string>();
 
-  const legacyPost = params.get("post")?.trim() ?? "";
-  const composeParam = params.get("compose") === "1";
+  const legacyPost = search.post?.trim() ?? "";
+  const composeParam = search.compose === "1";
   const composerOpen = bootstrap.writesEnabled && (creating || composeParam);
-  const prefill = readComposerPrefill(params);
-  const filters = readForumFilters(params);
+  const prefill = readComposerPrefill(search);
+  const filters = readForumFilters(search);
+  const searchText = useSearchText(filters.query, (q) => {
+    write(forumChanges({ q }), { replace: true });
+  });
   const input = toForumListInput(filters, actor.key);
   const queryActive = bootstrap.forumEnabled && legacyPost === "";
 
@@ -362,7 +372,7 @@ export function Forum() {
   });
 
   if (legacyPost !== "") {
-    return <Navigate replace to={`/forum/${encodeURIComponent(legacyPost)}`} />;
+    return <Redirect to={`/forum/${encodeURIComponent(legacyPost)}`} />;
   }
 
   if (!bootstrap.forumEnabled) {
@@ -372,8 +382,8 @@ export function Forum() {
   function closeComposer() {
     setCreating(false);
     if (composeParam) {
-      setParams(
-        updateForumParams(params, { compose: null, issue: null, kind: null }),
+      write(
+        { compose: undefined, issue: undefined, kind: undefined },
         { replace: true },
       );
     }
@@ -388,10 +398,8 @@ export function Forum() {
             id: "forum-search",
             label: "Search posts",
             placeholder: "Search titles, replies, or FM-12…",
-            value: filters.query,
-            onChange: (q) => {
-              setParams(updateForumParams(params, { q }), { replace: true });
-            },
+            value: searchText.text,
+            onChange: searchText.change,
           }}
           filters={
             <ForumFilters
@@ -400,9 +408,7 @@ export function Forum() {
               projects={bootstrap.projects}
               scopes={scopes.data ?? []}
               onChange={(changes) => {
-                setParams(updateForumParams(params, changes), {
-                  replace: true,
-                });
+                write(forumChanges(changes), { replace: true });
               }}
             />
           }
@@ -417,7 +423,8 @@ export function Forum() {
               })}
           active={hasActiveForumFilters(filters)}
           onClear={() => {
-            setParams(new URLSearchParams(), { replace: true });
+            searchText.reset();
+            write(clearedForumSearch(), { replace: true });
           }}
           end={
             <Button
@@ -476,7 +483,7 @@ export function Forum() {
         prefill={prefill}
         close={closeComposer}
         created={(createdPost) => {
-          void navigate(`/forum/${createdPost.identifier}`);
+          navigate(`/forum/${createdPost.identifier}`);
         }}
       />
     </div>

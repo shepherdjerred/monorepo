@@ -1,13 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Link,
-  Outlet,
-  ScrollRestoration,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from "react-router";
+import { Outlet } from "@tanstack/react-router";
+import { routerHrefLink } from "@shepherdjerred/console-client";
 import { Plus } from "lucide-react";
 import {
   BackLink,
@@ -61,8 +55,12 @@ import {
   SettingsSkeleton,
 } from "#client/ui/skeleton.tsx";
 import { feedback } from "#client/feedback/index.ts";
-import { useViewTransitions } from "#client/feedback/motion.ts";
-import type { ShellContext } from "./shell-context.ts";
+import { ShellProvider, type ShellContext } from "./shell-context.ts";
+import {
+  useGo,
+  useListSearch,
+  usePageLocation,
+} from "#client/routes/navigation.tsx";
 import { DuePickerHost } from "#client/due/due-picker.tsx";
 import { useCreateRequests } from "#client/hierarchy/hierarchy-actions.ts";
 import { ParentDialog } from "#client/hierarchy/parent-field.tsx";
@@ -131,15 +129,14 @@ function PageHeader({
   const thread = route.view === "forum-thread";
   return (
     <HeaderBar
+      titleId="main-heading"
       {...(thread
         ? {
             lead: (
               <BackLink
                 href="/forum"
                 label="Forum"
-                renderLink={({ href, ...props }) => (
-                  <Link to={href} {...props} />
-                )}
+                renderLink={routerHrefLink}
               />
             ),
           }
@@ -244,15 +241,53 @@ function useOverlay() {
   return [overlay, setOverlay] as const;
 }
 
+/** The issue peeked from a list, over it. */
+function PeekDialog({
+  peek,
+  shown,
+  bootstrap,
+}: {
+  peek: { identifier: string | undefined; close: () => void };
+  /** The issue shown, kept while the dialog animates closed. */
+  shown: string | undefined;
+  bootstrap: BootstrapData;
+}) {
+  return (
+    <Dialog
+      title={shown ?? "Issue"}
+      size="xl"
+      open={peek.identifier !== undefined}
+      onOpenChange={(next) => {
+        if (!next) peek.close();
+      }}
+    >
+      {/* Pickers opened in the peek render in it; the peek leaves
+          the list's keys working (shortcuts.ts). */}
+      <div className="peek" data-picker-scope="peek">
+        <SearchPickerHost bootstrap={bootstrap} scope="peek" />
+        <DuePickerHost scope="peek" />
+        {shown !== undefined && (
+          <IssueDetail
+            identifier={shown}
+            bootstrap={bootstrap}
+            peek
+            close={peek.close}
+          />
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 /** The persistent layout: navigation, overlays and shortcuts outlive every route. */
 export function Shell() {
   const bootstrap = useQuery({
     queryKey: ["bootstrap"],
     queryFn: () => api.meta.bootstrap.query(),
   });
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [params] = useSearchParams();
+  const navigate = useGo();
+  const { pathname } = usePageLocation();
+  const search = useListSearch();
   const route = useRoute();
   const data = bootstrap.data;
   const teamKey = useTeamKey(data);
@@ -267,7 +302,6 @@ export function Shell() {
   useLiveUpdates(data?.liveUpdatesEnabled === true);
   const [overlay, setOverlay] = useOverlay();
   const shownPeek = useShownPeek(peek.identifier);
-  const viewTransitions = useViewTransitions();
   const [current, setCurrent] = useState<string>();
   // Each New issue opens fresh, with the fields the caller filled in.
   const [draft, setDraft] = useState<{ id: number; prefill: IssuePrefill }>({
@@ -275,10 +309,8 @@ export function Shell() {
     prefill: {},
   });
   const actor = useCurrentActor();
-  const scope = route.isList
-    ? selectionScope(location.pathname, location.search)
-    : "";
-  const prefill = viewPrefill(params, {
+  const scope = route.isList ? selectionScope(pathname, search) : "";
+  const prefill = viewPrefill(search, {
     teamKey: teamKey ?? "",
     projectSlug: route.projectSlug,
     me: actor.key,
@@ -385,7 +417,9 @@ export function Shell() {
                   Tracker is read-only while migration is in progress.
                 </Banner>
               )}
-              <Outlet context={context} />
+              <ShellProvider value={context}>
+                <Outlet />
+              </ShellProvider>
             </>
           )}
         </main>
@@ -404,34 +438,20 @@ export function Shell() {
                 // The new issue's page takes over the screen at once; the
                 // dialog it came from does not linger over it.
                 setDraft((known) => ({ id: known.id + 1, prefill: {} }));
-                void navigate(`/issues/${value}`);
+                navigate(`/issues/${value}`);
               }
             }}
           />
           <ParentDialog />
-          <Dialog
-            title={shownPeek ?? "Issue"}
-            size="xl"
-            open={peek.identifier !== undefined}
-            onOpenChange={(next) => {
-              if (!next) peek.close();
-            }}
-          >
-            {/* Pickers opened in the peek render in it; the peek leaves
-                the list's keys working (shortcuts.ts). */}
-            <div className="peek" data-picker-scope="peek">
-              <SearchPickerHost bootstrap={context.bootstrap} scope="peek" />
-              <DuePickerHost scope="peek" />
-              {shownPeek !== undefined && (
-                <IssueDetail
-                  identifier={shownPeek}
-                  bootstrap={context.bootstrap}
-                  peek
-                  close={peek.close}
-                />
-              )}
-            </div>
-          </Dialog>
+          {/* Leaving the list leaves the peek at once: its page has taken
+              over (morphing out of it), so no closing copy lingers. */}
+          {route.isList && (
+            <PeekDialog
+              peek={peek}
+              shown={shownPeek}
+              bootstrap={context.bootstrap}
+            />
+          )}
         </>
       )}
       {context !== undefined && (
@@ -444,10 +464,9 @@ export function Shell() {
           action={(key) => actions[key]?.()}
           navigate={(to) => {
             // Opening an issue or forum thread from the palette morphs into it.
-            void navigate(to, {
+            navigate(to, {
               viewTransition:
-                viewTransitions &&
-                (to.startsWith("/issues/") || to.startsWith("/forum")),
+                to.startsWith("/issues/") || to.startsWith("/forum"),
             });
           }}
           create={create}
@@ -466,7 +485,6 @@ export function Shell() {
       )}
       <ToastProvider />
       <LiveAnnouncer />
-      <ScrollRestoration />
     </div>
   );
 }

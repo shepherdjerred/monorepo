@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
+import { usePageSearch, useSearchWrite } from "#client/routes/navigation.tsx";
+import { actorsSearch } from "#client/routes/search.ts";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
 import {
   Button,
@@ -44,7 +46,9 @@ const issueColumns = [
     key: "identifier",
     header: "Issue",
     render: (row: IssueLink) => (
-      <Link to={`/issues/${row.identifier}`}>{row.identifier}</Link>
+      <RouterLink href={`/issues/${row.identifier}`}>
+        {row.identifier}
+      </RouterLink>
     ),
   },
   {
@@ -58,8 +62,9 @@ const issueColumns = [
 /** One actor: facts, what they created and voted for, and their events. */
 export function ActorPage({ actor }: { actor: ActorRecord }) {
   const key = actor.key;
-  const [params, setParams] = useSearchParams();
-  const display = readDisplay(params);
+  const search = usePageSearch(actorsSearch);
+  const write = useSearchWrite();
+  const display = readDisplay(search);
   const events = useQuery({
     queryKey: ["actor-events", key],
     queryFn: () => api.actors.activity.query({ actorKey: key, limit: 100 }),
@@ -151,20 +156,16 @@ export function ActorPage({ actor }: { actor: ActorRecord }) {
               value={display.sort}
               options={sortOptions}
               onValueChange={(value) => {
-                setParams(
-                  writeDisplay(params, { sort: SortSchema.parse(value) }),
-                  { preventScrollReset: true },
-                );
+                write(writeDisplay(search, { sort: SortSchema.parse(value) }));
               }}
             />
             <Button
               aria-label={`Created issues sort direction: ${sortDirectionSummary(display.sort, display.sortDir)}`}
               onClick={() => {
-                setParams(
-                  writeDisplay(params, {
+                write(
+                  writeDisplay(search, {
                     sortDir: oppositeSortDirection(display.sortDir),
                   }),
-                  { preventScrollReset: true },
                 );
               }}
             >

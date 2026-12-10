@@ -1,6 +1,6 @@
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { NavLink, useParams, useSearchParams } from "react-router";
+import { useMemo } from "react";
+import { Link, type AnyRouter } from "@tanstack/react-router";
 import { LayoutGrid, List, Plus } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
 import { Button, FilterBar, Select, State } from "@shepherdjerred/console-ui";
@@ -14,18 +14,21 @@ import { readDisplay } from "#client/views/display-options.ts";
 import { IssueBulkBar } from "#client/controls/bulk-bar.tsx";
 import { IssueContextMenu } from "#client/controls/issue-menu.tsx";
 import { DisplayMenu } from "#client/views/display-menu.tsx";
-import {
-  activeFilterChips,
-  IssueFilters,
-  withoutFilters,
-} from "#client/views/filter-bar.tsx";
+import { activeFilterChips, IssueFilters } from "#client/views/filter-bar.tsx";
 import { SortControl } from "#client/views/sort-control.tsx";
+import { clearedFilters } from "#client/views/filters.ts";
 import { IssueList } from "./issue-list.tsx";
 import { useShell } from "#client/shell/shell-context.ts";
+import { useRoute } from "#client/shell/route.ts";
 import { rememberTeam } from "#client/shell/team.ts";
 import { SaveView } from "#client/saved-views/save-view.tsx";
 import { ViewIcon } from "#client/saved-views/view-icons.tsx";
-import { savedViewParam } from "#client/saved-views/view-params.ts";
+import { hrefWith } from "#client/routes/search.ts";
+import {
+  useListSearch,
+  useSearchText,
+  useSearchWrite,
+} from "#client/routes/navigation.tsx";
 
 const Board = queryComponent(
   "tracker:board",
@@ -46,11 +49,9 @@ export function ViewHeading({
   /** The saved views, once the workspace has loaded, to name one opened. */
   views?: BootstrapData["views"];
 }) {
-  const [params] = useSearchParams();
-
-  const shared = new URLSearchParams(params);
-  shared.delete("peek");
-  const source = views.find((item) => item.id === params.get(savedViewParam));
+  const search = useListSearch();
+  const shared = { ...search, peek: undefined };
+  const source = views.find((item) => item.id === search.saved);
   return (
     <div className="view-heading">
       <div>
@@ -61,39 +62,40 @@ export function ViewHeading({
             </span>
           )}
           {source?.name ??
-            (params.get("mine") === "true" ? "My issues" : "All issues")}
+            (search.mine === "true" ? "My issues" : "All issues")}
         </h2>
         <p className="view-tagline">Keep the next step in sight.</p>
       </div>
       <div className="view-toggle">
-        <NavLink
+        <Link<AnyRouter, string, string>
           className="view-toggle-link"
-          to={`/issues?${shared.toString()}`}
+          href={hrefWith("/issues", shared)}
+          activeOptions={{ includeSearch: false }}
           onClick={() => {
             localStorage.setItem("tracker.view", "list");
           }}
           aria-label="List view"
         >
           <List size={16} />
-        </NavLink>
-        <NavLink
+        </Link>
+        <Link<AnyRouter, string, string>
           className="view-toggle-link"
-          to={`/board?${shared.toString()}`}
+          href={hrefWith("/board", shared)}
+          activeOptions={{ includeSearch: false }}
           onClick={() => {
             localStorage.setItem("tracker.view", "board");
           }}
           aria-label="Board view"
         >
           <LayoutGrid size={16} />
-        </NavLink>
+        </Link>
       </div>
     </div>
   );
 }
 
 function ResultsSkeleton({ board }: { board: boolean }) {
-  const [params] = useSearchParams();
-  const display = readDisplay(params);
+  const display = readDisplay(useListSearch());
   return board ? (
     <BoardSkeleton />
   ) : (
@@ -121,7 +123,7 @@ export function ViewSkeleton({ board }: { board: boolean }) {
 
 export function IssueView() {
   const { bootstrap, teamKey, view, list, create, selectionScope } = useShell();
-  const { slug } = useParams();
+  const slug = useRoute().projectSlug;
   const team = bootstrap.teams.find(({ key }) => key === teamKey);
   const loaded = useMemo(
     () => list.items.map(({ identifier }) => identifier),
@@ -192,53 +194,6 @@ export function IssueView() {
   );
 }
 
-/**
- * The search box's text, written to `q` after a pause without adding a
- * history entry per keystroke. Back, Forward and "Clear filters" change
- * the URL underneath it.
- */
-function useSearchText() {
-  const [params, setParams] = useSearchParams();
-  const applied = params.get("q") ?? "";
-  const [text, setText] = useState(applied);
-  const [seen, setSeen] = useState(applied);
-  const [written, setWritten] = useState(applied);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  if (applied !== seen) {
-    setSeen(applied);
-    if (applied !== written) {
-      setText(applied);
-    }
-  }
-  const cancelOnUnmount = useCallback(
-    () => () => {
-      clearTimeout(timer.current);
-    },
-    [],
-  );
-  const change = (value: string) => {
-    setText(value);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      const next = new URLSearchParams(globalThis.location.search);
-      if (value === "") {
-        next.delete("q");
-      } else {
-        next.set("q", value);
-      }
-      setWritten(value);
-      setParams(next, { replace: true, preventScrollReset: true });
-    }, 200);
-  };
-  /** Empties the box at once, for a change that clears `q` itself. */
-  const reset = () => {
-    clearTimeout(timer.current);
-    setText("");
-    setWritten("");
-  };
-  return { text, change, reset, cancelOnUnmount };
-}
-
 const issueNoun = { one: "issue", other: "issues" };
 
 /**
@@ -259,12 +214,15 @@ function Toolbar({
   projectRoute: boolean;
   projectSlug: string | undefined;
 }) {
-  const [params, setParams] = useSearchParams();
+  const current = useListSearch();
+  const write = useSearchWrite();
   const { list } = useShell();
-  const search = useSearchText();
-  const chips = activeFilterChips(params, bootstrap, projectRoute);
+  const search = useSearchText(current.q ?? "", (value) => {
+    write({ q: value === "" ? undefined : value }, { replace: true });
+  });
+  const chips = activeFilterChips(current, bootstrap, projectRoute);
   return (
-    <div className="view-toolbar" ref={search.cancelOnUnmount}>
+    <div className="view-toolbar">
       <FilterBar
         search={{
           id: "issue-search",
@@ -293,10 +251,8 @@ function Toolbar({
         }
         active={chips.length > 0 || search.text !== ""}
         onClear={() => {
-          const next = withoutFilters(params, chips);
-          next.delete("q");
           search.reset();
-          setParams(next, { preventScrollReset: true });
+          write(clearedFilters(current, chips, projectRoute));
         }}
         end={
           <>
@@ -317,16 +273,16 @@ function Toolbar({
                 icon: <span className="team-icon">{team.key}</span>,
               }))}
               onValueChange={(value) => {
-                const next = new URLSearchParams(params);
-                next.set("team", value);
-                // Statuses and labels belong to a team.
-                next.delete("state");
-                next.delete("label");
-                next.delete("collapsed");
-                // A view belongs to the list it was opened as.
-                next.delete(savedViewParam);
                 rememberTeam(value);
-                setParams(next, { preventScrollReset: true });
+                write({
+                  team: value,
+                  // Statuses and labels belong to a team.
+                  state: undefined,
+                  label: undefined,
+                  collapsed: undefined,
+                  // A view belongs to the list it was opened as.
+                  saved: undefined,
+                });
               }}
             />
             <DisplayMenu board={board} />

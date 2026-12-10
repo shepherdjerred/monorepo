@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
+  forumSearch,
+  parseSearch,
+  stringifySearch,
+} from "#client/routes/search.ts";
+import {
   expiryDelay,
   fromLocalDateTimeValue,
   groupForumReplies,
@@ -7,10 +12,11 @@ import {
   toLocalDateTimeValue,
 } from "./data.ts";
 import {
+  clearedForumSearch,
+  forumChanges,
   noProjectFilterValue,
   readForumFilters,
   toForumListInput,
-  updateForumParams,
 } from "./forum-params.ts";
 
 const makeStubReply = (
@@ -43,26 +49,37 @@ describe("datetime-local conversion", () => {
 
 describe("forum URL filter params", () => {
   test("switches default status from active to all when searching unless explicit", () => {
-    const initial = readForumFilters(new URLSearchParams());
+    const initial = readForumFilters(forumSearch({}));
     expect(initial.state).toBe("active");
     expect(initial.explicitState).toBe(false);
 
     const withSearch = readForumFilters(
-      updateForumParams(new URLSearchParams(), { q: "dispatcher" }),
+      forumSearch(forumChanges({ q: "dispatcher" })),
     );
     expect(withSearch.state).toBe("all");
 
     const explicitActive = readForumFilters(
-      new URLSearchParams("q=dispatcher&state=active"),
+      forumSearch(parseSearch("q=dispatcher&state=active")),
     );
     expect(explicitActive.state).toBe("active");
     expect(explicitActive.explicitState).toBe(true);
   });
 
+  test("Clear filters removes every forum key and keeps the team", () => {
+    const current = parseSearch(
+      "team=SJ&q=dispatcher&kind=question&state=open&inbox=1&compose=1",
+    );
+    expect(stringifySearch({ ...current, ...clearedForumSearch() })).toBe(
+      "?team=SJ",
+    );
+  });
+
   test("maps URL filters to ForumListSchema input", () => {
     const filters = readForumFilters(
-      new URLSearchParams(
-        `kind=question&state=unanswered&project=${noProjectFilterValue}&scope=ci&sort=votes&inbox=1&unread=1`,
+      forumSearch(
+        parseSearch(
+          `kind=question&state=unanswered&project=${noProjectFilterValue}&scope=ci&sort=votes&inbox=1&unread=1`,
+        ),
       ),
     );
     expect(toForumListInput(filters, "human:jerred")).toEqual({

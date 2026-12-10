@@ -1,10 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { MorphLink } from "#client/routes/navigation.tsx";
 import { Clock } from "lucide-react";
 import { Button, Chip, Section } from "@shepherdjerred/console-ui";
 import { api } from "#client/data/api.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
-import { useViewTransitions } from "#client/feedback/motion.ts";
 import { RelativeTime } from "#client/ui/time.tsx";
 import { notify, notifyError } from "#client/ui/toast.ts";
 import { useRefreshForum, type Post } from "./data.ts";
@@ -25,7 +24,6 @@ export function ActiveNoticesStrip({
 }) {
   const actor = useCurrentActor();
   const refresh = useRefreshForum();
-  const viewTransition = useViewTransitions();
   const claim = useMutation({
     mutationFn: (id: string) =>
       api.forum.claim.mutate({ actor: currentActor(), id }),
@@ -59,9 +57,8 @@ export function ActiveNoticesStrip({
                 <div className="forum-row-top">
                   {notice.unread && <UnreadMark />}
                   <span className="identifier">{notice.identifier}</span>
-                  <Link
+                  <MorphLink
                     to={`/forum/${notice.identifier}`}
-                    viewTransition={viewTransition}
                     data-forum-row={notice.identifier}
                     aria-current={
                       focused === notice.identifier ? "true" : undefined
@@ -72,7 +69,7 @@ export function ActiveNoticesStrip({
                     }}
                   >
                     {notice.title}
-                  </Link>
+                  </MorphLink>
                 </div>
                 <div className="ui-chips">
                   {notice.pinnedAt !== null && <ForumPinnedChip />}

@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { MessageSquare } from "lucide-react";
 import {
   CodeBlock,
@@ -17,9 +17,9 @@ function eventTitle(event: EventData) {
       {event.issueIdentifier !== null && (
         <>
           {" "}
-          <Link to={`/issues/${event.issueIdentifier}`}>
+          <RouterLink href={`/issues/${event.issueIdentifier}`}>
             {event.issueIdentifier}
-          </Link>
+          </RouterLink>
         </>
       )}
     </>

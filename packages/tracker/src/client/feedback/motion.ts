@@ -39,12 +39,6 @@ export function useMotionDisabled() {
 const supportsViewTransitions =
   typeof document !== "undefined" && "startViewTransition" in document;
 
-/** Same-document view transitions, where the browser has them and motion is enabled. */
-export function useViewTransitions() {
-  const disabled = useMotionDisabled();
-  return !disabled && supportsViewTransitions;
-}
-
 /** `--ease-out` from tokens.css, for script animations. */
 export const easeOut = "cubic-bezier(.2, .8, .2, 1)";
 

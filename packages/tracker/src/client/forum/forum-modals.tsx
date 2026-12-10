@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useGo } from "#client/routes/navigation.tsx";
 import {
   Button,
   Dialog,
@@ -270,7 +270,7 @@ export function PromoteToIssueModal({
   target: PromoteTarget;
   bootstrap: BootstrapData;
 }) {
-  const navigate = useNavigate();
+  const navigate = useGo();
   const refresh = useRefreshForum();
   const isReply = target.replyId !== undefined;
   const defaultTeam =
@@ -309,7 +309,7 @@ export function PromoteToIssueModal({
       ]);
       notify(`Created ${result.issue.identifier}`);
       onClose();
-      void navigate(`/issues/${result.issue.identifier}`);
+      navigate(`/issues/${result.issue.identifier}`);
     },
   });
 

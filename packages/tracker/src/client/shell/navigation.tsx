@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, type AnyRouter } from "@tanstack/react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 import {
   Activity,
   Folder,
@@ -64,7 +65,7 @@ export function TrackerNav({
   close?: (() => void) | undefined;
 }) {
   const sidebarLink = ({ href, ...props }: SidebarLinkProps) => (
-    <NavLink to={href} onClick={close} {...props} />
+    <Link<AnyRouter, string, string> to={href} onClick={close} {...props} />
   );
   return (
     <>
@@ -86,8 +87,8 @@ export function TrackerNav({
         <SidebarGroup label="Teams">
           {bootstrap.teams.map((team) => (
             <li key={team.id}>
-              <Link
-                to={`/issues?team=${team.key}`}
+              <RouterLink
+                href={`/issues?team=${team.key}`}
                 className="ui-nav-item team-link"
                 data-current-team={teamKey === team.key ? "" : undefined}
                 onClick={() => {
@@ -99,7 +100,7 @@ export function TrackerNav({
                   {team.key}
                 </span>
                 <span className="ui-nav-text">{team.name}</span>
-              </Link>
+              </RouterLink>
             </li>
           ))}
         </SidebarGroup>
@@ -110,7 +111,7 @@ export function TrackerNav({
             .filter(({ archivedAt }) => archivedAt === null)
             .map((project) => (
               <li key={project.id}>
-                <NavLink
+                <Link<AnyRouter, string, string>
                   to={`/projects/${project.slug}`}
                   className="ui-nav-item project-link"
                   onClick={close}
@@ -119,7 +120,7 @@ export function TrackerNav({
                     <Swatch color={project.color} />
                   </span>
                   <span className="ui-nav-text">{project.name}</span>
-                </NavLink>
+                </Link>
               </li>
             ))}
         </SidebarGroup>
@@ -160,10 +161,14 @@ export function TrackerFooter({
           {actor.name}
         </span>
       </button>
-      <NavLink to="/settings" className="ui-nav-item" onClick={close}>
+      <Link<AnyRouter, string, string>
+        to="/settings"
+        className="ui-nav-item"
+        onClick={close}
+      >
         <Settings2 className="ui-nav-icon" aria-hidden="true" />
         <span className="ui-nav-text">Settings</span>
-      </NavLink>
+      </Link>
       <button
         type="button"
         className="ui-nav-item"

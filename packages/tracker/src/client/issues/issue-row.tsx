@@ -1,5 +1,6 @@
 import type { CSSProperties, Ref } from "react";
-import { Link, useViewTransitionState } from "react-router";
+import { useViewTransitionState } from "#client/routes/view-transitions.ts";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { CalendarClock, ChevronRight, Plus } from "lucide-react";
 import type { Issue } from "#client/data/api.ts";
 import { IconButton, type PickerOption } from "@shepherdjerred/console-ui";
@@ -113,9 +114,9 @@ export function IssueRowItem({
         disabled={options.disabled}
         onFocus={actions.focus}
       />
-      <Link
+      <RouterLink
         className="issue-row-main"
-        to={`/issues/${issue.identifier}`}
+        href={`/issues/${issue.identifier}`}
         data-issue-row={issue.identifier}
         aria-current={state.current ? "true" : undefined}
         tabIndex={state.tabbable ? 0 : -1}
@@ -143,7 +144,7 @@ export function IssueRowItem({
           )}
         </span>
         <span className="issue-row-title">{issue.title}</span>
-      </Link>
+      </RouterLink>
       <SubIssueBadge
         done={issue.completedChildCount}
         total={issue.childCount}
@@ -165,15 +166,15 @@ export function IssueRowItem({
         />
       )}
       {!hidden.has("project") && issue.project !== null && (
-        <Link
+        <RouterLink
           className="row-project"
-          to={`/projects/${issue.project.slug}`}
+          href={`/projects/${issue.project.slug}`}
           tabIndex={-1}
           title={issue.project.name}
         >
           <Swatch color={issue.project.color} />
           <span className="row-project-name">{issue.project.name}</span>
-        </Link>
+        </RouterLink>
       )}
       {issue.voteCount > 0 && (
         <span className="row-votes">

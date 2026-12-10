@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { listSearch, parseSearch } from "#client/routes/search.ts";
 import { ViewParamsSchema } from "#shared/schema.ts";
 import { workspaceFixture } from "#client/data/testing.ts";
 import {
@@ -12,6 +13,9 @@ import {
   visibleViews,
   type SavedView,
 } from "./view-params.ts";
+
+/** A list address's search, validated as its route does. */
+const list = (search: string) => listSearch(parseSearch(search));
 
 const me = "human:jerred";
 
@@ -44,7 +48,7 @@ function view(
 
 describe("view parameters", () => {
   test("a list address becomes allowed issues.list names", () => {
-    const search = new URLSearchParams(
+    const search = list(
       "team=AI&state=Todo&state=Backlog&label=bug&mine=true&priority=1&q=crash&archived=true&subissues=hide&due=overdue&sort=due&group=priority&collapsed=1&hide=labels&peek=AI-3",
     );
     const params = viewParamsFrom(search, { board: false, teamKey: "AI", me });
@@ -64,7 +68,7 @@ describe("view parameters", () => {
     // The server's allow-list accepts every key built here.
     expect(ViewParamsSchema.safeParse(params).success).toBe(true);
     const sizing = viewParamsFrom(
-      new URLSearchParams(
+      list(
         "urgency=high&impact=medium&effort=s&effort=xs&sort=effort&group=effort",
       ),
       { board: false, teamKey: "AI", me },
@@ -86,10 +90,11 @@ describe("view parameters", () => {
     expect(roundTripped.searchParams.get("urgency")).toBe("high");
     expect(roundTripped.searchParams.get("impact")).toBe("medium");
 
-    const sortedDesc = viewParamsFrom(
-      new URLSearchParams("sort=title&dir=desc"),
-      { board: false, teamKey: "AI", me },
-    );
+    const sortedDesc = viewParamsFrom(list("sort=title&dir=desc"), {
+      board: false,
+      teamKey: "AI",
+      me,
+    });
     expect(sortedDesc).toEqual({
       teamKey: "AI",
       sort: "title",
@@ -106,7 +111,7 @@ describe("view parameters", () => {
 
   test("relative due filters are stored as words, and come back", () => {
     for (const due of ["overdue", "today", "week", "none", "2026-12-01"]) {
-      const params = viewParamsFrom(new URLSearchParams({ due }), {
+      const params = viewParamsFrom(listSearch({ due }), {
         board: true,
         teamKey: "AI",
         me,
@@ -153,7 +158,7 @@ describe("view parameters", () => {
 
   test("matching ignores the team only for a global view, and the order of values", () => {
     const current = viewParamsFrom(
-      new URLSearchParams("state=Todo&state=Backlog&priority=2"),
+      list("state=Todo&state=Backlog&priority=2"),
       { board: false, teamKey: "AI", me },
     );
     expect(

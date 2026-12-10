@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
-import { Link, type NavigateFunction } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { MorphLink, type Go } from "#client/routes/navigation.tsx";
 import { MessageSquare, ThumbsUp } from "lucide-react";
-import { useViewTransitions } from "#client/feedback/motion.ts";
 import { RelativeTime } from "#client/ui/time.tsx";
 import { ActorChip, Avatar, Swatch } from "#client/ui/ui.tsx";
 import { Chip } from "@shepherdjerred/console-ui";
@@ -73,7 +73,7 @@ type ForumKeyboardBindings = {
   identifiers: readonly string[];
   focused: string | undefined;
   setFocused: (identifier: string) => void;
-  navigate: NavigateFunction;
+  navigate: Go;
   writable: boolean;
   openComposer: () => void;
 };
@@ -106,7 +106,7 @@ function dispatchForumKey(
       ? bindings.focused
       : bindings.identifiers[0];
   if (chosen === undefined) return false;
-  void bindings.navigate(`/forum/${chosen}`);
+  bindings.navigate(`/forum/${chosen}`);
   return true;
 }
 
@@ -170,16 +170,14 @@ export function ForumThreadRow({
   focused: boolean;
   onFocusRow: (identifier: string) => void;
 }) {
-  const viewTransition = useViewTransitions();
   return (
     <li className="forum-row" data-focused={focused ? "" : undefined}>
       <div className="forum-row-main">
         <div className="forum-row-top">
           {post.unread && <UnreadMark />}
           <span className="identifier">{post.identifier}</span>
-          <Link
+          <MorphLink
             to={`/forum/${post.identifier}`}
-            viewTransition={viewTransition}
             data-forum-row={post.identifier}
             aria-current={focused ? "true" : undefined}
             className="forum-row-title"
@@ -188,7 +186,7 @@ export function ForumThreadRow({
             }}
           >
             {post.title}
-          </Link>
+          </MorphLink>
         </div>
         {post.searchSnippet !== undefined &&
           post.searchSnippet.trim() !== "" && (
@@ -206,14 +204,14 @@ export function ForumThreadRow({
           )}
           <ScopeChips scopes={post.scopes} />
           {post.linkedIssues.map((issue) => (
-            <Link
+            <RouterLink
               key={issue.id}
-              to={`/issues/${issue.identifier}`}
+              href={`/issues/${issue.identifier}`}
               className="ui-chip"
               data-kind="tag"
             >
               <span className="ui-mono">{issue.identifier}</span>
-            </Link>
+            </RouterLink>
           ))}
           {post.kind === "notice" && post.owner !== null && (
             <OwnerChip owner={post.owner} />

@@ -1,11 +1,10 @@
 import {
-  ForumKindSchema,
   ForumListSchema,
-  ForumSortSchema,
   type ForumKind,
   type ForumListInput,
   type ForumSort,
 } from "#shared/forum.ts";
+import { forumSearch, type ForumSearch } from "#client/routes/search.ts";
 
 export type ForumStateFilter = ForumListInput["state"];
 
@@ -23,46 +22,38 @@ export type ForumFilters = {
 
 export const noProjectFilterValue = "__none__";
 
-export function readForumFilters(params: URLSearchParams): ForumFilters {
-  const query = params.get("q") ?? "";
-  const rawKind = params.get("kind") ?? "";
-  const parsedKind = ForumKindSchema.safeParse(rawKind);
-  const rawState = params.get("state");
-  const parsedState = ForumListSchema.shape.state.safeParse(rawState);
-  const explicitState = rawState !== null && parsedState.success;
+export function readForumFilters(search: ForumSearch): ForumFilters {
+  const query = search.q ?? "";
+  const parsedState = ForumListSchema.shape.state.safeParse(search.state);
+  const explicitState = search.state !== undefined && parsedState.success;
   const state: ForumStateFilter = explicitState
     ? parsedState.data
     : query.trim() === ""
       ? "active"
       : "all";
-  const rawSort = params.get("sort") ?? "";
-  const parsedSort = ForumSortSchema.safeParse(rawSort);
   return {
     query,
-    kind: parsedKind.success ? parsedKind.data : "",
+    kind: search.kind ?? "",
     state,
     explicitState,
-    project: params.get("project") ?? "",
-    scope: params.get("scope") ?? "",
-    sort: parsedSort.success ? parsedSort.data : "",
-    inbox: params.get("inbox") === "1",
-    unread: params.get("unread") === "1",
+    project: search.project ?? "",
+    scope: search.scope ?? "",
+    sort: search.sort ?? "",
+    inbox: search.inbox === "1",
+    unread: search.unread === "1",
   };
 }
 
-export function updateForumParams(
-  current: URLSearchParams,
+/** Filter changes as search keys: an empty or null value removes its key. */
+export function forumChanges(
   changes: Record<string, string | null | undefined>,
-): URLSearchParams {
-  const next = new URLSearchParams(current);
-  for (const [key, value] of Object.entries(changes)) {
-    if (value === undefined || value === null || value === "") {
-      next.delete(key);
-    } else {
-      next.set(key, value);
-    }
-  }
-  return next;
+): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(changes).map(([key, value]) => [
+      key,
+      value === null || value === "" ? undefined : value,
+    ]),
+  );
 }
 
 export function hasActiveForumFilters(filters: ForumFilters): boolean {
@@ -112,4 +103,14 @@ export function toForumListInput(
     ...(trimmedQuery === "" ? {} : { query: trimmedQuery }),
     limit: 50,
   };
+}
+
+/**
+ * "Clear filters": every forum key removed, the rest of the address (the
+ * team in view) kept.
+ */
+export function clearedForumSearch(): Record<string, undefined> {
+  return Object.fromEntries(
+    Object.keys(forumSearch({})).map((key) => [key, undefined]),
+  );
 }

@@ -27,9 +27,10 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/tracker'
 
 FROM deps AS build
-# console-ui and ops-model (the app switcher's links) are TypeScript source the
-# client build bundles; they are devDependencies, so the runtime never needs them.
-COPY --parents tsconfig.base.json packages/tracker packages/agent-identity packages/console-ui packages/ops-model packages/config packages/feature-flags packages/bugsink-config packages/oxlint-config packages/loaded ./
+# console-ui, console-client and ops-model (the app switcher's links) are
+# TypeScript source the client build bundles; they are devDependencies, so the
+# runtime never needs them.
+COPY --parents tsconfig.base.json packages/tracker packages/agent-identity packages/console-ui packages/console-client packages/ops-model packages/config packages/feature-flags packages/bugsink-config packages/oxlint-config packages/loaded ./
 RUN cd packages/tracker && bun run generate && bun run build
 
 FROM base AS prod-deps

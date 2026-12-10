@@ -1,7 +1,13 @@
 import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router";
+import {
+  usePageSearch,
+  useSearchText,
+  useSearchWrite,
+} from "#client/routes/navigation.tsx";
+import { projectsSearch, ProjectSortSchema } from "#client/routes/search.ts";
+import { RouterLink } from "@shepherdjerred/console-client";
 import { ArrowDownAZ, ArrowUpAZ, Hash } from "lucide-react";
-import { z } from "zod";
+import type { z } from "zod";
 import {
   DataTable,
   FigureStrip,
@@ -11,9 +17,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { useShell } from "#client/shell/shell-context.ts";
 import { Swatch } from "#client/ui/ui.tsx";
-import { withSearchParam } from "./search-params.ts";
 
-const ProjectSortSchema = z.enum(["name-asc", "name-desc", "slug"]);
 type ProjectSort = z.infer<typeof ProjectSortSchema>;
 
 const projectSortOptions: (PickerOption & { value: ProjectSort })[] = [
@@ -24,10 +28,13 @@ const projectSortOptions: (PickerOption & { value: ProjectSort })[] = [
 
 export function Projects() {
   const { bootstrap } = useShell();
-  const [params, setParams] = useSearchParams();
-  const query = params.get("q") ?? "";
-  const parsedSort = ProjectSortSchema.safeParse(params.get("sort"));
-  const sort: ProjectSort = parsedSort.success ? parsedSort.data : "name-asc";
+  const current = usePageSearch(projectsSearch);
+  const write = useSearchWrite();
+  const search = useSearchText(current.q ?? "", (value) => {
+    write({ q: value === "" ? undefined : value }, { replace: true });
+  });
+  const query = search.text;
+  const sort: ProjectSort = current.sort ?? "name-asc";
 
   const active = useMemo(
     () => bootstrap.projects.filter(({ archivedAt }) => archivedAt === null),
@@ -76,12 +83,7 @@ export function Projects() {
           label: "Search projects",
           placeholder: "Search projects…",
           value: query,
-          onChange: (value) => {
-            setParams(withSearchParam(params, "q", value), {
-              replace: true,
-              preventScrollReset: true,
-            });
-          },
+          onChange: search.change,
         }}
         count={{
           shown: projects.length,
@@ -96,9 +98,7 @@ export function Projects() {
             options={projectSortOptions}
             onValueChange={(value) => {
               const nextSort = ProjectSortSchema.parse(value);
-              setParams(withSearchParam(params, "sort", nextSort, "name-asc"), {
-                preventScrollReset: true,
-              });
+              write({ sort: nextSort === "name-asc" ? undefined : nextSort });
             }}
           />
         }
@@ -118,7 +118,9 @@ export function Projects() {
             render: (project) => (
               <span className="cell-mark">
                 <Swatch color={project.color} />
-                <Link to={`/projects/${project.slug}`}>{project.name}</Link>
+                <RouterLink href={`/projects/${project.slug}`}>
+                  {project.name}
+                </RouterLink>
               </span>
             ),
           },
