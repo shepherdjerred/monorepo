@@ -27,6 +27,18 @@ public interface Letters {
 
   CompletableFuture<Result<UUID, String>> send(Letter letter, Limits limits);
 
+  /** Who a batch reached: the recipients written to and those whose mailbox had no room. */
+  record Delivery(List<UUID> delivered, List<UUID> mailboxFull) {}
+
+  /**
+   * Writes one letter per entry of {@code letters} in a single transaction. All entries share the
+   * sender, text and time and have distinct recipients other than the sender. The sender's send
+   * interval is applied once for the whole batch, so a batch counts as one letter, and each mailbox
+   * is checked for room on its own: a full mailbox is reported in {@link Delivery#mailboxFull} and
+   * the others are still written. An error means nothing was written.
+   */
+  CompletableFuture<Result<Delivery, String>> sendMany(List<Letter> letters, Limits limits);
+
   CompletableFuture<List<Letter>> inbox(UUID recipient);
 
   CompletableFuture<Optional<Letter>> find(UUID recipient, UUID letter);

@@ -88,6 +88,12 @@ public final class ChatModule implements StormModule {
               }
 
               @Override
+              public com.shepherdjerred.thestorm.core.result.Result<BatchVerdict, String>
+                  letterToMany(BatchAttempt attempt) {
+                return service.letterToMany(attempt);
+              }
+
+              @Override
               public void delivered(java.util.UUID sender, String text) {
                 service.letterDelivered(sender, text);
               }
@@ -166,7 +172,19 @@ public final class ChatModule implements StormModule {
             .services()
             .find(com.shepherdjerred.thestorm.core.players.HostPresence.class)
             .orElseGet(com.shepherdjerred.thestorm.core.players.HostPresence::new);
-    var privateCommands = new PrivateCommands(service, output, server, hostPresence);
+    var privateCommands =
+        new PrivateCommands(
+            service,
+            output,
+            server,
+            new com.shepherdjerred.thestorm.chat.adapter.paper.RecipientSuggestions(
+                server,
+                hostPresence,
+                new com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions(
+                    server,
+                    context
+                        .services()
+                        .find(com.shepherdjerred.thestorm.core.players.Friends.class))));
     var muteCommands = new MuteCommands(service, server);
     context
         .lifecycle()
