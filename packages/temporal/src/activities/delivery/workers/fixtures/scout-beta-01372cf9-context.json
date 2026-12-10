@@ -1,0 +1,1127 @@
+{
+  "intent": {
+    "id": "auto-01372cf9-6e94-4085-a449-e3243a33d22f-3",
+    "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+    "requestedBy": "delivery/auto-recovery",
+    "reason": "Opened automatically: the deployment ended recovery-required and its independent reader decides",
+    "expectedEnvironmentGeneration": 461,
+    "snapshotFingerprint": "fd5bb31e59bcc6b7bcfd5de9447980a39f9f79a5e35c5b92e67a5363931873b9",
+    "status": "failed",
+    "workflowId": "delivery-worker-recovery/auto-01372cf9-6e94-4085-a449-e3243a33d22f-3",
+    "submittedAt": "2026-12-10T09:33:04.834Z",
+    "message": "Independent worker recovery proof failed; failed release and its ownership remain unchanged. Inspect exact Workflow/Job/native operation receipts.",
+    "createdAt": "2026-12-10T09:32:05.916Z",
+    "finishedAt": "2026-12-10T09:45:36.665Z",
+    "poolFingerprint": "2d32a7d7fe490516c07e7ea18c7f706bf2b12e574e5d225bc1fbc38bcda210fe"
+  },
+  "deployment": {
+    "forumRecoveredRuntime": null,
+    "deployment": {
+      "id": "01372cf9-6e94-4085-a449-e3243a33d22f",
+      "requestId": "automatic/scout-for-lol/beta/9ffe5a7f-fee7-49e2-aca9-a4d68b95a151/5a1abfb0-02f1-406b-beb9-b5ac970ea350",
+      "environmentId": "scout-for-lol/beta",
+      "serviceId": "scout-for-lol",
+      "versionSetRevisionId": "9ffe5a7f-fee7-49e2-aca9-a4d68b95a151",
+      "pipelineRevisionId": "scout-beta/4",
+      "configurationId": "scout-beta/3",
+      "workerSnapshot": {
+        "schema": "delivery-worker-pool/v1",
+        "environmentId": "scout-for-lol/beta",
+        "environmentGeneration": 461,
+        "target": "scout-beta",
+        "candidateBuildId": "ed08b64d1f23ead5d29e98ef732e61f422243f82",
+        "restoredFromDeploymentId": null,
+        "workerOperation": "rollout",
+        "retiringWorkerId": null,
+        "versions": [
+          {
+            "id": "89850ef1-bfbf-41eb-ab86-56bcd50381e8",
+            "environmentId": "scout-for-lol/beta",
+            "buildId": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+            "artifactId": "ci/1/23927/image/scout-for-lol",
+            "artifactBuildId": "5df648f0-e6cb-428a-a3a1-68df1cca83ae",
+            "sourceRevision": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6",
+            "digest": "sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6",
+            "runtimeDigests": [
+              "sha256:7c174e74c697f9a5ee06970694c04bc51865ee9c0b6e86ef62422acb48bf27c5"
+            ],
+            "introducedByDeploymentId": "a12c9888-f777-47df-852c-56c7b44d8948",
+            "host": {
+              "profile": "scout-beta-workflows",
+              "application": "scout-beta",
+              "kubernetesNamespace": "scout-beta",
+              "routes": [
+                {
+                  "namespace": "beta",
+                  "deploymentName": "scout-beta-workflows",
+                  "taskQueue": "scout-beta"
+                }
+              ]
+            },
+            "replicas": 1,
+            "generation": 0,
+            "retiredAt": null
+          },
+          {
+            "id": "bb095324-71e2-4a17-872b-c52dfa59a3bf",
+            "environmentId": "scout-for-lol/beta",
+            "buildId": "4a37f26701d1242bea4af063f917282728ffb35c",
+            "artifactId": "ci/1/15824/image/scout-for-lol",
+            "artifactBuildId": "cba22a08-0b7f-414c-9629-220d4f6c8d87",
+            "sourceRevision": "4a37f26701d1242bea4af063f917282728ffb35c",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53",
+            "digest": "sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53",
+            "runtimeDigests": [
+              "sha256:1c06ba727ce234a4a417f9db53389cdd8a6b6dc29abb1da50f3fb7b7c0b7d95a"
+            ],
+            "introducedByDeploymentId": "cdeda466-f687-4f8e-9fe3-55679ba1d038",
+            "host": {
+              "profile": "scout-beta-workflows",
+              "application": "scout-beta",
+              "kubernetesNamespace": "scout-beta",
+              "routes": [
+                {
+                  "namespace": "beta",
+                  "deploymentName": "scout-beta-workflows",
+                  "taskQueue": "scout-beta"
+                }
+              ]
+            },
+            "replicas": 1,
+            "generation": 0,
+            "retiredAt": null
+          },
+          {
+            "id": "3109bfa0-10a9-451d-bee2-bc0ab90b2cdf",
+            "environmentId": "scout-for-lol/beta",
+            "buildId": "65170c1277fab4f9aac07eff95e1ebb14c301766",
+            "artifactId": "ci/1/20243/image/scout-for-lol",
+            "artifactBuildId": "f42e7949-4971-4bab-9bd3-e1eda05264c3",
+            "sourceRevision": "65170c1277fab4f9aac07eff95e1ebb14c301766",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687",
+            "digest": "sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687",
+            "runtimeDigests": [
+              "sha256:5df4e979121abaa8bea359b912b42db652d985e195d002fa649cc0c7ab72c682"
+            ],
+            "introducedByDeploymentId": "4729cdd5-50bf-4e6d-8ca5-3248b34a97ed",
+            "host": {
+              "profile": "scout-beta-workflows",
+              "application": "scout-beta",
+              "kubernetesNamespace": "scout-beta",
+              "routes": [
+                {
+                  "namespace": "beta",
+                  "deploymentName": "scout-beta-workflows",
+                  "taskQueue": "scout-beta"
+                }
+              ]
+            },
+            "replicas": 1,
+            "generation": 0,
+            "retiredAt": null
+          },
+          {
+            "id": "224dadc4-84db-4cee-86a5-d115dde2e1b0",
+            "environmentId": "scout-for-lol/beta",
+            "buildId": "71642c1144abe34ac0de9a2820144b61c4467137",
+            "artifactId": "ci/1/16851/image/scout-for-lol",
+            "artifactBuildId": "a17619bf-9177-4175-ac15-ef1385d7c8fd",
+            "sourceRevision": "71642c1144abe34ac0de9a2820144b61c4467137",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2",
+            "digest": "sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2",
+            "runtimeDigests": [
+              "sha256:5156f89bfc2b461b55ee4bec953e19362f6c6dc1fb1175df06fcabc1b044e8e6"
+            ],
+            "introducedByDeploymentId": "52783ecb-0758-449e-9cf6-983dc3819a82",
+            "host": {
+              "profile": "scout-beta-workflows",
+              "application": "scout-beta",
+              "kubernetesNamespace": "scout-beta",
+              "routes": [
+                {
+                  "namespace": "beta",
+                  "deploymentName": "scout-beta-workflows",
+                  "taskQueue": "scout-beta"
+                }
+              ]
+            },
+            "replicas": 1,
+            "generation": 0,
+            "retiredAt": null
+          },
+          {
+            "id": "2dcff331-a69c-46ea-b874-1e8280059b45",
+            "environmentId": "scout-for-lol/beta",
+            "buildId": "afdd6d4325654774d99b96dce099f4cfbf43cec5",
+            "artifactId": "ci/1/17849/image/scout-for-lol",
+            "artifactBuildId": "98103766-4189-4297-9322-f2379c065edc",
+            "sourceRevision": "afdd6d4325654774d99b96dce099f4cfbf43cec5",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8",
+            "digest": "sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8",
+            "runtimeDigests": [
+              "sha256:f6522da9a471f24d40a01dc216fe17df957ed55eb9e8f509346f0b925b2347fa"
+            ],
+            "introducedByDeploymentId": "fd8480c5-9ea6-4cd8-a05c-984e19e49502",
+            "host": {
+              "profile": "scout-beta-workflows",
+              "application": "scout-beta",
+              "kubernetesNamespace": "scout-beta",
+              "routes": [
+                {
+                  "namespace": "beta",
+                  "deploymentName": "scout-beta-workflows",
+                  "taskQueue": "scout-beta"
+                }
+              ]
+            },
+            "replicas": 1,
+            "generation": 0,
+            "retiredAt": null
+          },
+          {
+            "id": "49a064cd-da88-4f4a-85de-250fc18a238b",
+            "environmentId": "scout-for-lol/beta",
+            "buildId": "bfe7747a6e9b7e2345e7726b60c41841d9e19e2b",
+            "artifactId": "ci/1/21695/image/scout-for-lol",
+            "artifactBuildId": "aca26295-0f63-45a8-a3af-0d3d268a0c9b",
+            "sourceRevision": "bfe7747a6e9b7e2345e7726b60c41841d9e19e2b",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9",
+            "digest": "sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9",
+            "runtimeDigests": [
+              "sha256:10d4139dd874233ab4f60eabd83dc33421cc496b82fd775c9f127de722e884f4"
+            ],
+            "introducedByDeploymentId": "1f81b641-96f2-495d-93ed-a94312fa59dd",
+            "host": {
+              "profile": "scout-beta-workflows",
+              "application": "scout-beta",
+              "kubernetesNamespace": "scout-beta",
+              "routes": [
+                {
+                  "namespace": "beta",
+                  "deploymentName": "scout-beta-workflows",
+                  "taskQueue": "scout-beta"
+                }
+              ]
+            },
+            "replicas": 1,
+            "generation": 0,
+            "retiredAt": null
+          },
+          {
+            "id": "a981105f-7633-4855-9d8d-b62a428122c3",
+            "environmentId": "scout-for-lol/beta",
+            "buildId": "e0fd35aeb3b46546ba80ff6faea3492400f4ecb1",
+            "artifactId": "ci/1/16376/image/scout-for-lol",
+            "artifactBuildId": "e0913101-0ed5-40ac-8ad1-22247093bcba",
+            "sourceRevision": "e0fd35aeb3b46546ba80ff6faea3492400f4ecb1",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3",
+            "digest": "sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3",
+            "runtimeDigests": [
+              "sha256:ba813090417f41b9871993b5db064039f79c32c344541041c86c21d34d238f25"
+            ],
+            "introducedByDeploymentId": "36cd5fde-9ef3-4513-8de8-4dd19a59b9cb",
+            "host": {
+              "profile": "scout-beta-workflows",
+              "application": "scout-beta",
+              "kubernetesNamespace": "scout-beta",
+              "routes": [
+                {
+                  "namespace": "beta",
+                  "deploymentName": "scout-beta-workflows",
+                  "taskQueue": "scout-beta"
+                }
+              ]
+            },
+            "replicas": 1,
+            "generation": 0,
+            "retiredAt": null
+          },
+          {
+            "id": "bcc6ad8c-20ee-4952-a08e-d3e70ee361e4",
+            "environmentId": "scout-for-lol/beta",
+            "buildId": "ed08b64d1f23ead5d29e98ef732e61f422243f82",
+            "artifactId": "ci/1/24074/image/scout-for-lol",
+            "artifactBuildId": "9a2850a9-6a3f-4899-8f59-2c72ac382205",
+            "sourceRevision": "ed08b64d1f23ead5d29e98ef732e61f422243f82",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49",
+            "digest": "sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49",
+            "runtimeDigests": [
+              "sha256:b2963f21c6f143767922c4e12cc4b1c81bfd4af1318841abad3d5433839a8172"
+            ],
+            "introducedByDeploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+            "host": {
+              "profile": "scout-beta-workflows",
+              "application": "scout-beta",
+              "kubernetesNamespace": "scout-beta",
+              "routes": [
+                {
+                  "namespace": "beta",
+                  "deploymentName": "scout-beta-workflows",
+                  "taskQueue": "scout-beta"
+                }
+              ]
+            },
+            "replicas": 1,
+            "generation": 0,
+            "retiredAt": null
+          },
+          {
+            "id": "ab232ecf-5a76-47e8-9f51-923cab21a2ee",
+            "environmentId": "scout-for-lol/beta",
+            "buildId": "fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557",
+            "artifactId": "ci/1/17389/image/scout-for-lol",
+            "artifactBuildId": "e205bf01-8372-4dda-8a00-c0f99688a642",
+            "sourceRevision": "fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66",
+            "digest": "sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66",
+            "runtimeDigests": [
+              "sha256:35ac59a2226384e93bf546641c2f41fac9201784da0f5007c76ac84ba469442f"
+            ],
+            "introducedByDeploymentId": "50efb314-c6a0-45b7-bb73-777d75a5e826",
+            "host": {
+              "profile": "scout-beta-workflows",
+              "application": "scout-beta",
+              "kubernetesNamespace": "scout-beta",
+              "routes": [
+                {
+                  "namespace": "beta",
+                  "deploymentName": "scout-beta-workflows",
+                  "taskQueue": "scout-beta"
+                }
+              ]
+            },
+            "replicas": 1,
+            "generation": 0,
+            "retiredAt": null
+          }
+        ]
+      },
+      "platformSnapshot": null,
+      "controlPlaneSnapshot": null,
+      "forumBaselineSnapshot": null,
+      "previousAcceptedVersionSetRevisionId": "0ae53aa3-16a3-4ee4-95ac-e11c12f97c41",
+      "previousAcceptedDeploymentId": "5a1abfb0-02f1-406b-beb9-b5ac970ea350",
+      "restoredDeploymentId": null,
+      "sourceEnvironmentId": null,
+      "admissionSnapshot": {
+        "prerequisites": [
+          {
+            "environmentId": "1password/prod",
+            "rule": "any-accepted",
+            "deploymentId": "46de164f-4366-4c74-aa74-2195d3fadf74",
+            "versionSetRevisionId": "ae498868-4bf1-42d2-839d-fab9db36b99b",
+            "orderKey": "0000017880.0000041624"
+          },
+          {
+            "environmentId": "argocd/prod",
+            "rule": "any-accepted",
+            "deploymentId": "ab2143b7-4d63-4a7e-97d1-6bc3af26ee25",
+            "versionSetRevisionId": "0a90073e-6759-4ad1-9dd1-6395234a7f8d",
+            "orderKey": "0000021060.0000071617"
+          },
+          {
+            "environmentId": "cluster-admission/prod",
+            "rule": "any-accepted",
+            "deploymentId": "84828a21-95c4-414e-9b6e-b80324f493fe",
+            "versionSetRevisionId": "02437870-64da-4de3-811b-63206146e843",
+            "orderKey": "0000021426.0000073551"
+          },
+          {
+            "environmentId": "cluster-platform/prod",
+            "rule": "any-accepted",
+            "deploymentId": "4bb22e6c-a040-4ce6-b9e0-f53c24e52151",
+            "versionSetRevisionId": "412412b3-40e8-414b-a6d5-78144d41ec09",
+            "orderKey": "0000021767.0000075137"
+          },
+          {
+            "environmentId": "openebs/prod",
+            "rule": "any-accepted",
+            "deploymentId": "dd83d38c-755e-4e60-acad-870a414252e1",
+            "versionSetRevisionId": "95f9e76c-95aa-444a-982a-6a6695b095af",
+            "orderKey": "0000017919.0000042297"
+          },
+          {
+            "environmentId": "postgres-operator/prod",
+            "rule": "any-accepted",
+            "deploymentId": "12d572e2-a873-45e8-ad07-d9633d1b807c",
+            "versionSetRevisionId": "8a506742-0760-4f65-934c-6a62ebc0c97f",
+            "orderKey": "0000014087.0000000799"
+          },
+          {
+            "environmentId": "prometheus/prod",
+            "rule": "any-accepted",
+            "deploymentId": "5f895e7d-0b9d-4785-86b1-6abdbcc70e80",
+            "versionSetRevisionId": "053cb042-0693-4a07-97b3-e5dce9a6808b",
+            "orderKey": "0000022330.0000079790"
+          },
+          {
+            "environmentId": "tofu-seaweedfs/prod",
+            "rule": "any-accepted",
+            "deploymentId": "6776714c-4c63-4318-a768-9502af5191fa",
+            "versionSetRevisionId": "18ff567f-63fe-4fd0-8051-a163d9e135ff",
+            "orderKey": "0000023418.0000084855"
+          }
+        ],
+        "runners": [
+          {
+            "service": "ci",
+            "component": "image:ci-base",
+            "artifact": {
+              "id": "ci/1/23784/image/ci-base",
+              "component": "image:ci-base",
+              "kind": "image",
+              "uri": "docker.io/shepherdjerred/ci-base",
+              "digest": "sha256:45619b07a6213e9df75ea5d8f07cec67da18d4808bed07323b2d6bccba08b55a",
+              "runtimeDigests": [
+                "sha256:2c6d1edac97b683615bb84435b7c539c5aea13fd4ac23fa1156871a78d5c2c8f"
+              ],
+              "requires": {},
+              "version": "2.0.0-1023765",
+              "origin": {
+                "kind": "first-party"
+              },
+              "serviceId": "ci",
+              "buildId": "1821281c-e548-4063-a1e7-4ca458e359a0",
+              "sourceRevision": "814e85201ed0f38321b148a838e92d2e9b075325",
+              "createdAt": "2026-12-10T02:27:19.204Z"
+            }
+          }
+        ]
+      },
+      "catalogRevision": "sha256:08cc03803db60de897b0175b0c631bcdac86950d632f0f80f4a7b46d13724e2c",
+      "expectedGeneration": 461,
+      "kind": "deploy",
+      "status": "failed",
+      "automatic": true,
+      "requestedBy": "delivery/executor",
+      "message": "External operation may still be active; inspect its recorded identity before releasing ownership",
+      "cancelRequested": false,
+      "recoveryRequired": true,
+      "workflowId": "delivery/01372cf9-6e94-4085-a449-e3243a33d22f",
+      "workflowRunId": "01a25eff-b1bc-72f2-be4f-4fcedc13b850",
+      "leaseExpiresAt": "2026-12-10T09:07:49.954Z",
+      "handoffAt": null,
+      "monitorState": null,
+      "monitorSettledAt": null,
+      "monitorAlarmedAt": null,
+      "createdAt": "2026-12-10T08:09:02.385Z",
+      "startedAt": "2026-12-10T08:49:24.505Z",
+      "finishedAt": "2026-12-10T08:53:53.173Z"
+    },
+    "selfHosted": false,
+    "environment": {
+      "id": "scout-for-lol/beta",
+      "serviceId": "scout-for-lol",
+      "name": "beta",
+      "application": "scout-beta",
+      "pipelineRevisionId": "scout-beta/4",
+      "declaredConfigurationId": "scout-beta/3",
+      "automatic": true,
+      "automaticSuppressedThroughRevision": 565,
+      "promotionSourceEnvironmentId": null,
+      "role": "durable",
+      "lifecycle": "active",
+      "approvalPolicy": "none",
+      "durableParentId": null,
+      "generation": 461,
+      "desiredVersionSetRevisionId": "9ffe5a7f-fee7-49e2-aca9-a4d68b95a151",
+      "observedVersionSetRevisionId": "0ae53aa3-16a3-4ee4-95ac-e11c12f97c41",
+      "acceptedVersionSetRevisionId": "0ae53aa3-16a3-4ee4-95ac-e11c12f97c41",
+      "acceptedDeploymentId": "5a1abfb0-02f1-406b-beb9-b5ac970ea350",
+      "observedAt": "2026-12-10T05:24:20.860Z",
+      "activeDeploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+      "createdAt": "2026-10-18T20:43:29.197Z"
+    },
+    "versionSet": {
+      "id": "9ffe5a7f-fee7-49e2-aca9-a4d68b95a151",
+      "serviceId": "scout-for-lol",
+      "revision": 595,
+      "baseRevisionId": "0ae53aa3-16a3-4ee4-95ac-e11c12f97c41",
+      "lineage": "c394ef96c6556494cbba9d8791bc752b9beae8e113f8c78e682b4e4f5d9e1e5c",
+      "orderKey": "0000024074.0000087737",
+      "components": {
+        "archive:scout-frontend": {
+          "id": "ci/1/24074/site/scout-frontend",
+          "component": "archive:scout-frontend",
+          "kind": "archive",
+          "uri": "s3://delivery-artifacts/sites/scout-frontend/84b0e9eaf107d1d94498f1665657cd053faa60733dd23af9e3cab1db85e4f91f.tar",
+          "digest": "sha256:84b0e9eaf107d1d94498f1665657cd053faa60733dd23af9e3cab1db85e4f91f",
+          "runtimeDigests": [],
+          "requires": {
+            "image:scout-for-lol": "sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49"
+          },
+          "version": "build-24074",
+          "origin": {
+            "kind": "first-party"
+          },
+          "serviceId": "scout-for-lol",
+          "buildId": "9a2850a9-6a3f-4899-8f59-2c72ac382205",
+          "sourceRevision": "ed08b64d1f23ead5d29e98ef732e61f422243f82",
+          "createdAt": "2026-12-10T08:07:13.831Z"
+        },
+        "archive:scout-frontend-beta": {
+          "id": "ci/1/24074/site/scout-frontend-beta",
+          "component": "archive:scout-frontend-beta",
+          "kind": "archive",
+          "uri": "s3://delivery-artifacts/sites/scout-frontend-beta/3fb31f50236bfaaa1398acb82c0107d985869e43bf8925eb85607b6eb5d46cf0.tar",
+          "digest": "sha256:3fb31f50236bfaaa1398acb82c0107d985869e43bf8925eb85607b6eb5d46cf0",
+          "runtimeDigests": [],
+          "requires": {
+            "image:scout-for-lol": "sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49"
+          },
+          "version": "build-24074",
+          "origin": {
+            "kind": "first-party"
+          },
+          "serviceId": "scout-for-lol",
+          "buildId": "9a2850a9-6a3f-4899-8f59-2c72ac382205",
+          "sourceRevision": "ed08b64d1f23ead5d29e98ef732e61f422243f82",
+          "createdAt": "2026-12-10T08:07:13.831Z"
+        },
+        "chart:scout-beta": {
+          "id": "ci/1/23147/chart/scout-beta",
+          "component": "chart:scout-beta",
+          "kind": "chart",
+          "uri": "https://charts.tailnet-1a49.ts.net/charts/scout-beta-2.0.0-1023147.tgz",
+          "digest": "sha256:1e27b07e9e85cf6a3e42069fe2e6fffc8ce836b0c4b03ccbbdec3035918b5713",
+          "runtimeDigests": [],
+          "requires": {},
+          "version": "2.0.0-1023147",
+          "origin": {
+            "kind": "first-party"
+          },
+          "contentFingerprint": "sha256:bee4b273300e947bb35401deb6f1ff3079ae0e6c77eeb6b3965ad6c1d372c468",
+          "serviceId": "scout-for-lol",
+          "buildId": "f8377bae-5edf-4304-b4ab-70de987bd7b7",
+          "sourceRevision": "f6afb1d5c66ef77440ca198d58f5ceb35ce681f5",
+          "createdAt": "2026-12-07T02:31:59.190Z"
+        },
+        "chart:scout-prod": {
+          "id": "ci/1/23147/chart/scout-prod",
+          "component": "chart:scout-prod",
+          "kind": "chart",
+          "uri": "https://charts.tailnet-1a49.ts.net/charts/scout-prod-2.0.0-1023147.tgz",
+          "digest": "sha256:1af2e070819cd017bba6ccf7ccb4f667155600f733a2a6b3e9db2e51e4159259",
+          "runtimeDigests": [],
+          "requires": {},
+          "version": "2.0.0-1023147",
+          "origin": {
+            "kind": "first-party"
+          },
+          "contentFingerprint": "sha256:655a289bcf5bcc0995f94d0e989f53556e31df8dcd3219c7b544a601b9fccf4c",
+          "serviceId": "scout-for-lol",
+          "buildId": "f8377bae-5edf-4304-b4ab-70de987bd7b7",
+          "sourceRevision": "f6afb1d5c66ef77440ca198d58f5ceb35ce681f5",
+          "createdAt": "2026-12-07T02:31:59.190Z"
+        },
+        "image:scout-for-lol": {
+          "id": "ci/1/24074/image/scout-for-lol",
+          "component": "image:scout-for-lol",
+          "kind": "image",
+          "uri": "docker.io/shepherdjerred/scout-for-lol",
+          "digest": "sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49",
+          "runtimeDigests": [
+            "sha256:b2963f21c6f143767922c4e12cc4b1c81bfd4af1318841abad3d5433839a8172"
+          ],
+          "requires": {},
+          "version": "2.0.0-1024074",
+          "origin": {
+            "kind": "first-party"
+          },
+          "serviceId": "scout-for-lol",
+          "buildId": "9a2850a9-6a3f-4899-8f59-2c72ac382205",
+          "sourceRevision": "ed08b64d1f23ead5d29e98ef732e61f422243f82",
+          "createdAt": "2026-12-10T08:07:13.831Z"
+        }
+      },
+      "createdAt": "2026-12-10T08:08:02.777Z"
+    },
+    "previousAcceptedVersionSet": {
+      "id": "0ae53aa3-16a3-4ee4-95ac-e11c12f97c41",
+      "serviceId": "scout-for-lol",
+      "revision": 594,
+      "baseRevisionId": "4060f0e8-514d-44e9-baf3-2e0e510bc31c",
+      "lineage": "c394ef96c6556494cbba9d8791bc752b9beae8e113f8c78e682b4e4f5d9e1e5c",
+      "orderKey": "0000023927.0000087164",
+      "components": {
+        "archive:scout-frontend": {
+          "id": "ci/1/23927/site/scout-frontend",
+          "component": "archive:scout-frontend",
+          "kind": "archive",
+          "uri": "s3://delivery-artifacts/sites/scout-frontend/2a33c47cd43b7cd101c684e85004160f75198166fd64eb4c6da6f99a28fb8492.tar",
+          "digest": "sha256:2a33c47cd43b7cd101c684e85004160f75198166fd64eb4c6da6f99a28fb8492",
+          "runtimeDigests": [],
+          "requires": {
+            "image:scout-for-lol": "sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+          },
+          "version": "build-23927",
+          "origin": {
+            "kind": "first-party"
+          },
+          "serviceId": "scout-for-lol",
+          "buildId": "5df648f0-e6cb-428a-a3a1-68df1cca83ae",
+          "sourceRevision": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+          "createdAt": "2026-12-10T04:55:33.238Z"
+        },
+        "archive:scout-frontend-beta": {
+          "id": "ci/1/23927/site/scout-frontend-beta",
+          "component": "archive:scout-frontend-beta",
+          "kind": "archive",
+          "uri": "s3://delivery-artifacts/sites/scout-frontend-beta/c9d8e77659f00692315dc1b6d99a02680573b9128251603c96599e274b86657d.tar",
+          "digest": "sha256:c9d8e77659f00692315dc1b6d99a02680573b9128251603c96599e274b86657d",
+          "runtimeDigests": [],
+          "requires": {
+            "image:scout-for-lol": "sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+          },
+          "version": "build-23927",
+          "origin": {
+            "kind": "first-party"
+          },
+          "serviceId": "scout-for-lol",
+          "buildId": "5df648f0-e6cb-428a-a3a1-68df1cca83ae",
+          "sourceRevision": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+          "createdAt": "2026-12-10T04:55:33.238Z"
+        },
+        "chart:scout-beta": {
+          "id": "ci/1/23147/chart/scout-beta",
+          "component": "chart:scout-beta",
+          "kind": "chart",
+          "uri": "https://charts.tailnet-1a49.ts.net/charts/scout-beta-2.0.0-1023147.tgz",
+          "digest": "sha256:1e27b07e9e85cf6a3e42069fe2e6fffc8ce836b0c4b03ccbbdec3035918b5713",
+          "runtimeDigests": [],
+          "requires": {},
+          "version": "2.0.0-1023147",
+          "origin": {
+            "kind": "first-party"
+          },
+          "contentFingerprint": "sha256:bee4b273300e947bb35401deb6f1ff3079ae0e6c77eeb6b3965ad6c1d372c468",
+          "serviceId": "scout-for-lol",
+          "buildId": "f8377bae-5edf-4304-b4ab-70de987bd7b7",
+          "sourceRevision": "f6afb1d5c66ef77440ca198d58f5ceb35ce681f5",
+          "createdAt": "2026-12-07T02:31:59.190Z"
+        },
+        "chart:scout-prod": {
+          "id": "ci/1/23147/chart/scout-prod",
+          "component": "chart:scout-prod",
+          "kind": "chart",
+          "uri": "https://charts.tailnet-1a49.ts.net/charts/scout-prod-2.0.0-1023147.tgz",
+          "digest": "sha256:1af2e070819cd017bba6ccf7ccb4f667155600f733a2a6b3e9db2e51e4159259",
+          "runtimeDigests": [],
+          "requires": {},
+          "version": "2.0.0-1023147",
+          "origin": {
+            "kind": "first-party"
+          },
+          "contentFingerprint": "sha256:655a289bcf5bcc0995f94d0e989f53556e31df8dcd3219c7b544a601b9fccf4c",
+          "serviceId": "scout-for-lol",
+          "buildId": "f8377bae-5edf-4304-b4ab-70de987bd7b7",
+          "sourceRevision": "f6afb1d5c66ef77440ca198d58f5ceb35ce681f5",
+          "createdAt": "2026-12-07T02:31:59.190Z"
+        },
+        "image:scout-for-lol": {
+          "id": "ci/1/23927/image/scout-for-lol",
+          "component": "image:scout-for-lol",
+          "kind": "image",
+          "uri": "docker.io/shepherdjerred/scout-for-lol",
+          "digest": "sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6",
+          "runtimeDigests": [
+            "sha256:7c174e74c697f9a5ee06970694c04bc51865ee9c0b6e86ef62422acb48bf27c5"
+          ],
+          "requires": {},
+          "version": "2.0.0-1023927",
+          "origin": {
+            "kind": "first-party"
+          },
+          "serviceId": "scout-for-lol",
+          "buildId": "5df648f0-e6cb-428a-a3a1-68df1cca83ae",
+          "sourceRevision": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+          "createdAt": "2026-12-10T04:55:33.238Z"
+        }
+      },
+      "createdAt": "2026-12-10T04:56:06.270Z"
+    },
+    "pipeline": {
+      "id": "scout-beta/4",
+      "definition": {
+        "kind": "kubernetes-application",
+        "application": {
+          "name": "scout-beta",
+          "metadata": {
+            "labels": {
+              "ci.sjer.red/managed-application": "true"
+            },
+            "annotations": {
+              "argocd.argoproj.io/sync-options": "Prune=false",
+              "ci.sjer.red/application-lifecycle": "retain"
+            },
+            "finalizers": []
+          },
+          "project": "workloads",
+          "destination": {
+            "server": "https://kubernetes.default.svc",
+            "namespace": "scout-beta"
+          },
+          "source": {
+            "repoURL": "https://charts.tailnet-1a49.ts.net",
+            "chart": "scout-beta"
+          },
+          "syncOptions": ["CreateNamespace=true"],
+          "ignoreDifferences": [],
+          "revisionHistoryLimit": 5,
+          "lifecycle": "retain"
+        },
+        "chartComponent": "chart:scout-beta",
+        "artifactParameters": {
+          "delivery.images.scout-for-lol": {
+            "component": "image:scout-for-lol",
+            "format": "reference"
+          }
+        },
+        "runner": {
+          "service": "ci",
+          "component": "image:ci-base"
+        },
+        "steps": [
+          {
+            "kind": "apply-safety",
+            "instance": "application:scout-beta",
+            "pointOfNoReturn": false
+          },
+          {
+            "kind": "sync",
+            "instance": "application:scout-beta",
+            "pointOfNoReturn": false
+          },
+          {
+            "kind": "worker-rollout",
+            "instance": "worker-pool:scout-beta",
+            "pointOfNoReturn": false,
+            "target": "scout-beta",
+            "imageComponent": "image:scout-for-lol"
+          },
+          {
+            "kind": "static-site",
+            "instance": "bucket:scout-frontend-beta",
+            "pointOfNoReturn": false,
+            "policy": {
+              "archiveComponent": "archive:scout-frontend-beta",
+              "bucket": "scout-frontend-beta",
+              "immutablePrefixes": [
+                "_astro/",
+                "app/assets/",
+                "docs/_astro/",
+                "assets/scout/game/"
+              ],
+              "extraExcludes": [".release-version"],
+              "entrypoints": [
+                "index.html",
+                "app/index.html",
+                "docs/index.html",
+                "404.html"
+              ],
+              "verification": {
+                "url": "https://beta.scout-for-lol.com/",
+                "expectedStatus": 200
+              },
+              "cloudflareZoneId": "bc4593740e6621ab2e64799c63441bfd"
+            }
+          }
+        ],
+        "oracle": {
+          "probes": [],
+          "tests": [],
+          "monitor": {
+            "component": "image:scout-for-lol",
+            "alarms": {
+              "matchers": {
+                "alertname": "~Scout.*",
+                "environment": "beta"
+              },
+              "severities": ["warning", "critical"]
+            },
+            "evidence": [
+              {
+                "key": "matches-processed",
+                "query": "count(max by (rank) ((scout_durable_recent_applied_receipt_timestamp_seconds{environment=\"beta\",git_sha=\"$gitSha\",role=\"application\",rank=~\"[1-5]\"} > $acceptedAt) <= time())) or on() vector(0)",
+                "threshold": 5
+              }
+            ],
+            "policy": "hold"
+          }
+        }
+      },
+      "createdAt": "2026-11-28T06:26:35.630Z"
+    },
+    "configuration": {
+      "id": "scout-beta/3",
+      "content": {
+        "scout.reportLakeSchemaEpoch": "3"
+      },
+      "forwardOnly": ["/helm/parameters/scout.reportLakeSchemaEpoch"]
+    },
+    "previousAcceptedConfiguration": {
+      "id": "scout-beta/3",
+      "content": {
+        "scout.reportLakeSchemaEpoch": "3"
+      },
+      "forwardOnly": ["/helm/parameters/scout.reportLakeSchemaEpoch"]
+    },
+    "evidence": [
+      {
+        "kind": "preflight",
+        "summary": "Source ci/1/23147/chart/scout-beta bytes match sha256:1e27b07e9e85cf6a3e42069fe2e6fffc8ce836b0c4b03ccbbdec3035918b5713",
+        "operationId": "f0cbaef3-cc63-4ef7-8a8c-61d107f157aa",
+        "id": "01372cf9-6e94-4085-a449-e3243a33d22f/stage/step-apply-safety/0",
+        "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "createdAt": "2026-12-10T08:52:49.815Z"
+      },
+      {
+        "kind": "preflight",
+        "summary": "Application scout-beta updated from the recipe's full body (sha256 62507037efa84f7e3acef019c14963f9bd6957f33dc24ed908e2c775fae9ac7b); managed resources at 2.0.0-1023147 are apply-safe",
+        "operationId": "f0cbaef3-cc63-4ef7-8a8c-61d107f157aa",
+        "id": "01372cf9-6e94-4085-a449-e3243a33d22f/stage/step-apply-safety/1",
+        "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "createdAt": "2026-12-10T08:52:49.816Z"
+      },
+      {
+        "kind": "preflight",
+        "summary": "Pinned Job delivery-worker-jobs/delivery-b4e390ff6018bfaf5877a9d7e3d67c91a69f6e6b, UID ffdaf833-e599-4556-b963-0904d8508cbe, fingerprint b4e390ff6018bfaf5877a9d7e3d67c91a69f6e6bf9bce262aeaedae4b6c9558e",
+        "operationId": "ffdaf833-e599-4556-b963-0904d8508cbe",
+        "id": "01372cf9-6e94-4085-a449-e3243a33d22f/stage/worker-image-provenance/0",
+        "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "createdAt": "2026-12-10T08:49:35.698Z"
+      },
+      {
+        "kind": "preflight",
+        "summary": "{\"adapter\":\"worker-image-provenance\",\"controlPlaneTemplates\":[]}",
+        "operationId": "delivery-b4e390ff6018bfaf5877a9d7e3d67c91a69f6e6b",
+        "id": "01372cf9-6e94-4085-a449-e3243a33d22f/stage/worker-image-provenance/1",
+        "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "createdAt": "2026-12-10T08:52:45.848Z"
+      },
+      {
+        "kind": "preflight",
+        "summary": "Exact Application UID, source, destination and owner captured before worker effects; observed resourceVersion 345274086",
+        "operationId": "ea4a99177c74b04bacf5956172f8b92372670e455f68f63a3478b6d5deeb0377",
+        "id": "01372cf9-6e94-4085-a449-e3243a33d22f/stage/worker-prior-source/0",
+        "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "createdAt": "2026-12-10T08:49:24.553Z"
+      }
+    ],
+    "approval": null,
+    "stages": [
+      {
+        "key": "step-apply-safety",
+        "status": "succeeded",
+        "operationId": "f0cbaef3-cc63-4ef7-8a8c-61d107f157aa",
+        "message": "step-apply-safety: succeeded",
+        "id": "9afaa8d0-4330-45b5-aa8e-6759fef3bc06",
+        "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "startedAt": "2026-12-10T08:52:46.284Z",
+        "updatedAt": "2026-12-10T08:52:49.815Z"
+      },
+      {
+        "key": "step-sync",
+        "status": "running",
+        "operationId": "f0cbaef3-cc63-4ef7-8a8c-61d107f157aa",
+        "message": "step-sync: running",
+        "id": "da8be0df-90b0-495f-bae9-8b16d6f25622",
+        "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "startedAt": "2026-12-10T08:52:49.954Z",
+        "updatedAt": "2026-12-10T08:52:49.954Z"
+      },
+      {
+        "key": "worker-image-provenance",
+        "status": "succeeded",
+        "operationId": "delivery-b4e390ff6018bfaf5877a9d7e3d67c91a69f6e6b",
+        "message": "{\"namespace\":\"delivery-worker-jobs\",\"name\":\"delivery-b4e390ff6018bfaf5877a9d7e3d67c91a69f6e6b\",\"uid\":\"ffdaf833-e599-4556-b963-0904d8508cbe\",\"specFingerprint\":\"b4e390ff6018bfaf5877a9d7e3d67c91a69f6e6bf9bce262aeaedae4b6c9558e\",\"requestId\":\"01372cf9-6e94-4085-a449-e3243a33d22f\"}",
+        "id": "7e976190-239b-4904-adad-0b6b75a8de7f",
+        "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "startedAt": "2026-12-10T08:49:35.592Z",
+        "updatedAt": "2026-12-10T08:52:45.845Z"
+      },
+      {
+        "key": "worker-prior-source",
+        "status": "succeeded",
+        "operationId": "ea4a99177c74b04bacf5956172f8b92372670e455f68f63a3478b6d5deeb0377",
+        "message": "worker-prior-source: succeeded",
+        "id": "7710ed7b-c0ab-4dd9-a9ce-6ce5924a2141",
+        "deploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "startedAt": "2026-12-10T08:49:24.552Z",
+        "updatedAt": "2026-12-10T08:49:24.552Z"
+      }
+    ],
+    "selfHeals": true,
+    "minecraftRecoveries": [],
+    "platformRecoveries": [],
+    "contentRecoveries": []
+  },
+  "pool": {
+    "environmentId": "scout-for-lol/beta",
+    "generation": 461,
+    "versions": [
+      {
+        "id": "89850ef1-bfbf-41eb-ab86-56bcd50381e8",
+        "environmentId": "scout-for-lol/beta",
+        "buildId": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+        "artifactId": "ci/1/23927/image/scout-for-lol",
+        "artifactBuildId": "5df648f0-e6cb-428a-a3a1-68df1cca83ae",
+        "sourceRevision": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+        "image": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6",
+        "digest": "sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6",
+        "runtimeDigests": [
+          "sha256:7c174e74c697f9a5ee06970694c04bc51865ee9c0b6e86ef62422acb48bf27c5"
+        ],
+        "introducedByDeploymentId": "a12c9888-f777-47df-852c-56c7b44d8948",
+        "host": {
+          "profile": "scout-beta-workflows",
+          "application": "scout-beta",
+          "kubernetesNamespace": "scout-beta",
+          "routes": [
+            {
+              "namespace": "beta",
+              "deploymentName": "scout-beta-workflows",
+              "taskQueue": "scout-beta"
+            }
+          ]
+        },
+        "replicas": 1,
+        "generation": 0,
+        "retiredAt": null
+      },
+      {
+        "id": "bb095324-71e2-4a17-872b-c52dfa59a3bf",
+        "environmentId": "scout-for-lol/beta",
+        "buildId": "4a37f26701d1242bea4af063f917282728ffb35c",
+        "artifactId": "ci/1/15824/image/scout-for-lol",
+        "artifactBuildId": "cba22a08-0b7f-414c-9629-220d4f6c8d87",
+        "sourceRevision": "4a37f26701d1242bea4af063f917282728ffb35c",
+        "image": "docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53",
+        "digest": "sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53",
+        "runtimeDigests": [
+          "sha256:1c06ba727ce234a4a417f9db53389cdd8a6b6dc29abb1da50f3fb7b7c0b7d95a"
+        ],
+        "introducedByDeploymentId": "cdeda466-f687-4f8e-9fe3-55679ba1d038",
+        "host": {
+          "profile": "scout-beta-workflows",
+          "application": "scout-beta",
+          "kubernetesNamespace": "scout-beta",
+          "routes": [
+            {
+              "namespace": "beta",
+              "deploymentName": "scout-beta-workflows",
+              "taskQueue": "scout-beta"
+            }
+          ]
+        },
+        "replicas": 1,
+        "generation": 0,
+        "retiredAt": null
+      },
+      {
+        "id": "3109bfa0-10a9-451d-bee2-bc0ab90b2cdf",
+        "environmentId": "scout-for-lol/beta",
+        "buildId": "65170c1277fab4f9aac07eff95e1ebb14c301766",
+        "artifactId": "ci/1/20243/image/scout-for-lol",
+        "artifactBuildId": "f42e7949-4971-4bab-9bd3-e1eda05264c3",
+        "sourceRevision": "65170c1277fab4f9aac07eff95e1ebb14c301766",
+        "image": "docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687",
+        "digest": "sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687",
+        "runtimeDigests": [
+          "sha256:5df4e979121abaa8bea359b912b42db652d985e195d002fa649cc0c7ab72c682"
+        ],
+        "introducedByDeploymentId": "4729cdd5-50bf-4e6d-8ca5-3248b34a97ed",
+        "host": {
+          "profile": "scout-beta-workflows",
+          "application": "scout-beta",
+          "kubernetesNamespace": "scout-beta",
+          "routes": [
+            {
+              "namespace": "beta",
+              "deploymentName": "scout-beta-workflows",
+              "taskQueue": "scout-beta"
+            }
+          ]
+        },
+        "replicas": 1,
+        "generation": 0,
+        "retiredAt": null
+      },
+      {
+        "id": "224dadc4-84db-4cee-86a5-d115dde2e1b0",
+        "environmentId": "scout-for-lol/beta",
+        "buildId": "71642c1144abe34ac0de9a2820144b61c4467137",
+        "artifactId": "ci/1/16851/image/scout-for-lol",
+        "artifactBuildId": "a17619bf-9177-4175-ac15-ef1385d7c8fd",
+        "sourceRevision": "71642c1144abe34ac0de9a2820144b61c4467137",
+        "image": "docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2",
+        "digest": "sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2",
+        "runtimeDigests": [
+          "sha256:5156f89bfc2b461b55ee4bec953e19362f6c6dc1fb1175df06fcabc1b044e8e6"
+        ],
+        "introducedByDeploymentId": "52783ecb-0758-449e-9cf6-983dc3819a82",
+        "host": {
+          "profile": "scout-beta-workflows",
+          "application": "scout-beta",
+          "kubernetesNamespace": "scout-beta",
+          "routes": [
+            {
+              "namespace": "beta",
+              "deploymentName": "scout-beta-workflows",
+              "taskQueue": "scout-beta"
+            }
+          ]
+        },
+        "replicas": 1,
+        "generation": 0,
+        "retiredAt": null
+      },
+      {
+        "id": "2dcff331-a69c-46ea-b874-1e8280059b45",
+        "environmentId": "scout-for-lol/beta",
+        "buildId": "afdd6d4325654774d99b96dce099f4cfbf43cec5",
+        "artifactId": "ci/1/17849/image/scout-for-lol",
+        "artifactBuildId": "98103766-4189-4297-9322-f2379c065edc",
+        "sourceRevision": "afdd6d4325654774d99b96dce099f4cfbf43cec5",
+        "image": "docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8",
+        "digest": "sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8",
+        "runtimeDigests": [
+          "sha256:f6522da9a471f24d40a01dc216fe17df957ed55eb9e8f509346f0b925b2347fa"
+        ],
+        "introducedByDeploymentId": "fd8480c5-9ea6-4cd8-a05c-984e19e49502",
+        "host": {
+          "profile": "scout-beta-workflows",
+          "application": "scout-beta",
+          "kubernetesNamespace": "scout-beta",
+          "routes": [
+            {
+              "namespace": "beta",
+              "deploymentName": "scout-beta-workflows",
+              "taskQueue": "scout-beta"
+            }
+          ]
+        },
+        "replicas": 1,
+        "generation": 0,
+        "retiredAt": null
+      },
+      {
+        "id": "49a064cd-da88-4f4a-85de-250fc18a238b",
+        "environmentId": "scout-for-lol/beta",
+        "buildId": "bfe7747a6e9b7e2345e7726b60c41841d9e19e2b",
+        "artifactId": "ci/1/21695/image/scout-for-lol",
+        "artifactBuildId": "aca26295-0f63-45a8-a3af-0d3d268a0c9b",
+        "sourceRevision": "bfe7747a6e9b7e2345e7726b60c41841d9e19e2b",
+        "image": "docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9",
+        "digest": "sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9",
+        "runtimeDigests": [
+          "sha256:10d4139dd874233ab4f60eabd83dc33421cc496b82fd775c9f127de722e884f4"
+        ],
+        "introducedByDeploymentId": "1f81b641-96f2-495d-93ed-a94312fa59dd",
+        "host": {
+          "profile": "scout-beta-workflows",
+          "application": "scout-beta",
+          "kubernetesNamespace": "scout-beta",
+          "routes": [
+            {
+              "namespace": "beta",
+              "deploymentName": "scout-beta-workflows",
+              "taskQueue": "scout-beta"
+            }
+          ]
+        },
+        "replicas": 1,
+        "generation": 0,
+        "retiredAt": null
+      },
+      {
+        "id": "a981105f-7633-4855-9d8d-b62a428122c3",
+        "environmentId": "scout-for-lol/beta",
+        "buildId": "e0fd35aeb3b46546ba80ff6faea3492400f4ecb1",
+        "artifactId": "ci/1/16376/image/scout-for-lol",
+        "artifactBuildId": "e0913101-0ed5-40ac-8ad1-22247093bcba",
+        "sourceRevision": "e0fd35aeb3b46546ba80ff6faea3492400f4ecb1",
+        "image": "docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3",
+        "digest": "sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3",
+        "runtimeDigests": [
+          "sha256:ba813090417f41b9871993b5db064039f79c32c344541041c86c21d34d238f25"
+        ],
+        "introducedByDeploymentId": "36cd5fde-9ef3-4513-8de8-4dd19a59b9cb",
+        "host": {
+          "profile": "scout-beta-workflows",
+          "application": "scout-beta",
+          "kubernetesNamespace": "scout-beta",
+          "routes": [
+            {
+              "namespace": "beta",
+              "deploymentName": "scout-beta-workflows",
+              "taskQueue": "scout-beta"
+            }
+          ]
+        },
+        "replicas": 1,
+        "generation": 0,
+        "retiredAt": null
+      },
+      {
+        "id": "bcc6ad8c-20ee-4952-a08e-d3e70ee361e4",
+        "environmentId": "scout-for-lol/beta",
+        "buildId": "ed08b64d1f23ead5d29e98ef732e61f422243f82",
+        "artifactId": "ci/1/24074/image/scout-for-lol",
+        "artifactBuildId": "9a2850a9-6a3f-4899-8f59-2c72ac382205",
+        "sourceRevision": "ed08b64d1f23ead5d29e98ef732e61f422243f82",
+        "image": "docker.io/shepherdjerred/scout-for-lol@sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49",
+        "digest": "sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49",
+        "runtimeDigests": [
+          "sha256:b2963f21c6f143767922c4e12cc4b1c81bfd4af1318841abad3d5433839a8172"
+        ],
+        "introducedByDeploymentId": "01372cf9-6e94-4085-a449-e3243a33d22f",
+        "host": {
+          "profile": "scout-beta-workflows",
+          "application": "scout-beta",
+          "kubernetesNamespace": "scout-beta",
+          "routes": [
+            {
+              "namespace": "beta",
+              "deploymentName": "scout-beta-workflows",
+              "taskQueue": "scout-beta"
+            }
+          ]
+        },
+        "replicas": 1,
+        "generation": 0,
+        "retiredAt": null
+      },
+      {
+        "id": "ab232ecf-5a76-47e8-9f51-923cab21a2ee",
+        "environmentId": "scout-for-lol/beta",
+        "buildId": "fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557",
+        "artifactId": "ci/1/17389/image/scout-for-lol",
+        "artifactBuildId": "e205bf01-8372-4dda-8a00-c0f99688a642",
+        "sourceRevision": "fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557",
+        "image": "docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66",
+        "digest": "sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66",
+        "runtimeDigests": [
+          "sha256:35ac59a2226384e93bf546641c2f41fac9201784da0f5007c76ac84ba469442f"
+        ],
+        "introducedByDeploymentId": "50efb314-c6a0-45b7-bb73-777d75a5e826",
+        "host": {
+          "profile": "scout-beta-workflows",
+          "application": "scout-beta",
+          "kubernetesNamespace": "scout-beta",
+          "routes": [
+            {
+              "namespace": "beta",
+              "deploymentName": "scout-beta-workflows",
+              "taskQueue": "scout-beta"
+            }
+          ]
+        },
+        "replicas": 1,
+        "generation": 0,
+        "retiredAt": null
+      }
+    ]
+  }
+}

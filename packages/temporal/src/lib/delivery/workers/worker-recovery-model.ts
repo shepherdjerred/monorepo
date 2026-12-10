@@ -36,6 +36,8 @@ export type ModelWorkerRecovery = {
    * routing change can have started (the worker-rollout step owns routing).
    */
   failedSync: boolean;
+  /** The worker sub-recipe's apply-safety succeeded: it wrote the rendered body. */
+  wroteBody: boolean;
   /** The routing plan the worker preflight recorded, once it settled. */
   plan: WorkerRolloutPlan | undefined;
   /** The request identity every step of the deployment carries. */
@@ -87,6 +89,11 @@ export function modelWorkerRecovery(
     synced,
     written: !synced && recorded("step-apply-safety"),
     failedSync: stoppedInSync(detail, prefix),
+    wroteBody: detail.stages.some(
+      (stage) =>
+        stage.key === `${prefix}step-apply-safety` &&
+        stage.status === "succeeded",
+    ),
     plan: detail.stages.some(
       (stage) =>
         stage.key === "worker-preflight" && stage.status === "succeeded",

@@ -1,0 +1,723 @@
+{
+  "pods": [
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-0b284ab5934f-5696c57dd9-7qwjv",
+        "labels": {
+          "app": "scout-workflow-worker",
+          "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-0b284ab5934f-c86bb739",
+          "component": "scout-beta-workflows-retained-0b284ab5934f",
+          "delivery.shepherdjerred.com/worker-build": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+          "pod-template-hash": "5696c57dd9",
+          "track": "retained-0b284ab5934f",
+          "worker-family": "scout-beta-workflows"
+        },
+        "ownerReferences": [
+          {
+            "kind": "ReplicaSet",
+            "name": "scout-beta-delivery-wf-retained-0b284ab5934f-5696c57dd9"
+          }
+        ]
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "delivery-wf-retained-0b284ab5934f",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Succeeded",
+        "containerStatuses": [
+          {
+            "name": "delivery-wf-retained-0b284ab5934f",
+            "ready": false,
+            "image": "sha256:f9591b12bed4d5f5e5e1ca987b193c16ab934cf830173346564eb842d6b92ed6",
+            "imageID": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6",
+            "state": {
+              "terminated": {
+                "containerID": "containerd://b43f665c5dd101d9975d00c40995e8b9692010427dac6c286acd5228c6612c36",
+                "exitCode": 0,
+                "finishedAt": "2026-12-10T08:41:25Z",
+                "reason": "Completed",
+                "startedAt": "2026-12-10T05:14:10Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-0b284ab5934f-5696c57dd9-xnq9v",
+        "labels": {
+          "app": "scout-workflow-worker",
+          "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-0b284ab5934f-c86bb739",
+          "component": "scout-beta-workflows-retained-0b284ab5934f",
+          "delivery.shepherdjerred.com/worker-build": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+          "pod-template-hash": "5696c57dd9",
+          "track": "retained-0b284ab5934f",
+          "worker-family": "scout-beta-workflows"
+        },
+        "ownerReferences": [
+          {
+            "kind": "ReplicaSet",
+            "name": "scout-beta-delivery-wf-retained-0b284ab5934f-5696c57dd9"
+          }
+        ]
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "delivery-wf-retained-0b284ab5934f",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "delivery-wf-retained-0b284ab5934f",
+            "ready": true,
+            "image": "sha256:f9591b12bed4d5f5e5e1ca987b193c16ab934cf830173346564eb842d6b92ed6",
+            "imageID": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-10T08:44:45Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-4a37f26701d1-cb64675c6-68hgv",
+        "labels": {
+          "app": "scout-workflow-worker",
+          "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-4a37f26701d1-c86bb739",
+          "component": "scout-beta-workflows-retained-4a37f26701d1",
+          "delivery.shepherdjerred.com/worker-build": "4a37f26701d1242bea4af063f917282728ffb35c",
+          "pod-template-hash": "cb64675c6",
+          "track": "retained-4a37f26701d1",
+          "worker-family": "scout-beta-workflows"
+        },
+        "ownerReferences": [
+          {
+            "kind": "ReplicaSet",
+            "name": "scout-beta-delivery-wf-retained-4a37f26701d1-cb64675c6"
+          }
+        ]
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "delivery-wf-retained-4a37f26701d1",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "delivery-wf-retained-4a37f26701d1",
+            "ready": true,
+            "image": "sha256:0fdfc35853c08837bbbe0aa2b31057a11fa7acf3396cb8fea6e5d3d4ed03b1dd",
+            "imageID": "docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-10T08:44:27Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-65170c1277fa-589d58fcdb-s4sr7",
+        "labels": {
+          "app": "scout-workflow-worker",
+          "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-65170c1277fa-c86bb739",
+          "component": "scout-beta-workflows-retained-65170c1277fa",
+          "delivery.shepherdjerred.com/worker-build": "65170c1277fab4f9aac07eff95e1ebb14c301766",
+          "pod-template-hash": "589d58fcdb",
+          "track": "retained-65170c1277fa",
+          "worker-family": "scout-beta-workflows"
+        },
+        "ownerReferences": [
+          {
+            "kind": "ReplicaSet",
+            "name": "scout-beta-delivery-wf-retained-65170c1277fa-589d58fcdb"
+          }
+        ]
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "delivery-wf-retained-65170c1277fa",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "delivery-wf-retained-65170c1277fa",
+            "ready": true,
+            "image": "sha256:501ae3e9238eff56768d2724002a0b7330b0ddf3438a2b7718410f495cfae30a",
+            "imageID": "docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-10T08:44:25Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-71642c1144ab-78c4d7b66d-hcdbc",
+        "labels": {
+          "app": "scout-workflow-worker",
+          "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-71642c1144ab-c86bb739",
+          "component": "scout-beta-workflows-retained-71642c1144ab",
+          "delivery.shepherdjerred.com/worker-build": "71642c1144abe34ac0de9a2820144b61c4467137",
+          "pod-template-hash": "78c4d7b66d",
+          "track": "retained-71642c1144ab",
+          "worker-family": "scout-beta-workflows"
+        },
+        "ownerReferences": [
+          {
+            "kind": "ReplicaSet",
+            "name": "scout-beta-delivery-wf-retained-71642c1144ab-78c4d7b66d"
+          }
+        ]
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "delivery-wf-retained-71642c1144ab",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "delivery-wf-retained-71642c1144ab",
+            "ready": true,
+            "image": "sha256:ed03511901cdbc173ecae69c4b0fc1b40d8bcdaa8a2d528acb0d3be2feb55c7a",
+            "imageID": "docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-10T08:44:43Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-afdd6d432565-5db844df9f-9h9cv",
+        "labels": {
+          "app": "scout-workflow-worker",
+          "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-afdd6d432565-c86bb739",
+          "component": "scout-beta-workflows-retained-afdd6d432565",
+          "delivery.shepherdjerred.com/worker-build": "afdd6d4325654774d99b96dce099f4cfbf43cec5",
+          "pod-template-hash": "5db844df9f",
+          "track": "retained-afdd6d432565",
+          "worker-family": "scout-beta-workflows"
+        },
+        "ownerReferences": [
+          {
+            "kind": "ReplicaSet",
+            "name": "scout-beta-delivery-wf-retained-afdd6d432565-5db844df9f"
+          }
+        ]
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "delivery-wf-retained-afdd6d432565",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "delivery-wf-retained-afdd6d432565",
+            "ready": true,
+            "image": "sha256:4be6153ebb4c6a335e9768bfd74c3030877ddcd6ec37a2de65dbeef3ee088090",
+            "imageID": "docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-10T08:44:25Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-bfe7747a6e9b-678d7f499b-z9fv4",
+        "labels": {
+          "app": "scout-workflow-worker",
+          "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-bfe7747a6e9b-c86bb739",
+          "component": "scout-beta-workflows-retained-bfe7747a6e9b",
+          "delivery.shepherdjerred.com/worker-build": "bfe7747a6e9b7e2345e7726b60c41841d9e19e2b",
+          "pod-template-hash": "678d7f499b",
+          "track": "retained-bfe7747a6e9b",
+          "worker-family": "scout-beta-workflows"
+        },
+        "ownerReferences": [
+          {
+            "kind": "ReplicaSet",
+            "name": "scout-beta-delivery-wf-retained-bfe7747a6e9b-678d7f499b"
+          }
+        ]
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "delivery-wf-retained-bfe7747a6e9b",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "delivery-wf-retained-bfe7747a6e9b",
+            "ready": true,
+            "image": "sha256:08b2cb853e0253dedd854e332f703ba3671c5dd67051afa91cff6c11fcaba2f4",
+            "imageID": "docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-10T08:44:23Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-e0fd35aeb3b4-7ff8c9899d-8wt5q",
+        "labels": {
+          "app": "scout-workflow-worker",
+          "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-e0fd35aeb3b4-c86bb739",
+          "component": "scout-beta-workflows-retained-e0fd35aeb3b4",
+          "delivery.shepherdjerred.com/worker-build": "e0fd35aeb3b46546ba80ff6faea3492400f4ecb1",
+          "pod-template-hash": "7ff8c9899d",
+          "track": "retained-e0fd35aeb3b4",
+          "worker-family": "scout-beta-workflows"
+        },
+        "ownerReferences": [
+          {
+            "kind": "ReplicaSet",
+            "name": "scout-beta-delivery-wf-retained-e0fd35aeb3b4-7ff8c9899d"
+          }
+        ]
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "delivery-wf-retained-e0fd35aeb3b4",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "delivery-wf-retained-e0fd35aeb3b4",
+            "ready": true,
+            "image": "sha256:20c21bbe28aa66a777636611096e4d6b52e543f86752812d4bd1a48535c97fcf",
+            "imageID": "docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-10T08:44:46Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-fe0dff78f2fa-7b8d8cf569-vdr2l",
+        "labels": {
+          "app": "scout-workflow-worker",
+          "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-fe0dff78f2fa-c86bb739",
+          "component": "scout-beta-workflows-retained-fe0dff78f2fa",
+          "delivery.shepherdjerred.com/worker-build": "fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557",
+          "pod-template-hash": "7b8d8cf569",
+          "track": "retained-fe0dff78f2fa",
+          "worker-family": "scout-beta-workflows"
+        },
+        "ownerReferences": [
+          {
+            "kind": "ReplicaSet",
+            "name": "scout-beta-delivery-wf-retained-fe0dff78f2fa-7b8d8cf569"
+          }
+        ]
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "delivery-wf-retained-fe0dff78f2fa",
+            "image": "docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66"
+          }
+        ]
+      },
+      "status": {
+        "phase": "Running",
+        "containerStatuses": [
+          {
+            "name": "delivery-wf-retained-fe0dff78f2fa",
+            "ready": true,
+            "image": "sha256:258493c66cc0cbbe0fd42e8ad88631d7d536970729f64341e26730c09ab224e9",
+            "imageID": "docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66",
+            "state": {
+              "running": {
+                "startedAt": "2026-12-10T08:44:24Z"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "deployments": [
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-0b284ab5934f"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-workflow-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-0b284ab5934f-c86bb739",
+              "component": "scout-beta-workflows-retained-0b284ab5934f",
+              "delivery.shepherdjerred.com/worker-build": "0b284ab5934f05dd1a0de00541796f9bc4963739",
+              "track": "retained-0b284ab5934f",
+              "worker-family": "scout-beta-workflows"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-4a37f26701d1"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-workflow-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-4a37f26701d1-c86bb739",
+              "component": "scout-beta-workflows-retained-4a37f26701d1",
+              "delivery.shepherdjerred.com/worker-build": "4a37f26701d1242bea4af063f917282728ffb35c",
+              "track": "retained-4a37f26701d1",
+              "worker-family": "scout-beta-workflows"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-56d42ceee4ff"
+      },
+      "spec": {
+        "replicas": 0,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-workflow-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-56d42ceee4ff-c86bb739",
+              "component": "scout-beta-workflows-retained-56d42ceee4ff",
+              "delivery.shepherdjerred.com/worker-build": "56d42ceee4ff30e8b265b5a4c55ff2547f561cba",
+              "track": "retained-56d42ceee4ff",
+              "worker-family": "scout-beta-workflows"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:46f289cb2e9574176acb457f287fe1ba41828b22b137267e72f7e4e2b75e9b8f"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-65170c1277fa"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-workflow-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-65170c1277fa-c86bb739",
+              "component": "scout-beta-workflows-retained-65170c1277fa",
+              "delivery.shepherdjerred.com/worker-build": "65170c1277fab4f9aac07eff95e1ebb14c301766",
+              "track": "retained-65170c1277fa",
+              "worker-family": "scout-beta-workflows"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-71642c1144ab"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-workflow-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-71642c1144ab-c86bb739",
+              "component": "scout-beta-workflows-retained-71642c1144ab",
+              "delivery.shepherdjerred.com/worker-build": "71642c1144abe34ac0de9a2820144b61c4467137",
+              "track": "retained-71642c1144ab",
+              "worker-family": "scout-beta-workflows"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-afdd6d432565"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-workflow-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-afdd6d432565-c86bb739",
+              "component": "scout-beta-workflows-retained-afdd6d432565",
+              "delivery.shepherdjerred.com/worker-build": "afdd6d4325654774d99b96dce099f4cfbf43cec5",
+              "track": "retained-afdd6d432565",
+              "worker-family": "scout-beta-workflows"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-bfe7747a6e9b"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-workflow-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-bfe7747a6e9b-c86bb739",
+              "component": "scout-beta-workflows-retained-bfe7747a6e9b",
+              "delivery.shepherdjerred.com/worker-build": "bfe7747a6e9b7e2345e7726b60c41841d9e19e2b",
+              "track": "retained-bfe7747a6e9b",
+              "worker-family": "scout-beta-workflows"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-e0fd35aeb3b4"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-workflow-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-e0fd35aeb3b4-c86bb739",
+              "component": "scout-beta-workflows-retained-e0fd35aeb3b4",
+              "delivery.shepherdjerred.com/worker-build": "e0fd35aeb3b46546ba80ff6faea3492400f4ecb1",
+              "track": "retained-e0fd35aeb3b4",
+              "worker-family": "scout-beta-workflows"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-delivery-wf-retained-fe0dff78f2fa"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-workflow-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-delivery-wf-retained-fe0dff78f2fa-c86bb739",
+              "component": "scout-beta-workflows-retained-fe0dff78f2fa",
+              "delivery.shepherdjerred.com/worker-build": "fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557",
+              "track": "retained-fe0dff78f2fa",
+              "worker-family": "scout-beta-workflows"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-scout-activity-worker"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-activity-worker",
+              "cdk8s.io/metadata.addr": "scout-beta-scout-activity-worker-c852dde7",
+              "scout-runtime-role": "activity-worker"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-scout-backend"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-backend",
+              "cdk8s.io/metadata.addr": "scout-beta-scout-backend-c8a6f4a9"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "name": "scout-beta-scout-gateway"
+      },
+      "spec": {
+        "replicas": 1,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "scout-gateway",
+              "cdk8s.io/metadata.addr": "scout-beta-scout-gateway-c85cc39b",
+              "scout-runtime-role": "gateway"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "routing": {
+    "beta": "0b284ab5934f05dd1a0de00541796f9bc4963739"
+  }
+}
