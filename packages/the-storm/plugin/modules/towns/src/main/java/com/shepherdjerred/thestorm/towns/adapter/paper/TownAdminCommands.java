@@ -37,7 +37,8 @@ import org.bukkit.entity.Player;
  * {@code /town admin assign <town> <player>} and {@code /town admin confirm}, for staff with {@link
  * RegionCommands#ADMIN_PERMISSION}. Assigning makes a player the first mayor of a town held in
  * historical staff custody, after staff have verified the player's reclaim ticket. The player may
- * be offline; they are found through core's player directory. Console and RCON may run both.
+ * be offline; they are found through core's player directory. The console may run both; RCON
+ * receives only replies sent before the command returns, not those after a lookup or save.
  */
 final class TownAdminCommands {
 
@@ -110,8 +111,8 @@ final class TownAdminCommands {
                           + " the mayor of "
                           + town.name()
                           + "? Check their ticket's evidence first. Run /town admin confirm within "
-                          + Explanations.wait(CONFIRM_WINDOW)
-                          + "."));
+                          + CONFIRM_WINDOW.toSeconds()
+                          + " seconds."));
             }
             case Result.Err<Town, List<TownProblem>>(var problems) -> refuse(sender, problems);
           }

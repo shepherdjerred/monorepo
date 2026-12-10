@@ -21,7 +21,7 @@ Historical towns imported from the 2015 and 2016 archives start in staff custody
 
 4. Make sure the player belongs to no town or camp. A player in a town must leave it or hand it over first. A camp owner deletes it with `/camp delete delete`.
 
-5. Run `/town admin assign <town> <player>` with the name `/town info` accepts, such as `Shrute_Farms`. Tab completion lists the towns still in custody and the site's recorded editors. The player may be offline. Console and RCON work too.
+5. Run `/town admin assign <town> <player>` with the name `/town info` accepts, such as `Shrute_Farms`. Tab completion lists the towns still in custody and the site's recorded editors. The player may be offline. Run it in game or from the server console: over RCON, replies that wait for an offline player's lookup or the save never arrive, so check `/town info` instead.
 
 6. Run `/town admin confirm` within 30 seconds. The command checks every rule again, then reports `<player> is now the mayor of <town>.` An online player is told at once; an offline player sees the town with `/town` when they return.
 

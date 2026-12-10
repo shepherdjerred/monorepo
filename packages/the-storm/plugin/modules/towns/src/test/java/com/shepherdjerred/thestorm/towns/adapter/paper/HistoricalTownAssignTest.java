@@ -58,7 +58,7 @@ final class HistoricalTownAssignTest extends AegisServer {
     awaitLine(bob, "Aegis already has a mayor.");
 
     assertThat(server.dispatchCommand(bob, "town admin assign old_hall Carol")).isTrue();
-    awaitLine(bob, "Make Carol the mayor of Old_Hall?");
+    awaitLine(bob, "Run /town admin confirm within 30 seconds.");
     assertThat(server.dispatchCommand(bob, "town admin confirm")).isTrue();
     awaitLine(bob, "Carol is now the mayor of Old_Hall.");
     awaitLine(carol, "Staff made you the mayor of Old_Hall.");
@@ -76,7 +76,7 @@ final class HistoricalTownAssignTest extends AegisServer {
     bob.addAttachment(plugin, RegionCommands.ADMIN_PERMISSION, true);
 
     assertThat(server.dispatchCommand(bob, "town admin assign Old_Hall Carol")).isTrue();
-    awaitLine(bob, "Make Carol the mayor of Old_Hall?");
+    awaitLine(bob, "Run /town admin confirm within 30 seconds.");
     assertThat(server.dispatchCommand(bob, "town admin confirm")).isTrue();
     awaitLine(bob, "Carol is now the mayor of Old_Hall.");
     assertThat(server.dispatchCommand(bob, "town admin confirm")).isTrue();
