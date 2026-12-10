@@ -304,12 +304,9 @@ describe("Reddit outreach sweep observability", () => {
     await expectRecordedPostDetails(store, summary.occurrenceId);
   });
 
-  it("records when community rules prevent thread review", async () => {
+  it("records when missing community rules prevent thread review", async () => {
     const pinned = { ...listing("pinned"), sticky: true };
-    const browser = browserFixture(
-      [pinned, listing("rejected")],
-      "Don’t advertise on another community member’s post.",
-    );
+    const browser = browserFixture([pinned, listing("rejected")], " ");
     const summary = await runSweep();
     expect(summary.metrics).toEqual({
       draftsPrepared: 0,
@@ -326,6 +323,20 @@ describe("Reddit outreach sweep observability", () => {
       },
     ]);
     expect(browser.readThread).not.toHaveBeenCalled();
+    expect(executeRedditOutreachReply).not.toHaveBeenCalled();
+  });
+
+  it("lets Decisions judge requests where other-post advertising is banned", async () => {
+    const rules = "Don’t advertise on another community member’s post.";
+    const browser = browserFixture([listing("declined")], rules);
+    const summary = await runSweep();
+    expect(browser.readThread).toHaveBeenCalledOnce();
+    expect(screenRedditBatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [expect.objectContaining({ rules })],
+      }),
+    );
+    expect(summary.metrics.reasons).not.toHaveProperty("rules-exclude-replies");
     expect(executeRedditOutreachReply).not.toHaveBeenCalled();
   });
 });

@@ -336,11 +336,9 @@ function seekerHint(post: RedditFeedPost) {
   );
 }
 
+/** Decisions judges each rule against the request, so only missing rules stop review. */
 function permitsRuleReview(rules: string) {
-  return (
-    rules.trim() !== "" &&
-    !/don['’]t advertise on another community member['’]?s post/i.test(rules)
-  );
+  return rules.trim() !== "";
 }
 
 function usedReplySlots(summary: SweepSummary) {

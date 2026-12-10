@@ -70,6 +70,19 @@ function ruleChoice(
   );
 }
 
+const DEAL_BREAKER_VALUES = [
+  "none",
+  "cracked_accounts",
+  "region_outside_north_america",
+  "modded",
+  "other_game_mode",
+  "pure_vanilla",
+];
+
+function dealBreakerChoice(selected = "none", confidence = 0.99) {
+  return choice("deal_breaker", DEAL_BREAKER_VALUES, selected, confidence);
+}
+
 function response() {
   return {
     model: DECISIONS_MODEL,
@@ -92,6 +105,7 @@ function response() {
         ["satisfied", "unmet", "unknown"],
         "satisfied",
       ),
+      dealBreakerChoice(),
     ],
     usage: {
       input_tokens: 70,
@@ -129,6 +143,7 @@ describe("Reddit Decisions qualification", () => {
       "community_reply_restriction",
       "post_intent",
       "hard_constraints",
+      "deal_breaker",
     ]);
     const text = JSON.stringify(request);
     expect(text).toContain("main request");
@@ -307,6 +322,58 @@ describe("Reddit Decisions qualification", () => {
   );
 });
 
+describe("Reddit Decisions owner rulings", () => {
+  it("carries the owner's fit rulings, advertising exclusion and request-reply rule", () => {
+    const questions = buildRedditDecisionRequest(input()).questions;
+    const instructions = (name: string) =>
+      questions.find((question) => question.name === name)?.instructions;
+    for (const name of ["strong_main_match", "hard_constraints"])
+      expect(instructions(name)).toContain(
+        "each player can turn PvP off for themselves",
+      );
+    expect(instructions("hard_constraints")).toContain(
+      "marks a preference, never a hard requirement",
+    );
+    expect(instructions("explicit_server_seeker")).toContain(
+      "is advertising or recruiting",
+    );
+    expect(instructions("community_reply_restriction")).toContain(
+      "does not restrict a reply to an author who explicitly asks for a server",
+    );
+    const dealBreaker = questions.find(({ name }) => name === "deal_breaker");
+    expect(
+      dealBreaker?.type === "choice"
+        ? dealBreaker.choices.map(({ value }) => value)
+        : [],
+    ).toEqual(DEAL_BREAKER_VALUES);
+  });
+
+  it.each(DEAL_BREAKER_VALUES.slice(1))(
+    "declines a %s deal-breaker even with perfect fit and requirements",
+    (selected) => {
+      const raw = response();
+      raw.answers[5] = dealBreakerChoice(selected, 1);
+      expect(parseRedditDecisionResponse(raw).qualification).toMatchObject({
+        decision: "no-match",
+        hardConstraintsSatisfied: false,
+        reason: expect.stringContaining("deal-breaker"),
+      });
+    },
+  );
+
+  it("requires a majority for no deal-breaker", () => {
+    const raw = response();
+    raw.answers[5] = dealBreakerChoice("none", 0.5);
+    expect(parseRedditDecisionResponse(raw).qualification.decision).toBe(
+      "no-match",
+    );
+    raw.answers[5] = dealBreakerChoice("none", 0.51);
+    expect(parseRedditDecisionResponse(raw).qualification.decision).toBe(
+      "match",
+    );
+  });
+});
+
 describe("Reddit Decisions response validation", () => {
   it("rejects missing and duplicate named answers instead of trusting the remaining high score", () => {
     const missing = response();
@@ -328,6 +395,7 @@ describe("Reddit Decisions response validation", () => {
       answers: [
         ...raw.answers.slice(0, 4),
         { type: "refusal", name: "hard_constraints" },
+        raw.answers[5],
       ],
     };
     expect(parseRedditDecisionResponse(refused)).toMatchObject({
