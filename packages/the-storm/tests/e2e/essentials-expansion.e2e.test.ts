@@ -1,7 +1,14 @@
+import { randomBytes } from "node:crypto";
 import { describe, expect } from "vitest";
 import { z } from "zod";
 import { test } from "./fixtures.ts";
-import { collectMessages, waitForMessage, waitUntil } from "./harness/bot.ts";
+import {
+  collectMessages,
+  connectBot,
+  disconnectBot,
+  waitForMessage,
+  waitUntil,
+} from "./harness/bot.ts";
 
 describe("Essentials expansion", () => {
   test("nicknames cannot impersonate real usernames and realname preserves identity", async ({
@@ -147,8 +154,9 @@ describe("Essentials permissions and communication", () => {
     response = waitForMessage(bot, /Plugins \(1\): TheStorm/);
     bot.chat("/pl");
     await response;
+    // /kit is a read-only explainer for everyone; the "Ignores, teleport
+    // cancel and kit" test covers it.
     for (const command of [
-      "kit",
       "setwarp unauthorized",
       "delwarp unauthorized",
       "fly",
@@ -274,5 +282,77 @@ describe("Essentials permissions and communication", () => {
       "confirmed operation moved target to staff",
       () => secondBot.entity.position.distanceTo(bot.entity.position) < 5,
     );
+  });
+});
+
+describe("Ignores, teleport cancel and kit", () => {
+  test("ignore reaches offline players and stops their teleport requests; tpacancel and kit", async ({
+    bot,
+    secondBot,
+    server,
+    rcon,
+  }) => {
+    const staff = await connectBot({
+      host: server.host,
+      port: server.gamePort,
+      username: `s_${randomBytes(4).toString("hex")}`,
+    });
+    await rcon.command(`op ${staff.username}`);
+    await disconnectBot(staff);
+    const away = await connectBot({
+      host: server.host,
+      port: server.gamePort,
+      username: `c_${randomBytes(4).toString("hex")}`,
+    });
+    await waitUntil("first bot sees the third join", () =>
+      Object.hasOwn(bot.players, away.username),
+    );
+    await disconnectBot(away);
+    await waitUntil(
+      "third bot left",
+      () => !Object.hasOwn(bot.players, away.username),
+    );
+
+    let response = waitForMessage(bot, /Staff cannot be ignored/);
+    bot.chat(`/ignore ${staff.username}`);
+    await response;
+    response = waitForMessage(bot, /no longer see messages or requests/);
+    bot.chat(`/ignore ${away.username}`);
+    await response;
+    response = waitForMessage(bot, /Nobody named/);
+    bot.chat("/ignore Nobody_Here_42");
+    await response;
+    response = waitForMessage(bot, /You ignore: /);
+    bot.chat("/ignorelist");
+    const listed = await response;
+    expect(listed.input).toContain(away.username);
+
+    response = waitForMessage(bot, /no longer see messages or requests/);
+    bot.chat(`/block ${secondBot.username}`);
+    await response;
+    const unseen = collectMessages(bot, 1500);
+    response = waitForMessage(secondBot, /Teleport request not delivered\./);
+    secondBot.chat(`/tpa ${bot.username}`);
+    await response;
+    const seen = await unseen;
+    expect(seen.some((line) => line.includes("wants to teleport"))).toBe(false);
+
+    response = waitForMessage(bot, /again\./);
+    bot.chat(`/unblock ${secondBot.username}`);
+    await response;
+    response = waitForMessage(bot, /wants to teleport to you/);
+    secondBot.chat(`/tpa ${bot.username}`);
+    await response;
+    const withdrawn = waitForMessage(bot, /withdrew their teleport request/);
+    response = waitForMessage(secondBot, /Withdrew your teleport request to/);
+    secondBot.chat("/tpcancel");
+    await Promise.all([response, withdrawn]);
+    response = waitForMessage(bot, /no teleport request from them/);
+    bot.chat(`/tpaccept ${secondBot.username}`);
+    await response;
+
+    response = waitForMessage(bot, /Minigames hand out their own/);
+    bot.chat("/kit");
+    await response;
   });
 });

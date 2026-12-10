@@ -318,13 +318,13 @@ invite.
 
 | Audience                       | Commands                                                                                                                                                                                      |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Players, existing travel       | `spawn`, `home`, `homes`, `sethome`, `delhome`, `warp`, `back`, `rtp`, `tpa`, `tpahere`, `tpaccept`, `tpdeny`, `tptoggle`                                                                     |
+| Players, existing travel       | `spawn`, `home`, `homes`, `sethome`, `delhome`, `warp`, `back`, `rtp`, `tpa`, `tpahere`, `tpaccept`, `tpdeny`, `tpacancel`, `tptoggle`                                                        |
 | Players, identity              | `nick`, `realname`, `msgtoggle`, `rtoggle`                                                                                                                                                    |
-| Players, communication         | `msg`, `r`, `ignore`, `mail`                                                                                                                                                                  |
+| Players, communication         | `msg`, `r`, `ignore` (`block`), `ignorelist`, `unignore` (`unblock`), `mail`                                                                                                                  |
 | Staff, destinations            | `setwarp`, `delwarp`, `setspawn`, `settpr`, `warpinfo`, `renamehome`                                                                                                                          |
 | Staff, visibility              | `seen`, `whois`, `near`, `invsee`, `enderchest`, `socialspy`, `vanish`                                                                                                                        |
 | Staff, teleport administration | `tp`, `tphere`, `tpo`, `tpohere`, `tppos`, `tpall`, `tpoffline`, `world`                                                                                                                      |
-| Staff, additional travel       | `tpacancel`, `tpauto`, `tpaall`, `top`, `bottom`, `jump`                                                                                                                                      |
+| Staff, additional travel       | `tpacancel <player>`, `tpauto`, `tpaall`, `top`, `bottom`, `jump`                                                                                                                             |
 | Staff, jail and IP moderation  | `setjail`, `deljail`, `jails`, `jailedplayers`, `jail`, `unjail`, `togglejail`, `banip`, `tempbanip`, `unbanip`                                                                               |
 | Staff, player administration   | `fly`, `speed`, `god`, `heal`, `feed`, `gamemode`, `rest`, `ptime`, `pweather`, `suicide`                                                                                                     |
 | Staff, server administration   | `time`, `weather`, `thunder`, `broadcast`, `broadcastworld`, `kickall`, `give`, `spawnmob`, `spawner`, `remove`, `kill`, `sudo`, `unlimited`, `powertool`, `powertoollist`, `powertooltoggle` |
@@ -342,9 +342,18 @@ is checked (a leading `@` to the team, a dead player's Global to Dead), and
 taps, which hear every delivered channel line. NPCs talk through `NpcChat`,
 under the same rules as players and never relayed to Discord.
 
-There is no registered `/kit` command. First join silently delivers the
-once-only starter supplies and welcome book, retaining durable delivery
-receipts and recovery. Players can visit named warps; creating and deleting
+First join silently delivers the once-only starter supplies and welcome book,
+retaining durable delivery receipts and recovery. `/kit` (`/kits`) only
+explains them: it lists the starter kit from `essentials.yml` and points to
+`/arena kit` and `/rwf kit`; it never gives items.
+
+`/ignore <player>` (`/block`) accepts anyone who has joined, online or not, and
+bare `/ignore` or `/ignorelist` lists your ignores. Chat publishes the
+`core.players.IgnoreLookup` service: `/tpa` and `/tpahere` from an ignored
+player are refused with the same neutral "not delivered" reply `/msg` gives,
+and an ignored player's `/pay` still lands without notifying the recipient.
+Staff are never ignored. `/tpacancel` (`/tpcancel`) withdraws your own pending
+requests; staff add a player name to clear every request to or from them. Players can visit named warps; creating and deleting
 warps requires staff permission. Kit administration, virtual workstations and
 item utility commands are outside this surface.
 

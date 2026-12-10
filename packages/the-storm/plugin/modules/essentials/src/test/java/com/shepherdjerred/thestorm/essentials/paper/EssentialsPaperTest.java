@@ -293,4 +293,86 @@ final class EssentialsPaperTest {
     assertThat(harness.awaitMessage(bob, "teleport request was cancelled"))
         .anyMatch(message -> message.contains("teleport request was cancelled"));
   }
+
+  @Test
+  void aTargetWhoIgnoresTheRequesterNeverHearsTheRequest() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var alice = harness.server.addPlayer("Alice");
+    var bob = harness.server.addPlayer("Bob");
+    harness.services.provide(
+        com.shepherdjerred.thestorm.core.players.IgnoreLookup.class,
+        (recipient, sender) ->
+            recipient.equals(bob.getUniqueId()) && sender.equals(alice.getUniqueId()));
+    messages(alice);
+    messages(bob);
+
+    alice.performCommand("tpa Bob");
+    alice.performCommand("tpahere Bob");
+
+    assertThat(messages(alice))
+        .filteredOn(m -> m.startsWith("[Teleport]"))
+        .containsExactly(
+            "[Teleport]: Teleport request not delivered.",
+            "[Teleport]: Teleport request not delivered.");
+    assertThat(messages(bob)).noneMatch(m -> m.contains("Alice"));
+    bob.performCommand("tpa Alice");
+    assertThat(messages(alice)).anyMatch(m -> m.contains("Bob wants to teleport to you"));
+  }
+
+  @Test
+  void aPlayerWithdrawsTheirOwnRequestsWithTpacancel() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var alice = harness.server.addPlayer("Alice");
+    var bob = harness.server.addPlayer("Bob");
+    var carol = harness.server.addPlayer("Carol");
+    carol.performCommand("tpa Alice");
+    alice.performCommand("tpa Bob");
+    messages(alice);
+    messages(bob);
+
+    alice.performCommand("tpcancel");
+
+    assertThat(messages(alice)).contains("[Teleport]: Withdrew your teleport request to Bob.");
+    assertThat(messages(bob)).contains("[Teleport]: Alice withdrew their teleport request.");
+    bob.performCommand("tpaccept Alice");
+    assertThat(messages(bob)).anyMatch(m -> m.contains("You have no teleport request from them"));
+    alice.performCommand("tpacancel");
+    assertThat(messages(alice)).anyMatch(m -> m.contains("no teleport requests to withdraw"));
+    alice.performCommand("tpaccept Carol");
+    assertThat(messages(carol)).anyMatch(m -> m.contains("Alice accepted your request"));
+  }
+
+  @Test
+  void onlyStaffNameAPlayerToClearTheirRequests() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var alice = harness.server.addPlayer("Alice");
+    var bob = harness.server.addPlayer("Bob");
+    var staff = harness.server.addPlayer("Staff");
+    staff.setOp(true);
+    alice.performCommand("tpa Bob");
+    messages(bob);
+
+    bob.performCommand("tpacancel Alice");
+    assertThat(messages(bob)).noneMatch(m -> m.contains("was cancelled"));
+
+    staff.performCommand("tpacancel Bob");
+    assertThat(harness.awaitMessage(staff, "was cancelled"))
+        .contains("Every teleport request to or from Bob was cancelled.");
+    bob.performCommand("tpaccept Alice");
+    assertThat(messages(bob)).anyMatch(m -> m.contains("You have no teleport request from them"));
+  }
+
+  @Test
+  void kitExplainsTheStarterKit() {
+    harness = PaperHarness.start(directory, new FakeWallets());
+    var alice = harness.server.addPlayer("Alice");
+    messages(alice);
+
+    alice.performCommand("kits");
+
+    assertThat(messages(alice))
+        .contains(
+            "[Kits]: Starter kit: every new player receives it once, on their first join.",
+            "[Kits]: Reopen the welcome book any time with /guide.");
+  }
 }

@@ -78,6 +78,18 @@ final class ChatProfileTest {
   }
 
   @Test
+  void anIgnoredPlayerIsBlockedUnlessTheyAreStaff() {
+    var profile =
+        ok(
+            ChatProfile.fresh(ChannelKey.GLOBAL)
+                .ignore(SELF, new ChatProfile.IgnoreTarget(OTHER, "Griefer", false)));
+
+    assertThat(profile.blocks(OTHER, false)).isTrue();
+    assertThat(profile.blocks(OTHER, true)).isFalse();
+    assertThat(ChatProfile.fresh(ChannelKey.GLOBAL).blocks(OTHER, false)).isFalse();
+  }
+
+  @Test
   void cannotIgnoreSelfOrStaff() {
     var profile = ChatProfile.fresh(ChannelKey.GLOBAL);
 

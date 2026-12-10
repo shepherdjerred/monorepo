@@ -14,4 +14,6 @@ Use a teleport request when you and another player want to meet.
 
 The requester pays for either direction after a successful trip. Requests have a ten-second sending interval. A combat tag or destination permissions can prevent travel; check [travel costs and timing](/survival/advanced/travel/) before trying again.
 
+Use `/tpacancel` to withdraw the requests you sent; each recipient is told. A player who [ignores](/community/chat-and-mail/) you never receives your requests.
+
 Use `/tptoggle` to turn incoming requests off or back on. Turning them off clears incoming requests. Accept only requests from players you want to meet.

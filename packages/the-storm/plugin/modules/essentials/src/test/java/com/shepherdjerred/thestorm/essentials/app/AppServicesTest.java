@@ -315,7 +315,11 @@ final class AppServicesTest {
 
   @Test
   void theTpaDeskSendsPeeksTakesExpiresAndToggles() {
-    var desk = new TpaDesk(clock, new TpaRequests.Rules(Duration.ofMinutes(1), Duration.ZERO));
+    var desk =
+        new TpaDesk(
+            clock,
+            new TpaRequests.Rules(Duration.ofMinutes(1), Duration.ZERO),
+            (recipient, sender) -> false);
 
     assertThat(desk.send(ALICE, ALICE, TpaRequest.Direction.TO_TARGET))
         .isEqualTo(Result.err(new TpaError.SelfRequest()));
@@ -341,6 +345,29 @@ final class AppServicesTest {
     assertThat(desk.send(ALICE, BOB, TpaRequest.Direction.TO_TARGET))
         .isEqualTo(Result.err(new TpaError.NotAccepting()));
     assertThat(desk.toggle(BOB)).isTrue();
+  }
+
+  @Test
+  void theTpaDeskDoesNotDeliverARequestTheTargetIgnoresAndWithdrawsOwnRequests() {
+    var desk =
+        new TpaDesk(
+            clock,
+            new TpaRequests.Rules(Duration.ofMinutes(1), Duration.ZERO),
+            (recipient, sender) -> recipient.equals(BOB) && sender.equals(ALICE));
+
+    assertThat(desk.send(ALICE, BOB, TpaRequest.Direction.TO_TARGET))
+        .isEqualTo(Result.err(new TpaError.Undeliverable()));
+    assertThat(desk.send(ALICE, BOB, TpaRequest.Direction.TO_REQUESTER))
+        .isEqualTo(Result.err(new TpaError.Undeliverable()));
+    assertThat(desk.peek(BOB, new TpaSelector.Newest()))
+        .isEqualTo(Result.err(new TpaError.NoPendingRequest()));
+
+    var sent = desk.send(BOB, ALICE, TpaRequest.Direction.TO_TARGET);
+    assertThat(desk.withdraw(BOB).map(List::size)).isEqualTo(Result.ok(1));
+    assertThat(sent.map(TpaRequest::requester)).isEqualTo(Result.ok(BOB));
+    assertThat(desk.peek(ALICE, new TpaSelector.Newest()))
+        .isEqualTo(Result.err(new TpaError.NoPendingRequest()));
+    assertThat(desk.withdraw(BOB)).isEqualTo(Result.err(new TpaError.NoOutgoingRequest()));
   }
 
   @Test

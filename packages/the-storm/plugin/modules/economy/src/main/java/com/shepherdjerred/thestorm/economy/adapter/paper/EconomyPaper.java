@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.economy.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.IgnoreLookup;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.economy.app.LedgerWallets;
 import com.shepherdjerred.thestorm.economy.domain.EconomyConfig;
@@ -27,7 +28,8 @@ public final class EconomyPaper {
                 server,
                 replies,
                 context.services().require(PlayerDirectory.class),
-                context.analytics()));
+                context.analytics(),
+                IgnoreLookup.from(context.services())));
     context
         .lifecycle()
         .registerEventHandler(

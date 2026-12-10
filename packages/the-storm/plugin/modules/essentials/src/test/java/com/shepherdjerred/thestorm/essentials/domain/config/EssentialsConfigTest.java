@@ -60,6 +60,18 @@ final class EssentialsConfigTest {
   }
 
   @Test
+  void kitDescribesTheShippedStarterKit() throws IOException {
+    var lines =
+        com.shepherdjerred.thestorm.essentials.domain.kit.KitGuide.lines(
+            parsed(shipped()).kits().starterKit());
+
+    assertThat(lines.get(1))
+        .isEqualTo(
+            "It holds iron sword, iron pickaxe, iron axe, iron shovel, iron hoe, white bed, 16"
+                + " cooked porkchop and the book \"Welcome to The Storm\".");
+  }
+
+  @Test
   void theStarterKitMatchesThePlan() throws IOException {
     var starter = parsed(shipped()).kits().starterKit();
 

@@ -13,6 +13,7 @@ description: Homes, teleports, and world travel.
 | `/warp [name]` (`/warps`)                                                                     | List warps or travel to one.                                                                       |
 | `/tpa [player]` (`/call`, `/tpask`), `/tpahere [player]`                                      | Request travel to a player or ask them to come to you; without a player, show usage.               |
 | `/tpaccept [player] [id]` (`/tpyes`), `/tpdeny [player] [id]` (`/tpno`)                       | Respond to a teleport request. An ID requires a player.                                            |
+| `/tpacancel` (`/tpcancel`)                                                                    | Withdraw the teleport requests you sent.                                                           |
 | `/tptoggle` (`/tpatoggle`), `/tpinfo [category]`                                              | Toggle requests or check teleport details and costs.                                               |
 
 See [travel](/survival/travel/) and [teleport requests](/survival/advanced/teleport-requests/).

@@ -60,6 +60,28 @@ final class HelpCatalogAndUtilityTest {
         .extracting(HelpCatalog.Entry::name)
         .isEqualTo("perks");
 
+    assertThat(HelpCatalog.findEntry(player, "tpcancel", false))
+        .isPresent()
+        .get()
+        .extracting(HelpCatalog.Entry::name)
+        .isEqualTo("tpacancel");
+    assertThat(HelpCatalog.findEntry(player, "block", false))
+        .isPresent()
+        .get()
+        .extracting(HelpCatalog.Entry::name)
+        .isEqualTo("ignore");
+    assertThat(HelpCatalog.findEntry(player, "unblock", false))
+        .isPresent()
+        .get()
+        .extracting(HelpCatalog.Entry::name)
+        .isEqualTo("unignore");
+    assertThat(HelpCatalog.findEntry(player, "ignorelist", false)).isPresent();
+    assertThat(HelpCatalog.findEntry(sender(Set.of(EssentialsPermissions.KIT)), "kits", false))
+        .isPresent()
+        .get()
+        .extracting(HelpCatalog.Entry::name)
+        .isEqualTo("kit");
+
     assertThat(HelpCatalog.moderationCommands(player)).isEmpty();
     assertThat(HelpCatalog.findEntry(player, "nick", false)).isEmpty();
     assertThat(HelpCatalog.suggestTopics(player, false, Map.of()))

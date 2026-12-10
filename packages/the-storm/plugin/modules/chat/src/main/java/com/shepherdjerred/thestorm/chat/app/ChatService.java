@@ -364,7 +364,7 @@ public final class ChatService {
               yield previous;
             }
             case Result.Ok<AcceptedMessage, List<ChatDenial>>(var message) -> {
-              if (!sender.staff() && profile(recipient.id()).ignores(id)) {
+              if (profile(recipient.id()).blocks(id, sender.staff())) {
                 outcome.set(Result.err(List.of(new ChatDenial.Undeliverable())));
                 yield previous;
               }

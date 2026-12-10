@@ -52,11 +52,14 @@ final class StaffTravel {
           if (world == null) throw new IllegalArgumentException("World is not loaded.");
           tools.teleport(request, request.self(), world.getSpawnLocation(), false);
         });
-    tools.add(
-        "tpacancel",
+    // The player /tpacancel owns the root; staff name a player to clear every request they have.
+    tools.addUnder(
+        "tpacancel <player>",
         request -> {
-          tpa.forget(request.self().getUniqueId());
-          request.say("Your requests were cancelled.");
+          var target = tools.player(request.actor(), request.word(0));
+          request.others(target);
+          tpa.forget(target.getUniqueId());
+          request.say("Every teleport request to or from " + target.getName() + " was cancelled.");
         });
     tools.add(
         "tpauto",

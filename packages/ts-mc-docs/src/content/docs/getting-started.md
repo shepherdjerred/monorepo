@@ -7,7 +7,7 @@ This walkthrough takes you from Spawn Town to a small protected shelter. Java an
 
 ## 1. Join and get ready
 
-Follow the [joining guide](/join/) for your edition. You arrive beside the windmill in Spawn Town with iron tools, food, a white bed, a welcome book, and a travel compass. You receive the starter kit once. You also start with 500 crystals, the server's currency.
+Follow the [joining guide](/join/) for your edition. You arrive beside the windmill in Spawn Town with iron tools, food, a white bed, a welcome book, and a travel compass. You receive the starter kit once; `/kit` lists what it holds. You also start with 500 crystals, the server's currency.
 
 To use a command in this guide, open the in-game chat, type it exactly as shown including the `/`, and send it. On a keyboard, press **T** to open chat; on a controller or touch screen, use your chat button. Replies appear in chat. You can reopen the welcome book with `/guide`.
 
