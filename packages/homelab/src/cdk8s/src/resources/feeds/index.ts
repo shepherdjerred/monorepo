@@ -90,9 +90,11 @@ function buildFeedsSqliteImportContainer(
       "--cutover",
     ],
     securityContext: restrictedContainer(1000),
+    // The live-file rehearsal peaked at ~610 MiB; an OOM here would
+    // crash-loop the pod with Feeds down, so leave ample headroom.
     resources: {
       cpu: { request: Cpu.millis(50), limit: Cpu.millis(1000) },
-      memory: { request: Size.mebibytes(128), limit: Size.mebibytes(768) },
+      memory: { request: Size.mebibytes(128), limit: Size.mebibytes(1536) },
     },
     envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
   };
