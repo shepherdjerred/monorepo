@@ -44,10 +44,10 @@
     },
     {
       "name": "BlueMap",
-      "version": "5.29",
-      "url": "https://github.com/BlueMap-Minecraft/BlueMap/releases/download/v5.29/bluemap-5.29-paper.jar",
-      "sha256": "7bf475936c26107d476c63151c76d5b49e865eebeada12c9e7d92155de877b9f",
-      "file": "BlueMap-5.29.jar"
+      "version": "5.31",
+      "url": "https://github.com/BlueMap-Minecraft/BlueMap/releases/download/v5.31/bluemap-5.31-paper.jar",
+      "sha256": "161b6001aa746a047bc42f4938c7f54d55bec43f380114002a6ce46522e8cc9a",
+      "file": "BlueMap-5.31.jar"
     },
     {
       "name": "Chunky",
