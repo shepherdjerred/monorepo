@@ -4,7 +4,7 @@ The Storm is returning, and we're looking for players to help rebuild its surviv
 
 **Make a place of your own**
 
-Head into the wilderness, create a town, and claim land for your builds. Follow quests around Spawn Town, trade using crystals, and earn Storm Shards to improve your equipment.
+Head into the wilderness, create a town, and claim land for your builds. Follow quests around Spawn, trade using crystals, and earn Storm Shards to improve your equipment.
 
 For a change of pace, try our arenas.
 

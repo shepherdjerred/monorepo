@@ -5,7 +5,7 @@ description: Build, explore, and share space with other players on The Storm.
 
 The Storm's survival worlds are shared and permanent, so your neighbors' homes and projects are part of the landscape too.
 
-A session can be as quiet or adventurous as you like. Gather supplies, visit a neighbor, or set out for somewhere new. At Spawn Town, Anna beside the windmill offers a daily reward. Check `/quests` for your journal or talk to other townsfolk for ideas.
+A session can be as quiet or adventurous as you like. Gather supplies, visit a neighbor, or set out for somewhere new. At Spawn, Anna beside the windmill offers a daily reward. Check `/quests` for your journal or talk to other townsfolk for ideas.
 
 Head home with `/home`, or use `/rtp` to find wilderness in Frontier. Improve your shelter, explore the [live map](/survival/livemap/), or choose another [world](/survival/worlds/) for your next trip. If a trip goes badly, `/graves` helps you find your belongings; see [graves](/survival/graves/) before setting out to recover them.
 

@@ -243,7 +243,7 @@ final class TravelHub implements Listener {
                 + trimmed
                 + "\". Available worlds: "
                 + available
-                + " (or /spawn for Spawn Town)."));
+                + " (or /spawn for Spawn)."));
     return Command.SINGLE_SUCCESS;
   }
 

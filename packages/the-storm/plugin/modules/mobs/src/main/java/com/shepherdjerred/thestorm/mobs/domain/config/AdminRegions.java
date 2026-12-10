@@ -4,7 +4,7 @@ import com.shepherdjerred.thestorm.mobs.domain.spawn.AdminPolicy;
 import java.util.List;
 
 /**
- * Admin regions, such as the spawn town, and what happens to hostile mobs in them.
+ * Admin regions, such as Spawn, and what happens to hostile mobs in them.
  *
  * <p>Land protection offers no "which region is this" lookup, so each region is named by one point
  * inside it: a mob is in the region when protection says it stands on the same land as that point.

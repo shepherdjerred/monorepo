@@ -3,11 +3,11 @@ title: Your first session
 description: Find a place to build, protect it, and save a way home.
 ---
 
-This walkthrough takes you from Spawn Town to a small protected shelter. Java and Bedrock players can follow the same steps.
+This walkthrough takes you from Spawn to a small protected shelter. Java and Bedrock players can follow the same steps.
 
 ## 1. Join and get ready
 
-Follow the [joining guide](/join/) for your edition. You arrive beside the windmill in Spawn Town with iron tools, food, a white bed, a welcome book, and a Travel Compass. You receive the starter kit once; `/kit` lists what it holds. You also start with 500 crystals, the server's currency.
+Follow the [joining guide](/join/) for your edition. You arrive beside the windmill in Spawn with iron tools, food, a white bed, a welcome book, and a Travel Compass. You receive the starter kit once; `/kit` lists what it holds. You also start with 500 crystals, the server's currency.
 
 To use a command in this guide, open the in-game chat, type it exactly as shown including the `/`, and send it. On a keyboard, press **T** to open chat; on a controller or touch screen, use your chat button. Replies appear in chat. You can reopen the welcome book with `/guide`.
 
@@ -19,7 +19,7 @@ You can reopen this book at any time with `/guide`.
 
 ## 2. Choose your safety settings
 
-Enter `/rules` and read the server rules. Player versus player combat (PvP) is disabled in Spawn Town but enabled outside it. If you do not want to fight other players, enter `/pvp off` before leaving. You can change this setting once a week. Monsters can still hurt you.
+Enter `/rules` and read the server rules. Player versus player combat (PvP) is disabled in Spawn but enabled outside it. If you do not want to fight other players, enter `/pvp off` before leaving. You can change this setting once a week. Monsters can still hurt you.
 
 Do not damage other players' builds or take their things. Unlocked containers are fair game where you have access; locked containers are protected. See [PvP and safety](/survival/pvp/) and [the rules](/norms/) for details.
 

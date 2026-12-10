@@ -22,9 +22,9 @@ Image: `02-build-a-town.png`
 
 **Pin title:** Build a town on The Storm | Minecraft SMP
 
-**Description:** Your next Minecraft build could be the start of a town. The Storm is a returning survival server with towns, land claims and room for new players. Java: ts-mc.net. Bedrock: mc.ts-mc.net:19132. Find connection details on our website. Photo: Spawn Town, January 2015.
+**Description:** Your next Minecraft build could be the start of a town. The Storm is a returning survival server with towns, land claims and room for new players. Java: ts-mc.net. Bedrock: mc.ts-mc.net:19132. Find connection details on our website. Photo: Spawn, January 2015.
 
-**Alt text:** A cream poster with The Storm's cloud logo and the headline “Build a town. Brave The Storm.” An archived January 2015 screenshot shows the fountain and timber buildings of Spawn Town. The footer lists survival, towns and land claims, with “Join ts-mc.net.”
+**Alt text:** A cream poster with The Storm's cloud logo and the headline “Build a town. Brave The Storm.” An archived January 2015 screenshot shows the fountain and timber buildings of Spawn. The footer lists survival, towns and land claims, with “Join ts-mc.net.”
 
 ## 03 — More ways to play
 
@@ -44,12 +44,12 @@ Image: `04-the-next-chapter.png`
 
 **Description:** Old roots. New stories. The Storm is a returning Minecraft survival community looking for its first regular players again. Bring a friend, start a base and help write the next chapter. Java: ts-mc.net. Bedrock: mc.ts-mc.net:19132. Visit our website to get started. Photos: The Storm archive, January 2015.
 
-**Alt text:** A turquoise poster with The Storm's original cloud logo and the headline “Old roots. New stories.” Paired archival January 2015 photographs show its windmill and Spawn Town. A charcoal footer says “Come help write the next chapter” and “Join ts-mc.net.”
+**Alt text:** A turquoise poster with The Storm's original cloud logo and the headline “Old roots. New stories.” Paired archival January 2015 photographs show its windmill and Spawn. A charcoal footer says “Come help write the next chapter” and “Join ts-mc.net.”
 
 ## Artwork and format
 
 - `preview.png` shows all four designs together; upload the four numbered files individually.
-- Sources: the shared original wordmark, January 2015 windmill and Spawn Town captures, and October 2015 Mob Arena capture in the repository's Storm brand assets.
+- Sources: the shared original wordmark, January 2015 windmill and Spawn captures, and October 2015 Mob Arena capture in the repository's Storm brand assets.
 - Typography: Big Shoulders and Work Sans, using the canvas-design skill's OFL font files. No fonts are required to upload the flattened PNGs.
 - The images follow Pinterest's [standard image specifications](https://help.pinterest.com/en/business/article/pinterest-product-specs): 2:3, PNG, 1000 × 1500 px. Titles are under 100 characters; descriptions are under 800 characters. All files are under the 20 MB desktop limit.
 - Copy follows the existing approved promotion text. It makes no player-count, uptime, reset, economy-balance or new-onboarding promises.

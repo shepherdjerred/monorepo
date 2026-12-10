@@ -129,7 +129,7 @@ function buildBlueMap529App(): {
         {
           data: {
             id: "town-spawn",
-            label: "Spawn Town",
+            label: "Spawn",
             detail: "Historic spawn",
             listed: true,
           },
@@ -251,7 +251,7 @@ describe("BlueMap 5.29 runtime readers", () => {
     expect(sets[1]?.markers[0]).toEqual({
       id: "town-spawn",
       setId: "towns",
-      label: "Spawn Town",
+      label: "Spawn",
       detail: "Historic spawn",
       position: { x: 68, y: 69, z: 66 },
       listed: true,

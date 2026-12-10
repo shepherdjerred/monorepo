@@ -5,7 +5,7 @@ description: The survival worlds, how to reach them, and their borders.
 
 Find a place to call home, explore a restored piece of server history, or visit the floating islands. Our survival worlds are permanent and do not reset.
 
-Use `/worlds` to visit Frontier, Skylands, or Main Map 2, and `/spawn` to return to Spawn Town. Nether and End portals lead to their dimensions. You can explore them on the [live map](https://livemap.ts-mc.net/). Before building, check the land and respect existing work; see [playing in a shared world](/survival/shared-world/).
+Use `/worlds` to visit Frontier, Skylands, or Main Map 2, and `/spawn` to return to Spawn. Nether and End portals lead to their dimensions. You can explore them on the [live map](https://livemap.ts-mc.net/). Before building, check the land and respect existing work; see [playing in a shared world](/survival/shared-world/).
 
 Every border below is a circle centered at coordinates 0, 0. Measurements are radii.
 
@@ -17,7 +17,7 @@ Round border, radius 7,000 blocks. Terrain inside the border is generated ahead 
 
 ## Spawn (Main Map 1)
 
-Visit the restored 2015 main world and Spawn Town with `/spawn`. Its historical towns are protected; `/rtp world` finds a spot outside them.
+Visit the restored 2015 main world and Spawn with `/spawn`. Its historical towns are protected; `/rtp world` finds a spot outside them.
 
 Round border, radius 7,000 blocks: the edge of the restored map.
 

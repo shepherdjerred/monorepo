@@ -19,7 +19,7 @@ quests:
       accept: "Bring copper and iron for a set of market weights."
       decline: "The measure can stand alone for one more market day."
       finish: "A buyer and the mill now use the same weights and the same grain measure."
-      summary: "Supply standard weights for the Spawn Town grain market."
+      summary: "Supply standard weights for the Spawn grain market."
       questions: []
     start: weights
     stages:

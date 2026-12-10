@@ -763,7 +763,7 @@ world (`world`). Regions must resolve to that world's registry key. Board
 draws keep a snapshot of their objective and reward data in SQLite so edits to
 templates do not change quests already assigned to players. Shipped content
 counts and references are checked when the quest module is built. Regional
-chapters in `quests/regions/` cover Spawn Town, Sewers, Library, Caravan Road,
+chapters in `quests/regions/` cover Spawn, Sewers, Library, Caravan Road,
 the main-world Wilds fringe, South Mines, the old Harbour, and Frost Falls.
 The old sewer, water study, and caravan drafts inform their chapters. Enabled daily and
 weekly slots require a template pool at module startup, and reward arithmetic
@@ -883,7 +883,7 @@ provenance. Holdings are separate from Town membership, Governor limits and
 treasuries. Empty owners preserve imported builds in staff custody. Permanent
 historical shops remain rent-free. Parcel owners may edit only their holding;
 the surrounding spawn's safety rules still apply. Visitors can open ordinary doors
-in Spawn Town. Inside shops, active owners and co-owners control doors, workstations,
+in Spawn. Inside shops, active owners and co-owners control doors, workstations,
 switches and stock. Customers can trade at registered shop signs and ride public
 lifts. Spawn NPCs, rental commands and travel remain available. BlueMap draws exact
 parcel outlines and `/plot list` shows bounds, custody, provenance and lease terms.

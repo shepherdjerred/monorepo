@@ -19,7 +19,7 @@ quests:
       accept: "Craft clocks for the mill and market in the main world."
       decline: "I will date the totals by memory for now."
       finish: "The harvest account can be checked against a common time as well as a common weight."
-      summary: "Give the Spawn Town mill and market shared time markers."
+      summary: "Give the Spawn mill and market shared time markers."
       questions: []
     start: clocks
     stages:
@@ -51,7 +51,7 @@ quests:
       accept: "Bring wheat and bread for the shared harvest, then tell Braxton the account balances."
       decline: "We can leave the first share sealed a little longer."
       finish: "The mill, market and watch share a harvest they can account for."
-      summary: "Close the first measured Spawn Town harvest with a public share."
+      summary: "Close the first measured Spawn harvest with a public share."
       questions: []
     start: share
     stages:

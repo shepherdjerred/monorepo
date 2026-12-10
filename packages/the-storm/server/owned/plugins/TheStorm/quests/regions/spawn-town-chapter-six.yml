@@ -19,7 +19,7 @@ quests:
       accept: "Bring paper and ink for the watch roster."
       decline: "I will call the next shift together myself."
       finish: "The shifts have names and times. No one has to guess who is on the mill path."
-      summary: "Write a clear rota for the Spawn Town windmill watch."
+      summary: "Write a clear rota for the Spawn windmill watch."
       questions: []
     start: rota
     stages:
