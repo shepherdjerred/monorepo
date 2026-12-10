@@ -382,3 +382,54 @@ test("harness hook configs wire toolkit agent identity-hook without breaking Cod
     ),
   ).toBe(true);
 });
+
+async function waitForFile(file: string): Promise<string | null> {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      return await readFile(file, "utf8");
+    } catch {
+      await Bun.sleep(50);
+    }
+  }
+  return null;
+}
+
+async function installFakeToolkit(harness: {
+  readonly dummyBinary: string;
+}): Promise<string> {
+  const reportFile = path.join(
+    path.dirname(harness.dummyBinary),
+    "resume-report-args.txt",
+  );
+  const fakeToolkit = path.join(path.dirname(harness.dummyBinary), "toolkit");
+  await Bun.write(
+    fakeToolkit,
+    `#!/bin/sh\nprintf '%s\\n' "$*" > "${reportFile}"\n`,
+  );
+  await chmod(fakeToolkit, 0o755);
+  return reportFile;
+}
+
+test("agent-exec starts the resume reporter for the agent's own pid inside a Herdr terminal", async () => {
+  const harness = await createHarness("claude");
+  const reportFile = await installFakeToolkit(harness);
+  const run = harness.run(
+    { HC_TERMINAL_ID: "t5y", OSC7577_TOKEN: "test-token" },
+    ["--resume", "abc-123"],
+  );
+  // The launch itself is unaffected.
+  expect(run.args).toEqual(["--auto", "--resume", "abc-123"]);
+  const reported = await waitForFile(reportFile);
+  expect(reported).toMatch(
+    /^agent resume-report --pid \d+ --name claude -- --resume abc-123\n$/u,
+  );
+});
+
+test("agent-exec does not start the resume reporter outside a Herdr terminal", async () => {
+  const harness = await createHarness("claude");
+  const reportFile = await installFakeToolkit(harness);
+  // Blank the other variable: the test itself may run inside a Herdr terminal.
+  harness.run({ HC_TERMINAL_ID: "", OSC7577_TOKEN: "test-token" }, ["hello"]);
+  harness.run({ HC_TERMINAL_ID: "t5y", OSC7577_TOKEN: "" }, ["hello"]);
+  expect(await waitForFile(reportFile)).toBeNull();
+}, 15_000);

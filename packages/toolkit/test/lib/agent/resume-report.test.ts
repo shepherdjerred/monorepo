@@ -1,0 +1,381 @@
+import { Database } from "bun:sqlite";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
+import {
+  chooseOwnSession,
+  encodeResumeFrame,
+  explicitSessionId,
+  isInteractiveLaunch,
+  resolveAgy,
+  resolveFromIdentityRecord,
+  resolveGrok,
+  resolveMuse,
+  resumeArgv,
+  runResumeReportLoop,
+  supportsResume,
+  type ResolveContext,
+  type ResumeReportDeps,
+} from "#lib/agent/resume-report.ts";
+
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  for (const dir of tempDirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+async function tempHome(): Promise<string> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "resume-report-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+async function writeJson(file: string, value: unknown): Promise<void> {
+  await mkdir(path.dirname(file), { recursive: true });
+  await Bun.write(file, JSON.stringify(value));
+}
+
+describe("encodeResumeFrame", () => {
+  test("matches the MAC computed independently with shasum", () => {
+    // body: pid=7:time=1796800000:argv=b64(/abs/claude),b64(--resume),b64(abc):cwd=b64(/tmp)
+    // mac:  printf '%s:%s' "$body" tok | shasum -a 256
+    const frame = encodeResumeFrame({
+      pid: 7,
+      time: 1_796_800_000,
+      argv: ["/abs/claude", "--resume", "abc"],
+      cwd: "/tmp",
+      token: "tok",
+    });
+    const body = [
+      "pid=7",
+      "time=1796800000",
+      "argv=L2Ficy9jbGF1ZGU=,LS1yZXN1bWU=,YWJj",
+      "cwd=L3RtcA==",
+    ].join(":");
+    const mac =
+      "27c46296042001419fb7e2cace60549f806785a572ad5cda784824282bcaf3b3";
+    expect(frame).toBe(`\u001B]7577;${body}:mac=${mac}\u001B\\`);
+  });
+
+  test("rejects values hc would refuse", () => {
+    const base = { pid: 1, time: 1, argv: ["/bin/x"], token: "t" };
+    expect(() => encodeResumeFrame({ ...base, pid: 0 })).toThrow("pid");
+    expect(() => encodeResumeFrame({ ...base, argv: [] })).toThrow("argv");
+    expect(() =>
+      encodeResumeFrame({
+        ...base,
+        argv: Array.from({ length: 65 }, () => "a"),
+      }),
+    ).toThrow("argv");
+    expect(() => encodeResumeFrame({ ...base, argv: ["-x"] })).toThrow(
+      "start with -",
+    );
+    expect(() => encodeResumeFrame({ ...base, argv: ["bin/x"] })).toThrow(
+      "absolute path or a bare name",
+    );
+    expect(() =>
+      encodeResumeFrame({ ...base, argv: ["/bin/x", "a\nb"] }),
+    ).toThrow("control");
+    expect(() => encodeResumeFrame({ ...base, cwd: "relative" })).toThrow(
+      "cwd",
+    );
+    expect(() => encodeResumeFrame({ ...base, token: "" })).toThrow("token");
+    expect(() =>
+      encodeResumeFrame({ ...base, argv: ["/bin/x", "a".repeat(9000)] }),
+    ).toThrow("8192");
+  });
+});
+
+describe("resumeArgv", () => {
+  test.each([
+    ["claude", ["--resume", "abc-1"]],
+    ["codex", ["resume", "abc-1"]],
+    ["agy", ["--resume", "abc-1"]],
+    ["grok", ["--resume", "abc-1"]],
+    ["muse", ["resume", "abc-1"]],
+    ["cursor-agent", ["--resume", "abc-1"]],
+  ])("%s goes through its agent-bin wrapper", (name, args) => {
+    expect(resumeArgv(name, "abc-1", "/home/u")).toEqual([
+      `/home/u/.local/share/agent-bin/${name}`,
+      ...args,
+    ]);
+  });
+
+  test("refuses unsupported harnesses and unsafe session ids", () => {
+    expect(supportsResume("kimi")).toBe(false);
+    expect(resumeArgv("kimi", "abc", "/h")).toBeNull();
+    expect(resumeArgv("claude", "a b", "/h")).toBeNull();
+    expect(resumeArgv("claude", "--x;rm", "/h")).toBeNull();
+    expect(resumeArgv("codex", "--last", "/h")).toBeNull();
+  });
+});
+
+describe("isInteractiveLaunch", () => {
+  test("skips one-shot and administrative launches", () => {
+    expect(isInteractiveLaunch([])).toBe(true);
+    expect(isInteractiveLaunch(["--resume", "abc"])).toBe(true);
+    expect(isInteractiveLaunch(["fix the exec bug"])).toBe(true);
+    expect(isInteractiveLaunch(["exec", "do it"])).toBe(false);
+    expect(isInteractiveLaunch(["-p", "hi"])).toBe(false);
+    expect(isInteractiveLaunch(["--print"])).toBe(false);
+    expect(isInteractiveLaunch(["--version"])).toBe(false);
+    expect(isInteractiveLaunch(["mcp", "list"])).toBe(false);
+  });
+});
+
+const START_MS = 1_796_800_000_000;
+
+function historyLine(
+  workspace: string,
+  conversationId: string,
+  timestamp: number,
+): string {
+  return JSON.stringify({ display: "x", workspace, conversationId, timestamp });
+}
+
+function ctxFor(
+  home: string,
+  cwd: string,
+  extra: Partial<ResolveContext> = {},
+): ResolveContext {
+  return {
+    home,
+    cwd,
+    env: {},
+    startedAtMs: START_MS,
+    explicitId: null,
+    ...extra,
+  };
+}
+
+describe("explicitSessionId", () => {
+  test("reads the conversation a launch line names", () => {
+    expect(explicitSessionId("claude", ["--resume", "abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("agy", ["-r", "abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("grok", ["--resume=abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("codex", ["resume", "abc-1"])).toBe("abc-1");
+    expect(explicitSessionId("muse", ["resume", "abc-1"])).toBe("abc-1");
+  });
+
+  test("ignores flags, prompts, and other harness shapes", () => {
+    expect(explicitSessionId("codex", ["resume", "--last"])).toBeNull();
+    expect(explicitSessionId("claude", ["--resume"])).toBeNull();
+    expect(explicitSessionId("claude", ["--resume", "-x"])).toBeNull();
+    expect(explicitSessionId("claude", ["fix the bug"])).toBeNull();
+    expect(explicitSessionId("codex", ["--resume", "abc-1"])).toBeNull();
+  });
+});
+
+describe("chooseOwnSession", () => {
+  const ctx = ctxFor("/h", "/w");
+  test("claims a single new conversation, never a guess among several", () => {
+    expect(chooseOwnSession(["a"], ctx)).toBe("a");
+    expect(chooseOwnSession(["a", "a"], ctx)).toBe("a");
+    expect(chooseOwnSession([], ctx)).toBeNull();
+    expect(chooseOwnSession(["a", "b"], ctx)).toBeNull();
+  });
+
+  test("falls back to the conversation the launch line named", () => {
+    const named = ctxFor("/h", "/w", { explicitId: "named" });
+    expect(chooseOwnSession([], named)).toBe("named");
+    expect(chooseOwnSession(["a", "b"], named)).toBe("named");
+    expect(chooseOwnSession(["a"], named)).toBe("a");
+  });
+});
+
+describe("session resolvers", () => {
+  test("identity record needs the matching launch id", async () => {
+    const home = await tempHome();
+    const record = {
+      agentKey: "claude-code:s1",
+      harness: "claude-code",
+      sessionId: "s1",
+      launchId: "launch-a",
+    };
+    await writeJson(
+      path.join(home, ".local/state/agent-reporter/sessions/t5y.json"),
+      record,
+    );
+    const ctx = (launch: string): ResolveContext =>
+      ctxFor(home, "/w", {
+        env: { HC_TERMINAL_ID: "t5y", AGENT_LAUNCH_ID: launch },
+      });
+    expect(await resolveFromIdentityRecord(ctx("launch-a"))).toBe("s1");
+    expect(await resolveFromIdentityRecord(ctx("launch-b"))).toBeNull();
+    expect(await resolveFromIdentityRecord(ctxFor(home, "/w"))).toBeNull();
+  });
+
+  test("agy claims the one conversation created since it started", async () => {
+    const home = await tempHome();
+    await mkdir(path.join(home, ".gemini/antigravity-cli"), {
+      recursive: true,
+    });
+    await Bun.write(
+      path.join(home, ".gemini/antigravity-cli/history.jsonl"),
+      [
+        historyLine("/w/a", "before-start", START_MS - 5000),
+        historyLine("/w/a", "mine", START_MS + 1000),
+        historyLine("/w/a", "mine", START_MS + 9000),
+        historyLine("/w/b", "elsewhere", START_MS + 2000),
+        "{not json",
+      ].join("\n"),
+    );
+    expect(await resolveAgy(ctxFor(home, "/w/a"))).toBe("mine");
+    expect(await resolveAgy(ctxFor(home, "/w/none"))).toBeNull();
+  });
+
+  test("agy never guesses when two conversations share the cwd", async () => {
+    const home = await tempHome();
+    await mkdir(path.join(home, ".gemini/antigravity-cli"), {
+      recursive: true,
+    });
+    await Bun.write(
+      path.join(home, ".gemini/antigravity-cli/history.jsonl"),
+      [
+        historyLine("/w", "first", START_MS + 1000),
+        historyLine("/w", "second", START_MS + 2000),
+      ].join("\n"),
+    );
+    expect(await resolveAgy(ctxFor(home, "/w"))).toBeNull();
+    expect(await resolveAgy(ctxFor(home, "/w", { explicitId: "first" }))).toBe(
+      "first",
+    );
+  });
+
+  test("grok claims its own root session and skips subagents and older ones", async () => {
+    const home = await tempHome();
+    const cwd = "/w/proj.x";
+    const dir = path.join(home, ".grok/sessions", encodeURIComponent(cwd));
+    const summary = (id: string, agentId: string, createdAt: number) =>
+      writeJson(path.join(dir, id, "summary.json"), {
+        info: { id, cwd },
+        agent_id: agentId,
+        created_at: new Date(createdAt).toISOString(),
+      });
+    await summary("older-root", "ag1.aaa", START_MS - 60_000);
+    await summary("mine", "ag1.bbb", START_MS + 1000);
+    await summary("subagent", "subagent", START_MS + 2000);
+    expect(await resolveGrok(ctxFor(home, cwd))).toBe("mine");
+    expect(await resolveGrok(ctxFor(home, "/w/other"))).toBeNull();
+    await summary("second-root", "ag1.ccc", START_MS + 3000);
+    expect(await resolveGrok(ctxFor(home, cwd))).toBeNull();
+  });
+
+  test("muse claims its own root session and never guesses between two", async () => {
+    const home = await tempHome();
+    const file = path.join(home, ".local/share/muse/session-index.db");
+    await mkdir(path.dirname(file), { recursive: true });
+    const db = new Database(file);
+    db.run(
+      "CREATE TABLE sessions (session_id TEXT, workspace_root TEXT, msp_kind TEXT, created_at_us INTEGER)",
+    );
+    const insert = db.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?)");
+    insert.run("older", "/w", "root", (START_MS - 60_000) * 1000);
+    insert.run("mine", "/w", "root", (START_MS + 1000) * 1000);
+    insert.run("child", "/w", "child", (START_MS + 2000) * 1000);
+    insert.run("elsewhere", "/x", "root", (START_MS + 2000) * 1000);
+    expect(await resolveMuse(ctxFor(home, "/w"))).toBe("mine");
+    expect(await resolveMuse(ctxFor(home, "/none"))).toBeNull();
+    expect(await resolveMuse(ctxFor("/nonexistent", "/w"))).toBeNull();
+    insert.run("another", "/w", "root", (START_MS + 3000) * 1000);
+    db.close();
+    expect(await resolveMuse(ctxFor(home, "/w"))).toBeNull();
+    expect(await resolveMuse(ctxFor(home, "/w", { explicitId: "mine" }))).toBe(
+      "mine",
+    );
+  });
+});
+
+function harness(sessionIds: (string | null)[]) {
+  let nowMs = 1_796_800_000_000;
+  let alive = sessionIds.length;
+  const frames: string[] = [];
+  const logs: string[] = [];
+  const deps: ResumeReportDeps = {
+    nowMs: () => nowMs,
+    sleep: (ms) => {
+      nowMs += ms;
+      return Promise.resolve();
+    },
+    isAlive: () => {
+      alive -= 1;
+      return alive >= 0;
+    },
+    resolve: () => Promise.resolve(sessionIds.shift() ?? null),
+    emit: (frame) => {
+      frames.push(frame);
+      return Promise.resolve();
+    },
+    log: (message) => {
+      logs.push(message);
+      return Promise.resolve();
+    },
+  };
+  return { deps, frames, logs };
+}
+describe("runResumeReportLoop", () => {
+  const options = {
+    pid: 42,
+    wrapperName: "claude",
+    home: "/home/u",
+    cwd: "/w",
+    token: "tok",
+    pollMs: 5000,
+    refreshMs: 600_000,
+  };
+
+  test("reports once per conversation and again when it changes", async () => {
+    const { deps, frames, logs } = harness([null, "s1", "s1", "s1", "s2"]);
+    await runResumeReportLoop(options, deps);
+    expect(frames).toHaveLength(2);
+    expect(frames[0]).toContain(
+      `argv=${Buffer.from("/home/u/.local/share/agent-bin/claude").toString("base64")},${Buffer.from("--resume").toString("base64")},${Buffer.from("s1").toString("base64")}`,
+    );
+    expect(frames[1]).toContain(Buffer.from("s2").toString("base64"));
+    expect(logs).toEqual(["reported claude s1", "reported claude s2"]);
+  });
+
+  test("refreshes an unchanged record after the refresh interval", async () => {
+    const { deps, frames } = harness(Array.from({ length: 5 }, () => "s1"));
+    await runResumeReportLoop({ ...options, refreshMs: 10_000 }, deps);
+    // t=0 emit, t=5s skip, t=10s emit, t=15s skip, t=20s emit
+    expect(frames).toHaveLength(3);
+  });
+
+  test("logs a persistent emit failure once, then recovers", async () => {
+    const { deps, logs } = harness(["s1", "s1", "s1"]);
+    let failures = 2;
+    const emitted: string[] = [];
+    await runResumeReportLoop(options, {
+      ...deps,
+      emit: (frame) => {
+        if (failures > 0) {
+          failures -= 1;
+          return Promise.reject(new Error("no tty"));
+        }
+        emitted.push(frame);
+        return Promise.resolve();
+      },
+    });
+    expect(logs).toEqual(["failed to report: no tty", "reported claude s1"]);
+    expect(emitted).toHaveLength(1);
+  });
+
+  test("never writes the token into frames or logs", async () => {
+    const { deps, frames, logs } = harness(["s1"]);
+    await runResumeReportLoop(
+      { ...options, token: "super-secret-token" },
+      deps,
+    );
+    expect(frames.join("") + logs.join("")).not.toContain("super-secret-token");
+  });
+
+  test("stops immediately when the agent is already gone", async () => {
+    const { deps, frames } = harness([]);
+    await runResumeReportLoop(options, deps);
+    expect(frames).toEqual([]);
+  });
+});

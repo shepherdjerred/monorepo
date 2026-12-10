@@ -67,6 +67,9 @@ Commands:
                                          Manage the com.jerred.agent-reporter host daemon
   identity-hook <claude-code|cursor|codex> [--event start|end]
                                          Native harness identity hook (JSON on stdin)
+  resume-report --pid PID --name WRAPPER [-- AGENT_ARGS...]
+                                         Keep hc's OSC 7577 resume record current for a running
+                                         agent (started by agent-exec inside Herdr terminals)
   backfill [--dry-run] [--limit N] [--json]
                                          Backfill Tracker, Incidents & Artifacts into packages/agents
 
