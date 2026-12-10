@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DeploymentPageSchema } from "#shared/hub/hub-contract.ts";
 import { api, expectNoHorizontalOverflow, statusIn } from "./helpers.ts";
+import { routeProcedure } from "./trpc.ts";
 
 // Served by e2e/model-server.ts: Arcade beta's deploy ended recovery-required
 // while its sync step was still running, and the Cloudflare stack's saved
@@ -125,18 +126,13 @@ test("a plan rejection checks its reason before asking, and keeps it after a ref
     "Record why this plan must not be applied",
   );
   await reason.fill("The tunnel route points at the wrong origin");
-  await page.route("**/api/v1/deployments/*/plan-approval", (route) =>
-    route.fulfill({
+  await routeProcedure(page, "deployment.approvePlan", () => ({
+    error: {
       status: 409,
-      json: {
-        error: {
-          code: "CONFLICT",
-          message: "The saved plan expired; request a new deployment",
-          requestId: "e2e-refusal",
-        },
-      },
-    }),
-  );
+      code: "CONFLICT",
+      message: "The saved plan expired; request a new deployment",
+    },
+  }));
   await panel.getByRole("button", { name: "Reject plan" }).click();
   await page
     .getByRole("dialog")

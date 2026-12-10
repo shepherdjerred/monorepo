@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { activityRows, expectNoHorizontalOverflow } from "./helpers.ts";
+import { routeProcedure } from "./trpc.ts";
 
 /** The instant `minutes` before nine o'clock on the fixture day. */
 const at = (minutes: number) =>
@@ -49,9 +50,9 @@ test("one deployment's steps read as one activity row, each step once, however o
       "executor",
     ),
   ];
-  await page.route("**/api/v1/activity*", (route) =>
-    route.fulfill({ json: { items, nextCursor: null } }),
-  );
+  await routeProcedure(page, "activity.list", () => ({
+    data: { items, nextCursor: null },
+  }));
   await page.goto("/activity");
   const rows = activityRows(page);
   await expect(rows).toHaveCount(2);
@@ -126,9 +127,9 @@ test("repeated check-ins and worker retirements fold into counted rows that name
     }),
     entry("worker.recovery_failed", "silent-deployment", 21, { reason: null }),
   ];
-  await page.route("**/api/v1/activity*", (route) =>
-    route.fulfill({ json: { items, nextCursor: null } }),
-  );
+  await routeProcedure(page, "activity.list", () => ({
+    data: { items, nextCursor: null },
+  }));
   await page.goto("/activity");
   const rows = activityRows(page);
   await expect(rows).toHaveCount(5);

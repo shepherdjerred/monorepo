@@ -40,6 +40,7 @@ export {
   type ConsoleContextInput,
   type ConsoleTRPCContext,
   type ConsoleTRPCOptions,
+  type ConsoleTRPCRootOptions,
 } from "./trpc.ts";
 export { cacheControlFor } from "./static.ts";
 export {

@@ -30,6 +30,16 @@ export const ChangeEventSchema = z.object({
 });
 export type ChangeEvent = z.infer<typeof ChangeEventSchema>;
 
+/**
+ * What the change feed subscription streams: `ready` once the server is
+ * listening, then each committed change, or `resync` when changes may have
+ * been missed.
+ */
+export type ChangeFeedEvent =
+  | { readonly type: "ready" }
+  | { readonly type: "change"; readonly change: ChangeEvent }
+  | { readonly type: "resync" };
+
 export function changeDomain(action: string): ChangeDomain {
   return ChangeDomainSchema.parse(action.split(".", 1)[0]);
 }

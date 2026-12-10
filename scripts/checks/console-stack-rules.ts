@@ -350,13 +350,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     ["@prisma/adapter-pg"],
     "Prisma on SQLite until Hub's PostgreSQL move",
   ),
-  // Delivery: TanStack Router and Prisma on PostgreSQL are in; 125 REST routes remain.
-  ...entries(
-    "delivery",
-    "missing",
-    TRPC,
-    "125 REST routes until Delivery's tRPC API PR",
-  ),
   // Mail: raw SQLite.
   ...entries("mail", "missing", PRISMA, DATABASE),
   // Flags: raw SQLite.

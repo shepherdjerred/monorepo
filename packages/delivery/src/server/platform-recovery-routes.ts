@@ -1,13 +1,13 @@
 import { z } from "zod";
 import type { Hono } from "hono";
 import type { Delivery } from "#infrastructure/delivery.ts";
+import type { ReleaseActions } from "./browser/release-actions.ts";
 import {
   RequestPlatformRecoverySchema,
   CompletePlatformRecoverySchema,
   FailPlatformRecoverySchema,
   RecordPlatformRecoveryPlanSchema,
   PlatformRecoveryNativeReceiptSchema,
-  ApprovePlatformRecoveryPlanSchema,
   AdmitPlatformRecoveryApplySchema,
   type Principal,
 } from "#shared/contract.ts";
@@ -16,6 +16,7 @@ export function registerPlatformRecoveryRoutes(
   app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
   delivery: Delivery,
   enabled: (environmentId: string) => Promise<void>,
+  actions: ReleaseActions,
 ) {
   app.post("/api/v1/deployments/:id/platform-recovery", async (c) =>
     c.json(
@@ -94,10 +95,10 @@ export function registerPlatformRecoveryRoutes(
   );
   app.post("/api/v1/platform-recovery/:id/approve", async (c) =>
     c.json(
-      await delivery.approvePlatformRecoveryPlan(
-        c.req.param("id"),
-        ApprovePlatformRecoveryPlanSchema.parse(await c.req.json()),
+      await actions.decidePlatformRecoveryPlan(
         c.get("principal"),
+        c.req.param("id"),
+        () => c.req.json(),
       ),
     ),
   );

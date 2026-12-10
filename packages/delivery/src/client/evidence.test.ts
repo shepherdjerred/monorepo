@@ -1,6 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { createChangeFeed } from "./change-feed.ts";
+import type { ChangeFeedEvent } from "#shared/hub/change-contract.ts";
+import {
+  createChangeFeed,
+  type ChangeFeedHandlers,
+  type SubscribeToChanges,
+} from "./change-feed.ts";
 import {
   deploymentEvidenceCount,
   groupEvidence,
@@ -283,6 +288,24 @@ describe("groupEvidence", () => {
   });
 });
 
+/** A stand-in for the tRPC subscription the feed opens. */
+function fakeSubscription() {
+  let current: ChangeFeedHandlers | undefined;
+  let opened = 0;
+  const subscribe: SubscribeToChanges = (handlers) => {
+    current = handlers;
+    opened += 1;
+    return () => {
+      current = undefined;
+    };
+  };
+  const handlers = () => {
+    if (current === undefined) throw new Error("not subscribed");
+    return current;
+  };
+  return { subscribe, handlers, opened: () => opened };
+}
+
 describe("createChangeFeed", () => {
   it("coalesces rapid change events into one deduplicated invalidation batch and flushes resync immediately", async () => {
     vi.useFakeTimers();
@@ -291,52 +314,88 @@ describe("createChangeFeed", () => {
       const invalidate = vi
         .spyOn(queryClient, "invalidateQueries")
         .mockResolvedValue();
-      const target = new EventTarget();
-      const feed = createChangeFeed(queryClient, {
+      const fake = fakeSubscription();
+      const feed = createChangeFeed(queryClient, fake.subscribe, {
         coalesceMs: 150,
-        openEventSource: () => target,
       });
       feed.start();
-      const emit = (type: string, data?: unknown) => {
-        const event =
-          data === undefined
-            ? new Event(type)
-            : new MessageEvent(type, { data: JSON.stringify(data) });
-        target.dispatchEvent(event);
+      const emit = (event: ChangeFeedEvent) => {
+        fake.handlers().onData(event);
       };
 
-      emit("ready");
+      emit({ type: "ready" });
       expect(feed.getSnapshot()).toBe("live");
       expect(invalidate).not.toHaveBeenCalled();
 
       for (const entityId of ["b1", "b2", "b3"])
-        emit("change", {
-          id: entityId,
-          domain: "build",
-          action: "build.verified",
-          entityId,
+        emit({
+          type: "change",
+          change: {
+            id: entityId,
+            domain: "build",
+            action: "build.verified",
+            entityId,
+          },
         });
       expect(invalidate).not.toHaveBeenCalled();
 
       await vi.advanceTimersByTimeAsync(150);
       const hubCalls = invalidate.mock.calls.filter(
-        ([filters]) => JSON.stringify(filters?.queryKey) === '["hub"]',
+        ([filters]) => JSON.stringify(filters?.queryKey) === '[["hub"]]',
       );
       expect(hubCalls).toHaveLength(1);
 
       invalidate.mockClear();
-      emit("change", {
-        id: "b4",
-        domain: "build",
-        action: "build.verified",
-        entityId: "b4",
+      emit({
+        type: "change",
+        change: {
+          id: "b4",
+          domain: "build",
+          action: "build.verified",
+          entityId: "b4",
+        },
       });
-      emit("resync");
+      emit({ type: "resync" });
       expect(invalidate).toHaveBeenCalledTimes(1);
       expect(invalidate).toHaveBeenLastCalledWith();
 
       await vi.advanceTimersByTimeAsync(150);
       expect(invalidate).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refetches everything once it is live again after a dropped connection, and subscribes again 3 s after the stream ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const queryClient = new QueryClient();
+      const invalidate = vi
+        .spyOn(queryClient, "invalidateQueries")
+        .mockResolvedValue();
+      const fake = fakeSubscription();
+      const feed = createChangeFeed(queryClient, fake.subscribe);
+      expect(feed.getSnapshot()).toBe("connecting");
+      feed.start();
+      fake.handlers().onData({ type: "ready" });
+      expect(invalidate).not.toHaveBeenCalled();
+
+      fake.handlers().onConnectionLost();
+      expect(feed.getSnapshot()).toBe("reconnecting");
+      fake.handlers().onData({ type: "ready" });
+      expect(feed.getSnapshot()).toBe("live");
+      expect(invalidate).toHaveBeenCalledTimes(1);
+      expect(invalidate).toHaveBeenLastCalledWith();
+
+      fake.handlers().onClosed();
+      expect(feed.getSnapshot()).toBe("reconnecting");
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(fake.opened()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fake.opened()).toBe(2);
+      fake.handlers().onData({ type: "ready" });
+      expect(feed.getSnapshot()).toBe("live");
+      expect(invalidate).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }

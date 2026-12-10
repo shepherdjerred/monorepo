@@ -36,6 +36,18 @@ export function isUniqueViolation(error: unknown) {
   return parsed.success && parsed.data.code === "P2002";
 }
 
+/**
+ * A request that failed validation names each failing field path and rule,
+ * never the submitted values, so a producer's 400 explains itself.
+ */
+export function invalidRequestMessage(error: z.ZodError | SyntaxError): string {
+  if (error instanceof SyntaxError) return "Invalid request: malformed JSON";
+  const issues = error.issues
+    .slice(0, 5)
+    .map((issue) => `${issue.path.join(".") || "(body)"}: ${issue.code}`);
+  return `Invalid request: ${issues.join("; ")}`;
+}
+
 /** A database failure the same request may not meet again. */
 export function isTransientDatabaseFailure(error: unknown) {
   const parsed = PrismaFailureSchema.safeParse(error);

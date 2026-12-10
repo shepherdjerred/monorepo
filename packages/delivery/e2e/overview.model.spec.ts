@@ -9,6 +9,7 @@ import {
   openOverview,
   overviewRow as row,
 } from "./helpers.ts";
+import { routeProcedure } from "./trpc.ts";
 
 // Served by e2e/model-server.ts, where Arcade prod's newest request waits for
 // approval beside the release it already accepted: the longest chip there is.
@@ -55,9 +56,9 @@ test("a long attention list collapses to five behind a Show all button, as on Pi
       id: `fixture-${String(index + 1)}`,
     },
   }));
-  await page.route("**/api/v1/hub/grid", (route) =>
-    route.fulfill({ json: { ...grid, attention } }),
-  );
+  await routeProcedure(page, "hub.grid", () => ({
+    data: { ...grid, attention },
+  }));
   const region = await openOverview(page, "", { attention: "collapsed" });
   await expect(region).toContainText("7 items");
   await expect(region.getByRole("listitem")).toHaveCount(5);
@@ -98,9 +99,7 @@ test("a queued worker retirement of the accepted release is not a pending releas
         : service,
     ),
   }));
-  await page.route("**/api/v1/hub/grid", (route) =>
-    route.fulfill({ json: { ...grid, groups } }),
-  );
+  await routeProcedure(page, "hub.grid", () => ({ data: { ...grid, groups } }));
   await openOverview(page);
   const arcade = row(page, "Arcade");
   if (isPhone(page) && !(await arcade.isVisible()))
