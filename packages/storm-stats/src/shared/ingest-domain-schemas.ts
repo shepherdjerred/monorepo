@@ -311,7 +311,7 @@ export const CreativePlotSnapshotSchema = z.strictObject({
   ownerName: BoundedNameSchema,
   name: z.string().max(120).nullable(),
   description: z.string().max(500).nullable(),
-  biome: z.string().min(1).max(80),
+  biome: z.string().min(1).max(80).nullable(),
   worldX: z.number().int(),
   worldZ: z.number().int(),
   avgRating: NonNegFloatSchema.nullable(),

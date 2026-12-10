@@ -75,7 +75,7 @@ const PLOT_ACCESSORS: Readonly<
   },
   ownerName: { kind: "text", getValue: (row) => row.ownerName },
   avgRating: { kind: "number", getValue: (row) => row.avgRating ?? -1 },
-  biome: { kind: "text", getValue: (row) => row.biome },
+  biome: { kind: "text", getValue: (row) => row.biome ?? "" },
   trustedCount: { kind: "number", getValue: (row) => row.trustedCount },
 };
 
@@ -406,7 +406,11 @@ export function CreativePlotsTabPanel({
                       {formatStarRating(row.avgRating ?? 0, row.ratingCount)}
                     </span>
                   </td>
-                  <td data-label="Biome">{formatTitleIdentifier(row.biome)}</td>
+                  <td data-label="Biome">
+                    {row.biome === null
+                      ? "Default"
+                      : formatTitleIdentifier(row.biome)}
+                  </td>
                   <td
                     data-label="Description"
                     className="domain-description-cell"
