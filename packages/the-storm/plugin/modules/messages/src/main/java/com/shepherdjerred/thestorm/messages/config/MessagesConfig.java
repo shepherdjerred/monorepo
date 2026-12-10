@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * {@code plugins/TheStorm/messages.yml}. Text shown in chat, the tab list and the server list is
@@ -29,7 +30,7 @@ import java.util.Map;
  * @param serverLinks Pause-menu server links shown to Java 1.21+ clients
  * @param announcements periodic tips and ads
  * @param tab the tab list header and footer
- * @param commands commands hidden from players
+ * @param commands commands hidden from players and the links {@code /version} shows
  */
 public record MessagesConfig(
     Deaths deaths,
@@ -70,6 +71,24 @@ public record MessagesConfig(
         }
       }
     }
+    versionLinks(serverLinks, commands);
+  }
+
+  /** The {@code serverLinks} entries {@code /version} ends with, in {@code commands} order. */
+  public List<ServerLink> versionLinks() {
+    return versionLinks(serverLinks, commands);
+  }
+
+  private static List<ServerLink> versionLinks(List<ServerLink> links, Commands commands) {
+    return commands.versionLinks().stream()
+        .map(label ->
+            links.stream()
+                .filter(link -> link.label().equals(label))
+                .findFirst()
+                .orElseThrow(() ->
+                    new IllegalArgumentException(
+                        "commands.versionLinks names no serverLinks label: " + label)))
+        .toList();
   }
 
   /** Death messages and their validated catalog. */
@@ -339,47 +358,26 @@ public record MessagesConfig(
   }
 
   /**
-   * One custom branded reply for commands that would otherwise expose server internals.
-   *
-   * @param labels bare lowercase command labels (also matched when namespaced)
-   * @param lines MiniMessage lines sent in reply
-   */
-  public record CustomReply(List<String> labels, List<String> lines) {
-
-    public CustomReply {
-      labels = List.copyOf(labels);
-      lines = List.copyOf(lines);
-      if (labels.isEmpty()) {
-        throw new IllegalArgumentException("commands.customReplies.labels must not be empty");
-      }
-      if (lines.isEmpty()) {
-        throw new IllegalArgumentException("commands.customReplies.lines must not be empty");
-      }
-      lines.forEach(line -> requireText(line, "commands.customReplies.lines"));
-    }
-  }
-
-  /**
-   * Commands hidden from players or answered with branded custom replies.
+   * Commands hidden from players, and the links {@code /version} ends with.
    *
    * @param blocked labels, such as {@code plugins}; namespaced forms are blocked too
    * @param blockedNamespaced labels blocked only when invoked with a namespace (e.g. {@code
    *     bukkit:?})
-   * @param customReplies branded replies returned to non-staff instead of Paper/Bukkit internals
-   * @param staffBypassPermission the permission that lifts the block and custom replies
+   * @param versionLinks {@code serverLinks} labels {@code /version} links to, in order
+   * @param staffBypassPermission the permission that lifts the block
    * @param blockedMessage the reply to a blocked command
    */
   public record Commands(
       List<String> blocked,
       List<String> blockedNamespaced,
-      List<CustomReply> customReplies,
+      List<String> versionLinks,
       String staffBypassPermission,
       String blockedMessage) {
 
     public Commands {
       blocked = List.copyOf(blocked);
       blockedNamespaced = List.copyOf(blockedNamespaced);
-      customReplies = List.copyOf(customReplies);
+      versionLinks = List.copyOf(versionLinks);
       if (new HashSet<>(blocked).size() != blocked.size()) {
         throw new IllegalArgumentException("commands.blocked lists a command twice: " + blocked);
       }
@@ -387,17 +385,11 @@ public record MessagesConfig(
         throw new IllegalArgumentException(
             "commands.blockedNamespaced lists a command twice: " + blockedNamespaced);
       }
-      var replyLabels = new HashMap<String, String>();
-      for (int index = 0; index < customReplies.size(); index++) {
-        var key = "reply-" + index;
-        for (var label : customReplies.get(index).labels()) {
-          if (replyLabels.put(label, key) != null) {
-            throw new IllegalArgumentException(
-                "commands.customReplies lists a command twice: " + label);
-          }
-        }
+      if (versionLinks.isEmpty() || new HashSet<>(versionLinks).size() != versionLinks.size()) {
+        throw new IllegalArgumentException(
+            "commands.versionLinks must name each link once: " + versionLinks);
       }
-      new CommandBlocklist(new HashSet<>(blocked), new HashSet<>(blockedNamespaced), replyLabels)
+      new CommandBlocklist(new HashSet<>(blocked), new HashSet<>(blockedNamespaced), Set.of())
           .labels();
       requireText(blockedMessage, "commands.blockedMessage");
       if (staffBypassPermission.isBlank() || staffBypassPermission.contains(" ")) {
@@ -406,26 +398,13 @@ public record MessagesConfig(
       }
     }
 
-    /** The validated blocklist including namespaced-only blocks and custom-reply keys. */
-    public CommandBlocklist blocklist() {
-      var replyLabels = new HashMap<String, String>();
-      for (int index = 0; index < customReplies.size(); index++) {
-        var key = "reply-" + index;
-        for (var label : customReplies.get(index).labels()) {
-          replyLabels.put(label, key);
-        }
-      }
+    /**
+     * The validated blocklist, redirecting namespaced forms of {@code ownLabels}, the commands The
+     * Storm answers itself.
+     */
+    public CommandBlocklist blocklist(Set<String> ownLabels) {
       return new CommandBlocklist(
-          new HashSet<>(blocked), new HashSet<>(blockedNamespaced), replyLabels);
-    }
-
-    /** Raw MiniMessage lines keyed by the same reply keys returned by {@link #blocklist()}. */
-    public Map<String, List<String>> customReplyLines() {
-      var byKey = new HashMap<String, List<String>>();
-      for (int index = 0; index < customReplies.size(); index++) {
-        byKey.put("reply-" + index, customReplies.get(index).lines());
-      }
-      return Map.copyOf(byKey);
+          new HashSet<>(blocked), new HashSet<>(blockedNamespaced), ownLabels);
     }
   }
 

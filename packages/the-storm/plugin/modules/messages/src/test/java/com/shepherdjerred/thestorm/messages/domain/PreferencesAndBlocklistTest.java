@@ -89,22 +89,43 @@ final class PreferencesAndBlocklistTest {
   }
 
   @Test
-  void customRepliesAndNamespacedOnlyRulesWorkTogether() {
+  void namespacedFormsOfTheStormsOwnCommandsAreRedirected() {
     var blocklist =
         new CommandBlocklist(
             Set.of("secret"),
             Set.of("?", "help"),
-            java.util.Map.of("pl", "plugins", "about", "version"));
+            Set.of("pl", "plugins", "ver", "version", "about", "icanhasbukkit"));
 
-    assertThat(blocklist.customReplyForMessage("/pl")).contains("plugins");
-    assertThat(blocklist.customReplyForMessage("/bukkit:pl")).contains("plugins");
-    assertThat(blocklist.customReplyForMessage("/ABOUT")).contains("version");
+    assertThat(blocklist.redirectMessage("/bukkit:pl")).contains("/pl");
+    assertThat(blocklist.redirectMessage("/bukkit:plugins")).contains("/plugins");
+    assertThat(blocklist.redirectMessage("/BUKKIT:VER")).contains("/ver");
+    assertThat(blocklist.redirectMessage("/bukkit:version extra args"))
+        .contains("/version extra args");
+    assertThat(blocklist.redirectMessage("/paper:version")).contains("/version");
+    assertThat(blocklist.redirectMessage("/bukkit:about")).contains("/about");
+    assertThat(blocklist.redirectMessage("/bukkit:icanhasbukkit")).contains("/icanhasbukkit");
+    assertThat(blocklist.redirectMessage("/pl")).isEmpty();
+    assertThat(blocklist.redirectMessage("/version")).isEmpty();
+    assertThat(blocklist.redirectMessage("/bukkit:?")).isEmpty();
+    assertThat(blocklist.redirectMessage("/bukkit:reload")).isEmpty();
+    assertThat(blocklist.blocksMessage("/bukkit:pl")).isFalse();
     assertThat(blocklist.blocksMessage("/bukkit:?")).isTrue();
     assertThat(blocklist.blocksMessage("/minecraft:help")).isTrue();
     assertThat(blocklist.blocksMessage("/?")).isFalse();
     assertThat(blocklist.blocksMessage("/help")).isFalse();
     assertThat(blocklist.hidesFromClient("bukkit:pl")).isTrue();
     assertThat(blocklist.hidesFromClient("secret")).isTrue();
-    assertThat(blocklist.hidesFromClient("about")).isFalse();
+    assertThat(blocklist.hidesFromClient("pl")).isFalse();
+    assertThat(blocklist.hidesFromClient("version")).isFalse();
+  }
+
+  @Test
+  void aCommandCannotBeBothBlockedAndRedirected() {
+    assertThatThrownBy(() -> new CommandBlocklist(Set.of("pl"), Set.of(), Set.of("pl")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new CommandBlocklist(Set.of(), Set.of("help"), Set.of("help")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new CommandBlocklist(Set.of(), Set.of(), Set.of("bukkit:pl")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

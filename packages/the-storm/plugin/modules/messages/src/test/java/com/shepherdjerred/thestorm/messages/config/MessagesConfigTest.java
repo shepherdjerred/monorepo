@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
@@ -55,13 +56,17 @@ final class MessagesConfigTest {
             tuple("LiveMap", "https://bluemap.ts-mc.net/"),
             tuple("Stats", "https://stats.ts-mc.net/"),
             tuple("Discord", "https://discord.gg/TvTCcWnYUT"));
-    assertThat(config.commands().blocklist().customReplyForMessage("/bukkit:plugins")).isPresent();
-    assertThat(config.commands().blocklist().customReplyForMessage("/pl")).isPresent();
-    assertThat(config.commands().blocklist().customReplyForMessage("/about")).isPresent();
-    assertThat(config.commands().blocklist().blocksMessage("/bukkit:?")).isTrue();
-    assertThat(config.commands().blocklist().blocksMessage("/bukkit:help")).isTrue();
-    assertThat(config.commands().blocklist().blocksMessage("/?")).isFalse();
-    assertThat(config.commands().blocklist().blocksMessage("/help")).isFalse();
+    assertThat(config.versionLinks())
+        .extracting(MessagesConfig.ServerLink::url)
+        .containsExactly(
+            "https://ts-mc.net/", "https://docs.ts-mc.net/", "https://bluemap.ts-mc.net/");
+    var blocklist = config.commands().blocklist(Set.of("pl", "plugins", "version"));
+    assertThat(blocklist.redirectMessage("/bukkit:plugins")).contains("/plugins");
+    assertThat(blocklist.redirectMessage("/pl")).isEmpty();
+    assertThat(blocklist.blocksMessage("/bukkit:?")).isTrue();
+    assertThat(blocklist.blocksMessage("/bukkit:help")).isTrue();
+    assertThat(blocklist.blocksMessage("/?")).isFalse();
+    assertThat(blocklist.blocksMessage("/help")).isFalse();
   }
 
   @Test
@@ -109,7 +114,6 @@ final class MessagesConfigTest {
     texts.addAll(config.announcements().ads().messages());
     texts.addAll(List.of(config.tab().header(), config.tab().footer()));
     texts.add(config.commands().blockedMessage());
-    config.commands().customReplies().forEach(reply -> texts.addAll(reply.lines()));
 
     assertThat(texts).allSatisfy(text -> assertThat(MiniText.parse(text, "test")).isNotNull());
     assertThat(
@@ -251,6 +255,26 @@ final class MessagesConfigTest {
     assertThat(problems(yaml))
         .singleElement()
         .satisfies(p -> assertThat(p.message()).contains("<player>"));
+  }
+
+  @Test
+  void rejectsAVersionLinkThatNamesNoServerLink() throws IOException {
+    var yaml =
+        shippedYaml()
+            .replace("versionLinks: [Website, Docs, LiveMap]", "versionLinks: [Website, Forum]");
+
+    assertThat(problems(yaml))
+        .singleElement()
+        .satisfies(p -> assertThat(p.message()).contains("names no serverLinks label: Forum"));
+  }
+
+  @Test
+  void rejectsNoVersionLinks() throws IOException {
+    var yaml = shippedYaml().replace("versionLinks: [Website, Docs, LiveMap]", "versionLinks: []");
+
+    assertThat(problems(yaml))
+        .singleElement()
+        .satisfies(p -> assertThat(p.message()).contains("commands.versionLinks"));
   }
 
   @Test

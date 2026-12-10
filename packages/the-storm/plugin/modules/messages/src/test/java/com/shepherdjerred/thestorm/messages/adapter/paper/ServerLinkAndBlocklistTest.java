@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.domain.CommandBlocklist;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -67,25 +66,34 @@ final class ServerLinkAndBlocklistTest {
   }
 
   @Test
-  void blocklistListenerSendsCustomReplyToPlayersAndBypassesStaff() {
+  void blocklistListenerRedirectsNamespacedStormCommandsAndBypassesStaff() {
     var blocklist =
         new CommandBlocklist(
-            Set.of(), Set.of("?", "help"), Map.of("pl", "plugins", "plugins", "plugins"));
+            Set.of(), Set.of("?", "help"), Set.copyOf(ServerInfoCommands.labels()));
     var listener =
         new CommandBlocklistListener(
-            blocklist,
-            "thestorm.messages.bypass-blocklist",
-            Component.text("Denied"),
-            Map.of(
-                "plugins",
-                List.of(HouseStyle.info("The Storm", Component.text("Plugins (1): TheStorm")))));
+            blocklist, "thestorm.messages.bypass-blocklist", Component.text("Denied"));
 
     var player = server.addPlayer("Alex");
-    var plEvent = new PlayerCommandPreprocessEvent(player, "/pl");
-    listener.onCommand(plEvent);
-    assertThat(plEvent.isCancelled()).isTrue();
-    assertThat(plain(requireNonNull(player.nextComponentMessage())))
-        .isEqualTo("[The Storm]: Plugins (1): TheStorm");
+    var redirects =
+        Map.of(
+            "/bukkit:pl", "/pl",
+            "/bukkit:plugins", "/plugins",
+            "/bukkit:ver", "/ver",
+            "/bukkit:version", "/version",
+            "/bukkit:about", "/about");
+    redirects.forEach((typed, runs) -> {
+      var event = new PlayerCommandPreprocessEvent(player, typed);
+      listener.onCommand(event);
+      assertThat(event.isCancelled()).isFalse();
+      assertThat(event.getMessage()).isEqualTo(runs);
+    });
+    assertThat(player.nextComponentMessage()).isNull();
+
+    var plainPl = new PlayerCommandPreprocessEvent(player, "/pl");
+    listener.onCommand(plainPl);
+    assertThat(plainPl.isCancelled()).isFalse();
+    assertThat(plainPl.getMessage()).isEqualTo("/pl");
 
     var bukkitHelp = new PlayerCommandPreprocessEvent(player, "/bukkit:?");
     listener.onCommand(bukkitHelp);
@@ -98,9 +106,10 @@ final class ServerLinkAndBlocklistTest {
 
     var staff = server.addPlayer("Admin");
     staff.setOp(true);
-    var staffPl = new PlayerCommandPreprocessEvent(staff, "/pl");
+    var staffPl = new PlayerCommandPreprocessEvent(staff, "/bukkit:pl");
     listener.onCommand(staffPl);
     assertThat(staffPl.isCancelled()).isFalse();
+    assertThat(staffPl.getMessage()).isEqualTo("/bukkit:pl");
   }
 
   private static String plain(Component component) {

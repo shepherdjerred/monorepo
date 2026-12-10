@@ -82,12 +82,12 @@ public final class ServerLinkCommands {
         .toList();
   }
 
-  private static String plainLabel(MessagesConfig.ServerLink link) {
+  static String plainLabel(MessagesConfig.ServerLink link) {
     return PlainTextComponentSerializer.plainText()
         .serialize(MiniText.parse(link.label(), "serverLinks.label"));
   }
 
-  private static Component clickableUrl(String label, String url) {
+  static Component clickableUrl(String label, String url) {
     return Component.text(url, HouseStyle.BRAND)
         .decorate(TextDecoration.UNDERLINED)
         .clickEvent(ClickEvent.openUrl(url))

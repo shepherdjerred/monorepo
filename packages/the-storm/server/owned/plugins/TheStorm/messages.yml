@@ -374,16 +374,9 @@ commands:
   # Labels blocked only when invoked with a namespace (e.g. /bukkit:? or
   # /minecraft:help) so plain /? and /help run The Storm's custom help guide.
   blockedNamespaced: ["?", help]
-  # Friendly branded replies shown to non-staff instead of Paper/Bukkit internals.
-  # Staff with the bypass permission still run the real underlying command.
-  customReplies:
-    - labels: [pl, plugins]
-      lines:
-        - "<gray>Plugins (<#4DCCC4>1</#4DCCC4>):</gray> <#4DCCC4>TheStorm</#4DCCC4> <dark_gray>—</dark_gray> <gray>custom-built for The Storm.</gray>"
-        - "<gray>Browse commands with <#4DCCC4>/help</#4DCCC4> or read the guide at</gray> <hover:show_text:'<gray>Open The Storm docs</gray>'><click:open_url:'https://docs.ts-mc.net/'><#4DCCC4><underlined>https://docs.ts-mc.net/</underlined></#4DCCC4></click></hover>"
-    - labels: [ver, version, about, icanhasbukkit]
-      lines:
-        - "<#4DCCC4><bold>The Storm</bold></#4DCCC4> <dark_gray>—</dark_gray> <gray>Survival, Towns, Quests, Mob Arena & Search and Destroy (Java + Bedrock).</gray>"
-        - "<gray>Site:</gray> <hover:show_text:'<gray>Open The Storm website</gray>'><click:open_url:'https://ts-mc.net/'><#4DCCC4><underlined>https://ts-mc.net/</underlined></#4DCCC4></click></hover> <dark_gray>·</dark_gray> <gray>Docs:</gray> <hover:show_text:'<gray>Open The Storm docs</gray>'><click:open_url:'https://docs.ts-mc.net/'><#4DCCC4><underlined>https://docs.ts-mc.net/</underlined></#4DCCC4></click></hover> <dark_gray>·</dark_gray> <gray>Map:</gray> <hover:show_text:'<gray>Open the live map</gray>'><click:open_url:'https://bluemap.ts-mc.net/'><#4DCCC4><underlined>https://bluemap.ts-mc.net/</underlined></#4DCCC4></click></hover>"
+  # serverLinks labels /version (/ver, /about) ends with, in order. /plugins and
+  # /version are The Storm's own commands; for players without the bypass
+  # permission, their namespaced forms (/bukkit:pl, /bukkit:version) run them too.
+  versionLinks: [Website, Docs, LiveMap]
   staffBypassPermission: thestorm.messages.bypass-blocklist
   blockedMessage: "You don't have permission to do that!"
