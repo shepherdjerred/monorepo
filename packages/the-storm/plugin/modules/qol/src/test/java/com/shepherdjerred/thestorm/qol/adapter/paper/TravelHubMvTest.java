@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.qol.domain.travel.TravelConfig;
 import com.shepherdjerred.thestorm.qol.domain.travel.TravelDestination;
@@ -28,6 +29,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.command.Command;
@@ -36,6 +39,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 final class TravelHubMvTest {
 
@@ -121,8 +125,70 @@ final class TravelHubMvTest {
     verify(fixture.server).dispatchCommand(console, "multiverse-core:mv info frontier");
   }
 
+  @Test
+  void travelOutOfASealedWorldNamesItsExitWhenItHasOne() throws Exception {
+    var fixture = fixture();
+    var captured = new HashMap<String, LiteralCommandNode<CommandSourceStack>>();
+    var registrar = mock(Commands.class);
+    doAnswer(
+            invocation -> {
+              LiteralCommandNode<CommandSourceStack> node = invocation.getArgument(0);
+              captured.put(node.getName(), node);
+              return Set.of(node.getName());
+            })
+        .when(registrar)
+        .register(any(), eq("Travel to another world"), eq(List.of("travel", "worldlist")));
+    fixture.hub.register(registrar);
+    var dispatcher = dispatcher(captured);
+
+    var creative = mock(World.class);
+    when(creative.getName()).thenReturn("creative");
+    var arena = mock(World.class);
+    when(arena.getName()).thenReturn("arena");
+    fixture.sealed.seal("creative");
+    fixture.sealed.seal("arena");
+    fixture.exits.register(
+        "creative",
+        new WorldExits.Exit() {
+          @Override
+          public void leave(Player player) {
+            throw new AssertionError("travel must not take the exit itself");
+          }
+
+          @Override
+          public Component hint() {
+            return Component.text("Type /creative leave to go back.");
+          }
+        });
+
+    var builder = mock(Player.class);
+    when(builder.getWorld()).thenReturn(creative);
+    dispatcher.execute("worlds skylands", source(builder));
+    var toBuilder = ArgumentCaptor.forClass(Component.class);
+    verify(builder).sendMessage(toBuilder.capture());
+    assertThat(plain(toBuilder.getValue()))
+        .isEqualTo("You can't travel out of this world. Type /creative leave to go back.");
+
+    var fighter = mock(Player.class);
+    when(fighter.getWorld()).thenReturn(arena);
+    dispatcher.execute("worlds skylands", source(fighter));
+    var toFighter = ArgumentCaptor.forClass(Component.class);
+    verify(fighter).sendMessage(toFighter.capture());
+    assertThat(plain(toFighter.getValue())).isEqualTo("You can't travel out of this world.");
+  }
+
+  private static String plain(Component component) {
+    return PlainTextComponentSerializer.plainText().serialize(component);
+  }
+
   private record Fixture(
-      TravelHub hub, RtpFlow flow, Server server, CommandMap commandMap, Dialog dialog) {}
+      TravelHub hub,
+      RtpFlow flow,
+      Server server,
+      CommandMap commandMap,
+      Dialog dialog,
+      SealedWorlds sealed,
+      WorldExits exits) {}
 
   private static Fixture fixture() {
     var context = mock(ModuleContext.class);
@@ -141,12 +207,16 @@ final class TravelHubMvTest {
     when(server.getCommandMap()).thenReturn(commandMap);
     when(server.getWorld("world")).thenReturn(world);
     when(server.getWorld("frontier")).thenReturn(frontier);
+    when(server.getWorld("skylands")).thenReturn(mock(World.class));
     when(wildWorlds.named("frontier"))
         .thenReturn(Optional.of(new WildWorld("frontier", true, 0, 0)));
 
     services.provide(TeleportTravel.class, mock(TeleportTravel.class));
     services.provide(ChunkTickets.class, mock(ChunkTickets.class));
-    services.provide(SealedWorlds.class, new SealedWorlds());
+    var sealed = new SealedWorlds();
+    var exits = new WorldExits();
+    services.provide(SealedWorlds.class, sealed);
+    services.provide(WorldExits.class, exits);
     services.provide(WildWorlds.class, wildWorlds);
 
     var config =
@@ -154,11 +224,13 @@ final class TravelHubMvTest {
             "world",
             List.of(
                 new TravelDestination(
-                    "frontier", "Frontier", "Main survival world", "frontier", "rtp")),
+                    "frontier", "Frontier", "Main survival world", "frontier", "rtp"),
+                new TravelDestination(
+                    "skylands", "Skylands", "Islands in the sky", "skylands", "spawn")),
             List.of());
     var dialog = mock(Dialog.class);
     var hub = new TravelHub(context, config, flow, dialog);
-    return new Fixture(hub, flow, server, commandMap, dialog);
+    return new Fixture(hub, flow, server, commandMap, dialog, sealed, exits);
   }
 
   private static CommandDispatcher<CommandSourceStack> dispatcher(
