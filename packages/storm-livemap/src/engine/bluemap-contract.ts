@@ -243,6 +243,7 @@ export type BlueMapInnerControls = {
     readonly followingPlayer?: BlueMapPlayerMarker | null;
   };
   readonly followingPlayerMarker?: BlueMapPlayerMarker | null;
+  // Prototype methods that use `this.data`; never call them detached.
   readonly followPlayerMarker?: (marker: BlueMapPlayerMarker) => void;
   readonly stopFollowingPlayerMarker?: () => void;
   readonly resetRotation?: () => void;

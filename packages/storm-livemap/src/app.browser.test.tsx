@@ -26,6 +26,14 @@ function findButton(label: string): HTMLButtonElement | undefined {
   );
 }
 
+function dispatchViewerLoaded(username: string): void {
+  document.dispatchEvent(
+    new CustomEvent("storm:viewer-loaded", {
+      detail: { viewer: { username } },
+    }),
+  );
+}
+
 beforeEach(() => {
   localStorage.removeItem(REMEMBERED_IDENTITY_KEY);
   globalThis.history.replaceState({}, "", "/");
@@ -245,5 +253,79 @@ describe("Storm LiveMap Concept C UI", () => {
     expect(document.body.textContent).toContain(
       "WebGL2 is required for LiveMap",
     );
+  });
+});
+
+describe("Storm LiveMap follow survives auto-locate", () => {
+  test("keeps following when the same player's identity tier changes", async () => {
+    const engine = new MockLiveMapEngine();
+    await act(async () => {
+      mount(
+        <App
+          engine={engine}
+          initialIpMatches={[
+            {
+              uuid: "11111111-1111-4111-8111-111111111111",
+              name: "XiguaJerred",
+            },
+          ]}
+        />,
+      );
+      await Promise.resolve();
+    });
+    expect(document.querySelector(".c-locate-banner")?.textContent).toContain(
+      "Centered on XiguaJerred",
+    );
+
+    await act(async () => {
+      findButton("Follow Live")?.click();
+      await Promise.resolve();
+    });
+    expect(engine.getSnapshot().followingPlayerName).toBe("XiguaJerred");
+
+    // The forum session resolves the same player through a higher tier.
+    await act(async () => {
+      dispatchViewerLoaded("XiguaJerred");
+      await Promise.resolve();
+    });
+
+    expect(engine.getSnapshot().followingPlayerName).toBe("XiguaJerred");
+    expect(document.querySelector(".c-locate-banner")?.textContent).toContain(
+      "Following XiguaJerred",
+    );
+  });
+
+  test("never cancels a follow the viewer started when auto-locate resolves later", async () => {
+    const engine = new MockLiveMapEngine();
+    await act(async () => {
+      mount(<App engine={engine} locateApiUrl={null} />);
+      await Promise.resolve();
+    });
+
+    act(() => {
+      findButton("Players")?.click();
+    });
+    const alexRow = [...document.querySelectorAll(".lm-row")].find((row) =>
+      row.textContent.includes("AlexBuilder"),
+    );
+    const followAlex = [...(alexRow?.querySelectorAll("button") ?? [])].find(
+      (btn) => btn.textContent === "Follow",
+    );
+    await act(async () => {
+      followAlex?.click();
+      await Promise.resolve();
+    });
+    expect(engine.getSnapshot().followingPlayerName).toBe("AlexBuilder");
+    const followedPose = engine.getCameraPose();
+
+    // Signing in later identifies the viewer as a different online player.
+    await act(async () => {
+      dispatchViewerLoaded("XiguaJerred");
+      await Promise.resolve();
+    });
+
+    expect(engine.getSnapshot().followingPlayerName).toBe("AlexBuilder");
+    expect(engine.getSnapshot().activeMapId).toBe("frontier");
+    expect(engine.getCameraPose()).toEqual(followedPose);
   });
 });
