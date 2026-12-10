@@ -1942,6 +1942,12 @@ resolves the active workspace session from `--cwd` / `--terminal` (using
 `hc get <addr> --json` for `cwd`, `status.app` / `argv` provider inference,
 `created_ms`, and initial-prompt hash tie-breaking, falling back to a direct
 source scan when the history daemon has not yet indexed a fresh session).
+When the terminal's command line names its session (`codex [exec] resume
+<id>`, directly or via `brim --provider codex -- resume <id>`), that id wins:
+the thread is read straight from Codex's `thread_history_*.sqlite` with no
+workspace scan, and a named id missing from thread history is an error rather
+than a fallback to another session in the same workspace. Codex threads match
+a workspace through the `cwd` Codex records in `~/.codex/state_<N>.sqlite`.
 
 Each takeover writes a `0600` Markdown handoff file under
 `~/.toolkit/takeovers/` (`0700`) with session metadata, collapsed tool-call

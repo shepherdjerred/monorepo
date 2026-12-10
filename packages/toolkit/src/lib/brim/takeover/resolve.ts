@@ -30,6 +30,7 @@ import {
   trimTrailingSeparators,
   type SessionCandidate,
 } from "./resolve-sources.ts";
+import { pinnedTerminalCandidate } from "./resolve-pinned.ts";
 import type { InspectedTerminal } from "./terminal.ts";
 
 const FRESHNESS_SLACK_MS = 15_000;
@@ -433,6 +434,21 @@ export async function resolveTakeoverSession(
     effectiveProvider === null
       ? null
       : historySourceForProvider(effectiveProvider);
+  const readOptions = {
+    resolvedCwd,
+    historyPaths,
+    ...(options.sources === undefined ? {} : { sources: options.sources }),
+  };
+
+  const pinned = await pinnedTerminalCandidate({
+    terminal,
+    effectiveProvider,
+    historyPaths,
+    resolvedCwd,
+  });
+  if (pinned !== null) {
+    return firstReadableSession({ ranked: [pinned], ...readOptions });
+  }
 
   const indexedResult = await queryIndexedWorkspaceCandidates({
     runtimePaths,
@@ -477,10 +493,5 @@ export async function resolveTakeoverSession(
   if (ranked.length === 0) {
     throwNoSessionFound(resolvedCwd, effectiveProvider, scanOutcome.errors);
   }
-  return firstReadableSession({
-    ranked,
-    resolvedCwd,
-    historyPaths,
-    ...(options.sources === undefined ? {} : { sources: options.sources }),
-  });
+  return firstReadableSession({ ranked, ...readOptions });
 }

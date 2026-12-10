@@ -322,6 +322,7 @@ describe("terminal inspection (hc get --json)", () => {
       sourceProvider: "claude-code",
       initialPrompt: "Fix the login token bug",
       promptHash: openingPromptHash("Fix the login token bug"),
+      agentSessionId: null,
     });
   });
 
@@ -550,6 +551,7 @@ describe("session resolution", () => {
         sourceProvider: "claude-code",
         initialPrompt: "Target opening prompt",
         promptHash: openingPromptHash("Target opening prompt"),
+        agentSessionId: null,
       },
       historyPaths,
       runtimePaths,
@@ -595,6 +597,7 @@ describe("session resolution", () => {
         sourceProvider: "claude-code",
         initialPrompt: null,
         promptHash: null,
+        agentSessionId: null,
       },
       historyPaths,
       runtimePaths,

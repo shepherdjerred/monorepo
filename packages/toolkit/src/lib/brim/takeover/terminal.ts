@@ -26,6 +26,12 @@ export type InspectedTerminal = {
   readonly sourceProvider: BrimProviderId | null;
   readonly initialPrompt: string | null;
   readonly promptHash: string | null;
+  /**
+   * The agent's own session id when the terminal's command line names it
+   * (`codex … resume <id>`): a deterministic identity that takes precedence
+   * over workspace matching.
+   */
+  readonly agentSessionId: string | null;
 };
 
 const HcForegroundSchema = z.object({
@@ -239,6 +245,46 @@ function findInteractiveFlagPrompt(tokens: readonly string[]): string | null {
   return null;
 }
 
+const SESSION_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** The arguments Codex itself receives, directly or through `brim --`. */
+function codexArguments(argv: readonly string[]): readonly string[] {
+  const rest = skipEnvPrefix(argv);
+  const brimOptions = brimArgvOptionsSlice(rest);
+  if (brimOptions === null) {
+    return rest.slice(1);
+  }
+  const separator = brimOptions.indexOf("--");
+  return separator === -1 ? [] : brimOptions.slice(separator + 1);
+}
+
+/**
+ * The thread id a `codex [exec] resume [options] <id>` command line resumes.
+ * `resume --last`, the interactive picker, a thread name, and a prompt after
+ * `--` carry no id.
+ */
+export function extractCodexResumeSessionId(
+  argv: readonly string[],
+): string | null {
+  if (inferProviderFromArgv(argv) !== "codex") {
+    return null;
+  }
+  const args = codexArguments(argv);
+  const separator = args.indexOf("--");
+  const options = separator === -1 ? args : args.slice(0, separator);
+  const resumeIndex = options.indexOf("resume");
+  if (resumeIndex === -1) {
+    return null;
+  }
+  return (
+    options
+      .slice(resumeIndex + 1)
+      .find((token) => SESSION_ID_PATTERN.test(token))
+      ?.toLowerCase() ?? null
+  );
+}
+
 export function extractInitialPrompt(argv: readonly string[]): string | null {
   const firstDash = argv.indexOf("--");
   const head = firstDash === -1 ? argv : argv.slice(0, firstDash);
@@ -323,6 +369,11 @@ export function parseHcTerminalJson(rawJson: string): InspectedTerminal {
   const initialPrompt =
     extractInitialPrompt(data.foreground?.argv ?? []) ??
     extractInitialPrompt(data.argv ?? []);
+  const agentSessionId =
+    sourceProvider === "codex"
+      ? (extractCodexResumeSessionId(data.foreground?.argv ?? []) ??
+        extractCodexResumeSessionId(data.argv ?? []))
+      : null;
   return {
     address: data.address,
     cwd: nonEmpty(data.foreground?.cwd) ?? nonEmpty(data.cwd),
@@ -334,6 +385,7 @@ export function parseHcTerminalJson(rawJson: string): InspectedTerminal {
     sourceProvider,
     initialPrompt,
     promptHash: openingPromptHash(initialPrompt),
+    agentSessionId,
   };
 }
 

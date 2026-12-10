@@ -27,7 +27,7 @@ import {
 import { codexCatalogMessages, scanCodexCatalog } from "./codex-catalog.ts";
 import { readCodexHistoryJsonl } from "./codex-history.ts";
 
-type CodexItem = {
+export type CodexItem = {
   readonly threadId: string;
   readonly createdAtMs: number;
   readonly updatedAtMs: number;

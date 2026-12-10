@@ -58,18 +58,40 @@ export function catalogOverlaySignature(document: HistoryDocument): string {
   ]);
 }
 
+/**
+ * One signature per thread over everything that decorates its thread
+ * document — its catalog entry and its state-database workspace — so an
+ * incremental scan rebuilds exactly the threads whose decoration changed.
+ */
 export function overlayAffectedThreads(
   catalogDocuments: readonly HistoryDocument[],
+  threadWorkspaces: ReadonlyMap<string, string>,
   previous: ReadonlyMap<string, string>,
 ): {
   readonly overlay: ReadonlyMap<string, string>;
   readonly affected: ReadonlySet<string>;
 } {
-  const overlay = new Map<string, string>();
+  const catalogSignatures = new Map<string, string>();
   for (const document of catalogDocuments) {
     if (document.runtimeId !== null) {
-      overlay.set(document.runtimeId, catalogOverlaySignature(document));
+      catalogSignatures.set(
+        document.runtimeId,
+        catalogOverlaySignature(document),
+      );
     }
+  }
+  const overlay = new Map<string, string>();
+  for (const threadId of new Set([
+    ...catalogSignatures.keys(),
+    ...threadWorkspaces.keys(),
+  ])) {
+    overlay.set(
+      threadId,
+      JSON.stringify([
+        catalogSignatures.get(threadId) ?? null,
+        threadWorkspaces.get(threadId) ?? null,
+      ]),
+    );
   }
   const affected = new Set<string>();
   for (const [threadId, signature] of overlay) {
@@ -89,17 +111,19 @@ function overlayCatalog(
   build: CodexThreadBuild,
   usage: readonly UsageEventEntry[],
   catalogByThread: ReadonlyMap<string, HistoryDocument>,
+  threadWorkspaces: ReadonlyMap<string, string>,
 ): HistoryDocument {
-  const document = buildCodexThreadDocument(
+  const built = buildCodexThreadDocument(
     build.filePath,
     build.item,
     build.messages,
     usage,
   );
-  const catalog =
-    document.runtimeId === null
-      ? undefined
-      : catalogByThread.get(document.runtimeId);
+  const document = {
+    ...built,
+    workspace: threadWorkspaces.get(build.item.threadId) ?? built.workspace,
+  } satisfies HistoryDocument;
+  const catalog = catalogByThread.get(build.item.threadId);
   if (catalog === undefined) {
     return document;
   }
@@ -111,7 +135,7 @@ function overlayCatalog(
       catalog.gitBranch ?? document.gitBranch,
     ),
     title: catalog.title,
-    workspace: catalog.workspace,
+    workspace: catalog.workspace ?? document.workspace,
     agent: catalog.agent,
     toolOutputText: [document.toolOutputText, catalog.toolOutputText]
       .filter((text) => text.length > 0)
@@ -191,6 +215,8 @@ export function assembleCodexDocuments(input: {
   readonly indexedThreadIds: ReadonlySet<string>;
   readonly catalogDocuments: readonly HistoryDocument[];
   readonly historyDocuments: readonly HistoryDocument[];
+  /** Each thread's cwd from Codex's state database. */
+  readonly threadWorkspaces: ReadonlyMap<string, string>;
   readonly usageByThread: ReadonlyMap<string, readonly UsageEventEntry[]>;
   readonly sessionsDir: string;
 }): AssembledCodexDocuments {
@@ -206,6 +232,7 @@ export function assembleCodexDocuments(input: {
       build,
       input.usageByThread.get(build.item.threadId) ?? [],
       catalogByThread,
+      input.threadWorkspaces,
     ),
   );
   const claimed = claimCodexUsage(input);

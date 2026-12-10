@@ -25,6 +25,11 @@ import {
 import { scanCodexCatalog } from "./codex-catalog.ts";
 import { scanCodexHistoryJsonl } from "./codex-history.ts";
 import {
+  codexStateFiles,
+  isCodexThreadHistoryFile,
+  readCodexThreadWorkspaces,
+} from "./codex-state.ts";
+import {
   parseCodexRolloutUsage,
   usageByThreadFromFiles,
   type CodexSessionUsage,
@@ -45,7 +50,7 @@ type CodexScanCache = {
   readonly sessionUsage: ReadonlyMap<string, CodexSessionUsage>;
   /** Watermark per thread-history database and thread. */
   readonly threadMeta: ReadonlyMap<string, ReadonlyMap<string, string>>;
-  /** Catalog overlay input per thread (last row wins). */
+  /** Catalog and state-workspace overlay input per thread. */
   readonly catalogOverlay: ReadonlyMap<string, string>;
   /** Hash of every non-thread document as last emitted. */
   readonly emittedHash: ReadonlyMap<string, string>;
@@ -63,6 +68,7 @@ function emptyCodexScanCache(): CodexScanCache {
 
 type CodexFileLayout = {
   readonly threadFiles: readonly string[];
+  readonly stateFiles: readonly string[];
   readonly sessionFiles: readonly string[];
   readonly existingFiles: readonly string[];
 };
@@ -70,11 +76,13 @@ type CodexFileLayout = {
 async function codexFileLayout(paths: HistoryPaths): Promise<CodexFileLayout> {
   const historyFiles = await filesUnder(paths.codexDir);
   const threadFiles = historyFiles.filter((file) =>
-    /thread_history_.*\.sqlite$/u.test(file),
+    isCodexThreadHistoryFile(file),
   );
+  const stateFiles = codexStateFiles(historyFiles);
   const sessionFiles = await filesUnder(paths.codexSessionsDir, ".jsonl");
   const files = [
     ...threadFiles,
+    ...stateFiles,
     paths.codexCatalogDb,
     paths.codexHistoryJsonl,
     ...sessionFiles,
@@ -85,7 +93,7 @@ async function codexFileLayout(paths: HistoryPaths): Promise<CodexFileLayout> {
       existingFiles.push(file);
     }
   }
-  return { threadFiles, sessionFiles, existingFiles };
+  return { threadFiles, stateFiles, sessionFiles, existingFiles };
 }
 
 async function parseChangedSessions(
@@ -369,12 +377,19 @@ async function runCodexScan(
   const historyDocuments = (await pathExists(paths.codexHistoryJsonl))
     ? await scanCodexHistoryJsonl(paths.codexHistoryJsonl)
     : [];
+  // Thread-history rows carry no cwd; the state database is where Codex
+  // records each thread's workspace.
+  const threadWorkspaces = await readCodexThreadWorkspaces(
+    layout.stateFiles.filter((file) => layout.existingFiles.includes(file)),
+  );
   const overlay = overlayAffectedThreads(
     catalogDocuments,
+    threadWorkspaces,
     previous?.catalogOverlay ?? new Map(),
   );
   if (!full) {
-    // A changed catalog overlay alters the thread documents it decorates.
+    // A changed catalog or workspace overlay alters the thread documents it
+    // decorates.
     for (const threadId of overlay.affected) {
       affectedThreads.add(threadId);
     }
@@ -392,6 +407,7 @@ async function runCodexScan(
     indexedThreadIds,
     catalogDocuments,
     historyDocuments,
+    threadWorkspaces,
     usageByThread,
     sessionsDir: paths.codexSessionsDir,
   });
