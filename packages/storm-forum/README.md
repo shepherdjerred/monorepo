@@ -199,7 +199,15 @@ Every public page loads `styles/storm/keyboard.js` from `browser/keyboard.ts`.
 It extends XenForo's native menu and off-canvas click handlers. Escape and
 tabbing out of a menu return focus to its trigger. The off-canvas menu takes
 and keeps focus, closes on Escape and reports `aria-expanded`. The sticky
-header's small logo leaves the tab order.
+header's small logo leaves the tab order. Space activates href-less button
+triggers such as menu carets, as Enter already does.
+
+Above the 650 px off-canvas breakpoint, tabs that do not fit fold from the end
+into a native "More" menu, as on docs and stats; the selected tab stays in the
+row. `browser/nav-more.ts` measures the row whenever the header resizes. Without
+JavaScript, XenForo's horizontal scroller keeps every tab reachable. The add-on's
+`storm_forum.less` styles the More tab, and `styles/frame.less` keeps the 4 px
+corner on the selected and open tabs.
 
 The production portal loads the managed PostHog snippet from `assets/posthog.js`.
 Other forum pages, beta and localhost do not load portal analytics. Replay and

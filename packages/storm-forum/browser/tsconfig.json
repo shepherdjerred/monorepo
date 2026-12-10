@@ -4,6 +4,6 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": []
   },
-  "include": ["minecraft.ts", "keyboard.ts"],
+  "include": ["minecraft.ts", "keyboard.ts", "nav-more.ts", "xenforo.ts"],
   "exclude": []
 }
