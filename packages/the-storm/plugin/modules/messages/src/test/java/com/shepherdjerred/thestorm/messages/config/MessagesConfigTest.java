@@ -130,10 +130,14 @@ final class MessagesConfigTest {
   @Test
   void theShippedTipsOnlyMentionCommandsThatExist() {
     var config = shipped();
+    var tips = config.announcements().tips().messages();
 
     assertThat(config.announcements().ads().messages()).isEmpty();
-    assertThat(config.announcements().tips().messages())
-        .noneMatch(tip -> tip.contains("toggle-ads"));
+    assertThat(tips)
+        .doesNotHaveDuplicates()
+        .noneMatch(tip -> tip.contains("toggle-ads"))
+        .noneMatch(tip -> tip.contains("Metropolis"))
+        .noneMatch(tip -> tip.contains("Towns are the only way"));
   }
 
   @Test
