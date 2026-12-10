@@ -383,6 +383,46 @@
       "allowedVersions": "<0.14.0"
     },
     {
+      "description": "auditok is a transitive dependency of ffsubsync in the hash-locked media subtitle requirements, not a direct pin. The newest ffsubsync release (0.5.1, the catalog pin) hard-requires auditok==0.1.5, so a lone auditok bump cannot be installed alongside it and would only desynchronize the lock. Disabled until a newer ffsubsync relaxes the pin; the ffsubsync group refreshes the transitive hashes together.",
+      "matchFileNames": ["packages/media/scripts/subtitle-requirements.txt"],
+      "matchPackageNames": ["auditok"],
+      "enabled": false
+    },
+    {
+      "description": "Hold the OpenTelemetry JS 2.x / 0.223 SDK line below API 1.10 (Tracker AI-872). Every 2.x package (sdk-trace-base, core, resources, sdk-node and the rest) declares the peer range @opentelemetry/api >=1.0.0 <1.10.0, and API 1.10 breaks it in practice: with API 1.10.0 the streambot web-telemetry suite records no spans and returns an empty x-trace-id. The 3.x line requires API >=1.10.0 <1.11.0, so API 1.10 moves only with the whole SDK to v3 (AI-872), never alone.",
+      "matchPackageNames": ["@opentelemetry/api"],
+      "allowedVersions": "<1.10.0"
+    },
+    {
+      "description": "Hold the OTLP exporters and sdk-node on 0.2xx (Tracker AI-872). The 0.300+ releases depend on @opentelemetry/core, resources and sdk-trace 3.x, which need @opentelemetry/api >=1.10.0 and replace sdk-trace-base, so they move only with the whole SDK to v3 (AI-872).",
+      "matchPackageNames": [
+        "@opentelemetry/sdk-node",
+        "@opentelemetry/exporter-trace-otlp-http",
+        "@opentelemetry/exporter-logs-otlp-http",
+        "@opentelemetry/exporter-metrics-otlp-http"
+      ],
+      "allowedVersions": "<0.300.0"
+    },
+    {
+      "description": "Hold vec3 on 0.1.x. mineflayer and the prismarine packages depend on vec3 0.1.10, which lacks the angleTo method that the 0.2 Vec3 type requires, so the-storm fails to compile (TS2741) when its own vec3 is 0.2 and the two Vec3 types meet. Lift the hold when mineflayer and the prismarine packages move to vec3 0.2.",
+      "matchPackageNames": ["vec3"],
+      "allowedVersions": "<0.2.0"
+    },
+    {
+      "description": "Hold the the-storm learning requires-python upper bound at <3.15. onnxruntime, a direct dependency there, publishes no cp315 wheels (its newest release stops at cp314), so allowing Python 3.15 makes the uv lock unsatisfiable. Lift the hold and widen the bound to >=3.13,<3.16 once onnxruntime ships cp315 wheels.",
+      "matchManagers": ["pep621"],
+      "matchFileNames": ["packages/the-storm/tools/learning/pyproject.toml"],
+      "matchDepNames": ["python"],
+      "enabled": false
+    },
+    {
+      "description": "The seccomp generator's github.com/containerd/containerd/v2 must equal containerdVersion in promotion-policy.json and the containerd that the live Talos release ships: packages/homelab/src/talos/seccomp/main.go refuses to run otherwise, and the policy's baselineSha256 is reviewed against that exact release. The pin moves by hand with the Talos upgrade, never on its own.",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["packages/homelab/src/talos/seccomp/go.mod"],
+      "matchPackageNames": ["github.com/containerd/containerd/v2"],
+      "enabled": false
+    },
+    {
       "description": "Renovate's gradle manager extracts the jacoco and pmd Gradle tool versions as deps whose `version` variable resolves to the plugin's own version in gradle.properties, proposing nonsense bumps such as jacoco 0.8.16 that would rewrite it. The real pins live in libs.versions.toml, tracked through the jacoco-agent and pmd-java catalog libraries.",
       "matchManagers": ["gradle"],
       "matchDepNames": ["jacoco", "pmd"],

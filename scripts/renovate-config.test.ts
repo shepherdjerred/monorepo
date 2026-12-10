@@ -1150,3 +1150,100 @@ test("holds effect, PostgreSQL binaries and the Velero plugin until their blocke
     ),
   ).toEqual([]);
 });
+
+// The single packageRule that names a package, for tests of one-package holds.
+function onlyRuleNamed(config: RenovateConfig) {
+  return (name: string) => {
+    const rules = config.packageRules.filter((rule) =>
+      rule.matchPackageNames?.includes(name),
+    );
+    expect(rules).toHaveLength(1);
+    return rules[0];
+  };
+}
+
+test("holds auditok, vec3, the learning Python bound and the seccomp containerd pin until their blockers lift", async () => {
+  const config = await loadRenovateConfig();
+  const only = onlyRuleNamed(config);
+
+  // ffsubsync 0.5.1 (the newest release) requires auditok==0.1.5.
+  const auditok = only("auditok");
+  expect(auditok?.enabled).toBe(false);
+  expect(auditok?.description).toContain("ffsubsync");
+  expect(auditok?.description).toContain("auditok==0.1.5");
+  expect(auditok?.matchFileNames).toEqual([
+    "packages/media/scripts/subtitle-requirements.txt",
+  ]);
+  expect(
+    await Bun.file(`${root}/packages/media/scripts/subtitle-requirements.txt`)
+      .text()
+      .then((text) => text.includes("auditok==0.1.5")),
+  ).toBe(true);
+
+  // mineflayer and the prismarine packages use vec3 0.1.x, which has no angleTo.
+  const vec3 = only("vec3");
+  const vec3Range = (version: string) =>
+    Bun.semver.satisfies(version, String(vec3?.allowedVersions));
+  expect(vec3?.description).toContain("angleTo");
+  expect(vec3?.description).toContain("TS2741");
+  expect(vec3Range("0.1.10")).toBe(true);
+  expect(vec3Range("0.2.0")).toBe(false);
+
+  // onnxruntime has no cp315 wheels, so Python stays below 3.15.
+  const python = config.packageRules.filter(
+    (rule) =>
+      rule.matchFileNames?.includes(
+        "packages/the-storm/tools/learning/pyproject.toml",
+      ) === true,
+  );
+  expect(python).toHaveLength(1);
+  expect(python[0]?.enabled).toBe(false);
+  expect(python[0]?.matchManagers).toEqual(["pep621"]);
+  expect(python[0]?.matchDepNames).toEqual(["python"]);
+  expect(python[0]?.description).toContain("cp315");
+  expect(python[0]?.description).toContain(">=3.13,<3.16");
+  expect(
+    await Bun.file(
+      `${root}/packages/the-storm/tools/learning/pyproject.toml`,
+    ).text(),
+  ).toContain('requires-python = ">=3.13,<3.15"');
+
+  // The generator's containerd must equal promotion-policy.json and live Talos.
+  const containerd = only("github.com/containerd/containerd/v2");
+  expect(containerd?.enabled).toBe(false);
+  expect(containerd?.matchManagers).toEqual(["gomod"]);
+  expect(containerd?.matchFileNames).toEqual([
+    "packages/homelab/src/talos/seccomp/go.mod",
+  ]);
+  expect(containerd?.description).toContain("promotion-policy.json");
+  expect(containerd?.description).toContain("main.go");
+});
+
+test("holds the OpenTelemetry 2.x SDK line below API 1.10 until the v3 migration", async () => {
+  const config = await loadRenovateConfig();
+  const only = onlyRuleNamed(config);
+
+  // The 2.x SDK line peers on @opentelemetry/api <1.10.0 (Tracker AI-872).
+  const otelApi = only("@opentelemetry/api");
+  const otelApiRange = (version: string) =>
+    Bun.semver.satisfies(version, String(otelApi?.allowedVersions));
+  expect(otelApi?.description).toContain("AI-872");
+  expect(otelApiRange("1.9.1")).toBe(true);
+  expect(otelApiRange("1.10.0")).toBe(false);
+  const otelExporters = config.packageRules.filter((rule) =>
+    rule.matchPackageNames?.includes("@opentelemetry/sdk-node"),
+  );
+  expect(otelExporters).toHaveLength(1);
+  expect(otelExporters[0]?.matchPackageNames).toEqual([
+    "@opentelemetry/sdk-node",
+    "@opentelemetry/exporter-trace-otlp-http",
+    "@opentelemetry/exporter-logs-otlp-http",
+    "@opentelemetry/exporter-metrics-otlp-http",
+  ]);
+  expect(
+    Bun.semver.satisfies("0.223.2", String(otelExporters[0]?.allowedVersions)),
+  ).toBe(true);
+  expect(
+    Bun.semver.satisfies("0.302.0", String(otelExporters[0]?.allowedVersions)),
+  ).toBe(false);
+});
