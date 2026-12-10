@@ -207,11 +207,15 @@ describe("toolkit incident wait takeover", () => {
         ),
       ).toBe(true);
     }, settle);
-    await vi.waitFor(() => {
-      expect(
-        hub.logs.some((line) => line.includes("Another waiter is dispatching")),
-      ).toBe(true);
-    }, settle);
+    // The losing waiter learns of the in-flight dispatch one of two ways: its own
+    // grace timer fires and the take is refused ("Another waiter is dispatching"),
+    // or it observes the `dispatching` state through the change stream first and
+    // silently re-arms to the lease deadline. Both are correct, so the log line
+    // is not an invariant. What must hold is that neither waiter has ended and no
+    // second commander was spawned.
+    const stillWaiting = Symbol("still-waiting");
+    expect(await Promise.race([waitA, waitB, stillWaiting])).toBe(stillWaiting);
+    expect(spawns.calls).toHaveLength(1);
 
     const [call] = spawns.calls;
     if (call === undefined) throw new Error("one spawn");
