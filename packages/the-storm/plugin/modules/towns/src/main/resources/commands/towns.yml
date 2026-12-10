@@ -42,7 +42,7 @@ commands:
     guide:
       - "A camp is a free first home named for you; anyone can have one."
       - "A bed, or a chest and a door, starts one; or run /camp create, then /claim."
-      - "It stays while a member is seen; long idle camps return to wilderness."
+      - "A new camp lasts seven days after its last visit. Active days extend protection."
       - "At Governor I, /camp charter <name> turns it into a town."
 
   - name: town

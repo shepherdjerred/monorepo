@@ -17,7 +17,21 @@ The owner can invite someone with `/camp invite <player>`. The invited player jo
 
 For removing members and choosing who can use a chunk, see [Sharing a camp](/homes/sharing-a-camp/).
 
-Outsiders cannot build, open containers, or harm animals on camp land. New containers have their own locks. A new camp allows fights between players who have both opted in. If no member comes online for 90 days, the camp and its claims are removed; blocks and locks remain. A warning appears during the last 14 days.
+Outsiders cannot build, open containers, or harm animals on camp land. New containers have their own locks. A new camp allows fights between players who have both opted in.
+
+## Keep a camp
+
+A camp is removed when no member comes online for long enough; its claims become wilderness, but blocks and locks remain. How long depends on how many days the camp has been active. Each calendar day (UTC) on which any member is online counts as one active day, however many times you log in that day. The day you found the camp is the first.
+
+| Active days | Kept after the last visit |
+| ----------- | ------------------------- |
+| 1 or 2      | 7 days                    |
+| 3 to 6      | 14 days                   |
+| 7 to 13     | 30 days                   |
+| 14 to 29    | 60 days                   |
+| 30 or more  | 90 days                   |
+
+Active days never go down, so a camp's protection only rises. A warning appears during the last two days. Run `/camp` to see your camp's active days and how long remains.
 
 <div><storm-media data-manifest="/media/camp-overview/media.json"><figure><img alt="Your camp reports its members, claimed chunks, and activity window." src="/media/camp-overview/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Your camp reports its members, claimed chunks, and activity window.</figcaption></figure></storm-media></div>
 <p><a href="/media/camp-overview/annotated.webp" download>Download annotated image</a></p>

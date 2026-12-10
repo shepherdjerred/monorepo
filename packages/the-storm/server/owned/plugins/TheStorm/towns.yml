@@ -28,8 +28,21 @@ claims:
 camps:
   chunks: 16
   members: 8
-  idleDays: 90
-  warnDays: 14
+  # How long a camp is kept after a member was last online, by its active days.
+  # An active day is a UTC calendar day on which any member was online; the
+  # founding day is the first. Several visits on one day count once. A camp
+  # uses the last row whose activeDays it has reached. Active days never fall,
+  # so a camp's protection only rises; both columns must rise row by row and the
+  # first row starts at 0.
+  protection:
+    - { activeDays: 0, days: 7 }
+    - { activeDays: 3, days: 14 }
+    - { activeDays: 7, days: 30 }
+    - { activeDays: 14, days: 60 }
+    - { activeDays: 30, days: 90 }
+  # Members online during the last warnDays before a camp lapses are warned.
+  # Must be below the first row's days.
+  warnDays: 2
   settleBlocks: 24
   settleStayMinutes: 5
 

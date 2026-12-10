@@ -122,6 +122,7 @@ public final class JooqTownsStore implements TownsStore {
                   row.getGovernorLevel(),
                   TownKind.valueOf(row.getKind()),
                   active == null ? Optional.empty() : Optional.of(Instant.ofEpochMilli(active)),
+                  row.getActiveDays(),
                   row.getExpiryWarned() != 0,
                   row.getHistoricalCustody() != 0);
             });
@@ -168,6 +169,7 @@ public final class JooqTownsStore implements TownsStore {
           .set(TOWNS_TOWN.KIND, town.kind().name())
           .set(TOWNS_TOWN.HISTORICAL_CUSTODY, town.historicalCustody() ? 1 : 0)
           .set(TOWNS_TOWN.LAST_ACTIVE_AT, town.lastActive().map(Instant::toEpochMilli).orElse(null))
+          .set(TOWNS_TOWN.ACTIVE_DAYS, town.activeDays())
           .set(TOWNS_TOWN.EXPIRY_WARNED, town.expiryWarned() ? 1 : 0)
           .execute();
       insertMembers(dsl, town);
@@ -264,6 +266,7 @@ public final class JooqTownsStore implements TownsStore {
             .set(
                 TOWNS_TOWN.LAST_ACTIVE_AT,
                 town.lastActive().map(Instant::toEpochMilli).orElse(null))
+            .set(TOWNS_TOWN.ACTIVE_DAYS, town.activeDays())
             .set(TOWNS_TOWN.EXPIRY_WARNED, town.expiryWarned() ? 1 : 0)
             .where(TOWNS_TOWN.ID.eq(id))
             .execute();

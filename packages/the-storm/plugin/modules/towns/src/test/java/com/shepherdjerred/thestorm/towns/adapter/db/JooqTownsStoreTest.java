@@ -25,6 +25,7 @@ import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRole;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -436,6 +437,24 @@ final class JooqTownsStoreTest {
     await(store.saveTown(handed));
 
     assertThat(load().towns()).containsExactly(handed);
+  }
+
+  @Test
+  void aCampsActiveDaysRoundTripAndCharteringClearsThem() throws Exception {
+    var camp = Town.camp(TOWN_B, "Bastion", FOUNDED, OTHER_TOWN_OWNER);
+    await(store.createTown(camp));
+    assertThat(load().towns()).containsExactly(camp);
+
+    var visited =
+        camp.seen(FOUNDED.plus(Duration.ofDays(1))).seen(FOUNDED.plus(Duration.ofDays(4)));
+    await(store.saveTown(visited));
+    assertThat(load().towns()).containsExactly(visited);
+    assertThat(load().towns().getFirst().activeDays()).isEqualTo(3);
+
+    var chartered = visited.chartered("Bastion", 1);
+    await(store.saveTown(chartered));
+    assertThat(load().towns()).containsExactly(chartered);
+    assertThat(load().towns().getFirst().activeDays()).isZero();
   }
 
   @Test

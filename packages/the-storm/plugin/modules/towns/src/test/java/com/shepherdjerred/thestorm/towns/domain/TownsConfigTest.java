@@ -28,8 +28,11 @@ final class TownsConfigTest {
       camps:
         chunks: 16
         members: 8
-        idleDays: 90
-        warnDays: 14
+        protection:
+          - {activeDays: 0, days: 7}
+          - {activeDays: 3, days: 14}
+          - {activeDays: 30, days: 90}
+        warnDays: 2
         settleBlocks: 24
         settleStayMinutes: 5
       membership:
@@ -83,6 +86,8 @@ final class TownsConfigTest {
     assertThat(config.claims().worlds())
         .containsExactlyInAnyOrder("world", "frontier", "map2", "skylands");
     assertThat(config.claims().defaultFlags()).containsExactly(ClaimFlag.PVP);
+    assertThat(config.camps().idleFor(1)).isEqualTo(java.time.Duration.ofDays(7));
+    assertThat(config.camps().idleFor(30)).isEqualTo(java.time.Duration.ofDays(90));
     for (var id : Set.of("settlement", "rustworks")) {
       var region =
           config.regions().stream()
@@ -116,7 +121,13 @@ final class TownsConfigTest {
         "  expireDays: 30\n",
         "  toggleCooldownHours: 168\n",
         "  combatLockSeconds: 30\n",
-        "  idleDays: 90\n",
+        """
+          protection:
+            - {activeDays: 0, days: 7}
+            - {activeDays: 3, days: 14}
+            - {activeDays: 30, days: 90}
+        """,
+        "  warnDays: 2\n",
         "    limited: false\n",
         "  governorBonus: [8, 16, 32, 48, 64]\n",
         "  buffer: 2\n",
@@ -162,6 +173,12 @@ final class TownsConfigTest {
         "expireDays: 30|expireDays: 0",
         "toggleCooldownHours: 168|toggleCooldownHours: -1",
         "combatLockSeconds: 30|combatLockSeconds: -1",
+        "{activeDays: 0, days: 7}|{activeDays: 1, days: 7}",
+        "{activeDays: 3, days: 14}|{activeDays: 3, days: 7}",
+        "{activeDays: 3, days: 14}|{activeDays: 30, days: 14}",
+        "{activeDays: 3, days: 14}|{activeDays: 3}",
+        "warnDays: 2|warnDays: 7",
+        "warnDays: 2|warnDays: -1",
         "limited: false|limited: maybe",
         "allow: []|allow: [CUSTOM]",
         "limited: false\n      allow: []|limited: true\n      allow: [not a reason]",

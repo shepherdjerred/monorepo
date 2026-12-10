@@ -1,6 +1,8 @@
 package com.shepherdjerred.thestorm.towns.domain.town;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -17,6 +19,8 @@ import java.util.UUID;
  *     #MAX_GOVERNOR_LEVEL}), which sets how much land a town may hold while they are away
  * @param kind camp or town
  * @param lastActive when a camp member was last on the server; empty for a town
+ * @param activeDays distinct UTC calendar days on which a camp member was seen, counting the
+ *     founding day; 0 for a town
  * @param expiryWarned whether the camp's members have already been warned about this idle period
  * @param historicalCustody an archived town with an unidentified mayor, held without player members
  */
@@ -28,6 +32,7 @@ public record Town(
     int governorLevel,
     TownKind kind,
     Optional<Instant> lastActive,
+    int activeDays,
     boolean expiryWarned,
     boolean historicalCustody) {
 
@@ -55,7 +60,10 @@ public record Town(
     if (kind == TownKind.CAMP && lastActive.isEmpty()) {
       throw new IllegalArgumentException("a camp records when a member was last seen");
     }
-    if (kind == TownKind.TOWN && (lastActive.isPresent() || expiryWarned)) {
+    if (kind == TownKind.CAMP && activeDays < 1) {
+      throw new IllegalArgumentException("a camp has been active on at least its founding day");
+    }
+    if (kind == TownKind.TOWN && (lastActive.isPresent() || expiryWarned || activeDays != 0)) {
       throw new IllegalArgumentException("a town has no activity clock");
     }
   }
@@ -73,13 +81,15 @@ public record Town(
         0,
         TownKind.TOWN,
         Optional.empty(),
+        0,
         false,
         false);
   }
 
   /** A recorded town whose mayor has not been identified. No player receives ownership. */
   public static Town historical(UUID id, String name, Instant createdAt) {
-    return new Town(id, name, createdAt, Map.of(), 0, TownKind.TOWN, Optional.empty(), false, true);
+    return new Town(
+        id, name, createdAt, Map.of(), 0, TownKind.TOWN, Optional.empty(), 0, false, true);
   }
 
   /** A new camp named {@code name}, owned by {@code founder}, active as of {@code createdAt}. */
@@ -92,6 +102,7 @@ public record Town(
         0,
         TownKind.CAMP,
         Optional.of(createdAt),
+        1,
         false,
         false);
   }
@@ -145,6 +156,7 @@ public record Town(
           level,
           TownKind.TOWN,
           Optional.empty(),
+          0,
           false,
           false);
     }
@@ -162,12 +174,24 @@ public record Town(
     return copy(name, members, level);
   }
 
-  /** A camp whose idle clock starts at {@code at}. */
+  /**
+   * A camp whose idle clock starts at {@code at}. The first time a member is seen on a later UTC
+   * calendar day than the last, that day counts as one more active day.
+   */
   public Town seen(Instant at) {
     if (!isCamp()) {
       throw new IllegalArgumentException("only a camp records activity");
     }
-    return clock(Optional.of(at), false);
+    var days = seenOnDayOf(at) ? activeDays : activeDays + 1;
+    return clock(Optional.of(at), days, false);
+  }
+
+  /**
+   * Whether a member was last seen on or after the UTC calendar day of {@code at}, so seeing one at
+   * {@code at} adds no active day.
+   */
+  public boolean seenOnDayOf(Instant at) {
+    return lastActive.map(last -> !utcDay(at).isAfter(utcDay(last))).orElse(false);
   }
 
   /** A camp whose members have been warned for the current idle period. */
@@ -175,7 +199,7 @@ public record Town(
     if (!isCamp()) {
       throw new IllegalArgumentException("only a camp warns about expiry");
     }
-    return clock(lastActive, true);
+    return clock(lastActive, activeDays, true);
   }
 
   /** This camp as a town named {@code newName}, owned at Governor {@code level}. */
@@ -184,7 +208,7 @@ public record Town(
       throw new IllegalArgumentException("only a camp can be chartered");
     }
     return new Town(
-        id, newName, createdAt, members, level, TownKind.TOWN, Optional.empty(), false, false);
+        id, newName, createdAt, members, level, TownKind.TOWN, Optional.empty(), 0, false, false);
   }
 
   private Town copy(String nextName, Map<UUID, TownRole> nextMembers, int level) {
@@ -196,11 +220,16 @@ public record Town(
         level,
         kind,
         lastActive,
+        activeDays,
         expiryWarned,
         historicalCustody);
   }
 
-  private Town clock(Optional<Instant> active, boolean warned) {
-    return new Town(id, name, createdAt, members, governorLevel, kind, active, warned, false);
+  private Town clock(Optional<Instant> active, int days, boolean warned) {
+    return new Town(id, name, createdAt, members, governorLevel, kind, active, days, warned, false);
+  }
+
+  private static LocalDate utcDay(Instant at) {
+    return LocalDate.ofInstant(at, ZoneOffset.UTC);
   }
 }
