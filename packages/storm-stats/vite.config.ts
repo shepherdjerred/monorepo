@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { resolveTheme, themeCatalog } from "@shepherdjerred/storm-theme";
 import { renderSiteNavigation } from "@shepherdjerred/storm-theme/navigation";
+import { PUBLIC_SECTIONS, STAFF_SECTIONS } from "./src/client/sections.ts";
 
 type StormTheme = (typeof themeCatalog.themes)[number];
 
@@ -27,27 +28,6 @@ function initialPaletteCss(theme: StormTheme): string {
     `--storm-decoration: ${theme.decoration === null ? "none" : `url("/storm/${theme.decoration}")`};`,
   );
   return `:root { color-scheme: light dark; ${declarations.join(" ")} }`;
-}
-
-const OWN_DRAWER_LINK = /<a href="\/" aria-current="page">[^<]*<\/a>/gu;
-const DRAWER_CHEVRON =
-  /<button type="button" class="stormSiteDrawerToggle"[^>]*>(<svg[\s\S]*?<\/svg>)<\/button>/u;
-
-/**
- * Gives the drawer's Stats row the theme's own row, toggle and sub-list
- * pattern, as the forum's off-canvas menu lists a tab's section links under
- * it. React fills the sub-list with the stats sections for this listener.
- */
-function withStatsDrawerSections(drawer: string): string {
-  const own = drawer.match(OWN_DRAWER_LINK);
-  const chevron = DRAWER_CHEVRON.exec(drawer)?.[1];
-  if (own?.length !== 1 || chevron === undefined) {
-    throw new Error("Storm drawer navigation changed shape");
-  }
-  return drawer.replace(
-    own[0],
-    `<div class="stormSiteDrawerEl"><div class="stormSiteDrawerRow">${own[0]}<button type="button" class="stormSiteDrawerToggle" aria-expanded="false" aria-controls="storm-drawer-stats" aria-label="Stats menu">${chevron}</button></div><div class="stormSiteDrawerSub" id="storm-drawer-stats" data-stats-drawer-sections hidden></div></div>`,
-  );
 }
 
 function replaceMarker(html: string, marker: string, value: string): string {
@@ -77,6 +57,13 @@ function stormChrome(): Plugin {
           surface: "stats",
           forum: "https://ts-mc.net",
           forumMenus: true,
+          // The drawer lists every section; the client hides the staff ones
+          // unless the viewer is staff.
+          sections: [...PUBLIC_SECTIONS, ...STAFF_SECTIONS].map((section) => ({
+            id: section.id,
+            title: section.label,
+            href: section.href,
+          })),
         });
         let output = replaceMarker(html, "__STORM_THEME__", theme.id);
         output = replaceMarker(
@@ -87,7 +74,7 @@ function stormChrome(): Plugin {
         output = replaceMarker(
           output,
           "<!-- storm:drawer-navigation -->",
-          withStatsDrawerSections(navigation.drawer),
+          navigation.drawer,
         );
         output = replaceMarker(output, "__STORM_LOGO__", theme.logos.light);
         output = replaceMarker(output, "<!-- storm:theme-options -->", options);

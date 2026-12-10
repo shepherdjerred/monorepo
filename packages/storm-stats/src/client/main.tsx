@@ -23,14 +23,16 @@ startSiteHeader(requireElement("#storm-theme-root"), { sidebar: null });
 const subNav = requireElement(".stormSiteSubNav");
 const breadcrumbSlot = requireElement("[data-stats-breadcrumbs]");
 const pageHeaderSlot = requireElement("[data-stats-page-header]");
-const drawerSections = requireElement("[data-stats-drawer-sections]");
 const drawer = requireElement(".stormSiteDrawer");
 const drawerClose = requireElement("[data-storm-menu-close]");
 const content = requireElement("#storm-content");
-
-// Like the forum's off-canvas menu, the current tab's section links start
-// expanded; the click goes through the theme's own disclosure handler.
-requireElement('[aria-controls="storm-drawer-stats"]').click();
+// The theme lists the stats sections under the drawer's Stats row.
+const drawerSectionLinks = [
+  ...drawer.querySelectorAll<HTMLAnchorElement>("a[data-storm-section]"),
+];
+if (drawerSectionLinks.length === 0) {
+  throw new Error("storm-stats drawer has no section links");
+}
 
 // The footer appearance picker closes on Escape and outside clicks, like docs.
 for (const picker of document.querySelectorAll<HTMLDetailsElement>(
@@ -53,7 +55,7 @@ createRoot(requireElement("#root")).render(
     <App
       placeSectionNav={(nav) => createPortal(nav, subNav)}
       placeBreadcrumbs={(trail) => createPortal(trail, breadcrumbSlot)}
-      placeDrawerSections={(links) => createPortal(links, drawerSections)}
+      drawerSectionLinks={drawerSectionLinks}
       pageHeaderSlot={pageHeaderSlot}
       closeDrawer={() => {
         // The theme returns focus to the menu button when the dialog's close

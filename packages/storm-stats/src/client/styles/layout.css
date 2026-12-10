@@ -103,6 +103,12 @@ html[data-storm-surface="stats"] .stormSiteSubNav {
   }
 }
 
+/* The drawer lists every section; staff ones stay hidden for other viewers
+   (the theme's display: block would otherwise override [hidden]). */
+.stormSiteDrawerSub a[hidden] {
+  display: none;
+}
+
 /* The forum's .p-sectionLinks: 32.8px of links over a 1px rule, 33.8px. */
 .section-nav {
   display: flex;

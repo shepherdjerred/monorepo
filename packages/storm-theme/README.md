@@ -46,7 +46,11 @@ Docs, Stats, then the forum's Forums, What's new, and Members with their guest
 menu entries. `renderSiteNavigation` from `./navigation` validates it and
 renders the static tab row and drawer list for `docs` (Starlight's header) and
 `stats` (a Vite `transformIndexHtml` step), so the chrome exists before any
-client framework mounts. The forum's configuration creates its Storm tabs from
+client framework mounts. A surface may pass its own `sections` (id, title and
+a path on the surface): the drawer then lists them under the surface's row,
+expanded, as the forum's off-canvas menu lists the current tab's section
+links, each marked `data-storm-section="<id>"` for the surface's client.
+Without `sections` the output is unchanged. The forum's configuration creates its Storm tabs from
 the same file, and its integration test checks every tab and menu entry,
 including XenForo's native ones, against it. Change the list there, not in a
 consumer.

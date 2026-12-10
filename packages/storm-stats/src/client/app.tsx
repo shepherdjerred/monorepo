@@ -22,6 +22,7 @@ import {
 } from "./router.ts";
 import { renderQueryGate } from "./components/brand.tsx";
 import { Breadcrumbs } from "./components/breadcrumbs.tsx";
+import { useDrawerSectionLinks } from "./components/drawer-sections.ts";
 import { SpaLink } from "./components/spa-link.tsx";
 import {
   buildBreadcrumbTrail,
@@ -51,8 +52,8 @@ export type AppProps = {
   readonly placeSectionNav: (nav: ReactNode) => ReactNode;
   /** Places the breadcrumb trail above the main panel. */
   readonly placeBreadcrumbs: (trail: ReactNode) => ReactNode;
-  /** Places the section links under the drawer's Stats row. */
-  readonly placeDrawerSections: (links: ReactNode) => ReactNode;
+  /** The section links the theme lists under the drawer's Stats row. */
+  readonly drawerSectionLinks: readonly HTMLAnchorElement[];
   /**
    * Hosts each page's title panel above the page panel; null (static
    * rendering) leaves the title in place at the top of the page.
@@ -76,7 +77,7 @@ export function App(props: AppProps) {
 function StormShell({
   placeSectionNav,
   placeBreadcrumbs,
-  placeDrawerSections,
+  drawerSectionLinks,
   pageHeaderSlot,
   closeDrawer,
 }: AppProps) {
@@ -94,17 +95,16 @@ function StormShell({
     { viewerRole: viewer?.role },
   );
   const trail = buildBreadcrumbTrail(route);
+  useDrawerSectionLinks(
+    drawerSectionLinks,
+    route,
+    viewer?.role === "staff",
+    closeDrawer,
+  );
 
   return (
     <PageHeaderSlotContext value={pageHeaderSlot}>
       {trail === null ? null : placeBreadcrumbs(<Breadcrumbs trail={trail} />)}
-      {placeDrawerSections(
-        <DrawerSections
-          route={route}
-          isStaff={viewer?.role === "staff"}
-          onNavigate={closeDrawer}
-        />,
-      )}
       {placeSectionNav(
         <SectionNav
           route={route}
@@ -152,35 +152,6 @@ function SectionLinks({
       ))}
     </ul>
   );
-}
-
-/**
- * The same section links for the compact drawer, as the forum lists a tab's
- * section links under it in its off-canvas menu (the sub-nav bar is hidden
- * on phones).
- */
-function DrawerSections({
-  route,
-  isStaff,
-  onNavigate,
-}: {
-  readonly route: AppRoute;
-  readonly isStaff: boolean;
-  readonly onNavigate: () => void;
-}) {
-  const links = isStaff
-    ? [...PUBLIC_SECTIONS, ...STAFF_SECTIONS]
-    : PUBLIC_SECTIONS;
-  return links.map((link) => (
-    <SpaLink
-      key={link.href}
-      href={link.href}
-      ariaCurrent={link.current(route) ? "page" : undefined}
-      onNavigate={onNavigate}
-    >
-      {link.label}
-    </SpaLink>
-  ));
 }
 
 /** XenForo-style child links of the Stats tab, plus the live player count. */

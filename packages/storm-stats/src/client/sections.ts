@@ -1,6 +1,8 @@
 import type { AppRoute } from "./router.ts";
 
 export type SectionLink = {
+  /** Stable id; the drawer marks each link with it (data-storm-section). */
+  readonly id: string;
   readonly href: string;
   readonly label: string;
   readonly current: (route: AppRoute) => boolean;
@@ -8,34 +10,50 @@ export type SectionLink = {
 
 /** The Stats tab's child links, shown in the sub-nav bar. */
 export const PUBLIC_SECTIONS: readonly SectionLink[] = [
-  { href: "/", label: "Overview", current: (r) => r.kind === "overview" },
   {
+    id: "overview",
+    href: "/",
+    label: "Overview",
+    current: (r) => r.kind === "overview",
+  },
+  {
+    id: "activity",
     href: "/activity",
     label: "Activity",
     current: (r) => r.kind === "activity",
   },
   {
+    id: "players",
     href: "/players",
     label: "Players",
     current: (r) => r.kind === "players" || r.kind === "player",
   },
-  { href: "/pvp", label: "Combat", current: (r) => r.kind === "pvp" },
   {
+    id: "combat",
+    href: "/pvp",
+    label: "Combat",
+    current: (r) => r.kind === "pvp",
+  },
+  {
+    id: "progression",
     href: "/progression",
     label: "Progression",
     current: (r) => r.kind === "progression",
   },
   {
+    id: "economy",
     href: "/economy",
     label: "Economy & Towns",
     current: (r) => r.kind === "economy",
   },
   {
+    id: "minigames",
     href: "/minigames",
     label: "Minigames",
     current: (r) => r.kind === "minigames",
   },
   {
+    id: "server",
     href: "/server",
     label: "Server",
     current: (r) => r.kind === "server",
@@ -45,16 +63,19 @@ export const PUBLIC_SECTIONS: readonly SectionLink[] = [
 /** Staff-listener sections; the public listener answers them with 404. */
 export const STAFF_SECTIONS: readonly SectionLink[] = [
   {
+    id: "staff-network",
     href: "/staff/network",
     label: "Network & Geo",
     current: (r) => r.kind === "staff-network",
   },
   {
+    id: "staff-bounces",
     href: "/staff/bounces",
     label: "Joins & Bounces",
     current: (r) => r.kind === "staff-bounces",
   },
   {
+    id: "staff-query",
     href: "/staff/query",
     label: "Player Query",
     current: (r) => r.kind === "staff-query",

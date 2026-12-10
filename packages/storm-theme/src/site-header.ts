@@ -142,7 +142,12 @@ function startDrawer(header: HTMLElement, sidebar: HTMLElement | null): void {
   for (const disclosure of drawer.querySelectorAll<HTMLButtonElement>(
     ".stormSiteDrawerToggle",
   )) {
-    setExpanded(disclosure, false);
+    // Menus start as the markup declares: collapsed, except the current
+    // surface's own sections, which start open as on the forum.
+    setExpanded(
+      disclosure,
+      disclosure.getAttribute("aria-expanded") === "true",
+    );
     disclosure.addEventListener("click", () => {
       setExpanded(
         disclosure,

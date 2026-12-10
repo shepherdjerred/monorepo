@@ -59,6 +59,14 @@ export type StormNavigationTab = StormNavigation["tabs"][number];
 export const stormNavigation: StormNavigation =
   NavigationSchema.parse(navigation);
 
+/** One of the current surface's own sections, linked relative to it. */
+export type SiteSection = {
+  readonly id: string;
+  readonly title: string;
+  /** Path on the surface itself, e.g. "/players". */
+  readonly href: string;
+};
+
 export type SiteNavigationOptions = {
   /** Surface rendering the chrome; its tab links to "/" and is current. */
   surface: "docs" | "stats";
@@ -66,6 +74,13 @@ export type SiteNavigationOptions = {
   forum: string;
   /** Omit the forum's own menus while the forum is not live. */
   forumMenus: boolean;
+  /**
+   * The surface's own section links. The drawer lists them under the
+   * surface's row, expanded, as the forum's off-canvas menu lists the
+   * current tab's section links; each carries `data-storm-section` with its
+   * id. Without them the surface's row is a plain link.
+   */
+  sections?: readonly SiteSection[];
 };
 
 export type SiteNavigationMarkup = {
@@ -92,9 +107,27 @@ function toggle(
   id: string,
   label: string,
   icon: string,
-  className: string,
+  look: { readonly className: string; readonly expanded?: boolean },
 ): string {
-  return `<button type="button" class="${className}" aria-expanded="false" aria-controls="${id}" aria-label="${escapeHtml(label)}">${icon}</button>`;
+  const { className, expanded = false } = look;
+  return `<button type="button" class="${className}" aria-expanded="${String(expanded)}" aria-controls="${id}" aria-label="${escapeHtml(label)}">${icon}</button>`;
+}
+
+const SECTION_ID = /^[a-z][a-z0-9-]*$/i;
+const SECTION_HREF = /^\/(?!\/)/;
+
+function sectionLinks(sections: readonly SiteSection[]): string {
+  if (sections.length === 0)
+    throw new Error("Storm navigation sections must not be empty");
+  if (new Set(sections.map((section) => section.id)).size !== sections.length)
+    throw new Error("Storm navigation section ids must be unique");
+  return sections
+    .map((section) => {
+      if (!SECTION_ID.test(section.id) || !SECTION_HREF.test(section.href))
+        throw new Error(`Invalid Storm navigation section ${section.id}`);
+      return `<a href="${escapeHtml(section.href)}" data-storm-section="${section.id}">${escapeHtml(section.title)}</a>`;
+    })
+    .join("");
 }
 
 /**
@@ -130,7 +163,7 @@ export function renderSiteNavigation(
   const desktop = tabs.map((tab) => {
     if (tab.items === undefined) return link(tab);
     const id = `storm-nav-${tab.id}`;
-    return `<div class="stormSiteNavEl${tab.secondary ? " stormSiteSecondary" : ""}">${link(tab)}${toggle(id, `${tab.title} menu`, caret, "stormSiteNavToggle")}<div class="stormNavMenu" id="${id}" hidden>${entries(tab)}</div></div>`;
+    return `<div class="stormSiteNavEl${tab.secondary ? " stormSiteSecondary" : ""}">${link(tab)}${toggle(id, `${tab.title} menu`, caret, { className: "stormSiteNavToggle" })}<div class="stormNavMenu" id="${id}" hidden>${entries(tab)}</div></div>`;
   });
   const secondary = tabs.filter((tab) => tab.secondary);
   if (secondary.length > 0)
@@ -144,9 +177,13 @@ export function renderSiteNavigation(
     );
 
   const drawer = tabs.map((tab) => {
+    if (tab.surface === options.surface && options.sections !== undefined) {
+      const id = `storm-drawer-${tab.id}`;
+      return `<div class="stormSiteDrawerEl"><div class="stormSiteDrawerRow">${link(tab)}${toggle(id, `${tab.title} menu`, chevron, { className: "stormSiteDrawerToggle", expanded: true })}</div><div class="stormSiteDrawerSub" id="${id}">${sectionLinks(options.sections)}</div></div>`;
+    }
     if (tab.items === undefined) return link(tab);
     const id = `storm-drawer-${tab.id}`;
-    return `<div class="stormSiteDrawerEl"><div class="stormSiteDrawerRow">${link(tab)}${toggle(id, `${tab.title} menu`, chevron, "stormSiteDrawerToggle")}</div><div class="stormSiteDrawerSub" id="${id}" hidden>${entries(tab)}</div></div>`;
+    return `<div class="stormSiteDrawerEl"><div class="stormSiteDrawerRow">${link(tab)}${toggle(id, `${tab.title} menu`, chevron, { className: "stormSiteDrawerToggle" })}</div><div class="stormSiteDrawerSub" id="${id}" hidden>${entries(tab)}</div></div>`;
   });
   return { tabs: desktop.join(""), drawer: drawer.join("") };
 }
