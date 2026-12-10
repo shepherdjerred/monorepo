@@ -1,4 +1,5 @@
 import { useState, type SubmitEvent } from "react";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 import { RotateCcw, Search } from "lucide-react";
 import {
   ActivityGroupSchema,
@@ -127,7 +128,7 @@ export function PlayersView({
 
   return (
     <div className="stack-lg players-page">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Players
@@ -137,7 +138,7 @@ export function PlayersView({
           </p>
           <StatsGlossary showSkillPower />
         </div>
-      </div>
+      </PageHeader>
 
       <PlayersFilterBar key={formKey} initial={queryParams} />
 

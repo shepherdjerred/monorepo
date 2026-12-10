@@ -51,13 +51,14 @@ import {
 } from "@shepherdjerred/storm-stats/client/components/charts-matrix.tsx";
 import { SessionsAccordion } from "@shepherdjerred/storm-stats/client/components/sessions-accordion.tsx";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 export function OverviewView() {
   const query = useApiQuery("/api/v1/overview", ServerOverviewResponseSchema);
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Server Overview
@@ -75,7 +76,7 @@ export function OverviewView() {
               : formatRelativeTime(query.state.data.lastIngestAt)}
           </div>
         ) : null}
-      </div>
+      </PageHeader>
 
       {renderQueryGate(query, "Loading server overview…", (data) => (
         <OverviewContent data={data} />

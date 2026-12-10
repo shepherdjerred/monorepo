@@ -80,6 +80,9 @@ describe("accessible table sorting and shell landmarks", () => {
       <App
         placeSectionNav={(nav) => nav}
         placeBreadcrumbs={(trail) => trail}
+        placeDrawerSections={(links) => links}
+        pageHeaderSlot={null}
+        closeDrawer={() => null}
       />,
     );
     expect(html).toContain('aria-label="Stats sections"');
@@ -102,7 +105,10 @@ describe("accessible table sorting and shell landmarks", () => {
     expect(body.trimStart()).toMatch(
       /^<a href="#page-heading" class="skip-link visually-hidden">\s*Skip to content\s*<\/a>/u,
     );
-    expect(indexHtml).toContain('<div id="root"></div>');
+    // Main holds the title slot, then the page panel React renders into.
+    expect(indexHtml).toMatch(
+      /<main id="storm-content"[^>]*>\s*<div class="stats-title-slot" data-stats-page-header><\/div>\s*<div id="root" class="stats-page-panel"><\/div>\s*<\/main>/u,
+    );
   });
 
   test("renders mobile sort controls for sortable tables and omits them for static tables", () => {

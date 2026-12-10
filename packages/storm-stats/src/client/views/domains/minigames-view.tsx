@@ -15,6 +15,7 @@ import "@shepherdjerred/storm-stats/client/styles/domains.css";
 import { ArenaTabPanel } from "./minigames-arena-panels.tsx";
 import { RwfBotsTabPanel } from "./minigames-rwf-matches.tsx";
 import { RwfTabPanel } from "./minigames-rwf-panels.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 type MinigamesTabId = "rwf" | "bots" | "arena";
 
@@ -43,7 +44,7 @@ export function MinigamesView({
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Storm Minigames
@@ -53,7 +54,7 @@ export function MinigamesView({
             stats, bot TrueSkill rankings, and Mob Arena waves.
           </p>
         </div>
-      </div>
+      </PageHeader>
 
       {renderQueryGate(query, "Loading minigames statistics…", (data) => (
         <MinigamesContent

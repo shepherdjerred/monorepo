@@ -64,6 +64,7 @@ import {
   PlayerProgressionPanel,
 } from "./player-profile-panels.tsx";
 import { PlayerStaffInspectPanel } from "./player-staff-panel.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 type ProfileTabId =
   | "overview"
@@ -118,7 +119,7 @@ export function PlayerProfileView({
     <div className="stack-lg">
       {query.state.status === "done" ||
       query.state.status === "degraded" ? null : (
-        <div className="page-header">
+        <PageHeader>
           <div>
             <h1 id="page-heading" tabIndex={-1}>
               Player Profile · {playerId}
@@ -128,7 +129,7 @@ export function PlayerProfileView({
               economy, and minigame statistics.
             </p>
           </div>
-        </div>
+        </PageHeader>
       )}
       {renderQueryGate(query, `Loading profile for ${playerId}…`, (data) => (
         <PlayerProfileLoaded
@@ -148,11 +149,11 @@ function PlayerNotFoundNotice({ playerId }: { readonly playerId: string }) {
   setPageDocumentTitle("Player Not Found");
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <h1 id="page-heading" tabIndex={-1}>
           No player named {playerId}
         </h1>
-      </div>
+      </PageHeader>
       <p className="block-message">
         Nobody with that exact name or UUID has joined The Storm. The player
         directory also finds partial names.

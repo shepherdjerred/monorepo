@@ -25,6 +25,7 @@ import {
   SortableTh,
   useClientTableSort,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 type BounceLogRow = StaffBouncesResponse["recentBounces"][number];
 
@@ -64,7 +65,7 @@ export function StaffBouncesView() {
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Joins &amp; Connection Bounces
@@ -78,7 +79,7 @@ export function StaffBouncesView() {
           <ShieldAlert size={14} aria-hidden="true" />
           <span>Staff · Tailnet</span>
         </span>
-      </div>
+      </PageHeader>
 
       {renderQueryGate(query, "Loading connection bounces…", (data) => (
         <BouncesContent data={data} />

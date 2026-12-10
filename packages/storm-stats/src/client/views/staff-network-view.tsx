@@ -21,6 +21,7 @@ import {
   SortableTh,
   useClientTableSort,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 type CountryRow = StaffNetworkResponse["countries"][number];
 type JoinAddressRow = StaffNetworkResponse["joinAddresses"][number];
@@ -66,7 +67,7 @@ export function StaffNetworkView() {
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Network &amp; Geolocation
@@ -80,7 +81,7 @@ export function StaffNetworkView() {
           <Globe size={14} aria-hidden="true" />
           <span>Staff · Tailnet</span>
         </span>
-      </div>
+      </PageHeader>
 
       {renderQueryGate(query, "Loading staff network telemetry…", (data) => (
         <div className="stack-lg">

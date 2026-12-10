@@ -32,6 +32,7 @@ import {
   DIRECTORY_ROW_LABELS,
   PlayersDirectoryTable,
 } from "./players-directory-table.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 export function StaffQueryView({
   filters,
@@ -45,7 +46,7 @@ export function StaffQueryView({
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Player Query Builder
@@ -60,7 +61,7 @@ export function StaffQueryView({
           <Filter size={14} aria-hidden="true" />
           <span>Staff · Tailnet</span>
         </span>
-      </div>
+      </PageHeader>
 
       <QueryBuilderForm key={apiUrl} initial={filters} />
 

@@ -23,6 +23,7 @@ import {
   CreativePlotsTabPanel,
   TownsAndCampsTabPanel,
 } from "./economy-world-panels.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 type EconomyTabId = "market" | "towns" | "creative";
 
@@ -48,7 +49,7 @@ export function EconomyView({
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Economy, Towns &amp; Creative
@@ -58,7 +59,7 @@ export function EconomyView({
             pulse, Towns &amp; Camps, Stargate networks, and Creative plots.
           </p>
         </div>
-      </div>
+      </PageHeader>
 
       {renderQueryGate(
         query,

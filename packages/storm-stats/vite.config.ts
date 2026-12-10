@@ -29,6 +29,27 @@ function initialPaletteCss(theme: StormTheme): string {
   return `:root { color-scheme: light dark; ${declarations.join(" ")} }`;
 }
 
+const OWN_DRAWER_LINK = /<a href="\/" aria-current="page">[^<]*<\/a>/gu;
+const DRAWER_CHEVRON =
+  /<button type="button" class="stormSiteDrawerToggle"[^>]*>(<svg[\s\S]*?<\/svg>)<\/button>/u;
+
+/**
+ * Gives the drawer's Stats row the theme's own row, toggle and sub-list
+ * pattern, as the forum's off-canvas menu lists a tab's section links under
+ * it. React fills the sub-list with the stats sections for this listener.
+ */
+function withStatsDrawerSections(drawer: string): string {
+  const own = drawer.match(OWN_DRAWER_LINK);
+  const chevron = DRAWER_CHEVRON.exec(drawer)?.[1];
+  if (own?.length !== 1 || chevron === undefined) {
+    throw new Error("Storm drawer navigation changed shape");
+  }
+  return drawer.replace(
+    own[0],
+    `<div class="stormSiteDrawerEl"><div class="stormSiteDrawerRow">${own[0]}<button type="button" class="stormSiteDrawerToggle" aria-expanded="false" aria-controls="storm-drawer-stats" aria-label="Stats menu">${chevron}</button></div><div class="stormSiteDrawerSub" id="storm-drawer-stats" data-stats-drawer-sections hidden></div></div>`,
+  );
+}
+
 function replaceMarker(html: string, marker: string, value: string): string {
   if (!html.includes(marker))
     throw new Error(`index.html is missing ${marker}`);
@@ -66,7 +87,7 @@ function stormChrome(): Plugin {
         output = replaceMarker(
           output,
           "<!-- storm:drawer-navigation -->",
-          navigation.drawer,
+          withStatsDrawerSections(navigation.drawer),
         );
         output = replaceMarker(output, "__STORM_LOGO__", theme.logos.light);
         output = replaceMarker(output, "<!-- storm:theme-options -->", options);
