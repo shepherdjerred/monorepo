@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "vitest";
-import { readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { handleHistoryApiRequest } from "#lib/history/api/handler.ts";
@@ -1146,6 +1147,20 @@ describe("captures API", () => {
     );
     expect(rest.captures).toHaveLength(1);
     expect(rest.hasMore).toBe(false);
+  });
+
+  test("checkpoints the write-ahead log into the database file on close", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "capture-wal-"));
+    try {
+      const file = path.join(directory, "captures.sqlite");
+      const store = await CaptureStore.open(file);
+      store.putBlob("a closed store keeps no write-ahead log behind");
+      store.close();
+      expect(Bun.file(`${file}-wal`).size).toBe(0);
+      expect(Bun.file(file).size).toBeGreaterThan(4096);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   test("keeps the spool path under the brim capture root", () => {

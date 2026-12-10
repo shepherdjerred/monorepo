@@ -241,7 +241,7 @@ export class CaptureStore {
     sql: string,
     ...values: SQLQueryBindings[]
   ): { changes: number; lastInsertRowid: number } {
-    const result = this.#database.prepare(sql).run(...values);
+    const result = this.#database.query(sql).run(...values);
     return {
       changes: result.changes,
       lastInsertRowid: Number(result.lastInsertRowid),
@@ -249,11 +249,11 @@ export class CaptureStore {
   }
 
   get(sql: string, ...values: SQLQueryBindings[]): unknown {
-    return this.#database.prepare(sql).get(...values);
+    return this.#database.query(sql).get(...values);
   }
 
   all(sql: string, ...values: SQLQueryBindings[]): unknown[] {
-    return this.#database.prepare(sql).all(...values);
+    return this.#database.query(sql).all(...values);
   }
 
   /** Stores bytes once, by content hash; returns the hash. */
@@ -264,16 +264,14 @@ export class CaptureStore {
         : contents;
     const hash = sha256(bytes);
     this.#database
-      .prepare(
-        "INSERT OR IGNORE INTO blobs (hash, size, data) VALUES (?, ?, ?)",
-      )
+      .query("INSERT OR IGNORE INTO blobs (hash, size, data) VALUES (?, ?, ?)")
       .run(hash, bytes.length, Bun.zstdCompressSync(bytes, { level: 6 }));
     return hash;
   }
 
   blob(hash: string): Uint8Array {
     const row = this.#database
-      .prepare("SELECT data FROM blobs WHERE hash = ?")
+      .query("SELECT data FROM blobs WHERE hash = ?")
       .get(hash);
     if (row == null) {
       throw new Error(`Capture blob ${hash} is missing from ${this.#path}.`);
