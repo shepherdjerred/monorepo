@@ -32,6 +32,9 @@ public final class RefusalText {
       case Refusal.InventoryFull() -> SpellsCopy.refusalInventoryFull();
       case Refusal.SealedWorld() -> SpellsCopy.refusalSealedWorld();
       case Refusal.SealedDestination() -> SpellsCopy.refusalSealedDestination();
+      // Spells batch 2
+      case Refusal.TooWeak() -> SpellsCopy.refusalTooWeak();
+      case Refusal.NoEcho() -> SpellsCopy.refusalNoEcho();
     };
   }
 

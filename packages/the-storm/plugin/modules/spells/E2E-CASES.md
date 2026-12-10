@@ -10,3 +10,11 @@ Behaviour MockBukkit cannot exercise. The e2e suite (`packages/the-storm/tests/e
 6. Ward and Stealth have no effect on the Warden.
 7. Reading a scroll plays the animation, uses the scroll up on success and keeps it when the spell is refused.
 8. `WorldSaveEvent` fires on autosave, so reverted temporary-block rows are cleaned up.
+
+<!-- Spells batch 2 -->
+
+9. Pebble, Ember and Frostbolt hit as their caster: a PvP-off claim stops them, an Ember hit never lights a block, and a projectile in flight is gone after a chunk unload or restart.
+10. Fear makes monsters path away (Paper's pathfinder) and a fleeing creeper stops swelling; a charmed monster attacks the nearest other monster and never its caster.
+11. `kill -9` while Lullaby holds a monster: after restart the monster loads awake.
+12. Glimmer's light follows a running caster without leaving lights behind; no hostile mob spawns in its glow.
+13. A Snare cobweb or Glimmer light cannot be replaced by a placed block, a bucket or flowing water, and reverts on time.

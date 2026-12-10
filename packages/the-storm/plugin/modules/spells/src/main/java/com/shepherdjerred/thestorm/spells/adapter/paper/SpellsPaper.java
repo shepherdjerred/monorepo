@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.spells.app.SpellStore;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellsConfig;
+import com.shepherdjerred.thestorm.towns.app.TownMembership;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
 import java.util.EnumMap;
@@ -31,8 +32,10 @@ public final class SpellsPaper {
   private final SpellState state;
   private final Server server;
   private final Cancellable ticker;
+  private final Toolbox tools;
 
   private SpellsPaper(Toolbox tools, SpellItems items, Cancellable ticker) {
+    this.tools = tools;
     this.items = items;
     this.blocks = tools.blocks();
     this.state = tools.state();
@@ -65,25 +68,32 @@ public final class SpellsPaper {
     var targets = new Targets(immune(config));
     var harm = new Harm(guard, state, context.time());
     var changes = context.services().require(BlockChanges.class);
+    var fx = fx(config);
+    var blocks =
+        new TemporaryBlocks(
+            store,
+            new TemporaryBlocks.Dependencies(server, context.time(), async, protection, changes));
     var tools =
         new Toolbox(
             targets,
             guard,
             harm,
             new Teleports(guard),
-            new TemporaryBlocks(
-                store,
-                new TemporaryBlocks.Dependencies(
-                    server, context.time(), async, protection, changes)),
+            blocks,
             state,
             waypoints,
-            fx(config),
+            fx,
             say,
             server,
             context.time(),
             context.random(),
             context.services().require(SealedWorlds.class),
-            changes);
+            changes,
+            // Spells batch 2
+            new SpellProjectiles(harm, targets, fx, new ServerClock(server, context.time())),
+            new MobControl(targets, guard, server, context.time()),
+            new Allies(context.services().find(TownMembership.class)),
+            new WispLights(state.wisps(), blocks, guard, new ServerClock(server, context.time())));
     var items = new SpellItems(context.plugin(), config);
     var flow =
         new CastFlow(
@@ -100,6 +110,11 @@ public final class SpellsPaper {
     plugins.registerEvents(new TemporaryBlockGuard(tools.blocks()), context.plugin());
     plugins.registerEvents(new WorldLoadListener(tools.blocks()), context.plugin());
     plugins.registerEvents(new CraftingGuard(items), context.plugin());
+    // Spells batch 2
+    plugins.registerEvents(tools.projectiles(), context.plugin());
+    plugins.registerEvents(tools.mobs(), context.plugin());
+    plugins.registerEvents(new PassableBlockGuard(tools.blocks()), context.plugin());
+    plugins.registerEvents(new TrailListener(state), context.plugin());
     var menu =
         new SpellMenu(
             server, config.spells(), binder, new SpellMenu.Parts(state, context.time(), say));
@@ -176,9 +191,15 @@ public final class SpellsPaper {
     return items;
   }
 
-  /** Stops the ticker, reverts every temporary block and resets shifted skies. */
+  /**
+   * Stops the ticker, reverts every temporary block, resets shifted skies, removes spell
+   * projectiles and restores controlled mobs.
+   */
   public void stop() {
     ticker.cancel();
+    // Spells batch 2
+    tools.projectiles().clear();
+    tools.mobs().releaseAll();
     blocks.revertAll();
     for (var player : state.timeShifts().keys()) {
       var online = server.getPlayer(player);

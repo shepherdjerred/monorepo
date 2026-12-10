@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.domain.config;
 
+import com.shepherdjerred.thestorm.spells.domain.temporary.PassableBlocks;
 import java.util.List;
 import java.util.Map;
 
@@ -280,6 +281,170 @@ public sealed interface SpellSettings {
       Checks.between("maxTargets", maxTargets, 1, 12);
       Checks.between("damage", damage, 0.5, 40);
       Checks.between("falloff", falloff, 0.1, 1);
+    }
+  }
+
+  // Spells batch 2
+
+  /**
+   * Non-solid block names the spell places as temporary blocks that may share a block with a
+   * creature, by field name. Each must be on the {@link PassableBlocks} allowlist.
+   */
+  default Map<String, String> passableBlocks() {
+    return Map.of();
+  }
+
+  /** Glimmer: a light follows the caster, relit every {@code step} blocks, each lasting a while. */
+  public record Glimmer(int durationSeconds, int step, int lingerSeconds) implements SpellSettings {
+    public Glimmer {
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("step", step, 1, 8);
+      Checks.between("lingerSeconds", lingerSeconds, 1, 30);
+    }
+  }
+
+  /** Snare: a temporary non-solid block at the feet of the creature in sight. */
+  public record Snare(double range, int durationSeconds, String material) implements SpellSettings {
+    public Snare {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("durationSeconds", durationSeconds, 1, 30);
+      Checks.passable("material", material);
+    }
+
+    @Override
+    public Map<String, String> passableBlocks() {
+      return Map.of("material", material);
+    }
+  }
+
+  /** Pebble: a thrown stone that hurts and knocks back what it hits. */
+  public record Pebble(double speed, double damage, double knockback) implements SpellSettings {
+    public Pebble {
+      Checks.between("speed", speed, 0.2, 4);
+      Checks.between("damage", damage, 0, 40);
+      Checks.between("knockback", knockback, 0, 3);
+    }
+  }
+
+  /** Ember: a bolt of fire that hurts and burns what it hits. */
+  public record Ember(double speed, double damage, int fireSeconds) implements SpellSettings {
+    public Ember {
+      Checks.between("speed", speed, 0.2, 4);
+      Checks.between("damage", damage, 0, 40);
+      Checks.between("fireSeconds", fireSeconds, 0, 30);
+    }
+  }
+
+  /** Frostbolt: a bolt that hurts and slows what it hits and ices still water it skims. */
+  public record Frostbolt(
+      double speed,
+      double damage,
+      int slowSeconds,
+      int slowAmplifier,
+      int iceSeconds,
+      String iceMaterial)
+      implements SpellSettings {
+    public Frostbolt {
+      Checks.between("speed", speed, 0.2, 4);
+      Checks.between("damage", damage, 0, 40);
+      Checks.between("slowSeconds", slowSeconds, 1, 60);
+      Checks.between("slowAmplifier", slowAmplifier, 0, 4);
+      Checks.between("iceSeconds", iceSeconds, 1, 60);
+      Checks.upperName("iceMaterial", iceMaterial);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("iceMaterial", iceMaterial);
+    }
+  }
+
+  /** A timed potion for the caster and allies around them (Air Bubble, Rally). */
+  public record Allied(double radius, int durationSeconds, int amplifier) implements SpellSettings {
+    public Allied {
+      Checks.between("radius", radius, 1, 32);
+      Checks.between("durationSeconds", durationSeconds, 1, Checks.MAX_SECONDS);
+      Checks.between("amplifier", amplifier, 0, 4);
+    }
+  }
+
+  /** A timed hold over the hostile mobs around the caster (Lullaby, Fear). */
+  public record Sway(double radius, int durationSeconds) implements SpellSettings {
+    public Sway {
+      Checks.between("radius", radius, 1, 32);
+      Checks.between("durationSeconds", durationSeconds, 1, 60);
+    }
+  }
+
+  /** Quake: hurts every creature around the caster and bounces it into the air. */
+  public record Quake(double radius, double damage, double lift) implements SpellSettings {
+    public Quake {
+      Checks.between("radius", radius, 1, 16);
+      Checks.between("damage", damage, 0, 40);
+      Checks.between("lift", lift, 0, 3);
+    }
+  }
+
+  /** Pillar: a temporary column where the caster looks, launching what stands on it. */
+  public record Pillar(
+      double range, int height, int durationSeconds, double launch, String material)
+      implements SpellSettings {
+    public Pillar {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("height", height, 1, 8);
+      Checks.between("durationSeconds", durationSeconds, 1, 120);
+      Checks.between("launch", launch, 0, 3);
+      Checks.upperName("material", material);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("material", material);
+    }
+  }
+
+  /** Transfusion: gives health to the player in sight, never below {@code keep} for the caster. */
+  public record Transfuse(double range, double amount, double keep) implements SpellSettings {
+    public Transfuse {
+      Checks.between("range", range, 1, Checks.MAX_RANGE);
+      Checks.between("amount", amount, 1, 20);
+      Checks.between("keep", keep, 1, 20);
+    }
+  }
+
+  /** Dome: a temporary hollow ball around the caster. */
+  public record Dome(int radius, int durationSeconds, String material) implements SpellSettings {
+    public Dome {
+      Checks.between("radius", radius, 2, 6);
+      Checks.between("durationSeconds", durationSeconds, 1, 120);
+      Checks.upperName("material", material);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("material", material);
+    }
+  }
+
+  /** Stairway: temporary treads climbing ahead of the caster. */
+  public record Stairway(int steps, int durationSeconds, String material) implements SpellSettings {
+    public Stairway {
+      Checks.between("steps", steps, 1, 16);
+      Checks.between("durationSeconds", durationSeconds, 1, 120);
+      Checks.upperName("material", material);
+    }
+
+    @Override
+    public Map<String, String> placedBlocks() {
+      return Map.of("material", material);
+    }
+  }
+
+  /** Echo: back to where the caster stood {@code secondsBack} ago, or the nearest safe spot. */
+  public record Echo(int secondsBack, int searchRadius) implements SpellSettings {
+    public Echo {
+      Checks.between("secondsBack", secondsBack, 1, Checks.MAX_ECHO_SECONDS);
+      Checks.between("searchRadius", searchRadius, 0, 4);
     }
   }
 }

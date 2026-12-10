@@ -65,7 +65,16 @@ final class SpellGuardTest {
   private static final Map<SpellKind, String> REFUSED_IN_THE_SCENE =
       Map.of(
           SpellKind.CARPET,
-          "the caster stands on the floor; Carpet weaves its cloud in the open air under a fall");
+          "the caster stands on the floor; Carpet weaves its cloud in the open air under a fall",
+          // Spells batch 2
+          SpellKind.CHARM,
+          "the other player, not a monster, stands in the caster's sight",
+          SpellKind.TRANSFUSE,
+          "the other player is unhurt; Transfusion refuses to give health to a full body",
+          SpellKind.HARVEST,
+          "the scene's wheat is freshly planted; Harvest reaps only ripe crops",
+          SpellKind.ECHO,
+          "the scene runs no ticker, so the caster has no position trail to return along");
 
   private final Harness harness = new Harness();
   private final SightWorld world = world();
@@ -94,26 +103,37 @@ final class SpellGuardTest {
   private Toolbox tools() {
     var guard = new Guard(harness.protection);
     var async = harness.async;
-    return new Toolbox(
-        new Targets(SpellsPaper.immune(harness.config)),
-        guard,
-        new Harm(guard, state, harness.clock, Optional.of(SpellGuardTest::serverDamage)),
-        new Teleports(guard),
+    var targets = new Targets(SpellsPaper.immune(harness.config));
+    var harm = new Harm(guard, state, harness.clock, Optional.of(SpellGuardTest::serverDamage));
+    var fx = SpellsPaper.fx(harness.config);
+    var blocks =
         new TemporaryBlocks(
                 store,
                 new TemporaryBlocks.Dependencies(
                     harness.server, harness.clock, async, harness.protection, harness.changes))
             .withLoader((at, key) ->
-                CompletableFuture.completedFuture(at.getBlockAt(key.x(), key.y(), key.z()))),
+                CompletableFuture.completedFuture(at.getBlockAt(key.x(), key.y(), key.z())));
+    return new Toolbox(
+        targets,
+        guard,
+        harm,
+        new Teleports(guard),
+        blocks,
         state,
         new Waypoints(store, async),
-        SpellsPaper.fx(harness.config),
+        fx,
         new Say(harness.config.label()),
         harness.server,
         harness.clock,
         RandomGenerator.of("L64X128MixRandom"),
         new SealedWorlds(),
-        harness.changes);
+        harness.changes,
+        // Spells batch 2
+        new SpellProjectiles(harm, targets, fx, new ServerClock(harness.server, harness.clock)),
+        new MobControl(targets, guard, harness.server, harness.clock),
+        new Allies(Optional.empty()),
+        new WispLights(
+            state.wisps(), blocks, guard, new ServerClock(harness.server, harness.clock)));
   }
 
   /** What the server does for magic damage, which MockBukkit cannot deal from a source itself. */

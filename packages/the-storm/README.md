@@ -552,6 +552,35 @@ spell, or any bad field, stops the module and names its path.
    listed in `REFUSED_IN_THE_SCENE` with the reason the scene cannot set it
    off. Its `SightWorld` stands in for the ray traces MockBukkit lacks.
 
+<!-- Spells batch 2 -->
+
+### Shared spell parts
+
+Spells reach these through `Toolbox` and `SpellState`; each restores the
+world and its creatures on its own.
+
+- **Passable temporary blocks**: `TemporaryBlocks.eligiblePassable` and
+  `placePassable` place `LIGHT`, `COBWEB` or `POWDER_SNOW` (the
+  `PassableBlocks` allowlist; a settings record names them in
+  `passableBlocks()`) where a creature may stand, with the same recording,
+  crash recovery and revert as solid ones. `PassableBlockGuard` stops blocks,
+  buckets, liquids, forming and physics from replacing a held block.
+  `WispLights.follow` keeps a short-lived light at its owner's head.
+- **Spell projectiles**: `SpellProjectiles.launch` throws a real projectile
+  whose vanilla hit is cancelled; its `Harm.Blow` lands through
+  `Harm.strike` as the caster. It never changes a block, drops nothing, is
+  not saved with its chunk and vanishes after its lifetime.
+- **Allies**: `Allies.around` returns the caster, online members of their
+  town (the towns module's `TownMembership` port) and their tamed pets.
+- **Mob control**: `MobControl.calm`, `flee` and `charm` hold a hostile mob
+  for a while. The mob is restored on expiry, death, chunk unload, its
+  caster leaving and plugin stop; a calmed mob saved by a crash wakes when it
+  loads. Bosses, immune mobs, scripted NPCs and Citizens bodies are never
+  controlled.
+- **Position trails**: the ticker samples every player into
+  `SpellState.trails()` four times a second (40 seconds kept); a trail is
+  cleared when its player leaves or changes world.
+
 ## Citizens NPCs
 
 Upstream Citizens owns player bodies, skins and navigation for every scripted

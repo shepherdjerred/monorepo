@@ -63,4 +63,12 @@ public sealed interface Refusal {
 
   /** Recall's Mark lies in a world a minigame sealed off from magic. */
   record SealedDestination() implements Refusal {}
+
+  // Spells batch 2
+
+  /** Transfusion would leave the caster below the health it always keeps. */
+  record TooWeak() implements Refusal {}
+
+  /** Echo has no position old enough to return to (the caster just arrived or logged in). */
+  record NoEcho() implements Refusal {}
 }

@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.spells.domain.config;
 
+import com.shepherdjerred.thestorm.spells.domain.temporary.PassableBlocks;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /** Bounds shared by the config records' compact constructors. Each throws on a bad value. */
@@ -37,6 +39,20 @@ final class Checks {
   static void notBlank(String field, String value) {
     if (value.isBlank()) {
       throw new IllegalArgumentException(field + " must not be blank");
+    }
+  }
+
+  // Spells batch 2
+
+  /** The furthest back Echo may reach, in seconds; position trails keep a little more. */
+  static final int MAX_ECHO_SECONDS = 30;
+
+  /** A block name on the {@link PassableBlocks} allowlist. */
+  static void passable(String field, String value) {
+    upperName(field, value);
+    if (!PassableBlocks.allows(value)) {
+      throw new IllegalArgumentException(
+          field + " must be one of " + new TreeSet<>(PassableBlocks.allowed()) + ": " + value);
     }
   }
 }

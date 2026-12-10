@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.domain.geometry;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 /** The block layouts spells work on. Every method returns positions in a stable order. */
 public final class Shapes {
@@ -97,5 +98,41 @@ public final class Shapes {
     if (value < 1) {
       throw new IllegalArgumentException(name + " must be positive: " + value);
     }
+  }
+
+  // Spells batch 2
+
+  /**
+   * A staircase of {@code steps} treads climbing the way the caster faces: the first tread is
+   * {@code first}, and each next one is one block further along {@code facing} and one block up.
+   */
+  public static List<BlockPos> stairs(BlockPos first, Facing facing, int steps) {
+    requirePositive("steps", steps);
+    var positions = new ArrayList<BlockPos>();
+    for (var step = 0; step < steps; step++) {
+      positions.add(first.offset(facing.dx() * step, step, facing.dz() * step));
+    }
+    return positions;
+  }
+
+  /**
+   * The hollow shell of a ball of {@code radius} around {@code centre}: every position of the ball
+   * with a neighbour outside it, so the shell has no gaps a creature could slip through. Nearest
+   * first.
+   */
+  public static List<BlockPos> shell(BlockPos centre, int radius) {
+    requirePositive("radius", radius);
+    var limit = radius * radius;
+    return ball(centre, radius).stream()
+        .filter(pos ->
+            Stream.of(
+                    pos.above(),
+                    pos.below(),
+                    pos.offset(1, 0, 0),
+                    pos.offset(-1, 0, 0),
+                    pos.offset(0, 0, 1),
+                    pos.offset(0, 0, -1))
+                .anyMatch(next -> next.distanceSquared(centre) > limit))
+        .toList();
   }
 }
