@@ -1531,13 +1531,22 @@ remain manual.
 
 OpenAI Decisions scores the match against community rules and the approved facts
 in `src/activities/promotion/reddit-facts.ts`. A candidate needs a fit score
-of at least 0.60, an explicit request for a server, and support for every
-hard requirement. An applicable rule against bots, automated comments,
-promotional replies, or owner advertising blocks outreach. Silence or
-ambiguity about permission leaves an otherwise eligible request available for
-drafting. A useful partial fit can qualify when The Storm meets the main request
-and misses optional preferences. Adult-only requests can qualify based on The
-Storm's adult audience. After the thread and account are checked, a separate
+of at least 0.60, an explicit request for a server, support for every
+hard requirement, and no deal-breaker. Server advertising and recruiting for
+the author's own server, realm, or world never count as a request. The owner
+treats no-PvP or PvP-off requests (PvP is a per-player toggle), relaxed play, a
+small or medium community, Bedrock or crossplay, and plain or semi-vanilla
+survival as met. Preferences such as "preferably" or "ideally" stay optional.
+A separate deal-breaker answer declines cracked or offline-mode accounts,
+a server outside North America, modded servers, other game modes such as
+lifesteal or anarchy, and strict pure vanilla. An applicable rule against bots,
+automated comments, promotional replies, or owner advertising blocks outreach.
+A rule against advertising on other members' posts does not block a reply to an
+author who asks for a server. A sweep skips a community only when its rules
+cannot be read. Silence or ambiguity about permission leaves an otherwise
+eligible request available for drafting. A useful partial fit can qualify when
+The Storm meets the main request and misses optional preferences. Adult-only
+requests can qualify based on The Storm's adult audience. After the thread and account are checked, a separate
 model writes a brief invitation with up to one supported detail. The reply
 identifies The Storm as our server, followed by the invitation link. The
 publisher skips exact repeat replies in the same subreddit within 24 hours.

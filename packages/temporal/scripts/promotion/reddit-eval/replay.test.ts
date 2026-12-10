@@ -51,6 +51,20 @@ function decision(postId: string, fit: number, restricted = false) {
           { value: "unknown", probability: 0 },
         ],
       },
+      {
+        type: "choice",
+        name: "deal_breaker",
+        choice: "none",
+        confidence: 1,
+        probabilities: [
+          { value: "none", probability: 1 },
+          { value: "cracked_accounts", probability: 0 },
+          { value: "region_outside_north_america", probability: 0 },
+          { value: "modded", probability: 0 },
+          { value: "other_game_mode", probability: 0 },
+          { value: "pure_vanilla", probability: 0 },
+        ],
+      },
     ],
   } satisfies ReplayInputs["decisions"][number];
 }
