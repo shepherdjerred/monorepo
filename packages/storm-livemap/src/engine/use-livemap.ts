@@ -47,6 +47,17 @@ const DEFAULT_VIEWER_LINKS: ViewerLinks = {
   logout: "https://ts-mc.net/logout/",
 };
 
+// Surface a failed engine action to the viewer and to the page's error
+// reporting instead of letting a `void` promise swallow it.
+export function reportEngineFailure(
+  onToast: (message: string) => void,
+  message: string,
+  error: unknown,
+): void {
+  onToast(message);
+  globalThis.reportError(error);
+}
+
 export function useEngineSnapshot(engine: LiveMapEngine): EngineSnapshot {
   return useSyncExternalStore(
     engine.subscribe,
@@ -154,7 +165,10 @@ export function useAutoLocate(options: {
   const [centeredPlayer, setCenteredPlayer] = useState<OnlinePlayer | null>(
     null,
   );
-  const appliedAutoActionRef = useRef<string | null>(null);
+  // UUID of the player the auto-locate cascade last acted on. Identity can
+  // resolve through several tiers for the same player (IP, then forum, then a
+  // remembered "This is me"); only a different player warrants a new action.
+  const autoLocatedUuidRef = useRef<string | null>(null);
 
   const urlQuery = useMemo(
     () =>
@@ -223,40 +237,48 @@ export function useAutoLocate(options: {
     ],
   );
 
-  // Execute automatic center or follow at most once per matched player.
+  // Execute automatic center or follow at most once per matched player, and
+  // never replace a follow the viewer already started.
   useEffect(() => {
     if (!snapshot.ready || decision.kind !== "matched") {
       return;
     }
-    const actionKey = `${decision.tier}:${decision.player.uuid}:${decision.action}`;
-    if (appliedAutoActionRef.current === actionKey) {
-      return;
-    }
-    appliedAutoActionRef.current = actionKey;
-
-    if (decision.action === "indicator-only") {
-      return;
-    }
-
     const player = decision.player;
+    if (autoLocatedUuidRef.current === player.uuid) {
+      return;
+    }
+    autoLocatedUuidRef.current = player.uuid;
+
+    if (
+      decision.action === "indicator-only" ||
+      engine.getSnapshot().followingPlayerUuid !== null
+    ) {
+      return;
+    }
+
+    const action = decision.action;
     void (async () => {
-      if (decision.action === "follow") {
-        await engine.followPlayer(player.uuid);
-        return;
+      try {
+        if (action === "follow") {
+          await engine.followPlayer(player.uuid);
+          return;
+        }
+        if (player.mapId !== null && player.mapId !== snapshot.activeMapId) {
+          await engine.switchMap(player.mapId, false);
+        }
+        await engine.flyTo(
+          player.position.x,
+          player.position.y,
+          player.position.z,
+          150,
+        );
+        setCenteredPlayer(player);
+        setBannerDismissed(false);
+      } catch (error: unknown) {
+        reportEngineFailure(onToast, `Couldn't locate ${player.name}`, error);
       }
-      if (player.mapId !== null && player.mapId !== snapshot.activeMapId) {
-        await engine.switchMap(player.mapId, false);
-      }
-      await engine.flyTo(
-        player.position.x,
-        player.position.y,
-        player.position.z,
-        150,
-      );
-      setCenteredPlayer(player);
-      setBannerDismissed(false);
     })();
-  }, [decision, engine, snapshot.activeMapId, snapshot.ready]);
+  }, [decision, engine, onToast, snapshot.activeMapId, snapshot.ready]);
 
   const detectedPlayer = decision.kind === "matched" ? decision.player : null;
   const disambiguationPlayers =
@@ -299,13 +321,18 @@ export function useAutoLocate(options: {
         uuid: player.uuid,
         name: player.name,
       };
+      // The viewer is following this player; the remembered tier that the
+      // choice produces must not re-center (and so cancel the follow).
+      autoLocatedUuidRef.current = player.uuid;
       saveRememberedIdentity(identity);
       setRemembered(identity);
       setOptedOut(false);
       setBannerDismissed(true);
       setCenteredPlayer(null);
-      await engine.followPlayer(player.uuid);
-      onToast(`Following ${player.name}`);
+      const ok = await engine.followPlayer(player.uuid);
+      onToast(
+        ok ? `Following ${player.name}` : `${player.name} is no longer online`,
+      );
     },
     [engine, onToast],
   );
@@ -321,9 +348,13 @@ export function useAutoLocate(options: {
       return "stopped";
     }
     if (detectedPlayer !== null) {
-      await engine.followPlayer(detectedPlayer.uuid);
+      const ok = await engine.followPlayer(detectedPlayer.uuid);
       setCenteredPlayer(null);
-      onToast(`Following ${detectedPlayer.name}`);
+      onToast(
+        ok
+          ? `Following ${detectedPlayer.name}`
+          : `${detectedPlayer.name} is no longer online`,
+      );
       return "followed";
     }
     return "needs-identity";

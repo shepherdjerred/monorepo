@@ -18,6 +18,7 @@ import type {
 } from "#src/engine/bluemap-contract.ts";
 import { MockLiveMapEngine } from "#src/engine/mock-engine.ts";
 import {
+  reportEngineFailure,
   useAutoLocate,
   useEngineSnapshot,
   useForumViewer,
@@ -135,6 +136,19 @@ function LiveMapHud({
     }, 2400);
   }, []);
 
+  const runEngineAction = useCallback(
+    (failureMessage: string, action: () => Promise<void>) => {
+      void (async () => {
+        try {
+          await action();
+        } catch (error: unknown) {
+          reportEngineFailure(showToast, failureMessage, error);
+        }
+      })();
+    },
+    [showToast],
+  );
+
   useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
@@ -211,20 +225,23 @@ function LiveMapHud({
 
   const handleSwitchMap = useCallback(
     (mapId: string) => {
-      void (async () => {
-        const switched = await engine.switchMap(mapId, true);
-        if (switched) {
-          const meta = getStormWorldMeta(mapId);
-          showToast(`Switched to ${meta.label}`);
-        }
-      })();
+      runEngineAction(
+        `Couldn't switch to ${getStormWorldMeta(mapId).label}`,
+        async () => {
+          const switched = await engine.switchMap(mapId, true);
+          if (switched) {
+            const meta = getStormWorldMeta(mapId);
+            showToast(`Switched to ${meta.label}`);
+          }
+        },
+      );
     },
-    [engine, showToast],
+    [engine, runEngineAction, showToast],
   );
 
   const handleFollowPlayer = useCallback(
     (player: OnlinePlayer) => {
-      void (async () => {
+      runEngineAction(`Couldn't follow ${player.name}`, async () => {
         const ok = await engine.followPlayer(player.uuid);
         if (ok) {
           autoLocate.dismissBanner();
@@ -232,37 +249,39 @@ function LiveMapHud({
         } else {
           showToast(`${player.name} is no longer online`);
         }
-      })();
+      });
     },
-    [autoLocate, engine, showToast],
+    [autoLocate, engine, runEngineAction, showToast],
   );
 
   const handleSelectSearchResult = useCallback(
     (result: SearchResult) => {
       if (result.kind === "player") {
-        void (async () => {
+        runEngineAction(`Couldn't follow ${result.label}`, async () => {
           const ok = await engine.followPlayer(result.playerUuid);
-          if (ok) {
-            showToast(`Following ${result.label}`);
-          }
-        })();
+          showToast(
+            ok
+              ? `Following ${result.label}`
+              : `${result.label} is no longer online`,
+          );
+        });
         return;
       }
-      void (async () => {
+      runEngineAction(`Couldn't jump to ${result.label}`, async () => {
         await engine.flyTo(result.x, result.y, result.z, 150);
         showToast(
           result.kind === "coords"
             ? `Jumped to X ${String(result.x)}, Z ${String(result.z)}`
             : `Centered on ${result.label}`,
         );
-      })();
+      });
     },
-    [engine, showToast],
+    [engine, runEngineAction, showToast],
   );
 
   const handleFlyToMarker = useCallback(
     (marker: MarkerItem) => {
-      void (async () => {
+      runEngineAction(`Couldn't center on ${marker.label}`, async () => {
         await engine.flyTo(
           marker.position.x,
           marker.position.y,
@@ -270,20 +289,20 @@ function LiveMapHud({
           140,
         );
         showToast(`Centered on ${marker.label}`);
-      })();
+      });
     },
-    [engine, showToast],
+    [engine, runEngineAction, showToast],
   );
 
   const handleLocateMe = useCallback(() => {
-    void (async () => {
+    runEngineAction("Couldn't locate you", async () => {
       const outcome = await autoLocate.locateOrToggleFollow();
       if (outcome === "needs-identity") {
         setOpenTab("players");
         showToast("Pick yourself from Online Players or link your username");
       }
-    })();
-  }, [autoLocate, showToast]);
+    });
+  }, [autoLocate, runEngineAction, showToast]);
 
   const handleCopyServerIp = useCallback(() => {
     void (async () => {
@@ -384,7 +403,9 @@ function LiveMapHud({
               onFollowPlayer={handleFollowPlayer}
               onNotMe={autoLocate.clearNotMe}
               onChooseDisambiguated={(player) => {
-                void autoLocate.chooseDisambiguatedPlayer(player);
+                runEngineAction(`Couldn't follow ${player.name}`, () =>
+                  autoLocate.chooseDisambiguatedPlayer(player),
+                );
               }}
               onDismissBanner={autoLocate.dismissBanner}
               onExitFreeFlight={() => {

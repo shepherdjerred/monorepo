@@ -1,5 +1,6 @@
 import type {
   BlueMapApp,
+  BlueMapInnerControls,
   CameraPose,
   ControlsSettings,
   EngineSnapshot,
@@ -29,24 +30,29 @@ function getControlsTarget(app: BlueMapApp | null) {
   return app?.mapViewer?.controlsManager ?? app?.mapControls;
 }
 
+// BlueMap's MapControls and FreeFlightControls implement follow as prototype
+// methods that read and write `this.data.followingPlayer`, so they must be
+// called on their owning controls object: a detached call throws a TypeError.
+function getFollowControls(
+  app: BlueMapApp | null,
+): BlueMapInnerControls | undefined {
+  const active = app?.mapViewer?.controlsManager?.controls ?? undefined;
+  if (active?.followPlayerMarker !== undefined) {
+    return active;
+  }
+  return app?.mapControls?.followPlayerMarker === undefined
+    ? undefined
+    : app.mapControls;
+}
+
 function stopPlayerFollow(app: BlueMapApp | null): void {
-  const stop =
-    app?.mapViewer?.controlsManager?.controls?.stopFollowingPlayerMarker ??
-    app?.mapControls?.stopFollowingPlayerMarker;
-  stop?.();
+  getFollowControls(app)?.stopFollowingPlayerMarker?.();
 }
 
 function commitCameraMutation(app: BlueMapApp | null): void {
   app?.mapViewer?.redraw?.();
   app?.mapViewer?.updateLoadedMapArea?.();
   app?.updatePageAddress?.();
-}
-
-function getFollowPlayerFn(app: BlueMapApp) {
-  return (
-    app.mapViewer?.controlsManager?.controls?.followPlayerMarker ??
-    app.mapControls?.followPlayerMarker
-  );
 }
 
 async function resolvePlayerMarkerInActiveWorld(app: BlueMapApp, uuid: string) {
@@ -335,9 +341,9 @@ export class BlueMapLiveMapEngine implements LiveMapEngine {
       return false;
     }
 
-    const followFn = getFollowPlayerFn(app);
-    if (followFn !== undefined) {
-      followFn(marker);
+    const followControls = getFollowControls(app);
+    if (followControls?.followPlayerMarker !== undefined) {
+      followControls.followPlayerMarker(marker);
     } else if (marker.position !== undefined) {
       await this.flyTo(
         marker.position.x,
