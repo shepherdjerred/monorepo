@@ -21,8 +21,10 @@ import com.shepherdjerred.thestorm.creative.app.ReviewBook.Comment;
 import com.shepherdjerred.thestorm.creative.app.ReviewBook.Rating;
 import com.shepherdjerred.thestorm.creative.app.ReviewStore;
 import com.shepherdjerred.thestorm.creative.domain.CreativeConfig;
+import com.shepherdjerred.thestorm.creative.domain.FriendTrust;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
+import com.shepherdjerred.thestorm.creative.domain.PlotMembership;
 import com.shepherdjerred.thestorm.creative.domain.RecoveredPlot;
 import com.shepherdjerred.thestorm.creative.domain.StoredClaim;
 import io.papermc.paper.command.brigadier.Commands;
@@ -39,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiPredicate;
 import java.util.random.RandomGenerator;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -63,16 +66,28 @@ public class CreativeClaimCommandsPlugin extends JavaPlugin {
   /** Catalog rows for one test. Read once when the plugin enables, then cleared. */
   static List<RecoveredPlot> catalog = List.of();
 
+  /**
+   * Who counts as friends, for the plot owner and another player. Reset when the plugin enables.
+   */
+  static BiPredicate<UUID, UUID> friendship = (owner, other) -> false;
+
   private static @Nullable ClaimBook claims;
+  private static @Nullable PlotMembership trust;
   private @Nullable StormDatabase database;
 
   static ClaimBook claims() {
     return requireNonNull(claims, "claims");
   }
 
+  /** The membership protection reads: stored roles plus the test's friends of the owner. */
+  static PlotMembership trust() {
+    return requireNonNull(trust, "trust");
+  }
+
   @Override
   public void onEnable() {
     failSave = false;
+    friendship = (owner, other) -> false;
     var catalog = List.copyOf(CreativeClaimCommandsPlugin.catalog);
     CreativeClaimCommandsPlugin.catalog = List.of();
     var directory = requireNonNull(CreativeClaimCommandsPlugin.directory, "directory");
@@ -102,6 +117,7 @@ public class CreativeClaimCommandsPlugin extends JavaPlugin {
     var book = new ClaimBook(config.catalog());
     book.replace(List.of());
     claims = book;
+    trust = new FriendTrust(book, (owner, other) -> friendship.test(owner, other));
     var reviews = new ReviewBook();
     reviews.replace(List.of(), List.of());
     var services = new Services();
@@ -122,6 +138,7 @@ public class CreativeClaimCommandsPlugin extends JavaPlugin {
                     getComponentLogger(),
                     ProductAnalytics.disabled()),
                 book,
+                requireNonNull(trust, "trust"),
                 new MemoryClaims(),
                 config,
                 world,
@@ -144,6 +161,7 @@ public class CreativeClaimCommandsPlugin extends JavaPlugin {
   @Override
   public void onDisable() {
     claims = null;
+    trust = null;
     if (database != null) {
       database.close();
     }

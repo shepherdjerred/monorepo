@@ -14,7 +14,8 @@ import java.util.UUID;
  * permissions that are on. An empty set leaves every flag off. {@code surface} stores a floor,
  * wall, and biome. An empty field keeps the generator default. {@code cluster} is the anchor plot
  * when this plot is merged, and empty when it stands alone. {@code staffHeld} keeps a plot with
- * staff after it moves onto a cell the catalog still names.
+ * staff after it moves onto a cell the catalog still names. {@code friendsTrusted} lets friends of
+ * the owner build; the owner turns it off with {@code /creative friends off}.
  *
  * @param owner an override, when this row names someone
  * @param released an admin unclaim, which hides a catalog owner without editing the catalog
@@ -31,7 +32,8 @@ public record StoredClaim(
     Set<PlotFlag> flags,
     PlotSurface surface,
     Optional<PlotId> cluster,
-    boolean staffHeld) {
+    boolean staffHeld,
+    boolean friendsTrusted) {
 
   public StoredClaim {
     access = Map.copyOf(access);
@@ -52,7 +54,8 @@ public record StoredClaim(
         flags,
         surface,
         cluster,
-        staffHeld);
+        staffHeld,
+        friendsTrusted);
   }
 
   public StoredClaim withText(String nextName, String nextDescription) {
@@ -67,7 +70,8 @@ public record StoredClaim(
         flags,
         surface,
         cluster,
-        staffHeld);
+        staffHeld,
+        friendsTrusted);
   }
 
   public StoredClaim withFlags(Set<PlotFlag> next) {
@@ -82,7 +86,8 @@ public record StoredClaim(
         next,
         surface,
         cluster,
-        staffHeld);
+        staffHeld,
+        friendsTrusted);
   }
 
   public StoredClaim withSurface(PlotSurface next) {
@@ -97,7 +102,8 @@ public record StoredClaim(
         flags,
         next,
         cluster,
-        staffHeld);
+        staffHeld,
+        friendsTrusted);
   }
 
   public StoredClaim withCluster(Optional<PlotId> next) {
@@ -112,6 +118,23 @@ public record StoredClaim(
         flags,
         surface,
         next,
-        staffHeld);
+        staffHeld,
+        friendsTrusted);
+  }
+
+  public StoredClaim withFriendsTrusted(boolean next) {
+    return new StoredClaim(
+        id,
+        owner,
+        released,
+        countsTowardCap,
+        name,
+        description,
+        access,
+        flags,
+        surface,
+        cluster,
+        staffHeld,
+        next);
   }
 }

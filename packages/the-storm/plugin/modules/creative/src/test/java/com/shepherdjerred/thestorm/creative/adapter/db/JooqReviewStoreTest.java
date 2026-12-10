@@ -65,6 +65,7 @@ final class JooqReviewStoreTest {
         Set.of(),
         PlotSurface.DEFAULT,
         Optional.empty(),
-        false);
+        false,
+        true);
   }
 }

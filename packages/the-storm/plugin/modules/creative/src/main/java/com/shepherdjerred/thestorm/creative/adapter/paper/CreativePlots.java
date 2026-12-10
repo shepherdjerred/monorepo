@@ -32,6 +32,7 @@ import com.shepherdjerred.thestorm.creative.domain.PlotFlag;
 import com.shepherdjerred.thestorm.creative.domain.PlotFootprint;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
+import com.shepherdjerred.thestorm.creative.domain.PlotMembership;
 import com.shepherdjerred.thestorm.creative.domain.PlotRole;
 import com.shepherdjerred.thestorm.creative.domain.PlotSurface;
 import com.shepherdjerred.thestorm.creative.domain.PlotTemplate;
@@ -66,6 +67,7 @@ public final class CreativePlots {
 
   private final ModuleContext context;
   private final ClaimBook book;
+  private final PlotMembership trust;
   private final ClaimStore store;
   private final CreativeConfig config;
   private final World world;
@@ -73,6 +75,7 @@ public final class CreativePlots {
   private final SchematicFiles schematics;
   private final PlotGrid grid;
   private final CreativeSurfaceCommands choices;
+  private final CreativeFriendsCommands friends;
   private final CreativeMaintenanceCommands maintenance;
   private final CreativeMergeCommands merges;
   private final CreativeSchematicCommands library;
@@ -85,6 +88,7 @@ public final class CreativePlots {
   public record Parts(
       ModuleContext context,
       ClaimBook book,
+      PlotMembership trust,
       ClaimStore store,
       CreativeConfig config,
       World world,
@@ -103,6 +107,7 @@ public final class CreativePlots {
   CreativePlots(Parts parts, PlotTeleport.Arrival arrival) {
     this.context = parts.context();
     this.book = parts.book();
+    this.trust = parts.trust();
     this.store = parts.store();
     this.config = parts.config();
     this.world = parts.world();
@@ -112,6 +117,7 @@ public final class CreativePlots {
     this.mover = new PlotTeleport(context, world, grid, arrival);
     this.names = PlayerNames.from(context);
     this.choices = new CreativeSurfaceCommands(this::ready, this::owned, this::persist);
+    this.friends = new CreativeFriendsCommands(this::ready, this::owned, this::persistShared);
     this.maintenance =
         new CreativeMaintenanceCommands(
             new CreativeMaintenanceCommands.Hooks(
@@ -217,6 +223,12 @@ public final class CreativePlots {
                         argument("value", word())
                             .suggests(CreativeSuggestions.onOff())
                             .executes(this::flag))));
+    root.then(
+        playing("friends")
+            .then(
+                argument("value", word())
+                    .suggests(CreativeSuggestions.onOff())
+                    .executes(friends::friends)));
     List.of("info", "i").forEach(alias -> root.then(playing(alias).executes(this::info)));
     root.then(playing("list").executes(this::list));
     root.then(playing("name").then(argument("name", greedyString()).executes(this::name)));
@@ -474,6 +486,11 @@ public final class CreativePlots {
                     return;
                   }
                   tell(player, describe(view, owner));
+                  tell(
+                      player,
+                      "Friends of the owner can build here: "
+                          + (view.friendsTrusted() ? "yes" : "no")
+                          + ".");
                   for (var line : lines) {
                     tell(player, line);
                   }
@@ -594,7 +611,8 @@ public final class CreativePlots {
             Set.of(),
             PlotSurface.DEFAULT,
             Optional.empty(),
-            false),
+            false,
+            true),
         new Notice("You claimed " + id.text() + ".", true));
   }
 
@@ -701,7 +719,8 @@ public final class CreativePlots {
         view.flags(),
         view.surface(),
         Optional.empty(),
-        view.staffHeld());
+        view.staffHeld(),
+        view.friendsTrusted());
   }
 
   private StoredClaim claimRow(PlotId id) {
@@ -814,7 +833,8 @@ public final class CreativePlots {
             view.flags(),
             view.surface(),
             Optional.empty(),
-            false),
+            false,
+            true),
         "Assigned " + id.text() + " to " + target.getName() + ".");
   }
 
@@ -875,7 +895,10 @@ public final class CreativePlots {
         next.add(standing);
         seen = true;
       } else {
-        next.add(row.withAccess(standing.access()).withFlags(standing.flags()));
+        next.add(
+            row.withAccess(standing.access())
+                .withFlags(standing.flags())
+                .withFriendsTrusted(standing.friendsTrusted()));
       }
     }
     if (!seen) {
@@ -1007,7 +1030,8 @@ public final class CreativePlots {
             view.flags(),
             view.surface(),
             Optional.empty(),
-            false));
+            false,
+            view.friendsTrusted()));
   }
 
   private boolean ready(Player player) {
@@ -1040,7 +1064,8 @@ public final class CreativePlots {
     if (staff(player)) {
       return true;
     }
-    return EditDecision.mayEdit(player.getUniqueId(), view.owner(), view.access());
+    var who = player.getUniqueId();
+    return EditDecision.mayEdit(who, view.owner(), trust.role(view.id(), who));
   }
 
   private boolean free(PlotId id) {
@@ -1104,7 +1129,8 @@ public final class CreativePlots {
         false,
         false,
         Set.of(),
-        PlotSurface.DEFAULT);
+        PlotSurface.DEFAULT,
+        true);
   }
 
   private static String describe(PlotView view, String owner) {

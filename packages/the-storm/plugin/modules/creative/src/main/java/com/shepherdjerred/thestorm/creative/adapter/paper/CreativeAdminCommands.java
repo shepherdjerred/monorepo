@@ -249,7 +249,8 @@ final class CreativeAdminCommands {
         Set.of(),
         PlotSurface.DEFAULT,
         Optional.empty(),
-        false);
+        false,
+        true);
   }
 
   private static StoredClaim carried(PlotView view, PlotId to) {
@@ -265,7 +266,8 @@ final class CreativeAdminCommands {
         view.flags(),
         view.surface(),
         Optional.empty(),
-        staff);
+        staff,
+        view.friendsTrusted());
   }
 
   private static CommandSender sender(CommandContext<CommandSourceStack> context) {

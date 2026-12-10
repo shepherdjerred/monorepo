@@ -101,6 +101,7 @@ public final class JooqClaimStore implements ClaimStore {
             .set(CREATIVE_CLAIMS.CLUSTER_X, claim.cluster().map(PlotId::x).orElse(null))
             .set(CREATIVE_CLAIMS.CLUSTER_Z, claim.cluster().map(PlotId::z).orElse(null))
             .set(CREATIVE_CLAIMS.STAFF_HELD, claim.staffHeld())
+            .set(CREATIVE_CLAIMS.FRIENDS_TRUSTED, claim.friendsTrusted())
             .where(CREATIVE_CLAIMS.PLOT_X.eq(claim.id().x()))
             .and(CREATIVE_CLAIMS.PLOT_Z.eq(claim.id().z()))
             .execute();
@@ -119,6 +120,7 @@ public final class JooqClaimStore implements ClaimStore {
           .set(CREATIVE_CLAIMS.CLUSTER_X, claim.cluster().map(PlotId::x).orElse(null))
           .set(CREATIVE_CLAIMS.CLUSTER_Z, claim.cluster().map(PlotId::z).orElse(null))
           .set(CREATIVE_CLAIMS.STAFF_HELD, claim.staffHeld())
+          .set(CREATIVE_CLAIMS.FRIENDS_TRUSTED, claim.friendsTrusted())
           .execute();
     }
     dsl.deleteFrom(CREATIVE_TRUST)
@@ -162,7 +164,8 @@ public final class JooqClaimStore implements ClaimStore {
         flags,
         surface(row),
         cluster(row),
-        column(row.getStaffHeld(), "staff_held"));
+        column(row.getStaffHeld(), "staff_held"),
+        column(row.getFriendsTrusted(), "friends_trusted"));
   }
 
   private static Optional<PlotId> cluster(CreativeClaimsRecord row) {

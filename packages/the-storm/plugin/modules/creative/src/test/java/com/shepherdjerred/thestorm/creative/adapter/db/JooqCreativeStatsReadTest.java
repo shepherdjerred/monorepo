@@ -84,7 +84,8 @@ final class JooqCreativeStatsReadTest {
                 Set.of(),
                 PlotSurface.DEFAULT.withBiome(Optional.of("minecraft:meadow")),
                 Optional.empty(),
-                false)));
+                false,
+                true)));
     await(
         claimStore.save(
             new StoredClaim(
@@ -98,7 +99,8 @@ final class JooqCreativeStatsReadTest {
                 Set.of(),
                 PlotSurface.DEFAULT,
                 Optional.empty(),
-                false)));
+                false,
+                true)));
     await(
         claimStore.save(
             new StoredClaim(
@@ -112,7 +114,8 @@ final class JooqCreativeStatsReadTest {
                 Set.of(),
                 PlotSurface.DEFAULT,
                 Optional.empty(),
-                false)));
+                false,
+                true)));
     await(
         claimStore.save(
             new StoredClaim(
@@ -126,7 +129,8 @@ final class JooqCreativeStatsReadTest {
                 Set.of(),
                 PlotSurface.DEFAULT,
                 Optional.empty(),
-                false)));
+                false,
+                true)));
     await(
         claimStore.save(
             new StoredClaim(
@@ -140,6 +144,7 @@ final class JooqCreativeStatsReadTest {
                 Set.of(),
                 PlotSurface.DEFAULT,
                 Optional.empty(),
+                true,
                 true)));
     await(
         claimStore.save(
@@ -154,7 +159,8 @@ final class JooqCreativeStatsReadTest {
                 Set.of(),
                 PlotSurface.DEFAULT,
                 Optional.empty(),
-                false)));
+                false,
+                true)));
 
     // Harbor: avg 4.5 (2 ratings); Tower: avg 5.0 (1 rating); Garden: unrated (0.0, 0)
     await(reviewStore.rate(Optional.empty(), harbor, RATER_1, 5));

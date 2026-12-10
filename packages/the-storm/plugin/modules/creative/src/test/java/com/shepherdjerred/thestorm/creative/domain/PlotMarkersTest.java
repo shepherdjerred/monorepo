@@ -137,6 +137,6 @@ final class PlotMarkersTest {
 
   private static PlotView view(PlotId id, Optional<UUID> owner, String name, boolean staffHeld) {
     return new PlotView(
-        id, owner, name, "", Map.of(), staffHeld, false, Set.of(), PlotSurface.DEFAULT);
+        id, owner, name, "", Map.of(), staffHeld, false, Set.of(), PlotSurface.DEFAULT, true);
   }
 }

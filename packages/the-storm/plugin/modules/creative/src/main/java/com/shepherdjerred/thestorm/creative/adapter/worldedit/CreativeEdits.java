@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.creative.domain.EditDecision;
 import com.shepherdjerred.thestorm.creative.domain.PlotArea;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
+import com.shepherdjerred.thestorm.creative.domain.PlotMembership;
 import com.shepherdjerred.thestorm.creative.domain.PlotMerge;
 import com.sk89q.worldedit.EditSession;
 import com.sk89q.worldedit.IncompleteRegionException;
@@ -50,6 +51,7 @@ import org.jspecify.annotations.Nullable;
 public final class CreativeEdits implements Listener {
 
   private final ClaimBook book;
+  private final PlotMembership trust;
   private final PlotGrid grid;
   private final String worldName;
   private final int brushRadius;
@@ -58,12 +60,22 @@ public final class CreativeEdits implements Listener {
   private final Set<UUID> fromCommand = new HashSet<>();
   private final Map<UUID, SideEffectSet> savedEffects = new HashMap<>();
 
-  /** What an edit guard needs. The scheduler clears a lock if an edit never commits. */
+  /**
+   * What an edit guard needs. {@code trust} answers who may edit, with friends of an owner counted
+   * as trusted; {@code book} is the stored claims. The scheduler clears a lock if an edit never
+   * commits.
+   */
   public record Parts(
-      ClaimBook book, PlotGrid grid, String worldName, int brushRadius, Scheduler scheduler) {}
+      ClaimBook book,
+      PlotMembership trust,
+      PlotGrid grid,
+      String worldName,
+      int brushRadius,
+      Scheduler scheduler) {}
 
   public CreativeEdits(Parts parts) {
     this.book = parts.book();
+    this.trust = parts.trust();
     this.grid = parts.grid();
     this.worldName = parts.worldName();
     this.brushRadius = parts.brushRadius();
@@ -262,11 +274,15 @@ public final class CreativeEdits implements Listener {
   }
 
   private List<PlotArea> standingAreas(Player player, PlotId id, boolean staff) {
-    var view = book.view(id);
-    if (!staff && !EditDecision.mayEdit(player.getUniqueId(), view.owner(), view.access())) {
+    if (!staff && !mayEdit(player, id)) {
       return List.of();
     }
     return PlotMerge.areas(grid, book.merged(id));
+  }
+
+  private boolean mayEdit(Player player, PlotId id) {
+    var who = player.getUniqueId();
+    return EditDecision.mayEdit(who, trust.owner(id), trust.role(id, who));
   }
 
   private List<PlotArea> roadAreas(Player player, int x, int z, boolean staff) {
@@ -275,8 +291,7 @@ public final class CreativeEdits implements Listener {
       if (!PlotMerge.roadContains(grid, cluster, column)) {
         continue;
       }
-      var view = book.view(cluster.getFirst());
-      if (staff || EditDecision.mayEdit(player.getUniqueId(), view.owner(), view.access())) {
+      if (staff || mayEdit(player, cluster.getFirst())) {
         return PlotMerge.areas(grid, cluster);
       }
     }

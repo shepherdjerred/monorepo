@@ -43,7 +43,8 @@ final class JooqClaimStoreTest {
             Set.of(),
             PlotSurface.DEFAULT,
             Optional.empty(),
-            false);
+            false,
+            true);
     var released =
         new StoredClaim(
             plot,
@@ -56,7 +57,8 @@ final class JooqClaimStoreTest {
             Set.of(),
             PlotSurface.DEFAULT,
             Optional.empty(),
-            false);
+            false,
+            true);
     try (var database = StormDatabase.open(directory.resolve("creative.db"))) {
       database.migrate("creative", JooqClaimStoreTest.class.getClassLoader());
       var store = new JooqClaimStore(database);
@@ -105,7 +107,8 @@ final class JooqClaimStoreTest {
             Set.of(),
             PlotSurface.DEFAULT,
             Optional.empty(),
-            false);
+            false,
+            true);
     try (var database = StormDatabase.open(directory.resolve("overlay.db"))) {
       database.migrate("creative", JooqClaimStoreTest.class.getClassLoader());
       var store = new JooqClaimStore(database);
@@ -130,7 +133,8 @@ final class JooqClaimStoreTest {
             Set.of(),
             PlotSurface.DEFAULT,
             Optional.empty(),
-            false);
+            false,
+            true);
     try (var database = StormDatabase.open(directory.resolve("legacy-role.db"))) {
       database.migrate("creative", JooqClaimStoreTest.class.getClassLoader());
       var store = new JooqClaimStore(database);
@@ -151,6 +155,40 @@ final class JooqClaimStoreTest {
   }
 
   @Test
+  void theFriendsSettingRoundTripsAndARowWrittenWithoutItDefaultsToOn() throws Exception {
+    var plot = new PlotId(7, 7);
+    var legacy = new PlotId(7, 8);
+    try (var database = StormDatabase.open(directory.resolve("friends.db"))) {
+      database.migrate("creative", JooqClaimStoreTest.class.getClassLoader());
+      var store = new JooqClaimStore(database);
+      var optedOut = claimed(plot).withFriendsTrusted(false);
+      store.save(optedOut).join();
+      assertThat(store.loadAll().join()).containsExactly(optedOut);
+      assertThat(store.loadAll().join().getFirst().friendsTrusted()).isFalse();
+
+      store.save(optedOut.withFriendsTrusted(true)).join();
+      assertThat(store.loadAll().join().getFirst().friendsTrusted()).isTrue();
+
+      database
+          .write(dsl ->
+              dsl.query(
+                      "INSERT INTO creative_claims (plot_x, plot_z, owner, released,"
+                          + " counts_toward_cap, name, description) VALUES (?, ?, ?, 0, 1, '', '')",
+                      legacy.x(),
+                      legacy.z(),
+                      OWNER.toString())
+                  .execute())
+          .join();
+      var loaded = store.loadAll().join();
+      assertThat(loaded)
+          .filteredOn(claim -> claim.id().equals(legacy))
+          .singleElement()
+          .extracting(StoredClaim::friendsTrusted)
+          .isEqualTo(true);
+    }
+  }
+
+  @Test
   void flagsRoundTripAndAnUnknownFlagFails() throws Exception {
     var plot = new PlotId(5, 5);
     var claimed =
@@ -165,7 +203,8 @@ final class JooqClaimStoreTest {
             Set.of(PlotFlag.USE, PlotFlag.PVP),
             PlotSurface.DEFAULT,
             Optional.empty(),
-            false);
+            false,
+            true);
     try (var database = StormDatabase.open(directory.resolve("flags.db"))) {
       database.migrate("creative", JooqClaimStoreTest.class.getClassLoader());
       var store = new JooqClaimStore(database);
@@ -208,7 +247,8 @@ final class JooqClaimStoreTest {
                 Optional.of("minecraft:quartz_block"),
                 Optional.of("minecraft:desert")),
             Optional.empty(),
-            false);
+            false,
+            true);
     try (var database = StormDatabase.open(directory.resolve("surface.db"))) {
       database.migrate("creative", JooqClaimStoreTest.class.getClassLoader());
       var store = new JooqClaimStore(database);
@@ -260,6 +300,7 @@ final class JooqClaimStoreTest {
         Set.of(),
         PlotSurface.DEFAULT,
         Optional.empty(),
-        false);
+        false,
+        true);
   }
 }

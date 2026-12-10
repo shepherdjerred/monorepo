@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.creative.domain;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /**
  * A player's role on one plot, stored in {@code creative_trust.role}. There are no named groups.
@@ -40,6 +42,26 @@ public enum PlotRole {
   public static boolean builds(Map<UUID, PlotRole> access, UUID actor) {
     var role = access.get(actor);
     return role != null && role.builds();
+  }
+
+  /**
+   * The role {@code actor} holds on a plot, for a check and never for storing. A role in {@code
+   * stored} always wins, so a denied friend stays denied. Without one, {@code friendOfOwner}
+   * decides whether a friend of the owner counts as {@link #TRUSTED}; it is not asked when a role
+   * is stored. The result is never written back: friendship is a hint computed per check.
+   */
+  public static Optional<PlotRole> effective(
+      Map<UUID, PlotRole> stored, UUID actor, BooleanSupplier friendOfOwner) {
+    var role = stored.get(actor);
+    if (role != null) {
+      return Optional.of(role);
+    }
+    return friendOfOwner.getAsBoolean() ? Optional.of(TRUSTED) : Optional.empty();
+  }
+
+  /** Whether an effective role may build. No role does not. */
+  public static boolean builds(Optional<PlotRole> role) {
+    return role.isPresent() && role.orElseThrow().builds();
   }
 
   /** Staff may enter. A denied player may not. Everyone else may. */

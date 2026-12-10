@@ -171,6 +171,11 @@ public final class ClaimBook implements PlotMembership {
   }
 
   @Override
+  public boolean friendsTrusted(PlotId id) {
+    return view(id).friendsTrusted();
+  }
+
+  @Override
   public Set<PlotFlag> flags(PlotId id) {
     return view(id).flags();
   }

@@ -168,7 +168,9 @@ public final class PlotMerge {
     for (var cluster : membership.clusters()) {
       if (roadContains(grid, cluster, at)
           && EditDecision.mayEdit(
-              actor, membership.owner(cluster.getFirst()), membership.access(cluster.getFirst()))) {
+              actor,
+              membership.owner(cluster.getFirst()),
+              membership.role(cluster.getFirst(), actor))) {
         return true;
       }
     }

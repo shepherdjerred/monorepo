@@ -17,7 +17,16 @@ public final class PlotViews {
     var staffHeld = catalog.isPresent() && catalog.orElseThrow().owner().isBlank();
     if (stored.isEmpty()) {
       return new PlotView(
-          id, catalogOwner, "", "", Map.of(), staffHeld, false, Set.of(), PlotSurface.DEFAULT);
+          id,
+          catalogOwner,
+          "",
+          "",
+          Map.of(),
+          staffHeld,
+          false,
+          Set.of(),
+          PlotSurface.DEFAULT,
+          true);
     }
     var row = stored.orElseThrow();
     if (row.released()) {
@@ -30,7 +39,8 @@ public final class PlotViews {
           false,
           false,
           Set.of(),
-          PlotSurface.DEFAULT);
+          PlotSurface.DEFAULT,
+          true);
     }
     if (row.staffHeld()) {
       return new PlotView(
@@ -42,7 +52,8 @@ public final class PlotViews {
           true,
           false,
           row.flags(),
-          row.surface());
+          row.surface(),
+          row.friendsTrusted());
     }
     if (row.owner().isPresent()) {
       return new PlotView(
@@ -54,7 +65,8 @@ public final class PlotViews {
           false,
           row.countsTowardCap(),
           row.flags(),
-          row.surface());
+          row.surface(),
+          row.friendsTrusted());
     }
     return new PlotView(
         id,
@@ -65,6 +77,7 @@ public final class PlotViews {
         staffHeld,
         false,
         row.flags(),
-        row.surface());
+        row.surface(),
+        row.friendsTrusted());
   }
 }
