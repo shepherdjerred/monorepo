@@ -286,4 +286,53 @@ describe("codex takeover resolution", () => {
     );
     expect(resolved.cwd).toBe(fixture.workspace);
   });
+
+  it("hands off in the thread's recorded workspace when the terminal cwd differs, unless --cwd is explicit", async () => {
+    const fixture = await writeCodexFixture();
+    const elsewhere = path.join(path.dirname(fixture.workspace), "elsewhere");
+    const terminal = parseHcTerminalJson(
+      resumedTerminalJson(elsewhere, RESUMED),
+    );
+
+    const fromState = await resolveTakeoverSession({
+      terminal,
+      historyPaths: fixture.historyPaths,
+      runtimePaths: fixture.runtimePaths,
+    });
+    expect(fromState.cwd).toBe(fixture.workspace);
+
+    const explicit = await resolveTakeoverSession({
+      cwd: elsewhere,
+      terminal,
+      historyPaths: fixture.historyPaths,
+      runtimePaths: fixture.runtimePaths,
+    });
+    expect(explicit.cwd).toBe(elsewhere);
+  });
+
+  it("lets a newer state database clear an older database's cwd", async () => {
+    const fixture = await writeCodexFixture();
+    writeDatabase(
+      path.join(fixture.historyPaths.codexDir, "state_6.sqlite"),
+      "CREATE TABLE threads (id TEXT PRIMARY KEY, cwd TEXT NOT NULL, title TEXT NOT NULL, git_branch TEXT);",
+      (database) => {
+        database.run("INSERT INTO threads VALUES (?, ?, ?, ?)", [
+          NEWER,
+          "",
+          "Unrelated newer task",
+          null,
+        ]);
+      },
+    );
+
+    const resolved = await resolveTakeoverSession({
+      cwd: fixture.workspace,
+      fromProvider: "codex",
+      historyPaths: fixture.historyPaths,
+      runtimePaths: fixture.runtimePaths,
+    });
+    expect(resolved.sourceId).toBe(
+      `${path.join(fixture.historyPaths.codexDir, "thread_history_1.sqlite")}:${RESUMED}`,
+    );
+  });
 });

@@ -5,11 +5,7 @@ import {
   type HistoryPaths,
   type HistoryRuntimePaths,
 } from "#lib/history/paths.ts";
-import type {
-  HistoryMessage,
-  HistorySource,
-  HistorySourceName,
-} from "#lib/history/types.ts";
+import type { HistorySource } from "#lib/history/types.ts";
 import { TakeoverError } from "./errors.ts";
 import {
   historySourceForProvider,
@@ -30,7 +26,11 @@ import {
   trimTrailingSeparators,
   type SessionCandidate,
 } from "./resolve-sources.ts";
-import { pinnedTerminalCandidate } from "./resolve-pinned.ts";
+import {
+  firstReadableSession,
+  type ResolvedTakeoverSession,
+} from "./read-session.ts";
+import { resolvePinnedSession } from "./resolve-pinned.ts";
 import type { InspectedTerminal } from "./terminal.ts";
 
 const FRESHNESS_SLACK_MS = 15_000;
@@ -44,21 +44,6 @@ export type ResolveSessionOptions = {
   readonly historyPaths?: HistoryPaths;
   readonly runtimePaths?: HistoryRuntimePaths;
   readonly sources?: readonly HistorySource[];
-};
-
-export type ResolvedTakeoverSession = {
-  readonly sourceProvider: BrimProviderId;
-  readonly sourceDisplayName: string;
-  readonly historySource: HistorySourceName;
-  readonly historyId: number | null;
-  readonly sourceId: string;
-  readonly title: string;
-  readonly cwd: string;
-  readonly gitBranch: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly rawTranscriptPath: string;
-  readonly messages: readonly HistoryMessage[];
 };
 
 function readIndexedRecordById(
@@ -371,42 +356,6 @@ async function rankWorkspaceCandidates(options: {
   );
 }
 
-async function firstReadableSession(options: {
-  readonly ranked: readonly SessionCandidate[];
-  readonly resolvedCwd: string;
-  readonly historyPaths: HistoryPaths;
-  readonly sources?: readonly HistorySource[];
-}): Promise<ResolvedTakeoverSession> {
-  for (const candidate of options.ranked) {
-    const messages = await readRecordMessages(
-      candidate.record,
-      options.historyPaths,
-      options.sources,
-    );
-    const sourceProvider = providerForHistorySource(candidate.source);
-    if (messages === null || sourceProvider === null) {
-      continue;
-    }
-    return {
-      sourceProvider,
-      sourceDisplayName: takeoverDisplayName(sourceProvider),
-      historySource: candidate.source,
-      historyId: candidate.historyId,
-      sourceId: candidate.sourceId,
-      title: candidate.title,
-      cwd: options.resolvedCwd,
-      gitBranch: candidate.gitBranch,
-      createdAt: candidate.createdAt,
-      updatedAt: candidate.updatedAt,
-      rawTranscriptPath: candidate.path,
-      messages,
-    };
-  }
-  throw new TakeoverError(
-    `Found session metadata in ${options.resolvedCwd}, but none had a readable raw transcript on disk.`,
-  );
-}
-
 export async function resolveTakeoverSession(
   options: ResolveSessionOptions = {},
 ): Promise<ResolvedTakeoverSession> {
@@ -440,14 +389,14 @@ export async function resolveTakeoverSession(
     ...(options.sources === undefined ? {} : { sources: options.sources }),
   };
 
-  const pinned = await pinnedTerminalCandidate({
+  const pinned = await resolvePinnedSession({
     terminal,
+    explicitCwd: options.cwd,
     effectiveProvider,
-    historyPaths,
-    resolvedCwd,
+    readOptions,
   });
   if (pinned !== null) {
-    return firstReadableSession({ ranked: [pinned], ...readOptions });
+    return pinned;
   }
 
   const indexedResult = await queryIndexedWorkspaceCandidates({

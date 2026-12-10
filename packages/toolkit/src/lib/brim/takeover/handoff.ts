@@ -2,7 +2,7 @@ import { chmod, mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { HistoryMessage, HistoryMessageRole } from "#lib/history/types.ts";
-import type { ResolvedTakeoverSession } from "./resolve.ts";
+import type { ResolvedTakeoverSession } from "./read-session.ts";
 import type { InspectedTerminal } from "./terminal.ts";
 
 export const DEFAULT_DIALOGUE_CHAR_BUDGET = 120_000;

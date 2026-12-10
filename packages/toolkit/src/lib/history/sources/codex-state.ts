@@ -57,10 +57,16 @@ export async function readCodexThreadWorkspaces(
       requireTables(database, "Codex state", ["threads"]);
       for (const row of rows(
         database,
-        "SELECT id, cwd FROM threads WHERE cwd <> '' ORDER BY id",
+        "SELECT id, cwd FROM threads ORDER BY id",
         z.object({ id: z.string(), cwd: z.string() }),
       )) {
-        workspaces.set(row.id, row.cwd);
+        // A newer state database's row replaces an older one, including
+        // when it no longer records a cwd.
+        if (row.cwd.length > 0) {
+          workspaces.set(row.id, row.cwd);
+        } else {
+          workspaces.delete(row.id);
+        }
       }
     } finally {
       database.close();
