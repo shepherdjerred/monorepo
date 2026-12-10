@@ -517,9 +517,10 @@ one, and rechecks an online player when LuckPerms recalculates their
 permissions (`UserDataRecalculateEvent`): a grant is announced and a removal
 drops the equipped prefix at once.
 
-| Permission              | Default | Title                      |
-| ----------------------- | ------- | -------------------------- |
-| `thestorm.titles.staff` | false   | Staff ("Storm staff" hint) |
+| Permission              | Default | Grants                                                  |
+| ----------------------- | ------- | ------------------------------------------------------- |
+| `thestorm.titles.staff` | false   | Staff title ("Storm staff" hint)                        |
+| `thestorm.titles.admin` | op      | `/title og reset <player>` (reset someone's OG wording) |
 
 Give staff the title through a LuckPerms group:
 
@@ -527,6 +528,29 @@ Give staff the title through a LuckPerms group:
 lp group staff permission set thestorm.titles.staff true
 lp user <name> parent add staff
 ```
+
+### OG title
+
+Legacy players (`returning`'s `LegacyPlayers`) hold the `og` title while the
+managed flag `the-storm-legacy-titles-enabled` is on for them. The flag is read
+per player through `ManagedGameplay` and has no outage default: while it cannot
+be read the legacy source counts as still loading, so a recorded OG title stays
+shown and equippable but nothing new unlocks. A legacy player's first check
+records it quietly as backfilled; a staff grant seen while they play is
+announced. A flag turned off, or a revoked grant, shows Newcomer in its place.
+
+| Command                    | Permission (default)         | Result                                              |
+| -------------------------- | ---------------------------- | --------------------------------------------------- |
+| `/title og <text>`         | none (legacy, flag on)       | Saves the wording and equips `og`                   |
+| `/title og reset`          | none                         | The OG title reads "OG" again                       |
+| `/title og reset <player>` | `thestorm.titles.admin` (op) | Clears another player's wording (online or offline) |
+
+`CustomTitleText` accepts 1-16 characters of `[A-Za-z0-9 '&!?.-]` after
+trimming, with no repeated spaces, and rejects anything else with the reason.
+The wording is stored in `titles_custom` (cleared by `/reset`) and rendered as
+a plain text component in the `og` title's fixed gold, bold style, so the
+strict MiniMessage serializer escapes it; it is never parsed as MiniMessage.
+Chat, the hover card, `/title list` and the menu all show it.
 
 ## Spells
 

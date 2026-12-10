@@ -117,6 +117,7 @@ final class TitleCatalogTest {
             Map.of(),
             activity(0, 0, 0, 0),
             Set.of(),
+            false,
             Set.of(TitleSource.QUEST));
     var adventurer = TitleCatalog.byId("adventurer").orElseThrow();
     var traveler = TitleCatalog.byId("traveler").orElseThrow();
@@ -148,6 +149,7 @@ final class TitleCatalogTest {
             Map.of(),
             activity(0, 0, 0, 0),
             Set.of("thestorm.titles.staff"),
+            false,
             Set.of());
     assertThat(TitleCatalog.isUnlocked(staff, without)).isFalse();
     assertThat(TitleCatalog.stillHeld(staff, without)).isFalse();
@@ -157,6 +159,41 @@ final class TitleCatalogTest {
         .containsExactly("staff");
     // A recorded unlock does not keep it once the node is gone.
     assertThat(TitleCatalog.holds(staff, without, Set.of("staff"))).isFalse();
+  }
+
+  @Test
+  void ogIsHeldByLegacyPlayersAndKeptWhileTheFlagCannotBeRead() {
+    var og = TitleCatalog.byId(TitleCatalog.OG_ID).orElseThrow();
+    assertThat(og.displayName()).isEqualTo("OG");
+    assertThat(og.meta().source()).isEqualTo(TitleSource.LEGACY);
+    assertThat(og.meta().requirementHint()).isEqualTo("Played on The Storm before 2026");
+
+    var newcomer = TitleProgressSnapshot.empty();
+    var legacy = legacy(true, Set.of());
+    var unknown = legacy(false, Set.of(TitleSource.LEGACY));
+    assertThat(TitleCatalog.isUnlocked(og, newcomer)).isFalse();
+    assertThat(TitleCatalog.isUnlocked(og, legacy)).isTrue();
+    // A legacy player's first check records OG quietly, as a title held before the check.
+    var first = TitleCatalog.plan(legacy, Set.of(), true);
+    assertThat(first.announce()).isFalse();
+    assertThat(first.titles()).extracting(TitleDefinition::id).contains(TitleCatalog.OG_ID);
+    // A staff grant seen while playing is announced.
+    assertThat(TitleCatalog.plan(legacy, Set.of("newcomer"), false).announce()).isTrue();
+    // An unreadable flag keeps a recorded OG and unlocks nothing new.
+    assertThat(TitleCatalog.holds(og, unknown, Set.of(TitleCatalog.OG_ID))).isTrue();
+    assertThat(TitleCatalog.holds(og, unknown, Set.of())).isFalse();
+    // A flag turned off (or a revoked grant) drops it, whatever was recorded.
+    assertThat(TitleCatalog.holds(og, newcomer, Set.of(TitleCatalog.OG_ID))).isFalse();
+  }
+
+  private static TitleProgressSnapshot legacy(boolean legacy, Set<TitleSource> pending) {
+    return new TitleProgressSnapshot(
+        new TitleProgressSnapshot.SkillSnapshot(Map.of(), 0),
+        Map.of(),
+        activity(0, 0, 0, 0),
+        Set.of(),
+        legacy,
+        pending);
   }
 
   private static TitleProgressSnapshot snapshot(
@@ -169,6 +206,7 @@ final class TitleCatalogTest {
         tracks,
         activity,
         Set.of(),
+        false,
         Set.of());
   }
 

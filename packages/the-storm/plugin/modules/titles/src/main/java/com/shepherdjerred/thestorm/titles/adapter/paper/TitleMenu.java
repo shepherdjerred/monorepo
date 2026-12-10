@@ -97,7 +97,11 @@ public final class TitleMenu {
       boolean isEquipped = def.id().equals(equippedId);
       inventory.setItem(
           i - start,
-          titleItem(def, isUnlocked, isEquipped, runtime.unlockOf(player.getUniqueId(), def.id())));
+          titleItem(
+              def,
+              runtime.styled(player.getUniqueId(), def),
+              new Standing(isUnlocked, isEquipped),
+              runtime.unlockOf(player.getUniqueId(), def.id())));
     }
     populateControls(inventory, page, totalPages);
     player.openInventory(inventory);
@@ -118,19 +122,20 @@ public final class TitleMenu {
     return result;
   }
 
+  private record Standing(boolean unlocked, boolean equipped) {}
+
   private ItemStack titleItem(
-      TitleDefinition def, boolean unlocked, boolean equipped, Optional<TitleUnlock> unlock) {
-    var text = runtime.text();
-    if (equipped) {
+      TitleDefinition def, Component styled, Standing standing, Optional<TitleUnlock> unlock) {
+    if (standing.equipped()) {
       return item(
           Material.NETHER_STAR,
-          text.styled(def),
+          styled,
           heldLore(Component.text("Equipped", NamedTextColor.GOLD), def, unlock));
     }
-    if (unlocked) {
+    if (standing.unlocked()) {
       return item(
           Material.NAME_TAG,
-          text.styled(def),
+          styled,
           heldLore(Component.text("Unlocked — Click to equip", NamedTextColor.GREEN), def, unlock));
     }
     return item(

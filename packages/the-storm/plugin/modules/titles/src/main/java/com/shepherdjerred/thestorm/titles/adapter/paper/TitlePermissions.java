@@ -9,10 +9,14 @@ import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.PluginManager;
 
 /**
- * Registers each permission title's node. They default to false, so operator status alone never
- * grants one; staff receive them through a LuckPerms group.
+ * Registers each permission title's node, which defaults to false so operator status alone never
+ * grants one (staff receive them through a LuckPerms group), and the operator-default {@link
+ * #ADMIN} node for staff title tools.
  */
 final class TitlePermissions {
+
+  /** Staff title tools: {@code /title og reset <player>}. */
+  static final String ADMIN = "thestorm.titles.admin";
 
   private final PluginManager manager;
   private final List<Permission> registered = new ArrayList<>();
@@ -22,6 +26,10 @@ final class TitlePermissions {
   }
 
   void register() {
+    var admin =
+        new Permission(ADMIN, "Reset another player's OG title wording", PermissionDefault.OP);
+    manager.addPermission(admin);
+    registered.add(admin);
     for (var definition : TitleCatalog.all()) {
       if (definition.meta().source() == TitleSource.PERMISSION) {
         var permission =
