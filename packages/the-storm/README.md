@@ -1736,7 +1736,8 @@ whom `eligible` admits; a failed eligibility check counts as no. The pure
 `AnnouncementCadence` rule lets each `(game, kind)` pair through at most once
 per 60 seconds, so a lobby opening never holds back the same game's result.
 The `the-storm-game-announcements-enabled` flag (server-wide, evaluated per
-announcement) turns the whole feature off; with `FLAGS_URL` unset it stays off.
+announcement through `ManagedGameplay` for the system actor) turns the whole
+feature off; a Flags outage keeps the production default, on.
 Eligibility and the flag are evaluated off the main thread and the message is
 delivered on it. `GameAnnouncements.line(text, label, command)` builds the usual
 `text · [label]` shape with a clickable button.

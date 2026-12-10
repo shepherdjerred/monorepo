@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.messages;
 
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
+import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.HostPresence;
@@ -24,17 +25,16 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.RegistryChecks;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerInfoCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerLinkCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
-import com.shepherdjerred.thestorm.messages.adapter.remote.FlagsGameAnnouncementRollout;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.ServerLinks;
 import org.bukkit.event.Listener;
@@ -51,11 +51,13 @@ import org.jspecify.annotations.Nullable;
  */
 public final class MessagesModule implements StormModule {
 
+  /** The actor for server-wide flag decisions. */
+  private static final UUID SYSTEM_ACTOR = new UUID(0L, 0L);
+
   private final List<Cancellable> announcers = new ArrayList<>();
   private final List<Runnable> subscriptions = new ArrayList<>();
   private final List<ServerLinks.ServerLink> registeredLinks = new ArrayList<>();
   private @Nullable ServerLinks serverLinks;
-  private @Nullable FlagsGameAnnouncementRollout rollout;
 
   @Override
   public String id() {
@@ -177,26 +179,26 @@ public final class MessagesModule implements StormModule {
   }
 
   /**
-   * The game announcement flag from {@code FLAGS_URL} and {@code FLAGS_DEPLOYMENT}; off when unset.
+   * The server-wide game announcement flag, read through the shared {@link ManagedGameplay} for the
+   * system actor without blocking. A provider outage keeps the declared default (on).
    */
-  private GameAnnouncementRollout rollout(ModuleContext context) {
-    var base = System.getenv("FLAGS_URL");
-    var deployment = System.getenv("FLAGS_DEPLOYMENT");
-    if (base == null || base.isBlank() || deployment == null || deployment.isBlank()) {
-      context.logger().warn("FLAGS_URL or FLAGS_DEPLOYMENT is unset; game announcements stay off");
-      return GameAnnouncementRollout.fixed(false);
-    }
-    var remote = new FlagsGameAnnouncementRollout(URI.create(base), deployment);
-    rollout = remote;
-    return remote;
+  private static GameAnnouncementRollout rollout(ModuleContext context) {
+    var gameplay = context.services().require(ManagedGameplay.class);
+    return () ->
+        gameplay.enabledOrDefault(
+            ManagedGameplay.GAME_ANNOUNCEMENTS,
+            SYSTEM_ACTOR,
+            true,
+            failure ->
+                context
+                    .logger()
+                    .warn(
+                        "Flag provider unavailable for {}; retaining default true",
+                        ManagedGameplay.GAME_ANNOUNCEMENTS));
   }
 
   @Override
   public void disable() {
-    if (rollout != null) {
-      rollout.close();
-      rollout = null;
-    }
     clearServerLinks();
     subscriptions.forEach(Runnable::run);
     subscriptions.clear();

@@ -37,6 +37,7 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String ANTICHEAT_CORRECTIONS = "the-storm-anticheat-corrections-enabled";
   public static final String STATS_EXPORT = "the-storm-stats-export-enabled";
   public static final String HOST_PRESENCE = "the-storm-host-presence-enabled";
+  public static final String GAME_ANNOUNCEMENTS = "the-storm-game-announcements-enabled";
   public static final String GRAVE_LABELS = "the-storm-grave-labels-enabled";
   public static final String SEASONAL_EVENTS = "the-storm-seasonal-events-enabled";
   private final BiFunction<String, UUID, CompletableFuture<Boolean>> reader;
@@ -95,6 +96,7 @@ public final class ManagedGameplay implements AutoCloseable {
                     ASYNC_CHAT_MODERATION,
                     STATS_EXPORT,
                     HOST_PRESENCE,
+                    GAME_ANNOUNCEMENTS,
                     GRAVE_LABELS,
                     SEASONAL_EVENTS)
                 : Set.of(ASYNC_CHAT_MODERATION)));

@@ -143,4 +143,13 @@ final class ManagedGameplayRemoteTest {
           .hasCauseInstanceOf(FlagProviderUnavailableException.class);
     }
   }
+
+  @Test
+  void productionKeepsGameAnnouncementsOnThroughAProviderOutage() throws IOException {
+    withProvider(
+        503,
+        "temporarily unavailable",
+        flags ->
+            assertThat(flags.enabled(ManagedGameplay.GAME_ANNOUNCEMENTS, ACTOR).join()).isTrue());
+  }
 }
