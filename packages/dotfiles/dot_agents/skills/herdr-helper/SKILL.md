@@ -52,6 +52,14 @@ same directory. There is no hosted mod API reference.
   `toolkit agent send <AI-N|FM-N> "<msg>"` delivers over `hc send` (dead or
   blocked targets fall back to a Tracker comment or Forum reply).
 
+## Agents after a reboot
+
+`hc` relaunches a kept terminal's program only if it registered an OSC 7577
+resume command. `agent-exec` starts `toolkit agent resume-report` beside each
+interactive agent for that, so a restored terminal that is a bare shell while
+`hc get <t>` shows empty `resume.words` means no report arrived. Details and
+checks: the dotfiles README, "Agents resume after a reboot".
+
 ## Where our config lives
 
 What you own in `~/.config/herdr-app/` is chezmoi-managed under

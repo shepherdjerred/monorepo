@@ -771,6 +771,7 @@ toolkit agent daemon run --once --json
 toolkit agent daemon uninstall
 toolkit agent identity-hook claude-code --event start
 toolkit agent identity-hook codex --event end
+toolkit agent resume-report --pid "$$" --name claude -- --resume abc
 toolkit agent backfill --dry-run --limit 200 --json
 ```
 
@@ -803,6 +804,14 @@ toolkit agent backfill --dry-run --limit 200 --json
   session hook (`--event start|end`), writing local session state and
   best-effort registering/ending the session in `packages/agents` (`toolkit
   tracker identity-hook` delegates here).
+- **`resume-report`** is started by `agent-exec` beside each interactive agent in
+  a Herdr terminal; it is not run by hand. It sends `hc` the signed OSC 7577
+  resume record (`<wrapper> --resume <id>`) for the agent's current conversation
+  to `/dev/tty`, so a reboot relaunches the agent instead of a bare shell. It
+  exits quietly without `HC_TERMINAL_ID` and `OSC7577_TOKEN`, on Windows, for
+  one-shot launches, and for harnesses without a resume command, and it logs to
+  `~/.local/state/agent-resume/<terminal>.log`. See the dotfiles README
+  ("Agents resume after a reboot").
 - **`backfill`** performs a one-time import of Tracker actors/issues/forum
   posts, Hub incidents, and Artifacts into `packages/agents`.
 

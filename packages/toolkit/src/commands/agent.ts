@@ -37,6 +37,7 @@ import {
   handleTranscriptSubcommand,
   handleWhoamiSubcommand,
 } from "./agent-cli.ts";
+import { handleResumeReportSubcommand } from "./agent-resume-report.ts";
 
 export type AgentTrackerPort = {
   issue: (identifier: string) => Promise<IssueLike>;
@@ -456,6 +457,7 @@ const SUBCOMMAND_DISPATCH: Readonly<
   link: handleLinkSubcommand,
   daemon: handleDaemonSubcommand,
   "identity-hook": handleIdentityHookSubcommand,
+  "resume-report": handleResumeReportSubcommand,
   backfill: handleBackfillSubcommand,
   reach: (args) => handleReachOrSend("reach", args),
   send: (args) => handleReachOrSend("send", args),

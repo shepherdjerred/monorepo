@@ -223,6 +223,16 @@ if [ -d "$HOME/.toolkit/brim-capture" ] && command -v brim >/dev/null 2>&1; then
   eval "$capture_env"
 fi
 
+# Herdr resume: inside a Herdr terminal, keep hc's OSC 7577 resume record for
+# this conversation current so a reboot or core loss relaunches
+# `<wrapper> --resume <id>` instead of a bare shell. exec keeps this process's
+# pid, so $$ is the agent. The reporter ignores SIGINT as an async job of a
+# non-interactive shell, exits when the agent does, and is a no-op for one-shot
+# launches, unsupported harnesses, and a toolkit that predates the subcommand.
+if [ -n "${HC_TERMINAL_ID:-}" ] && [ -n "${OSC7577_TOKEN:-}" ] && command -v toolkit >/dev/null 2>&1; then
+  toolkit agent resume-report --pid "$$" --name "$name" -- "$@" </dev/null >/dev/null 2>&1 &
+fi
+
 if [ "${AGENT_SAFE:-}" = 1 ]; then
   exec "$real" "$@"
 fi

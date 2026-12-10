@@ -312,7 +312,8 @@ through a login fish shell at login and every minute:
 - It never ends an SSH-born holder with live terminals, because that ends them.
   It reports that holder once, in the log and as a macOS notification. Replace
   it with `kill <holder pid>` from outside its terminals; kept terminals come
-  back as shells in a new launchd holder, and agents need resuming.
+  back in a new launchd holder, and agents that registered a resume command
+  (below) relaunch in place.
 
 The script logs only what it changes or reports, to
 `~/Library/Logs/herdr-core-ensure.log`.
@@ -333,3 +334,34 @@ numbered suffix instead of being overwritten. Agent hosts only send files, so
 the LaunchAgent and the `~/taildrop` directory are not installed there.
 
 Check the receiver with `launchctl print gui/$(id -u)/com.jerred.taildrop`.
+
+### Agents resume after a reboot
+
+`hc` brings a kept terminal back after a reboot or core loss, but relaunches the
+program in it only when that program registered a resume command through a
+signed OSC 7577 report; otherwise the terminal returns as a bare shell and the
+agent's conversation is left behind. No agent CLI sends that report itself, so
+`~/.local/share/agent-bin/agent-exec` starts `toolkit agent resume-report`
+beside every interactive agent launched inside a Herdr terminal (when
+`HC_TERMINAL_ID` and `OSC7577_TOKEN` are set). It sends hc the command
+`~/.local/share/agent-bin/<wrapper> --resume <id>` (`codex resume <id>`,
+`muse resume <id>`) for the conversation the agent is in now, again whenever
+that conversation changes, and every ten minutes. Recovery runs it through the
+wrapper, so bypass flags, the Codex theme, and credential scrubbing apply as
+for a normal launch. The reporter exits when the agent does, and does nothing
+for one-shot launches (`-p`, `codex exec`), kimi, or Windows, where hc cannot
+resume.
+
+The conversation comes from the identity hooks for Claude Code, Codex, and
+Cursor (matched on `AGENT_LAUNCH_ID`), and from each CLI's own session store
+for Antigravity (`last_conversations.json`), Grok (newest root session in
+`~/.grok/sessions`), and Muse (`session-index.db`).
+
+Check a terminal with `hc get <t>`, or read `resume.words` for its address in
+`~/.local/state/herdr-core/default/terminals.json`: it holds the registered argv
+and cwd once the reporter has resolved the conversation, usually within five
+seconds of launch. The reporter logs each change to
+`~/.local/state/agent-resume/<terminal>.log`. A restored terminal that is
+empty (`words: {}`) while an agent runs in it means no report arrived. The
+feature needs `hc` 0.1.23 or newer on every machine, because older cores
+ignore OSC 7577.
