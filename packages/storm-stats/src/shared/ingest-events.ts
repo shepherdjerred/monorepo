@@ -213,11 +213,16 @@ export const PlayerGameplaySnapshotSchema = z.strictObject({
   vanillaStats: PlayerVanillaStatsSchema.nullable(),
   worldExtras: PlayerWorldExtrasSchema.nullable(),
   // Rolling-deploy compatibility: plugin builds older than the new-player
-  // journey omit both keys, and the game server can roll out hours after
-  // storm-stats. Absent means "not reported by this plugin build" and is
-  // treated exactly like null. Current plugin builds always send both keys.
+  // journey (resources, journey) or the server's first-join time
+  // (firstPlayedAt) omit those keys, and the game server can roll out hours
+  // after storm-stats. Absent means "not reported by this plugin build" and is
+  // treated exactly like null. Current plugin builds always send every key.
   resources: PlayerResourcesSchema.nullable().optional(),
   journey: PlayerJourneySchema.nullable().optional(),
+  // When the game server first saw this player. Backfilled snapshots cover
+  // players who never had a recorded session, so this, not capturedAt, is
+  // their first-seen time.
+  firstPlayedAt: IsoTimestampSchema.nullable().optional(),
 });
 export type PlayerGameplaySnapshot = z.infer<
   typeof PlayerGameplaySnapshotSchema

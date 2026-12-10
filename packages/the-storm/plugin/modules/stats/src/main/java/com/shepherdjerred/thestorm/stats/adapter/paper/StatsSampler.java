@@ -8,7 +8,6 @@ import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
-import com.shepherdjerred.thestorm.stats.app.VanillaPlayerData;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
 import com.shepherdjerred.thestorm.stats.domain.TownKind;
 import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
@@ -76,7 +75,10 @@ public final class StatsSampler {
         context.assembler() != null
             ? context.assembler()
             : new PlayerSnapshotAssembler(
-                ports.analytics(), service.store(), VanillaPlayerData.empty(), logger);
+                ports.analytics(),
+                service.store(),
+                PlayerSnapshotAssembler.SavedPlayerSources.none(),
+                logger);
     this.healthSampler =
         context.healthSampler() != null
             ? context.healthSampler()

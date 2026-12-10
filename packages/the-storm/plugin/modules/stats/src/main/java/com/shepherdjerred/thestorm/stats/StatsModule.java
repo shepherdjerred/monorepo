@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.stats.adapter.http.HttpLiveMapPresencePublish
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
+import com.shepherdjerred.thestorm.stats.adapter.paper.PaperFirstPlayedRead;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
 import com.shepherdjerred.thestorm.stats.adapter.paper.ServerHealthSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.SpawnDepartureTracker;
@@ -193,7 +194,11 @@ public final class StatsModule implements StormModule {
         new VanillaPlayerDataReader(resolveWorldDir(context), context.compute(), context.logger());
     var assembler =
         new PlayerSnapshotAssembler(
-            ports.analytics(), service.store(), vanillaReader, context.logger());
+            ports.analytics(),
+            service.store(),
+            new PlayerSnapshotAssembler.SavedPlayerSources(
+                vanillaReader, new PaperFirstPlayedRead(server, context.compute())),
+            context.logger());
     var signalListener = new StatsSignalListener(server, service, ports, context.logger());
     signalListener.subscribeAll();
     var healthSampler = new ServerHealthSampler(server, ports, signalListener::activeRwfMatches);

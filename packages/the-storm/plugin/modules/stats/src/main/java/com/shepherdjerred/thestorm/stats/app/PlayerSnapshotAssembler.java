@@ -40,16 +40,27 @@ public final class PlayerSnapshotAssembler {
   private final StatsAnalyticsPorts ports;
   private final StatsStore statsStore;
   private final VanillaPlayerData vanillaData;
+  private final FirstPlayedRead firstPlayedRead;
   private final Logger logger;
+
+  /** What the game server saved about players: vanilla files and first-join times. */
+  public record SavedPlayerSources(VanillaPlayerData vanillaData, FirstPlayedRead firstPlayed) {
+
+    /** No saved player data, for runtimes without a game server's files. */
+    public static SavedPlayerSources none() {
+      return new SavedPlayerSources(VanillaPlayerData.empty(), FirstPlayedRead.unknown());
+    }
+  }
 
   public PlayerSnapshotAssembler(
       StatsAnalyticsPorts ports,
       StatsStore statsStore,
-      VanillaPlayerData vanillaData,
+      SavedPlayerSources savedPlayers,
       Logger logger) {
     this.ports = ports;
     this.statsStore = statsStore;
-    this.vanillaData = vanillaData;
+    this.vanillaData = savedPlayers.vanillaData();
+    this.firstPlayedRead = savedPlayers.firstPlayed();
     this.logger = logger;
   }
 
@@ -144,19 +155,29 @@ public final class PlayerSnapshotAssembler {
             ? readVanillaFiles(playerUuid)
             : CompletableFuture.completedFuture(VanillaPlayerData.SavedPlayerData.EMPTY);
     var journeyFuture = readJourney(playerUuid);
+    var firstPlayedFuture = readFirstPlayed(playerUuid);
     return arenaFuture
         .thenCombine(rwfFuture, ArenaAndRwf::new)
         .thenCombine(
             worldExtrasFuture
                 .thenCombine(vanillaFuture, WorldAndVanilla::new)
                 .thenCombine(journeyFuture, WorldVanillaJourney::new),
-            (ar, wvj) ->
+            ArenaRwfWorldVanillaJourney::new)
+        .thenCombine(
+            firstPlayedFuture,
+            (arwvj, firstPlayed) ->
                 new DetailSlices(
-                    ar.arena(),
-                    ar.rwf(),
-                    wvj.wv().worldExtras(),
-                    wvj.wv().vanilla(),
-                    wvj.journey()));
+                    arwvj.ar().arena(),
+                    arwvj.ar().rwf(),
+                    arwvj.wvj().wv().worldExtras(),
+                    arwvj.wvj().wv().vanilla(),
+                    arwvj.wvj().journey(),
+                    firstPlayed));
+  }
+
+  private CompletableFuture<Optional<Instant>> readFirstPlayed(UUID playerUuid) {
+    return safe(
+        firstPlayedRead.firstPlayed(playerUuid), Optional.empty(), "first-join time", playerUuid);
   }
 
   private CompletableFuture<Optional<StatsWire.PlayerJourney>> readJourney(UUID playerUuid) {
@@ -559,7 +580,8 @@ public final class PlayerSnapshotAssembler {
         args.vanillaStats(),
         worldExtras,
         args.resources(),
-        detail.journey().orElse(null));
+        detail.journey().orElse(null),
+        detail.firstPlayed().map(Instant::toString).orElse(null));
   }
 
   private static StatsWire.PlayerProgressionSnapshot buildProgression(
@@ -758,12 +780,15 @@ public final class PlayerSnapshotAssembler {
   private record WorldVanillaJourney(
       WorldAndVanilla wv, Optional<StatsWire.PlayerJourney> journey) {}
 
+  private record ArenaRwfWorldVanillaJourney(ArenaAndRwf ar, WorldVanillaJourney wvj) {}
+
   private record DetailSlices(
       ArenaBundle arena,
       RwfBundle rwf,
       WorldExtrasBundle worldExtras,
       VanillaPlayerData.SavedPlayerData vanilla,
-      Optional<StatsWire.PlayerJourney> journey) {}
+      Optional<StatsWire.PlayerJourney> journey,
+      Optional<Instant> firstPlayed) {}
 
   private record OfflineTarget(
       UUID playerUuid, String playerName, Instant capturedAt, TownAffiliation affiliation) {}

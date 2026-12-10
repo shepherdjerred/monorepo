@@ -254,7 +254,8 @@
     "vanillaStats",
     "worldExtras",
     "resources",
-    "journey"
+    "journey",
+    "firstPlayedAt"
   ],
   "playerProgressionFields": [
     "skillXp",

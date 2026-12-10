@@ -178,7 +178,8 @@
         },
         "journey": {
           "leftSpawnAt": "2026-12-09T12:00:00Z"
-        }
+        },
+        "firstPlayedAt": "2025-10-01T08:00:00Z"
       }
     ],
     "serverSnapshot": {
@@ -517,7 +518,8 @@
         },
         "journey": {
           "leftSpawnAt": null
-        }
+        },
+        "firstPlayedAt": null
       },
       {
         "playerUuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
@@ -549,7 +551,8 @@
         "vanillaStats": null,
         "worldExtras": null,
         "resources": null,
-        "journey": null
+        "journey": null,
+        "firstPlayedAt": null
       }
     ],
     "serverSnapshot": {

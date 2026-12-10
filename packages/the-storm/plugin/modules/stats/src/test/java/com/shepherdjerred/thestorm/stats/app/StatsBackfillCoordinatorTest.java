@@ -184,7 +184,9 @@ final class StatsBackfillCoordinatorTest {
                   CONFIG, store, transport, () -> CompletableFuture.completedFuture(true)),
               new StatsService.Clocks(clock::get, UUID::randomUUID, LOG))) {
         var ports = StatsAnalyticsPorts.discover(services);
-        var assembler = new PlayerSnapshotAssembler(ports, store, VanillaPlayerData.empty(), LOG);
+        var assembler =
+            new PlayerSnapshotAssembler(
+                ports, store, PlayerSnapshotAssembler.SavedPlayerSources.none(), LOG);
         var coordinator =
             new StatsBackfillCoordinator(
                 new StatsBackfillCoordinator.Dependencies(

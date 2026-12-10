@@ -1,5 +1,8 @@
 import type { Database } from "bun:sqlite";
-import type { IngestBatchAck } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import {
+  normalizeIsoTimestamp,
+  type IngestBatchAck,
+} from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   IngestBatchSchema,
   type IngestBatch,
@@ -190,6 +193,21 @@ function applyConnectionBounce(
   }
 }
 
+// The server's first-join time only ever moves first_seen_at earlier.
+function lowerFirstSeen(
+  db: Database,
+  playerUuid: string,
+  firstPlayedAt: string | null | undefined,
+): void {
+  if (firstPlayedAt == null) {
+    return;
+  }
+  const candidate = normalizeIsoTimestamp(firstPlayedAt);
+  db.query(
+    "UPDATE players SET first_seen_at = ? WHERE uuid = ? AND first_seen_at > ?",
+  ).run(candidate, playerUuid, candidate);
+}
+
 function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
   const existing = db
     .query<
@@ -207,6 +225,7 @@ function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
     // Journey timestamps only move earlier, so an out-of-order snapshot can
     // still lower them; the players row exists because player_gameplay does.
     upsertPlayerJourney(db, snap.playerUuid, snap.capturedAt, snap.journey);
+    lowerFirstSeen(db, snap.playerUuid, snap.firstPlayedAt);
     return;
   }
 
@@ -214,6 +233,7 @@ function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
     uuid: snap.playerUuid,
     name: snap.playerName,
     seenAt: snap.capturedAt,
+    ...(snap.firstPlayedAt == null ? {} : { firstSeenAt: snap.firstPlayedAt }),
   });
   db.query(
     `UPDATE players
