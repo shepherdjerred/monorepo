@@ -1,7 +1,9 @@
+import { z } from "zod";
 import { expect, it } from "vitest";
 import {
-  createInternalExperimentApp,
-  createPublicExperimentApp,
+  createInternalExperimentServer,
+  createPublicExperimentServer,
+  EXPERIMENTS_TRPC_PATH,
 } from "./app.ts";
 import {
   EXPERIMENTS_API_PATH,
@@ -44,18 +46,19 @@ function fixture() {
   const store = createMemoryExperimentStore();
   let now = new Date("2026-11-27T07:59:00.000Z");
   const opts = { store, now: () => now };
-  const publicApp = createPublicExperimentApp({
+  const publicServer = createPublicExperimentServer({
     ...opts,
     verifyOperator: () =>
       Promise.resolve({ status: 401, error: "Untrusted peer" }),
-    peerAddress: () => null,
     machineToken: "toolkit-test",
   });
-  const internalApp = createInternalExperimentApp({
+  const internalServer = createInternalExperimentServer({
     ...opts,
     operatorLogins: [operator],
     hubToken: "hub-test",
   });
+  const publicApp = publicServer.app;
+  const internalApp = internalServer.app;
   const mutate = (path: string, input: object, method = "POST") =>
     publicApp.request(`${EXPERIMENTS_API_PATH}${path}`, {
       method,
@@ -65,6 +68,8 @@ function fixture() {
   return {
     publicApp,
     internalApp,
+    publicServer,
+    internalServer,
     mutate,
     setNow: (at: string) => {
       now = new Date(at);
@@ -294,4 +299,217 @@ it("supports a fully populated plan even when its fields require JSON escaping",
   expect(await status(mutate("", { ...draft, plan }))).toBe(201);
   const tooLarge = "x".repeat(EXPERIMENTS_MAX_BODY_BYTES);
   expect(await status(mutate("", { ...draft, plan, tooLarge }))).toBe(413);
+});
+
+async function trpcResult(response: Response) {
+  const [envelope] = z
+    .array(
+      z.object({
+        result: z.object({ data: z.unknown() }).optional(),
+        error: z
+          .object({
+            message: z.string(),
+            data: z.object({ code: z.string(), httpStatus: z.number() }),
+          })
+          .optional(),
+      }),
+    )
+    .parse(await response.json());
+  return envelope;
+}
+
+it("serves the same operations through tRPC beside REST and counts each route", async () => {
+  const { publicServer, internalServer } = fixture();
+  type Call = {
+    readonly headers: Record<string, string>;
+    readonly procedure: string;
+    readonly input: unknown;
+    readonly method?: "GET" | "POST";
+  };
+  const call = (
+    server: typeof publicServer,
+    { headers, procedure, input, method = "POST" }: Call,
+  ) =>
+    method === "POST"
+      ? server.app.request(
+          `${EXPERIMENTS_TRPC_PATH}/experiments.${procedure}?batch=1`,
+          {
+            method,
+            headers: { ...headers, "content-type": "application/json" },
+            body: JSON.stringify({ 0: input }),
+          },
+        )
+      : server.app.request(
+          `${EXPERIMENTS_TRPC_PATH}/experiments.${procedure}?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: input }))}`,
+          { headers },
+        );
+  const machine = { authorization: "Bearer toolkit-test" };
+  const create = {
+    requestId: crypto.randomUUID(),
+    title: "Over tRPC",
+    owner: operator,
+  };
+
+  const created = await trpcResult(
+    await call(publicServer, {
+      headers: machine,
+      procedure: "create",
+      input: create,
+    }),
+  );
+  const draft = ExperimentSchema.parse(created?.result?.data);
+  expect(draft.timeline[0]?.actor).toBe("toolkit");
+
+  // The same request ID replays the recorded response, as over REST.
+  const replay = await trpcResult(
+    await call(publicServer, {
+      headers: machine,
+      procedure: "create",
+      input: create,
+    }),
+  );
+  expect(replay?.result?.data).toEqual(draft);
+
+  const found = await trpcResult(
+    await call(publicServer, {
+      headers: machine,
+      procedure: "find",
+      input: { id: draft.id },
+      method: "GET",
+    }),
+  );
+  expect(ExperimentSchema.parse(found?.result?.data).id).toBe(draft.id);
+  const listed = await trpcResult(
+    await call(publicServer, {
+      headers: machine,
+      procedure: "list",
+      input: { view: "drafts" },
+      method: "GET",
+    }),
+  );
+  expect(ExperimentListSchema.parse(listed?.result?.data).items).toHaveLength(
+    1,
+  );
+
+  // Domain refusals keep the statuses REST answers with.
+  const incomplete = await trpcResult(
+    await call(publicServer, {
+      headers: machine,
+      procedure: "start",
+      input: {
+        id: draft.id,
+        input: { requestId: crypto.randomUUID(), expectedRevision: 1 },
+      },
+    }),
+  );
+  expect(incomplete?.error?.data).toMatchObject({
+    code: "UNPROCESSABLE_CONTENT",
+    httpStatus: 422,
+  });
+  const stale = await trpcResult(
+    await call(publicServer, {
+      headers: machine,
+      procedure: "edit",
+      input: {
+        id: draft.id,
+        input: {
+          requestId: crypto.randomUUID(),
+          expectedRevision: 9,
+          title: "Stale",
+        },
+      },
+    }),
+  );
+  expect(stale?.error?.data).toMatchObject({ httpStatus: 409 });
+  const missing = await trpcResult(
+    await call(publicServer, {
+      headers: machine,
+      procedure: "find",
+      input: { id: crypto.randomUUID() },
+      method: "GET",
+    }),
+  );
+  expect(missing?.error?.data).toMatchObject({
+    code: "NOT_FOUND",
+    httpStatus: 404,
+  });
+
+  // A caller the identity schemes cannot name never reaches a procedure.
+  const refused = await publicServer.app.request(
+    `${EXPERIMENTS_TRPC_PATH}/experiments.list?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: {} }))}`,
+  );
+  expect(refused.status).toBe(401);
+
+  // Hub's listener names the operator it verified.
+  const hub = {
+    authorization: "Bearer hub-test",
+    [EXPERIMENTS_OPERATOR_HEADER]: operator,
+  };
+  const viaHub = await trpcResult(
+    await call(internalServer, {
+      headers: hub,
+      procedure: "create",
+      input: {
+        requestId: crypto.randomUUID(),
+        title: "Via Hub tRPC",
+        owner: operator,
+      },
+    }),
+  );
+  expect(ExperimentSchema.parse(viaHub?.result?.data).timeline[0]?.actor).toBe(
+    operator,
+  );
+  const unnamed = await call(internalServer, {
+    headers: { authorization: "Bearer hub-test" },
+    procedure: "list",
+    input: {},
+    method: "GET",
+  });
+  expect(unnamed.status).toBe(403);
+
+  // REST still answers, and the request metrics tell the two apart.
+  expect(
+    await status(
+      publicServer.app.request(EXPERIMENTS_API_PATH, {
+        headers: machineHeaders,
+      }),
+    ),
+  ).toBe(200);
+  const scrape = await publicServer.app.request("/metrics");
+  const metrics = await scrape.text();
+  expect(metrics).toMatch(
+    /experiments_http_request_duration_seconds_count\{[^}]*route="\/api\/v1\/experiments\/trpc\/\*"[^}]*\} \d+/u,
+  );
+  expect(metrics).toMatch(
+    /experiments_http_request_duration_seconds_count\{[^}]*route="\/api\/v1\/experiments"[^}]*\} 1/u,
+  );
+  expect(metrics).toContain("experiments_up");
+});
+
+it("refuses an oversized tRPC body even when it is chunked without a content-length", async () => {
+  const { publicServer } = fixture();
+  const chunk = new TextEncoder().encode("x".repeat(64 * 1024));
+  let sent = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent * chunk.length > EXPERIMENTS_MAX_BODY_BYTES * 2) {
+        controller.close();
+        return;
+      }
+      sent += 1;
+      controller.enqueue(chunk);
+    },
+  });
+  // Streaming request bodies need `duplex`, which the DOM typings omit.
+  const init: RequestInit & { duplex: "half" } = {
+    method: "POST",
+    headers: { ...machineHeaders },
+    body: stream,
+    duplex: "half",
+  };
+  const response = await publicServer.app.request(
+    `${EXPERIMENTS_TRPC_PATH}/experiments.create`,
+    init,
+  );
+  expect(response.status).toBe(413);
 });

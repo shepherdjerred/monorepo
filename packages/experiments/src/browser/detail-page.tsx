@@ -20,7 +20,7 @@ import type {
   ExperimentEvent,
   ExperimentPlan,
 } from "@shepherdjerred/experiments/contract";
-import { experimentDetailQuery } from "./api.ts";
+import { experimentDetailQuery, useExperimentsApi } from "./api.ts";
 import { ACTIONS, ActionCard, type DetailAction } from "./detail-actions.tsx";
 import {
   DECISIONS,
@@ -307,7 +307,9 @@ export function ExperimentDetailPage({
   /** The experiment id from the page's path. */
   readonly id: string;
 }) {
-  const detailQuery = useQuery(experimentDetailQuery(api, id));
+  const detailQuery = useQuery(
+    experimentDetailQuery(useExperimentsApi(api), id),
+  );
   const detail = Loaded.fromQueryOutcome(detailQuery);
 
   function retry(): void {

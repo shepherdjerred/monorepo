@@ -1,6 +1,6 @@
 import { createServer } from "vite";
 import { EXPERIMENTS_API_PATH } from "./contract.ts";
-import { createPublicExperimentApp } from "./app.ts";
+import { createPublicExperimentServer } from "./app.ts";
 import { createPostgresExperimentStore } from "./postgres.ts";
 import { createMemoryExperimentStore } from "./store.ts";
 
@@ -15,10 +15,11 @@ const store = isFixture
 const host = "127.0.0.1";
 const port = Number(Bun.env["EXPERIMENTS_DEV_PORT"] ?? "7409");
 const browserOrigin = `http://${host}:${String(port)}`;
-const app = createPublicExperimentApp({
+const server = createPublicExperimentServer({
   store,
   machineToken: Bun.env["EXPERIMENTS_MACHINE_TOKEN"] ?? crypto.randomUUID(),
-  peerAddress: () => host,
+  hostname: host,
+  port: 0,
   verifyOperator: (request) =>
     Promise.resolve(
       ["GET", "HEAD"].includes(request.method) ||
@@ -27,7 +28,7 @@ const app = createPublicExperimentApp({
         : { status: 403, error: "Same-origin dev request required" },
     ),
 });
-const apiServer = Bun.serve({ hostname: host, port: 0, fetch: app.fetch });
+const apiServer = server.start({ handleSignals: false });
 const vite = await createServer({
   server: {
     host,
@@ -42,7 +43,7 @@ await vite.listen();
 vite.printUrls();
 
 async function shutdown() {
-  await Promise.all([vite.close(), apiServer.stop()]);
+  await Promise.all([vite.close(), server.stop()]);
   await store.close();
 }
 

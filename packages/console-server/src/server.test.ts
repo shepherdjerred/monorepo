@@ -433,3 +433,50 @@ describe("graceful stop", () => {
     expect(done).toBe(true);
   });
 });
+
+describe("trpc.maxBodyBytes", () => {
+  it("refuses a body over the limit, chunked or not, and serves one under it", async () => {
+    const server = createConsoleServer({
+      name: "limit-test",
+      port: 0,
+      trpc: {
+        router: appRouter,
+        createContext: (input) => ({ ...input, greeting: "hi" }),
+        maxBodyBytes: 1024,
+      },
+    });
+    const send = (
+      body: string | ReadableStream<Uint8Array>,
+      extra: object = {},
+    ) => {
+      const init: RequestInit & { duplex?: "half" } = {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        ...extra,
+      };
+      return server.app.request("/trpc/hello", init);
+    };
+
+    const small = await send(JSON.stringify({ name: "Go" }));
+    expect(small.status).not.toBe(413);
+
+    const sized = await send("x".repeat(2048));
+    expect(sized.status).toBe(413);
+
+    const chunk = new TextEncoder().encode("x".repeat(512));
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent === 8) {
+          controller.close();
+          return;
+        }
+        sent += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    const chunked = await send(stream, { duplex: "half" });
+    expect(chunked.status).toBe(413);
+  });
+});

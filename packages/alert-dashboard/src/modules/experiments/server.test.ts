@@ -63,6 +63,56 @@ describe("Hub's Experiments adapter", () => {
     expect(forwarded.has("cookie")).toBe(false);
   });
 
+  it("forwards the browser's tRPC calls for declared procedures with verified attribution", async () => {
+    const upstream = vi.fn<NonNullable<ExperimentsUpstream["fetch"]>>(
+      async () => Response.json([{ result: { data: { items: [] } } }]),
+    );
+    const app = appFor({
+      origin: "http://experiments:7408",
+      token: "service-token",
+      verifyOperator: async () => ({ login: "real-operator" }),
+      fetch: upstream,
+    });
+    const input = encodeURIComponent(JSON.stringify({ 0: { view: "due" } }));
+    const read = await app.request(
+      `/api/experiments/trpc/experiments.list?batch=1&input=${input}`,
+      { headers: { authorization: "Bearer supplied-by-browser" } },
+    );
+    expect(read.status).toBe(200);
+    expect(read.headers.get("cache-control")).toBe("no-store");
+    const [url, init] = upstream.mock.calls[0] ?? [];
+    expect(url?.toString()).toBe(
+      `http://experiments:7408/api/v1/experiments/trpc/experiments.list?batch=1&input=${input}`,
+    );
+    const forwarded = new Headers(init?.headers);
+    expect(forwarded.get("authorization")).toBe("Bearer service-token");
+    expect(forwarded.get(EXPERIMENTS_OPERATOR_HEADER)).toBe("real-operator");
+
+    const body = JSON.stringify({
+      0: { id: ID, input: { expectedRevision: 1 } },
+    });
+    await app.request(
+      "/api/experiments/trpc/experiments.start,experiments.find?batch=1",
+      { method: "POST", body },
+    );
+    expect(upstream.mock.calls[1]?.[0].toString()).toBe(
+      "http://experiments:7408/api/v1/experiments/trpc/experiments.start,experiments.find?batch=1",
+    );
+    expect(upstream.mock.calls[1]?.[1]).toMatchObject({
+      method: "POST",
+      body,
+    });
+
+    const undeclared = await app.request(
+      "/api/experiments/trpc/experiments.delete?batch=1",
+      { method: "POST", body },
+    );
+    const foreign = await app.request("/api/experiments/trpc/alerts.list");
+    expect(undeclared.status).toBe(404);
+    expect(foreign.status).toBe(404);
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects denied and undeclared operations before fetching upstream", async () => {
     const upstream = vi.fn<NonNullable<ExperimentsUpstream["fetch"]>>();
     const app = appFor({

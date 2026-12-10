@@ -2,7 +2,6 @@ import { FlaskConicalIcon, PlusIcon } from "lucide-react";
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 
 import type { ClientModule, ModuleSearch } from "#client/platform/module.ts";
-import { fetchReportsJson } from "#client/reports/reports-api.ts";
 
 const API = "/api/experiments";
 
@@ -33,13 +32,11 @@ export const DetailPage = queryComponent(
 const search: ModuleSearch = async (query, signal) => {
   const value = query.trim();
   if (value === "") return [];
-  const { ExperimentListSchema } =
-    await import("@shepherdjerred/experiments/contract");
-  const params = new URLSearchParams({ q: value });
-  const response = await fetchReportsJson(
-    API + "?" + params.toString(),
-    ExperimentListSchema,
-    signal,
+  const { experimentsClient } =
+    await import("@shepherdjerred/experiments/browser/client");
+  const response = await experimentsClient(API).experiments.list.query(
+    { q: value },
+    { signal },
   );
   return response.items.slice(0, 6).map((item) => ({
     id: `experiment-${item.id}`,

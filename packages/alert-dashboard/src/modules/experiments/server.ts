@@ -26,6 +26,20 @@ export type ExperimentsUpstream = {
 
 const REQUEST_TIMEOUT_MS = 5000;
 const ACTIONS = new Set(["start", "amend", "link", "evidence", "review"]);
+/** The tRPC procedures the browser may call, as the API's router names them. */
+const PROCEDURES = new Set(
+  [
+    "list",
+    "find",
+    "create",
+    "edit",
+    "start",
+    "amend",
+    "link",
+    "evidence",
+    "review",
+  ].map((name) => `experiments.${name}`),
+);
 
 function errorResponse(
   context: Context,
@@ -52,6 +66,7 @@ export function createExperimentsServerModule(
   async function forward(
     context: Context<Env, string>,
     suffix: string,
+    search?: string,
   ): Promise<Response> {
     if (upstream === undefined)
       return errorResponse(context, "Experiments is unavailable.", 503);
@@ -61,7 +76,9 @@ export function createExperimentsServerModule(
       return errorResponse(context, actor.error, actor.status);
 
     const url = new URL(EXPERIMENTS_API_PATH + suffix, upstream.origin);
-    if (suffix === "" && request.method === "GET") {
+    if (search !== undefined) {
+      url.search = search;
+    } else if (suffix === "" && request.method === "GET") {
       const searchParams = new URL(request.url).searchParams;
       for (const key of ["view", "q"]) {
         const value = searchParams.get(key);
@@ -124,9 +141,23 @@ export function createExperimentsServerModule(
       : errorResponse(context, "Experiment not found.", 404);
   }
 
+  /** The browser's tRPC calls, batched: named procedures only. */
+  function forwardTrpc(
+    context: Context<Env, string>,
+  ): Promise<Response> | Response {
+    const { pathname, search } = new URL(context.req.url);
+    const path = pathname.slice(pathname.indexOf("/trpc") + "/trpc/".length);
+    return path !== "" &&
+      path.split(",").every((procedure) => PROCEDURES.has(procedure))
+      ? forward(context, `/trpc/${path}`, search)
+      : errorResponse(context, "Experiment operation not found.", 404);
+  }
+
   return {
     id: "experiments",
     register(routes) {
+      routes.get("/trpc/*", forwardTrpc);
+      routes.post("/trpc/*", forwardTrpc);
       routes.get("/", (context) => forward(context, ""));
       routes.post("/", (context) => forward(context, ""));
       routes.get("/:id", (context) =>

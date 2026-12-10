@@ -13,7 +13,11 @@ import { RouterLink } from "@shepherdjerred/console-client";
 import { useNavigate } from "@tanstack/react-router";
 
 import type { Experiment } from "@shepherdjerred/experiments/contract";
-import { experimentListQuery, useExperimentMutation } from "./api.ts";
+import {
+  experimentListQuery,
+  useExperimentMutation,
+  useExperimentsApi,
+} from "./api.ts";
 import { PlanFields, TextInput, fieldText, readPlan } from "./fields.tsx";
 import {
   EXPERIMENTS_PATH,
@@ -36,8 +40,6 @@ export function DraftForm({
 }) {
   const navigate = useNavigate();
   const mutation = useExperimentMutation(api);
-  const path =
-    experiment === undefined ? "" : "/" + encodeURIComponent(experiment.id);
 
   function save(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -51,7 +53,7 @@ export function DraftForm({
     if (experiment === undefined) {
       mutation.mutate(
         {
-          method: "POST",
+          kind: "create",
           body: { ...fields, ...(reviewDate === "" ? {} : { reviewDate }) },
         },
         {
@@ -63,8 +65,8 @@ export function DraftForm({
     } else {
       mutation.mutate(
         {
-          method: "PATCH",
-          path,
+          kind: "edit",
+          id: experiment.id,
           body: {
             ...fields,
             expectedRevision: experiment.revision,
@@ -83,8 +85,6 @@ export function DraftForm({
   return (
     <form
       className="experiments-form"
-      action={api + path}
-      method="post"
       onSubmit={save}
       aria-label="Experiment draft"
     >
@@ -143,7 +143,9 @@ export function DraftForm({
 }
 
 export function NewExperimentPage({ api }: { readonly api: string }) {
-  const listQuery = useQuery(experimentListQuery(api, "all", ""));
+  const listQuery = useQuery(
+    experimentListQuery(useExperimentsApi(api), "all", ""),
+  );
   const access = Loaded.fromQueryOutcome(listQuery);
 
   function retry(): void {

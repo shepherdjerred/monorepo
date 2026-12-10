@@ -1,20 +1,18 @@
-import {
-  EXPERIMENTS_API_PATH,
-  ExperimentErrorSchema,
-} from "@shepherdjerred/experiments/contract";
+import { EXPERIMENTS_API_PATH } from "@shepherdjerred/experiments/contract";
+import type { AppRouter } from "@shepherdjerred/experiments/trpc-contract";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
-import type { z } from "zod";
+import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import { z } from "zod";
 import { optionalEnv } from "#lib/config.ts";
 import { resolveCredentialValues } from "#lib/credentials.ts";
 
 const MACHINE_TOKEN = "EXPERIMENTS_MACHINE_TOKEN";
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-export type ExperimentsRequest = {
-  readonly path?: string;
-  readonly method: "GET" | "POST" | "PATCH";
-  readonly query?: URLSearchParams;
-  readonly body?: unknown;
+export type ExperimentsClient = ReturnType<typeof createTRPCClient<AppRouter>>;
+
+export type ExperimentsCall = {
+  /** Echoed in the retry hint of a failed write. */
   readonly requestId?: string;
 };
 
@@ -55,76 +53,87 @@ async function machineToken(origin: string): Promise<string> {
   return token;
 }
 
+const HttpStatusSchema = z.object({ httpStatus: z.number() });
+const ResponseStatusSchema = z.object({
+  response: z.object({ status: z.number() }),
+});
+
 function apiError(
-  status: number,
-  payload: unknown,
+  error: {
+    readonly message: string;
+    readonly data?: unknown;
+    readonly meta?: unknown;
+  },
   token: string,
   retry: string,
 ): Error {
-  const parsed = ExperimentErrorSchema.safeParse(payload);
-  const message = parsed.success
-    ? parsed.data.error.replaceAll(token, "[redacted]").slice(0, 240)
-    : "Unexpected response from the Experiments service";
+  const data: unknown = error.data;
+  const status = HttpStatusSchema.safeParse(data).data?.httpStatus;
+  if (status !== undefined) {
+    const message = error.message.replaceAll(token, "[redacted]").slice(0, 240);
+    return new Error(
+      `Experiments API request failed (${String(status)}). ${message}${status >= 500 ? retry : ""}`,
+    );
+  }
+  const answered = ResponseStatusSchema.safeParse(error.meta).data;
   return new Error(
-    `Experiments API request failed (${String(status)}). ${message}${status >= 500 ? retry : ""}`,
+    `Experiments API request failed (${String(answered?.response.status ?? 502)}). Unexpected response from the Experiments service${retry}`,
   );
 }
 
-export async function requestExperiments<T>(
+/**
+ * Runs `operation` against the Experiments API through its typed tRPC client,
+ * with the brokered machine token. A refusal reads as
+ * `Experiments API request failed (<status>). <message>`; a write that may
+ * have landed says how to retry it.
+ */
+export async function callExperiments<T>(
   override: string | undefined,
-  request: ExperimentsRequest,
-  resultSchema: z.ZodType<T>,
+  { requestId }: ExperimentsCall,
+  operation: (client: ExperimentsClient) => Promise<T>,
 ): Promise<T> {
   const origin = experimentsOrigin(override);
-  const url = new URL(`${EXPERIMENTS_API_PATH}${request.path ?? ""}`, origin);
-  if (request.query !== undefined) url.search = request.query.toString();
   const token = await machineToken(origin);
-  let headers: Headers;
-  try {
-    headers = new Headers({
-      Accept: "application/json",
-      Authorization: `Bearer ${token}`,
-    });
-  } catch {
-    throw new Error(
-      "The Experiments machine token is not a valid HTTP credential.",
-    );
-  }
-  const body =
-    request.body === undefined ? undefined : JSON.stringify(request.body);
-  if (body !== undefined) headers.set("Content-Type", "application/json");
   const retry =
-    request.requestId === undefined
+    requestId === undefined
       ? ""
-      : ` Retry the same write with --request-id ${request.requestId}.`;
-  let response: Response;
-  let responseText: string;
+      : ` Retry the same write with --request-id ${requestId}.`;
+  const client = createTRPCClient<AppRouter>({
+    links: [
+      httpLink({
+        url: `${origin}${EXPERIMENTS_API_PATH}/trpc`,
+        headers: () => ({ authorization: `Bearer ${token}` }),
+        // The token must never follow a redirect; the body is read through
+        // `json()`/`text()` only, so the response stream is never held.
+        fetch: async (target: string | URL | Request, init) => {
+          const response = await fetch(target, {
+            ...init,
+            redirect: "error",
+            signal: AbortSignal.timeout(15_000),
+          });
+          return {
+            status: response.status,
+            ok: response.ok,
+            headers: response.headers,
+            json: (): Promise<unknown> => response.json(),
+            text: () => response.text(),
+            body: null,
+          };
+        },
+      }),
+    ],
+  });
   try {
-    response = await fetch(url, {
-      method: request.method,
-      headers,
-      ...(body === undefined ? {} : { body }),
-      redirect: "error",
-      signal: AbortSignal.timeout(15_000),
-    });
-    responseText = await response.text();
-  } catch {
-    throw new Error(
-      `Could not reach the Experiments service at ${origin}.${retry}`,
-    );
+    return await operation(client);
+  } catch (error) {
+    if (!(error instanceof TRPCClientError)) throw error;
+    // A failure with no tRPC answer behind it is a transport failure.
+    if (error.data === undefined && error.meta === undefined) {
+      throw new Error(
+        `Could not reach the Experiments service at ${origin}.${retry}`,
+        { cause: error },
+      );
+    }
+    throw apiError(error, token, retry);
   }
-  let payload: unknown;
-  try {
-    payload = JSON.parse(responseText);
-  } catch {
-    if (!response.ok) throw apiError(response.status, undefined, token, retry);
-    throw new Error(`The Experiments service returned invalid JSON.${retry}`);
-  }
-  if (!response.ok) throw apiError(response.status, payload, token, retry);
-  const parsed = resultSchema.safeParse(payload);
-  if (!parsed.success)
-    throw new Error(
-      `The Experiments response did not match the API contract.${retry}`,
-    );
-  return parsed.data;
 }
