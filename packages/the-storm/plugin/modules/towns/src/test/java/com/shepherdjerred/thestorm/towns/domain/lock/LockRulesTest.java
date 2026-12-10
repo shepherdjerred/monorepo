@@ -8,6 +8,7 @@ import static com.shepherdjerred.thestorm.towns.domain.Fixtures.TOWN_A;
 import static com.shepherdjerred.thestorm.towns.domain.Fixtures.TOWN_B;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.fail;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
@@ -53,7 +54,8 @@ final class LockRulesTest {
       };
 
   private static LockAttempt attempt(UUID player, LockAttempt.Standing standing) {
-    return new LockAttempt(player, List.of(LEFT, RIGHT), standing, NEW_ID);
+    return new LockAttempt(
+        player, List.of(LEFT, RIGHT), standing, NEW_ID, Lock.Options.TOWN_SHARED);
   }
 
   private static List<LockProblem> problems(Result<Lock, List<LockProblem>> result) {
@@ -70,7 +72,43 @@ final class LockRulesTest {
         LockRules.lock(
             attempt(OWNER, new LockAttempt.Standing(OWNER, true, OPEN, false)), index, POLICY);
 
-    assertThat(result).isEqualTo(Result.ok(Lock.of(NEW_ID, OWNER, Set.of(LEFT, RIGHT))));
+    assertThat(result)
+        .isEqualTo(
+            Result.ok(Lock.of(NEW_ID, OWNER, Set.of(LEFT, RIGHT), Lock.Options.TOWN_SHARED)));
+  }
+
+  @Test
+  void aNewLockOpensForTheOwnersTownButNeverBreaksForIt() {
+    var lock =
+        LockRules.lock(
+                attempt(OWNER, new LockAttempt.Standing(OWNER, true, OPEN, false)), index, POLICY)
+            .fold(found -> found, problems -> fail("locked: %s", problems));
+    var access = access();
+
+    assertThat(lock.options().sharedWithTown()).isTrue();
+    assertThat(lock.trusted()).isEmpty();
+    assertThat(lock.options().type()).isEqualTo(LockType.PRIVATE);
+    assertThat(access.open(lock, MEMBER, false, Optional.empty())).contains(LockAccess.Right.TOWN);
+    assertThat(access.breaking(lock, MEMBER, false, Optional.empty())).isEmpty();
+    assertThat(access.unlocking(lock, MEMBER, false, Optional.empty())).isEmpty();
+    assertThat(access.open(lock, NOMAD, false, Optional.empty())).isEmpty();
+  }
+
+  @Test
+  void aNewLockStartsWithExactlyTheOptionsItIsGiven() {
+    var lock =
+        LockRules.lock(
+                new LockAttempt(
+                    OWNER,
+                    List.of(LEFT),
+                    new LockAttempt.Standing(OWNER, true, OPEN, false),
+                    NEW_ID,
+                    Lock.Options.NONE),
+                index,
+                POLICY)
+            .fold(found -> found, problems -> fail("locked: %s", problems));
+
+    assertThat(lock.options()).isEqualTo(Lock.Options.NONE);
   }
 
   /** Who placed it (nobody recorded, the player, someone else) against whether they may build. */
@@ -113,7 +151,7 @@ final class LockRulesTest {
 
   @Test
   void aLockedContainerCannotBeLockedAgain() {
-    hold(Lock.of(UUID.randomUUID(), OWNER, Set.of(RIGHT)));
+    hold(Lock.of(UUID.randomUUID(), OWNER, Set.of(RIGHT), Lock.Options.NONE));
     var standing = new LockAttempt.Standing(null, true, OPEN, false);
 
     assertThat(problems(LockRules.lock(attempt(OWNER, standing), index, POLICY)))
@@ -125,7 +163,12 @@ final class LockRulesTest {
   @Test
   void theLimitCountsEachLockOnce() {
     for (var x = 10; x < 13; x++) {
-      hold(Lock.of(UUID.randomUUID(), OWNER, Set.of(new BlockPos("world", x, 64, 0))));
+      hold(
+          Lock.of(
+              UUID.randomUUID(),
+              OWNER,
+              Set.of(new BlockPos("world", x, 64, 0)),
+              Lock.Options.NONE));
     }
 
     assertThat(
@@ -140,9 +183,14 @@ final class LockRulesTest {
   @Test
   void everyProblemIsReportedAtOnce() {
     for (var x = 10; x < 13; x++) {
-      hold(Lock.of(UUID.randomUUID(), NOMAD, Set.of(new BlockPos("world", x, 64, 0))));
+      hold(
+          Lock.of(
+              UUID.randomUUID(),
+              NOMAD,
+              Set.of(new BlockPos("world", x, 64, 0)),
+              Lock.Options.NONE));
     }
-    hold(Lock.of(UUID.randomUUID(), OWNER, Set.of(LEFT)));
+    hold(Lock.of(UUID.randomUUID(), OWNER, Set.of(LEFT), Lock.Options.NONE));
 
     assertThat(
             problems(
@@ -158,7 +206,8 @@ final class LockRulesTest {
 
   @Test
   void onlyTheOwnerOrStaffUnlocks() {
-    var lock = Lock.of(NEW_ID, OWNER, Set.of(LEFT)).withTrust(MEMBER, LockGrant.MANAGE);
+    var lock =
+        Lock.of(NEW_ID, OWNER, Set.of(LEFT), Lock.Options.NONE).withTrust(MEMBER, LockGrant.MANAGE);
 
     assertThat(LockRules.unlock(Optional.of(lock), true)).isEqualTo(Result.ok(lock));
     assertThat(problems(LockRules.unlock(Optional.of(lock), false)))
@@ -169,7 +218,7 @@ final class LockRulesTest {
 
   @Test
   void onlyTheOwnerChangesWhoIsTrusted() {
-    var lock = Lock.of(NEW_ID, OWNER, Set.of(LEFT));
+    var lock = Lock.of(NEW_ID, OWNER, Set.of(LEFT), Lock.Options.NONE);
     var nomad = new PlayerRef(NOMAD, "Nomad");
 
     var trusted = LockRules.trust(OWNER, Optional.of(lock), nomad, Optional.of(LockGrant.USE));
@@ -202,7 +251,7 @@ final class LockRulesTest {
 
   @Test
   void ownerCanUpgradeTrustAndChooseTownAndRedstoneOptions() {
-    var lock = Lock.of(NEW_ID, OWNER, Set.of(LEFT));
+    var lock = Lock.of(NEW_ID, OWNER, Set.of(LEFT), Lock.Options.NONE);
     var nomad = new PlayerRef(NOMAD, "Nomad");
     var upgraded =
         LockRules.trust(
@@ -249,7 +298,7 @@ final class LockRulesTest {
   @Test
   void openingBreakingAndUnlockingAreDistinctRights() {
     var lock =
-        Lock.of(NEW_ID, OWNER, Set.of(LEFT))
+        Lock.of(NEW_ID, OWNER, Set.of(LEFT), Lock.Options.NONE)
             .withTrust(NOMAD, LockGrant.USE)
             .withTrust(MEMBER, LockGrant.MANAGE)
             .withOptions(new Lock.Options(true, false));
@@ -271,7 +320,9 @@ final class LockRulesTest {
   @Test
   void townSharingOnlyOpensAndLandManagerMayTakeOutsidersLock() {
     var access = access();
-    var shared = Lock.of(NEW_ID, OWNER, Set.of(LEFT)).withOptions(new Lock.Options(true, false));
+    var shared =
+        Lock.of(NEW_ID, OWNER, Set.of(LEFT), Lock.Options.NONE)
+            .withOptions(new Lock.Options(true, false));
     assertThat(access.open(shared, MEMBER, false, Optional.empty()))
         .contains(LockAccess.Right.TOWN);
     assertThat(access.breaking(shared, MEMBER, false, Optional.empty())).isEmpty();
@@ -288,7 +339,9 @@ final class LockRulesTest {
 
   @Test
   void anOwnerWithoutATownSharesWithNobody() {
-    var lock = Lock.of(NEW_ID, NOMAD, Set.of(LEFT)).withOptions(new Lock.Options(true, false));
+    var lock =
+        Lock.of(NEW_ID, NOMAD, Set.of(LEFT), Lock.Options.NONE)
+            .withOptions(new Lock.Options(true, false));
     var access = access();
 
     assertThat(access.open(lock, OWNER, false, Optional.empty())).isEmpty();
@@ -342,23 +395,32 @@ final class LockRulesTest {
 
   @Test
   void aLockCoversOneOrTwoBlocksAndNeverTrustsItsOwner() {
-    assertThatThrownBy(() -> Lock.of(NEW_ID, OWNER, Set.of()))
+    assertThatThrownBy(() -> Lock.of(NEW_ID, OWNER, Set.of(), Lock.Options.NONE))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () -> Lock.of(NEW_ID, OWNER, Set.of(LEFT, RIGHT, new BlockPos("world", 2, 64, 0))))
+    assertThatThrownBy(() ->
+            Lock.of(
+                NEW_ID,
+                OWNER,
+                Set.of(LEFT, RIGHT, new BlockPos("world", 2, 64, 0)),
+                Lock.Options.NONE))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> Lock.of(NEW_ID, OWNER, Set.of(LEFT)).withTrust(OWNER, LockGrant.USE))
+    assertThatThrownBy(() ->
+            Lock.of(NEW_ID, OWNER, Set.of(LEFT), Lock.Options.NONE).withTrust(OWNER, LockGrant.USE))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new LockPolicy(0, true)).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new LockAttempt(
-                OWNER, List.of(), new LockAttempt.Standing(null, true, OPEN, false), NEW_ID))
+                OWNER,
+                List.of(),
+                new LockAttempt.Standing(null, true, OPEN, false),
+                NEW_ID,
+                Lock.Options.TOWN_SHARED))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void aLockGrowsAndShrinksByHalves() {
-    var single = Lock.of(NEW_ID, OWNER, Set.of(LEFT));
+    var single = Lock.of(NEW_ID, OWNER, Set.of(LEFT), Lock.Options.NONE);
 
     assertThat(single.withBlock(RIGHT).blocks()).containsExactlyInAnyOrder(LEFT, RIGHT);
     assertThat(single.withBlock(RIGHT).withoutBlock(LEFT).blocks()).containsExactly(RIGHT);

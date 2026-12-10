@@ -134,8 +134,11 @@ the events itself. These need a real server:
   placement waits; if the new lock cannot be saved, the placed container is
   broken back into an item instead of being left public.
 - `/lock trust Bob`: Bob opens it but cannot break it; `/lock trust Bob manage`
-  allows both; `/lock untrust Bob` removes access. `/lock share on` lets town
-  mates open it, never break it; sharing starts off for new locks.
+  allows both; `/lock untrust Bob` removes access. Town sharing lets town or
+  camp mates open it, never break it; it starts on for new locks, and
+  `/lock share off` / `/lock share on` change it. A player with no town still
+  gets shared locks, so their camp or town opens them once they join one, and
+  joining tells them how many of their locks it can now open.
 - On a claim only its owner can use (sole member of the camp or town, nobody
   trusted on the claim, switches and building not public), redstone fires the
   owner's locked dispenser, dropper or crafter without `/lock redstone on`,

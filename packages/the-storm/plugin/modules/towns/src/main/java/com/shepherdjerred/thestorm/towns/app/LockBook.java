@@ -47,6 +47,14 @@ public final class LockBook implements LockIndex {
     return counts.getOrDefault(owner, 0);
   }
 
+  /** How many of {@code owner}'s locks their town or camp mates may open through town sharing. */
+  public int sharedWithTown(UUID owner) {
+    return (int)
+        byId.values().stream()
+            .filter(lock -> lock.owner().equals(owner) && lock.options().sharedWithTown())
+            .count();
+  }
+
   public Optional<Lock> byId(UUID id) {
     return Optional.ofNullable(byId.get(id));
   }

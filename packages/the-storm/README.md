@@ -792,9 +792,10 @@ the main-spawn hub (`travel.yml`) reach every survival world.
 
 Towns separates land rights from container rights. Claims control building,
 while a lock controls opening a lockable container on claimed land. New
-containers lock for their placer. Unlocking removes the lock while claimed land
-still applies its access rules. Owners can grant use, management, town sharing,
-and redstone access separately. Admin
+containers lock for their placer and start shared with the placer's town or
+camp, which may open but never break them. Unlocking removes the lock while
+claimed land still applies its access rules. Owners can grant use, management,
+town sharing, and redstone access separately. Admin
 regions retain their own opening rules. Other modules use the towns
 `Protection` port so their container interactions follow the same rules.
 The `TownMembership` service answers current membership by player and town ID

@@ -9,8 +9,10 @@ import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAttempt;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockGrant;
+import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockPolicy;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockProblem;
+import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -64,6 +66,35 @@ final class LockServiceTest {
     store.succeed();
     assertThat(store.saved).containsValue(lock);
     assertThat(locks.isSettling()).isFalse();
+  }
+
+  @Test
+  void aNewLockOpensForTheOwnersTownWhateverItsType() {
+    var plain = ok(locks.lock(OWNER, List.of(LEFT), MINE));
+    store.succeed();
+    var donation =
+        ok(
+            locks.lock(
+                OWNER, List.of(RIGHT), MINE, new LockService.Requested(LockType.DONATION, "")));
+
+    assertThat(plain.options()).isEqualTo(Lock.Options.TOWN_SHARED);
+    assertThat(donation.options().sharedWithTown()).isTrue();
+    assertThat(donation.options().type()).isEqualTo(LockType.DONATION);
+  }
+
+  @Test
+  void aPersistTemplateOverridesTownSharing() {
+    var template = ok(locks.lock(OWNER, List.of(LEFT), MINE));
+    store.succeed();
+    var unshared = ok(locks.shareWithTown(OWNER, LEFT, false));
+    store.succeed();
+    assertThat(unshared.options().sharedWithTown()).isFalse();
+    locks.toggleMode(OWNER, LockModes.Mode.PERSIST, Optional.of(template.id()));
+
+    var copied = ok(locks.lock(OWNER, List.of(RIGHT), MINE));
+
+    assertThat(copied.options()).isEqualTo(unshared.options());
+    assertThat(copied.options().sharedWithTown()).isFalse();
   }
 
   @Test

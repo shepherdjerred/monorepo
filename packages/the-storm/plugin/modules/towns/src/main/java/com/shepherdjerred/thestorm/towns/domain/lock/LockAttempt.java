@@ -12,8 +12,10 @@ import org.jspecify.annotations.Nullable;
  * @param blocks the container's blocks: one, or both halves of a double chest
  * @param standing what the player has to do with the container
  * @param newId the id the new lock gets
+ * @param starting what the new lock allows beyond its owner when it is made
  */
-public record LockAttempt(UUID player, List<BlockPos> blocks, Standing standing, UUID newId) {
+public record LockAttempt(
+    UUID player, List<BlockPos> blocks, Standing standing, UUID newId, Lock.Options starting) {
 
   public LockAttempt {
     blocks = List.copyOf(blocks);

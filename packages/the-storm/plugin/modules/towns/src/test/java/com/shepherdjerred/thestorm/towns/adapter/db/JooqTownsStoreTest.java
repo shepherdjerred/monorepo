@@ -448,8 +448,11 @@ final class JooqTownsStoreTest {
         Lock.of(
             UUID.randomUUID(),
             MEMBER,
-            Set.of(new BlockPos("world", 15, 64, 0), new BlockPos("world", 16, 64, 0)));
-    var foreign = Lock.of(UUID.randomUUID(), MEMBER, Set.of(new BlockPos("world", 17, 64, 0)));
+            Set.of(new BlockPos("world", 15, 64, 0), new BlockPos("world", 16, 64, 0)),
+            Lock.Options.NONE);
+    var foreign =
+        Lock.of(
+            UUID.randomUUID(), MEMBER, Set.of(new BlockPos("world", 17, 64, 0)), Lock.Options.NONE);
     var historical =
         new Lock(
             UUID.randomUUID(),
@@ -477,7 +480,9 @@ final class JooqTownsStoreTest {
     var original = Fixtures.townA();
     await(store.createTown(original));
     await(store.addClaim(claim(TOWN_A, 0, 0), CLAIMED));
-    var lock = Lock.of(UUID.randomUUID(), MEMBER, Set.of(new BlockPos("world", 1, 64, 1)));
+    var lock =
+        Lock.of(
+            UUID.randomUUID(), MEMBER, Set.of(new BlockPos("world", 1, 64, 1)), Lock.Options.NONE);
     await(locks.save(lock));
     await(
         database.write(dsl -> {

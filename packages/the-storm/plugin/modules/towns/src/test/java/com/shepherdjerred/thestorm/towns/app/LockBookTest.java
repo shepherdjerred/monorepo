@@ -22,7 +22,7 @@ final class LockBookTest {
   private final LockBook book = new LockBook();
 
   private static Lock lock(UUID owner, BlockPos... blocks) {
-    return Lock.of(UUID.randomUUID(), owner, Set.of(blocks));
+    return Lock.of(UUID.randomUUID(), owner, Set.of(blocks), Lock.Options.NONE);
   }
 
   @ParameterizedTest(name = "({0}, {1}, {2})")
@@ -99,5 +99,19 @@ final class LockBookTest {
     assertThat(book.all()).containsExactly(kept);
     assertThat(book.countOf(OWNER)).isZero();
     assertThat(book.byId(kept.id())).contains(kept);
+  }
+
+  @Test
+  void townSharedLocksAreCountedPerOwner() {
+    book.put(lock(OWNER, new BlockPos("world", 1, 64, 1)));
+    var shared = lock(OWNER, new BlockPos("world", 2, 64, 1));
+    book.put(shared.withOptions(Lock.Options.TOWN_SHARED));
+    book.put(lock(OWNER, new BlockPos("world", 3, 64, 1)).withOptions(Lock.Options.TOWN_SHARED));
+    book.put(lock(NOMAD, new BlockPos("world", 4, 64, 1)).withOptions(Lock.Options.TOWN_SHARED));
+
+    assertThat(book.sharedWithTown(OWNER)).isEqualTo(2);
+    assertThat(book.sharedWithTown(NOMAD)).isEqualTo(1);
+    book.remove(shared.id());
+    assertThat(book.sharedWithTown(OWNER)).isEqualTo(1);
   }
 }

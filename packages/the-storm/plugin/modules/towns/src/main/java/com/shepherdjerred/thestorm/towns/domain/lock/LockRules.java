@@ -40,7 +40,8 @@ public final class LockRules {
     if (!problems.isEmpty()) {
       return Result.err(List.copyOf(problems));
     }
-    return Result.ok(Lock.of(attempt.newId(), player, Set.copyOf(attempt.blocks())));
+    return Result.ok(
+        Lock.of(attempt.newId(), player, Set.copyOf(attempt.blocks()), attempt.starting()));
   }
 
   private static Optional<LockProblem> standingProblem(UUID player, LockAttempt.Standing standing) {

@@ -99,7 +99,8 @@ final class JooqLocksAndPvpStoreTest {
   @Test
   void savingALockAgainReplacesItsBlocksAndTrust() throws Exception {
     var lock =
-        Lock.of(UUID.randomUUID(), OWNER, Set.of(LEFT, RIGHT)).withTrust(NOMAD, LockGrant.USE);
+        Lock.of(UUID.randomUUID(), OWNER, Set.of(LEFT, RIGHT), Lock.Options.NONE)
+            .withTrust(NOMAD, LockGrant.USE);
     await(locks.save(lock));
 
     var shrunk = lock.withoutBlock(LEFT).withoutTrust(NOMAD).withTrust(MEMBER, LockGrant.MANAGE);
@@ -110,8 +111,10 @@ final class JooqLocksAndPvpStoreTest {
 
   @Test
   void deletingALockRemovesEveryRowOfIt() throws Exception {
-    var lock = Lock.of(UUID.randomUUID(), OWNER, Set.of(LEFT)).withTrust(NOMAD, LockGrant.USE);
-    var other = Lock.of(UUID.randomUUID(), NOMAD, Set.of(RIGHT));
+    var lock =
+        Lock.of(UUID.randomUUID(), OWNER, Set.of(LEFT), Lock.Options.NONE)
+            .withTrust(NOMAD, LockGrant.USE);
+    var other = Lock.of(UUID.randomUUID(), NOMAD, Set.of(RIGHT), Lock.Options.NONE);
     await(locks.save(lock));
     await(locks.save(other));
 
@@ -125,9 +128,10 @@ final class JooqLocksAndPvpStoreTest {
 
   @Test
   void aBlockHoldsOneLock() throws Exception {
-    await(locks.save(Lock.of(UUID.randomUUID(), OWNER, Set.of(LEFT))));
+    await(locks.save(Lock.of(UUID.randomUUID(), OWNER, Set.of(LEFT), Lock.Options.NONE)));
 
-    assertThatThrownBy(() -> await(locks.save(Lock.of(UUID.randomUUID(), NOMAD, Set.of(LEFT)))))
+    assertThatThrownBy(() ->
+            await(locks.save(Lock.of(UUID.randomUUID(), NOMAD, Set.of(LEFT), Lock.Options.NONE))))
         .isInstanceOf(ExecutionException.class);
   }
 

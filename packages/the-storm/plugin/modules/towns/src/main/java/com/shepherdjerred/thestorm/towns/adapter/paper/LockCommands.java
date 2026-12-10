@@ -393,15 +393,17 @@ final class LockCommands {
                 }
               });
     }
-    report(
-        player,
-        created,
-        lock ->
-            Notices.success(
-                Notices.LOCKS,
-                "Locked as "
-                    + type.name().toLowerCase(java.util.Locale.ROOT)
-                    + ". You can grant use or manage access with /lock trust."));
+    report(player, created, lock -> Notices.success(Notices.LOCKS, locked(lock)));
+  }
+
+  /** What a player hears once a new lock is saved: its type, and who else may open it. */
+  private static String locked(Lock lock) {
+    var type = "Locked as " + lock.options().type().name().toLowerCase(java.util.Locale.ROOT) + ".";
+    return lock.options().sharedWithTown()
+        ? type
+            + " Your town or camp mates can open it but not break it; /lock share off keeps it"
+            + " to you. Grant more access with /lock trust."
+        : type + " You can grant use or manage access with /lock trust.";
   }
 
   private void flag(Player player, Block block, LockFlag flag, boolean on) {
@@ -584,7 +586,9 @@ final class LockCommands {
     return "Locked by "
         + lock.owners().stream().map(nameOf).sorted().collect(joining(", "))
         + (lock.blocks().size() == 2 ? " (both halves)" : "")
-        + (lock.options().sharedWithTown() ? "; their town may open it" : "")
+        + (lock.options().sharedWithTown()
+            ? "; their town or camp mates may open it"
+            : "; not shared with their town")
         + "; trusted: "
         + trusted
         + redstone(lock, privateClaim)
