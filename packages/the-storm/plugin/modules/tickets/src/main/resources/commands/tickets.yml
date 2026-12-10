@@ -13,6 +13,10 @@ commands:
         does: "View a ticket and its comments."
       - syntax: "/ticket comment <id> <text>"
         does: "Add a comment to your ticket."
+      - syntax: "/ticket claim|escalate|reopen <id>"
+        does: "Staff: claim, escalate or reopen a ticket."
+      - syntax: "/ticket resolve <id> [note]|note <id> <text>"
+        does: "Staff: resolve a ticket or add a staff note."
     guide:
       - "Start a report with grief, theft, cheat, chat or appeal to categorize it."
       - "Your location is attached, so file it where the problem happened."
