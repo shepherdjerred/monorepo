@@ -36,12 +36,6 @@
     "reason": "Baseline when artifacts (#5331) joined the conformance scan."
   },
   {
-    "rule": "deprecated-prop",
-    "file": "src/client/viewers/file-viewer.tsx",
-    "count": 1,
-    "reason": "Baseline when artifacts (#5331) joined the conformance scan."
-  },
-  {
     "rule": "bare-element-selector",
     "file": "src/client/styles/base.css",
     "count": 14,
