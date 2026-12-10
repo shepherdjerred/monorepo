@@ -36,4 +36,8 @@ tasks.test {
       .file(layout.projectDirectory.file("../../../../storm-stats/contracts/ingest-v1.json"))
       .withPathSensitivity(PathSensitivity.RELATIVE)
       .withPropertyName("ingestContract")
+  inputs
+      .file(layout.projectDirectory.file("../../../../storm-stats/contracts/ingest-samples.json"))
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+      .withPropertyName("ingestSamples")
 }

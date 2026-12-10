@@ -1,0 +1,229 @@
+package com.shepherdjerred.thestorm.stats;
+
+import com.shepherdjerred.thestorm.stats.app.StatsWire;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Snapshot batches that exercise every snapshot field, once populated and once with each nullable
+ * field null. Their JSON is the shared fixture {@code storm-stats/contracts/ingest-samples.json},
+ * which storm-stats validates against its Zod schemas, so a type drift on either side fails a test.
+ */
+final class IngestSampleBatches {
+
+  private static final String AT = "2026-12-09T12:00:00Z";
+  private static final String ALICE = "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01";
+  private static final String BOB = "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d";
+
+  private IngestSampleBatches() {}
+
+  static Map<String, StatsWire.IngestBatch> all() {
+    return Map.of("populated", populated(), "sparse", sparse());
+  }
+
+  private static StatsWire.IngestBatch populated() {
+    return new StatsWire.IngestBatch(
+        StatsWire.SCHEMA_VERSION,
+        "11111111-2222-4333-8444-555555555555",
+        "The Storm",
+        AT,
+        List.of(),
+        List.of(player(ALICE, "Alice", true)),
+        new StatsWire.ServerSnapshot(
+            AT,
+            List.of(
+                new StatsWire.OnlinePlayerSummary(
+                    ALICE, "Alice", "survival", "world", false, 42, AT)),
+            20,
+            1,
+            List.of(
+                new StatsWire.TownSummarySnapshot(
+                    "Rivermouth", 3, 12, "town", 2, 1500L, AT, "Alice", "world", 100, -200, 1, 2)),
+            new StatsWire.ServerHealthSnapshot(
+                19.9,
+                19.8,
+                19.7,
+                12.5,
+                30.1,
+                48.0,
+                2048,
+                8192,
+                7,
+                1,
+                0,
+                false,
+                false,
+                3,
+                List.of(
+                    new StatsWire.WorldHealthSnapshot("world", 1, 400, 900, 6000L, true, false))),
+            new StatsWire.EconomySummarySnapshot(
+                50_000L,
+                12_000L,
+                3_000L,
+                4,
+                List.of(
+                    new StatsWire.EconomyFlowSnapshot("2026-12-09", "quest", 900L, 200L, 700L)))),
+        new StatsWire.DomainSnapshots(
+            AT,
+            new StatsWire.ShopMarketSnapshot(
+                7,
+                4,
+                30,
+                9_000L,
+                List.of(
+                    new StatsWire.ShopMarketItem("minecraft:diamond", 5, 20L, 4_000L, 200L, 3, 2)),
+                List.of(new StatsWire.ShopMerchant(ALICE, "Alice", 2, 12, 3_500L))),
+            List.of(
+                new StatsWire.CreativePlotSnapshot(
+                    1, 2, ALICE, "Alice", "Tower", "Tall", "minecraft:plains", 64, 128, 4.5, 2, 1)),
+            List.of(
+                new StatsWire.StargateNetworkSnapshot("north", "town", "Alice", "Rivermouth", 3)),
+            List.of(
+                new StatsWire.RwfBotSnapshot("brawler", "Brawler", 10, 6, 40, 12, 3, 2, 27.5, 4.1)),
+            List.of(new StatsWire.RwfMapSnapshot("dust", 5, 3, 2, 0, 240_000L, 40, 5, 3))));
+  }
+
+  private static StatsWire.IngestBatch sparse() {
+    return new StatsWire.IngestBatch(
+        StatsWire.SCHEMA_VERSION,
+        "66666666-7777-4888-8999-aaaaaaaaaaaa",
+        "The Storm",
+        AT,
+        List.of(),
+        List.of(player(ALICE, "Alice", false), bare(BOB, "Bob")),
+        new StatsWire.ServerSnapshot(
+            AT,
+            List.of(
+                new StatsWire.OnlinePlayerSummary(
+                    BOB, "Bob", "creative", "creative", true, null, AT)),
+            20,
+            1,
+            List.of(
+                new StatsWire.TownSummarySnapshot(
+                    "Old Camp", 1, 1, "camp", 0, 0L, null, null, null, null, null, 0, 0)),
+            null,
+            null),
+        new StatsWire.DomainSnapshots(
+            AT,
+            null,
+            List.of(
+                new StatsWire.CreativePlotSnapshot(
+                    0, 0, BOB, "Bob", null, null, "minecraft:plains", -47, -47, 0.0, 0, 0)),
+            List.of(new StatsWire.StargateNetworkSnapshot("wild", "public", null, null, 0)),
+            List.of(),
+            List.of()));
+  }
+
+  /** A player with every nested section; {@code populated} also fills each nullable string. */
+  private static StatsWire.PlayerGameplaySnapshot player(
+      String uuid, String name, boolean populated) {
+    return new StatsWire.PlayerGameplaySnapshot(
+        uuid,
+        name,
+        AT,
+        populated ? "Ally" : null,
+        "default",
+        1_200L,
+        300L,
+        "Rivermouth",
+        "town",
+        "owner",
+        4,
+        18,
+        "mining",
+        12,
+        Map.of("mining", 12, "farming", 4),
+        Map.of("warrior", 3),
+        5,
+        Map.of("colosseum", 7),
+        10,
+        6,
+        4,
+        40,
+        12,
+        progression(populated),
+        rwfDetail(),
+        new StatsWire.PlayerArenaDetailSnapshot(
+            6,
+            2,
+            1,
+            populated ? "archer" : null,
+            List.of(
+                new StatsWire.SurvivalArenaProgress(
+                    "survival", 3, 1_500L, populated ? "round_12" : null))),
+        new StatsWire.PlayerVanillaStatsSnapshot(
+            5_000L,
+            300L,
+            2_000L,
+            150L,
+            900_000L,
+            400_000L,
+            10_000L,
+            50_000L,
+            2_000L,
+            3_400L,
+            1_200L,
+            300L,
+            72_000L,
+            220L,
+            Map.of("ender_dragon", 1L, "wither", 0L, "warden", 0L, "elder_guardian", 2L),
+            1L,
+            40L,
+            25L,
+            60L,
+            300L,
+            1_440_000L),
+        new StatsWire.PlayerWorldExtrasSnapshot(2, 3, 2, 1, 1, 2, 1, 1));
+  }
+
+  /** A player with only the required fields: every nullable section and value is null. */
+  private static StatsWire.PlayerGameplaySnapshot bare(String uuid, String name) {
+    return new StatsWire.PlayerGameplaySnapshot(
+        uuid, name, AT, null, "default", 0L, 0L, null, null, null, 0, 0, null, 0, Map.of(), null,
+        null, Map.of(), 0, 0, 0, 0, 0, null, null, null, null, null);
+  }
+
+  private static StatsWire.PlayerProgressionSnapshot progression(boolean populated) {
+    @Nullable String primaryTrack = populated ? "warrior" : null;
+    return new StatsWire.PlayerProgressionSnapshot(
+        Map.of("mining", 1_200L),
+        primaryTrack,
+        2,
+        true,
+        populated,
+        45L,
+        2,
+        Map.of("guild", 10L, "outlaws", -5L),
+        3,
+        1,
+        25,
+        4,
+        2,
+        Map.of("fireball", 20, "heal", 5),
+        6,
+        30,
+        Map.of("story", 4, "adventure", 2),
+        17);
+  }
+
+  private static StatsWire.PlayerRwfDetailSnapshot rwfDetail() {
+    return new StatsWire.PlayerRwfDetailSnapshot(
+        8,
+        1,
+        2,
+        4,
+        6,
+        3_600_000L,
+        3,
+        2,
+        1,
+        1,
+        1_500L,
+        120,
+        60,
+        3,
+        List.of(new StatsWire.PlayerRwfKit("trooper", 5, 3, 2, 20, 4, 6, 5, 1_800_000L)),
+        List.of(new StatsWire.PlayerBotBond("brawler", "Brawler", 2, 40, 6, 4, 2, 1, 3)));
+  }
+}

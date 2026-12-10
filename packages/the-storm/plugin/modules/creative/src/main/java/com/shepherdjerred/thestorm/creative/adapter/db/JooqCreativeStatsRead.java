@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
 import com.shepherdjerred.thestorm.creative.domain.PlotRole;
+import com.shepherdjerred.thestorm.creative.domain.PlotSurface;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -104,7 +105,7 @@ public final class JooqCreativeStatsRead implements CreativeStatsRead {
               UUID.fromString(requireColumn(row.value3())),
               blankToNull(row.value4()),
               blankToNull(row.value5()),
-              blankToNull(row.value6()),
+              effectiveBiome(row.value6()),
               (int) Math.floor(home.x()),
               (int) Math.floor(home.z()),
               avgRating,
@@ -153,6 +154,13 @@ public final class JooqCreativeStatsRead implements CreativeStatsRead {
 
   private static long toLong(@Nullable BigDecimal value) {
     return value == null ? 0L : value.longValueExact();
+  }
+
+  /** The stored biome, or the generator biome a claim without one keeps. */
+  private static String effectiveBiome(@Nullable String stored) {
+    return stored == null || stored.isBlank()
+        ? PlotSurface.GENERATED_BIOME
+        : PlotSurface.requireBiome(stored);
   }
 
   private static @Nullable String blankToNull(@Nullable String value) {

@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.towns.app;
 
+import com.shepherdjerred.thestorm.towns.domain.pvp.PvpRules;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -25,8 +27,17 @@ public interface TownAnalyticsRead {
       @Nullable Integer homeZ,
       int activeLeases) {}
 
-  /** Per-player towns metadata outside town membership. */
-  record PlayerTownExtras(@Nullable Boolean pvpOptIn, int marketParcelsOwned) {}
+  /**
+   * Per-player towns metadata outside town membership. {@code pvpOptIn} is the effective PvP
+   * switch, so a player who never changed it reports the {@link PvpRules} default.
+   */
+  record PlayerTownExtras(boolean pvpOptIn, int marketParcelsOwned) {
+
+    /** Extras for a player with no stored switch and no market parcels. */
+    public static PlayerTownExtras untouched() {
+      return new PlayerTownExtras(PvpRules.isOn(Optional.empty()), 0);
+    }
+  }
 
   /** All stored towns, camps, and heritage settlements with member, claim and lease counts. */
   CompletableFuture<List<TownDirectoryEntry>> directory();

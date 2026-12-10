@@ -11,7 +11,9 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Material;
@@ -127,7 +129,7 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
     long oresMined = sumMatching(mined, ORE_KEYS);
     long blocksPlaced = sumBlocksUsed(used);
     long itemsCrafted = sumAll(crafted);
-    long bossesSlain = sumMatching(killed, BOSS_KEYS);
+    Map<String, Long> bossesSlain = countPerKey(killed, BOSS_KEYS);
     long playTicks =
         customLong(
             custom, "minecraft:play_time", customLong(custom, "minecraft:play_one_minute", 0L));
@@ -239,6 +241,17 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
       }
     }
     return sum;
+  }
+
+  /** Per-key positive counts keyed without the {@code minecraft:} namespace; absent keys are 0. */
+  private static Map<String, Long> countPerKey(@Nullable JsonNode objectNode, Set<String> keys) {
+    var counts = new TreeMap<String, Long>();
+    for (var key : keys) {
+      var node = objectNode == null || !objectNode.isObject() ? null : objectNode.get(key);
+      long value = node == null ? 0L : Math.max(0L, node.asLong(0L));
+      counts.put(key.substring(key.indexOf(':') + 1), value);
+    }
+    return counts;
   }
 
   private static long sumMatching(@Nullable JsonNode objectNode, Set<String> keys) {

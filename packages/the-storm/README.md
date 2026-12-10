@@ -4210,7 +4210,11 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   `the-storm-stats-export-enabled` evaluates true, queued outbox events and latest snapshots are
   exported in bounded HTTP batches (`../storm-stats/contracts/ingest-v1.json`) on virtual threads.
   When both variables are unset, `stats` runs cleanly in local-only mode with a bounded 5,000-event
-  SQLite outbox.
+  SQLite outbox. storm-stats refuses a whole batch when any field breaks its schema, and the
+  exporter retries the same batch, so one wrong type stalls all ingest. `IngestContractTest`
+  therefore serializes sample snapshot batches to `../storm-stats/contracts/ingest-samples.json`,
+  which storm-stats parses with its Zod schemas; after a deliberate wire change, rerun that test with
+  `STORM_STATS_UPDATE_SAMPLES=1` to rewrite the fixture, then format it with `bunx oxfmt`.
 - When `GrimAC` is enabled, `ConnectionFunnelListener` observes pre-play handshake, login, and
   configuration packets through GrimAC's shaded PacketEvents (ignoring `STATUS` pings) and logs a
   structured `conn-drop` line for every pre-play disconnect (exact stage, client protocol/version,

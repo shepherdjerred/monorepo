@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -125,7 +126,9 @@ final class VanillaPlayerDataReaderTest {
     assertThat(stats.damageBlocked()).isEqualTo(600L);
     assertThat(stats.timeSinceDeathTicks()).isEqualTo(36_000L);
     assertThat(stats.mobKillsVanilla()).isEqualTo(135L);
-    assertThat(stats.bossesSlain()).isEqualTo(4L);
+    assertThat(stats.bossesSlain())
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of("ender_dragon", 1L, "wither", 2L, "warden", 1L, "elder_guardian", 0L));
     assertThat(stats.raidsWon()).isEqualTo(3L);
     assertThat(stats.fishCaught()).isEqualTo(22L);
     assertThat(stats.animalsBred()).isEqualTo(19L);

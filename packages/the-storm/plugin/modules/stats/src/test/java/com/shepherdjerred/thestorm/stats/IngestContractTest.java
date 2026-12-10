@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -127,6 +128,26 @@ final class IngestContractTest {
     assertRecordMatches(eventFields.required("shard_upgrade"), StatsWire.ShardUpgradeEvent.class);
     assertRecordMatches(
         eventFields.required("advancement_unlocked"), StatsWire.AdvancementUnlockedEvent.class);
+  }
+
+  /**
+   * The serialized samples must equal {@code ingest-samples.json}, which storm-stats parses with
+   * its Zod schemas. Field names alone cannot catch a type or nullability drift; this does. After a
+   * deliberate wire change, rerun with {@code STORM_STATS_UPDATE_SAMPLES=1} to rewrite the fixture.
+   */
+  @Test
+  void snapshotSamplesMatchSharedFixture() throws IOException {
+    var fixturePath = resolveContractPath().resolveSibling("ingest-samples.json");
+    var rendered =
+        JSON.writerWithDefaultPrettyPrinter()
+                .writeValueAsString(new TreeMap<>(IngestSampleBatches.all()))
+            + "\n";
+    if ("1".equals(System.getenv("STORM_STATS_UPDATE_SAMPLES"))) {
+      Files.writeString(fixturePath, rendered);
+    }
+    assertThat(JSON.readTree(rendered))
+        .as("%s is stale; rerun with STORM_STATS_UPDATE_SAMPLES=1", fixturePath)
+        .isEqualTo(JSON.readTree(Files.readString(fixturePath)));
   }
 
   @Test
@@ -268,7 +289,7 @@ final class IngestContractTest {
             true,
             false,
             250L,
-            List.of("relics"),
+            1,
             Map.of("keepers", 40L),
             5,
             2,
@@ -300,13 +321,32 @@ final class IngestContractTest {
             4,
             List.of(rwfKit),
             List.of(botBond));
-    var survivalProgress = new StatsWire.SurvivalArenaProgress("survival", 3, 1200L, 12);
+    var survivalProgress = new StatsWire.SurvivalArenaProgress("survival", 3, 1200L, "round_12");
     var arenaDetail =
         new StatsWire.PlayerArenaDetailSnapshot(5, 2, 3, null, List.of(survivalProgress));
     var vanillaStats =
         new StatsWire.PlayerVanillaStatsSnapshot(
-            1000L, 120L, 500L, 200L, 50_000L, 25_000L, 10_000L, 30_000L, 5_000L, 2000L, 1500L, 300L,
-            12_000L, 150L, 2L, 1L, 12L, 8L, 20L, 40L, 72_000L);
+            1000L,
+            120L,
+            500L,
+            200L,
+            50_000L,
+            25_000L,
+            10_000L,
+            30_000L,
+            5_000L,
+            2000L,
+            1500L,
+            300L,
+            12_000L,
+            150L,
+            Map.of("wither", 2L),
+            1L,
+            12L,
+            8L,
+            20L,
+            40L,
+            72_000L);
     var worldExtras = new StatsWire.PlayerWorldExtrasSnapshot(3, 4, 3, 1, 1, 2, 1, 2);
     var playerSnapshot =
         new StatsWire.PlayerGameplaySnapshot(

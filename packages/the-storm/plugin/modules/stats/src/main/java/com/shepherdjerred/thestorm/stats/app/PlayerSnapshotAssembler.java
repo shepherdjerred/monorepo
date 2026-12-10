@@ -34,6 +34,9 @@ public final class PlayerSnapshotAssembler {
   private static final long MAX_BALANCE = 9_000_000_000_000_000L;
   private static final int TOP_BONDS_LIMIT = 10;
 
+  /** Survival arena best event on the wire: the highest round reached, e.g. {@code round_12}. */
+  private static final String SURVIVAL_ROUND_PREFIX = "round_";
+
   private final StatsAnalyticsPorts ports;
   private final StatsStore statsStore;
   private final VanillaPlayerData vanillaData;
@@ -252,11 +255,11 @@ public final class PlayerSnapshotAssembler {
   private CompletableFuture<TownAnalyticsRead.PlayerTownExtras> readTownExtras(
       UUID playerUuid, Instant at) {
     if (ports.townAnalytics().isEmpty()) {
-      return CompletableFuture.completedFuture(new TownAnalyticsRead.PlayerTownExtras(null, 0));
+      return CompletableFuture.completedFuture(TownAnalyticsRead.PlayerTownExtras.untouched());
     }
     return safe(
         ports.townAnalytics().orElseThrow().playerExtras(playerUuid, at),
-        new TownAnalyticsRead.PlayerTownExtras(null, 0),
+        TownAnalyticsRead.PlayerTownExtras.untouched(),
         "town extras",
         playerUuid);
   }
@@ -301,7 +304,7 @@ public final class PlayerSnapshotAssembler {
                     p.arenaId(),
                     Math.max(0, p.runs()),
                     Math.max(0L, p.xp()),
-                    Math.max(0, p.bestEvent())))
+                    p.bestEvent() > 0 ? SURVIVAL_ROUND_PREFIX + p.bestEvent() : null))
             .toList();
     return new ArenaBundle(summary.bestWaves(), Math.max(0, summary.vaultsClaimed()), survivalList);
   }
@@ -546,7 +549,7 @@ public final class PlayerSnapshotAssembler {
         core.discordLinked(),
         core.townExtras().pvpOptIn(),
         Math.max(0L, core.quests().points()),
-        core.quests().collections(),
+        core.quests().collections().size(),
         core.quests().reputations(),
         Math.max(0, core.quests().dailyBountiesCompleted()),
         Math.max(0, core.quests().weeklyBountiesCompleted()),

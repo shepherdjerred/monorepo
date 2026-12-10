@@ -75,7 +75,7 @@ final class JooqTownAnalyticsReadTest {
   void emptyDatabaseReturnsEmptyDirectoryAndDefaults() throws Exception {
     assertThat(await(stats.directory())).isEmpty();
     assertThat(await(stats.knownPlayers())).isEmpty();
-    assertThat(await(stats.playerExtras(ALICE, NOW))).isEqualTo(new PlayerTownExtras(null, 0));
+    assertThat(await(stats.playerExtras(ALICE, NOW))).isEqualTo(PlayerTownExtras.untouched());
   }
 
   @Test
@@ -145,11 +145,9 @@ final class JooqTownAnalyticsReadTest {
     insertLease("market_b", BOB, NOW.minusSeconds(10), "HELD");
     insertLease("market_c", CAROL, NOW.plusSeconds(3600), "RESETTING");
 
-    assertThat(await(stats.playerExtras(ALICE, NOW)))
-        .isEqualTo(new PlayerTownExtras(Boolean.TRUE, 1));
-    assertThat(await(stats.playerExtras(BOB, NOW)))
-        .isEqualTo(new PlayerTownExtras(Boolean.FALSE, 0));
-    assertThat(await(stats.playerExtras(CAROL, NOW))).isEqualTo(new PlayerTownExtras(null, 0));
-    assertThat(await(stats.playerExtras(DAVE, NOW))).isEqualTo(new PlayerTownExtras(null, 0));
+    assertThat(await(stats.playerExtras(ALICE, NOW))).isEqualTo(new PlayerTownExtras(true, 1));
+    assertThat(await(stats.playerExtras(BOB, NOW))).isEqualTo(new PlayerTownExtras(false, 0));
+    assertThat(await(stats.playerExtras(CAROL, NOW))).isEqualTo(PlayerTownExtras.untouched());
+    assertThat(await(stats.playerExtras(DAVE, NOW))).isEqualTo(PlayerTownExtras.untouched());
   }
 }

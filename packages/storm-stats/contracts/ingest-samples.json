@@ -1,0 +1,586 @@
+{
+  "populated": {
+    "schemaVersion": 3,
+    "batchId": "11111111-2222-4333-8444-555555555555",
+    "serverName": "The Storm",
+    "sentAt": "2026-12-09T12:00:00Z",
+    "events": [],
+    "playerSnapshots": [
+      {
+        "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+        "playerName": "Alice",
+        "capturedAt": "2026-12-09T12:00:00Z",
+        "nickname": "Ally",
+        "primaryGroup": "default",
+        "crystals": 1200,
+        "rwfCredits": 300,
+        "townName": "Rivermouth",
+        "townKind": "town",
+        "townRole": "owner",
+        "townClaims": 4,
+        "powerLevel": 18,
+        "topSkill": "mining",
+        "topSkillLevel": 12,
+        "skills": {
+          "mining": 12,
+          "farming": 4
+        },
+        "tracks": {
+          "warrior": 3
+        },
+        "questsCompleted": 5,
+        "arenaBestWaves": {
+          "colosseum": 7
+        },
+        "rwfMatches": 10,
+        "rwfWins": 6,
+        "rwfLosses": 4,
+        "rwfKills": 40,
+        "rwfDeaths": 12,
+        "progression": {
+          "skillXp": {
+            "mining": 1200
+          },
+          "primaryTrack": "warrior",
+          "highestStormTier": 2,
+          "discordLinked": true,
+          "pvpOptIn": true,
+          "questPoints": 45,
+          "questCollections": 2,
+          "questReputations": {
+            "guild": 10,
+            "outlaws": -5
+          },
+          "dailyBountiesCompleted": 3,
+          "weeklyBountiesCompleted": 1,
+          "spellCastsTotal": 25,
+          "spellsUnlocked": 4,
+          "spellFociCount": 2,
+          "spellCastBreakdown": {
+            "heal": 5,
+            "fireball": 20
+          },
+          "advancementsStormCount": 6,
+          "advancementsVanillaCount": 30,
+          "advancementsByTab": {
+            "adventure": 2,
+            "story": 4
+          },
+          "highestMobLevelSlain": 17
+        },
+        "rwfDetail": {
+          "assists": 8,
+          "suicides": 1,
+          "winStreak": 2,
+          "bestWinStreak": 4,
+          "bestKillstreak": 6,
+          "timeMs": 3600000,
+          "steaks": 3,
+          "arms": 2,
+          "defuses": 1,
+          "explosions": 1,
+          "damageDealt": 1500,
+          "shotsFired": 120,
+          "shotsHit": 60,
+          "kitsOwned": 3,
+          "kitStats": [
+            {
+              "kit": "trooper",
+              "matches": 5,
+              "wins": 3,
+              "losses": 2,
+              "kills": 20,
+              "assists": 4,
+              "deaths": 6,
+              "bestStreak": 5,
+              "timeMs": 1800000
+            }
+          ],
+          "topBonds": [
+            {
+              "personalityId": "brawler",
+              "botName": "Brawler",
+              "level": 2,
+              "points": 40,
+              "matchesTogether": 6,
+              "winsTogether": 4,
+              "matchesAgainst": 2,
+              "clutchSaves": 1,
+              "coObjectives": 3
+            }
+          ]
+        },
+        "arenaDetail": {
+          "runs": 6,
+          "victories": 2,
+          "vaultsClaimed": 1,
+          "favoriteClass": "archer",
+          "survivalProgress": [
+            {
+              "arenaId": "survival",
+              "runs": 3,
+              "xp": 1500,
+              "bestEvent": "round_12"
+            }
+          ]
+        },
+        "vanillaStats": {
+          "blocksMined": 5000,
+          "oresMined": 300,
+          "blocksPlaced": 2000,
+          "itemsCrafted": 150,
+          "distanceWalkCm": 900000,
+          "distanceSprintCm": 400000,
+          "distanceBoatCm": 10000,
+          "distanceElytraCm": 50000,
+          "distanceHorseCm": 2000,
+          "damageDealt": 3400,
+          "damageTaken": 1200,
+          "damageBlocked": 300,
+          "timeSinceDeathTicks": 72000,
+          "mobKillsVanilla": 220,
+          "bossesSlain": {
+            "wither": 0,
+            "warden": 0,
+            "elder_guardian": 2,
+            "ender_dragon": 1
+          },
+          "raidsWon": 1,
+          "fishCaught": 40,
+          "animalsBred": 25,
+          "villagerTrades": 60,
+          "chestsOpened": 300,
+          "playTicks": 1440000
+        },
+        "worldExtras": {
+          "homesCount": 2,
+          "gravesCreated": 3,
+          "gravesRecovered": 2,
+          "gravesExpired": 1,
+          "depositBanksCount": 1,
+          "chestShopsOwned": 2,
+          "marketParcelsOwned": 1,
+          "stargateCount": 1
+        }
+      }
+    ],
+    "serverSnapshot": {
+      "capturedAt": "2026-12-09T12:00:00Z",
+      "onlinePlayers": [
+        {
+          "uuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+          "name": "Alice",
+          "mode": "survival",
+          "world": "world",
+          "afk": false,
+          "pingMs": 42,
+          "sessionStartedAt": "2026-12-09T12:00:00Z"
+        }
+      ],
+      "maxPlayers": 20,
+      "townsCount": 1,
+      "towns": [
+        {
+          "name": "Rivermouth",
+          "members": 3,
+          "claims": 12,
+          "kind": "town",
+          "governorLevel": 2,
+          "treasury": 1500,
+          "createdAt": "2026-12-09T12:00:00Z",
+          "ownerName": "Alice",
+          "homeWorld": "world",
+          "homeX": 100,
+          "homeZ": -200,
+          "activeLeases": 1,
+          "stargates": 2
+        }
+      ],
+      "health": {
+        "tps1m": 19.9,
+        "tps5m": 19.8,
+        "tps15m": 19.7,
+        "msptAvg": 12.5,
+        "msptP95": 30.1,
+        "msptMax": 48.0,
+        "heapUsedMb": 2048,
+        "heapMaxMb": 8192,
+        "activeBots": 7,
+        "activeRwfMatches": 1,
+        "activeArenaRuns": 0,
+        "windmillRaining": false,
+        "windmillThundering": false,
+        "moonPhase": 3,
+        "worlds": [
+          {
+            "world": "world",
+            "players": 1,
+            "loadedChunks": 400,
+            "entities": 900,
+            "dayTime": 6000,
+            "raining": true,
+            "thundering": false
+          }
+        ]
+      },
+      "economy": {
+        "totalPlayerCrystals": 50000,
+        "totalTownCrystals": 12000,
+        "totalRwfCredits": 3000,
+        "activeChestShops": 4,
+        "dailyFlows": [
+          {
+            "day": "2026-12-09",
+            "reason": "quest",
+            "inflows": 900,
+            "outflows": 200,
+            "net": 700
+          }
+        ]
+      }
+    },
+    "domainSnapshots": {
+      "capturedAt": "2026-12-09T12:00:00Z",
+      "shopMarket": {
+        "windowDays": 7,
+        "activeChestShops": 4,
+        "totalTrades": 30,
+        "totalVolume": 9000,
+        "topItems": [
+          {
+            "material": "minecraft:diamond",
+            "trades": 5,
+            "quantity": 20,
+            "volume": 4000,
+            "avgPrice": 200,
+            "buyCount": 3,
+            "sellCount": 2
+          }
+        ],
+        "topMerchants": [
+          {
+            "uuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+            "name": "Alice",
+            "shopsCount": 2,
+            "trades": 12,
+            "revenue": 3500
+          }
+        ]
+      },
+      "creativePlots": [
+        {
+          "plotX": 1,
+          "plotZ": 2,
+          "ownerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+          "ownerName": "Alice",
+          "name": "Tower",
+          "description": "Tall",
+          "biome": "minecraft:plains",
+          "worldX": 64,
+          "worldZ": 128,
+          "avgRating": 4.5,
+          "ratingCount": 2,
+          "trustedCount": 1
+        }
+      ],
+      "stargateNetworks": [
+        {
+          "name": "north",
+          "kind": "town",
+          "ownerName": "Alice",
+          "townName": "Rivermouth",
+          "gateCount": 3
+        }
+      ],
+      "rwfBots": [
+        {
+          "personalityId": "brawler",
+          "displayName": "Brawler",
+          "matches": 10,
+          "wins": 6,
+          "kills": 40,
+          "deaths": 12,
+          "plants": 3,
+          "defuses": 2,
+          "mu": 27.5,
+          "sigma": 4.1
+        }
+      ],
+      "rwfMaps": [
+        {
+          "mapId": "dust",
+          "matches": 5,
+          "redWins": 3,
+          "blueWins": 2,
+          "draws": 0,
+          "avgDurationMs": 240000,
+          "totalKills": 40,
+          "totalArms": 5,
+          "totalDefuses": 3
+        }
+      ]
+    }
+  },
+  "sparse": {
+    "schemaVersion": 3,
+    "batchId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+    "serverName": "The Storm",
+    "sentAt": "2026-12-09T12:00:00Z",
+    "events": [],
+    "playerSnapshots": [
+      {
+        "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+        "playerName": "Alice",
+        "capturedAt": "2026-12-09T12:00:00Z",
+        "nickname": null,
+        "primaryGroup": "default",
+        "crystals": 1200,
+        "rwfCredits": 300,
+        "townName": "Rivermouth",
+        "townKind": "town",
+        "townRole": "owner",
+        "townClaims": 4,
+        "powerLevel": 18,
+        "topSkill": "mining",
+        "topSkillLevel": 12,
+        "skills": {
+          "mining": 12,
+          "farming": 4
+        },
+        "tracks": {
+          "warrior": 3
+        },
+        "questsCompleted": 5,
+        "arenaBestWaves": {
+          "colosseum": 7
+        },
+        "rwfMatches": 10,
+        "rwfWins": 6,
+        "rwfLosses": 4,
+        "rwfKills": 40,
+        "rwfDeaths": 12,
+        "progression": {
+          "skillXp": {
+            "mining": 1200
+          },
+          "primaryTrack": null,
+          "highestStormTier": 2,
+          "discordLinked": true,
+          "pvpOptIn": false,
+          "questPoints": 45,
+          "questCollections": 2,
+          "questReputations": {
+            "guild": 10,
+            "outlaws": -5
+          },
+          "dailyBountiesCompleted": 3,
+          "weeklyBountiesCompleted": 1,
+          "spellCastsTotal": 25,
+          "spellsUnlocked": 4,
+          "spellFociCount": 2,
+          "spellCastBreakdown": {
+            "heal": 5,
+            "fireball": 20
+          },
+          "advancementsStormCount": 6,
+          "advancementsVanillaCount": 30,
+          "advancementsByTab": {
+            "adventure": 2,
+            "story": 4
+          },
+          "highestMobLevelSlain": 17
+        },
+        "rwfDetail": {
+          "assists": 8,
+          "suicides": 1,
+          "winStreak": 2,
+          "bestWinStreak": 4,
+          "bestKillstreak": 6,
+          "timeMs": 3600000,
+          "steaks": 3,
+          "arms": 2,
+          "defuses": 1,
+          "explosions": 1,
+          "damageDealt": 1500,
+          "shotsFired": 120,
+          "shotsHit": 60,
+          "kitsOwned": 3,
+          "kitStats": [
+            {
+              "kit": "trooper",
+              "matches": 5,
+              "wins": 3,
+              "losses": 2,
+              "kills": 20,
+              "assists": 4,
+              "deaths": 6,
+              "bestStreak": 5,
+              "timeMs": 1800000
+            }
+          ],
+          "topBonds": [
+            {
+              "personalityId": "brawler",
+              "botName": "Brawler",
+              "level": 2,
+              "points": 40,
+              "matchesTogether": 6,
+              "winsTogether": 4,
+              "matchesAgainst": 2,
+              "clutchSaves": 1,
+              "coObjectives": 3
+            }
+          ]
+        },
+        "arenaDetail": {
+          "runs": 6,
+          "victories": 2,
+          "vaultsClaimed": 1,
+          "favoriteClass": null,
+          "survivalProgress": [
+            {
+              "arenaId": "survival",
+              "runs": 3,
+              "xp": 1500,
+              "bestEvent": null
+            }
+          ]
+        },
+        "vanillaStats": {
+          "blocksMined": 5000,
+          "oresMined": 300,
+          "blocksPlaced": 2000,
+          "itemsCrafted": 150,
+          "distanceWalkCm": 900000,
+          "distanceSprintCm": 400000,
+          "distanceBoatCm": 10000,
+          "distanceElytraCm": 50000,
+          "distanceHorseCm": 2000,
+          "damageDealt": 3400,
+          "damageTaken": 1200,
+          "damageBlocked": 300,
+          "timeSinceDeathTicks": 72000,
+          "mobKillsVanilla": 220,
+          "bossesSlain": {
+            "wither": 0,
+            "warden": 0,
+            "elder_guardian": 2,
+            "ender_dragon": 1
+          },
+          "raidsWon": 1,
+          "fishCaught": 40,
+          "animalsBred": 25,
+          "villagerTrades": 60,
+          "chestsOpened": 300,
+          "playTicks": 1440000
+        },
+        "worldExtras": {
+          "homesCount": 2,
+          "gravesCreated": 3,
+          "gravesRecovered": 2,
+          "gravesExpired": 1,
+          "depositBanksCount": 1,
+          "chestShopsOwned": 2,
+          "marketParcelsOwned": 1,
+          "stargateCount": 1
+        }
+      },
+      {
+        "playerUuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+        "playerName": "Bob",
+        "capturedAt": "2026-12-09T12:00:00Z",
+        "nickname": null,
+        "primaryGroup": "default",
+        "crystals": 0,
+        "rwfCredits": 0,
+        "townName": null,
+        "townKind": null,
+        "townRole": null,
+        "townClaims": 0,
+        "powerLevel": 0,
+        "topSkill": null,
+        "topSkillLevel": 0,
+        "skills": {},
+        "tracks": null,
+        "questsCompleted": null,
+        "arenaBestWaves": {},
+        "rwfMatches": 0,
+        "rwfWins": 0,
+        "rwfLosses": 0,
+        "rwfKills": 0,
+        "rwfDeaths": 0,
+        "progression": null,
+        "rwfDetail": null,
+        "arenaDetail": null,
+        "vanillaStats": null,
+        "worldExtras": null
+      }
+    ],
+    "serverSnapshot": {
+      "capturedAt": "2026-12-09T12:00:00Z",
+      "onlinePlayers": [
+        {
+          "uuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+          "name": "Bob",
+          "mode": "creative",
+          "world": "creative",
+          "afk": true,
+          "pingMs": null,
+          "sessionStartedAt": "2026-12-09T12:00:00Z"
+        }
+      ],
+      "maxPlayers": 20,
+      "townsCount": 1,
+      "towns": [
+        {
+          "name": "Old Camp",
+          "members": 1,
+          "claims": 1,
+          "kind": "camp",
+          "governorLevel": 0,
+          "treasury": 0,
+          "createdAt": null,
+          "ownerName": null,
+          "homeWorld": null,
+          "homeX": null,
+          "homeZ": null,
+          "activeLeases": 0,
+          "stargates": 0
+        }
+      ],
+      "health": null,
+      "economy": null
+    },
+    "domainSnapshots": {
+      "capturedAt": "2026-12-09T12:00:00Z",
+      "shopMarket": null,
+      "creativePlots": [
+        {
+          "plotX": 0,
+          "plotZ": 0,
+          "ownerUuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+          "ownerName": "Bob",
+          "name": null,
+          "description": null,
+          "biome": "minecraft:plains",
+          "worldX": -47,
+          "worldZ": -47,
+          "avgRating": 0.0,
+          "ratingCount": 0,
+          "trustedCount": 0
+        }
+      ],
+      "stargateNetworks": [
+        {
+          "name": "wild",
+          "kind": "public",
+          "ownerName": null,
+          "townName": null,
+          "gateCount": 0
+        }
+      ],
+      "rwfBots": [],
+      "rwfMaps": []
+    }
+  }
+}
