@@ -1,0 +1,699 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "annotations": {
+      "argocd.argoproj.io/hydrate": "hard",
+      "argocd.argoproj.io/hydrate-timestamp": "2026-12-10T08:52:49.974542341Z",
+      "argocd.argoproj.io/sync-options": "Prune=false",
+      "ci.sjer.red/application-lifecycle": "retain",
+      "delivery.shepherdjerred.com/environment": "scout-for-lol/beta"
+    },
+    "creationTimestamp": "2026-03-15T17:40:31Z",
+    "generation": 239488,
+    "labels": {
+      "ci.sjer.red/managed-application": "true"
+    },
+    "name": "scout-beta",
+    "namespace": "argocd",
+    "resourceVersion": "345320806",
+    "uid": "bdf8472d-b7e0-4194-87da-b82730ca2901"
+  },
+  "spec": {
+    "destination": {
+      "namespace": "scout-beta",
+      "server": "https://kubernetes.default.svc"
+    },
+    "project": "workloads",
+    "revisionHistoryLimit": 5,
+    "source": {
+      "chart": "scout-beta",
+      "helm": {
+        "parameters": [
+          {
+            "forceString": true,
+            "name": "delivery.images.scout-for-lol",
+            "value": "docker.io/shepherdjerred/scout-for-lol@sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49"
+          },
+          {
+            "forceString": true,
+            "name": "delivery.workerPool",
+            "value": "\\{\"schema\":\"delivery-worker-pool/v1\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"environmentGeneration\":461\\,\"target\":\"scout-beta\"\\,\"candidateBuildId\":\"ed08b64d1f23ead5d29e98ef732e61f422243f82\"\\,\"restoredFromDeploymentId\":null\\,\"workerOperation\":\"rollout\"\\,\"retiringWorkerId\":null\\,\"versions\":[\\{\"id\":\"89850ef1-bfbf-41eb-ab86-56bcd50381e8\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"artifactId\":\"ci/1/23927/image/scout-for-lol\"\\,\"artifactBuildId\":\"5df648f0-e6cb-428a-a3a1-68df1cca83ae\"\\,\"sourceRevision\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"digest\":\"sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"runtimeDigests\":[\"sha256:7c174e74c697f9a5ee06970694c04bc51865ee9c0b6e86ef62422acb48bf27c5\"]\\,\"introducedByDeploymentId\":\"a12c9888-f777-47df-852c-56c7b44d8948\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"bb095324-71e2-4a17-872b-c52dfa59a3bf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"artifactId\":\"ci/1/15824/image/scout-for-lol\"\\,\"artifactBuildId\":\"cba22a08-0b7f-414c-9629-220d4f6c8d87\"\\,\"sourceRevision\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"digest\":\"sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"runtimeDigests\":[\"sha256:1c06ba727ce234a4a417f9db53389cdd8a6b6dc29abb1da50f3fb7b7c0b7d95a\"]\\,\"introducedByDeploymentId\":\"cdeda466-f687-4f8e-9fe3-55679ba1d038\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"3109bfa0-10a9-451d-bee2-bc0ab90b2cdf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"artifactId\":\"ci/1/20243/image/scout-for-lol\"\\,\"artifactBuildId\":\"f42e7949-4971-4bab-9bd3-e1eda05264c3\"\\,\"sourceRevision\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"digest\":\"sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"runtimeDigests\":[\"sha256:5df4e979121abaa8bea359b912b42db652d985e195d002fa649cc0c7ab72c682\"]\\,\"introducedByDeploymentId\":\"4729cdd5-50bf-4e6d-8ca5-3248b34a97ed\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"224dadc4-84db-4cee-86a5-d115dde2e1b0\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"artifactId\":\"ci/1/16851/image/scout-for-lol\"\\,\"artifactBuildId\":\"a17619bf-9177-4175-ac15-ef1385d7c8fd\"\\,\"sourceRevision\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"digest\":\"sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"runtimeDigests\":[\"sha256:5156f89bfc2b461b55ee4bec953e19362f6c6dc1fb1175df06fcabc1b044e8e6\"]\\,\"introducedByDeploymentId\":\"52783ecb-0758-449e-9cf6-983dc3819a82\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"2dcff331-a69c-46ea-b874-1e8280059b45\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"artifactId\":\"ci/1/17849/image/scout-for-lol\"\\,\"artifactBuildId\":\"98103766-4189-4297-9322-f2379c065edc\"\\,\"sourceRevision\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"digest\":\"sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"runtimeDigests\":[\"sha256:f6522da9a471f24d40a01dc216fe17df957ed55eb9e8f509346f0b925b2347fa\"]\\,\"introducedByDeploymentId\":\"fd8480c5-9ea6-4cd8-a05c-984e19e49502\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"49a064cd-da88-4f4a-85de-250fc18a238b\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"artifactId\":\"ci/1/21695/image/scout-for-lol\"\\,\"artifactBuildId\":\"aca26295-0f63-45a8-a3af-0d3d268a0c9b\"\\,\"sourceRevision\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"digest\":\"sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"runtimeDigests\":[\"sha256:10d4139dd874233ab4f60eabd83dc33421cc496b82fd775c9f127de722e884f4\"]\\,\"introducedByDeploymentId\":\"1f81b641-96f2-495d-93ed-a94312fa59dd\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"a981105f-7633-4855-9d8d-b62a428122c3\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"artifactId\":\"ci/1/16376/image/scout-for-lol\"\\,\"artifactBuildId\":\"e0913101-0ed5-40ac-8ad1-22247093bcba\"\\,\"sourceRevision\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"digest\":\"sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"runtimeDigests\":[\"sha256:ba813090417f41b9871993b5db064039f79c32c344541041c86c21d34d238f25\"]\\,\"introducedByDeploymentId\":\"36cd5fde-9ef3-4513-8de8-4dd19a59b9cb\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"bcc6ad8c-20ee-4952-a08e-d3e70ee361e4\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"ed08b64d1f23ead5d29e98ef732e61f422243f82\"\\,\"artifactId\":\"ci/1/24074/image/scout-for-lol\"\\,\"artifactBuildId\":\"9a2850a9-6a3f-4899-8f59-2c72ac382205\"\\,\"sourceRevision\":\"ed08b64d1f23ead5d29e98ef732e61f422243f82\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49\"\\,\"digest\":\"sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49\"\\,\"runtimeDigests\":[\"sha256:b2963f21c6f143767922c4e12cc4b1c81bfd4af1318841abad3d5433839a8172\"]\\,\"introducedByDeploymentId\":\"01372cf9-6e94-4085-a449-e3243a33d22f\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"ab232ecf-5a76-47e8-9f51-923cab21a2ee\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"artifactId\":\"ci/1/17389/image/scout-for-lol\"\\,\"artifactBuildId\":\"e205bf01-8372-4dda-8a00-c0f99688a642\"\\,\"sourceRevision\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"digest\":\"sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"runtimeDigests\":[\"sha256:35ac59a2226384e93bf546641c2f41fac9201784da0f5007c76ac84ba469442f\"]\\,\"introducedByDeploymentId\":\"50efb314-c6a0-45b7-bb73-777d75a5e826\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}]\\}"
+          },
+          {
+            "forceString": true,
+            "name": "scout.reportLakeSchemaEpoch",
+            "value": "3"
+          }
+        ]
+      },
+      "repoURL": "https://charts.tailnet-1a49.ts.net",
+      "targetRevision": "2.0.0-1023147"
+    },
+    "syncPolicy": {
+      "automated": {
+        "enabled": false
+      },
+      "syncOptions": ["CreateNamespace=true"]
+    }
+  },
+  "status": {
+    "controllerNamespace": "argocd",
+    "health": {
+      "lastTransitionTime": "2026-12-10T08:45:48Z",
+      "status": "Healthy"
+    },
+    "history": [
+      {
+        "deployStartedAt": "2026-12-10T05:14:04Z",
+        "deployedAt": "2026-12-10T05:15:20Z",
+        "id": 1059,
+        "initiatedBy": {
+          "username": "delivery"
+        },
+        "revision": "2.0.0-1023147",
+        "source": {
+          "chart": "scout-beta",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.scout-for-lol",
+                "value": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+              },
+              {
+                "forceString": true,
+                "name": "delivery.workerPool",
+                "value": "\\{\"schema\":\"delivery-worker-pool/v1\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"environmentGeneration\":459\\,\"target\":\"scout-beta\"\\,\"candidateBuildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"restoredFromDeploymentId\":null\\,\"workerOperation\":\"rollout\"\\,\"retiringWorkerId\":null\\,\"versions\":[\\{\"id\":\"89850ef1-bfbf-41eb-ab86-56bcd50381e8\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"artifactId\":\"ci/1/23927/image/scout-for-lol\"\\,\"artifactBuildId\":\"5df648f0-e6cb-428a-a3a1-68df1cca83ae\"\\,\"sourceRevision\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"digest\":\"sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"runtimeDigests\":[\"sha256:7c174e74c697f9a5ee06970694c04bc51865ee9c0b6e86ef62422acb48bf27c5\"]\\,\"introducedByDeploymentId\":\"a12c9888-f777-47df-852c-56c7b44d8948\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"bb095324-71e2-4a17-872b-c52dfa59a3bf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"artifactId\":\"ci/1/15824/image/scout-for-lol\"\\,\"artifactBuildId\":\"cba22a08-0b7f-414c-9629-220d4f6c8d87\"\\,\"sourceRevision\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"digest\":\"sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"runtimeDigests\":[\"sha256:1c06ba727ce234a4a417f9db53389cdd8a6b6dc29abb1da50f3fb7b7c0b7d95a\"]\\,\"introducedByDeploymentId\":\"cdeda466-f687-4f8e-9fe3-55679ba1d038\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"37c6720d-be88-488d-b4ef-6f53a6f89c3e\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"56d42ceee4ff30e8b265b5a4c55ff2547f561cba\"\\,\"artifactId\":\"ci/1/23817/image/scout-for-lol\"\\,\"artifactBuildId\":\"a4f7a86b-838d-448c-9c1d-bf8af1f3634c\"\\,\"sourceRevision\":\"56d42ceee4ff30e8b265b5a4c55ff2547f561cba\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:46f289cb2e9574176acb457f287fe1ba41828b22b137267e72f7e4e2b75e9b8f\"\\,\"digest\":\"sha256:46f289cb2e9574176acb457f287fe1ba41828b22b137267e72f7e4e2b75e9b8f\"\\,\"runtimeDigests\":[\"sha256:f4c8a28aae3e6cb6be5c74b60f5dc083d69da2c650c738b210d31af40fd443f3\"]\\,\"introducedByDeploymentId\":\"80b0daa4-06f0-4727-bda6-9f28b81a24f3\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"3109bfa0-10a9-451d-bee2-bc0ab90b2cdf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"artifactId\":\"ci/1/20243/image/scout-for-lol\"\\,\"artifactBuildId\":\"f42e7949-4971-4bab-9bd3-e1eda05264c3\"\\,\"sourceRevision\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"digest\":\"sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"runtimeDigests\":[\"sha256:5df4e979121abaa8bea359b912b42db652d985e195d002fa649cc0c7ab72c682\"]\\,\"introducedByDeploymentId\":\"4729cdd5-50bf-4e6d-8ca5-3248b34a97ed\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"224dadc4-84db-4cee-86a5-d115dde2e1b0\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"artifactId\":\"ci/1/16851/image/scout-for-lol\"\\,\"artifactBuildId\":\"a17619bf-9177-4175-ac15-ef1385d7c8fd\"\\,\"sourceRevision\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"digest\":\"sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"runtimeDigests\":[\"sha256:5156f89bfc2b461b55ee4bec953e19362f6c6dc1fb1175df06fcabc1b044e8e6\"]\\,\"introducedByDeploymentId\":\"52783ecb-0758-449e-9cf6-983dc3819a82\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"2dcff331-a69c-46ea-b874-1e8280059b45\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"artifactId\":\"ci/1/17849/image/scout-for-lol\"\\,\"artifactBuildId\":\"98103766-4189-4297-9322-f2379c065edc\"\\,\"sourceRevision\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"digest\":\"sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"runtimeDigests\":[\"sha256:f6522da9a471f24d40a01dc216fe17df957ed55eb9e8f509346f0b925b2347fa\"]\\,\"introducedByDeploymentId\":\"fd8480c5-9ea6-4cd8-a05c-984e19e49502\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"49a064cd-da88-4f4a-85de-250fc18a238b\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"artifactId\":\"ci/1/21695/image/scout-for-lol\"\\,\"artifactBuildId\":\"aca26295-0f63-45a8-a3af-0d3d268a0c9b\"\\,\"sourceRevision\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"digest\":\"sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"runtimeDigests\":[\"sha256:10d4139dd874233ab4f60eabd83dc33421cc496b82fd775c9f127de722e884f4\"]\\,\"introducedByDeploymentId\":\"1f81b641-96f2-495d-93ed-a94312fa59dd\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"a981105f-7633-4855-9d8d-b62a428122c3\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"artifactId\":\"ci/1/16376/image/scout-for-lol\"\\,\"artifactBuildId\":\"e0913101-0ed5-40ac-8ad1-22247093bcba\"\\,\"sourceRevision\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"digest\":\"sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"runtimeDigests\":[\"sha256:ba813090417f41b9871993b5db064039f79c32c344541041c86c21d34d238f25\"]\\,\"introducedByDeploymentId\":\"36cd5fde-9ef3-4513-8de8-4dd19a59b9cb\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"ab232ecf-5a76-47e8-9f51-923cab21a2ee\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"artifactId\":\"ci/1/17389/image/scout-for-lol\"\\,\"artifactBuildId\":\"e205bf01-8372-4dda-8a00-c0f99688a642\"\\,\"sourceRevision\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"digest\":\"sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"runtimeDigests\":[\"sha256:35ac59a2226384e93bf546641c2f41fac9201784da0f5007c76ac84ba469442f\"]\\,\"introducedByDeploymentId\":\"50efb314-c6a0-45b7-bb73-777d75a5e826\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}]\\}"
+              },
+              {
+                "forceString": true,
+                "name": "scout.reportLakeSchemaEpoch",
+                "value": "3"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1023147"
+        }
+      },
+      {
+        "deployStartedAt": "2026-12-10T05:24:13Z",
+        "deployedAt": "2026-12-10T05:24:19Z",
+        "id": 1060,
+        "initiatedBy": {
+          "username": "delivery"
+        },
+        "revision": "2.0.0-1023147",
+        "source": {
+          "chart": "scout-beta",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.scout-for-lol",
+                "value": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+              },
+              {
+                "forceString": true,
+                "name": "delivery.workerPool",
+                "value": "\\{\"schema\":\"delivery-worker-pool/v1\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"environmentGeneration\":460\\,\"target\":\"scout-beta\"\\,\"candidateBuildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"restoredFromDeploymentId\":\"a12c9888-f777-47df-852c-56c7b44d8948\"\\,\"workerOperation\":\"retire\"\\,\"retiringWorkerId\":\"37c6720d-be88-488d-b4ef-6f53a6f89c3e\"\\,\"versions\":[\\{\"id\":\"89850ef1-bfbf-41eb-ab86-56bcd50381e8\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"artifactId\":\"ci/1/23927/image/scout-for-lol\"\\,\"artifactBuildId\":\"5df648f0-e6cb-428a-a3a1-68df1cca83ae\"\\,\"sourceRevision\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"digest\":\"sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"runtimeDigests\":[\"sha256:7c174e74c697f9a5ee06970694c04bc51865ee9c0b6e86ef62422acb48bf27c5\"]\\,\"introducedByDeploymentId\":\"a12c9888-f777-47df-852c-56c7b44d8948\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"bb095324-71e2-4a17-872b-c52dfa59a3bf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"artifactId\":\"ci/1/15824/image/scout-for-lol\"\\,\"artifactBuildId\":\"cba22a08-0b7f-414c-9629-220d4f6c8d87\"\\,\"sourceRevision\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"digest\":\"sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"runtimeDigests\":[\"sha256:1c06ba727ce234a4a417f9db53389cdd8a6b6dc29abb1da50f3fb7b7c0b7d95a\"]\\,\"introducedByDeploymentId\":\"cdeda466-f687-4f8e-9fe3-55679ba1d038\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"37c6720d-be88-488d-b4ef-6f53a6f89c3e\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"56d42ceee4ff30e8b265b5a4c55ff2547f561cba\"\\,\"artifactId\":\"ci/1/23817/image/scout-for-lol\"\\,\"artifactBuildId\":\"a4f7a86b-838d-448c-9c1d-bf8af1f3634c\"\\,\"sourceRevision\":\"56d42ceee4ff30e8b265b5a4c55ff2547f561cba\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:46f289cb2e9574176acb457f287fe1ba41828b22b137267e72f7e4e2b75e9b8f\"\\,\"digest\":\"sha256:46f289cb2e9574176acb457f287fe1ba41828b22b137267e72f7e4e2b75e9b8f\"\\,\"runtimeDigests\":[\"sha256:f4c8a28aae3e6cb6be5c74b60f5dc083d69da2c650c738b210d31af40fd443f3\"]\\,\"introducedByDeploymentId\":\"80b0daa4-06f0-4727-bda6-9f28b81a24f3\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":0\\,\"generation\":1\\,\"retiredAt\":\"2026-12-10T05:22:05.003Z\"\\}\\,\\{\"id\":\"3109bfa0-10a9-451d-bee2-bc0ab90b2cdf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"artifactId\":\"ci/1/20243/image/scout-for-lol\"\\,\"artifactBuildId\":\"f42e7949-4971-4bab-9bd3-e1eda05264c3\"\\,\"sourceRevision\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"digest\":\"sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"runtimeDigests\":[\"sha256:5df4e979121abaa8bea359b912b42db652d985e195d002fa649cc0c7ab72c682\"]\\,\"introducedByDeploymentId\":\"4729cdd5-50bf-4e6d-8ca5-3248b34a97ed\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"224dadc4-84db-4cee-86a5-d115dde2e1b0\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"artifactId\":\"ci/1/16851/image/scout-for-lol\"\\,\"artifactBuildId\":\"a17619bf-9177-4175-ac15-ef1385d7c8fd\"\\,\"sourceRevision\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"digest\":\"sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"runtimeDigests\":[\"sha256:5156f89bfc2b461b55ee4bec953e19362f6c6dc1fb1175df06fcabc1b044e8e6\"]\\,\"introducedByDeploymentId\":\"52783ecb-0758-449e-9cf6-983dc3819a82\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"2dcff331-a69c-46ea-b874-1e8280059b45\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"artifactId\":\"ci/1/17849/image/scout-for-lol\"\\,\"artifactBuildId\":\"98103766-4189-4297-9322-f2379c065edc\"\\,\"sourceRevision\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"digest\":\"sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"runtimeDigests\":[\"sha256:f6522da9a471f24d40a01dc216fe17df957ed55eb9e8f509346f0b925b2347fa\"]\\,\"introducedByDeploymentId\":\"fd8480c5-9ea6-4cd8-a05c-984e19e49502\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"49a064cd-da88-4f4a-85de-250fc18a238b\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"artifactId\":\"ci/1/21695/image/scout-for-lol\"\\,\"artifactBuildId\":\"aca26295-0f63-45a8-a3af-0d3d268a0c9b\"\\,\"sourceRevision\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"digest\":\"sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"runtimeDigests\":[\"sha256:10d4139dd874233ab4f60eabd83dc33421cc496b82fd775c9f127de722e884f4\"]\\,\"introducedByDeploymentId\":\"1f81b641-96f2-495d-93ed-a94312fa59dd\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"a981105f-7633-4855-9d8d-b62a428122c3\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"artifactId\":\"ci/1/16376/image/scout-for-lol\"\\,\"artifactBuildId\":\"e0913101-0ed5-40ac-8ad1-22247093bcba\"\\,\"sourceRevision\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"digest\":\"sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"runtimeDigests\":[\"sha256:ba813090417f41b9871993b5db064039f79c32c344541041c86c21d34d238f25\"]\\,\"introducedByDeploymentId\":\"36cd5fde-9ef3-4513-8de8-4dd19a59b9cb\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"ab232ecf-5a76-47e8-9f51-923cab21a2ee\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"artifactId\":\"ci/1/17389/image/scout-for-lol\"\\,\"artifactBuildId\":\"e205bf01-8372-4dda-8a00-c0f99688a642\"\\,\"sourceRevision\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"digest\":\"sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"runtimeDigests\":[\"sha256:35ac59a2226384e93bf546641c2f41fac9201784da0f5007c76ac84ba469442f\"]\\,\"introducedByDeploymentId\":\"50efb314-c6a0-45b7-bb73-777d75a5e826\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}]\\}"
+              },
+              {
+                "forceString": true,
+                "name": "scout.reportLakeSchemaEpoch",
+                "value": "3"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1023147"
+        }
+      }
+    ],
+    "operationState": {
+      "finishedAt": "2026-12-10T05:24:19Z",
+      "message": "successfully synced (all tasks run)",
+      "operation": {
+        "info": [
+          {
+            "name": "ci.sjer.red/request-id",
+            "value": "07b7179b-95b9-4a61-8c08-7fdb32aa5eee"
+          },
+          {
+            "name": "ci.sjer.red/operation-id",
+            "value": "044b674f-5189-4ebc-b782-a98834bd6906"
+          },
+          {
+            "name": "ci.sjer.red/revision",
+            "value": "2.0.0-1023147"
+          }
+        ],
+        "initiatedBy": {
+          "username": "delivery"
+        },
+        "retry": {},
+        "sync": {
+          "revision": "2.0.0-1023147",
+          "source": {
+            "chart": "scout-beta",
+            "helm": {
+              "parameters": [
+                {
+                  "forceString": true,
+                  "name": "delivery.images.scout-for-lol",
+                  "value": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+                },
+                {
+                  "forceString": true,
+                  "name": "delivery.workerPool",
+                  "value": "\\{\"schema\":\"delivery-worker-pool/v1\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"environmentGeneration\":460\\,\"target\":\"scout-beta\"\\,\"candidateBuildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"restoredFromDeploymentId\":\"a12c9888-f777-47df-852c-56c7b44d8948\"\\,\"workerOperation\":\"retire\"\\,\"retiringWorkerId\":\"37c6720d-be88-488d-b4ef-6f53a6f89c3e\"\\,\"versions\":[\\{\"id\":\"89850ef1-bfbf-41eb-ab86-56bcd50381e8\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"artifactId\":\"ci/1/23927/image/scout-for-lol\"\\,\"artifactBuildId\":\"5df648f0-e6cb-428a-a3a1-68df1cca83ae\"\\,\"sourceRevision\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"digest\":\"sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"runtimeDigests\":[\"sha256:7c174e74c697f9a5ee06970694c04bc51865ee9c0b6e86ef62422acb48bf27c5\"]\\,\"introducedByDeploymentId\":\"a12c9888-f777-47df-852c-56c7b44d8948\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"bb095324-71e2-4a17-872b-c52dfa59a3bf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"artifactId\":\"ci/1/15824/image/scout-for-lol\"\\,\"artifactBuildId\":\"cba22a08-0b7f-414c-9629-220d4f6c8d87\"\\,\"sourceRevision\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"digest\":\"sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"runtimeDigests\":[\"sha256:1c06ba727ce234a4a417f9db53389cdd8a6b6dc29abb1da50f3fb7b7c0b7d95a\"]\\,\"introducedByDeploymentId\":\"cdeda466-f687-4f8e-9fe3-55679ba1d038\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"37c6720d-be88-488d-b4ef-6f53a6f89c3e\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"56d42ceee4ff30e8b265b5a4c55ff2547f561cba\"\\,\"artifactId\":\"ci/1/23817/image/scout-for-lol\"\\,\"artifactBuildId\":\"a4f7a86b-838d-448c-9c1d-bf8af1f3634c\"\\,\"sourceRevision\":\"56d42ceee4ff30e8b265b5a4c55ff2547f561cba\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:46f289cb2e9574176acb457f287fe1ba41828b22b137267e72f7e4e2b75e9b8f\"\\,\"digest\":\"sha256:46f289cb2e9574176acb457f287fe1ba41828b22b137267e72f7e4e2b75e9b8f\"\\,\"runtimeDigests\":[\"sha256:f4c8a28aae3e6cb6be5c74b60f5dc083d69da2c650c738b210d31af40fd443f3\"]\\,\"introducedByDeploymentId\":\"80b0daa4-06f0-4727-bda6-9f28b81a24f3\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":0\\,\"generation\":1\\,\"retiredAt\":\"2026-12-10T05:22:05.003Z\"\\}\\,\\{\"id\":\"3109bfa0-10a9-451d-bee2-bc0ab90b2cdf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"artifactId\":\"ci/1/20243/image/scout-for-lol\"\\,\"artifactBuildId\":\"f42e7949-4971-4bab-9bd3-e1eda05264c3\"\\,\"sourceRevision\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"digest\":\"sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"runtimeDigests\":[\"sha256:5df4e979121abaa8bea359b912b42db652d985e195d002fa649cc0c7ab72c682\"]\\,\"introducedByDeploymentId\":\"4729cdd5-50bf-4e6d-8ca5-3248b34a97ed\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"224dadc4-84db-4cee-86a5-d115dde2e1b0\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"artifactId\":\"ci/1/16851/image/scout-for-lol\"\\,\"artifactBuildId\":\"a17619bf-9177-4175-ac15-ef1385d7c8fd\"\\,\"sourceRevision\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"digest\":\"sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"runtimeDigests\":[\"sha256:5156f89bfc2b461b55ee4bec953e19362f6c6dc1fb1175df06fcabc1b044e8e6\"]\\,\"introducedByDeploymentId\":\"52783ecb-0758-449e-9cf6-983dc3819a82\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"2dcff331-a69c-46ea-b874-1e8280059b45\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"artifactId\":\"ci/1/17849/image/scout-for-lol\"\\,\"artifactBuildId\":\"98103766-4189-4297-9322-f2379c065edc\"\\,\"sourceRevision\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"digest\":\"sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"runtimeDigests\":[\"sha256:f6522da9a471f24d40a01dc216fe17df957ed55eb9e8f509346f0b925b2347fa\"]\\,\"introducedByDeploymentId\":\"fd8480c5-9ea6-4cd8-a05c-984e19e49502\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"49a064cd-da88-4f4a-85de-250fc18a238b\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"artifactId\":\"ci/1/21695/image/scout-for-lol\"\\,\"artifactBuildId\":\"aca26295-0f63-45a8-a3af-0d3d268a0c9b\"\\,\"sourceRevision\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"digest\":\"sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"runtimeDigests\":[\"sha256:10d4139dd874233ab4f60eabd83dc33421cc496b82fd775c9f127de722e884f4\"]\\,\"introducedByDeploymentId\":\"1f81b641-96f2-495d-93ed-a94312fa59dd\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"a981105f-7633-4855-9d8d-b62a428122c3\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"artifactId\":\"ci/1/16376/image/scout-for-lol\"\\,\"artifactBuildId\":\"e0913101-0ed5-40ac-8ad1-22247093bcba\"\\,\"sourceRevision\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"digest\":\"sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"runtimeDigests\":[\"sha256:ba813090417f41b9871993b5db064039f79c32c344541041c86c21d34d238f25\"]\\,\"introducedByDeploymentId\":\"36cd5fde-9ef3-4513-8de8-4dd19a59b9cb\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"ab232ecf-5a76-47e8-9f51-923cab21a2ee\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"artifactId\":\"ci/1/17389/image/scout-for-lol\"\\,\"artifactBuildId\":\"e205bf01-8372-4dda-8a00-c0f99688a642\"\\,\"sourceRevision\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"digest\":\"sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"runtimeDigests\":[\"sha256:35ac59a2226384e93bf546641c2f41fac9201784da0f5007c76ac84ba469442f\"]\\,\"introducedByDeploymentId\":\"50efb314-c6a0-45b7-bb73-777d75a5e826\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}]\\}"
+                },
+                {
+                  "forceString": true,
+                  "name": "scout.reportLakeSchemaEpoch",
+                  "value": "3"
+                }
+              ]
+            },
+            "repoURL": "https://charts.tailnet-1a49.ts.net",
+            "targetRevision": "2.0.0-1023147"
+          },
+          "syncOptions": ["CreateNamespace=true"]
+        }
+      },
+      "phase": "Succeeded",
+      "startedAt": "2026-12-10T05:24:13Z",
+      "syncResult": {
+        "revision": "2.0.0-1023147",
+        "source": {
+          "chart": "scout-beta",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.scout-for-lol",
+                "value": "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6"
+              },
+              {
+                "forceString": true,
+                "name": "delivery.workerPool",
+                "value": "\\{\"schema\":\"delivery-worker-pool/v1\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"environmentGeneration\":460\\,\"target\":\"scout-beta\"\\,\"candidateBuildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"restoredFromDeploymentId\":\"a12c9888-f777-47df-852c-56c7b44d8948\"\\,\"workerOperation\":\"retire\"\\,\"retiringWorkerId\":\"37c6720d-be88-488d-b4ef-6f53a6f89c3e\"\\,\"versions\":[\\{\"id\":\"89850ef1-bfbf-41eb-ab86-56bcd50381e8\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"artifactId\":\"ci/1/23927/image/scout-for-lol\"\\,\"artifactBuildId\":\"5df648f0-e6cb-428a-a3a1-68df1cca83ae\"\\,\"sourceRevision\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"digest\":\"sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"runtimeDigests\":[\"sha256:7c174e74c697f9a5ee06970694c04bc51865ee9c0b6e86ef62422acb48bf27c5\"]\\,\"introducedByDeploymentId\":\"a12c9888-f777-47df-852c-56c7b44d8948\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"bb095324-71e2-4a17-872b-c52dfa59a3bf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"artifactId\":\"ci/1/15824/image/scout-for-lol\"\\,\"artifactBuildId\":\"cba22a08-0b7f-414c-9629-220d4f6c8d87\"\\,\"sourceRevision\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"digest\":\"sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"runtimeDigests\":[\"sha256:1c06ba727ce234a4a417f9db53389cdd8a6b6dc29abb1da50f3fb7b7c0b7d95a\"]\\,\"introducedByDeploymentId\":\"cdeda466-f687-4f8e-9fe3-55679ba1d038\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"37c6720d-be88-488d-b4ef-6f53a6f89c3e\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"56d42ceee4ff30e8b265b5a4c55ff2547f561cba\"\\,\"artifactId\":\"ci/1/23817/image/scout-for-lol\"\\,\"artifactBuildId\":\"a4f7a86b-838d-448c-9c1d-bf8af1f3634c\"\\,\"sourceRevision\":\"56d42ceee4ff30e8b265b5a4c55ff2547f561cba\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:46f289cb2e9574176acb457f287fe1ba41828b22b137267e72f7e4e2b75e9b8f\"\\,\"digest\":\"sha256:46f289cb2e9574176acb457f287fe1ba41828b22b137267e72f7e4e2b75e9b8f\"\\,\"runtimeDigests\":[\"sha256:f4c8a28aae3e6cb6be5c74b60f5dc083d69da2c650c738b210d31af40fd443f3\"]\\,\"introducedByDeploymentId\":\"80b0daa4-06f0-4727-bda6-9f28b81a24f3\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":0\\,\"generation\":1\\,\"retiredAt\":\"2026-12-10T05:22:05.003Z\"\\}\\,\\{\"id\":\"3109bfa0-10a9-451d-bee2-bc0ab90b2cdf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"artifactId\":\"ci/1/20243/image/scout-for-lol\"\\,\"artifactBuildId\":\"f42e7949-4971-4bab-9bd3-e1eda05264c3\"\\,\"sourceRevision\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"digest\":\"sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"runtimeDigests\":[\"sha256:5df4e979121abaa8bea359b912b42db652d985e195d002fa649cc0c7ab72c682\"]\\,\"introducedByDeploymentId\":\"4729cdd5-50bf-4e6d-8ca5-3248b34a97ed\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"224dadc4-84db-4cee-86a5-d115dde2e1b0\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"artifactId\":\"ci/1/16851/image/scout-for-lol\"\\,\"artifactBuildId\":\"a17619bf-9177-4175-ac15-ef1385d7c8fd\"\\,\"sourceRevision\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"digest\":\"sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"runtimeDigests\":[\"sha256:5156f89bfc2b461b55ee4bec953e19362f6c6dc1fb1175df06fcabc1b044e8e6\"]\\,\"introducedByDeploymentId\":\"52783ecb-0758-449e-9cf6-983dc3819a82\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"2dcff331-a69c-46ea-b874-1e8280059b45\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"artifactId\":\"ci/1/17849/image/scout-for-lol\"\\,\"artifactBuildId\":\"98103766-4189-4297-9322-f2379c065edc\"\\,\"sourceRevision\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"digest\":\"sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"runtimeDigests\":[\"sha256:f6522da9a471f24d40a01dc216fe17df957ed55eb9e8f509346f0b925b2347fa\"]\\,\"introducedByDeploymentId\":\"fd8480c5-9ea6-4cd8-a05c-984e19e49502\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"49a064cd-da88-4f4a-85de-250fc18a238b\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"artifactId\":\"ci/1/21695/image/scout-for-lol\"\\,\"artifactBuildId\":\"aca26295-0f63-45a8-a3af-0d3d268a0c9b\"\\,\"sourceRevision\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"digest\":\"sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"runtimeDigests\":[\"sha256:10d4139dd874233ab4f60eabd83dc33421cc496b82fd775c9f127de722e884f4\"]\\,\"introducedByDeploymentId\":\"1f81b641-96f2-495d-93ed-a94312fa59dd\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"a981105f-7633-4855-9d8d-b62a428122c3\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"artifactId\":\"ci/1/16376/image/scout-for-lol\"\\,\"artifactBuildId\":\"e0913101-0ed5-40ac-8ad1-22247093bcba\"\\,\"sourceRevision\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"digest\":\"sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"runtimeDigests\":[\"sha256:ba813090417f41b9871993b5db064039f79c32c344541041c86c21d34d238f25\"]\\,\"introducedByDeploymentId\":\"36cd5fde-9ef3-4513-8de8-4dd19a59b9cb\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"ab232ecf-5a76-47e8-9f51-923cab21a2ee\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"artifactId\":\"ci/1/17389/image/scout-for-lol\"\\,\"artifactBuildId\":\"e205bf01-8372-4dda-8a00-c0f99688a642\"\\,\"sourceRevision\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"digest\":\"sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"runtimeDigests\":[\"sha256:35ac59a2226384e93bf546641c2f41fac9201784da0f5007c76ac84ba469442f\"]\\,\"introducedByDeploymentId\":\"50efb314-c6a0-45b7-bb73-777d75a5e826\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}]\\}"
+              },
+              {
+                "forceString": true,
+                "name": "scout.reportLakeSchemaEpoch",
+                "value": "3"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1023147"
+        }
+      }
+    },
+    "reconciledAt": "2026-12-10T09:43:42Z",
+    "resourceHealthSource": "appTree",
+    "resources": [
+      {
+        "kind": "Namespace",
+        "name": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "PersistentVolumeClaim",
+        "name": "scout-storage-claim",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-activity-worker-service-beta",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-0b284ab5934f-metrics-service",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-4a37f26701d1-metrics-service",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-56d42ceee4ff-metrics-service",
+        "namespace": "scout-beta",
+        "requiresPruning": true,
+        "status": "OutOfSync",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-65170c1277fa-metrics-service",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-71642c1144ab-metrics-service",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-afdd6d432565-metrics-service",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-bfe7747a6e9b-metrics-service",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-e0fd35aeb3b4-metrics-service",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-ed08b64d1f23-metrics-service",
+        "namespace": "scout-beta",
+        "status": "OutOfSync",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-delivery-wf-retained-fe0dff78f2fa-metrics-service",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-gateway-service-beta",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "scout-service-beta",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "acid.zalan.do",
+        "kind": "postgresql",
+        "name": "scout-beta-postgresql",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-0b284ab5934f",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-4a37f26701d1",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-56d42ceee4ff",
+        "namespace": "scout-beta",
+        "requiresPruning": true,
+        "status": "OutOfSync",
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-65170c1277fa",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-71642c1144ab",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-afdd6d432565",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-bfe7747a6e9b",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-e0fd35aeb3b4",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-ed08b64d1f23",
+        "namespace": "scout-beta",
+        "status": "OutOfSync",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-delivery-wf-retained-fe0dff78f2fa",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-scout-activity-worker",
+        "namespace": "scout-beta",
+        "status": "OutOfSync",
+        "syncWave": 1,
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-scout-backend",
+        "namespace": "scout-beta",
+        "status": "OutOfSync",
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "scout-beta-scout-gateway",
+        "namespace": "scout-beta",
+        "status": "OutOfSync",
+        "syncWave": 1,
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-0b284ab5934f-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-4a37f26701d1-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-56d42ceee4ff-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "requiresPruning": true,
+        "status": "OutOfSync",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-65170c1277fa-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-71642c1144ab-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-afdd6d432565-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-bfe7747a6e9b-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-e0fd35aeb3b4-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-ed08b64d1f23-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "status": "OutOfSync",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "delivery-wf-retained-fe0dff78f2fa-metrics-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "scout-activity-worker-beta-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "scout-activity-worker-temporal-beta-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "scout-beta-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "scout-gateway-beta-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "scout-gateway-temporal-beta-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "scout-temporal-beta-service-monitor",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "networking.k8s.io",
+        "kind": "NetworkPolicy",
+        "name": "scout-activity-worker-netpol",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "networking.k8s.io",
+        "kind": "NetworkPolicy",
+        "name": "scout-egress-netpol",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "networking.k8s.io",
+        "kind": "NetworkPolicy",
+        "name": "scout-gateway-netpol",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "networking.k8s.io",
+        "kind": "NetworkPolicy",
+        "name": "scout-ingress-netpol",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "networking.k8s.io",
+        "kind": "NetworkPolicy",
+        "name": "scout-workflow-worker-netpol",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "syncWave": -2,
+        "version": "v1"
+      },
+      {
+        "group": "onepassword.com",
+        "kind": "OnePasswordItem",
+        "name": "dockerhub-pull-scout-beta",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "onepassword.com",
+        "kind": "OnePasswordItem",
+        "name": "llm-anthropic-federation-scout-beta",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "onepassword.com",
+        "kind": "OnePasswordItem",
+        "name": "scout-beta-scout-for-lol-1p",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "onepassword.com",
+        "kind": "OnePasswordItem",
+        "name": "scout-openai",
+        "namespace": "scout-beta",
+        "status": "Synced",
+        "version": "v1"
+      }
+    ],
+    "sourceHydrator": {},
+    "sourceType": "Helm",
+    "summary": {
+      "images": [
+        "docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66",
+        "docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687",
+        "docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2",
+        "docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6",
+        "docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53",
+        "docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3",
+        "docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8",
+        "docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9"
+      ]
+    },
+    "sync": {
+      "comparedTo": {
+        "destination": {
+          "namespace": "scout-beta",
+          "server": "https://kubernetes.default.svc"
+        },
+        "source": {
+          "chart": "scout-beta",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.scout-for-lol",
+                "value": "docker.io/shepherdjerred/scout-for-lol@sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49"
+              },
+              {
+                "forceString": true,
+                "name": "delivery.workerPool",
+                "value": "\\{\"schema\":\"delivery-worker-pool/v1\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"environmentGeneration\":461\\,\"target\":\"scout-beta\"\\,\"candidateBuildId\":\"ed08b64d1f23ead5d29e98ef732e61f422243f82\"\\,\"restoredFromDeploymentId\":null\\,\"workerOperation\":\"rollout\"\\,\"retiringWorkerId\":null\\,\"versions\":[\\{\"id\":\"89850ef1-bfbf-41eb-ab86-56bcd50381e8\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"artifactId\":\"ci/1/23927/image/scout-for-lol\"\\,\"artifactBuildId\":\"5df648f0-e6cb-428a-a3a1-68df1cca83ae\"\\,\"sourceRevision\":\"0b284ab5934f05dd1a0de00541796f9bc4963739\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"digest\":\"sha256:45e97de0788ec3d0b28c7ed2028463d346826d9e59493237fc8a9148817311b6\"\\,\"runtimeDigests\":[\"sha256:7c174e74c697f9a5ee06970694c04bc51865ee9c0b6e86ef62422acb48bf27c5\"]\\,\"introducedByDeploymentId\":\"a12c9888-f777-47df-852c-56c7b44d8948\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"bb095324-71e2-4a17-872b-c52dfa59a3bf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"artifactId\":\"ci/1/15824/image/scout-for-lol\"\\,\"artifactBuildId\":\"cba22a08-0b7f-414c-9629-220d4f6c8d87\"\\,\"sourceRevision\":\"4a37f26701d1242bea4af063f917282728ffb35c\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"digest\":\"sha256:5472d2d6f2b98e348dd2bbd0150af39743e8400bbca8f82e34fe04bd3a112a53\"\\,\"runtimeDigests\":[\"sha256:1c06ba727ce234a4a417f9db53389cdd8a6b6dc29abb1da50f3fb7b7c0b7d95a\"]\\,\"introducedByDeploymentId\":\"cdeda466-f687-4f8e-9fe3-55679ba1d038\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"3109bfa0-10a9-451d-bee2-bc0ab90b2cdf\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"artifactId\":\"ci/1/20243/image/scout-for-lol\"\\,\"artifactBuildId\":\"f42e7949-4971-4bab-9bd3-e1eda05264c3\"\\,\"sourceRevision\":\"65170c1277fab4f9aac07eff95e1ebb14c301766\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"digest\":\"sha256:26fb45300b0e284e44833110f924381bb715996f817e59f84b416d437ff34687\"\\,\"runtimeDigests\":[\"sha256:5df4e979121abaa8bea359b912b42db652d985e195d002fa649cc0c7ab72c682\"]\\,\"introducedByDeploymentId\":\"4729cdd5-50bf-4e6d-8ca5-3248b34a97ed\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"224dadc4-84db-4cee-86a5-d115dde2e1b0\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"artifactId\":\"ci/1/16851/image/scout-for-lol\"\\,\"artifactBuildId\":\"a17619bf-9177-4175-ac15-ef1385d7c8fd\"\\,\"sourceRevision\":\"71642c1144abe34ac0de9a2820144b61c4467137\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"digest\":\"sha256:3cc745197388d7e81fe8ba2605ee60b99e511ebce28a94a512ee0d80d420d2e2\"\\,\"runtimeDigests\":[\"sha256:5156f89bfc2b461b55ee4bec953e19362f6c6dc1fb1175df06fcabc1b044e8e6\"]\\,\"introducedByDeploymentId\":\"52783ecb-0758-449e-9cf6-983dc3819a82\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"2dcff331-a69c-46ea-b874-1e8280059b45\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"artifactId\":\"ci/1/17849/image/scout-for-lol\"\\,\"artifactBuildId\":\"98103766-4189-4297-9322-f2379c065edc\"\\,\"sourceRevision\":\"afdd6d4325654774d99b96dce099f4cfbf43cec5\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"digest\":\"sha256:b8575e0a89d5263cc9c46c939b1350b9c3975531a6c3945685368543346a47e8\"\\,\"runtimeDigests\":[\"sha256:f6522da9a471f24d40a01dc216fe17df957ed55eb9e8f509346f0b925b2347fa\"]\\,\"introducedByDeploymentId\":\"fd8480c5-9ea6-4cd8-a05c-984e19e49502\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"49a064cd-da88-4f4a-85de-250fc18a238b\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"artifactId\":\"ci/1/21695/image/scout-for-lol\"\\,\"artifactBuildId\":\"aca26295-0f63-45a8-a3af-0d3d268a0c9b\"\\,\"sourceRevision\":\"bfe7747a6e9b7e2345e7726b60c41841d9e19e2b\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"digest\":\"sha256:d18e93021241d0a42d533ca40065cbc21b919f88136fa78de78e7567695fa0c9\"\\,\"runtimeDigests\":[\"sha256:10d4139dd874233ab4f60eabd83dc33421cc496b82fd775c9f127de722e884f4\"]\\,\"introducedByDeploymentId\":\"1f81b641-96f2-495d-93ed-a94312fa59dd\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"a981105f-7633-4855-9d8d-b62a428122c3\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"artifactId\":\"ci/1/16376/image/scout-for-lol\"\\,\"artifactBuildId\":\"e0913101-0ed5-40ac-8ad1-22247093bcba\"\\,\"sourceRevision\":\"e0fd35aeb3b46546ba80ff6faea3492400f4ecb1\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"digest\":\"sha256:54f61578da9ec408b7336dddf84f22999239360045bae6cd9da34eabe07e6ea3\"\\,\"runtimeDigests\":[\"sha256:ba813090417f41b9871993b5db064039f79c32c344541041c86c21d34d238f25\"]\\,\"introducedByDeploymentId\":\"36cd5fde-9ef3-4513-8de8-4dd19a59b9cb\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"bcc6ad8c-20ee-4952-a08e-d3e70ee361e4\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"ed08b64d1f23ead5d29e98ef732e61f422243f82\"\\,\"artifactId\":\"ci/1/24074/image/scout-for-lol\"\\,\"artifactBuildId\":\"9a2850a9-6a3f-4899-8f59-2c72ac382205\"\\,\"sourceRevision\":\"ed08b64d1f23ead5d29e98ef732e61f422243f82\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49\"\\,\"digest\":\"sha256:41b138ea7d72a1f34f03aaf6c8f47653245cefc8b780799a3ca90e42473abe49\"\\,\"runtimeDigests\":[\"sha256:b2963f21c6f143767922c4e12cc4b1c81bfd4af1318841abad3d5433839a8172\"]\\,\"introducedByDeploymentId\":\"01372cf9-6e94-4085-a449-e3243a33d22f\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}\\,\\{\"id\":\"ab232ecf-5a76-47e8-9f51-923cab21a2ee\"\\,\"environmentId\":\"scout-for-lol/beta\"\\,\"buildId\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"artifactId\":\"ci/1/17389/image/scout-for-lol\"\\,\"artifactBuildId\":\"e205bf01-8372-4dda-8a00-c0f99688a642\"\\,\"sourceRevision\":\"fe0dff78f2fa3f8887310dfa93cbd1e68b5c8557\"\\,\"image\":\"docker.io/shepherdjerred/scout-for-lol@sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"digest\":\"sha256:041398e3c313d75ea4124528b22b4ce5dfea3f1c8b36a96b1c6ea92243586c66\"\\,\"runtimeDigests\":[\"sha256:35ac59a2226384e93bf546641c2f41fac9201784da0f5007c76ac84ba469442f\"]\\,\"introducedByDeploymentId\":\"50efb314-c6a0-45b7-bb73-777d75a5e826\"\\,\"host\":\\{\"profile\":\"scout-beta-workflows\"\\,\"application\":\"scout-beta\"\\,\"kubernetesNamespace\":\"scout-beta\"\\,\"routes\":[\\{\"namespace\":\"beta\"\\,\"deploymentName\":\"scout-beta-workflows\"\\,\"taskQueue\":\"scout-beta\"\\}]\\}\\,\"replicas\":1\\,\"generation\":0\\,\"retiredAt\":null\\}]\\}"
+              },
+              {
+                "forceString": true,
+                "name": "scout.reportLakeSchemaEpoch",
+                "value": "3"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1023147"
+        }
+      },
+      "revision": "2.0.0-1023147",
+      "status": "OutOfSync"
+    }
+  }
+}

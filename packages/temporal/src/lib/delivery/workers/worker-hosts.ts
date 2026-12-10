@@ -375,14 +375,36 @@ export async function verifyWorkerPoolPollers(
   }
 }
 
-/** Baseline observes existing immutable image Pods without requiring Delivery host labels. */
+/**
+ * A Succeeded or Failed Pod with no running container runs nothing: a node
+ * shutdown leaves one behind beside its ReplicaSet's replacement. Pending,
+ * Unknown, terminating, or any Pod with a running container still counts.
+ */
+function isFinishedWorkerPod(pod: z.infer<typeof Pod>): boolean {
+  return (
+    isTerminalWorkerPod(pod) &&
+    pod.status.containerStatuses.every(
+      (status) => status.state.running === undefined,
+    )
+  );
+}
+
+/**
+ * Baseline observes existing immutable image Pods without requiring Delivery
+ * host labels. Every Pod but a finished one is a host and must prove its
+ * exact image; each live worker still needs at least one such host.
+ */
 export function verifyWorkerBaselinePods(
   inputs: unknown[],
   pool: WorkerPoolSnapshot,
 ): void {
   const pods = inputs
     .map((input) => Pod.parse(input))
-    .filter((pod) => pod.metadata.labels["worker-family"] === family(pool));
+    .filter(
+      (pod) =>
+        pod.metadata.labels["worker-family"] === family(pool) &&
+        !isFinishedWorkerPod(pod),
+    );
   for (const worker of pool.versions.filter((entry) => entry.replicas === 1)) {
     const matching = pods.filter((pod) =>
       pod.spec.containers.some(

@@ -34,6 +34,10 @@ import {
   requireUnsyncedModelSource,
   type ModelWorkerRecovery,
 } from "./worker-recovery-model.ts";
+import {
+  classifyUnsubmittedSync,
+  stoppedBeforeSubmission,
+} from "./worker-recovery-unsubmitted.ts";
 
 /**
  * A refusal the frozen deployment record itself decides: its identity,
@@ -338,6 +342,18 @@ async function classifyRecovery(
 ) {
   const { model, name, before } = target;
   const detail = context.deployment;
+  // A recorded sync step whose request never reached Argo (AI-1480) is a
+  // written, never-synced body, settled only on its strict proof.
+  if (model !== null && stoppedBeforeSubmission(before, model)) {
+    const unsubmitted = classifyUnsubmittedSync(before, detail, model);
+    await requireOriginalHosts(context, pool, effects, name);
+    return {
+      ...unsubmitted,
+      checkRoutes: (routes: CompleteWorkerRecovery["routes"]) => {
+        requireRecoveryRoutes(pool, routes, model.plan);
+      },
+    };
+  }
   // A terminally failed operation settles without acceptance. So does a
   // rollout whose sync step never finished when Argo's operation stopped on
   // an Application that is still OutOfSync for a real modification: routing
@@ -357,6 +373,7 @@ async function classifyRecovery(
     });
     return {
       ...failed,
+      note: "",
       checkRoutes: (routes: CompleteWorkerRecovery["routes"]) => {
         requireRecoveryRoutes(pool, routes, undefined);
         failed.checkRoutes(routes);
@@ -392,6 +409,7 @@ async function classifyRecovery(
     owned,
     source,
     receipt: owned?.receipt,
+    note: "",
     checkRoutes: (routes: CompleteWorkerRecovery["routes"]) => {
       requireRecoveryRoutes(pool, routes, model?.plan);
     },
@@ -496,7 +514,7 @@ export async function proveSettledWorkerRecovery(
       {
         kind: "reconciliation",
         operationId: receipt,
-        summary: `Independently settled failed release; source Workflow ${workflowId} closed, Argo comparison ${beforeSync}/${afterSync}, no acceptance inferred${settledNote(source)}`,
+        summary: `Independently settled failed release; source Workflow ${workflowId} closed, Argo comparison ${beforeSync}/${afterSync}, no acceptance inferred${settledNote(source)}${classified.note}`,
       },
       {
         kind: "runtime",
