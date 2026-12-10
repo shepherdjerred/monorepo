@@ -375,9 +375,12 @@ function proveOwnWrittenSource(proof: WrittenSourceProof) {
 
 /**
  * The written `spec.source` the never-requested proof accepts: the source
- * Argo last synced (history), or exactly the chart this deployment's own
- * apply-safety step wrote (its frozen chart component's revision), so a
- * body is never attributed to this deployment by absence.
+ * Argo last synced (history), exactly the chart this deployment's own
+ * apply-safety step wrote (its frozen chart component's revision), or, for a
+ * Git source, exactly the body that step renders over this deployment's
+ * frozen selection (the archive's commit and every Kustomize image at its
+ * frozen digest), so a body is never attributed to this deployment by
+ * absence.
  */
 function classifyWrittenSource(
   current: UnsyncedApplication,
@@ -387,6 +390,12 @@ function classifyWrittenSource(
   const latest = latestHistory(current);
   if (fingerprint(current.spec.source) === fingerprint(latest.source))
     return `spec.source matches history ${String(latest.id)}`;
+  const git =
+    target.helmChart === undefined && target.recipe !== undefined
+      ? renderedSource(target.recipe, detail.environment.id, detail)
+      : null;
+  if (git !== null && fingerprint(current.spec.source) === fingerprint(git))
+    return `spec.source sha256 ${fingerprint(git)} is this deployment's own unsynced Git apply-safety body (version set ${detail.versionSet.id}); history ${String(latest.id)} remains the last synced source and the next release rewrites the body`;
   const chart = target.helmChart;
   const selected =
     chart === undefined
@@ -403,7 +412,7 @@ function classifyWrittenSource(
     return `spec.source is this deployment's own unsynced apply-safety body (${chart.chart} ${selected}); history ${String(latest.id)} remains the last synced source and the next release rewrites the body`;
   throw new DeliveryError(
     "CONFLICT",
-    `Application ${target.application} holds a spec.source that is neither history ${String(latest.id)} nor this deployment's selected chart; keep target ownership`,
+    `Application ${target.application} holds a spec.source that is neither history ${String(latest.id)} nor this deployment's own apply-safety body; keep target ownership`,
   );
 }
 
