@@ -37,19 +37,31 @@ export const VERIFY_TIER: ResourceTier = {
  * Measured 2026-11-26 (1,651 RAM-scratch pods, tmpfs included): memory p50
  * 10.9 GiB, p90 19.7 GiB, p99 31.6 GiB, max 35.9 GiB; lifetime-average CPU p50
  * 5.6 cores, peak p90 11.6 cores; duration p50 4 min, p90 8.5 min. Half of
- * each pod's life sits below about 6 GiB, so peaks rarely coincide.
+ * each pod's life sits below about 6 GiB, so peaks rarely coincide. Measured
+ * again over the 14 days to 2026-12-04 (2,067 pods): peak memory p50 12.0
+ * GiB, p90 20.7 GiB, p99 32.6 GiB.
  *
- * Memory is requested at the measured p90, but CPU stays at 8 cores, above
- * the 5.6-core lifetime average: liskov saturates on CPU before memory. While
- * a temporary policy halved CPU requests of 4 or more, liskov CPU went from
- * 22-38% busy to 79-93% busy and CPU pressure ("some") from about 5% to
- * 43-49%, and unrelated PRs timed out on tight-deadline steps. Requests at the
- * average leave no headroom for bursts, so overlapping verify pods saturate
- * the node.
+ * Memory is requested at the measured p90. CPU is what bounds how many
+ * verify pods run at once, and liskov saturates on CPU before memory. While
+ * a temporary policy halved CPU requests of 4 or more, five verify pods fit
+ * the queue at once: liskov CPU went from 22-38% busy to 79-93% busy and CPU
+ * pressure ("some") from about 5% to 43-49%, and unrelated PRs timed out on
+ * tight-deadline steps.
+ *
+ * 7 cores fits three verify pods in the 23-CPU compute queue (21) and never
+ * four (28), with 2 CPU left for clone pods and small steps beside them. At 8
+ * cores the 21-CPU queue fitted only two: over the 2026-12-03 04:00-12:00Z
+ * burst 177 ready-PR and main verify pods waited p50 24 and p90 40 minutes to
+ * start, while liskov averaged 20 of 32 cores busy. A running verify used 6.7
+ * cores on average (lifetime average per pod: p50 7.8, p90 9.3), so the
+ * request stays near measured use, well above the halved 4. Three at once
+ * load liskov about as the 23-CPU queue did on 2026-11-28 with two verify
+ * pods and more small steps: 87% busy, 36% CPU pressure, no restarts or OOM
+ * kills.
  */
 export const TURBO_VERIFY_TIER: ResourceTier = {
   ...VERIFY_TIER,
-  cpuRequest: "8",
+  cpuRequest: "7",
   memoryRequest: "20Gi",
 };
 
@@ -61,10 +73,10 @@ export const TURBO_VERIFY_TIER: ResourceTier = {
  * hard limits (`12 CPU / 24Gi`, or `36Gi` with RAM scratch) as the burst and
  * OOM backstop.
  *
- * Inside `ClusterQueue/woodpecker` (`21 CPU / 64Gi`), this raises concurrent
- * leaf PR `verify` capacity from 2 pods (`16 CPU / 40Gi`) to 5 pods
- * (`20 CPU / 50Gi`), or 1 full `main`/heavy `verify` (`8 CPU / 20Gi`) beside
- * 3 leaf PR `verify` pods (`12 CPU / 30Gi`, total `20 CPU / 50Gi`).
+ * Inside `ClusterQueue/woodpecker` (`23 CPU / 64Gi`), this raises concurrent
+ * leaf PR `verify` capacity from 3 pods (`21 CPU / 60Gi`) to 5 pods
+ * (`20 CPU / 50Gi`), or 1 full `main`/heavy `verify` (`7 CPU / 20Gi`) beside
+ * 4 leaf PR `verify` pods (`16 CPU / 40Gi`, total `23 CPU / 60Gi`).
  */
 export const TURBO_VERIFY_LEAF_TIER: ResourceTier = {
   ...VERIFY_TIER,

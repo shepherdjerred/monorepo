@@ -12,9 +12,9 @@ import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-c
 /**
  * Hard cap on everything the harness can run at once. Sandboxes run on the CI
  * node (liskov) next to Woodpecker, whose admission budget Kueue enforces in
- * `resources/kueue-config.ts` (24 CPU / 72Gi of liskov's ~29 CPU / 91.5Gi).
- * The requests below fit in the remaining headroom, and the pods run at
- * `batch-low`, so service work can preempt them.
+ * `resources/kueue-config.ts` (sized in `misc/ci-admission-budget.json` to
+ * liskov's 29 CPU / 91.5Gi allocatable). The pods run at `batch-low`, so
+ * service work can preempt them.
  *
  * Quantities are written in the API server's canonical form ("4", not
  * "4000m") so ArgoCD never sees a permanent diff (see kueue-config.ts).

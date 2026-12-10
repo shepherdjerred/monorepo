@@ -39,7 +39,7 @@ Preemption is `Never` on all of them.
 
 | ClusterQueue             | LocalQueue       | CPU | Memory | Ephemeral | Pods | Admits                              |
 | ------------------------ | ---------------- | --: | -----: | --------: | ---: | ----------------------------------- |
-| `woodpecker`             | `default`        |  21 |   64Gi |      56Gi |   69 | `pr`, `main` and `maintenance` pods |
+| `woodpecker`             | `default`        |  23 |   64Gi |      56Gi |   69 | `pr`, `main` and `maintenance` pods |
 | `woodpecker-light`       | `ci-light`       |   2 |    8Gi |       8Gi |    4 | `pr-light` pods                     |
 | `woodpecker-gates`       | `ci-gates`       |   1 |    2Gi |       4Gi |    4 | `review` and `completion` pods      |
 | `woodpecker-maintenance` | `ci-maintenance` |   1 |    2Gi |       2Gi |    1 | The Temporal maintenance worker     |
@@ -47,7 +47,8 @@ Preemption is `Never` on all of them.
 
 Delivery's two Job namespaces each have a `delivery` LocalQueue for stage
 Jobs and a `default` LocalQueue on `woodpecker`. The `woodpecker` pods quota
-is three pods per slot: a step and up to two services. The
+is three pods per slot: a step and up to two services. Its CPU fits three
+verify pods at 7 CPU each and never four, with 2 CPU beside them. The
 `woodpecker-light` quota holds every `pr-light` slot's largest pod at once:
 four slots of 500m CPU, a 2Gi checkout and 2Gi of ephemeral storage.
 
@@ -75,14 +76,23 @@ counts only the capped number of held service sets.
 ## Node totals
 
 [`kueue-config.test.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/kueue-config.test.ts)
-holds these sums to liskov's allocatable capacity. The resident column is
-the allowance for requests outside Kueue, measured with six agents.
+holds these sums to liskov's allocatable capacity plus the
+[budget's](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/misc/ci-admission-budget.json)
+stated `nodeOvercommit`. The test derives the resident requests from the
+rendered Woodpecker agents and buildkitd, plus the node daemons' requests
+read on 2026-12-04. The RAM pool column is the budget's `ramPool`.
 
-| Resource  | Every queue | Resident requests outside Kueue | Allocatable |
-| --------- | ----------: | ------------------------------: | ----------: |
-| CPU       |          27 |                 2.0 (1.93 live) |          29 |
-| Memory    |        84Gi |                 7Gi (6.96 live) |      91.5Gi |
-| Ephemeral |       102Gi |                               — |     836 GiB |
+| Resource  | Every queue | Resident requests outside Kueue | RAM pool | Allocatable | Stated overcommit |
+| --------- | ----------: | ------------------------------: | -------: | ----------: | ----------------: |
+| CPU       |          29 |                            1.93 |        — |          29 |                 2 |
+| Memory    |        84Gi |                          6.96Gi |      0Gi |     91.49Gi |                 0 |
+| Ephemeral |       102Gi |                               — |        — |     836 GiB |                 0 |
+
+Each stated overcommit must cover the need and exceed it by at most 0.5 CPU
+or 0.5Gi. The CPU overcommit applies only while every reserve is full at once. Three
+verify pods (21 CPU), every reserve (6) and the resident requests (1.93)
+need 28.93 CPU. The reserves together held at most 3.5 CPU over the 7 days
+to 2026-12-04, so a full compute queue then needed 28.43.
 
 The sums cover the source quotas only. A queue quota changed by hand on the
 cluster is outside them until ArgoCD restores the source value.

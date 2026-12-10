@@ -60,7 +60,7 @@ When the typed `woodpecker-ram-scratch-enabled` flag is on, the ordinary
 private Gradle home; the browser lane mounts a 4Gi TMPDIR. Each profile adds
 its whole tmpfs allowance to the lane's limit, while the request stays the
 lane's measured tier (tmpfs pages included): full verify (`TURBO_VERIFY_TIER`)
-requests 8 CPU / 20Gi with a 36Gi limit, leaf-scope PR verify
+requests 7 CPU / 20Gi with a 36Gi limit, leaf-scope PR verify
 (`TURBO_VERIFY_LEAF_TIER`) requests 4 CPU / 10Gi with the same 36Gi limit, and
 browser requests 4Gi with a 16Gi limit. `isLeafVerifyPr` (`src/pipeline/tiers.ts`)
 selects `TURBO_VERIFY_LEAF_TIER` only for pull-request pipelines (including
@@ -69,10 +69,10 @@ diff where every changed path lies under `packages/<pkg>/...` across at most
 two distinct packages outside `NON_LEAF_VERIFY_PACKAGES`; `main` pushes and
 manuals, credentialless hosted-automation PRs, root/script/CI edits, and
 heavy-toolchain or shared fan-out packages fail closed to `TURBO_VERIFY_TIER`.
-Kueue admits on those requests, so inside the 21 CPU / 64Gi compute quota the
-cluster runs at most two full verify pods (16 CPU / 40Gi), up to five leaf
-verify pods (20 CPU / 50Gi), or one full verify pod alongside three leaf verify
-pods (20 CPU / 50Gi), and every queue stays within the node's allocatable memory. Homelab admission adds memory-backed volumes only to
+Kueue admits on those requests, so inside the 23 CPU / 64Gi compute quota the
+cluster runs at most three full verify pods (21 CPU / 60Gi), up to five leaf
+verify pods (20 CPU / 50Gi), or one full verify pod alongside four leaf verify
+pods (23 CPU / 60Gi), and every queue stays within the node's allocatable memory. Homelab admission adds memory-backed volumes only to
 a profiled lane's single execution container, preserving clone, service,
 checkout, and report storage. The production inventory enables the flag, while
 the runtime fallback stays off. Owner manual benchmarks on `ci-canary/`
