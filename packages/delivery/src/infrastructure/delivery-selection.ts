@@ -1,22 +1,18 @@
 import { DeliveryError } from "#domain/error.ts";
 import { PipelineRevisionSchema, type Principal } from "#shared/contract.ts";
 import type { StoredRecipeDefinition } from "#shared/model/record-contract.ts";
-import { audit, lock, required, wire } from "./delivery-records.ts";
+import { audit, lock, wire } from "./delivery-records.ts";
 import type { Delivery } from "./delivery.ts";
-import {
-  id,
-  environment,
-  automaticTarget,
-  type Transaction,
-} from "./delivery-data.ts";
+import { id, automaticTarget, type Transaction } from "./delivery-data.ts";
 import { reconcilePlatform } from "./platform/selection.ts";
 import { legacyPipelineOf } from "./execution/legacy-recipe.ts";
 import { reconcileAutomaticRebind } from "./selection/automatic-rebind.ts";
-import type { RetirementReplacement } from "./selection/retirement-precedence.ts";
 import {
-  releaseStrandedOwnership,
-  releaseTerminalOwnership,
-} from "./terminal-ownership.ts";
+  lastTerminalId,
+  submitAutomatic,
+  supersedeQueuedAutomatic,
+} from "./selection/automatic-submission.ts";
+import { releaseStrandedOwnership } from "./terminal-ownership.ts";
 
 /** Platform and control-plane pipelines reconcile through their own typed requests. */
 function specializedPipeline(stored: StoredRecipeDefinition) {
@@ -307,88 +303,6 @@ export async function automaticSelectionBlocked(
       );
     default:
       return false;
-  }
-}
-
-export async function supersedeQueuedAutomatic(
-  this: Delivery,
-  deploymentId: string,
-  targetId: string,
-  actor: Principal,
-) {
-  return this.database.$transaction(async (tx) => {
-    await lock(tx, "delivery:claim");
-    await lock(tx, `deployment:${deploymentId}`);
-    const row = required(
-      await tx.deployment.findUnique({
-        where: { id: deploymentId },
-        include: { approval: true },
-      }),
-      "Deployment",
-    );
-    await lock(tx, `environment:${row.environmentId}`);
-    const env = await environment(tx, row.environmentId);
-    // Only automatic requests that are queued or awaiting an undecided
-    // approval coalesce (model D3); a granted approval is never superseded.
-    if (
-      !["queued", "awaiting_approval"].includes(row.status) ||
-      !row.automatic ||
-      (row.approval !== null && row.approval.status !== "pending") ||
-      env.activeDeploymentId !== null
-    )
-      return false;
-    await tx.deployment.update({
-      where: { id: deploymentId },
-      data: {
-        status: "canceled",
-        cancelRequested: true,
-        finishedAt: new Date(),
-        message: `Superseded before execution by version set ${targetId}`,
-      },
-    });
-    await tx.outbox.deleteMany({ where: { deploymentId } });
-    await tx.approval.updateMany({
-      where: { deploymentId, status: "pending" },
-      data: { status: "expired", decidedAt: new Date() },
-    });
-    await releaseTerminalOwnership(tx, deploymentId);
-    await audit(tx, actor, {
-      action: "deployment.superseded",
-      entityId: deploymentId,
-      requestId: id(),
-      metadata: { targetId },
-    });
-    return true;
-  });
-}
-
-export async function lastTerminalId(
-  database: Delivery["database"],
-  environmentId: string,
-) {
-  const row = await database.deployment.findFirst({
-    where: {
-      environmentId,
-      status: { in: ["succeeded", "failed", "canceled"] },
-    },
-    orderBy: [{ finishedAt: "desc" }, { createdAt: "desc" }],
-    select: { id: true },
-  });
-  return row?.id ?? "initial";
-}
-
-export async function submitAutomatic(
-  delivery: Delivery,
-  input: Parameters<Delivery["createDeployment"]>[0],
-  actor: Principal,
-  replacement?: RetirementReplacement,
-) {
-  try {
-    return await delivery.createDeployment(input, actor, replacement ?? true);
-  } catch (error) {
-    if (error instanceof DeliveryError && error.code === "CONFLICT")
-      return null;
-    throw error;
   }
 }
 

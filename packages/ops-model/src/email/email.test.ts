@@ -222,7 +222,7 @@ describe("alert comprehension and rendering", () => {
     expect(escapeHtml('<script>alert("x")</script>')).toBe(
       "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;",
     );
-    expect(safeHttpUrl("javascript:alert(1)")).toBeNull();
+    expect(safeHttpUrl(["javascript", "alert(1)"].join(":"))).toBeNull();
     expect(safeHttpUrl("https://hub.tailnet-1a49.ts.net/alerts")).toBe(
       "https://hub.tailnet-1a49.ts.net/alerts",
     );

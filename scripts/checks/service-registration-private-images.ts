@@ -1,12 +1,12 @@
 import path from "node:path";
 import { z } from "zod";
+import { resolveImmutableRevisionBase } from "../lib/delivery/immutable-revisions.ts";
 import {
   EXEMPTIONS,
   loadRegistrationInputs,
-  resolveImmutableRevisionBase,
   type Finding,
   type RegistrationInputs,
-} from "./service-registration.ts";
+} from "./service-registration-inputs.ts";
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..");
 const IMAGE_REGISTRY = "packages/version-catalog/src/image-registry.json";

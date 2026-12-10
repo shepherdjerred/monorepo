@@ -15,8 +15,8 @@ import { useWatchStatus } from "#src/hooks/use-watch-status";
 import { useSearch } from "#src/search/use-search";
 import { getHighlightTerms } from "#src/search/highlight";
 import { buildChampionAliases } from "#src/search/normalize";
-import type { SearchParams } from "#src/routes/search";
-import { isUnfilteredFirstPage } from "#src/routes/search";
+import type { SearchParams } from "#src/search/search-params";
+import { isUnfilteredFirstPage } from "#src/search/search-params";
 import type { SortOption } from "#src/search/run-search";
 
 const routeApi = getRouteApi("/");

@@ -380,6 +380,9 @@ function all<T extends LoadedRecord>(values: T): Loaded<LoadedData<T>> {
   // what remains unproven is only *totality*.
   const collected: Partial<LoadedData<T>> = {};
   for (const key in values) {
+    if (!Object.hasOwn(values, key)) {
+      continue;
+    }
     const value: T[Extract<keyof T, string>] = values[key];
     if (value.status === "degraded" || value.status === "done") {
       collected[key] = value.data;

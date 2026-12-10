@@ -202,7 +202,7 @@ describe("runClaudeAgentTurn", () => {
   });
 });
 
-describe("runClaudeAgentTurn", () => {
+describe("runClaudeAgentTurn resume and workspace handling", () => {
   test.each([null, "/work/another-session"])(
     "rejects resume with an unverified workspace %s",
     async (resumeWorkspacePath) => {
@@ -344,7 +344,7 @@ describe("Claude structured output", () => {
   });
 });
 
-describe("runClaudeAgentTurn", () => {
+describe("runClaudeAgentTurn tool use and redaction", () => {
   test("redacts traced tool results and retains them as evidence", async () => {
     queryMock.mockReturnValue(
       (async function* () {

@@ -78,89 +78,87 @@ export function toMatch(
         : CompletedQueueTypeSchema.parse(queueType);
 
   // Build CompletedMatch.players for all tracked players, skipping any with missing participant data
-  const matchPlayers = players
-    .map((player) => {
-      // CRITICAL: Validate player.config doesn't have puuid at top level
-      // This ensures no participant data leaks into player config
-      const configValidation = PlayerConfigEntrySchema.safeParse(player.config);
-      if (!configValidation.success) {
-        throw new Error(
-          `Invalid player config for ${player.config.alias}: config has unexpected fields`,
-        );
-      }
-      // Use validated config to ensure no extra fields
-      const validatedConfig = configValidation.data;
-
-      const participantRaw = findParticipant(
-        player.config.league.leagueAccount.puuid,
-        rawMatch.info.participants,
+  const matchPlayers = players.flatMap((player) => {
+    // CRITICAL: Validate player.config doesn't have puuid at top level
+    // This ensures no participant data leaks into player config
+    const configValidation = PlayerConfigEntrySchema.safeParse(player.config);
+    if (!configValidation.success) {
+      throw new Error(
+        `Invalid player config for ${player.config.alias}: config has unexpected fields`,
       );
-      if (participantRaw === undefined) {
-        const searchingFor = player.config.league.leagueAccount.puuid;
-        const metadataPuuids = rawMatch.metadata.participants;
-        const infoPuuids = rawMatch.info.participants.map((p) => p.puuid);
+    }
+    // Use validated config to ensure no extra fields
+    const validatedConfig = configValidation.data;
 
-        // Known Riot API bug: metadata.participants lists a PUUID but info.participants has no matching entry
-        // https://github.com/RiotGames/developer-relations/issues/898
-        logger.warn(
-          "Participant mismatch: in metadata but not in info (skipping player)",
-          {
-            searchingFor,
-            playerAlias: player.config.alias,
-            matchId: rawMatch.metadata.matchId,
-            queueId: rawMatch.info.queueId,
-            inMetadata: metadataPuuids.includes(searchingFor),
-            inInfo: infoPuuids.includes(searchingFor),
-            metadataPuuids,
-            infoPuuids,
-            metadataCount: metadataPuuids.length,
-            infoCount: infoPuuids.length,
-            mismatchedCounts: metadataPuuids.length !== infoPuuids.length,
-            emptyPuuidsInInfo: infoPuuids.filter((p) => p === "").length,
-          },
-        );
+    const participantRaw = findParticipant(
+      player.config.league.leagueAccount.puuid,
+      rawMatch.info.participants,
+    );
+    if (participantRaw === undefined) {
+      const searchingFor = player.config.league.leagueAccount.puuid;
+      const metadataPuuids = rawMatch.metadata.participants;
+      const infoPuuids = rawMatch.info.participants.map((p) => p.puuid);
 
-        participantMismatchTotal.inc({ queue_type: queueType ?? "unknown" });
-        return;
-      }
+      // Known Riot API bug: metadata.participants lists a PUUID but info.participants has no matching entry
+      // https://github.com/RiotGames/developer-relations/issues/898
+      logger.warn(
+        "Participant mismatch: in metadata but not in info (skipping player)",
+        {
+          searchingFor,
+          playerAlias: player.config.alias,
+          matchId: rawMatch.metadata.matchId,
+          queueId: rawMatch.info.queueId,
+          inMetadata: metadataPuuids.includes(searchingFor),
+          inInfo: infoPuuids.includes(searchingFor),
+          metadataPuuids,
+          infoPuuids,
+          metadataCount: metadataPuuids.length,
+          infoCount: infoPuuids.length,
+          mismatchedCounts: metadataPuuids.length !== infoPuuids.length,
+          emptyPuuidsInInfo: infoPuuids.filter((p) => p === "").length,
+        },
+      );
 
-      // TypeScript needs explicit narrowing after the undefined check
-      const participant: CanonicalParticipant = participantRaw;
+      participantMismatchTotal.inc({ queue_type: queueType ?? "unknown" });
+      return [];
+    }
 
-      const champion = participantToChampion(participant);
-      const team = parseTeam(participant.teamId);
+    // TypeScript needs explicit narrowing after the undefined check
+    const participant: CanonicalParticipant = participantRaw;
 
-      assert.ok(team !== undefined);
+    const champion = participantToChampion(participant);
+    const team = parseTeam(participant.teamId);
 
-      const enemyTeam = invertTeam(team);
+    assert.ok(team !== undefined);
 
-      // Get per-player rank data from the map
-      const puuid = player.config.league.leagueAccount.puuid;
-      const ranks = playerRanks.get(puuid) ?? {
-        before: undefined,
-        after: undefined,
-      };
-      const queueRank = RankedQueueTypeSchema.safeParse(queueType);
-      const currentRank = queueRank.success
-        ? rankForQueue(player.ranks, queueRank.data)
-        : undefined;
+    const enemyTeam = invertTeam(team);
 
-      const playerObject = {
-        playerConfig: validatedConfig,
-        rankBeforeMatch: ranks.before,
-        rankAfterMatch: ranks.after,
-        wins: currentRank?.wins,
-        losses: currentRank?.losses,
-        champion,
-        outcome: getOutcome(participant),
-        team: team,
-        lane: champion.lane,
-        laneOpponent: getLaneOpponent(champion, teams[enemyTeam]),
-      };
+    // Get per-player rank data from the map
+    const puuid = player.config.league.leagueAccount.puuid;
+    const ranks = playerRanks.get(puuid) ?? {
+      before: undefined,
+      after: undefined,
+    };
+    const queueRank = RankedQueueTypeSchema.safeParse(queueType);
+    const currentRank = queueRank.success
+      ? rankForQueue(player.ranks, queueRank.data)
+      : undefined;
 
-      return playerObject;
-    })
-    .filter((p) => p !== undefined);
+    const playerObject = {
+      playerConfig: validatedConfig,
+      rankBeforeMatch: ranks.before,
+      rankAfterMatch: ranks.after,
+      wins: currentRank?.wins,
+      losses: currentRank?.losses,
+      champion,
+      outcome: getOutcome(participant),
+      team: team,
+      lane: champion.lane,
+      laneOpponent: getLaneOpponent(champion, teams[enemyTeam]),
+    };
+
+    return [playerObject];
+  });
 
   if (matchPlayers.length === 0) {
     return undefined;
@@ -285,76 +283,76 @@ export function toArenaMatch(
   const subteams = toArenaSubteams(rawMatch.info.participants);
 
   // Build ArenaMatch.players for all tracked players, skipping any with missing participant data
-  const arenaPlayers = players
-    .map((player) => {
-      // CRITICAL: Validate player.config doesn't have puuid at top level
-      // This ensures no participant data leaks into player config
-      const configValidation = PlayerConfigEntrySchema.safeParse(player.config);
-      if (!configValidation.success) {
-        throw new Error(
-          `Invalid player config for ${player.config.alias}: config has unexpected fields`,
-        );
-      }
-      // Use validated config to ensure no extra fields
-      const validatedConfig = configValidation.data;
-
-      const participant = findParticipant(
-        validatedConfig.league.leagueAccount.puuid,
-        rawMatch.info.participants,
+  const arenaPlayers = players.flatMap((player) => {
+    // CRITICAL: Validate player.config doesn't have puuid at top level
+    // This ensures no participant data leaks into player config
+    const configValidation = PlayerConfigEntrySchema.safeParse(player.config);
+    if (!configValidation.success) {
+      throw new Error(
+        `Invalid player config for ${player.config.alias}: config has unexpected fields`,
       );
-      if (participant === undefined) {
-        const searchingFor = validatedConfig.league.leagueAccount.puuid;
-        const metadataPuuids = rawMatch.metadata.participants;
-        const infoPuuids = rawMatch.info.participants.map((p) => p.puuid);
+    }
+    // Use validated config to ensure no extra fields
+    const validatedConfig = configValidation.data;
 
-        // Known Riot API bug: metadata.participants lists a PUUID but info.participants has no matching entry
-        // https://github.com/RiotGames/developer-relations/issues/898
-        logger.warn(
-          "Arena participant mismatch: in metadata but not in info (skipping player)",
-          {
-            searchingFor,
-            playerAlias: validatedConfig.alias,
-            matchId: rawMatch.metadata.matchId,
-            queueId: rawMatch.info.queueId,
-            inMetadata: metadataPuuids.includes(searchingFor),
-            inInfo: infoPuuids.includes(searchingFor),
-            metadataPuuids,
-            infoPuuids,
-            metadataCount: metadataPuuids.length,
-            infoCount: infoPuuids.length,
-            mismatchedCounts: metadataPuuids.length !== infoPuuids.length,
-            emptyPuuidsInInfo: infoPuuids.filter((p) => p === "").length,
-          },
-        );
+    const participant = findParticipant(
+      validatedConfig.league.leagueAccount.puuid,
+      rawMatch.info.participants,
+    );
+    if (participant === undefined) {
+      const searchingFor = validatedConfig.league.leagueAccount.puuid;
+      const metadataPuuids = rawMatch.metadata.participants;
+      const infoPuuids = rawMatch.info.participants.map((p) => p.puuid);
 
-        participantMismatchTotal.inc({ queue_type: "arena" });
-        return;
-      }
-      const subteamId = validateArenaSubteamId(participant);
-      const placement = getArenaPlacement(participant);
-      const champion = participantToArenaChampion(participant);
-      const teammateRaws = getArenaTeammates(
-        participant,
-        rawMatch.info.participants,
-      );
-      if (teammateRaws.length === 0) {
-        throw new Error(
-          `arena teammates not found for player ${validatedConfig.alias}`,
-        );
-      }
-      const arenaTeammates = teammateRaws.map((teammateRaw) =>
-        participantToArenaChampion(teammateRaw),
+      // Known Riot API bug: metadata.participants lists a PUUID but info.participants has no matching entry
+      // https://github.com/RiotGames/developer-relations/issues/898
+      logger.warn(
+        "Arena participant mismatch: in metadata but not in info (skipping player)",
+        {
+          searchingFor,
+          playerAlias: validatedConfig.alias,
+          matchId: rawMatch.metadata.matchId,
+          queueId: rawMatch.info.queueId,
+          inMetadata: metadataPuuids.includes(searchingFor),
+          inInfo: infoPuuids.includes(searchingFor),
+          metadataPuuids,
+          infoPuuids,
+          metadataCount: metadataPuuids.length,
+          infoCount: infoPuuids.length,
+          mismatchedCounts: metadataPuuids.length !== infoPuuids.length,
+          emptyPuuidsInInfo: infoPuuids.filter((p) => p === "").length,
+        },
       );
 
-      return {
+      participantMismatchTotal.inc({ queue_type: "arena" });
+      return [];
+    }
+    const subteamId = validateArenaSubteamId(participant);
+    const placement = getArenaPlacement(participant);
+    const champion = participantToArenaChampion(participant);
+    const teammateRaws = getArenaTeammates(
+      participant,
+      rawMatch.info.participants,
+    );
+    if (teammateRaws.length === 0) {
+      throw new Error(
+        `arena teammates not found for player ${validatedConfig.alias}`,
+      );
+    }
+    const arenaTeammates = teammateRaws.map((teammateRaw) =>
+      participantToArenaChampion(teammateRaw),
+    );
+
+    return [
+      {
         playerConfig: validatedConfig,
         placement: ArenaPlacementSchema.parse(placement),
         champion,
         teamId: subteamId,
         teammates: arenaTeammates,
-      };
-    })
-    .filter((p) => p !== undefined);
+      },
+    ];
+  });
 
   if (arenaPlayers.length === 0) {
     return undefined;

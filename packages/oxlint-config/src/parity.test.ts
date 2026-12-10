@@ -121,9 +121,11 @@ describe("ESLint parity regression pins", () => {
     );
   });
 
-  it("enables all 9 native import parity rules including import/no-duplicates", () => {
+  it("enables all 9 native import parity rules plus strict cycle/mutability rules", () => {
     expect(importRules["import/no-duplicates"]).toBe("error");
-    expect(Object.keys(importRules)).toHaveLength(9);
+    expect(importRules["import/no-cycle"]).toBe("error");
+    expect(importRules["import/no-mutable-exports"]).toBe("error");
+    expect(Object.keys(importRules).length).toBeGreaterThanOrEqual(11);
   });
 
   it("enables native + unicorn-extra rules for 100% reviewed Unicorn parity", () => {

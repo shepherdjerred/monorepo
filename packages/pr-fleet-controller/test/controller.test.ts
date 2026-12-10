@@ -319,12 +319,12 @@ class RecordingScheduler implements FleetScheduler {
   }
 
   fireNext(): void {
-    for (const callback of this.callbacks) {
-      this.callbacks.delete(callback);
-      callback();
-      return;
+    const next = this.callbacks.values().next();
+    if (next.done === true) {
+      throw new Error("No scheduled heartbeat");
     }
-    throw new Error("No scheduled heartbeat");
+    this.callbacks.delete(next.value);
+    next.value();
   }
 }
 

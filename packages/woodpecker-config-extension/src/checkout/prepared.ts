@@ -14,7 +14,7 @@ import {
 import path from "node:path";
 import { z } from "zod";
 import { CommitSchema, git, verifyObjects } from "./git.ts";
-import { cloneTree } from "./snapshot.ts";
+import { cloneTree } from "./clone-tree.ts";
 
 export const SEED_ROOT = "/woodpecker/workspace-seeds";
 export const SeedProfileSchema = z.enum(["verify", "browser"]);

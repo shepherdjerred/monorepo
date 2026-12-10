@@ -50,6 +50,10 @@ export function Projects() {
           case "slug": {
             return a.slug.localeCompare(b.slug);
           }
+          default: {
+            const exhaustive: never = sort;
+            return exhaustive;
+          }
         }
       });
   }, [bootstrap.projects, query, sort]);

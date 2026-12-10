@@ -147,25 +147,21 @@ test("traceClaudeAgent closes its span when SDK iterator cleanup fails", async (
     },
   };
 
-  await expect(
-    (async () => {
-      for await (const _message of traceClaudeAgent(
-        {
-          service: "temporal",
-          callSite: "agent-task",
-          request: {
-            model: "claude-opus-5",
-            prompt: "work",
-            options: undefined,
-          },
-        },
-        () => iterable,
-      )) {
-        // Take the first message, then stop draining.
-        break;
-      }
-    })(),
-  ).rejects.toThrow("SDK cleanup failed");
+  const generator = traceClaudeAgent(
+    {
+      service: "temporal",
+      callSite: "agent-task",
+      request: {
+        model: "claude-opus-5",
+        prompt: "work",
+        options: undefined,
+      },
+    },
+    () => iterable,
+  );
+  // Take the first message, then stop draining.
+  await generator.next();
+  await expect(generator.return()).rejects.toThrow("SDK cleanup failed");
 
   const root = exporter
     .getFinishedSpans()

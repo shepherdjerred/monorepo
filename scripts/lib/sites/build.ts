@@ -284,18 +284,23 @@ async function assertPrebuiltSite(
   distDir: string,
 ): Promise<void> {
   const glob = new Bun.Glob("**/*");
-  let fileCount = 0;
+  let hasFiles = false;
   try {
-    for await (const _ of glob.scan({ cwd: distDir, onlyFiles: true })) {
-      fileCount += 1;
-      break;
+    const iterator = glob
+      .scan({ cwd: distDir, onlyFiles: true })
+      [Symbol.asyncIterator]();
+    try {
+      const first = await iterator.next();
+      hasFiles = first.done !== true;
+    } finally {
+      await iterator.return?.();
     }
   } catch (error) {
     const isEnoent =
       error instanceof Error && "code" in error && error.code === "ENOENT";
     if (!isEnoent) throw error;
   }
-  if (fileCount === 0) {
+  if (!hasFiles) {
     throw new Error(
       `--prebuilt: ${site.distDir} is missing or empty — refusing to sync`,
     );

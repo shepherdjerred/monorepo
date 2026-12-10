@@ -75,6 +75,10 @@ function touchedBy(ops: readonly BoardOp[]): string[] {
       case "reorder":
       case "setLaunch":
         return [];
+      default: {
+        const exhaustive: never = op;
+        throw new Error(`Unhandled board op: ${String(exhaustive)}`);
+      }
     }
   });
 }

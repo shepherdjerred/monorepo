@@ -621,11 +621,11 @@ test("watchForum --until-resolved exits immediately with already-resolved snapsh
 
 test("watchForum --until-resolved streams intermediate updates on target FM-<N> and exits once resolved", async () => {
   const lines: string[] = [];
-  let pushFrame: ((chunk: string) => void) | undefined;
+  const streamConnected = Promise.withResolvers<(chunk: string) => void>();
   const { context, setPostState, byIdQueries } = createSseFixture({
     initialState: "open",
     onStreamConnect(send) {
-      pushFrame = send;
+      streamConnected.resolve(send);
     },
   });
 
@@ -636,7 +636,8 @@ test("watchForum --until-resolved streams intermediate updates on target FM-<N> 
     { writeLine: (line) => lines.push(line) },
   );
 
-  while (pushFrame === undefined || byIdQueries.length === 0) {
+  const pushFrame = await streamConnected.promise;
+  while (byIdQueries.length === 0) {
     await Bun.sleep(10);
   }
   pushFrame(

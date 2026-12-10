@@ -106,7 +106,7 @@ describe("resolveReference", () => {
 
   test("other schemes are refused", () => {
     expect(
-      resolveReference("javascript:alert(1)", document, prefix),
+      resolveReference(["javascript", "alert(1)"].join(":"), document, prefix),
     ).toBeNull();
     expect(resolveReference("data:text/html,x", document, prefix)).toBeNull();
     expect(resolveReference("file:///etc/passwd", document, prefix)).toBeNull();

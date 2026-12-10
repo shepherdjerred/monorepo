@@ -13,11 +13,8 @@ import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { z } from "zod";
 import { match } from "ts-pattern";
 
-// in a Node.js environment, we want to grab these from the file system
-export let rankImages: Record<Tier, string>;
-
-if (typeof Bun !== "undefined") {
-  rankImages = z.record(TierSchema, z.string()).parse(
+async function loadRankImages(): Promise<Record<Tier, string>> {
+  return z.record(TierSchema, z.string()).parse(
     Object.fromEntries(
       await Promise.all(
         TierSchema.options.map(async (tier): Promise<[Tier, string]> => {
@@ -33,6 +30,10 @@ if (typeof Bun !== "undefined") {
   );
 }
 
+// in a Node.js environment, we want to grab these from the file system
+export const rankImages: Record<Tier, string> | undefined =
+  typeof Bun === "undefined" ? undefined : await loadRankImages();
+
 export function RankedBadge({
   oldRank,
   newRank,
@@ -46,7 +47,10 @@ export function RankedBadge({
 
   // Use the pre-loaded images in Bun environment, or construct a URL for browser
   const badge = match(environment)
-    .with("bun", () => `data:image/png;base64,${rankImages[newRank.tier]}`)
+    .with(
+      "bun",
+      () => `data:image/png;base64,${rankImages?.[newRank.tier] ?? ""}`,
+    )
     .with("browser", () => {
       return browserRankAssetUrl(
         newRank.tier.charAt(0).toUpperCase() + newRank.tier.slice(1),

@@ -16,6 +16,11 @@ import {
 } from "oxlint";
 import { coreRules, jsPluginBaseRules } from "./configs/base-rules.js";
 import { importRules } from "./configs/import-rules.js";
+import {
+  oxcRules,
+  promiseRules,
+  vitestOverride,
+} from "./configs/strict-rules.js";
 import { unicornExtraRules, unicornRules } from "./configs/unicorn-rules.js";
 import {
   typescriptFileDisabledCoreRules,
@@ -195,6 +200,7 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
   }
 
   overrides.push(
+    vitestOverride(),
     {
       files: ["**/*.test.ts", "**/*.test.tsx", "**/*.integration.test.ts"],
       rules: {
@@ -250,7 +256,7 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
   );
 
   const config: OxlintConfig = {
-    plugins: ["typescript", "unicorn", "import"],
+    plugins: ["typescript", "unicorn", "import", "oxc", "promise"],
     jsPlugins: [...baseJsPlugins(), ...extraJsPlugins],
     categories: {
       correctness: "off",
@@ -269,6 +275,8 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
     ignorePatterns,
     rules: {
       ...coreRules,
+      ...oxcRules,
+      ...promiseRules,
       ...importRules,
       ...unicornRules,
       ...unicornExtraRules,

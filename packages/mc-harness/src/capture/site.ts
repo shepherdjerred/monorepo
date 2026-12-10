@@ -147,6 +147,41 @@ async function scoutSite(
   });
 }
 
+async function waitForRtpArrival(
+  transport: CaptureTransport,
+  route: string,
+  origin: readonly number[],
+  initial: ClientState,
+): Promise<ClientState> {
+  await transport.request(
+    ClientActionResponseSchema,
+    "POST",
+    `${route}/command`,
+    { text: "rtp" },
+  );
+  let arrived: ClientState = initial;
+  const deadline = performance.now() + 120_000;
+  while (performance.now() < deadline) {
+    const response = await transport.request(
+      ClientStatusResponseSchema,
+      "GET",
+      route,
+    );
+    arrived = response.state;
+    if (
+      arrived.connected &&
+      Math.hypot(
+        ...arrived.position.map(
+          (value, index) => value - (origin[index] ?? value),
+        ),
+      ) > 16
+    )
+      break;
+    await Bun.sleep(200);
+  }
+  return arrived;
+}
+
 export async function findSite(
   argument: string | undefined,
   options: CaptureOptions,
@@ -166,33 +201,10 @@ export async function findSite(
   if (!initial.state.connected || initial.client.target !== target)
     throw new Error("Client is not connected to the requested target");
   const origin = initial.state.position;
-  if (argument === "find")
-    await transport.request(
-      ClientActionResponseSchema,
-      "POST",
-      `${route}/command`,
-      { text: "rtp" },
-    );
-  let arrived: ClientState = initial.state;
-  const deadline = performance.now() + 120_000;
-  while (argument === "find" && performance.now() < deadline) {
-    const response = await transport.request(
-      ClientStatusResponseSchema,
-      "GET",
-      route,
-    );
-    arrived = response.state;
-    if (
-      arrived.connected &&
-      Math.hypot(
-        ...arrived.position.map(
-          (value, index) => value - (origin[index] ?? value),
-        ),
-      ) > 16
-    )
-      break;
-    await Bun.sleep(200);
-  }
+  const arrived =
+    argument === "find"
+      ? await waitForRtpArrival(transport, route, origin, initial.state)
+      : initial.state;
   if (
     !arrived.connected ||
     (argument === "find" &&

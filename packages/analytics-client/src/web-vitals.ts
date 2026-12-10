@@ -126,12 +126,11 @@ export function createWebVitalsCollector(
         startTime - clsSessionFirstTs < 5000;
       if (withinGap) {
         clsSessionValue += value;
-        clsSessionLastTs = startTime;
       } else {
         clsSessionValue = value;
         clsSessionFirstTs = startTime;
-        clsSessionLastTs = startTime;
       }
+      clsSessionLastTs = startTime;
       if (clsSessionValue > clsMaxValue) {
         clsMaxValue = clsSessionValue;
       }

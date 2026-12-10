@@ -243,8 +243,9 @@ describe("Colosseum on real Paper", () => {
       await rcon.command(
         `data modify block ${chests[0]} Items set value [{Slot:26b,id:"minecraft:copper_ingot",count:1}]`,
       );
-      while (wave < 16) {
+      for (;;) {
         const current = wave;
+        if (current >= 16) break;
         if (current === 6) {
           await waitUntil("iron class weapon", () =>
             bot.inventory.items().some((i) => i.name === "iron_sword"),

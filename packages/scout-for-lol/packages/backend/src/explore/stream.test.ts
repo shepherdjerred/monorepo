@@ -405,12 +405,15 @@ describe("explore raw tool payload inspection", () => {
       partialOutputStreamCompleted = true;
     }
 
+    const emitted: ExploreStreamEvent[] = [];
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
         drainExploreStreams(
           { stream: stream(), partialOutputStream: partialOutputStream() },
-          () => Promise.resolve(),
+          (event) => {
+            emitted.push(event);
+          },
         ),
         new Promise<never>((_, reject) => {
           timeoutId = setTimeout(
@@ -429,6 +432,7 @@ describe("explore raw tool payload inspection", () => {
     expect(partialOutputStreamStarted).toBe(true);
     expect(streamCompleted).toBe(true);
     expect(partialOutputStreamCompleted).toBe(true);
+    expect(emitted.length).toBeGreaterThan(0);
   });
 
   test("a stream error chunk throws rather than ending the turn quietly", async () => {
