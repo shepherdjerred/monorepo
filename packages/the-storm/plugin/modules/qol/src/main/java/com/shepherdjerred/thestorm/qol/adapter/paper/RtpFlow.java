@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.protection.SettledLand;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.qol.app.LandingMemory;
 import com.shepherdjerred.thestorm.qol.app.QolStore;
@@ -37,6 +38,7 @@ final class RtpFlow {
   private final RtpSearch search;
   private final ChunkTickets tickets;
   private final SealedWorlds sealed;
+  private final WorldExits exits;
   private final TeleportTravel travel;
   private final StarterCompass compass;
 
@@ -51,6 +53,7 @@ final class RtpFlow {
     this.search = new RtpSearch(config, context.scheduler());
     this.tickets = context.services().require(ChunkTickets.class);
     this.sealed = context.services().require(SealedWorlds.class);
+    this.exits = context.services().require(WorldExits.class);
     this.travel = context.services().require(TeleportTravel.class);
   }
 
@@ -292,7 +295,8 @@ final class RtpFlow {
 
   private Optional<World> destination(Player player, String worldName, Optional<String> biome) {
     if (sealed.isSealed(player.getWorld())) {
-      player.sendMessage(Messages.error("You can't random teleport out of this world."));
+      player.sendMessage(
+          Messages.outOfSealed("You can't random teleport out of this world.", exits, player));
       return Optional.empty();
     }
     var wild = worlds.named(worldName);

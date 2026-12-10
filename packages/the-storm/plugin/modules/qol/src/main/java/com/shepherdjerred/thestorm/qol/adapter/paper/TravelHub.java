@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.qol.domain.travel.HubPoint;
 import com.shepherdjerred.thestorm.qol.domain.travel.TravelConfig;
@@ -60,6 +61,7 @@ final class TravelHub implements Listener {
   private final TeleportTravel travel;
   private final ChunkTickets tickets;
   private final SealedWorlds sealed;
+  private final WorldExits exits;
   private final Dialog dialog;
   private final Map<UUID, String> inside = new HashMap<>();
 
@@ -78,6 +80,7 @@ final class TravelHub implements Listener {
     this.travel = context.services().require(TeleportTravel.class);
     this.tickets = context.services().require(ChunkTickets.class);
     this.sealed = context.services().require(SealedWorlds.class);
+    this.exits = context.services().require(WorldExits.class);
     validate(context, config);
     this.dialog = customDialog != null ? customDialog : dialog(config);
   }
@@ -323,7 +326,8 @@ final class TravelHub implements Listener {
       return;
     }
     if (sealed.isSealed(player.getWorld())) {
-      player.sendMessage(Messages.error("You can't travel out of this world."));
+      player.sendMessage(
+          Messages.outOfSealed("You can't travel out of this world.", exits, player));
       return;
     }
     var world = loaded(context, destination.world());

@@ -24,4 +24,6 @@ description: Visit and manage creative plots.
 
 Plot commands may require you to be on a plot and have the appropriate role.
 
+You can also enter creative through the welcome-plaza [World Gate](/progression/stargates/). To leave, run `/creative leave`, run `/spawn` (or `/hub`, `/lobby`), or right-click the Leave Creative door in your hotbar. Each one returns your survival belongings and puts you back where you entered. See [how to build in creative](/creative/).
+
 See [creative plots](/creative-plots/), [plot maintenance](/creative-plot-maintenance/), and [plot copies](/creative-plot-copies/).

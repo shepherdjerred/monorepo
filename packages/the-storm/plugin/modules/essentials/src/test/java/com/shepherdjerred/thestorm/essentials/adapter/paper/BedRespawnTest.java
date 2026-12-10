@@ -87,6 +87,7 @@ final class BedRespawnTest {
                     new AllowAllProtection(),
                     back,
                     sealed,
+                    new com.shepherdjerred.thestorm.core.world.WorldExits(),
                     nowhere(),
                     new Position(world.getName(), 100, 200, 100, 0, 0),
                     new Position(world.getName(), 100, 200, 100, 0, 0),

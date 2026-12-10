@@ -131,6 +131,7 @@ public final class EssentialsPaper {
                 app.protection(),
                 back,
                 app.sealed(),
+                context.services().require(com.shepherdjerred.thestorm.core.world.WorldExits.class),
                 context
                     .services()
                     .require(com.shepherdjerred.thestorm.core.world.SpawnArrivals.class),

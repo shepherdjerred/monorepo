@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.creative.adapter.bluemap.BlueMapPlots;
 import com.shepherdjerred.thestorm.creative.adapter.bundle.BundledTemplate;
 import com.shepherdjerred.thestorm.creative.adapter.db.JooqBodyStore;
@@ -18,6 +19,7 @@ import com.shepherdjerred.thestorm.creative.adapter.grim.CreativeAnticheat;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeAudit;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeBodies;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeCommands;
+import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeExitItem;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeGenerator;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeGuard;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativePlots;
@@ -49,6 +51,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.plugin.Plugin;
 import org.jspecify.annotations.Nullable;
@@ -75,6 +78,7 @@ public final class CreativeModule implements StormModule {
   private int mapGeneration;
   private String worldName = "creative";
   private @Nullable CreativeConfig worldConfig;
+  private @Nullable WorldExits exits;
 
   @Override
   public String id() {
@@ -133,6 +137,9 @@ public final class CreativeModule implements StormModule {
               }
             });
     context.services().require(SealedWorlds.class).seal(world);
+    var worldExits = context.services().require(WorldExits.class);
+    worldExits.register(world.getName(), new CreativeExit(visits));
+    exits = worldExits;
     context
         .services()
         .provide(
@@ -166,6 +173,11 @@ public final class CreativeModule implements StormModule {
         .getServer()
         .getPluginManager()
         .registerEvents(new CreativeGuard(visits, world.getName()), context.plugin());
+    context
+        .plugin()
+        .getServer()
+        .getPluginManager()
+        .registerEvents(new CreativeExitItem(visits::leave), context.plugin());
     context
         .plugin()
         .getServer()
@@ -338,6 +350,19 @@ public final class CreativeModule implements StormModule {
     plots.draw(PlotMarkers.select(worldName, config, captioned));
   }
 
+  /** {@code /spawn} and the exit item both leave through the creative visit. */
+  private record CreativeExit(CreativeSessions sessions) implements WorldExits.Exit {
+    @Override
+    public void leave(org.bukkit.entity.Player player) {
+      var _ = sessions.leave(player);
+    }
+
+    @Override
+    public Component hint() {
+      return Component.text("Type /creative leave to go back.");
+    }
+  }
+
   /** One in-flight name lookup. A newer redraw drops it. */
   private record MapDraw(
       int generation,
@@ -381,6 +406,10 @@ public final class CreativeModule implements StormModule {
   @Override
   public void disable() {
     mapGeneration++;
+    var worldExits = exits;
+    if (worldExits != null) {
+      worldExits.unregister(worldName);
+    }
     if (sessions != null) {
       sessions.shutdown();
     }

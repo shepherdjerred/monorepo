@@ -25,6 +25,7 @@ import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeGenerator;
 import com.shepherdjerred.thestorm.creative.domain.CreativeConfig;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
@@ -121,6 +122,7 @@ public final class TheStormPlugin extends JavaPlugin {
     services.provide(PlayerVisibilityControl.class, visibilityControl);
     services.provide(ChunkTickets.class, new ChunkTickets(this));
     services.provide(SealedWorlds.class, new SealedWorlds());
+    services.provide(WorldExits.class, new WorldExits());
     services.provide(PublicGameDirectory.class, new PublicGameDirectory());
     services.provide(
         com.shepherdjerred.thestorm.core.players.HostPresence.class,

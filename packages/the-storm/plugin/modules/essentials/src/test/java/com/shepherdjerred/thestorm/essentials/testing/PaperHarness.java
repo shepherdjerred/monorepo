@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.essentials.EssentialsModule;
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
@@ -54,6 +55,9 @@ public final class PaperHarness implements AutoCloseable {
   /** Worlds the test seals; no teleport may leave or enter them. */
   public final SealedWorlds sealed = new SealedWorlds();
 
+  /** Ways out of sealed worlds the test registers. */
+  public final WorldExits exits = new WorldExits();
+
   public final FakeClock clock = FakeClock.at("2026-09-25T12:00:00Z");
 
   private PaperHarness(ServerMock server, StormDatabase database) {
@@ -80,6 +84,7 @@ public final class PaperHarness implements AutoCloseable {
         com.shepherdjerred.thestorm.core.players.VisitPass.class,
         new com.shepherdjerred.thestorm.core.players.VisitPasses());
     services.provide(SealedWorlds.class, harness.sealed);
+    services.provide(WorldExits.class, harness.exits);
     services.provide(
         com.shepherdjerred.thestorm.core.world.SpawnArrivals.class,
         new com.shepherdjerred.thestorm.core.world.SpawnArrivals() {
