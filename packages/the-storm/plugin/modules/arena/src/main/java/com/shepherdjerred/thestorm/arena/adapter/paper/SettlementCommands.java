@@ -1,13 +1,14 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import io.papermc.paper.command.brigadier.Commands;
 
 /** Explicit bounded provisioning; a successful preview is required before any write. */
 final class SettlementCommands {
   private SettlementCommands() {}
 
-  static void register(Commands commands, String map, SettlementProvisioner provisioner) {
+  static void register(CommandRegistrar commands, String map, SettlementProvisioner provisioner) {
     commands.register(
         Commands.literal(map)
             .requires(source -> source.getSender().hasPermission(ArenaPermissions.ADMIN))
@@ -37,7 +38,6 @@ final class SettlementCommands {
                                   StringArgumentType.getString(c, "token"));
                               return 1;
                             })))
-            .build(),
-        "Preview, provision, or restore the authored " + map + " footprint");
+            .build());
   }
 }

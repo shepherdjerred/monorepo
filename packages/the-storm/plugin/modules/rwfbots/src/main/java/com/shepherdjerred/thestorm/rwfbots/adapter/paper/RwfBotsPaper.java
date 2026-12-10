@@ -265,7 +265,8 @@ public final class RwfBotsPaper {
     module
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> command.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> command.register(module.commands(event.registrar())));
     var clock = module.scheduler().repeatOnMainThread(TICK, TICK, ticker::run);
     var chatConfig = app.config().chat();
     var chat =

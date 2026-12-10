@@ -11,6 +11,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.spells.domain.RefusalText;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
@@ -51,8 +52,8 @@ final class SpellsCommand {
     this.say = say;
   }
 
-  void register(Commands commands) {
-    commands.register(node(), SpellsCopy.commandDescription(), List.of("spell", "magic"));
+  void register(CommandRegistrar commands) {
+    commands.register(node());
   }
 
   private LiteralCommandNode<CommandSourceStack> node() {

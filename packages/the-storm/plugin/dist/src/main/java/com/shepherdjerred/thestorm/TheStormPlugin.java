@@ -120,6 +120,10 @@ public final class TheStormPlugin extends JavaPlugin {
     var visibilityControl = new PlayerVisibilityControl(this);
     visibility = visibilityControl;
     services.provide(PlayerVisibilityControl.class, visibilityControl);
+    // Every module registers its commands through the catalog; a missing entry fails startup.
+    services.provide(
+        com.shepherdjerred.thestorm.core.commands.CatalogCommands.class,
+        com.shepherdjerred.thestorm.core.commands.CatalogCommands.load(getClassLoader()));
     services.provide(ChunkTickets.class, new ChunkTickets(this));
     services.provide(SealedWorlds.class, new SealedWorlds());
     services.provide(WorldExits.class, new WorldExits());

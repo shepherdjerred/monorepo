@@ -1,0 +1,79 @@
+# Command catalog for the messages module: MOTD, server links, the online list and announcement toggles.
+commands:
+  - name: motd
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Show the join message and server links."
+    usage:
+      - syntax: "/motd"
+        does: "Show the message of the day."
+  - name: links
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Show all official Storm links."
+    usage:
+      - syntax: "/links"
+        does: "List every official link."
+  - name: plugins
+    aliases: [pl]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "List the server's enabled plugins."
+    usage:
+      - syntax: "/plugins"
+        does: "List enabled plugins by name. Hover over a name for its description."
+  - name: version
+    aliases: [ver, about, icanhasbukkit]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Check which Minecraft versions can join."
+    usage:
+      - syntax: "/version"
+        does: "Show the server's Minecraft version and the supported Java and Bedrock client versions."
+  - name: website
+    aliases: [site, web]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Get a link to The Storm website."
+    usage:
+      - syntax: "/website"
+        does: "Show a clickable link to ts-mc.net."
+  - name: wiki
+    aliases: [docs]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Get a link to the player documentation."
+    usage:
+      - syntax: "/wiki"
+        does: "Show a clickable link to docs.ts-mc.net."
+  - name: list
+    aliases: [who, online, players]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "See who is currently online."
+    usage:
+      - syntax: "/list"
+        does: "List online players."
+  - name: toggle-tips
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Turn periodic chat tips on or off."
+    usage:
+      - syntax: "/toggle-tips"
+        does: "Toggle chat tips."
+  - name: toggle-ads
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Turn periodic chat ads on or off."
+    usage:
+      - syntax: "/toggle-ads"
+        does: "Toggle chat ads."

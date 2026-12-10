@@ -12,6 +12,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.IgnoreLookup;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -28,7 +29,6 @@ import com.shepherdjerred.thestorm.economy.domain.MoneyFormat;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -89,15 +89,11 @@ final class EconomyCommands {
     this.paper = paper;
   }
 
-  void register(Commands commands) {
-    commands.register(
-        balance(), "Shows every balance", List.of("bal", "money", "wallet", "crystals"));
-    commands.register(pay(), "Pays crystals to another player");
-    commands.register(
-        baltop(),
-        "Lists the richest players in a currency",
-        List.of("balancetop", "moneytop", "richest", "btop"));
-    commands.register(eco(), "Gives, takes or sets a player's money", List.of("economy"));
+  void register(CommandRegistrar commands) {
+    commands.register(balance());
+    commands.register(pay());
+    commands.register(baltop());
+    commands.register(eco());
   }
 
   private LiteralCommandNode<CommandSourceStack> balance() {

@@ -136,7 +136,8 @@ public final class NpcsPaper {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(context.commands(event.registrar())));
     combat.initialize();
     return new Installed(
         markers,

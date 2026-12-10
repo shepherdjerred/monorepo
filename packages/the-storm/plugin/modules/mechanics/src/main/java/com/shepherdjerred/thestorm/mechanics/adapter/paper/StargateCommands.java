@@ -5,6 +5,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.string;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 import com.mojang.brigadier.Command;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.protection.Protection;
@@ -42,7 +43,7 @@ final class StargateCommands {
     this.protection = context.services().require(Protection.class);
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     var root = Commands.literal("stargate").executes(call -> help(call.getSource().getSender()));
     var network = Commands.literal("network");
     var create = Commands.literal("create");
@@ -90,7 +91,7 @@ final class StargateCommands {
                                     call.getSource().getSender(),
                                     getString(call, "network"),
                                     getString(call, "gate"))))));
-    commands.register(root.build(), "Manage Stargate networks");
+    commands.register(root.build());
   }
 
   private int help(CommandSender sender) {

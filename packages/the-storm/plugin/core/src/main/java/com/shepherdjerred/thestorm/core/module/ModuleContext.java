@@ -1,10 +1,13 @@
 package com.shepherdjerred.thestorm.core.module;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.compute.ComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.plugin.lifecycle.event.LifecycleEventManager;
 import java.nio.file.Path;
 import java.time.InstantSource;
@@ -46,6 +49,11 @@ public record ModuleContext(
       services.provide(
           com.shepherdjerred.thestorm.core.capture.CaptureInspection.class,
           new com.shepherdjerred.thestorm.core.capture.CaptureInspection());
+    // The plugin provides the merged catalog before any module starts; a context built by a test
+    // reads the catalogs on its own class path.
+    if (services.find(CatalogCommands.class).isEmpty())
+      services.provide(
+          CatalogCommands.class, CatalogCommands.load(ModuleContext.class.getClassLoader()));
     if (services.find(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class).isEmpty()) {
       services.provide(
           com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class,
@@ -56,5 +64,13 @@ public record ModuleContext(
   /** Loads {@code plugins/TheStorm/<fileName>}, which the repository owns. */
   public <T> T loadConfig(String fileName, Class<T> type) {
     return ConfigFiles.load(dataDirectory.resolve(fileName), type);
+  }
+
+  /**
+   * Wraps Paper's command registrar so every root command takes its description and aliases from
+   * the command catalog and gains {@code help} and {@code ?} subcommands.
+   */
+  public CommandRegistrar commands(Commands registrar) {
+    return services.require(CatalogCommands.class).on(registrar);
   }
 }

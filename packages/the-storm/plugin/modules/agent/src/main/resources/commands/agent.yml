@@ -1,0 +1,24 @@
+# Command catalog for the agent module: staff tools for the AI staff member.
+commands:
+  - name: agent
+    category: staff
+    audience: staff
+    summary: "Inspect and correct the AI staff member's decisions."
+    usage:
+      - syntax: "/agent decisions [player]"
+        does: "List recent AI decisions, optionally for one player."
+      - syntax: "/agent case <ticket>"
+        does: "Show the case the AI assembled for a ticket."
+      - syntax: "/agent overturn|endorse <id>"
+        does: "Overturn or endorse an AI decision."
+      - syntax: "/agent faq <ticket> [entry]"
+        does: "Answer a ticket with a matching or named FAQ entry."
+      - syntax: "/agent sweep"
+        does: "Redrive stale tickets and escalate SLA breaches now."
+  - name: escalations
+    category: staff
+    audience: staff
+    summary: "Review cases the AI escalated for human review."
+    usage:
+      - syntax: "/escalations"
+        does: "List open escalations and sampled decisions."

@@ -1,0 +1,20 @@
+# Command catalog for the stats module: server analytics and last-seen lookups.
+commands:
+  - name: stats
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "View server or player analytics and web profiles."
+    usage:
+      - syntax: "/stats"
+        does: "Show the server overview and analytics link."
+      - syntax: "/stats <player>"
+        does: "Show a player's stats and web profile."
+  - name: seen
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Check when a player was last online and their playtime."
+    usage:
+      - syntax: "/seen [player]"
+        does: "Show last-seen time and playtime."

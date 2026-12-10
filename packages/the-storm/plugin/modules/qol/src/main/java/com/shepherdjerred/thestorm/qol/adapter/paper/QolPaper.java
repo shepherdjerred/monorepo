@@ -193,10 +193,10 @@ public final class QolPaper {
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event -> {
-              commands.register(event.registrar());
-              bankCommands.register(event.registrar());
-              sortCommands.register(event.registrar());
-              liveMapCommands.register(event.registrar());
+              commands.register(context.commands(event.registrar()));
+              bankCommands.register(context.commands(event.registrar()));
+              sortCommands.register(context.commands(event.registrar()));
+              liveMapCommands.register(context.commands(event.registrar()));
             });
 
     paper.listeners.add(new GraveListener(deaths, opening, upkeep, safe));

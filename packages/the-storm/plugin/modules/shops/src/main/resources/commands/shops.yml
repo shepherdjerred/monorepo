@@ -1,0 +1,47 @@
+# Command catalog for the shops module: chest shops, item lookup and the legacy shop restore.
+commands:
+  - name: shop
+    aliases: [shops, chestshop]
+    category: economy
+    page: crystals-and-shops
+    audience: player
+    summary: "Manage your chest shops and shop notifications."
+    usage:
+      - syntax: "/shop"
+        does: "Show how many chest shops you own and may open."
+      - syntax: "/shop info"
+        does: "Inspect the shop sign you are looking at."
+      - syntax: "/shop toggle"
+        does: "Toggle shop notifications."
+      - syntax: "/shop access"
+        does: "Switch between trading at shops and managing your own."
+      - syntax: "/shop iteminfo [item]"
+        does: "Describe the held item or a named material."
+    guide:
+      - "Train as a Shopkeeper to open your own chest shops."
+  - name: iteminfo
+    aliases: [ii, itemdb]
+    category: economy
+    page: crystals-and-shops
+    audience: player
+    summary: "Show an item's shop ID and details."
+    usage:
+      - syntax: "/iteminfo [item]"
+        does: "Describe the held item or a named material."
+  - name: shopinfo
+    category: economy
+    page: crystals-and-shops
+    audience: player
+    summary: "Inspect the shop sign you are looking at."
+    usage:
+      - syntax: "/shopinfo"
+        does: "Describe the shop you are looking at."
+  - name: shoprestore
+    category: staff
+    audience: staff
+    summary: "Preview or apply the reviewed legacy shop conversion."
+    usage:
+      - syntax: "/shoprestore"
+        does: "Preview the legacy shop conversion."
+      - syntax: "/shoprestore apply"
+        does: "Apply the legacy shop conversion."

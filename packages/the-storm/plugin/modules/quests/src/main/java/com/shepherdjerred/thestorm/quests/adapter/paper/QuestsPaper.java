@@ -104,7 +104,8 @@ public final class QuestsPaper {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(context.commands(event.registrar())));
     NpcBridge.install(ports.dialogs(), ports.actions(), service);
     // Players already online (after a reload) load their quests too.
     for (var player : server.getOnlinePlayers()) {

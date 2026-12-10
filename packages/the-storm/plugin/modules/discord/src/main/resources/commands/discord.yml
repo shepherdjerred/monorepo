@@ -1,0 +1,18 @@
+# Command catalog for the discord module: the invite and account linking.
+commands:
+  - name: discord
+    category: start
+    page: mail-and-discord
+    audience: player
+    summary: "Get the Discord invite or link your account."
+    usage:
+      - syntax: "/discord"
+        does: "Show the invite and linking steps."
+      - syntax: "/discord link <code>"
+        does: "Link your account with a code from Discord."
+      - syntax: "/discord unlink"
+        does: "Unlink your Discord account."
+      - syntax: "/discord dms on|off"
+        does: "Turn Discord DMs for minigame results on or off."
+    guide:
+      - "Run /link in Discord to get a code, then use /discord link <code> here."

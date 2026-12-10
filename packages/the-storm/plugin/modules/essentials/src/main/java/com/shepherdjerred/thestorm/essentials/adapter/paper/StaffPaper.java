@@ -1,11 +1,11 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.essentials.app.StaffState;
 import com.shepherdjerred.thestorm.essentials.app.TpaDesk;
-import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
 import java.util.List;
 import org.bukkit.event.HandlerList;
@@ -79,7 +79,7 @@ final class StaffPaper {
     return commands;
   }
 
-  void register(Commands registrar) {
+  void register(CommandRegistrar registrar) {
     commands.register(registrar);
     new StaffGuide(commands).register(registrar);
   }

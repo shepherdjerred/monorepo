@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.function.Consumer;
 import org.bukkit.entity.Player;
@@ -14,7 +15,7 @@ final class SurvivalCommands {
     this.arenas = arenas;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         Commands.literal("survival")
             .requires(source -> source.getSender().hasPermission(ArenaPermissions.PLAY))
@@ -136,8 +137,7 @@ final class SurvivalCommands {
                                                                       IntegerArgumentType
                                                                           .getInteger(c, "amount"));
                                                             })))))))
-            .build(),
-        "Survival arenas: classes, upgrades, ability, status, give <player> <item> <amount>");
+            .build());
   }
 
   private static int player(org.bukkit.command.CommandSender sender, Consumer<Player> action) {

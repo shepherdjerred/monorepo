@@ -7,7 +7,7 @@ A camp is a free first home for you and your friends. It protects land in chunks
 
 ## Start a camp
 
-Stand where you want to build, run `/camp create`, and then `/claim`. A camp may also start automatically when you settle: placing a bed, or a chest and a door, can claim the chunk and set your default home if you do not have one. Placing 24 solid blocks in one chunk and staying nearby for five minutes can also start a camp. Read `/camp help` in game for details.
+Stand where you want to build, run `/camp create`, and then `/claim`. A camp may also start automatically when you settle: placing a bed, or a chest and a door, can claim the chunk and set your default home if you do not have one. Placing 24 solid blocks in one chunk and staying nearby for five minutes can also start a camp. See [camp rules](/commands/camps-and-towns/#camp-rules) for the details.
 
 For example, stand in the chunk containing your house and claim it, then move across a chunk edge and claim the neighboring chunk for a garden. Use `/claim info` in either chunk to check what you claimed.
 

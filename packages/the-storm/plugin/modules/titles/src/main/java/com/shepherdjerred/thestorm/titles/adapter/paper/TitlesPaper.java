@@ -20,7 +20,8 @@ public final class TitlesPaper {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(context.commands(event.registrar())));
     return runtime;
   }
 }

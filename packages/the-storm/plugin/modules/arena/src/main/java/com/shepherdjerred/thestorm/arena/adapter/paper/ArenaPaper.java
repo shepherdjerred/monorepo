@@ -220,12 +220,13 @@ public final class ArenaPaper {
     module
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> commands.register(module.commands(event.registrar())));
     module
         .lifecycle()
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
-            event -> new SurvivalCommands(arenas).register(event.registrar()));
+            event -> new SurvivalCommands(arenas).register(module.commands(event.registrar())));
     module
         .lifecycle()
         .registerEventHandler(
@@ -233,7 +234,7 @@ public final class ArenaPaper {
             event -> {
               for (var i = 0; i < provisioners.size(); i++)
                 SettlementCommands.register(
-                    event.registrar(),
+                    module.commands(event.registrar()),
                     data.survivalMaps().get(i).arena().id(),
                     provisioners.get(i));
             });

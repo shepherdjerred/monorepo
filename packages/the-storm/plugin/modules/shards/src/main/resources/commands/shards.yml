@@ -1,0 +1,12 @@
+# Command catalog for the shards module: Storm Shard gear upgrades.
+commands:
+  - name: shards
+    category: progression
+    page: progression
+    audience: player
+    summary: "Learn about Storm Shard upgrades or check the item you hold."
+    usage:
+      - syntax: "/shards"
+        does: "Show how Storm Shards work."
+      - syntax: "/shards info"
+        does: "Show the upgrade tier and next cost of your held item."

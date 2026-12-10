@@ -279,7 +279,8 @@ public final class ShopsPaper {
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> command.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> command.register(context.commands(event.registrar())));
     return new Installed(
         serverShops,
         new ShutdownDrain(mainThread, locks, journal),

@@ -8,6 +8,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.tracks.adapter.paper.ui.PerkMenus;
 import com.shepherdjerred.thestorm.tracks.app.Purchase;
@@ -53,8 +54,8 @@ final class PerksCommands {
     this.pendingBuys = new Confirmations<>(paper.confirmWindow());
   }
 
-  void register(Commands commands) {
-    commands.register(perks(), "Shows and buys track levels", List.of("ranks", "tracks"));
+  void register(CommandRegistrar commands) {
+    commands.register(perks());
   }
 
   /** Drops {@code player}'s open confirmation when they leave. */

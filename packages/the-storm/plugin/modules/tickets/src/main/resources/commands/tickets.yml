@@ -1,0 +1,28 @@
+# Command catalog for the tickets module: player reports and the staff queue.
+commands:
+  - name: ticket
+    aliases: [report, modreq, helpop]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Open a ticket for staff, or follow up on one."
+    usage:
+      - syntax: "/ticket <what happened>"
+        does: "Create a ticket for staff."
+      - syntax: "/ticket view <id>"
+        does: "View a ticket and its comments."
+      - syntax: "/ticket comment <id> <text>"
+        does: "Add a comment to your ticket."
+    guide:
+      - "Start a report with grief, theft, cheat, chat or appeal to categorize it."
+      - "Your location is attached, so file it where the problem happened."
+  - name: tickets
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "View your tickets."
+    usage:
+      - syntax: "/tickets"
+        does: "List your tickets."
+      - syntax: "/tickets <filter>"
+        does: "Staff: list open, mine, unclaimed, urgent or all tickets."

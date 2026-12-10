@@ -6,6 +6,7 @@ import static io.papermc.paper.command.brigadier.Commands.literal;
 
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
@@ -28,7 +29,6 @@ import com.shepherdjerred.thestorm.essentials.domain.place.Position;
 import com.shepherdjerred.thestorm.essentials.domain.place.Warp;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -77,26 +77,22 @@ final class TeleportCommands {
     this.homesSaved = places.homesSaved();
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     commands.register(
         literal("spawn")
             .requires(Cmd.permission(EssentialsPermissions.SPAWN))
             .executes(context -> Cmd.asPlayer(context, this::spawn))
-            .build(),
-        "Teleport to spawn",
-        List.of("hub", "lobby"));
+            .build());
     registerHomes(commands);
     commands.register(
         literal("back")
             .requires(Cmd.permission(EssentialsPermissions.BACK))
             .executes(context -> Cmd.asPlayer(context, this::back))
-            .build(),
-        "Return to where you last teleported from or died",
-        List.of("return"));
+            .build());
     registerWarps(commands);
   }
 
-  private void registerHomes(Commands commands) {
+  private void registerHomes(CommandRegistrar commands) {
     commands.register(
         literal("home")
             .requires(Cmd.permission(EssentialsPermissions.HOME))
@@ -112,8 +108,7 @@ final class TeleportCommands {
                                     player,
                                     Cmd.string(context, "name"),
                                     name -> home(player, Optional.of(name))))))
-            .build(),
-        "Teleport to one of your homes");
+            .build());
     commands.register(
         literal("sethome")
             .requires(Cmd.permission(EssentialsPermissions.HOME))
@@ -129,9 +124,7 @@ final class TeleportCommands {
                                     player,
                                     Cmd.string(context, "name"),
                                     name -> setHome(player, name)))))
-            .build(),
-        "Set a home where you stand",
-        List.of("createhome"));
+            .build());
     commands.register(
         literal("delhome")
             .requires(Cmd.permission(EssentialsPermissions.HOME))
@@ -146,18 +139,15 @@ final class TeleportCommands {
                                     player,
                                     Cmd.string(context, "name"),
                                     name -> deleteHome(player, name)))))
-            .build(),
-        "Delete one of your homes",
-        List.of("remhome", "rmhome", "deletehome"));
+            .build());
     commands.register(
         literal("homes")
             .requires(Cmd.permission(EssentialsPermissions.HOME))
             .executes(context -> Cmd.asPlayer(context, this::listHomes))
-            .build(),
-        "List your homes");
+            .build());
   }
 
-  private void registerWarps(Commands commands) {
+  private void registerWarps(CommandRegistrar commands) {
     commands.register(
         literal("warp")
             .requires(Cmd.permission(EssentialsPermissions.WARP))
@@ -171,9 +161,7 @@ final class TeleportCommands {
                             player ->
                                 withName(
                                     player, Cmd.string(context, "name"), n -> warp(player, n)))))
-            .build(),
-        "Teleport to a warp",
-        List.of("warps"));
+            .build());
     commands.register(
         literal("setwarp")
             .requires(Cmd.permission(EssentialsPermissions.SET_WARP))
@@ -185,9 +173,7 @@ final class TeleportCommands {
                             player ->
                                 withName(
                                     player, Cmd.string(context, "name"), n -> setWarp(player, n)))))
-            .build(),
-        "Set a warp where you stand",
-        List.of("createwarp"));
+            .build());
     commands.register(
         literal("delwarp")
             .requires(Cmd.permission(EssentialsPermissions.DEL_WARP))
@@ -202,9 +188,7 @@ final class TeleportCommands {
                                     player,
                                     Cmd.string(context, "name"),
                                     n -> deleteWarp(player, n)))))
-            .build(),
-        "Delete a warp",
-        List.of("remwarp", "rmwarp", "deletewarp"));
+            .build());
   }
 
   private void spawn(Player player) {

@@ -3,7 +3,6 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.core.paper.Invulnerability;
-import java.util.List;
 import java.util.Locale;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
@@ -29,7 +28,7 @@ final class StaffAdministration {
 
   private void playerState() {
     tools.add(
-        "fly [player]",
+        "fly",
         request -> {
           var player = target(request, 0);
           player.setAllowFlight(!player.getAllowFlight());
@@ -37,14 +36,14 @@ final class StaffAdministration {
           request.say("Flight: " + player.getAllowFlight());
         });
     tools.add(
-        "god [player]",
+        "god",
         request -> {
           var player = target(request, 0);
           player.setInvulnerable(!Invulnerability.marked(player));
           request.say("Invulnerable: " + Invulnerability.marked(player));
         });
     tools.add(
-        "heal [player]",
+        "heal",
         request -> {
           var player = target(request, 0);
           var health = requireNonNull(player.getAttribute(Attribute.MAX_HEALTH));
@@ -53,8 +52,7 @@ final class StaffAdministration {
           request.say("Healed " + player.getName() + ".");
         });
     tools.add(
-        "feed [player]",
-        List.of("eat"),
+        "feed",
         request -> {
           var player = target(request, 0);
           player.setFoodLevel(20);
@@ -62,7 +60,7 @@ final class StaffAdministration {
           request.say("Fed " + player.getName() + ".");
         });
     tools.add(
-        "speed <0..10> [player]",
+        "speed",
         request -> {
           var speed = request.number(0, 0, 10) / 10f;
           var player = target(request, 1);
@@ -71,19 +69,18 @@ final class StaffAdministration {
           request.say("Speed set.");
         });
     tools.add(
-        "gamemode <survival|creative|adventure|spectator> [player]",
-        List.of("gm"),
+        "gamemode",
         request -> {
           var player = target(request, 1);
           player.setGameMode(parseGameMode(request.word(0)));
           request.say("Game mode set.");
         });
-    tools.shortcut("gms", "gamemode", "survival", "gms [player]");
-    tools.shortcut("gmc", "gamemode", "creative", "gmc [player]");
-    tools.shortcut("gma", "gamemode", "adventure", "gma [player]");
-    tools.shortcut("gmsp", "gamemode", "spectator", "gmsp [player]");
+    tools.shortcut("gms", "gamemode", "survival");
+    tools.shortcut("gmc", "gamemode", "creative");
+    tools.shortcut("gma", "gamemode", "adventure");
+    tools.shortcut("gmsp", "gamemode", "spectator");
     tools.add(
-        "rest [player]",
+        "rest",
         request -> {
           var player = target(request, 0);
           player.setStatistic(Statistic.TIME_SINCE_REST, 0);
@@ -93,7 +90,7 @@ final class StaffAdministration {
 
   private void worldState() {
     tools.add(
-        "time <day|night|ticks>",
+        "time",
         request -> {
           var input = request.word(0);
           long ticks =
@@ -105,13 +102,13 @@ final class StaffAdministration {
           request.self().getWorld().setTime(ticks);
           request.say("World time set.");
         });
-    tools.shortcut("day", "time", "day", "day");
-    tools.shortcut("night", "time", "night", "night");
-    tools.add("weather <clear|rain> [seconds]", this::weather);
-    tools.shortcut("sun", "weather", "clear", "sun [seconds]");
-    tools.shortcut("rain", "weather", "rain", "rain [seconds]");
+    tools.shortcut("day", "time", "day");
+    tools.shortcut("night", "time", "night");
+    tools.add("weather", this::weather);
+    tools.shortcut("sun", "weather", "clear");
+    tools.shortcut("rain", "weather", "rain");
     tools.add(
-        "thunder <on|off> [seconds]",
+        "thunder",
         request -> {
           var world = request.self().getWorld();
           var enabled = bool(request.word(0));
@@ -121,7 +118,7 @@ final class StaffAdministration {
           request.say("Thunder: " + enabled);
         });
     tools.add(
-        "ptime <reset|ticks> [player]",
+        "ptime",
         request -> {
           var player = target(request, 1);
           if ("reset".equals(request.word(0))) player.resetPlayerTime();
@@ -129,7 +126,7 @@ final class StaffAdministration {
           request.say("Personal time set.");
         });
     tools.add(
-        "pweather <reset|clear|rain> [player]",
+        "pweather",
         request -> {
           var player = target(request, 1);
           switch (request.word(0)) {
@@ -144,8 +141,7 @@ final class StaffAdministration {
 
   private void announcements() {
     tools.add(
-        "broadcast <text>",
-        List.of("bc"),
+        "broadcast",
         request -> {
           request.word(0);
           var message = Component.text("[Announcement] " + request.input());
@@ -153,27 +149,25 @@ final class StaffAdministration {
             player.sendMessage(message);
         });
     tools.add(
-        "broadcastworld <text>",
+        "broadcastworld",
         request -> {
           request.word(0);
           var message = Component.text("[Announcement] " + request.input());
           request.self().getWorld().getPlayers().forEach(player -> player.sendMessage(message));
         });
     tools.add(
-        "kickall <reason>",
+        "kickall",
         request -> {
           request.word(0);
           for (var player : tools.context.plugin().getServer().getOnlinePlayers())
             if (!player.hasPermission("thestorm.essentials.kick.exempt"))
               player.kick(Component.text(request.input()));
         });
-    tools.add("suicide", request -> request.self().setHealth(0));
   }
 
   private void diagnostics() {
     tools.add(
         "gc",
-        List.of("lag", "mem", "memory"),
         request -> {
           var runtime = Runtime.getRuntime();
           request.say(
@@ -185,7 +179,7 @@ final class StaffAdministration {
                   + java.util.Arrays.toString(tools.context.plugin().getServer().getTPS()));
         });
     tools.add(
-        "essentials status",
+        "essentials",
         request -> {
           if (!"status".equals(request.word(0)))
             throw new IllegalArgumentException("Use /essentials status.");

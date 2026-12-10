@@ -4,6 +4,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 import com.mojang.brigadier.Command;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.PlotRentals;
 import io.papermc.paper.command.brigadier.Commands;
@@ -30,7 +31,7 @@ final class PlotCommands {
     this.resetting = resetting;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     var root =
         Commands.literal("plot")
             .executes(c -> list(c.getSource().getSender()))
@@ -120,7 +121,7 @@ final class PlotCommands {
                         Commands.argument("operation", word())
                             .executes(c ->
                                 status(c.getSource().getSender(), getString(c, "operation"))))));
-    commands.register(root.build(), "Protected holdings, weekly shops and recovered builds");
+    commands.register(root.build());
   }
 
   private int list(CommandSender sender) {

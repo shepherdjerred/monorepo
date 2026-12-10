@@ -1,0 +1,98 @@
+# Command catalog for the qol module: world travel, random teleport, live map, graves, sorting and banks.
+commands:
+  - name: map
+    aliases: [livemap, bluemap, dynmap]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Open the live map, centered on and following you."
+    usage:
+      - syntax: "/map"
+        does: "Get a clickable link to the live map."
+
+  - name: worlds
+    aliases: [travel, worldlist, mv, mvtp, mvl, mvlist]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Open the world travel menu or travel straight to a world."
+    usage:
+      - syntax: "/worlds"
+        does: "Open the world travel menu."
+      - syntax: "/worlds <world>"
+        does: "Travel directly to a world."
+      - syntax: "/mv list"
+        does: "Open the world travel menu."
+      - syntax: "/mv tp <world>"
+        does: "Travel directly to a world."
+
+  - name: travelcompass
+    category: travel
+    page: travel
+    audience: player
+    summary: "Get back the Travel Compass you put away."
+    usage:
+      - syntax: "/travelcompass"
+        does: "Restore the compass after dropping it to put it away."
+
+  - name: rtp
+    aliases: [wild, wilderness, randomtp, tpr]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Teleport to a random safe spot far from claims."
+    usage:
+      - syntax: "/rtp"
+        does: "Travel to a random spot in the default world."
+      - syntax: "/rtp <world|biome>"
+        does: "Travel to a random spot in a world or biome."
+      - syntax: "/rtp <world> <biome>"
+        does: "Travel to a random spot in a biome of a world."
+
+  - name: graves
+    aliases: [grave, deathchest, corpse]
+    category: progression
+    page: graves
+    audience: player
+    summary: "List your graves, where they are and when they open."
+    usage:
+      - syntax: "/graves"
+        does: "List your graves and their coordinates."
+
+  - name: sort
+    aliases: [chestsort, isort]
+    category: economy
+    page: sorting-and-banks
+    audience: player
+    summary: "Sort your inventory or change automatic sorting."
+    usage:
+      - syntax: "/sort"
+        does: "Open sorting settings."
+      - syntax: "/sort on|off|toggle"
+        does: "Change automatic container sorting."
+      - syntax: "/sort inventory|hotbar|all"
+        does: "Sort that part of your inventory."
+      - syntax: "/sort hotkeys"
+        does: "Show sorting hotkeys."
+
+  - name: bank
+    aliases: [mondo]
+    category: economy
+    page: sorting-and-banks
+    audience: player
+    summary: "Use linked deposit banks and find stored items."
+    usage:
+      - syntax: "/bank"
+        does: "Show bank information."
+      - syntax: "/bank list"
+        does: "List access to the bank you look at."
+      - syntax: "/bank find <item>"
+        does: "Find an item in nearby banks."
+      - syntax: "/bank add"
+        does: "Link the container you look at as a shelf."
+      - syntax: "/bank quit"
+        does: "Remove your own access to the bank you look at."
+      - syntax: "/bank access add <player> [role]"
+        does: "Grant access: open, add, remove or manage."
+      - syntax: "/bank access remove <player>"
+        does: "Remove a player's access."

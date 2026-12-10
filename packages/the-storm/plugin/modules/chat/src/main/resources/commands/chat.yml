@@ -1,0 +1,186 @@
+# Command catalog for the chat module: channels, private messages, ignores, nicknames and mutes.
+commands:
+  - name: g
+    aliases: [global]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Talk in Global chat, or send one message there."
+    usage:
+      - syntax: "/g"
+        does: "Switch your chat to Global."
+      - syntax: "/g <message>"
+        does: "Send one message to Global chat."
+  - name: war
+    aliases: [wc]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Talk in War chat, or send one message there."
+    usage:
+      - syntax: "/war"
+        does: "Switch your chat to War."
+      - syntax: "/war <message>"
+        does: "Send one message to War chat."
+  - name: tc
+    aliases: [townchat]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Talk in your Town chat, or send one message there."
+    usage:
+      - syntax: "/tc"
+        does: "Switch your chat to Town."
+      - syntax: "/tc <message>"
+        does: "Send one message to your town."
+  - name: t
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Send a message to your match team."
+    usage:
+      - syntax: "/t <message>"
+        does: "Send one message to your teammates."
+  - name: dead
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Send a message to the dead and spectators of your match."
+    usage:
+      - syntax: "/dead <message>"
+        does: "Send one message to Dead chat."
+  - name: sc
+    aliases: [staffchat, ac, adminchat]
+    category: staff
+    audience: staff
+    summary: "Talk in Staff chat, or send one message there."
+    usage:
+      - syntax: "/sc"
+        does: "Switch your chat to Staff."
+      - syntax: "/sc <message>"
+        does: "Send one message to Staff chat."
+  - name: me
+    aliases: [action, emote]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Act something out in your current channel."
+    usage:
+      - syntax: "/me <action>"
+        does: "Send a third-person action message."
+  - name: ignore
+    aliases: [block]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Ignore a player's chat, messages and requests, or list who you ignore."
+    usage:
+      - syntax: "/ignore"
+        does: "List the players you ignore."
+      - syntax: "/ignore <player>"
+        does: "Ignore a known player, whether they are online or offline."
+  - name: ignorelist
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "List the players you ignore."
+    usage:
+      - syntax: "/ignorelist"
+        does: "Show your ignore list."
+  - name: unignore
+    aliases: [unblock]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Stop ignoring a player."
+    usage:
+      - syntax: "/unignore <player>"
+        does: "Start receiving messages and requests from that player again."
+  - name: channels
+    aliases: [ch, channel, chat]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "List chat channels, or hide and show them."
+    usage:
+      - syntax: "/channels"
+        does: "List channels and whether you hear them."
+      - syntax: "/channels hide <channel>"
+        does: "Hide a channel."
+      - syntax: "/channels show <channel>"
+        does: "Show a hidden channel again."
+  - name: msg
+    aliases: [tell, whisper, w, m, pm, dm, message]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Send a player a private message."
+    usage:
+      - syntax: "/msg <player> <message>"
+        does: "Message an online player privately."
+  - name: r
+    aliases: [reply]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Reply to your last private message."
+    usage:
+      - syntax: "/r <message>"
+        does: "Reply to whoever messaged you last."
+  - name: nick
+    aliases: [nickname]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Set or clear your plain-text nickname."
+    usage:
+      - syntax: "/nick <name>"
+        does: "Set your nickname."
+      - syntax: "/nick off"
+        does: "Clear your nickname."
+  - name: realname
+    aliases: [rn]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Find the username behind a nickname."
+    usage:
+      - syntax: "/realname <nickname>"
+        does: "Show who uses that nickname."
+  - name: msgtoggle
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Turn incoming private messages on or off."
+    usage:
+      - syntax: "/msgtoggle"
+        does: "Toggle incoming private messages."
+  - name: rtoggle
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Turn reply-target locking for /r on or off."
+    usage:
+      - syntax: "/rtoggle"
+        does: "Toggle reply-target locking."
+  - name: socialspy
+    category: staff
+    audience: staff
+    summary: "See private messages between players."
+    usage:
+      - syntax: "/socialspy"
+        does: "Toggle SocialSpy."
+  - name: mute
+    category: staff
+    audience: staff
+    summary: "Mute a player's chat for a while, with a reason."
+    usage:
+      - syntax: "/mute <player> <duration> <reason>"
+        does: "Mute a player for that long."
+  - name: unmute
+    category: staff
+    audience: staff
+    summary: "Lift a player's chat mute."
+    usage:
+      - syntax: "/unmute <player>"
+        does: "Unmute a player."

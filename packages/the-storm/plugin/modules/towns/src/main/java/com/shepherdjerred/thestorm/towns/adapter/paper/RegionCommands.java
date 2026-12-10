@@ -6,6 +6,7 @@ import static java.util.stream.Collectors.joining;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.region.AdminRegion;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionAllowance;
@@ -31,8 +32,8 @@ final class RegionCommands {
     this.state = state;
   }
 
-  void register(Commands commands) {
-    commands.register(region(), "Lists and describes admin regions");
+  void register(CommandRegistrar commands) {
+    commands.register(region());
   }
 
   private LiteralCommandNode<CommandSourceStack> region() {

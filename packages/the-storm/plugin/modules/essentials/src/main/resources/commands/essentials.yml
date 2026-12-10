@@ -1,0 +1,1012 @@
+# Command catalog for the essentials module: travel, help, utilities, moderation and staff tools.
+commands:
+  # --- Getting started ---------------------------------------------------------
+  - name: help
+    aliases: ["?"]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Browse command help by category or look up one command."
+    usage:
+      - syntax: "/help"
+        does: "List the help categories."
+      - syntax: "/help <category>"
+        does: "List the commands in a category."
+      - syntax: "/help <command>"
+        does: "Show a command's usage and aliases."
+
+  - name: guide
+    aliases: [tutorial, gettingstarted]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Open the first-session welcome book."
+    usage:
+      - syntax: "/guide"
+        does: "Open the welcome guide."
+
+  - name: rules
+    aliases: [rule]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Read the server rules book."
+    usage:
+      - syntax: "/rules"
+        does: "Open the rules book."
+
+  - name: kit
+    aliases: [kits]
+    category: start
+    page: help-and-tickets
+    audience: player
+    summary: "Learn about the starter kit and minigame kits."
+    usage:
+      - syntax: "/kit"
+        does: "See what the one-time starter kit contains and where minigame kits come from."
+
+  # --- Travel ------------------------------------------------------------------
+  - name: spawn
+    aliases: [hub, lobby]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Return to spawn."
+    usage:
+      - syntax: "/spawn"
+        does: "Teleport to the server spawn."
+
+  - name: back
+    aliases: [return]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Return to your previous teleport or death location."
+    usage:
+      - syntax: "/back"
+        does: "Go back to where you last teleported from or died."
+
+  - name: home
+    category: travel
+    page: travel
+    audience: player
+    summary: "Teleport to a saved home."
+    usage:
+      - syntax: "/home"
+        does: "Go to your default home."
+      - syntax: "/home <name>"
+        does: "Go to a named home."
+
+  - name: sethome
+    aliases: [createhome]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Save your current spot as a home."
+    usage:
+      - syntax: "/sethome"
+        does: "Save your default home where you stand."
+      - syntax: "/sethome <name>"
+        does: "Save a named home where you stand."
+
+  - name: delhome
+    aliases: [remhome, rmhome, deletehome]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Delete a saved home."
+    usage:
+      - syntax: "/delhome <name>"
+        does: "Delete the named home."
+
+  - name: homes
+    category: travel
+    page: travel
+    audience: player
+    summary: "List all of your saved homes."
+    usage:
+      - syntax: "/homes"
+        does: "List your homes."
+
+  - name: warp
+    aliases: [warps]
+    category: travel
+    page: travel
+    audience: player
+    summary: "List warps or travel to one."
+    usage:
+      - syntax: "/warp"
+        does: "List the server warps."
+      - syntax: "/warp <name>"
+        does: "Teleport to a warp."
+
+  - name: tpa
+    aliases: [call, tpask]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Ask to teleport to another player."
+    usage:
+      - syntax: "/tpa <player>"
+        does: "Send a request to teleport to a player."
+
+  - name: tpahere
+    category: travel
+    page: travel
+    audience: player
+    summary: "Ask another player to teleport to you."
+    usage:
+      - syntax: "/tpahere <player>"
+        does: "Send a request for a player to come to you."
+
+  - name: tpaccept
+    aliases: [tpyes]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Accept a pending teleport request."
+    usage:
+      - syntax: "/tpaccept"
+        does: "Accept your pending request."
+      - syntax: "/tpaccept <player> [id]"
+        does: "Accept a request from a player; an ID picks one request."
+
+  - name: tpdeny
+    aliases: [tpno]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Decline a pending teleport request."
+    usage:
+      - syntax: "/tpdeny"
+        does: "Deny your pending request."
+      - syntax: "/tpdeny <player> [id]"
+        does: "Deny a request from a player; an ID picks one request."
+
+  - name: tpacancel
+    aliases: [tpcancel]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Withdraw the teleport requests you sent."
+    usage:
+      - syntax: "/tpacancel"
+        does: "Cancel your pending outgoing requests."
+
+  - name: tptoggle
+    aliases: [tpatoggle]
+    category: travel
+    page: travel
+    audience: player
+    summary: "Turn incoming teleport requests on or off."
+    usage:
+      - syntax: "/tptoggle"
+        does: "Toggle whether players can send you requests."
+
+  - name: tpinfo
+    category: travel
+    page: travel
+    audience: player
+    summary: "Check teleport prices, cooldowns and rules."
+    usage:
+      - syntax: "/tpinfo"
+        does: "Show every teleport's price and cooldown."
+      - syntax: "/tpinfo <spawn|home|tpa|tpahere|back|warp|rtp>"
+        does: "Show details for one teleport."
+
+  # --- Economy -----------------------------------------------------------------
+  - name: trash
+    aliases: [disposal, bin]
+    category: economy
+    page: sorting-and-banks
+    audience: player
+    summary: "Open a portable disposal chest; items are deleted on close."
+    usage:
+      - syntax: "/trash"
+        does: "Open the disposal chest."
+
+  # --- Social & utilities ------------------------------------------------------
+  - name: afk
+    aliases: [away]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Mark yourself away or back."
+    usage:
+      - syntax: "/afk"
+        does: "Toggle your away status."
+
+  - name: ping
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Check your connection latency."
+    usage:
+      - syntax: "/ping"
+        does: "Show your latency."
+      - syntax: "/ping <player>"
+        does: "Show another player's latency (staff)."
+
+  - name: playtime
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Check your total playtime."
+    usage:
+      - syntax: "/playtime"
+        does: "Show your playtime."
+      - syntax: "/playtime <player>"
+        does: "Show another player's playtime (staff)."
+
+  - name: getpos
+    aliases: [coords, whereami]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Show your current world and coordinates."
+    usage:
+      - syntax: "/getpos"
+        does: "Show your world and coordinates."
+      - syntax: "/getpos <player>"
+        does: "Show another player's position (staff)."
+
+  - name: compass
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Show your current facing direction and yaw."
+    usage:
+      - syntax: "/compass"
+        does: "Show which way you are facing."
+
+  - name: depth
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Show your elevation relative to sea level."
+    usage:
+      - syntax: "/depth"
+        does: "Show how far above or below sea level you are."
+
+  # --- Staff: warps and maintenance --------------------------------------------
+  - name: setwarp
+    aliases: [createwarp]
+    category: staff
+    audience: staff
+    summary: "Create a warp where you stand."
+    usage:
+      - syntax: "/setwarp <name>"
+        does: "Save a warp at your position."
+
+  - name: delwarp
+    aliases: [remwarp, rmwarp, deletewarp]
+    category: staff
+    audience: staff
+    summary: "Delete a warp."
+    usage:
+      - syntax: "/delwarp <name>"
+        does: "Remove the named warp."
+
+  - name: storm-maintenance
+    category: staff
+    audience: staff
+    summary: "Console only: admit or release empty-server maintenance."
+    usage:
+      - syntax: "/storm-maintenance begin <owner>"
+        does: "Start maintenance for an owner while no players are online."
+      - syntax: "/storm-maintenance end <owner>"
+        does: "End that owner's maintenance."
+
+  # --- Staff: moderation -------------------------------------------------------
+  - name: kick
+    category: staff
+    audience: staff
+    summary: "Kick a player from the server."
+    usage:
+      - syntax: "/kick <player> [reason]"
+        does: "Kick an online player."
+
+  - name: ban
+    category: staff
+    audience: staff
+    summary: "Ban a player permanently."
+    usage:
+      - syntax: "/ban <player> [reason]"
+        does: "Ban a player."
+
+  - name: tempban
+    aliases: [tban]
+    category: staff
+    audience: staff
+    summary: "Ban a player for a set time."
+    usage:
+      - syntax: "/tempban <player> <duration> [reason]"
+        does: "Ban for a duration such as 3d."
+
+  - name: unban
+    aliases: [pardon]
+    category: staff
+    audience: staff
+    summary: "Lift a player's ban."
+    usage:
+      - syntax: "/unban <player> [reason]"
+        does: "Lift the ban."
+
+  - name: banlist
+    aliases: [bans]
+    category: staff
+    audience: staff
+    summary: "List the bans in force."
+    usage:
+      - syntax: "/banlist"
+        does: "List active bans."
+
+  - name: history
+    category: staff
+    audience: staff
+    summary: "Show a player's moderation history."
+    usage:
+      - syntax: "/history <player>"
+        does: "List the player's moderation actions."
+
+  # --- Staff tools: player state -----------------------------------------------
+  - name: fly
+    category: staff
+    audience: staff
+    summary: "Toggle flight."
+    usage:
+      - syntax: "/fly [player]"
+        does: "Toggle flight for you or a player."
+
+  - name: god
+    category: staff
+    audience: staff
+    summary: "Toggle invulnerability."
+    usage:
+      - syntax: "/god [player]"
+        does: "Toggle god mode for you or a player."
+
+  - name: heal
+    category: staff
+    audience: staff
+    summary: "Restore full health and put out fire."
+    usage:
+      - syntax: "/heal [player]"
+        does: "Heal you or a player."
+
+  - name: feed
+    aliases: [eat]
+    category: staff
+    audience: staff
+    summary: "Fill hunger and saturation."
+    usage:
+      - syntax: "/feed [player]"
+        does: "Feed you or a player."
+
+  - name: speed
+    category: staff
+    audience: staff
+    summary: "Set walk or fly speed."
+    usage:
+      - syntax: "/speed <0..10> [player]"
+        does: "Set fly speed while flying, otherwise walk speed."
+
+  - name: gamemode
+    aliases: [gm]
+    category: staff
+    audience: staff
+    summary: "Change game mode."
+    usage:
+      - syntax: "/gamemode <survival|creative|adventure|spectator> [player]"
+        does: "Set the game mode for you or a player."
+
+  - name: gms
+    category: staff
+    audience: staff
+    summary: "Switch to survival mode."
+    usage:
+      - syntax: "/gms [player]"
+        does: "Set survival mode for you or a player."
+
+  - name: gmc
+    category: staff
+    audience: staff
+    summary: "Switch to creative mode."
+    usage:
+      - syntax: "/gmc [player]"
+        does: "Set creative mode for you or a player."
+
+  - name: gma
+    category: staff
+    audience: staff
+    summary: "Switch to adventure mode."
+    usage:
+      - syntax: "/gma [player]"
+        does: "Set adventure mode for you or a player."
+
+  - name: gmsp
+    category: staff
+    audience: staff
+    summary: "Switch to spectator mode."
+    usage:
+      - syntax: "/gmsp [player]"
+        does: "Set spectator mode for you or a player."
+
+  - name: rest
+    category: staff
+    audience: staff
+    summary: "Reset the time-since-rest timer that spawns phantoms."
+    usage:
+      - syntax: "/rest [player]"
+        does: "Reset the rest timer for you or a player."
+
+  # --- Staff tools: world state ------------------------------------------------
+  - name: time
+    category: staff
+    audience: staff
+    summary: "Set the time in your world."
+    usage:
+      - syntax: "/time <day|night|ticks>"
+        does: "Set world time to day, night or a tick value."
+
+  - name: day
+    category: staff
+    audience: staff
+    summary: "Set your world to day."
+    usage:
+      - syntax: "/day"
+        does: "Set world time to day."
+
+  - name: night
+    category: staff
+    audience: staff
+    summary: "Set your world to night."
+    usage:
+      - syntax: "/night"
+        does: "Set world time to night."
+
+  - name: weather
+    category: staff
+    audience: staff
+    summary: "Set the weather in your world."
+    usage:
+      - syntax: "/weather <clear|rain> [seconds]"
+        does: "Set the weather, optionally for a duration."
+
+  - name: sun
+    category: staff
+    audience: staff
+    summary: "Clear the weather in your world."
+    usage:
+      - syntax: "/sun [seconds]"
+        does: "Set clear weather."
+
+  - name: rain
+    category: staff
+    audience: staff
+    summary: "Make it rain in your world."
+    usage:
+      - syntax: "/rain [seconds]"
+        does: "Set rain."
+
+  - name: thunder
+    category: staff
+    audience: staff
+    summary: "Turn thunder on or off in your world."
+    usage:
+      - syntax: "/thunder <on|off> [seconds]"
+        does: "Toggle a thunderstorm."
+
+  - name: ptime
+    category: staff
+    audience: staff
+    summary: "Set a player's personal time."
+    usage:
+      - syntax: "/ptime <reset|ticks> [player]"
+        does: "Set or reset personal time."
+
+  - name: pweather
+    category: staff
+    audience: staff
+    summary: "Set a player's personal weather."
+    usage:
+      - syntax: "/pweather <reset|clear|rain> [player]"
+        does: "Set or reset personal weather."
+
+  # --- Staff tools: announcements and diagnostics ------------------------------
+  - name: broadcast
+    aliases: [bc]
+    category: staff
+    audience: staff
+    summary: "Announce a message to everyone online."
+    usage:
+      - syntax: "/broadcast <text>"
+        does: "Send an announcement to all players."
+
+  - name: broadcastworld
+    category: staff
+    audience: staff
+    summary: "Announce a message to everyone in your world."
+    usage:
+      - syntax: "/broadcastworld <text>"
+        does: "Send an announcement to your world."
+
+  - name: kickall
+    category: staff
+    audience: staff
+    summary: "Kick every non-exempt player."
+    usage:
+      - syntax: "/kickall <reason>"
+        does: "Kick all players; repeat to confirm."
+
+  - name: gc
+    aliases: [lag, mem, memory]
+    category: staff
+    audience: staff
+    summary: "Show memory use and TPS."
+    usage:
+      - syntax: "/gc"
+        does: "Print memory and TPS."
+
+  - name: essentials
+    category: staff
+    audience: staff
+    summary: "Show the staff-tools state."
+    usage:
+      - syntax: "/essentials status"
+        does: "Report whether staff state is ready."
+
+  # --- Staff tools: travel -----------------------------------------------------
+  - name: tp
+    category: staff
+    audience: staff
+    summary: "Teleport to a player, or move one player to another."
+    usage:
+      - syntax: "/tp <player> [destination]"
+        does: "Go to a player, or send them to the destination player."
+
+  - name: tpo
+    category: staff
+    audience: staff
+    summary: "Teleport to a player, overriding guards and claims."
+    usage:
+      - syntax: "/tpo <player> [destination]"
+        does: "Like /tp but ignores teleport refusals."
+
+  - name: tphere
+    aliases: [s]
+    category: staff
+    audience: staff
+    summary: "Bring a player to you."
+    usage:
+      - syntax: "/tphere <player>"
+        does: "Teleport a player to your position."
+
+  - name: tpohere
+    category: staff
+    audience: staff
+    summary: "Bring a player to you, overriding guards and claims."
+    usage:
+      - syntax: "/tpohere <player>"
+        does: "Like /tphere but ignores teleport refusals."
+
+  - name: tppos
+    category: staff
+    audience: staff
+    summary: "Teleport to coordinates."
+    usage:
+      - syntax: "/tppos <x> <y> <z> [world]"
+        does: "Teleport to a position."
+
+  - name: tpall
+    category: staff
+    audience: staff
+    summary: "Bring every online player to you."
+    usage:
+      - syntax: "/tpall"
+        does: "Teleport everyone to you; repeat to confirm."
+
+  - name: tpoffline
+    category: staff
+    audience: staff
+    summary: "Go to an offline player's logout location."
+    usage:
+      - syntax: "/tpoffline <username>"
+        does: "Teleport to where the player logged out."
+
+  - name: world
+    category: staff
+    audience: staff
+    summary: "Go to a loaded world's spawn."
+    usage:
+      - syntax: "/world <name>"
+        does: "Teleport to the world spawn."
+
+  - name: tpauto
+    category: staff
+    audience: staff
+    summary: "Toggle automatic acceptance of teleport requests."
+    usage:
+      - syntax: "/tpauto"
+        does: "Toggle auto-accept."
+
+  - name: tpaall
+    category: staff
+    audience: staff
+    summary: "Ask every online player to teleport to you."
+    usage:
+      - syntax: "/tpaall"
+        does: "Send a request to everyone; repeat to confirm."
+
+  - name: renamehome
+    category: staff
+    audience: staff
+    summary: "Rename one of your homes."
+    usage:
+      - syntax: "/renamehome <old> <new>"
+        does: "Rename a home."
+
+  - name: warpinfo
+    category: staff
+    audience: staff
+    summary: "Show where a warp points."
+    usage:
+      - syntax: "/warpinfo <name>"
+        does: "Print the warp's position."
+
+  - name: setspawn
+    category: staff
+    audience: staff
+    summary: "Set the server spawn where you stand."
+    usage:
+      - syntax: "/setspawn"
+        does: "Save spawn at your safe position."
+
+  - name: settpr
+    category: staff
+    audience: staff
+    summary: "Set this world's random-teleport center where you stand."
+    usage:
+      - syntax: "/settpr"
+        does: "Save the RTP point for your world."
+
+  - name: top
+    category: staff
+    audience: staff
+    summary: "Teleport to the highest safe block above you."
+    usage:
+      - syntax: "/top"
+        does: "Go to the top."
+
+  - name: bottom
+    category: staff
+    audience: staff
+    summary: "Teleport to the lowest safe block below you."
+    usage:
+      - syntax: "/bottom"
+        does: "Go to the bottom."
+
+  - name: jump
+    category: staff
+    audience: staff
+    summary: "Teleport to the block you are looking at."
+    usage:
+      - syntax: "/jump"
+        does: "Jump to the targeted block."
+
+  # --- Staff tools: effects ----------------------------------------------------
+  - name: tree
+    category: staff
+    audience: staff
+    summary: "Grow a tree at the block you are looking at."
+    usage:
+      - syntax: "/tree"
+        does: "Generate a tree; repeat to confirm."
+
+  - name: bigtree
+    category: staff
+    audience: staff
+    summary: "Grow a big tree at the block you are looking at."
+    usage:
+      - syntax: "/bigtree"
+        does: "Generate a big tree; repeat to confirm."
+
+  - name: break
+    category: staff
+    audience: staff
+    summary: "Break the block you are looking at."
+    usage:
+      - syntax: "/break"
+        does: "Break the targeted block; repeat to confirm."
+
+  - name: burn
+    category: staff
+    audience: staff
+    summary: "Set a player on fire."
+    usage:
+      - syntax: "/burn <player> [seconds]"
+        does: "Ignite a player; repeat to confirm."
+
+  - name: ext
+    category: staff
+    audience: staff
+    summary: "Put out fire on you or a player."
+    usage:
+      - syntax: "/ext [player]"
+        does: "Extinguish a player."
+
+  - name: ice
+    category: staff
+    audience: staff
+    summary: "Freeze the water you are looking at."
+    usage:
+      - syntax: "/ice"
+        does: "Turn targeted water into ice; repeat to confirm."
+
+  - name: lightning
+    category: staff
+    audience: staff
+    summary: "Strike lightning at the block you are looking at."
+    usage:
+      - syntax: "/lightning"
+        does: "Strike lightning; repeat to confirm."
+
+  - name: fireball
+    category: staff
+    audience: staff
+    summary: "Launch a non-incendiary fireball."
+    usage:
+      - syntax: "/fireball"
+        does: "Shoot a fireball; repeat to confirm."
+
+  - name: firework
+    category: staff
+    audience: staff
+    summary: "Launch a firework where you stand."
+    usage:
+      - syntax: "/firework"
+        does: "Launch a firework; repeat to confirm."
+
+  - name: antioch
+    category: staff
+    audience: staff
+    summary: "Drop primed TNT at the block you are looking at."
+    usage:
+      - syntax: "/antioch"
+        does: "Spawn primed TNT; repeat to confirm."
+
+  - name: nuke
+    category: staff
+    audience: staff
+    summary: "Drop nine TNT charges over the block you are looking at."
+    usage:
+      - syntax: "/nuke"
+        does: "Spawn the TNT; repeat to confirm."
+
+  - name: beezooka
+    category: staff
+    audience: staff
+    summary: "Launch a bee forward."
+    usage:
+      - syntax: "/beezooka"
+        does: "Fire a bee; repeat to confirm."
+
+  - name: kittycannon
+    category: staff
+    audience: staff
+    summary: "Launch a cat forward."
+    usage:
+      - syntax: "/kittycannon"
+        does: "Fire a cat; repeat to confirm."
+
+  # --- Staff tools: entities and items -----------------------------------------
+  - name: give
+    category: staff
+    audience: staff
+    summary: "Give items to you or a player."
+    usage:
+      - syntax: "/give <material> [amount] [player]"
+        does: "Give up to 64 of an item."
+
+  - name: spawnmob
+    aliases: [mob]
+    category: staff
+    audience: staff
+    summary: "Spawn mobs where you are looking."
+    usage:
+      - syntax: "/spawnmob <type> [count]"
+        does: "Spawn mobs of a type."
+
+  - name: spawner
+    category: staff
+    audience: staff
+    summary: "Change the mob type of the spawner you are looking at."
+    usage:
+      - syntax: "/spawner <type>"
+        does: "Set the targeted spawner's mob."
+
+  - name: remove
+    category: staff
+    audience: staff
+    summary: "Remove nearby non-player entities."
+    usage:
+      - syntax: "/remove <type|all> [radius]"
+        does: "Remove entities; repeat to confirm."
+
+  - name: kill
+    category: staff
+    audience: staff
+    summary: "Kill nearby non-player entities."
+    usage:
+      - syntax: "/kill <type|all> [radius]"
+        does: "Kill entities; repeat to confirm."
+
+  - name: sudo
+    category: staff
+    audience: staff
+    summary: "Run a command as another player."
+    usage:
+      - syntax: "/sudo <player> <command>"
+        does: "Run a command with their permissions; repeat to confirm."
+
+  - name: unlimited
+    category: staff
+    audience: staff
+    summary: "Toggle an unlimited supply of your held item."
+    usage:
+      - syntax: "/unlimited"
+        does: "Toggle unlimited held items."
+
+  - name: powertool
+    aliases: [pt]
+    category: staff
+    audience: staff
+    summary: "Bind a command to the item in your hand."
+    usage:
+      - syntax: "/powertool <command|off>"
+        does: "Bind a command, or unbind with off."
+
+  - name: powertoollist
+    category: staff
+    audience: staff
+    summary: "List your powertool bindings."
+    usage:
+      - syntax: "/powertoollist"
+        does: "Show your bound commands."
+
+  - name: powertooltoggle
+    category: staff
+    audience: staff
+    summary: "Turn your powertools on or off."
+    usage:
+      - syntax: "/powertooltoggle"
+        does: "Toggle all powertools."
+
+  # --- Staff tools: inventories ------------------------------------------------
+  - name: invsee
+    aliases: [inv]
+    category: staff
+    audience: staff
+    summary: "View a player's inventory."
+    usage:
+      - syntax: "/invsee <player> [edit]"
+        does: "Open their inventory; edit allows changes."
+
+  - name: enderchest
+    aliases: [ec, echest, endersee]
+    category: staff
+    audience: staff
+    summary: "View a player's ender chest."
+    usage:
+      - syntax: "/enderchest <player> [edit]"
+        does: "Open their ender chest; edit allows changes."
+
+  # --- Staff tools: IP bans ----------------------------------------------------
+  - name: banip
+    aliases: [ipban]
+    category: staff
+    audience: staff
+    summary: "Ban an IP address."
+    usage:
+      - syntax: "/banip <address|online-player> <reason>"
+        does: "Ban an address or an online player's address."
+
+  - name: tempbanip
+    category: staff
+    audience: staff
+    summary: "Ban an IP address for a set time."
+    usage:
+      - syntax: "/tempbanip <address|online-player> <duration> <reason>"
+        does: "Temporarily ban an address."
+
+  - name: unbanip
+    aliases: [pardonip]
+    category: staff
+    audience: staff
+    summary: "Lift an IP ban."
+    usage:
+      - syntax: "/unbanip <address>"
+        does: "Unban a public IP address."
+
+  # --- Staff tools: jails ------------------------------------------------------
+  - name: setjail
+    category: staff
+    audience: staff
+    summary: "Create a jail where you stand."
+    usage:
+      - syntax: "/setjail <name>"
+        does: "Save a jail at your safe position."
+
+  - name: deljail
+    category: staff
+    audience: staff
+    summary: "Delete an empty jail."
+    usage:
+      - syntax: "/deljail <name>"
+        does: "Remove a jail with no prisoners."
+
+  - name: jails
+    category: staff
+    audience: staff
+    summary: "List jails."
+    usage:
+      - syntax: "/jails"
+        does: "Show every jail."
+
+  - name: jailedplayers
+    category: staff
+    audience: staff
+    summary: "List jailed players."
+    usage:
+      - syntax: "/jailedplayers"
+        does: "Show current prisoners."
+
+  - name: jail
+    category: staff
+    audience: staff
+    summary: "Send a player to jail."
+    usage:
+      - syntax: "/jail <player> <jail> [duration]"
+        does: "Jail a player, optionally for a duration."
+
+  - name: unjail
+    category: staff
+    audience: staff
+    summary: "Release a jailed player."
+    usage:
+      - syntax: "/unjail <player>"
+        does: "Release the player."
+
+  - name: togglejail
+    category: staff
+    audience: staff
+    summary: "Jail a player, or release them if already jailed."
+    usage:
+      - syntax: "/togglejail <player> [jail] [duration]"
+        does: "Toggle jail; a jail is needed when jailing."
+
+  # --- Staff tools: visibility -------------------------------------------------
+  - name: vanish
+    aliases: [v]
+    category: staff
+    audience: staff
+    summary: "Hide or show yourself to players."
+    usage:
+      - syntax: "/vanish"
+        does: "Toggle vanish."
+
+  - name: whois
+    category: staff
+    audience: staff
+    summary: "Show a player's UUID, mode, world and vanish state."
+    usage:
+      - syntax: "/whois <player>"
+        does: "Inspect an online player."
+
+  - name: near
+    category: staff
+    audience: staff
+    summary: "List players near you."
+    usage:
+      - syntax: "/near [radius]"
+        does: "List visible players within a radius (default 100)."

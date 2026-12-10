@@ -9,6 +9,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.rwf.adapter.content.RwfConfig;
 import com.shepherdjerred.thestorm.rwf.app.BotBondView;
@@ -114,12 +115,9 @@ final class RwfCommands {
     this.experience = new ExperienceCommands(runner, kits);
   }
 
-  void register(Commands commands) {
-    commands.register(
-        tree(),
-        "Red Warfare Search and Destroy: /rwf join",
-        List.of("snd", "sd", "searchanddestroy", "redwarfare"));
-    commands.register(suicide(), "Give up your life in a Search and Destroy match");
+  void register(CommandRegistrar commands) {
+    commands.register(tree());
+    commands.register(suicide());
   }
 
   LiteralCommandNode<CommandSourceStack> suicide() {

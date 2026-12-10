@@ -6,6 +6,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
@@ -85,25 +86,32 @@ final class TravelHub implements Listener {
     this.dialog = customDialog != null ? customDialog : dialog(config);
   }
 
-  void register(Commands commands) {
-    commands.register(
-        Commands.literal("worlds")
-            .executes(command -> showTravel(command.getSource().getSender()))
-            .then(
-                Commands.argument("world", StringArgumentType.greedyString())
-                    .suggests(this::suggestDestinations)
-                    .executes(command ->
-                        travelTo(
-                            command.getSource().getSender(),
-                            StringArgumentType.getString(command, "world"))))
-            .build(),
-        "Travel to another world",
-        List.of("travel", "worldlist"));
-    commands.register(mvCommand().build(), "Travel to another world");
-    commands.register(mvtpCommand().build(), "Travel to another world");
-    for (var label : List.of("mvl", "mvlist")) {
-      commands.register(mvListAlias(label).build(), "Travel to another world");
-    }
+  /**
+   * Registers {@code /worlds} and its catalog aliases. The Multiverse-style labels keep their own
+   * shapes, so every label is its own command.
+   */
+  void register(CommandRegistrar commands) {
+    commands.registerEachLabel(
+        "worlds",
+        label ->
+            switch (label) {
+              case "mv" -> mvCommand().build();
+              case "mvtp" -> mvtpCommand().build();
+              case "mvl", "mvlist" -> mvListAlias(label).build();
+              default -> worldsCommand(label).build();
+            });
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> worldsCommand(String label) {
+    return Commands.literal(label)
+        .executes(command -> showTravel(command.getSource().getSender()))
+        .then(
+            Commands.argument("world", StringArgumentType.greedyString())
+                .suggests(this::suggestDestinations)
+                .executes(command ->
+                    travelTo(
+                        command.getSource().getSender(),
+                        StringArgumentType.getString(command, "world"))));
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> mvCommand() {

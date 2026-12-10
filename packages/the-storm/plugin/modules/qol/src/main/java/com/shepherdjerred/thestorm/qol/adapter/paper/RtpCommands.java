@@ -7,11 +7,11 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.qol.domain.QolConfig;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -30,7 +30,7 @@ final class RtpCommands {
     this.config = config;
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     var biome = Commands.argument("biome", word()).suggests(this::biomes);
     commands.register(
         Commands.literal("rtp")
@@ -40,9 +40,7 @@ final class RtpCommands {
                     .suggests(this::targets)
                     .executes(this::one)
                     .then(biome.executes(this::two)))
-            .build(),
-        "Teleport far from claims",
-        List.of("wild", "wilderness", "randomtp", "tpr"));
+            .build());
   }
 
   private int plain(CommandContext<CommandSourceStack> context) {

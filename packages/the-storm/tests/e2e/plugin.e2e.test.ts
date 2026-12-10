@@ -38,5 +38,7 @@ describe("The Storm plugin", () => {
       "[TheStormMechanicsE2E] Enabled real-Paper mechanics E2E harness",
     );
     expect(logs).not.toContain("Error occurred while enabling TheStorm");
+    // Every registered root needs a commands/<module>.yml catalog entry.
+    expect(logs).not.toContain("Command catalog: ");
   });
 });

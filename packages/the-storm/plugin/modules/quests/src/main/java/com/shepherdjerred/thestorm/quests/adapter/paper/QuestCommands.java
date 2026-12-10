@@ -9,6 +9,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -67,8 +68,8 @@ final class QuestCommands {
     this.wiring = wiring;
   }
 
-  void register(Commands commands) {
-    commands.register(node(), "Your quest journal", List.of("q", "quest", "journal"));
+  void register(CommandRegistrar commands) {
+    commands.register(node());
   }
 
   LiteralCommandNode<CommandSourceStack> node() {

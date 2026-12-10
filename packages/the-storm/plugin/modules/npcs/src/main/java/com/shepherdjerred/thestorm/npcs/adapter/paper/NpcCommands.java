@@ -6,6 +6,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.npcs.app.ActionRegistry;
@@ -65,8 +66,8 @@ final class NpcCommands {
     this.wiring = wiring;
   }
 
-  void register(Commands commands) {
-    commands.register(node(), "Lists, finds and reloads NPCs");
+  void register(CommandRegistrar commands) {
+    commands.register(node());
   }
 
   LiteralCommandNode<CommandSourceStack> node() {

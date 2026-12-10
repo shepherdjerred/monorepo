@@ -6,6 +6,8 @@ import static io.papermc.paper.command.brigadier.Commands.literal;
 import static java.util.Objects.requireNonNull;
 
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -20,11 +22,9 @@ import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
 import com.shepherdjerred.thestorm.essentials.app.StaffState;
 import com.shepherdjerred.thestorm.essentials.app.StaffStore;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -76,9 +76,10 @@ final class StaffCommands {
 
   record Pending(String input, List<String> targets, Instant expires) {}
 
-  record Definition(String usage, List<String> aliases, Consumer<Request> handler) {}
+  /** A staff command's handler; its usage and aliases live in the command catalog. */
+  record Definition(Consumer<Request> handler) {}
 
-  record Shortcut(String targetCommand, String fixedArgs, String usage) {}
+  record Shortcut(String targetCommand, String fixedArgs) {}
 
   record Request(
       StaffCommands tools,
@@ -102,8 +103,7 @@ final class StaffCommands {
     String word(int index) {
       var args = words();
       if (index >= args.length)
-        throw new IllegalArgumentException(
-            "Usage: /" + requireNonNull(tools.definitions.get(command)).usage());
+        throw new IllegalArgumentException("Usage: /" + tools.usage(command));
       return args[index];
     }
 
@@ -164,7 +164,7 @@ final class StaffCommands {
   private final Protection protection;
   private final SealedWorlds sealed;
   private final Map<String, Definition> definitions = new HashMap<>();
-  private final Set<String> guestRoots = new HashSet<>();
+  private final Map<String, String> guestUsages = new HashMap<>();
   private final Map<String, Shortcut> shortcuts = new HashMap<>();
   private final Map<CommandSender, Pending> pending = new HashMap<>();
   private final List<Permission> permissions = new ArrayList<>();
@@ -178,13 +178,8 @@ final class StaffCommands {
     sealed = app.sealed();
   }
 
-  void add(String usage, Consumer<Request> handler) {
-    add(usage, List.of(), handler);
-  }
-
-  void add(String usage, List<String> aliases, Consumer<Request> handler) {
-    var name = usage.split(" ", 2)[0];
-    if (definitions.putIfAbsent(name, new Definition(usage, List.copyOf(aliases), handler)) != null)
+  void add(String name, Consumer<Request> handler) {
+    if (definitions.putIfAbsent(name, new Definition(handler)) != null)
       throw new IllegalStateException("Duplicate command: " + name);
     permission(name);
     permission(name + ".others");
@@ -196,13 +191,14 @@ final class StaffCommands {
    * flag, audit and sealed-world checks.
    */
   void addUnder(String usage, Consumer<Request> handler) {
-    add(usage, handler);
-    guestRoots.add(usage.split(" ", 2)[0]);
+    var name = usage.split(" ", 2)[0];
+    add(name, handler);
+    guestUsages.put(name, usage);
   }
 
   /** The staff argument branch of {@code name}, for a root registered elsewhere. */
   RequiredArgumentBuilder<CommandSourceStack, String> arguments(String name) {
-    if (!guestRoots.contains(name))
+    if (!guestUsages.containsKey(name))
       throw new IllegalStateException("No staff form is registered under /" + name);
     return staffArguments(name).requires(source -> allowed(source, name));
   }
@@ -213,7 +209,7 @@ final class StaffCommands {
 
   private RequiredArgumentBuilder<CommandSourceStack, String> staffArguments(String name) {
     return argument("arguments", greedyString())
-        .suggests(StaffSuggestions.forUsage(requireNonNull(definitions.get(name)).usage()))
+        .suggests(StaffSuggestions.forUsage(usage(name)))
         .executes(command ->
             invoke(
                 command.getSource().getSender(),
@@ -221,9 +217,29 @@ final class StaffCommands {
                 command.getArgument("arguments", String.class)));
   }
 
-  void shortcut(String alias, String targetCommand, String fixedArgs, String usage) {
-    if (shortcuts.putIfAbsent(alias, new Shortcut(targetCommand, fixedArgs, usage)) != null)
+  void shortcut(String alias, String targetCommand, String fixedArgs) {
+    if (shortcuts.putIfAbsent(alias, new Shortcut(targetCommand, fixedArgs)) != null)
       throw new IllegalStateException("Duplicate shortcut: " + alias);
+  }
+
+  /** Staff syntax without the leading slash. */
+  String usage(String name) {
+    var guestUsage = guestUsages.get(name);
+    if (guestUsage != null) return guestUsage;
+    var entry =
+        context
+            .services()
+            .require(CatalogCommands.class)
+            .catalog()
+            .find(name)
+            .orElseThrow(() -> new IllegalStateException("/" + name + " is not in the catalog"));
+    return entry.usage().getFirst().syntax().substring(1);
+  }
+
+  /** Whether {@code name} is one of the staff tools, which the staff rollout flag gates. */
+  boolean defines(String name) {
+    return (definitions.containsKey(name) && !guestUsages.containsKey(name))
+        || shortcuts.containsKey(name);
   }
 
   void permission(String suffix) {
@@ -235,17 +251,15 @@ final class StaffCommands {
     permissions.add(permission);
   }
 
-  void register(Commands commands) {
+  void register(CommandRegistrar commands) {
     definitions.forEach((name, definition) -> {
-      if (guestRoots.contains(name)) return;
+      if (guestUsages.containsKey(name)) return;
       commands.register(
           literal(name)
               .requires(source -> allowed(source, name))
               .executes(command -> invoke(command.getSource().getSender(), name, ""))
               .then(staffArguments(name))
-              .build(),
-          definition.usage(),
-          definition.aliases());
+              .build());
     });
     shortcuts.forEach((alias, shortcut) ->
         commands.register(
@@ -262,7 +276,7 @@ final class StaffCommands {
                         shortcut.fixedArgs()))
                 .then(
                     argument("arguments", greedyString())
-                        .suggests(StaffSuggestions.forUsage(shortcut.usage()))
+                        .suggests(StaffSuggestions.forUsage(usage(alias)))
                         .executes(command -> {
                           var extra = command.getArgument("arguments", String.class);
                           var combined =
@@ -272,22 +286,12 @@ final class StaffCommands {
                           return invoke(
                               command.getSource().getSender(), shortcut.targetCommand(), combined);
                         }))
-                .build(),
-            shortcut.usage()));
+                .build()));
   }
 
   void stop() {
     permissions.forEach(context.plugin().getServer().getPluginManager()::removePermission);
     pending.clear();
-  }
-
-  Map<String, String> guide(CommandSender sender) {
-    var visible = new java.util.TreeMap<String, String>();
-    definitions.forEach((name, definition) -> {
-      if (sender.hasPermission("thestorm.essentials." + name))
-        visible.put(name, definition.usage());
-    });
-    return visible;
   }
 
   private int invoke(CommandSender actor, String name, String input) {

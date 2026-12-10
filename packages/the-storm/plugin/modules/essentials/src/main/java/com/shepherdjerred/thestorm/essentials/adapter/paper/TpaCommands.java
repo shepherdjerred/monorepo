@@ -7,6 +7,7 @@ import static io.papermc.paper.command.brigadier.Commands.literal;
 
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
@@ -19,9 +20,7 @@ import com.shepherdjerred.thestorm.essentials.domain.tpa.TpaError;
 import com.shepherdjerred.thestorm.essentials.domain.tpa.TpaRequest;
 import com.shepherdjerred.thestorm.essentials.domain.tpa.TpaSelector;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -71,32 +70,22 @@ final class TpaCommands {
     return PlayerHandles.online(runtime.server(), services.find(Nicknames.class), token);
   }
 
-  void register(Commands commands) {
-    commands.register(
-        request("tpa", TpaRequest.Direction.TO_TARGET).build(),
-        "Ask to teleport to a player",
-        List.of("call", "tpask"));
-    commands.register(
-        request("tpahere", TpaRequest.Direction.TO_REQUESTER).build(),
-        "Ask a player to teleport to you");
-    commands.register(
-        answer("tpaccept", true).build(), "Accept a teleport request", List.of("tpyes"));
-    commands.register(answer("tpdeny", false).build(), "Deny a teleport request", List.of("tpno"));
+  void register(CommandRegistrar commands) {
+    commands.register(request("tpa", TpaRequest.Direction.TO_TARGET).build());
+    commands.register(request("tpahere", TpaRequest.Direction.TO_REQUESTER).build());
+    commands.register(answer("tpaccept", true).build());
+    commands.register(answer("tpdeny", false).build());
     commands.register(
         literal("tpacancel")
             .requires(Cmd.permission(EssentialsPermissions.TPA))
             .executes(context -> Cmd.asPlayer(context, this::withdraw))
             .then(staff.arguments("tpacancel"))
-            .build(),
-        "Withdraw the teleport requests you sent",
-        List.of("tpcancel"));
+            .build());
     commands.register(
         literal("tptoggle")
             .requires(Cmd.permission(EssentialsPermissions.TPA))
             .executes(context -> Cmd.asPlayer(context, this::toggle))
-            .build(),
-        "Turn teleport requests to you on or off",
-        List.of("tpatoggle"));
+            .build());
   }
 
   /** Tells both players about requests that lapsed. Runs periodically on the main thread. */

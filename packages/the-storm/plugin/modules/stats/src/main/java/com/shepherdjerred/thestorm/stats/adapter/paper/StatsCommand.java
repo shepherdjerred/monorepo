@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
@@ -57,9 +58,9 @@ public final class StatsCommand {
     this.logger = logger;
   }
 
-  public void register(Commands registrar) {
-    registrar.register(tree(), StatsCopy.commandDescription());
-    registrar.register(seenTree(), "Check when a player was last online and their playtime");
+  public void register(CommandRegistrar registrar) {
+    registrar.register(tree());
+    registrar.register(seenTree());
   }
 
   private LiteralCommandNode<CommandSourceStack> seenTree() {
