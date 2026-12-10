@@ -6,9 +6,10 @@ service serves the same pages and hosts the API used by Hub and Toolkit.
 
 Use a draft to describe the change, affected scope, how it will be measured,
 and what would count as success. Start saves the original plan. Record
-observations and amendments while the trial runs. When the review is due,
-record the reasoning and decide whether to keep, revert, extend, or mark the
-result inconclusive. Due dates are Pacific calendar dates. Decisions and
+observations and amendments while the trial runs. When the review is due — or
+as soon as a short-window trial's measurement window completes — record the
+reasoning and decide whether to keep, revert, extend, or mark the result
+inconclusive. Due dates are Pacific calendar dates. Decisions and
 amendments retain their revision, timestamp, and actor in the audit history.
 
 Tracker, Flags, and external evidence are references. Apply any resulting flag

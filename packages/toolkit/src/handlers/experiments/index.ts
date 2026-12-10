@@ -15,21 +15,32 @@ import {
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { requestExperiments } from "#lib/experiments.ts";
+import { loadToolkitConfig } from "#lib/toolkit-config.ts";
+import { sessionActor } from "#lib/tracker/context.ts";
+import {
+  assertStartablePlan,
+  assertSubcommandFlags,
+  buildInlinePayload,
+  LINK_OPTIONS,
+  type InlineFlagValues,
+} from "./payload.ts";
 
 const HELP = `toolkit experiments - Plan, run, and review experiments in Hub
 
   list [--view all|due|running|drafts|decided] [--q <query>]
   show <id>
-  create --file <path|->
+  create --file <path|-> [--owner <name>] [--start]
   edit <id> --expected-revision <n> --file <path|->
   start <id> --expected-revision <n>
   amend <id> --expected-revision <n> --file <path|->
-  link <id> --expected-revision <n> --file <path|->
-  evidence <id> --expected-revision <n> --file <path|->
-  review <id> --expected-revision <n> --file <path|->
+  link <id> --expected-revision <n> (--file <path|-> | --tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>)
+  evidence <id> --expected-revision <n> (--file <path|-> | --note <text> [--tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>])
+  review <id> --expected-revision <n> (--file <path|-> | --outcome <keep|revert|inconclusive|extend> --rationale <text> [--review-date <YYYY-MM-DD>])
 
---file reads a JSON object. Use - to read stdin. All writes accept --request-id
-<uuid> for safe retries. Read the latest revision with show before a new edit.
+--file reads a JSON object. Use - to read stdin. On create, owner defaults to
+the current session actor when omitted; --start validates and starts the
+experiment immediately. All writes accept --request-id <uuid> for safe retries.
+Read the latest revision with show before a new edit.
 All commands accept --json and --url <origin>. Set EXPERIMENTS_MACHINE_TOKEN
 explicitly for a custom origin. The default origin uses the credential broker.`;
 
@@ -43,6 +54,13 @@ const MUTATION_OPTIONS = {
   "expected-revision": { type: "string" },
   "request-id": { type: "string" },
   file: { type: "string" },
+  owner: { type: "string" },
+  start: { type: "boolean", default: false },
+  ...LINK_OPTIONS,
+  note: { type: "string" },
+  outcome: { type: "string" },
+  rationale: { type: "string" },
+  "review-date": { type: "string" },
 } as const;
 
 const MUTATIONS = new Map<string, z.ZodType>([
@@ -54,6 +72,8 @@ const MUTATIONS = new Map<string, z.ZodType>([
   ["evidence", EvidenceExperimentSchema],
   ["review", ReviewExperimentSchema],
 ]);
+
+const INLINE_SUBCOMMANDS = new Set(["link", "evidence", "review"]);
 
 function withHubUrl<T extends { id: string }>(
   experiment: T,
@@ -115,6 +135,33 @@ async function readPayload(
   return input.data;
 }
 
+async function resolveDefaultOwner(): Promise<string> {
+  let actor: Awaited<ReturnType<typeof sessionActor>>;
+  try {
+    const config = await loadToolkitConfig();
+    actor = await sessionActor({}, config);
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Could not determine default experiment owner from session identity (${detail}). Supply "owner" in the JSON input or pass --owner <name>.`,
+      { cause: error },
+    );
+  }
+  const label = actor.kind === "human" ? actor.name : actor.key;
+  return label.trim().slice(0, 200);
+}
+
+async function resolveMutationInput(
+  subcommand: string,
+  values: InlineFlagValues,
+): Promise<Record<string, unknown>> {
+  if (subcommand === "start") return {};
+  if (values.file === undefined && INLINE_SUBCOMMANDS.has(subcommand)) {
+    return buildInlinePayload(subcommand, values);
+  }
+  return readPayload(values.file);
+}
+
 async function listExperiments(args: string[]): Promise<void> {
   const { values } = parseArgs({
     args,
@@ -153,6 +200,59 @@ async function showExperiment(args: string[]): Promise<void> {
   printResult(withHubUrl(record), values.json);
 }
 
+type CreateOptions = {
+  readonly urlOverride: string | undefined;
+  readonly body: z.output<typeof CreateExperimentSchema>;
+  readonly requestId: string;
+  readonly startImmediately: boolean;
+  readonly json: boolean;
+};
+
+async function createAndMaybeStart(options: CreateOptions): Promise<void> {
+  if (options.startImmediately) {
+    assertStartablePlan(options.body);
+  }
+  const created = await requestExperiments(
+    options.urlOverride,
+    {
+      method: "POST",
+      path: "",
+      body: options.body,
+      requestId: options.requestId,
+    },
+    ExperimentSchema,
+  );
+  if (!options.startImmediately) {
+    printResult(withHubUrl(created), options.json);
+    return;
+  }
+  const startRequestId = crypto.randomUUID();
+  const startBody = StartExperimentSchema.parse({
+    requestId: startRequestId,
+    expectedRevision: created.revision,
+  });
+  try {
+    const started = await requestExperiments(
+      options.urlOverride,
+      {
+        method: "POST",
+        path: `/${created.id}/start`,
+        body: startBody,
+        requestId: startRequestId,
+      },
+      ExperimentSchema,
+    );
+    printResult(withHubUrl(started), options.json);
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const hubUrl = withHubUrl(created).url;
+    throw new Error(
+      `Created experiment ${created.id} (${hubUrl}) at revision ${String(created.revision)}, but starting it failed: ${detail} Resume with: toolkit experiments start ${created.id} --expected-revision ${String(created.revision)}`,
+      { cause: error },
+    );
+  }
+}
+
 async function mutateExperiment(
   subcommand: string,
   args: string[],
@@ -165,33 +265,40 @@ async function mutateExperiment(
     options: MUTATION_OPTIONS,
     allowPositionals: true,
   });
-  const create = subcommand === "create";
-  if (
-    create &&
-    (positionals.length > 0 || values["expected-revision"] !== undefined)
-  ) {
-    throw new Error(
-      "Create takes --file and generates a new experiment ID and revision.",
-    );
+  assertSubcommandFlags(subcommand, values);
+  const requestId = z.uuid().parse(values["request-id"] ?? crypto.randomUUID());
+
+  if (subcommand === "create") {
+    if (positionals.length > 0 || values["expected-revision"] !== undefined) {
+      throw new Error(
+        "Create takes --file and generates a new experiment ID and revision.",
+      );
+    }
+    const input = await readPayload(values.file);
+    const owner =
+      values.owner ?? input["owner"] ?? (await resolveDefaultOwner());
+    const body = CreateExperimentSchema.parse({ ...input, owner, requestId });
+    await createAndMaybeStart({
+      urlOverride: values.url,
+      body,
+      requestId,
+      startImmediately: values.start,
+      json: values.json,
+    });
+    return;
   }
+
   if (subcommand === "start" && values.file !== undefined) {
     throw new Error("Start takes the experiment ID and --expected-revision.");
   }
-  const id = create ? "" : experimentId(positionals);
-  const requestId = z.uuid().parse(values["request-id"] ?? crypto.randomUUID());
-  const metadata = create
-    ? { requestId }
-    : {
-        requestId,
-        expectedRevision: expectedRevision(values["expected-revision"]),
-      };
-  const input = subcommand === "start" ? {} : await readPayload(values.file);
-  const body = schema.parse({ ...input, ...metadata });
-  const path = create
-    ? ""
-    : subcommand === "edit"
-      ? `/${id}`
-      : `/${id}/${subcommand}`;
+  const id = experimentId(positionals);
+  const input = await resolveMutationInput(subcommand, values);
+  const body = schema.parse({
+    ...input,
+    requestId,
+    expectedRevision: expectedRevision(values["expected-revision"]),
+  });
+  const path = subcommand === "edit" ? `/${id}` : `/${id}/${subcommand}`;
   const method = subcommand === "edit" ? "PATCH" : "POST";
   const record = await requestExperiments(
     values.url,

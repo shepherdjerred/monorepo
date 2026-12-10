@@ -377,20 +377,24 @@ output. Records include the current `revision` and a canonical Hub `url`.
 toolkit experiments list --view due --json
 toolkit experiments list --view running --q 'CI cancellation' --json
 toolkit experiments show <ID> --json
-toolkit experiments create --file plan.json --json
+toolkit experiments create --file plan.json [--owner <NAME>] [--start] --json
 toolkit experiments edit <ID> --expected-revision <REV> --file changes.json
 toolkit experiments start <ID> --expected-revision <REV>
 toolkit experiments amend <ID> --expected-revision <REV> --file amendment.json
-toolkit experiments link <ID> --expected-revision <REV> --file link.json
-toolkit experiments evidence <ID> --expected-revision <REV> --file evidence.json
-toolkit experiments review <ID> --expected-revision <REV> --file review.json
+toolkit experiments link <ID> --expected-revision <REV> (--file link.json | --tracker AI-123 | --flag scout/prod:dares_enabled | --link-url https://... --label "PR #123")
+toolkit experiments evidence <ID> --expected-revision <REV> (--file evidence.json | --note "Observed -35% write IOPS" [--link-url https://... --label "Grafana"])
+toolkit experiments review <ID> --expected-revision <REV> (--file review.json | --outcome keep --rationale "Met criteria" [--review-date YYYY-MM-DD])
 ```
 
-Supply an action-specific JSON object through a file or `--file -` for stdin.
-`create` accepts a `title`, `owner`, optional `reviewDate` in `YYYY-MM-DD`
-format, and an optional `plan`. Supply `plan.change`, `plan.hypothesis`,
-`plan.scope`, `plan.successCriteria`, `plan.measurementMethod`, and a review
-date before starting. `plan.baseline` and `plan.guardrails` are optional.
+Supply an action-specific JSON object through a file or `--file -` for stdin, or
+use the inline flags on `link`, `evidence`, and `review` (pass either `--file`
+or inline flags, not both). `create` accepts a `title`, optional `owner`
+(defaults to the current session actor when omitted; `--owner` overrides),
+optional `reviewDate` in `YYYY-MM-DD` format, and an optional `plan`. Supply
+`plan.change`, `plan.hypothesis`, `plan.scope`, `plan.successCriteria`,
+`plan.measurementMethod`, and a review date before starting; pass `--start` on
+`create` to validate the plan locally and start the experiment immediately.
+`plan.baseline` and `plan.guardrails` are optional.
 
 | Action     | JSON input                                                                                                                                                                                            |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -25,9 +25,8 @@ project `AGENTS.md` or skill.
   says he owns an area, stop raising it. Task-specific instructions such as
   "no CI for this" hold until he changes them.
 - On a medium or large plan — several independent workstreams, packages, or
-  PRs — act as the manager, not the implementer. Delegate implementation to
-  subagents with narrow briefs, keep planning, integration, review, and final
-  verification yourself, and scale parallelism to the usage budget.
+  PRs — act as manager, not implementer: delegate narrow briefs to subagents,
+  keep planning/integration/review/verification yourself, and scale parallelism.
 - During long work, give a one-line status at each milestone.
 
 ## Coordination
@@ -59,18 +58,23 @@ listing what is left.
 - Work that was in the plan or is directly related to it gets done in this
   session, not deferred to a follow-up. Only genuinely out-of-scope work
   becomes a Tracker `AI` issue, named in the report.
-- Do not invent launch, beta, or soak stages. Unless told otherwise, done means
-  the plan is complete, authorized PRs are merged, proof is attached, and
-  findings are filed. When the goal is a working feature, turning on its flag
-  for the intended audience is part of done.
-- A deployment progressing through the normal release path does not keep the
-  chat open; say which acceptance layers remain.
-- Open the final report with a verdict: `Done — safe to close.` only when no
-  pending work remains (never while an open/unmerged PR, pending CI/review, or
-  work awaiting merge authorization exists), otherwise
-  `Not done: <item> (owner: me|Jerred).` Then give plan versus delivered, PR
-  states, verified acceptance layers, Tracker issues filed or upvoted, and
-  anything still running.
+- Do not invent launch, beta, or soak stages for deterministic rollouts,
+  migrations, or bug fixes; done means the plan is complete, authorized PRs are
+  merged, proof is attached, findings are filed, and feature flags are enabled.
+- For uncertain improvements (CI speed/workloads, SSD writes, resource/cache
+  tuning, UX/SEO), run a Hub Experiment (`experiments` skill): baseline,
+  hypothesis, criteria, guardrails, deploy, measure, and decide.
+- Deterministic deployments in flight do not keep the chat open (list remaining
+  acceptance layers). For experiments: **short-window (minutes–hours)** stay
+  open through deploy, measurement, and decision (`keep`/`revert`/
+  `inconclusive`/`extend`), acting autonomously on clear/safe outcomes and
+  asking Jerred only on ambiguous tradeoffs or risky/irreversible calls;
+  **multi-day** verify deployed + `running` with `reviewDate` set, then report
+  `Not done: experiment <id> running until <YYYY-MM-DD> (<url>) (owner: me|Jerred)`.
+- Open the final report with `Done — safe to close.` only when no pending work
+  remains (no open PR, pending CI/review, undecided experiment, or missing
+  merge auth), otherwise `Not done: <item> (owner: me|Jerred).` Include plan
+  vs. delivered, PRs, layers, Experiment status/metrics/link, Tracker, waits.
 
 ## Safety and credentials
 
@@ -157,14 +161,11 @@ Load `tailscale-helper` only to operate Tailscale itself.
   inefficiency, automation candidates, repeated friction, poor architecture, and
   tech debt — search first and vote on a match; filing never blocks the task.
 - Give every PR a `Demo` section before marking ready (linked in the final
-  report; without it, the work is not done) so a human skimming sees what
-  changed and that it works: **before and after** side-by-side for UI, site,
-  doc, and report changes whenever a prior state exists (screenshots, short
-  recording for flows, or HTML preview); an asciinema `.cast` or before/after
-  output for CLI/TUI; and concrete evidence for backend, data, or infra changes
-  (before/after payload or plan diff, `duckdb -markdown` table, `uplot` chart,
-  or `mermaid`/`mmdc` diagram — test counts stay in `Verification`; only purely
-  mechanical chores write `None — <reason>`).
+  report; without it, the work is not done): **before/after** side-by-side for
+  UI/site/doc/report changes (screenshots, recording, or HTML preview), `.cast`
+  or before/after output for CLI/TUI, and concrete evidence for backend/data/
+  infra (payload/plan diff, `duckdb -markdown`, `uplot`, or `mermaid`/`mmdc` —
+  test counts stay in `Verification`; mechanical chores write `None — <reason>`).
 - Resolve P0/P1 review findings; fix cheap in-scope P2s, or dismiss with a
   reason or file in `AI`. Do not chase repeated rounds of lower-priority nits.
 
