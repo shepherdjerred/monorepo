@@ -33,6 +33,11 @@ async function newHub(
 
 const settle = { timeout: 5000, interval: 10 };
 
+// Every test starts a real in-process hub and polls with `settle`, so the test
+// budget must outlast one full settle window plus hub start-up on a loaded pod;
+// the default 5s test timeout equals `settle` and fires before it can report.
+vi.setConfig({ testTimeout: 30_000 });
+
 async function timelineOf(hub: TestHub, ref: string) {
   const detail = await hub.api.byRef(ref);
   return detail.timeline;
@@ -413,15 +418,21 @@ describe("toolkit incident wait auto dispatch", () => {
       provider: "antigravity",
       branch: `incident/${id.toLowerCase()}-2`,
     });
-    const timeline = await timelineOf(hub, id);
-    expect(
-      timeline.some((event) => event.body?.includes("provider auto -> codex")),
-    ).toBe(true);
-    expect(
-      timeline.some((event) =>
-        event.body?.includes("provider auto -> antigravity"),
-      ),
-    ).toBe(true);
+    // The waiter records "provider auto -> X" after its spawner returns, so the
+    // timeline can trail the spawn call that waitForRedispatch observed.
+    await vi.waitFor(async () => {
+      const timeline = await timelineOf(hub, id);
+      expect(
+        timeline.some((event) =>
+          event.body?.includes("provider auto -> codex"),
+        ),
+      ).toBe(true);
+      expect(
+        timeline.some((event) =>
+          event.body?.includes("provider auto -> antigravity"),
+        ),
+      ).toBe(true);
+    }, settle);
 
     hub.scheduler.advance(3_600_000);
     await expect(waiting).resolves.toMatchObject({ outcome: "timeout" });
