@@ -29,11 +29,13 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.entity.Horse;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -49,6 +51,7 @@ final class AreaNoticesTest {
   private static final NamespacedKey KEY = new NamespacedKey("thestorm", "area_messages");
 
   private ServerMock server;
+  private World world;
   private PlayerMock player;
   private AreaNotices notices;
   private AreaMessageModes modes;
@@ -64,7 +67,7 @@ final class AreaNoticesTest {
   @BeforeEach
   void start() {
     server = MockBukkit.mock();
-    World world = server.addSimpleWorld(Fixtures.WORLD);
+    world = server.addSimpleWorld(Fixtures.WORLD);
     World arena = server.addSimpleWorld("arena");
     player = server.addPlayer("Alice");
     var state = new TownsState(new RegionIndex(List.of()));
@@ -189,6 +192,25 @@ final class AreaNoticesTest {
     var sameBlock = aegis.clone().add(0.2, 0, 0.2);
     notices.onMove(new PlayerMoveEvent(player, aegis, sameBlock));
     walk(aegis.clone().add(3, 0, 3));
+    assertThat(chat()).isEmpty();
+  }
+
+  @Test
+  void ridersAreFollowedThroughTheirVehiclesMoves() {
+    var horse = world.spawn(wild, Horse.class);
+    horse.addPassenger(player);
+    var nextToWild = wild.clone().add(0.3, 0, 0.3);
+    notices.onVehicleMove(new VehicleMoveEvent(horse, wild, nextToWild));
+    assertThat(chat()).isEmpty();
+
+    notices.onVehicleMove(new VehicleMoveEvent(horse, nextToWild, spawn));
+    notices.onVehicleMove(new VehicleMoveEvent(horse, spawn, aegis));
+    assertThat(chat())
+        .containsExactly(
+            "[Land]: Entering Spawn · safe zone", "[Land]: Leaving Spawn · Entering Aegis (town)");
+
+    horse.removePassenger(player);
+    notices.onVehicleMove(new VehicleMoveEvent(horse, aegis, wild));
     assertThat(chat()).isEmpty();
   }
 

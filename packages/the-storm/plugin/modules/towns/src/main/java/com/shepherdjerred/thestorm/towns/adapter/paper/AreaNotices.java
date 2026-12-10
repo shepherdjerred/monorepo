@@ -12,13 +12,16 @@ import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import java.time.Duration;
 import java.time.InstantSource;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Location;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -28,14 +31,15 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Tells a player when they enter or leave Spawn, a town, a camp or another named area, in chat
- * unless they chose a title, the action bar or nothing with {@code /areamessages}. Joining only
- * notes where the player is. A sealed minigame world is left alone, and the next position outside
- * it is noted silently. The same crossing is repeated at most once per {@link
- * AreaThrottle#COOLDOWN_MILLIS}. Main thread only.
+ * unless they chose a title, the action bar or nothing with {@code /areamessages}. Riders are
+ * followed through their vehicle's moves. Joining only notes where the player is. A sealed minigame
+ * world is left alone, and the next position outside it is noted silently. The same crossing is
+ * repeated at most once per {@link AreaThrottle#COOLDOWN_MILLIS}. Main thread only.
  */
 final class AreaNotices implements Listener {
 
@@ -74,6 +78,35 @@ final class AreaNotices implements Listener {
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onTeleport(PlayerTeleportEvent event) {
     arrive(event.getPlayer(), event.getTo(), true);
+  }
+
+  /**
+   * Paper fires no {@link PlayerMoveEvent} for a passenger, so a player riding a horse, boat,
+   * minecart or strider is followed through the vehicle's moves instead.
+   */
+  @EventHandler(priority = EventPriority.MONITOR)
+  void onVehicleMove(VehicleMoveEvent event) {
+    if (changedBlock(event.getFrom(), event.getTo())) {
+      ride(event.getVehicle().getPassengers(), event.getTo());
+    }
+  }
+
+  /** Each player riding directly in a vehicle that has just moved to {@code to}. */
+  private void ride(List<Entity> passengers, Location to) {
+    for (var passenger : passengers) {
+      if (passenger instanceof Player player) {
+        var at = to.clone();
+        at.setWorld(player.getWorld());
+        arrive(player, at, true);
+      }
+    }
+  }
+
+  private static boolean changedBlock(Location from, Location to) {
+    return from.getBlockX() != to.getBlockX()
+        || from.getBlockY() != to.getBlockY()
+        || from.getBlockZ() != to.getBlockZ()
+        || !Objects.equals(from.getWorld(), to.getWorld());
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
