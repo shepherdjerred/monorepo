@@ -84,13 +84,15 @@ together with a root `package.json`, `bun.lock` and patch set projected onto
 that closure by `ci/scripts/images/install-projection/install-projection.ts`. An edit to an
 unrelated package, or a dependency change only other workspaces install,
 therefore leaves the install and every later layer cached. The projection
-keeps only the packages Bun keeps for those workspaces, so it drops optional
-peers that only other workspaces install. The extended tier's
+keeps only the packages those workspaces reach. The full lockfile also links
+an optional peer that only another workspace installs, and Bun would prune
+such an entry from a projected lockfile. The projection therefore adds a
+generated anchor workspace that pins each of those packages at its
+full-lockfile version; it is derived from `bun.lock` on every build, so a
+lockfile bump needs no hand-kept list. The extended tier's
 `ci/scripts/images/install-projection/check-install-projection.ts drift`
-compares every install against a full-lockfile install. It fails on any
-difference beyond the optional-peer changes audited in
-`optional-peer-baseline.json` next to it. A workspace that loads an optional
-package at runtime declares it as a dependency instead. A cache miss must
+installs every image both ways and fails on any difference in installed
+packages or links. A cache miss must
 still rebuild the same bytes. Bun's isolated
 linker can skip bin links between dependency-cycle members on a cold install,
 so

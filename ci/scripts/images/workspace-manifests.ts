@@ -20,7 +20,10 @@
 
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { projectInstallInputs } from "./install-projection/install-projection.ts";
+import {
+  OPTIONAL_PEER_ANCHOR_DIR,
+  projectInstallInputs,
+} from "./install-projection/install-projection.ts";
 import { isRecord } from "../selectors/select-image-targets-lockfile.ts";
 import {
   dependencyClosure,
@@ -101,7 +104,19 @@ export async function writeClosureManifests(
   }
   await Bun.write(path.join(outputRoot, "package.json"), projection.manifest);
   await Bun.write(path.join(outputRoot, "bun.lock"), projection.lockfile);
-  return ["package.json", "bun.lock", ...projection.patches, ...manifests];
+  const anchor: string[] = [];
+  if (projection.anchorManifest !== undefined) {
+    const file = `${OPTIONAL_PEER_ANCHOR_DIR}/package.json`;
+    await Bun.write(path.join(outputRoot, file), projection.anchorManifest);
+    anchor.push(file);
+  }
+  return [
+    "package.json",
+    "bun.lock",
+    ...projection.patches,
+    ...anchor,
+    ...manifests,
+  ];
 }
 
 if (import.meta.main) {

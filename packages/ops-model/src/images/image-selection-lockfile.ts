@@ -516,6 +516,7 @@ export function closurePackageIds(
 export function closurePackageKeys(
   closureDirs: readonly string[],
   lock: Lockfile,
+  optionalPeers = false,
 ): Set<string> | null {
   const keys = new Set<string>();
   const queue = seedResolutionQueue(closureDirs, lock, () => {
@@ -528,7 +529,7 @@ export function closurePackageKeys(
     (key) => {
       keys.add(key);
     },
-    false,
+    optionalPeers,
   );
   return keys;
 }

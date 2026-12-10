@@ -6,20 +6,22 @@
  * lockfile. Copying the full root files keyed that install on every
  * dependency in the monorepo, so a lockfile edit for any package reran every
  * image's install. The projection keeps only what the closure's install
- * reads: the closure's workspace entries, the packages Bun keeps for them
- * (the dependency graph without optional peers, which Bun never installs on
- * their own), and the overrides and patches that apply to those packages.
- * Kept entries are copied verbatim and printed in Bun's own lockfile layout:
- * `printLockfile` reproduces a parsed `bun.lock` byte for byte.
+ * reads: the closure's workspace entries, the packages they reach (optional
+ * peers included), and the overrides and patches that apply to those
+ * packages. Kept entries are copied verbatim and printed in Bun's own
+ * lockfile layout: `printLockfile` reproduces a parsed `bun.lock` byte for
+ * byte.
  *
- * A frozen install re-resolves nothing from the projection, and Bun's own
- * `--lockfile-only` rewrite of a projection installs the identical set.
+ * The full lockfile links an optional peer whenever any workspace installs
+ * it, but Bun drops a lockfile entry that no workspace requires. The
+ * projection therefore adds a generated anchor workspace
+ * (OPTIONAL_PEER_ANCHOR_DIR) that requires each package the closure reaches
+ * only through an optional peer, at its full-lockfile version. It is derived
+ * from bun.lock on every build, never hand-kept.
+ *
  * `--frozen-lockfile` acceptance proves only that the projection is
- * sufficient; it also accepts extra entries such as a kept optional peer.
- * Exactness is check-install-projection.ts `drift`: it compares each image's
- * install against the full lockfile, which also links optional peers that
- * only other workspaces install, and fails on any change that is neither an
- * audited optional peer nor allowlisted.
+ * sufficient. Exactness is check-install-projection.ts `drift`: it compares
+ * each image's install against the full lockfile and fails on any difference.
  *
  * Like the selector modules it reuses, this is dependency-free: the image
  * `manifests` stage runs it before any install.
@@ -35,6 +37,12 @@ import {
 export type InstallProjection = {
   /** The projected root `package.json`. */
   readonly manifest: string;
+  /**
+   * The optional-peer anchor workspace's `package.json`, written to
+   * OPTIONAL_PEER_ANCHOR_DIR, or undefined when the closure has no optional
+   * peer the full install links.
+   */
+  readonly anchorManifest: string | undefined;
   /** The projected `bun.lock`. */
   readonly lockfile: string;
   /** Root-relative patch files the projected manifest references. */
@@ -183,16 +191,131 @@ export function printLockfile(lock: Record<string, unknown>): string {
   return `{\n${members.join(",\n")}\n}\n`;
 }
 
+/**
+ * The workspace that anchors the closure's optional peers. The full lockfile
+ * links an optional peer whenever any workspace installs that package, so a
+ * filtered full install carries it; Bun prunes a lockfile entry that no
+ * workspace reaches through a required edge, so the projection needs a
+ * workspace that requires each such peer at the full lockfile's version.
+ * Filtered installs never select it.
+ */
+export const OPTIONAL_PEER_ANCHOR_DIR = "projection-optional-peers";
+
+function reachedKeys(
+  lockfile: string,
+  dirs: ReadonlySet<string>,
+  optionalPeers: boolean,
+): Set<string> {
+  const reached = closurePackageKeys(
+    [...dirs],
+    parseLockfile(lockfile),
+    optionalPeers,
+  );
+  if (reached === null) {
+    throw new Error("a closure workspace is missing from bun.lock");
+  }
+  return reached;
+}
+
+/**
+ * The anchor's dependencies: every top-level package the closure reaches only
+ * through an optional peer, pinned to its full-lockfile version. A peer-only
+ * package under a nested key cannot be anchored, so it fails loudly.
+ */
+function optionalPeerAnchor(
+  lockfile: string,
+  packages: Record<string, unknown>,
+  dirs: ReadonlySet<string>,
+): Record<string, string> {
+  const required = reachedKeys(lockfile, dirs, false);
+  const anchored = new Map<string, string>();
+  const nested: string[] = [];
+  for (const key of reachedKeys(lockfile, dirs, true)) {
+    if (required.has(key)) continue;
+    const id = packageId(packages[key], key);
+    if (id.includes("@workspace:")) continue;
+    if (keyName(key) !== key) {
+      nested.push(key);
+      continue;
+    }
+    const version = id.slice(id.lastIndexOf("@") + 1);
+    anchored.set(key, idName(id) === key ? version : `npm:${id}`);
+  }
+  // A nested key is fine when an anchored peer requires it.
+  const anchoredReach = anchoredClosure(lockfile, anchored);
+  const unanchored = nested.filter((key) => !anchoredReach.has(key));
+  if (unanchored.length > 0) {
+    throw new Error(
+      `optional peers resolve only to nested lockfile keys: ${unanchored.join(", ")}`,
+    );
+  }
+  return Object.fromEntries(
+    [...anchored].sort(([left], [right]) => left.localeCompare(right)),
+  );
+}
+
+/** Every key the anchored packages reach through required edges. */
+function anchoredClosure(
+  lockfile: string,
+  anchored: ReadonlyMap<string, string>,
+): Set<string> {
+  const raw = record(parseJsonc(lockfile), "bun.lock");
+  const workspaces = record(raw["workspaces"], "lockfile workspaces");
+  const probe = printLockfile(
+    withKeys(raw, {
+      workspaces: {
+        ...workspaces,
+        [OPTIONAL_PEER_ANCHOR_DIR]: {
+          name: OPTIONAL_PEER_ANCHOR_DIR,
+          dependencies: Object.fromEntries(anchored),
+        },
+      },
+    }),
+  );
+  return reachedKeys(probe, new Set([OPTIONAL_PEER_ANCHOR_DIR]), false);
+}
+
+/** Insert `entry` at its sorted position among `source`'s keys. */
+function withSortedKey(
+  source: Record<string, unknown>,
+  key: string,
+  entry: unknown,
+): Record<string, unknown> {
+  const entries = Object.entries(source);
+  const at = entries.findIndex(([existing]) => existing.localeCompare(key) > 0);
+  entries.splice(at === -1 ? entries.length : at, 0, [key, entry]);
+  return Object.fromEntries(entries);
+}
+
+function withAnchorWorkspace(
+  workspaces: Record<string, unknown>,
+  anchor: Record<string, string> | undefined,
+): Record<string, unknown> {
+  if (anchor === undefined) return workspaces;
+  return withSortedKey(workspaces, OPTIONAL_PEER_ANCHOR_DIR, {
+    name: OPTIONAL_PEER_ANCHOR_DIR,
+    dependencies: anchor,
+  });
+}
+
+function withAnchorPackage(
+  packages: Record<string, unknown>,
+  anchored: boolean,
+): Record<string, unknown> {
+  if (!anchored) return packages;
+  return withSortedKey(packages, OPTIONAL_PEER_ANCHOR_DIR, [
+    `${OPTIONAL_PEER_ANCHOR_DIR}@workspace:${OPTIONAL_PEER_ANCHOR_DIR}`,
+  ]);
+}
+
 /** The lockfile package keys a projection onto `dirs` keeps. */
 function keptPackageKeys(
   lockfile: string,
   packages: Record<string, unknown>,
   dirs: ReadonlySet<string>,
 ): Set<string> {
-  const reached = closurePackageKeys([...dirs], parseLockfile(lockfile));
-  if (reached === null) {
-    throw new Error("a closure workspace is missing from bun.lock");
-  }
+  // Optional peers too: the full install links them (see the anchor above).
+  const reached = reachedKeys(lockfile, dirs, true);
   const keep = new Set<string>();
   for (const [key, value] of Object.entries(packages)) {
     const workspace = /@workspace:(.+)$/.exec(packageId(value, key))?.[1];
@@ -233,7 +356,12 @@ export function projectInstallInputs(input: {
   }
 
   const keep = keptPackageKeys(input.lockfile, packages, dirs);
-  const keptPackages = pick(packages, (key) => keep.has(key));
+  const anchor = optionalPeerAnchor(input.lockfile, packages, dirs);
+  const anchored = Object.keys(anchor).length > 0;
+  const keptPackages = withAnchorPackage(
+    pick(packages, (key) => keep.has(key)),
+    anchored,
+  );
   const ids = new Set(
     Object.entries(keptPackages).map(([key, value]) => packageId(value, key)),
   );
@@ -254,7 +382,10 @@ export function projectInstallInputs(input: {
           record(workspaces[""], "lockfile root workspace"),
           withoutDependencies,
         ),
-        ...pick(workspaces, (dir) => dirs.has(dir)),
+        ...withAnchorWorkspace(
+          pick(workspaces, (dir) => dirs.has(dir)),
+          anchored ? anchor : undefined,
+        ),
       },
       overrides: prunedMap(raw["overrides"], "overrides", keepOverride),
       patchedDependencies: prunedMap(
@@ -281,9 +412,12 @@ export function projectInstallInputs(input: {
     scripts: prunedMap(root["scripts"], "root scripts", (name) =>
       INSTALL_LIFECYCLE_SCRIPTS.has(name),
     ),
-    workspaces: declared.filter(
-      (dir) => typeof dir === "string" && dirs.has(dir),
-    ),
+    workspaces: [
+      ...declared.flatMap((dir: unknown) =>
+        typeof dir === "string" && dirs.has(dir) ? [dir] : [],
+      ),
+      ...(anchored ? [OPTIONAL_PEER_ANCHOR_DIR] : []),
+    ],
     overrides: prunedMap(root["overrides"], "root overrides", keepOverride),
     patchedDependencies,
   });
@@ -295,6 +429,9 @@ export function projectInstallInputs(input: {
   });
   return {
     manifest: `${JSON.stringify(manifest, null, 2)}\n`,
+    anchorManifest: anchored
+      ? `${JSON.stringify({ name: OPTIONAL_PEER_ANCHOR_DIR, private: true, dependencies: anchor }, null, 2)}\n`
+      : undefined,
     lockfile,
     patches: patches.sort(),
   };
