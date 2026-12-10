@@ -138,7 +138,8 @@ final class CombatListener implements Listener {
             && guard.culprit(byEntity.getDamager()).isPresent());
   }
 
-  private static boolean isStormScriptedNpc(@Nullable Entity entity) {
+  /** Scripted story NPCs carry this tag; players never do. */
+  static boolean isStormScriptedNpc(@Nullable Entity entity) {
     return entity != null && entity.getScoreboardTags().contains("storm_scripted_npc");
   }
 

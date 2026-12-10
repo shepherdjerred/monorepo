@@ -9,9 +9,96 @@
 #
 # Optional references are written as `none`, never left out.
 
-places: {}
+places:
+  oswin-dock-lookout:
+    world: minecraft:overworld
+    x: -46.5
+    y: 68
+    z: -61.5
+    yaw: 180.0
+    pitch: 0.0
+
 skins: {}
-schedules: {}
+
+schedules:
+  martha-farm:
+    shelter: tavern-porch-1
+    slots:
+      - from: "06:00"
+        to: "19:00"
+        activity: wander home 5
+      - from: "19:00"
+        to: "21:30"
+        activity: stay tavern-porch-1
+      - from: "21:30"
+        to: "06:00"
+        activity: stay home
+  oswin-dock:
+    shelter: none
+    slots:
+      - from: "06:00"
+        to: "20:00"
+        activity: patrol home oswin-dock-lookout
+      - from: "20:00"
+        to: "06:00"
+        activity: stay home
+  fergus-round:
+    shelter: none
+    slots:
+      - from: "06:00"
+        to: "21:00"
+        activity: wander home 4
+      - from: "21:00"
+        to: "06:00"
+        activity: stay home
+  lenox-round:
+    shelter: none
+    slots:
+      - from: "06:00"
+        to: "20:00"
+        activity: wander home 4
+      - from: "20:00"
+        to: "06:00"
+        activity: stay home
+  leight-round:
+    shelter: none
+    slots:
+      - from: "06:00"
+        to: "21:00"
+        activity: wander home 5
+      - from: "21:00"
+        to: "06:00"
+        activity: stay home
+  stanley-tavern:
+    shelter: tavern-inside-stanley
+    slots:
+      - from: "06:00"
+        to: "19:00"
+        activity: stay home
+      - from: "19:00"
+        to: "23:00"
+        activity: stay tavern-inside-stanley
+      - from: "23:00"
+        to: "06:00"
+        activity: stay home
+  bobert-bakery:
+    shelter: none
+    slots:
+      - from: "06:00"
+        to: "20:00"
+        activity: wander home 3
+      - from: "20:00"
+        to: "06:00"
+        activity: stay home
+  mason-round:
+    shelter: none
+    slots:
+      - from: "06:00"
+        to: "20:00"
+        activity: wander home 3
+      - from: "20:00"
+        to: "06:00"
+        activity: stay home
 
 dialogues:
   marcus:
@@ -32,6 +119,8 @@ dialogues:
         text: The farm is doing great. Thanks again!
         next: none
         options:
+          - label: Any spare wheat seeds?
+            then: action:npcs.gift.farm_seeds
           - label: Goodbye
             then: close
   mason:
@@ -192,6 +281,8 @@ dialogues:
         text: Isn't redstone amazing?
         next: none
         options:
+          - label: Browse the Florist
+            then: action:shops.florist
           - label: Goodbye
             then: close
   bobert:
@@ -202,6 +293,8 @@ dialogues:
         text: I don't feel so well...
         next: none
         options:
+          - label: Browse the Bakery
+            then: action:shops.baker
           - label: Goodbye
             then: close
   anna:
@@ -233,13 +326,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -37.5,
-        y: 60.0,
-        z: 166.5,
+        x: -35.5,
+        y: 58.0,
+        z: 170.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: marcus
@@ -251,15 +345,16 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: 73.5,
-        y: 69.0,
-        z: 62.5,
+        x: 57.5,
+        y: 66.0,
+        z: 64.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
-    schedule: none
+    schedule: martha-farm
     dialogue: martha
     trainer: none
   mason:
@@ -276,8 +371,9 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
-    schedule: none
+    schedule: mason-round
     dialogue: mason
     trainer: none
   stanley:
@@ -290,46 +386,49 @@ npcs:
         x: -4.5,
         y: 67.0,
         z: 65.5,
-        yaw: 180.0,
+        yaw: -90.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
-    schedule: none
+    schedule: stanley-tavern
     dialogue: stanley
     trainer: none
   bridge-hobo:
     name: Bridge Hobo
-    description: Lives under the shops bridge
+    description: Lives under the north bridge
     skin: vanilla:wide/noor
     home:
       {
         world: minecraft:overworld,
-        x: -25.5,
+        x: 0.5,
         y: 63.0,
-        z: 3.5,
+        z: -87.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: bridge-hobo
     trainer: none
   walter:
     name: Walter · Wizard
-    description: Building a study
+    description: Building a study by the tower
     skin: vanilla:wide/ari
     home:
       {
         world: minecraft:overworld,
-        x: -16.5,
-        y: 76.0,
-        z: 63.5,
-        yaw: 180.0,
+        x: -32.5,
+        y: 70.0,
+        z: -35.5,
+        yaw: -45.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: walter
@@ -344,10 +443,11 @@ npcs:
         x: -12.5,
         y: 71.0625,
         z: 64.5,
-        yaw: 180.0,
+        yaw: 0.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: addison
@@ -359,13 +459,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -16.5,
-        y: 67.0,
+        x: -25.5,
+        y: 68.0,
         z: 69.5,
-        yaw: 180.0,
+        yaw: 90.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: iovita
@@ -377,13 +478,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: 42.5,
-        y: 67.0,
-        z: 11.5,
-        yaw: 180.0,
+        x: 36.5,
+        y: 68.0,
+        z: 4.5,
+        yaw: -45.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver, guard]
     schedule: none
     dialogue: guard-captain
@@ -398,28 +500,30 @@ npcs:
         x: -36.5,
         y: 74.0,
         z: 49.5,
-        yaw: 180.0,
+        yaw: 90.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: edgar
     trainer: none
   alger:
     name: Alger · Warp Keeper
-    description: Minds the nether warp
+    description: Watches the old warp shrine
     skin: vanilla:wide/kai
     home:
       {
         world: minecraft:overworld,
-        x: 38.5,
-        y: 68.0,
-        z: 9.5,
-        yaw: 180.0,
+        x: -43.5,
+        y: 69.0,
+        z: -9.5,
+        yaw: -90.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: alger
@@ -434,10 +538,11 @@ npcs:
         x: -6.5,
         y: 63.0,
         z: 42.5,
-        yaw: 180.0,
+        yaw: -90.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: cade
@@ -449,15 +554,16 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -77.5,
-        y: 69.0,
-        z: 27.5,
+        x: -52.5,
+        y: 68.0,
+        z: -60.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
-    schedule: none
+    schedule: oswin-dock
     dialogue: oswin
     trainer: none
   fergus:
@@ -467,15 +573,16 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -43.5,
-        y: 66.0,
-        z: 1.5,
-        yaw: 180.0,
+        x: -36.5,
+        y: 64.0,
+        z: -2.5,
+        yaw: 0.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
-    schedule: none
+    schedule: fergus-round
     dialogue: fergus
     trainer: none
   dorran:
@@ -488,10 +595,11 @@ npcs:
         x: -42.5,
         y: 64.0,
         z: 166.5,
-        yaw: 180.0,
+        yaw: -90.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: dorran
@@ -503,15 +611,16 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -33.5,
-        y: 64.0,
-        z: 9.5,
-        yaw: 180.0,
+        x: -59.5,
+        y: 69.0,
+        z: 47.5,
+        yaw: -90.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
-    schedule: none
+    schedule: lenox-round
     dialogue: lenox
     trainer: none
   leight:
@@ -521,15 +630,16 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -52.5,
-        y: 70.0,
-        z: 21.5,
-        yaw: 180.0,
+        x: 85.5,
+        y: 65.0,
+        z: -34.5,
+        yaw: 90.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
-    schedule: none
+    schedule: leight-round
     dialogue: leight
     trainer: none
   winston:
@@ -542,10 +652,11 @@ npcs:
         x: -28.5,
         y: 67.0,
         z: 155.5,
-        yaw: 180.0,
+        yaw: 90.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: winston
@@ -557,15 +668,16 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -76.5,
+        x: -75.5,
         y: 69.0,
-        z: 21.5,
-        yaw: 180.0,
+        z: 24.5,
+        yaw: 0.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
-    schedule: none
+    schedule: bobert-bakery
     dialogue: bobert
     trainer: none
   anna:
@@ -575,13 +687,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: 64.5,
-        y: 69.0,
-        z: 66.5,
-        yaw: 180.0,
+        x: 2.5,
+        y: 73.0,
+        z: 122.5,
+        yaw: -135.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-giver]
     schedule: none
     dialogue: anna
@@ -593,13 +706,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -39.5,
-        y: 64.0,
-        z: 1.5,
+        x: 0.5,
+        y: 63.0,
+        z: 13.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
+    mount: none
     roles: [quest-board]
     schedule: none
     dialogue: quest-board

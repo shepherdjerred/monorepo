@@ -1,0 +1,712 @@
+# Owned by the repository; the plugin never writes it.
+# Central Plaza stall shopkeepers, town artisans, guides, laborers, and boatmen
+# who bring Spawn Town's markets, docks, fields, and bridges to life.
+# Optional references are written as `none`, never left out.
+
+places:
+  corvin-pier-mid:
+    world: minecraft:overworld
+    x: -46.5
+    y: 64
+    z: -65.5
+    yaw: -90.0
+    pitch: 0.0
+  corvin-pier-east:
+    world: minecraft:overworld
+    x: -36.5
+    y: 64
+    z: -65.5
+    yaw: 90.0
+    pitch: 0.0
+  rowan-cottage-inside:
+    world: minecraft:overworld
+    x: -107.5
+    y: 69
+    z: 39.5
+    yaw: 180.0
+    pitch: 0.0
+  pip-watch:
+    world: minecraft:overworld
+    x: 36.5
+    y: 67
+    z: 4.5
+    yaw: -90.0
+    pitch: 0.0
+  pip-east-road:
+    world: minecraft:overworld
+    x: 58.5
+    y: 68
+    z: 10.5
+    yaw: -90.0
+    pitch: 0.0
+  pip-east-jct:
+    world: minecraft:overworld
+    x: 85.5
+    y: 65
+    z: 6.5
+    yaw: 180.0
+    pitch: 0.0
+  pip-shop-bridge:
+    world: minecraft:overworld
+    x: 85.5
+    y: 68
+    z: -14.5
+    yaw: 180.0
+    pitch: 0.0
+  pip-shop-plaza:
+    world: minecraft:overworld
+    x: 85.5
+    y: 65
+    z: -48.5
+    yaw: 0.0
+    pitch: 0.0
+  cole-north:
+    world: minecraft:overworld
+    x: -25.5
+    y: 71
+    z: 122.5
+    yaw: 0.0
+    pitch: 0.0
+  cole-south:
+    world: minecraft:overworld
+    x: -31.5
+    y: 72
+    z: 134.5
+    yaw: 180.0
+    pitch: 0.0
+
+skins: {}
+
+schedules:
+  malachi-bakery:
+    shelter: home
+    slots:
+      - from: "06:00"
+        to: "19:00"
+        activity: stay home
+      - from: "19:00"
+        to: "22:30"
+        activity: stay tavern-seat-1
+      - from: "22:30"
+        to: "06:00"
+        activity: stay home
+  bram-butcher:
+    shelter: home
+    slots:
+      - from: "06:00"
+        to: "19:00"
+        activity: stay home
+      - from: "19:00"
+        to: "22:30"
+        activity: stay tavern-seat-2
+      - from: "22:30"
+        to: "06:00"
+        activity: stay home
+  corvin-harbor:
+    shelter: tavern-seat-3
+    slots:
+      - from: "06:00"
+        to: "19:30"
+        activity: patrol home corvin-pier-mid corvin-pier-east corvin-pier-mid
+      - from: "19:30"
+        to: "22:30"
+        activity: stay tavern-seat-3
+      - from: "22:30"
+        to: "06:00"
+        activity: stay home
+  mira-steward:
+    shelter: home
+    slots:
+      - from: "06:00"
+        to: "20:00"
+        activity: wander home 3
+      - from: "20:00"
+        to: "06:00"
+        activity: stay home
+  orion-architect:
+    shelter: none
+    slots:
+      - from: "06:00"
+        to: "20:00"
+        activity: wander home 3
+      - from: "20:00"
+        to: "06:00"
+        activity: stay home
+  rowan-woodsman:
+    shelter: rowan-cottage-inside
+    slots:
+      - from: "06:00"
+        to: "19:30"
+        activity: wander home 5
+      - from: "19:30"
+        to: "22:00"
+        activity: stay tavern-seat-6
+      - from: "22:00"
+        to: "06:00"
+        activity: stay rowan-cottage-inside
+  pip-runner:
+    shelter: home
+    slots:
+      - from: "06:00"
+        to: "19:30"
+        activity: patrol home pip-watch pip-east-road pip-east-jct pip-shop-bridge pip-shop-plaza pip-shop-bridge pip-east-jct pip-east-road pip-watch
+      - from: "19:30"
+        to: "22:00"
+        activity: stay tavern-porch-2
+      - from: "22:00"
+        to: "06:00"
+        activity: stay home
+  hale-harvest:
+    shelter: tavern-seat-4
+    slots:
+      - from: "06:00"
+        to: "19:00"
+        activity: wander home 6
+      - from: "19:00"
+        to: "22:00"
+        activity: stay tavern-seat-4
+      - from: "22:00"
+        to: "06:00"
+        activity: stay home
+  bryn-timber:
+    shelter: tavern-seat-5
+    slots:
+      - from: "06:00"
+        to: "19:30"
+        activity: wander home 5
+      - from: "19:30"
+        to: "22:00"
+        activity: stay tavern-seat-5
+      - from: "22:00"
+        to: "06:00"
+        activity: stay home
+  cole-hauler:
+    shelter: none
+    slots:
+      - from: "06:00"
+        to: "20:00"
+        activity: patrol home cole-north home cole-south
+      - from: "20:00"
+        to: "06:00"
+        activity: stay home
+
+dialogues:
+  reynold:
+    title: Reynold
+    start: greet
+    nodes:
+      greet:
+        text: Torches, buckets, building staples — if you forgot it before heading out into the storm, I stock it right here in the plaza.
+        next: none
+        options:
+          - label: Browse Reynold's Supplies
+            then: action:shops.reynolds_supplies
+          - label: Goodbye
+            then: close
+  justy:
+    title: Justy
+    start: greet
+    nodes:
+      greet:
+        text: Fresh seeds, saplings, and field gear straight from the terraces. Ready to grow something?
+        next: none
+        options:
+          - label: Browse Justy's Supplies
+            then: action:shops.justys_supplies
+          - label: Goodbye
+            then: close
+  vesper:
+    title: Vesper
+    start: greet
+    nodes:
+      greet:
+        text: The storm washes strange treasures onto our walls — rare trims, music discs, and curiosities you won't find in ordinary stalls.
+        next: none
+        options:
+          - label: Browse Storm Curiosities
+            then: action:shops.storm_curiosities
+          - label: Goodbye
+            then: close
+  sable:
+    title: Sable
+    start: greet
+    nodes:
+      greet:
+        text: Travelling far? Grab a saddle, a boat, or road rations before you leave town.
+        next: none
+        options:
+          - label: Browse Traveller's Outfitter
+            then: action:shops.travellers_outfitter
+          - label: Goodbye
+            then: close
+  malachi:
+    title: Malachi
+    start: greet
+    nodes:
+      greet:
+        text: The ovens have been roaring since dawn. Step right up if you want a loaf, a pie, or something sweet for the road!
+        next: none
+        options:
+          - label: Browse the Bakery
+            then: action:shops.baker
+          - label: Take a warm loaf
+            then: action:npcs.gift.bakery_bread
+          - label: Goodbye
+            then: close
+  bram:
+    title: Bram
+    start: greet
+    nodes:
+      greet:
+        text: Hickory smoke and patience — that's the secret to a proper cut. Stop by the tavern tonight if you want to swap stories.
+        next: none
+        options:
+          - label: Try a smoked cut
+            then: action:npcs.gift.butcher_beef
+          - label: Goodbye
+            then: close
+  corvin:
+    title: Corvin
+    start: greet
+    nodes:
+      greet:
+        text: Tide's calm in the bay today, and the skiffs brought in a tidy haul before noon. Mind your footing on the wet planks.
+        next: none
+        options:
+          - label: Any fresh catch today?
+            then: action:npcs.gift.harbor_catch
+          - label: Goodbye
+            then: close
+  mira:
+    title: Mira
+    start: greet
+    nodes:
+      greet:
+        text: Welcome to the Shop District! Every avenue north of the bridge is lined with player-run stalls and storefronts.
+        next: none
+        options:
+          - label: How do shop plots work?
+            then: goto:plots
+          - label: Goodbye
+            then: close
+      plots:
+        text: Use /parcel to inspect, rent, or manage a player shop plot along these avenues. Once you claim a parcel, set up your chest shops and welcome buyers from across Spawn Town.
+        next: greet
+        options: []
+  cassian:
+    title: Cassian
+    start: greet
+    nodes:
+      greet:
+        text: Steel rings east of the causeway! Whether you seek glory against endless waves, a survival gauntlet, or tactical Search & Destroy, I can point you to the gates.
+        next: none
+        options:
+          - label: Colosseum / Mob Arena
+            then: goto:colosseum
+          - label: Survival Arena
+            then: goto:survival
+          - label: Search & Destroy (SnD)
+            then: goto:snd
+          - label: Goodbye
+            then: close
+      colosseum:
+        text: Enter the Colosseum with /arena to battle through 72 escalating monster waves. Brave challengers can step up the difficulty all the way from Ominous I to Ominous V for greater glory and loot.
+        next: greet
+        options: []
+      survival:
+        text: Want a gritty survival challenge with dedicated loadouts? Run /survival guide to learn the rules and /survival classes to inspect every playable class before you drop in.
+        next: greet
+        options: []
+      snd:
+        text: Search & Destroy pits attackers against defenders across 30+ handcrafted maps with 19 distinct kits. Use /rwf to browse lobbies, pick a kit, and join the next match!
+        next: greet
+        options: []
+  orion:
+    title: Orion
+    start: greet
+    nodes:
+      greet:
+        text: Planning a grand hall, a redstone contraption, or a new town layout? Sketch it freely in the Creative Plot World before you spend a single survival block!
+        next: none
+        options:
+          - label: How do Creative plots work?
+            then: goto:creative
+          - label: What tools can I use?
+            then: goto:tools
+          - label: Goodbye
+            then: close
+      creative:
+        text: Run /creative to enter the Creative Plot World. Every builder can claim up to 2 spacious 80x80 plots to prototype freely, and return to Spawn Town anytime with /creative leave.
+        next: greet
+        options: []
+      tools:
+        text: Inside your Creative plots you have full creative flight and WorldEdit brushes to sculpt terrain, test roofs, and refine palettes without risk.
+        next: greet
+        options: []
+  rowan:
+    title: Rowan
+    start: greet
+    nodes:
+      greet:
+        text: Good straight oak out here in the western woods. Keeps the town's hearths burning when the storm rolls in.
+        next: none
+        options:
+          - label: Spare some dry kindling?
+            then: action:npcs.gift.woodsman_kindling
+          - label: Goodbye
+            then: close
+  pip:
+    title: Pip
+    start: greet
+    nodes:
+      greet:
+        text: Can't stay long — I've got stall prices from the plaza to post over in the Shop District!
+        next: none
+        options:
+          - label: Got a spare cookie?
+            then: action:npcs.gift.runner_cookie
+          - label: Keep running!
+            then: close
+  hale:
+    title: Hale
+    start: greet
+    nodes:
+      greet:
+        text: Golden wheat from ridge to fence. Martha keeps these terraces spotless, and by sundown we've earned a seat at Nat's tavern.
+        next: none
+        options:
+          - label: Goodbye
+            then: close
+  bryn:
+    title: Bryn
+    start: greet
+    nodes:
+      greet:
+        text: Timber doesn't haul itself down to the smithy and bakery. Swing clean, stack high, and head to the tavern before dark.
+        next: none
+        options:
+          - label: Goodbye
+            then: close
+  cole:
+    title: Cole
+    start: greet
+    nodes:
+      greet:
+        text: Heavy carts up from the South Mines all day long. Dorran and Marcus keep the tunnels humming below us.
+        next: none
+        options:
+          - label: Goodbye
+            then: close
+  finn:
+    title: Finn
+    start: greet
+    nodes:
+      greet:
+        text: Nothing beats drifting out on the bay with a quiet line and a steady oak skiff. The fish are biting near the piers today!
+        next: none
+        options:
+          - label: Catch anything good?
+            then: action:npcs.gift.bay_catch
+          - label: Tight lines!
+            then: close
+  nora:
+    title: Nora
+    start: greet
+    nodes:
+      greet:
+        text: Current's smooth beneath the east bridge today. Watching the river carry storm melt down to the bay is the best post in town.
+        next: none
+        options:
+          - label: Safe rowing!
+            then: close
+
+npcs:
+  reynold:
+    name: Reynold · General Supplies
+    description: Tools, torches, and everyday staples
+    skin: vanilla:wide/steve
+    home:
+      world: minecraft:overworld
+      x: -11.5
+      y: 63
+      z: 16.5
+      yaw: -135.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [merchant]
+    schedule: none
+    dialogue: reynold
+    trainer: none
+  justy:
+    name: Justy · Seeds & Gear
+    description: Farm seeds, saplings, and field gear
+    skin: vanilla:slim/alex
+    home:
+      world: minecraft:overworld
+      x: 15.5
+      y: 63
+      z: 13.5
+      yaw: 135.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [merchant]
+    schedule: none
+    dialogue: justy
+    trainer: none
+  vesper:
+    name: Vesper · Storm Curiosities
+    description: Rare trims, discs, and oddities from the storm
+    skin: vanilla:slim/zuri
+    home:
+      world: minecraft:overworld
+      x: 6.5
+      y: 63
+      z: -18.5
+      yaw: 0.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [merchant]
+    schedule: none
+    dialogue: vesper
+    trainer: none
+  sable:
+    name: Sable · Mounts & Travel
+    description: Saddles, leads, boats, and road provisions
+    skin: vanilla:wide/noor
+    home:
+      world: minecraft:overworld
+      x: 8.5
+      y: 63
+      z: 18.5
+      yaw: 180.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [merchant]
+    schedule: none
+    dialogue: sable
+    trainer: none
+  malachi:
+    name: Malachi · Town Baker
+    description: Bakes fresh loaves in the west bakery
+    skin: vanilla:wide/ari
+    home:
+      world: minecraft:overworld
+      x: -79.5
+      y: 69
+      z: 15.5
+      yaw: 0.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [baker, quest-giver]
+    schedule: malachi-bakery
+    dialogue: malachi
+    trainer: none
+  bram:
+    name: Bram · Town Butcher
+    description: Smokes cuts by the tavern road
+    skin: vanilla:wide/makena
+    home:
+      world: minecraft:overworld
+      x: -13.5
+      y: 63
+      z: 42.5
+      yaw: -90.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [butcher]
+    schedule: bram-butcher
+    dialogue: bram
+    trainer: none
+  corvin:
+    name: Corvin · Harbor Master
+    description: Keeps the northern piers and fishing boats
+    skin: vanilla:wide/kai
+    home:
+      world: minecraft:overworld
+      x: -55.5
+      y: 64
+      z: -73.5
+      yaw: -45.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [harbor-master, quest-giver]
+    schedule: corvin-harbor
+    dialogue: corvin
+    trainer: none
+  mira:
+    name: Mira · Plot Steward
+    description: Oversees player shop plots across the bridge
+    skin: vanilla:slim/sunny
+    home:
+      world: minecraft:overworld
+      x: 81.5
+      y: 66
+      z: -128.5
+      yaw: -45.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [steward, quest-giver]
+    schedule: mira-steward
+    dialogue: mira
+    trainer: none
+  cassian:
+    name: Cassian · Arena & SnD Herald
+    description: Announces Colosseum, Survival Arena, and SnD
+    skin: vanilla:wide/efe
+    home:
+      world: minecraft:overworld
+      x: 154.5
+      y: 68
+      z: 5.5
+      yaw: 90.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [herald, quest-giver]
+    schedule: none
+    dialogue: cassian
+    trainer: none
+  orion:
+    name: Orion · Creative Architect
+    description: Guides builders to the Creative Plot World
+    skin: vanilla:wide/steve
+    home:
+      world: minecraft:overworld
+      x: 16.5
+      y: 64
+      z: -23.5
+      yaw: 45.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [guide]
+    schedule: orion-architect
+    dialogue: orion
+    trainer: none
+  rowan:
+    name: Rowan · Woodsman
+    description: Cuts oak timber in the western woods
+    skin: vanilla:wide/kai
+    home:
+      world: minecraft:overworld
+      x: -104.5
+      y: 69
+      z: 32.5
+      yaw: -135.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [woodsman]
+    schedule: rowan-woodsman
+    dialogue: rowan
+    trainer: none
+  pip:
+    name: Pip · Market Runner
+    description: Carries notices between the plaza and shops
+    skin: vanilla:slim/alex
+    home:
+      world: minecraft:overworld
+      x: 16.5
+      y: 63
+      z: 1.5
+      yaw: -90.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [courier]
+    schedule: pip-runner
+    dialogue: pip
+    trainer: none
+  hale:
+    name: Hale · Wheat Harvester
+    description: Works the eastern wheat terraces
+    skin: vanilla:wide/efe
+    home:
+      world: minecraft:overworld
+      x: 54.5
+      y: 66
+      z: 38.5
+      yaw: 180.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [laborer]
+    schedule: hale-harvest
+    dialogue: hale
+    trainer: none
+  bryn:
+    name: Bryn · Timber Cutter
+    description: Fells timber north of the bakery
+    skin: vanilla:wide/zuri
+    home:
+      world: minecraft:overworld
+      x: -91.5
+      y: 71
+      z: 4.5
+      yaw: -90.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [laborer]
+    schedule: bryn-timber
+    dialogue: bryn
+    trainer: none
+  cole:
+    name: Cole · Ore Hauler
+    description: Hauls ore carts up from the South Mines
+    skin: vanilla:wide/makena
+    home:
+      world: minecraft:overworld
+      x: -27.5
+      y: 71
+      z: 126.5
+      yaw: 0.0
+      pitch: 0.0
+    pose: standing
+    mount: none
+    roles: [laborer]
+    schedule: cole-hauler
+    dialogue: cole
+    trainer: none
+  finn:
+    name: Finn · Bay Fisherman
+    description: Casts lines from his oak skiff in the bay
+    skin: vanilla:wide/ari
+    home:
+      world: minecraft:overworld
+      x: -42.5
+      y: 62.5
+      z: -86.5
+      yaw: 0.0
+      pitch: 0.0
+    pose: standing
+    mount: boat:oak
+    roles: [fisherman]
+    schedule: none
+    dialogue: finn
+    trainer: none
+  nora:
+    name: Nora · River Boatman
+    description: Ferries cargo along the eastern river
+    skin: vanilla:slim/sunny
+    home:
+      world: minecraft:overworld
+      x: 48.5
+      y: 62.5
+      z: -36.5
+      yaw: -90.0
+      pitch: 0.0
+    pose: standing
+    mount: boat:spruce
+    roles: [boatman]
+    schedule: none
+    dialogue: nora
+    trainer: none

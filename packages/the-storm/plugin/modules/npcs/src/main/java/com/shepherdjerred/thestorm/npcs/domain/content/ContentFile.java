@@ -78,6 +78,7 @@ public record ContentFile(
    * @param skin {@code none}, {@code vanilla:<wide|slim>/<name>} or a skin id
    * @param pose {@code standing}, {@code sneaking}, {@code sleeping}, {@code swimming} or {@code
    *     fall_flying}
+   * @param mount {@code none}, {@code horse:<color>/<style>/<armor>} or {@code boat:<wood>}
    * @param roles role tags
    * @param schedule a schedule id, or {@code none} to stand at home
    * @param dialogue a dialogue id, or {@code none}
@@ -89,6 +90,7 @@ public record ContentFile(
       String skin,
       SpotEntry home,
       String pose,
+      String mount,
       List<String> roles,
       String schedule,
       String dialogue,

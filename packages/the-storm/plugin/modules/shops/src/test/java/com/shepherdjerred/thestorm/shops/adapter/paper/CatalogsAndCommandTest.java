@@ -29,7 +29,9 @@ final class CatalogsAndCommandTest extends ShopsFixture {
             "braxtons-exchange",
             "florist",
             "justys-supplies",
-            "reynolds-supplies");
+            "reynolds-supplies",
+            "storm-curiosities",
+            "travellers-outfitter");
   }
 
   @Test

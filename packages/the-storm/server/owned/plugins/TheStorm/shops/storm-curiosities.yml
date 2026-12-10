@@ -1,0 +1,88 @@
+# Vesper's Storm Curiosities: rare relics, trims, and curiosities salvaged from
+# beyond the Storm walls. Buy-only. See reynolds-supplies.yml for the entry format.
+id: storm-curiosities
+name: Vesper's Storm Curiosities
+greeting: >-
+  Vesper tilts a lantern over a velvet cloth of relics and smithing trims.
+  "Salvaged beyond the Storm walls. You won't find these at the general store."
+entries:
+  - item: spyglass
+    quantity: 1
+    buy: 120
+    sell: null
+    dailyLimit: null
+  - item: brush
+    quantity: 1
+    buy: 140
+    sell: null
+    dailyLimit: null
+  - item: bundle
+    quantity: 1
+    buy: 180
+    sell: null
+    dailyLimit: null
+  - item: recovery_compass
+    quantity: 1
+    buy: 650
+    sell: null
+    dailyLimit: null
+  - item: amethyst_shard
+    quantity: 4
+    buy: 60
+    sell: null
+    dailyLimit: null
+  - item: echo_shard
+    quantity: 1
+    buy: 350
+    sell: null
+    dailyLimit: null
+  - item: sniffer_egg
+    quantity: 1
+    buy: 800
+    sell: null
+    dailyLimit: null
+  - item: goat_horn
+    quantity: 1
+    buy: 250
+    sell: null
+    dailyLimit: null
+  - item: nautilus_shell
+    quantity: 1
+    buy: 220
+    sell: null
+    dailyLimit: null
+  - item: heart_of_the_sea
+    quantity: 1
+    buy: 1200
+    sell: null
+    dailyLimit: null
+  - item: music_disc_otherside
+    quantity: 1
+    buy: 500
+    sell: null
+    dailyLimit: null
+  - item: music_disc_pigstep
+    quantity: 1
+    buy: 500
+    sell: null
+    dailyLimit: null
+  - item: music_disc_relic
+    quantity: 1
+    buy: 500
+    sell: null
+    dailyLimit: null
+  - item: coast_armor_trim_smithing_template
+    quantity: 1
+    buy: 750
+    sell: null
+    dailyLimit: null
+  - item: tide_armor_trim_smithing_template
+    quantity: 1
+    buy: 750
+    sell: null
+    dailyLimit: null
+  - item: wayfinder_armor_trim_smithing_template
+    quantity: 1
+    buy: 750
+    sell: null
+    dailyLimit: null

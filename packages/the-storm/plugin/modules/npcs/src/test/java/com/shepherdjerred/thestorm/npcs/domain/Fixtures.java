@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.npcs.domain.geo.Rotation;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Vec3;
 import com.shepherdjerred.thestorm.npcs.domain.movement.MovementSettings;
+import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Skin;
@@ -46,6 +47,7 @@ public final class Fixtures {
         new Skin.Default(),
         spot(0.5, 64, 0.5, 90),
         NpcPose.STANDING,
+        new Mount.None(),
         Set.of("role"),
         schedule,
         Optional.empty(),

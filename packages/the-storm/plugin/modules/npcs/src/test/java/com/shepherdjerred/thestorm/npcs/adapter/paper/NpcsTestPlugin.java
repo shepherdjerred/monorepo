@@ -16,6 +16,9 @@ import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
 import com.shepherdjerred.thestorm.npcs.app.NpcStateStore;
 import com.shepherdjerred.thestorm.npcs.app.Trainer;
 import com.shepherdjerred.thestorm.npcs.app.TrainerWording;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceCompiler;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceFile;
 import com.shepherdjerred.thestorm.npcs.domain.combat.NpcLedger.Snapshot;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
 import com.shepherdjerred.thestorm.npcs.domain.content.Content;
@@ -28,6 +31,7 @@ import com.shepherdjerred.thestorm.tracks.app.Quote;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
 import com.shepherdjerred.thestorm.tracks.app.TrackPurchases;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.InstantSource;
 import java.util.ArrayList;
@@ -59,6 +63,8 @@ public class NpcsTestPlugin extends JavaPlugin {
   final List<Shown> shown = new ArrayList<>();
   final List<Player> closed = new ArrayList<>();
   final Set<ChunkKey> tickets = new HashSet<>();
+  @Nullable TestBodies bodies;
+  @Nullable ActionRegistry actions;
   private @Nullable StormDatabase database;
   private NpcsPaper.@Nullable Installed installed;
 
@@ -84,7 +90,9 @@ public class NpcsTestPlugin extends JavaPlugin {
             RandomGenerator.getDefault(),
             getComponentLogger(),
             com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.disabled());
-    var catalog = new NpcCatalog(load(data));
+    var content = load(data);
+    var catalog = new NpcCatalog(content);
+    var ambience = loadAmbience(data, content);
     var beginner =
         org.mockito.Mockito.mock(com.shepherdjerred.thestorm.mobs.app.BeginnerStatus.class);
     org.mockito.Mockito.when(beginner.current(org.mockito.ArgumentMatchers.any()))
@@ -113,6 +121,10 @@ public class NpcsTestPlugin extends JavaPlugin {
             },
             new TrainerWording(amount -> amount + " crystals", InstantSource.system()),
             context.scheduler().mainThread());
+    var registry = new ActionRegistry();
+    var testBodies = new TestBodies(getServer(), NpcKeys.of(this));
+    actions = registry;
+    bodies = testBodies;
     installed =
         NpcsPaper.install(
             context,
@@ -120,13 +132,13 @@ public class NpcsTestPlugin extends JavaPlugin {
             new NpcsPaper.Parts(
                 catalog,
                 new DialogueRegistry(),
-                new ActionRegistry(),
+                registry,
                 trainer,
                 () -> source(data),
                 Runnable::run,
-                new MemoryState()),
-            new NpcsPaper.Hooks(
-                new Tickets(), new Presenter(), new TestBodies(getServer(), NpcKeys.of(this))));
+                new MemoryState(),
+                ambience),
+            new NpcsPaper.Hooks(new Tickets(), new Presenter(), testBodies));
   }
 
   private static final class MemoryState implements NpcStateStore {
@@ -171,6 +183,19 @@ public class NpcsTestPlugin extends JavaPlugin {
     return switch (ContentLoader.load(data, rules())) {
       case Result.Ok<Content, List<ContentProblem>>(var content) -> content;
       case Result.Err<Content, List<ContentProblem>>(var problems) ->
+          throw new IllegalStateException(problems.toString());
+    };
+  }
+
+  private static AmbienceConfig loadAmbience(Path data, Content content) {
+    var path = data.resolve("npcs-ambience.yml");
+    if (!Files.exists(path)) {
+      return AmbienceConfig.empty();
+    }
+    var file = ConfigFiles.load(path, AmbienceFile.class);
+    return switch (AmbienceCompiler.compile("npcs-ambience.yml", file, content)) {
+      case Result.Ok<AmbienceConfig, List<ContentProblem>>(var config) -> config;
+      case Result.Err<AmbienceConfig, List<ContentProblem>>(var problems) ->
           throw new IllegalStateException(problems.toString());
     };
   }

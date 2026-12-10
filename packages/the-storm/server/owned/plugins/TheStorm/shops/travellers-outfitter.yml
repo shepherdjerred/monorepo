@@ -1,0 +1,80 @@
+# Sable's Mounts & Travel: barding, wayfinding gear, and road rations for riders
+# heading past Spawn Town. Buy-only. Hay blocks are priced above what Bobert's
+# Bakery pays for the uncrafted wheat (72 wheat = 54 crystals) so players cannot
+# uncraft hay into a crystal loop. See reynolds-supplies.yml for the entry format.
+id: travellers-outfitter
+name: Sable's Mounts & Travel
+greeting: >-
+  Sable cinches a saddlebag and checks a rack of horse barding. "Heading past
+  Spawn Town? Pack light, pack bright, and keep your mount fed."
+entries:
+  - item: leather_horse_armor
+    quantity: 1
+    buy: 160
+    sell: null
+    dailyLimit: null
+  - item: iron_horse_armor
+    quantity: 1
+    buy: 350
+    sell: null
+    dailyLimit: null
+  - item: golden_horse_armor
+    quantity: 1
+    buy: 500
+    sell: null
+    dailyLimit: null
+  - item: diamond_horse_armor
+    quantity: 1
+    buy: 900
+    sell: null
+    dailyLimit: null
+  - item: firework_rocket
+    quantity: 16
+    buy: 80
+    sell: null
+    dailyLimit: null
+  - item: ender_pearl
+    quantity: 4
+    buy: 120
+    sell: null
+    dailyLimit: null
+  - item: clock
+    quantity: 1
+    buy: 60
+    sell: null
+    dailyLimit: null
+  - item: compass
+    quantity: 1
+    buy: 60
+    sell: null
+    dailyLimit: null
+  - item: map
+    quantity: 1
+    buy: 40
+    sell: null
+    dailyLimit: null
+  - item: campfire
+    quantity: 1
+    buy: 35
+    sell: null
+    dailyLimit: null
+  - item: soul_lantern
+    quantity: 1
+    buy: 45
+    sell: null
+    dailyLimit: null
+  - item: glow_ink_sac
+    quantity: 4
+    buy: 50
+    sell: null
+    dailyLimit: null
+  - item: hay_block
+    quantity: 8
+    buy: 64
+    sell: null
+    dailyLimit: null
+  - item: golden_carrot
+    quantity: 4
+    buy: 80
+    sell: null
+    dailyLimit: null

@@ -1,0 +1,154 @@
+# Owned by the repository; the plugin never writes it.
+# Living Spawn Town side quests introducing new districts, craftsfolk, and the
+# Central Plaza stalls.
+
+factions: {}
+variables: {}
+regions: {}
+hooks: {}
+templates: {}
+
+quests:
+  the-morning-bake:
+    name: The Morning Bake
+    giver: malachi
+    category: side
+    repeat: once
+    estimatedMinutes: 25
+    requirements: []
+    text:
+      offer: The ovens are hot and the morning crowd will be knocking before long, but my flour bin is scraping bottom. Could you haul in the rest of today's pantry?
+      accept: Wonderful. Bring me 32 wheat, 16 sugar, 12 eggs, and 8 cocoa beans, and I'll have the loaves out before noon.
+      decline: No trouble at all. The hearth stays warm if you change your mind.
+      finish: Fresh flour, sweet sugar, and cocoa to spare! You've saved the morning rush. Take these crystals with my thanks.
+      summary: Malachi needs wheat, sugar, eggs, and cocoa beans for the morning bake.
+      questions: []
+    start: ingredients
+    stages:
+      ingredients:
+        journal: Bring Malachi 32 wheat, 16 sugar, 12 eggs, and 8 cocoa beans for the morning bake.
+        waiting: The ovens are ready whenever you have the wheat, sugar, eggs, or cocoa beans.
+        complete: That's the whole larder stocked. The town will smell of fresh bread for blocks!
+        objectives:
+          - deliver malachi 32 WHEAT
+          - deliver malachi 16 SUGAR
+          - deliver malachi 12 EGG
+          - deliver malachi 8 COCOA_BEANS
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - crystals 500
+      - points 1
+      - reputation townsfolk 1
+
+  tide-and-timber:
+    name: Tide and Timber
+    giver: corvin
+    category: side
+    repeat: once
+    estimatedMinutes: 35
+    requirements: []
+    text:
+      offer: Last night's squall chewed up the dock pilings, and drowned have been crawling up from the shallows whenever I try to mend them. Lend a hand at the water's edge?
+      accept: Clear out 8 drowned along the shore and bring me 32 spruce logs and 8 lanterns so we can rebuild and light the pier.
+      decline: Fair enough. Keep your boots dry if you walk the docks after dusk.
+      finish: Solid spruce, bright lanterns, and quiet water at last. The boats can moor safely again.
+      summary: Corvin needs spruce logs, lanterns, and the drowned cleared from the water.
+      questions: []
+    start: repairs
+    stages:
+      repairs:
+        journal: Defeat 8 drowned and bring Corvin 32 spruce logs and 8 lanterns to repair the docks.
+        waiting: Spruce holds up against the tide, lanterns keep the pier clear, and those drowned need driving back.
+        complete: That'll keep the pilings standing through the next storm. Good work out there.
+        objectives:
+          - deliver corvin 32 SPRUCE_LOG
+          - deliver corvin 8 LANTERN
+          - kill 8 DROWNED
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - crystals 750
+      - points 2
+      - reputation townsfolk 1
+
+  a-tour-of-the-market:
+    name: A Tour of the Market
+    giver: mira
+    category: side
+    repeat: once
+    estimatedMinutes: 10
+    requirements: []
+    text:
+      offer: Thinking of setting up a stall in the Shop Plot District, or just learning who's who around Spawn Town? Take a quick turn through the Central Plaza stalls and introduce yourself.
+      accept: Stop by Stan, Reynold, Vesper, and Braxton in the Central Plaza, then come back and tell me what you thought.
+      decline: Whenever you're ready. The plaza stalls aren't going anywhere.
+      finish: Now you know half the merchants in town! If you ever open a shop plot of your own, you'll know where the trade flows.
+      summary: Visit Stan, Reynold, Vesper, and Braxton in the Central Plaza, then report back to Mira.
+      questions: []
+    start: visit
+    stages:
+      visit:
+        journal: Visit Stan, Reynold, Vesper, and Braxton at the Central Plaza stalls.
+        waiting: Make sure you greet Stan, Reynold, Vesper, and Braxton around the Central Plaza before heading back.
+        complete: You've met everyone on the plaza circuit. Head back to Mira in the Shop Plot District.
+        objectives:
+          - talk stan
+          - talk reynold
+          - talk vesper
+          - talk braxton
+        onComplete: []
+        next: [{ to: report, when: [], label: none }]
+        timeLimit: none
+      report:
+        journal: Return to Mira in the Shop Plot District to finish your market tour.
+        waiting: Ready to tell Mira what you made of the Central Plaza stalls?
+        complete: Always a lively crowd in the plaza, isn't it? Glad you made the rounds.
+        objectives:
+          - talk mira
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - crystals 300
+      - points 1
+      - reputation townsfolk 1
+
+  trial-by-steel:
+    name: Trial by Steel
+    giver: cassian
+    category: side
+    repeat: once
+    estimatedMinutes: 40
+    requirements: []
+    text:
+      offer: The Storm Watch doesn't hand out trust for free. If you want to prove you can hold the perimeter when the wall groans, I've got a proving task for you.
+      accept: Put down 10 zombies and 10 skeletons outside the gates, and bring me 16 iron ingots and a sturdy shield for the watch racks.
+      decline: Know your limits. Come back when your blade is sharp.
+      finish: Clean strikes and solid iron. You've earned the Watch's respect today.
+      summary: Prove your mettle to Cassian by fighting undead and supplying iron and a shield.
+      questions: []
+    start: proving
+    stages:
+      proving:
+        journal: Defeat 10 zombies and 10 skeletons, and deliver 16 iron ingots and 1 shield to Cassian.
+        waiting: Ten zombies, ten skeletons, sixteen iron ingots, and a shield. No shortcuts.
+        complete: You held your ground and brought good steel. The Watch remembers that.
+        objectives:
+          - kill 10 ZOMBIE
+          - kill 10 SKELETON
+          - deliver cassian 16 IRON_INGOT
+          - deliver cassian 1 SHIELD
+        onComplete: []
+        next: [{ to: complete, when: [], label: none }]
+        timeLimit: none
+    onAccept: []
+    rewards:
+      - crystals 900
+      - points 2
+      - reputation storm-watch 1

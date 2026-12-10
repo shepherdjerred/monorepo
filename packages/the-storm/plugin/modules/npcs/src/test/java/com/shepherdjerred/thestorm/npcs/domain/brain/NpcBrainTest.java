@@ -95,6 +95,7 @@ final class NpcBrainTest {
             ordinary.skin(),
             ordinary.home(),
             ordinary.pose(),
+            ordinary.mount(),
             Set.of("guard"),
             ordinary.schedule(),
             ordinary.dialogue(),

@@ -171,6 +171,8 @@ describe("NPC combat on Paper with all modules", () => {
     await warning;
     expect(await health(rcon, npc("market-guard"))).toBeLessThan(before);
     expect(bot.health).toBe(20);
+    // Stage the lethal hit in the market so the nearest free guard is the sentry on this floor.
+    await rcon.command(`minecraft:tp ${npc("darren")} -36.5 64 4.5`);
     const defended = waitForMessage(bot, /The Watch will defend us/u);
     await rcon.command(
       `damage ${npc("darren")} 100 minecraft:player_attack by ${bot.username}`,
@@ -244,10 +246,10 @@ describe("NPC combat on Paper with all modules", () => {
     await rcon.command("kill @e[tag=npc-hostile]");
     await rcon.command("kill @e[tag=npc-peaceful]");
     await eventually(
-      "Stan returns to the market after the last player leaves",
+      "Stan returns to his stall after the last player leaves",
       async () => {
         const atMarket = await rcon.command(
-          `execute as ${npc("stan")} positioned -35.5 64 0.5 if entity @s[distance=..1]`,
+          `execute as ${npc("stan")} positioned -12.5 63 -3.5 if entity @s[distance=..1]`,
         );
         return atMarket.includes("Test passed");
       },

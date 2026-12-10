@@ -54,6 +54,18 @@ const ownedConfig = path.join(
   "../../server/owned/plugins/TheStorm/config.yml",
 );
 
+/** Where Essentials sends a first-time player, shortly after joining. */
+const welcomePlaza = new Vec3(6.5, 73, 118.5);
+
+/** Vesper's stall in the Central Plaza market. */
+const vesperStall = new Vec3(6.5, 63, -18.5);
+
+function atVesper(entity: { type: string; position: Vec3 }): boolean {
+  return (
+    entity.type === "player" && entity.position.distanceTo(vesperStall) < 1
+  );
+}
+
 describe("all modules together", () => {
   test("boots all 33 shipped modules with the shipped content", async ({
     server,
@@ -86,7 +98,7 @@ describe("all modules together", () => {
     expect(logs).not.toContain("Could not validate shard altars");
     expect(logs).not.toContain("Could not prepare arenas");
     const roster = await rcon.command("stormnpc list");
-    expect(roster).toContain("36 NPCs");
+    expect(roster).toContain("59 NPCs");
     expect(roster).not.toMatch(/missing|unloaded/u);
     // world's 7000-radius disc sits inside a native square of twice that.
     expect(await rcon.command("worldborder get")).toContain("14000");
@@ -125,41 +137,65 @@ describe("all modules together", () => {
     bot,
     rcon,
   }) => {
-    await rcon.command("setblock 72 63 61 minecraft:stone");
-    await rcon.command(`minecraft:tp ${bot.username} 72.5 69 61.5`);
+    await waitUntil(
+      "first-join teleport to the welcome plaza",
+      () => bot.entity.position.distanceTo(welcomePlaza) < 2,
+    );
+    await rcon.command("setblock 57 65 66 minecraft:stone");
+    await rcon.command(`minecraft:tp ${bot.username} 57.5 66 66.5`);
     await waitUntil(
       "farm arrival",
-      () => bot.entity.position.distanceTo(new Vec3(72.5, 69, 61.5)) < 0.5,
+      () => bot.entity.position.distanceTo(new Vec3(57.5, 66, 66.5)) < 0.5,
     );
-    await waitUntil("Martha player body", () =>
-      Object.values(bot.entities).some(
+    // Martha tends the wheat rows within five blocks of her station by day.
+    const marthaHome = new Vec3(57.5, 66, 64.5);
+    const marthaAt = async () => {
+      const pos = /\[([-\d.]+)d, ([-\d.]+)d, ([-\d.]+)d\]/u.exec(
+        await rcon.command(
+          "data get entity @e[tag=thestorm_npc_martha,limit=1] Pos",
+        ),
+      );
+      if (pos === null) throw new Error("Martha is not loaded");
+      return new Vec3(Number(pos[1]), Number(pos[2]), Number(pos[3]));
+    };
+    const marthaNow = await marthaAt();
+    expect(marthaNow.distanceTo(marthaHome)).toBeLessThanOrEqual(6);
+    const marthaBody = async () => {
+      const at = await marthaAt();
+      return Object.values(bot.entities).find(
         (entity) =>
+          entity !== bot.entity &&
           entity.type === "player" &&
-          entity.position.distanceTo(new Vec3(72.5, 69, 59.5)) < 0.5,
-      ),
+          entity.position.distanceTo(at) < 1,
+      );
+    };
+    await waitUntil(
+      "Martha player body",
+      async () => (await marthaBody()) !== undefined,
     );
-    const martha = Object.values(bot.entities).find(
-      (entity) =>
-        entity.type === "player" &&
-        entity.position.distanceTo(new Vec3(72.5, 69, 59.5)) < 0.5,
-    );
+    const martha = await marthaBody();
     if (martha === undefined)
       throw new Error("Martha disappeared before interaction");
-    expect(
-      await rcon.command(
-        "data get entity @e[tag=thestorm_npc_martha,limit=1] Pos",
-      ),
-    ).toContain("69.0d");
     expect(
       await rcon.command(
         "data get entity @e[tag=thestorm_npc_martha,limit=1] CustomName",
       ),
     ).toContain('"Martha · Farmer"');
-    expect(
-      await rcon.command(
-        "data get entity @e[tag=thestorm_npc_windmill-guard,limit=1] Pos",
-      ),
-    ).toContain("71.5d");
+    // The windmill guard walks its surface beat between y=65 and y=69, never underground.
+    const guardY = Number(
+      /\[[-\d.]+d, ([-\d.]+)d,/u.exec(
+        await rcon.command(
+          "data get entity @e[tag=thestorm_npc_windmill-guard,limit=1] Pos",
+        ),
+      )?.[1],
+    );
+    expect(guardY).toBeGreaterThanOrEqual(64.5);
+    expect(guardY).toBeLessThanOrEqual(69.5);
+    const hologramBillboards = await rcon.command(
+      "execute as @e[type=minecraft:text_display,tag=CITIZENS_NPC] run data get entity @s billboard",
+    );
+    expect(hologramBillboards).toContain('"center"');
+    expect(hologramBillboards).not.toContain('"fixed"');
     const dialogs: unknown[] = [];
     bot._client.on("packet", (data: unknown, meta: { name: string }) => {
       if (meta.name === "show_dialog") dialogs.push(data);
@@ -176,8 +212,8 @@ describe("all modules together", () => {
       ),
     );
 
-    const protectedBlock = new Vec3(72, 64, 57);
-    await rcon.command("setblock 72 64 57 minecraft:dirt");
+    const protectedBlock = new Vec3(58, 66, 66);
+    await rcon.command("setblock 58 66 66 minecraft:dirt");
     await waitUntil(
       "protected dirt arrives",
       () => bot.blockAt(protectedBlock)?.name === "dirt",
@@ -191,9 +227,9 @@ describe("all modules together", () => {
     await bot.dig(block, true);
     await refused;
     expect(
-      await rcon.command("execute if block 72 64 57 minecraft:dirt"),
+      await rcon.command("execute if block 58 66 66 minecraft:dirt"),
     ).toContain("Test passed");
-    await rcon.command("setblock 72 64 57 minecraft:air");
+    await rcon.command("setblock 58 66 66 minecraft:air");
   });
 
   test("arena restores belongings when a player leaves", async ({
@@ -221,5 +257,93 @@ describe("all modules together", () => {
         .items()
         .some((item) => item.name === "diamond" && item.count === 3),
     );
+  });
+});
+
+describe("living Spawn Town", () => {
+  test("Spawn Town riders, boatmen and stall merchants come alive", async ({
+    bot,
+    rcon,
+  }) => {
+    await waitUntil(
+      "first-join teleport to the welcome plaza",
+      () => bot.entity.position.distanceTo(welcomePlaza) < 2,
+    );
+    const rides = async (npc: string, vehicle: string) => {
+      const result = await rcon.command(
+        `execute as @e[tag=thestorm_npc_${npc},limit=1] on vehicle if entity @s[type=minecraft:${vehicle}]`,
+      );
+      return result.includes("Test passed");
+    };
+    for (const rider of ["shop-outrider", "west-outrider", "east-outrider"]) {
+      await waitUntil(`${rider} mounted`, () => rides(rider, "horse"));
+    }
+    await waitUntil("finn afloat", () => rides("finn", "oak_boat"));
+    await waitUntil("nora afloat", () => rides("nora", "spruce_boat"));
+
+    // Guard horses take combat damage, and a fallen horse drops nothing.
+    const horse = "@e[tag=thestorm_npc_east-outrider,limit=1]";
+    const health = async () =>
+      Number(
+        /([\d.]+)f/u.exec(
+          await rcon.command(
+            `execute as ${horse} on vehicle run data get entity @s Health`,
+          ),
+        )?.[1],
+      );
+    const before = await health();
+    await rcon.command(
+      `execute as ${horse} on vehicle run damage @s 2 minecraft:generic`,
+    );
+    await waitUntil(
+      "horse takes damage",
+      async () => (await health()) < before,
+    );
+    await rcon.command(
+      `execute as ${horse} on vehicle run damage @s 200 minecraft:generic`,
+    );
+    await waitUntil(
+      "horse fell",
+      async () => !(await rides("east-outrider", "horse")),
+    );
+    expect(
+      await rcon.command(
+        `execute at ${horse} unless entity @e[type=minecraft:item,distance=..8]`,
+      ),
+    ).toContain("Test passed");
+
+    // The new curiosities stall greets players with its shop button.
+    await rcon.command("setblock 8 62 -19 minecraft:stone");
+    await rcon.command(`minecraft:tp ${bot.username} 8.5 63 -18.5`);
+    await waitUntil(
+      "stall arrival",
+      () => bot.entity.position.distanceTo(new Vec3(8.5, 63, -18.5)) < 0.5,
+    );
+    await waitUntil("Vesper player body", () =>
+      Object.values(bot.entities).some((entity) => atVesper(entity)),
+    );
+    const vesper = Object.values(bot.entities).find((entity) =>
+      atVesper(entity),
+    );
+    if (vesper === undefined) throw new Error("Vesper disappeared");
+    const dialogs: string[] = [];
+    bot._client.on("packet", (data: unknown, meta: { name: string }) => {
+      if (meta.name === "show_dialog") dialogs.push(JSON.stringify(data));
+    });
+    await bot.activateEntity(vesper);
+    await waitUntil("Vesper dialogue", () =>
+      dialogs.some((dialog) => dialog.includes("Browse Storm Curiosities")),
+    );
+    // The staff command opens the two new catalogs without their shopkeepers.
+    await rcon.command(`op ${bot.username}`);
+    try {
+      for (const catalog of ["storm-curiosities", "travellers-outfitter"]) {
+        const shown = dialogs.length;
+        bot.chat(`/shop ${catalog}`);
+        await waitUntil(`${catalog} catalog`, () => dialogs.length > shown);
+      }
+    } finally {
+      await rcon.command(`deop ${bot.username}`);
+    }
   });
 });

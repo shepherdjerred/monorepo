@@ -12,12 +12,16 @@ import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
 import com.shepherdjerred.thestorm.npcs.app.NpcStateStore;
 import com.shepherdjerred.thestorm.npcs.app.NpcTalk;
 import com.shepherdjerred.thestorm.npcs.app.Trainer;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbienceConfig;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
 import com.shepherdjerred.thestorm.npcs.domain.movement.PathFollower;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import org.bukkit.Location;
 
 /**
  * Hooks the NPCs into Paper: reconciles Citizens bodies, starts the per-tick walker, and registers
@@ -43,7 +47,8 @@ public final class NpcsPaper {
       Trainer trainer,
       Supplier<ContentSource> source,
       Executor reader,
-      NpcStateStore state) {}
+      NpcStateStore state,
+      AmbienceConfig ambience) {}
 
   /**
    * The Paper services that are swapped out in tests, where MockBukkit does not implement them.
@@ -68,7 +73,8 @@ public final class NpcsPaper {
   public record Installed(
       MarkerService markers,
       Cancellable shutdown,
-      com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.Handler reset) {}
+      com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.Handler reset,
+      Function<String, Optional<Location>> locations) {}
 
   public static Installed install(
       ModuleContext context, NpcsConfig config, Parts parts, Hooks hooks) {
@@ -101,6 +107,9 @@ public final class NpcsPaper {
     world.attachListeners(talk::listeners);
     var combat = new NpcCombat(world, config, context, parts.state());
     world.attachCombat(combat, npc -> talk.interrupt(npc, server::getPlayer));
+    var ambience = new NpcAmbience(parts.ambience(), world, parts.catalog(), context.random());
+    ambience.registerGiftActions(parts.actions());
+    world.attachAmbience(ambience);
     hooks.bodies().start(world::reconcileWhenReady);
     server
         .getPluginManager()
@@ -135,6 +144,7 @@ public final class NpcsPaper {
           ticker.cancel();
           world.shutdown();
         },
-        combat::reset);
+        combat::reset,
+        world::location);
   }
 }

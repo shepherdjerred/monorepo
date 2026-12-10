@@ -72,6 +72,7 @@ final class NpcTalkTest {
         base.skin(),
         base.home(),
         base.pose(),
+        base.mount(),
         base.roles(),
         base.schedule(),
         dialogue,

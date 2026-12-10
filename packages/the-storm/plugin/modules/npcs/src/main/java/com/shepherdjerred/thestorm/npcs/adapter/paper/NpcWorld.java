@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
+import com.shepherdjerred.thestorm.npcs.domain.ambient.AmbientDirector;
 import com.shepherdjerred.thestorm.npcs.domain.brain.Intent;
 import com.shepherdjerred.thestorm.npcs.domain.brain.NpcBrain;
 import com.shepherdjerred.thestorm.npcs.domain.config.NpcsConfig;
@@ -12,6 +13,8 @@ import com.shepherdjerred.thestorm.npcs.domain.movement.Move;
 import com.shepherdjerred.thestorm.npcs.domain.movement.Observation;
 import com.shepherdjerred.thestorm.npcs.domain.movement.PathFollower;
 import com.shepherdjerred.thestorm.npcs.domain.movement.Walker;
+import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
+import com.shepherdjerred.thestorm.npcs.domain.npc.MountWatch;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler.Spawned;
@@ -91,6 +94,8 @@ final class NpcWorld {
   private Function<String, List<UUID>> listeners = npc -> List.of();
   private Consumer<String> closeConversations = npc -> {};
   private @Nullable NpcCombat combat;
+  private @Nullable NpcAmbience ambience;
+  private final MountWatch mounts = new MountWatch();
   private long tick;
   private boolean reconciled;
 
@@ -115,6 +120,16 @@ final class NpcWorld {
   void attachCombat(NpcCombat reactions, Consumer<String> close) {
     combat = reactions;
     closeConversations = close;
+  }
+
+  void attachAmbience(NpcAmbience npcAmbience) {
+    ambience = npcAmbience;
+  }
+
+  void forgetPlayer(UUID playerId) {
+    if (ambience != null) {
+      ambience.forgetPlayer(playerId);
+    }
   }
 
   NpcCombat combat() {
@@ -165,6 +180,22 @@ final class NpcWorld {
         : Optional.empty();
   }
 
+  /** Where {@code npc}'s feet (or companion mount) stand, if loaded. */
+  Optional<Location> feet(String npc) {
+    var entry = live.get(npc);
+    return entry != null && entry.entity.isValid()
+        ? Optional.of(parts.bodies().feet(entry.entity))
+        : Optional.empty();
+  }
+
+  /** Turns a live NPC to face {@code target}. */
+  void face(String npc, Location target) {
+    var entry = live.get(npc);
+    if (entry != null && entry.entity.isValid()) {
+      parts.bodies().face(entry.entity, target);
+    }
+  }
+
   /** Whether a player is still close enough to use an open dialogue. */
   boolean near(Player player, String npc) {
     if (!available(npc)) return false;
@@ -187,6 +218,16 @@ final class NpcWorld {
   /** The loaded NPC id of {@code entity}, if it is one of ours. */
   Optional<NpcDefinition> npcOf(Entity entity) {
     return parts.bodies().read(entity).flatMap(spawned -> catalog.content().npc(spawned.npc()));
+  }
+
+  /** The rider NPC definition of {@code entity}, if {@code entity} is a companion mount. */
+  Optional<NpcDefinition> riderOf(Entity entity) {
+    return parts.bodies().riderOf(entity).flatMap(id -> catalog.content().npc(id));
+  }
+
+  /** Whether {@code entity} is a companion mount owned by one of our NPCs. */
+  boolean isMount(Entity entity) {
+    return parts.bodies().riderOf(entity).isPresent();
   }
 
   /** Makes the world match the catalog: holds chunks, then spawns, updates and removes NPCs. */
@@ -267,11 +308,35 @@ final class NpcWorld {
       }
       animate(entry);
     }
+    if (tick % 20 == 0) {
+      remountAtDawn();
+      if (ambience != null) {
+        ambience.tick(tick);
+      }
+    }
+  }
+
+  /** A rider whose mount fell goes on foot for the rest of the day and remounts at dawn. */
+  private void remountAtDawn() {
+    for (var entry : live.values()) {
+      var id = entry.npc.id();
+      if (entry.npc.mount() instanceof Mount.None || !entry.entity.isValid()) {
+        mounts.forget(id);
+        continue;
+      }
+      var day = AmbientDirector.worldDay(entry.entity.getWorld().getFullTime());
+      if (mounts.shouldRemount(id, parts.bodies().mounted(entry.entity), day)) {
+        parts.bodies().remount(entry.entity, entry.npc);
+      }
+    }
   }
 
   /** Stops Citizens navigation and releases chunks; Citizens owns the saved NPC entities. */
   void shutdown() {
     combat().shutdown();
+    if (ambience != null) {
+      ambience.shutdown();
+    }
     live.values().stream()
         .filter(entry -> entry.entity.isValid())
         .forEach(entry -> parts.bodies().stop(entry.entity));
@@ -322,7 +387,7 @@ final class NpcWorld {
     if (entry == null
         || (previousHome.isPresent() && !previousHome.get().equals(npc.home().toString()))) {
       parts.bodies().stop(entity);
-      if (!entity.teleport(homeLocation(npc))) {
+      if (!parts.bodies().teleport(entity, homeLocation(npc))) {
         throw new IllegalStateException("could not move NPC " + npc.id() + " to its new home");
       }
     }
@@ -345,6 +410,7 @@ final class NpcWorld {
   private void forget(String npc) {
     interrupt(npc);
     combat().forget(npc);
+    mounts.forget(npc);
     var removed = live.remove(npc);
     if (removed != null && removed.entity.isValid()) parts.bodies().stop(removed.entity);
     if (displays != null) {
@@ -353,6 +419,7 @@ final class NpcWorld {
   }
 
   void died(String npc) {
+    parts.bodies().cleanupMount(npc);
     forget(npc);
   }
 
@@ -366,7 +433,7 @@ final class NpcWorld {
   }
 
   private void animate(Live entry) {
-    var feet = entry.entity.getLocation();
+    var feet = parts.bodies().feet(entry.entity);
     var nearest = nearestPlayer(feet, config.animation().playerRadius());
     var threat = combat().threat(entry.npc, entry.entity);
     if (threat.isPresent()) entry.returningToDuty = true;
@@ -395,19 +462,33 @@ final class NpcWorld {
     }
     var activeWalker = Objects.requireNonNull(walker, "guard decision supplies a walker");
     // The intent walker owns dwell/arrival/recovery; Citizens owns the actual route and movement.
-    var path = activeWalker.pathTarget().map(target -> new Observation.Path(List.of(target), true));
+    var targetOpt = activeWalker.pathTarget();
+    var observedPosition = observedPosition(entry, position, facing, targetOpt);
+    var path = targetOpt.map(target -> new Observation.Path(List.of(target), true));
     var watcher =
         nearest
             .filter(player -> feetOf(player).distance(feet) <= config.animation().lookRadius())
             .map(player -> Mannequins.position(player.getEyeLocation()));
     var ticked =
-        follower.tick(activeWalker, new Observation(tick, position, facing, path, watcher));
+        follower.tick(activeWalker, new Observation(tick, observedPosition, facing, path, watcher));
     entry.walker = ticked.walker();
     apply(entry, ticked.moves());
     if (entry.returningToDuty && threat.isEmpty() && !ticked.walker().moving()) {
       entry.returningToDuty = false;
     }
     if (displays != null) displays.follow(entry.npc.id(), entry.entity.getLocation());
+  }
+
+  private Vec3 observedPosition(
+      Live entry, Vec3 position, Rotation facing, Optional<Vec3> targetOpt) {
+    if (targetOpt.isPresent()) {
+      var target = targetOpt.get();
+      var targetLoc = Mannequins.location(entry.entity.getWorld(), target, facing);
+      if (parts.bodies().hasArrived(entry.entity, targetLoc)) {
+        return target;
+      }
+    }
+    return position;
   }
 
   static boolean shouldAttend(Optional<Player> listener, Optional<? extends LivingEntity> threat) {
@@ -539,6 +620,9 @@ final class NpcWorld {
         }
         case Move.Teleport(var to, var facing) -> moveTo(entry, to, facing);
         case Move.Settle(var facing, var pose) -> {
+          if (entry.walker != null && !entry.walker.moving()) {
+            parts.bodies().stop(entity);
+          }
           entity.setRotation(facing.yaw(), facing.pitch());
           parts.bodies().pose(entity, pose);
         }
@@ -550,9 +634,9 @@ final class NpcWorld {
 
   private boolean moveTo(Live entry, Vec3 to, Rotation facing) {
     var target = Mannequins.location(entry.entity.getWorld(), to, facing);
-    if (!entry.entity.teleport(target)) return false;
+    if (!parts.bodies().teleport(entry.entity, target)) return false;
     if (displays != null) {
-      displays.follow(entry.npc.id(), target);
+      displays.follow(entry.npc.id(), entry.entity.getLocation());
     }
     return true;
   }

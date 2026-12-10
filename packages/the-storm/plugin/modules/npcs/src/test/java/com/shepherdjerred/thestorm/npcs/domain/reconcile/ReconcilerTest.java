@@ -25,6 +25,7 @@ final class ReconcilerTest {
           NAT.skin(),
           NAT.home(),
           NAT.pose(),
+          NAT.mount(),
           NAT.roles(),
           NAT.schedule(),
           NAT.dialogue(),

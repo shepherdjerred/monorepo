@@ -12,6 +12,7 @@ import org.bukkit.plugin.Plugin;
  * @param home the last applied home, so a reload can relocate a saved Mannequin
  * @param navigator marks a hidden navigator mob
  * @param marker marks a quest-marker text display
+ * @param mount the rider's NPC id on its companion mount
  */
 public record NpcKeys(
     NamespacedKey npc,
@@ -19,7 +20,8 @@ public record NpcKeys(
     NamespacedKey skin,
     NamespacedKey home,
     NamespacedKey navigator,
-    NamespacedKey marker) {
+    NamespacedKey marker,
+    NamespacedKey mount) {
 
   public static NpcKeys of(Plugin plugin) {
     return new NpcKeys(
@@ -28,6 +30,7 @@ public record NpcKeys(
         new NamespacedKey(plugin, "npc_skin"),
         new NamespacedKey(plugin, "npc_home"),
         new NamespacedKey(plugin, "npc_navigator"),
-        new NamespacedKey(plugin, "npc_marker"));
+        new NamespacedKey(plugin, "npc_marker"),
+        new NamespacedKey(plugin, "npc_mount"));
   }
 }

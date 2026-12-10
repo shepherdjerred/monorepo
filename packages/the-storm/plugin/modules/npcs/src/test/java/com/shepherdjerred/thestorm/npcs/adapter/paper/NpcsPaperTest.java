@@ -71,6 +71,7 @@ final class NpcsPaperTest {
         skin: none
         home: { world: "%s", x: %s, y: 64.0, z: 0.5, yaw: 0.0, pitch: 0.0 }
         pose: sneaking
+        mount: none
         roles: [test]
         schedule: none
         dialogue: %s
@@ -397,5 +398,75 @@ final class NpcsPaperTest {
     player.teleport(new Location(world, 500, 64, 500));
     server.getScheduler().performTicks(3);
     assertThat(mannequin("nat").getYaw()).isZero();
+  }
+
+  @Test
+  void giftActionDropsItemOncePerWorldDayAndRepeatsClaimedMessage() throws IOException {
+    writeContent(npc("nat", "Nat", 0.5, "hello"));
+    Files.writeString(
+        directory.resolve("npcs-ambience.yml"),
+        """
+        particleRadius: 16.0
+        chatterRadius: 12.0
+        banterRadius: 7.0
+        giftProximityRadius: 5.0
+        playerQuietSeconds: 25
+        barkCooldownMinSeconds: 120
+        barkCooldownMaxSeconds: 240
+        banterCooldownMinSeconds: 180
+        banterCooldownMaxSeconds: 300
+        profiles: {}
+        gifts:
+          nat:
+            actionId: npcs.gift.tavern_cider
+            material: BREAD
+            amount: 1
+            spontaneous: false
+            message: "Fresh bread on the house!"
+            claimedMessage: "Come back tomorrow!"
+        banter: []
+        """);
+    enable();
+    var player = server.addPlayer("Alice");
+    player.teleport(new Location(world, 1.5, 64, 0.5));
+    var action =
+        Objects.requireNonNull(plugin().actions, "actions")
+            .find("npcs.gift.tavern_cider")
+            .orElseThrow();
+    var ref =
+        new com.shepherdjerred.thestorm.npcs.app.NpcRef(
+            "nat", "Nat", java.util.Set.of("test"), java.util.Optional.empty());
+
+    action.run(player, ref);
+    assertThat(messages(player)).containsExactly("[Nat]: Fresh bread on the house!");
+    assertThat(world.getEntitiesByClass(org.bukkit.entity.Item.class))
+        .singleElement()
+        .satisfies(item -> {
+          assertThat(item.getItemStack().getType()).isEqualTo(org.bukkit.Material.BREAD);
+          assertThat(item.getOwner()).isEqualTo(player.getUniqueId());
+          assertThat(item.getPickupDelay()).isEqualTo(10);
+        });
+
+    action.run(player, ref);
+    assertThat(messages(player)).containsExactly("[Nat]: Come back tomorrow!");
+    assertThat(world.getEntitiesByClass(org.bukkit.entity.Item.class)).hasSize(1);
+  }
+
+  @Test
+  void aRiderWithoutItsHorseRemountsAtTheNextDawnOnly() throws IOException {
+    writeContent(
+        npc("rider", "Rider", 0.5, "none")
+            .replace("pose: sneaking", "pose: standing")
+            .replace("mount: none", "mount: horse:black/none/gold"));
+    world.setFullTime(1000);
+    enable();
+    var bodies = Objects.requireNonNull(plugin().bodies, "bodies");
+
+    server.getScheduler().performTicks(40);
+    assertThat(bodies.remounted).isEmpty();
+
+    world.setFullTime(24_000 + 1000);
+    server.getScheduler().performTicks(20);
+    assertThat(bodies.remounted).containsExactly("rider");
   }
 }

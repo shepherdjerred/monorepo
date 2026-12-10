@@ -23,4 +23,6 @@ dependencies {
   implementation(project(":tracks"))
   // Trainer prices are shown with the economy's CrystalFormatter.
   implementation(project(":economy"))
+  // Shopkeeper dialogue buttons open ServerShops catalogs directly.
+  implementation(project(":shops"))
 }
