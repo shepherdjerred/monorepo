@@ -3,6 +3,7 @@ import {
   createRequestLoad,
   MEMORY_PRESSURE_BYTES,
   routeShape,
+  trackRequest,
 } from "./request-load.ts";
 
 describe("routeShape", () => {
@@ -27,6 +28,23 @@ describe("routeShape", () => {
 });
 
 describe("request load", () => {
+  test("never counts the change feed, over REST or as the tRPC subscription", async () => {
+    const load = createRequestLoad({
+      log: () => {
+        // Nothing here is slow.
+      },
+    });
+    const gate = Promise.withResolvers<null>();
+    const streams = ["/api/v1/events", "/trpc/events.changes"].map((path) =>
+      trackRequest(load, "GET", path, async () => {
+        await gate.promise;
+      }),
+    );
+    expect(load.snapshot()).toEqual([]);
+    gate.resolve(null);
+    await Promise.all(streams);
+  });
+
   test("names what is in flight and drops it when the request ends", async () => {
     const load = createRequestLoad({
       log: () => {

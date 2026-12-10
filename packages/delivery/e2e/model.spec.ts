@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { z } from "zod";
-import { CreateDeploymentV2Schema } from "#shared/deployment-request-contract.ts";
 import { DeploymentPageSchema } from "#shared/hub/hub-contract.ts";
 import { EnvironmentSelectionSchema } from "#shared/model/route-contract.ts";
 import { RollbackCandidatesSchema } from "#shared/model/selection-contract.ts";
@@ -12,7 +11,8 @@ import {
   expectNoHorizontalOverflow,
   expectNoViolations,
 } from "./helpers.ts";
-import { showIdle } from "./model-environment.ts";
+import { routeProcedure } from "./trpc.ts";
+import { captureDeploymentRequest, showIdle } from "./model-environment.ts";
 
 // Served by e2e/model-server.ts: Arcade's catalog, releases, monitor, restore
 // hold and a quarantined beta deploy, recorded through Delivery's own APIs.
@@ -25,24 +25,6 @@ async function openEnvironment(page: Page) {
   await expect(
     page.getByRole("heading", { level: 1, name: PROD }),
   ).toBeVisible();
-}
-
-/**
- * Capture the next deployment request without sending it, so every spec
- * reads the same seeded record; the server's admission of each kind is
- * covered by its integration tests. The route is in place before the caller
- * acts; the returned function waits for the request. With `held`, the
- * request stays in flight until that promise settles, then fails.
- */
-async function captureDeploymentRequest(page: Page, held?: Promise<unknown>) {
-  const { promise, resolve } = Promise.withResolvers<unknown>();
-  await page.route("**/api/v1/deployments", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
-    resolve(route.request().postDataJSON());
-    await held;
-    return route.abort("failed");
-  });
-  return async () => CreateDeploymentV2Schema.parse(await promise);
 }
 
 test("the environment shows its monitor and binding", async ({ page }) => {
@@ -398,9 +380,9 @@ test("a tofu approve step shows its saved plan and decides it by digest", async 
     panel.getByRole("button", { name: "Reject plan" }),
   ).toBeEnabled();
   const decisions: unknown[] = [];
-  await page.route("**/api/v1/deployments/*/plan-approval", async (route) => {
-    decisions.push(route.request().postDataJSON());
-    await route.abort("failed");
+  await routeProcedure(page, "deployment.approvePlan", (input) => {
+    decisions.push(input);
+    return "abort";
   });
   await panel.getByLabel("Reason").fill("Two DNS records and one tunnel route");
   await panel.getByRole("button", { name: "Approve plan" }).click();
@@ -409,11 +391,15 @@ test("a tofu approve step shows its saved plan and decides it by digest", async 
   await panel.getByRole("button", { name: "Reject plan" }).click();
   await page.getByRole("button", { name: "Reject and discard plan" }).click();
   await expect.poll(() => decisions.length).toBe(2);
+  // The REST route's body, beside the deployment it named in its path.
   expect(decisions).toEqual(
     (["approved", "rejected"] as const).map((decision) => ({
-      decision,
-      planDigest: `sha256:${"7".repeat(64)}`,
-      reason: "Two DNS records and one tunnel route",
+      id,
+      body: {
+        decision,
+        planDigest: `sha256:${"7".repeat(64)}`,
+        reason: "Two DNS records and one tunnel route",
+      },
     })),
   );
   await expectNoHorizontalOverflow(page);

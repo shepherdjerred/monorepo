@@ -6,6 +6,7 @@ import {
   mainNav,
   openDeployment,
 } from "./helpers.ts";
+import { routeProcedure } from "./trpc.ts";
 
 test("quarantined Minecraft release keeps retry blocked without a restore procedure", async ({
   page,
@@ -27,10 +28,11 @@ test("routine Minecraft restart keeps the ordinary lock notice without preservat
   page,
 }) => {
   // A per-test UI fixture leaves the real shared legacy quarantine unchanged.
-  await page.route("**/api/v1/deployments/*", async (route) => {
-    const response = await route.fetch();
-    const detail = DeploymentDetailSchema.parse(await response.json());
-    if (detail.environment.id === "minecraft/tsmc") {
+  await routeProcedure(page, "deployment.detail", () => ({
+    real: true,
+    transform: (served) => {
+      const detail = DeploymentDetailSchema.parse(served);
+      if (detail.environment.id !== "minecraft/tsmc") return detail;
       if (
         detail.pipeline.definition.kind !== "argocd" ||
         !detail.pipeline.definition.minecraftUpgrade
@@ -43,9 +45,9 @@ test("routine Minecraft restart keeps the ordinary lock notice without preservat
       detail.environment.pipelineRevisionId = "minecraft-tsmc/2";
       detail.minecraftRecoveries = [];
       detail.stages = [];
-    }
-    await route.fulfill({ response, json: detail });
-  });
+      return detail;
+    },
+  }));
   await openDeployment(page, "minecraft/tsmc", { status: "failed" });
   const detail = page.getByRole("main");
   await expect(detail).toContainText("Operator recovery is required");
@@ -127,4 +129,19 @@ test("incoming identity headers cannot override the trusted proxy actor", async 
     id: "operator@example.com",
     kind: "human",
   });
+});
+
+test("Prometheus reads the seeded record and the browser's tRPC calls by procedure", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const response = await request.get("/metrics");
+  expect(response.status()).toBe(200);
+  const metrics = await response.text();
+  expect(metrics).toContain('delivery_monitor_state{environment="feeds/prod"');
+  expect(metrics).toMatch(
+    /delivery_http_requests_total\{method="GET",route="\/trpc\/hub\.grid",status="200"\} [1-9]/u,
+  );
 });

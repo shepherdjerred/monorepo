@@ -45,9 +45,10 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/delivery'
 
 FROM deps AS build
-# console-ui exports TypeScript source the client build bundles; it is a
-# devDependency, so the runtime image never needs it.
-COPY --parents tsconfig.base.json packages/delivery packages/console-ui packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/oxlint-config packages/loaded ./
+# console-ui and console-client export TypeScript source the client build
+# bundles; they are devDependencies, so the runtime image never needs them.
+# console-server is a runtime dependency (the tRPC root), copied again below.
+COPY --parents tsconfig.base.json packages/delivery packages/console-ui packages/console-client packages/console-server packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/oxlint-config packages/loaded ./
 RUN cd packages/delivery && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -63,7 +64,7 @@ FROM base AS runtime
 COPY --from=native-tools /usr/local/bin/kubectl /usr/local/bin/kubectl
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/delivery /app/packages/delivery
-COPY --parents packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog ./
+COPY --parents packages/config packages/console-server packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/delivery && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"

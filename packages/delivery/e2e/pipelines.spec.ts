@@ -6,6 +6,7 @@ import {
   expectPagesAgreeOnAttention,
   showAllAttention,
 } from "./helpers.ts";
+import { routeProcedure } from "./trpc.ts";
 
 test("the pipelines list names the CI run and shows every stage's own state", async ({
   page,
@@ -45,19 +46,24 @@ test("the pipelines list shows the first five attention items and the rest on re
   // What the shared fixture needs attention for changes as other tests run,
   // so this one reads the list with eight items.
   const total = 8;
-  await page.route("**/api/v1/hub", async (route) => {
-    const response = await route.fetch();
-    const overview = HubOverviewSchema.parse(await response.json());
-    overview.attention = Array.from({ length: total }, (_, index) => ({
-      kind: "failed",
-      title: `Fixture deployment ${String(index + 1)} failed`,
-      detail: "The deploy failed and left the environment locked.",
-      at: new Date(Date.UTC(2026, 10, 20, 9, 0, index)).toISOString(),
-      target: { kind: "deployment", id: `attention-fixture-${String(index)}` },
-      serviceId: "arcade",
-    }));
-    await route.fulfill({ response, json: overview });
-  });
+  await routeProcedure(page, "hub.overview", () => ({
+    real: true,
+    transform: (served) => {
+      const overview = HubOverviewSchema.parse(served);
+      overview.attention = Array.from({ length: total }, (_, index) => ({
+        kind: "failed",
+        title: `Fixture deployment ${String(index + 1)} failed`,
+        detail: "The deploy failed and left the environment locked.",
+        at: new Date(Date.UTC(2026, 10, 20, 9, 0, index)).toISOString(),
+        target: {
+          kind: "deployment",
+          id: `attention-fixture-${String(index)}`,
+        },
+        serviceId: "arcade",
+      }));
+      return overview;
+    },
+  }));
   await page.goto("/pipelines");
   const region = page.getByRole("region", { name: "Needs attention" });
   const items = region.getByRole("listitem");

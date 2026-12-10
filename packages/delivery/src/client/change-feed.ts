@@ -1,30 +1,44 @@
 import { useSyncExternalStore } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { ChangeEventSchema } from "#shared/hub/change-contract.ts";
+import type { ChangeFeedEvent } from "#shared/hub/change-contract.ts";
 import { keysForChange } from "./change-keys.ts";
 
 export type FeedStatus = "connecting" | "live" | "reconnecting";
 
 const CHANGE_COALESCE_MS = 150;
 
-type EventSourceLike = Pick<EventTarget, "addEventListener">;
+/**
+ * How long a refused or ended stream waits before it subscribes again: the
+ * 3 s the REST stream asked `EventSource` to wait (`retry: 3000`). A dropped
+ * connection reconnects on `EventSource`'s own schedule, as it did.
+ */
+const RESUBSCRIBE_MS = 3000;
+
+/** What a subscription reports; the tRPC client's callbacks, narrowed. */
+export type ChangeFeedHandlers = {
+  onData: (event: ChangeFeedEvent) => void;
+  /** The connection dropped; `EventSource` is reconnecting. */
+  onConnectionLost: () => void;
+  /** The subscription ended for good; the feed subscribes again. */
+  onClosed: () => void;
+};
+
+/** Opens the `events.changes` subscription; returns its unsubscribe. */
+export type SubscribeToChanges = (handlers: ChangeFeedHandlers) => () => void;
 
 /**
- * Server-Sent Events of committed Delivery changes. Rapid bursts (such as CI
- * registering dozens of pending builds) coalesce into one deduplicated batch of
- * query invalidations; a reconnect refetches everything, because changes made
- * while disconnected are not replayed.
+ * The tRPC subscription of committed Delivery changes. Rapid bursts (such as
+ * CI registering dozens of pending builds) coalesce into one deduplicated
+ * batch of query invalidations; a reconnect refetches everything, because
+ * changes made while disconnected are not replayed.
  */
 export function createChangeFeed(
   queryClient: QueryClient,
-  options?: {
-    coalesceMs?: number;
-    openEventSource?: (url: string) => EventSourceLike;
-  },
+  subscribe: SubscribeToChanges,
+  options?: { coalesceMs?: number; resubscribeMs?: number },
 ) {
   const coalesceMs = options?.coalesceMs ?? CHANGE_COALESCE_MS;
-  const openSource =
-    options?.openEventSource ?? ((url: string) => new EventSource(url));
+  const resubscribeMs = options?.resubscribeMs ?? RESUBSCRIBE_MS;
   let status: FeedStatus = "connecting";
   let missed = false;
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -53,28 +67,40 @@ export function createChangeFeed(
       pendingKeys.set(JSON.stringify(queryKey), queryKey);
     flushTimer ??= setTimeout(flushPending, coalesceMs);
   }
-  function start() {
-    const source = openSource("/api/v1/events");
-    source.addEventListener("ready", () => {
-      if (missed) {
+  function lost() {
+    missed = true;
+    set("reconnecting");
+  }
+  function onData(event: ChangeFeedEvent) {
+    switch (event.type) {
+      case "ready": {
+        if (missed) {
+          clearPending();
+          void queryClient.invalidateQueries();
+        }
+        missed = false;
+        set("live");
+        return;
+      }
+      case "change": {
+        scheduleInvalidations(keysForChange(event.change));
+        return;
+      }
+      case "resync": {
         clearPending();
         void queryClient.invalidateQueries();
+        return;
       }
-      missed = false;
-      set("live");
-    });
-    source.addEventListener("change", (event) => {
-      if (!("data" in event)) return;
-      const raw: unknown = JSON.parse(String(event.data));
-      scheduleInvalidations(keysForChange(ChangeEventSchema.parse(raw)));
-    });
-    source.addEventListener("resync", () => {
-      clearPending();
-      void queryClient.invalidateQueries();
-    });
-    source.addEventListener("error", () => {
-      missed = true;
-      set("reconnecting");
+    }
+  }
+  function start() {
+    subscribe({
+      onData,
+      onConnectionLost: lost,
+      onClosed: () => {
+        lost();
+        setTimeout(start, resubscribeMs);
+      },
     });
   }
   return {

@@ -6,9 +6,11 @@ import type {
   PipelineStage,
 } from "#shared/hub/hub-contract.ts";
 import type { CiRunIntegration } from "#shared/hub/integration-contract.ts";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, type QueryKey } from "@tanstack/react-query";
 import { changeDomain } from "#shared/hub/change-contract.ts";
-import { keysForChange } from "./change-keys.ts";
+import { GRID_KEY, keysForChange, pathKey } from "./change-keys.ts";
+import { queries } from "./queries.ts";
+import { trpc } from "./trpc.ts";
 import {
   pipelineStages,
   stageSummary,
@@ -233,6 +235,28 @@ describe("pipeline list", () => {
 });
 
 describe("change feed keys", () => {
+  it("writes router-path prefixes exactly as the tRPC bindings key queries", () => {
+    expect(pathKey("environment")).toEqual(trpc.environment.pathKey());
+    expect(pathKey("integration", "runtime")).toEqual(
+      trpc.integration.runtime.pathKey(),
+    );
+    expect(GRID_KEY).toEqual(queries.grid().queryKey);
+    // One environment's key covers each of its reads and no other environment's.
+    const reads = queries.environmentReads("scout/prod");
+    const cache = new QueryClient();
+    for (const options of [
+      queries.environment("scout/prod"),
+      queries.selection("scout/prod"),
+      queries.monitor("scout/prod"),
+      queries.rollbackCandidates("scout/prod"),
+      queries.environment("scout/beta"),
+    ]) {
+      const key: QueryKey = options.queryKey;
+      cache.setQueryData(key, {});
+    }
+    expect(cache.getQueryCache().findAll({ queryKey: reads }).length).toBe(4);
+  });
+
   it("refreshes deployment views and always the hub", () => {
     const keys = keysForChange({
       id: "a",
@@ -240,17 +264,17 @@ describe("change feed keys", () => {
       action: "deployment.stage",
       entityId: "d1",
     });
-    expect(keys).toContainEqual(["hub"]);
-    // The prefix covers `["deployment", "d1"]` and the detail of every other
+    expect(keys).toContainEqual([["hub"]]);
+    // The prefix covers `deployment.detail` of "d1" and of every other
     // deployment, whose `newerRequest` the change may have settled.
-    expect(keys).toContainEqual(["deployment"]);
-    expect(keys).toContainEqual(["integration", "runtime"]);
+    expect(keys).toContainEqual([["deployment"]]);
+    expect(keys).toContainEqual([["integration", "runtime"]]);
   });
 
   it("refreshes a failed deployment's detail when a newer request for its environment settles", async () => {
     const queryClient = new QueryClient();
-    const failedKey = ["deployment", "failed-r13"];
-    const newerKey = ["deployment", "queued-r14"];
+    const failedKey: QueryKey = queries.deployment("failed-r13").queryKey;
+    const newerKey: QueryKey = queries.deployment("queued-r14").queryKey;
     queryClient.setQueryData(failedKey, { newerRequest: { status: "queued" } });
     queryClient.setQueryData(newerKey, { deployment: { status: "queued" } });
     // The change names the newer request, never the older deployment.
@@ -278,7 +302,7 @@ describe("change feed keys", () => {
   });
 
   it("refreshes every commit page and commit for a build, release or environment change", () => {
-    // `["commits"]` prefixes both `["commits", { cursor }]` and `["commits", sha]`.
+    // `[["commits"]]` prefixes both `commits.list` and `commits.detail`.
     for (const action of [
       "build.verified",
       // A commit's title and author were first recorded, its build still pending.
@@ -294,7 +318,7 @@ describe("change feed keys", () => {
           action,
           entityId: "e",
         }),
-      ).toContainEqual(["commits"]);
+      ).toContainEqual([["commits"]]);
   });
 
   it("leaves release views alone for imported snapshots", () => {
@@ -305,7 +329,7 @@ describe("change feed keys", () => {
         action: "snapshot.imported",
         entityId: "s",
       }),
-    ).toEqual([["hub"], ["activity"]]);
+    ).toEqual([[["hub"]], [["activity"]]]);
   });
 
   it("refreshes approvals when a saved platform plan is decided", () => {
@@ -320,7 +344,7 @@ describe("change feed keys", () => {
           action,
           entityId: "d1",
         }),
-      ).toContainEqual(["approvals"]);
+      ).toContainEqual([["approvals"]]);
   });
 });
 

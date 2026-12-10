@@ -339,13 +339,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     ["@prisma/adapter-pg"],
     "Prisma on SQLite until Hub's PostgreSQL move",
   ),
-  // Delivery: TanStack Router and Prisma on PostgreSQL are in; 125 REST routes remain.
-  ...entries(
-    "delivery",
-    "missing",
-    TRPC,
-    "125 REST routes until Delivery's tRPC API PR",
-  ),
   // Tracker: React Router 8, and a plain tRPC client without TanStack Query's integration.
   ...entries(
     "tracker",

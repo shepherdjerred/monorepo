@@ -1,4 +1,5 @@
-import { expect, test, type Route } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { z } from "zod";
 import { HubOverviewSchema } from "#shared/hub/hub-contract.ts";
 import {
   api,
@@ -8,6 +9,7 @@ import {
   usesNavDrawer,
 } from "./helpers.ts";
 import { FAILED_COMMIT_TITLE, LONG_COMMIT_TITLE } from "./commits.ts";
+import { routeProcedure, type Answer } from "./trpc.ts";
 
 const ROUTES = [
   ["/", "Overview"],
@@ -290,10 +292,13 @@ test("focus reaches the heading of a page that was slow to load", async ({
 }) => {
   await page.goto("/");
   await expect(page.locator("#main-heading")).toBeVisible();
-  await page.route("**/api/v1/**", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    await route.continue();
-  });
+  await page.route(
+    (url) => url.pathname.startsWith("/trpc/"),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    },
+  );
   const nav = await mainNav(page);
   const link = nav.getByRole("link", { name: "Artifacts" });
   await link.focus();
@@ -307,20 +312,22 @@ test("a deep link keeps the shell while loading and retries a failed read", asyn
 }) => {
   const firstRead = Promise.withResolvers<null>();
   let fail = true;
-  await page.route("**/api/v1/commits/aaaaaaa", async (route) => {
-    if (!fail) return route.continue();
-    await firstRead.promise;
-    await route.fulfill({
-      status: 503,
-      json: {
+  await routeProcedure(
+    page,
+    "commits.detail",
+    async (input): Promise<Answer> => {
+      if (!fail || z.object({ sha: z.string() }).parse(input).sha !== "aaaaaaa")
+        return { real: true };
+      await firstRead.promise;
+      return {
         error: {
+          status: 503,
           code: "UNAVAILABLE",
           message: "Commit record unavailable",
-          requestId: "commit-read-fixture",
         },
-      },
-    });
-  });
+      };
+    },
+  );
 
   await page.goto("/commits/aaaaaaa");
   const main = page.getByRole("main");
@@ -378,17 +385,17 @@ test("committed changes appear live without a reload", async ({
   await expect(row).toContainText("canceled");
 });
 
-function failDeploymentRead(route: Route) {
-  return route.fulfill({
-    status: 503,
-    json: {
-      error: {
-        code: "UNAVAILABLE",
-        message: "Deployment list unavailable",
-        requestId: "deployment-read-fixture",
-      },
-    },
-  });
+/** Fail every deployment list read filtered by environment. */
+function failDeploymentRead(input: unknown): Answer {
+  return z.object({ environmentId: z.string() }).safeParse(input).success
+    ? {
+        error: {
+          status: 503,
+          code: "UNAVAILABLE",
+          message: "Deployment list unavailable",
+        },
+      }
+    : { real: true };
 }
 
 test("a failed list refresh keeps the last page and labels it", async ({
@@ -403,8 +410,11 @@ test("a failed list refresh keeps the last page and labels it", async ({
   await expect(list).toBeVisible();
   const rows = list.locator("tbody tr");
   const before = await rows.count();
-  const deploymentReads = /\/api\/v1\/deployments\?environmentId=/u;
-  await page.route(deploymentReads, failDeploymentRead);
+  const restore = await routeProcedure(
+    page,
+    "deployments.list",
+    failDeploymentRead,
+  );
   const { cancel } = await requestArcadeDeployment(page, baseURL);
   try {
     await expect(
@@ -414,7 +424,7 @@ test("a failed list refresh keeps the last page and labels it", async ({
     ).toBeVisible();
     await expect(rows).toHaveCount(before);
   } finally {
-    await page.unroute(deploymentReads, failDeploymentRead);
+    await restore();
     await cancel();
   }
 });

@@ -12,6 +12,7 @@ import {
   MonitorStateSchema,
 } from "#shared/contract.ts";
 import { RecoveryIntentSchema } from "#shared/recovery-intent.ts";
+import type { RequestCount } from "./request-counts.ts";
 
 export type MetricsDatabase = Pick<
   Database,
@@ -207,6 +208,7 @@ export async function deliveryMetrics(
   database: MetricsDatabase,
   runtime?: {
     retainablePendingQualifications?: RetainableQualificationCounts;
+    requests?: readonly RequestCount[];
   },
 ): Promise<string> {
   const [
@@ -405,6 +407,15 @@ export async function deliveryMetrics(
     RETAINABLE_QUALIFICATION_OUTCOMES.map((outcome) => ({
       labels: { outcome },
       value: retainableQualifications?.[outcome] ?? 0,
+    })),
+    "counter",
+  );
+  metric(
+    "delivery_http_requests_total",
+    "API requests served since start, by method, route pattern or tRPC procedure, and status.",
+    (runtime?.requests ?? []).map(({ method, route, status, value }) => ({
+      labels: { method, route, status },
+      value,
     })),
     "counter",
   );

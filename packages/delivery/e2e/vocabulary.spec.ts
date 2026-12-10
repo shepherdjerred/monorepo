@@ -4,6 +4,7 @@ import {
   ServicePipelineSchema,
 } from "#shared/hub/hub-contract.ts";
 import { activityRows, api, expectNoHorizontalOverflow } from "./helpers.ts";
+import { routeProcedure } from "./trpc.ts";
 
 test("activity rows show a clock reading, plain actions and where each entity belongs", async ({
   page,
@@ -91,14 +92,16 @@ test("each environment stage says what runs and what is ready for it", async ({
     `Accepted r${String(running)} · up to date`,
   );
   // A newer composed release waits for this approval-gated environment.
-  await page.route(`**${path}`, async (route) => {
-    const response = await route.fetch();
-    const body = ServicePipelineSchema.parse(await response.json());
-    for (const entry of body.stages)
-      if (entry.kind === "version" && entry.execution !== null)
-        entry.execution.revision = running + 20;
-    await route.fulfill({ response, json: body });
-  });
+  await routeProcedure(page, "service.pipeline", () => ({
+    real: true,
+    transform: (served) => {
+      const body = ServicePipelineSchema.parse(served);
+      for (const entry of body.stages)
+        if (entry.kind === "version" && entry.execution !== null)
+          entry.execution.revision = running + 20;
+      return body;
+    },
+  }));
   await page.reload();
   const ready = stage.getByRole("link", {
     name: `r${String(running + 20)} ready · needs approval`,

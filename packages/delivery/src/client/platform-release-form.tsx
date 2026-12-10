@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { delivery } from "./api.ts";
+import { release } from "./release-api.ts";
 import type {
   Environment,
   Overview,
@@ -55,7 +55,7 @@ function TofuReleaseForm({
   const queryClient = useQueryClient();
   const request = useMutation({
     mutationFn: (input: CreatePlatformDeployment) =>
-      delivery.createPlatformDeployment(input),
+      release.requestPlatform(input),
     onSuccess: async (deployment) => {
       await queryClient.invalidateQueries();
       await onDeployment(deployment.id);

@@ -1,8 +1,13 @@
 import type { Page } from "@playwright/test";
+import { z } from "zod";
+import { CreateDeploymentV2Schema } from "#shared/deployment-request-contract.ts";
 import { EnvironmentPageDetailSchema } from "#shared/hub/hub-contract.ts";
 import { EnvironmentSelectionSchema } from "#shared/model/contract.ts";
+import { routeProcedure, type Answer } from "./trpc.ts";
 
 const TERMINAL = new Set(["succeeded", "failed", "canceled"]);
+
+const ById = z.object({ id: z.string() });
 
 /**
  * Show an environment page as if nothing were queued, running or awaiting
@@ -13,25 +18,23 @@ const TERMINAL = new Set(["succeeded", "failed", "canceled"]);
  * returned function shows the server's state again.
  */
 export async function showIdle(page: Page, environmentId: string) {
-  const path = `/api/v1/environments/${encodeURIComponent(environmentId)}`;
-  const matches = (url: URL) => url.pathname === path;
-  await page.route(matches, async (route) => {
-    const response = await route.fetch();
-    const detail = EnvironmentPageDetailSchema.parse(await response.json());
-    await route.fulfill({
-      response,
-      json: {
-        ...detail,
-        environment: { ...detail.environment, activeDeploymentId: null },
-        deployments: detail.deployments.filter((deployment) =>
-          TERMINAL.has(deployment.status),
-        ),
-      },
-    });
-  });
-  return async () => {
-    await page.unroute(matches);
-  };
+  return routeProcedure(page, "environment.detail", (input) =>
+    ById.parse(input).id === environmentId
+      ? {
+          real: true,
+          transform: (served) => {
+            const detail = EnvironmentPageDetailSchema.parse(served);
+            return {
+              ...detail,
+              environment: { ...detail.environment, activeDeploymentId: null },
+              deployments: detail.deployments.filter((deployment) =>
+                TERMINAL.has(deployment.status),
+              ),
+            };
+          },
+        }
+      : { real: true },
+  );
 }
 
 /**
@@ -43,30 +46,27 @@ export async function showDeclaredBindingAccepted(
   page: Page,
   environmentId: string,
 ) {
-  const path = `/api/v1/environments/${encodeURIComponent(environmentId)}/selection`;
-  await page.route(
-    (url) => url.pathname === path,
-    async (route) => {
-      const response = await route.fetch();
-      const view = EnvironmentSelectionSchema.parse(await response.json());
-      if (view.accepted === null)
-        throw new Error(`${environmentId} has accepted a selection`);
-      await route.fulfill({
-        response,
-        json: {
-          ...view,
-          declared: {
-            ...view.declared,
-            recipeRevisionId: view.accepted.recipeRevisionId,
-            configurationRevisionId: view.accepted.configurationRevisionId,
+  await routeProcedure(page, "environment.selection", (input) =>
+    ById.parse(input).id === environmentId
+      ? {
+          real: true,
+          transform: (served) => {
+            const view = EnvironmentSelectionSchema.parse(served);
+            if (view.accepted === null)
+              throw new Error(`${environmentId} has accepted a selection`);
+            return {
+              ...view,
+              declared: {
+                ...view.declared,
+                recipeRevisionId: view.accepted.recipeRevisionId,
+                configurationRevisionId: view.accepted.configurationRevisionId,
+              },
+            };
           },
-        },
-      });
-    },
+        }
+      : { real: true },
   );
 }
-
-const deploymentsPath = (url: URL) => url.pathname === "/api/v1/deployments";
 
 /** Answer the next deployment request with the server's refusal, as the API words it. */
 export async function refuseDeploymentRequest(
@@ -75,13 +75,33 @@ export async function refuseDeploymentRequest(
   error: { code: string; message: string },
 ) {
   let answered = false;
-  await page.route(deploymentsPath, async (route) => {
-    if (answered || route.request().method() !== "POST")
-      return route.fallback();
+  await routeProcedure(page, "deployment.request", () => {
+    if (answered) return { real: true };
     answered = true;
-    return route.fulfill({
-      status,
-      json: { error: { ...error, requestId: "e2e-refusal" } },
-    });
+    return { error: { status, ...error } };
   });
+}
+
+/**
+ * Capture the next deployment request without sending it, so every spec
+ * reads the same seeded record; the server's admission of each kind is
+ * covered by its integration tests. The route is in place before the caller
+ * acts; the returned function waits for the request. With `held`, the
+ * request stays in flight until that promise settles, then fails.
+ */
+export async function captureDeploymentRequest(
+  page: Page,
+  held?: Promise<unknown>,
+) {
+  const { promise, resolve } = Promise.withResolvers<unknown>();
+  await routeProcedure(
+    page,
+    "deployment.request",
+    async (input): Promise<Answer> => {
+      resolve(input);
+      await held;
+      return "abort";
+    },
+  );
+  return async () => CreateDeploymentV2Schema.parse(await promise);
 }

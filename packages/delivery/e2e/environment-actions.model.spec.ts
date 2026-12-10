@@ -7,6 +7,7 @@ import {
   showDeclaredBindingAccepted,
   showIdle,
 } from "./model-environment.ts";
+import { routeProcedure } from "./trpc.ts";
 
 // Served by e2e/model-server.ts. Arcade production waits on an override
 // approval, Arcade beta is locked by a recovery-required deploy, and the
@@ -223,10 +224,9 @@ test("the release form keeps its choice after a refusal and offers the override 
   );
   await override.check();
   const sent = Promise.withResolvers<unknown>();
-  await page.route("**/api/v1/deployments", async (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    sent.resolve(route.request().postDataJSON());
-    return route.abort("failed");
+  await routeProcedure(page, "deployment.request", (input) => {
+    sent.resolve(input);
+    return "abort";
   });
   await form.getByRole("button", { name: "Request deployment" }).click();
   expect(CreateDeploymentV2Schema.parse(await sent.promise)).toMatchObject({

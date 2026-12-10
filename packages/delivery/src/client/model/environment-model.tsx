@@ -8,8 +8,8 @@ import type {
   EnvironmentSelection,
   RollbackCandidate,
 } from "#shared/model/contract.ts";
-import { DeliveryClientError } from "#shared/client.ts";
-import { delivery } from "#client/api.ts";
+import { release } from "#client/release-api.ts";
+import { deliveryFailure } from "#client/trpc.ts";
 import { queries } from "#client/queries.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
 import { Identifier, shortIdentifier } from "#client/components/identifier.tsx";
@@ -66,16 +66,15 @@ type Actions = {
 function useRequest({ environmentId, onDeployment }: Actions) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateDeploymentV2Request) =>
-      delivery.createDeployment(input),
+    mutationFn: (input: CreateDeploymentV2Request) => release.request(input),
     onSuccess: async (deployment: Requested) => {
       await queryClient.invalidateQueries();
       await onDeployment(deployment.id);
     },
     onError: async (error) => {
-      if (error instanceof DeliveryClientError && error.code === "CONFLICT")
+      if (deliveryFailure(error)?.code === "CONFLICT")
         await queryClient.invalidateQueries({
-          queryKey: queries.environment(environmentId).queryKey,
+          queryKey: queries.environmentReads(environmentId),
         });
     },
   });

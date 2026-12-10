@@ -300,6 +300,52 @@ describe("tRPC", () => {
     expect(data.zodError?.fieldErrors["name"]).toHaveLength(1);
   });
 
+  it("adds an app's own fields to every error's data", async () => {
+    class Refusal extends Error {}
+    const custom = createConsoleTRPC<Context, { appCode: string | null }>({
+      errorData: (error) => ({
+        appCode: error.cause instanceof Refusal ? error.cause.message : null,
+      }),
+    });
+    const server = createConsoleServer({
+      name: "refusing-app",
+      port: 0,
+      trpc: {
+        router: custom.router({
+          refuse: custom.publicProcedure.query(() => {
+            throw new Refusal("BUSY");
+          }),
+          hello: custom.publicProcedure
+            .input(z.object({ name: z.string().min(1) }))
+            .query(({ input }) => input.name),
+        }),
+        createContext: (input) => ({ ...input, greeting: "hi" }),
+      },
+    });
+    const DataSchema = z.object({
+      error: z.object({
+        data: z.object({
+          appCode: z.string().nullable(),
+          zodError: z.unknown(),
+        }),
+      }),
+    });
+    const data = async (url: string) => {
+      const response = await server.app.request(url);
+      const body: unknown = await response.json();
+      return DataSchema.parse(body).error.data;
+    };
+    expect(await data("/trpc/refuse")).toEqual({
+      appCode: "BUSY",
+      zodError: null,
+    });
+    const invalid = await data(
+      `/trpc/hello?input=${encodeURIComponent(JSON.stringify({ name: "" }))}`,
+    );
+    expect(invalid.appCode).toBeNull();
+    expect(invalid.zodError).not.toBeNull();
+  });
+
   it("guards viewer and machine procedures, including the scope", async () => {
     const { app } = harness();
     const anonymous = await app.request("/trpc/viewer");

@@ -252,11 +252,30 @@ the whole lists. A candidate shows its set revision as `r274` when the page
 has loaded that set revision (the service's 50 newest version sets and the
 environment's 20 newest deployments) and as a short id otherwise.
 
-`GET /api/v1/events` is a Server-Sent Events stream of committed changes. An
-`Audit` insert trigger issues `pg_notify`, so an event is published only after
-its transaction commits. The browser refetches the visible queries the change
-can affect. After a reconnect it refetches everything, because the stream does
-not replay. While the stream is down, visible queries poll every 30 seconds.
+The browser reads and writes through tRPC at `/trpc`
+(`src/server/browser/router.ts`), with TanStack Query keyed by tRPC's router
+paths (`src/client/queries.ts`, `src/client/change-keys.ts`). Each procedure
+calls the same handler as the REST route it mirrors, with the same
+authentication, scopes, write pause and error codes (`error.data.deliveryCode`
+carries `CONFLICT`, `BUSY`, `INVALID`, `PAUSED` and the rest), and a write
+sends its REST twin's body unchanged as `body`.
+
+The `events.changes` tRPC subscription streams committed changes over
+Server-Sent Events (`GET /api/v1/events` stays for other readers). An `Audit`
+insert trigger issues `pg_notify`, so an event is published only after its
+transaction commits. The stream opens with `ready` once the server is
+listening; the browser then refetches the visible queries each change can
+affect. After a reconnect it refetches everything, because the stream does not
+replay. A dropped connection reconnects on `EventSource`'s schedule; a refused
+or ended stream subscribes again after 3 seconds. While the stream is down,
+visible queries poll every 30 seconds.
+
+The REST routes stay until every first-party caller has moved (Delivery-A2):
+`toolkit deploy` and the other toolkit commands, the Temporal activities and
+workers, the Woodpecker lanes and the Helm publication scripts still call
+`/api/v1`. `delivery_http_requests_total{route}` counts each REST route and
+tRPC procedure, and a REST route is deleted only once its count stayed at zero
+across a release of every caller.
 
 Commit, CI and runtime panels read Woodpecker, GitHub and ArgoCD on request.
 Finished pipelines and merged commits are cached in `IntegrationSnapshot`
@@ -1172,9 +1191,11 @@ registration and scoped publisher copy together, or the handoff IAM credential a
 its scoped copy together; do not restore broad item projections.
 
 The machine listener's `/metrics` endpoint exposes database-backed queue,
-outbox, ownership, recovery and retained-worker gauges. Labels use bounded
-operation enums and catalog environment and service IDs; deployment, artifact
-and request IDs and actors are not metric labels.
+outbox, ownership, recovery and retained-worker gauges, and
+`delivery_http_requests_total{method,route,status}`: requests since start by
+REST route pattern or tRPC procedure (`/trpc/deployment.approve`). Labels use
+bounded operation enums, route patterns and catalog environment and service
+IDs; deployment, artifact and request IDs and actors are not metric labels.
 The activated homelab service includes a matching ServiceMonitor and the
 [Delivery alerts](../homelab/src/cdk8s/src/resources/delivery/monitoring.ts).
 
