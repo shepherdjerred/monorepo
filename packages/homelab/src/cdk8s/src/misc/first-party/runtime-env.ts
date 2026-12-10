@@ -46,7 +46,8 @@ export type FlagDeploymentId = (typeof flagDeployments)[number]["id"];
 
 /**
  * Bootstrap for the first-party Flags client: `FEATURE_FLAGS_MODE=flags`
- * followed by the deployment document id and evaluation URL. These cannot come
+ * followed by the deployment document id, evaluation URL and snapshot
+ * transport (`trpc`: the `evaluation.snapshot` procedure). These cannot come
  * from a flag.
  */
 export function flagsEnv(props: {
@@ -56,6 +57,7 @@ export function flagsEnv(props: {
     FEATURE_FLAGS_MODE: EnvValue.fromValue("flags"),
     FLAGS_DEPLOYMENT: EnvValue.fromValue(props.deployment),
     FLAGS_URL: EnvValue.fromValue(FLAGS_EVALUATION_URL),
+    FLAGS_TRANSPORT: EnvValue.fromValue("trpc"),
   };
 }
 

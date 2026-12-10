@@ -71,11 +71,12 @@ describe("bunServerEnv", () => {
 });
 
 describe("flagsEnv", () => {
-  test("declares the mode first, then deployment and credentialless evaluation URL", () => {
+  test("declares the mode first, then deployment, credentialless evaluation URL and the tRPC transport", () => {
     expect(render(() => flagsEnv({ deployment: "tracker/prod" }))).toEqual([
       "FEATURE_FLAGS_MODE=flags",
       "FLAGS_DEPLOYMENT=tracker/prod",
       `FLAGS_URL=${FLAGS_EVALUATION_URL}`,
+      "FLAGS_TRANSPORT=trpc",
     ]);
     expect(FLAGS_EVALUATION_URL).toBe(
       "http://flags.flags.svc.cluster.local:7361",
