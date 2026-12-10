@@ -325,6 +325,15 @@ export async function seedFeedsRelease(delivery: Delivery, database: Database) {
     "succeeded",
     180,
   );
+  // Acceptance always records the watch it starts (W1); Feeds declares no
+  // monitor, so the release settled unmonitored as it was accepted.
+  await database.deployment.update({
+    where: { id: accepted.id },
+    data: {
+      monitorState: "unmonitored",
+      monitorSettledAt: accepted.finishedAt,
+    },
+  });
   await database.environment.update({
     where: { id: row.id },
     data: {
