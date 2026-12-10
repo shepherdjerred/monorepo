@@ -1,10 +1,10 @@
 import type { Database } from "bun:sqlite";
 import type {
   FirstSessionEngagement,
-  OnlineActivityResponse,
   PunchcardCell,
   RetentionCohortRow,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { OnlineActivityResponse } from "@shepherdjerred/storm-stats/shared/activity-contract.ts";
 import {
   MONITOR_BOT_UUIDS_SQL_LIST,
   filterHumanEntries,
@@ -14,6 +14,7 @@ import {
   loadAllPlayerActivityScores,
   summarizePlayerbaseGroups,
 } from "@shepherdjerred/storm-stats/server/player-activity.ts";
+import { buildNewPlayerJourney } from "./new-player-journey.ts";
 import { buildDailyActivitySeries } from "./overview.ts";
 import {
   MINUTE_MS,
@@ -330,5 +331,6 @@ export function queryOnlineActivity(
     ),
     retentionCohorts: buildRetentionCohorts(db, todayPacific),
     firstSessionEngagement: buildFirstSessionEngagement(db),
+    newPlayerJourney: buildNewPlayerJourney(db, todayPacific),
   };
 }

@@ -128,6 +128,33 @@ CREATE TABLE IF NOT EXISTS player_world_extras (
   stargate_count INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS player_resources (
+  player_uuid TEXT PRIMARY KEY REFERENCES players(uuid) ON DELETE CASCADE,
+  captured_at TEXT NOT NULL,
+  food INTEGER NOT NULL DEFAULT 0,
+  logs INTEGER NOT NULL DEFAULT 0,
+  crafting_tables INTEGER NOT NULL DEFAULT 0,
+  cobblestone INTEGER NOT NULL DEFAULT 0,
+  stone_pickaxes INTEGER NOT NULL DEFAULT 0,
+  coal INTEGER NOT NULL DEFAULT 0,
+  iron INTEGER NOT NULL DEFAULT 0,
+  iron_smelted INTEGER NOT NULL DEFAULT 0,
+  iron_pickaxes INTEGER NOT NULL DEFAULT 0,
+  diamonds INTEGER NOT NULL DEFAULT 0,
+  bed_sleeps INTEGER NOT NULL DEFAULT 0,
+  interactions INTEGER NOT NULL DEFAULT 0
+);
+
+-- tracked_since: earliest capturedAt of a snapshot carrying a non-null journey.
+-- left_spawn_at: earliest reported Spawn Town departure. Both only move earlier.
+CREATE TABLE IF NOT EXISTS player_journey (
+  player_uuid TEXT PRIMARY KEY REFERENCES players(uuid) ON DELETE CASCADE,
+  tracked_since TEXT NOT NULL,
+  left_spawn_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_player_journey_tracked ON player_journey(tracked_since);
+
 CREATE TABLE IF NOT EXISTS rwf_matches (
   match_id TEXT PRIMARY KEY,
   event_id TEXT NOT NULL UNIQUE,

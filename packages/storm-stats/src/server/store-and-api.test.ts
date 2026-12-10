@@ -6,13 +6,13 @@ import { z } from "zod";
 import {
   INGEST_CONTRACT,
   IngestBatchAckSchema,
-  OnlineActivityResponseSchema,
   PlayersDirectoryResponseSchema,
   STORM_SKILLS,
   ServerOverviewResponseSchema,
   ViewerInfoSchema,
   WORLD_BUCKETS,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { OnlineActivityResponseSchema } from "@shepherdjerred/storm-stats/shared/activity-contract.ts";
 import {
   PlayerGameplaySnapshotSchema,
   type IngestBatch,
@@ -82,13 +82,16 @@ test("public v1 endpoints validate strictly against contract Zod schemas on seed
     ).toBe(true);
 
     const activity = OnlineActivityResponseSchema.parse(
-      await requestJson(publicApp, "/api/v1/activity"),
+      await requestJson(publicApp, "/api/v1/trends"),
     );
     expect(activity.timeZone).toBe("America/Los_Angeles");
     expect(activity.dailySeries180d).toHaveLength(180);
     expect(activity.calendar730d).toHaveLength(730);
     expect(activity.punchcard).toHaveLength(168);
     expect(activity.retentionCohorts).toHaveLength(12);
+    // Renamed away from the EasyPrivacy-blocked path; no alias remains.
+    const legacyActivity = await publicApp.request("/api/v1/activity");
+    expect(legacyActivity.status).toBe(404);
     expect(
       activity.firstSessionEngagement.completedFirstSessions,
     ).toBeGreaterThan(0);
@@ -1279,7 +1282,7 @@ test("hygiene: skips v2-UUID Citizens NPC ingest, purges legacy NPC rows on open
     ).toBe(1);
 
     const activity = OnlineActivityResponseSchema.parse(
-      await requestJson(publicApp, "/api/v1/activity"),
+      await requestJson(publicApp, "/api/v1/trends"),
     );
     expect(activity.firstSessionEngagement.completedFirstSessions).toBe(1);
     expect(

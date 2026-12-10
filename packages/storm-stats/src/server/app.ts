@@ -145,7 +145,9 @@ function registerV1ReadRoutes(
     c.json(deps.store.getOverview(nowFn()), 200),
   );
 
-  app.get("/api/v1/activity", (c) =>
+  // Not `/api/v1/activity`: EasyPrivacy (enabled by default in uBlock Origin)
+  // blocks first-party XHR matching `/api/v1/activity|`.
+  app.get("/api/v1/trends", (c) =>
     c.json(deps.store.getActivity(nowFn()), 200),
   );
 

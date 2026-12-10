@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.app.VanillaPlayerData;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementClassifier;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementNamespace;
+import com.shepherdjerred.thestorm.stats.domain.ResourceGroups;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -100,12 +101,15 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
   }
 
   private SavedPlayerData readPlayerSync(UUID playerUuid) {
-    var stats = readVanillaStats(playerUuid);
+    var statsNode = readStatsNode(playerUuid);
     var advancements = readAdvancements(playerUuid);
-    return new SavedPlayerData(stats, advancements);
+    if (statsNode == null) {
+      return new SavedPlayerData(null, null, advancements);
+    }
+    return new SavedPlayerData(readVanillaStats(statsNode), readResources(statsNode), advancements);
   }
 
-  private StatsWire.@Nullable PlayerVanillaStatsSnapshot readVanillaStats(UUID playerUuid) {
+  private @Nullable JsonNode readStatsNode(UUID playerUuid) {
     var statsDir = resolveSubdir("stats");
     if (statsDir == null) {
       return null;
@@ -119,6 +123,33 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
     if (statsNode == null || !statsNode.isObject()) {
       return null;
     }
+    return statsNode;
+  }
+
+  private static StatsWire.PlayerResources readResources(JsonNode statsNode) {
+    var pickedUp = statsNode.get("minecraft:picked_up");
+    var crafted = statsNode.get("minecraft:crafted");
+    var custom = statsNode.get("minecraft:custom");
+    return ResourceGroups.tally(
+        new ResourceGroups.StatLookup() {
+          @Override
+          public long pickedUp(String itemKey) {
+            return statLong(pickedUp, itemKey, 0L);
+          }
+
+          @Override
+          public long crafted(String itemKey) {
+            return statLong(crafted, itemKey, 0L);
+          }
+
+          @Override
+          public long custom(String customKey) {
+            return statLong(custom, customKey, 0L);
+          }
+        });
+  }
+
+  private static StatsWire.PlayerVanillaStatsSnapshot readVanillaStats(JsonNode statsNode) {
     var mined = statsNode.get("minecraft:mined");
     var used = statsNode.get("minecraft:used");
     var crafted = statsNode.get("minecraft:crafted");
@@ -131,30 +162,29 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
     long itemsCrafted = sumAll(crafted);
     Map<String, Long> bossesSlain = countPerKey(killed, BOSS_KEYS);
     long playTicks =
-        customLong(
-            custom, "minecraft:play_time", customLong(custom, "minecraft:play_one_minute", 0L));
+        statLong(custom, "minecraft:play_time", statLong(custom, "minecraft:play_one_minute", 0L));
 
     return new StatsWire.PlayerVanillaStatsSnapshot(
         blocksMined,
         oresMined,
         blocksPlaced,
         itemsCrafted,
-        customLong(custom, "minecraft:walk_one_cm", 0L),
-        customLong(custom, "minecraft:sprint_one_cm", 0L),
-        customLong(custom, "minecraft:boat_one_cm", 0L),
-        customLong(custom, "minecraft:aviate_one_cm", 0L),
-        customLong(custom, "minecraft:horse_one_cm", 0L),
-        customLong(custom, "minecraft:damage_dealt", 0L),
-        customLong(custom, "minecraft:damage_taken", 0L),
-        customLong(custom, "minecraft:damage_blocked_by_shield", 0L),
-        customLong(custom, "minecraft:time_since_death", 0L),
-        customLong(custom, "minecraft:mob_kills", 0L),
+        statLong(custom, "minecraft:walk_one_cm", 0L),
+        statLong(custom, "minecraft:sprint_one_cm", 0L),
+        statLong(custom, "minecraft:boat_one_cm", 0L),
+        statLong(custom, "minecraft:aviate_one_cm", 0L),
+        statLong(custom, "minecraft:horse_one_cm", 0L),
+        statLong(custom, "minecraft:damage_dealt", 0L),
+        statLong(custom, "minecraft:damage_taken", 0L),
+        statLong(custom, "minecraft:damage_blocked_by_shield", 0L),
+        statLong(custom, "minecraft:time_since_death", 0L),
+        statLong(custom, "minecraft:mob_kills", 0L),
         bossesSlain,
-        customLong(custom, "minecraft:raid_win", 0L),
-        customLong(custom, "minecraft:fish_caught", 0L),
-        customLong(custom, "minecraft:animals_bred", 0L),
-        customLong(custom, "minecraft:traded_with_villager", 0L),
-        customLong(custom, "minecraft:open_chest", 0L),
+        statLong(custom, "minecraft:raid_win", 0L),
+        statLong(custom, "minecraft:fish_caught", 0L),
+        statLong(custom, "minecraft:animals_bred", 0L),
+        statLong(custom, "minecraft:traded_with_villager", 0L),
+        statLong(custom, "minecraft:open_chest", 0L),
         playTicks);
   }
 
@@ -294,11 +324,11 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
     return material != null && !material.isLegacy() && material.isBlock();
   }
 
-  private static long customLong(@Nullable JsonNode customNode, String key, long fallback) {
-    if (customNode == null || !customNode.isObject()) {
+  private static long statLong(@Nullable JsonNode objectNode, String key, long fallback) {
+    if (objectNode == null || !objectNode.isObject()) {
       return fallback;
     }
-    var node = customNode.get(key);
+    var node = objectNode.get(key);
     if (node == null) {
       return fallback;
     }

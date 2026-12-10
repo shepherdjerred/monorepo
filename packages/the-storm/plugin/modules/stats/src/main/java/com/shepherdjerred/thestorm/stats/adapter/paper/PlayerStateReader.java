@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.stats.domain.GameModeBucket;
 import com.shepherdjerred.thestorm.stats.domain.GeoIpDatabase;
 import com.shepherdjerred.thestorm.stats.domain.Platform;
 import com.shepherdjerred.thestorm.stats.domain.ProtocolVersions;
+import com.shepherdjerred.thestorm.stats.domain.ResourceGroups;
 import com.shepherdjerred.thestorm.stats.domain.SessionLedger;
 import com.shepherdjerred.thestorm.stats.domain.WorldBucket;
 import com.shepherdjerred.thestorm.stats.domain.WorldClassifier;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import net.luckperms.api.LuckPerms;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -60,6 +62,53 @@ public final class PlayerStateReader {
           Material.NETHER_GOLD_ORE,
           Material.NETHER_QUARTZ_ORE,
           Material.ANCIENT_DEBRIS);
+
+  /**
+   * Vanilla custom-statistic keys mapped to Bukkit's names for them, which often differ ({@code
+   * minecraft:open_chest} is {@link Statistic#CHEST_OPENED}); Bukkit's own {@code getKey()} is
+   * derived from its enum name, not the vanilla key.
+   */
+  private static final Map<String, Statistic> VANILLA_CUSTOM_STATISTICS =
+      Map.ofEntries(
+          Map.entry("minecraft:sleep_in_bed", Statistic.SLEEP_IN_BED),
+          Map.entry("minecraft:interact_with_anvil", Statistic.INTERACT_WITH_ANVIL),
+          Map.entry("minecraft:interact_with_beacon", Statistic.BEACON_INTERACTION),
+          Map.entry("minecraft:interact_with_blast_furnace", Statistic.INTERACT_WITH_BLAST_FURNACE),
+          Map.entry("minecraft:interact_with_brewingstand", Statistic.BREWINGSTAND_INTERACTION),
+          Map.entry("minecraft:interact_with_campfire", Statistic.INTERACT_WITH_CAMPFIRE),
+          Map.entry(
+              "minecraft:interact_with_cartography_table",
+              Statistic.INTERACT_WITH_CARTOGRAPHY_TABLE),
+          Map.entry("minecraft:interact_with_crafting_table", Statistic.CRAFTING_TABLE_INTERACTION),
+          Map.entry("minecraft:interact_with_furnace", Statistic.FURNACE_INTERACTION),
+          Map.entry("minecraft:interact_with_grindstone", Statistic.INTERACT_WITH_GRINDSTONE),
+          Map.entry("minecraft:interact_with_lectern", Statistic.INTERACT_WITH_LECTERN),
+          Map.entry("minecraft:interact_with_loom", Statistic.INTERACT_WITH_LOOM),
+          Map.entry(
+              "minecraft:interact_with_smithing_table", Statistic.INTERACT_WITH_SMITHING_TABLE),
+          Map.entry("minecraft:interact_with_smoker", Statistic.INTERACT_WITH_SMOKER),
+          Map.entry("minecraft:interact_with_stonecutter", Statistic.INTERACT_WITH_STONECUTTER),
+          Map.entry("minecraft:open_barrel", Statistic.OPEN_BARREL),
+          Map.entry("minecraft:open_chest", Statistic.CHEST_OPENED),
+          Map.entry("minecraft:open_enderchest", Statistic.ENDERCHEST_OPENED),
+          Map.entry("minecraft:open_shulker_box", Statistic.SHULKER_BOX_OPENED),
+          Map.entry("minecraft:inspect_dispenser", Statistic.DISPENSER_INSPECTED),
+          Map.entry("minecraft:inspect_dropper", Statistic.DROPPER_INSPECTED),
+          Map.entry("minecraft:inspect_hopper", Statistic.HOPPER_INSPECTED),
+          Map.entry("minecraft:trigger_trapped_chest", Statistic.TRAPPED_CHEST_TRIGGERED),
+          Map.entry("minecraft:play_noteblock", Statistic.NOTEBLOCK_PLAYED),
+          Map.entry("minecraft:tune_noteblock", Statistic.NOTEBLOCK_TUNED),
+          Map.entry("minecraft:ring_bell", Statistic.BELL_RING),
+          Map.entry("minecraft:pot_flower", Statistic.FLOWER_POTTED),
+          Map.entry("minecraft:use_cauldron", Statistic.CAULDRON_USED),
+          Map.entry("minecraft:fill_cauldron", Statistic.CAULDRON_FILLED));
+
+  private static final Map<String, Material> RESOURCE_MATERIALS =
+      ResourceGroups.itemKeys().stream()
+          .collect(Collectors.toUnmodifiableMap(key -> key, PlayerStateReader::materialOf));
+  private static final Map<String, Statistic> RESOURCE_STATISTICS =
+      ResourceGroups.customKeys().stream()
+          .collect(Collectors.toUnmodifiableMap(key -> key, PlayerStateReader::customStatisticOf));
   private static final List<EntityType> BOSS_ENTITIES =
       List.of(
           EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.WARDEN, EntityType.ELDER_GUARDIAN);
@@ -290,6 +339,65 @@ public final class PlayerStateReader {
           stat(player, Statistic.PLAY_ONE_MINUTE));
     } catch (RuntimeException ignored) {
       return null;
+    }
+  }
+
+  /**
+   * Reads live early-game resource counts for an online player on the main thread, with the same
+   * keys the saved-file reader uses.
+   */
+  public StatsWire.PlayerResources resources(Player player) {
+    return ResourceGroups.tally(
+        new ResourceGroups.StatLookup() {
+          @Override
+          public long pickedUp(String itemKey) {
+            return materialStat(player, Statistic.PICKUP, resolved(RESOURCE_MATERIALS, itemKey));
+          }
+
+          @Override
+          public long crafted(String itemKey) {
+            return materialStat(
+                player, Statistic.CRAFT_ITEM, resolved(RESOURCE_MATERIALS, itemKey));
+          }
+
+          @Override
+          public long custom(String customKey) {
+            return stat(player, resolved(RESOURCE_STATISTICS, customKey));
+          }
+        });
+  }
+
+  private static <T> T resolved(Map<String, T> byKey, String key) {
+    var value = byKey.get(key);
+    if (value == null) {
+      throw new IllegalStateException("resource key " + key + " is not in ResourceGroups");
+    }
+    return value;
+  }
+
+  /** Resolves a namespaced item key such as {@code minecraft:oak_log}; unknown keys are bugs. */
+  static Material materialOf(String itemKey) {
+    var material = Material.matchMaterial(itemKey);
+    if (material == null || material.isLegacy()) {
+      throw new IllegalStateException("unknown item key " + itemKey);
+    }
+    return material;
+  }
+
+  /** Resolves a vanilla custom statistic key such as {@code minecraft:open_chest}. */
+  static Statistic customStatisticOf(String customKey) {
+    var statistic = VANILLA_CUSTOM_STATISTICS.get(customKey);
+    if (statistic == null) {
+      throw new IllegalStateException("no Bukkit statistic mapped for " + customKey);
+    }
+    return statistic;
+  }
+
+  private static long materialStat(Player player, Statistic statistic, Material material) {
+    try {
+      return Math.max(0L, player.getStatistic(statistic, material));
+    } catch (RuntimeException ignored) {
+      return 0L;
     }
   }
 

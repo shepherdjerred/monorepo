@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.stats.adapter.db;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OPEN_SESSION;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_OUTBOX;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER;
+import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER_JOURNEY;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER_MILESTONES;
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_SPELL_COUNTS;
 
@@ -24,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.json.JsonMapper;
 
 /** jOOQ SQLite implementation of {@link StatsStore} with bounded outbox retention. */
@@ -323,6 +325,60 @@ public final class JooqStatsStore implements StatsStore {
   }
 
   @Override
+  public CompletableFuture<Journey> beginJourney(UUID player, Instant trackedSince) {
+    var id = player.toString();
+    return database.write(dsl -> {
+      dsl.insertInto(STATS_PLAYER_JOURNEY)
+          .columns(STATS_PLAYER_JOURNEY.PLAYER_UUID, STATS_PLAYER_JOURNEY.TRACKED_SINCE_MS)
+          .values(id, trackedSince.toEpochMilli())
+          .onConflict(STATS_PLAYER_JOURNEY.PLAYER_UUID)
+          .doNothing()
+          .execute();
+      return journeyOf(
+          dsl.select(STATS_PLAYER_JOURNEY.LEFT_SPAWN_MS)
+              .from(STATS_PLAYER_JOURNEY)
+              .where(STATS_PLAYER_JOURNEY.PLAYER_UUID.eq(id))
+              .fetchOne(STATS_PLAYER_JOURNEY.LEFT_SPAWN_MS));
+    });
+  }
+
+  @Override
+  public CompletableFuture<Void> recordLeftSpawn(UUID player, Instant leftAt) {
+    var leftMs = leftAt.toEpochMilli();
+    return database
+        .write(dsl ->
+            dsl.insertInto(STATS_PLAYER_JOURNEY)
+                .columns(
+                    STATS_PLAYER_JOURNEY.PLAYER_UUID,
+                    STATS_PLAYER_JOURNEY.TRACKED_SINCE_MS,
+                    STATS_PLAYER_JOURNEY.LEFT_SPAWN_MS)
+                .values(player.toString(), leftMs, leftMs)
+                .onConflict(STATS_PLAYER_JOURNEY.PLAYER_UUID)
+                .doUpdate()
+                .set(
+                    STATS_PLAYER_JOURNEY.LEFT_SPAWN_MS,
+                    DSL.coalesce(STATS_PLAYER_JOURNEY.LEFT_SPAWN_MS, DSL.val(leftMs)))
+                .execute())
+        .thenAccept(done -> {});
+  }
+
+  @Override
+  public CompletableFuture<Optional<Journey>> readJourney(UUID player) {
+    return database.read(dsl -> {
+      var row =
+          dsl.select(STATS_PLAYER_JOURNEY.LEFT_SPAWN_MS)
+              .from(STATS_PLAYER_JOURNEY)
+              .where(STATS_PLAYER_JOURNEY.PLAYER_UUID.eq(player.toString()))
+              .fetchOne();
+      return row == null ? Optional.empty() : Optional.of(journeyOf(row.value1()));
+    });
+  }
+
+  private static Journey journeyOf(@Nullable Long leftSpawnMs) {
+    return new Journey(leftSpawnMs == null ? null : Instant.ofEpochMilli(leftSpawnMs));
+  }
+
+  @Override
   public CompletableFuture<Void> resetPlayer(UUID playerUuid) {
     var id = playerUuid.toString();
     return database
@@ -331,6 +387,9 @@ public final class JooqStatsStore implements StatsStore {
           dsl.deleteFrom(STATS_SPELL_COUNTS).where(STATS_SPELL_COUNTS.PLAYER_UUID.eq(id)).execute();
           dsl.deleteFrom(STATS_PLAYER_MILESTONES)
               .where(STATS_PLAYER_MILESTONES.PLAYER_UUID.eq(id))
+              .execute();
+          dsl.deleteFrom(STATS_PLAYER_JOURNEY)
+              .where(STATS_PLAYER_JOURNEY.PLAYER_UUID.eq(id))
               .execute();
           dsl.deleteFrom(STATS_PLAYER).where(STATS_PLAYER.PLAYER_UUID.eq(id)).execute();
           return true;

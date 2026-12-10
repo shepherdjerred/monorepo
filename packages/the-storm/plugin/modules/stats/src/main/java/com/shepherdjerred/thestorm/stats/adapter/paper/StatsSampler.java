@@ -422,6 +422,7 @@ public final class StatsSampler {
         captureQuestsCompleted(uuid),
         stateReader.highestEquippedStormTier(player),
         stateReader.vanillaStats(player),
+        stateReader.resources(player),
         stateReader.advancementCounts(player));
   }
 
@@ -438,6 +439,7 @@ public final class StatsSampler {
         base.questsCompleted(),
         base.equippedStormTier(),
         base.vanillaStats(),
+        base.resources(),
         base.advancements());
   }
 

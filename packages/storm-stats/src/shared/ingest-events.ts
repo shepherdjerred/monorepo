@@ -27,7 +27,9 @@ import {
   DomainSnapshotsSchema,
   EconomySummarySnapshotSchema,
   PlayerArenaDetailSnapshotSchema,
+  PlayerJourneySchema,
   PlayerProgressionSnapshotSchema,
+  PlayerResourcesSchema,
   PlayerRwfDetailSnapshotSchema,
   PlayerVanillaStatsSchema,
   PlayerWorldExtrasSchema,
@@ -210,6 +212,12 @@ export const PlayerGameplaySnapshotSchema = z.strictObject({
   arenaDetail: PlayerArenaDetailSnapshotSchema.nullable(),
   vanillaStats: PlayerVanillaStatsSchema.nullable(),
   worldExtras: PlayerWorldExtrasSchema.nullable(),
+  // Rolling-deploy compatibility: plugin builds older than the new-player
+  // journey omit both keys, and the game server can roll out hours after
+  // storm-stats. Absent means "not reported by this plugin build" and is
+  // treated exactly like null. Current plugin builds always send both keys.
+  resources: PlayerResourcesSchema.nullable().optional(),
+  journey: PlayerJourneySchema.nullable().optional(),
 });
 export type PlayerGameplaySnapshot = z.infer<
   typeof PlayerGameplaySnapshotSchema

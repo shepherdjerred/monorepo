@@ -140,10 +140,10 @@
           "timeSinceDeathTicks": 72000,
           "mobKillsVanilla": 220,
           "bossesSlain": {
-            "wither": 0,
             "warden": 0,
             "elder_guardian": 2,
-            "ender_dragon": 1
+            "ender_dragon": 1,
+            "wither": 0
           },
           "raidsWon": 1,
           "fishCaught": 40,
@@ -161,6 +161,23 @@
           "chestShopsOwned": 2,
           "marketParcelsOwned": 1,
           "stargateCount": 1
+        },
+        "resources": {
+          "food": 40,
+          "logs": 120,
+          "craftingTables": 3,
+          "cobblestone": 800,
+          "stonePickaxes": 2,
+          "coal": 90,
+          "iron": 60,
+          "ironSmelted": 45,
+          "ironPickaxes": 1,
+          "diamonds": 5,
+          "bedSleeps": 12,
+          "interactions": 2400
+        },
+        "journey": {
+          "leftSpawnAt": "2026-12-09T12:00:00Z"
         }
       }
     ],
@@ -462,10 +479,10 @@
           "timeSinceDeathTicks": 72000,
           "mobKillsVanilla": 220,
           "bossesSlain": {
-            "wither": 0,
             "warden": 0,
             "elder_guardian": 2,
-            "ender_dragon": 1
+            "ender_dragon": 1,
+            "wither": 0
           },
           "raidsWon": 1,
           "fishCaught": 40,
@@ -483,6 +500,23 @@
           "chestShopsOwned": 2,
           "marketParcelsOwned": 1,
           "stargateCount": 1
+        },
+        "resources": {
+          "food": 40,
+          "logs": 120,
+          "craftingTables": 3,
+          "cobblestone": 800,
+          "stonePickaxes": 2,
+          "coal": 90,
+          "iron": 60,
+          "ironSmelted": 45,
+          "ironPickaxes": 1,
+          "diamonds": 5,
+          "bedSleeps": 12,
+          "interactions": 2400
+        },
+        "journey": {
+          "leftSpawnAt": null
         }
       },
       {
@@ -513,7 +547,9 @@
         "rwfDetail": null,
         "arenaDetail": null,
         "vanillaStats": null,
-        "worldExtras": null
+        "worldExtras": null,
+        "resources": null,
+        "journey": null
       }
     ],
     "serverSnapshot": {

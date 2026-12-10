@@ -26,6 +26,7 @@ import {
   buildDemoPlayerWorldExtras,
 } from "./domains-players.ts";
 import { DEMO_TOWNS_V3 } from "./domains-catalog.ts";
+import { buildDemoPlayerJourney, buildDemoPlayerResources } from "./journey.ts";
 import { DAY_MS, HOUR_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 
 export type DemoPlayerSeed = {
@@ -286,6 +287,12 @@ export function buildDemoGameplaySnapshot(
     arenaDetail: buildDemoPlayerArenaDetail(playerRef, rand),
     vanillaStats: buildDemoPlayerVanillaStats(playerRef, rand),
     worldExtras: buildDemoPlayerWorldExtras(playerRef, rand),
+    resources: buildDemoPlayerResources(player.index, mult),
+    journey: buildDemoPlayerJourney(
+      player.index,
+      player.firstSeenDaysAgo,
+      Date.parse(capturedAt),
+    ),
   };
 }
 

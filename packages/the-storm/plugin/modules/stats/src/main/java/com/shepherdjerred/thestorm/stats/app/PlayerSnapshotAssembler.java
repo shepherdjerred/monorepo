@@ -72,6 +72,7 @@ public final class PlayerSnapshotAssembler {
       @Nullable Integer questsCompleted,
       int equippedStormTier,
       StatsWire.@Nullable PlayerVanillaStatsSnapshot vanillaStats,
+      StatsWire.@Nullable PlayerResources resources,
       VanillaPlayerData.@Nullable AdvancementCounts advancements) {}
 
   public record OfflineContext(
@@ -142,11 +143,33 @@ public final class PlayerSnapshotAssembler {
         loadVanillaFiles
             ? readVanillaFiles(playerUuid)
             : CompletableFuture.completedFuture(VanillaPlayerData.SavedPlayerData.EMPTY);
+    var journeyFuture = readJourney(playerUuid);
     return arenaFuture
         .thenCombine(rwfFuture, ArenaAndRwf::new)
         .thenCombine(
-            worldExtrasFuture.thenCombine(vanillaFuture, WorldAndVanilla::new),
-            (ar, wv) -> new DetailSlices(ar.arena(), ar.rwf(), wv.worldExtras(), wv.vanilla()));
+            worldExtrasFuture
+                .thenCombine(vanillaFuture, WorldAndVanilla::new)
+                .thenCombine(journeyFuture, WorldVanillaJourney::new),
+            (ar, wvj) ->
+                new DetailSlices(
+                    ar.arena(),
+                    ar.rwf(),
+                    wvj.wv().worldExtras(),
+                    wvj.wv().vanilla(),
+                    wvj.journey()));
+  }
+
+  private CompletableFuture<Optional<StatsWire.PlayerJourney>> readJourney(UUID playerUuid) {
+    return safe(
+        statsStore.readJourney(playerUuid).thenApply(stored -> stored.map(this::toWireJourney)),
+        Optional.empty(),
+        "spawn journey",
+        playerUuid);
+  }
+
+  private StatsWire.PlayerJourney toWireJourney(StatsStore.Journey journey) {
+    var leftSpawnAt = journey.leftSpawnAt();
+    return new StatsWire.PlayerJourney(leftSpawnAt == null ? null : leftSpawnAt.toString());
   }
 
   private CompletableFuture<WalletBalances> readBalances(UUID playerUuid) {
@@ -448,6 +471,7 @@ public final class PlayerSnapshotAssembler {
             questsCompleted,
             base.equippedStormTier(),
             base.vanillaStats(),
+            base.resources(),
             advancements);
     return assembleSnapshot(parts, core, detail);
   }
@@ -469,6 +493,7 @@ public final class PlayerSnapshotAssembler {
             questsCompleted,
             0,
             detail.vanilla().vanillaStats(),
+            detail.vanilla().resources(),
             detail.vanilla().advancements());
     return assembleSnapshot(parts, core, detail);
   }
@@ -532,7 +557,9 @@ public final class PlayerSnapshotAssembler {
         rwfDetail,
         arenaDetail,
         args.vanillaStats(),
-        worldExtras);
+        worldExtras,
+        args.resources(),
+        detail.journey().orElse(null));
   }
 
   private static StatsWire.PlayerProgressionSnapshot buildProgression(
@@ -728,11 +755,15 @@ public final class PlayerSnapshotAssembler {
   private record WorldAndVanilla(
       WorldExtrasBundle worldExtras, VanillaPlayerData.SavedPlayerData vanilla) {}
 
+  private record WorldVanillaJourney(
+      WorldAndVanilla wv, Optional<StatsWire.PlayerJourney> journey) {}
+
   private record DetailSlices(
       ArenaBundle arena,
       RwfBundle rwf,
       WorldExtrasBundle worldExtras,
-      VanillaPlayerData.SavedPlayerData vanilla) {}
+      VanillaPlayerData.SavedPlayerData vanilla,
+      Optional<StatsWire.PlayerJourney> journey) {}
 
   private record OfflineTarget(
       UUID playerUuid, String playerName, Instant capturedAt, TownAffiliation affiliation) {}
@@ -748,5 +779,6 @@ public final class PlayerSnapshotAssembler {
       @Nullable Integer questsCompleted,
       int equippedStormTier,
       StatsWire.@Nullable PlayerVanillaStatsSnapshot vanillaStats,
+      StatsWire.@Nullable PlayerResources resources,
       VanillaPlayerData.AdvancementCounts advancements) {}
 }

@@ -342,6 +342,30 @@ public final class StatsWire {
       int marketParcelsOwned,
       int stargateCount) {}
 
+  /**
+   * Lifetime early-game resource counts from vanilla statistics; see {@code
+   * stats.domain.ResourceGroups} for the exact keys behind each field.
+   */
+  public record PlayerResources(
+      long food,
+      long logs,
+      long craftingTables,
+      long cobblestone,
+      long stonePickaxes,
+      long coal,
+      long iron,
+      long ironSmelted,
+      long ironPickaxes,
+      long diamonds,
+      long bedSleeps,
+      long interactions) {}
+
+  /**
+   * Spawn Town departure. Present only for players this server has observed since it began tracking
+   * departures; {@code leftSpawnAt} stays null until they are first seen outside Spawn Town.
+   */
+  public record PlayerJourney(@Nullable String leftSpawnAt) {}
+
   public record PlayerGameplaySnapshot(
       String playerUuid,
       String playerName,
@@ -370,7 +394,9 @@ public final class StatsWire {
       @Nullable PlayerRwfDetailSnapshot rwfDetail,
       @Nullable PlayerArenaDetailSnapshot arenaDetail,
       @Nullable PlayerVanillaStatsSnapshot vanillaStats,
-      @Nullable PlayerWorldExtrasSnapshot worldExtras) {
+      @Nullable PlayerWorldExtrasSnapshot worldExtras,
+      @Nullable PlayerResources resources,
+      @Nullable PlayerJourney journey) {
     public PlayerGameplaySnapshot {
       skills = Map.copyOf(skills);
       tracks = tracks == null ? null : Map.copyOf(tracks);

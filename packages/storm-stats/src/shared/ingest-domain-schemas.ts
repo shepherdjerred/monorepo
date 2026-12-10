@@ -205,6 +205,33 @@ export const PlayerWorldExtrasSchema = z.strictObject({
 });
 export type PlayerWorldExtras = z.infer<typeof PlayerWorldExtrasSchema>;
 
+/** Lifetime vanilla-statistic counts for the new-player journey (picked up / crafted / used). */
+export const PlayerResourcesSchema = z.strictObject({
+  food: NonNegIntSchema,
+  logs: NonNegIntSchema,
+  craftingTables: NonNegIntSchema,
+  cobblestone: NonNegIntSchema,
+  stonePickaxes: NonNegIntSchema,
+  coal: NonNegIntSchema,
+  iron: NonNegIntSchema,
+  ironSmelted: NonNegIntSchema,
+  ironPickaxes: NonNegIntSchema,
+  diamonds: NonNegIntSchema,
+  bedSleeps: NonNegIntSchema,
+  interactions: NonNegIntSchema,
+});
+export type PlayerResources = z.infer<typeof PlayerResourcesSchema>;
+
+/**
+ * Spawn Town departure tracking. A non-null object means the server tracks this
+ * player; `leftSpawnAt` is the first time they were seen in a survival world
+ * outside Spawn Town (null while they have not left yet).
+ */
+export const PlayerJourneySchema = z.strictObject({
+  leftSpawnAt: IsoTimestampSchema.nullable(),
+});
+export type PlayerJourney = z.infer<typeof PlayerJourneySchema>;
+
 export const TownSummarySnapshotSchema = z.strictObject({
   name: z.string().min(1).max(80),
   members: NonNegIntSchema,

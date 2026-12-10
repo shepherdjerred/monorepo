@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.network.LiveMapPresence;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
 import com.shepherdjerred.thestorm.stats.adapter.paper.ServerHealthSampler;
+import com.shepherdjerred.thestorm.stats.adapter.paper.SpawnDepartureTracker;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCombatListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCommand;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsPaperPorts;
@@ -55,6 +56,7 @@ public final class StatsModule implements StormModule {
   private static final Duration DOMAIN_INTERVAL = Duration.ofMinutes(5);
   private static final Duration BACKFILL_STARTUP_DELAY = Duration.ofSeconds(30);
   private static final Duration BACKFILL_INTERVAL = Duration.ofHours(6);
+  private static final Duration DEPARTURE_CHECK_INTERVAL = Duration.ofSeconds(5);
 
   private final Function<String, Optional<String>> environment;
   private final Supplier<GeoIpDatabase> geoIpSupplier;
@@ -143,6 +145,7 @@ public final class StatsModule implements StormModule {
     if (current != null) {
       current.backfill().stop();
       current.samplerTask().cancel();
+      current.departures().stop().run();
       current.healthTask().cancel();
       current.domainTask().cancel();
       current.backfillTask().cancel();
@@ -265,6 +268,7 @@ public final class StatsModule implements StormModule {
                   var _ = backfill.runBackfill();
                 });
     var flushTask = scheduleFlushTask(bootstrap);
+    var departures = startSpawnDepartures(context, ports, stateReader, service);
     return new Running(
         sessionListener,
         combatListener,
@@ -278,7 +282,46 @@ public final class StatsModule implements StormModule {
         backfillTask,
         flushTask,
         presence.task(),
-        presence.close());
+        presence.close(),
+        departures);
+  }
+
+  /**
+   * Tracks Spawn Town departures when the towns module publishes Spawn Town. Without it, no
+   * departure is observed and snapshots carry a null {@code journey}, which the ingest contract
+   * reads as "not tracked".
+   */
+  private static DeparturesHandle startSpawnDepartures(
+      ModuleContext context,
+      StatsPaperPorts ports,
+      PlayerStateReader stateReader,
+      StatsService service) {
+    if (ports.spawnTown().isEmpty()) {
+      context
+          .logger()
+          .warn("Spawn Town is not published (towns module disabled); not tracking departures");
+      return new DeparturesHandle(() -> {});
+    }
+    var server = context.plugin().getServer();
+    var tracker =
+        new SpawnDepartureTracker(
+            new SpawnDepartureTracker.Dependencies(
+                server,
+                ports.spawnTown().orElseThrow(),
+                stateReader,
+                service.store(),
+                context.scheduler().mainThread(),
+                context.logger()));
+    server.getPluginManager().registerEvents(tracker, context.plugin());
+    tracker.trackOnline();
+    var task =
+        context
+            .scheduler()
+            .repeatOnMainThread(DEPARTURE_CHECK_INTERVAL, DEPARTURE_CHECK_INTERVAL, tracker::check);
+    return new DeparturesHandle(() -> {
+      task.cancel();
+      HandlerList.unregisterAll(tracker);
+    });
   }
 
   private static LiveMapPresenceHandle startLiveMapPresence(Bootstrap bootstrap) {
@@ -396,6 +439,8 @@ public final class StatsModule implements StormModule {
       Optional<StatsEndpoint> endpoint,
       StatsService service) {}
 
+  private record DeparturesHandle(Runnable stop) {}
+
   private record LiveMapPresenceHandle(
       Consumer<@Nullable UUID> publish, Cancellable task, Runnable close) {}
 
@@ -412,5 +457,6 @@ public final class StatsModule implements StormModule {
       Cancellable backfillTask,
       Cancellable flushTask,
       Cancellable presenceTask,
-      Runnable presenceClose) {}
+      Runnable presenceClose,
+      DeparturesHandle departures) {}
 }
