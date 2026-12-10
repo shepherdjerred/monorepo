@@ -56,9 +56,8 @@ final class AreaTransitionTest {
         .isEqualTo(new Area(Area.Kind.CAMP, "town:" + CAMP, "Alex", Optional.empty()));
     assertThat(area(new Land.RegionLand(region("arena", "The Colosseum", RegionProfile.ARENA))))
         .isEqualTo(new Area(Area.Kind.REGION, "region:arena", "The Colosseum", Optional.empty()));
-    assertThat(area(new Land.RegionLand(region("spawn", "Spawn Town", RegionProfile.SAFE))))
-        .isEqualTo(
-            new Area(Area.Kind.SPAWN, "region:spawn", "Spawn Town", Optional.of(Area.SAFE_ZONE)));
+    assertThat(area(new Land.RegionLand(region("spawn", "Spawn", RegionProfile.SAFE))))
+        .isEqualTo(new Area(Area.Kind.SPAWN, "region:spawn", "Spawn", Optional.of(Area.SAFE_ZONE)));
     assertThat(area(new Land.ParcelLand(parcel())))
         .isEqualTo(new Area(Area.Kind.PARCEL, "parcel:mill", "The Mill", Optional.empty()));
     assertThat(area(heritage("ashford", "Ashford", RegionProfile.PRESERVE)))
@@ -78,7 +77,7 @@ final class AreaTransitionTest {
         List.of(
             new Land.Wilderness(),
             new Land.ParcelLand(parcel()),
-            new Land.RegionLand(region("spawn", "Spawn Town", RegionProfile.SAFE)),
+            new Land.RegionLand(region("spawn", "Spawn Plaza", RegionProfile.SAFE)),
             Fixtures.land(Fixtures.TOWN_A))) {
       assertThat(area(new Land.HeritageLand(site, Set.of(), underlying))).isEqualTo(SPAWN);
     }
