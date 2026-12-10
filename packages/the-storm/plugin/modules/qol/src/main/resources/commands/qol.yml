@@ -22,7 +22,7 @@ commands:
       - syntax: "/worlds <world>"
         does: "Travel directly to a world."
       - syntax: "/mv list"
-        does: "Open the world travel menu."
+        does: "Open the world travel menu. Also: l."
       - syntax: "/mv tp <world>"
         does: "Travel directly to a world."
 
