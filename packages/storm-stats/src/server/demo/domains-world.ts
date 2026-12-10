@@ -316,7 +316,8 @@ export function buildDemoDomainSnapshots(
       ownerName: pick(2).name,
       name: "Basalt Forge Cathedral",
       description: "Nether-inspired industrial foundry with lava aqueducts.",
-      biome: "basalt_deltas",
+      // Owners who never pick a biome leave it unset, as on the live server.
+      biome: null,
       worldX: 320,
       worldZ: -64,
       avgRating: 4.6,

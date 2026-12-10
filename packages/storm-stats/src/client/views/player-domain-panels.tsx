@@ -197,7 +197,7 @@ export function PlayerEconomyPanel({
         )}
       </>,
       [
-        ft(p.biome),
+        p.biome === null ? "Default" : ft(p.biome),
         formatStarRating(p.avgRating ?? 0, p.ratingCount),
         fi(p.trustedCount),
         <a

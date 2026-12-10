@@ -309,7 +309,7 @@ CREATE TABLE IF NOT EXISTS creative_plots (
   owner_name TEXT NOT NULL,
   name TEXT,
   description TEXT,
-  biome TEXT NOT NULL,
+  biome TEXT,
   world_x INTEGER NOT NULL,
   world_z INTEGER NOT NULL,
   avg_rating REAL,
@@ -353,6 +353,38 @@ CREATE TABLE IF NOT EXISTS server_health_samples (
 CREATE INDEX IF NOT EXISTS idx_health_captured ON server_health_samples(captured_at DESC);
 `;
 
+/**
+ * The plugin leaves a plot's biome unset until the owner picks one, so
+ * `creative_plots.biome` must accept NULL. SQLite cannot relax NOT NULL in
+ * place; rebuild the table and keep its rows.
+ */
+function setAsideCreativePlotsWithRequiredBiome(db: Database): boolean {
+  const biome = db
+    .query<{ name: string; notnull: number }, []>(
+      "PRAGMA table_info(creative_plots)",
+    )
+    .all()
+    .find((column) => column.name === "biome");
+  if (biome === undefined || biome.notnull === 0) {
+    return false;
+  }
+  db.run("DROP INDEX IF EXISTS idx_creative_plots_owner;");
+  db.run("ALTER TABLE creative_plots RENAME TO creative_plots_biome_notnull;");
+  return true;
+}
+
 export function initializeDomainSchema(db: Database): void {
-  db.run(DOMAIN_SCHEMA_DDL);
+  db.transaction(() => {
+    const rebuilt = setAsideCreativePlotsWithRequiredBiome(db);
+    db.run(DOMAIN_SCHEMA_DDL);
+    if (rebuilt) {
+      db.run(
+        `INSERT INTO creative_plots
+           SELECT plot_x, plot_z, owner_uuid, owner_name, name, description,
+                  biome, world_x, world_z, avg_rating, rating_count, trusted_count
+           FROM creative_plots_biome_notnull;`,
+      );
+      db.run("DROP TABLE creative_plots_biome_notnull;");
+    }
+  })();
 }

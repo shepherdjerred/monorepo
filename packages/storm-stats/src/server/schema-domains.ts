@@ -211,7 +211,7 @@ export type CreativePlotRow = {
   readonly owner_name: string;
   readonly name: string | null;
   readonly description: string | null;
-  readonly biome: string;
+  readonly biome: string | null;
   readonly world_x: number;
   readonly world_z: number;
   readonly avg_rating: number | null;

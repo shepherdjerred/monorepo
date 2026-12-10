@@ -71,6 +71,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { PlayerProfileResponseSchema } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import { createIngestApp } from "./app.ts";
+import { initializeSchema } from "./schema.ts";
 import { StormStatsStore } from "./store.ts";
 import { openSeededTestApps, requestJson } from "./test-harness.ts";
 
@@ -260,6 +261,9 @@ test("all v3 domain endpoints, enriched overview/pvp/player endpoints, and publi
     expect(econ.towns).toHaveLength(7);
     expect(econ.stargateNetworks).toHaveLength(5);
     expect(econ.creativePlots).toHaveLength(4);
+    expect(
+      econ.creativePlots.filter((plot) => plot.biome === null),
+    ).toHaveLength(1);
 
     // Minigames + RWF Match detail
     const mini = MinigamesOverviewResponseSchema.parse(
@@ -828,4 +832,56 @@ test("profile highestMobLevelSlain includes combat events and stale health is om
   } finally {
     store.close();
   }
+});
+
+test("migrates a creative_plots table with NOT NULL biome and keeps its rows", () => {
+  const db = new Database(":memory:");
+  db.run(`
+    CREATE TABLE creative_plots (
+      plot_x INTEGER NOT NULL,
+      plot_z INTEGER NOT NULL,
+      owner_uuid TEXT NOT NULL,
+      owner_name TEXT NOT NULL,
+      name TEXT,
+      description TEXT,
+      biome TEXT NOT NULL,
+      world_x INTEGER NOT NULL,
+      world_z INTEGER NOT NULL,
+      avg_rating REAL,
+      rating_count INTEGER NOT NULL DEFAULT 0,
+      trusted_count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (plot_x, plot_z)
+    );
+    CREATE INDEX idx_creative_plots_owner ON creative_plots(owner_uuid);
+    INSERT INTO creative_plots VALUES
+      (1, 2, 'u', 'Owner', NULL, NULL, 'plains', 16, 32, NULL, 0, 0);
+  `);
+
+  initializeSchema(db);
+  initializeSchema(db);
+
+  const columns = db
+    .query<{ name: string; notnull: number }, []>(
+      "PRAGMA table_info(creative_plots)",
+    )
+    .all();
+  expect(columns.find((column) => column.name === "biome")?.notnull).toBe(0);
+  db.run(
+    "INSERT INTO creative_plots (plot_x, plot_z, owner_uuid, owner_name, biome, world_x, world_z) VALUES (3, 4, 'u', 'Owner', NULL, 48, 64)",
+  );
+  expect(
+    db
+      .query<{ biome: string | null }, []>(
+        "SELECT biome FROM creative_plots ORDER BY plot_x",
+      )
+      .all(),
+  ).toEqual([{ biome: "plains" }, { biome: null }]);
+  expect(
+    db
+      .query<{ name: string }, []>(
+        "SELECT name FROM sqlite_master WHERE name = 'creative_plots_biome_notnull'",
+      )
+      .all(),
+  ).toEqual([]);
+  db.close();
 });
