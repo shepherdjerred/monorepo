@@ -96,12 +96,12 @@ final class CampCommands {
                             TownCommands.asPlayer(
                                 context, player -> delete(player, getString(context, "confirm"))))))
         .then(
-            Commands.literal("graduate")
+            Commands.literal("charter")
                 .then(
                     Commands.argument("name", word())
                         .executes(context ->
                             TownCommands.asPlayer(
-                                context, player -> graduate(player, getString(context, "name"))))))
+                                context, player -> charter(player, getString(context, "name"))))))
         .build();
   }
 
@@ -208,7 +208,7 @@ final class CampCommands {
           + " shows during the last "
           + policy.warnDays()
           + " days.",
-      "At Governor I, the owner runs /camp graduate <name>. The same chunks, members, and personal"
+      "At Governor I, the owner runs /camp charter <name>. The same chunks, members, and personal"
           + " chunks become a town, and the clock stops. /town create <name> also takes Governor I."
           + " That path is unusual. /town list shows towns, not camps.",
       "Undo an automatic camp with /unclaim, /delhome, and /camp delete delete."
@@ -339,17 +339,17 @@ final class CampCommands {
                 runtime.scheduler().mainThread());
   }
 
-  private void graduate(Player player, String name) {
+  private void charter(Player player, String name) {
     if (!player.hasPermission(Track.GOVERNOR.permission(1))) {
       player.sendMessage(
           Notices.error(
-              "Graduating a camp takes Governor I. Train it with the Governor trainer or /perks."
+              "Chartering a camp as a town takes Governor I. Train it with the Governor trainer or /perks."
                   + " Until then the camp stays."));
       return;
     }
     runtime.report(
         player,
-        towns.graduate(player.getUniqueId(), name, levels.of(player)),
+        towns.charter(player.getUniqueId(), name, levels.of(player)),
         town ->
             Notices.success(
                 town.name()

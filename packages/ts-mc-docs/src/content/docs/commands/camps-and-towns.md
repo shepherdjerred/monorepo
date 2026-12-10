@@ -8,7 +8,7 @@ description: Create and manage a camp or town.
 | `/camp`, `/camp help`, `/camp create`                                                       | Check your camp, see help, or start a camp.                                                  |
 | `/camp invite <player>`, `/camp join <owner>`                                               | Invite someone or join a camp.                                                               |
 | `/camp leave`, `/camp kick <player>`                                                        | Leave a camp or remove a member.                                                             |
-| `/camp graduate <name>`                                                                     | Graduate an eligible camp into a town.                                                       |
+| `/camp charter <name>`                                                                      | Charter an eligible camp as a town.                                                          |
 | `/camp delete`, `/camp delete delete`                                                       | See the deletion prompt, then confirm deletion of your camp.                                 |
 | `/town` (`/towns`, `/towny`), `/town info`, `/town info <name>`                             | View your town or inspect a named town. The aliases work with all `/town` subcommands below. |
 | `/town create <name>` (`new`), `/town list [page]`                                          | Create a town or browse the directory.                                                       |
@@ -20,4 +20,4 @@ description: Create and manage a camp or town.
 | `/town rename <name>`                                                                       | Rename your town.                                                                            |
 | `/town delete` (`disband`), `/town delete <name>`                                           | See the deletion prompt, then confirm by typing your town's name.                            |
 
-Creating a town or graduating a camp requires Governor I. Some actions require the right role. See [camps and towns](/homes/camps-and-towns/).
+Creating a town or chartering a camp requires Governor I. Some actions require the right role. See [camps and towns](/homes/camps-and-towns/).

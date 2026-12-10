@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Camp clocks, the house-start signal, and graduating a camp into a town. */
+/** Camp clocks, the house-start signal, and chartering a camp as a town. */
 final class CampRulesTest {
 
   private static final CampPolicy POLICY = new CampPolicy(16, 8, 90, 14, 24, 5);
@@ -98,7 +98,7 @@ final class CampRulesTest {
   }
 
   @Test
-  void graduatingKeepsTheMembersAndDropsTheClock() {
+  void charteringKeepsTheMembersAndDropsTheClock() {
     var camp = Town.camp(CAMP, "Camp", FOUNDED, OWNER).withMember(MEMBER, TownRole.MEMBER);
     var directory =
         new TownDirectory() {
@@ -113,10 +113,10 @@ final class CampRulesTest {
           }
         };
 
-    var graduated = TownRules.graduate(OWNER, "Aegis", 1, directory);
+    var chartered = TownRules.charter(OWNER, "Aegis", 1, directory);
 
-    if (!(graduated instanceof Result.Ok<Town, ?>(var town))) {
-      throw new AssertionError(graduated);
+    if (!(chartered instanceof Result.Ok<Town, ?>(var town))) {
+      throw new AssertionError(chartered);
     }
     assertThat(town.isCamp()).isFalse();
     assertThat(town.name()).isEqualTo("Aegis");
@@ -126,7 +126,7 @@ final class CampRulesTest {
   }
 
   @Test
-  void graduatingWithoutGovernorIIsRefused() {
+  void charteringWithoutGovernorIIsRefused() {
     var camp = Town.camp(CAMP, "Camp", FOUNDED, OWNER);
     TownDirectory directory =
         new TownDirectory() {
@@ -141,7 +141,7 @@ final class CampRulesTest {
           }
         };
 
-    assertThat(TownRules.graduate(OWNER, "Aegis", 0, directory))
+    assertThat(TownRules.charter(OWNER, "Aegis", 0, directory))
         .isEqualTo(Result.err(java.util.List.of(new TownProblem.NeedsGovernor())));
   }
 }

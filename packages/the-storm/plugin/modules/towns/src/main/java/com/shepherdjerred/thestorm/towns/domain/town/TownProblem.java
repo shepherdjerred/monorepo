@@ -9,7 +9,7 @@ public sealed interface TownProblem {
   /** The player already has a camp. */
   record AlreadyInCamp() implements TownProblem {}
 
-  /** Founding or graduating a town takes Governor I. */
+  /** Founding or chartering a town takes Governor I. */
   record NeedsGovernor() implements TownProblem {}
 
   /** A camp already has as many members as it may. */

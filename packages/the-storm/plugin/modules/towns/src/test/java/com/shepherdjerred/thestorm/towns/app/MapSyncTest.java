@@ -133,11 +133,11 @@ final class MapSyncTest {
   }
 
   @Test
-  void graduatingKeepsTheChunksAndResidentsAndRelabelsTheMap() {
+  void charteringKeepsTheChunksAndResidentsAndRelabelsTheMap() {
     var camp = campWithAPersonalChunk();
     var before = state.claimsOf(camp);
 
-    assertThat(towns.graduate(NOMAD, "Harbor", 1).isOk()).isTrue();
+    assertThat(towns.charter(NOMAD, "Harbor", 1).isOk()).isTrue();
     store.succeed();
 
     assertThat(state.claimsOf(camp)).usingRecursiveComparison().isEqualTo(before);

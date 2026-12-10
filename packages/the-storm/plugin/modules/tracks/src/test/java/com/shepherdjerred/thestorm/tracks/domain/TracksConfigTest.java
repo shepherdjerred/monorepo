@@ -64,7 +64,7 @@ final class TracksConfigTest {
     assertThat(config.purchaseCooldown()).isEqualTo(Duration.ofHours(24));
     assertThat(config.confirmWindow()).isEqualTo(Duration.ofSeconds(30));
     assertThat(config.info(Track.GOVERNOR).level(1).unlocks())
-        .contains("Found a town, or graduate a camp into one.");
+        .contains("Found a town, or charter a camp as one.");
   }
 
   @ParameterizedTest

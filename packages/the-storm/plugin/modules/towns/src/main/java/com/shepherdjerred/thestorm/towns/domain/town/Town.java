@@ -179,9 +179,9 @@ public record Town(
   }
 
   /** This camp as a town named {@code newName}, owned at Governor {@code level}. */
-  public Town graduated(String newName, int level) {
+  public Town chartered(String newName, int level) {
     if (!isCamp()) {
-      throw new IllegalArgumentException("only a camp graduates");
+      throw new IllegalArgumentException("only a camp can be chartered");
     }
     return new Town(
         id, newName, createdAt, members, level, TownKind.TOWN, Optional.empty(), false, false);
