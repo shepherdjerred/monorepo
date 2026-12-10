@@ -53,8 +53,8 @@ Article pages follow the forum's page layout and BB-code look.
 - Expressive Code blocks, as the forum's "Code:" box (configured through
   `expressiveCode` in `astro.config.ts`).
 
-Breadcrumbs come from Starlight's sidebar route data (`src/breadcrumbs.ts`)
-and use the shared `.stormSiteBreadcrumbs` markup. `src/pages/404.astro`
+Breadcrumbs list a page's ancestors, built from Starlight's sidebar route data
+(`src/breadcrumbs.ts`), in the shared `.stormSiteBreadcrumbs` markup. `src/pages/404.astro`
 replaces Starlight's 404 with the forum's error page.
 
 ## Analytics

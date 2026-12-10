@@ -5,10 +5,9 @@ type SidebarEntry = StarlightRouteData["sidebar"][number];
 export interface Breadcrumb {
   label: string;
   href: string;
-  current: boolean;
 }
 
-const ROOT: Breadcrumb = { label: "Docs", href: "/", current: false };
+const ROOT: Breadcrumb = { label: "Docs", href: "/" };
 
 /** A sidebar group has no page of its own, so its crumb opens its first page. */
 function firstHref(entries: readonly SidebarEntry[], group: string): string {
@@ -19,48 +18,35 @@ function firstHref(entries: readonly SidebarEntry[], group: string): string {
     : firstHref(first.entries, first.label);
 }
 
-function findTrail(
+/** The groups above the current sidebar link, or undefined if it is absent. */
+function findAncestors(
   entries: readonly SidebarEntry[],
   ancestors: readonly Breadcrumb[],
 ): Breadcrumb[] | undefined {
   for (const entry of entries) {
     if (entry.type === "link") {
-      if (entry.isCurrent)
-        return [
-          ...ancestors,
-          { label: entry.label, href: entry.href, current: true },
-        ];
+      if (entry.isCurrent) return [...ancestors];
       continue;
     }
-    const trail = findTrail(entry.entries, [
+    const found = findAncestors(entry.entries, [
       ...ancestors,
-      {
-        label: entry.label,
-        href: firstHref(entry.entries, entry.label),
-        current: false,
-      },
+      { label: entry.label, href: firstHref(entry.entries, entry.label) },
     ]);
-    if (trail !== undefined) return trail;
+    if (found !== undefined) return found;
   }
   return undefined;
 }
 
 /**
- * The forum-style trail for a docs page: "Docs", then the sidebar groups that
- * hold the page, then the page itself. Pages outside the sidebar sit directly
- * under "Docs". The not-found page names no current page, like the forum's
- * error page, and the docs home has no trail.
+ * The forum-style trail for a docs page: its ancestors only, "Docs" and then
+ * the sidebar groups that hold the page. The page title below names the
+ * current page. Pages outside the sidebar, including the not-found page, sit
+ * directly under "Docs"; the docs home has no ancestors and no trail.
  */
 export function docsBreadcrumbs(
-  route: Pick<StarlightRouteData, "entry" | "sidebar">,
+  route: Pick<StarlightRouteData, "sidebar">,
   pathname: string,
 ): Breadcrumb[] {
   if (pathname === ROOT.href) return [];
-  if (route.entry.id === "404") return [ROOT];
-  return (
-    findTrail(route.sidebar, [ROOT]) ?? [
-      ROOT,
-      { label: route.entry.data.title, href: pathname, current: true },
-    ]
-  );
+  return findAncestors(route.sidebar, [ROOT]) ?? [ROOT];
 }
