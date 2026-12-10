@@ -3,7 +3,7 @@ import {
   collectStormDocs,
   serializeStormDoc,
   type StormDocRecord,
-} from "../storm-llms.ts";
+} from "#src/storm-llms.ts";
 
 const SITE_ORIGIN = "https://docs.ts-mc.net";
 

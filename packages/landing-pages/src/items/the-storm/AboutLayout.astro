@@ -1,15 +1,15 @@
 ---
 import "./about.css";
 import { Font, getImage } from "astro:assets";
-import Base from "../../layouts/Base.astro";
+import Base from "#src/layouts/Base.astro";
 import windmill from "./assets/windmill.jpg";
 import { server } from "./server.ts";
 
-interface Props {
+type Props = {
   title: string;
   description: string;
   jsonLd?: Record<string, unknown> | undefined;
-}
+};
 
 const { title, description, jsonLd } = Astro.props;
 const card = await getImage({

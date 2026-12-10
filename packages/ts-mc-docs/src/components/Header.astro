@@ -1,9 +1,9 @@
 ---
 import Search from "@astrojs/starlight/components/Search.astro";
 import { themeCatalog, resolveTheme } from "@shepherdjerred/storm-theme";
-import { forumActive, forumUrl as forum } from "../forum-release.ts";
+import { forumActive, forumUrl as forum } from "#src/forum-release.ts";
 const id = resolveTheme("auto", true, new Date());
-const theme = themeCatalog.themes.find((theme) => theme.id === id);
+const theme = themeCatalog.themes.find((candidate) => candidate.id === id);
 if (!theme) throw new Error("Missing Storm theme");
 const api = forumActive ? `${forum}/storm-theme/` : undefined;
 ---
@@ -192,8 +192,9 @@ const api = forumActive ? `${forum}/storm-theme/` : undefined;
 <script>
   import "@shepherdjerred/storm-theme/browser";
   import { startSiteHeader } from "@shepherdjerred/storm-theme/site-header";
-  const header = document.getElementById("storm-theme-root");
-  if (!header) throw new Error("Missing Storm header");
+  const header = document.querySelector("#storm-theme-root");
+  if (!(header instanceof HTMLElement))
+    throw new TypeError("Missing Storm header");
   startSiteHeader(header, {
     sidebar: document.querySelector<HTMLElement>(".stormSiteSidebar"),
     onResize: (navigationHeight) => {
@@ -213,14 +214,7 @@ const api = forumActive ? `${forum}/storm-theme/` : undefined;
     const code = link.href
       .slice("https://discord.gg/".length)
       .split(/[/?#]/)[0];
-    const analytics = (
-      window as {
-        sjAnalytics?: {
-          capture?: (name: string, props: Record<string, string>) => void;
-        };
-      }
-    ).sjAnalytics;
-    analytics?.capture?.("storm_discord_clicked", {
+    globalThis.sjAnalytics?.capture?.("storm_discord_clicked", {
       surface: "docs",
       placement: "docs",
       ...(code === undefined || code === "" ? {} : { code }),

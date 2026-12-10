@@ -1,15 +1,21 @@
-// First-party `/t.js` attaches `window.sjAnalytics`, unless DNT, GPC, or a
-// blocker stopped it; every call tolerates its absence.
-declare global {
-  interface Window {
-    sjAnalytics?: { capture: (event: string, properties?: object) => void };
+// First-party `/t.js` attaches `sjAnalytics` to `globalThis`, unless DNT, GPC,
+// or a blocker stopped it; every call tolerates its absence.
+function captureAnalytics(event: string, properties?: object): void {
+  const analytics: unknown = Reflect.get(globalThis, "sjAnalytics");
+  if (typeof analytics !== "object" || analytics === null) return;
+  const capture: unknown = Reflect.get(analytics, "capture");
+  if (typeof capture === "function") {
+    Reflect.apply(capture, analytics, [event, properties]);
   }
 }
 
 type Edition = "java" | "bedrock";
 
-function isEdition(value: string | undefined): value is Edition {
-  return value === "java" || value === "bedrock";
+function parseEdition(value: string | undefined): Edition {
+  if (value === "java" || value === "bedrock") {
+    return value;
+  }
+  throw new Error(`Unknown edition: ${String(value)}`);
 }
 
 const FLASH_MS = 1800;
@@ -21,7 +27,7 @@ function required<T extends Element>(
 ): T {
   const element = root.querySelector(selector);
   if (!(element instanceof type))
-    throw new Error(`Address card is missing ${selector}`);
+    throw new TypeError(`Address card is missing ${selector}`);
   return element;
 }
 
@@ -55,7 +61,7 @@ function addressFor(edition: Edition): string {
 
 /** Leaves the address selected so a visitor can copy it by hand. */
 function selectAddress(edition: Edition) {
-  const selection = window.getSelection();
+  const selection = globalThis.getSelection();
   if (selection === null) return;
   const range = document.createRange();
   range.selectNodeContents(addressNode(edition));
@@ -64,23 +70,21 @@ function selectAddress(edition: Edition) {
 }
 
 function select(edition: Edition) {
-  connect.dataset["edition"] = edition;
+  connect.dataset.edition = edition;
   for (const choice of choices)
     choice.setAttribute(
       "aria-pressed",
-      String(choice.dataset["editionChoice"] === edition),
+      String(choice.dataset.editionChoice === edition),
     );
   for (const panel of panels)
-    panel.hidden = panel.dataset["editionPanel"] !== edition;
+    panel.hidden = panel.dataset.editionPanel !== edition;
 }
 
 for (const choice of choices) {
-  const edition = choice.dataset["editionChoice"];
-  if (!isEdition(edition))
-    throw new Error(`Unknown edition: ${String(edition)}`);
+  const edition = parseEdition(choice.dataset.editionChoice);
   choice.addEventListener("click", () => {
     select(edition);
-    window.sjAnalytics?.capture("storm_edition_selected", { edition });
+    captureAnalytics("storm_edition_selected", { edition });
   });
 }
 
@@ -91,18 +95,16 @@ const label = copyButton.textContent;
 let reset: ReturnType<typeof setTimeout> | undefined;
 function flash(text: string, state: string) {
   copyButton.textContent = text;
-  copyButton.dataset["state"] = state;
+  copyButton.dataset.state = state;
   clearTimeout(reset);
   reset = setTimeout(() => {
     copyButton.textContent = label;
-    delete copyButton.dataset["state"];
+    delete copyButton.dataset.state;
   }, FLASH_MS);
 }
 
 copyButton.addEventListener("click", () => {
-  const edition = connect.dataset["edition"];
-  if (!isEdition(edition))
-    throw new Error(`Unknown edition: ${String(edition)}`);
+  const edition = parseEdition(connect.dataset.edition);
   // Older Safari and insecure contexts have no async clipboard at all.
   const failed = () => {
     selectAddress(edition);
@@ -112,10 +114,11 @@ copyButton.addEventListener("click", () => {
     failed();
     return;
   }
-  navigator.clipboard.writeText(addressFor(edition)).then(
-    () => {
+  void (async () => {
+    try {
+      await navigator.clipboard.writeText(addressFor(edition));
       flash("copied!", "copied");
-      window.sjAnalytics?.capture("storm_server_address_copied", {
+      captureAnalytics("storm_server_address_copied", {
         edition,
         field: "address",
       });
@@ -124,10 +127,11 @@ copyButton.addEventListener("click", () => {
           detail: { edition, field: "address" },
         }),
       );
-    },
-    // Clipboard access can be denied; select the address for a manual copy.
-    failed,
-  );
+    } catch {
+      // Clipboard access can be denied; select the address for a manual copy.
+      failed();
+    }
+  })();
 });
 
 for (const link of document.querySelectorAll<HTMLAnchorElement>(
@@ -139,7 +143,7 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>(
     : undefined;
   link.addEventListener("click", () => {
     if (track === "discord") {
-      window.sjAnalytics?.capture("storm_discord_clicked", {
+      captureAnalytics("storm_discord_clicked", {
         placement,
         ...(surface === undefined ? {} : { surface }),
         ...(inviteCode === undefined || inviteCode === ""
@@ -148,15 +152,13 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>(
       });
       document.dispatchEvent(new CustomEvent("storm:discord-clicked"));
     } else if (track === "docs") {
-      window.sjAnalytics?.capture("storm_docs_clicked", { placement });
+      captureAnalytics("storm_docs_clicked", { placement });
     } else if (track === "console") {
-      window.sjAnalytics?.capture("storm_console_steps_clicked", { placement });
+      captureAnalytics("storm_console_steps_clicked", { placement });
     } else if (track === "section") {
-      window.sjAnalytics?.capture("storm_join_steps_clicked", { placement });
+      captureAnalytics("storm_join_steps_clicked", { placement });
     } else {
       throw new Error(`Unknown tracked link: ${String(track)}`);
     }
   });
 }
-
-export {};

@@ -1,6 +1,14 @@
 {
   "extends": ["//"],
   "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/config/analytics-sites.json",
+        "$TURBO_ROOT$/packages/homelab/src/cdk8s/src/resources/storm-forum/releases.json",
+        "$TURBO_ROOT$/packages/storm-theme/assets/brand/revision.txt"
+      ]
+    },
     "lint": {
       "dependsOn": ["build"]
     },

@@ -1,9 +1,9 @@
 ---
 import { Icon } from "astro-icon/components";
 
-interface Props {
+type Props = {
   current?: "macos" | "windows";
-}
+};
 
 const { current } = Astro.props;
 const repoUrl = "https://github.com/shepherdjerred/monorepo";

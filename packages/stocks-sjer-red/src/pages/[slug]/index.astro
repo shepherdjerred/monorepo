@@ -23,9 +23,9 @@ export function getStaticPaths() {
   }));
 }
 
-interface Props {
+type Props = {
   component: Component;
-}
+};
 
 const { component } = Astro.props;
 const cur = currentPrice(component);
@@ -55,7 +55,7 @@ const purchases = [...component.purchases].sort((a, b) =>
   <section class="border border-[var(--color-line)] bg-[var(--color-panel)] p-6 mt-4 mb-6">
     <div class="grid gap-4 sm:flex sm:items-start sm:justify-between mb-4">
       <div class="flex gap-4 items-start min-w-0">
-        {component.imageUrl ? (
+        {component.imageUrl !== undefined && component.imageUrl !== "" ? (
           <img
             src={component.imageUrl}
             alt=""
@@ -76,16 +76,17 @@ const purchases = [...component.purchases].sort((a, b) =>
           <h1 class="text-xl sm:text-2xl font-semibold leading-tight">
             {component.name}
           </h1>
-          {component.productUrl && (
-            <a
-              href={component.productUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-[var(--color-muted)] hover:text-[var(--color-amber)] text-xs uppercase tracking-wider"
-            >
-              view product page →
-            </a>
-          )}
+          {component.productUrl !== undefined &&
+            component.productUrl !== "" && (
+              <a
+                href={component.productUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-[var(--color-muted)] hover:text-[var(--color-amber)] text-xs uppercase tracking-wider"
+              >
+                view product page →
+              </a>
+            )}
         </div>
       </div>
       <div class="text-left sm:text-right border-t border-[var(--color-line)] pt-4 sm:border-t-0 sm:pt-0">

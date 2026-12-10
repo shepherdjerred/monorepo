@@ -1,19 +1,26 @@
 ---
-import { productionForumActive } from "../forum-release.ts";
-import brandRevision from "../../../storm-theme/assets/brand/revision.txt?raw";
+import { productionForumActive } from "#src/forum-release.ts";
+const brandRevision = import.meta.env.PUBLIC_STORM_BRAND_REVISION;
 const { head } = Astro.locals.starlightRoute;
 const path = Astro.url.pathname;
 if (!Astro.site) throw new Error("Missing docs site URL");
 const image = productionForumActive
-  ? `https://ts-mc.net/storm-theme/card?surface=docs&path=${encodeURIComponent(path)}&v=${brandRevision.trim()}`
-  : new URL(`/storm-card.png?v=${brandRevision.trim()}`, Astro.site).href;
+  ? `https://ts-mc.net/storm-theme/card?surface=docs&path=${encodeURIComponent(path)}&v=${brandRevision}`
+  : new URL(`/storm-card.png?v=${brandRevision}`, Astro.site).href;
 ---
 
 {head
-  .filter(({ attrs }) => attrs?.["property"] !== "og:image")
-  .map(({ tag: Tag, attrs, content }) => (
-    <Tag {...attrs} set:html={content} />
-  ))}
+  .filter(
+    ({ attrs }) =>
+      attrs === undefined ||
+      !Object.entries(attrs).some(
+        ([key, value]) => key === "property" && value === "og:image",
+      ),
+  )
+  .map(({ tag, attrs, content }) => {
+    const Tag = tag;
+    return <Tag {...attrs} set:html={content} />;
+  })}
 <meta property="og:image" content={image} />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -32,5 +39,5 @@ const image = productionForumActive
 <link rel="apple-touch-icon" sizes="180x180" href="/storm/brand/icon-180.png" />
 <link rel="manifest" href="/storm/brand/site.webmanifest" />
 <script>
-  import "../media.ts";
+  import "#src/media.ts";
 </script>

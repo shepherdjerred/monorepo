@@ -1,8 +1,8 @@
 ---
 import { Picture } from "astro:assets";
-import AboutLayout from "../../items/the-storm/AboutLayout.astro";
-import { server } from "../../items/the-storm/server.ts";
-import windmill from "../../items/the-storm/assets/windmill.jpg";
+import AboutLayout from "#src/items/the-storm/AboutLayout.astro";
+import { server } from "#src/items/the-storm/server.ts";
+import windmill from "#src/items/the-storm/assets/windmill.jpg";
 
 const formats = ["avif", "webp"];
 const widths = [480, 800, 1200];
@@ -10,7 +10,7 @@ const heroSizes = "(min-width: 1800px) 560px, (min-width: 800px) 44vw, 100vw";
 
 type FaqSegment = string | { code: string };
 
-interface FaqEntry {
+type FaqEntry = {
   question: string;
   segments: readonly FaqSegment[];
   links: readonly {
@@ -19,7 +19,7 @@ interface FaqEntry {
     track: string;
     placement: string;
   }[];
-}
+};
 
 const faqs: readonly FaqEntry[] = [
   {

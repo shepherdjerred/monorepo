@@ -246,7 +246,7 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
       packageDir: "packages/cooklang-rich-preview",
       distDir: "packages/cooklang-rich-preview/dist",
       entrypoint: "src/layouts/Layout.astro",
-      astroConfig: "astro.config.mjs",
+      astroConfig: "astro.config.ts",
       sitemap: "/sitemap-index.xml",
       appleTouchIcon: "/apple-touch-icon.png",
       custom404Noindex: true,

@@ -2,13 +2,16 @@
   "name": "@shepherdjerred/cooklang-rich-preview",
   "version": "0.0.1",
   "type": "module",
+  "imports": {
+    "#src/*": "./src/*"
+  },
   "description": "Marketing site for Cooklang Rich Preview Obsidian plugin",
   "license": "GPL-3.0-only",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "lint": "astro check",
+    "lint": "astro check && oxlint-run . --max-warnings=0 --no-error-on-unmatched-pattern",
     "typecheck": "astro check && PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "deploy": "bun ../../scripts/release/deploy-site.ts cook"
   },
@@ -22,6 +25,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.8",
+    "@shepherdjerred/oxlint-config": "workspace:*",
     "typescript": "^6.0.3",
     "@typescript/native": "npm:typescript@7.0.2"
   }

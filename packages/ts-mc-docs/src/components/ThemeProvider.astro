@@ -1,28 +1,37 @@
 ---
 import { themeCatalog, resolveTheme } from "@shepherdjerred/storm-theme";
-import { forumActive } from "../forum-release.ts";
+import { forumActive } from "#src/forum-release.ts";
 const localPreferences = !forumActive;
-const data = JSON.stringify({
+const initialData = {
   catalog: themeCatalog,
   current: resolveTheme("auto", true, new Date()),
-});
+};
 ---
 
 <script
   is:inline
-  define:vars={{ stormInitial: data, stormLocalPreferences: localPreferences }}
+  define:vars={{
+    stormInitial: initialData,
+    stormLocalPreferences: localPreferences,
+  }}
 >
-  const initial = JSON.parse(stormInitial);
-  const cookie = (name) =>
-    document.cookie
+  const html = document.documentElement;
+  const targetDocument = html.ownerDocument;
+  const cookie = (name = "") =>
+    targetDocument.cookie
       .split("; ")
       .find((part) => part.startsWith(name + "="))
       ?.slice(name.length + 1);
   const legacy = cookie("storm_preferences");
   const localName = "storm_local_preferences";
   let saved = cookie(stormLocalPreferences ? localName : "storm_preferences");
-  if (stormLocalPreferences && !saved && legacy) {
-    document.cookie =
+  if (
+    stormLocalPreferences &&
+    (saved === undefined || saved === "") &&
+    legacy !== undefined &&
+    legacy !== ""
+  ) {
+    targetDocument.cookie =
       localName +
       "=" +
       legacy +
@@ -30,57 +39,80 @@ const data = JSON.stringify({
       (location.protocol === "https:" ? "; Secure" : "");
     saved = legacy;
   }
-  if (legacy && stormLocalPreferences) {
-    document.cookie =
+  if (legacy !== undefined && legacy !== "" && stormLocalPreferences) {
+    targetDocument.cookie =
       "storm_preferences=; Path=/; Max-Age=0; SameSite=Lax" +
       (location.protocol === "https:" ? "; Secure" : "");
   }
-  let prefs = { appearance: "system", theme: "auto" };
-  if (saved) {
+  let appearance = "system";
+  let preferredTheme = "auto";
+  if (saved !== undefined && saved !== "") {
     try {
-      const value = JSON.parse(decodeURIComponent(saved));
+      let parsedVersion = 0;
+      let parsedAppearance = "";
+      let parsedTheme = "";
+      JSON.parse(decodeURIComponent(saved), (key, val) => {
+        if (key === "version" && typeof val === "number") parsedVersion = val;
+        if (key === "appearance" && typeof val === "string")
+          parsedAppearance = val;
+        if (key === "theme" && typeof val === "string") parsedTheme = val;
+        return "";
+      });
       if (
-        value.version === 1 &&
-        ["system", "light", "dark"].includes(value.appearance)
-      )
-        prefs = value;
+        parsedVersion === 1 &&
+        (parsedAppearance === "system" ||
+          parsedAppearance === "light" ||
+          parsedAppearance === "dark")
+      ) {
+        appearance = parsedAppearance;
+        if (parsedTheme !== "") preferredTheme = parsedTheme;
+      }
     } catch {
       /* Ignore malformed external cookies. */
     }
   }
   const mode =
-    prefs.appearance === "system"
-      ? matchMedia("(prefers-color-scheme: dark)").matches
+    appearance === "light" || appearance === "dark"
+      ? appearance
+      : matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
-        : "light"
-      : prefs.appearance;
+        : "light";
+  const desiredThemeId =
+    preferredTheme === "auto" ? stormInitial.current : preferredTheme;
   const theme =
-    initial.catalog.themes.find(
-      (theme) =>
-        theme.id === (prefs.theme === "auto" ? initial.current : prefs.theme),
-    ) || initial.catalog.themes.find((theme) => theme.id === initial.current);
-  const html = document.documentElement;
-  html.dataset.theme = mode;
-  html.dataset.stormSurface = "docs";
-  html.dataset.stormTheme = theme.id;
-  html.style.colorScheme = mode;
-  for (const [name, value] of Object.entries(theme.palettes[mode]))
-    html.style.setProperty(
-      "--storm-" +
-        name.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()),
-      value,
+    stormInitial.catalog.themes.find(
+      (candidate) => candidate.id === desiredThemeId,
+    ) ??
+    stormInitial.catalog.themes.find(
+      (candidate) => candidate.id === stormInitial.current,
     );
-  const scenery = initial.catalog.scenery[theme.scenery];
-  html.style.setProperty(
-    "--storm-scenery",
-    'url("/storm/' + scenery.desktop + '")',
-  );
-  html.style.setProperty(
-    "--storm-scenery-mobile",
-    'url("/storm/' + scenery.mobile + '")',
-  );
-  html.style.setProperty(
-    "--storm-decoration",
-    theme.decoration ? 'url("/storm/' + theme.decoration + '")' : "none",
-  );
+  html.setAttribute("data-theme", mode);
+  html.setAttribute("data-storm-surface", "docs");
+  html.style.colorScheme = mode;
+  if (theme !== undefined) {
+    html.setAttribute("data-storm-theme", theme.id);
+    for (const [name, value] of Object.entries(theme.palettes[mode]))
+      html.style.setProperty(
+        "--storm-" +
+          name.replaceAll(/[A-Z]/gu, (letter) => "-" + letter.toLowerCase()),
+        value,
+      );
+    const scenery = stormInitial.catalog.scenery[theme.scenery];
+    if (scenery !== undefined) {
+      html.style.setProperty(
+        "--storm-scenery",
+        'url("/storm/' + scenery.desktop + '")',
+      );
+      html.style.setProperty(
+        "--storm-scenery-mobile",
+        'url("/storm/' + scenery.mobile + '")',
+      );
+    }
+    html.style.setProperty(
+      "--storm-decoration",
+      theme.decoration === null
+        ? "none"
+        : 'url("/storm/' + theme.decoration + '")',
+    );
+  }
 </script>
