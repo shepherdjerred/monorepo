@@ -78,7 +78,8 @@ main column, and the last item is the immediate parent:
 Do not add the current page or `aria-current`. CSS draws a chevron after
 every item, including the last, which points at the page heading; items are
 italic and the last one is bold. Leave the trail out when a page has no
-ancestors, such as a site's home page.
+ancestors, such as a site's home page. At 480px and narrower, CSS shows only
+the last item, as "‹ parent", so keep the immediate parent last.
 
 `renderCard` produces deterministic 1200×630 PNGs using Satori, Resvg, local fonts,
 and owned artwork. The public forum endpoint chooses the operator's calendar

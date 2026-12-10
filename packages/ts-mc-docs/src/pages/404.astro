@@ -1,0 +1,20 @@
+---
+// The forum's error page: its title in the page title panel and a plain
+// message box, with no sidebar. Replaces Starlight's hero 404
+// (`disable404Route` in astro.config.ts).
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Oops! We ran into some problems.",
+    template: "splash",
+    pagefind: false,
+    editUrl: false,
+    lastUpdated: false,
+    prev: false,
+    next: false,
+  }}
+>
+  <div class="stormDocsMessage">The requested page could not be found.</div>
+</StarlightPage>

@@ -1,5 +1,6 @@
 ---
 import TableOfContents from "@astrojs/starlight/components/TableOfContents.astro";
+import Breadcrumbs from "./Breadcrumbs.astro";
 import ThemePicker from "./ThemePicker.astro";
 import { forumUrl } from "../forum-release.ts";
 const { hasSidebar, toc } = Astro.locals.starlightRoute;
@@ -11,10 +12,18 @@ const { hasSidebar, toc } = Astro.locals.starlightRoute;
   </header>
   <div class="stormSiteSubNav" aria-hidden="true"></div>
   <div class="stormSiteGarland" aria-hidden="true"></div>
-  <div class="stormSiteBody stormSiteInner">
-    <main id="storm-content" class="stormSiteMain" tabindex="-1">
+  <div
+    class:list={[
+      "stormSiteBody stormSiteInner",
+      { stormDocsSingleColumn: !hasSidebar },
+    ]}
+  >
+    {/* The main column. Starlight renders the page's only <main> inside the
+        slot (see TwoColumnContent), so this column is a plain container. */}
+    <div class="stormSiteMain">
+      <Breadcrumbs />
       <slot />
-    </main>
+    </div>
     {hasSidebar && (
       <aside class="stormSiteSidebar" aria-label="Documentation navigation">
         <div class="stormSiteBlock">

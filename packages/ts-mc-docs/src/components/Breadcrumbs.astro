@@ -1,0 +1,20 @@
+---
+// The shared .stormSiteBreadcrumbs contract (storm-theme README): the page's
+// ancestors in order, ending with its immediate parent, and no separators in
+// the markup. The title panel below names the current page.
+import { docsBreadcrumbs } from "../breadcrumbs.ts";
+
+const crumbs = docsBreadcrumbs(Astro.locals.starlightRoute, Astro.url.pathname);
+---
+
+{crumbs.length > 0 && (
+  <nav class="stormSiteBreadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      {crumbs.map((crumb) => (
+        <li>
+          <a href={crumb.href}>{crumb.label}</a>
+        </li>
+      ))}
+    </ol>
+  </nav>
+)}
