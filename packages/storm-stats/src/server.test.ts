@@ -2,6 +2,8 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ConfigSource } from "@shepherdjerred/config/source.ts";
+import { renderStatsChrome } from "./build/stats-chrome.ts";
+import { STAFF_SECTIONS } from "./client/sections.ts";
 import { handle } from "./server.ts";
 import {
   createStormStatsBehaviorResolver,
@@ -180,7 +182,7 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
     const tempClientDir = `${os.tmpdir()}/storm-stats-spa-${crypto.randomUUID()}`;
     await Bun.write(
       path.join(tempClientDir, "index.html"),
-      '<!doctype html><html><body><div id="root"></div><script type="module" src="/assets/app-123.js"></script></body></html>',
+      '<!doctype html><html><head><title>Server Stats | The Storm</title></head><body><div id="root"></div><script type="module" src="/assets/app-123.js"></script></body></html>',
     );
     await Bun.write(
       path.join(tempClientDir, "assets", "app-123.js"),
@@ -225,11 +227,25 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       const csp = playersRes.headers.get("content-security-policy");
       expect(csp).toContain("default-src 'self'");
       expect(csp).toContain("frame-ancestors 'none'");
-      expect(await playersRes.text()).toContain('<div id="root"></div>');
+      const playersHtml = await playersRes.text();
+      expect(playersHtml).toContain('<div id="root"></div>');
+      // The shell names the page before the client script runs.
+      expect(playersHtml).toContain(
+        "<title>Player Directory | The Storm</title>",
+      );
 
       const playerProfileRes = await fetch(`${pubBase}/player/some-player`);
       expect(playerProfileRes.status).toBe(200);
-      expect(await playerProfileRes.text()).toContain('<div id="root"></div>');
+      const playerProfileHtml = await playerProfileRes.text();
+      expect(playerProfileHtml).toContain('<div id="root"></div>');
+      expect(playerProfileHtml).toContain(
+        "<title>some-player · Player Stats | The Storm</title>",
+      );
+
+      const markupNameRes = await fetch(`${pubBase}/player/%3Cb%3E%26co`);
+      expect(await markupNameRes.text()).toContain(
+        "<title>&lt;b&gt;&amp;co · Player Stats | The Storm</title>",
+      );
 
       for (const route of [
         "/progression",
@@ -246,7 +262,11 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       const unknownSpaRes = await fetch(`${pubBase}/does-not-exist`);
       expect(unknownSpaRes.status).toBe(404);
       expect(unknownSpaRes.headers.get("content-type")).toContain("text/html");
-      expect(await unknownSpaRes.text()).toContain('<div id="root"></div>');
+      const unknownSpaHtml = await unknownSpaRes.text();
+      expect(unknownSpaHtml).toContain('<div id="root"></div>');
+      expect(unknownSpaHtml).toContain(
+        "<title>Page Not Found | The Storm</title>",
+      );
 
       const invalidNestedRes = await fetch(`${pubBase}/players/some-player`);
       expect(invalidNestedRes.status).toBe(404);
@@ -260,12 +280,22 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       expect(staffSpaOnPublic.headers.get("content-type")).toContain(
         "text/html",
       );
-      expect(await staffSpaOnPublic.text()).toContain('<div id="root"></div>');
+      const staffSpaOnPublicHtml = await staffSpaOnPublic.text();
+      expect(staffSpaOnPublicHtml).toContain('<div id="root"></div>');
+      // A 404 carries the not-found title, never the staff page's name.
+      expect(staffSpaOnPublicHtml).toContain(
+        "<title>Page Not Found | The Storm</title>",
+      );
+      expect(staffSpaOnPublicHtml).not.toContain("Network & Geolocation");
 
       const staffSpaOnStaff = await fetch(`${staffBase}/staff/network`);
       expect(staffSpaOnStaff.status).toBe(200);
       expect(staffSpaOnStaff.headers.get("content-type")).toContain(
         "text/html",
+      );
+      // The same path keeps its own title where it is a valid route.
+      expect(await staffSpaOnStaff.text()).toContain(
+        "<title>Network &amp; Geolocation (Staff) | The Storm</title>",
       );
 
       const robotsRes = await fetch(`${pubBase}/robots.txt`);
@@ -323,6 +353,48 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       expect(metricsBody).toContain(
         'storm_stats_players_total{service="storm-stats"} 28',
       );
+    } finally {
+      await running.stop(true);
+    }
+  });
+
+  test("the shared page HTML names no staff section on either listener", async () => {
+    // The real index.html through the build's chrome step, as Vite emits it.
+    const source = await Bun.file(
+      new URL("../index.html", import.meta.url),
+    ).text();
+    const tempClientDir = `${os.tmpdir()}/storm-stats-chrome-${crypto.randomUUID()}`;
+    await Bun.write(
+      path.join(tempClientDir, "index.html"),
+      renderStatsChrome(source, new Date("2026-12-09T12:00:00Z")),
+    );
+    const running = await startStormStatsServer({
+      port: 0,
+      hostname: "127.0.0.1",
+      clientRoot: tempClientDir,
+      env: {
+        STORM_STATS_ADMIN_PORT: "0",
+        STORM_STATS_INGEST_PORT: "0",
+        STORM_STATS_INGEST_TOKEN: "test-storm-stats-token-with-24-plus-chars",
+        STORM_STATS_SEED_DEMO: "true",
+        FEATURE_FLAGS_MODE: "disabled",
+      },
+    });
+    try {
+      for (const base of [running.port, running.adminPort]) {
+        const res = await fetch(`http://127.0.0.1:${String(base)}/players`);
+        expect(res.status).toBe(200);
+        const html = await res.text();
+        // The drawer lists the public sections, from the theme's markup.
+        expect(html).toContain('data-storm-section="players"');
+        for (const section of STAFF_SECTIONS) {
+          expect(html).not.toContain(section.href);
+          expect(html).not.toContain(section.id);
+          expect(html).not.toContain(section.label.replaceAll("&", "&amp;"));
+          expect(html).not.toContain(section.label);
+        }
+        expect(html).not.toContain("/staff/");
+      }
     } finally {
       await running.stop(true);
     }

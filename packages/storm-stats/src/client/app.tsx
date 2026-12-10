@@ -5,6 +5,7 @@ import {
   type ServerOverviewResponse,
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { staticPageTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import { useApiQuery, ViewerRoleContext } from "./api.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
@@ -13,15 +14,22 @@ import { formatInt } from "./format.ts";
 import { LiveAnnouncerProvider } from "./live-announcer.tsx";
 import {
   buildRouteHref,
-  formatDocumentTitle,
-  getRoutePageTitle,
   navigate,
   playerProfilePath,
+  setPageDocumentTitle,
   useRoute,
   type AppRoute,
 } from "./router.ts";
 import { renderQueryGate } from "./components/brand.tsx";
+import { Breadcrumbs } from "./components/breadcrumbs.tsx";
+import { useDrawerSections } from "./components/drawer-sections.ts";
 import { SpaLink } from "./components/spa-link.tsx";
+import {
+  buildBreadcrumbTrail,
+  PUBLIC_SECTIONS,
+  STAFF_SECTIONS,
+  type SectionLink,
+} from "./sections.ts";
 import { ActivityView } from "./views/activity-view.tsx";
 import { EconomyView } from "./views/domains/economy-view.tsx";
 import { MinigamesView } from "./views/domains/minigames-view.tsx";
@@ -34,24 +42,48 @@ import { PvpView } from "./views/pvp-view.tsx";
 import { StaffBouncesView } from "./views/staff-bounces-view.tsx";
 import { StaffNetworkView } from "./views/staff-network-view.tsx";
 import { StaffQueryView } from "./views/staff-query-view.tsx";
+import {
+  PageHeader,
+  PageHeaderSlotContext,
+} from "./components/page-header.tsx";
 
 export type AppProps = {
   /** Places the section navigation in the static header's sub-nav bar. */
   readonly placeSectionNav: (nav: ReactNode) => ReactNode;
+  /** Places the breadcrumb trail above the main panel. */
+  readonly placeBreadcrumbs: (trail: ReactNode) => ReactNode;
+  /**
+   * The section list the theme renders under the drawer's Stats row; null
+   * in static rendering, which has no drawer.
+   */
+  readonly drawerSections: HTMLElement | null;
+  /**
+   * Hosts each page's title panel above the page panel; null (static
+   * rendering) leaves the title in place at the top of the page.
+   */
+  readonly pageHeaderSlot: HTMLElement | null;
+  /** Closes the compact navigation drawer after an in-app navigation. */
+  readonly closeDrawer: () => void;
 };
 
-export function App({ placeSectionNav }: AppProps) {
+export function App(props: AppProps) {
   const [queryClient] = useState(() => new QueryClient());
   return (
     <QueryClientProvider client={queryClient}>
       <LiveAnnouncerProvider>
-        <StormShell placeSectionNav={placeSectionNav} />
+        <StormShell {...props} />
       </LiveAnnouncerProvider>
     </QueryClientProvider>
   );
 }
 
-function StormShell({ placeSectionNav }: AppProps) {
+function StormShell({
+  placeSectionNav,
+  placeBreadcrumbs,
+  drawerSections,
+  pageHeaderSlot,
+  closeDrawer,
+}: AppProps) {
   const route = useRoute();
   const viewerQuery = useApiQuery("/api/v1/viewer", ViewerInfoSchema, "viewer");
 
@@ -65,10 +97,17 @@ function StormShell({ placeSectionNav }: AppProps) {
     "public",
     { viewerRole: viewer?.role },
   );
+  const trail = buildBreadcrumbTrail(route);
+  useDrawerSections(
+    drawerSections,
+    route,
+    viewer?.role === "staff",
+    closeDrawer,
+  );
 
   return (
-    <>
-      <title>{formatDocumentTitle(getRoutePageTitle(route))}</title>
+    <PageHeaderSlotContext value={pageHeaderSlot}>
+      {trail === null ? null : placeBreadcrumbs(<Breadcrumbs trail={trail} />)}
       {placeSectionNav(
         <SectionNav
           route={route}
@@ -91,68 +130,9 @@ function StormShell({ placeSectionNav }: AppProps) {
           </ViewerRoleContext>
         ),
       )}
-    </>
+    </PageHeaderSlotContext>
   );
 }
-
-type SectionLink = {
-  readonly href: string;
-  readonly label: string;
-  readonly current: (route: AppRoute) => boolean;
-};
-
-const PUBLIC_SECTIONS: readonly SectionLink[] = [
-  { href: "/", label: "Overview", current: (r) => r.kind === "overview" },
-  {
-    href: "/activity",
-    label: "Activity",
-    current: (r) => r.kind === "activity",
-  },
-  {
-    href: "/players",
-    label: "Players",
-    current: (r) => r.kind === "players" || r.kind === "player",
-  },
-  { href: "/pvp", label: "Combat", current: (r) => r.kind === "pvp" },
-  {
-    href: "/progression",
-    label: "Progression",
-    current: (r) => r.kind === "progression",
-  },
-  {
-    href: "/economy",
-    label: "Economy & Towns",
-    current: (r) => r.kind === "economy",
-  },
-  {
-    href: "/minigames",
-    label: "Minigames",
-    current: (r) => r.kind === "minigames",
-  },
-  {
-    href: "/server",
-    label: "Server",
-    current: (r) => r.kind === "server",
-  },
-];
-
-const STAFF_SECTIONS: readonly SectionLink[] = [
-  {
-    href: "/staff/network",
-    label: "Network & Geo",
-    current: (r) => r.kind === "staff-network",
-  },
-  {
-    href: "/staff/bounces",
-    label: "Joins & Bounces",
-    current: (r) => r.kind === "staff-bounces",
-  },
-  {
-    href: "/staff/query",
-    label: "Player Query",
-    current: (r) => r.kind === "staff-query",
-  },
-];
 
 function SectionLinks({
   links,
@@ -260,17 +240,16 @@ function SectionNav({
 
 function PublicPausedNotice() {
   return (
-    <div className="page-header">
-      <div>
+    <div className="stack-lg">
+      <PageHeader>
         <h1 id="page-heading" tabIndex={-1}>
           Public Stats Paused
         </h1>
-        <p className="page-subtitle">
-          Public player statistics are currently disabled via feature flag.
-          Staff members can still access full analytics over the Tailnet
-          listener.
-        </p>
-      </div>
+      </PageHeader>
+      <p className="block-message">
+        Public player statistics are currently disabled via feature flag. Staff
+        members can still access full analytics over the Tailnet listener.
+      </p>
     </div>
   );
 }
@@ -385,6 +364,11 @@ function ActiveRouteView({
 }
 
 function StaffRestrictedNotice() {
+  // The public listener answers staff paths as 404s; keep the staff page's
+  // name out of the tab after a client-side navigation here too.
+  useEffect(() => {
+    setPageDocumentTitle(staticPageTitle("not-found"));
+  }, []);
   return (
     <NoticePage
       title="Staff Tailnet View Restricted"
@@ -407,18 +391,18 @@ function NoticePage({
   readonly children: ReactNode;
 }) {
   return (
-    <div className="page-header">
-      <div>
+    <div className="stack-lg">
+      <PageHeader>
         <h1 id="page-heading" tabIndex={-1}>
           {title}
         </h1>
-        <p className="page-subtitle">{children}</p>
-        <p className="form-actions notice-actions">
-          <SpaLink href="/" className={primary ? "btn btn-primary" : "btn"}>
-            {linkLabel}
-          </SpaLink>
-        </p>
-      </div>
+      </PageHeader>
+      <p className="block-message">{children}</p>
+      <p className="form-actions">
+        <SpaLink href="/" className={primary ? "btn btn-primary" : "btn"}>
+          {linkLabel}
+        </SpaLink>
+      </p>
     </div>
   );
 }

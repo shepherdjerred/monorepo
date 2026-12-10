@@ -32,6 +32,7 @@ import {
   DEFAULT_PLAYERS_QUERY,
   setPageDocumentTitle,
 } from "@shepherdjerred/storm-stats/client/router.ts";
+import { playerPageTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import {
   ActivityGroupBadge,
@@ -63,6 +64,7 @@ import {
   PlayerProgressionPanel,
 } from "./player-profile-panels.tsx";
 import { PlayerStaffInspectPanel } from "./player-staff-panel.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 type ProfileTabId =
   | "overview"
@@ -104,7 +106,7 @@ export function PlayerProfileView({
     PlayerProfileResponseSchema,
   );
   if (query.state.status === "done" || query.state.status === "degraded") {
-    setPageDocumentTitle(`${query.state.data.player.name} · Player Profile`);
+    setPageDocumentTitle(playerPageTitle(query.state.data.player.name));
   }
   if (
     query.state.status === "error" &&
@@ -117,7 +119,7 @@ export function PlayerProfileView({
     <div className="stack-lg">
       {query.state.status === "done" ||
       query.state.status === "degraded" ? null : (
-        <div className="page-header">
+        <PageHeader>
           <div>
             <h1 id="page-heading" tabIndex={-1}>
               Player Profile · {playerId}
@@ -127,7 +129,7 @@ export function PlayerProfileView({
               economy, and minigame statistics.
             </p>
           </div>
-        </div>
+        </PageHeader>
       )}
       {renderQueryGate(query, `Loading profile for ${playerId}…`, (data) => (
         <PlayerProfileLoaded
@@ -146,27 +148,27 @@ export function PlayerProfileView({
 function PlayerNotFoundNotice({ playerId }: { readonly playerId: string }) {
   setPageDocumentTitle("Player Not Found");
   return (
-    <div className="page-header">
-      <div>
+    <div className="stack-lg">
+      <PageHeader>
         <h1 id="page-heading" tabIndex={-1}>
           No player named {playerId}
         </h1>
-        <p className="page-subtitle">
-          Nobody with that exact name or UUID has joined The Storm. The player
-          directory also finds partial names.
-        </p>
-        <p className="form-actions notice-actions">
-          <SpaLink
-            href={buildRouteHref({
-              kind: "players",
-              query: { ...DEFAULT_PLAYERS_QUERY, q: playerId },
-            })}
-            className="btn btn-primary"
-          >
-            Search players for “{playerId}”
-          </SpaLink>
-        </p>
-      </div>
+      </PageHeader>
+      <p className="block-message">
+        Nobody with that exact name or UUID has joined The Storm. The player
+        directory also finds partial names.
+      </p>
+      <p className="form-actions">
+        <SpaLink
+          href={buildRouteHref({
+            kind: "players",
+            query: { ...DEFAULT_PLAYERS_QUERY, q: playerId },
+          })}
+          className="btn btn-primary"
+        >
+          Search players for “{playerId}”
+        </SpaLink>
+      </p>
     </div>
   );
 }

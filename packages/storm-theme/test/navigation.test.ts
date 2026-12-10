@@ -5,6 +5,20 @@ import {
   stormNavigation,
 } from "#src/navigation.ts";
 import navigation from "#data/navigation.json";
+import docsMenus from "./fixtures/navigation-docs-menus.json";
+import docsPlain from "./fixtures/navigation-docs-plain.json";
+import statsMenus from "./fixtures/navigation-stats-menus.json";
+import statsPlain from "./fixtures/navigation-stats-plain.json";
+
+const renderStatsSections = (
+  sections: { id: string; title: string; href: string }[],
+) =>
+  renderSiteNavigation({
+    surface: "stats",
+    forum: "https://ts-mc.net",
+    forumMenus: false,
+    sections,
+  });
 
 const hrefs = (html: string) =>
   [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((match) => match[1]);
@@ -102,5 +116,72 @@ describe("shared Storm navigation", () => {
         forumMenus: true,
       }),
     ).toThrow("forum origin");
+  });
+
+  // Recorded from renderSiteNavigation before surfaces could pass sections.
+  test("renders exactly the recorded markup when no sections are given", () => {
+    const cases = [
+      ["docs", true, docsMenus],
+      ["docs", false, docsPlain],
+      ["stats", true, statsMenus],
+      ["stats", false, statsPlain],
+    ] as const;
+    for (const [surface, forumMenus, recorded] of cases) {
+      expect(
+        renderSiteNavigation({
+          surface,
+          forum: "https://ts-mc.net",
+          forumMenus,
+        }),
+      ).toEqual(recorded);
+    }
+  });
+
+  test("lists a surface's sections under its drawer row, expanded", () => {
+    const sections = [
+      { id: "overview", title: "Overview", href: "/" },
+      { id: "players", title: "Players & more", href: "/players" },
+    ];
+    const plain = renderSiteNavigation({
+      surface: "stats",
+      forum: "https://ts-mc.net",
+      forumMenus: true,
+    });
+    const { tabs, drawer } = renderSiteNavigation({
+      surface: "stats",
+      forum: "https://ts-mc.net",
+      forumMenus: true,
+      sections,
+    });
+    const row =
+      '<div class="stormSiteDrawerEl"><div class="stormSiteDrawerRow"><a href="/" aria-current="page">Stats</a><button type="button" class="stormSiteDrawerToggle" aria-expanded="true" aria-controls="storm-drawer-stormStats" aria-label="Stats menu">';
+    expect(drawer).toContain(row);
+    expect(drawer).toContain(
+      '<div class="stormSiteDrawerSub" id="storm-drawer-stormStats"><a href="/" data-storm-section="overview">Overview</a><a href="/players" data-storm-section="players">Players &amp; more</a></div></div>',
+    );
+    // Only the surface's own drawer row changes; the desktop row never does.
+    expect(tabs).toBe(plain.tabs);
+    const own = '<a href="/" aria-current="page">Stats</a>';
+    const [before, after] = plain.drawer.split(own);
+    expect(drawer.startsWith(before ?? "")).toBe(true);
+    expect(drawer.endsWith(after ?? "")).toBe(true);
+  });
+
+  test("rejects sections that are not the surface's own unique paths", () => {
+    expect(() => renderStatsSections([])).toThrow("must not be empty");
+    expect(() =>
+      renderStatsSections([
+        { id: "x", title: "X", href: "https://ts-mc.net/" },
+      ]),
+    ).toThrow("Invalid");
+    expect(() =>
+      renderStatsSections([{ id: "x", title: "X", href: "//evil" }]),
+    ).toThrow("Invalid");
+    expect(() =>
+      renderStatsSections([
+        { id: "x", title: "X", href: "/a" },
+        { id: "x", title: "Y", href: "/b" },
+      ]),
+    ).toThrow("unique");
   });
 });

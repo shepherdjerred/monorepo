@@ -21,6 +21,15 @@ function requireElement(selector: string): HTMLElement {
 
 startSiteHeader(requireElement("#storm-theme-root"), { sidebar: null });
 const subNav = requireElement(".stormSiteSubNav");
+const breadcrumbSlot = requireElement("[data-stats-breadcrumbs]");
+const pageHeaderSlot = requireElement("[data-stats-page-header]");
+const drawer = requireElement(".stormSiteDrawer");
+const drawerClose = requireElement("[data-storm-menu-close]");
+const content = requireElement("#storm-content");
+// The theme lists the public stats sections under the drawer's Stats row.
+const drawerSections = requireElement(
+  ".stormSiteDrawer .stormSiteDrawerSub:has(> a[data-storm-section])",
+);
 
 // The footer appearance picker closes on Escape and outside clicks, like docs.
 for (const picker of document.querySelectorAll<HTMLDetailsElement>(
@@ -40,6 +49,24 @@ for (const picker of document.querySelectorAll<HTMLDetailsElement>(
 
 createRoot(requireElement("#root")).render(
   <StrictMode>
-    <App placeSectionNav={(nav) => createPortal(nav, subNav)} />
+    <App
+      placeSectionNav={(nav) => createPortal(nav, subNav)}
+      placeBreadcrumbs={(trail) => createPortal(trail, breadcrumbSlot)}
+      drawerSections={drawerSections}
+      pageHeaderSlot={pageHeaderSlot}
+      closeDrawer={() => {
+        // The theme returns focus to the menu button when the dialog's close
+        // event fires; the new page's content then takes it, as after any
+        // other in-app navigation.
+        drawer.addEventListener(
+          "close",
+          () => {
+            content.focus({ preventScroll: true });
+          },
+          { once: true },
+        );
+        drawerClose.click();
+      }}
+    />
   </StrictMode>,
 );

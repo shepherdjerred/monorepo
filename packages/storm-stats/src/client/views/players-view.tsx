@@ -1,4 +1,5 @@
 import { useState, type SubmitEvent } from "react";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 import { RotateCcw, Search } from "lucide-react";
 import {
   ActivityGroupSchema,
@@ -127,7 +128,7 @@ export function PlayersView({
 
   return (
     <div className="stack-lg players-page">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Players
@@ -137,7 +138,7 @@ export function PlayersView({
           </p>
           <StatsGlossary showSkillPower />
         </div>
-      </div>
+      </PageHeader>
 
       <PlayersFilterBar key={formKey} initial={queryParams} />
 
@@ -402,11 +403,13 @@ function PlayersEmptyState({ query }: { readonly query: PlayersRouteQuery }) {
   const filters = activeFilterLabels(query);
   if (filters.length === 0) {
     return (
-      <p className="players-empty">No players have joined The Storm yet.</p>
+      <p className="block-message players-empty">
+        No players have joined The Storm yet.
+      </p>
     );
   }
   return (
-    <div className="players-empty">
+    <div className="block-message players-empty">
       <p>No players match these filters:</p>
       <ul className="players-empty-filters">
         {filters.map((label) => (

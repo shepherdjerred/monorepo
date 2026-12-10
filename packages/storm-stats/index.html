@@ -40,7 +40,7 @@
       href="/storm/brand/icon-180.png"
     />
     <link rel="manifest" href="/site.webmanifest" />
-    <title>Server Overview · The Storm Stats</title>
+    <title>Server Stats | The Storm</title>
     <!-- storm:initial-palette -->
   </head>
   <body>
@@ -221,8 +221,13 @@
       ></div>
       <div class="stormSiteGarland" aria-hidden="true"></div>
       <div class="stormSiteBody stormSiteInner">
+        <!-- React places the page's breadcrumb trail here, above the panel. -->
+        <div class="stats-breadcrumb-slot" data-stats-breadcrumbs></div>
+        <!-- Like the forum, the page title sits in its own panel above the
+             page panel; React places it in the title slot. -->
         <main id="storm-content" class="stormSiteMain" tabindex="-1">
-          <div id="root"></div>
+          <div class="stats-title-slot" data-stats-page-header></div>
+          <div id="root" class="stats-page-panel"></div>
         </main>
       </div>
       <footer class="stormSiteFooter">

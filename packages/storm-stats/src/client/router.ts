@@ -11,7 +11,12 @@ import {
   ServerHealthWindowSchema,
   type ServerHealthWindow,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
-import { matchSpaPath } from "@shepherdjerred/storm-stats/shared/routes.ts";
+import {
+  formatDocumentTitle,
+  matchSpaPath,
+  playerPageTitle,
+  staticPageTitle,
+} from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 export type SortDir = "asc" | "desc";
 
@@ -341,31 +346,10 @@ export function buildRouteHref(route: AppRoute): string {
   }
 }
 
-const STATIC_ROUTE_TITLES: Readonly<
-  Record<Exclude<AppRoute["kind"], "player">, string>
-> = {
-  overview: "Server Overview",
-  activity: "Online Activity & Retention",
-  players: "Players Directory",
-  pvp: "PvP & PvE Combat",
-  progression: "Progression & Skills",
-  economy: "Economy & Towns",
-  minigames: "Minigames",
-  server: "Server Health",
-  "staff-network": "Network & Geolocation (Staff)",
-  "staff-bounces": "Joins & Bounces (Staff)",
-  "staff-query": "Player Query Builder (Staff)",
-  "not-found": "Page Not Found",
-};
-
 export function getRoutePageTitle(route: AppRoute): string {
   return route.kind === "player"
-    ? `${route.id} · Player Profile`
-    : STATIC_ROUTE_TITLES[route.kind];
-}
-
-export function formatDocumentTitle(pageTitle: string): string {
-  return `${pageTitle} · The Storm Stats`;
+    ? playerPageTitle(route.id)
+    : staticPageTitle(route.kind);
 }
 
 const HAS_BROWSER_LOCATION = "location" in globalThis;
@@ -409,7 +393,8 @@ function ensureRouterInitialized(): void {
   const snapshot = readLocationSnapshot();
   currentHref = snapshot.href;
   cachedRoute = snapshot.route;
-  setPageDocumentTitle(getRoutePageTitle(cachedRoute));
+  // The server already titled the first page, as a 404 where this viewer
+  // has no such page; keep that until a client-side navigation.
   if ("addEventListener" in globalThis) {
     globalThis.addEventListener("popstate", syncFromLocation);
   }

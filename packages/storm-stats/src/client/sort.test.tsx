@@ -76,8 +76,18 @@ describe("accessible table sorting and shell landmarks", () => {
   });
 
   test("renders accessible global shell landmarks and omits staff navigation for public viewers", () => {
-    const html = renderToStaticMarkup(<App placeSectionNav={(nav) => nav} />);
+    const html = renderToStaticMarkup(
+      <App
+        placeSectionNav={(nav) => nav}
+        placeBreadcrumbs={(trail) => trail}
+        drawerSections={null}
+        pageHeaderSlot={null}
+        closeDrawer={() => null}
+      />,
+    );
     expect(html).toContain('aria-label="Stats sections"');
+    // The home page has no breadcrumb trail, as on the forum.
+    expect(html).not.toContain('aria-label="Breadcrumb"');
     expect(html).not.toContain('aria-label="Primary"');
     expect(html).toContain('href="/players"');
     expect(html).toContain('id="page-heading"');
@@ -95,7 +105,10 @@ describe("accessible table sorting and shell landmarks", () => {
     expect(body.trimStart()).toMatch(
       /^<a href="#page-heading" class="skip-link visually-hidden">\s*Skip to content\s*<\/a>/u,
     );
-    expect(indexHtml).toContain('<div id="root"></div>');
+    // Main holds the title slot, then the page panel React renders into.
+    expect(indexHtml).toMatch(
+      /<main id="storm-content"[^>]*>\s*<div class="stats-title-slot" data-stats-page-header><\/div>\s*<div id="root" class="stats-page-panel"><\/div>\s*<\/main>/u,
+    );
   });
 
   test("renders mobile sort controls for sortable tables and omits them for static tables", () => {

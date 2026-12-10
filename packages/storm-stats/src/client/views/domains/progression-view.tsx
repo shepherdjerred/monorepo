@@ -26,6 +26,7 @@ import {
   QuestsAndVanillaTabPanel,
   ShardsAndSpellsTabPanel,
 } from "./progression-shards-quests.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 type ProgressionTabId = "advancements" | "skills" | "shards" | "quests";
 
@@ -55,7 +56,7 @@ export function ProgressionView({
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Storm Progression
@@ -65,7 +66,7 @@ export function ProgressionView({
             Storm Shards, spells, quests, and vanilla milestones.
           </p>
         </div>
-      </div>
+      </PageHeader>
 
       {renderQueryGate(query, "Loading Storm progression data…", (data) => (
         <ProgressionContent

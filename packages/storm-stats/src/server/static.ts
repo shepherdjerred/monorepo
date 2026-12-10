@@ -2,7 +2,13 @@ import path from "node:path";
 import type { Hono, MiddlewareHandler } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { isValidSpaRoute } from "@shepherdjerred/storm-stats/shared/routes.ts";
+import {
+  formatDocumentTitle,
+  isValidSpaRoute,
+  matchSpaPath,
+  spaPageTitle,
+  staticPageTitle,
+} from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 export function createStormStatsSecurityHeaders(): MiddlewareHandler {
   return secureHeaders({
@@ -43,6 +49,29 @@ async function resolveSafeClientFile(
   }
   const file = Bun.file(candidate);
   return (await file.exists()) ? file : null;
+}
+
+const TITLE_ELEMENT = /<title>[^<]*<\/title>/u;
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+/**
+ * Gives the SPA shell its page title, so the tab names the page before the
+ * client script runs; the client keeps that title and only retitles on
+ * client-side navigation.
+ */
+export function withPageTitle(html: string, pageTitle: string): string {
+  if (!TITLE_ELEMENT.test(html)) {
+    throw new Error("storm-stats index.html has no <title> element");
+  }
+  const title = formatDocumentTitle(pageTitle);
+  return html.replace(TITLE_ELEMENT, `<title>${escapeHtml(title)}</title>`);
 }
 
 /**
@@ -92,9 +121,14 @@ export function attachSpaStaticRoutes(
     if (indexFile === null) {
       return c.text("not found", 404);
     }
-    const status = isValidSpaRoute(reqPath, viewer) ? 200 : 404;
-    return new Response(await indexFile.text(), {
-      status,
+    // A 404 is titled as one, so a staff page's name never reaches the
+    // public listener.
+    const valid = isValidSpaRoute(reqPath, viewer);
+    const pageTitle = valid
+      ? spaPageTitle(matchSpaPath(reqPath))
+      : staticPageTitle("not-found");
+    return new Response(withPageTitle(await indexFile.text(), pageTitle), {
+      status: valid ? 200 : 404,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-cache",

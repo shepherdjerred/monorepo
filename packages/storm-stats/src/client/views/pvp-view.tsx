@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { Skull, Swords, Trophy, Users } from "lucide-react";
 import {
   PvpOverviewResponseSchema,
@@ -35,30 +35,11 @@ import {
   SortableTh,
   useClientTableSort,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
-
-type LeaderboardColumn<Row> = {
-  readonly key: string;
-  readonly label: string;
-  readonly numeric?: boolean;
-  readonly cellClassName?: string;
-  readonly getValue?: (row: Row) => number;
-  readonly render: (row: Row) => ReactNode;
-};
-
-function numCol<Row>(
-  key: string,
-  label: string,
-  getValue: (row: Row) => number,
-  render?: (row: Row) => ReactNode,
-): LeaderboardColumn<Row> {
-  return {
-    key,
-    label,
-    numeric: true,
-    getValue,
-    render: render ?? ((row) => formatInt(getValue(row))),
-  };
-}
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
+import {
+  numCol,
+  type LeaderboardColumn,
+} from "@shepherdjerred/storm-stats/client/views/leaderboard-columns.ts";
 
 const WARRIOR_COLUMNS: readonly LeaderboardColumn<PvpLeaderRow>[] = [
   numCol(
@@ -143,7 +124,7 @@ export function PvpView() {
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             PvP &amp; PvE Combat
@@ -153,7 +134,7 @@ export function PvpView() {
             encounters, boss slayers, and the latest 40 combat events.
           </p>
         </div>
-      </div>
+      </PageHeader>
 
       {renderQueryGate(query, "Loading combat telemetry…", (data) => (
         <PvpContent data={data} />

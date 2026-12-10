@@ -9,6 +9,25 @@ export type SpaLinkProps = {
   readonly onNavigate?: (() => void) | undefined;
 };
 
+/** A click that should navigate in-app: unhandled, primary, no modifiers. */
+export function isPlainPrimaryClick(event: {
+  readonly defaultPrevented: boolean;
+  readonly button: number;
+  readonly metaKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly shiftKey: boolean;
+  readonly altKey: boolean;
+}): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
 export function SpaLink({
   href,
   className,
@@ -17,18 +36,19 @@ export function SpaLink({
   onNavigate,
 }: SpaLinkProps) {
   function handleClick(event: MouseEvent<HTMLAnchorElement>): void {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
+    if (!isPlainPrimaryClick(event)) {
       return;
     }
     event.preventDefault();
+    const fromPath = globalThis.location.pathname;
     navigate(href);
+    // A new page starts reading and tabbing from the top of the content, as
+    // a full page load would; links within a page (pages, sorts) keep focus.
+    if (globalThis.location.pathname !== fromPath) {
+      document
+        .querySelector<HTMLElement>("#storm-content")
+        ?.focus({ preventScroll: true });
+    }
     if (onNavigate !== undefined) {
       onNavigate();
     }

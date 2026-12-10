@@ -65,21 +65,19 @@ export function PlayersPagination({
 
   return (
     <nav aria-label={label} className="players-pagination">
+      {page > 1 ? (
+        <SpaLink
+          className="players-page-link players-page-step"
+          href={hrefFor(page - 1)}
+        >
+          <span aria-hidden="true">‹</span> Prev
+        </SpaLink>
+      ) : null}
       <ul className="players-pagination-list">
-        {page > 1 ? (
-          <li>
-            <SpaLink
-              className="players-page-link players-page-step"
-              href={hrefFor(page - 1)}
-            >
-              <span aria-hidden="true">‹</span> Prev
-            </SpaLink>
-          </li>
-        ) : null}
         {buildPageList(page, totalPages).map((item) =>
           item.kind === "gap" ? (
-            <li key={item.key} className="players-page-gap" aria-hidden="true">
-              …
+            <li key={item.key} aria-hidden="true">
+              <span className="players-page-gap">…</span>
             </li>
           ) : (
             <li key={item.page}>
@@ -94,17 +92,15 @@ export function PlayersPagination({
             </li>
           ),
         )}
-        {page < totalPages ? (
-          <li>
-            <SpaLink
-              className="players-page-link players-page-step"
-              href={hrefFor(page + 1)}
-            >
-              Next <span aria-hidden="true">›</span>
-            </SpaLink>
-          </li>
-        ) : null}
       </ul>
+      {page < totalPages ? (
+        <SpaLink
+          className="players-page-link players-page-step"
+          href={hrefFor(page + 1)}
+        >
+          Next <span aria-hidden="true">›</span>
+        </SpaLink>
+      ) : null}
     </nav>
   );
 }

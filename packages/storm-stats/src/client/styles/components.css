@@ -85,20 +85,31 @@
   white-space: nowrap;
 }
 
+/* Rows follow the forum's .dataList: 10px cells over a rule halfway between
+   its light and regular border colours. */
 .data-table th,
 .data-table td {
-  padding: 7px 10px;
-  border-block-end: 1px solid var(--border-light);
+  padding: 10px;
+  border-block-end: 1px solid
+    color-mix(in srgb, var(--border-light), var(--border));
   text-align: start;
   vertical-align: middle;
 }
 
+/* The forum's .dataList-row--header: 11px bold heading ink on the block
+   heading colour at half strength, over the heavy border. */
 .data-table thead th {
-  font-size: 12px;
+  padding: 5px 10px;
+  font-size: 11px;
   font-weight: bold;
-  color: var(--text-muted);
-  background: var(--bg-subtle);
-  border-block-end-color: var(--border);
+  line-height: 1.4;
+  color: var(--storm-major-heading-text-color);
+  background: color-mix(
+    in srgb,
+    var(--storm-major-heading-bg) 50%,
+    transparent
+  );
+  border-block-end-color: var(--border-strong);
   white-space: nowrap;
 }
 
@@ -113,8 +124,7 @@
   justify-content: space-between;
   gap: 6px;
   inline-size: 100%;
-  min-block-size: 2.25rem;
-  padding: 7px 10px;
+  padding: 5px 10px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -124,14 +134,10 @@
   text-align: inherit;
 }
 
+/* The forum's header row has no hover; a sortable header is a control, so
+   it underlines like a link. */
 .data-table thead th > button:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.data-table thead th[aria-sort] {
-  color: var(--accent-strong);
-  background: var(--bg-selected);
+  text-decoration: underline;
 }
 
 .sort-indicator {
@@ -309,51 +315,60 @@
   flex-direction: column;
 }
 
+/* The forum's .tabs--standalone strip: the alternate content colour in a
+   bevelled border, each tab underlined by a 3px rail that the selected tab
+   colours. */
 .tablist-bar {
   display: flex;
   flex-wrap: nowrap;
-  gap: 2px;
   overflow-x: auto;
   scrollbar-width: thin;
   scroll-snap-type: inline proximity;
-  border-block-end: 1px solid var(--border);
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--border);
+  border-block-start-color: var(--border-light);
+  border-block-end-color: var(--border-strong);
 }
 
 [role="tab"] {
   flex: none;
   scroll-snap-align: start;
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-block-size: 2.5rem;
-  padding: 8px 14px;
+  padding: 6px 10px 3px;
   border: 0;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-block-end: 3px solid transparent;
+  border-radius: 0;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--tab-ink);
   font: inherit;
   font-weight: bold;
+  line-height: 1.4;
   cursor: pointer;
   white-space: nowrap;
 }
 
 [role="tab"]:hover {
-  color: var(--link-hover);
-  background: var(--bg-hover);
+  color: var(--tab-ink-strong);
 }
 
-/* Never alter padding, border, or font-weight on selection */
+/* Never alter padding, border width, or font-weight on selection */
 [role="tab"][aria-selected="true"] {
-  color: var(--accent-strong);
-  background: var(--bg-subtle);
+  color: var(--tab-ink-strong);
+  border-block-end-color: var(--accent);
 }
 
-[role="tab"][aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  border-block-end: 3px solid var(--accent);
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  [role="tab"][aria-selected="true"] {
+    border-block-end-color: Highlight;
+    text-decoration: underline;
+  }
 }
 
 /* Tabpanel itself MUST have zero padding/border/margin/background for hidden="until-found" */
@@ -389,7 +404,7 @@ details.session-disclosure > summary {
   align-items: center;
   justify-content: space-between;
   gap: 6px 14px;
-  padding: 8px 10px;
+  padding: 10px;
   min-block-size: 2.75rem;
   cursor: pointer;
   list-style: none;
@@ -488,22 +503,33 @@ search {
   flex: 1 1 11rem;
 }
 
+/* The forum's .formRow-label and .input: 13px, 6px padding, 4px corners. */
 .field > label {
   font-weight: bold;
-  color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 .field input,
 .field select,
 .mobile-sort-select {
   font: inherit;
-  font-size: max(13px, 1em);
-  min-block-size: 2.25rem;
-  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 6px;
   border: 1px solid var(--storm-input-border-color);
-  border-radius: var(--radius-sm);
+  border-radius: 4px;
   background: var(--storm-input-bg-color);
   color: var(--storm-input-text-color);
+}
+
+/* At 16px iOS Safari no longer zooms the page when a field takes focus; the
+   forum's inputs grow the same way on phones. */
+@media (max-width: 650px) {
+  .field input,
+  .field select,
+  .mobile-sort-select {
+    font-size: 16px;
+  }
 }
 
 .mobile-sort-select {
@@ -566,29 +592,31 @@ fieldset.filter-fieldset > legend {
   gap: 8px;
 }
 
-/* Buttons. The site chrome colours every a:hover, so link buttons restate theirs. */
+/* Buttons: the forum's .button, 12px regular in a 4px box. The site chrome
+   colours every a:hover, so link buttons restate theirs. */
 .btn,
 .stormSiteMain a.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-block-size: 2.25rem;
-  padding: 6px 12px;
+  padding: 5px 10px;
   border: 1px solid var(--storm-input-border-color);
-  border-radius: var(--radius-sm);
-  background: var(--bg-panel);
-  color: var(--link);
+  border-radius: 4px;
+  background: var(--storm-content-alt-bg);
+  color: var(--text-primary);
   font: inherit;
-  font-weight: bold;
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.4;
   cursor: pointer;
   text-decoration: none;
 }
 
 .btn:hover,
 .stormSiteMain a.btn:hover {
-  color: var(--link-hover);
-  background: var(--bg-hover);
+  color: var(--text-primary);
+  background: var(--storm-content-highlight-bg);
 }
 
 .btn-primary,
@@ -602,6 +630,40 @@ fieldset.filter-fieldset > legend {
 .stormSiteMain a.btn-primary:hover {
   color: var(--storm-button-primary-color);
   background: var(--storm-button-primary-hover-bg);
+}
+
+/* The forum bevels its primary button 5% lighter on the top and left edges
+   and 5% darker on the others (reversed in dark mode), and its hover moves
+   the fill 8% away from the page. Relative colours are Newly Available, so
+   browsers without them keep the flat border and the theme's hover fill. */
+@supports (color: hsl(from red h s l)) {
+  .btn-primary,
+  .stormSiteMain a.btn-primary {
+    --btn-bevel-raised: hsl(
+      from var(--storm-button-primary-bg) h s calc(l + 5)
+    );
+    --btn-bevel-sunk: hsl(from var(--storm-button-primary-bg) h s calc(l - 5));
+
+    border-color: var(--btn-bevel-sunk);
+    border-block-start-color: var(--btn-bevel-raised);
+    border-inline-start-color: var(--btn-bevel-raised);
+  }
+
+  .btn-primary:hover,
+  .stormSiteMain a.btn-primary:hover {
+    background: hsl(from var(--storm-button-primary-bg) h s calc(l - 8));
+  }
+
+  html[data-storm-mode="dark"] :is(.btn-primary, .stormSiteMain a.btn-primary) {
+    border-color: var(--btn-bevel-raised);
+    border-block-start-color: var(--btn-bevel-sunk);
+    border-inline-start-color: var(--btn-bevel-sunk);
+  }
+
+  html[data-storm-mode="dark"]
+    :is(.btn-primary, .stormSiteMain a.btn-primary):hover {
+    background: hsl(from var(--storm-button-primary-bg) h s calc(l + 8));
+  }
 }
 
 @media (pointer: coarse) {
@@ -643,8 +705,7 @@ figure.chart-figure figcaption {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
-  font-weight: bold;
+  font-size: 11px;
 }
 
 .legend-swatch {
@@ -759,25 +820,36 @@ figure.chart-figure figcaption {
   color: var(--text-muted);
 }
 
+/* The forum's .blockMessage: a solid box with a light top edge and a heavy
+   bottom edge, for empty, missing and status messages. */
+.block-message,
+.status-box {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-block-start-color: var(--border-light);
+  border-block-end-color: var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
 .status-box {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  padding: 16px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-light);
-  background: var(--bg-subtle);
+  gap: 6px;
 }
 
 .status-box progress {
   accent-color: var(--accent);
 }
 
+/* .blockMessage--error: a 3px rail on the error tint. */
 .status-box-error {
-  border-color: var(--danger-fg);
-  background: var(--danger-bg);
-  color: var(--danger-fg);
+  color: var(--message-error-fg);
+  background: var(--message-error-bg);
+  border-inline-start: 3px solid var(--message-error-rail);
 }
 
 .live-pill {
@@ -821,10 +893,11 @@ figure.chart-figure figcaption {
   transition: opacity 120ms ease-out;
 }
 
-/* Stats glossary disclosure (components/glossary.tsx). */
+/* Stats glossary disclosure (components/glossary.tsx), in the forum's 12px
+   description size. */
 .help-disclosure {
-  margin-block-start: 0.5rem;
-  font-size: 0.86rem;
+  margin-block-start: 6px;
+  font-size: 12px;
 }
 
 .help-disclosure > summary {
@@ -833,31 +906,30 @@ figure.chart-figure figcaption {
 }
 
 .help-disclosure-body {
-  margin: 0.5rem 0 0;
+  margin: 6px 0 0;
 }
 
 .help-disclosure-body dt {
   font-weight: 700;
-  margin-block-start: 0.5rem;
+  margin-block-start: 6px;
 }
 
 .help-disclosure-body dd {
-  margin: 0.15rem 0 0;
+  margin: 2px 0 0;
 }
 
 .help-group-list {
   display: grid;
-  gap: 0.3rem;
-  margin: 0.25rem 0 0;
+  gap: 4px;
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
 
-/* /players empty state: the active filters, centred like the message. */
+/* /players empty state: the active filters under the message. */
 .players-empty-filters {
-  margin: 0.5rem 0;
-  padding: 0;
-  list-style: none;
+  margin: 6px 0;
+  padding-inline-start: 20px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -971,29 +1043,30 @@ figure.chart-figure figcaption {
 .profile-identity-main {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 15px;
 }
 
 .profile-name-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.55rem;
+  gap: 8px;
 }
 
 .profile-name-row h1 {
   margin: 0;
-  font-size: 1.65rem;
+  font-size: 24px;
+  line-height: 1.4;
 }
 
 .profile-badges-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-block-start: 0.5rem;
+  gap: 6px;
+  margin-block-start: 6px;
 }
 
 .profile-timestamps {
   text-align: end;
-  font-size: 0.82rem;
+  font-size: 12px;
 }

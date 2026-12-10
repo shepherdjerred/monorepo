@@ -28,6 +28,7 @@ import {
   SortableTh,
   useClientTableSort,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 type CohortSortKey =
   | "cohortWeek"
@@ -69,7 +70,7 @@ export function ActivityView() {
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Online Activity &amp; Retention
@@ -81,7 +82,7 @@ export function ActivityView() {
           </p>
         </div>
         <div className="page-meta">Timezone: America/Los_Angeles</div>
-      </div>
+      </PageHeader>
 
       {renderQueryGate(query, "Loading activity & retention…", (data) => (
         <ActivityContent data={data} />

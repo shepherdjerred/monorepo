@@ -46,6 +46,7 @@ import {
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import "@shepherdjerred/storm-stats/client/styles/domains.css";
 import { KpiCard } from "./domain-shared.tsx";
+import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 const WINDOW_LABELS: Readonly<Record<ServerHealthWindow, string>> = {
   "24h": "24 Hours",
@@ -109,7 +110,7 @@ export function ServerHealthView({
 
   return (
     <div className="stack-lg">
-      <div className="page-header">
+      <PageHeader>
         <div>
           <h1 id="page-heading" tabIndex={-1}>
             Server Health &amp; Telemetry
@@ -139,7 +140,7 @@ export function ServerHealthView({
             </button>
           ))}
         </div>
-      </div>
+      </PageHeader>
 
       {renderQueryGate(
         query,
