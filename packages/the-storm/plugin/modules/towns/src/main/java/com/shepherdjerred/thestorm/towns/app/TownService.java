@@ -83,14 +83,14 @@ public final class TownService {
   }
 
   /** Turns {@code player}'s camp into a town named {@code name} at Governor {@code level}. */
-  public Result<Change<Town>, List<TownProblem>> graduate(UUID player, String name, int level) {
+  public Result<Change<Town>, List<TownProblem>> charter(UUID player, String name, int level) {
     if (settling.isPlayerBusy(player)) {
       return Result.err(List.of(new TownProblem.Busy()));
     }
     if (state().heritageNameReserved(name, state().townOf(player).map(Town::id))) {
       return Result.err(List.of(new TownProblem.NameTaken(name)));
     }
-    return TownRules.graduate(player, name, level, state())
+    return TownRules.charter(player, name, level, state())
         .map(town ->
             settling.persist(
                 town,

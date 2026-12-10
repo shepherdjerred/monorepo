@@ -307,7 +307,7 @@ final class TownCommands {
     if (town.get().isCamp()) {
       player.sendMessage(
           Notices.info(
-              "You have a camp. /camp shows it. At Governor I, /camp graduate <name> makes it a"
+              "You have a camp. /camp shows it. At Governor I, /camp charter <name> makes it a"
                   + " town."));
       return;
     }
@@ -320,7 +320,7 @@ final class TownCommands {
       player.sendMessage(
           Notices.error(
               "Founding a town takes Governor I. A camp is the usual start: /camp help. Train"
-                  + " Governor with the trainer or /perks, then /camp graduate <name>."));
+                  + " Governor with the trainer or /perks, then /camp charter <name>."));
       return;
     }
     var level = parts.levels().of(player);

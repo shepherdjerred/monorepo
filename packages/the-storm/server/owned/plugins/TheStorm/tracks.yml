@@ -104,7 +104,7 @@ tracks:
     levels:
       - title: Founder
         unlocks:
-          - Found a town, or graduate a camp into one.
+          - Found a town, or charter a camp as one.
       - title: Mayor
         unlocks:
           - More chunks your town can claim.

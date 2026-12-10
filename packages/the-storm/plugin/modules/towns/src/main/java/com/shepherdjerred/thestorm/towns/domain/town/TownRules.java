@@ -91,7 +91,7 @@ public final class TownRules {
    * {@code player}'s camp as a town named {@code name}. The owner needs Governor {@code level} of
    * at least I. Chunks and members stay.
    */
-  public static Result<Town, List<TownProblem>> graduate(
+  public static Result<Town, List<TownProblem>> charter(
       UUID player, String name, int governorLevel, TownDirectory towns) {
     var found = towns.townOf(player);
     if (found.isEmpty()) {
@@ -119,7 +119,7 @@ public final class TownRules {
     if (!problems.isEmpty()) {
       return Result.err(List.copyOf(problems));
     }
-    return Result.ok(town.graduated(name, governorLevel));
+    return Result.ok(town.chartered(name, governorLevel));
   }
 
   /** A random (version 4) town id drawn from {@code random}. */

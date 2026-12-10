@@ -107,7 +107,7 @@ final class TreasuryCommands {
     return switch (problem) {
       case TreasuryProblem.NotInTown() -> "You are not in a town.";
       case TreasuryProblem.TownsOnly() ->
-          "Camps have no treasury. Graduate with /camp graduate <name> once you have Governor I.";
+          "Camps have no treasury. Charter a town with /camp charter <name> once you have Governor I.";
       case TreasuryProblem.CannotWithdraw(var _) ->
           "Only a town's owner or assistants take money out; members pay in.";
       case TreasuryProblem.Insufficient(var balance) ->

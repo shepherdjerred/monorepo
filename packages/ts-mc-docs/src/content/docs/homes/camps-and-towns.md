@@ -24,7 +24,7 @@ Outsiders cannot build, open containers, or harm animals on camp land. New conta
 
 ## Grow into a town
 
-Once the owner has Governor I, `/camp graduate <name>` turns the camp into a named town, keeping its chunks and members. The camp's inactivity clock stops. You can train Governor with a trainer or `/perks`.
+Once the owner has Governor I, `/camp charter <name>` turns the camp into a named town, keeping its chunks and members. The camp's inactivity clock stops. You can train Governor with a trainer or `/perks`.
 
 Use `/town list` to see towns and `/town info` for information about yours. A town owner can invite players with `/town invite <player>`; invitees use `/town accept <town>` or `/town deny <town>`. Towns also have a shared treasury: `/town balance`, `/town deposit <amount>`, and, for owners and assistants, `/town withdraw <amount>`.
 

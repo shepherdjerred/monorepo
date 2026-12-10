@@ -69,7 +69,7 @@ public final class Explanations {
     return switch (problem) {
       case TownProblem.AlreadyInTown(var town) -> "You already belong to " + town + ".";
       case TownProblem.AlreadyInCamp() ->
-          "You already have a camp. Graduate it with /camp graduate <name>.";
+          "You already have a camp. Charter it as a town with /camp charter <name>.";
       case TownProblem.NeedsGovernor() ->
           "A town takes Governor I. A camp is the usual start: /camp create.";
       case TownProblem.CampFull(var limit) ->
@@ -78,7 +78,7 @@ public final class Explanations {
       case TownProblem.UseCampDelete() -> "Delete a camp with /camp delete delete.";
       case TownProblem.ConfirmCamp() -> "To delete your camp, type /camp delete delete.";
       case TownProblem.TownsOnly() ->
-          "Camps don't have that. Graduate with /camp graduate <name> once you have Governor I.";
+          "Camps don't have that. Charter a town with /camp charter <name> once you have Governor I.";
       case TownProblem.ReservedName(var name) -> "\"" + name + "\" is reserved.";
       case TownProblem.InvalidName(var name) ->
           "\""
