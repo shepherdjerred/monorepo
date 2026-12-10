@@ -205,9 +205,9 @@ all four observed runtime versions; the current reviewed invocation is:
 
 ```bash
 /tmp/promotion-seccomp-generator \
-  --profile-name promotion-codex-01720-containerd-237-v1.json \
-  --talos-version 1.14.7 \
-  --containerd-version 2.3.7 \
+  --profile-name promotion-codex-01720-containerd-238-v1.json \
+  --talos-version 1.14.8 \
+  --containerd-version 2.3.8 \
   --codex-version 0.172.0 \
   --bubblewrap-version 0.12.0 \
   --codex-cli /app/node_modules/.bun/@openai+codex@0.172.0/node_modules/@openai/codex/bin/codex.js
