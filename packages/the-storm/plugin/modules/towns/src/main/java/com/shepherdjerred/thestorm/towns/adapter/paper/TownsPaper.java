@@ -246,6 +246,7 @@ public final class TownsPaper {
                 context.scheduler(),
                 services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class),
                 context.logger()));
+    var spawnComfort = new SpawnComfort(state, sealed, loaded.spawnSites());
     List<Listener> listeners =
         List.of(
             new SpawnRegions(server, state, config),
@@ -266,7 +267,7 @@ public final class TownsPaper {
             new ContactListener(guard, server),
             new ArrivalListener(guard),
             new SpawnListener(guard),
-            new SpawnComfort(state, loaded.spawnSites()),
+            spawnComfort,
             lockListener,
             new LockHeld(lockListener),
             new JoinListener(towns, levels, memberCommands, campLife),
@@ -274,6 +275,7 @@ public final class TownsPaper {
     for (var listener : listeners) {
       server.getPluginManager().registerEvents(listener, plugin);
     }
+    spawnComfort.refreshOnline(server);
     var townCommands =
         new TownCommands(
             towns,
