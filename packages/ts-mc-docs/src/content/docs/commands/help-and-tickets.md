@@ -11,7 +11,7 @@ description: Find help and contact staff in game.
 | `/website` (`/site`, `/web`), `/wiki` (`/docs`)               | Get clickable links to the website or player documentation.                                   |
 | `/map` (`/livemap`, `/bluemap`, `/dynmap`)                    | Get a clickable link to the live 3D map.                                                      |
 | `/crier`, `/crier digest`                                     | Hear main-world weather and history, or today's activity digest. Use these in the main world. |
-| `/ticket <what happened>` (`/report`, `/modreq`, `/helpop`)   | Create a ticket for staff.                                                                    |
+| `/ticket <what happened>` (`/report`, `/modreq`, `/helpop`)   | Send a private report to staff.                                                               |
 | `/ticket`                                                     | Show ticket command help.                                                                     |
 | `/ticket view <id>`, `/ticket comment <id> <text>`            | View or add a comment to your ticket.                                                         |
 | `/tickets`                                                    | View your tickets and in-game options.                                                        |
@@ -21,6 +21,8 @@ description: Find help and contact staff in game.
 
 <div><storm-media data-manifest="/media/ticket-help/media.json"><figure><img alt="Start a report with /ticket and a description of the problem." src="/media/ticket-help/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Start a report with /ticket and a description of the problem.</figcaption></figure></storm-media></div>
 <p><a href="/media/ticket-help/annotated.webp" download>Download annotated image</a></p>
+
+Reports are private. Staff are messaged straight away, even when none are online, and reports never appear in public chat or the Discord channel. Add details later with `/ticket comment <id> <text>`.
 
 To categorize a report, start its description with `grief`, `theft`, `cheat`, `chat`, or `appeal`, followed by what happened. Words such as `view`, `claim`, and `comment` at the start are treated as ticket actions, so start a report with a different word or a category.
 

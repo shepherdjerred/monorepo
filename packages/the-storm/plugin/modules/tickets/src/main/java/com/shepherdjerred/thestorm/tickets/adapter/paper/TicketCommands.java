@@ -150,14 +150,12 @@ public final class TicketCommands {
               Feedback.success(
                   "Ticket #"
                       + ticket.id()
-                      + " opened — staff will review. Anything to add? /ticket comment "
+                      + " opened and sent privately to staff. Anything to add? /ticket comment "
                       + ticket.id()
                       + " <text>"));
           if (!staffOnline) {
             sender.sendMessage(
-                Feedback.info(
-                    "No staff are online right now — this is logged and staff will be"
-                        + " notified."));
+                Feedback.info("No staff are online right now; they will reply when they can."));
           }
         },
         failure -> sender.sendMessage(Feedback.error("Filing failed; staff have been told.")));

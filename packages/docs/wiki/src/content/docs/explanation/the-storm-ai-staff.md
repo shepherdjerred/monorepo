@@ -115,7 +115,7 @@ cannot distinguish its own quiet hours from a brain outage, and metrics can.
 ## Rows carry their server
 
 Every agent ticket and decision row names its server, and those stores read only their
-own server's rows, and Discord ticket posts carry the server in brackets.
+own server's rows, and the owner's Discord ticket DMs name the server.
 Today each server keeps its own SQLite file, so the filter is defense in
 depth; the labels are the point. Shared surfaces — one Discord channel, one
 brain, one day possibly one database — never mix servers up. Private evidence exports

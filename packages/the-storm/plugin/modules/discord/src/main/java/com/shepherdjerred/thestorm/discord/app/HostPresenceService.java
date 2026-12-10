@@ -68,6 +68,7 @@ public final class HostPresenceService {
       Instant at) {}
 
   private final HostPresenceConfig config;
+  private final long owner;
   private final HostSchedule schedule;
   private final HostPresence hostPresence;
   private final HostWelcomeStore store;
@@ -90,8 +91,9 @@ public final class HostPresenceService {
   private volatile boolean stopping;
   private @Nullable Cancellable scheduleTask;
 
-  public HostPresenceService(HostPresenceConfig config, Ports ports, Game game) {
+  public HostPresenceService(HostPresenceConfig config, OwnerConfig owner, Ports ports, Game game) {
     this.config = config;
+    this.owner = owner.discordUserIdLong();
     this.schedule = config.schedule();
     this.hostPresence = ports.hostPresence();
     this.store = ports.store();
@@ -259,8 +261,7 @@ public final class HostPresenceService {
       trackWatch(join.playerId(), join.playerName(), existingWatch.orElseThrow());
       if (hostPresence.isActiveFor(config.hostUuid())) {
         gateway.dm(
-            config.discordUserIdLong(),
-            "_" + DiscordText.forDiscord(join.playerName()) + " rejoined the server_");
+            owner, "_" + DiscordText.forDiscord(join.playerName()) + " rejoined the server_");
       }
     }
   }
@@ -295,7 +296,7 @@ public final class HostPresenceService {
                         && game.isPlayerOnline(playerId)
                         && hostPresence.isActiveFor(config.hostUuid())) {
                       gateway.dmNotify(
-                          config.discordUserIdLong(),
+                          owner,
                           "**"
                               + DiscordText.forDiscord(playerName)
                               + "** just joined The Storm (auto-welcome failed — reply here to"
@@ -353,7 +354,7 @@ public final class HostPresenceService {
               return null;
             });
     gateway.dmNotify(
-        config.discordUserIdLong(),
+        owner,
         "**"
             + DiscordText.forDiscord(playerName)
             + "** just joined The Storm! Welcomed in Global as "
@@ -376,9 +377,7 @@ public final class HostPresenceService {
     if (hostPresence.isActiveFor(config.hostUuid())
         && HostWatchPolicy.isWatched(Optional.ofNullable(activeWatches.get(playerId)), now)) {
       lastWatchedLeave.set(playerName);
-      gateway.dm(
-          config.discordUserIdLong(),
-          "_" + DiscordText.forDiscord(playerName) + " left the server_");
+      gateway.dm(owner, "_" + DiscordText.forDiscord(playerName) + " left the server_");
     }
   }
 
@@ -407,7 +406,7 @@ public final class HostPresenceService {
     }
     extendWatch(playerId, playerName, now, watched);
     gateway.dmNotify(
-        config.discordUserIdLong(),
+        owner,
         "**[Global] "
             + DiscordText.forDiscord(playerName)
             + "**: "
@@ -424,7 +423,7 @@ public final class HostPresenceService {
         HostWatchPolicy.isWatched(Optional.ofNullable(activeWatches.get(message.senderId())), now);
     extendWatch(message.senderId(), message.senderName(), now, watched);
     gateway.dmNotify(
-        config.discordUserIdLong(),
+        owner,
         "**[DM -> "
             + config.playerName()
             + "] "
@@ -435,7 +434,7 @@ public final class HostPresenceService {
 
   /** Handles a private DM sent to the Discord bot. Only the configured host user is accepted. */
   public void onOwnerDm(long authorId, long channelId, long messageId, String rawContent) {
-    if (stopping || !config.enabled() || authorId != config.discordUserIdLong()) {
+    if (stopping || !config.enabled() || authorId != owner) {
       return;
     }
     var parsed = HostWatchPolicy.parseDm(rawContent);
@@ -447,7 +446,7 @@ public final class HostPresenceService {
         override.set(HostSchedule.Mode.FORCE_OFF);
         game.scheduler().runOnMainThread(this::syncPresence);
         gateway.dm(
-            config.discordUserIdLong(),
+            owner,
             "Host presence forced **OFF** (`!back` to force on, `!auto` for "
                 + config.startTime()
                 + "-"
@@ -460,8 +459,7 @@ public final class HostPresenceService {
         override.set(HostSchedule.Mode.FORCE_ON);
         game.scheduler().runOnMainThread(this::syncPresence);
         gateway.dm(
-            config.discordUserIdLong(),
-            "Host presence forced **ON** (`!auto` to return to schedule, `!away` to hide).");
+            owner, "Host presence forced **ON** (`!auto` to return to schedule, `!away` to hide).");
       }
       case HostWatchPolicy.DmAction.Auto _ -> {
         override.set(HostSchedule.Mode.AUTO);
@@ -469,7 +467,7 @@ public final class HostPresenceService {
             .runOnMainThread(() -> {
               syncPresence();
               gateway.dm(
-                  config.discordUserIdLong(),
+                  owner,
                   "Host presence returned to **AUTO** ("
                       + config.startTime()
                       + "-"
@@ -501,7 +499,7 @@ public final class HostPresenceService {
             ? "REAL LOGIN ONLINE (virtual suppressed)"
             : hostPresence.isActiveFor(config.hostUuid()) ? "ACTIVE" : "INACTIVE";
     gateway.dm(
-        config.discordUserIdLong(),
+        owner,
         "Host presence: **"
             + state
             + "** | mode: `"
@@ -537,7 +535,7 @@ public final class HostPresenceService {
       var note =
           recentLeave != null ? " (" + DiscordText.forDiscord(recentLeave) + " left recently)" : "";
       gateway.dm(
-          config.discordUserIdLong(),
+          owner,
           "Nobody is online right now"
               + note
               + " — message not sent. Use `/mail` in Discord if you want to leave them a note.");

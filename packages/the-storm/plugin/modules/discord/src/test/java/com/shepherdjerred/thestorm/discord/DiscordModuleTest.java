@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.discord.app.DiscordMessages;
 import com.shepherdjerred.thestorm.discord.app.HostPresenceConfig;
 import com.shepherdjerred.thestorm.discord.app.LobbyPing;
 import com.shepherdjerred.thestorm.discord.app.Milestones;
+import com.shepherdjerred.thestorm.discord.app.OwnerConfig;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,12 +36,11 @@ final class DiscordModuleTest {
               "down",
               "{count}: {players}",
               "nobody",
-              "Ticket #{id} [{server}/{priority}] {category} from **{reporter}**: {summary}",
-              "Ticket #{id} [{server}] claimed by **{staff}**",
-              "Ticket #{id} [{server}] resolved by **{staff}**",
-              "Ticket #{id} [{server}/{priority}] needs a human: {summary}",
-              "Ticket #{id} [{server}] reopened",
-              "Ticket #{id} [{server}] triaged [{priority}]: {evidence}",
+              "New #{id} {server} {category} {priority} {reporter} at {location}: {text}",
+              "Escalated #{id} {server} {category} {priority} {reporter} at {location}: {text}",
+              "Reopened #{id} {server} {category} {priority} {reporter} at {location}: {text}",
+              "Triaged #{id} {server} {category} {priority} {reporter} at {location}: {text}"
+                  + " | {evidence}",
               "**{player}** opened a Search and Destroy lobby",
               "Search and Destroy began on **{map}**: {players}",
               "S&D: {message}",
@@ -63,11 +63,11 @@ final class DiscordModuleTest {
               "{event} until {until}"),
           new LobbyPing(List.of(), 30),
           new Milestones(List.of(25, 50), 100),
+          new OwnerConfig("160509172704739328"),
           new HostPresenceConfig(
               false,
               "455dad50-64e1-45ce-a45e-550b90c1d7b0",
               "XiguaJerred",
-              "160509172704739328",
               "America/Los_Angeles",
               "10:00",
               "23:00",
