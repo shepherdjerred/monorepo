@@ -399,7 +399,6 @@
       "entry": [
         "src/**/*.test.ts",
         "src/**/*.browser.test.{ts,tsx}",
-        "index.html",
         "src/**/*.stories.tsx"
       ],
       "project": [
@@ -635,9 +634,9 @@
     "sandbox/poc/**",
     "scripts/observability/local-stack/**"
   ],
-  // The generated Prisma clients under generated/ import these packages, and
+  // The generated Prisma clients under generated/ import this package, and
   // Knip ignores generated output.
-  "ignoreDependencies": ["@prisma/client", "@prisma/client-runtime-utils"],
+  "ignoreDependencies": ["@prisma/client-runtime-utils"],
   "ignoreBinaries": [
     "cmake",
     "ffmpeg",
